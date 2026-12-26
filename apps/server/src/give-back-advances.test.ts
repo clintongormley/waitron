@@ -1591,6 +1591,39 @@ describe("Refund from a booking's payment's own receipt", () => {
     expect(await written()).toEqual(before);
   });
 
+  it("names the booking's payment on the closed bill's dishes it paid for, and refuses a press on one", async () => {
+    const { billId, advanceSaleId } = await bookedParty(advanceVenue, "Set dinner", {
+      dishes: ["Wine", "Side", "Snack"],
+      dining: "takeaway",
+      amount: "10.00",
+    });
+    const path = `/api/working-orders/${billId}/booking-payments`;
+    const ask = { submissionId: randomUUID(), advanceSaleId };
+    ok(await send(venue().app, venue().cookie, "POST", path, ask));
+    await payRest(billId, "10.00");
+    const saleId = await restId(billId);
+    const { invoiceNumber } = await advanceFacts(advanceSaleId);
+    const reason = {
+      code: "give_back.paid_by_advance",
+      params: { invoiceNumbers: [invoiceNumber] },
+    };
+
+    const { lines, ways } = await viewOf(saleId);
+
+    expect(lines).toMatchObject([
+      { left: "10.00", available: true, reason: null },
+      { left: "0.00", available: false, reason },
+      { left: "0.00", available: false, reason },
+    ]);
+    expect(ways).toMatchObject([{ way: "cash", moneyLeft: "10.00" }]);
+    const lineIds = [lines[1]!.id];
+    const body = await pressBody(saleId, "4.00");
+    const before = await written();
+    const pressed = await press(saleId, { ...body, purpose: "dishes", lineIds });
+    expect(pressed).toEqual({ status: 400, json: reason });
+    expect(await written()).toEqual(before);
+  });
+
   it("refuses Outside Waitron for a guest's payment, a waiting one, more than the payment, or as cash instead", async () => {
     const { bookingId, guestId } = await bookedBill();
     const { advanceSaleId: waitingId } = await bookedParty(advanceVenue, "Set dinner", {

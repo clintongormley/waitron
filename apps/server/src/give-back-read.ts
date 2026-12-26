@@ -23,7 +23,12 @@ import { filedLineUnit, type StaffUnit } from "./staff-unit-names.js";
 import { cancelsAndFreeByLine, correctionTargetLines } from "./cancelled-lines.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import { assertTakesTender, type DeviceBinding } from "./device-session.js";
-import { earlierPaymentHolding, refundIdsOn, type PaymentSale } from "./correction-payments.js";
+import {
+  earlierPaymentHolding,
+  refundIdsOn,
+  standingDeductions,
+  type PaymentSale,
+} from "./correction-payments.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { AS_ADMITTED, correctionOpenRefusal, openCorrectionOf } from "./invoice-correction-legs.js";
 import {
@@ -534,7 +539,8 @@ function cashGivenNow(refundable: readonly PaymentTender[]): number {
  * an advance stands (`readCorrectableNow`). A press the invoice's own payments cover backs nothing
  * out (`withBackOut`): the check of its leg on those payments (`checkLegFileable`), and File now's
  * filing with only that money back, read the lines less the advances' shares. So while the own
- * payments hold money, a line whose share is less than they hold shows only that share.
+ * payments hold money, a line whose share is less than they hold shows only that share. Where
+ * `correctionPaymentSales` left the standing advances out, `lines` are those shares already.
  */
 async function pressableLines(
   tx: Transaction,
@@ -546,32 +552,34 @@ async function pressableLines(
   const { lines, paying, tenders } = correctable;
   const none = { lines, paidFor: new Map<string, WaitReason>() };
   if (lines === null) return none;
-  const standing = paying.filter((sale) => sale.advance?.standing === true);
-  if (standing.length === 0) return none;
+  const leftOut = !paying.some((sale) => sale.advance?.standing === true);
+  const standing = new Set((await standingDeductions(tx, saleId)).map((line) => line.advanceId));
+  if (standing.size === 0) return none;
   const own = tenders
     .filter((tender) => tender.saleId === paying[0]!.saleId)
     .reduce((total, tender) => total + decimalToCents(decimal(tender.appliedRemaining)), 0);
-  if (own === 0) return none;
-  const shares = new Map(
-    (await readCorrectableLines(tx, deps.backend, saleId, cfg.nodeId, AS_ADMITTED)).map((line) => [
-      line.id,
-      line.left,
-    ]),
+  if (own === 0 && !leftOut) return none;
+  // The lines read the other way: the shares, or, where `lines` are those, the whole.
+  const others = new Map(
+    (await readCorrectableLines(tx, deps.backend, saleId, cfg.nodeId, AS_ADMITTED, leftOut)).map(
+      (line) => [line.id, line.left],
+    ),
   );
   const pressable = lines.map((line) => {
-    const share = shares.get(line.id) ?? line.left;
-    return decimalToCents(share) >= own ? line : { ...line, left: share };
+    const share = others.get(line.id) ?? line.left;
+    return leftOut || decimalToCents(share) >= own ? line : { ...line, left: share };
   });
   const paidFor = new Map<string, WaitReason>();
   const covered = pressable.filter(
-    (line, at) => decimalToCents(line.left) === 0 && positive(lines[at]!.left),
+    (line, at) =>
+      decimalToCents(line.left) === 0 && positive(leftOut ? others.get(line.id)! : lines[at]!.left),
   );
   if (covered.length > 0) {
     const reason = {
       code: "give_back.paid_by_advance" as const,
       params: {
         invoiceNumbers: await Promise.all(
-          standing.map((sale) => readInvoiceNumber(tx, brandSaleId(sale.saleId))),
+          [...standing].map((id) => readInvoiceNumber(tx, brandSaleId(id))),
         ),
       },
     };

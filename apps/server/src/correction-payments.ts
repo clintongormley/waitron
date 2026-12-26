@@ -62,10 +62,7 @@ export async function correctionPaymentSales(
   if (settled === undefined) return own;
   const deductions = await deductionLinesOf(tx, saleId);
   if (deductions.length === 0) return own;
-  const target = await correctionTargetFor(tx, brandSaleId(saleId));
-  const standingLines = (
-    await correctionDeductions(tx, target, target === saleId ? deductions : undefined)
-  ).filter((line) => !line.reversed);
+  const standingLines = await standingDeductions(tx, saleId, deductions);
   const standing = new Set(standingLines.map((line) => line.advanceId));
   const takenOff = await advancesTakenOff(
     tx,
@@ -82,6 +79,18 @@ export async function correctionPaymentSales(
     if ((await isBookingPayment(tx, line.advanceId)) || (await movedSinceTakenOff(tx, line)))
       return [...own, ...advances.filter((sale) => !sale.advance!.standing)];
   return [...own, ...advances];
+}
+
+/** The deduction lines not yet backed out (`PaymentSale.advance`) of the invoice `saleId`, whose own
+ * are `deductions`. */
+export async function standingDeductions(
+  tx: Transaction,
+  saleId: string,
+  deductions?: Awaited<ReturnType<typeof deductionLinesOf>>,
+) {
+  const target = await correctionTargetFor(tx, brandSaleId(saleId));
+  const lines = await correctionDeductions(tx, target, target === saleId ? deductions : undefined);
+  return lines.filter((line) => !line.reversed);
 }
 
 async function isBookingPayment(tx: Transaction, advanceId: string): Promise<boolean> {
