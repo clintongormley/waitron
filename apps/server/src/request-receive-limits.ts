@@ -20,20 +20,23 @@ export function attachRequestReceiveLimits(
   const limits = { ...SETUP_RECEIVE_LIMITS, ...overrides };
   server.requestTimeout = limits.uploadMs;
   server.headersTimeout = limits.headersMs;
-  const turns = new WeakMap<Socket, { since: number; bytes: number }>();
+  const turns = new WeakMap<Socket, { since: number }>();
   server.on("secureConnection", (socket) => {
-    turns.set(socket, { since: steadyNow(), bytes: socket.bytesRead });
+    turns.set(socket, { since: steadyNow() });
+  });
+  // Node answers an unknown `Expect:` itself, without the request event that starts our timer.
+  server.on("checkExpectation", (_request, response) => {
+    response.writeHead(417, { Connection: "close" }).end();
   });
   server.on("request", (request, response) => {
     const socket = request.socket;
     const turn = turns.get(socket)!;
     const started = turn.since;
-    let markedBytes = turn.bytes;
+    let markedBytes = socket.bytesRead;
     let progressAt = steadyNow();
     const upload = request.method === "POST" && request.url!.split("?", 1)[0] === SETUP_UPLOAD_PATH;
     response.once("finish", () => {
       turn.since = steadyNow();
-      turn.bytes = socket.bytesRead;
     });
     const clean = () => clearInterval(timer);
     const expire = () => {

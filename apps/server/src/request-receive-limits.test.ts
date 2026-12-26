@@ -17,7 +17,7 @@ const material = mintMtlsMaterial();
 const SHORT = {
   ordinaryMs: 120,
   uploadMs: 700,
-  headersMs: 500,
+  headersMs: 100,
   idleMs: 180,
   checkMs: 5,
   minProgressBytes: 1024,
@@ -137,8 +137,20 @@ it.each([
   if (status === 200) expect(result.bytes).toEqual(result.sent);
 });
 
-it("cuts an upload when almost nothing arrives", async () => {
-  expect((await paced(await fixture(), UPLOAD, "POST", 1, 40)).status).toBe(408);
+it.each([
+  ["goes silent", ""],
+  ["almost stops", "x"],
+])("cuts an upload that %s after a good start", async (_label, drip) => {
+  const f = await fixture(undefined, { uploadMs: 60_000 });
+  const { client, answer } = f.start(UPLOAD, "POST", 8192);
+  // The headers go first, or the good start would be counted before the watch begins.
+  const begun = once(f.server, "request");
+  client.flushHeaders();
+  await begun;
+  client.write(Buffer.alloc(4096));
+  const dripping = setInterval(() => client.write(drip), 10);
+  closes.push(() => clearInterval(dripping));
+  expect((await answer).status).toBe(408);
 });
 
 it("cuts an upload that keeps arriving at its own ceiling", async () => {
@@ -214,7 +226,7 @@ async function rawReply(socket: TLSSocket) {
 }
 
 it("ordinary timing includes time spent sending headers", async () => {
-  const f = await fixture(undefined, { ordinaryMs: 300 });
+  const f = await fixture(undefined, { ordinaryMs: 300, headersMs: 290 });
   const socket = await f.raw();
   const reply = rawReply(socket);
   socket.write("POST /ordinary HTTP/1.1\r\nHost: localhost\r\n");
@@ -223,6 +235,18 @@ it("ordinary timing includes time spent sending headers", async () => {
   const afterHeaders = performance.now();
   expect(await reply).toContain("408 Request Timeout");
   expect(performance.now() - afterHeaders).toBeLessThan(240);
+});
+
+it("an unknown Expect header is refused and its connection closed within the ordinary limit", async () => {
+  const f = await fixture(undefined, { ordinaryMs: 1000, uploadMs: 60_000 });
+  const socket = await f.raw();
+  const reply = rawReply(socket);
+  const sent = performance.now();
+  socket.write(
+    "POST /ordinary HTTP/1.1\r\nHost: localhost\r\nExpect: foo\r\nContent-Length: 10000\r\n\r\nx",
+  );
+  expect(await reply).toContain("417 Expectation Failed");
+  expect(performance.now() - sent).toBeLessThan(1000);
 });
 
 it("incomplete headers retain their native deadline", async () => {

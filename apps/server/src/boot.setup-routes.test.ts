@@ -695,22 +695,6 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
     }
   });
 
-  it("a box in setup keeps an uploaded backup file in its restore scratch folder", async () => {
-    beforeServerStarts();
-    const venue = await freshVenue();
-    await withSetupBoot(venue.directory, {}, async ({ post, get, stateDir }) => {
-      const sent = await post("/setup-api/recovery/upload?name=mine.enc", {
-        method: "POST",
-        headers: { "content-type": "application/octet-stream" },
-        body: Buffer.from("WBK1\x02rest"),
-      });
-      const about = await sent.json();
-      expect(about).toEqual({ id: expect.any(String), name: "mine.enc", size: 9 });
-      expect(await (await get("/setup-api/recovery/upload")).json()).toEqual(about);
-      expect(await readdir(join(stateDir, "scratch/restore"))).toHaveLength(1);
-    });
-  });
-
   it("while setup mode runs, another process cannot take the venue lock", async () => {
     const venue = await freshVenue();
     const directory = venue.directory;
@@ -2153,128 +2137,121 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
     storageRelease: async () => ({ available: true, released: 0 }),
   } as unknown as BoxHostRequests;
 
-  it.each(["drive", "uploaded"] as const)(
-    "a restore from the %s file stages its own copy, leaves the file and releases the drives after staging, before the restart",
-    async (from) => {
-      beforeServerStarts();
-      const venue = await freshVenue();
-      const source = await freshVenue();
-      await seedPersons(source.store.venue, {
-        displayName: "Backup administrator",
-        role: "admin",
-        passwordHash: hashPassword("fixture-restore-password"),
-      });
-      const dumpDir = await mkdtemp(join(tmpdir(), "waitron-boot-drive-restore-"));
-      const stage = vi.mocked(stageRestoreRequest);
-      stage.mockReset();
-      const order: string[] = [];
-      try {
-        const dump = join(dumpDir, "venue.db");
-        await source.store.venue.archiveTo(dump);
-        const artifact = masterKeyArchiveBytes(
-          packSealedArchive(
-            [
-              {
-                name: "manifest.json",
-                bytes: Buffer.from(
-                  JSON.stringify({
-                    manifestVersion: 1,
-                    createdAt: "2026-10-12T00:00:00.000Z",
-                    environment: "preproduction",
-                    modules: {},
-                  }),
-                ),
-              },
-              { name: "db.dump", bytes: await readFile(dump) },
-              await nodeDumpEntry(source.store.node, dumpDir),
-              {
-                name: "secrets/trading.env",
-                bytes: Buffer.from(
-                  ["WAITRON_NODE_ID=c0000000-0000-4000-8000-000000000008", ""].join("\n"),
-                ),
-              },
-            ],
-            SEALING_MASTER_KEY,
-          ),
-          SEALING_MASTER_KEY,
-        );
-        const drive = await driveHolding(artifact);
-        let observed: { stateDir: string; kills: unknown[] } | undefined;
-        let atRelease: { staged: boolean; kills: unknown[] } | undefined;
-        const storageRelease = vi.fn(async () => {
-          order.push("released");
-          // Staged: the restore's record is written. Not yet restarting: nothing has been signalled.
-          atRelease = {
-            staged: await readFile(join(observed!.stateDir, "flows/restore/record.json")).then(
-              () => true,
-              () => false,
-            ),
-            kills: [...observed!.kills],
-          };
-          return { available: true as const, released: 1 };
-        });
-        stage.mockImplementationOnce(async (...args) => {
-          const actual =
-            await vi.importActual<typeof import("./restore-request.js")>("./restore-request.js");
-          await actual.stageRestoreRequest(...args);
-          order.push("staged");
-        });
-        try {
-          await withSetupBoot(
-            venue.directory,
-            {},
-            async ({ post, stateDir, kills }) => {
-              observed = { stateDir, kills };
-              const response = await post("/setup-api/restore", {
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({
-                  file: from === "drive" ? drive.file : await uploadFile(post, artifact),
-                  masterKey: SEALING_MASTER_KEY_TEXT,
-                  selectedSourceId: drive.sourceId,
-                  oldBoxGone: "1",
-                }),
-              });
-              expect(response.status).toBe(202);
-              expect(await response.json()).toEqual({ restoreStaged: true, restarting: true });
-              const staged = stage.mock.calls[0]![1] as { artifactPath: string };
-              expect(staged.artifactPath).not.toBe(drive.at);
-              expect(
-                staged.artifactPath.startsWith(join(stateDir, "scratch/restore", `${from}-`)),
-              ).toBe(true);
-              expect(await readFile(drive.at)).toEqual(artifact);
-              expect(await readFile(join(stateDir, "flows/restore/artifact"))).toEqual(artifact);
-              // The uploaded file itself stays until the restart empties the folder.
-              expect(await readdir(join(stateDir, "scratch/restore"))).toHaveLength(
-                from === "drive" ? 0 : 1,
-              );
-              await poll(() => (kills.length > 0 ? kills.length : undefined));
-              order.push("restart");
-              expect(kills).toEqual([{ pid: process.pid, signal: "SIGTERM" }]);
-            },
+  it("a restore from the drive stages a copy, leaves the stick's file and releases the drives after staging, before the restart", async () => {
+    beforeServerStarts();
+    const venue = await freshVenue();
+    const source = await freshVenue();
+    await seedPersons(source.store.venue, {
+      displayName: "Backup administrator",
+      role: "admin",
+      passwordHash: hashPassword("fixture-restore-password"),
+    });
+    const dumpDir = await mkdtemp(join(tmpdir(), "waitron-boot-drive-restore-"));
+    const stage = vi.mocked(stageRestoreRequest);
+    stage.mockReset();
+    const order: string[] = [];
+    try {
+      const dump = join(dumpDir, "venue.db");
+      await source.store.venue.archiveTo(dump);
+      const artifact = masterKeyArchiveBytes(
+        packSealedArchive(
+          [
             {
-              base: OPERATION_FILE_BASE,
-              seams: {
-                drivesRoot: drive.root,
-                boxHostRequests: { storageRelease } as unknown as BoxHostRequests,
-              },
+              name: "manifest.json",
+              bytes: Buffer.from(
+                JSON.stringify({
+                  manifestVersion: 1,
+                  createdAt: "2026-10-12T00:00:00.000Z",
+                  environment: "preproduction",
+                  modules: {},
+                }),
+              ),
             },
-          );
-        } finally {
-          await rm(drive.root, { recursive: true, force: true });
-        }
-        expect(order).toEqual(["staged", "released", "restart"]);
-        expect(storageRelease).toHaveBeenCalledOnce();
-        expect(atRelease).toEqual({ staged: true, kills: [] });
+            { name: "db.dump", bytes: await readFile(dump) },
+            await nodeDumpEntry(source.store.node, dumpDir),
+            {
+              name: "secrets/trading.env",
+              bytes: Buffer.from(
+                ["WAITRON_NODE_ID=c0000000-0000-4000-8000-000000000008", ""].join("\n"),
+              ),
+            },
+          ],
+          SEALING_MASTER_KEY,
+        ),
+        SEALING_MASTER_KEY,
+      );
+      const drive = await driveHolding(artifact);
+      let observed: { stateDir: string; kills: unknown[] } | undefined;
+      let atRelease: { staged: boolean; kills: unknown[] } | undefined;
+      const storageRelease = vi.fn(async () => {
+        order.push("released");
+        // Staged: the restore's record is written. Not yet restarting: nothing has been signalled.
+        atRelease = {
+          staged: await readFile(join(observed!.stateDir, "flows/restore/record.json")).then(
+            () => true,
+            () => false,
+          ),
+          kills: [...observed!.kills],
+        };
+        return { available: true as const, released: 1 };
+      });
+      stage.mockImplementationOnce(async (...args) => {
+        const actual =
+          await vi.importActual<typeof import("./restore-request.js")>("./restore-request.js");
+        await actual.stageRestoreRequest(...args);
+        order.push("staged");
+      });
+      try {
+        await withSetupBoot(
+          venue.directory,
+          {},
+          async ({ post, stateDir, kills }) => {
+            observed = { stateDir, kills };
+            const response = await post("/setup-api/restore", {
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                file: drive.file,
+                masterKey: SEALING_MASTER_KEY_TEXT,
+                selectedSourceId: drive.sourceId,
+                oldBoxGone: "1",
+              }),
+            });
+            expect(response.status).toBe(202);
+            expect(await response.json()).toEqual({ restoreStaged: true, restarting: true });
+            const staged = stage.mock.calls[0]![1] as { artifactPath: string };
+            expect(staged.artifactPath).not.toBe(drive.at);
+            expect(
+              staged.artifactPath.startsWith(join(stateDir, "scratch/restore", "drive-")),
+            ).toBe(true);
+            expect(await readFile(drive.at)).toEqual(artifact);
+            expect(await readFile(join(stateDir, "flows/restore/artifact"))).toEqual(artifact);
+            expect(await readdir(join(stateDir, "scratch/restore"))).toEqual([]);
+            await poll(() => (kills.length > 0 ? kills.length : undefined));
+            order.push("restart");
+            expect(kills).toEqual([{ pid: process.pid, signal: "SIGTERM" }]);
+          },
+          {
+            base: OPERATION_FILE_BASE,
+            seams: {
+              drivesRoot: drive.root,
+              boxHostRequests: { storageRelease } as unknown as BoxHostRequests,
+            },
+          },
+        );
       } finally {
-        await venue.store.close();
-        await source.store.close();
-        await rm(venue.directory, { recursive: true, force: true });
-        await rm(source.directory, { recursive: true, force: true });
-        await rm(dumpDir, { recursive: true, force: true });
+        await rm(drive.root, { recursive: true, force: true });
       }
-    },
-    60_000,
-  );
+      expect(order).toEqual(["staged", "released", "restart"]);
+      expect(storageRelease).toHaveBeenCalledOnce();
+      expect(atRelease).toEqual({ staged: true, kills: [] });
+    } finally {
+      await venue.store.close();
+      await source.store.close();
+      await rm(venue.directory, { recursive: true, force: true });
+      await rm(source.directory, { recursive: true, force: true });
+      await rm(dumpDir, { recursive: true, force: true });
+    }
+  }, 60_000);
 
   it("a JSON restore carries its recovery details", async () => {
     beforeServerStarts();

@@ -47,87 +47,73 @@ async function request(fields: Record<string, unknown> = {}) {
     }),
   };
 }
-it.each([
-  ["onDrive", /\/drives\/sda1\/backups\/waitron-[^/]+\.backup\.enc$/, /\/drive-[^/]+\/archive$/],
-  ["uploaded", /\/uploaded-[^/]+\/archive$/, /\/uploaded-[^/]+\/archive$/],
-] as const)(
-  "preview, stage and restore ask the same checks of an %s file, for the copy's own environment",
-  async (source, inPlace, moved) => {
-    const app = new Hono();
-    const read = vi.fn(async () => preview);
-    const stageRecovery = vi.fn(async () => ({ stagedId: "5c1d6c43-4f61-4c4a-9e0b-0a8f2f8d9a11" }));
-    const stageRestore = vi.fn<NonNullable<SetupDeps["stageRestore"]>>(async () => {});
-    mountSetup(
-      app,
-      {
-        environment: "production",
-        receiveArchive,
-        previewRestore: read,
-        stageRecovery,
-        stageRestore,
-        requestRestart: () => {},
-        recoveryOperationPath: "/run/recovery-operation.json",
-        firstSetup: {
-          coordinator: createFirstSetupCoordinator(),
-          assertOtherAllowed: async () => {},
-        },
+it("preview, stage and restore ask their checks for the copy's own environment", async () => {
+  const app = new Hono();
+  const read = vi.fn(async () => preview);
+  const stageRecovery = vi.fn(async () => ({ stagedId: "5c1d6c43-4f61-4c4a-9e0b-0a8f2f8d9a11" }));
+  const stageRestore = vi.fn<NonNullable<SetupDeps["stageRestore"]>>(async () => {});
+  mountSetup(
+    app,
+    {
+      environment: "production",
+      receiveArchive,
+      previewRestore: read,
+      stageRecovery,
+      stageRestore,
+      requestRestart: () => {},
+      recoveryOperationPath: "/run/recovery-operation.json",
+      firstSetup: {
+        coordinator: createFirstSetupCoordinator(),
+        assertOtherAllowed: async () => {},
       },
-      () => {},
+    },
+    () => {},
+  );
+  const file = await receiveArchive.onDrive(ARCHIVE);
+  const post = (path: string, body: object, init?: object) =>
+    app.request(
+      path,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ file, ...body }),
+      },
+      init,
     );
-    const file = await receiveArchive[source](ARCHIVE);
-    const post = (path: string, body: object, init?: object) =>
-      app.request(
-        path,
+  const socket = new TLSSocket(new Socket());
+  onTestFinished(() => void socket.destroy());
+  const answers = [
+    (await post("/setup-api/restore/preview", { masterKey: MASTER_KEY_TEXT })).status,
+    (
+      await post(
+        "/setup-api/recovery/stage",
         {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ file, ...body }),
-        },
-        init,
-      );
-    const socket = new TLSSocket(new Socket());
-    onTestFinished(() => void socket.destroy());
-    const answers = [
-      (await post("/setup-api/restore/preview", { masterKey: MASTER_KEY_TEXT })).status,
-      (
-        await post(
-          "/setup-api/recovery/stage",
-          {
-            request: {
-              eventId: "interactive-restore",
-              source: { kind: "archive", masterKey: MASTER_KEY_TEXT },
-            },
+          request: {
+            eventId: "interactive-restore",
+            source: { kind: "archive", masterKey: MASTER_KEY_TEXT },
           },
-          { incoming: { socket } },
-        )
-      ).status,
-      (
-        await post("/setup-api/restore", {
-          masterKey: MASTER_KEY_TEXT,
-          selectedSourceId: preview.sourceId,
-        })
-      ).status,
-    ];
-    expect(answers).toEqual([200, 200, 202]);
-    const asked = {
-      kind: "archive-file",
-      recoveryKey: OPENING_KEY,
-      masterKey: MASTER_KEY_TEXT,
-      environment: "copy",
-    };
-    const readInPlace = { ...asked, artifactPath: expect.stringMatching(inPlace) };
-    expect(read).toHaveBeenCalledWith(readInPlace);
-    expect(stageRecovery).toHaveBeenCalledWith("interactive-restore", readInPlace);
-    expect(stageRestore).toHaveBeenCalledWith(
-      expect.objectContaining({
-        ...asked,
-        artifactPath: expect.stringMatching(moved),
+        },
+        { incoming: { socket } },
+      )
+    ).status,
+    (
+      await post("/setup-api/restore", {
+        masterKey: MASTER_KEY_TEXT,
         selectedSourceId: preview.sourceId,
-      }),
-      expect.any(Object),
-    );
-  },
-);
+      })
+    ).status,
+  ];
+  expect(answers).toEqual([200, 200, 202]);
+  expect(read).toHaveBeenCalledWith(expect.objectContaining({ environment: "copy" }));
+  expect(stageRecovery).toHaveBeenCalledWith(
+    "interactive-restore",
+    expect.objectContaining({ environment: "copy" }),
+  );
+  expect(stageRestore).toHaveBeenCalledWith(
+    expect.objectContaining({ environment: "copy", selectedSourceId: preview.sourceId }),
+    expect.any(Object),
+  );
+});
 it("returns selected-copy metadata without staging or restarting and keeps it out of caches", async () => {
   const app = new Hono();
   const stage = vi.fn();

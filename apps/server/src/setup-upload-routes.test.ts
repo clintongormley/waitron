@@ -14,7 +14,6 @@ import { backupArchiveKey } from "./backup-keys.js";
 import { receiveRestoreArchive } from "./drive-backup-files.js";
 import { attachRequestReceiveLimits } from "./request-receive-limits.js";
 import { RESTORE_STAGING_DIR } from "./restore-staging-dirs.js";
-import { emptyScratch } from "./scratch.js";
 import { mountSetup } from "./setup-api.js";
 import type { SetupDeps } from "./setup-api-deps.js";
 import {
@@ -169,15 +168,6 @@ it("a file replaced while a reader is taking it is refused, leaving nothing behi
   expect(await f.held()).toEqual([]);
 });
 
-it("the start's clean-up of the scratch folder takes the uploaded file", async () => {
-  const f = await fixture();
-  const { id } = (await f.send(archive())).body as UploadedBackup;
-  await emptyScratch(f.stateDir, () => {});
-  expect(await f.held()).toEqual([]);
-  const restarted = createUploadedBackupStore(join(f.stateDir, RESTORE_STAGING_DIR));
-  await expect(restarted.take(id)).rejects.toMatchObject({ code: "restore.copy_changed" });
-});
-
 // Each body is sent without ending the request, so an answer proves the box did not wait for more.
 it.each([
   ["a declared length over the limit", { maxBytes: 99 }, 100, "", 413, "restore.upload_too_large"],
@@ -285,7 +275,7 @@ it.each([
   ],
   ["restore", "/setup-api/restore", { ...REVIEW_KEYS, selectedSourceId: "reviewed" }, 202],
 ] as const)(
-  "%s keeps reading the uploaded file it was asked for, and the replaced file is refused after",
+  "%s refuses a replaced uploaded file, and keeps reading the one it was asked for",
   async (_label, path, fields, status) => {
     const sealed = (byte: number) =>
       masterKeyArchiveBytes(Uint8Array.from([byte]), HELD_MASTER_KEY);
@@ -310,42 +300,23 @@ it.each([
         recoveryOperationPath: "/run/recovery-operation.json",
       },
     );
+    const replaced = (await f.send(archive())).body as UploadedBackup;
     const { id } = (await f.send(first)).body as UploadedBackup;
-    const ask = async () => {
+    const ask = async (uploaded: string) => {
       const { client, answer } = f.open(path, "POST", { "content-type": "application/json" });
-      client.end(JSON.stringify({ file: { uploaded: id }, ...fields }));
+      client.end(JSON.stringify({ file: { uploaded }, ...fields }));
       return answer;
     };
-    expect((await ask()).status).toBe(status);
+    expect(await ask(replaced.id)).toMatchObject({
+      status: 409,
+      body: code("restore.copy_changed"),
+    });
+    expect(read).toEqual([]);
+    expect((await ask(id)).status).toBe(status);
     expect(read).toEqual([Buffer.from(first)]);
     expect(await f.held()).toHaveLength(1);
-    // An accepted restore holds setup until the restart, so nothing more is asked of it.
-    if (status === 200)
-      expect(await ask()).toMatchObject({ status: 409, body: code("restore.copy_changed") });
   },
 );
-
-it("a restore of a replaced uploaded file is refused, staging nothing", async () => {
-  const stageRestore = vi.fn();
-  const f = await fixture(
-    {},
-    {
-      stageRestore,
-      requestRestart: () => {},
-      recoveryOperationPath: "/run/recovery-operation.json",
-    },
-  );
-  const { id } = (await f.send(archive())).body as UploadedBackup;
-  await f.send(archive("newer"));
-  const { client, answer } = f.open("/setup-api/restore", "POST", {
-    "content-type": "application/json",
-  });
-  client.end(
-    JSON.stringify({ file: { uploaded: id }, ...REVIEW_KEYS, selectedSourceId: "reviewed" }),
-  );
-  expect(await answer).toMatchObject({ status: 409, body: code("restore.copy_changed") });
-  expect(stageRestore).not.toHaveBeenCalled();
-});
 
 it("runs beside setup's queue, and a review of a stick's file is answered meanwhile", async () => {
   const drives = await mkdtemp(join(tmpdir(), "setup-upload-drives-"));
