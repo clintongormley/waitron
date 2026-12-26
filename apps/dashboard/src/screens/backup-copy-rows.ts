@@ -70,9 +70,6 @@ export const copyRowStyles = css`
     color: var(--wt-color-text);
     font-weight: var(--wt-font-weight-bold);
     white-space: nowrap;
-  }
-  .value,
-  wt-menu-row::part(trailing) {
     font-variant-numeric: tabular-nums;
   }
   wt-menu-row::part(chevron) {

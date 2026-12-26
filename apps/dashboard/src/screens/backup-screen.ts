@@ -230,7 +230,7 @@ export class BackupScreen extends LitElement {
   #titleTakesFocus = false;
 
   @state() private status?: BackupStatusView;
-  @state() private actionFailure: { code: string; action: "off" } | null = null;
+  @state() private actionFailure: { code: string } | null = null;
   /** Kept apart from `actionFailure` so a later good read clears its own failure and never an action's. */
   @state() private refreshError: { code: string; error: unknown } | null = null;
   readonly #statusRead = new FirstListRead(
@@ -251,15 +251,12 @@ export class BackupScreen extends LitElement {
   @state() private customRefused: CustomField | null = null;
   @state() private secretSentRefused = false;
   @state() private secretDemanded = false;
-  /** A refusal naming no field the form shows, for the bottom message until the next submission;
-   * `sentence` replaces the code's own message. */
+  /** A refusal naming no field the form shows, for the bottom message until the next submission. */
   @state() private formRefusal: {
     code: string;
     reason: string | null;
-    sentence?: Parameters<typeof t>[0];
   } | null = null;
   @state() private reloadErrorCode: string | null = null;
-  #savedBucket: BucketPlace | null = null;
   /** What the last save sent, when the box could not load it: the status then names older settings. */
   #unloaded: ArchiveDraft | null = null;
   /** A box that names no settings of its own is offered the form as it stands, ready to be sent. */
@@ -399,7 +396,6 @@ export class BackupScreen extends LitElement {
     this.#clearRefusals();
     this.submitting = false;
     this.reloadErrorCode = null;
-    this.#savedBucket = null;
     // The line that says why such settings are not in force goes, so they can be sent again.
     this.#suggesting ||= this.#unloaded !== null;
     this.#unloaded = null;
@@ -436,7 +432,6 @@ export class BackupScreen extends LitElement {
             if (writeAnswers !== this.#writeAnswers) return;
             if (this.#canRetryReload && value.enabled) {
               this.reloadErrorCode = null;
-              this.#savedBucket = null;
               this.#unloaded = null;
             }
             this.#follow(value);
@@ -468,7 +463,8 @@ export class BackupScreen extends LitElement {
   }
 
   get #heldBucket(): BucketPlace | null {
-    return heldBucket(this.status) ?? (this.#canRetryReload ? this.#savedBucket : null);
+    const unloaded = this.#canRetryReload ? this.#unloaded : null;
+    return heldBucket(this.status) ?? (unloaded?.bucket === "custom-s3" ? unloaded.custom : null);
   }
 
   get #secretRequired(): boolean {
@@ -606,24 +602,12 @@ export class BackupScreen extends LitElement {
       ?.maskPassword();
   }
 
-  #afterApply(status: BackupWriteAnswer, sent: BackupApplyBody): void {
+  #afterApply(status: BackupWriteAnswer, submitted: ArchiveDraft): void {
     this.custom = { ...this.custom, secretAccessKey: "" };
     this.#maskArchiveSecret();
     this.secretDemanded = false;
     this.reloadErrorCode = status.reloadErrorCode ?? null;
-    const bucket = sent.destinations.find((d) => d.kind === "custom-s3");
-    // The supervisor can report no destinations when the write stood but its reload failed.
-    if (
-      this.reloadErrorCode !== null &&
-      !status.enabled &&
-      status.loadErrorCode === null &&
-      bucket
-    ) {
-      const { endpoint = "", region, bucket: name, prefix = "", accessKeyId } = bucket;
-      this.#savedBucket = { endpoint, region, bucket: name, prefix, accessKeyId };
-    } else {
-      this.#savedBucket = null;
-    }
+    this.#unloaded = this.reloadErrorCode === null ? null : submitted;
   }
 
   async #save(): Promise<void> {
@@ -640,8 +624,7 @@ export class BackupScreen extends LitElement {
     try {
       const status = await this.api.applyBackup(body);
       if (generation !== this.#generation) return;
-      this.#afterApply(status, body);
-      this.#unloaded = this.reloadErrorCode === null ? null : submitted;
+      this.#afterApply(status, submitted);
       this.#suggesting = false;
       this.#rebase(submitted);
       this.#takeWriteAnswer(status, scope?.isDirty() ? submitted : undefined);
@@ -679,7 +662,7 @@ export class BackupScreen extends LitElement {
       this.turnOffArmed = false;
     } catch (error) {
       if (generation !== this.#generation) return;
-      this.actionFailure = { code: codeOf(error), action: "off" };
+      this.actionFailure = { code: codeOf(error) };
       this.turnOffArmed = false;
     } finally {
       if (generation === this.#generation) this.#answered();
@@ -927,7 +910,7 @@ export class BackupScreen extends LitElement {
         ${feedback}
         <p data-test="not-primary">${t("backup.status.not_primary")}</p>
       </section>`;
-    const atTurnOff = s.enabled && this.actionFailure?.action === "off";
+    const atTurnOff = s.enabled && this.actionFailure !== null;
     return html`
       ${this.#renderPlaces(s)} ${s.loadErrorCode === null ? nothing : this.#renderUnusable()}
       <section class="box" id="backup-body">
@@ -1151,7 +1134,8 @@ export class BackupScreen extends LitElement {
     );
   }
 
-  #saveAction(s = this.status!) {
+  #saveAction() {
+    const s = this.status!;
     return saveActionState(this.#archiveScope, {
       savableAtOpen: s.enabled
         ? this.#policyReplaced(s)
@@ -1166,7 +1150,7 @@ export class BackupScreen extends LitElement {
   }
 
   #renderForm(s: BackupStatusView): TemplateResult {
-    const action = this.#saveAction(s);
+    const action = this.#saveAction();
     return html`<div class="form">
       ${this.#renderDestinationField()}
 
@@ -1304,9 +1288,7 @@ export class BackupScreen extends LitElement {
     const refusal = this.formRefusal;
     const reasonKey = refusal?.reason == null ? undefined : TEST_REASON_KEYS[refusal.reason];
     return [
-      ...(refusal === null
-        ? []
-        : [refusal.sentence === undefined ? codeMessage(refusal.code) : t(refusal.sentence)]),
+      ...(refusal === null ? [] : [codeMessage(refusal.code)]),
       ...(reasonKey === undefined ? [] : [t(reasonKey)]),
       ...(cloudChoiceRefused && !this.#cloudAvailable
         ? [codeMessage("backup.cloud_unavailable")]

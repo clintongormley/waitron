@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { BackupDestinationView, BackupStatusView } from "../api/backup-api.js";
-import { EMPTY_CUSTOM, destinationsBody, openingDestinations } from "./backup-destination-model.js";
+import {
+  EMPTY_CUSTOM,
+  destinationsBody,
+  keepsHeldSecret,
+  openingDestinations,
+} from "./backup-destination-model.js";
 
 const stream = {
   endpoint: "https://s3.example.test",
@@ -120,6 +125,15 @@ const customEntry = {
   accessKeyId: "AKOTHER",
   secretAccessKey: " s3cret ",
 };
+
+describe("keepsHeldSecret", () => {
+  it("reads spaces typed round a field as the same bucket, on either side", () => {
+    const trimmed = { ...otherCustom, endpoint: "https://s3.other.test" };
+    expect(keepsHeldSecret(typed, trimmed)).toBe(true);
+    expect(keepsHeldSecret(trimmed, typed)).toBe(true);
+    expect(keepsHeldSecret(typed, { ...trimmed, region: "eu-west-1" })).toBe(false);
+  });
+});
 
 describe("destinationsBody", () => {
   it("sends the folder alone, trimmed, when only the folder is on", () => {

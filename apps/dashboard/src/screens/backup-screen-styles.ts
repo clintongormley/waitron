@@ -12,11 +12,6 @@ export const backupScreenStyles = css`
   .parent-link + .title {
     margin-block-end: var(--wt-space-5);
   }
-  h2 {
-    margin: var(--wt-space-6) 0 var(--wt-space-2);
-    font-size: var(--wt-font-size-md);
-    color: var(--wt-color-text);
-  }
   .card,
   .form {
     display: flex;
@@ -85,6 +80,8 @@ export const backupScreenStyles = css`
   }
   .form h2 {
     margin: var(--wt-space-2) 0 0;
+    font-size: var(--wt-font-size-md);
+    color: var(--wt-color-text);
   }
   .form h2:first-child {
     margin-block-start: calc(-1 * var(--wt-space-1));

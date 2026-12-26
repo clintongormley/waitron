@@ -49,29 +49,14 @@ export interface BucketPlace {
   accessKeyId: string;
 }
 
-function samePlace(a: BucketPlace, b: BucketPlace): boolean {
-  return (
-    a.endpoint === b.endpoint &&
-    a.region === b.region &&
-    a.bucket === b.bucket &&
-    normalisePrefix(a.prefix) === normalisePrefix(b.prefix) &&
-    a.accessKeyId === b.accessKeyId
-  );
-}
-
 export function keepsHeldSecret(custom: CustomBucket, held: BucketPlace | null): boolean {
   return (
     held !== null &&
-    samePlace(
-      { ...held, endpoint: held.endpoint ?? "" },
-      {
-        endpoint: custom.endpoint.trim(),
-        region: custom.region.trim(),
-        bucket: custom.bucket.trim(),
-        prefix: custom.prefix.trim(),
-        accessKeyId: custom.accessKeyId.trim(),
-      },
-    )
+    (["region", "bucket", "accessKeyId"] as const).every(
+      (field) => custom[field].trim() === held[field].trim(),
+    ) &&
+    custom.endpoint.trim() === (held.endpoint ?? "").trim() &&
+    normalisePrefix(custom.prefix.trim()) === normalisePrefix(held.prefix.trim())
   );
 }
 
