@@ -5421,6 +5421,15 @@ describe("add a device", () => {
       "Listo",
     ],
     [
+      "eu-ES",
+      "Gailuen zain…",
+      "Gailu gehiagoren zain…",
+      "Bar 2 parekatu da",
+      "Langileek saioa has dezakete orain gailu honetan.",
+      "Gehitu beste gailu bat",
+      "Eginda",
+    ],
+    [
       "gl-ES",
       "Agardando dispositivos…",
       "Agardando máis dispositivos…",

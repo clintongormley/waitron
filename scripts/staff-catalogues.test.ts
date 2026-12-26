@@ -275,15 +275,18 @@ it.each([
   );
 });
 
-it("names the Galician Dashboard controls in the till’s pairing instructions", () => {
-  const till = tillCatalogues["gl-ES"];
-  expect(till["device.join_approval_link"]).toBe(
-    `${dashboardText("nav.group.hardware", "gl-ES")} → ${dashboardText("nav.devices", "gl-ES")}`,
-  );
-  expect(till["device.join_dashboard_add"]).toBe(dashboardText("devices.add", "gl-ES"));
-  expect(till["device.join_waiting_pair"]).toBe(dashboardText("devices.pair", "gl-ES"));
-  expect(dashboardText("devices.add_hint", "gl-ES")).toContain(`«${till["device.join_submit"]}»`);
-});
+it.each(["gl-ES", "eu-ES"] as const)(
+  "names the Dashboard controls in the till’s pairing instructions in %s",
+  (locale) => {
+    const till = tillCatalogues[locale];
+    expect(till["device.join_approval_link"]).toBe(
+      `${dashboardText("nav.group.hardware", locale)} → ${dashboardText("nav.devices", locale)}`,
+    );
+    expect(till["device.join_dashboard_add"]).toBe(dashboardText("devices.add", locale));
+    expect(till["device.join_waiting_pair"]).toBe(dashboardText("devices.pair", locale));
+    expect(dashboardText("devices.add_hint", locale)).toContain(`«${till["device.join_submit"]}»`);
+  },
+);
 
 it.each([
   ["pair", "O emparellamento segue en curso."],
@@ -2183,6 +2186,11 @@ const topics: {
     base: localizedCodeText(MEDIA_CODE_MESSAGES, "gl-ES"),
   },
   {
+    name: "Basque Dashboard devices",
+    english: deviceScreenWords(dashboardEnglish),
+    base: deviceScreenWords(dashboardCatalogues["eu-ES"] ?? {}),
+  },
+  {
     name: "Basque Staffing",
     english: STAFFING_STRINGS.en,
     base: STAFFING_STRINGS["eu-ES"] ?? {},
@@ -3476,6 +3484,14 @@ function dashboardPrinterCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "g
     Object.entries(dashboardCodes)
       .filter(([code, words]) => sections.test(code) && words[locale] !== undefined)
       .map(([code, words]) => [code, words[locale]!]),
+  );
+}
+
+function deviceScreenWords(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(
+      ([key]) => key.startsWith("devices.") || key.startsWith("printers.join_deny"),
+    ),
   );
 }
 
