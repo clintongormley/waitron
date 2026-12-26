@@ -51,6 +51,7 @@ import {
   send,
   seatedWith,
   statusOf,
+  takeContribution,
   tendersOfBill,
   type BillVenue,
 } from "./testing/bill-venue.js";
@@ -2168,23 +2169,7 @@ describe("a closed bill whose advance holds more than it took off", () => {
    * database, which the day close issues at 0.00. */
   async function closedBelowAdvance(cash?: string) {
     const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
-    const paid = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/working-orders/${billId}/payments`,
-      {
-        submissionId: randomUUID(),
-        kind: "contribution",
-        amount: "10.00",
-        method: "cash",
-        tendered: "10.00",
-        applied: "10.00",
-        tip: "0.00",
-        ownReceipt: true,
-      },
-    );
-    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    await takeContribution(venue, billId, "10.00", { ownReceipt: true });
     const paymentId = cash === undefined ? undefined : await take(billId, "cash", cash, "0.00");
     venue.db.run(sql`update working_order_lines set unit_price_gross = 300, line_total = 300
       where working_order_id = ${billId}`);
