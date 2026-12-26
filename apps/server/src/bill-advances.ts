@@ -4,9 +4,10 @@ import { refundsOfPayments } from "./closed-bill-money.js";
 import { reopenedMoneyAt } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { deliverCustomerReceipt, type CustomerPaymentConfig } from "./bill-payment-customer.js";
+import type { BillPaymentMethod } from "./bill-payment-method.js";
 import { paymentStaffId } from "./request-config.js";
 import "./errors.js";
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   billAdvances,
@@ -17,7 +18,6 @@ import {
   saleReissues,
   sales,
   refunds,
-  tenders,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
@@ -253,6 +253,8 @@ export interface AdvanceTicket {
 export interface AdvancePaymentMoney {
   /** The advance's own sale. */
   saleId: string;
+  /** Keep the difference took less off the bill than the booking paid: none of it is given back. */
+  keptPart: boolean;
   /** Once the advance's receipt was made a full invoice: that invoice's sale, which `ticket`
    * shows and Refund opens; the money stays on `saleId`. */
   fullInvoiceSaleId?: string;
@@ -271,7 +273,7 @@ export interface AdvancePaymentMoney {
  * (a bill with none is absent from `credits`), and by the bill payment that paid each. A bill's
  * advances are those whose payment is on it: a reopen moves the payment, not the advance's row. */
 export interface BillAdvances {
-  credits: Map<string, (AdvanceCredit & { booking?: true })[]>;
+  credits: Map<string, AdvanceCredit[]>;
   payments: Map<string, AdvancePaymentMoney>;
 }
 
@@ -326,7 +328,7 @@ export async function readBillAdvances(
   );
   const refundsBack = await tx
     .select({
-      billPaymentId: tenders.billPaymentId,
+      saleId: refunds.saleId,
       tips: sql<number>`sum(${refunds.tipAmount})`.mapWith(Number),
       filed:
         sql<number>`sum(case when ${invoiceCorrections.state} = 'filed' then ${refunds.appliedAmount} else 0 end)`.mapWith(
@@ -338,7 +340,6 @@ export async function readBillAdvances(
         ),
     })
     .from(refunds)
-    .innerJoin(tenders, eq(tenders.id, refunds.tenderId))
     .leftJoin(invoiceCorrectionRefunds, eq(invoiceCorrectionRefunds.tenderRefundId, refunds.id))
     .leftJoin(
       invoiceCorrections,
@@ -351,10 +352,9 @@ export async function readBillAdvances(
           advances.map((advance) => advance.saleId),
         ),
         eq(refunds.state, "completed"),
-        isNotNull(tenders.billPaymentId),
       ),
     )
-    .groupBy(tenders.billPaymentId);
+    .groupBy(refunds.saleId);
 
   for (const advance of advances) {
     const { groups, gross } = keptCredit(advance, own.get(advance.saleId)!);
@@ -367,7 +367,6 @@ export async function readBillAdvances(
     const invoiceNumber = formatInvoiceNumber(paper.code, paper.number);
     const list = credits.get(advance.workingOrderId) ?? [];
     list.push({
-      ...(advance.method === "booking_advance" ? { booking: true as const } : {}),
       saleId: advance.saleId,
       invoiceNumber,
       issuedAt: paper.issuedAt,
@@ -375,9 +374,10 @@ export async function readBillAdvances(
       gross,
     });
     credits.set(advance.workingOrderId, list);
-    const givenBack = refundsBack.find((row) => row.billPaymentId === advance.billPaymentId);
+    const givenBack = refundsBack.find((row) => row.saleId === advance.saleId);
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
+      keptPart: tookLessThanPaid(advance),
       ...(advance.fullInvoice === null ? {} : { fullInvoiceSaleId: advance.fullInvoice.saleId }),
       ticket: {
         invoiceNumber,
@@ -411,8 +411,17 @@ function keptCredit(
   return { groups: [{ rate, ...splitGross(applied, rate) }], gross: applied };
 }
 
-/** Refuses an edit leaving a reopened bill overpaid by more than its payments but the booking's, which
- * is never refunded on it, can still give back. Any edit but a cancellation or discount of a reopened
+/** Whether Keep the difference took a booking's payment off its bill for less than it paid. */
+export function tookLessThanPaid(advance: {
+  method: BillPaymentMethod;
+  applied: number;
+  total: number;
+}): boolean {
+  return advance.method === "booking_advance" && advance.applied < advance.total;
+}
+
+/** Refuses an edit leaving a reopened bill overpaid by more than its payments, but a booking's that
+ * kept the difference, can still give back. Any edit but a cancellation or discount of a reopened
  * bill must also leave the original bill enough to cover its advances. */
 export async function refuseBelowAdvances(
   tx: Transaction,
@@ -426,21 +435,22 @@ export async function refuseBelowAdvances(
   const remaining = await left();
   if (await isReopenedIn(tx, null, billId)) {
     const { rows } = await readPaymentRows(tx, [billId]);
-    const booked = rows.filter((row) => row.method === "booking_advance");
-    if (booked.length > 0) {
+    const isKept = (row: { id: string }) => advances.payments.get(row.id)?.keptPart === true;
+    const kept = rows.filter(isKept);
+    if (kept.length > 0) {
       const refunds = await refundsOfPayments(
         tx,
         rows.map((row) => row.id),
       );
       const held = rows
-        .filter((row) => row.method !== "booking_advance")
+        .filter((row) => !isKept(row))
         .map((row) => {
           const own = refunds.filter((r) => r.paymentId === row.id && r.state === "completed");
           return refundableOf(row, own, undefined).applied;
         });
       const due = subtractDecimal(remaining, advancesTakenOff(advances, billId));
       const { owed } = (await reopenedMoneyAt(tx, billId, due))!;
-      const booking = sumDecimals(booked.map((row) => advances.payments.get(row.id)!.left));
+      const booking = sumDecimals(kept.map((row) => advances.payments.get(row.id)!.left));
       const worth = sumDecimals([booking, ...held, centsToDecimal(owed)]);
       if (compareDecimal(worth, booking) < 0)
         throw new AppError("advance.exceeds_bill", {

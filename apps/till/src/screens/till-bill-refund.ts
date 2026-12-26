@@ -30,6 +30,7 @@ import {
   type RefundPress,
   type RefundSubmission,
   moneyPlus,
+  issuedRefund,
   refundableOf,
   refundOffered,
 } from "../state/bill-payment.js";
@@ -137,16 +138,6 @@ export function liveRefundRefusal(balance: BillBalance) {
     : "bill_refund.no_eligible_payment";
 }
 
-/** The window gives back only an issued bill's excess; a cancelled one waiting for its money gives
- * each payment back whole, its tip included. */
-export function issuedRefund(balance: BillBalance | null): boolean {
-  return (
-    balance !== null &&
-    balance.cancelled !== true &&
-    (balance.saleId !== undefined || balance.dayClosed === true)
-  );
-}
-
 /** What the bill is paid over, but never more than `most`. */
 function excessUpTo(balance: BillBalance | null, most: string | undefined): string | null {
   const excess = overpaidOf(balance);
@@ -211,12 +202,11 @@ export function refundBalance(open: BillRefunding, paying: BillPaying | null): B
 }
 
 export function refundReceiptOf(open: BillPaying, payment: BillPaymentView): string | undefined {
-  if (
-    payment.saleId !== undefined &&
-    ((payment.hasTicket === true && open.printed !== true) ||
-      (payment.takenOffBy !== undefined && open.printed === true))
-  )
-    return payment.fullInvoiceSaleId ?? payment.saleId;
+  const { hasTicket, takenOffBy, saleId } = payment;
+  // Only a reopened bill holds too much, and its payments' own receipts refuse a refund.
+  const reopened = takenOffBy !== undefined && overpaidOf(open.balance) !== null;
+  const own = open.printed === true ? takenOffBy !== undefined : hasTicket === true;
+  if (saleId !== undefined && own && !reopened) return payment.fullInvoiceSaleId ?? saleId;
 }
 
 export function directBillRefund(
@@ -347,7 +337,7 @@ export function renderBillRefunding(view: {
         ? null
         : html`<till-supervisor-override-dialog
             data-refund-approval
-            .reason=${open.asked?.cashInstead ? t("refund_payout.pin") : undefined}
+            .reason=${open.asked?.cashInstead || refundParts(open).some(({ payment }) => payment.method === "booking_advance") ? t("refund_payout.pin") : undefined}
             .authorizers=${view.approvers}
             .error=${view.approverError}
             @override-confirm=${view.approve}

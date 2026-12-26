@@ -354,7 +354,7 @@ const PAYMENT_METHODS: Record<string, StringKey> = {
 
 function refundLine(paymentMethod: string, refund: OrderRefundDto) {
   const key =
-    paymentMethod === "card" && refund.method === "cash"
+    paymentMethod !== "cash" && refund.method === "cash"
       ? "orders.detail.refund_cash"
       : "orders.detail.refund";
   return html`<div>

@@ -225,7 +225,8 @@ async function seedBillRefund(
 ): Promise<void> {
   const [payment] = await db.select().from(billPayments).where(eq(billPayments.id, billPaymentId));
   const method = payment!.method;
-  if (method === "booking_advance") throw new Error("fixture: a booking advance has no refund");
+  if (method === "booking_advance")
+    throw new Error("fixture: this helper does not write a booking payment's refund");
   await db.insert(refunds).values({
     ...row,
     billPaymentId,

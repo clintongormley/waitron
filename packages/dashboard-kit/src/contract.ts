@@ -298,8 +298,9 @@ export interface DashboardBookingPayment {
   /** While it is waiting, whether its corrective would be emailed to the guest, printed on the
    * named venue printer, or go neither way (`none`); null when it is not waiting. */
   correctiveGoes: "email" | { kind: "print"; printer: string } | "none" | null;
-  /** The bill that took it off, by its table's name (null when it names none). */
-  usedOn: { table: string | null } | null;
+  /** The bill that took it off, by its table's name (null when it names none), with what has gone
+   * back from it there. */
+  usedOn: { table: string | null; refunded?: string } | null;
 }
 
 /** A booking as the server's search for a customer answers it. */

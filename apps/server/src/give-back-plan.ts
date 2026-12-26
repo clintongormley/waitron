@@ -33,6 +33,7 @@ import { assertTakesTender, type DeviceBinding } from "./device-session.js";
 import {
   overpaidFirstReason,
   readFacts,
+  onCashWay,
   tenderKind,
   waitsForEarlierPayments,
   type Availability,
@@ -380,17 +381,18 @@ function cashDrawnFrom(
   ].map((share) => share.tenderId);
 }
 
-export async function cardSources(tx: Transaction, ids: readonly string[]) {
-  if (!ids.length) return new Set<string>();
+export async function tenderMethods(tx: Transaction, ids: readonly string[]) {
+  if (!ids.length) return new Map<string, string>();
   const originals = await tx
     .select({ id: tenders.id, method: tenders.method })
     .from(tenders)
     .where(inArray(tenders.id, ids));
-  return new Set(originals.filter((row) => row.method === "card").map((row) => row.id));
+  return new Map(originals.map((row) => [row.id, row.method]));
 }
 
 /** The money a give-back by `way` sends: out in cash for the cash way or cash instead of a card;
- * `cashTenderIds` names the payments drawn on for a cash payout. */
+ * `cashTenderIds` names the payments drawn on for a cash payout. A booking may have paid by any
+ * means, so its cash back needs what a card's does. */
 export async function giveBackRefundOf(
   tx: Transaction,
   request: { way: string; cashInstead?: boolean },
@@ -399,13 +401,13 @@ export async function giveBackRefundOf(
   cashTenderIds: readonly string[],
   now: Date,
 ): Promise<RefundOf> {
+  const drawnOn = new Set((await tenderMethods(tx, cashTenderIds)).values());
   const paidBy =
-    request.way !== "cash" ||
-    (request.cashInstead && (await cardSources(tx, cashTenderIds)).size > 0)
+    request.way !== "cash" || drawnOn.has("other") || (request.cashInstead && drawnOn.has("card"))
       ? "card"
       : "cash";
   return {
-    payout: paidBy === "cash" || request.cashInstead === true ? "cash" : "card",
+    payout: request.way === "cash" || request.cashInstead === true ? "cash" : "card",
     paidBy,
     manual,
     includesTip,
@@ -468,7 +470,7 @@ export async function planWithRights(
   const tenders = combined
     ? facts.tenders
     : facts.tenders.filter((row) =>
-        way.way === "cash" ? row.method === "cash" : row.tenderId === way.way,
+        way.way === "cash" ? onCashWay(row) : row.tenderId === way.way,
       );
   assertTakesTender(device, request.cashInstead ? "cash" : tenderKind(tenders[0]!));
   const amount = cents(request.amount);

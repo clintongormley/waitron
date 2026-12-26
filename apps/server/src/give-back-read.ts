@@ -254,8 +254,12 @@ export function choiceAvailability(
   return { dishes, goodwill, extra };
 }
 
+/** Whether a payment's money goes back on the cash way: a guest's cash, and a booking's payment,
+ * however the booking paid. */
+export const onCashWay = (payment: { method: string }) => payment.method !== "card";
+
 export function tenderKind(tender: RefundableTender) {
-  return tender.method === "cash" ? "cash" : tender.manual ? "hand-keyed-card" : "reader-card";
+  return onCashWay(tender) ? "cash" : tender.manual ? "hand-keyed-card" : "reader-card";
 }
 
 /** The refusal the preview answers for giving back `tender` on `device`, or null where it takes it. */
@@ -349,7 +353,7 @@ export function receiptCashSources<T extends { method: string; returned?: true }
   const held = payments.filter((row) => !row.returned);
   const rows = held.length ? held : payments;
   return [
-    ...rows.filter((row) => method(row) === "cash"),
+    ...rows.filter((row) => method(row) !== "card"),
     ...rows.filter((row) => method(row) === "card"),
   ];
 }
@@ -374,16 +378,15 @@ function waysOf(
         refundable.filter((row) => row.saleId === ownSaleId),
         (row) => row.method,
       )
-    : refundable.filter((tender) => tender.method === "cash");
+    : refundable.filter(onCashWay);
+  const noDrawer = cashRefusal?.code === "drawer.no_printer" ? cashRefusal : null;
   if (combined) {
     // The write fills payments in order. Only offer the part before a blocked card.
     const blocked = cash.findIndex(
-      (row) =>
-        row.method === "card" &&
-        (cashRefusal?.code === "drawer.no_printer" || row.pendingRefundId !== null),
+      (row) => row.method !== "cash" && (noDrawer !== null || row.pendingRefundId !== null),
     );
     if (blocked > 0) cash = cash.slice(0, blocked);
-    if (cashRefusal?.code === "drawer.no_printer" && blocked !== 0) cashRefusal = null;
+    if (noDrawer !== null && blocked !== 0) cashRefusal = null;
   }
   const groups = [
     ...(cash.length === 0 ? [] : [{ way: "cash", group: cash }]),
@@ -408,7 +411,7 @@ function waysOf(
       : (pendingReason ??
         (cannotRefund.has(first.tenderId)
           ? { code: "tender.refund_unavailable", params: { tenderId: first.tenderId } }
-          : heldReason));
+          : (heldReason ?? (first.method === "other" ? noDrawer : null))));
     const cashReason = pendingReason ?? heldReason ?? cashRefusal;
     const own = group.filter((tender) => tender.saleId === ownSaleId);
     const overpaidHere = Math.min(
@@ -504,12 +507,8 @@ function cashGivenNow(refundable: readonly PaymentTender[]): number {
   for (const saleId of new Set(refundable.map((tender) => tender.saleId))) {
     const payments = refundable.filter((tender) => tender.saleId === saleId);
     for (const tender of payments)
-      if (tender.method === "cash") now += decimalToCents(decimal(tender.appliedRemaining));
-    if (
-      payments.some(
-        (tender) => tender.method !== "cash" && positive(decimal(tender.appliedRemaining)),
-      )
-    )
+      if (onCashWay(tender)) now += decimalToCents(decimal(tender.appliedRemaining));
+    if (payments.some((tender) => !onCashWay(tender) && positive(decimal(tender.appliedRemaining))))
       break;
   }
   return now;
@@ -640,7 +639,7 @@ export async function readFacts(
   if (
     cashRefusal === null &&
     device !== null &&
-    correctable.tenders.some((row) => row.method === "card") &&
+    correctable.tenders.some((row) => row.method !== "cash") &&
     (await resolveDrawerAssignment(printerLookup(tx, cfg.origin))) === undefined
   )
     cashRefusal = { code: "drawer.no_printer", params: { deviceId: cfg.origin.deviceId } };

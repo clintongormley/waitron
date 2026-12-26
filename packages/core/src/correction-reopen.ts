@@ -115,10 +115,7 @@ export async function authorizeAdvanceRefund(
     })
     .from(invoiceCorrectionRefunds)
     .innerJoin(refunds, eq(refunds.id, invoiceCorrectionRefunds.tenderRefundId))
-    .leftJoin(
-      tenders,
-      and(eq(tenders.id, refunds.tenderId), eq(tenders.billPaymentId, billPaymentId)),
-    )
+    .leftJoin(tenders, eq(tenders.id, refunds.tenderId))
     .leftJoin(
       billAdvances,
       and(

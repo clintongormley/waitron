@@ -81,6 +81,7 @@ import {
 } from "./partial-corrective.js";
 import { correctBillOfAdvance, refuseUncorrectableAdvance } from "./advance-reopening.js";
 import { billOfAdvance } from "./bill-advances.js";
+import { recordGivenBackOnBill } from "./booking-advance-outcome.js";
 import {
   AdvanceNotStanding,
   completedRefundSales,
@@ -734,6 +735,12 @@ export async function fileCorrectionIn(
   if (fullInvoice)
     await linkCorrectionToCancels(tx, saleId, legs, {
       filed: { allocations: preview.allocations, openedAt: correction.createdAt },
+    });
+  if (correction.requestedBy !== null)
+    await recordGivenBackOnBill(tx, saleId, {
+      correctiveSaleId,
+      amount: completed,
+      recordedBy: correction.requestedBy,
     });
   const deliveryCfg = askedAt === null ? cfg : { ...cfg, origin: askedAt };
   await deliverPartialCorrective(

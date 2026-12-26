@@ -1,10 +1,11 @@
 import "./errors.js";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql, sum } from "drizzle-orm";
 import {
   advanceOutcomes,
   billAdvances,
   diningTables,
   orderTableLabels,
+  refunds,
   sales,
   workingOrders,
   type Transaction,
@@ -179,7 +180,8 @@ export async function issueBookingAdvance(
 }
 
 /** What a No-show, Cancel or Refund… recorded for each of `saleIds` that has one, dated by the venue day
- * its corrective was issued. */
+ * its corrective was issued. A refund corrected on the payment's own receipt after a bill took it
+ * off records one too; `describeAdvances` leaves that out. */
 async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
   const rows = await tx
     .select({
@@ -205,6 +207,16 @@ async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
       },
     ]),
   );
+}
+
+/** What has gone back in all from each of `saleIds` with a refund, whichever receipt it corrected. */
+async function refundedOf(tx: Transaction, saleIds: readonly string[]) {
+  const rows = await tx
+    .select({ saleId: refunds.saleId, amount: sum(refunds.appliedAmount).mapWith(Number) })
+    .from(refunds)
+    .where(and(inArray(refunds.saleId, [...saleIds]), eq(refunds.state, "completed")))
+    .groupBy(refunds.saleId);
+  return new Map(rows.map((row) => [row.saleId, centsToDecimal(row.amount)]));
 }
 
 /** The table named by the bill that took off each of `saleIds` that a bill took off: an issued
@@ -244,6 +256,7 @@ export async function describeAdvances(
   const waiting = await advancesLeftWaiting(tx, saleIds);
   const outcomes = await outcomesOf(tx, saleIds);
   const billTables = await billTablesOf(tx, saleIds);
+  const refunded = await refundedOf(tx, [...billTables.keys()]);
   const targets = await correctionTargetsFor(
     tx,
     [...waiting.keys()].map((saleId) => brandSaleId(saleId)),
@@ -254,6 +267,8 @@ export async function describeAdvances(
     const row = byId.get(saleId)!;
     const left = waiting.get(saleId) ?? null;
     const target = targets.get(brandSaleId(saleId));
+    const used = billTables.has(saleId);
+    const back = refunded.get(saleId);
     described.push({
       saleId,
       documentSaleId: row.documentSaleId,
@@ -263,12 +278,12 @@ export async function describeAdvances(
       kind: row.kind,
       waiting: left !== null,
       left,
-      outcome: outcomes.get(saleId) ?? null,
+      outcome: used ? null : (outcomes.get(saleId) ?? null),
       correctiveGoes:
         target === undefined
           ? null
           : await wholeCreditGoes(tx, deps, cfg, brandSaleId(saleId), target, venue),
-      usedOn: billTables.has(saleId) ? { table: billTables.get(saleId)! } : null,
+      usedOn: used ? { table: billTables.get(saleId)!, ...(back && { refunded: back }) } : null,
     });
   }
   return described;

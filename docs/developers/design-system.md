@@ -1373,7 +1373,7 @@ What each element sends, and what its code does not show at a glance:
   headings. The icon row opens the names. Put review or recording wording in `nutrition-status`
   and a guest allergy tag in `pills` so they stay visible while the names are closed. Place plain
   elements directly in `pills` to get the pill styling.
-- `wt-answer-row`: `current` sets `aria-current`, not `aria-pressed`. Native `click`. `opens` is reflected as an attribute and draws the `chevron` on a bordered surface. `busy` holds back taps and Enter or Space, including a press begun while busy and ended after.
+- `wt-answer-row`: `current` sets `aria-current`, not `aria-pressed`. Native `click`. `opens` is reflected as an attribute and draws the `chevron` on a bordered surface. `payment-icon` (`card`, `cash`, or `calendar` for a booking's payment) draws the payment's icon before the label. `busy` holds back taps and Enter or Space, including a press begun while busy and ended after.
 - `wt-count-row`: it shows only the `value` its page sets. `error` marks the host `aria-invalid`, so
   `focusFirstInvalid` finds it. `wt-count-change` — `{ value }`; the stepper's own `wt-change` is
   stopped.

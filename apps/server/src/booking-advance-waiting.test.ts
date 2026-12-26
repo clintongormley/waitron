@@ -10,9 +10,15 @@ import { advancesTakenOff } from "./advance-taken-off.js";
 import type { GiveBackRequest } from "./give-back-plan.js";
 import { advanceBills, printed, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, statusOf } from "./testing/bill-venue.js";
-import { bookedParty, provisionBookingVenue } from "./testing/booked-party.js";
+import {
+  bookedParty,
+  issueBookingPayment,
+  provisionBookingVenue,
+  venueToday,
+} from "./testing/booked-party.js";
 import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
 import { openCorrection } from "./testing/invoice-correction.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
@@ -31,7 +37,9 @@ useVenueDb({
 
 const venue = () => at.venue;
 const supervisor = () => ({ personId: venue().adminId, pin: "1234" });
-const { seated, advance, advanceFacts, caption, readTicket } = advanceBills(() => at);
+const { seated, advance, advanceFacts, caption, correctivesAgainst, readTicket } = advanceBills(
+  () => at,
+);
 
 interface WaitingView {
   saleId: string;
@@ -295,6 +303,30 @@ describe("Booking payments waiting on the bill balance", () => {
     expect(
       (await waitingOn(party.billId)).find((payment) => payment.saleId === party.advanceSaleId),
     ).toMatchObject({ left: "1000.00" });
+  });
+
+  it("Refund offers only the booking's payment on the bill, and leaves the one still waiting whole", async () => {
+    const { billId, advanceSaleId, bookingId, tableId } = await bookedParty(at, "Group menu", {
+      quantity: "2",
+      amount: "50.00",
+    });
+    const booking = { bookingId, tableId, day: venueToday() };
+    const waiting = await issueBookingPayment(at, booking, { amount: "30.00" });
+    expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+    expect((await fixture.reopenInPlace(venue(), billId)).status).toBe(200);
+    const steps = settledBillSteps(venue);
+    expect((await steps.billDiscount(billId, "25.00")).status).toBe(200);
+    const { payments, refundDestinations } = await balanceOf(billId);
+    const [{ id: paymentId }, ...others] = payments as [{ id: string }];
+    expect(others).toEqual([]);
+    const overpaid = [{ method: "cash", paymentId, maximum: "25.00" }];
+    expect(refundDestinations).toMatchObject({ overpaid });
+
+    expect((await steps.refund(billId, paymentId, "25.00", { overpaid: true })).status).toBe(200);
+    expect(await correctivesAgainst(advanceSaleId)).toHaveLength(1);
+    expect(await correctivesAgainst(waiting)).toEqual([]);
+    const listed = (await waitingOn(billId)).find(({ saleId }) => saleId === waiting);
+    expect(listed).toMatchObject({ left: "30.00" });
   });
 
   it("reopening its printed bill carries the payment, and the reopened bill's invoice takes it off", async () => {

@@ -238,7 +238,7 @@ export const catalanCorrections = {
   "bill_refund.close": "Tanca la devolució",
   "bill_refund.counter_order": "la comanda",
   "bill_refund.named_counter_order": "la comanda de {bill}",
-  "bill_refund.payment_time": "Pagament de {amount} · {time}",
+  "bill_refund.payment_paid": "Pagament de {amount}",
   "bill_refund.how_much": "Quin import vols retornar?",
   "bill_refund.whole": "Tot el pagament: {amount}",
   "bill_refund.whole_tip": "Tot el pagament: {amount}, amb {tip} de propina",

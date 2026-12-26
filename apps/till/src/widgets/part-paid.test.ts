@@ -140,7 +140,7 @@ it("shows the original payment and change above the bill’s net payments, pendi
   ]);
 });
 
-it("names a taken-off booking payment by its own method, not as a card", async () => {
+it("names a taken-off booking payment by its own method, and counts it though none of it can go back", async () => {
   const booking: BillPaymentView = {
     ...received,
     id: "booking",
@@ -150,6 +150,11 @@ it("names a taken-off booking payment by its own method, not as a card", async (
     tip: "0.00",
     tendered: null,
     change: null,
+    hasTicket: true,
+    left: "500.00",
+    tipLeft: "0.00",
+    givenBack: "0.00",
+    refundable: { applied: "0.00", tip: "0.00" },
   };
   const cash: BillPaymentView = { ...received, applied: "100.00", tip: "0.00", change: "0.00" };
   const balance: BillBalance = {
@@ -184,17 +189,19 @@ it("names a taken-off booking payment by its own method, not as a card", async (
     );
     const paid = el.querySelector("till-paid-screen")!;
     await paid.updateComplete;
-    return Array.from(paid.querySelectorAll("dt"), (cell) => cell.textContent?.trim());
+    return Array.from(paid.querySelectorAll("dl > div"), (row) =>
+      Array.from(row.querySelectorAll("dt, dd"), (cell) => cell.textContent?.trim()),
+    );
   };
 
   expect(await rows("en")).toEqual([
-    "Bill 1",
-    "An amount, booking payment",
-    "An amount, cash",
-    "Still to pay",
+    ["Bill 1", "€800.00"],
+    ["An amount, booking payment", "−\u2060€500.00"],
+    ["An amount, cash", "−\u2060€100.00"],
+    ["Still to pay", "€200.00"],
   ]);
   cleanupWidgets();
-  expect((await rows("es"))[1]).toBe(
+  expect((await rows("es"))[1]![0]).toBe(
     `${es["bill_pay.way_contribution"]}, ${es["bill_pay.method_booking"].toLocaleLowerCase("es")}`,
   );
 });

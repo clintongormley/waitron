@@ -928,14 +928,20 @@ it("leaves only the Soup and then nothing to pay before payment with free Water 
   }
 });
 
-it("refuses a booking payment above the remaining meal before quoting Sirloin", async () => {
-  const { main, quote } = await quoteFor(
+it("quotes Sirloin in full and closes once the guests' cash and the booking's payment above the meal are given back", async () => {
+  const order = await quoteFor(
     await dailyBill(dbOf.db, 0, 0, "9.00", { dish: "comp", onlyServed: "Water", booking: "10.00" }),
   );
-  expect(await quote(main)).toMatchObject({
-    code: "advance.exceeds_bill",
-    params: { advances: "10.00", mealTotal: "6.00" },
+  const { main, soup, quote } = order;
+  expect(await quote(main)).toEqual({
+    overpaid: "13.00",
+    prices: { [main]: "13.00", [soup]: "6.00" },
   });
+  await checkFinish(order, [main, soup], [main], "13.00", undefined, "open");
+  const [booking, cash] = await order.venue.db.select().from(billPayments);
+  await payBack(order, "9.00", cash);
+  await payBack(order, "4.00", booking);
+  expect(await filedByRate(order)).toEqual({ "10.00": 600 });
 });
 
 it("does not flag a free Daily as paid when Wine is paid", async () => {
@@ -953,13 +959,20 @@ it("does not flag a free Daily as paid when Wine is paid", async () => {
 });
 
 it.each([
-  ["3.00", "6.00", undefined],
-  ["7.00", "2.00", "advance.exceeds_bill"],
-])("weighs only a booking's own %s against the remaining meal", async (booking, paid, refusal) => {
-  const options = { dish: "comp", onlyServed: "Water", booking, advance: "10.00" } as const;
-  const order = await quoteFor(await dailyBill(dbOf.db, 0, 0, paid, options));
-  await checkFinish(order, [order.main, order.soup], [order.main], "13.00", refusal, "open");
-});
+  ["3.00", "6.00", ["6.00", "7.00"]],
+  ["7.00", "2.00", ["2.00", "10.00", "1.00"]],
+])(
+  "closes once the cash, the payment on account and a booking's own %s are each given back",
+  async (booking, paid, back) => {
+    const options = { dish: "comp", onlyServed: "Water", booking, advance: "10.00" } as const;
+    const order = await quoteFor(await dailyBill(dbOf.db, 0, 0, paid, options));
+    await checkFinish(order, [order.main, order.soup], [order.main], "13.00", undefined, "open");
+    const newestFirst = (await order.venue.db.select().from(billPayments)).reverse();
+    expect(newestFirst.map(({ method }) => method)).toEqual(["cash", "cash", "booking_advance"]);
+    for (const [i, amount] of back.entries()) await payBack(order, amount, newestFirst[i]);
+    expect(await filedByRate(order)).toEqual({ "10.00": 600 });
+  },
+);
 
 it.each([
   ["Sirloin", undefined, "21.00"],
@@ -1064,15 +1077,29 @@ it("offers a refund worth more than is left beside a payment with its own receip
   expect(await filedByRate(order)).toEqual({ "10.00": 267 });
 });
 
-it("refuses the Water when a booking paid more than the discounted Soup", async () => {
+it("gives back the guests' 1.67 and then 0.33 of a booking that paid more than the discounted Soup", async () => {
   const order = await plain("3.33", "1.67", { booking: "3.00" });
   const water = idOf(order, "Water");
-  expect.soft(await order.quote(water)).toMatchObject({
-    code: "advance.exceeds_bill",
-    params: { mealTotal: "2.67", advances: "3.00" },
+  const status = async () => {
+    const orders = await order.venue.db.select().from(workingOrders);
+    return orders.find(({ id }) => id === order.tabId)!.status;
+  };
+  expect.soft(await order.quote(water)).toEqual({
+    overpaid: "2.00",
+    prices: { [order.soup]: "2.67", [water]: "2.00" },
   });
-  await checkFinish(order, [order.soup, water], [water], "2.00", "advance.exceeds_bill");
+  await checkFinish(order, [order.soup, water], [water], "2.00", undefined, "open");
+  expect(await status()).toBe("open");
   expect(await order.venue.db.select().from(sales)).toHaveLength(2);
+  expect(await filedByRate(order)).toEqual({ "10.00": 467 });
+  const [booking, cash] = await order.venue.db.select().from(billPayments);
+  expect([booking!.method, cash!.method]).toEqual(["booking_advance", "cash"]);
+  await payBack(order, "1.67", cash);
+  await payBack(order, "0.33", booking);
+  expect(await status()).toBe("settled");
+  expect(await filedByRate(order)).toEqual({ "10.00": 267 });
+  const { keptAndDeclared } = advanceBills(() => order as unknown as AdvanceVenue);
+  expect(keptAndDeclared(order.tabId)).toEqual({ kept: 267, declared: 267 });
 });
 
 const specials = { twoSpecials: { second: 3333, served: [2, 4] } };

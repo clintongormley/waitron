@@ -5870,7 +5870,7 @@ describe("till-app: a change refused on a bill that holds money", () => {
     expect(inDialog(el, "[data-pay-payments]")!.textContent).not.toContain(
       "Ask the guests who gets it.",
     );
-    expect(text(inDialog(el, '[data-payment="pay-2"] [data-refund-limit]'))).toBe("up to €25.00");
+    expect(text(inDialog(el, '[data-payment="pay-2"] [data-refund-limit]'))).toBe("up to €20.00");
     inDialog(el, '[data-payment-refund="pay-2"]')!.click();
     await flush(el);
     const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
@@ -5889,7 +5889,7 @@ describe("till-app: a change refused on a bill that holds money", () => {
     expect(inDialog(el, "[data-pay-payments]")!.textContent).not.toContain(
       "Ask the guests who gets it.",
     );
-    expect(text(inDialog(el, '[data-payment="pay-2"] [data-refund-limit]'))).toBe("up to €25.00");
+    expect(text(inDialog(el, '[data-payment="pay-2"] [data-refund-limit]'))).toBe("up to €20.00");
     await userEvent.click(inDialog(el, '[data-payment-refund="pay-2"]')!);
     await expect.poll(amount).toBe("20.00");
     expect(location.pathname).toBe(refundPath);

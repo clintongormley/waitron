@@ -634,6 +634,7 @@ Se está dispoñible, **Efectivo** xa está seleccionado. Para devolver os carto
 Se o pagamento ten un tícket ou unha factura de seu, **Devolve** a carón do pagamento abre
 [Devolver diñeiro desde un tícket](table-service.md#give-money-back) nese documento mentres a
 conta non teña factura ou unha vez que a factura da conta desconte ese pagamento.
+Se a conta xa se pagou enteira e agora suma menos do que se pagou, **Devolve** devolve dese pagamento o que se pagou de máis.
 
 Escolle **Devolve** co importe que aparece. Se non podes autorizar devolucións, unha persoa
 supervisora ou responsable introduce o seu PIN. Se devolves o diñeiro en efectivo, entrégallo ao
@@ -835,11 +836,12 @@ reserva, con **Devolución** tamén podes devolver o que quede neses pagamentos 
 tícket. Nese caso preséntanse a cero os seus tíckets ou facturas e rectifícase o tícket da mesa
 sen eses pagamentos.
 
-Cando un cliente pagou parte da conta cun tícket ou factura de seu, aínda podes devolver ese
-pagamento despois de imprimir a conta, sempre que a conta non estea pagada de todo. Escolle
-**Devolución** no tícket ou factura do pagamento. Así devólvense os cartos e rectifícanse os dous
-documentos, e a conta pide entón o novo importe. Se o tícket da conta é dunha xornada anterior,
-precisas **Emite tíckets e facturas rectificativas** ou o PIN de quen teña ese permiso.
+Cando un cliente, ou unha empresa pola súa reserva, pagou parte da conta cun tícket ou factura de
+seu, aínda podes devolver ese pagamento despois de imprimir a conta, sempre que a conta non estea
+pagada de todo. Escolle **Devolución** no tícket ou factura do pagamento. Así devólvense os cartos e
+rectifícanse os dous documentos, e a conta pide entón o novo importe. Se o tícket da conta é dunha
+xornada anterior, precisas **Emite tíckets e facturas rectificativas** ou o PIN de quen teña ese
+permiso.
 
 Cando a conta xa está pagada de todo, ou se pechou con **Pecha sen cobrar** ou **Adía o pagamento**,
 **Devolución** nese documento só devolve a propina do pagamento. Para devolver pratos ou un importe
@@ -2417,10 +2419,9 @@ a conta como estaba. O importe **Por pagar** baixa na contía do pagamento. Cobr
 factura da conta por 0,00 € e a conta queda pagada. En ambos os casos, a factura da conta
 enumera os pratos e logo o pagamento descontado co seu número de factura, data e importe.
 
-O desconto é definitivo. O pagamento queda nesta conta. Ningún punto de venda pode volver
-descontalo, non se admite a súa devolución e, se reabres a conta impresa, o pagamento segue
-na conta reaberta. Como ese día non se move diñeiro por esta operación, non se inclúe no
-peche de caixa do día.
+O desconto é definitivo. O pagamento queda nesta conta. Ningún punto de venda pode volver descontalo
+e, se reabres a conta impresa, o pagamento segue na conta reaberta. Como ese día non se move diñeiro
+por esta operación, non se inclúe no peche de caixa do día.
 
 Se a reserva non ten ningún outro pagamento pendente, pasa automaticamente ao estado
 **Completada** ([Rexistrar o pagamento dunha reserva](modules.md#booking-payment-record)).
@@ -2431,6 +2432,14 @@ descontaron noutro punto de venda), se segue aberta a rectificación dun pagamen
 figura na conta ou se a suma deste pagamento e o que xa se cobrou supera o total da conta.
 Se a conta se pagou enteira sen descontalo, conserva a factura pola comida completa e xa non
 podes descontar ese pagamento nela.
+
+**Devolve parte do pagamento.** Se a empresa pagou máis do que chegou á mesa, podes devolver a
+diferenza en efectivo. O seu tícket ou a súa factura rectifícase automaticamente. Mentres a conta
+non estea pagada, escolle **Devolve** a carón do pagamento en **Cobra**: ábrese o tícket ou a
+factura do pagamento ([Devolver diñeiro desde un tícket](table-service.md#give-money-back)). Se a
+conta xa está pagada, usa **Pecha a mesa** para quitar os pratos que non chegaron ([Rematar unha
+mesa pagada con pratos por servir](table-service.md#finish-paid-table)) e devolve o que se pagou de
+máis. Os cartos que pagaron os propios comensais devólvense primeiro.
 
 **Conserva a diferenza.** Se o pagamento da reserva supera o que queda por pagar, pode que o
 local acordase coa empresa quedar co pagamento enteiro. Escolle **Conserva a diferenza**.
