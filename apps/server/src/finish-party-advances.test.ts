@@ -341,26 +341,32 @@ describe("Finish with a dish never served", () => {
     expect(await bills.integrityIssues()).toEqual([]);
   });
 
-  it("files nothing on an unchanged close after Finish refunds a dish with 7% off the bill", async () => {
-    const id = await bills.seated(PAELLA, BREAD, "Bread roll");
-    const partyId = await partyOf(id);
-    await compWholeBill(venue(), id, 700);
-    const pays = ["cash 20.60"];
-    await pay(id, pays);
-    ok(await serve(venue(), { partyId }, id, PAELLA, "Bread roll"));
-    expect(await finish(partyId, [id], [BREAD])).toMatchObject({
-      json: { state: "closed", refunds: [{ billId: id, overpaid: "2.05" }] },
-    });
-    await press(id, pays, "cash: 2.05 of cash 20.60");
-    expect(bills.keptAndDeclared(id)).toEqual({ kept: 1855, declared: 1855 });
+  it.each([
+    { missing: BREAD, served: "Bread roll", overpaid: "2.05", kept: 1855 },
+    { missing: "Bread roll", served: BREAD, overpaid: "0.98", kept: 1962 },
+  ])(
+    "files nothing on an unchanged close after Finish refunds $missing with 7% off the bill",
+    async ({ missing, served, overpaid, kept }) => {
+      const id = await bills.seated(PAELLA, BREAD, "Bread roll");
+      const partyId = await partyOf(id);
+      await compWholeBill(venue(), id, 700);
+      const pays = ["cash 20.60"];
+      await pay(id, pays);
+      ok(await serve(venue(), { partyId }, id, PAELLA, served));
+      expect(await finish(partyId, [id], [missing])).toMatchObject({
+        json: { state: "closed", refunds: [{ billId: id, overpaid }] },
+      });
+      await press(id, pays, `cash: ${overpaid} of cash 20.60`);
+      expect(bills.keptAndDeclared(id)).toEqual({ kept, declared: kept });
 
-    const filed = fiscalRecordCount(venue());
-    ok(await reopenInPlace(venue(), id));
-    await steps.closeReopenedByPrint(id);
-    expect(fiscalRecordCount(venue())).toBe(filed);
-    expect(bills.keptAndDeclared(id)).toEqual({ kept: 1855, declared: 1855 });
-    expect(await bills.integrityIssues()).toEqual([]);
-  });
+      const filed = fiscalRecordCount(venue());
+      ok(await reopenInPlace(venue(), id));
+      await steps.closeReopenedByPrint(id);
+      expect(fiscalRecordCount(venue())).toBe(filed);
+      expect(bills.keptAndDeclared(id)).toEqual({ kept, declared: kept });
+      expect(await bills.integrityIssues()).toEqual([]);
+    },
+  );
 
   it.each([
     { pays: ["own cash 0.50", "own cash 13.48", "cash 0.02"] },
