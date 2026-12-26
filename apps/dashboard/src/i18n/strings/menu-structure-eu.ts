@@ -8,7 +8,6 @@ export const basqueMenuStructure = {
   "members.missing": "Jada ez dago erabilgarri",
   "members.name": "Izena",
   "members.remove_from": "Kendu «{list}» zerrendatik",
-  "members.reorder": "Aldatu ordena",
   "action.delete_changes": "Zer aldatuko da",
   "action.moved_into": "«{item}» «{section}» atalera eraman da",
   "action.moved_out": "«{item}» ataletik atera da eta orain «{list}» zerrendan dago",
