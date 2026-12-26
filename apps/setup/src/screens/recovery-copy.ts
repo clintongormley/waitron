@@ -102,6 +102,7 @@ export class SetupRecoveryCopy extends LitElement {
   #previewCurrent?: () => boolean;
   #staged?: StagedCopy;
   #transfer?: AbortController;
+  #reviewedDownload?: StorageDownload;
   #downloaded?: { downloaded: string };
   get downloading() {
     return this.#transfer !== undefined;
@@ -207,7 +208,11 @@ export class SetupRecoveryCopy extends LitElement {
    */
   #leavesCheckPage(cause: unknown): boolean {
     if ((cause as ApiError | undefined)?.code === "restore.copy_changed") {
-      if (this.#fileSource && !this.#downloaded) {
+      if (this.#reviewedDownload) {
+        const download = this.#reviewedDownload;
+        this.#invalidate();
+        void this.#review({ download });
+      } else if (this.#fileSource && !this.#downloaded) {
         this.#discardStaged();
         void this.#review({ fileChanged: true });
       } else {
@@ -324,6 +329,7 @@ export class SetupRecoveryCopy extends LitElement {
     this.#attempt += 1;
     this.preview = undefined;
     this.#previewCurrent = undefined;
+    this.#reviewedDownload = undefined;
     this.fileChanged = false;
     this.#notifyPreview();
     this.error = undefined;
@@ -450,6 +456,7 @@ export class SetupRecoveryCopy extends LitElement {
       if (download && !this.#downloaded) {
         const transfer = new AbortController();
         this.#transfer = transfer;
+        this.#notifyPreview();
         const result = await api.downloadStorageBackup(
           download.bucket,
           download.selected,
@@ -472,6 +479,7 @@ export class SetupRecoveryCopy extends LitElement {
             ? await api.previewCloudRestore(cloudPointId, masterKey)
             : await api.previewRestore(this.#chosenFile!, masterKey);
       if (current()) {
+        this.#reviewedDownload = download;
         this.preview = preview;
         this.#previewCurrent = current;
         this.#notifyPreview();
