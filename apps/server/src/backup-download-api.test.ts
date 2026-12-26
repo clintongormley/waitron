@@ -323,6 +323,7 @@ it("records each person's first save of each file and emails every administrator
     headers: { range: `bytes=${BYTES - 7}-`, "if-range": tag! },
   });
   expect(resumed.status).toBe(206);
+  expect(resumed.headers.get("etag")).toBe(tag);
   expect(await size(resumed)).toBe(7);
   await expectMailedSavesBy(ana);
   expect(await size(await send(berta, "GET", first.file))).toBe(BYTES);
