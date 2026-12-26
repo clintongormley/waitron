@@ -135,6 +135,10 @@ describe("till attendance at sign-in and Clock in", () => {
       expect(clockPage(f.el)?.shadowRoot?.querySelectorAll("wt-choice-tile")).toHaveLength(3),
     );
     const root = clockPage(f.el)!.shadowRoot!;
+    expect(
+      getComputedStyle(root.querySelector("wt-choice-tile")!.shadowRoot!.querySelector("button")!)
+        .fontSize,
+    ).toBe("16px");
     expect(root.querySelector("wt-button")!.disabled).toBe(true);
     await userEvent.click(root.querySelectorAll("wt-choice-tile")[1]!);
     await askAtClockIn(f);

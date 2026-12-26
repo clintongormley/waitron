@@ -66,7 +66,10 @@ export class TillAccountVisit extends LitElement {
       }
       till-clock-in-screen {
         block-size: 100dvh;
-        background: var(--wt-color-surface);
+        background: var(--wt-color-bg);
+      }
+      :host([kitchen]) till-clock-in-screen {
+        max-block-size: 80dvh;
       }
       wt-full-screen-panel::part(body) {
         grid-row: 2;

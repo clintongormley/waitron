@@ -394,7 +394,7 @@ tria **No estic treballant** per a obrir la caixa sense fitxar l’entrada; este
 la caixa; este inici de sessió compta com a ús de la caixa.
 
 Si en fitxar l’entrada Waitron et pregunta on treballes, tria el teu departament. Tria **Tots dos**
-o **Tots** si treballes a tots els de la llista. Si canvies de departament durant el torn,
+o **Tots** si treballes en tots els de la llista. Si canvies de departament durant el torn,
 obri **Tu** i tria **Departament**. El canvi compta per al repartiment de propines des d’aquell minut.
 
 Si Waitron té preguntes sobre les teues hores, apareix **Comprova les teues hores** quan tries

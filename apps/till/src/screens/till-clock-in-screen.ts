@@ -15,7 +15,7 @@ import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-re
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { MyShift, TillClockState } from "../api/attendance-api.js";
 import type { TillApi } from "../api/client.js";
-import { clockTime, currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
+import { clockTime, currentLocale, renderInLocale, elapsedAgo, fill, t } from "../i18n/t.js";
 import type { SignInClockAction } from "@waitron/workforce/attendance-contract";
 import { clockMessage } from "../state/clock-sign-in.js";
 import type { ClockingSnapshot } from "../state/clocking.js";
@@ -43,6 +43,7 @@ export function renderClockInScreen(
   return keyed(
     signIn,
     html`<till-clock-in-screen
+      .locale=${currentLocale()}
       .api=${api}
       .displayName=${displayName}
       .busy=${snapshot.busy}
@@ -167,6 +168,7 @@ export class TillClockInScreen extends LitElement {
         background: var(--wt-color-surface);
       }
       .departments {
+        --wt-menu-row-label-size: var(--wt-menu-row-default-label-size);
         display: grid;
         gap: var(--wt-space-2);
         inline-size: min(100%, calc(var(--wt-till-clock-in-width) * 0.8));
@@ -194,6 +196,7 @@ export class TillClockInScreen extends LitElement {
   @property({ attribute: false }) api?: Pick<TillApi, "listMyShifts">;
   @property({ attribute: false }) clockState?: TillClockState | null;
   @state() private choice?: string | null;
+  @property() locale?: string;
   @property() action: SignInClockAction = "in";
   @property() displayName = "";
   @property({ attribute: false }) breakStart: TillClockState["breakStart"] = null;
@@ -248,10 +251,14 @@ export class TillClockInScreen extends LitElement {
   }
 
   readonly #pendingRead = new FirstListRead(this, () => this.reading && !this.error, {
-    locale: currentLocale,
+    locale: () => this.locale ?? currentLocale(),
   });
 
   override render() {
+    return renderInLocale(this.locale, () => this.#content());
+  }
+
+  #content() {
     const departments = this.action === "in" && this.clockState?.tipDepartments;
     const choice = this.choice === undefined ? this.clockState?.lastTipDepartment : this.choice;
     const ready =

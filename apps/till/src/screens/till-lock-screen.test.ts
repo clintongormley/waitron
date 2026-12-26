@@ -1133,6 +1133,39 @@ describe("till-lock-screen", () => {
     expect(offset).toBe(getComputedStyle(schedule).outlineOffset);
   });
 
+  it("a kitchen visitor chooses in their own language inside the board window", async () => {
+    const board = currentLocale();
+    const locale = board === "es-ES" ? "en-GB" : "es-ES";
+    const api = new TillApi("", async (url) => {
+      if (url === "/api/clock/state")
+        return Response.json({
+          personId: "p2",
+          state: "out",
+          lastEntryId: null,
+          firstClockIn: true,
+          tipDepartments: ["Bar", "Deli"].map((name) => ({ id: name, name })),
+        });
+      if (url === "/api/attendance/inbox")
+        return Response.json({ ...attendanceInbox([]), personId: "p2" });
+      return Response.json([]);
+    });
+    const { el } = await mountWidget<TillAccountVisit>("till-account-visit", {
+      kitchen: true,
+      person: { ...ben, locale, telephone: null },
+      api,
+    });
+    const root = el.shadowRoot!;
+    await vi.waitFor(() => expect(root.querySelector("wt-button.visit-clock")).toBeTruthy());
+    await userEvent.click(root.querySelector("wt-button.visit-clock")!);
+    const screen = root.querySelector("till-clock-in-screen")!;
+    expect
+      .soft(screen.shadowRoot!.querySelector('[role="group"]')?.getAttribute("aria-label"))
+      .toBe(t("clock.department", locale));
+    expect.soft(screen.getBoundingClientRect().height).toBeLessThanOrEqual(innerHeight * 0.8 + 1);
+    expect.soft(getComputedStyle(screen).backgroundColor).toBe(tokenColour(root, "--wt-color-bg"));
+    expect(currentLocale()).toBe(board);
+  });
+
   it("asks the visitor for a department and sends All", async () => {
     const { clockIn, releaseClockIn } = await openVisitWithQuestions(
       0,
