@@ -216,14 +216,12 @@ describe("the backup location's page before", () => {
     press(el);
     await vi.waitFor(() => expect(discardStagedRecovery).toHaveBeenCalledWith("chosen"));
     expect(find).toHaveBeenCalledTimes(code === "restore.copy_changed" ? 2 : 1);
-    download.mockResolvedValueOnce({ downloaded: "replacement" });
+    const replacement = { downloaded: "replacement" };
+    download.mockResolvedValueOnce(replacement);
     press(el);
     await checkShown(el);
     expect(download).toHaveBeenCalledTimes(2);
-    expect(previewRestore).toHaveBeenLastCalledWith(
-      { downloaded: "replacement" },
-      REVIEWED_BUCKET.masterKey,
-    );
+    expect(previewRestore).toHaveBeenLastCalledWith(replacement, REVIEWED_BUCKET.masterKey);
   });
 
   it("downloads the chosen older file once more on expiry without searching again", async () => {
@@ -231,18 +229,16 @@ describe("the backup location's page before", () => {
     q(el, "setup-drive-backups")!.shadowRoot!.querySelectorAll("input")[1]!.click();
     await el.updateComplete;
     await reviewAndBack(el);
-    let expire!: () => void;
-    previewRestore.mockImplementationOnce(
-      () =>
-        new Promise((_, reject) => {
-          expire = () => reject({ code: "restore.copy_changed" });
-        }),
-    );
+    let reject!: (error: unknown) => void;
+    const held = new Promise<never>((_, fail) => {
+      reject = fail;
+    });
+    previewRestore.mockReturnValueOnce(held);
     press(el);
     await vi.waitFor(() => expect(previewRestore).toHaveBeenCalledTimes(2));
     await el.updateComplete;
     expect.soft(q(el, "[role=status]")).toBeNull();
-    expire();
+    reject({ code: "restore.copy_changed" });
     await vi.waitFor(() => expect(download).toHaveBeenCalledTimes(2));
     await checkShown(el);
     expect(download.mock.calls[0]![1].prefix).toBe("restaurant/box/other");
