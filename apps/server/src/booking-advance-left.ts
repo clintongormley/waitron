@@ -1,6 +1,12 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import { billAdvances, invoiceSeries, saleReissues, sales, type Transaction } from "@waitron/db";
+import {
+  billAdvances,
+  invoiceSeries,
+  standingDocumentId,
+  sales,
+  type Transaction,
+} from "@waitron/db";
 import { formatInvoiceNumber } from "@waitron/core";
 import { compareDecimal, type Decimal } from "@waitron/shared";
 import { advanceOwnGroups } from "./advance-own-groups.js";
@@ -30,8 +36,10 @@ export async function currentDocuments(tx: Transaction, saleIds: readonly string
     })
     .from(sales)
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-    .leftJoin(saleReissues, eq(saleReissues.originalSaleId, sales.id))
-    .leftJoin(fullInvoiceSales, eq(fullInvoiceSales.id, saleReissues.invoiceSaleId))
+    .leftJoin(
+      fullInvoiceSales,
+      eq(fullInvoiceSales.id, standingDocumentId(sql`${sales.id}`, "invoice")),
+    )
     .leftJoin(fullInvoiceSeries, eq(fullInvoiceSeries.id, fullInvoiceSales.seriesId))
     .where(inArray(sales.id, [...saleIds]));
   return new Map(

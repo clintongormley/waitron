@@ -1,6 +1,6 @@
 import { listOutsidePayments, type OutsidePayment } from "./outside-payments-report.js";
 import { stampDate, validatedRangeWindow } from "@waitron/reporting";
-import { earliestOfRepeats, readVenueClock } from "@waitron/db";
+import { earliestOfRepeats, readVenueClock, standingDocumentId } from "@waitron/db";
 import {
   and,
   asc,
@@ -227,8 +227,10 @@ export function partPaymentsAmong(tx: Transaction, saleIds: readonly string[]) {
     .innerJoin(sales, eq(sales.id, billAdvances.advanceSaleId))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
-    .leftJoin(saleReissues, eq(saleReissues.originalSaleId, billAdvances.advanceSaleId))
-    .leftJoin(fullInvoiceSales, eq(fullInvoiceSales.id, saleReissues.invoiceSaleId))
+    .leftJoin(
+      fullInvoiceSales,
+      eq(fullInvoiceSales.id, standingDocumentId(sql`${billAdvances.advanceSaleId}`, "invoice")),
+    )
     .leftJoin(fullInvoiceSeries, eq(fullInvoiceSeries.id, fullInvoiceSales.seriesId))
     .where(
       or(
@@ -619,7 +621,7 @@ export async function readAccountantInvoices(
       .leftJoin(saleVoids, eq(saleVoids.saleId, sales.id))
       .leftJoin(
         replacement,
-        and(eq(replacement.correctsSaleId, sales.id), eq(replacement.replacesOriginal, true)),
+        eq(replacement.id, standingDocumentId(sql`${sales.id}`, "replacement")),
       );
   type Row = Awaited<ReturnType<ReturnType<typeof query>["execute"]>>[number];
   let rows: Row[];

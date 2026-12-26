@@ -456,7 +456,6 @@ const EXPECTED_UNIQUE_INDEXES = [
   "sale_lines_line_no_key",
   "sale_reissues_credit_key",
   "sale_reissues_invoice_key",
-  "sale_reissues_original_key",
   "sale_settlements_sale_key",
   "sale_voids_sale_id_key",
   "sales_one_credit_uq",

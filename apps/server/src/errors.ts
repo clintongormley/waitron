@@ -931,8 +931,9 @@ declare module "@waitron/shared" {
     /** An incident: an order for collection was cancelled, and the card provider shows `amount` of
      * its payment returned by a refund this box has no record of. */
     "bill.collection_refunded_elsewhere": { orderId: string; orderNumber: number; amount: string };
-    /** An incident: two boxes each corrected `invoice` for one refund. */
-    "bill.corrected_twice": { invoice: string; amount: string; receipt: boolean; orderId?: string };
+    "bill.corrected_twice":
+      | { orderId?: string; original: string; returned: string; standing: string }
+      | { invoice: string; amount: string; receipt: boolean; orderId?: string };
     /** An incident: refunds on `paymentId`, a bill payment or lone tender, exceed it by `amount`. */
     "bill.excess_refund": {
       paymentId: string;

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e974eee4-a098-4b01-9f7f-37e16e56e8a5",
+  "id": "1382fd0a-ecd2-4a4b-8127-7f7b367c824a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -11280,7 +11280,7 @@
           "columns": [
             "original_sale_id"
           ],
-          "isUnique": true
+          "isUnique": false
         },
         "sale_reissues_credit_key": {
           "name": "sale_reissues_credit_key",
@@ -11692,7 +11692,8 @@
         "sales_one_replacement_uq": {
           "name": "sales_one_replacement_uq",
           "columns": [
-            "corrects_sale_id"
+            "corrects_sale_id",
+            "node_id"
           ],
           "isUnique": true,
           "where": "\"sales\".\"replaces_original\" = 1"
@@ -11700,7 +11701,8 @@
         "sales_one_credit_uq": {
           "name": "sales_one_credit_uq",
           "columns": [
-            "credits_sale_id"
+            "credits_sale_id",
+            "node_id"
           ],
           "isUnique": true
         },
@@ -11716,7 +11718,8 @@
         "sales_one_repeat_uq": {
           "name": "sales_one_repeat_uq",
           "columns": [
-            "repeats_sale_id"
+            "repeats_sale_id",
+            "node_id"
           ],
           "isUnique": true,
           "where": "\"sales\".\"repeats_sale_id\" is not null"

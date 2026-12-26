@@ -303,6 +303,9 @@ it.each([
 
 // Slots shown as the param is. Never money: an amount is written `{name:money}`.
 const UNMARKED_SLOTS: readonly string[] = [
+  "original",
+  "returned",
+  "standing",
   "agent",
   "agreed",
   "anchorAgeSeconds",
@@ -2451,6 +2454,24 @@ it("says a receipt or an invoice was corrected twice for one refund", () => {
   const code = "bill.corrected_twice";
   expect(alertMessage(code, params, "en")).toBe(`Invoice ${rest}`);
   expect(alertMessage(code, { ...params, receipt: true }, "en")).toBe(`Receipt ${rest}`);
+});
+
+it.each([
+  ["invoiceReceipt", "invoices F/1 and NX/1 for receipt"],
+  ["invoiceInvoice", "invoices F/1 and NX/1 for invoice"],
+  ["replaceReceipt", "corrections F/1 and NX/1 to replace receipt"],
+  ["replaceInvoice", "corrections F/1 and NX/1 to replace invoice"],
+  ["repeatCorrection", "corrections F/1 and NX/1 to replace correction"],
+])("names both documents and their original for %s", (event, description) => {
+  const params = { [event]: true, returned: "F/1", standing: "NX/1", original: "A/1" };
+  const words = (locale: string) => alertMessage("bill.corrected_twice", params, locale);
+  expect(words("en")).toBe(
+    `Two boxes issued ${description} A/1. Check both documents with your adviser.`,
+  );
+  for (const locale of ["es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"]) {
+    expect(words(locale)).not.toBe(words("en"));
+    for (const number of ["F/1", "NX/1", "A/1"]) expect(words(locale)).toContain(number);
+  }
 });
 
 it("names a station with no output", () => {

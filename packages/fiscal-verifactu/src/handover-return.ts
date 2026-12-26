@@ -1,3 +1,4 @@
+import { indexed, issueGroups, parentsOf } from "./returned-issues.js";
 import type { ReturnedRecordsOwner } from "@waitron/module";
 import { sql } from "drizzle-orm";
 import {
@@ -7,11 +8,14 @@ import {
   liveBackupQuery,
   POST_SETTLEMENT_REFUSAL,
   refusalOn,
+  RETURNED_ISSUE_REFUSAL,
+  RETURNED_REISSUE_REFUSAL,
   returnedSaleBills,
   saleReissues,
   triggerRaised,
   UNIQUE_VIOLATION,
   workingOrders,
+  withRecoverableWrite,
   type Transaction,
 } from "@waitron/db";
 import { refundFigure, paymentFigures } from "./handover-return-figures.js";
@@ -57,11 +61,9 @@ function departmentIds(sales: ReturnRow[]) {
   return new Set(sales.map((row) => row.receipt_department_id));
 }
 
-/** The records one box wrote, or the named ranges of other boxes' chains. */
 function selectedRecords(select: string | readonly ChainRange[]) {
   if (typeof select === "string") return sql`node_id = ${select}`;
-  // Each range is a search of the (node_id, secuencia) index; `cross join` pins the ranges as the
-  // outer loop.
+  // CROSS JOIN keeps ranges in the outer loop.
   return sql`id in (select picked.id from json_each(${JSON.stringify(select)}) chosen
     cross join verifactu_records picked
       on picked.node_id = json_extract(chosen.value, '$.nodeId')
@@ -85,11 +87,7 @@ function inFilingOrder(tx: Transaction, records: ReturnRow[]): ReturnRow[] {
   );
 }
 
-/**
- * Records in the given order, except that a correction comes after the record it corrects when that
- * record is among them, with the earlier records of that one's box. The receiver checks the
- * reference as each record goes in.
- */
+/** The receiver checks the correction reference on insert. */
 function correctionsAfterTargets(records: ReturnRow[]): ReturnRow[] {
   const byId = new Map(records.map((row) => [row.id, row]));
   const lastOfBox = new Map<ReturnRow[string] | undefined, ReturnRow>();
@@ -350,6 +348,27 @@ export async function receiveReturnedOriginals(
   now: Date,
   owner: ReturnedRecordsOwner = { own: {} },
 ): Promise<{ complete: boolean; refusal?: "fiscal.return_record_clash" }> {
+  return withRecoverableWrite(
+    tx,
+    () => storeBatch(tx, sourceNodeId, returned, now, owner),
+    (error) => {
+      if (
+        triggerRaised(error, RETURNED_ISSUE_REFUSAL) ||
+        triggerRaised(error, RETURNED_REISSUE_REFUSAL)
+      )
+        return { complete: false };
+      throw error;
+    },
+  );
+}
+
+async function storeBatch(
+  tx: Transaction,
+  sourceNodeId: string,
+  returned: ReturnedOriginals,
+  now: Date,
+  owner: ReturnedRecordsOwner,
+): Promise<{ complete: boolean; refusal?: "fiscal.return_record_clash" }> {
   const others = owner.others;
   if (!returnBatchFits(returned))
     throw new AppError("fiscal.return_invalid", { reason: "batch exceeds bounds" });
@@ -404,8 +423,7 @@ export async function receiveReturnedOriginals(
         : undefined
       : collision;
     const previous = Number(record.secuencia) - 1;
-    // A record whose previous position is neither held nor in this batch would fail the chain
-    // check below (an earlier batch's clash leaves such a gap), so its box is held back.
+    // A clash in an earlier batch can leave a gap that would fail the chain check.
     const gap =
       others &&
       previous > 0 &&
@@ -419,7 +437,6 @@ export async function receiveReturnedOriginals(
       !allowedIds.has(record.corrects_registro_id) &&
       !held(tx, "verifactu_records", record.corrects_registro_id)
     )
-      // Its box's later records wait with it; the batch then reads as incomplete.
       withheld.add(record.node_id);
     else {
       allowed.push(record);
@@ -748,9 +765,8 @@ export async function receiveReturnedOriginals(
           });
         });
       } catch (error) {
-        // Each of the three sales is its own unique key; SQLite names whichever index it checked first.
         if (
-          !["original_sale_id", "credit_sale_id", "invoice_sale_id"].some((column) =>
+          !["credit_sale_id", "invoice_sale_id"].some((column) =>
             refusalOn(error, UNIQUE_VIOLATION, { table: "sale_reissues", columns: [column] }),
           )
         )
@@ -789,20 +805,7 @@ export async function receiveReturnedOriginals(
     : { complete: !missing };
 }
 
-/** The sales `sale` corrects, credits or issues again, each stored before it. The version it
- * restates is left to that version's own record. */
-function parentsOf(sale: ReturnRow | undefined) {
-  return [sale?.corrects_sale_id, sale?.credits_sale_id, sale?.repeats_sale_id].filter(
-    (id) => id != null,
-  );
-}
-
-/**
- * The sales `records`, in filing order, stand for, each at its first record: the order to store
- * them in, since readers of a sale's corrections take `rowid` as the order they were filed. A sale
- * without a record here is stored only as one that another names (`parentsOf`), before it. All of
- * them go in after the sales the receiver already holds, whenever those were filed.
- */
+/** Readers use sale rowids as filing order. Store unfiled parents before their children. */
 function salesInFilingOrder(sales: ReturnRow[], records: ReturnRow[]): ReturnRow[] {
   const remaining = new Map(sales.map((sale) => [sale.id, sale]));
   const ordered: ReturnRow[] = [];
@@ -870,15 +873,6 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
   const devices = new Map(snapshot.devices.map((row) => [row.id, row]));
   const staff = new Map(snapshot.staff.map((row) => [row.id, row]));
   const departments = new Map(snapshot.departments.map((row) => [row.id, row]));
-  function indexed(rows: ReturnRow[], key: string) {
-    const groups = new Map<ReturnRow[string], ReturnRow[]>();
-    for (const row of rows) {
-      const group = groups.get(row[key]) ?? [];
-      group.push(row);
-      groups.set(row[key], group);
-    }
-    return groups;
-  }
   const tenders = indexed(snapshot.tenders, "sale_id");
   const refunds = indexed(snapshot.refunds, "sale_id");
   const settlements = indexed(snapshot.settlements, "sale_id");
@@ -888,13 +882,13 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
   const batches: ReturnedOriginals[] = [];
   const sent = new Set<ReturnRow[string]>();
   let current = empty();
-  for (const record of snapshot.records) {
-    const ids = new Set([record.sale_id]);
+  for (const group of issueGroups(snapshot)) {
+    const ids = new Set(group.map((r) => r.sale_id));
     for (const id of ids) {
       for (const parent of parentsOf(sales.get(id))) ids.add(parent);
     }
     const unit = empty();
-    unit.records = [record];
+    unit.records = group;
     unit.sales = [...ids]
       .filter((id) => !sent.has(id) && sales.has(id))
       .map((id) => sales.get(id)!);
@@ -909,7 +903,7 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
     unit.voids = [...newIds].flatMap((id) => voids.get(id) ?? []);
     unit.reissues = [...newIds].flatMap((id) => reissues.get(id) ?? []);
     const deviceIds = new Set([
-      record.device_id,
+      ...group.map((r) => r.device_id),
       ...unit.sales.map((row) => row.device_id),
       ...unit.refunds.map((row) => row.device_id),
       ...unit.captures.map((row) => row.device_id),
@@ -922,10 +916,13 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
     unit.departments = [...departmentIds(unit.sales)]
       .filter((id) => departments.has(id))
       .map((id) => departments.get(id)!);
-    unit.deliveries = deliveries.get(record.id) ?? [];
+    unit.deliveries = group.flatMap((r) => deliveries.get(r.id) ?? []);
     if (!returnBatchFits(unit))
       throw new AppError("fiscal.return_invalid", {
-        reason: "sale/payment unit exceeds batch bounds",
+        reason:
+          group.length > 1
+            ? "credit and invoice exceed batch bounds"
+            : "sale/payment unit exceeds batch bounds",
       });
     const merged = empty();
     for (const key of Object.keys(merged) as (keyof ReturnedOriginals)[]) {

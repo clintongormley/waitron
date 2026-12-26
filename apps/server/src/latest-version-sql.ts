@@ -1,5 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { newestVersionFirst } from "@waitron/core";
+import { standingDocumentId } from "@waitron/db";
 
 /**
  * The id of the newest version of the sale `invoiceId`, as an expression a list can select for
@@ -16,7 +17,7 @@ export function latestVersionIdSql(invoiceId: SQL): SQL {
   return sql`(select coalesce(version.id, replacement.id, ${invoiceId})
     from (select 1) one
     left join sales replacement
-      on replacement.corrects_sale_id = ${invoiceId} and replacement.replaces_original = 1
+      on replacement.id = ${standingDocumentId(invoiceId, "replacement")}
     left join sales version
       on version.corrects_sale_id = coalesce(replacement.id, ${invoiceId})
       and version.restates_sale_id is not null

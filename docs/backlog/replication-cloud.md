@@ -407,10 +407,15 @@ box taken over last (`newestVersionFirst`), not from the version stored last. Tw
   "and has not taken over again since" test of `sales_customer_correction_insert` to
   `sales_restatement_names_latest`, `versionNamedBySql` and `newestVersionFirst`.
 
-**A2420: a return still fails when both boxes made the same receipt a full invoice**
-(`sales.credits_sale_id`)**, both replaced a receipt AEAT had refused** (`sales.corrects_sale_id`)
-**or both issued again a correction AEAT had refused** (`sales.repeats_sale_id`),
-and then nothing the old box sold afterwards arrives either (run, 26 December 2026; the same before A2409).
+When the old box issued a full invoice for A/1 and the new box replaced the refused receipt A/1, both documents stood for €37.00 each without an alert (lane L, #7382, 26 December 2026).
+
+**A2443. Refunds on invoices only the old box issued.** The records come back without the dish
+lines. When only the old box made a full invoice or replaced a refused receipt, the new box refused
+even the first 5.00 refund (`sale.correction_history_unusable`). The same refund worked when only
+the new box issued the full invoice. When the old box also refunded 5.00 on its own full invoice,
+the new box refused both a reprint of that correction and a further refund
+([A2420 checks, 26 December](../superpowers/plans/2026-12-26-i-a2420-return-invoices.md)).
+
 From any other box a late restatement is refused at every retry if the stored one is by differences or restates the
 same version, and the earlier boxes' batches after it are not sent. The old box's own restatement of an earlier box's
 correction is refused until the main box has accepted the earlier boxes' records. Where the late

@@ -1739,7 +1739,7 @@ CREATE TABLE `sale_reissues` (
 	FOREIGN KEY (`invoice_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `sale_reissues_original_key` ON `sale_reissues` (`original_sale_id`);--> statement-breakpoint
+CREATE INDEX `sale_reissues_original_key` ON `sale_reissues` (`original_sale_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `sale_reissues_credit_key` ON `sale_reissues` (`credit_sale_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `sale_reissues_invoice_key` ON `sale_reissues` (`invoice_sale_id`);--> statement-breakpoint
 CREATE TABLE `sale_settlements` (
@@ -1837,10 +1837,10 @@ CREATE INDEX `sales_issued_idx` ON `sales` (`issued_at`);--> statement-breakpoin
 CREATE INDEX `sales_fiscal_state_idx` ON `sales` (`fiscal_state`);--> statement-breakpoint
 CREATE INDEX `sales_supply_day_idx` ON `sales` (`supply_day`) WHERE "sales"."supply_day" is not null;--> statement-breakpoint
 CREATE INDEX `sales_corrects_idx` ON `sales` (`corrects_sale_id`);--> statement-breakpoint
-CREATE UNIQUE INDEX `sales_one_replacement_uq` ON `sales` (`corrects_sale_id`) WHERE "sales"."replaces_original" = 1;--> statement-breakpoint
-CREATE UNIQUE INDEX `sales_one_credit_uq` ON `sales` (`credits_sale_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `sales_one_replacement_uq` ON `sales` (`corrects_sale_id`,`node_id`) WHERE "sales"."replaces_original" = 1;--> statement-breakpoint
+CREATE UNIQUE INDEX `sales_one_credit_uq` ON `sales` (`credits_sale_id`,`node_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_one_restatement_uq` ON `sales` (`restates_sale_id`,`node_id`) WHERE "sales"."restates_sale_id" is not null;--> statement-breakpoint
-CREATE UNIQUE INDEX `sales_one_repeat_uq` ON `sales` (`repeats_sale_id`) WHERE "sales"."repeats_sale_id" is not null;--> statement-breakpoint
+CREATE UNIQUE INDEX `sales_one_repeat_uq` ON `sales` (`repeats_sale_id`,`node_id`) WHERE "sales"."repeats_sale_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_series_invoice_number_key` ON `sales` (`series_id`,`invoice_number`);--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_working_order_id_key` ON `sales` (`working_order_id`);--> statement-breakpoint
 CREATE TABLE `tenders` (
@@ -3625,6 +3625,22 @@ BEGIN
            + (SELECT coalesce(sum(tip_amount), 0) FROM tenders WHERE sale_id = new.sale_id);
 END;
 --> statement-breakpoint
+CREATE TRIGGER sales_returned_issue
+BEFORE INSERT ON sales
+WHEN (new.credits_sale_id IS NOT NULL OR new.replaces_original = 1 OR new.repeats_sale_id IS NOT NULL)
+  AND NOT EXISTS (
+    SELECT 1 FROM handover_activations a WHERE a.source_node_id = new.node_id
+      AND NOT EXISTS (SELECT 1 FROM handover_activations b
+                      WHERE b.destination_node_id = new.node_id AND b.rowid > a.rowid))
+BEGIN
+  SELECT raise(abort, 'only a taken-over box can return another issue')
+  WHERE EXISTS (SELECT 1 FROM sales WHERE credits_sale_id = new.credits_sale_id AND node_id <> new.node_id)
+     OR EXISTS (SELECT 1 FROM sales WHERE repeats_sale_id = new.repeats_sale_id AND node_id <> new.node_id)
+     OR (new.replaces_original = 1 AND EXISTS (
+       SELECT 1 FROM sales WHERE corrects_sale_id = new.corrects_sale_id AND replaces_original = 1
+         AND node_id <> new.node_id));
+END;
+--> statement-breakpoint
 -- The original is never a corrective: a replacement's reissue is recorded against the sale it
 -- replaces.
 CREATE TRIGGER sale_reissues_check_pair
@@ -3657,6 +3673,17 @@ BEGIN
           AND c.counterparty_tax_id = o.counterparty_tax_id
           AND c.counterparty_identifier_type IS o.counterparty_identifier_type
           AND c.counterparty_identifier_country_code IS o.counterparty_identifier_country_code));
+  SELECT raise(abort, 'only a taken-over box can return another reissue')
+  WHERE EXISTS (SELECT 1 FROM sale_reissues WHERE original_sale_id = new.original_sale_id
+                  AND credit_sale_id <> new.credit_sale_id)
+    AND NOT EXISTS (
+      SELECT 1 FROM sales c JOIN sales i ON i.node_id = c.node_id
+      JOIN handover_activations a ON a.source_node_id = c.node_id
+      WHERE c.id = new.credit_sale_id AND i.id = new.invoice_sale_id
+        AND NOT EXISTS (SELECT 1 FROM handover_activations b
+                        WHERE b.destination_node_id = c.node_id AND b.rowid > a.rowid)
+        AND NOT EXISTS (SELECT 1 FROM sale_reissues r JOIN sales prior ON prior.id = r.invoice_sale_id
+                        WHERE r.original_sale_id = new.original_sale_id AND prior.node_id = c.node_id));
 END;
 --> statement-breakpoint
 CREATE TRIGGER working_order_lines_require_open_parent_delete
@@ -5132,10 +5159,17 @@ BEGIN
   WHERE new.closed_at IS NOT NULL OR NOT exists (
     SELECT 1 FROM working_orders
     JOIN sales AS receipt ON receipt.working_order_id = working_orders.id
-    LEFT JOIN sale_reissues AS link ON link.original_sale_id = receipt.id
-    LEFT JOIN sales AS replacement
-      ON replacement.corrects_sale_id = coalesce(link.invoice_sale_id, receipt.id)
-      AND replacement.replaces_original = 1
+    -- Match standingDocumentId for both choices, including an old box that returned last.
+    LEFT JOIN sale_reissues AS link ON link.invoice_sale_id = (
+      SELECT v.id FROM sale_reissues l JOIN sales v ON v.id = l.invoice_sale_id
+      WHERE l.original_sale_id = receipt.id
+      ORDER BY (SELECT max(h.rowid) FROM handover_activations h WHERE h.source_node_id = v.node_id)
+        DESC NULLS FIRST, v.rowid DESC LIMIT 1)
+    LEFT JOIN sales AS replacement ON replacement.id = (
+      SELECT v.id FROM sales v
+      WHERE v.corrects_sale_id = coalesce(link.invoice_sale_id, receipt.id) AND v.replaces_original = 1
+      ORDER BY (SELECT max(h.rowid) FROM handover_activations h WHERE h.source_node_id = v.node_id)
+        DESC NULLS FIRST, v.rowid DESC LIMIT 1)
     JOIN sales AS version ON version.id = new.reopened_version_id
       AND coalesce(replacement.id, link.invoice_sale_id, receipt.id)
         = CASE WHEN version.restates_sale_id IS NULL THEN version.id ELSE version.corrects_sale_id END

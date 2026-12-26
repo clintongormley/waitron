@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, eq, inArray, isNull, notExists } from "drizzle-orm";
+import { and, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   invoiceSeries,
@@ -8,6 +8,7 @@ import {
   sales,
   saleSettlements,
   saleVoids,
+  standingDocumentId,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
@@ -63,15 +64,17 @@ export async function advancesTakenOff(
         id: sales.id,
         code: invoiceSeries.code,
         number: sales.invoiceNumber,
-        reissuedAs: saleReissues.invoiceSaleId,
+        reissuedAs: fullInvoiceSales.id,
         fullInvoiceCode: fullInvoiceSeries.code,
         fullInvoiceNumber: fullInvoiceSales.invoiceNumber,
       })
       .from(saleLines)
       .innerJoin(sales, eq(sales.id, saleLines.saleId))
       .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-      .leftJoin(saleReissues, eq(saleReissues.originalSaleId, sales.id))
-      .leftJoin(fullInvoiceSales, eq(fullInvoiceSales.id, saleReissues.invoiceSaleId))
+      .leftJoin(
+        fullInvoiceSales,
+        eq(fullInvoiceSales.id, standingDocumentId(sql`${sales.id}`, "invoice")),
+      )
       .leftJoin(fullInvoiceSeries, eq(fullInvoiceSeries.id, fullInvoiceSales.seriesId))
       .where(
         and(

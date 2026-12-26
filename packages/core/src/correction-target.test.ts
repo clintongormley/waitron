@@ -158,6 +158,26 @@ describe("correctionTargetFor", () => {
     expect(await targetOf(invoice)).toBe(r4);
   });
 
+  it("keeps the successor's replacement even when the first box takes over again", async () => {
+    const original = await sale();
+    const old = seed.nodeId;
+    const current = await seedNode(suite.db);
+    const operator = await seedPerson(suite.db, { displayName: "Operator" });
+    const activate = (source: NodeId, destination: NodeId) =>
+      suite.db.run(sql`insert into handover_activations values (${source}, 'emergency', ${source},
+        ${destination}, '{}', ${operator}, '2026-10-05T11:00:00.000Z')`);
+    activate(old, current);
+    const replace = () => sale({ correctsSaleId: original, replacesOriginal: true });
+    seed = { ...seed, nodeId: current };
+    const standing = await replace();
+    seed = { ...seed, nodeId: old };
+    const returned = await replace();
+    expect(await targetOf(original)).toBe(standing);
+    expect(await targetOf(returned)).toBe(standing);
+    activate(current, old);
+    expect(await targetOf(original)).toBe(standing);
+  });
+
   it("answers the credit for the credit", async () => {
     const { credit } = await reissued();
     expect(await targetOf(credit)).toBe(credit);

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { earliestOfRepeats, type Transaction } from "@waitron/db";
+import { earliestOfRepeats, standingDocumentId, type Transaction } from "@waitron/db";
 import {
   decimal,
   MONEY_SCALE,
@@ -109,7 +109,7 @@ function movementQuery(input: { year: number; period: LiquidationPeriod }, invoi
   // replacement has it as both. `moved_by` names the replacement for each corrective stamped by
   // then and not voided before it: that corrective's VAT moves to the `supply_day` on the
   // replacement's issue date, as the replacement's own two movements move the invoice.
-  // `sales_one_replacement_uq` admits at most one replacement per sale, so the joins add no rows.
+  // A return can bring another replacement. Only the standing one dates the invoice and moves VAT.
   // Each `indexed by` is there because a box gathers no planner statistics.
   const invoiceColumns = invoices
     ? sql`, ser.code as series_code, inv.invoice_number as number, ${issueDay("inv")} as issue_date,
@@ -159,10 +159,15 @@ function movementQuery(input: { year: number; period: LiquidationPeriod }, invoi
       join sales filed on filed.id = coalesce(
         (select r.id from sales r indexed by sales_one_replacement_uq
           where r.corrects_sale_id = st.id and r.replaces_original = 1
+            and r.id = ${standingDocumentId(sql`st.id`, "replacement")}
             and ${issueDay("r")} < ${issueDay("st")}), ${earliestOfRepeats(sql`st.id`)})
       join sales root on root.id = coalesce(st.corrects_sale_id, st.id)
       left join sales o on o.id = root.corrects_sale_id
       where st.replaces_original = 0
+        -- A second credit can arrive one batch before its balancing full invoice.
+        and (st.credits_sale_id is null
+          or not exists (select 1 from sale_reissues where original_sale_id = st.credits_sale_id)
+          or exists (select 1 from sale_reissues where credit_sale_id = st.id))
     ),
     placed(id, issued_at, made_day, first_day, now_day, moved_by) as materialized (
       select t.id, t.issued_at, t.made_day,
@@ -180,6 +185,7 @@ function movementQuery(input: { year: number; period: LiquidationPeriod }, invoi
         end
       from rooted t
       left join sales r on r.corrects_sale_id = t.root_id and r.replaces_original = 1
+        and r.id = ${standingDocumentId(sql`t.root_id`, "replacement")}
       left join sale_voids sv indexed by sale_voids_sale_id_key
         on sv.sale_id = t.id and t.corrects_sale_id is not null
     ),
@@ -194,11 +200,13 @@ function movementQuery(input: { year: number; period: LiquidationPeriod }, invoi
         ${ownDay("o")}, st.vat_breakdown
       from starts x join sales st on st.id = x.id join sales o on o.id = st.corrects_sale_id
       where st.replaces_original = 1 and st.supply_day is not null
+        and st.id = ${standingDocumentId(sql`st.corrects_sale_id`, "replacement")}
       union all
       select st.id, st.corrects_sale_id, st.issued_at, 'date_moved_in', 3, 1, ${issueDay("st")},
         st.supply_day, st.vat_breakdown
       from starts x join sales st on st.id = x.id
       where st.replaces_original = 1 and st.supply_day is not null
+        and st.id = ${standingDocumentId(sql`st.corrects_sale_id`, "replacement")}
       union all
       select st.id, st.corrects_sale_id, r.issued_at, 'date_moved_out', 2, -1, ${issueDay("r")},
         p.first_day, st.vat_breakdown

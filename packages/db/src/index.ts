@@ -36,6 +36,7 @@ export {
   originalIsReceipt,
   ownCorrectivesOf,
 } from "./correctives-of.js";
+export { newestVersionFirst, standingDocumentId } from "./standing-document.js";
 export { removedLine } from "./removed-line.js";
 export { tableExists } from "./table-exists.js";
 export { tableInService } from "./table-in-service.js";
@@ -358,6 +359,8 @@ export {
   LOCALES_REFUSAL,
   OPEN_PARENT_REFUSAL,
   POST_SETTLEMENT_REFUSAL,
+  RETURNED_ISSUE_REFUSAL,
+  RETURNED_REISSUE_REFUSAL,
   TRANSITION_REFUSAL,
   VARIANT_LOCALES_REFUSAL,
   VARIANT_ONE_LEVEL_REFUSAL,

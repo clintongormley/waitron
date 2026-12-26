@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
   billPayments,
   incidents,
@@ -13,7 +13,7 @@ import { AppError, centsToDecimal, jobOrigin, readOrigin, saleId } from "@waitro
 import type { Decimal, Origin } from "@waitron/shared";
 import { collectionRefundsOwed, excessRefunds } from "./closed-bill-money.js";
 import { openAlert } from "./correction-incidents.js";
-import { correctedByBothBoxes } from "./taken-over-correction.js";
+import { correctedByBothBoxes, issuedByBothBoxes } from "./taken-over-correction.js";
 import "./errors.js";
 
 type RefundRow = typeof refunds.$inferSelect;
@@ -167,6 +167,23 @@ function raiseOnReceipt(tx: Transaction, row: Corrected, detectedAt: Date, payme
 }
 
 export async function raiseCorrectedTwice(db: Database, now: Date): Promise<void> {
+  if (!db.get(sql`select 1 from handover_activations limit 1`)) return;
+  const raise = async (filed: string, error: AppError<"bill.corrected_twice">) => {
+    const alert = { origin: jobOrigin("payment_check"), saleId: saleId(filed), error };
+    await withTransaction(db, (tx) =>
+      recordIncidentOnce(tx, { ...alert, severity: "error", detectedAt: now }),
+    );
+  };
+  for (const row of issuedByBothBoxes(db)) {
+    const error = new AppError("bill.corrected_twice", {
+      [row.event]: true,
+      ...(row.orderId ? { orderId: row.orderId } : {}),
+      original: formatInvoiceNumber(row.originalCode, row.originalNumber),
+      returned: formatInvoiceNumber(row.returnedCode, row.returnedNumber),
+      standing: formatInvoiceNumber(row.standingCode, row.standingNumber),
+    });
+    await raise(row.filed, error);
+  }
   for (const row of correctedByBothBoxes(db))
     await withTransaction(db, (tx) => raiseOnReceipt(tx, row, now));
 }

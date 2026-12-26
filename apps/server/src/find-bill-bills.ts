@@ -329,12 +329,12 @@ export async function readFindBills(
   // The new full invoice a `sale_reissues` row names for the bill's sale, and its replacement,
   // so its holder can find the bill to pay it; the customer as first named and as named on any
   // later document for it.
-  const reissuedTo = sql`(select fs.counterparty_legal_name from sale_reissues x
+  const reissuedTo = sql`(select group_concat(fs.counterparty_legal_name, ' ') from sale_reissues x
     join sales fs on fs.id = x.invoice_sale_id where x.original_sale_id = r.sale_id)`;
-  const reissuedNumber = sql`(select fsr.code || '/' || fs.invoice_number from sale_reissues x
+  const reissuedNumber = sql`(select group_concat(fsr.code || '/' || fs.invoice_number, ' ') from sale_reissues x
     join sales fs on fs.id = x.invoice_sale_id join invoice_series fsr on fsr.id = fs.series_id
     where x.original_sale_id = r.sale_id)`;
-  const replacementNumber = sql`(select rsr.code || '/' || rp.invoice_number from sale_reissues x
+  const replacementNumber = sql`(select group_concat(rsr.code || '/' || rp.invoice_number, ' ') from sale_reissues x
     join sales rp on rp.corrects_sale_id = x.invoice_sale_id and rp.replaces_original = 1
     join invoice_series rsr on rsr.id = rp.series_id where x.original_sale_id = r.sale_id)`;
   const correctedTo = sql`(select group_concat(lv.counterparty_legal_name, ' ') from sale_reissues x

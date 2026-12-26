@@ -1581,6 +1581,71 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES":
       "A factura {invoice} corrixiuse dúas veces pola mesma devolución de {amount:money}. Dous servidores rexistraron esa devolución.",
     variants: {
+      invoiceReceipt: {
+        mode: "replace",
+        en: "Two boxes issued invoices {returned} and {standing} for receipt {original}. Check both documents with your adviser.",
+        es: "Dos servidores emitieron las facturas {returned} y {standing} para el ticket {original}. Revisa ambos documentos con tu asesor.",
+        "ca-ES":
+          "Dos servidors han emès les factures {returned} i {standing} per al tiquet {original}. Revisa els dos documents amb el teu assessor.",
+        "ca-ES-valencia":
+          "Dos servidors han emés les factures {returned} i {standing} per al tiquet {original}. Revisa els dos documents amb el teu assessor.",
+        "gl-ES":
+          "Dous servidores emitiron as facturas {returned} e {standing} para o tícket {original}. Revisa os dous documentos coa túa asesoría.",
+        "eu-ES":
+          "Bi Waitron zerbitzarik {original} tiketa dela eta {returned} eta {standing} fakturak egin dituzte. Berrikusi bi dokumentuak zure aholkulariarekin.",
+      },
+      invoiceInvoice: {
+        mode: "replace",
+        en: "Two boxes issued invoices {returned} and {standing} for invoice {original}. Check both documents with your adviser.",
+        es: "Dos servidores emitieron las facturas {returned} y {standing} para la factura {original}. Revisa ambos documentos con tu asesor.",
+        "ca-ES":
+          "Dos servidors han emès les factures {returned} i {standing} per a la factura {original}. Revisa els dos documents amb el teu assessor.",
+        "ca-ES-valencia":
+          "Dos servidors han emés les factures {returned} i {standing} per a la factura {original}. Revisa els dos documents amb el teu assessor.",
+        "gl-ES":
+          "Dous servidores emitiron as facturas {returned} e {standing} para a factura {original}. Revisa os dous documentos coa túa asesoría.",
+        "eu-ES":
+          "Bi Waitron zerbitzarik {original} faktura dela eta {returned} eta {standing} fakturak egin dituzte. Berrikusi bi dokumentuak zure aholkulariarekin.",
+      },
+      replaceReceipt: {
+        mode: "replace",
+        en: "Two boxes issued corrections {returned} and {standing} to replace receipt {original}. Check both documents with your adviser.",
+        es: "Dos servidores emitieron las correcciones {returned} y {standing} para sustituir el ticket {original}. Revisa ambos documentos con tu asesor.",
+        "ca-ES":
+          "Dos servidors han emès les correccions {returned} i {standing} per substituir el tiquet {original}. Revisa els dos documents amb el teu assessor.",
+        "ca-ES-valencia":
+          "Dos servidors han emés les correccions {returned} i {standing} per a substituir el tiquet {original}. Revisa els dos documents amb el teu assessor.",
+        "gl-ES":
+          "Dous servidores emitiron as correccións {returned} e {standing} para substituír o tícket {original}. Revisa os dous documentos coa túa asesoría.",
+        "eu-ES":
+          "Bi Waitron zerbitzarik {original} tiketa ordezkatzeko {returned} eta {standing} zuzenketak egin dituzte. Berrikusi bi dokumentuak zure aholkulariarekin.",
+      },
+      replaceInvoice: {
+        mode: "replace",
+        en: "Two boxes issued corrections {returned} and {standing} to replace invoice {original}. Check both documents with your adviser.",
+        es: "Dos servidores emitieron las correcciones {returned} y {standing} para sustituir la factura {original}. Revisa ambos documentos con tu asesor.",
+        "ca-ES":
+          "Dos servidors han emès les correccions {returned} i {standing} per substituir la factura {original}. Revisa els dos documents amb el teu assessor.",
+        "ca-ES-valencia":
+          "Dos servidors han emés les correccions {returned} i {standing} per a substituir la factura {original}. Revisa els dos documents amb el teu assessor.",
+        "gl-ES":
+          "Dous servidores emitiron as correccións {returned} e {standing} para substituír a factura {original}. Revisa os dous documentos coa túa asesoría.",
+        "eu-ES":
+          "Bi Waitron zerbitzarik {original} faktura ordezkatzeko {returned} eta {standing} zuzenketak egin dituzte. Berrikusi bi dokumentuak zure aholkulariarekin.",
+      },
+      repeatCorrection: {
+        mode: "replace",
+        en: "Two boxes issued corrections {returned} and {standing} to replace correction {original}. Check both documents with your adviser.",
+        es: "Dos servidores emitieron las correcciones {returned} y {standing} para sustituir la corrección {original}. Revisa ambos documentos con tu asesor.",
+        "ca-ES":
+          "Dos servidors han emès les correccions {returned} i {standing} per substituir la correcció {original}. Revisa els dos documents amb el teu assessor.",
+        "ca-ES-valencia":
+          "Dos servidors han emés les correccions {returned} i {standing} per a substituir la correcció {original}. Revisa els dos documents amb el teu assessor.",
+        "gl-ES":
+          "Dous servidores emitiron as correccións {returned} e {standing} para substituír a corrección {original}. Revisa os dous documentos coa túa asesoría.",
+        "eu-ES":
+          "Bi Waitron zerbitzarik {original} zuzenketa ordezkatzeko {returned} eta {standing} zuzenketak egin dituzte. Berrikusi bi dokumentuak zure aholkulariarekin.",
+      },
       receipt: {
         mode: "replace",
         en: "Receipt {invoice} was corrected twice for the same {amount:money} refund. Two boxes recorded that refund.",

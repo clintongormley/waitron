@@ -1,7 +1,15 @@
 // Side-effect only: registers this package's error codes (./errors.ts).
 import "./errors.js";
-import { eq, inArray, or } from "drizzle-orm";
-import { UNIQUE_VIOLATION, refusalOn, saleLines, saleReissues } from "@waitron/db";
+import { inArray, sql } from "drizzle-orm";
+import {
+  RETURNED_REISSUE_REFUSAL,
+  UNIQUE_VIOLATION,
+  refusalOn,
+  saleLines,
+  saleReissues,
+  standingDocumentId,
+  triggerRaised,
+} from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import {
   AppError,
@@ -132,25 +140,23 @@ export async function recordReissue(
       invoiceSaleId: invoice.saleId,
     });
   } catch (error) {
-    // A second link for this receipt collides on its credit too, since one credit credits one
-    // receipt (`sales_one_credit_uq`), and SQLite names only one of the keys.
-    const linked = ["original_sale_id", "credit_sale_id"].some((column) =>
-      refusalOn(error, UNIQUE_VIOLATION, { table: "sale_reissues", columns: [column] }),
-    );
-    if (!linked) throw error;
-    const [existing] = await tx
-      .select({ invoiceSaleId: saleReissues.invoiceSaleId })
-      .from(saleReissues)
-      .where(
-        or(
-          eq(saleReissues.originalSaleId, receiptId),
-          eq(saleReissues.creditSaleId, credit.saleId),
-        ),
-      );
-    throw alreadyReissued(input.receiptSaleId, existing!.invoiceSaleId);
+    if (
+      !triggerRaised(error, RETURNED_REISSUE_REFUSAL) &&
+      !refusalOn(error, UNIQUE_VIOLATION, { table: "sale_reissues", columns: ["credit_sale_id"] })
+    )
+      throw error;
+    const existing = standingInvoice(tx, receiptId);
+    if (!existing) throw error;
+    throw alreadyReissued(input.receiptSaleId, existing);
   }
 
   return { creditSaleId: credit.saleId, invoiceSaleId: invoice.saleId };
+}
+
+function standingInvoice(tx: Transaction, receiptId: SaleId) {
+  return tx.all<{ id: string | null }>(
+    sql`select ${standingDocumentId(sql`${receiptId}`, "invoice")} as id`,
+  )[0]!.id;
 }
 
 function alreadyReissued(saleId: SaleId, invoiceSaleId: string): AppError {
@@ -202,11 +208,8 @@ async function admitReissue(
 
   if (await anyVoided(tx, either)) throw refuse("voided");
 
-  const [reissued] = await tx
-    .select({ invoiceSaleId: saleReissues.invoiceSaleId })
-    .from(saleReissues)
-    .where(eq(saleReissues.originalSaleId, receiptId));
-  if (reissued !== undefined) throw alreadyReissued(receiptSaleId, reissued.invoiceSaleId);
+  const reissued = standingInvoice(tx, receiptId);
+  if (reissued !== null) throw alreadyReissued(receiptSaleId, reissued);
 
   const moving = await moneyMoving(tx, either, receiptId);
   if (moving !== null) throw refuse(moving);

@@ -1,5 +1,9 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { earlierCorrectionTotalsOf, rowsAddedByCorrections } from "@waitron/core";
+import {
+  earlierCorrectionTotalsOf,
+  replacementOrSelf,
+  rowsAddedByCorrections,
+} from "@waitron/core";
 import {
   originalIsReceipt,
   saleLineDishes,
@@ -141,11 +145,7 @@ async function sourcesOfSale(
   }
   // A receipt made a full invoice: the full invoice repeats the receipt's rows by number, then the
   // rows corrections filed before it added, numbered on as `readCorrectionHistorySources` numbers them.
-  const [replacement] = await tx
-    .select({ id: sales.id })
-    .from(sales)
-    .where(and(eq(sales.correctsSaleId, link.originalId), eq(sales.replacesOriginal, true)));
-  const standsAs = replacement?.id ?? link.originalId;
+  const standsAs = await replacementOrSelf(tx, brandSaleId(link.originalId));
   const receiptRows = await tx
     .select({ lineNo: saleLines.lineNo })
     .from(saleLines)
@@ -158,11 +158,7 @@ async function sourcesOfSale(
     lineNos.filter((lineNo) => lineNo <= last),
   );
   if (lineNos.some((lineNo) => lineNo > last)) {
-    const corrections = await earlierCorrectionTotalsOf(
-      tx,
-      brandSaleId(standsAs),
-      brandSaleId(saleId),
-    );
+    const corrections = await earlierCorrectionTotalsOf(tx, standsAs, brandSaleId(saleId));
     const added = await rowsAddedByCorrections(
       tx,
       corrections.map(({ id }) => id),
