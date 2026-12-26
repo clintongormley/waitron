@@ -98,8 +98,7 @@ async function leaveKitchen(tx: Transaction, billId: string): Promise<void> {
 }
 
 /** The printed bills still waiting for their money, opened before the business day began, or only
- * `billId`; never one left unpaid, or waiting for staff to answer whether it was paid on the old
- * box. */
+ * `billId`; never one left unpaid, or one staff must still say was paid on the old box or not. */
 export async function dueUnpaid(
   tx: Transaction,
   rule: CloseOfDayRule,
@@ -157,8 +156,7 @@ export async function closePrintedAtClose(
 }
 
 /** The tables still taken, or only `partyId`, none of whose bills is still to close, was opened since
- * the business day began by its trusted time, or waits for staff to answer whether it was paid on
- * the old box. */
+ * the business day began by its trusted time, or waits for staff to say if it was paid before. */
 export function dueTables(tx: Transaction, rule: CloseOfDayRule, partyId?: string): string[] {
   const rows = tx.all<{ id: string }>(sql`select p.id from parties p where p.state = 'open'
     ${partyId === undefined ? sql`` : sql`and p.id = ${partyId}`}

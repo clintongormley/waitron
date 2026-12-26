@@ -98,7 +98,6 @@ export const openedOrPaidSql = sql<string | null>`coalesce(${parties.openedBy},
       and ${billPayments.requestedBy} is not null
     order by ${billPayments.receivedAt} desc, rowid desc limit 1))`;
 
-/** {@link openedOrPaidSql} of the bill `billId`. */
 export async function openedOrPaidBy(tx: Transaction, billId: string): Promise<string | null> {
   const [bill] = await tx
     .select({ by: openedOrPaidSql })

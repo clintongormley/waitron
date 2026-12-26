@@ -619,8 +619,8 @@ export const STUCK_AFTER_MS = 3_600_000;
 
 export interface CloseOfDayJobDeps extends CloseOfDayDeps {
   /** Set by each look that tries every bill: the ids of those whose close failed, that wait on
-   * another bill left open, or where one payment, refund or correction has been under way for
-   * `STUCK_AFTER_MS` of looks, and of tables it could not free, which name no bill. */
+   * another left open, or where one payment, refund or correction was moving for `STUCK_AFTER_MS`,
+   * and of tables it did not free. */
   stuckBills: { current: readonly string[] };
   cfg: TradingContext;
   log: Logger;
@@ -639,9 +639,8 @@ const LOOK_MS = 60_000;
  * Each minute, closes through `closeReopenedAtClose` the bills still reopened after the business day
  * they were reopened in ended, then issues through `issueBillAtClose` the eligible bills still open
  * after the one they were opened in ended, then ends through `endEmptyBillAtClose` the empty bills
- * left in finished tables, then closes through `closePrintedAtClose` the printed bills nobody
- * finished paying, then frees through `freeTableAtClose` the tables with none left to close. The
- * queries run on the first look, once a day's end
+ * left in finished tables, then closes through `closePrintedAtClose` the printed bills left unpaid,
+ * then frees tables through `freeTableAtClose`. The queries run on the first look, once a day's end
  * has passed since the last, when the clock gate lets go, and after a look that left work for later.
  */
 export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
@@ -655,8 +654,8 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
   let scannedUpTo = 0;
   let queryAgain = true;
   let queriedDayStart = 0;
-  /** Since when each look has found a payment, refund or correction under way, by its own id: a guest
-   * may make one ordinary payment after another. */
+  /** Since when each look has found a payment, refund or correction under way, by its own id: a bill
+   * may take one ordinary payment after another. */
   let movingSince = new Map<string, number>();
   // What was logged as left open since `leftOpenDay` began: a look may repeat each minute.
   let leftOpenDay = 0;
