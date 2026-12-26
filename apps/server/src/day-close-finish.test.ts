@@ -12,8 +12,9 @@ import {
 } from "@waitron/db";
 import { seedNode, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { AppError } from "@waitron/shared";
+import { AppError, businessDayAt } from "@waitron/shared";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { computeDailyClose } from "@waitron/reporting";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayConfig } from "./close-of-day.js";
 import { freeTableAtClose } from "./day-close-finish.js";
@@ -526,6 +527,80 @@ it("takes a printed Counter order it settles off the waiting list", async () => 
   });
   const waiting = await listCounterWaiting({ db: venue().db });
   expect(waiting.map((order) => order.id)).not.toContain(id);
+});
+
+describe("a printed bill the day close settles counts in the business day it was opened in", () => {
+  /** How many bills the reports of the day that ended, and of the next, count as closed. */
+  async function closedCounts(): Promise<number[]> {
+    const { rule, at } = await nextDayClose();
+    const days = [new Date(rule.dayStartedAt.getTime() - 1), at];
+    return inTx(venue(), async (tx) => {
+      const counts: number[] = [];
+      for (const day of days) {
+        const businessDay = businessDayAt(rule.venueClock, day);
+        const report = await computeDailyClose(tx, { ...rule.venueClock, businessDay });
+        counts.push(report.departmentTakings.reduce((sum, row) => sum + row.billsClosed.count, 0));
+      }
+      return counts;
+    });
+  }
+
+  /** The dates of the bill's receipt and corrections, as stored and as filed. */
+  const datesOf = (billId: string) =>
+    venue().db.all<{ issued: string; supplied: string | null; filed: string; of: string | null }>(
+      sql`select s.issued_at as issued, s.supply_day as supplied,
+          v.fecha_expedicion_factura as filed, v.fecha_operacion as "of"
+        from sales s join verifactu_records v on v.sale_id = s.id
+        where s.working_order_id = ${billId} or s.corrects_sale_id in
+          (select id from sales where working_order_id = ${billId}) order by s.rowid`,
+    );
+
+  it.each<[string, () => Promise<string>, number]>([
+    [
+      "a Counter order paid too much",
+      async () => {
+        const id = await printedCounterOrder();
+        await storeCash(venue(), id, "20.00");
+        return id;
+      },
+      0,
+    ],
+    ["a table's, its dish never sent taken off", () => printedHeld("25.00"), 1],
+    [
+      "one cancelled holding money",
+      async () => {
+        const party = await seatedWith(venue(), "Octopus");
+        ok(await printBill(venue(), party, party.tabId, true));
+        await takeContribution(venue(), party.tabId, "5.00");
+        ok(await cancelBillOnTill(venue(), party.tabId, { override: settled.ADMIN_PIN() }));
+        return party.tabId;
+      },
+      0,
+    ],
+  ])("%s", async (_, setUp, corrections) => {
+    const billId = await setUp();
+    const { rule, at } = await nextDayClose();
+    const [before, dates] = [await closedCounts(), datesOf(billId)];
+
+    await closeDay();
+
+    expect(steps.billOf(billId)).toEqual({
+      status: "settled",
+      settledAt: new Date(rule.dayStartedAt.getTime() - 1).toISOString(),
+    });
+    expect(await closedCounts()).toEqual([before[0]! + 1, before[1]!]);
+    const after = datesOf(billId);
+    expect(after.slice(0, dates.length)).toEqual(dates);
+    const soldOn = dates[0]!.of ?? dates[0]!.filed;
+    expect(after.slice(dates.length)).toEqual(
+      Array.from({ length: corrections }, () => ({
+        issued: at.toISOString(),
+        supplied: soldOn,
+        filed: at.toISOString().slice(0, 10),
+        of: soldOn,
+      })),
+    );
+  });
 });
 
 describe("a printed, unpaid bill the day close leaves alone", () => {

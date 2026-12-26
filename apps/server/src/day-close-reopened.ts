@@ -149,7 +149,7 @@ export async function setAside(
 /**
  * Settles the issued, unpaid bill `billId`, closed with no till, when its payments come to what it
  * owes, nothing included, or more, which is set aside ({@link setAside}): with those payments, at
- * the end of the business day `reopenedAt` falls in, or now if that is earlier. Prints nothing and
+ * the end of the business day `during` falls in, or now if that is earlier. Prints nothing and
  * sends nothing to the kitchen; an original receipt still waiting at a printer is laid out again, so
  * it asks for no money.
  */
@@ -158,23 +158,17 @@ export async function settleClosedWithNoTill(
   deps: Pick<TillSaleDeps, "backend" | "clock" | "log">,
   cfg: TradingContext,
   billId: string,
-  reopenedAt: string,
+  during: string,
 ): Promise<void> {
   const over = await excessOnIssuedSale(tx, billId);
   if (over !== undefined)
     await setAside(tx, await excessPayments(tx, billId, await readHeld(tx, [billId]), over));
-  const found = await readyToIssue(
-    tx,
-    billId,
-    { closeZero: true, keptAt: reopenedAt },
-    false,
-    false,
-  );
+  const found = await readyToIssue(tx, billId, { closeZero: true, keptAt: during }, false, false);
   if (!("ready" in found)) return;
   const { received, advancePayments, crediting, held, figures } = found.ready;
   const { saleId } = figures.issued!;
   const venueClock = await readVenueClock(tx);
-  const { endAt } = businessDayBounds(venueClock, businessDayAt(venueClock, new Date(reopenedAt)));
+  const { endAt } = businessDayBounds(venueClock, businessDayAt(venueClock, new Date(during)));
   const settledAt = Math.min(Date.parse(endAt) - 1, deps.clock.now().instant.getTime());
   const paid =
     crediting ||

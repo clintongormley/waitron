@@ -579,8 +579,8 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
         ...(await dueBills(tx, rule)).map((billId) => ({ billId, finish: issueBillAtClose })),
       ]);
       // Read without the write lock: each is checked again in its own transaction.
-      for (const billId of await dueUnpaid(deps.db, rule, cfg.nodeId))
-        yield { billId, finish: closePrintedAtClose };
+      for (const { id } of await dueUnpaid(deps.db, rule, cfg.nodeId))
+        yield { billId: id, finish: closePrintedAtClose };
       for (const id of dueTables(deps.db, rule)) yield { billId: id, finish: freeTableAtClose };
     } catch (error) {
       queryAgain = true;

@@ -81,9 +81,9 @@ export async function dueUnpaid(
   rule: CloseOfDayRule,
   nodeId: string,
   billId?: string,
-): Promise<string[]> {
+): Promise<{ id: string; openedAt: string }[]> {
   const rows = await tx
-    .select({ id: workingOrders.id })
+    .select({ id: workingOrders.id, openedAt: workingOrders.trustedOpenedAt })
     .from(workingOrders)
     .innerJoin(sales, eq(sales.workingOrderId, workingOrders.id))
     .where(
@@ -97,13 +97,13 @@ export async function dueUnpaid(
         billId === undefined ? undefined : eq(workingOrders.id, billId),
       ),
     );
-  return rows.map(({ id }) => id);
+  return rows.map(({ id, openedAt }) => ({ id, openedAt: openedAt! }));
 }
 
 /**
  * Closes the printed bill `billId` nobody finished paying: a dish never sent comes off its receipt
- * by the correction a reopened bill's close files, naming nobody; then it settles if it is paid, or
- * is left unpaid ({@link leaveOwing}). A cancelled one, its receipt already corrected to nothing,
+ * by the correction a reopened bill's close files, naming nobody; then it settles if it is paid, at
+ * the end of the business day it was opened in, or is left unpaid ({@link leaveOwing}). A cancelled one, its receipt already corrected to nothing,
  * settles with the money it holds set aside. Refuses while its money is moving. The caller undoes
  * what a refusal leaves written.
  */
@@ -114,7 +114,8 @@ export async function closePrintedAtClose(
   billId: string,
   rule: CloseOfDayRule,
 ): Promise<CloseOfDayOutcome> {
-  if ((await dueUnpaid(tx, rule, cfg.nodeId, billId)).length === 0) return { kind: "not_due" };
+  const [due] = await dueUnpaid(tx, rule, cfg.nodeId, billId);
+  if (due === undefined) return { kind: "not_due" };
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
   await refuseMoneyMoving(tx, billId);
@@ -128,7 +129,7 @@ export async function closePrintedAtClose(
     await closeAndDeliverReopenedBill(tx, deps, cfg, billId, null, () => "day_close", undefined, {
       asked: false,
     });
-  } else await settleClosedWithNoTill(tx, deps, cfg, billId, reading.instant.toISOString());
+  } else await settleClosedWithNoTill(tx, deps, cfg, billId, due.openedAt);
   await leaveOwing(tx, deps, cfg, billId, takenOff);
   await leaveKitchen(tx, billId);
   deps.log?.("info", "close_of_day.printed_closed", { workingOrderId: billId });

@@ -203,7 +203,7 @@ export async function closeReopenedBill(
       await issueIfFullyPaid(tx, deps, cfg, billId, operator.personId ?? undefined, {
         closeZero: true,
       });
-    else await settleClosedWithNoTill(tx, deps, cfg, billId, reopening.reopenedAt);
+    else await settleClosedWithNoTill(tx, deps, cfg, billId, reopening.countsAt);
   }
   return { reopeningId: reopening.id, reopenedBy: reopening.reopenedBy, correctiveSaleId };
 }
@@ -610,12 +610,14 @@ async function openReopeningOf(tx: Transaction, billId: string) {
   const [bill] = await tx
     .select({
       partyId: workingOrders.partyId,
+      openedAt: workingOrders.trustedOpenedAt,
       reopening: {
         id: billReopenings.id,
         statusBefore: billReopenings.statusBefore,
         settledAtBefore: billReopenings.settledAtBefore,
         reopenedAt: billReopenings.reopenedAt,
         reopenedBy: billReopenings.reopenedBy,
+        byClose: billReopenings.reopenedByClose,
       },
     })
     .from(workingOrders)
@@ -626,7 +628,9 @@ async function openReopeningOf(tx: Transaction, billId: string) {
     .where(eq(workingOrders.id, billId));
   if (bill === undefined) throw new AppError("working_order.not_found", { workingOrderId: billId });
   if (bill.reopening === null) throw new AppError("bill.not_reopened", { workingOrderId: billId });
-  return { partyId: bill.partyId, ...bill.reopening };
+  // The day close reopens a bill after its day has ended, only to take off a dish never sent.
+  const countsAt = bill.reopening.byClose ? bill.openedAt! : bill.reopening.reopenedAt;
+  return { partyId: bill.partyId, ...bill.reopening, countsAt };
 }
 
 async function fileChange(
