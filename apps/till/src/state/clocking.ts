@@ -187,7 +187,10 @@ export class ClockingController {
     }
   }
 
-  async act(action: TillClockAction): Promise<TillClockState | null> {
+  async act(
+    action: TillClockAction,
+    tipDepartment?: string | null,
+  ): Promise<TillClockState | null> {
     if (
       this.#personId === null ||
       this.#snapshot.state === null ||
@@ -204,7 +207,10 @@ export class ClockingController {
     if (generation !== this.#generation) return null;
     try {
       const state = await this.#call(new AbortController(), (signal) =>
-        this.#api[methods[action]](beforeId, { signal }),
+        this.#api[methods[action]](beforeId, {
+          signal,
+          ...(tipDepartment !== undefined ? { tipDepartment } : {}),
+        }),
       );
       if (generation !== this.#generation) return null;
       if (state.personId !== personId)

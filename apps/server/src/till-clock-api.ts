@@ -89,13 +89,19 @@ async function admit(tx: Transaction, session: SignedIn): Promise<void> {
 
 async function clockResponse(tx: Transaction, state: TillClockState, at: Date) {
   if (state.state !== "out") return state;
-  const { tipDepartments } = await clockTipOptions(
+  const { tipDepartments, lastTipDepartment } = await clockTipOptions(
     tx,
     state.personId,
     at,
     await readVenueClock(tx),
   );
-  return tipDepartments ? { ...state, tipDepartments } : state;
+  return tipDepartments
+    ? {
+        ...state,
+        tipDepartments,
+        ...(lastTipDepartment !== undefined ? { lastTipDepartment } : {}),
+      }
+    : state;
 }
 
 export function mountTillClockApi(app: Hono, deps: TillClockApiDeps, log: Logger): void {

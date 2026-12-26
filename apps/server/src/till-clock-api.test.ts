@@ -461,6 +461,7 @@ it("requires a listed department or all at an unscheduled clock-in and counts th
   instant = new Date("2026-01-06T09:00:00Z");
   const before = await state();
   expect(before).toMatchObject({ tipDepartments: options });
+  expect(before).not.toHaveProperty("lastTipDepartment");
   const input = { expectedEntryId: before.lastEntryId };
   expect((await request("in", input)).status).toBe(409);
   expect((await request("in", { ...input, tipDepartment: "other" })).status).toBe(409);
@@ -468,6 +469,7 @@ it("requires a listed department or all at an unscheduled clock-in and counts th
   expect((await request("in", { ...input, tipDepartment: "bar" })).status).toBe(200);
   instant = new Date("2026-01-06T10:00:00Z");
   expect((await request("out", { expectedEntryId: (await state()).lastEntryId })).status).toBe(200);
+  expect(await state()).toMatchObject({ lastTipDepartment: "bar" });
   expect(
     (await request("in", { expectedEntryId: (await state()).lastEntryId, tipDepartment: null }))
       .status,
@@ -486,4 +488,16 @@ it("requires a listed department or all at an unscheduled clock-in and counts th
   );
   expect(totals.get("bar")?.get("2026-01-06")?.get(venue.personId)).toBe(90);
   expect(totals.get("deli")?.get("2026-01-06")?.get(venue.personId)).toBe(30);
+  expect(await state()).toMatchObject({ lastTipDepartment: null });
+  await withTransaction(suite.db, async (tx) => {
+    await tx.insert(departments).values({ id: "cafe", name: "Cafe", tradingName: "Cafe" });
+    await saveTipChoice(tx, "cafe", "2026-01-06", {
+      method: "hours",
+      from: "2026-01-06",
+      personIds: [venue.personId],
+    });
+  });
+  const changed = await state();
+  expect(changed.tipDepartments).toHaveLength(3);
+  expect(changed).not.toHaveProperty("lastTipDepartment");
 });

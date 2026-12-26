@@ -1,3 +1,4 @@
+import { ClockingController } from "../state/clocking.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TillApi } from "./client.js";
 import { ServerRouter, withServerTarget } from "./server-router.js";
@@ -98,4 +99,30 @@ describe("own clock client", () => {
     await expect(new TillApi("", fetcher).clockIn(null)).rejects.toBeInstanceOf(TypeError);
     expect(fetcher.mock.calls).toHaveLength(1);
   });
+});
+
+it.each(["bar", null])("posts the clock-in department answer %s", async (tipDepartment) => {
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ ...state, state: "out", lastEntryId: "previous", shiftStart: null }),
+      ),
+    )
+    .mockResolvedValueOnce(new Response(JSON.stringify(state)));
+  const controller = new ClockingController(
+    new TillApi("https://box.test", fetcher),
+    vi.fn(),
+    vi.fn(),
+  );
+  try {
+    await controller.start("operator");
+    await controller.act("in", tipDepartment);
+    expect(JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body))).toEqual({
+      expectedEntryId: "previous",
+      tipDepartment,
+    });
+  } finally {
+    controller.stop();
+  }
 });

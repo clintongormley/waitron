@@ -1,3 +1,4 @@
+import * as scheduleReads from "./schedule-reads.js";
 import { setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { sql } from "drizzle-orm";
 import { afterEach, expect, it, vi } from "vitest";
@@ -1294,6 +1295,16 @@ it.each([false, true])("prep and late work, saved rota: %s", async (saved) => {
       from: "2026-01-05",
       personIds: [f.personId],
     });
+    if (saved) {
+      const at = new Date("2026-01-05T22:00:00Z");
+      const rota = vi
+        .spyOn(scheduleReads, "listShiftsForPerson")
+        .mockRejectedValueOnce(new Error("rota unavailable"));
+      expect(
+        (await api.clockTipOptions(tx, f.personId, at, clock)).tipDepartments?.map((d) => d.id),
+      ).toEqual(["bar", "deli"]);
+      rota.mockRestore();
+    }
     await tx.insert(kitchenStations).values({ id: "prep", name: "Prep" });
     await tx.insert(staffRoles).values({ id: "cook", name: "Cook" });
     const rosterVersionId = await insertRosterVersion(tx, {});

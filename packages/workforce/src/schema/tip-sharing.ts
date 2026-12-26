@@ -56,8 +56,13 @@ export const tipAssignments = table("tip_assignments", {
   entryId: id("entry_id")
     .primaryKey()
     .references(() => timeEntries.id, { onDelete: "restrict" }),
-  changes:
-    json<{ at: number; departments: string[] | null; by: string; recordedAt: string }[]>(
-      "changes",
-    ).notNull(),
+  changes: json<
+    {
+      at: number;
+      departments: string[] | null;
+      chosen?: boolean;
+      by: string;
+      recordedAt: string;
+    }[]
+  >("changes").notNull(),
 });

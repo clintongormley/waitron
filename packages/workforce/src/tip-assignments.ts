@@ -1,9 +1,10 @@
+import { timeEntries } from "./schema/time-entries.js";
 import { shiftFor } from "./shift-for.js";
 import { listShiftsForPerson, type PersonShiftRow } from "./schedule-reads.js";
 import { tipAssignments, tipMembers } from "./schema/tip-sharing.js";
 import { nextDate } from "./record-dates.js";
 import { AppError, businessDayAt, type BusinessDayClock } from "@waitron/shared";
-import { and, asc, eq, gt, isNull, lte, or } from "drizzle-orm";
+import { and, asc, desc, sql, eq, gt, isNull, lte, or } from "drizzle-orm";
 import { departments, type Transaction } from "@waitron/db";
 import type { ClockEventInput } from "./clocking.js";
 
@@ -33,7 +34,7 @@ export async function clockTipOptions(
     personId,
     from,
     to: nextDate(nextDate(from)),
-  });
+  }).catch(() => []);
   const assignments = rotaAssignments(
     shifts.filter((s) => businessDayAt(clock, new Date(s.startsAt)) === from),
     at.getTime(),
@@ -53,7 +54,28 @@ export async function clockTipOptions(
       ),
     )
     .orderBy(asc(departments.name), asc(departments.id));
-  return { assignments, tipDepartments: lists.length > 1 ? lists : undefined };
+  if (lists.length < 2) return { assignments };
+  const [last] = await tx
+    .select({ changes: tipAssignments.changes })
+    .from(timeEntries)
+    .innerJoin(tipAssignments, eq(timeEntries.id, tipAssignments.entryId))
+    .where(
+      and(
+        eq(timeEntries.personId, personId),
+        sql`json_extract(${tipAssignments.changes}, '$[0].chosen') = 1`,
+      ),
+    )
+    .orderBy(desc(timeEntries.eventAt), desc(timeEntries.sequenceNo))
+    .limit(1);
+  const ids = last?.changes[0]?.departments;
+
+  if (!ids || !ids.every((id) => lists.some((d) => d.id === id)))
+    return { assignments, tipDepartments: lists };
+  return {
+    assignments,
+    tipDepartments: lists,
+    lastTipDepartment: ids.length === 1 ? ids[0] : ids.length === lists.length ? null : undefined,
+  };
 }
 
 export async function saveTipAssignments(
@@ -82,6 +104,7 @@ export async function saveTipAssignments(
       entryId,
       changes: assignments.map((a) => ({
         ...a,
+        ...(a.at === 0 && tipDepartments ? { chosen: true } : {}),
         by: input.recordedByPersonId ?? input.personId,
         recordedAt: input.at,
       })),
