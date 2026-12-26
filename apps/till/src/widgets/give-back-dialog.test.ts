@@ -1659,15 +1659,9 @@ describe("Refund method", () => {
       await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
       submit(el).click();
       await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledOnce());
-      const request = {
-        purpose: "goodwill",
-        amount,
-        extra: "0.00",
-        way: "cash",
-        cashInstead: true,
-      };
-      expect(api.previewGiveBack.mock.lastCall![1]).toEqual(request);
-      expect(api.giveBack.mock.lastCall![1].request).toEqual(request);
+      const ask = { purpose: "goodwill", amount, extra: "0.00", way: "cash", cashInstead: true };
+      expect(api.previewGiveBack.mock.lastCall![1]).toEqual(ask);
+      expect(api.giveBack.mock.lastCall![1].request).toEqual(ask);
     },
   );
 

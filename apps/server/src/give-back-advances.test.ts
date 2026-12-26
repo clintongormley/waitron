@@ -157,11 +157,12 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
     async (mode) => {
       const { saleId, advanceId } = await exampleTable("card");
       const resumed = mode !== "new";
-      const first = await giveBack(saleId, resumed ? "71.50" : "49.50");
+      const body = await pressBody(saleId, resumed ? "71.50" : "49.50");
+      const first = await press(saleId, body);
+      expectRepeated(await press(saleId, body), first);
       expect(first.status, JSON.stringify(first.json)).toBe(200);
-      if (resumed) {
+      if (resumed)
         expect(first.json).toMatchObject({ underWay: { left: "22.00", moneyBack: "49.50" } });
-      }
       expect(await refundsOf(saleId)).toEqual([{ appliedAmount: 4950, state: "completed" }]);
       expect(await refundsOf(advanceId)).toEqual([]);
       const partial = mode === "partial";
@@ -190,11 +191,50 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
     },
   );
 
-  it("includes the deposit in combined Cash", async () => {
-    const { saleId } = await exampleTable("cash");
-    expect((await viewOf(saleId)).refundDestinations.goodwill).toEqual([
-      { way: "cash", maximum: "71.50", available: true, reason: null },
-    ]);
+  async function refundAll(saleId: string) {
+    const offer = { way: "cash", maximum: "71.50", available: true, reason: null };
+    expect((await viewOf(saleId)).refundDestinations.goodwill[0]).toEqual(offer);
+    const body = await pressBody(saleId, "71.50", "cash", { cashInstead: true });
+    const first = await press(saleId, body);
+    expect(first).toMatchObject({ status: 200, json: { underWay: null } });
+    expectRepeated(await press(saleId, body), first);
+  }
+
+  it.each(["card", "cash"] as const)("includes the %s deposit in combined Cash", async (method) => {
+    const { saleId, advanceId } = await exampleTable(method);
+    await refundAll(saleId);
+    expect(await refundsOf(advanceId)).toEqual([{ appliedAmount: 2200, state: "completed" }]);
+    expect(await refundsOf(saleId)).toEqual([{ appliedAmount: 4950, state: "completed" }]);
+  });
+
+  it("offers only receipt money while records need checking", async () => {
+    const { saleId } = await exampleTable("card");
+    const backend = venue().backend;
+    const check = vi.spyOn(backend, "checkIntegrity").mockResolvedValue({
+      ok: false,
+      checked: 1,
+      issues: [{ code: "predecessor-hash-mismatch", params: {} }],
+    } as Awaited<ReturnType<typeof backend.checkIntegrity>>);
+    onTestFinished(() => check.mockRestore());
+    expect((await viewOf(saleId)).refundDestinations.goodwill[0]?.maximum).toBe("49.50");
+    const request = { purpose: "goodwill", amount: "71.50", way: "cash", cashInstead: true };
+    expect((await previewGiveBack(saleId, request)).status).toBe(400);
+  });
+
+  it("one Cash press crosses a reader deposit and a cash deposit once", async () => {
+    const { saleId, depositIds } = await tableWith(
+      [
+        ["reader", "10.00"],
+        ["cash", "12.00"],
+      ],
+      [
+        ["cash", "20.00"],
+        ["card", "29.50"],
+      ],
+    );
+    await refundAll(saleId);
+    expect(await refundsOf(depositIds[0]!)).toEqual([{ appliedAmount: 1000, state: "completed" }]);
+    expect(await refundsOf(depositIds[1]!)).toEqual([{ appliedAmount: 1200, state: "completed" }]);
   });
 
   it("both paid in cash: one cash way holds both tickets' cash, and a €55.00 preview on it leaves nothing under way", async () => {
@@ -542,43 +582,6 @@ describe("Give money back in cash when the cash deposit was taken on an earlier 
     const pay = () => send(venue().app, venue().cookie, "POST", url, body);
     expect((await pay()).json).toMatchObject({ correction: { left: "5.49" } });
     expect((await pay()).json).toMatchObject({ replayed: true, correction: { left: "5.49" } });
-  });
-
-  it("offers only receipt money while records need checking", async () => {
-    const { saleId } = await exampleTable("card");
-    const backend = venue().backend;
-    const check = vi.spyOn(backend, "checkIntegrity").mockResolvedValue({
-      ok: false,
-      checked: 1,
-      issues: [{ code: "predecessor-hash-mismatch", params: {} }],
-    } as Awaited<ReturnType<typeof backend.checkIntegrity>>);
-    onTestFinished(() => check.mockRestore());
-    expect((await viewOf(saleId)).refundDestinations.goodwill[0]?.maximum).toBe("49.50");
-    const request = { purpose: "goodwill", amount: "71.50", way: "cash", cashInstead: true };
-    expect((await previewGiveBack(saleId, request)).status).toBe(400);
-  });
-
-  it("one Cash press crosses a reader deposit and a cash deposit once", async () => {
-    const { saleId, depositIds } = await tableWith(
-      [
-        ["reader", "10.00"],
-        ["cash", "12.00"],
-      ],
-      [
-        ["cash", "20.00"],
-        ["card", "29.50"],
-      ],
-    );
-    expect((await viewOf(saleId)).refundDestinations.goodwill[0]).toMatchObject({
-      maximum: "71.50",
-      available: true,
-    });
-    const body = await pressBody(saleId, "71.50", "cash", { cashInstead: true });
-    const first = await press(saleId, body);
-    expect(first.status, JSON.stringify(first.json)).toBe(200);
-    expectRepeated(await press(saleId, body), first);
-    expect(await refundsOf(depositIds[0]!)).toEqual([{ appliedAmount: 1000, state: "completed" }]);
-    expect(await refundsOf(depositIds[1]!)).toEqual([{ appliedAmount: 1200, state: "completed" }]);
   });
 
   it("gives a correction's €5.00 from tonight's cash to a person who takes payments, with no PIN", async () => {

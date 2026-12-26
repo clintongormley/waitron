@@ -3751,10 +3751,12 @@ describe("a deposit's cash the ticket took off", () => {
     const api = fakeApi();
     api.getRefundableTenders.mockResolvedValue([
       { ...CARD_ROW, appliedRemaining: "39.50", pendingRefundId: "pending" },
-      { ...DEPOSIT_CASH, waiting: reason },
+      { ...DEPOSIT_CASH, appliedRemaining: "2.00", waiting: reason },
+      { ...DEPOSIT_CASH, tenderId: "next", saleId: "later", waiting: reason },
     ]);
     const { el } = await mount(OPEN, api);
     const cash = button(el, "cash");
+    expect(offered(el, "cash")).toContain("€6.05");
     expect(cash.disabled).toBe(true);
     expect(hint(el, "cash")).toBe(
       `The bill's own payments still hold ${formatMoney("39.50", "en")}.`,

@@ -7,16 +7,27 @@ export function cashNow(tenders: readonly RefundableTender[], includeCards: bool
   const amounts = [];
   let held: { amount: string; reason: GiveBackWaitReason } | null = null;
   let combined = false;
-  const sales = new Set(tenders.map((row) => row.saleId));
+  const sales = [...new Set(tenders.map((row) => row.saleId))];
   sales: for (const id of sales) {
     const rows = tenders.filter((row) => row.saleId === id);
     for (const row of rows.filter((row) => row.method === "cash"))
       amounts.push(decimal(row.appliedRemaining));
     for (const row of rows.filter((row) => row.method === "card")) {
       if (row.returned) continue;
-      if (row.pendingRefundId !== null || !includeCards) {
-        const later = tenders.find((item) => item.method === "cash" && item.waiting);
-        if (later?.waiting) held = { amount: later.appliedRemaining, reason: later.waiting };
+      if (row.pendingRefundId !== null || (!includeCards && positive(row.appliedRemaining))) {
+        const later = tenders.filter(
+          (item) =>
+            item.method === "cash" &&
+            item.waiting &&
+            positive(item.appliedRemaining) &&
+            sales.indexOf(item.saleId) > sales.indexOf(id),
+        );
+        const reason = later[0]?.waiting;
+        if (reason)
+          held = {
+            amount: sumDecimals(later.map((item) => decimal(item.appliedRemaining))),
+            reason,
+          };
         break sales;
       }
       if (!positive(row.appliedRemaining)) continue;
