@@ -1,6 +1,5 @@
 import * as parking from "./park-counter-basket.js";
 import type { AllergyPatch } from "@waitron/module";
-import type { CloseWay } from "../state/close-paid-bill.js";
 import { checkCounterOrder, type RoundAnswer } from "./counter-order-check.js";
 import { type Dining, compareDecimal, decimal } from "@waitron/shared";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
@@ -204,7 +203,7 @@ export class TillCounterPlacement {
     const { resolve, direct, close } = (
       event as CustomEvent<{
         direct: boolean;
-        close?: CloseWay;
+        close?: string;
         resolve: (proceed: boolean, answer?: LateSend, allergy?: AllergyPatch) => void;
       }>
     ).detail;

@@ -10,6 +10,7 @@ import { tenderPayStyles } from "./tender-pay-styles.js";
 import { TenderCash, tenderCashStyles } from "./tender-cash.js";
 import { focusIn } from "./focus-in.js";
 import {
+  closeWords,
   drawsCounterFoot,
   orderFootStyles,
   refusalLineStyles,
@@ -560,8 +561,9 @@ export class TillTenderPay extends LitElement {
         onProceed(allergy);
       }
     };
+    const words = close && closeWords(close, this.counterFoot?.closes?.sends);
     const event = new CustomEvent("check-before-tender", {
-      detail: { resolve, direct: !this.#opensPaymentWindow(), close },
+      detail: { resolve, direct: !this.#opensPaymentWindow(), close: words },
       bubbles: true,
       composed: true,
       cancelable: true,

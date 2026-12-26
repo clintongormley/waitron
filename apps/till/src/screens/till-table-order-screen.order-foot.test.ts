@@ -1243,7 +1243,13 @@ const OPEN_SERVICE = {
 
 describe("the foot of an open bill with nothing left to pay", () => {
   const paidBill = () => ({
-    closes: vi.fn(() => ({ print: true, email: true, waiting: false, invoice: null })),
+    closes: vi.fn(() => ({
+      print: true,
+      email: true,
+      waiting: false,
+      sends: false,
+      invoice: null,
+    })),
     press: vi.fn(async () => {}),
     emailStep: vi.fn(() => null),
     leave: vi.fn(),
@@ -1377,7 +1383,7 @@ describe("the foot of an open bill with nothing left to pay", () => {
 
   it("draws the email step over the order, and leaves it with the screen", async () => {
     const closing = paidBill();
-    const step = { busy: false, refusal: undefined, send: vi.fn(), cancel: vi.fn() };
+    const step = { busy: false, sends: false, refusal: undefined, send: vi.fn(), cancel: vi.fn() };
     const { el } = await mountPaid({
       paidBill: { ...closing, emailStep: (id: string) => (id === "wo-4" ? step : null) },
     });

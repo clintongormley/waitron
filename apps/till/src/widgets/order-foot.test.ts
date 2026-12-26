@@ -295,6 +295,15 @@ describe("the foot of a bill with nothing left to pay", () => {
     expect(closes.onPress.mock.calls).toEqual(expected.map(([way]) => [way]));
   });
 
+  it("says when closing also sends dishes", async () => {
+    const both = await mountClosing({ sends: true });
+    expect(buttons(both.el).map(words)).toEqual(["Send, close and print", "Send, close and email"]);
+    await userEvent.click(buttons(both.el)[1]!);
+    expect(both.closes.onPress.mock.calls).toEqual([["email"]]);
+    const neither = await mountClosing({ sends: true, print: false, email: false });
+    expect(buttons(neither.el).map(words)).toEqual(["Send and close bill"]);
+  });
+
   it.each([
     [{ waiting: true }, {}],
     [{}, { busy: true }],
@@ -305,12 +314,17 @@ describe("the foot of a bill with nothing left to pay", () => {
     expect(closes.onPress).not.toHaveBeenCalled();
   });
 
-  it.each(["en-GB", "es-ES", "ca-ES", "gl-ES", "eu-ES"])(
-    "fits the pair at 390 in at most two lines each, the first wider (%s)",
-    async (locale) => {
+  it.each(
+    ["en-GB", "es-ES", "ca-ES", "gl-ES", "eu-ES"].flatMap((locale) => [
+      [locale, false] as const,
+      [locale, true] as const,
+    ]),
+  )(
+    "fits the pair at 390 in at most two lines each, the first wider (%s, also sends: %s)",
+    async (locale, sends) => {
       setLocale(locale);
       await page.viewport(390, 844);
-      const { el } = await mountClosing();
+      const { el } = await mountClosing({ sends });
       const [print, email] = buttons(el);
       expect(Math.max(lines(print!), lines(email!))).toBeLessThanOrEqual(2);
       expect(print!.offsetWidth).toBeGreaterThan(email!.offsetWidth);

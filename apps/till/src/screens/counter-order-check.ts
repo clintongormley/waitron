@@ -11,8 +11,6 @@ import type { CounterPlacementOptions } from "./till-counter-placement.js";
 import { showMarkedLateSend, type LateSendPrompt } from "../widgets/late-send-prompts.js";
 import type { SendCheck } from "../widgets/late-send-dialog.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import type { CloseWay } from "../state/close-paid-bill.js";
-import { CLOSE_WORDS } from "../widgets/order-foot.js";
 import { newOrderItems } from "../state/new-order-count.js";
 import { diningShown } from "../widgets/dining-choice.js";
 
@@ -28,7 +26,7 @@ export async function checkCounterOrder(
   carryAllergy?: (patch: AllergyPatch, preview: string) => void,
   repeat?: RoundAnswer,
   back?: () => void,
-  close?: CloseWay,
+  close?: string,
 ) {
   const { store } = options;
   const round = step === "edit";
@@ -86,7 +84,7 @@ export async function checkCounterOrder(
             step !== "pay"
               ? undefined
               : close
-                ? t(CLOSE_WORDS[close])
+                ? close
                 : fill(t("bill_pay.amount_pay"), {
                     amount: formatMoney(store.total, currentLocale()),
                   });

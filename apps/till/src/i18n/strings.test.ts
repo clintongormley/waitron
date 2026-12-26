@@ -4,6 +4,7 @@ import { currentLocale, fill, setLocale, t } from "./t.js";
 import { CODE_TABLES, codeMessage } from "./codes.js";
 import { helpEn, helpEs, helpText, type HelpKey } from "./help-strings.js";
 import { catalogues, en, es, type StringKey } from "./strings.js";
+import { closeWords } from "../widgets/order-foot.js";
 
 it.each([
   ["ca-ES", "En aquest compte hi ha un pagament"],
@@ -1356,5 +1357,45 @@ it("words closing a paid bill in every language the till ships", () => {
       "Pecha a conta",
       "O tícket non se pode imprimir nin enviar por correo.",
     ],
+  ]);
+});
+
+it("words closing a paid bill that also sends its dishes in every language the till ships", () => {
+  const previous = currentLocale();
+  onTestFinished(() => setLocale(previous));
+  const shown = Object.keys(catalogues)
+    .filter((locale) => locale.includes("-"))
+    .map((locale) => {
+      setLocale(locale);
+      const ways = ["print", "email", "close"] as const;
+      return [locale, ...ways.map((way) => closeWords(way, true))];
+    });
+  expect(shown.sort()).toEqual([
+    [
+      "ca-ES",
+      "Envia, tanca i imprimeix",
+      "Envia, tanca i envia per correu",
+      "Envia i tanca el compte",
+    ],
+    [
+      "ca-ES-valencia",
+      "Envia, tanca i imprimix",
+      "Envia, tanca i envia per correu",
+      "Envia i tanca el compte",
+    ],
+    ["en-GB", "Send, close and print", "Send, close and email", "Send and close bill"],
+    [
+      "es-ES",
+      "Enviar, cerrar e imprimir",
+      "Enviar, cerrar y enviar por correo",
+      "Enviar y cerrar cuenta",
+    ],
+    [
+      "eu-ES",
+      "Bidali, itxi eta inprimatu",
+      "Bidali, itxi eta bidali e-postaz",
+      "Bidali eta itxi kontua",
+    ],
+    ["gl-ES", "Envía, pecha e imprime", "Envía, pecha e envía por correo", "Envía e pecha a conta"],
   ]);
 });

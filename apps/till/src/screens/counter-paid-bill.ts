@@ -169,7 +169,7 @@ export class CounterPaidBill {
       onChange: (line?: HTMLElement) => app.invoiceRecipient().chooseCounter(line),
       onReceipt: () => void this.#receiptInstead(store.id),
     };
-    const closes = this.#paid.closes(store.id, paid, choices, held);
+    const closes = this.#paid.closes(store.id, paid, !sent && unsent, choices, held);
     const choice = app.placement.invoiceChoice();
     return {
       ...closes,

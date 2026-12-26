@@ -1,4 +1,3 @@
-import { t } from "../i18n/t.js";
 import { html, nothing } from "lit";
 import { latenessJob } from "../state/floor-look.js";
 import { orderAlert, type OrderAlert } from "../state/order-alerts.js";
@@ -17,7 +16,7 @@ export function courseTitle(
   section: SentSection,
   waits: OrderAlert[] | undefined,
   now: number | undefined,
-  waiting: boolean,
+  waiting: string | false,
 ) {
   const wait = orderAlert(waits, section);
   const { state, firedAt } = section.title;
@@ -27,7 +26,6 @@ export function courseTitle(
     : nothing;
   const label = html`${timer}${name ? html`<span class="course-name">${name}</span>${separator}` : nothing}`;
   const alert = wait ? alertWords(wait, now ?? Date.now()) : nothing;
-  if (waiting)
-    return html`${label}${alert}${wait ? "\u00a0· " : nothing}${t("table.awaiting_payment")}`;
+  if (waiting) return html`${label}${alert}${wait ? "\u00a0· " : nothing}${waiting}`;
   return html`${label}${wait ? alert : sentStateWords(state, firedAt, now)}`;
 }

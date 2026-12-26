@@ -45,8 +45,8 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
     if (screen) await focusIn(screen, "[data-table-menu]", { preventScroll: true });
   };
   return {
-    closes: (billId) =>
-      close.closes(billId, paidSoFar(billId), {
+    closes: (billId, sends) =>
+      close.closes(billId, paidSoFar(billId), sends, {
         // The invoice line pressed is drawn from the bill's row, on the order screen.
         onChange: (line) =>
           app.invoiceRecipient().chooseBillInvoice(billId, row(billId)!.revision, order()!, line),

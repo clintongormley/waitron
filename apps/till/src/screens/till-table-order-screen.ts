@@ -1373,7 +1373,7 @@ export class TillTableOrderScreen extends LitElement {
         draft === null
           ? html`${this.#orderLead()}
             ${kitchenNoteEditor(this, null, this.#kitchenNoteVisit, this.#topBar.focusNoteMenu)}
-            ${this.#setMenu.estimateNotice()} ${this.#sentView.render()}
+            ${this.#setMenu.estimateNotice()} ${this.#sentView.render(this.#pay.closesBill(null))}
             ${this.#pay.orderSummary(null)} `
           : this.#orderRows(draft),
       panel: this.#actionWindow.actionPanel(),
@@ -1431,7 +1431,7 @@ export class TillTableOrderScreen extends LitElement {
       ${kitchenNoteEditor(this, draft, this.#kitchenNoteVisit, this.#topBar.focusNoteMenu)}
       ${this.#setMenu.estimateNotice()}
       <div class="order-dishes">
-        ${this.#sentView.render(draft.lineCount > 0)}
+        ${this.#sentView.render(this.#pay.closesBill(draft), draft.lineCount > 0)}
         ${
           draft.lineCount === 0
             ? draftTitle("empty")

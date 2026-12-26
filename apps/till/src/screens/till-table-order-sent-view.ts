@@ -54,7 +54,7 @@ export class TableOrderSentView {
 
   constructor(private readonly options: SentViewOptions) {}
 
-  render(hasDraft = false): TemplateResult {
+  render(closesBill: boolean, hasDraft = false): TemplateResult {
     const { host } = this.options;
     const billId = host.orderId ?? "";
     const scope = JSON.stringify([host.serviceVisit, host.party?.id ?? null]);
@@ -74,6 +74,7 @@ export class TableOrderSentView {
         .toggleSent=${host.sentSelection.available ? host.sentSelection.toggle : undefined}
         .hasDraft=${hasDraft}
         .tablePayFirst=${host.tablePayFirst}
+        .closesBill=${closesBill}
         .allergy=${this.options.allergy}
         .unprintedLineIds=${this.options.unprintedLineIds}
         .lines=${host.lines}
