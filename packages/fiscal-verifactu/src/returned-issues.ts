@@ -19,3 +19,10 @@ export function* issueGroups({ records, reissues }: ReturnedOriginals) {
     yield invoice && records[i + 1]?.sale_id === invoice ? [record, records[++i]!] : [record];
   }
 }
+
+/** A restated version travels with its own record. */
+export function parentsOf(sale: ReturnRow | undefined) {
+  return [sale?.corrects_sale_id, sale?.credits_sale_id, sale?.repeats_sale_id].filter(
+    (id) => id != null,
+  );
+}

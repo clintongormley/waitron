@@ -1,4 +1,4 @@
-import { indexed, issueGroups } from "./returned-issues.js";
+import { indexed, issueGroups, parentsOf } from "./returned-issues.js";
 import type { ReturnedRecordsOwner } from "@waitron/module";
 import { sql } from "drizzle-orm";
 import {
@@ -803,13 +803,6 @@ async function storeBatch(
   return blocked.size
     ? { complete: false, refusal: "fiscal.return_record_clash" }
     : { complete: !missing };
-}
-
-/** A restated version travels with its own record. */
-function parentsOf(sale: ReturnRow | undefined) {
-  return [sale?.corrects_sale_id, sale?.credits_sale_id, sale?.repeats_sale_id].filter(
-    (id) => id != null,
-  );
 }
 
 /** Readers use sale rowids as filing order. Store unfiled parents before their children. */
