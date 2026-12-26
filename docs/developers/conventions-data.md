@@ -5974,7 +5974,7 @@ src/local-fs-backend.test.ts`.
 Sparse 2147487744-byte placement and codec tests check size, offsets and edge bytes. They do not
 measure integrity checks or cryptographic throughput over a valid SQLite database that large.
 Box-side Cloud capture, the verifier's wire parser and approved Cloud recovery accept ciphertext
-up to 2 GiB. Capture and verification allow up to 4 GiB before compression. The buffer-only upload
+up to 5 GiB. Capture and verification allow up to 20 GiB before compression. The buffer-only upload
 helper retains its 512 MiB limit. Recovery checks the start reserve before downloading ciphertext to
 a private file under `scratch/restore`. The browser's preview, recovery stage and restore routes
 take only a JSON body naming a file on a USB drive or the uploaded file's id, and refuse any other

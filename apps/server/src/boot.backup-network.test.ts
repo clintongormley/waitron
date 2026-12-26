@@ -9,6 +9,7 @@ import {
 } from "./testing/recovery-key.js";
 import { mintMasterKey } from "./testing/master-key.js";
 import { backupKeyEnv } from "./testing/backup-key.js";
+import * as cloudArchive from "./cloud-archive-target.js";
 import { keyFingerprint } from "./backup-supervisor.js";
 import { parseEnvFile } from "./env-file.js";
 import { ensureStreamId } from "@waitron/db";
@@ -340,6 +341,59 @@ it("starts, completes a decryptable backup with venue data, sells and answers he
 }, 60_000);
 
 describe("trading with an archive destination the box cannot use", () => {
+  it("serves the till menu and takes cash while the Cloud destination is waiting", async () => {
+    const waiting = Promise.withResolvers<void>();
+    let pending = false;
+    const target = vi.spyOn(cloudArchive, "createCloudArchiveTarget").mockReturnValue({
+      id: "cloud",
+      roomNeeded: async () => 0,
+      async store({ signal }) {
+        pending = true;
+        signal.addEventListener("abort", () => waiting.resolve(), { once: true });
+        await waiting.promise;
+        pending = false;
+        return { stored: true, errorCode: null };
+      },
+    });
+    try {
+      await bootAndTrade(
+        async () => {
+          await withTransaction(venue.db, (tx) =>
+            writeArchiveSettings(
+              tx,
+              boxRing(),
+              {
+                enabled: true,
+                cloud: true,
+                destinations: [],
+                schedule: { kind: "interval", ms: 3_600_000 },
+                retention: { count: 7, days: 30 },
+                destinationTimeoutMs: 900_000,
+              },
+              null,
+            ),
+          );
+          return backupKeyEnv(HELD_BACKUP_KEY);
+        },
+        async (_lines, { base, via }) => {
+          await vi.waitFor(() => expect(pending).toBe(true), { timeout: 30_000 });
+          const menu = await fetch(base + "/api/menu-state?zoneId=" + counter.zoneId, {
+            ...via,
+            headers: { cookie: venue.cookie },
+          });
+          expect(menu.status, await menu.text()).toBe(200);
+          return async () => {
+            expect(pending).toBe(true);
+            waiting.resolve();
+          };
+        },
+      );
+    } finally {
+      waiting.resolve();
+      target.mockRestore();
+    }
+  }, 60_000);
+
   // Unavailability: the destination path is a regular file, so the folder cannot be created there.
   it("starts, sells and answers /health while every backup tick fails", async () => {
     await bootAndTrade(

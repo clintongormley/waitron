@@ -352,9 +352,15 @@ it.each(fileSizesMiB)("streams a %i MiB file", { timeout: 60_000 }, async (sizeM
     expiresAt: new Date(Date.now() + 900000).toISOString(),
   };
   try {
-    expect(await uploadCloudCaptureFile(grant, path, receipt, { ca: tls.caCertPem })).toEqual(
-      receipt,
-    );
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    try {
+      expect(await uploadCloudCaptureFile(grant, path, receipt, { ca: tls.caCertPem })).toEqual(
+        receipt,
+      );
+      expect(timeout).toHaveBeenCalledWith(80 * 60_000);
+    } finally {
+      timeout.mockRestore();
+    }
     expect(bodies[0]).toEqual(receipt);
     await expect(
       uploadCloudCaptureFile(

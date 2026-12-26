@@ -509,16 +509,32 @@ describe("complete backup verification", () => {
       modules: [],
     });
   });
-  it("refuses a sealed file past 2 GiB before copying it", async () => {
+  it("checks a copy occupying more than 16 GiB of private scratch", async () => {
+    const f = await fixture();
+    await seal(f);
+    const validate = archiveReaders.validateBackupArtifactFile;
+    vi.spyOn(archiveReaders, "validateBackupArtifactFile").mockImplementation(async (input) => {
+      const result = await validate(input);
+      const sparse = await fs.open(join(input.stagingDir, "extra-copy"), "wx");
+      try {
+        await sparse.truncate(17 * 1024 ** 3);
+      } finally {
+        await sparse.close();
+      }
+      return result;
+    });
+    expect(await verify(f)).toMatchObject({ status: "passed", reason: "none" });
+  });
+  it("refuses a sealed file past 5 GiB before copying it", async () => {
     const f = await fixture();
     await seal(f);
     const handle = await fs.open(f.deps.artifactPath, "r+");
     try {
-      await handle.truncate(2 * 1024 ** 3 + 1);
+      await handle.truncate(5 * 1024 ** 3 + 1);
     } finally {
       await handle.close();
     }
-    f.request.archive.bytes = 2 * 1024 ** 3;
+    f.request.archive.bytes = 5 * 1024 ** 3;
     expect(await verify(f)).toMatchObject({
       status: "unavailable",
       reason: "resource_limit",
@@ -784,7 +800,8 @@ insert into bookings
   });
   it.each([
     [30_001, { status: "passed", reason: "none" }],
-    [300_000, { status: "unavailable", reason: "deadline", measuredArchive: null, modules: [] }],
+    [1_799_999, { status: "passed", reason: "none" }],
+    [1_800_000, { status: "unavailable", reason: "deadline", measuredArchive: null, modules: [] }],
   ])("checks elapsed %i ms independently of the signed clock", async (elapsed, expected) => {
     const f = await fixture();
     await seal(f);

@@ -159,8 +159,8 @@ describe("Cloud recovery target", () => {
     expect(JSON.stringify(view)).not.toContain("store.example.test");
   });
 
-  it("refuses a version-1 point over 2 GiB before requesting a download grant", async () => {
-    const f = await fixture({ ...point, size: 2_147_483_649 });
+  it("refuses a version-1 point over 5 GiB before requesting a download grant", async () => {
+    const f = await fixture({ ...point, size: 5_368_709_121 });
     const client = createCloudRecoveryClient(f.options);
     await expect(client.start()).rejects.toMatchObject(cloudUnavailable);
     await expect(client.restore(async () => {}, point.id)).rejects.toMatchObject(cloudUnavailable);
@@ -537,7 +537,7 @@ describe("Cloud recovery target", () => {
                   sessionToken: "session",
                 },
                 recoveryKey: "archive-key",
-                expiresAt: new Date(Date.now() + 5_300).toISOString(),
+                expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
                 operationExpiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
               }),
             )
@@ -545,12 +545,17 @@ describe("Cloud recovery target", () => {
       ) as typeof fetch,
     };
     const stage = vi.fn(async () => {});
+    const originalTimeout = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation((ms) => originalTimeout(stall && ms > 60_000 ? 500 : ms));
     try {
       await expect(
         createCloudRecoveryClient(options).restore(stage, point.id),
       ).rejects.toMatchObject(cloudUnavailable);
       expect(requests).toBe(1);
       expect(stage).not.toHaveBeenCalled();
+      expect(timeout).toHaveBeenCalledWith(80 * 60_000);
       stall = false;
       await createCloudRecoveryClient(options).restore(stage, point.id);
       expect(requests).toBe(2);
@@ -560,6 +565,7 @@ describe("Cloud recovery target", () => {
       ]);
       expect(stage).toHaveBeenCalledOnce();
     } finally {
+      timeout.mockRestore();
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

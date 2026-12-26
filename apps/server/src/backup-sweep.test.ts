@@ -741,6 +741,53 @@ describe("runOnce (fan-out)", () => {
     expect(store).toHaveBeenCalledTimes(1);
   });
 
+  it("defers a nightly copy during a slow Cloud upload and runs it once the upload finishes", async () => {
+    const day = 86_400_000;
+    const start = Date.parse(FIXED_MANIFEST.createdAt);
+    let elapsed = day - 60_000;
+    const now = () => new Date(start + elapsed);
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const copies: string[] = [];
+    const schedule = createBackupSchedule({
+      ...deps([]),
+      now,
+      steadyNow: () => elapsed,
+      schedule: { kind: "interval", ms: day },
+      jitterSeed: BACKUP_NODE_ID,
+      readClock: async () => cloudClock,
+      cloud: {
+        readClock: async () => cloudClock,
+        target: {
+          id: "cloud",
+          roomNeeded: async () => 0,
+          readCaptureState: async () => ({ storedAt: start, pending: false }),
+          async store(input) {
+            copies.push(input.at.toISOString());
+            entered.resolve();
+            await release.promise;
+            return { stored: true, errorCode: null };
+          },
+        },
+      },
+    });
+    const signal = new AbortController().signal;
+    const pass = () => schedule.pass(now(), signal);
+    expect((await pass()).nextDueAt).toEqual(new Date(start + day));
+    const manual = schedule.start("manual", signal);
+    try {
+      await entered.promise;
+      elapsed = day;
+      expect((await pass()).nextDueAt).toEqual(new Date(start + day + 60_000));
+    } finally {
+      release.resolve();
+      await manual;
+    }
+    elapsed += 60_000;
+    expect((await pass()).nextDueAt).toEqual(new Date(start + elapsed + day));
+    expect(copies).toEqual(["2026-09-05T23:59:00.000Z", "2026-09-06T00:01:00.000Z"]);
+  });
+
   it("takes the resumed Cloud deadline after its remaining steady time when the clock steps back 400 days", async () => {
     const storedAt = Date.parse(FIXED_MANIFEST.createdAt);
     const interval = 86_400_000;

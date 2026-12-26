@@ -13,6 +13,7 @@ import { BACKUP_STAGING_DIR } from "@waitron/store";
 import { ALL_MODULES } from "./modules.js";
 import { RECOVERY_FILES } from "./state-secrets.js";
 import { decryptArtifact } from "./artifact-cipher.js";
+import * as marks from "./backup-mark.js";
 import * as compression from "./backup-compression.js";
 import { dumpFileName } from "./backup-keys.js";
 import { createStagingTurn } from "./backup-staging-turn.js";
@@ -144,10 +145,13 @@ it("refuses an oversized SQLite copy and removes its private scratch copy", asyn
     await writeFile(join(root, path), "state");
   }
   const { open } = await import("node:fs/promises");
+  // Hashing the sparse file would read all 20 GiB before the size check.
+  const mark = marks.backupMarkEntry;
+  const marking = vi.spyOn(marks, "backupMarkEntry").mockImplementation((_, key) => mark([], key));
   const archive = vi.spyOn(db.db, "archiveTo").mockImplementationOnce(async (path) => {
     const file = await open(path, "w");
     try {
-      await file.truncate(4 * 1024 ** 3 + 1);
+      await file.truncate(20 * 1024 ** 3 + 1);
     } finally {
       await file.close();
     }
@@ -170,6 +174,7 @@ it("refuses an oversized SQLite copy and removes its private scratch copy", asyn
     ).rejects.toMatchObject({ code: "cloud.unavailable" });
     expect(await readdir(join(root, "scratch"))).toEqual(["backup"]);
   } finally {
+    marking.mockRestore();
     archive.mockRestore();
   }
 });

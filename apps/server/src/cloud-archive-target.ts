@@ -13,7 +13,6 @@ import {
   CLOUD_GRANT_MARGIN_MS,
   MAX_CLOUD_ARCHIVE_BYTES,
   MAX_CLOUD_EXPANDED_BYTES,
-  MAX_CLOUD_TRANSFER_MS,
 } from "./cloud-backup-limits.js";
 import type { CloudCaptureGrant, CloudCaptureMetadata } from "./cloud-backup.js";
 import type { CloudConnection, CloudConnectionStatus } from "./cloud-client.js";
@@ -308,10 +307,7 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
             };
             pending.metadata = metadata;
             await save();
-            if (
-              Date.parse(grant.expiresAt) - now().getTime() <
-              MAX_CLOUD_TRANSFER_MS + CLOUD_GRANT_MARGIN_MS
-            )
+            if (Date.parse(grant.expiresAt) - now().getTime() < 14 * 60_000 + CLOUD_GRANT_MARGIN_MS)
               grant = await reserve(pending);
           }
           allowed();

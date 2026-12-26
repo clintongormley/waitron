@@ -171,15 +171,11 @@ export async function uploadCloudCaptureFile(
       await handle.close();
     }
     // A fresh grant needs a fresh stream. A consumed stream cannot be replayed.
-    const timeout = Math.min(
-      MAX_CLOUD_TRANSFER_MS,
-      Date.parse(grant.expiresAt) - Date.now() - CLOUD_GRANT_MARGIN_MS,
-    );
-    if (!Number.isFinite(timeout) || timeout <= 0) throw Error();
+    if (Date.parse(grant.expiresAt) - Date.now() <= CLOUD_GRANT_MARGIN_MS) throw Error();
     const source = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
     const body = source.createReadStream();
     try {
-      await upload(grant, body, receipt.size, options, timeout);
+      await upload(grant, body, receipt.size, options, MAX_CLOUD_TRANSFER_MS);
     } finally {
       body.destroy();
       await source.close();

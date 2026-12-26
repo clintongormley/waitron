@@ -24,7 +24,11 @@ import {
   type SavedCloudRecoveryState as SavedState,
   type SnapshotRecoveryVerification,
 } from "./cloud-recovery-v2.js";
-import { MAX_CLOUD_ARCHIVE_BYTES } from "./cloud-backup-limits.js";
+import {
+  MAX_CLOUD_ARCHIVE_BYTES,
+  CLOUD_GRANT_MARGIN_MS,
+  MAX_CLOUD_TRANSFER_MS,
+} from "./cloud-backup-limits.js";
 import { errnoOf } from "./errno.js";
 import { freeBytes } from "./free-bytes.js";
 import { recoveryArchiveFileSourceId } from "./recovery-source.js";
@@ -168,8 +172,7 @@ async function downloadArchive(grant: Grant, artifactPath: string, ca?: string):
       !grant.credentials.sessionToken
     )
       unavailable();
-    const remaining = Math.min(14 * 60_000, Date.parse(grant.expiresAt) - Date.now() - 5000);
-    if (!Number.isFinite(remaining) || remaining <= 0) unavailable();
+    if (Date.parse(grant.expiresAt) - Date.now() <= CLOUD_GRANT_MARGIN_MS) unavailable();
     client = new S3Client({
       endpoint: grant.location.endpoint,
       region: grant.location.region,
@@ -178,7 +181,7 @@ async function downloadArchive(grant: Grant, artifactPath: string, ca?: string):
       maxAttempts: 1,
       requestHandler: { httpsAgent: new Agent({ ca, rejectUnauthorized: true }) },
     });
-    const signal = AbortSignal.timeout(remaining);
+    const signal = AbortSignal.timeout(MAX_CLOUD_TRANSFER_MS);
     const response = await client.send(
       new GetObjectCommand({ Bucket: grant.location.bucket, Key: grant.point.objectKey }),
       { abortSignal: signal },
