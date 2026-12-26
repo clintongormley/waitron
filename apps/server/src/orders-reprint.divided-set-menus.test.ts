@@ -309,7 +309,7 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
       "Hake A",
       "Lemonade B",
       "Lunch menu 14,00",
-      "Agua mineral 2,00 A",
+      "Mineral water 2,00 A",
       expect.stringMatching(/^Descuento 100 ?% -2,00 A$/u),
       // 14.00 shared 12.25 : 1.75 by menu price, the 12.25 divided 3.13, 7.12 and 2.00.
       "A 10 % 10,91 1,09 12,00",

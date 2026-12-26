@@ -176,11 +176,11 @@ describe("the lines a reopened bill keeps when it closes", () => {
       ]);
     expect(shown(kept!.receipt)).toEqual([
       ["Soup", "6.00", "no base"],
-      ["Agua mineral", "2.00", "no base"],
+      ["Mineral water", "2.00", "no base"],
     ]);
     expect(shown(kept!.invoice)).toEqual([
       ["Soup", "6.00", "5.45"],
-      ["Agua mineral", "2.00", "1.82"],
+      ["Mineral water", "2.00", "1.82"],
     ]);
     expect(corrected.logged).toEqual([]);
   });
@@ -275,7 +275,7 @@ describe("a corrected receipt prints the lines kept when the bill was closed", (
     const correction = await latest(bill);
     const rows = [
       ["Soup", "6.00"],
-      ["Agua mineral", "2.00"],
+      ["Mineral water", "2.00"],
     ];
     expect(await paper(correction)).toEqual(rows);
 
@@ -314,7 +314,7 @@ describe("a corrected receipt prints the lines kept when the bill was closed", (
     await payFor(bill, "Sirloin");
     expect(await paper(await steps.changeCustomer(bill.sale))).toEqual([
       ["Soup", "6.00"],
-      ["Agua mineral", "2.00"],
+      ["Mineral water", "2.00"],
     ]);
   });
 
@@ -323,7 +323,7 @@ describe("a corrected receipt prints the lines kept when the bill was closed", (
     await payFor(bill, "Sirloin");
     expect(await paper(await steps.fixCustomer(bill.sale))).toEqual([
       ["Soup", "6.00"],
-      ["Agua mineral", "2.00"],
+      ["Mineral water", "2.00"],
     ]);
   });
 
@@ -394,7 +394,7 @@ describe("a corrected receipt prints the lines kept when the bill was closed", (
     await payFor(bill, "Sirloin");
     const rows = [
       ["Soup", "6.00"],
-      ["Agua mineral", "2.00"],
+      ["Mineral water", "2.00"],
     ];
     expect(await paper(await latest(bill))).toEqual(rows);
     expect(await paper(await steps.fixCustomer(replacement))).toEqual(rows);
@@ -486,7 +486,7 @@ describe.each([["receipt"], ["full invoice", "full" as const]])(
         ["Sirloin"],
         [
           ["Soup", "6.00"],
-          ["Agua mineral", "2.00"],
+          ["Mineral water", "2.00"],
         ],
       ],
       [
@@ -504,10 +504,15 @@ describe.each([["receipt"], ["full invoice", "full" as const]])(
         ["Hake"],
         [
           ["Soup", "6.00"],
-          ["Agua mineral", "2.00"],
+          ["Mineral water", "2.00"],
         ],
       ],
-      ["a whole set menu", ["Soup", "Hake", "Water"], ["Soup", "Hake"], [["Agua mineral", "2.00"]]],
+      [
+        "a whole set menu",
+        ["Soup", "Hake", "Water"],
+        ["Soup", "Hake"],
+        [["Mineral water", "2.00"]],
+      ],
     ])("%s", async (_case, dishes, cancelled, rows) => {
       const bill = await printed(dishes, full);
       const correction = await correctedBy(bill, async () => {

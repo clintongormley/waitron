@@ -280,7 +280,7 @@ describe.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])(
       expect(await printedRows(receipt)).toEqual([
         ["Soup", "1", "6.00"],
         ["Sirloin", "1", "0.00", "comp 24.00"],
-        ["Agua mineral", "1", "2.00"],
+        ["Mineral water", "1", "2.00"],
       ]);
       expect(await printedRows(receipt, true)).toEqual([["Soup", "1", "6.00"]]);
     });
@@ -294,7 +294,7 @@ describe.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])(
       expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
       const rows = [
         ["Sirloin", "1", "5.00"],
-        ["Agua mineral", "1", "2.00"],
+        ["Mineral water", "1", "2.00"],
         ["Daily menu", "1", "14.00"],
       ];
       expect(await printedRows(receipt)).toEqual([["Soup", "1", "0.00"], ...rows]);
@@ -313,7 +313,7 @@ describe.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])(
         ["Daily menu", 1000, -1400],
       ]);
       expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
-      expect(await printedRows(receipt, true)).toEqual([["Agua mineral", "1", "2.00"]]);
+      expect(await printedRows(receipt, true)).toEqual([["Mineral water", "1", "2.00"]]);
     });
 
     it("takes one of two Dailies' Soups off, one row of the two", async () => {
@@ -414,11 +414,9 @@ describe.each(Object.keys(PART_ROUTES) as (keyof typeof PART_ROUTES)[])(
       // A line taking money off a row carries the row's own quantity.
       await expectZeroSubstitution(venue.db, receipt, newBill, [["Water", 2000, -200]]);
       expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
-      expect((await printedRows(receipt, true)).find(([name]) => name === "Agua mineral")).toEqual([
-        "Agua mineral",
-        "1",
-        "2.00",
-      ]);
+      expect((await printedRows(receipt, true)).find(([name]) => name === "Mineral water")).toEqual(
+        ["Mineral water", "1", "2.00"],
+      );
     });
   },
 );
@@ -479,8 +477,8 @@ it("keeps a dish comped whole while the bill was reopened on the corrected recei
     }),
   );
 
-  expect((await printedRows(receipt, true)).find(([name]) => name === "Agua mineral")).toEqual([
-    "Agua mineral",
+  expect((await printedRows(receipt, true)).find(([name]) => name === "Mineral water")).toEqual([
+    "Mineral water",
     "1",
     "0.00",
     "comp 2.00",
@@ -560,7 +558,7 @@ describe.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])(
       expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
       expect(await printedRows(receipt, true)).toEqual([
         ["Ham", "1", "12.00"],
-        ["Agua mineral", "1", "2.00"],
+        ["Mineral water", "1", "2.00"],
       ]);
     });
   },
@@ -590,7 +588,7 @@ describe("a dish left behind when its eat-in Daily breaks up", () => {
     expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
     expect(await printedRows(invoice, true, "net")).toEqual([
       ["Ham", "1", "12.00", "10.91", "10.91"],
-      ["Agua mineral", "1", "2.00", "1.82", "1.82"],
+      ["Mineral water", "1", "2.00", "1.82", "1.82"],
     ]);
   });
 });

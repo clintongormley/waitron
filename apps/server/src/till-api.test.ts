@@ -754,7 +754,7 @@ describe("zone-offer menu routes", () => {
       products: [
         {
           id: waterProduct.id,
-          name: "Agua mineral",
+          name: "Mineral water",
           customerName: null,
           pricingUnit: "each",
           unit: eachUnit,
@@ -773,7 +773,7 @@ describe("zone-offer menu routes", () => {
         },
         {
           id: beerProduct.id,
-          name: "Cerveza",
+          name: "Small beer",
           customerName: null,
           pricingUnit: "each",
           unit: eachUnit,

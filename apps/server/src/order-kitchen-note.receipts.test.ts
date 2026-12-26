@@ -68,7 +68,7 @@ describe("whole-order instructions and issued customer documents", () => {
         expect(queued).toBeDefined();
         const [job] = await v.db.select().from(printJobs).where(eq(printJobs.id, queued!.jobId));
         const text = decodeTicket(job!.payload);
-        expect(text).toContain("Hamburguesa de la casa");
+        expect(text).toContain("House burger");
         expect(text).toContain("12,00");
         expect(text).not.toContain("KITCHEN-ONLY");
         return job!;
@@ -176,7 +176,7 @@ describe("whole-order instructions and issued customer documents", () => {
     const first = await read();
     expect(first.document.result.invoiceType).toBe("F1");
     expect(first.document.result.lines[0]!.descriptions).toEqual({
-      "es-ES": "Hamburguesa de la casa",
+      "es-ES": "House burger",
     });
     expect(JSON.stringify(first)).not.toContain("KITCHEN-ONLY");
     const printed = buildReceiptDocument(first.document);

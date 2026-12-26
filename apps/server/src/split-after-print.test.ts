@@ -366,7 +366,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
     );
     const text = decodeTicket(job!.payload);
     expect(text).toContain("Aged Rioja");
-    expect(text).toContain("Tarta de queso");
+    expect(text).toContain("Cheesecake");
     expect(text).toContain("48,00");
   });
 
@@ -1560,7 +1560,7 @@ describe("Reopen bill stopping the dishes that never came", () => {
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(notices().slice(before.length)).toEqual([
       { lineName: "RIBEYE", quantity: 1000, wasStarted: 1 },
-      { lineName: "TARTA", quantity: 1000, wasStarted: 0 },
+      { lineName: "SLICE", quantity: 1000, wasStarted: 0 },
     ]);
     const newBill = answer.json.billId as string;
     const copies = await dishesOf(newBill);

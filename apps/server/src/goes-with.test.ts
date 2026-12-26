@@ -304,7 +304,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
     expect(grill).toHaveLength(1);
     expect(fromHeading(grill[0]!).slice(0, 2)).toEqual([
       `${words.group} 1 · DESSERTS`,
-      "TARTA × 1",
+      "SLICE × 1",
     ]);
     expect(grill[0]!.filter(startsCue)).toEqual([]);
   });

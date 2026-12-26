@@ -100,7 +100,7 @@ it("deleted department reprints its original receipt configuration and frozen he
   const beforeText = decodeTicket(beforePrint.payload);
   expect(beforeText).toContain("Retained service subtitle");
   expect(beforeText).toContain("Frozen trading brand");
-  expect(beforeText).toContain("Paella valenciana");
+  expect(beforeText).toContain("Valencian paella");
   const before = await run(async (tx) => ({
     sales: await tx.select().from(sales),
     lines: await tx.select().from(saleLines),

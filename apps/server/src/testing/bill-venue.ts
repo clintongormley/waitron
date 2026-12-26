@@ -90,7 +90,7 @@ const MENU: { name: string; customer: string; kitchen: string; price: string }[]
   { name: "Steak", customer: "Grilled ribeye", kitchen: "RIBEYE", price: "25.00" },
   { name: "Red wine bottle", customer: "Aged Rioja", kitchen: "RED BTL", price: "30.00" },
   { name: "House salad", customer: "Garden salad", kitchen: "SALAD", price: "12.00" },
-  { name: "Tarta", customer: "Tarta de queso", kitchen: "TARTA", price: "18.00" },
+  { name: "Tarta", customer: "Cheesecake", kitchen: "SLICE", price: "18.00" },
   { name: "Small beer", customer: "Glass of lager", kitchen: "BEER SMALL", price: "3.00" },
   { name: "Croquettes", customer: "Ham croquettes", kitchen: "CROQ", price: "10.00" },
   { name: "Octopus", customer: "Galician octopus", kitchen: "OCTO", price: "20.00" },
@@ -229,7 +229,7 @@ export async function provisionBillVenue(
   });
   const rows = await db.select().from(departments);
   for (const department of rows)
-    await seedDepartmentReceipt(db, department.id, { operationDescription: "Restaurante" });
+    await seedDepartmentReceipt(db, department.id, { operationDescription: "Restaurant" });
   const seeded = await withTransaction(db, async (tx) => {
     const cat = await createMenu(tx, { name: `Bill menu ${cfg.nodeId}` });
     const category = await createCategory(tx, { name: "Dishes" });

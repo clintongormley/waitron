@@ -74,8 +74,8 @@ async function paellaWithAioli(tx: Parameters<typeof createCategory>[0]) {
       pricingUnit: "each",
       unitPrice,
     });
-  const paella = (await product("Paella", "Paella valenciana", "18.50")).id;
-  const cheesecake = (await product("Cheesecake", "Tarta de queso", "6.50")).id;
+  const paella = (await product("Paella", "Valencian paella", "18.50")).id;
+  const cheesecake = (await product("Cheesecake", "House cheesecake", "6.50")).id;
   const aioli = (await product("Aioli", "Garlic mayonnaise", "3.00")).id;
   const sauces = (
     await createExtraList(

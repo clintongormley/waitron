@@ -148,7 +148,7 @@ export const suite = useVenueDb({
         const drinksCategory = await createCategory(tx, { name: "Drinks" });
         const p = await createProduct(tx, {
           categoryId: drinksCategory.id,
-          name: "Agua mineral",
+          name: "Mineral water",
           pricingUnit: "each",
           unitPrice: "1.50",
           allergens: { sulphites: {} },
@@ -158,7 +158,7 @@ export const suite = useVenueDb({
         const cat2 = await createMenu(tx, { name: "Happy Hour" });
         const p2 = await createProduct(tx, {
           categoryId: drinksCategory.id,
-          name: "Cerveza",
+          name: "Small beer",
           pricingUnit: "each",
           unitPrice: "2.50",
         });

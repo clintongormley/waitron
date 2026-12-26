@@ -407,7 +407,7 @@ describe("the guests stored when a sale is recorded", () => {
     const second = await split(v, partyId, tabId, [2]);
     const saleId = await recordFixtureSale(
       second,
-      { name: "Vino", price: "30.00", vatRate: "21.00" },
+      { name: "Red wine", price: "30.00", vatRate: "21.00" },
       { choice: undefined },
     );
     expect(await storedRows(saleId)).toEqual([{ guests: null }]);
@@ -467,7 +467,7 @@ describe("the party's default from the floor read, and the default stored for a 
 
     expect(
       await tillAndStoredDefaults(table, second, {
-        name: "Vino",
+        name: "Red wine",
         price: "30.00",
         vatRate: "21.00",
       }),
