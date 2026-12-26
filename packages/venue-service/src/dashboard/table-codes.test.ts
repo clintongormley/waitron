@@ -5,13 +5,13 @@ import { VenueServiceApi, type TableCodeSheet } from "./client.js";
 import { qrPngDataUrl } from "@waitron/shared/src/qr.js";
 import { printTableCodes, tableLabels } from "./table-codes-print.js";
 
-it("saves only the chosen area's mode and requests its sheet separately from replacing all codes", async () => {
+it("saves only the chosen area's mode and requests its sheet separately from replacing the codes of some tables", async () => {
   const areas = [{ id: "room", name: "Dining room", mode: "off", tablePayFirst: false }];
   const sheet = {
     venueName: "Garden",
     language: "en",
     origin: "https://garden.example",
-    tables: [{ label: "Door", code: "D3" }],
+    tables: [{ id: "table-door", label: "Door", code: "D3" }],
   };
   const empty = () => new Response(null, { status: 204 });
   const fetchImpl = vi
@@ -24,22 +24,22 @@ it("saves only the chosen area's mode and requests its sheet separately from rep
   expect(await api.tableOrderingAreas()).toEqual(areas);
   await api.saveTableOrdering("room", "once_seated");
   expect(await api.tableCodeSheet("room")).toEqual(sheet);
-  await api.replaceTableCodes();
+  await api.replaceTableCodes(["table-door", "table-2"]);
   expect(
     fetchImpl.mock.calls.map(([url, options]) => [url, options?.method, options?.body]),
   ).toEqual([
     ["/management-api/venue-service/table-ordering", "GET", undefined],
     ["/management-api/venue-service/table-ordering/room", "PUT", '{"mode":"once_seated"}'],
     ["/management-api/zones/room/table-codes", "POST", undefined],
-    ["/management-api/table-codes/replace", "POST", undefined],
+    ["/management-api/table-codes/replace", "POST", '{"tables":["table-door","table-2"]}'],
   ]);
 });
 
 it("pairs each table with its own public order link and leaves a missing address unprintable", async () => {
   setLocale("en");
   const tables = [
-    { label: "Table 10", code: "A7" },
-    { label: "Table 2", code: "D3" },
+    { id: "t10", label: "Table 10", code: "A7" },
+    { id: "t2", label: "Table 2", code: "D3" },
   ];
   expect(await tableLabels({ origin: null, tables })).toEqual([]);
   const labels = await tableLabels({
@@ -72,7 +72,7 @@ it("prints the selected area's current codes each time", async () => {
       venueName: "Garden",
       language: "en",
       origin,
-      tables: [{ label: "Door", code }],
+      tables: [{ id: "table-door", label: "Door", code }],
     });
   const fetchImpl = vi
     .fn<typeof fetch>()
@@ -94,7 +94,7 @@ it("prints the selected area's current codes each time", async () => {
   );
 });
 
-const sheetOf = (...tables: { label: string; code: string }[]) => ({
+const sheetOf = (...tables: { id: string; label: string; code: string }[]) => ({
   venueName: "Garden",
   language: "en",
   origin: "https://garden.example",
@@ -112,16 +112,19 @@ function sheetsApi(sheets: Record<string, TableCodeSheet | Error>) {
 }
 
 const twoZones = [{ zoneId: "room" }, { zoneId: "deck" }];
-const roomSheet = sheetOf({ label: "Table 10", code: "A7" }, { label: "Table 2", code: "D3" });
+const roomSheet = sheetOf(
+  { id: "t10", label: "Table 10", code: "A7" },
+  { id: "t2", label: "Table 2", code: "D3" },
+);
 
 it("prints two zones as one sheet, in number order", async () => {
   setLocale("en");
   const api = sheetsApi({
     room: roomSheet,
     deck: sheetOf(
-      { label: "Table 3", code: "B9" },
-      { label: "Table 1", code: "C4" },
-      { label: "Table 20", code: "E5" },
+      { id: "t3", label: "Table 3", code: "B9" },
+      { id: "t1", label: "Table 1", code: "C4" },
+      { id: "t20", label: "Table 20", code: "E5" },
     ),
   });
   const printed: (string | null)[][] = [];
