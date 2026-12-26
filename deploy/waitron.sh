@@ -1017,14 +1017,15 @@ delete_previous_images() {
   done <<<"$before"
 }
 
-# One empty attempt folder is an upgrade stopped before its first record: there is nothing to restore
-# or keep. The upgrade tool removes it at the next boot, or when it next applies an upgrade or runs
-# restore or keep. A folder find cannot read counts as held. scripts/box/upgrades/bootstrap.sh keeps
-# a copy of this function, which bootstrap.test.mjs holds identical.
+# One attempt folder, empty or with only the unfinished attempt.json.tmp, is an upgrade stopped
+# before its first record: there is nothing to restore or keep. The upgrade tool removes it at the
+# next boot, or when it next applies an upgrade or runs restore or keep. A folder find cannot read
+# counts as held. scripts/box/upgrades/bootstrap.sh keeps a copy of this function, which
+# bootstrap.test.mjs holds identical.
 upgrade_pending() {
   local attempts
   [ -d "${WAITRON_DIR}.upgrades" ] || return 1
-  attempts="$(find "${WAITRON_DIR}.upgrades" -mindepth 1 -maxdepth 2 -print)" || return 0
+  attempts="$(find "${WAITRON_DIR}.upgrades" -mindepth 1 -maxdepth 2 ! -path '*.upgrades/*/attempt.json.tmp' -print)" || return 0
   [ -n "$attempts" ] || return 1
   [[ "$attempts" == *$'\n'* || ! -d "$attempts" || -L "$attempts" ]]
 }
@@ -1061,9 +1062,10 @@ cmd_check_upgrade_window() (
   upgrade_cli check-upgrade-window
 )
 
+# 75 means "not now"; 1 is a failure.
 defer_upgrade_offer() {
   printf '{"status":"deferred","reason":"%s"}\n' "$1"
-  exit 1
+  exit 75
 }
 
 cmd_check_upgrade_offer() (

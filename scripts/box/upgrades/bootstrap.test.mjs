@@ -46,6 +46,7 @@ execFileSync("tar", ["-cJf", archive, "-C", join(root, "archive"), `${runtime}-l
 function makeAttempts(folder, shape) {
   mkdirSync(join(folder, "one"), { recursive: true });
   if (shape === "file") writeFileSync(join(folder, "one", "attempt.json"), "{}");
+  if (shape === "unfinished") writeFileSync(join(folder, "one", "attempt.json.tmp"), "{");
   if (shape === "hidden") writeFileSync(join(folder, "one", ".partial"), "");
   if (shape === "two") mkdirSync(join(folder, "two"));
   if (shape === "unreadable") {
@@ -166,6 +167,12 @@ it("installs past one empty attempt folder, which holds nothing to resolve", () 
   expect(r.stderr).toBe("");
   expect(r.status).toBe(0);
   expect(existsSync(join(r.host, runtime, "bin", "node"))).toBe(true);
+});
+
+it("installs past an attempt folder holding only the unfinished record", () => {
+  const r = install({}, "unfinished");
+  expect(r.stderr).toBe("");
+  expect(r.status).toBe(0);
 });
 
 it.each([

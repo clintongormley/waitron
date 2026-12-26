@@ -188,6 +188,50 @@ describe("quiet before an offered upgrade", () => {
     });
   });
 
+  it.each([
+    ["shutdown reported as failed", "rolled-back"],
+    ["shutdown log replaced", "rolled-back"],
+    ["busy venue", "deferred-at-stop"],
+    ["stopped app", "deferred-at-stop"],
+  ])(
+    "a failed shutdown is remembered, a busy venue or a stopped app is not (%s)",
+    async (scenario, status) => {
+      const box = await imageFixture({ prepare: false, beforeAutomaticStop: async () => {} });
+      await clockAndZone();
+      if (scenario === "busy venue")
+        await suite.db
+          .insert(workingOrders)
+          .values({ source: "dashboard", orderNumber: 1, dining: "eat_in" });
+      await mountVenue(suite, box.root);
+      await writeFile(join(box.root, "state", "trading.env"), "WAITRON_NODE_ID=one\n");
+      const { link, offer } = await offerTrustFixture(box.root, "one");
+      const resultPath = box.root + ".upgrade-result.json";
+      onTestFinished(() => rm(resultPath, { force: true }));
+      const run = async (file, args, ...rest) => {
+        if (file === "prepare-fixture")
+          return { stdout: JSON.stringify({ compose: JSON.stringify(box.candidate) }) };
+        if (file === "curl") return { stdout: offer(1, "1.2.3") };
+        if (scenario === "stopped app" && args[0] === "inspect" && args.length === 2)
+          return { stdout: '[{"State":{"Running":false}}]' };
+        const answer = await box.run(file, args, ...rest);
+        if (args[0] !== "logs" || !args.includes("256")) return answer;
+        if (scenario === "shutdown log replaced") return { stdout: "" };
+        if (scenario === "shutdown reported as failed")
+          return { stdout: answer.stdout.replace("shutdown_complete", "shutdown_failed") };
+        return answer;
+      };
+      const result = await runUpgradeCli(
+        ["apply-offered-upgrade", box.root, "1.2.2", "1.2.3", link, "prepare-fixture"],
+        { run },
+      );
+      expect(result.status).toBe(status);
+      const saved = await readFile(resultPath, "utf8").catch((error) => error.code);
+      if (status === "rolled-back")
+        expect(JSON.parse(saved)).toMatchObject({ status, toVersion: "1.2.3" });
+      else expect(saved).toBe("ENOENT");
+    },
+  );
+
   it("defers for a card payment without an open order", async () => {
     const box = await imageFixture({ onlineTrial: "pass", prepare: false });
     const old = "2026-11-20T19:00:00.000Z";
@@ -1092,6 +1136,25 @@ it("attempts every preparation tag cleanup and preserves the registry error if c
 it("finishes cleanup while retaining the selected image's last in-use tag", async () => {
   const { f, directory, fs, images } = await imageFixture({ inUse: true });
   await f.host.cleanup(images);
+  await expect(fs.access(directory)).rejects.toMatchObject({ code: "ENOENT" });
+});
+
+it("a cut while the finished attempt is deleted leaves its record", async () => {
+  const { recoverInstalledUpgrade } = await import("./host.mjs");
+  const { root, directory, fs, join, run, images, f } = await imageFixture();
+  const record = join(directory, "attempt.json");
+  const marker = { mode: "manual", phase: "committed", target: "old", copied: true };
+  await fs.writeFile(record, JSON.stringify({ ...marker, paths: f.paths, images }));
+  // A folder that cannot be emptied stops the deletion partway.
+  const stuck = join(directory, "stuck");
+  await fs.mkdir(stuck);
+  await fs.writeFile(join(stuck, "file"), "");
+  await fs.chmod(stuck, 0o500);
+  onTestFinished(() => fs.chmod(stuck, 0o700).catch(() => {}));
+  await expect(recoverInstalledUpgrade({ boxDirectory: root, run })).rejects.toThrow("EACCES");
+  expect(JSON.parse(await fs.readFile(record, "utf8")).phase).toBe("committed");
+  await fs.chmod(stuck, 0o700);
+  await recoverInstalledUpgrade({ boxDirectory: root, run });
   await expect(fs.access(directory)).rejects.toMatchObject({ code: "ENOENT" });
 });
 

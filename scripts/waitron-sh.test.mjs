@@ -4837,7 +4837,7 @@ ${check}
       0,
     ],
     ["retained deferral", "v1.2.2", "1.2.2", '{"status":"deferred","reason":"fixture"}', 1],
-    ["missing CLI output", "v1.2.2", "1.2.2", "", 1],
+    ["missing CLI output", "v1.2.2", "1.2.2", "", 75],
   ])(
     "passes the installed version to the retained CLI for %s",
     (_name, ref, version, output, status) => {
@@ -4882,7 +4882,7 @@ ${check}
     installOfferRuntime(sb);
     mkdirSync(`${sb.boxDir}.upgrade.lock`);
     const result = run(sb, cmd, { WT_INSTALLED_RELEASE_REF: "v1.2.3" });
-    expect(result.status).toBe(1);
+    expect(result.status).toBe(75);
     expect(result.stdout).toBe('{"status":"deferred","reason":"upgrade-lock-unavailable"}\n');
     expect(loggedCalls(sb)).not.toContain("flock -n 9");
   });
@@ -4919,7 +4919,7 @@ ${check}
       WT_INSTALLED_RELEASE_REF: ref,
       WT_UPGRADE_BUSY: busy ? "1" : "",
     });
-    expect(result.status).toBe(1);
+    expect(result.status).toBe(75);
     expect(result.stdout).toBe(JSON.stringify({ status: "deferred", reason }) + "\n");
     expect(loggedCalls(sb)).toContain("flock -n 9");
     if (busy || pending)

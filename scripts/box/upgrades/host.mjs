@@ -1,8 +1,10 @@
 import * as fs from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
+  FailedShutdown,
   IDENTITY_CHANGE_FILE,
   recoverUpgrade,
+  syncDirectory,
   upgradeResultPath,
   upgradeStatus,
   writeFileDurable,
@@ -34,7 +36,8 @@ export async function stopUpgradeWriters({ run = command, compose, requireRunnin
       const state = await inspect();
       const { stdout } = await run("docker", ["logs", "--timestamps", "--tail", "256", id]);
       const at = cursor === "" ? 0 : stdout.lastIndexOf(cursor);
-      if (at === -1) throw new Error("app shutdown log changed; no upgrade copy permitted");
+      if (at === -1)
+        throw new FailedShutdown("app shutdown log changed; no upgrade copy permitted");
       const fresh = stdout.slice(cursor === "" ? 0 : at + cursor.length);
       const events = fresh.split("\n").flatMap((line) => {
         try {
@@ -51,7 +54,7 @@ export async function stopUpgradeWriters({ run = command, compose, requireRunnin
           ["server.shutdown_failed", "server.shutdown_timeout"].includes(event),
         )
       ) {
-        throw new Error("app shutdown incomplete; no upgrade copy permitted");
+        throw new FailedShutdown("app shutdown incomplete; no upgrade copy permitted");
       }
     } else if (requireRunning) {
       throw new Error("app already stopped; no upgrade copy permitted");
@@ -485,20 +488,20 @@ export async function recoverInstalledUpgrade({
   } finally {
     releaseState?.();
   }
-  if (!offline && (marker === null || marker.phase === "committed")) {
+  if (!offline && marker?.phase === "committed") {
     await discardAttempt(directory);
   }
   return marker;
 }
 
+// The record goes last: recovery refuses files left without it, and Waitron would not start.
 async function discardAttempt(directory) {
+  for (const name of await fs.readdir(directory))
+    if (name !== "attempt.json")
+      await fs.rm(join(directory, name), { recursive: true, force: true });
+  await syncDirectory(directory);
   await fs.rm(directory, { recursive: true, force: true });
-  const handle = await fs.open(dirname(directory), "r");
-  try {
-    await handle.sync();
-  } finally {
-    await handle.close();
-  }
+  await syncDirectory(dirname(directory));
 }
 
 // The host has no workspace runtime; these paths match the store's default-layout locks.

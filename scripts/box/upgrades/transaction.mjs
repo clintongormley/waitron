@@ -5,7 +5,7 @@ import { copyStoppedTree, restoreStoppedTree } from "./copy.mjs";
 // The Node-only host uses the default layout; the nested-lock test reads the store constants.
 const RETAINED_LOCK_PATHS = ["recovery.lock", "venue/venue.lock"];
 
-async function syncDirectory(path) {
+export async function syncDirectory(path) {
   const handle = await fs.open(path, "r");
   try {
     await handle.sync();
@@ -104,6 +104,9 @@ export function offeredUpgradeOutcome(marker) {
   return marker.restored === true ? "rolled-back" : "deferred-at-stop";
 }
 
+/** Waitron did not close cleanly, so an offered version counts as one that went back. */
+export class FailedShutdown extends Error {}
+
 async function saveOfferedResult(directory, marker, resultPath) {
   const status = offeredUpgradeOutcome(marker);
   if (resultPath === undefined || marker.versions === undefined || status === "deferred-at-stop")
@@ -192,7 +195,9 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
   try {
     await host.stop();
   } catch (error) {
-    return commit(directory, host, { ...marker, failure: failureText(error) }, "old", resultPath);
+    marker = { ...marker, failure: failureText(error) };
+    if (error instanceof FailedShutdown) marker = { ...marker, restored: true };
+    return commit(directory, host, marker, "old", resultPath);
   }
   try {
     await fs.mkdir(join(directory, "copies"), { mode: 0o700 });
@@ -220,6 +225,7 @@ export async function recoverUpgrade({ directory, host, choice, resultPath }) {
   let marker = await upgradeStatus(directory);
   if (marker === null) {
     try {
+      await fs.rm(join(directory, "attempt.json.tmp"), { force: true });
       await fs.rmdir(directory);
       await syncDirectory(dirname(directory));
     } catch (error) {

@@ -109,6 +109,20 @@ it("clears an empty interrupted attempt through existing recovery without contac
   await expect(fs.access(f.directory)).rejects.toMatchObject({ code: "ENOENT" });
 });
 
+it.each(["recover", "offline-recovery"])(
+  "recovers a folder holding only the unfinished record (%s)",
+  async (verb) => {
+    const f = await fixture();
+    await fs.mkdir(f.directory, { recursive: true });
+    await fs.writeFile(join(f.directory, "attempt.json.tmp"), '{"mode":');
+    const run = async () => {
+      throw new Error("an unfinished record needs no Docker call");
+    };
+    expect(await runUpgradeCli([verb, f.box], { run })).toBeNull();
+    expect(await fs.readdir(`${f.box}.upgrades`)).toEqual([]);
+  },
+);
+
 it("clears an empty interrupted attempt before an offered upgrade instead of deferring for it", async () => {
   const f = await fixture();
   await fs.mkdir(f.directory, { recursive: true });
@@ -245,6 +259,58 @@ async function installVenueZone(state) {
   }
 }
 
+async function quietNight(result) {
+  const f = await offerFixture();
+  await installVenueZone(f.state);
+  const database = new DatabaseSync(join(f.state, "venue/venue.db"));
+  database.exec(`create table payments (state, created_at, updated_at);
+    create table working_orders (status, opened_at, settled_at);
+    create table sales (issued_at);
+    create table bill_payments (state, created_at, received_at);
+    create table refunds (state, created_at, completed_at);`);
+  database.close();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => vi.useRealTimers());
+  vi.setSystemTime(new Date("2026-11-21T02:30:00Z"));
+  await fs.writeFile(
+    `${f.box}.upgrade-result.json`,
+    typeof result === "string" ? result : JSON.stringify(result),
+  );
+  const run = (command, args) =>
+    args.includes("{{.State.Running}}") ? { stdout: "true\n" } : f.run(command, args);
+  return async (version, verb = "check-offered-upgrade") => {
+    const stagedOffer = join(f.box, "..", "offer");
+    await fs.writeFile(stagedOffer, f.offer(4, version));
+    return runUpgradeCli([verb, f.box, "1.2.2", f.link, stagedOffer], { run });
+  };
+}
+const wentBack = { fromVersion: "1.2.2", toVersion: "1.2.3", status: "rolled-back" };
+
+it("defers a version that went back on this box", async () => {
+  const check = await quietNight(wentBack);
+  expect(await check("1.2.3")).toEqual(deferred("version-returned"));
+});
+
+it("offers a newer version after one went back", async () => {
+  const check = await quietNight(wentBack);
+  expect(await check("1.2.4")).toEqual({ status: "offered", version: "1.2.4" });
+});
+
+it("offers again after an upgrade that succeeded", async () => {
+  const check = await quietNight({ ...wentBack, status: "upgraded" });
+  expect(await check("1.2.3")).toEqual({ status: "offered", version: "1.2.3" });
+});
+
+it.each(['{"status":', "null"])("an unreadable result blocks nothing (%s)", async (result) => {
+  const check = await quietNight(result);
+  expect(await check("1.2.3")).toEqual({ status: "offered", version: "1.2.3" });
+});
+
+it("check-upgrade-offer still names a version that went back", async () => {
+  const check = await quietNight(wentBack);
+  expect(await check("1.2.3", offerVerb)).toEqual({ status: "offered", version: "1.2.3" });
+});
+
 it.each([
   ["none", "03:29:00", "offer-changed"],
   ["1.2.4", "03:29:00", "offer-changed"],
@@ -334,7 +400,7 @@ it("defers on a held attempt without running recovery or writing over the eviden
     "1.2.3",
     f.root,
   ]).catch((error) => error);
-  expect(result.code).toBe(1);
+  expect(result.code).toBe(75);
   expect(result.stdout).toBe(JSON.stringify(deferred("upgrade-pending")) + "\n");
   expect(await fs.readdir(f.directory)).toEqual(["attempt.json"]);
   expect(await fs.readFile(join(f.directory, "attempt.json"), "utf8")).toBe(marker);
