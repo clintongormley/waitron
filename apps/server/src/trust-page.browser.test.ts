@@ -37,6 +37,15 @@ it("underlines only the other languages on the connection page", () =>
 const TOUCH: BrowserContextOptions = { hasTouch: true, isMobile: true };
 const DESKTOP: BrowserContextOptions = { hasTouch: false, isMobile: false };
 
+it("keeps the entire certificate heading in the page text colour", () =>
+  withPage(DESKTOP, base, async (page) => {
+    const heading = page.locator("h1");
+    expect(await heading.evaluate((element) => element.childElementCount)).toBe(0);
+    expect(await heading.evaluate((element) => getComputedStyle(element).color)).toBe(
+      await page.locator("body").evaluate((element) => getComputedStyle(element).color),
+    );
+  }));
+
 it("identifies the exact Windows certificate to remove", () =>
   withPage(
     DESKTOP,

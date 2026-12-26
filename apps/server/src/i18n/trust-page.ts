@@ -10,7 +10,7 @@ const certificateCa = {
 };
 const trustCa = {
   title: "Waitron — connecta’t a aquest servidor",
-  heading: 'Connecta’t <span class="accent">de manera segura</span> a aquest servidor Waitron',
+  heading: "Connecta’t de manera segura a aquest servidor Waitron",
   spareLead: (link: string) =>
     `Vols afegir un servidor de reserva? No et cal el certificat d’aquest servidor. Obre aquesta adreça (${link}) i accepta l’avís del navegador.`,
   intro: (spare: boolean) =>
@@ -94,7 +94,7 @@ export const CERTIFICATE_WORDS = {
 export const TRUST_PAGE_WORDS = {
   "gl-ES": {
     title: "Waitron. Conéctate a este servidor",
-    heading: 'Conéctate <span class="accent">de forma segura</span> a este servidor Waitron',
+    heading: "Conéctate de forma segura a este servidor Waitron",
     spareLead: (link: string) =>
       `Queres engadir un servidor de reserva? Non precisas o certificado deste servidor. Abre este enderezo (${link}) e acepta o aviso do navegador.`,
     intro: (spare: boolean) =>
@@ -126,7 +126,7 @@ export const TRUST_PAGE_WORDS = {
     ...trustCa,
     get: "Obtín el certificat",
     title: "Waitron — connecta’t a este servidor",
-    heading: 'Connecta’t <span class="accent">de manera segura</span> a este servidor Waitron',
+    heading: "Connecta’t de manera segura a este servidor Waitron",
     spareLead: (link: string) =>
       `Vols afegir un servidor de reserva? No et cal el certificat d’este servidor. Obri esta adreça (${link}) i accepta l’avís del navegador.`,
     intro: (spare: boolean) =>
@@ -149,7 +149,7 @@ export const TRUST_PAGE_WORDS = {
   },
   en: {
     title: "Waitron — connect to this box",
-    heading: 'Connect <span class="accent">securely</span> to this Waitron box',
+    heading: "Connect securely to this Waitron box",
     spareLead: (link: string) =>
       `Adding a spare? You don't need this box's certificate: open this address (${link}) and accept your browser's warning.`,
     intro: (spare: boolean) =>
@@ -178,7 +178,7 @@ export const TRUST_PAGE_WORDS = {
   },
   es: {
     title: "Waitron. Conéctate a este servidor",
-    heading: 'Conéctate <span class="accent">de forma segura</span> a este servidor Waitron',
+    heading: "Conéctate de forma segura a este servidor Waitron",
     spareLead: (link: string) =>
       `¿Vas a añadir un servidor de reserva? No necesitas el certificado de este servidor. Abre esta dirección (${link}) y acepta el aviso del navegador.`,
     intro: (spare: boolean) =>

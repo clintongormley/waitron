@@ -127,11 +127,9 @@ describe("the Spanish guide", () => {
 });
 
 describe("the words at the top", () => {
-  it("marks the word securely, and says what the certificate is for", () => {
+  it("keeps the heading plain, and says what the certificate is for", () => {
     const html = renderTrustPage(base);
-    expect(html).toMatch(
-      /<h1>Connect <span class="accent">securely<\/span> to this Waitron box<\/h1>/,
-    );
+    expect(html).toContain("<h1>Connect securely to this Waitron box</h1>");
     expect(html).toContain(
       "You need to install the Waitron secure certificate before entering passwords and sensitive information into this website:",
     );
@@ -188,7 +186,7 @@ it.each([
   ["--wt-color-primary-text", "a { color: var(--wt-color-primary-text);"],
   ["--wt-color-focus", "a:focus-visible { outline: var(--wt-focus-ring);"],
   ["--wt-color-text-muted", ".note { color: var(--wt-color-text-muted);"],
-  ["--wt-color-danger", ".accent, .warning-words { color: var(--wt-color-danger); }"],
+  ["--wt-color-danger", ".warning-words { color: var(--wt-color-danger); }"],
 ])("keeps %s in step with the design tokens", (token, declaration) => {
   const html = renderTrustPage(base);
   expect(html).toContain(`${token}: ${pair(token)};`);
