@@ -206,6 +206,7 @@ type PublicView = Pick<
   ) => Promise<PaymentReply | null>;
   ordering?: {
     zoneId: string;
+    environment?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["environment"];
     signedVisit?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["signedVisit"];
     visitOrder?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["visitOrder"];
     tableOrder?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["tableOrder"];
@@ -725,6 +726,7 @@ export function createCustomerMenuApp(
         if (collect || table) {
           const snapshot = await view.ordering!.menu?.(undefined, undefined, collect);
           if (!snapshot) return c.notFound();
+          const environment = await view.ordering!.environment?.();
           const order = !table
             ? { place: "collect", label: "Collection" }
             : {
@@ -735,7 +737,10 @@ export function createCustomerMenuApp(
                 tablePay: table.visit && view.writePayment && view.readPayment && true,
               };
           return reply(
-            renderMenu(snapshot.menu.language, snapshot.menu.name, "", { ...snapshot, order }),
+            renderMenu(snapshot.menu.language, snapshot.menu.name, "", {
+              ...snapshot,
+              order: { ...order, ...(environment && { environment }) },
+            }),
             "text/html; charset=UTF-8",
             "no-store",
           );
