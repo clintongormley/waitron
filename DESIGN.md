@@ -1685,11 +1685,11 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 - **One layout:** the logo, the sender's name, what the email is, its main figure, its rows of details, then at most one button, and the privacy notice last. An email with a code greets the person in place of saying what it is ("Hola, Mar"); an invitation has their roles under the greeting, and the daily report has its day under the title. A warning, a reminder, a notice of a change and the test email have no main figure: the heading says what the email is about, starting with a capital and without the venue's name in front, then comes the text, then the button where there is one. No red and no warning sign. White ground, ordinary text colour, the device's font, 16 px side margins, one column up to 560 px wide.
 - **Rows of details** (the daily report's figures, the bank account before and now): the label on the left in ordinary weight, the value on the right in bold (600) with even-width digits, a thin line in the border colour above each row, 10 px above and below the words. A label never breaks inside a word; a long value wraps. The daily report's rows are Bills closed, Payments received, Tips, Deferred payments. Tips has its own row, not indented as drawn, because a tip can be kept today from money taken earlier (the watcher, 24 Dec 2026 18:39; not an owner decision). The bank account's rows: the watcher, 24 Dec 2026 19:50.
 - **The sender:** the name is always written as text, once, bold, 20 px. With no logo, or with images blocked, the name stands alone and leaves no gap. The venue's own colours and fonts are not used.
-- **Which logo:** the same one as the attached PDF, in its own colours: the department's own receipt logo where it has one, and otherwise the main logo of the theme in use, never the version for dark screens. Where the PDF has no logo, as when the department's settings cannot be read, the email has none. Ready and every email to staff except the test email have no PDF: they carry the venue's name and the main logo of the theme in use, never a department's. If that logo cannot be read, the email goes without it. The test email has no logo; it carries the sender's name, or "Waitron" where the sender is only an address. An email Waitron Cloud sends has no logo, because the box does not send it one: the name stands alone.
+- **Which logo:** the same one as the attached PDF, in its own colours: the department's own receipt logo where it has one, and otherwise the main logo of the theme in use, never the version for dark screens. Where the PDF has no logo, as when the department's settings cannot be read, the email has none. Ready and every email to staff except the test email have no PDF: they carry the venue's name and the main logo of the theme in use, never a department's. If that logo cannot be read, the email goes without it. The test email has no logo; it carries the sender's name, or "Waitron" where the sender is only an address. A receipt, invoice, correction or copy sent by Waitron Cloud carries the same logo as the attached PDF. Where the box or Cloud is not yet updated, or the logo is too large to send, the name stands alone. Cloud's Ready and daily report have no logo.
 - **How the logo is drawn:** a PNG on a white plate with 4 px corners and a 4 px white edge on every side, which is part of the image. The plate is at most 36 px tall and 224 px wide, edge included, and the image is made at twice the size it is shown. A smaller logo is shown at its own size, never enlarged or stretched. Its alternative text is empty.
 - **The main figure,** where there is one, is the largest thing, 36 px bold, with its label above it in the email's language: "Total" on a document, "Total including VAT" («Total con IVA») on the daily report, "Your number" («Tu número») on Ready, as on the guest's page, and "Temporary password", "PIN recovery code" or "Code" on staff's. A code is shown once, whole, with no space in it, and when it runs out is directly below, with the year and the time zone. Then comes where to type it; two places are one sentence with "or".
 - **A copy** carries the receipt's own word for it ("DUPLICADO", "DUPLICATE") in the subject and, in a thin outline, beside the document's title. From Waitron Cloud the word is in the email's language, Spanish or English.
-- **The privacy notice,** where a full invoice or correction carries one, comes last, whole, in ordinary text at the ordinary size, with its address and link drawn as links. Staff's emails with a code end with a "Privacy notice" link where the venue has a privacy page.
+- **The privacy notice,** where a full invoice or correction carries one, comes last, whole, in ordinary text at the ordinary size, with its address and link drawn as links. It names the company that issued the invoice, as printed on it, not the trading name. Through Waitron Cloud it names the sender where the box has not sent the company. Staff's emails with a code end with a "Privacy notice" link where the venue has a privacy page.
 - **The button** is the primary button (Buttons), as wide as the text column, and says what it opens: "View order" («Ver pedido»), "Open Account settings" («Abre Configuración de la cuenta»), "Open Backups" («Abre Copias de seguridad»), "View full report" («Ver informe completo»), "Open Hours" («Abre Horas»). With nothing to open there is no button and no gap. The Dashboard's address in an invitation or new password email is a link shown as the address itself, not a button.
 - **An attached PDF** is shown by the mail app, in its own place. The email draws no box or button for it.
 - **Money and minus signs** follow Formats. The subject says what the email is, with its number where it has one. The daily report's is the name of its Dashboard page and the day: "Sales & takings · 23 Dec 2026".
@@ -1698,7 +1698,7 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 - **Language:** the email states the language it is written in, for screen readers. A privacy notice in another language states its own. Waitron Cloud writes documents and the daily report in Spanish or English only, and Ready in English, Spanish, Catalan or Galician. A Catalan, Valencian, Galician or Basque invoice goes with a Spanish email.
 - **Plain text** goes with every email, with the same facts in the same order. Ready's keeps its approved two lines: the sentence with the number, then the venue's name. A certificate reminder's and the test email's is the sender's name, then the text. A warning's, a reminder's or a change notice's is the text alone. The heading of all of these is in the subject only. A backup warning's and the hours reminder's plain text writes out the address its button opens.
 - No small grey explaining sentences.
-- **Owner decision:** the drawings, 24 Dec 2026 13:02, "Yes, build it (Recommended)"; the built emails, 24 Dec 2026 16:34, "Yes, land it (Recommended)" (A2357, #7096); Ready in this look, with the venue's own name and logo even where a department has its own on receipts, 24 Dec 2026 17:39, "Yes, land it (Recommended)" (#7102); staff's emails with a code, from the invitation drawing of 13:02, 24 Dec 2026 18:36, "Yes, land it (Recommended)" (#7108); the box's warnings, certificate reminders and the test email in this look, 24 Dec 2026 21:21, "Yes, land it (Recommended)" (#7125); the daily report, the bank rows and staff's other notices, 24 Dec 2026 21:26, "Yes, land it (Recommended)" (#7131). The 4 px edge and the same logo as the PDF: the watcher, 24 Dec 2026 16:20 and 16:25. Waitron Cloud's documents, Ready and daily report in this look (waitron-cloud#1775): the drawings' decision covers emails from the box and from Cloud; that they have no logo is lane P's read, not an owner decision.
+- **Owner decision:** the drawings, 24 Dec 2026 13:02, "Yes, build it (Recommended)"; the built emails, 24 Dec 2026 16:34, "Yes, land it (Recommended)" (A2357, #7096); Ready in this look, with the venue's own name and logo even where a department has its own on receipts, 24 Dec 2026 17:39, "Yes, land it (Recommended)" (#7102); staff's emails with a code, from the invitation drawing of 13:02, 24 Dec 2026 18:36, "Yes, land it (Recommended)" (#7108); the box's warnings, certificate reminders and the test email in this look, 24 Dec 2026 21:21, "Yes, land it (Recommended)" (#7125); the daily report, the bank rows and staff's other notices, 24 Dec 2026 21:26, "Yes, land it (Recommended)" (#7131). The 4 px edge and the same logo as the PDF: the watcher, 24 Dec 2026 16:20 and 16:25. Waitron Cloud's documents, Ready and daily report in this look (waitron-cloud#1775): the drawings' decision covers emails from the box and from Cloud. The logo and the company's name on Cloud's documents (D786, #7277): the watcher, 26 Dec 2026 03:58; not an owner decision.
 
 ### Focus ring
 
@@ -4121,8 +4121,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   **Pay** on a collection order. A table's order is also checked by itself when it opens or changes
   (#7099). It checks only the dishes still sold; when none is left there is no button and no line
   above it (the watcher, 23 Dec 2026 08:22). While the box answers, the button shows its spinner. A
-  dish the box reports sold out, or no longer on the menu, looks exactly as it does when the live
-  update says so, never in red. Every dish past the kitchen's last orders is set aside in the same
+  dish the box reports sold out, or no longer on the menu, looks exactly as it does when the live update says so, never in red, except that an order refused when a waiter accepts it also shows the red line below. Every dish past the kitchen's last orders is set aside in the same
   way, with **Sold out** in place of its price and left out of Total (the watcher, 23 Dec 2026
   09:06), and the red line above the button says "A dish in your order is no longer available." («Un
   plato de tu pedido ya no está disponible.»), one sentence however many dishes are late. The same
@@ -4391,66 +4390,116 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   kitchen** («Enviar a cocina») is the main button of **Your order** on a table's open bill, for a
   new bill at a seated table ("Starting your own bill" above), and at a free table in an area set to
   **On their own**, with the replies under checking above. Menu and Our order appear once the phone
-  has an open bill. At a free table the first order seats the guests and starts the table's first
-  bill, without a name; looking at the menu and checking prices leave the table free. When the last
-  party still holds the table but is ready to be finished, the same order finishes that party first.
-  While a party that has paid is still waiting for food, a phone that scans the table sees no bill,
-  and never the earlier guests' bills or names; Send opens a new bill without a name by itself, as
-  at a free table (the watcher, 24 Dec 2026 22:13; not an owner decision). It is asked about
-  allergies again, in the sheet below, even when the party has already answered, and the box refuses
-  its order without an answer. The box cannot tell a late arrival from a new party, so the earlier
-  answers stay, and the new guest may be warned about an earlier guest's allergy, until staff finish
-  the table or change the answers (the watcher, 24 Dec 2026 22:13 and 22:36; not an owner decision;
-  #7149). A phone that
-  scanned before the table paid still sees its paid bills and can start another. The party's first
-  order opens a
-  `wt-step-sheet`, "Before we send it" («Antes de enviarlo»), over **Your order**. It asks "How many
-  are you?" («¿Cuántos sois?»), ten round `wt-choice-tile` pills of which 10+ opens `wt-stepper`,
-  and "Any allergies?" («¿Alguna alergia?»), the till's two side-by-side tiles, No and Yes. A number
-  staff already gave is not asked again (the watcher, 24 Dec 2026 02:20; not an owner decision).
-  Nothing is picked at first, and the sheet's Send stays pale until both are answered. Yes opens the
-  14 allergens in the same sheet, under "Allergic to" («Alergia a»), with `allergenChoices`, and at
-  least one is needed. Each question is a heading in the phone's question style and names its group.
-  The questions scroll and Send stays in view at the sheet's foot. When a dish declares an allergen
-  given at the table, Send first opens a sheet, "Contains a selected allergen" («Contiene un
-  alérgeno seleccionado»), on every order. It lists only those dishes, then
-  **Send to the kitchen** and **Call waiter**; only Send in the sheet sends them. The box refuses an
-  order when a dish matches an allergy the phone had not shown, and nothing is sent (#7106; the
-  watcher, 24 Dec 2026 16:40; not an owner decision). After a refusal for a new allergy or a new
-  total, the sheet opens by itself while such a dish is in the order, and after a reload once the
-  phone has checked again. A new total is the red line above its Send. After a refusal about the
-  table or the bill it stays closed, and the next press of Send opens it. Each dish is a row with
-  its allergens in red under its name and **Remove** («Quitar») at the right, with a line between
-  rows; the sheet stays open after Remove until no such dish is left or the new price check fails.
-  It never says who has the allergy, and never calls a dish safe. While the order is on its way Send
-  shows its spinner and nothing can be changed; then **Our order** opens. The focus moves to its
-  tab, back to Send after a refusal that opens no sheet, when a sheet closes or when an order gets
-  no answer, to the next **Remove** while such dishes are left, or to "Which bill is yours?" when
-  the table was already seated. When another phone or a waiter seated the table first, **Your
-  order** stays open at its top, or opens again after an unanswered order or a reload, with the red
-  line "Order not sent: this table already has a bill." («Pedido no enviado: esta mesa ya tiene una
-  cuenta.») over "Which bill is yours?". The dishes and allergies are kept, and nothing is sent
-  until the guest picks a bill or starts their own, which clears the line, and presses Send again.
-  If the page is
-  reloaded after that refusal, the question is still asked, on the menu, without the line. With no
-  answer after about 30 seconds, the order shows read-only, drawn as **Your order**, with the red
-  line "Request unsuccessful, please try again." and Send in the bar at the foot. Send repeats the
-  same order and never doubles it. After a reload the phone repeats it by itself only within five
-  minutes of the first press (the watcher, 24 Dec 2026 02:20; not an owner decision). When the check
-  in **Your order** fails, the same red line shows and Send checks again. When the box refuses the
-  order for a reason other than a new allergy, a new total or a dish, the red line above Send, in
-  the allergen sheet when that is open, says why: a card payment or a refund in progress on the
-  bill, a bill that has reached its limit, or "This bill is ready for payment, so it cannot be
-  changed." («Esta cuenta ya está lista para cobrar, así que no se puede cambiar.»). For anything
-  else about the table or the bill, except a table that already has a bill, it says "Order not
-  accepted." («Pedido no aceptado.»), as on a collection order. Where there is no Send, the line
-  shows once, under the table card, or under the venue's name once the visit has ended. The order is
-  kept while the visit lasts. "Order not accepted." goes at the next press; a reason about the bill
-  can stay until the guest changes the order, leaves **Your order** or sends the order again, or
-  until Send goes (the line's place and the reason, the watcher, 24 Dec 2026 16:50; not an owner
-  decision). Not drawn, and not owner decisions: the allergens in the same sheet, 10+ opened, the
-  allergens under a dish's name, the spinner, the order not sent, the table that has paid, the
-  unanswered order, the refusals and the wide layout.
+  has an open bill, or while its order waits for a waiter ("An order that waits for a waiter"
+  below). At a free table the first order waits for a waiter; accepting it seats the guests and
+  starts the table's first bill, without a name; looking at the menu and checking prices leave the
+  table free. When the last party still holds the table but is ready to be finished, accepting that
+  order finishes that party first. While a party that has paid is still waiting for food, a phone
+  that scans the table sees no bill, and never the earlier guests' bills or names; Send makes the
+  order wait for a waiter, as at a free table, and accepting it opens a new bill without a name by
+  itself (the watcher, 24 Dec 2026 22:13; not an owner decision). It is asked about allergies again,
+  in the sheet below, even when the party has already answered, and the box refuses its order
+  without an answer. The box cannot tell a late arrival from a new party, so the earlier answers
+  stay, and the new guest may be warned about an earlier guest's allergy, until staff finish the
+  table or change the answers (the watcher, 24 Dec 2026 22:13 and 22:36; not an owner decision;
+  #7149). A phone that scanned before the table paid still sees its paid bills and can start
+  another. The party's first order opens a `wt-step-sheet`, "Before we send it" («Antes de
+  enviarlo»), over **Your order**. It asks "How many are you?" («¿Cuántos sois?»), ten round
+  `wt-choice-tile` pills of which 10+ opens `wt-stepper`, and "Any allergies?" («¿Alguna alergia?»),
+  the till's two side-by-side tiles, No and Yes. A number staff already gave is not asked again (the
+  watcher, 24 Dec 2026 02:20; not an owner decision). Nothing is picked at first, and the sheet's
+  Send stays pale until both are answered. Yes opens the 14 allergens in the same sheet, under
+  "Allergic to" («Alergia a»), with `allergenChoices`, and at least one is needed. Each question is
+  a heading in the phone's question style and names its group. The questions scroll and Send stays
+  in view at the sheet's foot. When a dish declares an allergen given at the table, Send first opens
+  a sheet, "Contains a selected allergen" («Contiene un alérgeno seleccionado»), on every order. It
+  lists only those dishes, then **Send to the kitchen** and **Call waiter**; only Send in the sheet
+  sends them. The box refuses an order when a dish matches an allergy the phone had not shown, and
+  nothing is sent (#7106; the watcher, 24 Dec 2026 16:40; not an owner decision). After a refusal
+  for a new allergy or a new total, the sheet opens by itself while such a dish is in the order, and
+  after a reload once the phone has checked again. A new total is the red line above its Send. After
+  a refusal about the table or the bill it stays closed, and the next press of Send opens it. Each
+  dish is a row with its allergens in red under its name and **Remove** («Quitar») at the right,
+  with a line between rows; the sheet stays open after Remove until no such dish is left or the new
+  price check fails. It never says who has the allergy, and never calls a dish safe. While the order
+  is on its way Send shows its spinner and nothing can be changed; then **Our order** opens, with
+  the dishes on the bill or, when a waiter must accept them first, the waiting order. The focus
+  moves to its tab, back to Send after a refusal that opens no sheet, when a sheet closes or when an
+  order gets no answer, to the next **Remove** while such dishes are left, or to "Which bill is
+  yours?" when the table was already seated. When another phone or a waiter seated the table first,
+  **Your order** stays open at its top, or opens again after an unanswered order, a reload or a
+  refusal when a waiter accepts, with the red line "Order not sent: this table already has a bill."
+  («Pedido no enviado: esta mesa ya tiene una cuenta.») over "Which bill is yours?". The dishes and
+  allergies are kept, and nothing is sent until the guest picks a bill or starts their own, which
+  clears the line, and presses Send again. If the page is reloaded after that refusal, the question
+  is still asked, on the menu, without the line. With no answer after about 30 seconds, the order
+  shows read-only, drawn as **Your order**, with the red line "Request unsuccessful, please try
+  again." and Send in the bar at the foot. Send repeats the same order and never doubles it. After a
+  reload the phone repeats it by itself only within five minutes of the first press (the watcher, 24
+  Dec 2026 02:20; not an owner decision). When the check in **Your order** fails, the same red line
+  shows and Send checks again. When the box refuses the order for a reason other than a new allergy,
+  a new total or a dish, the red line above Send, in the allergen sheet when that is open, says why:
+  a card payment or a refund in progress on the bill, a bill that has reached its limit, or "This
+  bill is ready for payment, so it cannot be changed." («Esta cuenta ya está lista para cobrar, así
+  que no se puede cambiar.»). For anything else about the table or the bill, except a table that
+  already has a bill, another order waiting there, a declined table or a missing number of guests,
+  it says "Order not accepted." («Pedido no aceptado.»), as on a collection order. Where there is no
+  Send, the line shows once, under the table card, or under the venue's name once the visit has
+  ended. The order is kept while the visit lasts. "Order not accepted." goes at the next press; a
+  reason about the bill can stay until the guest changes the order, leaves **Your order** or sends
+  the order again, or until Send goes (the line's place and the reason, the watcher, 24 Dec 2026
+  16:50; not an owner decision). Not drawn, and not owner decisions: the allergens in the same
+  sheet, 10+ opened, the allergens under a dish's name, the spinner, the order not sent, the table
+  that has paid, the unanswered order, the refusals and the wide layout.
+  **An order that waits for a waiter, on the guest's phone:** built in #7279 (A2360). No guest can
+  use it yet. It is the first order at a table no waiter has seated, and any order that takes the
+  table past its limit of items or money in ten minutes. The till's part, where a waiter accepts or
+  declines, is not built yet. While the order waits, the page stays the table's page with **Our
+  order** open, also at a table with no bill yet. Under the tabs, "Waiting for a waiter to accept
+  your order" («Esperando a que un camarero acepte tu pedido») is in the text colour at the size of
+  the dishes. Then come the dishes, in the weight of the bill's rows, each with its amount after its
+  name ("Roast pepper × 2", one dish its name alone), and "This order" («Este pedido»). They have no
+  Change of their own. When the table has a bill, its name or number ("Bill 1", «Cuenta 1») follows
+  as a heading in the course-heading style, about 24 px under "This order", then its rows and its
+  Total. That Total leaves the waiting dishes out. **Change order** («Cambiar el pedido») is an
+  outlined button in the bar at the foot, lettered in the main colour, above Pay or Ask for the
+  bill. The table card keeps the bill's name and its list, with Call waiter under it; at a table
+  with no bill, Call waiter is in the card. **Menu** can be read but has no pluses and no View
+  order, because one order can wait per table. On a wide screen the card, the tabs, the dishes and
+  the buttons share the width of **Your order**. The phone asks the box every ten seconds, and after
+  a reload it shows the same waiting order and never sends it twice. If phone orders are switched
+  Off meanwhile, a phone with a bill also reads "Online orders are closed" under the card, and a
+  phone with no bill keeps the waiting order and Change order without the table card. When a waiter
+  accepts, **Our order** shows the dishes on the bill, with "Sent" («Enviado») under the table card
+  until the next press. After Decline, "Order declined: phone ordering is closed for this table."
+  («Pedido rechazado: ya no se puede pedir desde el móvil en esta mesa.») is the red line under the
+  table card, whose outline is pale. The dishes stay in the basket, and there are no pluses, no View
+  order and no Send until a waiter seats the table or allows online orders, when the line goes at
+  the guest's next press. Other phones at that table, and this one after a reload, say "Online
+  orders are closed". Change order takes the order back from the waiter at once and opens the menu,
+  with the dishes in the basket and View order at the foot. "Order not sent." («Pedido no
+  enviado.»), in the text colour, is under the table card until the next press, and the focus is on
+  the venue's name. When the box refuses an order as a waiter accepts it, **Your order** opens with
+  the reason in red above Send: "Order not sent: the number of guests is missing." («Pedido no
+  enviado: falta el número de comensales.»), the new total, or "Order not accepted." when it has no
+  sentence of its own. For a dish no longer sold it says "A dish in your order is no longer
+  available." («Un plato de tu pedido ya no está disponible.») until the next press, under the table
+  card when there is no Send. When the visit has ended for new orders but the phone still has its
+  bill, as after staff replace the table's code, it says "Order not sent." in red until the next
+  press. With orders closed that line is under "Online orders are closed", there is no Send, and the
+  dishes stay in the basket. When the area has closed by the time the box refuses the order, for
+  whatever reason, the menu opens with "This area is closed" («Esta zona está cerrada») and that red
+  line under it, until the next press. When the table was seated meanwhile, it asks "Which bill is
+  yours?" with no bill chosen, as in "Sending an order from a table". If the visit ends and the
+  phone has no bill, the menu shows "This visit has ended." under the venue's name. A second phone
+  that sends meanwhile keeps its basket and reads "Another order at this table is waiting for a
+  waiter to accept it." («Otro pedido de esta mesa está esperando a que un camarero lo acepte.»)
+  above Send. The button's words: the owner, 25 Dec 2026 11:20, "use change order or edit order
+  instead of take back. Otherwise good to land.", on pictures of the waiting order, the waiting
+  order at a table with a bill, the declined order and the accepted one. Not owner decisions: the
+  amount after the dish here (the watcher, 25 Dec 2026 11:20), the button's other languages (11:29),
+  "Order not sent." and the closed area (the watcher, 26 Dec 2026 04:33 and 06:05), what follows
+  Change order, the refusals and orders switched Off.
   **Changing or cancelling a dish on the table's bill:** `mockups/2026-12-22-online-ordering/` `s2`
   1 and 3, and `b1` 3 for the choices. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22
   Dec; the built page approved 24 Dec 2026 22:09 (#7134). No guest can use it yet. On **Our order**,
