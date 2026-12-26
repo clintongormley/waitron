@@ -109,11 +109,12 @@ a today's-state column, update its source's quiet list and the readers that show
 
 Keep form drafts separate from query snapshots. Update list rows and report values in the observer;
 do not call a loader that resets a modal or performs a mutation. The Backups screen's watcher
-(`#follow` in `backup-screen.ts`) refills a form nobody has changed from a later status read. In a
-form holding a change it refills only the fields nobody has changed. `DraftRows` helps with
-scalar row editors by replacing clean fields while retaining locally edited fields. Structured
-editors keep their draft until you save or reopen them, except the opening-hours painters, which take
-in stored changes on the days the draft has not changed.
+(`#follow` in `backup-screen.ts`) refills from a later status read only the parts of its form nobody
+has changed. A part is a folder and its switch, a bucket and its fields, the Cloud switch, the days,
+the time, or one of the two limits. `DraftRows` helps with scalar row editors by replacing clean
+fields while retaining locally edited fields. Most other structured editors keep their draft until
+you save or reopen them. The opening-hours painters, like the Backups form, take in stored changes:
+theirs are to the days the draft has not changed.
 
 A read error a screen shows must go away once the read succeeds again, for example after the server
 restarts. Either clear it in the apply callback (on a screen that shares one field between reads and
