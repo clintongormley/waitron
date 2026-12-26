@@ -431,6 +431,7 @@ export class CustomerMenuPage extends LitElement {
     if (this.sendingCollection) return;
     const path = location.pathname + (this.publicMenuPath?.includes("#") ? location.hash : "");
     const prefix = `${this.publicMenuPath}/dish/`;
+    const basket = history.state?.customerMenuBasket;
     if (path.startsWith(prefix) && this.menu) {
       const dishId = path.slice(prefix.length);
       const dish = findGuestDish(this.menu.members, (item) => item.dishId === dishId);
@@ -441,11 +442,7 @@ export class CustomerMenuPage extends LitElement {
       }
       history.replaceState(null, "", this.publicMenuPath);
       void this.#closeDetail();
-    } else if (
-      history.state?.customerMenuBasket &&
-      this.menu &&
-      this.detail?.member.kind === "product"
-    ) {
+    } else if (basket && this.menu && this.detail?.member.kind === "product") {
       const { text } = guestMenuWords(this.menu.language, this.defaultLanguage);
       void this.#showDetail({ kind: "basket", name: text.yourOrder! });
     } else if (this.detail) void this.#closeDetail(this.detail);
@@ -457,7 +454,8 @@ export class CustomerMenuPage extends LitElement {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
         return;
       event.preventDefault();
-      history.pushState({ customerMenuDish: path }, "", path);
+      const fromOrder = history.state?.customerMenuBasket;
+      history.pushState({ customerMenuDish: path, fromOrder }, "", path);
       this.#dishOpener = button;
     } else if (this.publicMenuPath && this.edit) {
       history.pushState({ customerMenuEdit: true }, "");
@@ -858,10 +856,12 @@ export class CustomerMenuPage extends LitElement {
           }
         })}
       </div>`;
+    const fromOrder = history.state?.fromOrder;
+    const back = this.edit ? words.text.ourOrder : fromOrder ? words.text.yourOrder : undefined;
     const choices = basket?.detail(
       detail?.member.kind === "product" ? detail.member : undefined,
       this.excluded,
-      () => this.#returnToMenu(detail!),
+      (empty) => (empty && fromOrder ? history.go(-2) : this.#returnToMenu(detail!)),
       this.edit,
     );
     const setChoices = basket?.setDetail(
@@ -958,9 +958,9 @@ export class CustomerMenuPage extends LitElement {
                     variant=${detailImage ? "secondary" : "ghost"}
                     icon="chevron-left"
                     lang=${words.language}
-                    aria-label=${this.edit ? words.text.ourOrder! : words.text.backToMenu!}
+                    aria-label=${back ?? words.text.backToMenu!}
                     @click=${() => this.#returnToMenu(detail)}
-                    >${this.edit ? words.text.ourOrder : words.text.menu}</wt-button
+                    >${back ?? words.text.menu}</wt-button
                   >
                   ${
                     detail.member.kind === "product" && detail.member.dishId

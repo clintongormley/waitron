@@ -640,7 +640,7 @@ export class GuestBasket {
     const detail = (
       dish: Dish | undefined,
       excluded: readonly string[],
-      close: () => void,
+      close: (empty?: boolean) => void,
       edit?: DishEdit,
     ) => {
       if (!dish || !orderable(dish) || (!edit && dishSoldOut(dish))) {
@@ -731,7 +731,7 @@ export class GuestBasket {
                     : measured
                       ? removeCut(draft, text, (id) => {
                           this.#set(id, 0);
-                          close();
+                          close(!this.#counts.size);
                         })
                       : counter
                 }

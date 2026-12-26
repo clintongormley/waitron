@@ -1166,8 +1166,10 @@ it("returns to the order on Back from a cut with a dish address", async () => {
   await button("View order (1) €0.83").click();
   await button("Soup (200 g)").click();
   await expect.element(page.getByRole("textbox", { name: /Weight/ })).toBeVisible();
+  expect.soft(button("Your order").query()).toBeTruthy();
   history.back();
-  await expect
-    .element(page.getByRole("heading", { name: "Your order" }), { timeout: 1500 })
-    .toBeVisible();
+  await expect.element(page.getByRole("heading", { name: "Your order" })).toBeVisible();
+  await button("Soup (200 g)").click();
+  await button("Remove Soup").click();
+  await expect.element(button("Add Soup"), { timeout: 1500 }).toBeVisible();
 });
