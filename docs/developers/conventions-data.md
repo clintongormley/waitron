@@ -6567,12 +6567,21 @@ unset case.
 A guest's table pass and collection order key are signed with the `ordering.table` secret and the
 database's own stamp, `preproduction` or `production` (`signature` in
 `apps/server/src/guest-visit.ts`). A copy of the database, as a restore or a spare box makes, still
-accepts a pass signed before the copy, also when the box id in it has changed. A database stamped
-`production` refuses a pass or key signed under `preproduction`, although it holds the same secret,
-so going live ends the visits opened in practice.
+accepts an unexpired pass signed before the copy, also when the box id in it has changed. A database
+stamped `production` refuses a pass or key signed under `preproduction`, even when it holds the same
+secret. A database with no stamp signs too, and stamping it ends what it signed.
+
+Sending a collection order needs no pass. When an ordering page that carries a stamp loads, the
+phone drops its basket and everything saved for collection orders if the stamp it last saved is the
+other one or is missing (`apps/customer-menu/src/saved-environment.ts`). A collection page opened in
+practice and not reloaded can still send its order to live: when the guest presses the button
+(accepted, watcher, 2026-12-24), or by itself while it retries an unanswered order, within five
+minutes of the first press.
 Cases: `apps/server/src/guest-visit.test.ts` ("a pass survives a restart, a restored copy and a new
-box id", "a pass from practice is refused on live, also after new guests sit there") and
-`apps/server/src/collection-key.test.ts` ("refuses an order key signed in practice on live").
+box id", "a pass from practice is refused on live, also after new guests sit there"),
+`apps/server/src/collection-key.test.ts` ("refuses an order key signed in practice on live") and
+`apps/customer-menu/src/customer-menu-app.test.ts` ("an unanswered practice order is not sent to
+live").
 
 ### While the box's clock reads more than a minute earlier than the latest fiscal record, no record is written and no route takes or gives back new money
 

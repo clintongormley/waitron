@@ -1,10 +1,17 @@
 const stampKey = "venue-environment";
+// Once per served page: a tab opened in practice must not clear what a live tab saved since.
+const checked = new WeakSet<Element>();
 
-/** Drops a basket and collection order saved under the venue's other stamp, or under none. */
+/**
+ * Drops the basket and everything saved for collection orders, the last order's name and email
+ * included, when the stamp this browser last saved is not the page's, or is missing.
+ */
 export function dropOtherEnvironment(
+  served: Element,
   environment: "production" | "preproduction" | undefined,
 ): void {
-  if (!environment) return;
+  if (!environment || checked.has(served)) return;
+  checked.add(served);
   // Each tab has its own sessionStorage, so localStorage's stamp cannot speak for it.
   for (const read of [() => localStorage, () => sessionStorage]) {
     try {

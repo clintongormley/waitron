@@ -6417,12 +6417,21 @@ function returningPhone(path = "/_order/collect") {
     localStorage.clear();
     sessionStorage.clear();
   });
+  const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
+  const published = { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } };
   const sent: unknown[] = [];
   const fetched = vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
     if (url === "/_order/api/orders") {
       sent.push(init?.body);
       return Response.json({ error: { code: "other", params: {} } }, { status: 503 });
     }
+    if (url === "/_order/api/menu/lunch/es")
+      return Response.json({
+        menu: { ...published, language: "es", name: "Other menu" },
+        photos: "none",
+        photoUrls: {},
+        defaultLanguage: "en",
+      });
     return Response.json({
       at: "2026-12-23T23:00:00Z",
       timeZone: "Asia/Tokyo",
@@ -6434,25 +6443,17 @@ function returningPhone(path = "/_order/collect") {
       times: [],
     });
   });
-  const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
   const open = (environment: VenueKind, visit?: boolean) => {
     document.querySelector("#customer-menu")?.remove();
     document.querySelector("#customer-menu-data")?.remove();
-    return openMenu(
-      "none",
-      {},
-      { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } },
-      undefined,
-      undefined,
-      {
-        order: {
-          place: visit ? "garden" : "collect",
-          label: "Collection",
-          ...(environment && { environment }),
-          ...(visit && { visit }),
-        },
+    return openMenu("none", {}, published, undefined, undefined, {
+      order: {
+        place: visit ? "garden" : "collect",
+        label: "Collection",
+        ...(environment && { environment }),
+        ...(visit && { visit }),
       },
-    );
+    });
   };
   return { open, sent, fetched };
 }
@@ -6514,6 +6515,18 @@ it("a second tab drops its own practice order after the first tab opened live", 
   expect(sent).toEqual([]);
   await readyToOrder();
   expect(sent).toEqual([]);
+});
+
+it("a practice tab that changes language keeps what a live tab saved", async () => {
+  const { open } = returningPhone();
+  open("preproduction");
+  await readyToOrder();
+  localStorage.setItem("venue-environment", "production");
+  localStorage.setItem("collection-active-payment", "live-payment");
+  location.hash = "es";
+  await expect.poll(() => document.documentElement.lang).toBe("es");
+  expect(localStorage.getItem("collection-active-payment")).toBe("live-payment");
+  expect(localStorage.getItem("venue-environment")).toBe("production");
 });
 
 it("keeps the basket when the venue is the same", async () => {

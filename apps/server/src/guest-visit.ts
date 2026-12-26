@@ -79,7 +79,7 @@ async function signature(
   body: string,
 ) {
   validatePayload(ref.purpose, saved);
-  // Practice and live share the secret, so the stamp keeps a practice pass from opening on live.
+  // The stamp keeps a practice pass from opening on live, even where both hold the same secret.
   const stamp = await readDeploymentEnvironment(tx);
   const key = createHmac("sha256", saved.secret!)
     .update(JSON.stringify([kind, stamp]))

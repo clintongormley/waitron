@@ -118,7 +118,8 @@ function paymentReturn(
 }
 
 export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
-  const data = doc.getElementById("customer-menu-data")?.textContent;
+  const served = doc.getElementById("customer-menu-data");
+  const data = served?.textContent;
   const main = doc.getElementById("customer-menu");
   if (!data || !main) return;
   const snapshot = JSON.parse(data) as
@@ -126,7 +127,7 @@ export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
     | { venue?: CustomerMenuSnapshot; payment: PaymentStatus & { paymentId: string } };
   if ("payment" in snapshot) return paymentReturn(main, snapshot.payment, false, snapshot.venue);
   const { order, menu } = snapshot;
-  dropOtherEnvironment(order?.environment);
+  dropOtherEnvironment(served, order?.environment);
   if (order?.place === "collect" && !order.pass && location.pathname.startsWith("/_order/o/")) {
     const key = location.pathname.slice("/_order/o/".length);
     history.replaceState(null, "", "/_order/collect" + location.hash);
