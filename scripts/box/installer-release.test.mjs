@@ -1,3 +1,4 @@
+import { download } from "./installer-download.mjs";
 import { Buffer } from "node:buffer";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { expect, it, vi } from "vitest";
@@ -289,6 +290,84 @@ it("leaves allocation failure to the caller instead of requesting a network retr
   });
   try {
     await expect(checkDisk([])).rejects.toBe(failure);
+  } finally {
+    allocate.mockRestore();
+  }
+});
+
+const releases = "https://github.com/clintongormley/waitron/releases";
+function attempt({
+  redirect = "302 " + releases + "/tag/v1.2.3",
+  fields = {},
+  fail = false,
+  oversize = false,
+} = {}) {
+  const { keys, list, document } = fixture();
+  const requests = [];
+  const replies = [
+    Buffer.from(redirect),
+    oversize ? Buffer.alloc(16385) : list,
+    document(fields),
+    Buffer.from("abc"),
+  ];
+  async function* curl(args) {
+    requests.push(args.at(-1));
+    yield replies.shift();
+    if (fail && requests.length === 4) throw new Error("curl failed at end");
+  }
+  return { requests, start: () => download(42, { curl, keys: () => keys, now: () => 789 }) };
+}
+
+it("checks one stable tag and hands the bytes only to its matching write once", async () => {
+  const { start, requests } = attempt();
+  const { event, take } = await start();
+  expect(event).toEqual({
+    kind: "release-checked",
+    requestId: 42,
+    atMs: 789,
+    outcome: "verified",
+    releaseVersion: null,
+  });
+  expect(requests).toEqual([
+    releases + "/latest",
+    ...["waitron-release.json", "waitron-installer.json", "waitron-disk"].map(
+      (file) => releases + "/download/v1.2.3/" + file,
+    ),
+  ]);
+  const write = { action: "write-owned-target", state: { requestId: 42 } };
+  expect(take({ ...write, action: "wait" })).toBeNull();
+  expect(take({ ...write, state: { requestId: 41 } })).toBeNull();
+  expect(take(write)).toEqual(Buffer.from("abc"));
+  expect(take(write)).toBeNull();
+});
+it.each([
+  [{ redirect: "302 " + releases }, "unavailable"],
+  [{ redirect: "302 " + releases + "/tag/v1.2.3-rc.1" }, "signature"],
+  [{ redirect: "302 https://example.org/tag/v1.2.3" }, "signature"],
+  [{ oversize: true }, "signature"],
+  [{ fields: { minimumInstaller: 2 } }, "installer-too-old"],
+])("requests no disk after %j", async (options, outcome) => {
+  const { start, requests } = attempt(options);
+  const { event, take } = await start();
+  expect(event.outcome).toBe(outcome);
+  expect(requests.some((url) => url.endsWith("/waitron-disk"))).toBe(false);
+  expect(take).toBeUndefined();
+});
+it("rejects a failed curl even after all the expected bytes", async () => {
+  const { event, take } = await attempt({ fail: true }).start();
+  expect(event.outcome).toBe("unavailable");
+  expect(take).toBeUndefined();
+});
+it("stops before requesting the disk if it cannot reserve memory", async () => {
+  const { start, requests } = attempt();
+  const allocate = vi.spyOn(Buffer, "alloc").mockImplementationOnce(() => {
+    throw new RangeError("disk buffer");
+  });
+  try {
+    const { event, take } = await start();
+    expect(event.outcome).toBe("too-large");
+    expect(requests).toHaveLength(3);
+    expect(take).toBeUndefined();
   } finally {
     allocate.mockRestore();
   }

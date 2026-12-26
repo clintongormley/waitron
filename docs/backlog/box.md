@@ -441,7 +441,7 @@ Plan one multi-platform application image with arm64 smoke, and an arm64 install
 
 ## B3. The bootable USB installer
 
-The [release check](../superpowers/plans/2026-12-26-k-b3-release-check.md) needs the download and write steps to pass the same checked bytes through to the drive. The publisher still needs to sign and publish the installer document with the disk.
+The [download](../superpowers/plans/2026-12-27-k-b3-download.md) checks the signed documents and keeps the verified bytes in memory. The running installer still needs to call it and pass those bytes to the writer. The publisher still needs to sign and publish the installer document with the disk.
 
 A2479 adds `scripts/box/installer-drive.mjs` to identify one supplied drive. Listing the real
 drives, reading their name tags and connecting the reader to the installer remain open.
