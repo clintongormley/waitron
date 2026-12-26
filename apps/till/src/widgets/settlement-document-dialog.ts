@@ -234,8 +234,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       }
 
       .document-actions:has(> .open-drawer) > .delivery {
-        block-size: calc(4 * var(--wt-tap-min));
-        overflow: auto;
+        min-block-size: calc(8 * var(--wt-tap-min));
         overflow-wrap: anywhere;
         padding: var(--wt-space-1);
         margin: calc(-1 * var(--wt-space-1));

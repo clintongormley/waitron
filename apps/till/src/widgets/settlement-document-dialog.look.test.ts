@@ -118,6 +118,35 @@ for (const [name, { props, print, others, belowChoice }] of Object.entries(cases
                 if (printer) expect(printButton.textContent).toContain(long.name.trim());
                 expect.soft(box(drawer)).toMatchObject({ top, left });
               }
+              const garden = { ...bar, name: "Dining room near the garden" };
+              el.receiptEquipment = roleOf("receipt", garden, [garden]);
+              el.invoicePrintersEnabled = true;
+              el.deliveries = {
+                current: null,
+                originalCompleted: false,
+                originalPrinterId: null,
+                history: [],
+                actions: {
+                  print: null,
+                  retryOriginal: null,
+                  receiptInstead: null,
+                  email: { designation: "original" },
+                },
+              };
+              await el.updateComplete;
+              const delivery = root.querySelector<HTMLElement>(".delivery")!;
+              for (const expanded of [false, true]) {
+                if (expanded)
+                  root.querySelector<HTMLElement>("[data-test=invoice-printer-toggle]")!.click();
+                await el.updateComplete;
+                await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+                expect(root.querySelector("wt-combobox") !== null).toBe(expanded);
+                expect(root.querySelector("[data-test=email-invoice]")).not.toBeNull();
+                const closing = root.querySelector("[data-settlement-closing]")!;
+                expect(box(printButton).bottom).toBeLessThanOrEqual(box(delivery).bottom);
+                expect(box(closing).bottom).toBeLessThanOrEqual(box(delivery).bottom);
+                expect.soft(delivery.scrollHeight).toBe(delivery.clientHeight);
+              }
             }
           } finally {
             await page.viewport(incoming.width, incoming.height);
