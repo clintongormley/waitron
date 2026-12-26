@@ -1,3 +1,4 @@
+import { seedRefundableSale, seedTenderRefund } from "../test/tender-refund-fixtures.js";
 import { expect, it } from "vitest";
 import { billKeptTips, CORE_MIGRATIONS, workingOrderLines, withTransaction } from "@waitron/db";
 import { seedPerson } from "@waitron/db/testing/seed.js";
@@ -207,4 +208,40 @@ it("counts a waiter on an untipped bill once, but not a waiter from another day"
       ),
     ]).toEqual([[ana, 200]]);
   });
+});
+
+it("traces a refund after invoicing to the bill payment before cutover", async () => {
+  const { db } = suite;
+  const venue = await seedVenueWithSeries(db);
+  const { orderId } = await seedOpenOrder(db, venue, 1);
+  const paidAt = "2026-08-05T02:59:00.000Z";
+  const payment = { method: "card", applied: "10.00", tip: "2.00" } as const;
+  const billPaymentId = await seedBillPayment(
+    db,
+    { workingOrderId: orderId, deviceId: venue.deviceId },
+    { ...payment, state: "received", at: paidAt },
+  );
+  const sale = await seedRefundableSale(db, venue, {
+    ...payment,
+    invoiceNumber: 1,
+    billPaymentId,
+    at: "2026-08-05T03:01:00.000Z",
+  });
+  const at = "2026-08-06T12:00:00.000Z";
+  const refundId = await seedTenderRefund(db, sale, {
+    at,
+    createdAt: at,
+    state: "completed",
+    applied: "0.00",
+    tip: "2.00",
+  });
+  const rows = await withTransaction(db, (tx) =>
+    tipMovements(tx, {
+      businessDay: "2026-08-06",
+      timeZone: "Europe/Madrid",
+      dayCutover: "05:00",
+      cutoverChanges: [],
+    }),
+  );
+  expect(rows).toMatchObject([{ tip: -200, refundId, orderId, paidAt }]);
 });

@@ -1,0 +1,123 @@
+import { attendanceEntry } from "@waitron/workforce/test/attendance-questions.js";
+import { jobOrigin } from "@waitron/shared";
+import { expect, it } from "vitest";
+import { billKeptTips, CORE_MIGRATIONS, departments, refunds, withTransaction } from "@waitron/db";
+import { seedPerson } from "@waitron/db/testing/seed.js";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import {
+  seedVenueWithSeries,
+  seedOpenOrder,
+  seedBillPayment,
+} from "@waitron/reporting/test/fixtures.js";
+import { computeDailyClose } from "@waitron/reporting";
+import { WORKFORCE_MIGRATIONS, saveTipChoice } from "@waitron/workforce";
+import { appendChainEntries } from "@waitron/workforce/test/fixtures.js";
+import * as tips from "./tip-shares.js";
+
+const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS] });
+
+it("returns the payment tip and kept excess to their separate trading days' lists and hours", async () => {
+  const { db } = suite;
+  const venue = await seedVenueWithSeries(db);
+  const { orderId } = await seedOpenOrder(db, venue, 1);
+  const ana = await seedPerson(db, { displayName: "Ana" });
+  const marc = await seedPerson(db, { displayName: "Marc" });
+  const [dept] = await db
+    .insert(departments)
+    .values({ name: "Deli", tradingName: "Main" })
+    .returning();
+  const first = "2026-08-04",
+    second = "2026-08-05",
+    returned = "2026-08-06";
+  for (const [personId, day, until] of [
+    [ana, first, "12"],
+    [marc, first, "11"],
+    [marc, second, "13"],
+  ] as const) {
+    for (const [entryKind, hour] of [
+      ["in", "10"],
+      ["out", until],
+    ] as const)
+      await appendChainEntries(db, venue.nodeId, [
+        {
+          origin: jobOrigin("dashboard"),
+          recordedByPersonId: personId,
+          eventOffsetMinutes: 120,
+          extension: { ...attendanceEntry().extension!, authorKind: "worker" },
+          personId,
+          entryKind,
+          eventAt: day + "T" + hour + ":00:00.000Z",
+        },
+      ]);
+  }
+  const billPaymentId = await seedBillPayment(
+    db,
+    { workingOrderId: orderId, deviceId: venue.deviceId },
+    {
+      method: "card",
+      applied: "10.00",
+      tip: "9.00",
+      state: "received",
+      at: "2026-08-05T02:59:00.000Z",
+    },
+  );
+  await db
+    .insert(billKeptTips)
+    .values({ billPaymentId, keptBy: ana, keptAt: "2026-08-05T03:00:00.000Z", amount: 300 });
+  await db.insert(refunds).values({
+    billPaymentId,
+    nodeId: venue.nodeId,
+    method: "card",
+    manual: true,
+    submissionId: crypto.randomUUID(),
+    fingerprint: "fixture",
+    appliedAmount: 0,
+    tipAmount: 900,
+    keptTipAmount: 300,
+    reason: "Return",
+    authorizedBy: ana,
+    requestedBy: ana,
+    source: "device",
+    deviceId: venue.deviceId,
+    state: "completed",
+    completedAt: "2026-08-06T12:00:00.000Z",
+  });
+  await withTransaction(db, async (tx) => {
+    await saveTipChoice(tx, dept!.id, first, {
+      method: "hours",
+      from: first,
+      personIds: [ana, marc],
+    });
+    await saveTipChoice(tx, dept!.id, second, { method: "equal", from: second, personIds: [marc] });
+    const read = (businessDay: string) =>
+      tips.readDailyTips(
+        tx,
+        { businessDay, timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
+        null,
+      );
+    expect((await read(first)).map((r) => Object.fromEntries(r.shares))).toEqual([
+      { [ana]: 400, [marc]: 200 },
+    ]);
+    expect((await read(second)).map((r) => Object.fromEntries(r.shares))).toEqual([
+      { [marc]: 300 },
+    ]);
+    const rows = await read(returned);
+    expect(rows.map((r) => [r.choice?.from, Object.fromEntries(r.shares)])).toEqual(
+      expect.arrayContaining([
+        [first, { [ana]: -400, [marc]: -200 }],
+        [second, { [marc]: -300 }],
+      ]),
+    );
+    expect(rows).toHaveLength(2);
+    expect(
+      (
+        await computeDailyClose(tx, {
+          businessDay: returned,
+          timeZone: "Europe/Madrid",
+          dayCutover: "05:00",
+          cutoverChanges: [],
+        })
+      ).cash.tipTotal,
+    ).toBe("-9.00");
+  });
+});

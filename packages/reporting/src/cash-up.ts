@@ -139,10 +139,13 @@ export function cashMovements(input: DailyCloseInput) {
         and ${window(sql`r.completed_at`)}
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
-      select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount, r.sale_id, null,
-        case when r.method = 'cash' and t.method = 'card' then r.applied_amount + r.tip_amount else 0 end, t.id, r.id, t.settled_at, null
+      select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount, r.sale_id, bp.working_order_id,
+        case when r.method = 'cash' and t.method = 'card' then r.applied_amount + r.tip_amount else 0 end,
+        coalesce(bp.id, t.id), r.id, coalesce(bp.received_at, t.settled_at), coalesce(bp.requested_by, original.operator_id)
       from refunds r
       left join tenders t on t.id = r.tender_id
+      left join bill_payments bp on bp.id = t.bill_payment_id
+      left join sales original on original.id = r.sale_id
       where r.sale_id is not null and r.state = 'completed'
         and ${window(sql`r.completed_at`)}
         ${nodeScopeClause(input.nodeIds, sql`r.node_id`)}
