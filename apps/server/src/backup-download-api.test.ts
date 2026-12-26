@@ -38,14 +38,14 @@ const PATH = "/api/backup/download";
 const BYTES = 32 * 1024 * 1024;
 
 type Person = { personId: string; token: string };
-let ana: Person;
-let berta: Person;
+let ann: Person;
+let bertha: Person;
 
 beforeEach(async () => {
   await seedVenue(suite.db);
   await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
-  ana = await openFreshManagementSession(suite.db, "admin");
-  berta = await openFreshManagementSession(suite.db, "admin");
+  ann = await openFreshManagementSession(suite.db, "admin");
+  bertha = await openFreshManagementSession(suite.db, "admin");
 });
 
 /** The box behind its HTTPS listener; `remote` puts the address used from outside in front. */
@@ -109,7 +109,7 @@ async function box(options: { remote?: boolean } = {}) {
     app.request(`https://box.test${PATH}${path}`, init, env);
   const make = () => download.job().pass({ now: new Date(), signal: new AbortController().signal });
   const ready = async () => {
-    const { id } = (await (await send(ana, "POST")).json()) as { id: string };
+    const { id } = (await (await send(ann, "POST")).json()) as { id: string };
     await make();
     return { id, file: `/${id}/file` };
   };
@@ -153,21 +153,21 @@ it.each([
   ["through the address used from outside", true],
 ])("prepares, cancels, saves and deletes the file %s", async (_where, remote) => {
   const { send, make, stateDir, log, handles } = await box({ remote });
-  const idle = await send(ana, "GET");
+  const idle = await send(ann, "GET");
   expect(idle.headers.get("cache-control")).toBe("no-store");
   expect(await idle.json()).toEqual({ status: "idle" });
 
-  const unwanted = (await (await send(ana, "POST")).json()) as { id: string };
-  expect((await send(ana, "POST", "/another/cancel")).status).toBe(404);
-  const cancelled = await answer(send(berta, "POST", `/${unwanted.id}/cancel`));
+  const unwanted = (await (await send(ann, "POST")).json()) as { id: string };
+  expect((await send(ann, "POST", "/another/cancel")).status).toBe(404);
+  const cancelled = await answer(send(bertha, "POST", `/${unwanted.id}/cancel`));
   expect(cancelled).toEqual([200, { status: "idle" }]);
 
-  const prepared = await answer(send(ana, "POST"));
+  const prepared = await answer(send(ann, "POST"));
   const making = prepared[1] as { id: string };
   expect(prepared).toEqual([202, { status: "making", id: expect.any(String), askedByYou: true }]);
-  expect(await (await send(berta, "POST")).json()).toEqual({ ...making, askedByYou: false });
+  expect(await (await send(bertha, "POST")).json()).toEqual({ ...making, askedByYou: false });
   await make();
-  const view = (await (await send(berta, "GET")).json()) as { name: string };
+  const view = (await (await send(bertha, "GET")).json()) as { name: string };
   expect(view).toEqual({
     status: "ready",
     id: making.id,
@@ -179,7 +179,7 @@ it.each([
   });
 
   await signedInMinutesAgo(60);
-  const saved = await send(ana, "GET", `/${making.id}/file`);
+  const saved = await send(ann, "GET", `/${making.id}/file`);
   expect(saved.status).toBe(200);
   expect(Object.fromEntries(saved.headers)).toMatchObject({
     "content-type": "application/octet-stream",
@@ -193,14 +193,14 @@ it.each([
   expect(bytes.subarray(0, 10).toString()).toBe("the backup");
   await vi.waitFor(() => expect(handles.map((handle) => handle.fd)).toEqual([-1]));
 
-  const deleted = await answer(send(ana, "DELETE", `/${making.id}`));
+  const deleted = await answer(send(ann, "DELETE", `/${making.id}`));
   expect(deleted).toEqual([200, { status: "idle" }]);
   for (const [method, path] of [
     ["GET", `/${making.id}/file`],
     ["DELETE", `/${making.id}`],
     ["POST", `/${making.id}/cancel`],
   ] as const)
-    expect(await answer(send(ana, method, path))).toEqual(refusal(404, "backup.download_missing"));
+    expect(await answer(send(ann, method, path))).toEqual(refusal(404, "backup.download_missing"));
   for (const secret of [stateDir, view.name])
     expect(JSON.stringify(log.mock.calls)).not.toContain(secret);
 });
@@ -209,13 +209,13 @@ it("serves only the requested bytes of the same ready backup", async () => {
   const { send, ready, requested, handles } = await box();
   const { id, file } = await ready();
   const part = (range: string, tag = '"' + id + '"') =>
-    send(ana, "GET", file, { headers: { range, "if-range": tag } });
+    send(ann, "GET", file, { headers: { range, "if-range": tag } });
   const past = await part(`bytes=${BYTES}-`);
   expect(past.status).toBe(416);
   expect(past.headers.get("content-range")).toBe(`bytes */${BYTES}`);
   expect.soft(handles.map((handle) => handle.fd)).toEqual([-1]);
-  expect(await requested(ana)).toBe(false);
-  const piece = await send(ana, "GET", file, { headers: { range: "bytes=4-9" } });
+  expect(await requested(ann)).toBe(false);
+  const piece = await send(ann, "GET", file, { headers: { range: "bytes=4-9" } });
   expect(piece.status).toBe(206);
   expect(Object.fromEntries(piece.headers)).toMatchObject({
     "content-length": "6",
@@ -233,7 +233,7 @@ it("serves only the requested bytes of the same ready backup", async () => {
   const replaced = await part("bytes=4-", '"other"');
   expect(replaced.status).toBe(200);
   expect(await size(replaced)).toBe(BYTES);
-  await send(ana, "DELETE", `/${id}`);
+  await send(ann, "DELETE", `/${id}`);
   expect((await part("bytes=4-")).status).toBe(404);
 });
 
@@ -241,17 +241,17 @@ it("prepares only within 15 minutes of a sign-in, by password or by passkey, whi
   const { send, download } = await box();
   const seen = new Date(Date.now() - 60_000).toISOString();
   await suite.db.update(dashboardSessions).set({ lastSeenAt: seen });
-  expect((await send(ana, "GET")).status).toBe(200);
+  expect((await send(ann, "GET")).status).toBe(200);
   const rows = await suite.db.select({ at: dashboardSessions.lastSeenAt }).from(dashboardSessions);
   expect(rows).toEqual([{ at: seen }, { at: seen }]);
 
   await signedInMinutesAgo(16);
-  const refused = await answer(send(ana, "POST"));
+  const refused = await answer(send(ann, "POST"));
   expect(refused).toEqual(refusal(400, "management_session.proof_required"));
   expect(download.view()).toEqual({ status: "idle" });
   await signedInMinutesAgo(14);
   await suite.db.execute(sql`update dashboard_sessions set proof_method = 'passkey'`);
-  expect((await send(ana, "POST")).status).toBe(202);
+  expect((await send(ann, "POST")).status).toBe(202);
 });
 
 it("prepares straight after a password login, but not for a session the person opened before", async () => {
@@ -287,12 +287,12 @@ it("refuses every request from a manager, plain HTTP, another site's page and a 
     const refused = async (sent: Response | Promise<Response>, status: number, code: string) =>
       expect(await answer(sent), `${method} ${path}`).toEqual(refusal(status, code));
     const pageRequired = "node.operation_page_required";
-    const otherSite = { ...cookie(ana), origin: "https://other.test" };
+    const otherSite = { ...cookie(ann), origin: "https://other.test" };
     await refused(send(manager, method, path), 403, "authorization.not_permitted");
-    await refused(direct(path, { method, headers: cookie(ana) }, {}), 403, pageRequired);
+    await refused(direct(path, { method, headers: cookie(ann) }, {}), 403, pageRequired);
     await refused(direct(path, { method, headers: otherSite }), 403, pageRequired);
     role.isPrimary = false;
-    await refused(send(ana, method, path), 409, "backup.not_primary");
+    await refused(send(ann, method, path), 409, "backup.not_primary");
     role.isPrimary = true;
   }
   expect(download.view()).toEqual(before);
@@ -312,13 +312,13 @@ it("records each person's first save of each file and emails every administrator
       return `${editorId} to ${personId}`;
     });
     const wanted = savers.flatMap((by) =>
-      [ana, berta].map((to) => `${by.personId} to ${to.personId}`),
+      [ann, bertha].map((to) => `${by.personId} to ${to.personId}`),
     );
     expect(mails.sort()).toEqual(wanted.sort());
   };
   const { download, send, ready } = await box();
   const first = await ready();
-  const head = await send(ana, "HEAD", first.file);
+  const head = await send(ann, "HEAD", first.file);
   expect(head.status).toBe(405);
   expect(head.headers.get("allow")).toBe("GET");
   await expectMailedSavesBy();
@@ -334,51 +334,51 @@ it("records each person's first save of each file and emails every administrator
     await together;
     return file;
   });
-  const both = await Promise.all([send(ana, "GET", first.file), send(ana, "GET", first.file)]);
+  const both = await Promise.all([send(ann, "GET", first.file), send(ann, "GET", first.file)]);
   expect(await Promise.all(both.map(size))).toEqual([BYTES, BYTES]);
-  expect(await size(await send(ana, "GET", first.file))).toBe(BYTES);
+  expect(await size(await send(ann, "GET", first.file))).toBe(BYTES);
   const tag = both[0]!.headers.get("etag");
   expect(tag).toBe(`"${first.id}"`);
   expect(both[0]!.headers.get("accept-ranges")).toBe("bytes");
-  const resumed = await send(ana, "GET", first.file, {
+  const resumed = await send(ann, "GET", first.file, {
     headers: { range: `bytes=${BYTES - 7}-`, "if-range": tag! },
   });
   expect(resumed.status).toBe(206);
   expect(resumed.headers.get("etag")).toBe(tag);
   expect(await size(resumed)).toBe(7);
-  await expectMailedSavesBy(ana);
-  expect(await size(await send(berta, "GET", first.file))).toBe(BYTES);
-  await expectMailedSavesBy(ana, berta);
+  await expectMailedSavesBy(ann);
+  expect(await size(await send(bertha, "GET", first.file))).toBe(BYTES);
+  await expectMailedSavesBy(ann, bertha);
 
-  await send(ana, "DELETE", `/${first.id}`);
+  await send(ann, "DELETE", `/${first.id}`);
   const second = await ready();
-  expect(await size(await send(ana, "GET", second.file))).toBe(BYTES);
-  await expectMailedSavesBy(ana, berta, ana);
+  expect(await size(await send(ann, "GET", second.file))).toBe(BYTES);
+  await expectMailedSavesBy(ann, bertha, ann);
 });
 
 it("shows only the person who requested the ready file that they did, and tells open pages once", async () => {
   const { changed, direct, ready, requested, role, send, socket } = await box();
   const { id, file } = await ready();
   const manager = await openManagementSession(suite.db, "manager");
-  expect((await send(ana, "HEAD", file)).status).toBe(405);
+  expect((await send(ann, "HEAD", file)).status).toBe(405);
   expect((await send(manager, "GET", file)).status).toBe(403);
   role.isPrimary = false;
-  expect((await send(ana, "GET", file)).status).toBe(409);
+  expect((await send(ann, "GET", file)).status).toBe(409);
   role.isPrimary = true;
   const left = { incoming: { socket }, outgoing: { destroyed: true } };
-  expect((await direct(file, { headers: cookie(ana) }, left)).status).toBe(499);
-  expect([await requested(ana), await requested(berta)]).toEqual([false, false]);
+  expect((await direct(file, { headers: cookie(ann) }, left)).status).toBe(499);
+  expect([await requested(ann), await requested(bertha)]).toEqual([false, false]);
   expect(changed).not.toHaveBeenCalled();
 
   for (let saves = 0; saves < 2; saves++) {
-    expect(await size(await send(ana, "GET", file))).toBe(BYTES);
-    expect([await requested(ana), await requested(berta)]).toEqual([true, false]);
+    expect(await size(await send(ann, "GET", file))).toBe(BYTES);
+    expect([await requested(ann), await requested(bertha)]).toEqual([true, false]);
     expect(changed).toHaveBeenCalledTimes(1);
   }
 
-  await send(ana, "DELETE", `/${id}`);
+  await send(ann, "DELETE", `/${id}`);
   await ready();
-  expect(await requested(ana)).toBe(false);
+  expect(await requested(ann)).toBe(false);
 });
 
 it.each([
@@ -388,12 +388,12 @@ it.each([
   const { send, ready, handles, requested, changed } = await box();
   const { file } = await ready();
   const shown: Promise<unknown>[] = [];
-  changed.mockImplementation(() => shown.push(requested(ana)));
+  changed.mockImplementation(() => shown.push(requested(ann)));
   await suite.db.execute(
     sql`create trigger refuse_save before insert on ${table} begin select raise(abort, 'refused'); end`,
   );
   try {
-    const refused = await send(ana, "GET", file);
+    const refused = await send(ann, "GET", file);
     expect(refused.status).toBe(500);
     expect(await size(refused)).toBeLessThan(1_000);
     await expectSavesBy();
@@ -403,28 +403,28 @@ it.each([
   } finally {
     await suite.db.execute(sql`drop trigger refuse_save`);
   }
-  expect(await size(await send(ana, "GET", file))).toBe(BYTES);
-  await expectSavesBy(ana);
+  expect(await size(await send(ann, "GET", file))).toBe(BYTES);
+  await expectSavesBy(ann);
 });
 
 it("closes the file when the browser goes away, before or during the save, and not when the file is deleted or the session ends", async () => {
   const { direct, socket, send, ready, handles } = await box();
   const { id, file } = await ready();
   const leaving = new AbortController();
-  await send(ana, "GET", file, { signal: leaving.signal });
+  await send(ann, "GET", file, { signal: leaving.signal });
   expect(handles[0]!.fd).not.toBe(-1);
   leaving.abort();
   await vi.waitFor(() => expect(handles[0]!.fd).toBe(-1));
 
   const left = { incoming: { socket }, outgoing: { destroyed: true } };
-  const gone = await direct(file, { headers: cookie(berta) }, left);
+  const gone = await direct(file, { headers: cookie(bertha) }, left);
   expect(gone.status).toBe(499);
   expect(handles.map((handle) => handle.fd)).toEqual([-1, -1]);
-  await expectSavesBy(ana);
+  await expectSavesBy(ann);
 
-  const slow = await send(ana, "GET", file);
-  expect((await send(berta, "DELETE", `/${id}`)).status).toBe(200);
-  await suite.db.execute(sql`delete from dashboard_sessions where person_id = ${ana.personId}`);
+  const slow = await send(ann, "GET", file);
+  expect((await send(bertha, "DELETE", `/${id}`)).status).toBe(200);
+  await suite.db.execute(sql`delete from dashboard_sessions where person_id = ${ann.personId}`);
   expect(handles[2]!.fd).not.toBe(-1);
   expect(await size(slow)).toBe(BYTES);
   await vi.waitFor(() => expect(handles[2]!.fd).toBe(-1));

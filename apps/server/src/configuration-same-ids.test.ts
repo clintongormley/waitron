@@ -37,7 +37,7 @@ async function prepared() {
     .select({ id: roles.id })
     .from(roles)
     .where(eq(roles.builtInKey, "manager"));
-  const [printer, table, custom, luis] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  const [printer, table, custom, lewis] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
   await source.db
     .insert(printers)
     .values({ id: printer, name: "Kitchen", transport: "network_tcp", host: "192.0.2.9" });
@@ -49,16 +49,16 @@ async function prepared() {
     .insert(roles)
     .values({ id: custom, name: "Accountant", nameFolded: "accountant", permissions: [] });
   await source.db.insert(persons).values({
-    id: luis,
-    displayName: "Luis",
-    displayNameFolded: "luis",
-    email: "luis@example.test",
-    emailFolded: "luis@example.test",
+    id: lewis,
+    displayName: "Lewis",
+    displayNameFolded: "lewis",
+    email: "lewis@example.test",
+    emailFolded: "lewis@example.test",
     pinHash: fixturePinHash("4321"),
   });
   await source.db.insert(personRoles).values([
-    { personId: luis, roleId: custom },
-    { personId: luis, roleId: manager!.id },
+    { personId: lewis, roleId: custom },
+    { personId: lewis, roleId: manager!.id },
   ]);
   const bundle = await exported();
   const importVenue = () => setUpImporting(target, importInto(bundle));
@@ -73,7 +73,7 @@ async function prepared() {
       device_profiles: profile!.id,
       dining_tables: table,
       roles: custom,
-      persons: luis,
+      persons: lewis,
     },
   };
 }

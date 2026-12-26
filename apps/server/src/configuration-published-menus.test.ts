@@ -64,14 +64,14 @@ async function lunchVenue() {
   const [soupPhoto, lemonPhoto, sectionPhoto] = await Promise.all(
     [31, 37, 41].map((width) => samplePreparedImage({ width })),
   );
-  const luis = randomUUID();
+  const lewis = randomUUID();
   const lunch = await inSource(async (tx) => {
     await tx.insert(persons).values({
-      id: luis,
-      displayName: "Luis",
-      displayNameFolded: "luis",
-      email: "luis@example.test",
-      emailFolded: "luis@example.test",
+      id: lewis,
+      displayName: "Lewis",
+      displayNameFolded: "lewis",
+      email: "lewis@example.test",
+      emailFolded: "lewis@example.test",
       pinHash: fixturePinHash("4321"),
     });
     const photo = async (image: typeof soupPhoto, name: string) =>
@@ -148,13 +148,13 @@ async function lunchVenue() {
   const queue = (activatesAt: number, at = Date.now()) =>
     inSource(async (tx) => {
       const { hash } = await previewMenu(tx, lunch.menuId);
-      return queueMenuPublication(tx, lunch.menuId, hash, new Date(activatesAt), luis, {
+      return queueMenuPublication(tx, lunch.menuId, hash, new Date(activatesAt), lewis, {
         at: new Date(at),
       });
     });
   const importing = (bundle: ConfigurationBundle) => () =>
     setUpImporting(target, practice.importInto(bundle));
-  return { ...practice, ...lunch, luis, price, publish, queue, importing };
+  return { ...practice, ...lunch, lewis, price, publish, queue, importing };
 }
 
 const soupPrice = (document: MenuDocument, itemId: string) =>
@@ -181,7 +181,7 @@ it("sells the published price after an import, keeps the later draft, and publis
   await lunch.price("7.05");
   await lunch.publish();
   await lunch.price("7.25");
-  const published = await lunch.publish(lunch.luis);
+  const published = await lunch.publish(lunch.lewis);
   await lunch.price("8.00");
   const before = (await inSource((tx) => readLiveMenu(tx, lunch.menuId)))!;
   const bundle = await lunch.exported();
@@ -247,7 +247,7 @@ it("keeps who published, giving the exporting person's editions to the new admin
       .orderBy(menuVersions.number),
   ).toEqual([
     { number: 1, by: owner!.id },
-    { number: 2, by: lunch.luis },
+    { number: 2, by: lunch.lewis },
   ]);
   expect(target.db.all(sql`pragma foreign_key_check`)).toEqual([]);
 });
@@ -296,7 +296,7 @@ it("leaves an edition behind whole when a set menu it sells was deleted since, a
   const other = await inSource(async (tx) => {
     const { id } = await createMenu(tx, { name: "Snacks" });
     const { hash } = await previewMenu(tx, id);
-    return { id, ...(await publishMenu(tx, id, hash, lunch.luis)) };
+    return { id, ...(await publishMenu(tx, id, hash, lunch.lewis)) };
   });
   await inSource(async (tx) => {
     const fish = await createProduct(tx, {
@@ -316,10 +316,10 @@ it("leaves an edition behind whole when a set menu it sells was deleted since, a
     const root = await requireMenuRoot(tx, lunch.menuId);
     await addMember(tx, root, { kind: "set_menu", menuId: daily.id });
     const { hash } = await previewMenu(tx, lunch.menuId);
-    const { versionId } = await publishMenu(tx, lunch.menuId, hash, lunch.luis);
+    const { versionId } = await publishMenu(tx, lunch.menuId, hash, lunch.lewis);
     const [row] = await tx.select().from(menuVersions).where(eq(menuVersions.id, versionId));
     expect(Object.keys(row!.document.setMenus!)).toEqual([daily.id]);
-    await deleteMenu(tx, daily.id, lunch.luis);
+    await deleteMenu(tx, daily.id, lunch.lewis);
   });
 
   const bundle = await lunch.exported();
