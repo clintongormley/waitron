@@ -39,13 +39,13 @@ const BYTES = 32 * 1024 * 1024;
 
 type Person = { personId: string; token: string };
 let ann: Person;
-let berta: Person;
+let bertha: Person;
 
 beforeEach(async () => {
   await seedVenue(suite.db);
   await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
   ann = await openFreshManagementSession(suite.db, "admin");
-  berta = await openFreshManagementSession(suite.db, "admin");
+  bertha = await openFreshManagementSession(suite.db, "admin");
 });
 
 /** The box behind its HTTPS listener; `remote` puts the address used from outside in front. */
@@ -159,15 +159,15 @@ it.each([
 
   const unwanted = (await (await send(ann, "POST")).json()) as { id: string };
   expect((await send(ann, "POST", "/another/cancel")).status).toBe(404);
-  const cancelled = await answer(send(berta, "POST", `/${unwanted.id}/cancel`));
+  const cancelled = await answer(send(bertha, "POST", `/${unwanted.id}/cancel`));
   expect(cancelled).toEqual([200, { status: "idle" }]);
 
   const prepared = await answer(send(ann, "POST"));
   const making = prepared[1] as { id: string };
   expect(prepared).toEqual([202, { status: "making", id: expect.any(String), askedByYou: true }]);
-  expect(await (await send(berta, "POST")).json()).toEqual({ ...making, askedByYou: false });
+  expect(await (await send(bertha, "POST")).json()).toEqual({ ...making, askedByYou: false });
   await make();
-  const view = (await (await send(berta, "GET")).json()) as { name: string };
+  const view = (await (await send(bertha, "GET")).json()) as { name: string };
   expect(view).toEqual({
     status: "ready",
     id: making.id,
@@ -312,7 +312,7 @@ it("records each person's first save of each file and emails every administrator
       return `${editorId} to ${personId}`;
     });
     const wanted = savers.flatMap((by) =>
-      [ann, berta].map((to) => `${by.personId} to ${to.personId}`),
+      [ann, bertha].map((to) => `${by.personId} to ${to.personId}`),
     );
     expect(mails.sort()).toEqual(wanted.sort());
   };
@@ -347,13 +347,13 @@ it("records each person's first save of each file and emails every administrator
   expect(resumed.headers.get("etag")).toBe(tag);
   expect(await size(resumed)).toBe(7);
   await expectMailedSavesBy(ann);
-  expect(await size(await send(berta, "GET", first.file))).toBe(BYTES);
-  await expectMailedSavesBy(ann, berta);
+  expect(await size(await send(bertha, "GET", first.file))).toBe(BYTES);
+  await expectMailedSavesBy(ann, bertha);
 
   await send(ann, "DELETE", `/${first.id}`);
   const second = await ready();
   expect(await size(await send(ann, "GET", second.file))).toBe(BYTES);
-  await expectMailedSavesBy(ann, berta, ann);
+  await expectMailedSavesBy(ann, bertha, ann);
 });
 
 it("shows only the person who requested the ready file that they did, and tells open pages once", async () => {
@@ -367,12 +367,12 @@ it("shows only the person who requested the ready file that they did, and tells 
   role.isPrimary = true;
   const left = { incoming: { socket }, outgoing: { destroyed: true } };
   expect((await direct(file, { headers: cookie(ann) }, left)).status).toBe(499);
-  expect([await requested(ann), await requested(berta)]).toEqual([false, false]);
+  expect([await requested(ann), await requested(bertha)]).toEqual([false, false]);
   expect(changed).not.toHaveBeenCalled();
 
   for (let saves = 0; saves < 2; saves++) {
     expect(await size(await send(ann, "GET", file))).toBe(BYTES);
-    expect([await requested(ann), await requested(berta)]).toEqual([true, false]);
+    expect([await requested(ann), await requested(bertha)]).toEqual([true, false]);
     expect(changed).toHaveBeenCalledTimes(1);
   }
 
@@ -417,13 +417,13 @@ it("closes the file when the browser goes away, before or during the save, and n
   await vi.waitFor(() => expect(handles[0]!.fd).toBe(-1));
 
   const left = { incoming: { socket }, outgoing: { destroyed: true } };
-  const gone = await direct(file, { headers: cookie(berta) }, left);
+  const gone = await direct(file, { headers: cookie(bertha) }, left);
   expect(gone.status).toBe(499);
   expect(handles.map((handle) => handle.fd)).toEqual([-1, -1]);
   await expectSavesBy(ann);
 
   const slow = await send(ann, "GET", file);
-  expect((await send(berta, "DELETE", `/${id}`)).status).toBe(200);
+  expect((await send(bertha, "DELETE", `/${id}`)).status).toBe(200);
   await suite.db.execute(sql`delete from dashboard_sessions where person_id = ${ann.personId}`);
   expect(handles[2]!.fd).not.toBe(-1);
   expect(await size(slow)).toBe(BYTES);
