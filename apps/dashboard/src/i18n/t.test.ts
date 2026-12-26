@@ -55,18 +55,6 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   },
 );
 
-it.each([
-  ["ca-ES", "aquest"],
-  ["ca-ES-valencia", "este"],
-])("says how many invoices include the identifier in %s", (locale, identifier) => {
-  expect(t("invoice_customer.count_one", locale)).toBe(
-    `1 factura completa inclou ${identifier} identificador.`,
-  );
-  expect(t("invoice_customer.count", locale)).toBe(
-    `{count} factures completes inclouen ${identifier} identificador.`,
-  );
-});
-
 it.each(["ca-ES", "ca-ES-valencia"])(
   "matches Products actions to their create dialog headings in %s",
   (locale) => {

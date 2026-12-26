@@ -20,7 +20,7 @@ import type { CustomerSearchHits } from "./customer-search-list.js";
 import { visitsOf } from "./customer-search-visits.js";
 import { idSet } from "./find-bill-transactions.js";
 import { groupBy } from "./group-by.js";
-import { readOrderGuests } from "./order-guest.js";
+import { readOrderGuests, type OrderGuest } from "./order-guest.js";
 import {
   DEFAULT_ORDER_PAGE_SIZE,
   listOrders,
@@ -40,6 +40,8 @@ export interface FoundRow {
   /** When the order was opened, an online order is collected or a booking's guests come. */
   at: string;
   customer: KnownPerson;
+  /** Whom a copy of this row is for: null when it shows no more than a number. */
+  person: KnownPerson | null;
   /** Null for a booking. `online` when the order itself, not one merged into it, was made online. */
   order:
     | (Pick<
@@ -70,16 +72,92 @@ function instantOf({ bookingDate, bookingTime }: CustomerBooking, timeZone: stri
   return first ?? new Date(utc - offsetMinutes(utc - 86_400_000, timeZone) * 60_000);
 }
 
+/** Somebody a visit names, with the record that does: neither for an email or the name staff gave. */
+export interface VisitPerson extends KnownPerson {
+  booking?: FoundBooking;
+  saleId?: string;
+  invoice?: string;
+}
+
+export interface VisitPeople {
+  bookings: FoundBooking[];
+  collection: OrderGuest["collection"];
+  /** In the order a row prefers them. */
+  people: VisitPerson[];
+  /** Its own number and those of its documents. */
+  numbers: string[];
+}
+
+export interface VisitDeps {
+  /** Given only for somebody who holds the bookings permission. */
+  bookings: CustomerBookings | undefined;
+  core: Pick<BookingAdvanceServices, "describeAdvances">;
+  authority: PersonAuthority;
+}
+
+/** Everybody each of `visits`, an order or a booking whose guests have not sat down, names to this
+ * person. */
+export async function readVisitPeople(
+  tx: Transaction,
+  { bookings, core, authority }: VisitDeps,
+  visits: readonly {
+    id: string;
+    order?: Pick<OrderRow, "orderNumber" | "partyName">;
+    waiting?: CustomerBooking;
+  }[],
+): Promise<Map<string, VisitPeople>> {
+  const orderIds = visits.flatMap(({ id, waiting }) => (waiting ? [] : id));
+  const guests = await readOrderGuests(tx, orderIds, bookings);
+  const seesEmails = holds(authority, "report.export");
+  const booked = visits.flatMap(({ id, waiting }) => waiting ?? guests.get(id)!.bookings);
+  const paid = new Map(
+    (await bookings?.withPayments(tx, booked, core))?.map((row) => [row.id, row]),
+  );
+  // An invoice with no order is only for whoever may see reports.
+  const paidFor = (seen: readonly FoundBooking[]) =>
+    (holds(authority, "report.view") ? seen : []).flatMap(({ payments }) =>
+      payments.flatMap(({ saleId, documentSaleId }) => [saleId, documentSaleId]),
+    );
+  const documents = groupBy(
+    await documentsOf(tx, [...orderIds, ...paidFor([...paid.values()])]),
+    ({ visit }) => visit,
+  );
+  return new Map(
+    visits.map(({ id, order, waiting }) => {
+      const { bookings: seated, collection } = guests.get(id) ?? {
+        bookings: [waiting!],
+        collection: undefined,
+      };
+      const seen = seated.map((booking) => paid.get(booking.id)!);
+      const own = [id, ...new Set(paidFor(seen))].flatMap((each) => documents.get(each) ?? []);
+      const people: VisitPerson[] = [
+        ...seen.map((each) => ({
+          name: each.contactName,
+          detail: each.contactPhone,
+          booking: each,
+        })),
+        ...(collection ? [{ name: collection.name, detail: collection.email }] : []),
+        ...own.flatMap(({ name, tax, saleId, code, number }) =>
+          tax === null
+            ? []
+            : { name, detail: tax, saleId: saleId!, invoice: formatInvoiceNumber(code!, number) },
+        ),
+        ...(bookings && order?.partyName ? [{ name: order.partyName, detail: null }] : []),
+        ...own.flatMap(({ email }) => (email && seesEmails ? { name: null, detail: email } : [])),
+      ];
+      const numbers = [
+        order?.orderNumber?.toString() ?? [],
+        own.flatMap(({ code, number }) => (code === null ? [] : formatInvoiceNumber(code, number))),
+        seen.flatMap(({ payments }) => payments.map(({ invoiceNumber }) => invoiceNumber)),
+      ].flat();
+      return [id, { bookings: seen, collection, people, numbers }];
+    }),
+  );
+}
+
 export async function readFound(
   tx: Transaction,
-  deps: {
-    /** Given only for somebody who holds the bookings permission. */
-    bookings: CustomerBookings | undefined;
-    core: Pick<BookingAdvanceServices, "describeAdvances">;
-    authority: PersonAuthority;
-    clock: BusinessDayClock;
-    callingCode: string | undefined;
-  },
+  deps: VisitDeps & { clock: BusinessDayClock; callingCode: string | undefined },
   hits: CustomerSearchHits,
   text: string,
   pages: number,
@@ -147,40 +225,24 @@ export async function readFound(
   const orderIds = shown.map(({ id }) => id).filter((id) => !waiting.has(id));
   const { rows: listed } = await listOrders(tx, { ...filter, ids: orderIds });
   const orders = new Map(listed.map((row) => [row.id, row]));
-  const guests = await readOrderGuests(tx, orderIds, bookings);
-  const documents = groupBy(await documentsOf(tx, orderIds), ({ visit }) => visit);
-  const seesEmails = holds(authority, "report.export");
-  const bookingsOf = (id: string) => guests.get(id)?.bookings ?? [waiting.get(id)!];
-  const booked = shown.flatMap(({ id }) => bookingsOf(id));
-  const paid = new Map(
-    (await bookings?.withPayments(tx, booked, deps.core))?.map((row) => [row.id, row]),
+  const visits = await readVisitPeople(
+    tx,
+    deps,
+    shown.map(({ id }) => ({ id, order: orders.get(id), waiting: waiting.get(id) })),
   );
 
   const question = searchQuestion(text, deps.callingCode);
   const rows = shown.map(({ id, at, coming, place }): FoundRow => {
     const order = orders.get(id);
-    const collection = guests.get(id)?.collection;
-    const own = documents.get(id) ?? [];
-    const seen = bookingsOf(id).map((booking) => paid.get(booking.id)!);
-    const known: (KnownPerson & { booking?: FoundBooking })[] = [
-      ...seen.map((each) => ({ name: each.contactName, detail: each.contactPhone, booking: each })),
-      ...(collection ? [{ name: collection.name, detail: collection.email }] : []),
-      ...own.flatMap(({ name, tax }) => (tax === null ? [] : { name, detail: tax })),
-      ...own.flatMap(({ email }) => (email && seesEmails ? { name: null, detail: email } : [])),
-      ...(bookings && order?.partyName ? [{ name: order.partyName, detail: null }] : []),
-    ];
-    const numbers = [
-      order?.orderNumber?.toString() ?? [],
-      own.flatMap(({ code, number }) => (code === null ? [] : formatInvoiceNumber(code, number))),
-      seen.flatMap(({ payments }) => payments.map(({ invoiceNumber }) => invoiceNumber)),
-    ].flat();
-    const { customer, person } = chosenCustomer(known, numbers, question, deps.callingCode);
+    const { bookings: seen, collection, people, numbers } = visits.get(id)!;
+    const { customer, person } = chosenCustomer(people, numbers, question, deps.callingCode);
     return {
       id,
       part: PARTS[place]!,
       coming,
       at,
       customer,
+      person: person ? { name: person.name, detail: person.detail } : null,
       order: order
         ? {
             orderNumber: order.orderNumber,

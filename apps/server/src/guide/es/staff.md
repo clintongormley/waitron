@@ -215,25 +215,42 @@ lista de estas solicitudes, así que anota la solicitud y tu respuesta en los re
 El plazo de un mes para responder y las demás obligaciones del local están en
 [Protección de datos](data-protection.md#who-does-what).
 
-## Descargar los datos de un cliente de factura {#invoice-customer-data}
+## Copiar los datos de un cliente {#invoice-customer-data}
 
-Cuando un cliente pregunta qué datos suyos tiene el local, un administrador puede buscar sus
-facturas completas por su identificador y descargarlas. En **Pedidos**, pulsa **Buscar un cliente
-de factura**. Escribe el NIF, NIE o CIF del cliente en el primer campo, mantén **NIF español** y
-pulsa **Buscar**.
-En esa búsqueda las mayúsculas, los espacios, los puntos, los guiones y un ES al principio no
-cambian nada. Para otro documento, elige su tipo y país emisor e introduce el número en el primer
-campo tal como se guardó, incluidos los espacios y las mayúsculas. La ventana muestra las facturas
-completas que coinciden con la búsqueda. Si tienes acceso a **Facturas**, abre un resultado en una
-pestaña nueva para mantener la búsqueda abierta. Pulsa **Descargar sus datos** para obtener un ZIP con una
-copia en PDF de cada factura, un archivo
-`invoices.json` con el nombre, el identificador, su tipo y país emisor cuando existen y la dirección de cada una y todas las direcciones de correo
-a las que el servidor la envió o intentó enviarla, y un `README.txt` en el idioma del local. Los
-encargados no ven esta acción. Una reserva no lleva NIF, así que esta búsqueda no encuentra reservas; sí encuentra la factura
-completa del pago registrado en una reserva, como cualquier otra factura completa.
-Waitron no guarda una lista de estas solicitudes, así que anota la solicitud y tu respuesta en los
-registros del local. El plazo de un mes para responder y las demás obligaciones del local están en
-[Protección de datos](data-protection.md#who-does-what).
+Cuando un cliente pregunta qué datos suyos tiene el local, un administrador puede descargar una copia.
+Abre [Buscar un cliente](sales.md#find-a-customer) y elige **Copiar los datos de un cliente…** en el
+menú **⋮** junto al título. Busca a la persona y marca sus visitas. Puedes volver a buscar, por
+ejemplo por otro teléfono o por el nombre de su empresa: las visitas marcadas siguen marcadas y la
+barra las cuenta todas, hasta 500. Marca solo visitas de quien lo ha pedido y pulsa **Descargar ZIP**.
+
+El ZIP contiene:
+
+- `customer.json`: sus reservas con las notas del personal y los pagos, sus pedidos, sus pagos en
+  línea y los tickets que el servidor le envió o intentó enviarle por correo.
+- `invoices.json`: el nombre, el NIF y la dirección de cada una de sus facturas completas, y cada
+  envío a sus propias direcciones de correo. Un documento que no sea un NIF español lleva también su
+  tipo y su país emisor.
+- Una copia en PDF de cada factura completa y de cada ticket que se le envió por correo.
+- `README.txt`, en el idioma del local, que explica los archivos al cliente.
+
+Un archivo que no tendría nada no se incluye. La copia es de la persona que muestra cada fila marcada:
+el teléfono, el correo o el NIF bajo el nombre dice quién es, o el nombre si no hay ninguno. Lo demás
+que conste en una visita, como otro correo o el pago de alguien que compartió la cuenta, no se incluye,
+aunque el nombre sea el mismo. Waitron no une dos datos por su cuenta, como un teléfono y un correo de
+una misma visita, así que busca cada uno y marca también su fila. Un correo incluye además las facturas
+completas cuyo original se le envió. Si dos personas usan la misma dirección de correo, el archivo de
+una también puede contener pagos en línea y tickets de la otra, porque en ellos solo consta la
+dirección. Si ninguna fila marcada identifica a nadie, Waitron no crea la copia.
+
+Tras la descarga, una línea bajo la barra indica lo que ha quedado fuera, por ejemplo «No incluido en el
+ZIP: marta@example.com, 612 345 678.». Indica los tres primeros y cuenta el resto. `README.txt` solo le
+dice al cliente que algo ha quedado fuera, no qué. Tampoco se incluyen las visitas que no marcaste, los
+datos escritos para una factura en la propia cuenta ni los registros de impresión, y la línea no los
+menciona.
+
+Los encargados no ven esta acción. Waitron no guarda una lista de estas solicitudes, así que anota la
+solicitud y tu respuesta en los registros del local. El plazo de un mes para responder y las demás
+obligaciones del local están en [Protección de datos](data-protection.md#who-does-what).
 
 ## Elegir el color de un rol de personal {#staff-role-colour}
 

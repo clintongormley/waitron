@@ -49,13 +49,15 @@ const DEPOSIT: DashboardBookingPayment = {
   correctiveGoes: "email",
   usedOn: null,
 };
+/** A row showing the person it is for. */
+const shownFor = (person: FoundVisitDto["customer"]) => ({ customer: person, person });
 /** Every `when` here is in winter, when the venue is an hour ahead of UTC. */
 const visit = (of: DashboardCustomerBooking, part: "coming" | "past"): FoundVisitDto => ({
   id: of.id,
   part,
   coming: part === "coming",
   at: new Date(`${of.bookingDate}T${of.bookingTime}+01:00`).toISOString(),
-  customer: { name: of.contactName, detail: of.contactPhone },
+  ...shownFor({ name: of.contactName, detail: of.contactPhone }),
   order: null,
   booking: of,
 });
@@ -71,7 +73,7 @@ const order = (
   part: "past",
   coming: false,
   at,
-  customer: { name, detail },
+  ...shownFor({ name, detail }),
   order: {
     orderNumber: 7,
     label: null,
@@ -124,7 +126,12 @@ export const found = (rows: FoundVisitDto[], more = false) => ({
 /** The page with the real Bookings module, answered by `find`. */
 export async function mountFind(
   find: DashboardApi["findCustomers"] | ReturnType<typeof vi.fn>,
-  { bookings = true, theme, api = {} }: { bookings?: boolean; theme?: Theme; api?: object } = {},
+  {
+    bookings = true,
+    canCopy = false,
+    theme,
+    api = {},
+  }: { bookings?: boolean; canCopy?: boolean; theme?: Theme; api?: object } = {},
 ) {
   const request = vi.fn(async (path: string) => {
     if (path === "/management-api/tables")
@@ -150,6 +157,7 @@ export async function mountFind(
         new Map([[module, ctx]]),
         bookings ? ["booking.manage"] : [],
       ),
+      canExportPersonalData: canCopy,
       canInspectInvoices: true,
     },
     theme,

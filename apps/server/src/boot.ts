@@ -362,7 +362,7 @@ import { mountReportApi, resolveVenueClock } from "./report-api.js";
 import { mountTaxOfficeApi, taxOfficeMonthSource } from "./tax-office-api.js";
 import { createTaxOfficeMonthBuilds } from "./tax-office-month-builds.js";
 import { lowestFreeBytes } from "./start-space.js";
-import { mountInvoiceCustomerDataApi } from "./invoice-customer-data-api.js";
+import { mountCustomerCopyApi } from "./customer-copy-api.js";
 import { mountOrdersApi } from "./orders-api.js";
 import { mountWorkforceApi, WORK_TIME_RULES_NOT_FOUND } from "./workforce-api.js";
 import { mountManagementAttendanceApi } from "./management-attendance-api.js";
@@ -3053,14 +3053,12 @@ async function bootServer(
     freeBytes: taxOfficeFreeBytes,
   });
   jobRunner.add(taxOfficeMonthBuilds.job());
+  const documentDeps = { db, backend: nodeBackend, tradingContext, venueLocale };
   mountTaxOfficeApi(
     app,
     {
-      db,
+      ...documentDeps,
       cfg: { nodeId: dataNodeId },
-      backend: nodeBackend,
-      tradingContext,
-      venueLocale,
       builds: taxOfficeMonthBuilds,
       freeBytes: taxOfficeFreeBytes,
     },
@@ -3088,14 +3086,12 @@ async function bootServer(
     },
     log,
   );
-  mountInvoiceCustomerDataApi(
+  mountCustomerCopyApi(
     app,
     {
-      db,
-      backend: nodeBackend,
-      tradingContext,
-      venueLocale,
-      onMirror: () => holders.mode.current === "mirror",
+      ...documentDeps,
+      customerBookings: enabledCustomerBookings(enabledAtStart),
+      bookingAdvances: routeCtx.core.bookingAdvances,
       now,
     },
     log,

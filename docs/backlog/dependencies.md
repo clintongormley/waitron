@@ -80,7 +80,7 @@ as applying to security updates too, so no security-update pull request offers t
 ### fflate stays on 0.8.3, 14 December 2026
 
 Dependabot's group #5973 moved fflate from 0.8.3 to 0.8.4; fflate was taken back out of it. In 0.8.4
-the streaming `Zip`, which `apps/server/src/download-archive.ts` uses for the invoice customer-data
+the streaming `Zip`, which `apps/server/src/download-archive.ts` uses for the customer-data
 download and the tax-office month download, sets each entry's "data descriptor follows" flag (bit 3)
 in its local header but clears it in the central directory, where 0.8.3 sets it in both: a one-entry
 `ZipDeflate` archive read back flags `0x0008` in the local header and `0x0000` in the central

@@ -37,7 +37,7 @@ export const galicianUsersAndAccessRoles = {
   "permission.fiscal.remedy.help":
     "Autoriza as correccións que ofrece «Envío á AEAT». Para abrir a páxina tamén precisas «Exporta informes». As correccións protexidas piden confirmar o inicio de sesión. Tamén permite aceptar rexistros fiscais devoltos durante un traspaso entre servidores.",
   "permission.personal_data.export.help":
-    "Descarga unha copia dos datos persoais doutra persoa en «Usuarios» ou os datos dun cliente en «Pedidos». Confirma o inicio de sesión para descargar datos do persoal.",
+    "Descarga unha copia dos datos persoais doutra persoa en «Usuarios» ou os datos dun cliente en «Busca un cliente». Confirma o inicio de sesión para descargar datos do persoal.",
   "permission.person.manage.help":
     "Edita nomes e datos de contacto en «Usuarios». Para cambiar PIN, accesos, invitacións ou estados de conta doutras persoas tamén precisas «Xestiona os permisos do persoal» e todos os permisos que teñan. Para cambiar o enderezo de correo tamén precisas «Cambia enderezos de correo doutras persoas».",
   "permission.person.admin.help":

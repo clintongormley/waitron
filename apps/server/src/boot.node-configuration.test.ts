@@ -45,8 +45,7 @@ const observed = vi.hoisted(() => ({
   tillBookings: undefined as unknown,
   orders: undefined as Parameters<typeof import("./orders-api.js").mountOrdersApi>[1] | undefined,
   customers: undefined as
-    | Parameters<typeof import("./invoice-customer-data-api.js").mountInvoiceCustomerDataApi>[1]
-    | undefined,
+    Parameters<typeof import("./customer-copy-api.js").mountCustomerCopyApi>[1] | undefined,
 }));
 vi.mock("./orders-api.js", async (original) => {
   const actual = await original<typeof import("./orders-api.js")>();
@@ -58,15 +57,13 @@ vi.mock("./orders-api.js", async (original) => {
     },
   };
 });
-vi.mock("./invoice-customer-data-api.js", async (original) => {
-  const actual = await original<typeof import("./invoice-customer-data-api.js")>();
+vi.mock("./customer-copy-api.js", async (original) => {
+  const actual = await original<typeof import("./customer-copy-api.js")>();
   return {
     ...actual,
-    mountInvoiceCustomerDataApi: (
-      ...args: Parameters<typeof actual.mountInvoiceCustomerDataApi>
-    ) => {
+    mountCustomerCopyApi: (...args: Parameters<typeof actual.mountCustomerCopyApi>) => {
       observed.customers = args[1];
-      return actual.mountInvoiceCustomerDataApi(...args);
+      return actual.mountCustomerCopyApi(...args);
     },
   };
 });
@@ -375,6 +372,7 @@ it.each(["mirror", "primary"] as const)(
       expect(observed.orders?.customerBookings).toBe(BOOKINGS_CUSTOMERS);
       expect(observed.tillBookings).toBe(BOOKINGS_CUSTOMERS);
       expect(observed.customers?.tradingContext).toBe(observed.cfg);
+      expect(observed.customers?.customerBookings).toBe(BOOKINGS_CUSTOMERS);
       if (mode === "mirror") {
         const write = await fetch(`${base}/management-api/menus`, {
           method: "POST",

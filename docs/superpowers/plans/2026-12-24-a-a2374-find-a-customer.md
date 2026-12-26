@@ -38,7 +38,7 @@ Searched main with `git grep` in `apps`, `packages` and `scripts` for `waitron_s
 | **2. Who the guest is** | Order details on the Dashboard shows who booked or collects, with phone or email. Bookings' menu and windows sit in one file | – | 600–850, of which about 450 moved / 300–500 |
 | **3. Find a customer on the Dashboard** | One page for bookings, orders and invoices; change or cancel a booking there | 1, 2 | 900–1,800 / 850–1,560 |
 | **4. Bookings on the till** | Find, change and cancel a booking by the phone | 1, 2 | 900–1,300 / 850–1,250 |
-| **5. The copy of a person's data** | An administrator ticks rows and downloads one file. Find an invoice customer goes | 3 | 500–750 / 700–1,000 |
+| **5. The copy of a person's data** | An administrator ticks rows and downloads one file. Find an invoice customer goes | 3 | 500–1,050 / 700–1,300 |
 
 **Order.** 1 and 2 can be built side by side; both add a few lines to `packages/module/src/module.ts` and `boot.ts`. Start 3 and 4 when 1 and 2 are on main, and 5 when 3 is. Then none is stacked on another.
 
@@ -487,6 +487,8 @@ files:
 **5.1 The file.** Lane F's building and README, for the visits a person ticked: `POST /management-api/customers/copy` with their ids. `personal_data.export` is checked before anything else and again before the file leaves. Bookings with their notes, orders, online payments, full invoices, and the receipts that were emailed, as PDFs (owner, 14:03: "yes, with receipts"). Another guest's email on the same order stays out. The old search and download routes go.
 - `invoice-customer-data-api.export.test.ts`, `-data.files.test.ts`, `-data.pdfs.test.ts`: "a manager without the right gets nothing"; "a right lost while the file is made stops it"; "leaves out the other payer of a shared bill"; "holds an emailed receipt as a PDF".
 
+**Changed while building (the watcher, 25 December 2026, up to 21:47).** The page sends whom each ticked row is for, as Find a customer said, or nobody when the row shows only a number; the file holds what belongs to that person and leaves everybody else out. The README says only that something was left out; the page names the details left out to the administrator. Limits 1,050 product and 1,300 test lines.
+
 **5.2 Ticks on the page.** ⋮ beside the title, the dark bar, ticks that survive a new search, the red line, Sign in as an administrator. `find-customer-copy.test.ts`.
 
 **5.3 What goes.** The button on Orders, `invoice-customer-dialog.ts` with its tests, and their words. "Find a bill" in the three places left by 4.5. Guides `staff.md` and `data-protection.md`, five languages.
@@ -496,8 +498,8 @@ Root guards: `dashboard-table-customisation`, `shared-ui-users`, `staff-catalogu
 
 ```
 Land-check:
-product: 500-750
-tests: 700-1000
+product: 500-1050
+tests: 700-1300
 files:
 - apps/server/src/invoice-customer-*.ts
 - apps/server/src/testing/invoice-customer-fixture.ts
@@ -523,6 +525,29 @@ files:
 - docs/developers/conventions-data.md
 - scripts/dashboard-table-customisation.test.ts
 - scripts/shared-ui-users.test.ts
+- apps/dashboard/src/testing/find-customer-fixture.ts
+- apps/dashboard/src/widgets/count-text.ts
+- apps/dashboard/test-durations.json
+- apps/server/src/boot.mirror.test.ts
+- apps/server/src/boot.node-configuration.test.ts
+- apps/server/src/errors.ts
+- apps/server/src/i18n/personal-data-readme.test.ts
+- apps/server/src/personal-data-export-api.ts
+- apps/server/src/tax-office-export.ts
+- apps/server/src/testing/customer-copy.ts
+- apps/server/test-durations.json
+- docs/backlog/data-protection.md
+- docs/backlog/dependencies.md
+- docs/developers/shared-pieces.md
+- packages/country-packs/src/invoice-tax-number.test.ts
+- packages/country-packs/src/invoice-tax-number.ts
+- scripts/dashboard-client-split.json
+- docs/superpowers/plans/2026-12-24-a-a2374-find-a-customer.md
+- apps/dashboard/src/widgets/title-row.ts
+- docs/compliance/asesor-questions.md
+- docs/superpowers/plans/2026-10-24-a980-data-protection-build.md
+- docs/superpowers/specs/2026-12-24-a2374-find-a-customer-design.md
+- scripts/staff-catalogues.test.ts
 ```
 
 **In all five:** the guide pages (`.md`) are not counted as product. The design's "Design rule change" texts for each part go in its pull request as `Design rule change:`; lane P alone edits DESIGN.md. The design numbers its parts otherwise: its 2 is here 1, its 3 is split over 2 and 3. The backlog entry changes in a docs-only commit after each landing. Each ends with `/finish-branch` and, for its screens, lane P.

@@ -221,6 +221,39 @@ describe("one row for each visit", () => {
     },
   );
 
+  it.each([
+    ["rosa 12", "Rosa Gil", "633 333 333"],
+    ["633333333 F/1234", "Rosa Gil", "633 333 333"],
+    ["633 333 333 F/1234", "Rosa Gil", "633 333 333"],
+    ["F/1234", "Acme SL", "F/1234"],
+    ["12", "Acme SL", "F/1234"],
+    ["acme F/1234", "Acme SL", "F/1234"],
+    ["terrace 1234", "Acme SL", "F/1234"],
+    ["612 345 678 F/1234", "Marta", "612 345 678"],
+    ["612345678 F/1234", "Marta", "612 345 678"],
+    ["rosa 77", "Rosa Gil", "77"],
+  ])("for %s, one person's name and their own detail or invoice", (typed, name, detail) => {
+    const rosa = { name: "Rosa Gil", detail: "633 333 333" };
+    const marta = { name: "Marta", detail: "612 345 678" };
+    // Its tax number holds "12" and "345" as well.
+    const acme = { name: "Acme SL", detail: REISSUE_CUSTOMER.taxId, invoice: "F/1234" };
+    for (const known of [
+      [rosa, acme, marta],
+      [acme, marta, rosa],
+    ]) {
+      const found = chosenCustomer(known, ["77", "F/1234"], searchQuestion(typed, "34"), "34");
+      expect(found.customer).toEqual({ name, detail });
+      expect(found.person?.name).toBe(name);
+    }
+  });
+
+  it("a table's number that starts an invoice's does not give the row to its customer", () => {
+    const rosa = { name: "Rosa Gil", detail: "633 333 333" };
+    const known = [rosa, { name: "Acme SL", detail: null, invoice: "F/1234" }];
+    const question = searchQuestion("terrace 12", "34");
+    expect(chosenCustomer(known, ["F/1234"], question, "34").customer).toEqual(rosa);
+  });
+
   it("shows the phone that was typed, not a number that one of its pieces starts", () => {
     const marta = { name: "Marta", detail: "612 34 56 78" };
     const question = searchQuestion("612 34 56 78", "34");
@@ -234,12 +267,27 @@ describe("one row for each visit", () => {
     await markDelivered(venue, fullInvoice.saleId, { medium: "email", recipient: "ap@acme.test" });
     const customers = async (cookie: string) =>
       (await find("ap@acme.test", cookie)).rows.map(({ customer }) => customer);
-    expect(await customers(venue.adminDashboard)).toEqual([
-      { name: "Acme SL", detail: "ap@acme.test" },
-    ]);
+    expect(await customers(venue.adminDashboard)).toEqual([{ name: "ap@acme.test", detail: null }]);
     expect(await customers(venue.supervisorDashboard)).toEqual([
       { name: "Acme SL", detail: REISSUE_CUSTOMER.taxId },
     ]);
+  });
+
+  it("shows an address alone, and a full invoice's number under the name on that invoice", async () => {
+    const find = await finder();
+    const id = await inTx(venue, async (tx) => (await seedWorkingOrder(tx)).id);
+    await inTx(venue, (tx) => guestOf(tx, id, "Bo Li"));
+    const { receipt, fullInvoice } = await seedReissuedReceipt(venue, id);
+    const [ap, zoe] = ["ap@acme.test", "zoe@example.org"];
+    await markDelivered(venue, fullInvoice.saleId, { medium: "email", recipient: ap });
+    await markDelivered(venue, receipt.saleId, { medium: "email", recipient: zoe });
+    const acme = { name: "Acme SL", detail: REISSUE_CUSTOMER.taxId };
+    for (const [text, customer, person] of [
+      [zoe, { name: zoe, detail: null }, { name: null, detail: zoe }],
+      [ap, { name: ap, detail: null }, { name: null, detail: ap }],
+      [fullInvoice.number, { name: "Acme SL", detail: fullInvoice.number }, acme],
+    ] as const)
+      expect((await find(text)).rows, text).toMatchObject([{ id, customer, person }]);
   });
 });
 
@@ -343,6 +391,11 @@ describe("who may see what", () => {
     const { rows } = await find(ACME.taxId, venue.supervisorDashboard);
     expect(rows).toMatchObject([{ id: saleId, customer: { name: ACME.legalName } }]);
     expect(await find(ACME.taxId, venue.staffDashboard)).toMatchObject({ rows: [], more: false });
+    await suite.db.run(sql`update roles set permissions = '["booking.manage"]'
+      where id = (select role_id from person_roles where person_id = ${venue.operatorId})`);
+    expect((await find("marta", venue.staffDashboard)).rows).toHaveLength(1);
+    const company = JSON.stringify(await find(ACME.taxId, venue.staffDashboard));
+    for (const its of [ACME.legalName, ACME.taxId]) expect(company).not.toContain(its);
   });
 
   // A booking holds no other contact detail, and its notes are never searched. "s" starts a word of
@@ -382,7 +435,7 @@ describe("who may see what", () => {
       },
     ]);
     const visible = answer.rows.map((row) => ({ ...row, id: undefined, at: undefined }));
-    expect(JSON.stringify({ ...answer, rows: visible })).not.toMatch(/marta|612/i);
+    expect(JSON.stringify({ ...answer, rows: visible })).not.toMatch(/marta|612 ?345/i);
   });
 
   it("refuses an unknown session, and says nothing typed in the log or the refusal", async () => {

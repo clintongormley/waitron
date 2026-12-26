@@ -52,7 +52,7 @@ choose **Send the replacement**: Waitron issues a replacement receipt correction
 invoice a replacement invoice correction naming the same customer, dated today. Only an administrator can send either; anyone else can sign in as one from the
 case. The box then emails or prints the replacement by itself. **Alerts** lists one that could not
 be sent, whose email or print failed, or that is waiting on a switched-off printer. To print a
-replacement or send it by email from a till, open it in **Find a bill or receipt**, where a full invoice's can also
+replacement or send it by email from a till, open it in **Find a bill**, where a full invoice's can also
 go to the office printer.
 
 When AEAT refused a correction for a future date, the case asks for no day:

@@ -296,7 +296,7 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.replace.send": "Envia el tiquet rectificatiu",
   "fiscal_filing.put_right.replace.send_full": "Envia la factura rectificativa",
   "fiscal_filing.put_right.replace.issued":
-    "S’ha emès el tiquet rectificatiu. Per imprimir-lo, obre’l a «Cerca un compte o tiquet» en una caixa.",
+    "S’ha emès el tiquet rectificatiu. Per imprimir-lo, obre’l a «Cerca un compte» en una caixa.",
   "fiscal_filing.put_right.replace.issued_emailed":
     "S’ha emès el tiquet rectificatiu i s’està enviant per correu electrònic al client.",
   "fiscal_filing.put_right.replace.issued_emailed_full":
@@ -306,7 +306,7 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.replace.issued_printed_full":
     "S’ha emès la factura rectificativa i s’ha enviat a la impressora.",
   "fiscal_filing.put_right.replace.issued_not_emailed":
-    "S’ha emès la factura rectificativa sense imprimir-la ni enviar-la per correu electrònic. Per imprimir-la o enviar-la, obre-la a «Cerca un compte o tiquet» en una caixa.",
+    "S’ha emès la factura rectificativa sense imprimir-la ni enviar-la per correu electrònic. Per imprimir-la o enviar-la, obre-la a «Cerca un compte» en una caixa.",
   "fiscal_filing.put_right.none.not-yet":
     "Waitron encara no ho pot corregir. El cas continua obert.",
   "fiscal_filing.put_right.none.full-invoice":
@@ -543,9 +543,9 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
   "fiscal_filing.put_right.replace.day_differs":
     "La data del servidor ({server}) i la del local segons el rellotge d’este dispositiu ({device}) no coincidixen.",
   "fiscal_filing.put_right.replace.issued":
-    "S’ha emès el tiquet rectificatiu. Per imprimir-lo, obri’l a «Busca un compte o tiquet» en una caixa.",
+    "S’ha emès el tiquet rectificatiu. Per imprimir-lo, obri’l a «Busca un compte» en una caixa.",
   "fiscal_filing.put_right.replace.issued_not_emailed":
-    "S’ha emès la factura rectificativa sense imprimir-la ni enviar-la per correu electrònic. Per imprimir-la o enviar-la, obri-la a «Busca un compte o tiquet» en una caixa.",
+    "S’ha emès la factura rectificativa sense imprimir-la ni enviar-la per correu electrònic. Per imprimir-la o enviar-la, obri-la a «Busca un compte» en una caixa.",
   "fiscal_filing.put_right.none.credit":
     "Este abonament ha anul·lat el tiquet {receipt} en convertir-lo en la factura completa {invoice}. Waitron no té confirmació que l’Agència Tributària tinga tots dos documents.",
   "fiscal_filing.put_right.none.credit_unnamed":

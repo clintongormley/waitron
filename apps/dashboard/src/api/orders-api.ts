@@ -1,5 +1,5 @@
 import type { BillMoneyBalance, HistoryPayment, RefundOffer } from "@waitron/ui";
-import type { RecipientIdentifierType, RecipientIdentifier } from "@waitron/country-packs";
+import type { RecipientIdentifierType } from "@waitron/country-packs";
 import type {
   DashboardCustomerBooking,
   DashboardRequest,
@@ -30,19 +30,6 @@ export interface OrderMoney extends BillMoneyBalance {
 const orderUrl = (id: string) => `/management-api/orders/${encodeURIComponent(id)}`;
 type OrderRefund = HistoryPayment["refunds"][number];
 
-export interface InvoiceCustomerSearchDto {
-  taxId: string;
-  identifierType?: RecipientIdentifierType;
-  identifierCountryCode?: string;
-  invoices: {
-    invoice: string;
-    saleId: string;
-    issueDay: string;
-    issuedAt: string;
-    name: string;
-    total: string;
-  }[];
-}
 /** `null` = not yet reviewed, which is not the same as allergen-free; `{}` = reviewed, none
  * present. */
 export type AllergenDeclaration = Record<string, AllergenEntry> | null;
@@ -126,6 +113,13 @@ export interface OrderInvoiceReferenceDto {
   issueDay: string;
 }
 
+const LEFT_OUT = "x-waitron-left-out";
+/** What a copy leaves out as somebody else's: the first few, and how many there are. */
+export interface LeftOutDto {
+  details: string[];
+  count: number;
+}
+
 /** One visit the search for a customer found. */
 export interface FoundVisitDto {
   id: string;
@@ -136,6 +130,8 @@ export interface FoundVisitDto {
   at: string;
   /** As the row shows them: `detail` under the name, or in its place. */
   customer: { name: string | null; detail: string | null };
+  /** Whom a copy of this row is for: null when it shows no more than a number. */
+  person: { name: string | null; detail: string | null } | null;
   /** Null for a booking. */
   order:
     | (Pick<
@@ -311,26 +307,6 @@ export class OrdersApi extends ReportingApi {
     super(request);
     this.#request = request;
   }
-  findInvoiceCustomer(
-    taxId: string,
-    identity?: Pick<RecipientIdentifier, "identifierType" | "identifierCountryCode">,
-  ): Promise<InvoiceCustomerSearchDto> {
-    return this.#request<InvoiceCustomerSearchDto>(
-      `/management-api/invoice-customers/personal-data?taxId=${encodeURIComponent(taxId)}${identity === undefined ? "" : `&identifierType=${encodeURIComponent(identity.identifierType ?? "")}&identifierCountryCode=${encodeURIComponent(identity.identifierCountryCode ?? "")}`}`,
-      "GET",
-    );
-  }
-  downloadInvoiceCustomerData(
-    taxId: string,
-    identity?: Pick<RecipientIdentifier, "identifierType" | "identifierCountryCode">,
-  ): Promise<DownloadedFile> {
-    return this.#request<DownloadedFile>(
-      `/management-api/invoice-customers/personal-data/export?taxId=${encodeURIComponent(taxId)}${identity === undefined ? "" : `&identifierType=${encodeURIComponent(identity.identifierType ?? "")}&identifierCountryCode=${encodeURIComponent(identity.identifierCountryCode ?? "")}`}`,
-      "GET",
-      undefined,
-      { as: "file" },
-    );
-  }
   listOrdersPage(query: OrdersPageQuery): Promise<OrdersPageDto> {
     const params = new URLSearchParams();
     if (query.status !== "all") params.set("status", query.status);
@@ -351,6 +327,22 @@ export class OrdersApi extends ReportingApi {
   /** Every row of the first `pages` pages. A POST, so that no address holds what was typed. */
   findCustomers(text: string, pages: number): Promise<FoundVisitsDto> {
     return this.#request("/management-api/customers/find", "POST", { text, pages });
+  }
+  /** One ZIP with what `visits` hold about the people their rows are for. */
+  async downloadCustomerCopy(
+    visits: readonly FoundVisitDto[],
+  ): Promise<DownloadedFile & { leftOut: LeftOutDto | null }> {
+    const body = {
+      visits: visits.map(({ id, person }) => ({ id, ...(person ?? { name: null, detail: null }) })),
+    };
+    const file = await this.#request<DownloadedFile>(
+      "/management-api/customers/copy",
+      "POST",
+      body,
+      { as: "file", headers: [LEFT_OUT] },
+    );
+    const told = file.headers![LEFT_OUT];
+    return { ...file, leftOut: told ? JSON.parse(decodeURIComponent(told)) : null };
   }
   listOrderStaff(): Promise<{ staff: { id: string; name: string | null }[] }> {
     return this.#request("/management-api/orders/staff", "GET");

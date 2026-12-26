@@ -108,13 +108,22 @@ O ficheiro `README.txt` explica o contido de cada ficheiro, quen máis recibe os
 
 Como administrador podes descargar unha copia dos datos doutra persoa, por exemplo se cha pide alguén que xa deixou o traballo. En **Usuarios**, escolle **Calquera estado** en **Estado** se a conta está desactivada. Abre o menú da fila e escolle **Descarga os seus datos**. Recibirás os mesmos ficheiros que recibe a persoa en **Copia dos teus datos**, co `README.txt` no idioma que escolleu ou no do local se non escolleu ningún. Os responsables non ven esta acción. Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
 
-## Descarga os datos dun cliente dunha factura {#invoice-customer-data}
+## Copia os datos dun cliente {#invoice-customer-data}
 
-Cando un cliente pregunta que datos ten o local sobre el, un administrador pode buscar as súas facturas completas polo documento de identidade e descargalas. En **Pedidos**, preme **Busca un cliente dunha factura**. Introduce o NIF, NIE ou CIF no primeiro campo, mantén **NIF español** e preme **Busca**. Nesta busca dá igual usar maiúsculas ou minúsculas, espazos, puntos, guións ou ES ao principio. Para outro documento, escolle o tipo e o país emisor e introduce no primeiro campo o número tal como se rexistrou, cos mesmos espazos, maiúsculas e minúsculas.
+Cando un cliente pregunta que datos ten o local sobre el, un administrador pode descargar unha copia. Abre [Busca un cliente](sales.md#find-a-customer) e escolle **Copia os datos dun cliente…** no menú **⋮** a carón do título. Busca a persoa e marca as súas visitas. Podes volver buscar, por exemplo por outro teléfono ou polo nome da súa empresa: as visitas marcadas seguen marcadas e a barra cóntaas todas, ata 500. Marca só visitas de quen o pediu e preme **Descarga o ZIP**.
 
-A xanela amosa as facturas completas que coinciden coa busca. Se tes acceso a **Facturas**, abre un resultado noutra lapela para manter aberta a busca. Preme **Descarga os seus datos** para obter un ZIP cunha copia en PDF de cada factura, un ficheiro `invoices.json` e un `README.txt` no idioma do local. O ficheiro de datos recolle o nome, o número fiscal, o tipo de documento e o país emisor cando consten, o domicilio de cada factura e todos os enderezos de correo aos que o servidor a enviou ou tentou enviala.
+O ZIP contén:
 
-Os responsables non ven esta acción. As reservas non gardan o número fiscal, polo que a busca non as atopa. Si atopa a factura completa dun pagamento rexistrado nunha reserva, igual que calquera outra factura completa. Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
+- `customer.json`: as súas reservas coas notas do persoal e os pagamentos, os pedidos, os pagamentos en liña e os tíckets que o servidor lle enviou ou tentou enviarlle por correo.
+- `invoices.json`: o nome, o NIF e o enderezo de cada unha das súas facturas completas, e cada envío aos seus propios enderezos de correo. Un documento que non sexa un NIF español leva tamén o tipo e o país emisor.
+- Unha copia en PDF de cada factura completa e de cada tícket que se lle enviou por correo.
+- `README.txt`, no idioma do local, que explica os ficheiros ao cliente.
+
+Un ficheiro que non tería nada non se inclúe. A copia é da persoa que amosa cada fila marcada: o teléfono, o correo ou o NIF baixo o nome di quen é, ou o nome se non hai ningún. O demais que conste nunha visita, como outro correo ou o pagamento de alguén que compartiu a conta, non se inclúe, aínda que o nome sexa o mesmo. Waitron non une dous datos pola súa conta, como un teléfono e un correo dunha mesma visita, así que busca cada un e marca tamén a súa fila. Un correo inclúe ademais as facturas completas cuxo orixinal se lle enviou. Se dúas persoas usan o mesmo enderezo de correo, o ficheiro dunha tamén pode conter pagamentos en liña e tíckets da outra, porque neles só consta o enderezo. Se ningunha fila marcada identifica a ninguén, Waitron non crea a copia.
+
+Despois da descarga, unha liña baixo a barra indica o que quedou fóra, por exemplo «Non incluído no ZIP: marta@example.com, 612 345 678.». Indica os tres primeiros e conta o resto. `README.txt` só lle di ao cliente que algo quedou fóra, non que. Tampouco se inclúen as visitas que non marcaches, os datos escritos para unha factura na propia conta nin os rexistros de impresión, e a liña non os menciona.
+
+Os responsables non ven esta acción. Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
 
 ## Escolle a cor dun rol do persoal {#staff-role-colour}
 

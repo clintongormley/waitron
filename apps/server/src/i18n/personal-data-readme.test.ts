@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { invoiceCustomerReadme, personalDataReadme } from "../personal-data-readme.js";
+import { customerCopyReadme, personalDataReadme } from "../personal-data-readme.js";
 import { ATTENDANCE_PDF_WORDS } from "./attendance-export-pdf.js";
 import { PERSONAL_DATA_README_WORDS } from "./personal-data-readme.js";
 
@@ -189,16 +189,19 @@ it("writes the Valencian README in Valencian forms throughout", () => {
   expectNoCatalanOnlyForms(readme);
 });
 
-it("writes the invoice customer's Valencian README in Valencian forms throughout", () => {
+it("writes the Valencian README of a customer's copy in Valencian forms throughout", () => {
   expectNoCatalanOnlyForms(
-    invoiceCustomerReadme({
+    customerCopyReadme({
       language: "ca-ES-valencia",
       venue: "Example Bar",
       customer: "Ana",
       date: "2026-12-20",
       privacyNoticeUrl: "https://example.test/privacy",
+      files: ["customer.json", "invoices.json", "invoices/F-1.pdf", "receipts/S-1.pdf"],
+      anyStaffNotes: true,
       anyTaxRecord: true,
       anyEmail: true,
+      leftOut: true,
     }),
   );
 });

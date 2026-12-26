@@ -9,6 +9,7 @@ export function countOf(
     | "folders.contents_product_count"
     | "folders.move_heading"
     | "folders.selected"
+    | "find.selected"
     | "menus.section_count"
     | "menus.delete_sections_heading"
     | "menus.delete_sections_note"
@@ -22,7 +23,6 @@ export function countOf(
     | "appearance.hard_to_read_count"
     | "appearance.colour_count"
     | "appearance.text_size_count"
-    | "invoice_customer.count"
     | "overview.overdue_count",
   count: number,
 ): string {

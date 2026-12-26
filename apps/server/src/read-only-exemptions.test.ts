@@ -114,9 +114,8 @@ describe("the read-only exemption list", () => {
         false,
       );
       expect(isReadOnlyExempt({ method: "POST", path: "/management-api/menus" }, box)).toBe(false);
-      expect(
-        isReadOnlyExempt({ method: "POST", path: "/management-api/customers/find" }, box),
-      ).toBe(false);
+      for (const path of ["find", "copy"].map((act) => `/management-api/customers/${act}`))
+        expect(isReadOnlyExempt({ method: "POST", path }, box)).toBe(false);
     }
     expect(
       isReadOnlyExempt(

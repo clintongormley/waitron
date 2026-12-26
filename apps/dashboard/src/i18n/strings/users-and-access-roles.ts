@@ -74,7 +74,7 @@ export const catalanUsersAndAccessRoles = {
     "Autoritza les accions correctives de la pàgina d’enviament fiscal. Per obrir-la també et cal el permís «Exporta els informes». Per fer correccions protegides, confirma l’inici de sessió. També pots acceptar els registres fiscals retornats en un traspàs entre servidors.",
   "permission.personal_data.export": "Exporta les dades personals",
   "permission.personal_data.export.help":
-    "Descarrega una còpia de les dades d’una altra persona del personal des d’Usuaris, o les dades d’un client des de Comandes. Confirma l’inici de sessió abans de descarregar dades del personal.",
+    "Descarrega una còpia de les dades d’una altra persona del personal des d’Usuaris, o les dades d’un client des de Cerca un client. Confirma l’inici de sessió abans de descarregar dades del personal.",
   "permission.person.manage": "Gestiona les dades del personal",
   "permission.person.manage.help":
     "Edita noms i dades de contacte a Usuaris. Per canviar el PIN, l’accés, les invitacions o l’estat del compte d’una altra persona també et cal el permís «Gestiona els permisos del personal» i tots els permisos que tingui. Per canviar-li el correu també et cal «Canvia el correu electrònic d’altres persones».",
@@ -219,6 +219,8 @@ export const catalanUsersAndAccessRoles = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianUsersAndAccessRoles = {
+  "permission.personal_data.export.help":
+    "Descarrega una còpia de les dades d’una altra persona del personal des d’Usuaris, o les dades d’un client des de Busca un client. Confirma l’inici de sessió abans de descarregar dades del personal.",
   "staff.address_unavailable": "Esta persona ja no està disponible.",
   "access_roles.search": "Busca rols d’accés",
   "access_roles.add": "Afig un rol d’accés",

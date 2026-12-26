@@ -11,20 +11,21 @@ export function documentsOf(tx: Transaction, visits: readonly string[]) {
   // `cross join` is meant: SQLite then starts from these visits and not from every sale by date.
   return tx.all<{
     visit: string;
+    saleId: string | null;
     code: string | null;
     number: number;
     name: string | null;
     tax: string | null;
     email: string | null;
   }>(sql`${scopeRelation(sql`(${salesOfVisits(idSet(visits))})`)}
-    select coalesce(so.order_id, g.source_sale_id) as visit, sr.code, s.invoice_number as number,
+    select coalesce(so.order_id, g.source_sale_id) as visit, s.id as "saleId", sr.code, s.invoice_number as number,
       s.counterparty_legal_name as name, s.counterparty_tax_id as tax, d.recipient as email,
       s.issued_at as at, s.rowid as place
     from invoice_scope g cross join sales s on s.id = g.sale_id
       join invoice_series sr on sr.id = s.series_id
       left join scope_orders so on so.sale_id = g.sale_id
       left join invoice_deliveries d on d.sale_id = g.sale_id
-    union select working_order_id, null, null, null, null, receipt_email, null, null
+    union select working_order_id, null, null, null, null, null, receipt_email, null, null
       from bill_payments where working_order_id in ${idSet(visits)}
     order by at desc, place desc, email`);
 }
@@ -43,26 +44,23 @@ function holds(value: string, piece: string): boolean {
   );
 }
 
-/** The one of `known` a visit's row is for: whoever was typed, else the first. The row shows the
- * name with, under it, the visit's number that was typed, else the person's own detail. A detail
- * with no name stands in the name's place. */
-export function chosenCustomer<P extends KnownPerson>(
+/** The one of `known` a visit's row is for, whoever was typed, else the first; and what it shows:
+ * the name over a typed number of the visit or their detail. A full invoice's is only for whom it
+ * names (`invoice`): typed whole unless the rest is another's, its start only when typed alone. */
+export function chosenCustomer<P extends KnownPerson & { invoice?: string }>(
   known: readonly P[],
   numbers: readonly string[],
   question: readonly SearchPart[],
   callingCode: string | undefined,
 ): { person: P | undefined; customer: KnownPerson } {
-  const pieces = question.flatMap(({ typed }) => typed);
   const score = ({ name, detail }: P) => {
     const others = pieces.filter((piece) => !holds(name ?? "", piece));
     const digits = searchPhone(detail ?? "", callingCode);
     // A word the name holds says nothing about the email that repeats it.
-    const typed =
-      question.some(({ phone }) => phone !== undefined && digits.includes(phone)) ||
-      others.some((piece) => holds(`${detail ?? ""} ${digits}`, piece));
-    return pieces.length - others.length + (typed ? 1 : 0);
+    const theirPhone = question.find(({ phone }) => phone !== undefined && digits.includes(phone));
+    const typed = others.some((piece) => holds(`${detail ?? ""} ${digits}`, piece)) ? 1 : 0;
+    return pieces.length - others.length + (theirPhone?.typed.length ?? typed);
   };
-  const person = [...known].sort((a, b) => score(b) - score(a))[0];
   const figure = (each: string) => each.split("/").at(-1)!;
   const phones = known.map(({ detail }) => searchPhone(detail ?? "", callingCode));
   // The pieces of a phone somebody here has are no number of the visit.
@@ -71,11 +69,20 @@ export function chosenCustomer<P extends KnownPerson>(
   );
   const numberThat = (matches: (each: string, piece: string) => boolean) =>
     numbers.find((each) => typedNumbers.some((piece) => matches(each, piece)));
+  const whole = numberThat(
+    (each, piece) => foldForSearch(each) === foldForSearch(piece) || figure(each) === piece,
+  );
   const number =
-    numberThat(
-      (each, piece) => foldForSearch(each) === foldForSearch(piece) || figure(each) === piece,
-    ) ?? numberThat((each, piece) => /^\d{2,}$/.test(piece) && figure(each).startsWith(piece));
-  const name = person?.name ?? known.find((other) => other.name !== null)?.name;
-  const detail = number ?? person?.detail ?? null;
+    whole ?? numberThat((each, piece) => /^\d{2,}$/.test(piece) && figure(each).startsWith(piece));
+  const theirs = known.find(({ invoice }) => invoice && invoice === number);
+  const ofInvoice = (each: string) =>
+    theirs && (foldForSearch(each) === foldForSearch(number!) || figure(number!).startsWith(each));
+  const pieces = question.flatMap(({ typed }) => typed.filter((each) => !ofInvoice(each)));
+  const first = theirs && (whole !== undefined || pieces.length === 0) ? [theirs] : [];
+  const best = [...first, ...known].sort((a, b) => score(b) - score(a))[0];
+  const person =
+    theirs || number === undefined || best?.name ? best : known.find(({ name }) => name);
+  const detail = (theirs && best?.invoice !== number ? null : number) ?? person?.detail ?? null;
+  const name = person?.name;
   return { person, customer: name ? { name, detail } : { name: detail, detail: null } };
 }

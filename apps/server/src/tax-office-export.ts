@@ -116,7 +116,7 @@ export async function* taxOfficeMonthEntries(
   deps: TaxOfficeExportDeps,
   month: TaxOfficeMonth,
 ): AsyncGenerator<{ name: string; content: string | Uint8Array }> {
-  // Lock turns read through the database itself, as `invoice-customer-data-api.ts` explains.
+  // Lock turns read through the database itself, as `invoice-customer-data.ts` explains.
   const tx = deps.db;
   const rows: TaxOfficeInvoice[] = [];
   let after: TaxOfficeCursor | undefined;

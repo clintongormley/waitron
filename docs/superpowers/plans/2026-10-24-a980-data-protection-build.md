@@ -191,6 +191,7 @@ Agency. 2026-10-26: superseded by [the S3 plan](https://github.com/clintongormle
 (decisions 9 and 11): the PDFs come from the Orders PDF's reader and renderer, not its route,
 `invoices.json` lists every attempt to email each invoice, and the Tax Agency line is written only
 when the box keeps a tax record of an invoice.
+2026-12-25: replaced by A2374's copy of a customer's data, made from visits ticked in Find a customer.
 
 **S6.** The pages are text a venue's adviser fills in; none gives a verdict on whether to notify a
 breach. Spanish text is allowed here: the guide's `es/` folder is a translation file.

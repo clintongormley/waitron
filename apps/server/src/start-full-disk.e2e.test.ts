@@ -113,7 +113,7 @@ import { writeReplacedResetMarker } from "./replaced-reset.js";
 import { createPairingMode } from "./pairing-mode.js";
 import { mountPrintApi } from "./print-api.js";
 import { mountPersonalDataExportApi, personalDataServerParts } from "./personal-data-export-api.js";
-import { mountInvoiceCustomerDataApi } from "./invoice-customer-data-api.js";
+import { mountCustomerCopyApi } from "./customer-copy-api.js";
 import { mountThemesApi } from "./themes-api.js";
 import { mountMeApi } from "./me-api.js";
 import { mountMenuApi } from "./menu-api.js";
@@ -603,7 +603,7 @@ describe("the Box status read and free-space deletion on a real full disk", () =
       },
       () => {},
     );
-    mountInvoiceCustomerDataApi(
+    mountCustomerCopyApi(
       app,
       {
         db,
@@ -614,7 +614,8 @@ describe("the Box status read and free-space deletion on a real full disk", () =
           simplifiedInvoiceLimit: null,
         },
         venueLocale: "en-GB",
-        onMirror: () => false,
+        customerBookings: ALL_MODULES.find((module) => module.customerBookings)!.customerBookings,
+        bookingAdvances: { describeAdvances: async () => [] },
       },
       () => {},
     );
@@ -893,7 +894,7 @@ describe("the Box status read and free-space deletion on a real full disk", () =
     ]);
   });
 
-  it("an admin's invoice-customer search and download answer on a full disk with a change waiting, and write nothing", async (ctx) => {
+  it("an admin's copy of a customer's data answers on a full disk with a change waiting, and writes nothing", async (ctx) => {
     const small = needDisk(ctx);
     const at = new Date(Date.now() - 60_000).toISOString();
     db.run(
@@ -903,33 +904,19 @@ describe("the Box status read and free-space deletion on a real full disk", () =
     db.all(sql`pragma wal_checkpoint(truncate)`);
     small.fill(0);
 
-    const search = await app.request(
-      "/management-api/invoice-customers/personal-data?taxId=12345678Z",
-      { headers: { cookie: admin.cookie } },
-    );
-    expect(search.status).toBe(200);
-    expect(await search.json()).toEqual({
-      taxId: "12345678Z",
-      invoices: [
-        {
-          invoice: "FD/318",
-          saleId: customerInvoiceId,
-          issueDay: "2026-10-20",
-          issuedAt: "2026-10-20T09:00:00.000Z",
-          name: "Jordi Customer Ltd",
-          total: "50.00",
-        },
-      ],
+    const copy = await app.request("/management-api/customers/copy", {
+      method: "POST",
+      headers: { cookie: admin.cookie, "content-type": "application/json" },
+      body: JSON.stringify({
+        visits: [{ id: customerInvoiceId, name: "Jordi Customer Ltd", detail: "12345678Z" }],
+      }),
     });
-    const res = await app.request(
-      "/management-api/invoice-customers/personal-data/export?taxId=12345678Z",
-      { headers: { cookie: admin.cookie } },
-    );
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toBe("application/zip");
-    const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
+    expect(copy.status).toBe(200);
+    expect(copy.headers.get("content-type")).toBe("application/zip");
+    const files = unzipSync(new Uint8Array(await copy.arrayBuffer()));
     expect(Object.keys(files).sort()).toEqual([
       "README.txt",
+      "customer.json",
       "invoices.json",
       "invoices/FD-318.pdf",
     ]);

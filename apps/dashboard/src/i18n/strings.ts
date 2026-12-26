@@ -145,7 +145,7 @@ export const en = {
   "permission.fiscal.remedy.help":
     "Authorise the corrective actions offered by Fiscal filing. Opening that page also needs Export reports, and protected corrections ask you to confirm your sign-in. Also accept returned fiscal records during a box handover.",
   "permission.personal_data.export.help":
-    "Download another staff member’s personal-data copy from Users, or customer data from Orders. Confirm your sign-in before downloading staff data.",
+    "Download another staff member’s personal-data copy from Users, or a customer’s data from Find a customer. Confirm your sign-in before downloading staff data.",
   "permission.person.manage.help":
     "Edit names and contact details in Users. Other people’s PINs, sign-ins, invitations and account status also need Manage staff permissions and every permission they hold. Changing their email also needs Change other people’s email addresses.",
   "permission.person.admin.help":
@@ -667,6 +667,12 @@ export const en = {
   "find.load_failed": "Search results could not be loaded.",
   "find.more_failed": "More results could not be loaded.",
   "find.show_more": "Show more",
+  "find.copy_data": "Copy a customer's data…",
+  "find.download_zip": "Download ZIP",
+  "find.copy_too_many": "At most 500 visits can be copied at once.",
+  "find.copy_left_out": "Left out of the ZIP: {details}.",
+  "find.selected": "{count} selected",
+  "find.selected_one": "1 selected",
   "nav.orders": "Orders",
   "nav.my_schedule": "My schedule",
   "orders.title": "Orders",
@@ -3454,41 +3460,10 @@ export const en = {
   "person.save_email": "Save email",
   "person.resend_invitation": "Send new invitation",
   "person.download_data": "Download their data",
-  "invoice_customer.heading": "Find an invoice customer",
-  "invoice_customer.identifier_type": "Identifier type",
-  "invoice_customer.identifier_country": "Issuing country",
-  "invoice_customer.document_number": "Document number",
-  "invoice_customer.document_number_invalid":
-    "Enter the document number as written, using at most 20 characters.",
-  "invoice_customer.document_type_invalid":
-    "Choose a document type accepted for the issuing country. Spain accepts a passport.",
-  "invoice_customer.document_country_required": "Choose the country that issued the document.",
-  "invoice_customer.identifier.tax-number": "Spanish tax ID",
-  "invoice_customer.identifier.vat-number": "VAT number",
-  "invoice_customer.identifier.passport": "Passport",
-  "invoice_customer.identifier.residence-country-id": "Residence-country ID",
-  "invoice_customer.identifier.residence-certificate": "Residence certificate",
-  "invoice_customer.identifier.other-document": "Other document",
-  "invoice_customer.tax_id": "Customer NIF, NIE or CIF",
-  "invoice_customer.tax_id_hint": "e.g. ES12345678Z",
-  "invoice_customer.tax_id_invalid": "Enter a valid Spanish tax ID.",
-  "invoice_customer.find": "Find",
-  "invoice_customer.none_document":
-    "No full invoices name this document type, issuing country and exact number.",
-  "invoice_customer.none": "No full invoice names this tax number.",
-  "invoice_customer.count": "{count} full invoices name this identifier.",
-  "invoice_customer.count_one": "1 full invoice names this identifier.",
-  "invoice_customer.col.invoice": "Invoice",
-  "invoice_customer.col.issued": "Issued",
-  "invoice_customer.col.name": "Name on the invoice",
-  "invoice_customer.col.total": "Total",
-  "invoice_customer.preparing": "Preparing a copy of the customer's data…",
   "invoice_customer.not_permitted":
-    "Only an administrator can find and download a customer's data, and this account can no longer do it. Signing in as an administrator signs you out here first.",
-  "invoice_customer.vanished":
-    "The box listed these invoices a moment ago and now finds none. That is a fault in Waitron.",
+    "Only an administrator can download a customer's data, and this account can no longer do it. Signing in as an administrator signs you out here first.",
   "invoice_customer.read_only":
-    "This is a read-only copy of the box, so finding a customer by tax number is switched off here. Do it on the box itself.",
+    "This is a read-only copy of the box, so a customer's data cannot be downloaded here.",
   "editor.name": "Name",
   "editor.name_required": "Enter a name.",
   "editor.price_invalid": "Enter a nonnegative price with at most two decimal places.",
@@ -5744,7 +5719,7 @@ export const es: Record<StringKey, string> = {
   "permission.fiscal.remedy.help":
     "Autoriza las acciones de corrección que ofrece Remisión a la AEAT. Para abrir esa página también necesitas Exportar informes, y las correcciones protegidas te piden confirmar tu acceso. También acepta registros fiscales devueltos durante un traspaso entre servidores.",
   "permission.personal_data.export.help":
-    "Descarga la copia de datos personales de otro empleado desde Usuarios, o datos de clientes desde Pedidos. Confirma tu acceso antes de descargar los datos de un empleado.",
+    "Descarga la copia de datos personales de otro empleado desde Usuarios, o los datos de un cliente desde Buscar un cliente. Confirma tu acceso antes de descargar los datos de un empleado.",
   "permission.person.manage.help":
     "Edita nombres y datos de contacto en Usuarios. Los PIN, accesos, invitaciones y estados de cuenta de otras personas también requieren Gestionar permisos del personal y todos sus permisos. Cambiar su correo también requiere Cambiar correos de otras personas.",
   "permission.person.admin.help":
@@ -6272,6 +6247,12 @@ export const es: Record<StringKey, string> = {
   "find.load_failed": "No se pudieron cargar los resultados de la búsqueda.",
   "find.more_failed": "No se pudieron cargar más resultados.",
   "find.show_more": "Mostrar más",
+  "find.copy_data": "Copiar los datos de un cliente…",
+  "find.download_zip": "Descargar ZIP",
+  "find.copy_too_many": "Se pueden copiar como máximo 500 visitas a la vez.",
+  "find.copy_left_out": "No incluido en el ZIP: {details}.",
+  "find.selected": "{count} seleccionadas",
+  "find.selected_one": "1 seleccionada",
   "nav.orders": "Pedidos",
   "nav.my_schedule": "Mi horario",
   "orders.title": "Pedidos",
@@ -9145,42 +9126,10 @@ export const es: Record<StringKey, string> = {
   "person.save_email": "Guardar correo",
   "person.resend_invitation": "Enviar nueva invitación",
   "person.download_data": "Descargar sus datos",
-  "invoice_customer.heading": "Buscar un cliente de factura",
-  "invoice_customer.identifier_type": "Tipo de identificador",
-  "invoice_customer.identifier_country": "País emisor",
-  "invoice_customer.document_number": "Número de documento",
-  "invoice_customer.document_number_invalid":
-    "Introduce el número tal como aparece en el documento, con un máximo de 20 caracteres.",
-  "invoice_customer.document_type_invalid":
-    "Elige un tipo de documento aceptado para el país emisor. España acepta un pasaporte.",
-  "invoice_customer.document_country_required": "Elige el país que emitió el documento.",
-  "invoice_customer.identifier.tax-number": "NIF español",
-  "invoice_customer.identifier.vat-number": "Número de IVA",
-  "invoice_customer.identifier.passport": "Pasaporte",
-  "invoice_customer.identifier.residence-country-id":
-    "Documento de identidad del país de residencia",
-  "invoice_customer.identifier.residence-certificate": "Certificado de residencia",
-  "invoice_customer.identifier.other-document": "Otro documento",
-  "invoice_customer.tax_id": "NIF, NIE o CIF del cliente",
-  "invoice_customer.tax_id_hint": "p. ej. ES12345678Z",
-  "invoice_customer.tax_id_invalid": "Introduce un identificador fiscal español válido.",
-  "invoice_customer.find": "Buscar",
-  "invoice_customer.none_document":
-    "Ninguna factura completa lleva este tipo de documento, país emisor y número exacto.",
-  "invoice_customer.none": "Ninguna factura completa lleva este NIF.",
-  "invoice_customer.count": "{count} facturas completas llevan este identificador.",
-  "invoice_customer.count_one": "1 factura completa lleva este identificador.",
-  "invoice_customer.col.invoice": "Factura",
-  "invoice_customer.col.issued": "Emisión",
-  "invoice_customer.col.name": "Nombre en la factura",
-  "invoice_customer.col.total": "Total",
-  "invoice_customer.preparing": "Preparando una copia de los datos del cliente…",
   "invoice_customer.not_permitted":
-    "Solo un administrador puede buscar y descargar los datos de un cliente, y esta cuenta ya no puede hacerlo. Al iniciar sesión como administrador, se cierra primero tu sesión actual.",
-  "invoice_customer.vanished":
-    "El servidor mostró estas facturas hace un momento y ahora no encuentra ninguna. Es un fallo de Waitron.",
+    "Solo un administrador puede descargar los datos de un cliente, y esta cuenta ya no puede hacerlo. Al iniciar sesión como administrador, se cierra primero tu sesión actual.",
   "invoice_customer.read_only":
-    "Esta es una copia de solo lectura del servidor, así que aquí no se puede buscar a un cliente por NIF. Hazlo en el propio servidor.",
+    "Esta es una copia de solo lectura del servidor, así que aquí no se pueden descargar los datos de un cliente.",
   "editor.name": "Nombre",
   "editor.name_required": "Introduce un nombre.",
   "editor.price_invalid": "Introduce un precio no negativo con un máximo de dos decimales.",

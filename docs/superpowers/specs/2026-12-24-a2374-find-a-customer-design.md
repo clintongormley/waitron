@@ -115,7 +115,7 @@ For administrators only, ⋮ beside the title holds one line: **Copy a customer'
 
 - **A press opens the dark bar at once,** also before anybody has searched: "0 selected", **Download ZIP** greyed, and the cursor in the field. Results then come with ticks.
 - **Ticks survive a new search,** because one person may be there under a phone number and under a company's name. The bar counts them all, also those not on screen. Cancel clears them and closes the bar.
-- **Download ZIP** makes the file lane F drew, with the emailed receipts as PDFs (owner, 14:03: "yes, with receipts").
+- **Download ZIP** makes the file lane F drew, with the emailed receipts as PDFs (owner, 14:03: "yes, with receipts"). (Changed 25 December 2026, cleared by the watcher: the copy holds only what belongs to the person each ticked row shows, and a line under the bar names what was left out.)
 
 ## Dates
 

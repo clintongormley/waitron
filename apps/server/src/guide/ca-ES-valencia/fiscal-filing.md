@@ -59,7 +59,7 @@ Només un administrador pot enviar l’esmena o el document rectificatiu. Si no 
 la sessió com a administrador des del cas. El servidor envia el document rectificatiu per correu
 electrònic o l’imprimix automàticament. A **Avisos** veuràs si no s’ha pogut enviar, si ha fallat
 el correu o la impressió o si espera que s’engegue una impressora apagada. Per a imprimir-lo o
-enviar-lo per correu electrònic des d’una caixa, obri’l en **Busca un compte o tiquet**. Si és una
+enviar-lo per correu electrònic des d’una caixa, obri’l en **Busca un compte**. Si és una
 factura completa, també la pots enviar a la impressora d’oficina.
 
 Si l’AEAT ha rebutjat una rectificació perquè tenia una data futura, el cas no demana cap dia.

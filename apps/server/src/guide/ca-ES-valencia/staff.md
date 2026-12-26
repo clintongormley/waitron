@@ -209,21 +209,40 @@ sol·licitud i la teua resposta als registres propis del local.
 Per al termini d’un mes per a respondre i les altres obligacions del local, consulta
 [Protecció de dades](data-protection.md#who-does-what).
 
-## Descarrega les dades d’un client d’una factura {#invoice-customer-data}
+## Copia les dades d’un client {#invoice-customer-data}
 
-Quan un client pregunta quines dades seues té el local, un administrador pot buscar-ne les factures
-completes per identificador i descarregar-les. A **Comandes**, prem **Busca un client d’una factura**.
-Introduïx el NIF, el NIE o el CIF del client al primer camp, mantín **NIF espanyol** i prem
-**Busca**. En esta cerca, les majúscules i minúscules, els espais, els punts, els guions i un ES
-al principi no hi influïxen. Per a un altre document, tria’n el tipus i el país emissor, i
-introduïx el número al primer camp exactament com es va registrar, amb els espais i les majúscules
-i minúscules. La finestra mostra les factures completes que coincidixen amb la cerca. Si tens
-accés a **Factures**, obri un resultat en una pestanya nova per a mantenir la cerca oberta. Prem
-**Descarrega les seues dades** per a obtenir un ZIP amb una còpia en PDF de cada factura, un fitxer
-`invoices.json` amb el nom, el número fiscal, el tipus de document i el país emissor quan n’hi ha, l’adreça de cada factura i totes les adreces electròniques a les quals el servidor la va enviar o ho va intentar, i un
-`README.txt` en l’idioma del local. Els responsables no veuen esta acció. Una reserva no conté
-cap número fiscal, així que esta cerca no troba reserves; sí que troba la factura completa d’un
-pagament registrat en una reserva, com troba qualsevol altra factura completa. Waitron no guarda cap llista d’estes sol·licituds, així que
+Quan un client pregunta quines dades seues té el local, un administrador en pot descarregar una còpia.
+Obri [Busca un client](sales.md#find-a-customer) i tria **Copia les dades d’un client…** en el menú
+**⋮** del costat del títol. Busca la persona i marca’n les visites. Pots tornar a buscar, per exemple
+per un altre telèfon o pel nom de la seua empresa: les visites marcades continuen marcades i la barra
+les compta totes, fins a 500. Marca només visites de qui ho ha demanat i prem **Descarrega el ZIP**.
+
+El ZIP conté:
+
+- `customer.json`: les seues reserves amb les notes del personal i els pagaments, les comandes, els
+  pagaments en línia i els tiquets que el servidor li va enviar o va intentar enviar-li per correu.
+- `invoices.json`: el nom, el NIF i l’adreça de cada una de les seues factures completes, i cada
+  enviament a les seues pròpies adreces de correu. Un document que no siga un NIF espanyol també
+  porta el tipus i el país emissor.
+- Una còpia en PDF de cada factura completa i de cada tiquet que se li va enviar per correu.
+- `README.txt`, en l’idioma del local, que explica els fitxers al client.
+
+Un fitxer que no tindria res no s’inclou. La còpia és de la persona que mostra cada fila marcada: el
+telèfon, el correu o el NIF davall del nom diu qui és, o el nom si no n’hi ha cap. La resta del que
+consta en una visita, com ara un altre correu o el pagament d’algú que va compartir el compte, no
+s’inclou, encara que el nom siga el mateix. Waitron no unix dos dades pel seu compte, com ara un telèfon
+i un correu d’una mateixa visita, així que busca cada una i marca també la seua fila. Un correu inclou a
+més les factures completes l’original de les quals s’hi va enviar. Si dos persones usen la mateixa
+adreça de correu, el fitxer d’una també pot contindre pagaments en línia i tiquets de l’altra, perquè
+només hi consta l’adreça. Si cap fila marcada no identifica ningú, Waitron no crea la còpia.
+
+Després de la descàrrega, una línia davall de la barra indica el que ha quedat fora, per exemple «No
+inclòs en el ZIP: marta@example.com, 612 345 678.». Indica els tres primers i compta la resta.
+`README.txt` només diu al client que alguna cosa ha quedat fora, no què. Tampoc no s’hi inclouen les
+visites que no has marcat, les dades escrites per a una factura en el mateix compte ni els registres
+d’impressió, i la línia no els menciona.
+
+Els responsables no veuen esta acció. Waitron no guarda cap llista d’estes sol·licituds, així que
 anota la sol·licitud i la teua resposta als registres propis del local. Per al termini d’un mes per a
 respondre i les altres obligacions del local, consulta [Protecció de dades](data-protection.md#who-does-what).
 

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { invoiceDeliveries, withTransaction, type Database } from "@waitron/db";
@@ -9,7 +9,7 @@ import { eq } from "drizzle-orm";
 import {
   INVOICE_CUSTOMER_FILE,
   buildInvoiceCustomerFiles,
-  findInvoiceCustomerSales,
+  readInvoiceCustomerSales,
   type InvoiceCustomerFilesDeps,
 } from "./invoice-customer-data.js";
 import {
@@ -21,6 +21,7 @@ import {
 import type { Logger } from "./logger.js";
 import {
   expectedJordiFile,
+  invoicesOf,
   provisionInvoiceCustomerVenue,
   type InvoiceCustomerVenue,
 } from "./testing/invoice-customer-fixture.js";
@@ -37,10 +38,7 @@ const suite = useVenueDb({
 
 const STUB_PDF = new TextEncoder().encode("%PDF-stub");
 const quiet: Logger = () => {};
-
-function jordi() {
-  return suite.db.withWriteLock(() => findInvoiceCustomerSales(suite.db, "12345678Z"));
-}
+const everyEmail = () => true;
 
 function deps(overrides: Partial<InvoiceCustomerFilesDeps> = {}): InvoiceCustomerFilesDeps {
   return {
@@ -54,7 +52,11 @@ function deps(overrides: Partial<InvoiceCustomerFilesDeps> = {}): InvoiceCustome
 }
 
 async function build(overrides: Partial<InvoiceCustomerFilesDeps> = {}) {
-  return buildInvoiceCustomerFiles(deps(overrides), "12345678Z", await jordi());
+  return buildInvoiceCustomerFiles(
+    deps(overrides),
+    await invoicesOf(suite.db, "12345678Z"),
+    everyEmail,
+  );
 }
 
 function invoicesText(files: readonly { name: string; content: string | Uint8Array }[]): string {
@@ -82,6 +84,33 @@ function backendWithout(unfiled: (saleId: string) => boolean): FiscalBackend {
   });
 }
 
+describe("readInvoiceCustomerSales", () => {
+  const read = (ids: string[], chunk?: number) =>
+    suite.db.withWriteLock(() => readInvoiceCustomerSales(suite.db, ids, chunk));
+
+  it("reads the oldest first, a sale without a customer with empty customer fields", async () => {
+    const { j1, j2, s1 } = fixture.sales;
+    const found = await read([s1, j2, j1]);
+    expect(found.map(({ saleId }) => saleId)).toEqual([j1, j2, s1]);
+    expect(found[2]).toMatchObject({ name: "", taxId: "", countryCode: "", address: "" });
+  });
+
+  it("reads the ids by key in chunks, at most 500 a statement by default", async () => {
+    const { j1, j2, j3 } = fixture.sales;
+    const { session } = suite.db as unknown as {
+      session: { prepareQuery(query: { sql: string }): unknown };
+    };
+    const prepared = vi.spyOn(session, "prepareQuery");
+    const bound = () =>
+      prepared.mock.calls.splice(0).map(([{ sql }]) => (sql.match(/\?/g) ?? []).length);
+    await read([j1, j2, j3], 2);
+    expect(bound()).toEqual([2, 1]);
+    await read(Array.from({ length: 501 }, () => j1));
+    expect(bound()).toEqual([500, 1]);
+    prepared.mockRestore();
+  });
+});
+
 describe("buildInvoiceCustomerFiles", () => {
   it("writes Jordi's invoices.json exactly, emails only, in decision 8's key order", async () => {
     const { j1 } = fixture.sales;
@@ -105,11 +134,6 @@ describe("buildInvoiceCustomerFiles", () => {
     for (const file of built.files.slice(1)) expect(file.content).toEqual(STUB_PDF);
     expect(built.anyEmail).toBe(true);
     expect(built.anyTaxRecord).toBe(expected.invoices.some((invoice) => invoice.taxRecord));
-  });
-
-  it("writes the tax number it is given as invoices.json's own, without normalising it again", async () => {
-    const built = await buildInvoiceCustomerFiles(deps(), "ES12345678Z", await jordi());
-    expect((JSON.parse(invoicesText(built.files)) as { taxId: string }).taxId).toBe("ES12345678Z");
   });
 
   it("keeps a late report that an email went, beside the attempt's own state", async () => {
@@ -145,10 +169,8 @@ describe("buildInvoiceCustomerFiles", () => {
       .from(invoiceDeliveries)
       .where(eq(invoiceDeliveries.id, late.id));
 
-    const sales = await suite.db.withWriteLock(() =>
-      findInvoiceCustomerSales(suite.db, "B76543214"),
-    );
-    const built = await buildInvoiceCustomerFiles(deps(), "B76543214", sales);
+    const sales = await invoicesOf(suite.db, "B76543214");
+    const built = await buildInvoiceCustomerFiles(deps(), sales, everyEmail);
     const file = JSON.parse(invoicesText(built.files)) as {
       invoices: { emails: { to: string }[] }[];
     };

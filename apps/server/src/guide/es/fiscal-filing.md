@@ -61,7 +61,7 @@ cliente, con fecha de hoy. Solo un administrador puede hacer cualquiera de estos
 cualquier otra persona puede iniciar sesión como administrador desde el caso. Después, el
 servidor envía por correo o imprime la sustitución por sí solo. **Avisos** muestra la que no se pudo
 enviar, aquella cuyo correo o impresión falló y la que espera en una impresora desactivada. Para
-imprimir una sustitución o enviarla por correo desde una caja, ábrela en **Buscar cuenta o ticket**, donde la de
+imprimir una sustitución o enviarla por correo desde una caja, ábrela en **Buscar cuenta**, donde la de
 una factura completa también puede ir a la impresora de oficina.
 
 Cuando la AEAT rechazó una rectificación porque su fecha era futura, el caso no pide ningún día:

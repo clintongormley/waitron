@@ -262,12 +262,20 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este ficheiro xa non está no servidor.",
   },
   "invoice_customer.not_found": {
-    "eu-ES": "Ez dago IFZ hori duen faktura osorik.",
-    en: "No full invoice names that tax number.",
-    es: "Ninguna factura completa lleva ese NIF.",
-    "ca-ES": "Cap factura completa no porta aquest NIF.",
-    "ca-ES-valencia": "Cap factura completa porta este NIF.",
-    "gl-ES": "Non hai ningunha factura completa con ese NIF.",
+    "eu-ES": "Hautatutako bisita bat aldatu egin da edo ezin da jada aurkitu.",
+    en: "A selected visit has changed or can no longer be found.",
+    es: "Una visita seleccionada ha cambiado o ya no se encuentra.",
+    "ca-ES": "Una visita seleccionada ha canviat o ja no es troba.",
+    "ca-ES-valencia": "Una visita seleccionada ha canviat o ja no es troba.",
+    "gl-ES": "Unha visita seleccionada cambiou ou xa non se atopa.",
+  },
+  "customer_copy.nobody_named": {
+    "eu-ES": "Hautatutako errenkadetako batek ere ez du bezerorik erakusten.",
+    en: "No selected row shows a customer.",
+    es: "Ninguna fila seleccionada muestra un cliente.",
+    "ca-ES": "Cap fila seleccionada no mostra cap client.",
+    "ca-ES-valencia": "Cap fila seleccionada mostra cap client.",
+    "gl-ES": "Ningunha fila seleccionada amosa un cliente.",
   },
   "vat_rate.area_unsupported": {
     "ca-ES":
