@@ -31,7 +31,12 @@ export const CORE_ALERTS = {
     },
     { prefix: "bill.corrected_twice", area: "bills", permission: "report.view", screen: "orders" },
     { prefix: "bill.excess_refund", area: "bills", permission: "report.view", screen: "orders" },
-    { prefix: "bill.closed_at_day_end", area: "bills", permission: "report.view" },
+    {
+      prefix: "bill.closed_at_day_end",
+      area: "bills",
+      permission: "report.view",
+      screen: "orders",
+    },
     { prefix: "start.", area: "box", permission: "system.manage" },
     { prefix: "backup.", area: "backup", permission: "system.manage", screen: "backup" },
   ],

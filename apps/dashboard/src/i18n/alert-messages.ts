@@ -1625,16 +1625,17 @@ export const ALERT_MESSAGES: Readonly<
       dishesTakenOff: {
         mode: "append",
         en: "Taken off because never sent to the kitchen: {takenOff}.",
-        es: "Quitados porque no se enviaron a la cocina: {takenOff}.",
-        "ca-ES": "S’han tret perquè no s’havien enviat a la cuina: {takenOff}.",
-        "gl-ES": "Retirados porque non se enviaran á cociña: {takenOff}.",
+        es: "Se quitó de la cuenta lo que no se envió a la cocina: {takenOff}.",
+        "ca-ES": "S’ha tret del compte el que no s’havia enviat a la cuina: {takenOff}.",
+        "gl-ES": "Retirouse da conta o que non se enviara á cociña: {takenOff}.",
       },
       dishesNotServed: {
         mode: "append",
         en: "Not marked served, and still on the bill: {notServed}.",
-        es: "Sin marcar como servidos y siguen en la cuenta: {notServed}.",
-        "ca-ES": "Sense marcar com a servits i continuen al compte: {notServed}.",
-        "gl-ES": "Sen marcar como servidos e seguen na conta: {notServed}.",
+        es: "Lo que no se marcó como servido sigue en la cuenta: {notServed}.",
+        "ca-ES": "El que no s’ha marcat com a servit continua al compte: {notServed}.",
+        "ca-ES-valencia": "El que no s’ha marcat com a servit continua en el compte: {notServed}.",
+        "gl-ES": "O que non se marcou como servido segue na conta: {notServed}.",
       },
       leftUnpaid: {
         mode: "append",

@@ -1518,7 +1518,7 @@ describe("issueBillAtClose", () => {
         select params ->> 'takenOff' as off, params ->> 'notServed' as unserved,
           params ->> 'owed' as owed from incidents
         where code in ('bill.closed_at_day_end', 'route.dish_not_sent')
-          and json_extract(params, '$.workingOrderId') = ${id}`);
+          and coalesce(params ->> 'orderId', params ->> 'workingOrderId') = ${id}`);
 
     /** What a station or the pass still shows of the bill. */
     const onKitchenScreens = (id: string) =>
@@ -1565,7 +1565,14 @@ describe("issueBillAtClose", () => {
         2800,
         "Torte, Croquettes",
       ],
-      ["a Counter order never sent", () => heldCounter(TORTE, TORTE), "36.00", [], 3600, TORTE],
+      [
+        "a Counter order never sent",
+        () => heldCounter(TORTE, TORTE),
+        "36.00",
+        [],
+        3600,
+        "Torte\u00a0×\u00a02",
+      ],
       [
         "a dish added to a sent Counter order",
         counterWithAddition,

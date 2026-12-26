@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { recordIncidentOnce } from "@waitron/core";
 import type { Transaction } from "@waitron/db";
 import { AppError, centsToDecimal, saleId } from "@waitron/shared";
+import { dishesWithAmounts } from "./day-close-held.js";
 import { isAlertRefused } from "./dish-not-sent-alert.js";
 import { unservedDishes } from "./meal-end.js";
 import type { SaleOriginConfig } from "./trading-context.js";
@@ -11,7 +12,7 @@ declare module "@waitron/shared" {
   interface ErrorParams {
     /** Each flag chooses the sentence its part is worded in. */
     "bill.closed_at_day_end": {
-      workingOrderId: string;
+      orderId: string;
       orderNumber: number;
       takenOff?: string;
       dishesTakenOff?: true;
@@ -43,10 +44,10 @@ export async function raiseClosedAtDayEnd(
         (select id from sales where working_order_id = ${billId})
       order by +rowid desc limit 1) as sale from working_orders where id = ${billId}`)!;
   const unserved = bill.partyId === null ? [] : await unservedDishes(tx, billId);
-  const off = [...new Set(takenOff)].join(", ");
-  const notServed = [...new Set(unserved.map(({ dishName }) => dishName))].join(", ");
+  const off = takenOff.join(", ");
+  const notServed = dishesWithAmounts(unserved).join(", ");
   const error = new AppError("bill.closed_at_day_end", {
-    workingOrderId: billId,
+    orderId: billId,
     orderNumber: bill.orderNumber,
     ...(off !== "" ? { takenOff: off, dishesTakenOff: true } : {}),
     ...(notServed !== "" ? { notServed, dishesNotServed: true } : {}),

@@ -244,12 +244,13 @@ describe("a bill the box closed at the end of the day", () => {
   const UNSERVED = { dishesNotServed: true, notServed: "Torte" };
   const OWED = { leftUnpaid: true, owed: "18.00" };
 
-  const CA = [
-    "La comanda 42 s’ha tancat al final de la jornada.",
-    "S’han tret perquè no s’havien enviat a la cuina: Croquettes, Salad (Large).",
-    "Sense marcar com a servits i continuen al compte: Torte.",
-    "Sense pagar: 18,00\u00a0€.",
-  ] as const;
+  const CA = (bill: string) =>
+    [
+      "La comanda 42 s’ha tancat al final de la jornada.",
+      "S’ha tret del compte el que no s’havia enviat a la cuina: Croquettes, Salad (Large).",
+      `El que no s’ha marcat com a servit continua ${bill}: Torte.`,
+      "Sense pagar: 18,00\u00a0€.",
+    ] as const;
 
   it.each([
     [
@@ -262,27 +263,24 @@ describe("a bill the box closed at the end of the day", () => {
     [
       "es",
       "El pedido 42 se cerró al final del día.",
-      "Quitados porque no se enviaron a la cocina: Croquettes, Salad (Large).",
-      "Sin marcar como servidos y siguen en la cuenta: Torte.",
+      "Se quitó de la cuenta lo que no se envió a la cocina: Croquettes, Salad (Large).",
+      "Lo que no se marcó como servido sigue en la cuenta: Torte.",
       "Sin pagar: 18,00\u00a0€.",
     ],
-    ["ca-ES", ...CA],
-    ["ca-ES-valencia", ...CA],
+    ["ca-ES", ...CA("al compte")],
+    ["ca-ES-valencia", ...CA("en el compte")],
     [
       "gl-ES",
       "O pedido 42 pechouse ao final do día.",
-      "Retirados porque non se enviaran á cociña: Croquettes, Salad (Large).",
-      "Sen marcar como servidos e seguen na conta: Torte.",
+      "Retirouse da conta o que non se enviara á cociña: Croquettes, Salad (Large).",
+      "O que non se marcou como servido segue na conta: Torte.",
       "Sen pagar: 18,00\u00a0€.",
     ],
   ])("says in %s each part that applies, and all together", (locale, closed, off, not, owed) => {
     const message = (...parts: object[]) =>
       alertMessage(
         "bill.closed_at_day_end",
-        Object.assign({ workingOrderId: "w1", orderNumber: 42 }, ...parts) as Record<
-          string,
-          unknown
-        >,
+        Object.assign({ orderId: "w1", orderNumber: 42 }, ...parts) as Record<string, unknown>,
         locale,
       );
     expect(message(OFF)).toBe(`${closed} ${off}`);

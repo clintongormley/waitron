@@ -114,8 +114,10 @@ export interface OrderTableRequest {
 const ZERO = centsToDecimal(0);
 const OWING: readonly OrderStatus[] = ["open", "waiting_for_payment", "left_without_paying"];
 
-/** An abandoned bill with no lines and no entry in its order log leaves no order to show. */
+/** An abandoned bill with no lines and no entry in its order log leaves no order to show, unless
+ * the day close's alert links to it. */
 const LISTED_BILL = sql`(wo.status <> 'abandoned'
+  or wo.id in (select working_order_id from incidents where code = 'bill.closed_at_day_end')
   or exists (select 1 from order_amendments oa where oa.working_order_id = wo.id)
   or exists (select 1 from working_order_lines l where l.working_order_id = wo.id))`;
 

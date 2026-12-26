@@ -147,6 +147,7 @@ export function alertDestination(alert: AlertView, screen: string): AlertDestina
       alert.code === "bill.excess_refund" ||
       alert.code === "bill.day_close_stuck" ||
       alert.code === "bill.corrected_twice" ||
+      alert.code === "bill.closed_at_day_end" ||
       alert.code === "bill.collection_refund_owed" ||
       alert.code === "bill.collection_refunded_elsewhere" ||
       alert.code === "bill.returned_payment_conflict" ||

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
+import { readOrderDetail } from "./orders-detail.js";
 import { addDish, seatedWithOneHeld } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
@@ -63,7 +64,7 @@ describe("the alert on a bill the day close closed", () => {
       .db.all<{ params: string; severity: string; source: string; sale: string; bill: string }>(
         sql`select params, severity, source, sale_id as sale, working_order_id as bill from incidents
           where code = 'bill.closed_at_day_end'
-            and json_extract(params, '$.workingOrderId') = ${billId} order by rowid`,
+            and json_extract(params, '$.orderId') = ${billId} order by rowid`,
       )
       .map(({ params, ...row }) => ({ ...row, params: JSON.parse(params) as object }));
 
@@ -75,8 +76,8 @@ describe("the alert on a bill the day close closed", () => {
   /** The alert's own words: what came off, what was not marked served, what was left owing. */
   const told = (billId: string) =>
     alertsOn(billId).map(({ params }) => {
-      const { workingOrderId, orderNumber, ...parts } = params as Record<string, unknown>;
-      expect([workingOrderId, orderNumber]).toEqual([billId, orderNumberOf(billId)]);
+      const { orderId, orderNumber, ...parts } = params as Record<string, unknown>;
+      expect([orderId, orderNumber]).toEqual([billId, orderNumberOf(billId)]);
       return parts;
     });
 
@@ -112,9 +113,22 @@ describe("the alert on a bill the day close closed", () => {
       { ...OFF, ...UNSERVED, ...OWING("13.00") },
     ],
     [
-      "its every dish came off, each named once",
+      "its every dish came off, each named once with how many",
       async () => (await seatedHeldWith(venue(), "Croquettes", TORTE, "Croquettes")).tabId,
-      { takenOff: "Croquettes, Torte", dishesTakenOff: true },
+      { takenOff: "Croquettes\u00a0×\u00a02, Torte", dishesTakenOff: true },
+    ],
+    [
+      "two of a dish were not marked served, and one more came off",
+      async () => {
+        const party = await seatedWith(venue(), TORTE, TORTE);
+        await addDish(venue(), party, venue().offerFor(TORTE), "hold");
+        return party.tabId;
+      },
+      {
+        ...{ takenOff: TORTE, dishesTakenOff: true },
+        ...{ notServed: "Torte\u00a0×\u00a02", dishesNotServed: true },
+        ...OWING("36.00"),
+      },
     ],
     [
       "a dish came off its printed bill",
@@ -230,6 +244,28 @@ describe("the alert on a bill the day close closed", () => {
     expect(told(tabId)).toEqual([{ ...OFF, takenOff: "Croquettes (Half)" }]);
   });
 
+  it("gives no amount for a dish sold by weight", async () => {
+    const { tabId } = await seatedHeldWith(venue(), "Croquettes", "Croquettes");
+    venue().db.run(sql`update working_order_lines set unit_name = '{"en":"g"}', hardware_unit = 'g',
+      count_as_portions = 0, sold_in_each = 0, quantity = 300000 where working_order_id = ${tabId}`);
+
+    await closeDay();
+
+    expect(told(tabId)).toEqual([OFF]);
+  });
+
+  it("names an order the Dashboard opens, also one left with no dish, payment or receipt", async () => {
+    const { tabId } = await seatedHeldWith(venue(), "Croquettes");
+    await closeDay();
+
+    expect(alertsOn(tabId)).toMatchObject([{ params: { orderId: tabId } }]);
+    const detail = await inTx(venue(), (tx) => readOrderDetail(tx, tabId, "all", false));
+    expect(detail).toMatchObject({
+      row: { id: tabId, status: "cancelled", total: "0.00", saleId: null },
+      ...{ lines: [], payments: [] },
+    });
+  });
+
   it("is a new row when a later day close corrects the bill again, the first still open", async () => {
     const { tabId } = await heldCroquettes({ cash: "28.00" });
     await closeDay();
@@ -255,7 +291,7 @@ describe("the alert on a bill the day close closed", () => {
     for (const bill of [from, to]) expect(steps.billOf(bill).status).toBe("settled");
     expect(alertsOn(from)).toEqual([]);
     expect(told(to)).toEqual([
-      { notServed: "Croquettes", dishesNotServed: true, ...OWING("10.00") },
+      { notServed: "Croquettes\u00a0×\u00a02", dishesNotServed: true, ...OWING("10.00") },
     ]);
   });
 
