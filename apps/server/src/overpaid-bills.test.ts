@@ -17,6 +17,7 @@ import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { openExcess, overpaidRelation, overpaidReport } from "./overpaid-bills.js";
+import { addDish } from "./testing/added-dish.js";
 import { advanceBills } from "./testing/advance-bills.js";
 import {
   inTx,
@@ -504,6 +505,23 @@ it("says the day close closed a bill it issued no receipt for", async () => {
   await closeBillOnNextDay(venue, billId);
   nextDay();
   expect(await shown(billId)).toEqual(everywhere("5.00", { closedAtDayClose: true }));
+});
+
+it("says the day close closed a printed bill it reopened itself, until staff reopen it", async () => {
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  const party = await seatedWith(venue, "Soup");
+  const { tabId: billId } = party;
+  await addDish(venue, party, venue.offerFor("Hake"), "hold");
+  expectOk(await fixture.printBill(venue, party, billId, true));
+  await storeCash(venue, billId, "10.00");
+  await dayCloses();
+
+  expect(closes(billId)).toEqual({ how: ["day_close"], filed: 1 });
+  expect(await shown(billId)).toEqual(everywhere("4.00", { closedAtDayClose: true }));
+
+  expectOk(await fixture.reopenInPlace(venue, billId, adminPin()));
+  await steps.closeReopenedByPrint(billId);
+  expect(await shown(billId)).toEqual(everywhere("4.00"));
 });
 
 /** Those of `billIds` Find a bill's Overpaid list has for `dates`, in its order. */
