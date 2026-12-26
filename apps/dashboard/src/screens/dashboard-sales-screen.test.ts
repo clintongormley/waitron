@@ -202,6 +202,7 @@ describe("dashboard-sales-screen", () => {
       multi ? "Who gets the tips in Deli is not chosen." : "Who gets the tips is not chosen.",
     );
     expect(reportRoot(root, "tips").textContent).not.toContain("Hours");
+    expect(reportRoot(root, "tips").textContent!.includes("Deli")).toBe(multi);
     const links = () => bannerLinks(root).map((link) => link.href);
     expect(links()).toEqual(["/hours/person/ana/day/2030-06-11"]);
     el.canViewHours = false;

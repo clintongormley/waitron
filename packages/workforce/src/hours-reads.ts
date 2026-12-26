@@ -1,5 +1,6 @@
 import type { PaidBreakPolicy } from "./ruleset.js";
-import { asc } from "drizzle-orm";
+import { attendanceDays, attendanceQuestions } from "./schema/attendance.js";
+import { and, eq, gte, lt, asc } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import {
@@ -103,7 +104,19 @@ export function readMissingTimes(tx: Transaction, period: Period) {
 
 async function hoursIssues(tx: Transaction, period: Period, tradingDays: boolean) {
   let first: { personId: string; date: string } | undefined;
-  const people = await tx.select({ id: persons.id }).from(persons);
+  const people = tradingDays
+    ? await tx
+        .selectDistinct({ id: attendanceQuestions.personId })
+        .from(attendanceQuestions)
+        .innerJoin(attendanceDays, eq(attendanceDays.id, attendanceQuestions.attendanceDayId))
+        .where(
+          and(
+            eq(attendanceQuestions.kind, "missing-times"),
+            gte(attendanceDays.businessDay, period.start),
+            lt(attendanceDays.businessDay, period.end),
+          ),
+        )
+    : await tx.select({ id: persons.id }).from(persons);
   let count = 0;
   for (const { id } of people) {
     const { inputs, entries, inbox } = await hoursInbox(tx, id, true);

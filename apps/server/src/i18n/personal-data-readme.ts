@@ -149,7 +149,7 @@ const catalanReadme: ReadmeWords = {
     "tips.json": {
       holds:
         "els períodes en què vas participar en el repartiment de propines de cada departament i la teva part diària en cèntims.",
-      use: "El local calcula la teva part de les propines.",
+      use: "El local fa servir aquestes dates per calcular la teva part de les propines.",
     },
     "workforce-decisions.json": {
       holds:

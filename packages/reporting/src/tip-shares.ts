@@ -56,6 +56,24 @@ function splitTips(cents: number, weights: ReadonlyMap<string, number>) {
   return result;
 }
 
+export function tipServiceWeights(
+  ids: readonly string[],
+  credits: ReadonlyMap<string, ReadonlyMap<string | null, number>>,
+  bill: { orderId: string | null; taker: string | null },
+) {
+  const lines = bill.orderId === null ? undefined : credits.get(bill.orderId);
+  const weights = new Map<string, number>();
+  if (lines?.size && ![...lines.values()].some((value) => value > 0)) {
+    if (bill.taker && ids.includes(bill.taker)) weights.set(bill.taker, 1);
+  } else if (lines) {
+    for (const id of ids) {
+      const value = lines.get(id) ?? 0;
+      if (value > 0) weights.set(id, value);
+    }
+  }
+  return weights;
+}
+
 export function dailyTipShares(
   choice: { method: "own" | "hours" | "equal"; personIds: readonly string[] } | null,
   minutes: ReadonlyMap<string, number>,
@@ -79,16 +97,7 @@ export function dailyTipShares(
   const totals = new Map<string | null, number>();
   let unassigned = 0;
   for (const bill of bills) {
-    const lines = bill.orderId === null ? undefined : credits.get(bill.orderId);
-    const weights = new Map<string, number>();
-    if (lines?.size && ![...lines.values()].some((value) => value > 0)) {
-      if (bill.taker && ids.includes(bill.taker)) weights.set(bill.taker, 1);
-    } else if (lines) {
-      for (const id of ids) {
-        const value = lines.get(id) ?? 0;
-        if (value > 0) weights.set(id, value);
-      }
-    }
+    const weights = tipServiceWeights(ids, credits, bill);
     if (!weights.size) unassigned += bill.tip;
     else add(splitTips(bill.tip, weights));
   }

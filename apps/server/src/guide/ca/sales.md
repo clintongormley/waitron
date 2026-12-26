@@ -85,7 +85,8 @@ amb les fletxes i prem Retorn o la barra espaiadora per actualitzar l’informe.
 
 Si pots descarregar informes per a la gestoria, tria un dia o un interval a **Vendes i cobraments**.
 A **Propines per persona**, consulta **Sense repartir** per veure les propines que no ha rebut
-ningú. Si corregeixes fitxatges, el repartiment pot canviar quan tornis a obrir l’informe.
+ningú. Si corregeixes fitxatges, el repartiment pot canviar amb l’informe obert. Per a avui,
+l’informe compta els torns en curs fins a l’última actualització i en descompta les pauses.
 
 ## Busca un tancament de calaix i torna’l a imprimir {#drawer-close-history}
 

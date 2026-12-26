@@ -2,6 +2,7 @@ import { WORKFORCE_ES_MIGRATIONS } from "@waitron/workforce-es";
 import { preparePersonalData } from "@waitron/module";
 import { ALL_MODULES } from "./modules.js";
 import { personalDataServerParts } from "./personal-data-export-api.js";
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
@@ -12,6 +13,7 @@ import { jobOrigin } from "@waitron/shared";
 import * as workforce from "@waitron/workforce";
 import { expect, it, vi } from "vitest";
 import {
+  roles,
   workingOrderLines,
   lineServiceCancellations,
   saleLineDishes,
@@ -259,6 +261,20 @@ it("returns the payment tip and kept excess to their separate trading days' list
         });
     }
     expect(await report("daily-close?businessDay=2026-08-03")).not.toHaveProperty("tipShares");
+    if (role === "supervisor") {
+      await db
+        .update(roles)
+        .set({ permissions: ["report.view", "report.export"] })
+        .where(eq(roles.builtInKey, role));
+      for (const q of [
+        "daily-close?businessDay=" + first,
+        "period?from=" + first + "&to=" + second,
+      ]) {
+        const { tipShares } = await report(q);
+        expect(tipShares.missingTimes).toBe(1);
+        expect(tipShares).not.toHaveProperty("firstMissing");
+      }
+    }
     if (role === "manager") {
       const daily = "daily-close?businessDay=" + first;
       const written = async () => {
@@ -415,12 +431,15 @@ it.each([false, true])("only service here counts (bar: %s)", async (multiple) =>
 });
 
 it.each([
+  { separate: false, together: false, own: true },
+  { separate: true, together: false, own: true },
+  { separate: true, together: true, own: true },
   { separate: false, together: false },
   { separate: true, together: false },
   { separate: true, together: true },
 ])(
-  "reverses a two-euro pool split three ways (separate payments $separate, same return day $together)",
-  async ({ separate, together }) => {
+  "reverses a two-euro pool split three ways (own $own, separate payments $separate, same return day $together)",
+  async ({ separate, together, own }) => {
     const { db } = suite;
     const venue = await seedVenueWithSeries(db);
     const { orderId } = await seedOpenOrder(db, venue, 1);
@@ -436,6 +455,33 @@ it.each([
       const id = await seedPerson(db, { displayName });
       personIds.push(id);
       await shift(venue.nodeId, id, first, "12:00");
+    }
+    if (own) {
+      const served = separate ? (await seedOpenOrder(db, venue, 2)).orderId : orderId;
+      await db.insert(workingOrderLines).values(
+        personIds.map((creditedTo, i) => ({
+          workingOrderId: served,
+          lineNo: i + 1,
+          creditedTo,
+          name: "Bread",
+          descriptions: { "es-ES": "Bread" },
+          quantity: 1000,
+          unitPriceGross: 100,
+          lineTotal: 100,
+        })),
+      );
+      if (separate)
+        await seedBillPayment(
+          db,
+          { workingOrderId: served, deviceId: venue.deviceId },
+          {
+            method: "card",
+            applied: "3.00",
+            tip: "0.00",
+            state: "received",
+            at: first + "T12:00:00.000Z",
+          },
+        );
     }
     const pay = () =>
       seedBillPayment(
@@ -472,7 +518,11 @@ it.each([
         completedAt: day + "T12:00:00.000Z",
       });
     await withTransaction(db, async (tx) => {
-      await saveTipChoice(tx, dept!.id, first, { method: "equal", from: first, personIds });
+      await saveTipChoice(tx, dept!.id, first, {
+        method: own ? "own" : "equal",
+        from: first,
+        personIds,
+      });
       const read = async (businessDay: string, to = businessDay) =>
         tips
           .tipTotals(

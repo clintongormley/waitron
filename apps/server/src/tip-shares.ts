@@ -6,6 +6,7 @@ import { keptTipShares } from "./kept-tip-shares.js";
 import { persons, departments, type Transaction } from "@waitron/db";
 import {
   dailyTipShares,
+  tipServiceWeights,
   servedValues,
   tipMovements,
   type DailyCloseInput,
@@ -120,7 +121,10 @@ export async function readDailyTips(
           bills.filter((b) => !b.refundId),
         );
         const refunds = bills.filter((b) => b.refundId);
-        if (refunds.length && choice && choice.method !== "own" && day) {
+        const pooled = (bill: (typeof bills)[number]) =>
+          choice?.method !== "own" || !tipServiceWeights(choice.personIds, credits, bill).size;
+        const poolReturns = refunds.filter(pooled);
+        if (poolReturns.length && choice && day) {
           // A shared day was rounded once. Reverse the cumulative amount from that same pool.
           const key = JSON.stringify([day, departmentId]);
           let prior = returned.get(key);
@@ -134,11 +138,15 @@ export async function readDailyTips(
                 original,
               );
               for (const part of await dateMovements(tx, input, earlier))
-                if (part.day === day && (part.departmentId ?? sole) === departmentId)
+                if (
+                  part.day === day &&
+                  (part.departmentId ?? sole) === departmentId &&
+                  pooled(part)
+                )
                   prior -= part.tip;
             }
           }
-          for (const bill of refunds) {
+          for (const bill of poolReturns) {
             bill.returnedBefore = prior;
             prior -= bill.tip;
           }

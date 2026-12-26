@@ -55,7 +55,8 @@ export function renderTipShares(
       cell: (shares) => html`<span part="pinned-label">${name(shares)}</span>`,
     },
   ];
-  if (departments.size === 1 && report.rows.some((row) => row.minutes))
+  const byDepartment = report.multipleDepartments || departments.size > 1;
+  if (!byDepartment && report.rows.some((row) => row.minutes))
     columns.push({
       key: "hours",
       label: t("hours.tab"),
@@ -64,7 +65,7 @@ export function renderTipShares(
     });
   columns.push({ key: "tips", label: t("sales.tip"), numeric: true, cell: money });
   const cells: Record<string, string> = { tips: money(report.rows) };
-  if (departments.size > 1) {
+  if (byDepartment) {
     for (const [id, label] of [...departments].sort((a, b) => a[1].localeCompare(b[1], locale))) {
       const key = `department-${id}`;
       cells[key] = money(report.rows.filter((row) => row.departmentId === id));

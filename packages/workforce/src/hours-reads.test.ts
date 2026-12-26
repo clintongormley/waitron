@@ -706,9 +706,11 @@ it("links a missing-times question to its open shift and keeps it in the start m
     end: "2026-01-06",
   });
   expect(missing).toEqual({ count: 1, first: { personId: f.personId, date: "2026-01-06" } });
+  using reads = vi.spyOn(recordReads, "readOutstandingHoursEntries");
   expect(
     await api.readMissingTimes(f.suite.db, { start: "2026-01-06", end: "2026-01-07" }),
   ).toMatchObject({ count: 0 });
+  expect(reads).not.toHaveBeenCalled();
   expect(january.openShifts).toMatchObject([{ start: { entryId: start }, questionId: question }]);
   expect(january.pending.prompts.map((prompt) => prompt.id)).toEqual([question]);
   const february = await managerMonth("2026-02-01");
