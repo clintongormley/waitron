@@ -97,8 +97,8 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.explanation":
       "Faktura berrien jaulkipena eten da, Waitron zerbitzari honen fakturazio-identitatea ez datorrelako bat bidalketa baten erantzunarekin edo AEATri egindako kontsulta baten emaitzarekin. Baliteke zerbitzariaren kopia batek, oraindik fakturak jaulkitzen dituen zerbitzari zahar batek edo beste fakturazio-programa batek identitate bera erabiltzea.",
     "conflict_recovery.preserved":
-      "Identitatea aldatzean, eskaerak, ordainketak eta historia gordetzen dira. Aurreko bidalketen emaitzak eta kasuak ez dira aldatzen. Aldaketak ez du falta den historia berreskuratzen, eta ez du beste zerbitzaririk geldiarazten.",
-    "conflict_recovery.offline": "Zerbitzari zaharra edo kopia deskonektatu dut *",
+      "Identitatea aldatzean, eskaerak, ordainketak eta historia gordetzen dira. Aurreko bidalketen emaitzak eta kasuak ez dira aldatzen. Aldaketak ez du falta den historia berreskuratzen, eta ez du beste Waitron zerbitzaririk geldiarazten.",
+    "conflict_recovery.offline": "Waitron zerbitzari zaharra edo kopia deskonektatu dut *",
     "conflict_recovery.parallel": "Beste inor ez da identitate hau berreskuratzen ari *",
     "conflict_recovery.confirm": "Bi baieztapenak behar dira.",
     "conflict_recovery.compare": "Alderatu erlojuak",

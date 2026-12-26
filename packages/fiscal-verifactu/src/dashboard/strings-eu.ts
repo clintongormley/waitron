@@ -166,20 +166,21 @@ export const eu: Record<AeatCertificateKey, string> = {
     "Waitron zerbitzari honek fakturak jaulkitzeari utzi dio identitate-gatazka batengatik.",
   "fiscal_filing.conflict.open": "Ireki gatazka konpontzeko orria",
   "fiscal_filing.conflict.reply.fiscal.huella_divergente":
-    "AEATk dagoeneko badu {number} fakturaren beste erregistro bat. Horregatik ukatu du zerbitzari honena.",
+    "AEATk dagoeneko badu {number} fakturaren beste erregistro bat. Horregatik ukatu du Waitron zerbitzari honena.",
   "fiscal_filing.conflict.reply.fiscal.duplicado_anulado":
-    "AEATk baliogabetuta dauka {number} faktura. Horregatik ukatu du zerbitzari honen erregistroa.",
+    "AEATk baliogabetuta dauka {number} faktura. Horregatik ukatu du Waitron zerbitzari honen erregistroa.",
   "fiscal_filing.conflict.lookup":
-    "AEATk {state} dauka {number} faktura, eta datuak ez datoz bat zerbitzari honen erregistroarekin.",
+    "AEATk {state} dauka {number} faktura, eta datuak ez datoz bat Waitron zerbitzari honen erregistroarekin.",
   "fiscal_filing.conflict.lookup_unknown":
-    "AEATk badu {number} faktura, eta datuak ez datoz bat zerbitzari honen erregistroarekin.",
+    "AEATk badu {number} faktura, eta datuak ez datoz bat Waitron zerbitzari honen erregistroarekin.",
   "fiscal_filing.conflict.state.Correcto": "onartuta",
   "fiscal_filing.conflict.state.AceptadoConErrores": "erroreekin onartuta",
   "fiscal_filing.conflict.state.Anulado": "baliogabetuta",
   "fiscal_filing.conflict.status": "Egoera AEATn",
   "fiscal_filing.conflict.reply_words": "AEATren erantzuna",
   "fiscal_filing.conflict.fingerprint": "AEATren aztarna",
-  "fiscal_filing.conflict.series": "AEATk badu {number} faktura. Zerbitzari honek ez zuen jaulki.",
+  "fiscal_filing.conflict.series":
+    "AEATk badu {number} faktura. Waitron zerbitzari honek ez zuen jaulki.",
   "fiscal_filing.conflict.cancelled": "{number} faktura: AEATk baliogabetuta dauka.",
   "fiscal_filing.conflict.no_evidence": "{number} faktura: ez zen gorde AEATren erantzuna.",
   "fiscal_filing.conflict.seen": "Hautemana: {time}",
@@ -222,16 +223,17 @@ export const eu: Record<AeatCertificateKey, string> = {
     "Faktura batek badu AEATk onartzen duen baina ohartarazpena eragin dezakeen zerbait. Erregistroa: {time}.",
   "fiscal_filing.warnings.record.fields": "Eremuak eta egiaztapen-kodeak",
   "fiscal_filing.history": "Historian falta daitezkeen datuak",
-  "fiscal_filing.history.not_issued": "AEATk dituen eta zerbitzari honek jaulki ez dituen fakturak",
+  "fiscal_filing.history.not_issued":
+    "AEATk dituen eta Waitron zerbitzari honek jaulki ez dituen fakturak",
   "fiscal_filing.history.not_issued.line":
-    "AEATk badu {number} faktura ({date}). Zerbitzari honek ez zuen jaulki.",
+    "AEATk badu {number} faktura ({date}). Waitron zerbitzari honek ez zuen jaulki.",
   "fiscal_filing.history.not_issued.system": "Fakturazio-sistema, AEATren arabera",
   "fiscal_filing.history.not_issued.none": "Ez da bat ere aurkitu.",
   "fiscal_filing.history.identity": "Eskualdaketarik gabeko identitate-aldaketak",
   "fiscal_filing.history.identity.line":
-    "Fakturazio-identitatea eskualdaketarik gabe aldatu zen: {earlier} → {new}. Zerbitzari honek {earlier} identitatearekin duen azken faktura {number} da. Baliteke {earlier} identitatearekin beste faktura batzuk egotea zerbitzari honetan gorde gabe.",
+    "Fakturazio-identitatea eskualdaketarik gabe aldatu zen: {earlier} → {new}. Waitron zerbitzari honek {earlier} identitatearekin duen azken faktura {number} da. Baliteke {earlier} identitatearekin beste faktura batzuk egotea zerbitzari honetan gorde gabe.",
   "fiscal_filing.history.identity.line_none_held":
-    "Fakturazio-identitatea eskualdaketarik gabe aldatu zen: {earlier} → {new}. Zerbitzari honek ez du fakturarik {earlier} identitatearekin. Baliteke {earlier} identitatearekin fakturak egotea zerbitzari honetan gorde gabe.",
+    "Fakturazio-identitatea eskualdaketarik gabe aldatu zen: {earlier} → {new}. Waitron zerbitzari honek ez du fakturarik {earlier} identitatearekin. Baliteke {earlier} identitatearekin fakturak egotea zerbitzari honetan gorde gabe.",
   "fiscal_filing.history.identity.invoice": "{number} ({date})",
   "fiscal_filing.history.identity.changed": "Aldaketa: {time}",
   "fiscal_filing.history.identity.none": "Ez da bat ere aurkitu.",

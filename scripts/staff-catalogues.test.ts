@@ -4836,3 +4836,12 @@ it("shows the Basque custody file choice, handover pause and invoice purpose", (
   expect(custodyStateLabel("handover", "eu-ES")).toBe("Esleipenak etenda, zaintza eskualdatzeko");
   expect(custodyValueLabel("full_corrective", "eu-ES")).toBe("Faktura zuzentzaileak");
 });
+
+it("distinguishes the Waitron box from a waiter on first mention in Basque filing and recovery", () => {
+  for (const words of [AEAT_CERTIFICATE_STRINGS["eu-ES"], CONFLICT_RECOVERY_STRINGS["eu-ES"]]) {
+    for (const [key, line] of Object.entries(words)) {
+      const first = line.match(/(Waitron )?zerbitzari/i);
+      if (first) expect.soft(first[0], key).toBe("Waitron zerbitzari");
+    }
+  }
+});
