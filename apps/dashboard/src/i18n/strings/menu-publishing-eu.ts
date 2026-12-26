@@ -22,8 +22,8 @@ export const basqueMenuPublishing = {
   "menu_publications.schedule_heading": "Programatu {menu}",
   "menu_publications.schedule_intro":
     "Aurrebistako karta zuk aukeratutako egunean eta orduan argitaratuko da, lokaleko erlojuaren arabera ({zone}).",
-  "menu_publications.date_required": "Aukeratu data bat.",
-  "menu_publications.time_required": "Aukeratu ordu bat.",
+  "menu_publications.date_required": "Data falta da.",
+  "menu_publications.time_required": "Ordua falta da.",
   "menu_publications.schedule_action": "Programatu",
   "menu_publications.late_refusal": "Ezin izan da programazioaren aurreko aldaketa bat berretsi.",
   "menu_publications.time_skipped": "{date}: lokaleko erlojuak {time} ordua saltatuko du.",

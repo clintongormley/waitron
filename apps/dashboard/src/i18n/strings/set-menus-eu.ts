@@ -60,7 +60,7 @@ export const basqueSetMenus = {
     "«{name}» platera «{course}» taldekoa da, baina talde hori ez dago ezein lerrotan.",
   "menus.set_menu_dish_without_course": "«{name}» platerak ez du plater-talderik.",
   "menus.set_menu_dish_by_measure": "«{name}» pisuaren edo neurriaren arabera saltzen da orain.",
-  "menus.set_menu_name_required": "Idatzi menu itxiaren izena.",
+  "menus.set_menu_name_required": "Menu itxiaren izena falta da.",
   "menus.set_menu_name_taken": "Badago izen hori duen beste karta edo menu itxi bat.",
   "menus.set_menu_delete_product_count_one": "Menu itxi honek produktu bat du.",
   "menus.set_menu_delete_product_count": "Menu itxi honek {count} produktu ditu.",

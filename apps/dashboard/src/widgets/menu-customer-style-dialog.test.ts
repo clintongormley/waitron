@@ -351,8 +351,12 @@ it.each(["ca-ES-valencia", "gl-ES", "eu-ES"] as const)(
   "uses the same save verb for a style and the menu in %s",
   async (locale) => {
     setLocale(locale);
-    await mount();
+    const { el } = await mount();
     await page.getByRole("link", { name: t("customer_menu.style.change"), exact: true }).click();
+    if (locale === "eu-ES") {
+      const heading = el.shadowRoot!.querySelector("wt-combobox[name=headingFont]")!;
+      expect(heading.shadowRoot!.textContent).toContain("Gailuarena");
+    }
     const save = page.getByRole("button", { name: t("customer_menu.style.save"), exact: true });
     await expect.element(save).toBeVisible();
     const button = (save.element().getRootNode() as ShadowRoot).host;

@@ -2,6 +2,13 @@ import { NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const basqueMenuEditor = {
+  "action.delete_blocked": "Zergatik ezin den ezabatu",
+  "appearance.logo": "Logotipoa",
+  "appearance.typeface.serif": "Serifaduna",
+  "appearance.typeface.system": "Gailuarena",
+  "content_languages.language": "Hizkuntza",
+  "equipment.print": "Inprimatu",
+  "form.invalid_colour_code": "Kolore-kode hau ez da baliozkoa.",
   "customer_menu.link_new_tab": NEW_TAB_LINK_LABELS.eu,
   "home.add_shortcuts": "Gehitu lasterbideak",
   "home.picker_shortcuts": "Produktuak eta atalak",

@@ -4760,3 +4760,17 @@ it("names each Basque bill outcome as a completed fact in both the choice and it
     expect(words[`payments.bill.${choice}`]).toBe(words[`payments.bill.${result}`]?.split(".")[0]);
   }
 });
+
+it.each([
+  "action.delete_blocked",
+  "appearance.logo",
+  "appearance.typeface.serif",
+  "appearance.typeface.system",
+  "content_languages.language",
+  "equipment.print",
+  "form.invalid_colour_code",
+] as const)("translates the shared customer menu control %s in Basque", (key) => {
+  const words = dashboardCatalogues["eu-ES"][key];
+  expect(words?.trim()).toBeTruthy();
+  expect(words).not.toBe(dashboardEnglish[key]);
+});
