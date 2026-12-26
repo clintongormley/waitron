@@ -96,7 +96,7 @@ export class TableCheckout {
   ) {}
 
   private stoppedOrder?: string;
-  private order?: { id: string; total: string; withdraw?: () => void };
+  private order?: { id: string; total: string; withdraw?: (back?: boolean) => void };
 
   closeOrderForm() {
     if (this.order && !this.attempt) this.clear();
@@ -105,7 +105,7 @@ export class TableCheckout {
   payOrder(
     id: string,
     { total, needsWaiter }: { total: string; needsWaiter?: boolean },
-    withdraw: () => void,
+    withdraw: (back?: boolean) => void,
   ) {
     if (needsWaiter === false && this.stoppedOrder === id) return withdraw();
     if (this.active && this.attempt?.orderId !== id) return;
@@ -536,7 +536,7 @@ export class TableCheckout {
         this.returnChoice = choice;
         return;
       }
-      if (!attempt) this.order?.withdraw?.();
+      if (!attempt && this.order?.withdraw) return this.order.withdraw(true);
       if (!attempt || paid) return this.clear();
       attempt.stop = "requested";
       this.update();

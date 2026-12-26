@@ -29,15 +29,14 @@ import {
 } from "./collection-checkout.js";
 import type { CollectionAvailability } from "./customer-menu-place.js";
 import { formatMoney, contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
-import { basketKey } from "./customer-menu-basket.js";
 import { tableRefusal } from "./customer-menu-page-basket.js";
 import {
-  waitingMessage,
+  orderAnnouncement,
   pendingTableOrder,
   sendTableOrder,
   tableDecision,
 } from "./guest-table-send.js";
-import { applySnapshot, watchAvailability, watchPage } from "./customer-menu-live.js";
+import * as liveMenu from "./customer-menu-live.js";
 import { guestVisit } from "./guest-visit.js";
 import { dropOtherEnvironment } from "./saved-environment.js";
 import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
@@ -94,7 +93,7 @@ function paymentReturn(
   if (venue) {
     const page = main.ownerDocument.createElement("customer-menu-page");
     page.standalone = true;
-    applySnapshot(page, venue);
+    liveMenu.applySnapshot(page, venue);
     page.append(panel);
     main.replaceChildren(page);
   } else main.replaceChildren(panel);
@@ -197,10 +196,10 @@ function showMenu(
       : `/${encodeURIComponent(address)}/${encodeURIComponent(language)}`;
   page.publicMenuPath = languagePath(menu.language);
   page.cloudOrigin = cloudOrigin;
-  applySnapshot(page, snapshot);
+  liveMenu.applySnapshot(page, snapshot);
   const pending = order?.visit && pendingTableOrder();
   if (order && menu.ordering && location.pathname.startsWith("/_order/")) {
-    let refreshOrder: ReturnType<typeof watchAvailability> | undefined;
+    let refreshOrder: ReturnType<typeof liveMenu.watchAvailability> | undefined;
     page.showOrder = sent || !!(pending && pending.waiting);
     page.orderOutcome = outcome;
     page.recoveredBody = recoveredBody;
@@ -622,7 +621,7 @@ function showMenu(
           );
           if (closed) panel.querySelector("h2")?.focus();
         }
-        const refresh = watchPage(page, async (lifetime) => {
+        const refresh = liveMenu.watchPage(page, async (lifetime) => {
           if (paying || cancelling) return;
           const sequence = ++issued;
           const signal = AbortSignal.any([lifetime, AbortSignal.timeout(10000)]);
@@ -840,7 +839,10 @@ function showMenu(
           let ended = false;
           const withdraw = () => decide("withdraw");
           const { waiting, summary } = pending;
-          const pay = () => page.checkout?.payOrder(waiting, summary!, withdraw);
+          const pay = () =>
+            page.checkout?.payOrder(waiting, summary!, (back) => decide("withdraw", back));
+          page.awaitingPayment = !!pending.payable;
+          if (pending.payable && summary?.needsWaiter === false) queueMicrotask(pay);
           const display = (failed = false) => {
             page.withdrawAction = html`${failed ? formMessage(text.checkFailed!, "message") : ""}
               <wt-button variant="secondary" ?loading=${withdrawing} @click=${withdraw}
@@ -863,26 +865,13 @@ function showMenu(
               page.onVisitEnded?.();
               return;
             }
-            const edition = page.menu?.ordering?.edition;
-            const key = edition && basketKey(edition);
-            if (key && saved.draftKey !== key) {
-              const draft = collectionValue(saved.draftKey);
-              if (draft && saveCollectionValue(key, draft))
-                sessionStorage.removeItem(saved.draftKey);
-            }
+            liveMenu.moveOrderDraft(page, saved.draftKey);
             if (reason || message === "orderNotSent") page.showOrder = false;
             refreshOrder?.(reason);
-            if (
-              (message === "orderNotSent" || message === "table.declined") &&
-              !page.checkout?.active &&
-              !page.renderRoot.querySelector("search:focus-within")
-            )
-              void page.updateComplete.then(() => {
-                page.renderRoot.querySelector<HTMLElement>("header .menu-title")?.focus();
-              });
+            liveMenu.focusMenuTitle(page, message);
           };
           const current = () => main.querySelector("customer-menu-page");
-          const decide = async (action?: "withdraw") => {
+          const decide = async (action?: "withdraw", back = false) => {
             if (ended || withdrawing) return;
             if (action) {
               withdrawing = true;
@@ -892,9 +881,18 @@ function showMenu(
               const decision = await tableDecision(action, page.awaitingPayment);
               if (decision.state === "waiting") return;
               if (decision.state === "pay") {
-                if (!page.awaitingPayment && summary?.needsWaiter === false) pay();
-                page.awaitingPayment = true;
+                if (page.awaitingPayment || !page.isConnected) return;
+                if (summary?.needsWaiter === false) pay();
+                page.awaitingPayment = pending.payable = true;
+                if (page.orderAnnouncement)
+                  page.orderAnnouncement.textContent = orderAnnouncement(pending, text);
                 display();
+                return;
+              }
+              if (back && decision.state === "withdrawn") {
+                page.resolveOrder?.();
+                page.showOrder = false;
+                page.showBasket();
                 return;
               }
               const completed = decision.state === "sent" || decision.state === "paid";
@@ -923,7 +921,7 @@ function showMenu(
             }
           };
           display();
-          watchPage(page, async (_, event) => {
+          liveMenu.watchPage(page, async (_, event) => {
             if (!event) await decide();
           });
         } else if (unanswered || (!pending && !(Date.now() < saved.until))) unansweredOrder();
@@ -932,7 +930,7 @@ function showMenu(
     }
     if (outcome === "pay.visit.ended") page.orderRefusal = outcome;
     else if (!page.querySelector(".collection-status"))
-      refreshOrder = watchAvailability(page, order, main, refusal);
+      refreshOrder = liveMenu.watchAvailability(page, order, main, refusal);
     const changeLanguage = () => {
       const language = location.hash.slice(1).split("/")[0] || defaultLanguage;
       if (language !== menu.language) mountCustomerMenu(doc, previousOrder);
@@ -986,15 +984,12 @@ function showMenu(
     line.lang = language;
     line.textContent =
       pending && pending.waiting
-        ? text[waitingMessage(pending.summary)]!
+        ? orderAnnouncement(pending, text)
         : outcome === "dish.sent" || outcome === "orderNotSent"
           ? text[outcome]!
           : "";
   } else main.replaceChildren(page);
-  if (outcome === "orderNotSent" || outcome === "table.declined")
-    void page.updateComplete.then(() => {
-      page.renderRoot.querySelector<HTMLElement>("header .menu-title")?.focus();
-    });
+  liveMenu.focusMenuTitle(page, outcome);
 }
 
 mountCustomerMenu(document);

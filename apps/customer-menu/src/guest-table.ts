@@ -413,13 +413,27 @@ export function tableTabs(
   </wt-tabs>`;
 }
 
+function emptyBill(bill: NonNullable<GuestTable["bill"]>) {
+  return !bill.setMenus.length && !bill.courses.some((course) => course.dishes.length);
+}
+
+export function visibleTable(table?: GuestTable) {
+  const bill = table?.bill;
+  if (!table?.payFirst || !bill || !emptyBill(bill)) return table;
+  return {
+    ...table,
+    bill: undefined,
+    bills: table.bills.filter((item) => item.billId !== bill.billId),
+  };
+}
+
 export function billRows(
   bill: NonNullable<GuestTable["bill"]>,
   { text, language }: ReturnType<typeof guestMenuWords>,
   money: (value: string) => string,
   edit?: (dish: SavedDish) => TemplateResult | undefined,
 ) {
-  const empty = !bill.setMenus.length && !bill.courses.some((course) => course.dishes.length);
+  const empty = emptyBill(bill);
   const sets = new Map(bill.setMenus.map((set) => [set.id, set.name]));
   const available = stringToCents(bill.owed ?? bill.total) + stringToCents(bill.discount);
   return html`

@@ -4,6 +4,7 @@ import { postCollection, RetryUnavailable } from "./collection-checkout.js";
 
 export type Pending = {
   waiting?: string;
+  payable?: boolean;
   billAtSend?: string;
   summary?: {
     table: { name: string; area: string };
@@ -19,6 +20,11 @@ export type Pending = {
 };
 export function waitingMessage(summary: Pending["summary"]) {
   return summary?.needsWaiter === undefined ? "orderWaiting" : "orderWaitingPay";
+}
+
+export function orderAnnouncement(pending: Pending, text: Record<string, string | undefined>) {
+  if (!pending.payable) return text[waitingMessage(pending.summary)]!;
+  return pending.summary?.needsWaiter ? text.orderAcceptedPay! : "";
 }
 
 const storage = () => "guest-send:" + location.pathname;
@@ -88,7 +94,11 @@ export async function sendTableOrder(
         ) {
           sessionStorage.setItem(
             storage(),
-            JSON.stringify({ ...pending, waiting: result.submissionId }),
+            JSON.stringify({
+              ...pending,
+              waiting: result.submissionId,
+              payable: result.state === "pay",
+            }),
           );
           return null;
         }
@@ -167,6 +177,8 @@ export async function tableDecision(action?: "withdraw", approved = false) {
     pendingTableOrder()?.waiting !== pending.waiting
   )
     throw new Error();
+  if (decision.state === "pay" && !pending.payable)
+    sessionStorage.setItem(storage(), JSON.stringify({ ...pending, payable: true }));
   if (decision.state !== "waiting" && decision.state !== "pay") {
     sessionStorage.removeItem(storage());
     if (decision.state === "sent" || decision.state === "paid") {
