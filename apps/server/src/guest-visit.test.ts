@@ -27,7 +27,7 @@ const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const live = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
 const now = Date.parse("2026-12-23T12:00:00Z");
-const print = (db: Database, replace = false) =>
+const print = (db: Database, replace: false | ReadonlySet<string> = false) =>
   withTransaction(db, (tx) => tableCodes(tx, ring, replace));
 
 beforeEach(async () => {
@@ -56,10 +56,19 @@ it("reprints the same table codes from a restored venue file", async () => {
   }
 });
 
-it("replaces codes in every area and rejects every old link", async () => {
+it("replaces only the chosen tables' codes and rejects their old links", async () => {
   const old = await print(suite.db);
-  const fresh = await print(suite.db, true);
-  for (const [tableId, code] of old) {
+  const one = await print(suite.db, new Set(["inside"]));
+  expect(one.get("terrace")).toBe(old.get("terrace"));
+  expect(await openVisit(suite.db, ring, old.get("inside")!, now)).toEqual({
+    status: 404,
+    error: "table.code_unknown",
+  });
+  for (const [tableId, code] of one) {
+    expect(await openVisit(suite.db, ring, code, now)).toMatchObject({ tableId, partyId: null });
+  }
+  const fresh = await print(suite.db, new Set(["inside", "terrace"]));
+  for (const [tableId, code] of [...old, ...one]) {
     expect(await openVisit(suite.db, ring, code, now)).toEqual({
       status: 404,
       error: "table.code_unknown",
@@ -92,7 +101,7 @@ it("verifies the signed phone and party for twelve hours even after code replace
   expect(first).toMatchObject({ tableId, partyId, endsAt: "2026-12-24T00:00:00.000Z" });
   expect(first.pass).toMatch(/^[a-zA-Z0-9_.-]{16,512}$/);
   expect(other.phoneId).not.toBe(first.phoneId);
-  await print(db, true);
+  await print(db, new Set([tableId]));
   const check = (pass: string, at = now) => verifyVisit(db, ring, pass, at);
   const end = Date.parse(first.endsAt);
   expect(await check(first.pass, end - 1)).toEqual({
