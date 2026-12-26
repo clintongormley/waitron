@@ -1,5 +1,6 @@
 import { Buffer } from "node:buffer";
-import { expect, it } from "vitest";
+import { resolve } from "node:path";
+import { expect, it, vi } from "vitest";
 import { classifyDisk } from "./disk-state.mjs";
 import { readInstallerHardware } from "./installer-hardware.mjs";
 
@@ -37,6 +38,7 @@ it("accepts all five registers and Secure Boot in user mode", async () => {
 });
 it.each([
   { ...good, status: 1 },
+  { ...good, stdout: good.stdout + "  16 : 0x" + "00".repeat(32) + "\n" },
   { ...good, status: null },
   { ...good, stdout: good.stdout.replace("15 :", "5 :") },
   { ...good, stdout: good.stdout.slice(0, -3) },
@@ -58,4 +60,29 @@ it.each([
 it("reports the missing chip first when both checks fail", async () => {
   const hardware = await observe({ status: 1, stdout: "" }, null, null);
   expect(classifyDisk({ ...hardware, disks: [] }).hardware).toBe("no-tpm");
+});
+
+it.each([
+  [good, 1, "ready"],
+  [good, 0, "secure-boot-off"],
+  [{ status: 1, stdout: "" }, 1, "no-tpm"],
+])("prints only the installer decision for case %#", async (chip, secure, expected) => {
+  const originalArgv = process.argv;
+  const output = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+  try {
+    process.argv = [process.execPath, resolve("scripts/box/installer-hardware.mjs")];
+    vi.resetModules();
+    vi.doMock("./disk-start.mjs", () => ({ runDiskCommand: async () => chip }));
+    vi.doMock("node:fs/promises", () => ({
+      readFile: async (file) => flag(file.includes("/SecureBoot-") ? secure : 0),
+    }));
+    await import("./installer-hardware.mjs");
+    expect(output.mock.calls).toEqual([[expected + "\n"]]);
+  } finally {
+    process.argv = originalArgv;
+    output.mockRestore();
+    vi.doUnmock("./disk-start.mjs");
+    vi.doUnmock("node:fs/promises");
+    vi.resetModules();
+  }
 });

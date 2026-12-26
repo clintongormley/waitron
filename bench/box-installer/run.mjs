@@ -582,7 +582,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
     else if (caseName === "installed-usb-drive") args.push("-device", "qemu-xhci,id=usb");
     args.push(
       "-drive",
-      `file=${target},format=raw,if=none,id=target${checking ? ",readonly=on" : ""}`,
+      `file=${target},format=raw,if=none,id=target${checking && name !== "refused" ? ",readonly=on" : ""}`,
       "-device",
       `virtio-blk-pci,drive=target,serial=waitron-dev-target,bootindex=${source ? 2 : 1}`,
       "-nic",
