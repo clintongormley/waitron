@@ -71,7 +71,7 @@ export const backupFrontStyles = css`
     min-inline-size: clamp(0px, (481px - 100%) * 999, 100%);
   }
   .started {
-    margin-block-start: var(--wt-space-3);
+    margin-block-start: var(--wt-space-4);
   }
 
   /* The shared row, from edge to edge of the card, with its line inside the card's edge. */
