@@ -167,7 +167,7 @@ export const basqueBackups = {
     "Kopia zaharragoak data honen aurretik sortutako paketeekin soilik ireki daitezke: {date}.",
   "backup.front.more": "Gehiago",
   "backup.fault.up_to_date.first": "Segurtasun-kopiak egunean daude",
-  "backup.fault.only_on_box.first": "Segurtasun-kopiak zerbitzari honetan bakarrik daude",
+  "backup.fault.only_on_box.first": "Segurtasun-kopiak Waitron zerbitzari honetan bakarrik daude",
   "backup.fault.none_yet.first": "Oraindik ez dago segurtasun-kopiarik",
   "backup.fault.off.first": "Segurtasun-kopiak desaktibatuta daude",
   "backup.fault.not_main_box.first": "Waitron zerbitzari nagusiak egiten ditu segurtasun-kopiak",
@@ -176,7 +176,7 @@ export const basqueBackups = {
   "backup.fault.not_checked.first": "Ezin izan dira egiaztatu {place} bidalitako segurtasun-kopiak",
   "backup.fault.none_yet_place.first": "Oraindik ez da segurtasun-kopiarik bidali {place}",
   "backup.fault.cloud_disconnected.first":
-    "Zerbitzari hau jada ez dago Waitron Cloudera konektatuta",
+    "Waitron zerbitzari hau jada ez dago Waitron Cloudera konektatuta",
   "backup.fault.settings_unusable.first":
     "Programatutako kopiak desaktibatuta daude ezin izan direlako gordetako ezarpenak erabili",
   "backup.fault.timed_out.reason": "Biltegiak ez du garaiz erantzun.",
@@ -187,60 +187,62 @@ export const basqueBackups = {
     "Azken segurtasun-kopia gelditu egin da ezein helmugatara iritsi aurretik",
   "backup.fault.run_stopped.reason": "Ez da kopia berririk gorde. {cause}",
   "backup.fault.stream_starting.first": "Etengabeko kopia abiarazten ari da",
-  "backup.fault.stream_starting_spare.first": "Ordezko zerbitzarirako kopia abiarazten ari da",
+  "backup.fault.stream_starting_spare.first":
+    "Ordezko Waitron zerbitzarirako kopia abiarazten ari da",
   "backup.fault.stream_stopped.first": "Etengabeko kopia geldituta dago",
   "backup.fault.stream_stopped.reason":
     "Aldaketa berriak ez dira segurtasun-kopien kokapenera iristen.{cause}",
-  "backup.fault.stream_stopped_spare.first": "Ordezko zerbitzarirako kopia ez dago abian",
+  "backup.fault.stream_stopped_spare.first": "Ordezko Waitron zerbitzarirako kopia ez dago abian",
   "backup.fault.stream_stopped_spare.reason":
-    "Aldaketa berriak ez dira ordezko zerbitzarira iristen.{cause}",
+    "Aldaketa berriak ez dira ordezko Waitron zerbitzarira iristen.{cause}",
   "backup.fault.stream_new_key.first":
     "Etengabeko kopiak segurtasun-kopien gako berri bat behar du",
   "backup.fault.stream_refused.first": "Etengabeko kopia ukatu da",
   "backup.fault.stream_refused.reason":
-    "Baliteke beste zerbitzari bat lokal honetako kopia segurtasun-kopien kokapen berean gordetzen aritzea.",
-  "backup.fault.stream_refused_spare.first": "Ordezko zerbitzarirako kopia ukatu da",
+    "Baliteke beste Waitron zerbitzari bat lokal honetako kopia segurtasun-kopien kokapen berean gordetzen aritzea.",
+  "backup.fault.stream_refused_spare.first": "Ordezko Waitron zerbitzarirako kopia ukatu da",
   "backup.fault.stream_settings.first": "Etengabeko kopia ez da hasi",
   "backup.fault.stream_settings.reason": "Ezin izan dira ezarpenak modu seguruan erabili.",
   "backup.fault.stream_settings_folder.reason":
     "Segurtasun-kopien kokapeneko karpetan Waitronek erabili ezin duen kopia bat dago.",
-  "backup.fault.stream_settings_spare.first": "Ordezko zerbitzarirako kopia ez da hasi",
+  "backup.fault.stream_settings_spare.first": "Ordezko Waitron zerbitzarirako kopia ez da hasi",
   "backup.fault.stream_settings_spare.reason":
-    "Ezin izan da zerbitzari honen konfigurazioa modu seguruan erabili. Arazoa Waitronena edo zerbitzari honen instalazioarena da, eta zerbitzaria berrabiarazteak ez du konpontzen.",
+    "Ezin izan da Waitron zerbitzari honen konfigurazioa modu seguruan erabili. Arazoa Waitronena edo zerbitzari honen instalazioarena da, eta zerbitzaria berrabiarazteak ez du konpontzen.",
   "backup.fault.location_refused.first":
-    "Zure segurtasun-kopien kokapenak sarbidea ukatzen dio zerbitzari honi",
+    "Zure segurtasun-kopien kokapenak sarbidea ukatzen dio Waitron zerbitzari honi",
   "backup.fault.location_refused.reason":
-    "Baliteke sarbide-gakoak jada ez funtzionatzea edo kokapenak jada ez onartzea bi zerbitzarik elkarren kopiak gainidatz ez ditzaten Waitronek egiten duen egiaztapena.",
+    "Baliteke sarbide-gakoak jada ez funtzionatzea edo kokapenak jada ez onartzea bi Waitron zerbitzarik elkarren kopiak gainidatz ez ditzaten Waitronek egiten duen egiaztapena.",
   "backup.fault.location_refused_spare.first":
-    "Ordezko zerbitzaria ez da jatetxeko datuak jasotzen ari",
+    "Ordezko Waitron zerbitzaria ez da jatetxeko datuak jasotzen ari",
   "backup.fault.location_refused_spare.reason":
-    "Zerbitzari hau ezin da ordezkoarekin konektatu edo ordezkoak sarbidea ukatzen dio.",
+    "Waitron zerbitzari hau ezin da ordezkoarekin konektatu edo ordezkoak sarbidea ukatzen dio.",
   "backup.fault.stream_paused.first": "Etengabeko kopia etenda dago",
   "backup.fault.stream_paused.reason":
-    "Zerbitzariak denbora luzea eman du zure segurtasun-kopien kokapenarekin konektatu ezinik eta kopiatzeari utzi dio diskoa babesteko.",
-  "backup.fault.stream_paused_spare.first": "Ordezko zerbitzarirako kopia etenda dago",
+    "Waitron zerbitzariak denbora luzea eman du zure segurtasun-kopien kokapenarekin konektatu ezinik eta kopiatzeari utzi dio diskoa babesteko.",
+  "backup.fault.stream_paused_spare.first": "Ordezko Waitron zerbitzarirako kopia etenda dago",
   "backup.fault.stream_paused_spare.reason":
-    "Zerbitzari honek denbora luzea eman du ordezkoarekin konektatu ezinik eta kopiatzeari utzi dio diskoa babesteko.",
+    "Waitron zerbitzari honek denbora luzea eman du ordezkoarekin konektatu ezinik eta kopiatzeari utzi dio diskoa babesteko.",
   "backup.fault.stream_behind.first": "Etengabeko kopiak {minutes} minutuko atzerapena du",
   "backup.fault.stream_behind.reason": "Azken salmentak ez daude oraindik kopian.",
   "backup.fault.stream_behind_spare.first":
-    "Ordezko zerbitzariko kopiak {seconds} segundoko atzerapena du",
+    "Ordezko Waitron zerbitzariko kopiak {seconds} segundoko atzerapena du",
   "backup.fault.older_key.first":
-    "Zerbitzariko segurtasun-kopiek azken aldaketaren aurreko gakoa erabiltzen dute oraindik",
+    "Waitron zerbitzariko segurtasun-kopiek azken aldaketaren aurreko gakoa erabiltzen dute oraindik",
   "backup.fault.no_master_key.first": "Ez dago gako nagusirik",
   "backup.fault.pack_none.first": "Oraindik ez da berreskuratze-paketerik sortu",
   "backup.fault.pack_old.first": "Berreskuratze-paketea zaharkituta dago",
   "backup.fault.pack_copies.reason": "Ez du adierazten non dauden orain kopiak.",
   "backup.fault.pack_cloud.reason": "Ez du Waitron Clouden QR koderik.",
-  "backup.fault.pack_unreadable.reason": "Zerbitzariak ezin du irakurri non dauden orain kopiak.",
+  "backup.fault.pack_unreadable.reason":
+    "Waitron zerbitzariak ezin du irakurri non dauden orain kopiak.",
   "backup.fault.sealed_state.first":
-    "Zerbitzariak ezin izan du eguneratu zure datuekin batera gordetzen duen bere gakoen eta ezarpenen kopia zifratua",
+    "Waitron zerbitzariak ezin izan du eguneratu zure datuekin batera gordetzen duen bere gakoen eta ezarpenen kopia zifratua",
   "backup.fault.old_copies_kept.first":
     "Ez dira kopia zaharrak ezabatzen ari zure segurtasun-kopien kokapenean",
   "backup.fault.old_copies_kept_spare.first":
-    "Ez dira ordezko zerbitzariko kopia zaharrak ezabatzen ari",
+    "Ez dira ordezko Waitron zerbitzariko kopia zaharrak ezabatzen ari",
   "backup.fault.first_start_failed.first":
-    "Zerbitzari honek ezin izan du bere konfigurazioa amaitu datuak berreskuratu ondoren",
+    "Waitron zerbitzari honek ezin izan du bere konfigurazioa amaitu datuak leheneratu ondoren",
   "backup.schedule.title": "Noiz egin segurtasun-kopiak",
   "backup.schedule.days": "Egunak",
   "backup.schedule.days_daily": "Egunero",
