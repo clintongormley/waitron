@@ -17,7 +17,7 @@ const line = (id: string, lineNo: number, gross: string) => ({
 });
 
 const PAELLA_AND_STEAK = [line("paella", 1, "18.50"), line("steak", 2, "18.50")];
-const CROQUETAS_AND_STEAK = [line("croquetas", 1, "12.00"), line("steak", 2, "18.00")];
+const CROQUETTES_AND_STEAK = [line("croquettes", 1, "12.00"), line("steak", 2, "18.00")];
 
 /** A press: what it gives back and, ticked, the lines it names. */
 type Press = { gross: string; lineIds?: string[] };
@@ -134,13 +134,13 @@ describe("what is left of a cancelled dish (section 5's table)", () => {
       ],
     },
     {
-      name: "both croquetas cancelled, ticked 6.00 twice",
-      lines: CROQUETAS_AND_STEAK,
-      dish: "croquetas",
+      name: "both croquettes cancelled, ticked 6.00 twice",
+      lines: CROQUETTES_AND_STEAK,
+      dish: "croquettes",
       cancels: ["6.00", "6.00"],
       presses: [
-        { gross: "6.00", lineIds: ["croquetas"] },
-        { gross: "6.00", lineIds: ["croquetas"] },
+        { gross: "6.00", lineIds: ["croquettes"] },
+        { gross: "6.00", lineIds: ["croquettes"] },
       ],
       after: [
         { off: "6.00", linked: "6.00", owed: "6.00", left: "6.00" },
@@ -148,11 +148,11 @@ describe("what is left of a cancelled dish (section 5's table)", () => {
       ],
     },
     {
-      name: "goodwill 6.00 on both croquetas cancelled and a steak of 18.00, then ticked 6.00",
-      lines: CROQUETAS_AND_STEAK,
-      dish: "croquetas",
+      name: "goodwill 6.00 on both croquettes cancelled and a steak of 18.00, then ticked 6.00",
+      lines: CROQUETTES_AND_STEAK,
+      dish: "croquettes",
       cancels: ["6.00", "6.00"],
-      presses: [{ gross: "6.00" }, { gross: "6.00", lineIds: ["croquetas"] }],
+      presses: [{ gross: "6.00" }, { gross: "6.00", lineIds: ["croquettes"] }],
       after: [
         { off: "2.40", linked: "2.40", owed: "9.60", left: "9.60" },
         { off: "6.00", linked: "6.00", owed: "3.60", left: "3.60" },

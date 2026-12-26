@@ -2303,7 +2303,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       return (await printed(t.grill.printer)).slice(mark);
     }
 
-    it("A1327: moved to a free table, the MOVED slip lists the waiting tarta under HOLD and its release prints FIRE", async () => {
+    it("A1327: moved to a free table, the MOVED slip lists the waiting torte under HOLD and its release prints FIRE", async () => {
       const t = await waitingTable();
       const table8 = `Table 8 (${t.n})`;
 
@@ -2323,7 +2323,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       ]);
     });
 
-    it("A1327: moved to a table another party holds, the MOVED slip lists the waiting tarta under HOLD and its release prints FIRE", async () => {
+    it("A1327: moved to a table another party holds, the MOVED slip lists the waiting torte under HOLD and its release prints FIRE", async () => {
       const t = await waitingTable();
       const label = `Table 8 (${t.n})`;
       const tableId = await v.table(label);
@@ -2344,7 +2344,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       ]);
     });
 
-    it("A1327: a waiting tarta whose HOLD paper printed only at another station is left off the slip and released with no FIRE mark", async () => {
+    it("A1327: a waiting torte whose HOLD paper printed only at another station is left off the slip and released with no FIRE mark", async () => {
       const t = await waitingTable(false);
       expect(await holdStationsOf(t.g)).toEqual([t.pastry.id]);
       const table8 = `Table 8 (${t.n})`;
@@ -2360,7 +2360,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       expect(released[0]![0]).not.toMatch(/\*\*\*/);
     });
 
-    it("A1327: a waiting tarta whose HOLD paper never printed is left off the slip and released with no FIRE mark", async () => {
+    it("A1327: a waiting torte whose HOLD paper never printed is left off the slip and released with no FIRE mark", async () => {
       const t = await paperTable(false);
       await inTx(v, (tx) => setStationsWaitForPass(tx, true, [t.grill.id]));
       await fire(t.partyId, t.g);
@@ -2395,7 +2395,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       ]);
     });
 
-    it("A1327: a held copy fired at the second table and moved again lists the waiting tarta under HOLD and its release prints FIRE", async () => {
+    it("A1327: a held copy fired at the second table and moved again lists the waiting torte under HOLD and its release prints FIRE", async () => {
       const t = await paperTable(true);
       await inTx(v, (tx) => setStationsWaitForPass(tx, true, [t.grill.id]));
       const table8 = `Table 8 (${t.n})`;
@@ -2421,7 +2421,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       ]);
     });
 
-    it("A1327: beside a waiting dish at the same station never on HOLD paper, voiding that dish prints no HOLD correction and only the tarta's release is marked FIRE", async () => {
+    it("A1327: beside a waiting dish at the same station never on HOLD paper, voiding that dish prints no HOLD correction and only the torte's release is marked FIRE", async () => {
       const t = await waitingTable();
       await inTx(v, (tx) =>
         placeGroups(tx, v.cfg, t.partyId, {
@@ -2917,7 +2917,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       expect(onHoldPaper).not.toContain("BURG × 1");
     });
 
-    it("A1368: moving an open bill to the counter lists the waiting tarta and marks its release FIRE", async () => {
+    it("A1368: moving an open bill to the counter lists the waiting torte and marks its release FIRE", async () => {
       const t = await waitingTable();
       const mark = (await printed(t.grill.printer)).length;
       const noticesBefore = new Set((await movedNotices([t.bill2])).map((notice) => notice.id));
@@ -2949,7 +2949,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       ]);
     });
 
-    it("A1368: moving a paid bill to the counter lists the waiting tarta and marks its release FIRE", async () => {
+    it("A1368: moving a paid bill to the counter lists the waiting torte and marks its release FIRE", async () => {
       const t = await waitingTable();
       await pay(v, t.bill2, "27.00");
       const mark = (await printed(t.grill.printer)).length;
@@ -3077,7 +3077,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       ]);
     });
 
-    it("A1327: releasing the group's pass card marks the tarta FIRE and the dish of the same group never on HOLD paper with no FIRE mark", async () => {
+    it("A1327: releasing the group's pass card marks the torte FIRE and the dish of the same group never on HOLD paper with no FIRE mark", async () => {
       const { t, table8, partyId } = await mixedStationTable();
       await answerNoAllergies(partyId);
       const mark = {
@@ -3134,7 +3134,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       return (await movedNotices(billIds)).filter((notice) => !before.has(notice.id));
     }
 
-    it("A1327: Split a table taking the whole bill lists the waiting tarta under HOLD and its release prints FIRE", async () => {
+    it("A1327: Split a table taking the whole bill lists the waiting torte under HOLD and its release prints FIRE", async () => {
       const t = await waitingTable();
 
       const { table8, mark, noticesBefore, partyId } = await splitOff(t, {
@@ -3164,7 +3164,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       ]);
     });
 
-    it("A1327: Split a table taking the waiting tarta loose lists it under HOLD and its release prints FIRE", async () => {
+    it("A1327: Split a table taking the waiting torte loose lists it under HOLD and its release prints FIRE", async () => {
       const t = await waitingTable();
       const cake = await lineOf(t.bill2, TORTE);
 
@@ -3201,7 +3201,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       ]);
     });
 
-    it("A1327: Split a table taking a waiting tarta whose HOLD paper printed only at another station leaves it off the slip and releases it with no FIRE mark", async () => {
+    it("A1327: Split a table taking a waiting torte whose HOLD paper printed only at another station leaves it off the slip and releases it with no FIRE mark", async () => {
       const t = await waitingTable(false);
 
       const { mark, partyId } = await splitOff(t, { wholeBillIds: [t.bill2], loose: [] });
@@ -3241,7 +3241,7 @@ describe("A803 waiting copy: kitchen paper", () => {
     };
 
     it.each(Object.keys(BETWEEN_BILLS) as (keyof typeof BETWEEN_BILLS)[])(
-      "A1327: %s taking the waiting tarta to another bill of the party lists it under HOLD and its release prints FIRE",
+      "A1327: %s taking the waiting torte to another bill of the party lists it under HOLD and its release prints FIRE",
       async (action) => {
         const t = await waitingTable();
         const fromNumber = await orderNumberOf(t.bill2);
@@ -3267,7 +3267,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       },
     );
 
-    it("A1327: combined into the party at the table it moves to, the waiting tarta keeps its group, is listed under HOLD and its release prints FIRE", async () => {
+    it("A1327: combined into the party at the table it moves to, the waiting torte keeps its group, is listed under HOLD and its release prints FIRE", async () => {
       const t = await waitingTable();
       const label = `Table 8 (${t.n})`;
       const tableId = await v.table(label);

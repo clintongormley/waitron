@@ -97,7 +97,7 @@ useVenueDb({
           })
         ).id;
       const sweet = await product("Sweet", "0.05");
-      const croquette = await product("Croqueta", "3.33");
+      const croquette = await product("Croquette", "3.33");
       const burger = await product("Burger", "3.33");
       const cheese = await product("Cheese", "0.35");
       const slice = await createUnit(
@@ -438,8 +438,8 @@ describe("A803 portions: filing a bill of portions", () => {
     await payInCash(billId);
 
     expect(await filedRows(billId)).toEqual([
-      { name: "Croqueta", quantity: 1000, base: 303, menuId: offers.menuId, portions: [] },
-      { name: "Croqueta", quantity: 1000, base: 303, menuId: offers.menuId, portions: [] },
+      { name: "Croquette", quantity: 1000, base: 303, menuId: offers.menuId, portions: [] },
+      { name: "Croquette", quantity: 1000, base: 303, menuId: offers.menuId, portions: [] },
     ]);
   });
 
@@ -454,13 +454,13 @@ describe("A803 portions: filing a bill of portions", () => {
 
     expect(await filedRows(billId)).toEqual([
       {
-        name: "Croqueta",
+        name: "Croquette",
         quantity: 2000,
         base: 605,
         menuId: offers.menuId,
         portions: portionIdsOf(portions, portions[0]!),
       },
-      { name: "Croqueta", quantity: 1000, base: 303, menuId: offers.menuId, portions: [] },
+      { name: "Croquette", quantity: 1000, base: 303, menuId: offers.menuId, portions: [] },
     ]);
   });
 
@@ -578,7 +578,7 @@ describe("A803 portions: filing a bill of portions", () => {
 
     expect(stored.gross.lines.map((line) => [line.name, line.parentLineNo ?? null])).toEqual([
       ["Burger", null],
-      ["Croqueta", null],
+      ["Croquette", null],
       ["Cheese", 1],
     ]);
     expect(stored.identities.every((identity) => identity.lineIds === undefined)).toBe(true);
@@ -1118,7 +1118,7 @@ describe("A803 portion grouping: the dashboard's order detail", () => {
 
     expect(await detailLines(billId)).toEqual([
       { name: "Burger", quantity: "1.000", total: "3.33" },
-      { name: "Croqueta", quantity: "1.000", total: "3.33" },
+      { name: "Croquette", quantity: "1.000", total: "3.33" },
     ]);
   });
 
@@ -1159,8 +1159,8 @@ describe("A803 portion grouping: the dashboard's order detail", () => {
     });
 
     expect(await detailLines(billId)).toEqual([
-      { name: "Croqueta", quantity: "1.000", total: "3.33" },
-      { name: "Croqueta", quantity: "1.000", total: "3.33" },
+      { name: "Croquette", quantity: "1.000", total: "3.33" },
+      { name: "Croquette", quantity: "1.000", total: "3.33" },
     ]);
   });
 
@@ -1178,7 +1178,7 @@ describe("A803 portion grouping: the dashboard's order detail", () => {
     });
 
     expect(await detailLines(billId)).toEqual([
-      { name: "Croqueta", quantity: "2.000", total: "6.66" },
+      { name: "Croquette", quantity: "2.000", total: "6.66" },
     ]);
   });
 
@@ -1233,8 +1233,8 @@ describe("A803 portion grouping: the dashboard's order detail", () => {
     });
 
     expect(await detailLines(billId)).toEqual([
-      { name: "Croqueta", quantity: "1.000", total: "3.33" },
-      { name: "Croqueta", quantity: "1.000", total: "3.33" },
+      { name: "Croquette", quantity: "1.000", total: "3.33" },
+      { name: "Croquette", quantity: "1.000", total: "3.33" },
     ]);
   });
 
@@ -1242,8 +1242,8 @@ describe("A803 portion grouping: the dashboard's order detail", () => {
     const { billId } = await seed(croquettes("2"), true);
 
     expect(await detailLines(billId)).toEqual([
-      { name: "Croqueta", quantity: "1.000", total: "3.33" },
-      { name: "Croqueta", quantity: "1.000", total: "3.33" },
+      { name: "Croquette", quantity: "1.000", total: "3.33" },
+      { name: "Croquette", quantity: "1.000", total: "3.33" },
     ]);
   });
 
@@ -1262,8 +1262,8 @@ describe("A803 portion grouping: the dashboard's order detail", () => {
     });
 
     expect(await detailLines(billId)).toEqual([
-      { name: "Croqueta", quantity: "1.000", total: "3.33" },
-      { name: "Croqueta", quantity: "1.000", total: "3.33" },
+      { name: "Croquette", quantity: "1.000", total: "3.33" },
+      { name: "Croquette", quantity: "1.000", total: "3.33" },
     ]);
   });
 });
@@ -1735,7 +1735,7 @@ describe("A803 portions: raising a dish", () => {
   /** Each burger and its cheese as written, by name, size, price, cohort and ordinal. */
   const burgerLines = (billId: string) =>
     linesOf(billId)
-      .filter((line) => line.name !== "Croqueta")
+      .filter((line) => line.name !== "Croquette")
       .map(({ name, quantity, lineTotal, dishNo, cohortId, ordinal }) => ({
         name,
         quantity,
@@ -1781,7 +1781,7 @@ describe("A803 portions: raising a dish", () => {
 
     await payInCash(bill.billId);
     expect((await filedRows(bill.billId)).map(({ name, quantity }) => [name, quantity])).toEqual([
-      ["Croqueta", 1000],
+      ["Croquette", 1000],
       ["Burger", 2000],
       ["Cheese", 2000],
     ]);
