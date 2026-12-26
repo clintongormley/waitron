@@ -107,7 +107,7 @@ function guard(element?: Element) {
 
 export function guestApproval(
   order: Extract<GuestOrder, { alert: boolean }>,
-  busy: boolean,
+  busy: "accept" | "decline" | "allow" | undefined,
   gone: boolean,
   error: string | TemplateResult,
   answer: (kind: "accept" | "decline") => void,
@@ -166,7 +166,8 @@ export function guestApproval(
               <wt-button
                 variant="primary"
                 data-answer="accept"
-                ?disabled=${busy}
+                ?disabled=${busy === "decline"}
+                ?loading=${busy === "accept"}
                 @click=${() => answer("accept")}
                 >${t("table.accept_order")}</wt-button
               >`

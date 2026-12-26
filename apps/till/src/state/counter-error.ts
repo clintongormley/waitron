@@ -11,6 +11,7 @@ export type ExcessCause = "move" | "line" | "send" | "merge";
  * screen, with a second message when something else failed since. */
 export type CounterError =
   | StringKey
+  | { guestTable: string; refusal: CounterError }
   /** Once the order is gone, name what failed before explaining why. */
   | { unprintedReceipt: StringKey; orderGone: boolean }
   /** Sentences said together, after `after` when something was refused too. */

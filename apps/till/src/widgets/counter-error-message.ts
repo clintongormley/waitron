@@ -39,6 +39,10 @@ export function errorText(
   if (typeof error === "object" && "unsentBill" in error)
     return billUnsentText(billLabel, error.manualCard);
   if (typeof error === "string") return t(error);
+  if ("guestTable" in error) {
+    const message = errorText(error.refusal, menus, tables, billLabel, checkTime, surface);
+    return html`${error.guestTable} · ${message}`;
+  }
   if ("unprintedReceipt" in error) {
     const reason = error.unprintedReceipt;
     if (!error.orderGone) return t(reason);

@@ -14,7 +14,7 @@ export class GuestOrders {
   waitingTables: string[] = [];
   #orders: GuestOrder[] = [];
   #review?: GuestOrder;
-  #busy?: string;
+  #busy?: { id: string; kind: "accept" | "decline" | "allow" };
   #failure?: { id: string; error: CounterError };
 
   constructor(
@@ -79,7 +79,7 @@ export class GuestOrders {
     const id = this.#review?.submissionId;
     if (id !== undefined) {
       const current = orders.find((row) => "alert" in row && row.submissionId === id);
-      if (current || (this.#busy !== id && this.#failure?.id !== id)) this.#review = current;
+      if (current || (this.#busy?.id !== id && this.#failure?.id !== id)) this.#review = current;
     }
     if (orders.length || this.#orders.length) {
       this.#orders = orders;
@@ -90,7 +90,7 @@ export class GuestOrders {
   jobs() {
     return {
       orders: this.#orders,
-      busy: this.#busy,
+      busy: this.#busy?.id,
       choose: (order: GuestOrder) => {
         if ("alert" in order) this.#open(order);
         else void this.#answerOrder(order, "allow");
@@ -108,8 +108,8 @@ export class GuestOrders {
 
   async #answerOrder(order: GuestOrder, kind: "accept" | "decline" | "allow") {
     const id = order.submissionId;
-    if (this.#busy === id) return;
-    this.#busy = id;
+    if (this.#busy?.id === id) return;
+    this.#busy = { id, kind };
     this.host.requestUpdate();
     this.#failure = undefined;
     try {
@@ -137,11 +137,12 @@ export class GuestOrders {
       );
       if (this.#review?.submissionId === id) this.#review = undefined;
     } catch (error) {
-      if (kind === "allow") this.options.failed(tableWarningError(error));
-      else if (this.#review?.submissionId === id)
-        this.#failure = { id, error: tableWarningError(error) };
+      const refusal = tableWarningError(error);
+      if (!("alert" in order)) this.options.failed(refusal);
+      else if (this.#review?.submissionId === id) this.#failure = { id, error: refusal };
+      else this.options.failed({ guestTable: order.table, refusal });
     } finally {
-      if (this.#busy === id) this.#busy = undefined;
+      if (this.#busy?.id === id) this.#busy = undefined;
       this.host.requestUpdate();
     }
   }
@@ -155,7 +156,7 @@ export class GuestOrders {
       id,
       guestApproval(
         order,
-        this.#busy === id,
+        this.#busy?.id === id ? this.#busy.kind : undefined,
         !this.#orders.some((row) => "alert" in row && row.submissionId === id),
         failure?.id === id ? this.options.message(failure.error) : "",
         (kind) => this.#answerOrder(order, kind),

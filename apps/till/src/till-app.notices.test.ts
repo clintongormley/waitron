@@ -259,6 +259,39 @@ describe("the staff notices an open till keeps", () => {
     },
   );
 
+  it.each(["accept", "decline"] as const)(
+    "names the table when %s fails after Review closes",
+    async (kind) => {
+      const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+      const reply = deferred<Response>();
+      const client = new TillApi("", async (_, init) =>
+        init?.method === "POST" ? reply.promise : Response.json([waiting]),
+      );
+      api.getGuestOrders = client.getGuestOrders.bind(client);
+      api.answerGuestJob = client.answerGuestJob.bind(client);
+      await signIn(el);
+      await settle(el);
+      pastEarlyPress();
+      await userEvent.click(
+        strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!,
+      );
+      pastEarlyPress();
+      pastEarlyPress();
+      const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+      await userEvent.click(dialog.querySelector(`[data-answer="${kind}"]`)!);
+      const accept = dialog.querySelector('wt-button[data-answer="accept"]')!;
+      expect.soft(accept.hasAttribute("loading")).toBe(kind === "accept");
+      expect.soft(accept.hasAttribute("disabled")).toBe(kind === "decline");
+      await userEvent.click(dialog.querySelector('wt-button[slot="cancel"]')!);
+      await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+      reply.resolve(Response.json({ error: { code: "visit.ended" } }, { status: 409 }));
+      await settle(el);
+      expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
+        "Table 12 · This visit has ended.",
+      );
+    },
+  );
+
   it.each([
     ["before", "unknown", en["table.error"]],
     ["after", "unknown", en["table.error"]],
