@@ -715,7 +715,11 @@ export class PaymentsScreen extends LitElement {
       if (!latest()) return;
       this.statuses = new Map(this.statuses).set(readerId, status);
       const reader = this.readers?.find((r) => r.id === readerId);
-      if (reader && this.#prepareReader(reader) && this.#statusKey(reader) !== "online") {
+      if (
+        reader &&
+        (this.providers == null ? this.#prepareReader(reader) : this.#canTestReader(reader)) &&
+        this.#statusKey(reader) !== "online"
+      ) {
         const held = await this.api.readerCheck(readerId, true).then(
           (result) => result.state !== "idle",
           () => false,

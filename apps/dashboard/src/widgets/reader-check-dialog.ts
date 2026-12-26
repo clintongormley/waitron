@@ -32,6 +32,13 @@ export class ReaderCheckDialog extends LitElement {
         display: flex;
         align-items: center;
       }
+      .status dashboard-status-dot:not([tone="busy"]) {
+        align-self: flex-start;
+        margin-block-start: calc((1lh - var(--wt-space-2)) / 2);
+      }
+      .first-content-read > .read-list-shapes {
+        background: transparent;
+      }
       dl.details {
         column-gap: var(--wt-space-6);
         margin-block-end: 0;
@@ -85,7 +92,11 @@ export class ReaderCheckDialog extends LitElement {
       this.#show(check);
     } catch (error) {
       this.failure = error;
-      if (previous?.state === "running" && isUnreachableReadError(error)) this.#follow();
+      if (
+        previous?.state === "running" &&
+        (isUnreachableReadError(error) || codeOf(error) === "server.internal")
+      )
+        this.#follow();
     }
   }
   #follow() {
