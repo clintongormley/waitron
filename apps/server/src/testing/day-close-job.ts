@@ -17,7 +17,13 @@ export function newDayCloseJob(
     at,
     emailing = false,
     holding = () => false,
-  }: { at: Date; emailing?: boolean; holding?: () => boolean },
+    stuckBills = { current: [] },
+  }: {
+    at: Date;
+    emailing?: boolean;
+    holding?: () => boolean;
+    stuckBills?: { current: readonly string[] };
+  },
 ) {
   const logged: Logged[] = [];
   let instant = at;
@@ -32,6 +38,7 @@ export function newDayCloseJob(
     clockUnconfirmed: holding,
     clockHoldsBegun: () => 0,
     clockReleasedAt: () => null,
+    stuckBills,
     invoiceEmailAvailable: () => Promise.resolve(emailing),
   });
   return {

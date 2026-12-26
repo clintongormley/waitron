@@ -79,6 +79,9 @@ const newJob = (options: { at: Date; emailing?: boolean }) =>
 /** The day close of the business day after today's, by a job that has not run before. */
 const nextDaysJob = async (emailing?: boolean) =>
   newJob({ at: (await nextDayClose()).at, emailing });
+/** Its first look comes inside the hour a bill that cannot close holds back the daily report. */
+const jobWithinTheHour = async () =>
+  newJob({ at: new Date((await nextDayClose()).at.getTime() - 60_000) });
 
 /** Runs the day close, which must fail on nothing, then again by the same job and by a new one,
  * which must write nothing more. What the first pass logged. */
@@ -466,7 +469,7 @@ describe("a reopened bill the day close leaves reopened", () => {
     async (_, setUp, end) => {
       const queued = await dailyReportEmails();
       const billId = await setUp();
-      const job = await nextDaysJob();
+      const job = await jobWithinTheHour();
 
       expect(await job.pass()).toBeNull();
       expect(job.logged).toEqual([]);
@@ -566,7 +569,7 @@ describe("a reopened bill the day close leaves reopened", () => {
     // The till refuses to take a bill below its advance.
     venue().db.run(sql`update working_order_lines set unit_price_gross = 1100, line_total = 1100
       where working_order_id = ${billId} and name = 'Salad bowl'`);
-    const job = await nextDaysJob();
+    const job = await jobWithinTheHour();
 
     expect(await job.pass()).toBe("advance.exceeds_bill");
 
