@@ -2,6 +2,7 @@ import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import { UPRIGHT_PHONE } from "./chooser-styles.js";
+import { terminalNotice } from "@waitron/ui/src/bill-money/terminal-notice.js";
 import { baseStyles, MediaQueryController, wayLines, type RefundWayRow } from "@waitron/ui";
 import "./supervisor-override-dialog.js";
 import { leavingSheet } from "./leaving-sheet.js";
@@ -65,6 +66,7 @@ import { ignoreEarlyPress } from "./reason-steps.js";
 
 export type GiveBackUnderWayApi = Pick<
   TillApi,
+  | "terminalRefund"
   | "getInvoiceCorrection"
   | "getRefundableTenders"
   | "fileInvoiceCorrection"
@@ -946,7 +948,9 @@ export class TillGiveBackUnderWay extends LitElement {
       : refundResult(this.#ending(this.current));
   }
   override render() {
-    return html`<div class="body-step" data-under-way>${this.#body()}</div>
+    return html`<div class="body-step" data-under-way>
+        ${terminalNotice(this.api, this.saleId, currentLocale(), this.terminal?.target, true)}${this.#body()}
+      </div>
       ${leavingSheet(
         this.approvers === null
           ? nothing

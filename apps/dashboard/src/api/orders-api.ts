@@ -358,6 +358,12 @@ export class OrdersApi extends ReportingApi {
   getOrder(id: string): Promise<OrderDetailDto> {
     return this.#request(`/management-api/orders/${encodeURIComponent(id)}`, "GET");
   }
+  terminalRefund(
+    id: string,
+    amount: string | null | undefined,
+  ): Promise<import("@waitron/ui").TerminalReply> {
+    return this.#request(`${orderUrl(id)}/terminal-refund`, "POST", { amount });
+  }
   getOrderMoney(id: string): Promise<OrderMoney> {
     return this.#request(`${orderUrl(id)}/money`, "GET", undefined, { passive: true });
   }

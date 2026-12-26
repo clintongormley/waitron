@@ -1,3 +1,4 @@
+import { terminalNotice } from "@waitron/ui";
 import { paymentTakenStyles, refundNotice, type RefundNotice } from "./payment-taken.js";
 import { recoveryLink, recoveryRefusalText } from "./recovery-refusal.js";
 import {
@@ -251,6 +252,8 @@ export class TillBillRefundDialog extends LitElement {
   /** The payment given back from; the dialog is opened only with one. */
   @property({ attribute: false }) payment!: BillPaymentView;
   /** A card keyed on a separate terminal: staff give it back on that terminal, then confirm. */
+  @property({ attribute: false }) noticeApi!: import("../api/client.js").TillApi;
+  @property() billId = "";
   @property({ type: Boolean }) terminal = false;
   @property({ type: Boolean }) takesCash = false;
   @property({ attribute: false }) refusal: DialogRefusal | null = null;
@@ -668,6 +671,7 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   override render() {
+    const ask = this.terminal ? this.#ask() : null;
     const step = this.terminal ? this.#terminalStep() : this.#form();
     const body = html`
       <div
@@ -676,6 +680,7 @@ export class TillBillRefundDialog extends LitElement {
         ?data-compact=${this.#keys.compactKeys && !this.terminal && this.howMuch === "part"}
         @keydown=${(event: KeyboardEvent) => this.#enter(event)}
       >
+        ${this.billId ? terminalNotice(this.noticeApi, this.billId, currentLocale(), ask ? moneyPlus(ask.appliedAmount, ask.tipAmount) : undefined) : nothing}
         ${payNotice(this.devices?.notice ?? null)}
         ${this.overpaid && !this.terminal ? nothing : refundNotice(this.previous)}
         ${this.overpaid ? (this.overpaid.destinations ? nothing : this.#payments(this.overpaid.payments)) : this.#summary(this.payment)}

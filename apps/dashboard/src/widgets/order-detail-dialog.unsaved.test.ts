@@ -73,7 +73,9 @@ async function openCardRefund(entry = "reader", split = false, kept = false, cas
     saved = handOver.value;
     return "signed-in";
   });
+  const terminalRefund = vi.fn(async () => ({ notice: { name: "Ana", amount: "3.00" } }));
   const api = {
+    terminalRefund,
     refundOrderOverpayment,
     liveData: new LiveData(),
     getOrder: async () => detail,
@@ -106,7 +108,7 @@ async function openCardRefund(entry = "reader", split = false, kept = false, cas
     root.querySelector<HTMLElement>('[data-way="p"]')!.click();
     await el.updateComplete;
   }
-  return { el, root, refundOrderOverpayment, balance, signIn };
+  return { el, root, refundOrderOverpayment, balance, signIn, terminalRefund };
 }
 
 it("treats a drawer change alone as unsaved", async () => {
@@ -214,13 +216,19 @@ it.each([false, true])(
 );
 
 it("requires confirmation on the separate terminal before recording the refund", async () => {
-  const { root, el, refundOrderOverpayment, signIn } = await openCardRefund("manual");
+  const { root, el, refundOrderOverpayment, signIn, terminalRefund } =
+    await openCardRefund("manual");
+  await expect
+    .poll(() => root.textContent)
+    .toContain("Ana is already refunding €3.00 on the separate terminal.");
   expect(root.textContent).toContain("On the separate card terminal");
   root.querySelector<HTMLElement>("[data-send-card]")!.click();
   await el.updateComplete;
   await new Promise(requestAnimationFrame);
+  expect(terminalRefund).toHaveBeenCalledWith("bill-1", "5.00", false);
   expect.soft(root.activeElement?.localName).toBe("wt-switch");
   root.querySelector<HTMLElement>("[data-terminal-back]")!.click();
+  await expect.poll(() => terminalRefund.mock.calls).toContainEqual(["bill-1", null, false]);
   await new Promise(requestAnimationFrame);
   expect.soft(root.activeElement?.localName).toBe("wt-price-input");
   root.querySelector<HTMLElement>("[data-send-card]")!.click();

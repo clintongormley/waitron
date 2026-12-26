@@ -1499,3 +1499,46 @@ it("refuses a stale receipt refund after the bill returns part of the day close'
   ok(await press(saleId, "extra", "2.00", way!.way));
   ok(await sendPress(otherSale, unaffected));
 });
+
+it("shares separate-terminal notices only with other staff on this receipt until cleared or expired", async () => {
+  const { saleId, tabId } = await closedOverpaid();
+  const other = await closedOverpaid();
+  const till = (amount?: string | null, bill = false) =>
+    send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      bill
+        ? `/api/working-orders/${tabId}/terminal-refund`
+        : `/api/transactions/${saleId}/terminal-refund`,
+      { amount },
+    );
+  const dashboard = (id = tabId, amount?: string | null) =>
+    send(
+      venue.orders,
+      venue.adminDashboard,
+      "POST",
+      `/management-api/orders/${id}/terminal-refund`,
+      { amount },
+    );
+  const none = { status: 200, json: { notice: null } };
+  expect(await till("5.00")).toEqual(none);
+  expect(await till()).toEqual(none);
+  expect(await dashboard(other.tabId)).toEqual(none);
+  expect((await dashboard()).json.notice).toEqual({ name: "Anna", amount: "5.00" });
+  ok(await till(null));
+  expect(await dashboard()).toEqual(none);
+  ok(await dashboard(tabId, "3.00"));
+  expect((await till()).json.notice).toMatchObject({ amount: "3.00" });
+  ok(await dashboard(tabId, null));
+  expect(await till()).toEqual(none);
+  ok(await till("4.00", true));
+  expect((await dashboard()).json.notice).toMatchObject({ amount: "4.00" });
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.advanceTimersByTime(600_000);
+    expect(await dashboard()).toEqual(none);
+  } finally {
+    vi.useRealTimers();
+  }
+});

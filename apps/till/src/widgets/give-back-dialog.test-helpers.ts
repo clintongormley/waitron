@@ -251,6 +251,7 @@ export const refundsOn = (api: ReturnType<typeof fakeGiveBackApi>) =>
 /** The reads and writes the under-way view sends, each answering an open correction. */
 export function underWayStubs(correction: InvoiceCorrectionView = UNDER_WAY) {
   return {
+    terminalRefund: async () => ({ notice: null }),
     getInvoiceCorrection: vi.fn(async (): Promise<InvoiceCorrectionView> => correction),
     getRefundableTenders: vi.fn(async (): Promise<RefundableTender[]> => [
       {

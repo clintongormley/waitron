@@ -10,13 +10,14 @@ import {
   type LeaveCoordinator,
   type LeaveReason,
   type WtDialog,
+  terminalNotice,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { trackDialog } from "./track-dialog.js";
 import { SidewaysFoot } from "./sideways-foot.js";
 import { money, refusalLines, type EarlierPress, type RefundFoot } from "./give-back-result.js";
 import { giveBackDialogStyles, typedAmountEntryStyles } from "./give-back-styles.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { TillApi } from "../api/client.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { RoleEquipment, StaffMember } from "../api/device-session-api.js";
@@ -947,7 +948,7 @@ export class TillGiveBackDialog extends LitElement {
           subtitle,
           this.step?.kind === "terminal" ? "" : backLabel,
           backName,
-          form.body,
+          html`${this.active && !underWay && (!this.step || this.step.kind === "terminal") ? terminalNotice(this.api, this.saleId, currentLocale(), this.step ? sentNow(this.step.ask) : undefined, true) : nothing}${form.body}`,
           underWay ? this.underWayNow.foot : form.footer,
           this.#writing() || this.confirming,
           () => {

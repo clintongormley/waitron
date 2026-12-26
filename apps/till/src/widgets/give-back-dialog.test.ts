@@ -3400,8 +3400,17 @@ describe("sending", () => {
 
   it("shows the separate terminal's step only once the preview answered, and records it with a PIN", async () => {
     const api = fakeGiveBackApi({ ...VIEW, ways: [CASH, { ...CARD, manual: true }] });
+    const terminalRefund = vi.fn(async (_id: string, _amount: string | null | undefined) => ({
+      notice: { name: "Ana", amount: "5.00" },
+    }));
+    Object.assign(api, { terminalRefund });
     let answer!: (preview: GiveBackPreview) => void;
     const { el } = await mount(api);
+    await vi.waitFor(() =>
+      expect(root(el).textContent).toContain(
+        "Ana is already refunding €5.00 on the separate terminal.",
+      ),
+    );
     await choose(el, "goodwill");
     await reason(el, "complaint");
     api.previewGiveBack.mockImplementation(
@@ -3424,6 +3433,7 @@ describe("sending", () => {
     });
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
     expect(root(el).querySelector("wt-top-bar")!.backLabel).toBe("");
+    expect(terminalRefund).toHaveBeenCalledWith("sale-1", "10.00", true);
     const step = text(root(el).querySelector("[data-terminal]"));
     expect(step).toContain("Refund it on the separate card terminal");
     expect(step).toContain("€10.00");
@@ -3434,6 +3444,7 @@ describe("sending", () => {
     root(el).querySelector<HTMLElement>("[data-terminal-back]")!.click();
     await el.updateComplete;
     expect(root(el).querySelector("[data-terminal]")).toBeNull();
+    expect(terminalRefund).toHaveBeenCalledWith("sale-1", null, true);
     submit(el).click();
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
     const done = root(el).querySelector<HTMLElementTagNameMap["wt-switch"]>(
@@ -3461,6 +3472,7 @@ describe("sending", () => {
     expect(api.listApprovers).toHaveBeenCalledWith(["sale.refund"], {
       signal: expect.any(AbortSignal),
     });
+    expect(terminalRefund.mock.calls.filter((call) => call[1] === null)).toHaveLength(2);
     expect(sent(api)).toMatchObject({
       manualConfirmed: true,
       override: { personId: "boss", pin: "1234" },

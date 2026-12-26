@@ -12,6 +12,7 @@ export function billMoneyWords(locale: string) {
         "give_back.way_terminal": "En el datáfono aparte",
         "give_back.change_amount": "Este importe no se puede devolver de esta forma.",
         "give_back.uw_left": "Quedan {amount} por devolver.",
+        "give_back.terminal_busy": "{name} ya está devolviendo {amount} en el datáfono aparte.",
         "give_back.terminal_heading": "Devuélvelo en el datáfono aparte",
         "give_back.terminal_explain":
           "Esta tarjeta se cobró en un datáfono aparte, así que Waitron no puede devolverla por sí mismo. Devuelve ahora {amount} en ese datáfono y luego confírmalo aquí.",
@@ -71,6 +72,7 @@ export function billMoneyWords(locale: string) {
         "give_back.way_terminal": "A l’altre datàfon",
         "give_back.change_amount": "Aquest import no es pot retornar així.",
         "give_back.uw_left": "Queden {amount} per retornar.",
+        "give_back.terminal_busy": "{name} ja està retornant {amount} a l’altre datàfon.",
         "give_back.terminal_heading": "Fes la devolució a l’altre datàfon",
         "give_back.terminal_explain":
           "El pagament amb targeta es va fer en un altre datàfon i Waitron no el pot retornar. Retorna {amount} en aquell datàfon i confirma-ho aquí.",
@@ -118,6 +120,7 @@ export function billMoneyWords(locale: string) {
           ? {
               "give_back.way_terminal": "En l’altre datàfon",
               "give_back.change_amount": "Este import no es pot retornar així.",
+              "give_back.terminal_busy": "{name} ja està tornant {amount} en l’altre datàfon.",
               "give_back.terminal_heading": "Fes la devolució en l’altre datàfon",
               "give_back.terminal_explain":
                 "El pagament amb targeta es va fer en un altre datàfon i Waitron no el pot retornar. Retorna {amount} en aquell datàfon i confirma-ho ací.",
@@ -143,6 +146,7 @@ export function billMoneyWords(locale: string) {
         "give_back.change_amount": "Non se pode devolver este importe deste xeito.",
         "give_back.uw_left": "Quedan {amount} por devolver.",
         "give_back.way_terminal": "No outro datáfono",
+        "give_back.terminal_busy": "{name} xa está devolvendo {amount} no outro datáfono.",
         "give_back.terminal_heading": "Devolve o importe no outro datáfono",
         "give_back.terminal_record": "Rexistra a devolución",
         "give_back.terminal_required": "Confirma que devolviches o importe no outro datáfono.",
@@ -195,6 +199,7 @@ export function billMoneyWords(locale: string) {
         "give_back.way_terminal": "Beste datafonoan",
         "give_back.change_amount": "Zenbateko hau ezin da horrela itzuli.",
         "give_back.uw_left": "Oraindik {amount} falta dira itzultzeko.",
+        "give_back.terminal_busy": "{name} beste datafonoan {amount} itzultzen ari da.",
         "give_back.terminal_heading": "Itzuli dirua beste datafonoan",
         "give_back.terminal_explain":
           "Txartel honekin beste datafono batean kobratu zen. Waitronek ezin du dirua bere kabuz itzuli. Itzuli orain {amount} datafono hartan eta gero baieztatu hemen.",
@@ -248,6 +253,7 @@ export function billMoneyWords(locale: string) {
         "give_back.way_terminal": "On the separate card terminal",
         "give_back.change_amount": "This amount cannot be refunded this way.",
         "give_back.uw_left": "{amount} left to refund.",
+        "give_back.terminal_busy": "{name} is already refunding {amount} on the separate terminal.",
         "give_back.terminal_heading": "Refund it on the separate card terminal",
         "give_back.terminal_explain":
           "This card was keyed on a separate card terminal, so Waitron cannot refund it itself. Refund {amount} on that terminal now, then confirm it here.",

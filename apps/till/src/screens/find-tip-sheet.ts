@@ -2,7 +2,7 @@ import { refundChoices, refundFooter } from "../widgets/give-back-lines.js";
 import { missingRefundRight, payoutParts, refundSubmissions } from "../widgets/refund-payout.js";
 import { excessCanBeTip, overpaidActions } from "./bill-money-notice.js";
 import { codeMessage } from "../i18n/codes.js";
-import { formMessage } from "@waitron/ui";
+import { terminalNotice, formMessage } from "@waitron/ui";
 import { UPRIGHT_PHONE } from "../widgets/chooser-styles.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
@@ -143,6 +143,14 @@ export class TipRefund {
     public refusal?: string,
     public ending?: RefundEnding,
   ) {}
+  notice() {
+    return terminalNotice(
+      this.api,
+      this.bill,
+      currentLocale(),
+      this.terminal ? this.#parts[0]?.amount : undefined,
+    );
+  }
   get canKeep() {
     return this.permissions.includes("payment.take");
   }
@@ -476,6 +484,7 @@ export function tipSheet(
           <span data-refund-total>${t("give_back.title")} · ${money(total)}</span>
         </div>
         <div class="tip-actions">
+          ${refund.notice()}
           ${refundChoices(offers, payments, selected.method === "cash" ? "cash" : selected.paymentId!, refund.busy, (o) => refund.choose(o))}
         </div>
         ${refundFooter(
@@ -524,7 +533,7 @@ export function tipSheet(
       @wt-step-sheet-dismiss=${busy ? nothing : close}
     >
       <h2 slot="heading">${ending ? t(ending.title) : title}</h2>
-      ${ending ? refundResult(ending) : nothing}
+      ${!ending && refund ? refund.notice() : nothing} ${ending ? refundResult(ending) : nothing}
       ${
         ending && !balance
           ? nothing

@@ -200,6 +200,17 @@ export class FindBillApi extends DrawerApi {
       request,
     );
   }
+  terminalRefund(
+    id: string,
+    amount: string | null | undefined,
+    sale: boolean,
+  ): Promise<import("@waitron/ui").TerminalReply> {
+    return this.#request(
+      `/api/${sale ? "transactions" : "working-orders"}/${encodeURIComponent(id)}/terminal-refund`,
+      "POST",
+      { amount },
+    );
+  }
   readGiveBack(saleId: string, options: ReadOptions = {}): Promise<GiveBackView> {
     return this.#request(
       `/api/transactions/${encodeURIComponent(saleId)}/give-back`,

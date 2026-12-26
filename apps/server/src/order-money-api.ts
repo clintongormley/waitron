@@ -1,3 +1,4 @@
+import { terminalNotice } from "./terminal-refund-notice.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import type { Hono } from "hono";
 import { and, eq, inArray, or } from "drizzle-orm";
@@ -90,6 +91,19 @@ async function refundDrawers(tx: Transaction, bill: BillBalance, now: number) {
 }
 
 export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger): void {
+  app.post("/management-api/orders/:id/terminal-refund", (c) =>
+    run(c, log, async () => {
+      const session = requireManagementSession(c);
+      const bill = requireBillParam(c.req.param("id").toLowerCase());
+      const { amount } = asObject(await readRawJsonBody<unknown>(c));
+      return c.json(
+        await withTransaction(deps.db, async (tx) => {
+          const person = await visibleOrderPerson(deps.cfg.nodeId, tx, session, bill);
+          return terminalNotice(deps.db, tx, person, { bill }, amount);
+        }),
+      );
+    }),
+  );
   app.get("/management-api/orders/:id/money", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);

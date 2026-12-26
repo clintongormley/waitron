@@ -269,6 +269,7 @@ export function chooseRefundPayment(
 }
 
 export function renderBillRefunding(view: {
+  api: TillApi;
   open: BillRefunding;
   balance: BillBalance | null;
   previous?: RefundNotice | null;
@@ -315,6 +316,8 @@ export function renderBillRefunding(view: {
       )
     : t("bill_refund.counter_order");
   return html`<till-bill-refund-dialog
+      .noticeApi=${view.api}
+      .billId=${open.billId}
       .panelInset=${view.panelInset}
       .previous=${view.previous ?? null}
       .payment=${open.payment}
@@ -463,6 +466,7 @@ export class BillRefunds {
     if (open === null || open.live?.current() === false) return leavingSheet(nothing);
     return leavingSheet(
       renderBillRefunding({
+        api: this.actions.api,
         open,
         balance: this.#balanceOf(open),
         previous:
