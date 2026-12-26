@@ -478,7 +478,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Sending an order started without a place to a pay-later table follows **Starts on**,
   even without a default counter. **Menu** opens a blank order and **Tables** shows the room.
   After the last payment on a table, a till set to **Menu** offers **New sale** on Paid.
-  The back arrow still returns to the table.
+  The back arrow still returns to the table. On a till set to **Tables**, payment still returns
+  to the table, as the watcher specified on 26 December at 09:22.
   With one counter, Menu keeps the room’s dishes and **A name** shows the counter.
   With several counters, an order started in a room asks which counter will handle
   collection. A changed counter price also needs a second Send. A table or counter can take

@@ -2000,8 +2000,9 @@ servir. Si només n’hi ha un, la caixa l’usa automàticament. Tens una carta
 sessió i després d’enviar o d’acabar de cobrar una comanda de taulell. Tria **Taules** si vols vore
 la llista del taulell després de cada comanda.
 
-Pots triar **Carta** encara que no tingues taulell. Després de cobrar l’últim compte d’una taula,
-toca **Nova venda** per a començar una altra comanda o usa la fletxa per a tornar a la taula.
+Pots triar **Carta** encara que no tingues taulell. Amb **Carta** triada, després de cobrar
+l’últim compte d’una taula, toca **Nova venda** per a començar una altra comanda o usa la fletxa
+per a tornar a la taula.
 
 Si [comences sense taula](table-service.md#order-first) i envies la comanda a una taula on es paga
 després, **Carta** obre una comanda buida i **Taules** mostra la zona de la taula.

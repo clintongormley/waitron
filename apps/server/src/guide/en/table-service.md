@@ -1867,8 +1867,8 @@ you use. With one counter, the till uses it automatically. You get a fresh menu 
 and after you send or finish taking payment for a counter order. Choose **Tables** to see the
 counter list after each order instead.
 
-You can choose **Menu** even without a counter. After the last payment at a table, tap **New sale**
-to start a blank order or go back to the table with the back arrow.
+You can choose **Menu** even without a counter. With **Menu** chosen, tap **New sale** after the
+last payment at a table to start a blank order, or go back to the table with the back arrow.
 
 If you [start without a table](table-service.md#order-first) and send the order to a table
 where guests pay later, **Menu** opens a blank order and **Tables** shows that table’s room.

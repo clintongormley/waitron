@@ -884,12 +884,15 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(paid.shadowRoot!.querySelector("[data-print-payment-slip]")).toBeNull();
   });
 
-  it("offers the table's other unpaid bill when the Items source is settled", async () => {
+  it.each([true, false])("Items settles the source, another bill due %s", async (other) => {
+    const key = "waitron.orderStart." + JSON.stringify([location.origin, "till-dev"]);
+    localStorage.setItem(key, JSON.stringify({ start: "menu" }));
+    onTestFinished(() => localStorage.removeItem(key));
     let paid = false;
     const { el } = await mountApp({
       getPartyBills: vi.fn(async () => [
         paid ? billOf({ status: "settled", outstanding: "0.00" }) : billOf(),
-        billOf({ workingOrderId: "wo-5", billNumber: 2, outstanding: "20.00" }),
+        ...(other ? [billOf({ workingOrderId: "wo-5", billNumber: 2, outstanding: "20.00" })] : []),
         ...(paid
           ? [
               billOf({
@@ -914,6 +917,14 @@ describe("till-app: Pay for items on a bill of their own", () => {
     await takeCash(el, { tendered: "50" });
     const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
     const screen = () => ticket.shadowRoot!.querySelector("till-paid-screen");
+    if (!other) {
+      await expect.poll(() => screen()?.next).toBe("New sale");
+      await userEvent.click(screen()!.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!);
+      await expect
+        .poll(() => el.shadowRoot!.querySelector("till-counter-screen")?.store.unplaced)
+        .toBe(true);
+      return;
+    }
     await expect.poll(() => screen()?.next).toBe("Pay Bill 2");
     expect(screen()?.subtitle).toBe("Bill 3");
     expect(text(screen()!.querySelector("[data-items-paid-bill]"))).toContain("Bill 3 · paid");

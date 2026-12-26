@@ -1959,8 +1959,9 @@ y elige el que usas. Si solo hay uno, se elige automáticamente. Al iniciar sesi
 enviar o terminar de cobrar un pedido de mostrador, se abre la carta para otro pedido.
 Elige **Mesas** si prefieres ver la lista del mostrador después de cada pedido.
 
-Puedes elegir **Carta** aunque no tengas mostrador. Tras cobrar la última cuenta de una mesa,
-toca **Nueva venta** para empezar otro pedido o usa la flecha para volver a la mesa.
+Puedes elegir **Carta** aunque no tengas mostrador. Con **Carta** elegida, tras cobrar la última
+cuenta de una mesa, toca **Nueva venta** para empezar otro pedido o usa la flecha para volver a
+la mesa.
 
 Si [empiezas sin mesa](table-service.md#order-first) y envías el pedido a una mesa donde
 se cobra después, **Carta** abre un pedido vacío y **Mesas** muestra la zona de esa mesa.

@@ -2014,8 +2014,9 @@ e indica cal usas. Se só hai un, o punto de venda úsao automaticamente. Ábres
 novo cando inicias sesión e cada vez que envías ou rematas de cobrar un pedido de mostrador.
 Escolle **Mesas** se prefires ver a lista do mostrador despois de cada pedido.
 
-Podes escoller **Carta** aínda que non teñas mostrador. Tras cobrar a última conta dunha mesa,
-toca **Venda nova** para comezar outro pedido ou usa a frecha para volver á mesa.
+Podes escoller **Carta** aínda que non teñas mostrador. Con **Carta** escollida, tras cobrar a
+última conta dunha mesa, toca **Venda nova** para comezar outro pedido ou usa a frecha para
+volver á mesa.
 
 Se [comezas sen mesa](table-service.md#order-first) e envías o pedido a unha mesa onde se paga
 máis tarde, **Carta** abre un pedido baleiro e **Mesas** amosa a sala desa mesa.

@@ -1875,8 +1875,9 @@ fas servir. Si només n’hi ha un, la caixa el tria automàticament. Quan inici
 vegada que envies o acabes de cobrar una comanda de taulell, s’obre la carta per a una nova comanda.
 Si prefereixes veure la llista del taulell després de cada comanda, tria **Taules**.
 
-Pots triar **Carta** encara que no tinguis taulell. Després de cobrar l’últim compte d’una taula,
-toca **Nova venda** per començar una altra comanda o fes servir la fletxa per tornar a la taula.
+Pots triar **Carta** encara que no tinguis taulell. Amb **Carta** triada, després de cobrar
+l’últim compte d’una taula, toca **Nova venda** per començar una altra comanda o fes servir la
+fletxa per tornar a la taula.
 
 Si [comences sense taula](table-service.md#order-first) i envies la comanda a una taula on es paga
 després, **Carta** obre una comanda buida i **Taules** mostra la zona de la taula.
