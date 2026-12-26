@@ -299,6 +299,42 @@ describe("the document choice on a handheld", () => {
     expect(inChoice(el, '[data-test="reprint"]')).toBeNull();
   });
 
+  it("shows one outage when Paid loses the box after the third share", async () => {
+    const offline = new TypeError("Failed to fetch");
+    const invoice = simplified();
+    const { el } = await threeShares(invoice, {
+      takeBillPayment: vi
+        .fn()
+        .mockResolvedValueOnce(shareOf("80.00"))
+        .mockResolvedValueOnce(shareOf("40.00"))
+        .mockImplementationOnce(async () => {
+          vi.mocked(api.getPartyBills).mockRejectedValue(offline);
+          return shareOf("0.00", invoice);
+        }),
+      getReceiptPrintStatus: vi.fn().mockRejectedValueOnce(offline).mockResolvedValue(printed),
+      requestEmailDelivery: vi.fn(),
+      retryEmailDelivery: vi.fn(),
+      getReceiptEmailDeliveries: vi.fn().mockResolvedValue(null),
+    });
+    await expect.poll(() => documentChoice(el)?.originalReceiptReadFailed).toBe(true);
+    await expect.poll(() => documentChoice(el)?.paidTable?.retry).toBeDefined();
+    const panels = documentChoice(el)!.shadowRoot!.querySelectorAll("[data-first-read-failed]");
+    expect(Array.from(panels, (panel) => panel.textContent?.trim())).toHaveLength(1);
+    expect(panels[0]?.textContent).toContain(t("server.none_answering"));
+    vi.mocked(api.getPartyBills).mockResolvedValue([billOf({ status: "placed" })]);
+    inChoice(el, "[data-first-read-retry]")!.click();
+    await expect.poll(() => documentChoice(el)?.originalReceiptPrint).toEqual(printed);
+    await expect
+      .poll(() => documentChoice(el)?.paidTable)
+      .toMatchObject({ checking: false, retry: undefined });
+    expect(inChoice(el, "[data-first-read-failed]")).toBeNull();
+    expect(api.takeBillPayment).toHaveBeenCalledTimes(3);
+    expect(api.printReceipt).not.toHaveBeenCalled();
+    expect(api.retryReceipt).not.toHaveBeenCalled();
+    expect(api.requestEmailDelivery).not.toHaveBeenCalled();
+    expect(api.retryEmailDelivery).not.toHaveBeenCalled();
+  });
+
   it("a failed ticket read is checked again from the document choice", async () => {
     const getReceiptPrintStatus = vi
       .fn()

@@ -277,6 +277,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
 
   @property({ attribute: false }) paid: PaidPayment | null = null;
   @property({ attribute: false }) panelInset?: number;
+  @property({ attribute: false }) deliveryOffline?: boolean;
   @property({ attribute: false }) paidTable?: PaidTable;
   @property({ attribute: false }) counterPaid?: CounterPaidView;
   readonly #checkingBills = () =>
@@ -494,7 +495,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     };
   }
 
-  #paidReceipt() {
+  #paidReceipt(retryBills?: () => void) {
     const { text, state } = this.#paidReceiptStatus();
     if (state === "loading")
       return html`<div slot="receipt" class="paid-receipt">
@@ -505,7 +506,18 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       class="paid-receipt"
       ?data-delivery-failed=${state === "failed"}
     >
-      ${state === "unread" ? printerReadFailure(t("paid.receipt_read_failed"), this.originalReceiptBusy, () => retryStatus(this)) : nothing}
+      ${
+        state === "unread"
+          ? printerReadFailure(
+              t(this.deliveryOffline ? "server.none_answering" : "paid.receipt_read_failed"),
+              this.originalReceiptBusy,
+              () => {
+                retryBills?.();
+                return retryStatus(this);
+              },
+            )
+          : nothing
+      }
       ${
         state !== "done" &&
         state !== "pending" &&
@@ -624,6 +636,10 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     const loading = this.#checkingBills();
     const retryRead =
       counter === undefined ? retry : counter.remaining === null ? counter.retry : undefined;
+    const combined =
+      this.deliveryOffline &&
+      this.paidTable?.offline &&
+      this.#paidReceiptStatus().state === "unread";
     const billsUnconfirmed = loading || retryRead !== undefined;
     const restored = this.result.restoredCard;
     const place = restored ? t("find_bill.title") : counter !== undefined ? order : table;
@@ -694,7 +710,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             : nothing
       }
       ${failed || short ? billPayBalance(cards!.balance) : nothing}
-      ${this.#cardAnswer(!pending && !!check)} ${this.#paidReceipt()}
+      ${this.#cardAnswer(!pending && !!check)}
+      ${this.#paidReceipt(combined ? retryRead : undefined)}
       ${
         counter !== undefined &&
         payment.change !== null &&
@@ -752,15 +769,17 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       ${
         loading
           ? html`<div slot="message" class="bill-check">${paidLoading(this.#billsRead.view)}</div>`
-          : retryRead === undefined
+          : combined || retryRead === undefined
             ? nothing
             : html`<div slot="message" class="bill-check">
                 ${failedReadPanel(
-                  counter === undefined
-                    ? fill(t("paid.bills_read_failed"), {
-                        table: table.replace(/ (?=\S+$)/, "\u00a0"),
-                      })
-                    : fill(t("paid.counter_read_failed"), { order }),
+                  this.paidTable?.offline
+                    ? t("server.none_answering")
+                    : counter === undefined
+                      ? fill(t("paid.bills_read_failed"), {
+                          table: table.replace(/ (?=\S+$)/, "\u00a0"),
+                        })
+                      : fill(t("paid.counter_read_failed"), { order }),
                   retryRead,
                 )}
               </div>`

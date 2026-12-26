@@ -112,7 +112,7 @@ interface SettlementActions {
   replaceBasket(proceed: () => void): void;
 }
 
-type BillsStatus = "loading" | "ready" | "failed";
+type BillsStatus = "loading" | "ready" | "failed" | "offline";
 
 export interface PaidTable {
   backLabel?: string;
@@ -120,6 +120,7 @@ export interface PaidTable {
   bill: string;
   next?: PartyBill;
   checking: boolean;
+  offline?: boolean;
   retry?: () => void;
   items?: NonNullable<SettlementDocument["items"]> & {
     source?: PartyBill;
@@ -229,7 +230,7 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
 
   return {
     readBills,
-    billsRead(document: SettlementDocument | null, status: "ready" | "failed"): void {
+    billsRead(document: SettlementDocument | null, status: "ready" | "failed" | "offline"): void {
       if (document?.paid != null && document === actions.shown()) setBillsStatus(status);
     },
     view(): PaidTable {
@@ -250,8 +251,9 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
         next: table && billsStatus === "ready" ? nextPaidBill(nextBills, id) : undefined,
         checking:
           table && (billsStatus === "loading" || (items !== undefined && remaining === undefined)),
+        offline: table && billsStatus === "offline",
         retry:
-          table && (billsStatus === "failed" || remaining === null)
+          table && (billsStatus === "offline" || billsStatus === "failed" || remaining === null)
             ? () => void readBills()
             : undefined,
         ...(items === undefined
