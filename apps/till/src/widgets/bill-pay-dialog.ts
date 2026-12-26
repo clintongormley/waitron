@@ -118,8 +118,8 @@ export type { BillPayConfirmDetail, PayRequest, PayWay } from "./bill-pay-confir
 @customElement("till-bill-pay-dialog")
 export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) refreshChoice?: () => Promise<void>;
+  @property({ attribute: false }) retryBalance?: () => Promise<void>;
   static override styles = [...billPayDialogStyleSheets, amountPayStyles, otherCardPayStyles];
-
   @property({ attribute: false }) panelInset = 0;
   @property({ attribute: false }) replacePending?: ReplacePending;
   @property({ attribute: false }) countPending?: (id: string) => Promise<void>;
@@ -227,7 +227,7 @@ export class TillBillPayDialog extends LitElement {
   @state() private outside: OutsideCardDetails = {};
   readonly #feedback = new PayFeedback(this);
   readonly #messages = new PayMessages(() => ({
-    refusal: this.#shownRefusal,
+    refusal: this.retryBalance ? null : this.#shownRefusal,
     method: this.method,
     cardSent: this.asked?.pay.method === "card",
     way: this.chosenWay,

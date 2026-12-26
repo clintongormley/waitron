@@ -1853,7 +1853,11 @@ async function backAtItsTable(stillOwed: string, { unread = false } = {}) {
   const { el, api, end, getFindBill } = await unsettledCard();
   end("failed", { received: "20.00", outstanding: "32.00" });
   getFindBill.mockImplementation(async () => {
-    if (unread) api.getBillBalance = () => Promise.reject(new TypeError("Failed to fetch"));
+    if (unread)
+      api.getBillBalance = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValue({ ...owing, outstanding: stillOwed });
     else if (stillOwed === found.stillOwed) api.getBillBalance = async () => owing;
     return partPaid(stillOwed);
   });
@@ -1878,10 +1882,15 @@ it("the part payment that opens when the bill read again is back at its table, o
   expect(contributionLine(el)).toBe("");
 });
 
-it("the part payment that opens when the bill read again is back at its table, unable to read the bill, says only that", async () => {
+it("retries the part payment balance when the bill is back at its table", async () => {
   const el = await backAtItsTable("32.00", { unread: true });
 
-  await expect.poll(() => contributionLine(el)).toBe(t("bill_pay.read_failed"));
+  const panel = () => contribution(el)?.shadowRoot?.querySelector("[data-first-read-failed]");
+  await expect.poll(() => panel()?.textContent).toContain(t("bill_pay.read_failed"));
+  expect(contributionLine(el)).toBe("");
+  panel()!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await expect.poll(() => contribution(el)?.amount).toBe("32.00");
+  expect(panel()).toBeNull();
   await flush(el);
   expect(contributionLine(el)).not.toContain(codeMessage("bill.allocation_changed"));
 });

@@ -49,7 +49,7 @@ import {
 } from "./bill-payments-list.js";
 import { holdsOtherPayments, shareList, shareTitle } from "./share-pay.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
-import { fieldLoading } from "./first-read-notice.js";
+import { failedReadPanel, fieldLoading } from "./first-read-notice.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { AllocationPreview, OutsideCardDetails } from "../api/payments-api.js";
 import { moneyPlus } from "../state/bill-payment.js";
@@ -111,6 +111,8 @@ export class BillPayEntry {
     this.opts.shownRefusal()?.code !== "zero_close.unread";
 
   balanceLoading() {
+    if (this.pay.retryBalance)
+      return failedReadPanel(t("bill_pay.read_failed"), this.pay.retryBalance);
     return this.#readingBalance()
       ? html`<div data-pay-balance>${fieldLoading(this.#balanceRead.view)}</div>`
       : nothing;
@@ -295,11 +297,21 @@ export class BillPayEntry {
     const removeTip = tip !== null && (partItems || !this.opts.quietTip());
     const quoted = checked != null || cashChecked != null;
     const stillToPay = Number(this.opts.people().trim());
-    const reading = this.balanceLoading();
-    const feedback = this.opts.messages().fullScreenFeedback(this.#late, {
-      way: !reviewingAmount,
-      tip: this.opts.quietTip() && (!this.opts.itemsOnScreen() || reviewItems),
-    });
+    const failedQuote =
+      quote?.refusal?.code === "unread" && quote.refusal === this.opts.shownRefusal();
+    const reading = failedQuote
+      ? failedReadPanel(t("bill_pay.read_failed"), () => {
+          if (this.charge.openingQuote() !== quote || this.pay.busy) return;
+          this.charge.stopQuotes();
+          this.pay.requestUpdate();
+        })
+      : this.balanceLoading();
+    const feedback = failedQuote
+      ? this.#late
+      : this.opts.messages().fullScreenFeedback(this.#late, {
+          way: !reviewingAmount,
+          tip: this.opts.quietTip() && (!this.opts.itemsOnScreen() || reviewItems),
+        });
     const warning = replacement
       ? fill(t("bill_pay.unanswered_card"), {
           amount: this.opts.money(moneyPlus(replacement.applied, replacement.tip)),
@@ -579,7 +591,7 @@ export class BillPayEntry {
       value: this.opts.typedAmountValue(),
       ownReceipt: this.opts.ownReceipt(),
       decline: this.pay.notice?.lateDecline ? this.pay.notice.message : this.#late,
-      notices: html`${this.opts.notices(this.opts.held())}${payCaptureWarning(this.pay.itemCapture ?? this.pay.balance?.captureWarning)}${this.pay.notice?.lateDecline ? nothing : payRefusal(this.pay.notice)}`,
+      notices: html`${this.balanceLoading()}${this.opts.notices(this.opts.held())}${payCaptureWarning(this.pay.itemCapture ?? this.pay.balance?.captureWarning)}${this.pay.notice?.lateDecline ? nothing : payRefusal(this.pay.notice)}`,
       feedback: this.#footLine(this.opts.messages().bottom()),
       back: () => this.opts.backFromChild("amount"),
       type: (value) => {

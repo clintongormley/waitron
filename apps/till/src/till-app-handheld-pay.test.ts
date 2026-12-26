@@ -1204,7 +1204,7 @@ describe("till-app: paying a table from a handheld", () => {
     expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
   });
 
-  it("says to reopen Pay when the checked amount could not be read", async () => {
+  it("retries the checked amount without charging", async () => {
     const previewBillPayment = vi
       .fn()
       .mockRejectedValueOnce({ code: "server.internal", status: 503 })
@@ -1213,13 +1213,14 @@ describe("till-app: paying a table from a handheld", () => {
     const order = await openPhoneTable(el);
     await pressPaySheet(el, order);
 
-    await expect.poll(() => inDialog(el, "wt-form-actions")?.error).toBe(t("bill_pay.read_failed"));
+    await expect
+      .poll(() => inDialog(el, "[data-first-read-failed]")?.textContent)
+      .toContain(t("bill_pay.read_failed"));
     expect(inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(true);
     expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(true);
     expect(sent()).toEqual([]);
 
-    await closeBillPay(el);
-    await pressPaySheet(el, order);
+    inDialog(el, "[data-first-read-retry]")!.click();
     await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
     expect(previewBillPayment).toHaveBeenCalledTimes(2);
     expect(sent()).toEqual([]);

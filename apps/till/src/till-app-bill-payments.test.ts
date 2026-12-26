@@ -4973,15 +4973,24 @@ describe("till-app: the bill payment dialog's own steps", () => {
     expect(api.getPartyBills).toHaveBeenCalledTimes(billReads);
   });
 
-  it("says when the bill's payments cannot be read", async () => {
+  it("retries the balance without taking payment", async () => {
     const { el } = await mountApp({
       getBillBalance: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
     });
     await openTable(el);
     await openDialog(el, "items");
 
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.read_failed"));
+    expect(inDialog(el, "[data-first-read-failed]")?.textContent).toContain(
+      t("bill_pay.read_failed"),
+    );
     expect(inDialog(el, "[data-pay-balance]")).toBeNull();
+    expect(inDialog(el, "wt-form-actions")!.error).toBe("");
+    vi.mocked(api.getBillBalance).mockClear().mockResolvedValue(balanceOf());
+    inDialog(el, "[data-first-read-retry]")!.click();
+    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("120.00");
+    expect(api.getBillBalance).toHaveBeenCalledOnce();
+    expect(inDialog(el, "[data-first-read-retry]")).toBeNull();
+    expect(sent()).toEqual([]);
   });
 
   it("puts a refusal of the cash handed over under that field", async () => {
@@ -5150,7 +5159,10 @@ describe("till-app: a bill that already holds money", () => {
             ?.getAttribute("variant"),
         ).toBe("secondary");
         afterPaid = true;
-        await page.getByRole("button", { name: "Try again" }).click({ timeout: 2000 });
+        await page
+          .elementLocator(settlement.shadowRoot!.querySelector('[slot="message"]')!)
+          .getByRole("button", { name: "Try again" })
+          .click({ timeout: 2000 });
       }
       afterPaid = true;
       await page.getByRole("button", { name: "Pay Bill 2 · Ana" }).click({ timeout: 2000 });

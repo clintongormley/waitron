@@ -215,6 +215,15 @@ export class TillPayViews {
         .otherCardMachines=${this.options.otherCardMachines()}
         .otherCardMachineVenue=${this.options.issuer()?.nif}
         .checkTimeOffered=${this.options.bill.checkTimeOffered}
+        .retryBalance=${
+          open.balance === null &&
+          open.refusal?.code === "unread" &&
+          !open.refunding &&
+          !open.asked &&
+          !open.taken
+            ? () => this.options.paymentChecks().retryBalance(open)
+            : undefined
+        }
         .refreshChoice=${async () => {
           const sentAt = results.nextTick();
           const balance = await readRefundBalance(this.options.app.api, open.billId);

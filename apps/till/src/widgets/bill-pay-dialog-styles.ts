@@ -167,6 +167,10 @@ export const billPayDialogStyles = css`
     color: var(--wt-color-text-muted);
   }
 
+  .quiet-pay-controls > [data-first-read-failed]:not(:last-child) {
+    margin-block-end: var(--wt-space-2);
+  }
+
   [data-quiet-pay] [data-pay-own-receipt] {
     margin-block-start: var(--wt-space-2);
   }

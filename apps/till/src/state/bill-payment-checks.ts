@@ -729,13 +729,25 @@ export class BillPaymentChecks {
         if (now) this.billPaying = { ...now };
         shown = shown.then(() => this.#showCardSettled(open.id, order));
       });
-    if (waitForBalance && balance?.reserved === "0.00") {
+    if (waitForBalance) this.#startAtAmount(open, balance, way);
+    return open;
+  }
+
+  async retryBalance(open: BillPaying): Promise<void> {
+    const now = this.actions.billPayingNow(open.id);
+    if (!now || now.busy || now.balance || now.refusal !== open.refusal) return;
+    this.billPaying = { ...now, refusal: null };
+    const balance = await this.host.payResults.rereadBillPaying(now.id, now.billId, now);
+    if (now.found && now.startAtAmount) this.#startAtAmount(now, balance, "contribution");
+  }
+
+  #startAtAmount(open: BillPaying, balance: BillBalance | undefined, way: PayWay): void {
+    if (balance?.reserved === "0.00") {
       const now = this.actions.billPayingNow(open.id);
       // The waiter may have opened a way to pay, and typed in it, while the balance was read.
       const chosen = opensOverPay(this.host.placement.navigation.read("till-payment"));
       if (now?.balance === balance && !now.busy && !now.asked && !chosen)
         this.billPaying = { ...now, way, amount: balance.outstanding };
     }
-    return open;
   }
 }
