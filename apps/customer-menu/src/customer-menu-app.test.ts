@@ -3934,7 +3934,7 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
         const params = { differences: [], warnings: [{ key: "line", allergens: ["eggs"] }] };
         return Response.json({ error: { code: "order.changed", params } }, { status: 409 });
       }
-      if (owed === "12.00") {
+      if (owed === "12.00" || (weighed && writes.length === 1)) {
         const params = {
           total: "7.25",
           lines: [{ key: "line", price: "7.25" }],
@@ -4016,8 +4016,11 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
     expect(input.element()).toHaveValue(maximum);
     const root = document.querySelector("customer-menu-page")!.shadowRoot!;
     expect(button("Cancel dish").query()).toBeTruthy();
+    await button("Save €" + owed).click();
+    await expect.element(page.getByText("The total has changed to €7.25.")).toBeVisible();
     for (const raw of ["", "201", "5001"]) {
       await input.fill(raw);
+      expect(root.querySelector(".detail")!.textContent).not.toContain("The total has changed");
       expect(root.querySelector(".detail")!.textContent).not.toContain("€");
       if (!raw) continue;
       expect(page.getByText("Maximum weight is " + maximum + " g").query()).toBeTruthy();
@@ -4028,7 +4031,7 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
     await button("Save €" + expectedPrice).click({ timeout: 1500 });
     const quantity = rounded ? 0.1 : 0.15;
     const change = { quantity, expectedPrice, saved: { quantity: line.quantity } };
-    await expect.poll(() => writes[0]).toMatchObject({ change });
+    await expect.poll(() => writes[1]).toMatchObject({ change });
     return;
   }
   if (initial) {

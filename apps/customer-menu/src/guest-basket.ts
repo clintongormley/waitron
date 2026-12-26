@@ -678,6 +678,7 @@ export class GuestBasket {
             decimalToCents(lineFor(dish, savedPicks(edit), count).amount),
         );
       if (price) line.amount = price.amount;
+      const revised = !!price?.revised && !measured?.prompt;
       const editTotal = measured?.prompt ? "\u00a0" : money(line.amount);
       const current = this.#counts.get(line.id)?.count ?? 0;
       const remaining = edit?.quantity ?? menu.ordering!.maxQuantity - current;
@@ -725,7 +726,7 @@ export class GuestBasket {
             : html`<wt-foot-button-bar class="order-bar" layout="row" lang=${language}>
                 ${
                   edit
-                    ? editControls(edit, text, counter, editTotal, !!price?.revised, () =>
+                    ? editControls(edit, text, counter, editTotal, revised, () =>
                         submit({ kind: "cancel" }),
                       )
                     : measured
