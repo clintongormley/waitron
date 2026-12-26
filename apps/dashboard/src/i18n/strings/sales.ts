@@ -39,6 +39,9 @@ export const catalanSales = {
   "sales.tip_shift": "Falten fitxatges en {n} torn. Aquest temps no compta.",
   "sales.tip_shifts": "Falten fitxatges en {n} torns. Aquest temps no compta.",
   "sales.tip_view": "Mostra les hores",
+  "sales.tip_before": "Les propines anteriors al {date} no es reparteixen.",
+  "sales.tip_before_department":
+    "Les propines de {department} anteriors al {date} no es reparteixen.",
   "sales.tip_department": "No s’ha triat qui rep les propines a {department}.",
   "sales.tip_unset": "No s’ha triat qui rep les propines.",
   "sales.tip_choose": "Tria",
@@ -130,6 +133,9 @@ export const catalanSales = {
 export const valencianSales = {
   "sales.tip_shift": "Falten fitxatges en {n} torn. Este temps no compta.",
   "sales.tip_shifts": "Falten fitxatges en {n} torns. Este temps no compta.",
+  "sales.tip_before": "Les propines anteriors al {date} no es repartixen.",
+  "sales.tip_before_department":
+    "Les propines de {department} anteriors al {date} no es repartixen.",
   "sales.tip_department": "No s’ha triat qui rep les propines en {department}.",
   "sales.outside_connected_account": "Este compte de SumUp",
   "sales.empty_sellers": "No hi ha vendes en este interval.",

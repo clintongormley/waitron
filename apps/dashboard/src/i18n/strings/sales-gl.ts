@@ -49,6 +49,9 @@ export const galicianSales = {
   "sales.tip_shift": "Faltan fichaxes en {n} quenda. Ese tempo non conta.",
   "sales.tip_shifts": "Faltan fichaxes en {n} quendas. Ese tempo non conta.",
   "sales.tip_view": "Ver as horas",
+  "sales.tip_before": "As propinas anteriores ao {date} non se reparten.",
+  "sales.tip_before_department":
+    "As propinas de {department} anteriores ao {date} non se reparten.",
   "sales.tip_department": "Non está elixido quen recibe as propinas en {department}.",
   "sales.tip_unset": "Non está elixido quen recibe as propinas.",
   "sales.tip_choose": "Elixir",

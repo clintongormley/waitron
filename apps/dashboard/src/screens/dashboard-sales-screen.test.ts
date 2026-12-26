@@ -165,7 +165,7 @@ describe("dashboard-sales-screen", () => {
     const tipShares = {
       missingTimes: 1,
       multipleDepartments: multi,
-      unchosen: ["Deli"],
+      unchosen: [{ department: "Deli", from: null }],
       rows: [
         {
           departmentId: "d",
@@ -199,6 +199,7 @@ describe("dashboard-sales-screen", () => {
     el.canConfigureTips = true;
     await el.updateComplete;
     expect(links()).toEqual(["/venue-settings/view/venue"]);
+    expect(root.querySelector("wt-banner wt-button")?.textContent).toContain("Choose");
     await setDate(el, "to", "2030-06-15");
     await flush(el);
     expect(root.textContent).not.toContain("Tips by person");
@@ -215,13 +216,19 @@ describe("dashboard-sales-screen", () => {
       minutes: 270,
       cents: 800,
     };
-    const tipShares = { rows: [deli], missingTimes: 0, unchosen: [], multipleDepartments: false };
+    const tipShares = {
+      rows: [deli],
+      missingTimes: 0,
+      unchosen: [{ department: "Deli", from: "2030-06-05", editable: true }],
+      multipleDepartments: false,
+    };
     const api = stubApi({
       getDailyClose: vi.fn().mockResolvedValue({ ...close, tipShares }),
       getSalesPeriod: vi.fn().mockResolvedValue({
         ...period,
         tipShares: {
           ...tipShares,
+          unchosen: [{ department: "Deli", from: "2030-06-05", editable: false }],
           multipleDepartments: true,
           rows: [
             deli,
@@ -233,15 +240,20 @@ describe("dashboard-sales-screen", () => {
     });
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
       api,
+      canConfigureTips: true,
       canExport: true,
     });
     await flush(el);
     const root = el.shadowRoot!;
     expect(root.textContent).toContain("Tips by person");
+    expect(root.textContent).toContain("Tips before 5 Jun 2030 are not shared out.");
+    expect(root.querySelector("wt-banner wt-button")?.textContent).toContain("Change");
     const figures = () => reportRoot(root, "tips").textContent!.replace(/\s+/g, " ");
     expect(figures()).toMatch(/Person.*Hours.*Tips.*Ana.*4 h 30 min.*8[.]00/);
     await setDate(el, "to", "2030-06-15");
     await flush(el);
+    expect(root.textContent).toContain("Tips in Deli before 5 Jun 2030 are not shared out.");
+    expect(root.querySelector("wt-banner wt-button")).toBeNull();
     expect(figures()).toMatch(
       /Person.*Tips.*Deli.*Restaurant.*Ana.*6[.]75.*8[.]00.*4 h 30 min.*1[.]25.*Not shared out.*2[.]00.*Total.*8[.]75.*10[.]00/,
     );

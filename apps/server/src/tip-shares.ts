@@ -14,6 +14,7 @@ import { addDays } from "@waitron/venue-service";
 import {
   countMonthlyHoursIssues,
   hasClockIn,
+  isFirstTipChoice,
   readTipHistory,
   tipChoiceOn,
   readTipMinutes,
@@ -24,6 +25,7 @@ type DailyTips = {
   businessDay: string;
   departmentId: string | null;
   day: string | null;
+  history: Awaited<ReturnType<typeof readTipHistory>> | undefined;
   choice: ReturnType<typeof tipChoiceOn>;
   minutes: Map<string, number>;
   shares: Map<string | null, number>;
@@ -153,6 +155,7 @@ export async function readDailyTips(
           businessDay,
           departmentId,
           choice,
+          history: departmentId ? histories.get(departmentId) : undefined,
           day,
           minutes,
           shares,
@@ -206,9 +209,9 @@ export async function namedTipShares(
     .select({ id: departments.id, name: departments.name, active: departments.active })
     .from(departments);
   const labels = new Map(allDepartments.map((d) => [d.id, d.name]));
-  const unchosen = new Set(
-    daily.flatMap(({ departmentId, choice }) => (departmentId && !choice ? [departmentId] : [])),
-  );
+  const unchosen = new Map<string, NonNullable<DailyTips["history"]>>();
+  for (const { departmentId, choice, history, day } of daily)
+    if (departmentId && day && !choice && history) unchosen.set(departmentId, history);
   return {
     missingTimes: await countMonthlyHoursIssues(
       tx,
@@ -216,7 +219,11 @@ export async function namedTipShares(
       "missing-times",
     ),
     multipleDepartments: allDepartments.filter((d) => d.active).length > 1,
-    unchosen: [...unchosen].map((id) => labels.get(id)!),
+    unchosen: [...unchosen].map(([id, history]) => ({
+      department: labels.get(id)!,
+      from: history.rules.map((rule) => rule.from).sort()[0] ?? null,
+      editable: isFirstTipChoice(history),
+    })),
     rows: totals.map((row) => ({
       ...row,
       name: row.personId && names.get(row.personId),

@@ -3845,6 +3845,8 @@ export const en = {
   "sales.tip_shift": "Clock times are missing for {n} shift. That time is not counted.",
   "sales.tip_shifts": "Clock times are missing for {n} shifts. That time is not counted.",
   "sales.tip_view": "View hours",
+  "sales.tip_before": "Tips before {date} are not shared out.",
+  "sales.tip_before_department": "Tips in {department} before {date} are not shared out.",
   "sales.tip_department": "Who gets the tips in {department} is not chosen.",
   "sales.tip_unset": "Who gets the tips is not chosen.",
   "sales.tip_choose": "Choose",
@@ -9546,6 +9548,9 @@ export const es: Record<StringKey, string> = {
   "sales.tip_shift": "Faltan fichajes en {n} turno. Ese tiempo no cuenta.",
   "sales.tip_shifts": "Faltan fichajes en {n} turnos. Ese tiempo no cuenta.",
   "sales.tip_view": "Ver horas",
+  "sales.tip_before": "Las propinas anteriores al {date} no se reparten.",
+  "sales.tip_before_department":
+    "Las propinas de {department} anteriores al {date} no se reparten.",
   "sales.tip_department": "No está elegido quién recibe las propinas en {department}.",
   "sales.tip_unset": "No está elegido quién recibe las propinas.",
   "sales.tip_choose": "Elegir",

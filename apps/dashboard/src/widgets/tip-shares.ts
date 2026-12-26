@@ -1,5 +1,5 @@
 import { css, html, nothing } from "lit";
-import { centsToDecimal, formatDayLength, formatMoney } from "@waitron/shared";
+import { centsToDecimal, formatAbsoluteDate, formatDayLength, formatMoney } from "@waitron/shared";
 import type { DataTableColumn } from "@waitron/ui";
 import type { TipShares } from "../api/reporting-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -87,6 +87,17 @@ export function renderTipShares(
       });
     }
   }
+  const unset = report.unchosen.some((item) => !item.from);
+  const messages = report.unchosen.map(({ department, from }) => {
+    if (!from)
+      return report.multipleDepartments
+        ? fill("sales.tip_department", { department })
+        : t("sales.tip_unset");
+    return fill(report.multipleDepartments ? "sales.tip_before_department" : "sales.tip_before", {
+      department,
+      date: formatAbsoluteDate(from, locale),
+    });
+  });
   const title = t("sales.tips_by_person");
   return html`<h2>${title}</h2>
     ${
@@ -101,13 +112,13 @@ export function renderTipShares(
         : nothing
     }
     ${
-      report.unchosen.length
+      messages.length
         ? warning(
-            report.multipleDepartments && report.unchosen.length === 1
-              ? fill("sales.tip_department", { department: report.unchosen[0]! })
-              : t("sales.tip_unset"),
-            t("sales.tip_choose"),
-            access.canConfigureTips && "/venue-settings/view/venue",
+            messages.join(" "),
+            t(unset ? "sales.tip_choose" : "action.change"),
+            access.canConfigureTips &&
+              (unset || report.unchosen.some((item) => item.editable)) &&
+              "/venue-settings/view/venue",
           )
         : nothing
     }

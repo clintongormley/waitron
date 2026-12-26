@@ -39,6 +39,9 @@ export const basqueSales = {
   "sales.tip_shift": "Txanda {n}ean fitxaketak falta dira. Denbora hori ez da zenbatzen.",
   "sales.tip_shifts": "{n} txandatan fitxaketak falta dira. Denbora hori ez da zenbatzen.",
   "sales.tip_view": "Ikusi orduak",
+  "sales.tip_before": "Ez dira banatzen {date} baino lehenagoko eskupekoak.",
+  "sales.tip_before_department":
+    "Ez dira banatzen {date} baino lehenagoko eskupekoak ({department}).",
   "sales.tip_department": "Ez da aukeratu nork jasoko dituen eskupekoak ({department}).",
   "sales.tip_unset": "Ez da aukeratu nork jasoko dituen eskupekoak.",
   "sales.tip_choose": "Aukeratu",

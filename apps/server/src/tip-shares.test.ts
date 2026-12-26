@@ -99,8 +99,12 @@ it("returns the payment tip and kept excess to their separate trading days' list
   await withTransaction(db, async (tx) => {
     expect(await tips.namedTipShares(tx, firstDay, undefined)).toMatchObject({
       multipleDepartments: false,
-      unchosen: ["Deli"],
+      unchosen: [{ department: "Deli", from: null }],
       rows: [{ personId: null, cents: 600 }],
+    });
+    await saveTipChoice(tx, dept!.id, second, { method: "hours", from: second, personIds: [ana] });
+    expect(await tips.namedTipShares(tx, firstDay, undefined)).toMatchObject({
+      unchosen: [{ department: "Deli", from: second, editable: true }],
     });
     await saveTipChoice(tx, dept!.id, first, {
       method: "hours",
