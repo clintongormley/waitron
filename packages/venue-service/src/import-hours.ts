@@ -143,8 +143,8 @@ export function importHours(
         repeats: repeats.has(d.special_day_id),
         holidayName: (d.holiday_name ?? null) as string | null,
       };
-      const since = civilDateOf(new Date(context.createdAt), clock.timeZone);
-      const skipped = firstSkippedEnd(clock, rule, since, joined, NO_HOLIDAY_DATES);
+      const civilDate = civilDateOf(new Date(context.createdAt), clock.timeZone);
+      const skipped = firstSkippedEnd(clock, rule, civilDate, joined, NO_HOLIDAY_DATES);
       if (skipped) refuse(skipped.range.source);
     }
     for (const { source, row, startsAt, endsAt } of joined) {

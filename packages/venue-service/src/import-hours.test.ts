@@ -65,11 +65,11 @@ it("moves early Sunday hours forward when a noon start moves back to four", () =
   ]);
 });
 
+const datedHours = { ...hours(1), season_id: null, weekday: null, special_day_date_id: "second" };
 it("moves dated paint only to its neighbouring date and names a missing destination", () => {
-  const row = { ...hours(1), season_id: null, weekday: null, special_day_date_id: "second" };
   const first = { id: "first", date: "2030-12-19" };
   const second = { id: "second", date: "2030-12-20" };
-  const tables = { opening_hours: [row], special_day_dates: [second] };
+  const tables = { opening_hours: [datedHours], special_day_dates: [second] };
   const at = (createdAt: string) =>
     importHours(tables, "04:00", "12:00", { timeZone: "Europe/Madrid", createdAt });
   expect(at("2030-12-21T04:00Z")).toEqual([]);
@@ -78,8 +78,8 @@ it("moves dated paint only to its neighbouring date and names a missing destinat
     expect.objectContaining({ code: "setup.import_hours", params: { date: second.date } }),
   );
   expect(importHours({ ...tables, special_day_dates: [first, second] }, "04:00", "12:00")).toEqual([
-    { ...row, id: expect.any(String), starts_at: "12:00:00" },
-    { ...row, special_day_date_id: "first", ends_at: "12:00:00" },
+    { ...datedHours, id: expect.any(String), starts_at: "12:00:00" },
+    { ...datedHours, special_day_date_id: "first", ends_at: "12:00:00" },
   ]);
 });
 
@@ -101,30 +101,29 @@ it("names the original weekday of a lone 04:07 edge and allows adjacent differen
   ).toEqual(["service", "other"]);
 });
 
-it.each([0, 1])(
-  "refuses only a closure affected by moved service (yearly %i)",
-  (repeats_yearly) => {
-    const date = "2026-12-25";
-    const tables = {
-      special_days: [{ id: "x", repeats_yearly }],
-      special_day_dates: [{ id: "day", date, special_day_id: "x", closed_all_day: 1 }],
-      opening_hours: [hours(5)],
-    };
-    expect(() => importHours(tables, "04:00", "12:00")).toThrow(
-      expect.objectContaining({
-        code: "setup.import_hours",
-        params: { date, ...(repeats_yearly ? { repeats: true } : {}) },
-      }),
-    );
-    expect(importHours(tables, "04:00", "08:00")).toEqual(tables.opening_hours);
-  },
-);
+it.each([5, 6, 0])("checks moved service on weekday %i against Christmas", (weekday) => {
+  const repeats_yearly = Number(weekday === 0);
+  const date = "2026-12-25";
+  const tables = {
+    special_days: [{ id: "x", repeats_yearly }],
+    special_day_dates: [{ id: "day", date, special_day_id: "x", closed_all_day: 1 }],
+    opening_hours: [hours(weekday)],
+  };
+  expect(() => importHours(tables, "04:00", "12:00")).toThrow(
+    expect.objectContaining({
+      code: "setup.import_hours",
+      params: { date, ...(repeats_yearly ? { repeats: true } : {}) },
+    }),
+  );
+  expect(importHours(tables, "04:00", "08:00")).toEqual(tables.opening_hours);
+  const monday = { ...tables, opening_hours: [hours(1)] };
+  if (!repeats_yearly) expect(importHours(monday, "04:00", "12:00")).toHaveLength(2);
+});
 
 it("does not move yearly hours to a date starting two years later", () => {
-  const row = { ...hours(1), season_id: null, weekday: null, special_day_date_id: "second" };
   const tables = {
     special_days: [{ id: "x", repeats_yearly: 1 }],
-    opening_hours: [row],
+    opening_hours: [datedHours],
     special_day_dates: [
       { id: "second", date: "2027-12-24", special_day_id: "x" },
       { id: "first", date: "2029-12-23", special_day_id: "x" },
