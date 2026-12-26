@@ -340,6 +340,26 @@ after an emergency switch, the alert may show too little or never appear.
 If both boxes have a pending refund for the same card charge, later batches wait for the local
 refund to settle and the old box to retry.
 
+A return takes a bill in any state the old box left it in while a card refund waited (A2467).
+If the main box never held the bill, it is stored as settled, with no dishes. Still open (run,
+26 December 2026):
+
+- If the old box reopened the bill after the main box's copy, the refund then finishes, but no
+  correction is filed and no alert is raised: 12.00 went back on a 37.00 receipt that still says
+  37.00. It is the same whether the main box held the bill open, held it closed or never held it, and
+  for a refund by **Give money back** on a bill it never held. A table bill it held open, still
+  unanswered and unchanged, closes as paid on the old box only if the old box sends again after the
+  refund finishes. The old box stops sending once its return is confirmed, so until then the bill
+  goes on asking "Has this table paid?".
+- If the bill was printed before the copy, both boxes then took money for it and the old box's refund
+  still waited, the batch with that bill is stored, but the old box sends no later batch. 8 of its 26
+  invoices never arrived. With no receipt yet at the copy, all of them arrived.
+- A sale with too many payments to fit one batch (100 rows) stops the return before anything is
+  sent: with 101 cash payments on one bill, neither of the old box's two invoices arrived.
+- If staff on the main box have the same unpaid bill reopened when the old box returns a payment for
+  it, the return is refused until they close it. The old box's next try then went through.
+- A refund waiting on a payment not yet on a receipt, as on a part-paid bill, does not come back.
+
 **Automatic duplicate identification:** agree which returned invoices count as duplicates before
 planning it; no matching rule has been agreed. This is the remaining replication entry requested
 by the watcher on 14 November at 00:48. Acknowledgement, responsibility and resolution stay
@@ -403,7 +423,7 @@ it are not sent. Fixing the order means changing when records are sent, or readi
 instead of storage order.
 
 Completed and pending tender refunds travel with their payments. Pending card refunds carry
-their original capture and its settled-order anchor, without order lines; the new main uses its
+their original capture and its bill, in any state, without order lines; the new main uses its
 existing recovery worker to check the provider outcome without sending another refund. The old
 box's own working-time entries return after its invoice records (A1558 PR 11). The new
 main box's **Wipe and remove** orders the old box to reset: once the return is confirmed, or,
