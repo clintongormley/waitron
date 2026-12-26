@@ -61,13 +61,13 @@ Searched main with `git grep` in `apps`, `packages`, `scripts`, `docs` for `tabl
 
 ## 5. What the page assumes from A2359, A2360 and A2376 (second pull request)
 1. `GET …/table-ordering`: each zone has `mode`, `deviceId` (or null) and `devices: { id, name, profile }[]`. **`profile`, the device profile's name, is missing from K60. Please add it.**
-2. `PUT …/table-ordering/:zoneId`: `{ mode, deviceId? }`, answers 204. No `deviceId` keeps the saved one, null means Any till, and an unsuitable one is refused with `management.request_invalid`, field `deviceId`. K60 does this. A2376 lets `mode` be `on_their_own`.
-3. `GET`, `PUT …/table-codes/approval`: `{ dishes, cents, revision }`. K60 does this.
+2. `PUT …/table-ordering/:zoneId`: `{ mode, deviceId? }`, answers 204. No `deviceId` keeps the saved one, null means Any till, and an unsuitable one is refused with `management.request_invalid`, field `deviceId`. Main does this. A2376 lets `mode` be `on_their_own`.
+3. `GET`, `PUT …/table-codes/approval`: `{ dishes, cents, revision }`. Main does this.
 4. `GET`, `PUT …/table-codes/payment`: `{ phonePayment, revision, card, email }`, refusing `payment.not_offered`. Main does this. Whether there is an online address has its own read (section 2), not this one.
-5. The codes reply says `phonePayment` (K59).
+5. The codes reply says `phonePayment`. Main does this.
 
 A stale `revision` is refused with `settings.out_of_date`, as in Collection.
-**A2359 should drop its changes to the six files under `packages/venue-service/src/dashboard/`.** The first pull request deletes two of them. 2b adds two phrases K59 had there: `table_codes.payment` in the Dashboard's word file, because the page draws it, and `table_codes.order_pay` in venue-service, because the label does.
+**A2359 should drop its changes to the six files under `packages/venue-service/src/dashboard/`.** The first pull request deletes two of them. 2b adds two phrases K59 had there: `table_codes.phone_payment` in the Dashboard's word file, because the page draws it, and `table_codes.order_pay` in venue-service, because the label does.
 
 ## 6. The words
 **Where they live:** the page is in the Dashboard app, so the words it draws are too, in `table-codes.ts` and `table-codes-gl.ts` under `apps/dashboard/src/i18n/strings/`. Five of the old window's phrases move there: the title, "Guests can order", Off, "Print codes…" and "The public address is not ready." Only two stay in venue-service: "Order from your phone", for the label, and the refusal in the zone settings. The old window's other phrases go. No key may be in both places, because at sign-in venue-service's words replace the Dashboard's.
@@ -205,9 +205,9 @@ It starts when 2a (#7295) is on main, and is written against it. The two routes 
 **Words as they are:** `backup.retention_invalid` for Dishes, `printers.venue_stale`, `table_codes.load_failed`, `action.save`, `action.decrease`, `action.increase`, `permission_sign_in.heading`, `payments.sumup.connect_heading`. The new ones are in section 6.
 
 #### How the card behaves
-1. **When it shows.** Between the zones and **Replace all codes…**, whenever a zone is on, also without Cloud. Both halves are read together, apart from the zones, so Ways to order never asks for them. A failed first read shows "Table QR codes could not be loaded." and **Try again** in the card, and the zones still work.
+1. **When it shows.** Between the zones and **Replace all codes…**, whenever a zone is on, also without Cloud. Both halves are read together, apart from the zones, so Ways to order never asks for them. A failed first read shows "Table QR codes could not be loaded." and **Try again** in the card, and the zones still work. When neither the zones nor the card can reach the box, the page shows one panel and its Try again reads both. If the last zone goes off elsewhere, the card stays while it holds unsaved changes.
 2. **SumUp or email missing.** "To let guests pay from their phones" and the missing buttons, plain rather than teal, stand where the switch would be. **Connect SumUp** opens the list of card providers, where SumUp can be connected or switched on; **Set up email** opens **Email**. The browser's Back returns here.
-3. **Without the right to open those pages,** the button first offers the same sign-in as **Connect to Cloud**: `hardware.manage` for SumUp, `system.manage` for Email. Stopping it leaves the person on this page.
+3. **Without the right to open those pages,** the button first offers the same sign-in as **Connect to Cloud**: `hardware.manage` for SumUp, `person.manage` and then `system.manage` for Email, asking only for what is missing. Stopping it leaves the person on this page.
 4. **On is saved, then SumUp or email goes.** The box keeps On. The buttons take the switch's place, and when both are back the switch shows On again. While the switch is away, Save covers the two limits only. `card` and `email` always follow the newest read, also while something is unsaved. Only the switch and the two limits wait. An answer with an older revision than the half already shown is ignored.
 5. **The fields.** Dishes: a whole number of at least 1 (`wholeWithin`). Amount (`priceField`): above 0, up to two decimals. Each error is beside its field. `400` and `400.00` are the same amount, so Save stays grey. The two fields sit side by side at every width, 26rem at most for the pair: `calc(var(--wt-modal-compact-width) - 2 * var(--wt-space-4))`, because a style here may not say `rem`.
 6. **One Save, two places.** Send only what changed: the limits first, then phone payment. Stop at the first refusal. A half that was saved is no longer unsaved, so the next Save sends only the other.
@@ -251,7 +251,7 @@ Commands and test-first rules as in section 7. One after another: each builds on
 "Terrace will stop taking orders from phones." in that drawing is A2375's, not built here.
 
 #### Known, and left as it is
-- Someone whose own role has `system.manage` but not `person.manage` cannot open **Email**, so **Set up email** takes them to their first page. A Manager has both.
+- If somebody else turns the last zone off, the card stays while it holds unsaved changes. If saving them then needs a sign-in, the page is drawn again without the card and they are lost. Read, not run.
 - `hardware.manage` lets a person connect SumUp, but switching a provider back on needs `payments.providers.manage`. Without it the list shows no switch, as it does today.
 - If two zones are printed while phone payment changes, the sheet follows the first zone's reply, as its venue name already does.
 - With the Payments module off, that list shows neither the module nor a switch for SumUp until the person picks **All categories**. Left as it is.
@@ -273,7 +273,7 @@ Commands and test-first rules as in section 7. One after another: each builds on
 - No real paper was printed.
 
 ## 12. Size
-First: about 1,050 lines added, some 170 of them words, and about 400 removed. Second: about 380 added (26 December: now 2a, section 14, and 2b, about 430, some 60 of them words, with about 420 of tests). The light review path fits both: no server, database, permission, sale or fiscal file changes.
+First: about 1,050 lines added, some 170 of them words, and about 400 removed. Second: about 380 added (26 December: now 2a, section 14, and 2b, planned as about 430, some 60 of them words, with about 420 of tests; the Land-check below was not raised to match what was built). The light review path fits both: no server, database, permission, sale or fiscal file changes.
 
 ### Land-check for the first page
 
