@@ -1,0 +1,17 @@
+import { AppError } from "@waitron/shared";
+
+export type GoLiveRefusal = "work_folder" | "person_no_email" | "person_not_allowed";
+
+declare module "@waitron/shared" {
+  interface ErrorParams {
+    /** Going live ended before practice was touched. `fiscal_test` is the tax agency's answer to the
+     * test sale: its codes only, since its messages can name the taxpayer. */
+    "go_live.refused":
+      | { reason: GoLiveRefusal }
+      | { reason: "fiscal_test"; status: string; rejectionCodes: (string | null)[] };
+  }
+}
+
+export function refuseGoLive(reason: GoLiveRefusal): never {
+  throw new AppError("go_live.refused", { reason });
+}

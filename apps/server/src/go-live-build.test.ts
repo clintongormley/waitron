@@ -1,0 +1,423 @@
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import {
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  stat,
+  symlink,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { eq, sql } from "drizzle-orm";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { recordSale } from "@waitron/core";
+import { loadKeyRing } from "@waitron/credentials";
+import {
+  nodes,
+  openVenueDatabase,
+  personRoles,
+  persons,
+  products,
+  readDeploymentEnvironment,
+  readStandardSeriesId,
+  sales,
+  tenders,
+  withTransaction,
+  type Database,
+} from "@waitron/db";
+import { seedCompletedCashRefund } from "@waitron/db/testing/seed.js";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { emptyDrainResult } from "@waitron/fiscal";
+import { VerifactuBackend } from "@waitron/fiscal-verifactu";
+import { saleInput, steadyClock } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { createProduct } from "@waitron/menu";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { createNameWait, type VenueRequest } from "@waitron/provisioning";
+import { nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
+import { request as setupPage } from "../test/first-fiscal.js";
+import { startServer, type StartedServer } from "./boot.js";
+import { loadBoxEnv } from "./box-env.js";
+import {
+  prepareLive,
+  type BuiltLive,
+  type GoLiveRequest,
+  type LiveBuildDeps,
+} from "./go-live-build.js";
+import { copyMigrationsRoot, httpsVia } from "./testing/boot-harness.js";
+import { freePorts } from "./testing/free-ports.js";
+import { fullPractice, ring, SESSIONS, TILLS } from "./testing/full-practice.js";
+import { createHourTestClock, type HourTestClock } from "./testing/hour-test-clock.js";
+import { rowsIn } from "./testing/missing-ids.js";
+import { practiceRequest } from "./testing/practice-export.js";
+import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
+import { useTestProducer } from "./testing/test-producer.js";
+
+const agency = vi.hoisted(() => ({ accepts: true }));
+const CERTIFICATE = { pfxBase64: "c3ludGhldGlj", passphrase: "synthetic" };
+vi.mock("@waitron/composition", async (original) => {
+  const actual = await original<typeof import("@waitron/composition")>();
+  return {
+    ...actual,
+    ALL_MODULES: actual.ALL_MODULES.map((module) => {
+      if (module.name !== "fiscal-verifactu") return module;
+      const secret = module.fiscal!.provisioningSecret!;
+      return {
+        ...module,
+        fiscal: {
+          ...module.fiscal!,
+          provisioningSecret: {
+            ...secret,
+            validate: async (raw: { passphrase?: string }, subject: { taxId: string }) =>
+              raw.passphrase === "synthetic"
+                ? { ...raw, certKind: "sello" }
+                : secret.validate(raw, subject),
+            seal: async () => {},
+          },
+          drain: async () => ({
+            ...emptyDrainResult(),
+            ...(agency.accepts ? { recordsAccepted: 1 } : { recordsHalted: 1 }),
+          }),
+        },
+      };
+    }),
+  };
+});
+vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
+  readHourRelease: () => ({ instantMs: Date.parse("2026-10-15T00:00:00Z") }),
+}));
+
+useTestProducer();
+const EMAIL = {
+  ...{ server: "smtp.example.test", port: 465, encryption: "tls" },
+  ...{ user: "till", password: "typed", from: "owner@example.test" },
+};
+function pageVenue(page: Omit<VenueRequest, "admin"> & { admin: unknown }): GoLiveRequest["venue"] {
+  const { admin, ...venue } = page;
+  void admin;
+  return venue;
+}
+let root: string;
+let clock: HourTestClock;
+let waits: number[];
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "go-live-build-"));
+  await copyMigrationsRoot(join(root, "migrations"));
+  clock = createHourTestClock(Math.floor(Date.now() / 60_000) * 60_000);
+  waits = [];
+  agency.accepts = true;
+});
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await rm(root, { recursive: true, force: true });
+});
+
+async function liveDeps(
+  practice: LiveBuildDeps["practice"],
+  stateDir: string,
+  over: Partial<LiveBuildDeps> = {},
+): Promise<LiveBuildDeps> {
+  const [node] = await practice.venue.select({ id: nodes.id }).from(nodes);
+  return {
+    ...{ practice, practiceNodeId: node!.id, environment: {}, build: "test", log: () => {} },
+    ring: loadKeyRing({ WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 9).toString("base64") }),
+    config: {
+      stateDir,
+      migrationsRoot: join(root, "migrations"),
+      managementOrigin: "https://localhost",
+    },
+    nameWait: createNameWait(clock.monotonic),
+    timeServiceSynchronised: async () => true,
+    now: () => new Date(clock.wall()),
+    testClock: clock,
+    wait: async (ms) => {
+      waits.push(ms);
+      clock.advance(ms);
+    },
+    ...over,
+  };
+}
+const asked = (personId: string, over: Partial<GoLiveRequest> = {}): GoLiveRequest => ({
+  ...{ personId, sessionId: SESSIONS.ana, venue: pageVenue(practiceRequest()) },
+  ...{ aeatCert: CERTIFICATE, email: EMAIL, ...over },
+});
+const { signal } = new AbortController();
+
+async function sell(db: Database, deploymentEnvironment: "production" | "preproduction") {
+  const [node] = await db.select({ id: nodes.id }).from(nodes);
+  const nodeId = brandNodeId(node!.id);
+  const seriesId = brandSeriesId(await readStandardSeriesId(db, nodeId));
+  const now = { ...steadyClock, now: () => ({ ...steadyClock.now(), instant: new Date() }) };
+  const backend = new VerifactuBackend({ db, clock: now, deploymentEnvironment });
+  await withTransaction(db, (tx) =>
+    recordSale(tx, backend, saleInput({ nodeId, seriesId, clock: now })),
+  );
+}
+const count = async (db: Database, table: string) =>
+  Number((await db.execute<{ n: number }>(sql.raw(`select count(*) n from ${table}`))).rows[0]!.n);
+
+it("a practice box in use builds a live restaurant beside itself, and after a hand swap it starts as production and sells the first record of a new chain", async () => {
+  const stateDir = join(root, "state");
+  const venueDir = join(stateDir, "venue");
+  await mkdir(stateDir);
+  const [port] = await freePorts(1);
+  const env = {
+    ...{ WAITRON_STATE_DIR: stateDir, WAITRON_VENUE_DIR: venueDir },
+    ...{ WAITRON_MIGRATIONS_DIR: join(root, "migrations"), WAITRON_HTTP_LANDING_PORT: "0" },
+    ...{ WAITRON_HTTP_HOST: "127.0.0.1", WAITRON_HTTP_PORT: String(port) },
+    WAITRON_MANAGEMENT_RP_ID: "localhost",
+    WAITRON_MANAGEMENT_ORIGIN: "https://localhost",
+  };
+  vi.spyOn(process, "kill").mockReturnValue(true);
+  const seams = { boxHost: synchronisedBoxHost() };
+  const start = async () => startServer(await loadBoxEnv(env, stateDir), env, seams);
+  let server: StartedServer | undefined;
+  try {
+    server = await start();
+    const { via, close } = httpsVia(await readFile(join(stateDir, "tls/ca.crt")));
+    const base = `https://127.0.0.1:${port}`;
+    const health = async () => (await fetch(`${base}/health`, via)).status;
+    const made = await fetch(`${base}/setup-api/provision`, {
+      ...{ ...via, method: "POST", headers: { "Content-Type": "application/json" } },
+      body: JSON.stringify({ mode: "prepare", venue: setupPage, email: EMAIL }),
+    });
+    expect(made.status, await made.text()).toBe(200);
+    await server.close();
+    server = undefined;
+    const practice = await openVenueDatabase(venueDir);
+    await sell(practice.venue, "preproduction");
+    const [person] = await practice.venue.select({ id: persons.id }).from(persons);
+    server = await start();
+
+    const during: number[] = [];
+    const deps = await liveDeps(practice, stateDir, {
+      ring: loadKeyRing(await loadBoxEnv({}, stateDir)),
+      environment: await loadBoxEnv(env, stateDir),
+      wait: async (ms) => {
+        during.push(await health());
+        clock.advance(ms);
+      },
+    });
+    const prepared = await prepareLive(
+      deps,
+      asked(person!.id, { venue: pageVenue(setupPage) }),
+      signal,
+    );
+    const live = await prepared.finish();
+    expect(during).toEqual([200]);
+    expect(await health()).toBe(200);
+    expect(await count(practice.venue, "sales")).toBe(1);
+
+    await practice.close();
+    await server.close();
+    server = undefined;
+    // Live's own setup record stays behind: a start would take it for a setup to finish.
+    for (const name of (await readdir(live.folder)).filter((name) => name !== "flows")) {
+      if (existsSync(join(stateDir, name))) await rename(join(stateDir, name), join(root, name));
+      await rename(join(live.folder, name), join(stateDir, name));
+    }
+    server = await start();
+    expect(await health()).toBe(200);
+    await server.close();
+    server = undefined;
+    await close();
+    const after = await openVenueDatabase(venueDir);
+    try {
+      expect(await readDeploymentEnvironment(after.venue)).toBe("production");
+      expect(await count(after.venue, "sales")).toBe(0);
+      expect(await count(after.venue, "verifactu_records")).toBe(0);
+      await sell(after.venue, "production");
+      const { rows } = await after.venue.execute(
+        sql`select node_id, primer_registro from verifactu_records`,
+      );
+      expect(rows).toEqual([{ node_id: live.nodeId, primer_registro: 1 }]);
+    } finally {
+      await after.close();
+    }
+  } finally {
+    await server?.close();
+  }
+}, 180_000);
+
+const source = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+const LEFT = ["sales", "verifactu_records", "payments", "refunds"];
+
+/** `fullPractice`, and a refund. No server runs, so a test may write to it. */
+async function practiceInUse(over: Partial<LiveBuildDeps> = {}) {
+  const practice = await fullPractice(source);
+  const [sale] = await source.db.select({ id: sales.id }).from(sales);
+  const cash = { saleId: sale!.id, method: "cash", amount: 1000, settledAt: "2026-12-20" } as const;
+  const [tender] = await source.db.insert(tenders).values(cash).returning({ id: tenders.id });
+  await seedCompletedCashRefund(source.db, {
+    ...{ saleId: sale!.id, tenderId: tender!.id, nodeId: practice.cfg.nodeId },
+    personId: practice.administrator,
+  });
+  const files = { venue: source.db, node: source.node };
+  const deps = await liveDeps(files, join(root, "state"), { ring, ...over });
+  const prepare = (request?: Partial<GoLiveRequest>) =>
+    prepareLive(deps, asked(practice.administrator, request), signal);
+  return { ...practice, prepare };
+}
+async function inLive<T>(live: BuiltLive, read: (db: Database) => T | Promise<T>): Promise<T> {
+  const opened = await openVenueDatabase(join(live.folder, "venue"));
+  try {
+    return await read(opened.venue);
+  } finally {
+    await opened.close();
+  }
+}
+
+it("practice with sales, invoices and refunds gives a live restaurant with none of them, a new box id and new series", async () => {
+  const practice = await practiceInUse();
+  for (const table of LEFT) expect(await count(source.db, table), table).toBeGreaterThan(0);
+  const live = await (await practice.prepare()).finish();
+  await inLive(live, async (db) => {
+    for (const table of LEFT) expect(await count(db, table), table).toBe(0);
+    expect(rowsIn(db, "devices").map(({ id }) => id)).toContain(TILLS.bar);
+    expect(rowsIn(db, "nodes").map(({ id }) => id)).toEqual([live.nodeId]);
+    expect(live.nodeId).not.toBe(practice.cfg.nodeId);
+    const series = rowsIn(db, "invoice_series");
+    expect(series.map(({ purpose }) => purpose).sort()).toEqual([
+      "corrective",
+      "full",
+      "full_corrective",
+      "standard",
+    ]);
+    const keys = (rows: Record<string, unknown>[]) => rows.flatMap(({ id, code }) => [id, code]);
+    const old = keys(rowsIn(source.db, "invoice_series"));
+    expect(keys(series).filter((key) => old.includes(key))).toEqual([]);
+  });
+});
+
+it("the box keeps the first four characters of its id, and the person keeps theirs", async () => {
+  const practice = await practiceInUse();
+  const live = await (await practice.prepare()).finish();
+  expect(live.nodeId.slice(0, 4)).toBe(practice.cfg.nodeId.slice(0, 4));
+  await inLive(live, (db) => {
+    const [ana] = rowsIn(db, "persons").filter(({ display_name }) => display_name === "Ana");
+    expect(ana!.id).toBe(practice.administrator);
+  });
+});
+
+it("a price changed during the wait is in live; a sale made during the wait is in practice only", async () => {
+  const practice = await practiceInUse({
+    wait: async (ms) => {
+      clock.advance(ms);
+      await source.db.update(products).set({ unitPrice: 250 });
+      await sell(source.db, "preproduction");
+    },
+  });
+  const flan = { name: "Flan", categoryId: null, pricingUnit: "each", unitPrice: "2.00" } as const;
+  await withTransaction(source.db, (tx) => createProduct(tx, flan));
+  const before = await count(source.db, "sales");
+  const live = await (await practice.prepare()).finish();
+  expect(await count(source.db, "sales")).toBe(before + 1);
+  await inLive(live, async (db) => {
+    expect(rowsIn(db, "products").map(({ unit_price }) => unit_price)).toEqual([250]);
+    expect(await count(db, "sales")).toBe(0);
+  });
+});
+
+it("the disk host is asked for exactly one slot to be added, and for none to be removed", async () => {
+  const slots: unknown[] = [];
+  const practice = await practiceInUse({
+    writeDiskMasterKey: async (boxId, _key, retire, current) => {
+      slots.push({ boxId, retire, current });
+    },
+  });
+  const live = await (await practice.prepare()).finish();
+  // Practice's key beside live's box id would make the host remove practice's slot.
+  expect(slots).toEqual([{ boxId: live.nodeId, retire: false, current: "fresh-setup" }]);
+});
+
+const refused = (reason: string) => ({ code: "go_live.refused", params: { reason } });
+
+it("a wrong certificate ends before any wait", async () => {
+  const practice = await practiceInUse();
+  const aeatCert = { pfxBase64: "c3ludGhldGlj", passphrase: "wrong" };
+  await expect(practice.prepare({ aeatCert })).rejects.toMatchObject({
+    code: "setup.certificate_refused",
+  });
+  expect(waits).toEqual([]);
+});
+
+it("a refused tax agency test ends before any wait, with the test's own answer", async () => {
+  const practice = await practiceInUse();
+  agency.accepts = false;
+  await expect(practice.prepare()).rejects.toMatchObject({
+    code: "go_live.refused",
+    params: { reason: "fiscal_test", status: "rejected", rejectionCodes: [] },
+  });
+  expect(waits).toEqual([]);
+});
+
+it.each(["scratch", "scratch/go-live"])("%s is a link: refused with nothing made", async (link) => {
+  const practice = await practiceInUse();
+  const [path, elsewhere] = [join(root, "state", link), join(root, "elsewhere")];
+  await mkdir(elsewhere);
+  await mkdir(dirname(path), { recursive: true });
+  await symlink(elsewhere, path);
+  await expect(practice.prepare()).rejects.toMatchObject(refused("work_folder"));
+  expect(await readdir(elsewhere)).toEqual([]);
+  expect((await lstat(path)).isSymbolicLink()).toBe(true);
+});
+
+it("an old scratch/go-live that cannot be deleted: refused with nothing made", async () => {
+  const practice = await practiceInUse();
+  const old = join(root, "state", "scratch", "go-live");
+  await mkdir(join(old, "kept", "inside"), { recursive: true });
+  await chmod(join(old, "kept"), 0o500);
+  try {
+    await expect(practice.prepare()).rejects.toMatchObject(refused("work_folder"));
+    expect(await readdir(old)).toEqual(["kept"]);
+  } finally {
+    await chmod(join(old, "kept"), 0o700);
+  }
+});
+
+it("the folder starts empty and is readable by its owner only", async () => {
+  const practice = await practiceInUse();
+  const folder = join(root, "state", "scratch", "go-live");
+  await mkdir(join(folder, "old"), { recursive: true });
+  const prepared = await practice.prepare();
+  await prepared.close();
+  expect(prepared.folder).toBe(folder);
+  expect((await stat(folder)).mode & 0o777).toBe(0o700);
+  expect(await readdir(folder)).not.toContain("old");
+});
+
+it.each<[string, string, (person: string) => Promise<unknown>]>([
+  [
+    "with no email",
+    "person_no_email",
+    async () => source.db.update(persons).set({ email: null, emailFolded: null }),
+  ],
+  [
+    "who is suspended",
+    "person_not_allowed",
+    async () => source.db.update(persons).set({ status: "suspended" }),
+  ],
+  [
+    "who may no longer manage the system",
+    "person_not_allowed",
+    async (person) => source.db.delete(personRoles).where(eq(personRoles.personId, person)),
+  ],
+])("a person %s is refused", async (_name, reason, change) => {
+  const practice = await practiceInUse();
+  await change(practice.administrator);
+  await expect(practice.prepare()).rejects.toMatchObject(refused(reason));
+  expect(waits).toEqual([]);
+});
+
+it("a person who is not there is refused", async () => {
+  const practice = await practiceInUse();
+  await expect(practice.prepare({ personId: randomUUID() })).rejects.toMatchObject(
+    refused("person_not_allowed"),
+  );
+});

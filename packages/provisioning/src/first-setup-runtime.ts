@@ -34,7 +34,7 @@ import {
 import { createFirstSetupNodeKeys } from "./first-setup-node-key.js";
 import { createFirstSetupRecoveryDelivery } from "./first-setup-recovery-delivery.js";
 import { createFirstSetupCommandDelivery } from "./first-setup-command-document.js";
-import { createNameWait } from "./name-wait.js";
+import { createNameWait, type NameWait } from "./name-wait.js";
 import "./errors.js";
 export function createModuleOperationHost(
   environment: Readonly<Record<string, string | undefined>>,
@@ -90,6 +90,8 @@ export function createFirstSetupRuntime(options: {
   readBoot?: ModuleOperationHost["readBoot"];
   /** Set only by a test: the clock that expires the owner's password grants. */
   grantClock?: () => number;
+  /** The server's own count, when it already has one. */
+  nameWait?: NameWait;
   /** Sets the box's clock for the setup page, `person` naming the administrator reserved at claim. */
   setBoxClock?: (
     request: ModuleClockSetRequest,
@@ -116,7 +118,7 @@ export function createFirstSetupRuntime(options: {
   const setBoxClock = options.setBoxClock;
   const bootId = randomUUID();
   const readBoot = options.readBoot;
-  const nameWait = createNameWait(options.testClock?.monotonic);
+  const nameWait = options.nameWait ?? createNameWait(options.testClock?.monotonic);
   const host = createModuleOperationHost(options.environment, {
     testClock: options.testClock,
     nameWaitedMs: nameWait.waitedMs,

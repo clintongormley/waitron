@@ -34,6 +34,7 @@ export function createFirstSetupModuleHost(options: {
   timeServiceSynchronised?: ModuleOperationHost["timeServiceSynchronised"];
   readBoot?: ModuleOperationHost["readBoot"];
   grantClock?: () => number;
+  nameWait?: import("@waitron/provisioning").NameWait;
   setBoxClock?: Parameters<typeof createFirstSetupRuntime>[0]["setBoxClock"];
 }) {
   const evidence: {

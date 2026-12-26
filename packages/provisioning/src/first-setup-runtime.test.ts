@@ -36,6 +36,7 @@ async function fixture(
     imported?: boolean;
     standardBase?: string;
     setBoxClock?: Parameters<typeof createFirstSetupModuleHost>[0]["setBoxClock"];
+    nameWait?: Parameters<typeof createFirstSetupModuleHost>[0]["nameWait"];
   } = {},
 ) {
   const root = await mkdtemp(join(tmpdir(), "first-hour-facts-"));
@@ -66,6 +67,7 @@ async function fixture(
     modules,
     database,
     setBoxClock: options.setBoxClock,
+    nameWait: options.nameWait,
     freezeConfiguration: async () => ({ digest: "b".repeat(64), newTaxpayer: false }),
   };
   const host = createFirstSetupModuleHost(args);
@@ -93,6 +95,11 @@ const clockRequest = {
     uncertaintyMs: 40,
   },
 };
+
+it("gives the module the name wait the caller already counts", async () => {
+  const f = await fixture({ nameWait: { restart() {}, waitedMs: () => 42 } });
+  expect(f.bound.nameWaitedMs!()).toBe(42);
+});
 
 it("attributes a setup clock request to the administrator held in setup state", async () => {
   const received: unknown[] = [];
