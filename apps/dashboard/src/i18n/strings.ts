@@ -3896,7 +3896,7 @@ export const en = {
   "sales.export_accountant": "Download for accountant (XLSX)",
   "sales.export_daily_report": "Download daily report",
   "sales.accountant_dates":
-    "A date range includes both dates. Deferred payments use the trading day the bill was closed. The other sheets use calendar dates. Invoices issued later are listed under the sale date.",
+    "A date range includes both dates. Deferred payments use the trading day the bill was closed. Invoices, purchases, terminals and refunds use calendar dates. Invoices issued later are listed under the sale date.",
   "sales.drawer_history": "Drawer close history",
   "sales.day_load_failed": "The business day could not be loaded.",
   "sales.load_failed": "Sales could not be loaded.",
@@ -9601,7 +9601,7 @@ export const es: Record<StringKey, string> = {
   "sales.export_accountant": "Descargar para tu gestor (XLSX)",
   "sales.export_daily_report": "Descargar informe diario",
   "sales.accountant_dates":
-    "El intervalo incluye ambas fechas. Los pagos aplazados usan la jornada en que se cerró la cuenta. Las demás hojas usan fechas del calendario. Si la factura se expidió más tarde, se usa la fecha de la venta.",
+    "El intervalo incluye ambas fechas. Los pagos aplazados usan la jornada en que se cerró la cuenta. Facturas, compras, terminales y devoluciones usan fechas del calendario. Si la factura se expidió más tarde, se usa la fecha de la venta.",
   "sales.drawer_history": "Historial de cierres de caja",
   "sales.day_load_failed": "No se pudo cargar la jornada.",
   "sales.load_failed": "No se pudieron cargar las ventas.",

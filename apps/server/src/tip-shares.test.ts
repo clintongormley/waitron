@@ -1,3 +1,6 @@
+import { accountantTips } from "./accountant-tips.js";
+import { unzipSync } from "fflate";
+import { sheetNamed, worksheetRows } from "./testing/xlsx-rows.js";
 import { WORKFORCE_ES_MIGRATIONS } from "@waitron/workforce-es";
 import { preparePersonalData } from "@waitron/module";
 import { ALL_MODULES } from "./modules.js";
@@ -104,6 +107,14 @@ it("returns the payment tip and kept excess to their separate trading days' list
       unchosen: [{ department: "Deli", from: null }],
       rows: [{ personId: null, cents: 600 }],
     });
+    expect((await accountantTips(tx, firstDay, first, undefined, "en"))?.rows[1]).toEqual([
+      first,
+      first,
+      "Not shared out",
+      null,
+      null,
+      { number: "6.00" },
+    ]);
     await saveTipChoice(tx, dept!.id, second, { method: "hours", from: second, personIds: [ana] });
     expect(await tips.namedTipShares(tx, firstDay, undefined)).toMatchObject({
       unchosen: [{ department: "Deli", from: second, editable: true }],
@@ -309,6 +320,23 @@ it("returns the payment tip and kept excess to their separate trading days' list
         expect(res.status).toBe(200);
         return res.text();
       };
+      const workbook = async (from: string, to: string) => {
+        const res = await app.request(
+          `/management-api/reports/accountant-export?from=${from}&to=${to}`,
+          { method: "POST", headers: { cookie: MANAGEMENT_COOKIE + "=" + session.token } },
+        );
+        expect(res.status).toBe(200);
+        return sheetNamed(unzipSync(new Uint8Array(await res.arrayBuffer())), "Propinas");
+      };
+      expect(await workbook("2026-08-03", "2026-08-03")).toBeUndefined();
+      const before = await workbook(first, second);
+      expect(before).toBeDefined();
+      expect(worksheetRows(before!).slice(1)).toEqual([
+        [first, first, "Ana", "Por horas", "2.00", "4.00"],
+        [first, first, "Marc", "Por horas", "1.00", "2.00"],
+        [second, second, "Marc", "A partes iguales", "3.00", "3.00"],
+        [first, second, "Total", "", "", "9.00"],
+      ]);
       const original = await written();
       expect(original).toContain("Tips  €6.00");
       await shift(venue.nodeId, sofia, first, "11:30");
@@ -318,6 +346,22 @@ it("returns the payment tip and kept excess to their separate trading days' list
         },
       });
       expect(await written()).toBe(original);
+      expect(worksheetRows((await workbook(first, second))!)).toContainEqual([
+        first,
+        first,
+        "Sofia",
+        "Por horas",
+        "1.50",
+        "2.00",
+      ]);
+      expect(worksheetRows((await workbook(returned, returned))!).at(-1)).toEqual([
+        returned,
+        returned,
+        "Total",
+        "",
+        "",
+        "-9.00",
+      ]);
       expect(JSON.parse(String((await download(sofia))[0]!.content)).shares).toEqual([
         { department: "Deli", businessDay: first, cents: 200 },
         { department: "Deli", businessDay: returned, cents: -200 },
@@ -449,6 +493,28 @@ it.each([false, true])("only service here counts (bar: %s)", async (multiple) =>
       { businessDay: day, timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
       null,
     );
+    if (multiple) {
+      const sheet = await accountantTips(
+        tx,
+        { businessDay: day, timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
+        day,
+        undefined,
+        "en",
+      );
+      expect(sheet?.rows).toEqual([
+        [
+          "First day",
+          "Last day",
+          "Name",
+          "Department",
+          "How tips are shared",
+          "Hours in the department",
+          "Tips (EUR)",
+        ],
+        [day, day, "Ana", "Deli", "Each waiter keeps their own", null, { number: "6.00" }],
+        [day, day, "Total", null, null, null, { number: "6.00" }],
+      ]);
+    }
     expect(tips.tipTotals(rows)).toEqual([
       { departmentId: dept!.id, personId: ana, cents: 600, minutes: null },
     ]);

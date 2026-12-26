@@ -128,6 +128,7 @@ export interface RefundWithoutCorrective {
 }
 
 export interface AccountantExport {
+  tips?: import("./xlsx-workbook.js").WorkbookSheet | undefined;
   invoices: readonly AccountantInvoice[];
   purchases: readonly PurchaseInvoice[];
   outsidePayments: readonly OutsidePayment[];
@@ -512,6 +513,7 @@ export async function renderAccountantWorkbook(
     { name: words.outsideSheet, rows: [words.outsideColumns, ...outsideRows] },
     { name: words.refundSheet, rows: [[words.refundNote], words.refundColumns, ...refundRows] },
     deferredPaymentsSheet(data.deferredPayments, language),
+    ...(data.tips ? [data.tips] : []),
   ]);
 }
 

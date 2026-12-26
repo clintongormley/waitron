@@ -89,7 +89,7 @@ export const catalanSales = {
   "sales.export_accountant": "Descarrega per a la gestoria (XLSX)",
   "sales.export_daily_report": "Descarrega l’informe diari",
   "sales.accountant_dates":
-    "L’interval inclou totes dues dates. Els pagaments ajornats es compten a la jornada en què es va tancar el compte. Els altres fulls fan servir dates del calendari. Si la factura es va emetre més tard, es fa servir la data de la venda.",
+    "L’interval inclou totes dues dates. Els pagaments ajornats es compten a la jornada en què es va tancar el compte. Les factures, les compres, els terminals i les devolucions fan servir dates del calendari. Si la factura es va emetre més tard, es fa servir la data de la venda.",
   "sales.drawer_history": "Historial de tancaments de calaix",
   "sales.day_load_failed": "No s’ha pogut carregar la jornada.",
   "sales.load_failed": "No s’han pogut carregar les vendes.",
@@ -147,7 +147,7 @@ export const valencianSales = {
     "Total brut incomplet: 1 línia registrada abans que començara la classificació",
   "sales.print_categories": "Imprimix les vendes per categoria",
   "sales.accountant_dates":
-    "L’interval inclou les dos dates. Els pagaments ajornats es compten en la jornada en què es va tancar el compte. Els altres fulls utilitzen dates del calendari. Si la factura es va emetre més tard, s’utilitza la data de la venda.",
+    "L’interval inclou les dos dates. Els pagaments ajornats es compten en la jornada en què es va tancar el compte. Les factures, les compres, els terminals i les devolucions usen dates del calendari. Si la factura es va emetre més tard, s’utilitza la data de la venda.",
   "sales.drawer_empty": "No hi ha recomptes de calaix per a estes dates.",
   "sales.drawer_unassigned": "Este calaix no està assignat a cap caixa.",
   "handover_warning.unconfirmed":
