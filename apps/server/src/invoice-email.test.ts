@@ -187,7 +187,25 @@ it("embeds a small logo beside the PDF and still sends without a readable image"
   })
     .png()
     .toBuffer();
-  const message = await composeInvoiceEmail({ document: fixture, logo: { bytes, framing } });
+  const message = await composeInvoiceEmail({
+    document: {
+      ...fixture,
+      duplicate: true,
+      issuer: { ...fixture.issuer, venueName: "Current Ltd" },
+      receiptHeader: { tradingName: "Corner Bistro", printTradingName: true },
+      result: {
+        ...fixture.result,
+        issuer: { ...fixture.result.issuer!, venueName: "Original Ltd" },
+      },
+    },
+    logo: { bytes, framing },
+    cloud: { timeZone: "Europe/Madrid", expiresAt: "2026-12-29T12:00:00Z" },
+    privacy: { privacyEmail: "privacy@example.test", privacyNoticeUrl: null, taxRecord: true },
+  });
+  expect(message.staffNotice).toMatchObject({
+    displayName: "Corner Bistro",
+    pdf: { issuerName: "Original Ltd", logo: message.attachments?.[1]?.content },
+  });
   expect(message.html).toContain("cid:logo@waitron");
   expect(message.attachments?.[0]?.contentType).toBe("application/pdf");
   const image = message.attachments?.[1];

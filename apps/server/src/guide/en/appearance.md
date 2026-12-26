@@ -181,7 +181,7 @@ department prints a different picture from the rest of the venue.
 
 Paper takes the main logo, never the version for dark screens.
 
-If you use your own mail server, receipt and invoice emails use the attached PDF’s logo. The
+If you use your own mail server or a version of Waitron Cloud that supports logos, receipt and invoice emails use the attached PDF’s logo. The
 department’s own receipt logo takes priority over the logo of the theme in use.
 With your own mail server, the email that says an order is ready, the emails that send staff a code and the box's warnings carry the main logo of the theme in use.
 

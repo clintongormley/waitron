@@ -173,7 +173,7 @@ facturas A4 dos departamentos sen logotipo de tícket propio e nas vendas sen de
 O logotipo que escollas na lapela **Tíckets** dun departamento ten preferencia. Así podes
 imprimir unha imaxe distinta da do resto do local. No papel úsase sempre o logotipo principal.
 
-Se usas o teu propio servidor de correo, os correos de tíckets e facturas levan o logotipo do
+Se usas o teu propio servidor de correo ou unha versión de Waitron Cloud que admite logotipos, os correos de tíckets e facturas levan o logotipo do
 PDF adxunto. O logotipo de tícket do departamento ten preferencia sobre o do tema en uso.
 Co teu propio servidor de correo, o correo que avisa de que un pedido está listo, os que envían un código ao persoal e os avisos do servidor levan o logotipo principal do tema en uso.
 

@@ -150,7 +150,12 @@ export async function composeInvoiceEmail({
           duplicate: document.duplicate === true,
           ...(notice !== undefined && privacy !== undefined && { privacy }),
         },
-        pdf: { filename, bytes: pdf },
+        pdf: {
+          filename,
+          bytes: pdf,
+          ...(notice && { issuerName: letterhead.legalName }),
+          ...(image && { logo: image.attachment.content }),
+        },
       },
     }),
   };
