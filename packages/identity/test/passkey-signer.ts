@@ -80,18 +80,18 @@ export function signedRegistration(rpId: string, challenge: string, origin: stri
 
 /**
  * A passkey signed with `node:crypto`: the stored row's values, and a signer of assertions for
- * `rpId` as a browser at `origin` would make them, user present and verified.
+ * `rpId` as a browser at `origin` would make them.
  */
 export function signingPasskey(rpId: string) {
   const { cose, privateKey } = newKey();
   const credentialId = randomBytes(32).toString("base64url");
-  const assert = (challenge: string, origin: string) => {
+  const assert = (challenge: string, origin: string, userVerified = true) => {
     const clientData = Buffer.from(
       JSON.stringify({ type: "webauthn.get", challenge, origin, crossOrigin: false }),
     );
     const authData = Buffer.concat([
       rpIdHash(rpId),
-      Buffer.from([0x05]),
+      Buffer.from([userVerified ? 0x05 : 0x01]),
       Buffer.from([0, 0, 0, 1]),
     ]);
     const signature = sign(

@@ -51,7 +51,8 @@ async function seedSigningPasskey(
     publicKey: passkey.publicKey,
     counter,
   });
-  return (challenge: string, origin = ORIGIN) => passkey.assert(challenge, origin);
+  return (challenge: string, origin = ORIGIN, verified = true) =>
+    passkey.assert(challenge, origin, verified);
 }
 
 const enrol = (token: string, challengeHandle: string, challenge: string) => {
@@ -205,6 +206,23 @@ describe("signing in and checking a passkey", () => {
     expect((await signIn(begun.challengeHandle, assert(begun.options.challenge))).personId).toBe(
       personId,
     );
+  });
+
+  it("requires user verification even when the outside passkey signature is valid", async () => {
+    const personId = await seedPerson(suite.db, "admin");
+    const address = "staff.example.org";
+    const sign = await seedSigningPasskey(personId, 0, address);
+    await withOutsideDashboard(address, async () => {
+      const login = async (verified: boolean) => {
+        const { challengeHandle, options } = await run((tx) =>
+          beginPasskeyAuthentication(tx, { rpId: RP_ID }),
+        );
+        return signIn(challengeHandle, sign(options.challenge, ORIGIN, verified));
+      };
+      expect(await codeOf(() => login(false))).toBe("passkey.verification_failed");
+      expect(await sessionCount()).toBe(0);
+      expect((await login(true)).personId).toBe(personId);
+    });
   });
 
   it.each([-1, 86400000])(
