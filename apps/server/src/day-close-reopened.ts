@@ -100,22 +100,21 @@ export function dayStartAt(venueClock: BusinessDayClock, at: Date): Date {
  * {@link readyForDayClose} for a reopened bill closed only because a bill the day close is issuing
  * holds one of its dishes. One the day close would leave open by itself, reopened since the business
  * day began or an online order for a later day, is refused `bill.dish_not_made` while it holds a dish
- * the kitchen is not making; so the names it answers are only ever of a bill whose day has ended.
+ * the kitchen is not making; for it, with no such dish, the answer is undefined.
  */
 export async function readySourceForDayClose(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "clock">,
   cfg: SaleOriginConfig,
   billId: string,
-): Promise<string[]> {
+): Promise<string[] | undefined> {
   const venueClock = await readVenueClock(tx);
   const rule = { dayStartedAt: dayStartAt(venueClock, deps.clock.now().instant), venueClock };
-  if (
-    (await dueReopenings(tx, rule, billId)).length === 0 &&
-    (await ordersWithUnfiredDish(tx, [billId])).has(billId)
-  )
+  const due = (await dueReopenings(tx, rule, billId)).length > 0;
+  if (!due && (await ordersWithUnfiredDish(tx, [billId])).has(billId))
     throw new AppError("bill.dish_not_made", { workingOrderId: billId });
-  return readyForDayClose(tx, cfg, billId);
+  const takenOff = await readyForDayClose(tx, cfg, billId);
+  return due ? takenOff : undefined;
 }
 
 /** Whoever opened the bill's table, else took its last payment, of a query joining `parties`. */

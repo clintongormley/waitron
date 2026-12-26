@@ -340,6 +340,25 @@ it("names the held dish and what is owed in one alert on a source bill it closes
   expect(alerts).toEqual([{ takenOff: TORTE, owed: "20.00" }]);
 });
 
+it("leaves unpaid a paid source bill that owes for a dish added since, in a finished table", async () => {
+  const { tabId: from, partyId } = await seatedWith(venue(), "Octopus", "Croquettes", "Croquettes");
+  const to = await moveToNewBill(from, 3);
+  const partyOf = { partyId: steps.partyOf(from) };
+  ok(await printBill(venue(), partyOf, from, true));
+  await payInCash(venue(), from, "30.00");
+  ok(await printBill(venue(), { partyId: steps.partyOf(to) }, to, true));
+  await reopen(to);
+  await reopen(from);
+  await steps.moveDish(from, to, 2);
+  await addDish(venue(), { partyId, tabId: from }, venue().offerFor("Octopus"), "fire");
+  venue().db.run(sql`update parties set state = 'closed', closed_at = opened_at
+    where id = ${partyId}`);
+
+  await closeDay();
+
+  expect(await standing(from)).toMatchObject({ status: "settled", left: LEFT(1000) });
+});
+
 it("does not leave unpaid a source bill opened and reopened today, whose dish an older bill holds", async () => {
   const { rule, at } = await nextDayClose();
   const party = await seatedWith(venue(), "Octopus", "Croquettes");
