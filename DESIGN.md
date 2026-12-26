@@ -868,7 +868,8 @@ forms before release.
     finished by itself. When the day close finishes the table, show
     `Closed: Today 05:00 when the day closed` / `Cierre: Hoy 05:00 al cerrar el día`,
     using the actual closing time even if a staff name is saved. The receipt does not decide
-    who closed the table (watcher, 26 Dec 2026, A2442).
+    who closed the table. The words follow A2313 frame 02. The watcher set the rule on
+    26 Dec 2026 at 07:57 and 16:38 (A2442).
   - Fire's window: `It goes to the station now: Grilled sea bass 375 g, Bread × 2`
   - the Counter's order preview, and the Counter list's folded summary. A folded summary too long
     for its line is shortened only between dishes, never inside one, so every dish it shows keeps

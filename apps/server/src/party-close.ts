@@ -119,6 +119,7 @@ export async function handOverFinishedBills(
   tx: Transaction,
   partyId: string,
   kitchenBillIds?: readonly string[],
+  handOverAt?: string,
 ): Promise<void> {
   const [party] = await tx
     .select({ closedAt: parties.closedAt })
@@ -142,7 +143,7 @@ export async function handOverFinishedBills(
     ).map((bill) => bill.id);
   await tx
     .update(workingOrders)
-    .set({ collectedAt: party!.closedAt })
+    .set({ collectedAt: handOverAt ?? party!.closedAt })
     .where(and(inArray(workingOrders.id, [...ids]), isNull(workingOrders.collectedAt)));
 }
 
@@ -164,7 +165,7 @@ export async function closeParty(
   operatorId: string | null,
   attendance: { recorder: AttendanceRecorder } | undefined,
   expectedEdits: BillEditExpected[],
-  options: { keepCallsAfter?: string | undefined; dayClose?: true } = {},
+  options: { keepCallsAfter?: string | undefined; dayCloseAt?: string } = {},
 ): Promise<{ state: "closed" }> {
   await refuseReopenedBills(tx, emptyBillIds);
   await requirePartyClosingEdits(tx, partyId, operatorId, expectedEdits);
@@ -190,7 +191,7 @@ export async function closeParty(
   if (operatorId !== null) await discardPartyDrafts(tx, partyId, operatorId, attendance);
 
   // A bill split from a reopened bill can outlive the table's original close.
-  if (options.dayClose) {
+  if (options.dayCloseAt !== undefined) {
     const [party] = await tx
       .select({ state: parties.state })
       .from(parties)
@@ -198,7 +199,7 @@ export async function closeParty(
     if (party?.state === "closed") return { state: "closed" };
   }
 
-  const at = nowIso();
+  const at = options.dayCloseAt ?? nowIso();
   const tables = await memberTables(tx, partyId);
   await tx
     .update(parties)
@@ -206,7 +207,7 @@ export async function closeParty(
       state: "closed",
       closedAt: at,
       closedBy: operatorId,
-      closedAtDayClose: options.dayClose ?? false,
+      closedAtDayClose: options.dayCloseAt !== undefined,
     })
     .where(eq(parties.id, partyId));
   await leaveForClearing(tx, tables, at, options.keepCallsAfter);

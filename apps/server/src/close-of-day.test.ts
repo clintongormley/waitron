@@ -982,7 +982,11 @@ describe("issueBillAtClose", () => {
     expect(printed.status, JSON.stringify(printed.json)).toBe(200);
     expect((await payInCash(later, "34.00")).status).toBe(200);
     await inTx(venue, (tx) => cancelItemForTest(tx, venue.cfg, later, 2));
+    expect(collectedAt(venue, later)).toBeNull();
     expect(await close(later)).toMatchObject({ kind: "issued" });
+    expect(await statusOf(venue, later)).toBe("settled");
+    expect(collectedAt(venue, later)).not.toBeNull();
+    expect(collectedAt(venue, later)).not.toBe(before.closedAt);
     const after = (await details()).party!;
     expect(after).toMatchObject({
       closedAt: before.closedAt,
