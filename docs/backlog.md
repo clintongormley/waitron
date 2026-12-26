@@ -748,10 +748,6 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 
 Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
-- **A1912. Shared refusal lines.** Use shared feedback
-  for the remaining local lines in Till.
-  [Detail](backlog/dashboard.md#a1912-shared-refusal-lines)
-
 - **Form implementation leftovers:** Eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)
 
 

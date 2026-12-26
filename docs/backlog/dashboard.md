@@ -3,12 +3,6 @@
 The open entries are listed in [the backlog](../backlog.md), under "Users, sign-in and the dashboard shell". This file holds
 their full text.
 
-## A1912. Shared refusal lines
-
-[A1976 PR 2b](../superpowers/plans/2026-12-09-a1976-refusal-box.md#pr-2b-paid-the-sheets-and-the-windows-with-their-own-red-line)
-covers Split joined’s request refusal and Department transfers’ Withdraw refusal. A1976 PR 2c covers app-level refusals. Its PR 3 covers the boards and Counter list.
-A2037's first part restyled the shared line these move onto.
-
 ## Every login failure is one answer (C95, #930, owner decision 2026-09-30)
 
 - **Every login failure is one answer (C95, #930, owner decision 2026-09-30)** — the rule is in
