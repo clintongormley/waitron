@@ -3,13 +3,13 @@ import type { KeyRing } from "@waitron/credentials";
 import { collectionSchedule, workingOrders, type Transaction } from "@waitron/db";
 
 import { isUnansweredCopy } from "./copied-bill-mark.js";
-import { orderingSecret, signPass, verifiedPassBody } from "./guest-visit.js";
+import { orderingSecret, packId, signPass, unpackId, verifiedPassBody } from "./guest-visit.js";
 import { ONLINE_PAYMENT_HOLD_MS } from "./online-payment-result.js";
 
 const lifetime = 24 * 60 * 60 * 1000;
 
 export async function createOrderKey(tx: Transaction, ring: KeyRing, workingOrderId: string) {
-  const body = Buffer.from(workingOrderId.replaceAll("-", ""), "hex").toString("base64url");
+  const body = packId(workingOrderId).toString("base64url");
   return signPass(tx, await orderingSecret(tx, ring), "order-key", body);
 }
 
@@ -39,9 +39,7 @@ export async function authenticateOrderKey(
   const invalid = { status: 401, error: "pass.invalid" } as const;
   const body = await verifiedPassBody(tx, ring, "order-key", key);
   if (!body) return invalid;
-  const workingOrderId = Buffer.from(body, "base64url")
-    .toString("hex")
-    .replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
+  const workingOrderId = unpackId(Buffer.from(body, "base64url"));
   const [order] = await tx
     .select({
       receiptEmail: collectionSchedule.email,

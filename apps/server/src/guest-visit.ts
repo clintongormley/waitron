@@ -75,7 +75,7 @@ export async function tableCodes(
 
 const lifetime = 12 * 60 * 60 * 1000;
 
-type PassKind = "table-visit" | "order-key";
+type PassKind = "table-visit" | "order-key" | "bill-link";
 
 async function signature(
   tx: Transaction,
@@ -219,6 +219,64 @@ export async function resolveVisit(
   if (billId !== undefined && !bills.some((bill) => bill.billId === resolved.billId))
     return { status: 400, error: "request.invalid", field: "billId" } as const;
   return { ...resolved, bills, replaced: true };
+}
+
+export function packId(id: string) {
+  return Buffer.from(id.replaceAll("-", ""), "hex");
+}
+
+export function unpackId(bytes: Buffer) {
+  return bytes.toString("hex").replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
+}
+
+const NO_PARTY = Buffer.alloc(16);
+
+/** Signs the phone's original scan, so another phone gets its limits and the same link again. */
+export async function billLink(
+  tx: Transaction,
+  ring: KeyRing,
+  pass: string,
+  billId: string,
+  now: number,
+) {
+  const visit = await verifyVisit(tx, ring, pass, now);
+  if ("error" in visit) return visit;
+  const numbers = Buffer.alloc(18);
+  numbers.writeUInt32BE(visit.generation, 0);
+  numbers.writeUInt32BE(visit.joinCount, 4);
+  numbers.writeUInt32BE(visit.departureNumber, 8);
+  numbers.writeUIntBE(visit.openedAt, 12, 6);
+  const body = Buffer.concat([
+    packId(billId),
+    packId(visit.tableId),
+    visit.partyId === null ? NO_PARTY : packId(visit.partyId),
+    numbers,
+  ]).toString("base64url");
+  return signPass(tx, await getCredential(tx, ring, ref), "bill-link", body);
+}
+
+/** Every link that no longer opens gets one answer, so a guess learns nothing. */
+export async function openBillLink(tx: Transaction, ring: KeyRing, link: string, now: number) {
+  const dead = { status: 401, error: "pass.invalid" } as const;
+  const body = await verifiedPassBody(tx, ring, "bill-link", link);
+  if (!body) return dead;
+  const bytes = Buffer.from(body, "base64url");
+  const party = bytes.subarray(32, 48);
+  const visit: Visit = {
+    tableId: unpackId(bytes.subarray(16, 32)),
+    partyId: party.equals(NO_PARTY) ? null : unpackId(party),
+    generation: bytes.readUInt32BE(48),
+    joinCount: bytes.readUInt32BE(52),
+    departureNumber: bytes.readUInt32BE(56),
+    phoneId: randomUUID(),
+    openedAt: bytes.readUIntBE(60, 6),
+  };
+  const pass = await visitPass(tx, ring, visit);
+  const resolved = await resolveVisit(tx, ring, pass, now, unpackId(bytes.subarray(0, 16)));
+  if (resolved.error !== undefined || !("billId" in resolved)) return dead;
+  const { billId } = resolved;
+  if (resolved.bills.some((bill) => bill.billId === billId && bill.paid)) return dead;
+  return { pass, billId, endsAt: new Date(visit.openedAt + lifetime).toISOString() };
 }
 
 function visitExpired(visit: Visit, now: number) {
