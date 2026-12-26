@@ -34,6 +34,7 @@ import { specTillApp } from "./testing/spec-till-app.js";
 import { billRevisionOf, dishesOf } from "./testing/split-after-print-fixture.js";
 import { useDepartmentPrinters } from "./testing/venue-printing.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { TORTE } from "./testing/venue-dessert.js";
 import "./errors.js";
 
 const migrations = migrationOptionsFor(manifestSets(), null);
@@ -138,12 +139,12 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
     );
   }
 
-  /** The 30.00 bill, every dish sent, paid and reopened, with an 18.00 Tarta added on hold. */
-  async function reopenedWithTarta(): Promise<Bill> {
+  /** The 30.00 bill, every dish sent, paid and reopened, with an 18.00 Torte added on hold. */
+  async function reopenedWithTorte(): Promise<Bill> {
     const party = await seatedWith(venue(), "Octopus", "Croquettes");
     await cash(party.tabId, "30.00");
     await reopen(party.tabId);
-    await addDish(venue(), party, venue().offerFor("Tarta"), "hold");
+    await addDish(venue(), party, venue().offerFor(TORTE), "hold");
     return party;
   }
 
@@ -304,13 +305,13 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
     [
       "for a dish added after it was reopened",
       async () => {
-        const { tabId } = await reopenedWithTarta();
+        const { tabId } = await reopenedWithTorte();
         await cash(tabId, "18.00");
         return tabId;
       },
       [F2, "R5 43.63+4.37", "R5 27.27+2.73"],
       1800,
-      { takenOff: "Tarta", notServed: "Octopus, Croquettes" },
+      { takenOff: TORTE, notServed: "Octopus, Croquettes" },
     ],
     [
       "for the held dish alone",
@@ -374,13 +375,13 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
     [
       "it was added to a paid bill and printed, not paid",
       async () => {
-        const party = await reopenedWithTarta();
+        const party = await reopenedWithTorte();
         await settled.closeReopenedByPrint(party.tabId);
         return party.tabId;
       },
       [3000, 1800, -1800],
       [],
-      [{ takenOff: "Tarta", notServed: "Octopus, Croquettes" }],
+      [{ takenOff: TORTE, notServed: "Octopus, Croquettes" }],
     ],
     [
       "it was free",
@@ -504,7 +505,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
     [
       "on a Counter order, which paying sends",
       async () => {
-        const id = await heldCounterOrder(venue(), counterZone, ["Tarta"]);
+        const id = await heldCounterOrder(venue(), counterZone, [TORTE]);
         await cash(id, "18.00");
         return id;
       },
