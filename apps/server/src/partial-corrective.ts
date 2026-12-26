@@ -1,10 +1,9 @@
 import {
-  correctionTargetsFor,
   recordCorrection,
   type CorrectionPreview,
   type RecordCorrectionInput,
 } from "@waitron/core";
-import { and, desc, eq, inArray, isNotNull, isNull, ne, notExists, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   collectionSchedule,
@@ -53,6 +52,7 @@ import {
   type SaleOriginConfig,
 } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
+import { newestDocumentsOf } from "./receipt-version.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { printOnVenueReceiptPrinter } from "./venue-print.js";
 import type { VenuePrinterSet } from "./venue-printers.js";
@@ -124,9 +124,9 @@ const PRINT_ORDER: readonly OriginalReceiptPrint["status"][] = [
 /**
  * How the receipts a filing printed stand: of the sale `correctiveSaleId` (a corrective, or a
  * bill's first receipt) and, for each deposit whose deduction line it reverses, the newest
- * corrective of that deposit's correction target, leaving out each sale with a counterparty and each
- * with an email delivery that has not failed. Answers the status furthest from printed, and whether
- * `deviceId` is that sale's device; undefined when no sale is left.
+ * corrective of that deposit's correction target ({@link newestDocumentsOf}), leaving out each sale
+ * with a counterparty and each with an email delivery that has not failed. Answers the status
+ * furthest from printed, and whether `deviceId` is that sale's device; undefined when no sale is left.
  */
 export async function readFilingReceiptPrint(
   tx: Transaction,
@@ -139,27 +139,17 @@ export async function readFilingReceiptPrint(
     .from(saleLines)
     .innerJoin(reversed, eq(reversed.id, saleLines.correctsLineId))
     .where(and(eq(saleLines.saleId, correctiveSaleId), isNotNull(reversed.deductsSaleId)));
-  const targets = [
-    ...(
-      await correctionTargetsFor(
-        tx,
-        deposits.map(({ id }) => brandSaleId(id!)),
-      )
-    ).values(),
-  ];
-  const newestCredits = tx
-    .select({ rowid: sql`max(${sales}.rowid)` })
-    .from(sales)
-    .where(inArray(sales.correctsSaleId, targets))
-    .groupBy(sales.correctsSaleId);
+  const documents = await newestDocumentsOf(
+    tx,
+    deposits.map(({ id }) => brandSaleId(id!)),
+  );
+  const credits = [...documents.values()].filter(({ target, newest }) => newest !== target);
   const printed = await tx
     .select({ id: sales.id })
     .from(sales)
     .where(
       and(
-        targets.length === 0
-          ? eq(sales.id, correctiveSaleId)
-          : or(eq(sales.id, correctiveSaleId), inArray(sql`${sales}.rowid`, newestCredits)),
+        inArray(sales.id, [correctiveSaleId, ...credits.map(({ newest }) => newest)]),
         isNull(sales.counterpartyTaxId),
         notExists(
           tx

@@ -29,6 +29,7 @@ import * as cancel from "./testing/cancel-line.js";
 import { correctCustomer } from "./testing/customer-fix.js";
 import * as sale from "./testing/full-invoice-give-back.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
+import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import { closeReopening, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { takeOver as recordSuccessor } from "./testing/taken-over.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -249,6 +250,33 @@ it("alerts on a deposit's money given back once, not on an equal refund of it", 
   const third = await takeOver(second, "M");
   expect(await raised(venue, third)).toEqual([]);
   expect(await raised(second, third)).toEqual(["A/2 2.00"]);
+});
+
+it("still says its own correction of a deposit printed, once the old box's is back", async () => {
+  const { venue, offerFor } = await provisionAdvanceVenue(first.db);
+  await stampDeployment(first.db, "preproduction");
+  await letTheTillPrintReceipts(venue);
+  const table = advanceBills(() => ({ venue, offerFor }));
+  const billId = await table.seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+  const deposit = await table.cardDeposit(billId, "22.00", "reader");
+  await table.payRest(billId, "49.50");
+  const saleId = await table.restId(billId);
+  await refund(venue, saleId, "49.50");
+  const spare = await takeOver(venue, "N");
+  const card = sale.tenderOf(venue, deposit, "card");
+  for (const box of [venue, spare]) {
+    await refund(box, saleId, "2.00", card);
+    box.db.run(sql`update print_jobs set status = 'done'`);
+  }
+  const [filed] = spare.db.all<{ id: string }>(
+    sql`select id from invoice_corrections order by rowid desc`,
+  );
+  const url = `/api/invoice-corrections/${filed!.id}`;
+  const printed = async () =>
+    (await send(spare.app, spare.cookie, "GET", url)).json.receiptPrint as unknown;
+  expect(await printed()).toEqual({ status: "done", thisDevice: true });
+  await comesBack(venue, spare);
+  expect(await printed()).toEqual({ status: "done", thisDevice: true });
 });
 
 it("alerts on a refund both corrected after the old box gave a dish's money back", async () => {
