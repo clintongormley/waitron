@@ -417,7 +417,6 @@ it("Discard clears refused text standing in a field when the editor stays open",
 });
 
 async function shortNameOf(el: FloorPlanEditor) {
-  await page.viewport(1280, 800);
   canvasOf(el)!.dispatchEvent(
     new CustomEvent("wt-table-select", { detail: { key: "m1" }, bubbles: true, composed: true }),
   );
@@ -445,6 +444,7 @@ function expectSaveQuiet(el: FloorPlanEditor) {
 it("a typed short name turns Save on, asks before Escape, and typed back is clean again", async () => {
   const before = [window.innerWidth, window.innerHeight] as const;
   onTestFinished(() => page.viewport(...before));
+  await page.viewport(1280, 800);
   const { app } = await mount();
   const el = editor(app);
   const { shortName, type } = await shortNameOf(el);
@@ -466,6 +466,7 @@ it("a typed short name turns Save on, asks before Escape, and typed back is clea
 it("Undo takes back a typed short name", async () => {
   const before = [window.innerWidth, window.innerHeight] as const;
   onTestFinished(() => page.viewport(...before));
+  await page.viewport(1280, 800);
   const { app } = await mount();
   const el = editor(app);
   const { shortName, type } = await shortNameOf(el);
