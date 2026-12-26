@@ -34,20 +34,21 @@ export function payoutParts(
   payments: BillPaymentView[],
   offer: RefundDestination,
   amount = offer.maximum,
+  order: "cash-first" | "as-offered" = "cash-first",
 ) {
   const shares = offer.shares ?? [{ paymentId: offer.paymentId!, amount: offer.maximum }];
   let left = stringToCents(amount);
-  return shares
-    .map((share) => ({
-      payment: payments.find((p) => p.id === share.paymentId)!,
-      amount: share.amount,
-    }))
-    .sort((a, b) => PAYOUT_ORDER[a.payment.method] - PAYOUT_ORDER[b.payment.method])
-    .flatMap(({ payment, amount }) => {
-      const cents = Math.min(left, stringToCents(amount));
-      left -= cents;
-      return cents ? [{ payment, amount: centsToDecimal(cents) }] : [];
-    });
+  const parts = shares.map((share) => ({
+    payment: payments.find((p) => p.id === share.paymentId)!,
+    amount: share.amount,
+  }));
+  if (order === "cash-first")
+    parts.sort((a, b) => PAYOUT_ORDER[a.payment.method] - PAYOUT_ORDER[b.payment.method]);
+  return parts.flatMap(({ payment, amount }) => {
+    const cents = Math.min(left, stringToCents(amount));
+    left -= cents;
+    return cents ? [{ payment, amount: centsToDecimal(cents) }] : [];
+  });
 }
 
 // Returning from the loop on refusal or uncertainty leaves that payment first for a retry.

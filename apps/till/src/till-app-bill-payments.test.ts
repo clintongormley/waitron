@@ -9803,9 +9803,12 @@ describe("till-app: giving back a bill payment", () => {
     tendered: "3.00",
     receivedAt: "2026-09-30T20:06:00.000Z",
   };
-  it.each(["success", "second refused", "card only", "switch", "lost"])(
+  it.each(["success", "second refused", "card only", "switch", "lost", "chosen drawer"])(
     "splits one Cash refund with one PIN or selects the card (%s)",
     async (outcome) => {
+      const chosen = outcome === "chosen drawer";
+      const drawerKey = "waitron-dashboard-document-printer:drawer";
+      if (chosen) onTestFinished(() => localStorage.removeItem(drawerKey));
       let offline = outcome === "lost";
       const switched = outcome === "switch";
       const takesCash = outcome !== "card only";
@@ -9853,6 +9856,7 @@ describe("till-app: giving back a bill payment", () => {
         });
       let partial = false;
       const { el } = await mountApp({
+        refundDrawers: async () => (chosen ? [{ id: "bar", name: "Bar" }] : null),
         listApprovers: vi.fn().mockResolvedValue(manager),
         getTill: vi.fn().mockResolvedValue({
           ...till,
@@ -9871,6 +9875,11 @@ describe("till-app: giving back a bill payment", () => {
         refundBillPayment: vi
           .fn()
           .mockImplementationOnce(async () => {
+            if (chosen)
+              return givenBack(
+                card,
+                refundOf({ paymentId: card.id, appliedAmount: "7.00", method: "cash" }),
+              );
             if (!takesCash)
               return givenBack(card, refundOf({ paymentId: card.id, appliedAmount: "2.00" }));
             partial = true;
@@ -9901,6 +9910,31 @@ describe("till-app: giving back a bill payment", () => {
       const input = inRefund(el, 'wt-price-input[name="amount"]')!.shadowRoot!.querySelector(
         "input",
       )!;
+      if (chosen) {
+        const drawer = () => inRefund(el, "wt-combobox[name=drawer]");
+        await expect.poll(drawer).not.toBeNull();
+        drawer()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
+        submit().click();
+        await expect.poll(() => approval(el)).not.toBeNull();
+        await pinPad(el, "1234");
+        await expect.poll(() => refunds().length).toBeGreaterThan(0);
+        expect(refunds()).toMatchObject([
+          {
+            paymentId: card.id,
+            request: {
+              appliedAmount: "10.00",
+              drawer: "bar",
+              split: true,
+              cashInstead: true,
+              overpaid: true,
+              override: { personId: "m-1", pin: "1234" },
+            },
+          },
+        ]);
+        await expect.poll(() => order.refundOutcome).toBe("Refunded €10.00 in cash.");
+        expect(localStorage.getItem(drawerKey)).toBe("bar");
+        return;
+      }
       input.value = takesCash ? "5.00" : "2.00";
       input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
       await refundDialog(el)!.updateComplete;

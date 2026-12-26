@@ -1,16 +1,17 @@
+import { decimal, isZeroDecimal } from "@waitron/shared";
 import type { DeviceEquipment, StaffMember } from "../api/device-session-api.js";
 import type { BillBalance, BillRefundResult, TillSaleResult } from "../api/payments-api.js";
 import { READ_LIMIT_MS } from "../api/till-request.js";
 import type { TillApi } from "../api/client.js";
 import { fill, t } from "../i18n/t.js";
 import { moneyPlus } from "../state/bill-payment.js";
-import type { RefundRight } from "../state/bill-state.js";
+import { refundNeed, type RefundRight } from "../state/bill-state.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { readPendingTicket } from "../state/items-paid.js";
 import type { BillRefunding } from "../state/till-app-types.js";
 import { withinLimit } from "../state/write-answer.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
-import { payoutParts } from "../widgets/refund-payout.js";
+import { missingRefundRight, payoutParts } from "../widgets/refund-payout.js";
 import { receiptPrinterFault } from "./receipt-printer-note.js";
 import type { RefundActions, RefundHost } from "./till-bill-refund.js";
 import { deliversAsFullInvoice } from "./ticket-delivery.js";
@@ -231,18 +232,37 @@ export async function readRefundAuthorizers(
   }
 }
 
-export function refundParts(open: BillRefunding) {
+export function refundParts(open: BillRefunding, purpose: "approval" | "send") {
   const request = open.asked!;
   const offers = open.live?.balance.refundDestinations?.overpaid;
   if (!offers?.length || (open.payment.method === "card" && !request.cashInstead))
     return [{ paymentId: open.payment.id, payment: open.payment, request }];
-  return payoutParts(open.live!.balance.payments, offers[0]!, request.appliedAmount).map(
-    ({ payment, amount }) => {
-      // The retry key includes the field order of the dialog's request.
-      const share = { ...request, appliedAmount: amount };
-      if (payment.method === "card") share.cashInstead = true;
-      else delete share.cashInstead;
-      return { paymentId: payment.id, payment, request: share };
-    },
+  const offer = offers[0]!;
+  const split = request.drawer && offer.shares;
+  const parts = payoutParts(
+    open.live!.balance.payments,
+    offer,
+    request.appliedAmount,
+    split ? "as-offered" : "cash-first",
+  );
+  // The box divides one request in offer order. Approval still covers every share.
+  const whole = split && purpose === "send";
+  return (whole ? parts.slice(0, 1) : parts).map(({ payment, amount }) => {
+    // The retry key includes the field order of the dialog's request.
+    const share = whole
+      ? { ...request, split: true as const }
+      : { ...request, appliedAmount: amount };
+    if (payment.method === "card") share.cashInstead = true;
+    else delete share.cashInstead;
+    return { paymentId: payment.id, payment, request: share };
+  });
+}
+
+export function refundApproval(sending: BillRefunding, permissions: readonly string[]) {
+  return missingRefundRight(
+    refundParts(sending, "approval").map(({ payment, request }) =>
+      refundNeed(payment, request.cashInstead === true, !isZeroDecimal(decimal(request.tipAmount))),
+    ),
+    permissions,
   );
 }
