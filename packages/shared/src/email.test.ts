@@ -26,6 +26,8 @@ test("isValidEmail accepts and refuses these address shapes", () => {
     "a@b",
     "a@example",
     "@b.c",
+    "guest@exam\u200bple.test",
+    "gu\u2060est@example.test",
     "guest@example..test",
     "a@.b.c",
     "a@b..c",

@@ -1,3 +1,4 @@
+import { isValidEmail } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, pageTitleStyles, FormFeedback, submitOnEnter } from "@waitron/ui";
@@ -188,7 +189,7 @@ export class EmergencyStartScreen extends LitElement {
         ? (["email", "password", "code"] as const).filter(
             (key) =>
               this.values[key].trim() === "" ||
-              (key === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.values.email.trim())),
+              (key === "email" && !isValidEmail(this.values.email)),
           )
         : [],
     );
