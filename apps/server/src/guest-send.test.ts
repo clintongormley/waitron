@@ -9,7 +9,7 @@ import { defaultLayout } from "./testing/floor-sets.js";
 import { finishTable } from "./testing/party-close-fixture.js";
 import { closePartyTables } from "./party-close.js";
 import { recentTableOrders, allowTableOrders, tableGuestOrders } from "./guest-approval.js";
-import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
+import { COLLECTION_PAUSE, collectionPause, TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
 import { bookings } from "@waitron/bookings";
 import { ALLERGEN_NAMES, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
 import { decimal, NUT_KINDS, CEREAL_KINDS } from "@waitron/shared";
@@ -229,6 +229,21 @@ async function orderFixture() {
   const deps = { db, cfg: v.cfg, ring, now: () => at };
   return { quoteFirst, sendFirst, v, seat, visit, body, deps };
 }
+
+it("takes a seated guest's phone order while collection orders are paused", async () => {
+  const { visit, body, deps } = await orderFixture();
+  await inTx((tx) =>
+    saveSettings(tx, COLLECTION_PAUSE, {
+      doc: { paused: true, until: null },
+      expectedRevision: 0,
+      personId: ALEX,
+    }),
+  );
+  expect(await inTx((tx) => collectionPause(tx, at))).toEqual({ state: "paused", opensAt: null });
+  expect(await placeTableOrder({ ...deps, serving: () => true }, visit.pass, body)).toMatchObject({
+    lineIds: [expect.any(String)],
+  });
+});
 
 it("ends old scans on replacement but keeps the ordering phone's open bill payable", async () => {
   const { v, seat, visit, body, deps } = await orderFixture();
