@@ -80,8 +80,8 @@ las opciones y pulsa Intro o la barra espaciadora para actualizar el informe.
 
 Si puedes descargar informes para la asesoría, elige un día o un intervalo en **Ventas y
 recaudación**. En **Propinas por persona**, consulta **Sin repartir** para ver las propinas que
-nadie recibió. Si corriges fichajes, el reparto puede cambiar con el informe abierto. Para hoy,
-el informe cuenta los turnos en curso hasta la última actualización y descuenta las pausas.
+nadie recibió. Si corriges fichajes, el reparto puede cambiar con el informe abierto.
+Las propinas se reparten cuando termina el día de negocio.
 
 ## Consulta y reimprime un cierre de caja {#drawer-close-history}
 

@@ -1131,17 +1131,19 @@ it("counts tip minutes on the trading day of clock-in and updates only after app
   expect(await minutes()).toEqual(new Map([["2026-01-05", new Map([[f.personId, 765]])]]));
 });
 
-it("counts work so far for tips only while the clock-in trading day is still open", async () => {
+it("never projects an unfinished shift into tip minutes", async () => {
   await event("clockIn", "2026-01-06T01:00:00Z");
   await event("breakStart", "2026-01-06T01:30:00Z");
   await event("breakEnd", "2026-01-06T01:40:00Z");
   await event("breakStart", "2026-01-06T03:00:00Z");
-  const minutes = (at: string) =>
-    f.run((tx) =>
-      api.readTipMinutes(tx, { start: "2026-01-05", end: "2026-01-07" }, clock, null, new Date(at)),
-    );
-  expect(await minutes("2026-01-06T03:30:00Z")).toEqual(
-    new Map([["2026-01-05", new Map([[f.personId, 110]])]]),
-  );
-  expect(await minutes("2026-01-06T04:00:00Z")).toEqual(new Map());
+  vi.setSystemTime(new Date("2026-01-06T03:30:00Z"));
+  try {
+    expect(
+      await f.run((tx) =>
+        api.readTipMinutes(tx, { start: "2026-01-05", end: "2026-01-07" }, clock, null),
+      ),
+    ).toEqual(new Map());
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -77,8 +77,8 @@ opción a outra e preme Intro ou a barra de espazo para actualizar o informe.
 
 Se podes descargar informes para a asesoría, escolle un día ou un intervalo en **Vendas e
 cobramentos**. En **Propinas por persoa**, consulta **Sen repartir** para ver as propinas que non
-recibiu ninguén. Se corrixes fichaxes, a repartición pode cambiar co informe aberto. Para hoxe,
-o informe conta as quendas en curso ata a última actualización e desconta as pausas.
+recibiu ninguén. Se corrixes fichaxes, a repartición pode cambiar co informe aberto.
+As propinas repártense cando remata a xornada.
 
 ## Busca e volve imprimir un peche de caixón {#drawer-close-history}
 

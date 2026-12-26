@@ -71,12 +71,19 @@ async function dateMovements(
   });
 }
 
+export function lastTipDay(input: DailyCloseInput, to: string) {
+  const today = businessDayAt(input, new Date());
+  return to < today ? to : addDays(today, -1);
+}
+
 export async function readDailyTips(
   tx: Transaction,
   input: DailyCloseInput,
   policy: PaidBreakPolicy | null,
   to = input.businessDay,
 ): Promise<DailyTips[]> {
+  to = lastTipDay(input, to);
+  if (input.businessDay > to) return [];
   const movements = await tipMovements(tx, input, to);
   if (!movements.length) return [];
   const active = await tx
@@ -202,6 +209,7 @@ export async function namedTipShares(
   canViewHours = false,
 ) {
   if (!(await hasClockIn(tx))) return undefined;
+  to = lastTipDay(input, to);
   const daily = await readDailyTips(tx, input, (await exporter?.paidBreakPolicy?.(tx)) ?? null, to);
   const totals = tipTotals(daily);
   if (!totals.length) return undefined;

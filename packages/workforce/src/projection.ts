@@ -111,18 +111,10 @@ interface OpenShift {
   breakStartedAt: string | undefined;
 }
 
-function finishBreak(open: OpenShift, at: string) {
-  if (open.breakStartedAt === undefined) return;
-  const pauseMs = Date.parse(at) - Date.parse(open.breakStartedAt);
-  open.breakMs += pauseMs;
-  open.longestBreakMs = Math.max(open.longestBreakMs, pauseMs);
-  open.breakStartedAt = undefined;
-}
-
 function closeShift(
   personId: string,
   open: OpenShift,
-  out: Pick<TimeEntryRecord, "eventAt" | "offsetMinutes">,
+  out: TimeEntryRecord,
   policy: PaidBreakPolicy | null,
 ): WorkSession {
   const spanMs = Date.parse(out.eventAt) - Date.parse(open.start.eventAt);
@@ -164,7 +156,6 @@ export function groupByPerson<T extends { personId: string }>(
 export function projectWorkSessions(
   entries: readonly TimeEntryRecord[],
   policy: PaidBreakPolicy | null = null,
-  openUntil?: (start: string) => Pick<TimeEntryRecord, "eventAt" | "offsetMinutes"> | undefined,
 ): WorkSession[] {
   const sessions: WorkSession[] = [];
   const byId = new Map(entries.map((e) => [e.entryId, e]));
@@ -180,24 +171,27 @@ export function projectWorkSessions(
           if (open !== undefined) open.breakStartedAt = e.eventAt;
           break;
         case "break_end":
-          if (open) finishBreak(open, e.eventAt);
+          if (open !== undefined && open.breakStartedAt !== undefined) {
+            const pauseMs = Date.parse(e.eventAt) - Date.parse(open.breakStartedAt);
+            open.breakMs += pauseMs;
+            open.longestBreakMs = Math.max(open.longestBreakMs, pauseMs);
+            open.breakStartedAt = undefined;
+          }
           break;
         case "out":
           if (open !== undefined) {
-            if (originalEntry(e, byId).extension?.authorKind === "automatic") {
-              finishBreak(open, e.eventAt);
+            if (
+              originalEntry(e, byId).extension?.authorKind === "automatic" &&
+              open.breakStartedAt !== undefined
+            ) {
+              const pauseMs = Date.parse(e.eventAt) - Date.parse(open.breakStartedAt);
+              open.breakMs += pauseMs;
+              open.longestBreakMs = Math.max(open.longestBreakMs, pauseMs);
             }
             sessions.push(closeShift(personId, open, e, policy));
             open = undefined;
           }
           break;
-      }
-    }
-    if (open) {
-      const end = openUntil?.(open.start.eventAt);
-      if (end) {
-        finishBreak(open, end.eventAt);
-        sessions.push(closeShift(personId, open, end, policy));
       }
     }
   }

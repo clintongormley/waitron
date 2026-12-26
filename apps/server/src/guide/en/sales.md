@@ -77,8 +77,8 @@ and press Enter or Space to refresh the report.
 
 If you can download reports for the accountant, choose a day or date range in **Sales & takings**.
 Under **Tips by person**, check **Not shared out** for tips nobody received. Correcting clock
-times can change the shares in an open report. For today, the report counts unfinished shifts up
-to the last refresh, less breaks.
+times can change the shares in an open report.
+Tips are shared only after the business day ends.
 
 ## Find and reprint a drawer close {#drawer-close-history}
 
