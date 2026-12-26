@@ -245,7 +245,7 @@ describe("what the file holds", () => {
   });
 
   it("holds a company's full invoices without its employees' addresses, and for one employee only the invoice sent to them", async () => {
-    const [amy, luis, typo] = ["amy@acme.test", "luisë@acme.test", "typo@acme.test"];
+    const [amy, chloe, typo] = ["amy@acme.test", "chloë@acme.test", "typo@acme.test"];
     const tabId = await newOrder();
     const { tableId, bookingId } = await seated(tabId);
     const { fullInvoice } = await seedReissuedReceipt(venue, tabId);
@@ -253,7 +253,7 @@ describe("what the file holds", () => {
     await markDelivered(venue, fullInvoice.saleId, mistyped, "failed");
     await emailTo(fullInvoice.saleId, amy);
     await emailTo(fullInvoice.saleId, BOB.email);
-    await deposit(bookingId, tableId, luis, "full");
+    await deposit(bookingId, tableId, chloe, "full");
 
     const company = await copied(ACME.taxId);
     expect(company.invoices).toMatchObject([
@@ -264,20 +264,20 @@ describe("what the file holds", () => {
       expect(emails).toEqual([]);
       expect(company.texts[pdf]).toContain(ACME.taxId);
     }
-    for (const address of [amy, luis, typo]) expect(company.everything).not.toContain(address);
-    expect(company.leftOut).toEqual({ details: [MARCY.phone, luis, amy], count: 5 });
+    for (const address of [amy, chloe, typo]) expect(company.everything).not.toContain(address);
+    expect(company.leftOut).toEqual({ details: [MARCY.phone, chloe, amy], count: 5 });
 
     const hers = await copied(amy);
     expect(hers.invoices).toMatchObject([{ invoice: fullInvoice.number, emails: [{ to: amy }] }]);
-    for (const address of [luis, typo]) expect(hers.everything).not.toContain(address);
-    expect(hers.leftOut).toEqual({ details: [MARCY.phone, ACME.taxId, luis], count: 5 });
+    for (const address of [chloe, typo]) expect(hers.everything).not.toContain(address);
+    expect(hers.leftOut).toEqual({ details: [MARCY.phone, ACME.taxId, chloe], count: 5 });
 
     // One it never reached, and one sent only a duplicate.
     for (const address of [typo, BOB.email]) {
       const stranger = await copied(address);
       expect(stranger.names).toEqual(["README.txt", "customer.json"]);
       expect(stranger.everything).not.toContain("acme sl");
-      expect(stranger.leftOut).toEqual({ details: [MARCY.phone, ACME.taxId, luis], count: 5 });
+      expect(stranger.leftOut).toEqual({ details: [MARCY.phone, ACME.taxId, chloe], count: 5 });
     }
     expect(copyLog).not.toHaveBeenCalled();
   });
