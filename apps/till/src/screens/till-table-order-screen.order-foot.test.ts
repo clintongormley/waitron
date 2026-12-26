@@ -436,6 +436,7 @@ describe("the order foot's Pay", () => {
       el.lines = el.lines!.map((line) =>
         line.id === "stored-dish" ? { ...line, unitPriceGross: "4.25" } : line,
       );
+      el.bills = [{ ...footerBill, total: "12.00", outstanding: "12.00" }];
       await el.updateComplete;
       expect(amount(el)).toBe(shown("12.00"));
       clock.mockReturnValue(1901);

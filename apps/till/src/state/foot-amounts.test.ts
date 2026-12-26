@@ -54,10 +54,9 @@ describe("Pay's amount in the order foot", () => {
     expect(footPayAmount(shown, decimal("8.90"), [])).toBe("8.90");
   });
 
-  it("takes the box's figure only when the bill was read at the lines' revision", () => {
+  it("takes the box's figure for an open bill, not the lines' sum", () => {
     const shown = bill({ total: "8.00", outstanding: "8.00", revision: 7 });
-    expect(footPayAmount(shown, openBillTotal(decimal("10.00"), shown, 7), [])).toBe("8.00");
-    expect(footPayAmount(shown, openBillTotal(decimal("10.00"), shown, 6), [])).toBe("10.00");
+    expect(footPayAmount(shown, openBillTotal(decimal("10.00"), shown), [])).toBe("8.00");
   });
 
   it("counts a bill not yet read from its lines and unsent dishes", () => {

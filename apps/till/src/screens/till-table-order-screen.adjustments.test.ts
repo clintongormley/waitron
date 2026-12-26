@@ -485,9 +485,10 @@ describe("till-table-order-screen: comping the whole bill", () => {
 
   it.each([
     [3, "18.00"],
-    [2, "70.99"],
+    [2, "18.00"],
+    [4, "18.00"],
   ])(
-    "gives the box's total for the bill read at the lines' revision (lines at %i)",
+    "gives the box's total for the bill, whichever was read first (lines at %i)",
     async (revision, total) => {
       const el = await mountScreen({
         revision,

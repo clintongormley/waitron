@@ -18,9 +18,15 @@ describe("an open bill's Pay amount is the box's figure", () => {
     expect(total(el)!.textContent!.trim()).toBe("€8.00");
   });
 
-  it("shows the lines' sum while the bill was read at another revision", async () => {
+  it("shows the bill's total while the lines were read before it, and none while read after it", async () => {
     const { el } = await mountFooter({ revision: 6, bills: [{ ...footerBill, total: "8.00" }] });
-    expect(total(el)!.textContent!.trim()).toBe("€10.00");
+    expect(total(el)!.textContent!.trim()).toBe("€8.00");
+    el.revision = 8;
+    await el.updateComplete;
+    expect(total(el)).toBeNull();
+    expect(
+      el.shadowRoot!.querySelector("[data-pay-sheet] [data-held-label] > span")!.textContent,
+    ).toBe("Pay");
   });
 
   it("follows a bills read that lands after the lines read", async () => {

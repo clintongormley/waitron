@@ -1,27 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { decimal } from "@waitron/shared";
-import { editedOrderTotal, openBillTotal, savedOrderTotal } from "./bill-total.js";
+import {
+  discountedTotalOut,
+  editedOrderTotal,
+  openBillTotal,
+  savedOrderTotal,
+} from "./bill-total.js";
 
 const linesSum = decimal("20.00");
 
 describe("openBillTotal", () => {
-  it("takes the box's total for an open bill read at the lines' revision", () => {
+  it("takes the box's total for an open bill", () => {
     const shown = { status: "open", total: "18.00", revision: 7 } as const;
-    expect(openBillTotal(linesSum, shown, 7)).toBe("18.00");
-  });
-
-  it("keeps the lines' sum when the bill was read at another revision than the lines", () => {
-    const shown = { status: "open", total: "18.00", revision: 8 } as const;
-    expect(openBillTotal(linesSum, shown, 7)).toBe("20.00");
+    expect(openBillTotal(linesSum, shown)).toBe("18.00");
   });
 
   it("keeps the lines' sum when the screen has no bill for the order", () => {
-    expect(openBillTotal(linesSum, undefined, 7)).toBe("20.00");
+    expect(openBillTotal(linesSum, undefined)).toBe("20.00");
   });
 
   it("keeps the lines' sum for a bill that is no longer open", () => {
     for (const status of ["placed", "settled", "abandoned"] as const)
-      expect(openBillTotal(linesSum, { status, total: "18.00", revision: 7 }, 7)).toBe("20.00");
+      expect(openBillTotal(linesSum, { status, total: "18.00" })).toBe("20.00");
   });
 });
 
@@ -44,6 +44,22 @@ describe("savedOrderTotal", () => {
   it("keeps the lines' sum for an unsaved basket, or one the box gave no figure for", () => {
     expect(savedOrderTotal(linesSum, box, { ...held, persisted: false })).toBe("20.00");
     expect(savedOrderTotal(linesSum, undefined, held)).toBe("20.00");
+  });
+});
+
+describe("discountedTotalOut", () => {
+  const held = { persisted: true, dirty: false, revision: 7, boxTotal: { revision: 7 } };
+
+  it("waits for the box's total of a discounted order changed, or saved, since the box gave it", () => {
+    expect(discountedTotalOut(held, ["half"])).toBe(false);
+    expect(discountedTotalOut({ ...held, dirty: true }, ["half"])).toBe(true);
+    expect(discountedTotalOut({ ...held, revision: 8 }, ["half"])).toBe(true);
+    expect(discountedTotalOut({ ...held, boxTotal: undefined }, ["half"])).toBe(true);
+  });
+
+  it("never waits for an order with no discount", () => {
+    expect(discountedTotalOut({ ...held, dirty: true }, [])).toBe(false);
+    expect(discountedTotalOut({ ...held, dirty: true }, undefined)).toBe(false);
   });
 });
 
