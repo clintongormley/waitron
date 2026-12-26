@@ -3070,6 +3070,8 @@ name, and a blank customer-facing name in the venue's default content language, 
 own Name as their placeholder; a blank customer-facing name in any other language shows the default
 language's customer-facing name, or Name while that is blank too. Each follows the field it copies
 as it is typed (`optionalTextFields`, `apps/dashboard/src/widgets/form-fields.ts`).
+For receipt messages, pass `receiptLanguageName` as `options.languageName` to show the same
+language names as the receipt editor. Keep the full receipt locale as the field key.
 
 #### Addresses
 

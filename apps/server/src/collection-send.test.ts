@@ -1,3 +1,4 @@
+import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -436,7 +437,17 @@ it("links the paid collection receipt and its retry only for the guest while the
     collection,
     readDocument: (tx, row) => readReceiptEmailDocument(backend, tx, cfg, row.saleId),
   });
+  await withTransaction(suite.db, (tx) =>
+    saveSettings(tx, GUEST_MAIL_SETTINGS, {
+      personId: null,
+      expectedRevision: 0,
+      doc: { ready: {}, receipt: { "es-ES": "Thanks & enjoy {number}\n{venue} {amount}" } },
+    }),
+  );
   const message = await owner.compose(delivery!, mail!);
+  expect(message.text).toContain("Thanks & enjoy A/1\n");
+  expect(message.html).toContain("Thanks &amp; enjoy A/1<br>");
+  expect(message.attachments?.[0]?.contentType).toBe("application/pdf");
   const url = origin + "/_order/o/" + orderKey;
   const label = guestMenuWords("es", "en").text.viewOrder;
   expect.soft(message.text).toContain(label + ":\n" + url);
@@ -449,9 +460,11 @@ it("links the paid collection receipt and its retry only for the guest while the
   const retry = await withTransaction(suite.db, (tx) => owner.readRetry(tx, mail!));
   origin = "https://new.example.org";
   const resent = await owner.compose(retry!.prepared, mail!);
+  expect(resent.text).toContain("Thanks & enjoy A/1");
   expect(resent.text).toContain(origin + "/_order/o/" + orderKey);
   expect(resent.staffNotice).toHaveProperty("facts.orderUrl", origin + "/_order/o/" + orderKey);
   const other = await owner.compose({ ...delivery!, recipient: "other@example.org" }, mail!);
+  expect(other.text).not.toContain("Thanks & enjoy");
   expect(other.html).toContain("A/1");
   expect(other.html).not.toContain(orderKey);
   expect(other.html).not.toContain("/_order/o/");
@@ -754,6 +767,10 @@ it("saves the guest's language for the receipt when the venue offers it", async 
   expect(await receiptLocale("13:00", "ca")).toBe("ca-ES");
   expect(await receiptLocale("13:15", "es")).toBe("es-ES");
   expect(await receiptLocale("13:30", "en")).toBeNull();
+  await withTransaction(suite.db, (tx) =>
+    writeContentLanguages(tx, { defaultLanguage: "ca", languages: ["es", "ca", "en", "fr"] }),
+  );
+  expect(await receiptLocale("13:45", "fr")).toBe("ca-ES");
 });
 
 it("reads only the collection time belonging to the signed order", async () => {

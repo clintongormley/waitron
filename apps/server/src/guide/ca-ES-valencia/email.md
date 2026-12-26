@@ -47,6 +47,16 @@ d’aplicació a **Contrasenya** i envia una prova.
 Si Google no oferix contrasenyes d’aplicació, revisa la política d’inici de sessió de
 l’organització. Per exemple, si només admet claus de seguretat, pot bloquejar estes contrasenyes.
 
+## Escriu els correus de recollida {#guest-emails}
+
+Si fas servir el teu servidor de correu, obri **Sistema → Correu electrònic → Correus als clients**.
+A **Comanda a punt**, indica on cal recollir la comanda. Posa el cursor on vulgues
+que isca el número i tria **Número de comanda**. Waitron l’omple per a cada comanda.
+
+A **Tiquet de recollida**, pots afegir un missatge damunt de l’enllaç a la comanda.
+Deixa un idioma en blanc per a fer servir l’avís habitual o enviar el tiquet sense cap
+missatge addicional. Guarda els dos correus alhora.
+
 ## Envia l’informe diari de vendes per correu {#daily-report}
 
 A **Sistema → Correu electrònic**, activa **Envia l’informe diari per correu**, tria els destinataris

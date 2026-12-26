@@ -1226,3 +1226,101 @@ it("lets a default Manager open a captured demo inbox and read its message", asy
   expect(opened.status).toBe(200);
   expect(await opened.json()).toEqual(message);
 });
+
+describe("guest email settings", () => {
+  const guest = path + "/guest";
+  const put = (app: Hono, cookie: string, body: unknown) =>
+    app.request(guest, {
+      method: "PUT",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const words = {
+    ready: { en: "At the bar!", fr: "Order {number} at {venue}" },
+    receipt: { en: "{number}\n{amount} at {venue}", fr: " " },
+    revision: 0,
+  };
+
+  it("saves two languages together and refuses an older edit", async () => {
+    const { manager } = await setupVenue();
+    const app = mount();
+    const read = () => app.request(guest, { headers: { cookie: manager } });
+    expect((await read()).status).toBe(200);
+    const languages = {
+      content: { languages: ["es", "en"], defaultLanguage: "es" },
+      receiptLocales: ["es-ES"],
+    };
+    expect(await (await read()).json()).toEqual({
+      ...languages,
+      ready: {},
+      receipt: {},
+      revision: 0,
+    });
+    expect((await put(app, manager, words)).status).toBe(200);
+    expect((await put(app, manager, words)).status).toBe(409);
+    expect(await (await read()).json()).toEqual({
+      ...languages,
+      ready: words.ready,
+      receipt: { en: words.receipt.en },
+      revision: 1,
+    });
+    expect(
+      (await put(app, manager, { ...words, ready: { ...words.ready, en: "" }, revision: 1 }))
+        .status,
+    ).toBe(200);
+    expect(await (await read()).json()).toEqual({
+      ...languages,
+      ready: { fr: words.ready.fr },
+      receipt: { en: words.receipt.en },
+      revision: 2,
+    });
+  });
+
+  it("restricts reading and saving to system managers outside Demo", async () => {
+    const { manager, staff } = await setupVenue();
+    for (const [app, cookie, expected] of [
+      [mount(), staff, 403],
+      [mount("demo"), manager, 409],
+    ] as const) {
+      expect((await app.request(guest, { headers: { cookie } })).status).toBe(expected);
+      expect((await put(app, cookie, words)).status).toBe(expected);
+    }
+  });
+
+  it("accepts pickup directions with ordinals and abbreviations", async () => {
+    const { manager } = await setupVenue();
+    const ready = { en: "1.er floor, EE.UU. S.Coop. Ready.Come now p.ej. RR.HH." };
+    expect((await put(mount(), manager, { ...words, ready })).status).toBe(200);
+  });
+
+  it("rejects unsafe or invalid words without consuming the revision", async () => {
+    const { manager } = await setupVenue();
+    const app = mount();
+    for (const ready of [
+      "{number}{number}",
+      "{amount}",
+      "{other}",
+      "{venue",
+      "a}",
+      "go\nnow",
+      "https://example.org",
+      ...["org", "Cat", "Eus", "Gal", "Info"].map((suffix) => "example." + suffix),
+      "192.168.1.1/x",
+      "Bar\tnow",
+      "a".repeat(301),
+    ]) {
+      expect((await put(app, manager, { ...words, ready: { en: ready } })).status, ready).toBe(400);
+    }
+    for (const change of [
+      { receipt: null },
+      { receipt: { en: 1 } },
+      { revision: -1 },
+      { ready: { "bad key": "x" } },
+    ]) {
+      expect((await put(app, manager, { ...words, ...change })).status).toBe(400);
+    }
+    expect((await put(app, manager, { ...words, ready: { en: "a".repeat(300) } })).status).toBe(
+      200,
+    );
+  });
+});

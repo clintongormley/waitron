@@ -259,6 +259,27 @@ it("marks only copies in the subject and links the privacy contacts after the to
   }
 });
 
+it.each(["F2", "F1", "R5"] as const)(
+  "uses collection words only on the receipt (%s)",
+  async (invoiceType) => {
+    const message = await composeInvoiceEmail({
+      document: {
+        ...fixture,
+        result: { ...fixture.result, invoiceType },
+        invoiceLocale: "en-GB",
+        receiptHeader: { tradingName: "Sea {number}", printTradingName: true },
+      },
+      receipt: { "en-GB": "Thanks from {venue} for {number} at {amount}" },
+    });
+    if (invoiceType === "F2") {
+      expect(message.text).toContain("Thanks from Sea {number} for FF/1 at €19.69");
+    } else {
+      expect(message.text).not.toContain("Thanks from");
+      expect(message.html).not.toContain("Thanks from");
+    }
+  },
+);
+
 it("keeps the Basque receipt link in Basque and escapes the venue name", async () => {
   const message = await composeInvoiceEmail({
     document: {

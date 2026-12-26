@@ -1,3 +1,5 @@
+import { readContentLanguages } from "@waitron/menu";
+import { guestMessage, GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import type { Logger } from "./logger.js";
 import { renderEmail } from "@waitron/ui-core/email";
 import { readThemeLogo, mailLogo, type MailLogo } from "./mail-brand.js";
@@ -10,6 +12,7 @@ import {
   MAIL_LIFETIME_MS,
   outgoingMail,
   readVenue,
+  readSettings,
   readVenueClock,
   withTransaction,
   workingOrders,
@@ -20,6 +23,7 @@ import {
   businessDayAt,
   businessDayBounds,
   guestMenuWords,
+  contentLanguageCode,
   canHandOverCounterOrder,
   waitingOrderReady,
 } from "@waitron/shared";
@@ -110,6 +114,8 @@ export async function queueReadyCollections(
 }
 
 interface ReadyNotice {
+  message?: string;
+  defaultLanguage?: string;
   logo: MailLogo | null;
   orderNumber: number;
   language: string;
@@ -128,7 +134,19 @@ export function collectionReadyMail(log?: Logger): MailKindOwner<ReadyNotice> {
       const [order] = await collections(tx, now, mail.subjectId);
       if (!order?.email) return null;
       if (!order.ready) return { later: new Date(+now + delay) };
-      const { name, timeZone } = await readVenue(tx);
+      const { name, timeZone, invoiceLocales } = await readVenue(tx);
+      const { doc } = await readSettings(tx, GUEST_MAIL_SETTINGS);
+      const { defaultLanguage } = await readContentLanguages(tx, invoiceLocales[0]!);
+      let code;
+      try {
+        code = contentLanguageCode(order.language);
+      } catch {
+        code = defaultLanguage;
+      }
+      const message = guestMessage(doc.ready, code, {
+        venue: name,
+        number: String(order.orderNumber),
+      });
       return {
         recipient: order.email,
         prepared: {
@@ -138,19 +156,25 @@ export function collectionReadyMail(log?: Logger): MailKindOwner<ReadyNotice> {
           }),
           orderNumber: order.orderNumber,
           language: order.language,
+          defaultLanguage,
+          ...(message && { message }),
           displayName: name,
           timeZone,
         },
       };
     },
-    async compose({ logo, orderNumber, language, displayName, timeZone }, mail) {
-      const words = guestMenuWords(language, "en");
-      const subject = words.text.collectionReady!.replace("{number}", String(orderNumber));
+    async compose(
+      { defaultLanguage, message, logo, orderNumber, language, displayName, timeZone },
+      mail,
+    ) {
+      const words = guestMenuWords(language, defaultLanguage ?? "en");
+      const subject =
+        message ?? words.text.collectionReady!.replace("{number}", String(orderNumber));
       const image = logo && (await mailLogo(logo).catch(() => undefined));
       const { html } = renderEmail(SERVER_THEME_DEFAULTS, {
         sender: displayName,
-        language: words.language,
-        title: words.text.orderReady!,
+        language: message ? language : words.language,
+        title: message ?? words.text.orderReady!,
         highlight: { label: words.text.yourNumber!, value: String(orderNumber) },
         ...(image && { logo: image.size }),
       });

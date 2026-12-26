@@ -1,3 +1,4 @@
+export { GUEST_MAIL_SETTINGS, guestMessage } from "./guest-mail-settings.js";
 import "./errors.js";
 
 export {

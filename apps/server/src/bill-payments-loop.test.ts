@@ -1,5 +1,6 @@
 import { ALL_MODULES } from "@waitron/composition";
 import { stopReturnedCollection } from "./collection-cancel.js";
+import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import * as media from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import { putThemeInUse } from "./testing/theme-logo.js";
@@ -64,6 +65,8 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   readLiveSeriesIdTx,
+  saveSettings,
+  readSettings,
   readVenueClock,
   outgoingMail,
   lineServiceCancellations,
@@ -1630,6 +1633,37 @@ it("sends one Ready email after Undo and redo, even after restarting the job", a
     }),
   );
   expect(await rows()).toMatchObject([{ status: "sent" }]);
+});
+
+it.each([
+  ["ca-ES-valencia", "Valencian"],
+  ["ca-ES", "Catalan"],
+  ["fr", "French"],
+])("uses the guest's %s wording in Ready", async (language, label) => {
+  const { pass, send, id } = await collectionSender();
+  await inTx(venue, async (tx) => {
+    await tx.update(collectionSchedule).set({ language }).where(eq(collectionSchedule.orderId, id));
+    await saveSettings(tx, GUEST_MAIL_SETTINGS, {
+      personId: null,
+      expectedRevision: (await readSettings(tx, GUEST_MAIL_SETTINGS)).revision,
+      doc: {
+        ready: {
+          "ca-ES-valencia": "Valencian & {number}",
+          ca: "Catalan & {number}",
+          fr: "French & {number}",
+        },
+        receipt: {},
+      },
+    });
+  });
+  const [order] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, id));
+  await pass(30000);
+  const subject = label + " & " + order!.orderNumber;
+  const message = send.mock.calls[0]![1];
+  expect(message.subject).toBe(subject);
+  expect(String(message.text).split("\n")[0]).toBe(subject);
+  expect(message.html).toContain('<html lang="' + language + '">');
+  expect(message.html).toContain(label + " &amp; " + order!.orderNumber);
 });
 
 it("shows the Ready number and venue without an order link in Galician", async () => {

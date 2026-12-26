@@ -51,6 +51,16 @@ de aplicación en **Contrasinal** e envía unha proba.
 Se Google non ofrece contrasinais de aplicación, consulta a política de inicio de sesión
 da túa organización. Por exemplo, se só permite chaves de seguridade, pode bloquear estes contrasinais.
 
+## Escribe os correos de recollida {#guest-emails}
+
+Se usas o teu servidor de correo, abre **Sistema → Correo electrónico → Correos á clientela**.
+En **Pedido listo**, indica onde recoller o pedido. Pon o cursor onde queiras que apareza
+o número e escolle **Número de pedido**. Waitron éncheo para cada pedido.
+
+En **Recibo de recollida**, podes engadir unha mensaxe enriba da ligazón ao pedido.
+Deixa un idioma en branco para usar o aviso habitual ou enviar o recibo sen mensaxe
+adicional. Garda os dous correos á vez.
+
 ## Envía por correo o informe diario de vendas {#daily-report}
 
 En **Sistema → Correo electrónico**, activa **Envía o informe diario por correo**,

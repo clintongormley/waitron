@@ -42,6 +42,16 @@ email address in **User**, paste the app password into **Password** and send a t
 If Google does not offer app passwords, check your organisation’s sign-in policy. For example,
 a policy that requires only security keys can block app passwords.
 
+## Write your collection emails {#guest-emails}
+
+If you use your own mail server, open **System → Email → Guest emails**.
+In **Order ready**, write where to collect the order. Place the cursor where you want
+the number and choose **Order number**. Waitron fills it in for each order.
+
+In **Collection receipt**, you can add a message above the order link.
+Leave a language blank to use the usual ready message or send the receipt without
+an extra message. Save both emails together.
+
 ## Email the daily sales report {#daily-report}
 
 In **System → Email**, turn on **Email the daily report**, choose recipients and save. Each

@@ -1,3 +1,5 @@
+import { readContentLanguages } from "@waitron/menu";
+import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import type { Context, Hono } from "hono";
 import { eq } from "drizzle-orm";
 import {
@@ -33,6 +35,7 @@ import type { OnboardingIntent, TradingConfig } from "./trading-config.js";
 import type { createCloudConnection } from "./cloud-client.js";
 import { parseEmailSettings } from "@waitron/provisioning";
 export { parseEmailSettings } from "@waitron/provisioning";
+import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { readStaffEmailRecipients } from "./manager-email-recipients.js";
 import "./errors.js";
@@ -105,6 +108,43 @@ export function mountEmailSettingsApi(app: Hono, deps: EmailSettingsApiDeps, log
       }),
     );
   }
+  const guestPath = "/management-api/email/settings/guest";
+  async function guestAccess(tx: Transaction, c: Context) {
+    const actor = await authorize(tx, c);
+    if (!editable) throw new AppError("email.settings_not_allowed", {});
+    return actor.authorizedBy;
+  }
+  app.get(guestPath, (c) =>
+    run(c, log, () =>
+      withTransaction(deps.db, async (tx) => {
+        await guestAccess(tx, c);
+        const { doc, revision } = await readSettings(tx, GUEST_MAIL_SETTINGS);
+        const receiptLocales = await readOfferedReceiptLanguages(tx);
+        const content = await readContentLanguages(tx, receiptLocales[0]);
+        return c.json({ ...doc, revision, content, receiptLocales });
+      }),
+    ),
+  );
+  app.put(guestPath, (c) =>
+    run(c, log, async () => {
+      requireManagementSession(c);
+      const body = await readJsonBody<Record<string, unknown>>(c);
+      return withTransaction(deps.db, async (tx) => {
+        const personId = await guestAccess(tx, c);
+        const parsed = GUEST_MAIL_SETTINGS.parse(body);
+        if (!parsed.ok) throw new AppError("management.request_invalid", { field: parsed.field });
+        const { revision } = body;
+        if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0)
+          throw new AppError("management.request_invalid", { field: "revision" });
+        const saved = await saveSettings(tx, GUEST_MAIL_SETTINGS, {
+          doc: parsed.doc,
+          expectedRevision: revision,
+          personId,
+        });
+        return c.json({ ...saved.doc, revision: saved.revision });
+      });
+    }),
+  );
   async function dailyReportAccess(tx: Transaction, c: Context) {
     const actor = await authorize(tx, c);
     if (!holds(actor.authority, "report.view"))

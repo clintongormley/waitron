@@ -1,3 +1,4 @@
+import "../widgets/guest-email-form.js";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import type { VenueConnectionFailure } from "@waitron/dashboard-kit";
 import { FirstListRead } from "../widgets/first-list-read.js";
@@ -50,6 +51,9 @@ export class EmailSettingsPanel extends LitElement {
         --wt-form-actions-surface: var(--wt-color-surface);
         padding: var(--wt-space-4);
       }
+      .card + .card {
+        margin-top: var(--wt-space-4);
+      }
       h2 {
         margin-top: 0;
         font-size: var(--wt-font-size-lg);
@@ -88,6 +92,7 @@ export class EmailSettingsPanel extends LitElement {
   @state() private cloudBusy = false;
   @state() private cloudMessage?: Parameters<typeof t>[0];
   @state() private modeKnown = true;
+  @property({ attribute: false }) onGuestFailure?: VenueConnectionFailure;
   @property({ attribute: false }) onReportFailure?: VenueConnectionFailure;
   @property({ attribute: false }) onConnectionFailure?: VenueConnectionFailure;
   #generation = 0;
@@ -221,7 +226,7 @@ export class EmailSettingsPanel extends LitElement {
   readonly #firstRead = new FirstListRead(this, () => !this.view && !this.readError, {
     reflectWaiting: true,
   });
-  override render(): TemplateResult | typeof nothing {
+  #mailServer(): TemplateResult | typeof nothing {
     const view = this.view;
     const spokenFor = this.onConnectionFailure && isUnreachableReadError(this.readError?.error);
     if (spokenFor && !view && !this.editor) return nothing;
@@ -409,6 +414,21 @@ export class EmailSettingsPanel extends LitElement {
         }}
       ></wt-delete-dialog>
     </section>`;
+  }
+
+  override render() {
+    return html`${this.#mailServer()}
+    ${
+      this.intent !== "demo" && (this.view?.settings || this.view?.mode === "local_capture")
+        ? html`<section class="card" aria-labelledby="guest-heading">
+            <h2 id="guest-heading">${t("email.guest.heading")}</h2>
+            <dashboard-guest-email-form
+              .onConnectionFailure=${this.onGuestFailure}
+              .api=${this.api}
+            ></dashboard-guest-email-form>
+          </section>`
+        : nothing
+    }`;
   }
 }
 declare global {

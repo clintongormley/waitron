@@ -1,9 +1,10 @@
+import { readContentLanguages } from "@waitron/menu";
 import { priceStoredOrderForIssuance } from "./stored-order-lines.js";
 import { collectionPricing, collectionRouting } from "./collection-pricing.js";
 import { quoteGuestBasket, refused, type guestBasket } from "./guest-order.js";
 import { saveCollection, type CollectionGuest } from "@waitron/orders-sales/collection.js";
 import type { Transaction } from "@waitron/db";
-import { matchLanguage } from "@waitron/shared";
+import { matchLanguage, guestMenuWords } from "@waitron/shared";
 import type { readCollectionTimes } from "@waitron/venue-service";
 import type { CollectionPricing } from "./collection-pricing.js";
 import type { TradingContext } from "./trading-context.js";
@@ -19,7 +20,10 @@ export async function createCollectionOrder(
   pricing: CollectionPricing & { countedAt: string },
   collection: CollectionGuest,
 ) {
-  const receiptLocale = matchLanguage([collection.language], await readOfferedReceiptLanguages(tx));
+  const offered = await readOfferedReceiptLanguages(tx);
+  const { defaultLanguage } = await readContentLanguages(tx, offered[0]);
+  const controls = guestMenuWords(collection.language, defaultLanguage);
+  const receiptLocale = matchLanguage([controls.language], offered);
   const { orderNumber, billNumber } = await createOpenOrder(
     tx,
     { ...cfg, origin: { source: "customer", deviceId: null } },

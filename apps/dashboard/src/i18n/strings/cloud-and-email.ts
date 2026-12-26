@@ -251,6 +251,22 @@ export const catalanCloudAndEmail = {
   "email.cloud.blocked": "El navegador no ha obert la pestanya de Waitron Cloud.",
   "email.cloud.unsupported": "Cloud no permet aprovar el correu del personal en aquest servidor.",
   "email.cloud.failed": "No s’ha pogut contactar amb Cloud o confirmar el correu del personal.",
+  "email.guest.heading": "Correus als clients",
+  "email.guest.ready": "Comanda a punt",
+  "email.guest.receipt": "Tiquet de recollida",
+  "email.guest.message": "Missatge",
+  "email.guest.insert": "Insereix",
+  "email.guest.order": "Número de comanda",
+  "email.guest.venue": "Nom del local",
+  "email.guest.invoice": "Número de tiquet",
+  "email.guest.amount": "Total",
+  "email.guest.duplicate": "{name} apareix més d’una vegada.",
+  "email.guest.unknown": "No es reconeix {name}.",
+  "email.guest.url": "El missatge conté una adreça web.",
+  "email.guest.long": "El missatge supera els 300 caràcters.",
+  "email.guest.control": "El missatge conté un caràcter ocult.",
+  "email.guest.line": "El missatge conté un salt de línia.",
+  "email.guest.load": "No s’han pogut carregar els correus als clients.",
   "email.daily_report.heading": "Correu diari de Vendes i cobraments",
   "email.daily_report.hint":
     "Després del tancament automàtic, el correu mostra els totals del dia i un enllaç a l’informe complet de Vendes i cobraments.",
@@ -308,6 +324,7 @@ export const catalanCloudAndEmail = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCloudAndEmail = {
+  "email.guest.insert": "Inserix",
   "cloud.other_business":
     "A Waitron Cloud, este local pertany a una empresa diferent de la triada.",
   "cloud.intro": "Després de restaurar una còpia, torna a connectar el local.",

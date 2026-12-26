@@ -511,6 +511,11 @@ export class EmailScreen extends LitElement {
     this.retrySettings = failed ? retry : undefined;
   };
 
+  @state() private retryGuest?: () => Promise<unknown>;
+  readonly #guestFailure: VenueConnectionFailure = (failed, retry) => {
+    this.retryGuest = failed ? retry : undefined;
+  };
+
   @state() private retryReport?: () => Promise<unknown>;
   readonly #reportFailure: VenueConnectionFailure = (failed, retry) => {
     this.retryReport = failed ? retry : undefined;
@@ -518,6 +523,7 @@ export class EmailScreen extends LitElement {
 
   #connectionPanel() {
     const retries: Array<() => Promise<unknown>> = [];
+    if (this.canManage && this.retryGuest) retries.push(this.retryGuest);
     if (this.canManage && this.retryReport) retries.push(this.retryReport);
     if (this.canManage && this.retrySettings) retries.push(this.retrySettings);
     if (isUnreachableReadError(this.#queries.failure("getEmailInbox")?.error))
@@ -740,7 +746,7 @@ export class EmailScreen extends LitElement {
       <h1>${t("email.title")}</h1>
       ${this.#connectionPanel()}
       ${this.canManage ? html`<p><a class="guide" href=${guideHref("email.set-up")}>${t("email.settings.guide")}</a></p>` : nothing}
-      ${this.canManage ? html`<dashboard-email-settings-panel .onConnectionFailure=${this.#settingsFailure} .onReportFailure=${this.#reportFailure} .api=${this.api} .intent=${this.intent} .canConfigureDailyReport=${this.canConfigureDailyReport}></dashboard-email-settings-panel>` : nothing}
+      ${this.canManage ? html`<dashboard-email-settings-panel .onConnectionFailure=${this.#settingsFailure} .onGuestFailure=${this.#guestFailure} .onReportFailure=${this.#reportFailure} .api=${this.api} .intent=${this.intent} .canConfigureDailyReport=${this.canConfigureDailyReport}></dashboard-email-settings-panel>` : nothing}
       ${this.#renderInbox()} ${this.#renderFailures()}
     `;
   }

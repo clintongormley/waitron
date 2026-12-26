@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import type { DashboardApi } from "../api/client.js";
+import { page, userEvent } from "vitest/browser";
+import { cleanupWidgets, mountWidget, openDisclosure } from "../widgets/test-helpers.js";
+import { formLanguageName } from "../widgets/form-fields.js";
+import { LeaveController } from "@waitron/ui";
+import { DashboardApi } from "../api/client.js";
 import type { EmailSettingsView } from "../api/email-theme-api.js";
 import "./email-settings-panel.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -657,4 +659,107 @@ it("names STARTTLS in the saved mail server summary", async () => {
   });
   expect(q(el, "[data-test=summary]")?.textContent).toContain("smtp.example.test:587");
   expect(q(el, "[data-test=summary]")?.textContent).toContain("(STARTTLS)");
+});
+
+it("edits both guest emails in their own languages and saves one revision", async () => {
+  const view = {
+    content: { languages: ["en", "fr"], defaultLanguage: "en" },
+    receiptLocales: ["es-ES"],
+    ready: { en: "Pick up !", fr: "Hello" },
+    receipt: { "es-ES": "Thanks {venue}" },
+    revision: 3,
+  };
+  let finish!: () => void;
+  const loaded = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const writes: unknown[] = [];
+  const api = new DashboardApi("/box", async (url, init) => {
+    if (url === "/box/management-api/email/settings") return Response.json(stored);
+    if (url !== "/box/management-api/email/settings/guest")
+      return new Response(null, { status: 404 });
+    if (init.method === "GET") {
+      expect(new Headers(init.headers).get("x-waitron-live")).toBe("1");
+      await loaded;
+      return Response.json(view);
+    }
+    const body = JSON.parse(String(init.body));
+    writes.push({ method: init.method, body });
+    return Response.json({ ...body, revision: 4 });
+  });
+  const { el } = await mountWidget<Panel>("dashboard-email-settings-panel", { api });
+  const leave = new LeaveController(el);
+  finish();
+  await vi.waitFor(() => expect(q(el, "dashboard-guest-email-form")).not.toBeNull());
+  const root = q(el, "dashboard-guest-email-form")!.shadowRoot!;
+  await vi.waitFor(() => expect(root.querySelectorAll("wt-disclosure")).toHaveLength(2));
+  const [ready, receipt] = root.querySelectorAll("wt-disclosure");
+  expect([ready!.open, receipt!.open]).toEqual([false, false]);
+  const save = root.querySelector(
+    "wt-form-actions wt-button",
+  ) as HTMLElementTagNameMap["wt-button"];
+  expect(save.disabled).toBe(true);
+  await openDisclosure(ready!);
+  await openDisclosure(receipt!);
+  const input = (name: string) =>
+    root.querySelector('[name="' + name + '"]')!.shadowRoot!.querySelector("textarea")!;
+  const order = input("ready-en");
+  order.setSelectionRange(8, 8);
+  const number = ready!.querySelector("wt-button")!;
+  number.shadowRoot!.querySelector("button")!.click();
+  await vi.waitFor(() => expect(order.value).toBe("Pick up {order number}!"));
+  expect(number.disabled).toBe(true);
+  expect(leave.coordinator.isDirty()).toBe(true);
+  expect(receipt!.querySelector("wt-textarea")!.label).toBe("Message · Spanish");
+  expect(input("receipt-es-ES").value).toBe("Thanks {venue name}");
+  await userEvent.clear(input("ready-fr"));
+  await userEvent.fill(input("receipt-es-ES"), "Thanks {total}");
+  save.shadowRoot!.querySelector("button")!.click();
+  await vi.waitFor(() =>
+    expect(writes).toEqual([
+      {
+        method: "PUT",
+        body: {
+          ready: { en: "Pick up {number}!", fr: "" },
+          receipt: { "es-ES": "Thanks {amount}" },
+          revision: 3,
+        },
+      },
+    ]),
+  );
+  await vi.waitFor(() => expect(save.disabled).toBe(true));
+  await vi.waitFor(() => expect(leave.coordinator.isDirty()).toBe(false));
+  await userEvent.fill(order, "{order number} {order number}");
+  expect(ready!.hasError).toBe(true);
+  expect(save.disabled).toBe(true);
+  expect(ready!.querySelector("wt-textarea")!.error).toContain("more than once");
+  expect(root.querySelector("wt-form-actions")!.error).toBe("1 field is not valid.");
+  await userEvent.fill(order, "At the bar");
+  expect(save.disabled).toBe(false);
+  setLocale("es-ES");
+  await vi.waitFor(() =>
+    expect(input("receipt-es-ES").value).toBe(
+      "Thanks {" + t("email.guest.amount").toLowerCase() + "}",
+    ),
+  );
+  await page
+    .getByRole("button", {
+      name:
+        t("email.guest.order") + " · " + t("email.guest.ready") + " · " + formLanguageName("en"),
+      exact: true,
+    })
+    .click();
+  expect(order.value).toContain("{" + t("email.guest.order").toLowerCase() + "}");
+});
+
+it("offers the editor to managers with local delivery and keeps it off Cloud", async () => {
+  const local = await mount({ ...stored, editable: false });
+  expect(q(local.el, "dashboard-guest-email-form")).not.toBeNull();
+  const cloud = await mount({
+    mode: "unconfigured",
+    editable: true,
+    settings: null,
+    paidCloudEmail: true,
+  });
+  expect(q(cloud.el, "dashboard-guest-email-form")).toBeNull();
 });
