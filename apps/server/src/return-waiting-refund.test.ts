@@ -197,7 +197,7 @@ it.each(["open", "closed"])(
     expect(refundsOn(spare)).toEqual([{ state: "completed", amount: 1200 }]);
     expect(await pass()).toBe("confirmed");
     expect(correctedOn(spare)).toEqual([]);
-    // Once the refund is answered, a bill still open here closes as paid on the old box.
+    // A batch arriving after the refund's outcome closes a bill still unanswered here.
     const closed = there === "open" ? [{ status: "abandoned", at: null }] : held;
     expect(billOn(spare, billId)).toEqual(closed);
   },

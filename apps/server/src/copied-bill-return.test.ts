@@ -820,7 +820,7 @@ describe("closeBillsSoldOnOldBox", () => {
 
     it("a bill the hand-back copied in only to carry a pending card refund", async () => {
       // As receiveReturnedOriginals stores a card charge's bill it does not hold: the old box's
-      // row spread whole, mark included; the receiver accepts only a settled one.
+      // row, mark included, always as settled.
       const party = await copiedBill();
       const { partyId } = await bill(party);
       const billId = randomUUID();
