@@ -244,3 +244,23 @@ export async function readManagerHours(
     people,
   };
 }
+
+export async function readTipMinutes(
+  tx: Transaction,
+  period: Period,
+  clock: BusinessDayClock,
+  policy: PaidBreakPolicy | null,
+) {
+  // Hours selects by calendar date. A shift before cutover belongs to the previous trading day.
+  const window = { start: period.start, end: nextDate(period.end) };
+  const { sessions } = await readTimeRecord(tx, { period: window }, policy);
+  const days = new Map<string, Map<string, number>>();
+  for (const { startedAt, personId, workedMinutes } of sessions) {
+    const day = businessDayAt(clock, new Date(startedAt));
+    if (day < period.start || day >= period.end) continue;
+    const people = days.get(day) ?? new Map<string, number>();
+    people.set(personId, (people.get(personId) ?? 0) + workedMinutes);
+    days.set(day, people);
+  }
+  return days;
+}

@@ -1098,3 +1098,24 @@ it("uses the paid policy for worker and manager hours while retaining raw pauses
     400,
   );
 });
+
+it("counts tip minutes on the trading day of clock-in and updates only after approval", async () => {
+  await shift();
+  await event("clockIn", "2026-01-06T01:00:00Z");
+  await event("breakStart", "2026-01-06T02:00:00Z");
+  await event("breakEnd", "2026-01-06T02:30:00Z");
+  const end = await event("clockOut", "2026-01-06T05:00:00Z");
+  await shift("2026-01-06");
+  const minutes = () =>
+    f.run((tx) =>
+      api.readTipMinutes(tx, { start: "2026-01-05", end: "2026-01-06" }, clock, {
+        thresholdMinutes: 180,
+        allowanceMinutes: 15,
+        splitGapMinutes: 60,
+      }),
+    );
+  const correction = await request(end, "2026-01-06T06:00:00Z");
+  expect(await minutes()).toEqual(new Map([["2026-01-05", new Map([[f.personId, 705]])]]));
+  await send({ action: "approve", itemId: correction.entryIds[0]! }, f.manager);
+  expect(await minutes()).toEqual(new Map([["2026-01-05", new Map([[f.personId, 765]])]]));
+});
