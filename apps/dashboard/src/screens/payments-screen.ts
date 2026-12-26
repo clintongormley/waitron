@@ -235,6 +235,7 @@ export class PaymentsScreen extends LitElement {
   @state() private attemptedNames = new Set<string>();
   @state() private editor: { reader: ReaderRow } | null = null;
   @state() private detailsReader: ReaderRow | null = null;
+  @state() private heldTests = new Set<string>();
   @state() private readerTest?: { reader: ReaderRow; opener?: HTMLElement };
   #detailsOpener?: HTMLElement;
   @state() private checkingReaders = new Set<string>();
@@ -567,6 +568,7 @@ export class PaymentsScreen extends LitElement {
     this.#disposeDiscoveryDrafts();
     this.#discoveryVersion++;
     this.editor = null;
+    this.heldTests = new Set();
     this.readerTest = undefined;
     this.detailsReader = null;
     this.#detailsOpener = undefined;
@@ -710,7 +712,20 @@ export class PaymentsScreen extends LitElement {
       } catch (error) {
         status = codeOf(error);
       }
-      if (latest()) this.statuses = new Map(this.statuses).set(readerId, status);
+      if (!latest()) return;
+      this.statuses = new Map(this.statuses).set(readerId, status);
+      const reader = this.readers?.find((r) => r.id === readerId);
+      if (reader && this.#prepareReader(reader) && this.#statusKey(reader) !== "online") {
+        const held = await this.api.readerCheck(readerId, true).then(
+          (result) => result.state !== "idle",
+          () => false,
+        );
+        if (!latest()) return;
+        const tests = new Set(this.heldTests);
+        if (held) tests.add(readerId);
+        else tests.delete(readerId);
+        this.heldTests = tests;
+      }
     } finally {
       releaseStatusSlot();
     }
@@ -2107,11 +2122,14 @@ export class PaymentsScreen extends LitElement {
     </div>`;
   }
 
-  readonly #canTestReader = (reader: ReaderRow) =>
+  readonly #prepareReader = (reader: ReaderRow) =>
     this.onboardingIntent === "prepare" &&
     reader.provider === "sumup" &&
     reader.active &&
-    reader.canEnable &&
+    reader.canEnable;
+
+  readonly #canTestReader = (reader: ReaderRow) =>
+    this.#prepareReader(reader) &&
     this.providers?.some(
       ({ providerId, state }) => providerId === reader.provider && state === "connected",
     ) === true;
@@ -2144,6 +2162,7 @@ export class PaymentsScreen extends LitElement {
       href: this.#readerHref,
       onEdit: (reader, link) => void this.#openFromList(reader, rowMenuTrigger(link)),
       canTest: this.#canTestReader,
+      hasTest: (reader) => this.heldTests.has(reader.id),
       onTest: (reader, button) => {
         this.readerTest = { reader, opener: rowMenuTrigger(button) };
       },
@@ -2536,6 +2555,7 @@ export class PaymentsScreen extends LitElement {
               this.readerTest,
               html`<dashboard-reader-check-dialog
                 .reader=${this.readerTest.reader}
+                .offline=${this.#statusKey(this.readerTest.reader) !== "online" || !this.#canTestReader(this.readerTest.reader)}
                 .opener=${this.readerTest.opener ?? null}
                 .api=${this.api}
                 @reader-check-close=${() => {

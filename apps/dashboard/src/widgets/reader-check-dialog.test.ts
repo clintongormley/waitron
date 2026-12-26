@@ -11,6 +11,10 @@ const running = { state: "running", startedAt: "2026-12-26T14:00:00Z" };
 const finished = { ...running, state: "finished", charge: "confirmed", refund: "confirmed" };
 const idle = { state: "idle" };
 
+const refusal = (el: ReaderCheckDialog) =>
+  el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector(".footer > [data-error]")
+    ?.textContent;
+
 async function open(request: ConstructorParameters<typeof PaymentsApi>[0]) {
   setLocale("en-GB");
   const { el } = await mountWidget<ReaderCheckDialog>("dashboard-reader-check-dialog", {
@@ -26,6 +30,20 @@ async function open(request: ConstructorParameters<typeof PaymentsApi>[0]) {
 
 describe("Prepare reader", () => {
   afterEach(cleanupWidgets);
+
+  it("names the failed read and shows loading shapes on retry", async () => {
+    const { el, shows } = await open(
+      vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockReturnValue(new Promise(() => {})),
+    );
+    await shows("The reader test could not be loaded.");
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector(".read-list-shapes")).not.toBeNull(),
+    );
+  });
 
   it("only reads on open and cancel", async () => {
     const request = vi.fn().mockResolvedValue(idle);
@@ -69,11 +87,12 @@ describe("Prepare reader", () => {
       .mockResolvedValueOnce(running)
       .mockResolvedValueOnce({ ...running, charged: true })
       .mockResolvedValue(finished);
-    const { button, shows } = await open(request);
+    const { button, shows, el } = await open(request);
     await shows("Charge €1.00");
     button("charge")!.click();
     button("charge")!.click();
     await shows("Tap your card on Bar.");
+    expect(el.shadowRoot!.querySelector("wt-dialog")?.getAttribute("heading")).toBe("Testing Bar");
     await shows("Refunding €1.00…");
     await shows("Bar works.");
     expect(request.mock.calls).toEqual([
@@ -108,29 +127,41 @@ describe("Prepare reader", () => {
     [finished, "Bar works.", ["€1.00", "€1.00"]],
   ] as const)("reopens %s without another charge", async (result, words, values) => {
     const request = vi.fn().mockResolvedValue(result);
-    const { el, shows } = await open(request);
+    const { el, shows, button } = await open(request);
     await shows(words);
+    if ("transactionCode" in result)
+      expect(el.shadowRoot!.textContent).toContain("SumUp transaction");
+    if (result.charge === "refused")
+      expect(el.shadowRoot!.querySelector("dashboard-status-dot")?.getAttribute("tone")).toBe(
+        "danger",
+      );
+    expect(button("again")!.getAttribute("variant")).toBe(
+      result.charge === "refused" ? "primary" : "secondary",
+    );
     const rows = [...el.shadowRoot!.querySelectorAll("dd")].map((row) => row.textContent?.trim());
     expect(rows.slice(0, -1)).toEqual(values);
     expect(rows.at(-1)).toBeTruthy();
     expect(request.mock.calls).toEqual([[route, "GET"]]);
   });
 
-  it("reads after a lost response and retries only the read", async () => {
-    const request = vi
-      .fn()
-      .mockResolvedValueOnce(idle)
-      .mockRejectedValueOnce({ code: "connection.failed" })
-      .mockRejectedValueOnce({ code: "connection.failed" })
-      .mockResolvedValue(finished);
-    const { el, shows, button } = await open(request);
-    await shows("Charge €1.00");
-    button("charge")!.click();
-    await shows("Try again");
-    el.shadowRoot!.querySelector<HTMLElement>(".first-read-notice wt-button")!.click();
-    await shows("Bar works.");
-    expect(request.mock.calls.map((call) => call[1])).toEqual(["GET", "POST", "GET", "GET"]);
-  });
+  it.each(["connection.failed", "server.internal"])(
+    "reads after %s and retries only the read",
+    async (code) => {
+      const request = vi
+        .fn()
+        .mockResolvedValueOnce(idle)
+        .mockRejectedValueOnce({ code })
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue(finished);
+      const { el, shows, button } = await open(request);
+      await shows("Charge €1.00");
+      button("charge")!.click();
+      await shows("Try again");
+      el.shadowRoot!.querySelector<HTMLElement>(".first-read-notice wt-button")!.click();
+      await shows("Bar works.");
+      expect(request.mock.calls.map((call) => call[1])).toEqual(["GET", "POST", "GET", "GET"]);
+    },
+  );
 
   it("keeps keyboard focus in the window across steps", async () => {
     const request = vi.fn().mockResolvedValueOnce(finished).mockResolvedValue(running);
@@ -163,7 +194,7 @@ describe("Prepare reader", () => {
       button("charge")!.click();
       await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(3));
       await el.updateComplete;
-      expect(el.shadowRoot!.textContent).toContain("Request unsuccessful, please try again.");
+      expect(refusal(el)).toContain("Request unsuccessful, please try again.");
       expect(el.shadowRoot!.textContent).not.toContain("Bar works.");
     },
   );
@@ -205,10 +236,10 @@ describe("Prepare reader", () => {
       .fn()
       .mockResolvedValueOnce(idle)
       .mockRejectedValueOnce({ code, status: 409 });
-    const { button, shows } = await open(request);
+    const { button, shows, el } = await open(request);
     await shows("Charge €1.00");
     button("charge")!.click();
-    await shows(codeMessage(code));
+    await vi.waitFor(() => expect(refusal(el)).toContain(codeMessage(code)));
     expect(request).toHaveBeenCalledTimes(2);
   });
 });

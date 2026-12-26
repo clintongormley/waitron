@@ -651,28 +651,46 @@ describe("payments-screen", () => {
     },
   );
 
-  it("keeps an offline reader test visible but disabled", async () => {
-    const { el } = await mount(
-      stubApi({
-        listReaders: vi
-          .fn()
-          .mockResolvedValue([{ ...READERS[0], provider: "sumup", active: true, canEnable: true }]),
-        listPaymentProviders: vi
-          .fn()
-          .mockResolvedValue([{ providerId: "sumup", state: "connected" }]),
-        readerStatus: vi
-          .fn()
-          .mockResolvedValue({ printsOwnSlipAutomatically: false, online: false }),
-      }),
-      {
-        onboardingIntent: "prepare",
-        simulatedCardPayments: true,
-        panels: [fakePanel("sumup", "test.acme.name")],
-      },
-    );
-    expect(qCell(el, "[data-test=test-r-1]")?.hasAttribute("disabled")).toBe(true);
-    expect(q(el, "[data-test=simulator-banner]")?.textContent).toContain("charges a real card");
-  });
+  it.each(["idle", "running", "finished"])(
+    "offline reader test opens only a held result: %s",
+    async (state) => {
+      const readerCheck = vi.fn().mockResolvedValue({
+        state,
+        startedAt: "2026-12-26T14:00:00Z",
+        charge: "confirmed",
+        refund: "confirmed",
+      });
+      const { el } = await mount(
+        stubApi({
+          readerCheck,
+          listReaders: async () => [
+            { ...READERS[0], provider: "sumup", active: true, canEnable: true },
+          ],
+          listPaymentProviders: vi
+            .fn()
+            .mockResolvedValue([{ providerId: "sumup", state: "connected" }]),
+          readerStatus: vi
+            .fn()
+            .mockResolvedValue({ printsOwnSlipAutomatically: false, online: false }),
+        }),
+        {
+          onboardingIntent: "prepare",
+          simulatedCardPayments: true,
+          panels: [fakePanel("sumup", "test.acme.name")],
+        },
+      );
+      const action = qCell(el, "[data-test=test-r-1]")!;
+      expect(action.hasAttribute("disabled")).toBe(state === "idle");
+      if (state !== "idle") {
+        action.click();
+        await flush(el);
+        const root = q(el, "dashboard-reader-check-dialog")!.shadowRoot!;
+        expect(root.textContent).toContain(state === "running" ? "Tap your card" : "works.");
+        expect(root.querySelector("[data-test=again], [data-test=charge]")).toBeNull();
+      }
+      expect(q(el, "[data-test=simulator-banner]")?.textContent).toContain("charges a real card");
+    },
+  );
 
   it("shows the banner when card payments use the simulator", async () => {
     const { el } = await mount(stubApi(), { simulatedCardPayments: true });

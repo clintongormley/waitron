@@ -2,7 +2,7 @@ import { LitElement, html, nothing, css } from "lit";
 import { customElement, property, state, query } from "lit/decorators.js";
 import { formatMoney } from "@waitron/shared";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
-import { baseStyles, formMessage, formMessageStyles, type WtDialog } from "@waitron/ui";
+import { baseStyles, type WtDialog } from "@waitron/ui";
 import { TickingClock } from "@waitron/ui/src/ticking-clock.js";
 import { detailRow, detailListStyles } from "@waitron/ui/src/detail-list.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -13,13 +13,15 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { formatRecentMinute } from "../date-utils.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import { FirstListRead } from "./first-list-read.js";
 import "./status-dot.js";
 
 @customElement("dashboard-reader-check-dialog")
 export class ReaderCheckDialog extends LitElement {
   static override styles = [
     baseStyles,
-    formMessageStyles,
+    FirstListRead.styles,
+    FirstListRead.insideCardStyles,
     dashboardReadNoticeStyles,
     detailListStyles,
     css`
@@ -29,10 +31,14 @@ export class ReaderCheckDialog extends LitElement {
       .status {
         display: flex;
         align-items: center;
-        gap: var(--wt-space-2);
+      }
+      dl.details {
+        column-gap: var(--wt-space-6);
+        margin-block-end: 0;
       }
     `,
   ];
+  @property({ type: Boolean }) offline = false;
   @property({ attribute: false }) api!: PaymentsApi;
   @property({ attribute: false }) reader!: Pick<ReaderRow, "id" | "name">;
   @property({ attribute: false }) opener: HTMLElement | null = null;
@@ -44,6 +50,7 @@ export class ReaderCheckDialog extends LitElement {
   @state() private failure?: unknown;
   #previousStart?: string;
   #lostReply = false;
+  readonly #loading = new FirstListRead(this, () => !this.check && !this.failure);
   readonly #clock = new TickingClock(this, 1000, () => false, { startOnConnect: false });
   override firstUpdated() {
     void this.#read();
@@ -52,6 +59,7 @@ export class ReaderCheckDialog extends LitElement {
   async #read() {
     this.#clock.stop();
     const previous = this.check;
+    if (!previous) this.failure = undefined;
     try {
       const check = await this.api.readerCheck(
         this.reader.id,
@@ -88,7 +96,7 @@ export class ReaderCheckDialog extends LitElement {
     if (check.state === "running") this.#follow();
   }
   async #charge() {
-    if (this.sending || this.check?.state !== "idle") return;
+    if (this.offline || this.sending || this.check?.state !== "idle") return;
     this.closeButton.focus();
     this.sending = true;
     this.refusal = "";
@@ -121,7 +129,9 @@ export class ReaderCheckDialog extends LitElement {
               .join(" ")
               .trim();
     return html`<p class="status">
-        <dashboard-status-dot tone=${success ? "success" : "warning"}></dashboard-status-dot
+        <dashboard-status-dot
+          tone=${success ? "success" : check.charge === "refused" ? "danger" : "warning"}
+        ></dashboard-status-dot
         ><span>${message}</span>
       </p>
       <dl class="details">
@@ -136,8 +146,9 @@ export class ReaderCheckDialog extends LitElement {
     const check = this.check;
     const ask = check?.state === "idle";
     const body = () => {
-      if (this.failure) return dashboardReadNotice(this.failure, () => this.#read());
-      if (!check) return nothing;
+      if (this.failure)
+        return dashboardReadNotice(this.failure, () => this.#read(), t("payments.test_failed"));
+      if (!check) return this.#loading.render();
       if (check.state === "idle") return fill("payments.test_warning", { reader, amount });
       if (check.state === "finished") return this.#result(check, reader, amount);
       return html`<p class="status">
@@ -149,7 +160,7 @@ export class ReaderCheckDialog extends LitElement {
       form-width
       .open=${true}
       .opener=${this.opener}
-      heading=${fill(ask ? "payments.test_ask" : "payments.test_title", { reader })}
+      heading=${fill(ask ? "payments.test_ask" : check?.state === "running" ? "payments.test_running" : "payments.test_title", { reader })}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         this.#clock.stop();
@@ -157,8 +168,7 @@ export class ReaderCheckDialog extends LitElement {
       }}
     >
       <div aria-live="polite">${body()}</div>
-      <wt-form-actions slot="footer">
-        ${this.refusal ? formMessage(this.refusal) : nothing}
+      <wt-form-actions slot="footer" .error=${this.refusal}>
         <wt-button
           slot="cancel"
           variant="secondary"
@@ -171,11 +181,11 @@ export class ReaderCheckDialog extends LitElement {
             ? html`<wt-button
                 variant="primary"
                 data-test="charge"
-                ?disabled=${this.sending}
+                ?disabled=${this.sending || this.offline}
                 @click=${() => void this.#charge()}
                 >${fill("payments.test_confirm", { amount })}</wt-button
               >`
-            : check?.state === "finished"
+            : !this.offline && check?.state === "finished"
               ? html`<wt-button
                   variant=${check.charge === "refused" ? "primary" : "secondary"}
                   data-test="again"

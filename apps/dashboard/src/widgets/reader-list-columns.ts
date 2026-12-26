@@ -84,6 +84,7 @@ interface ReaderListContext {
   providerName: (providerId: string) => string;
   href: (reader: ReaderRow, editor?: "details") => string;
   onEdit: (reader: ReaderRow, link: HTMLAnchorElement) => void;
+  hasTest: (reader: ReaderRow) => boolean;
   canTest: (reader: ReaderRow) => boolean;
   onTest: (reader: ReaderRow, button: HTMLElement) => void;
   onDetails: (reader: ReaderRow, link: HTMLAnchorElement) => void;
@@ -201,7 +202,7 @@ function actionsColumn(context: ReaderListContext): DataTableColumn<ReaderRow> {
                 icon="menu-check"
                 variant="secondary"
                 data-test=${`test-${reader.id}`}
-                ?disabled=${context.busy || context.statusKey(reader) !== "online"}
+                ?disabled=${context.busy || (context.statusKey(reader) !== "online" && !context.hasTest(reader))}
                 @click=${(event: Event) => context.onTest(reader, event.currentTarget as HTMLElement)}
                 >${t("payments.test_reader")}</wt-button
               >`

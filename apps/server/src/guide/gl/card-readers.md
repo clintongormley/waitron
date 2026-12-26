@@ -42,11 +42,11 @@ sen rexistrar ningún cobramento.
 
 ## Proba un lector SumUp {#test-sumup}
 
-Nun servidor de preparación, escolle **Probar…** no menú **⋮** do lector. **Cobrar 1,00 €** fai
+Nun servidor de preparación, escolle **Proba…** no menú **⋮** do lector. **Cobrar 1,00 €** fai
 un cobro real ao achegar a tarxeta. Deseguido, Waitron solicita a devolución. SumUp pode quedar
 cunha comisión.
 
-A proba continúa se pechas a ventá. Volve escoller **Probar…** para ver o resultado. Agarda a
+A proba continúa se pechas a ventá. Volve escoller **Proba…** para ver o resultado. Agarda a
 que che devolvan os cartos antes de reiniciar o servidor. O reinicio borra o resultado e pode
 interromper a devolución. Se dubidas do cobro ou da devolución, comproba a túa conta de SumUp
 antes de repetir a proba.

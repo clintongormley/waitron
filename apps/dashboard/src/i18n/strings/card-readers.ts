@@ -33,6 +33,8 @@ export const catalanCardReaders = {
     "Es cobraran {amount} a la targeta que acostis a {reader} i després es tornaran. SumUp es pot quedar una comissió.",
   "payments.test_confirm": "Cobra {amount}",
   "payments.test_title": "Prova de {reader}",
+  "payments.test_running": "S’està provant {reader}",
+  "payments.test_failed": "No s’ha pogut carregar la prova del lector.",
   "payments.test_tap": "Acosta la targeta a {reader}.",
   "payments.test_refunding": "S’estan tornant {amount}…",
   "payments.test_works": "{reader} funciona.",
@@ -43,7 +45,7 @@ export const catalanCardReaders = {
   "payments.test_unreachable": "No s’ha pogut contactar amb SumUp.",
   "payments.test_charged": "Cobrament",
   "payments.test_refunded": "Devolució",
-  "payments.test_number": "Número de SumUp",
+  "payments.test_number": "Transacció de SumUp",
   "payments.test_time": "Hora",
   "payments.test_again": "Torna-ho a provar…",
   "payments.edit_named": "Edita {name}",
@@ -137,6 +139,8 @@ export const catalanCardReaders = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCardReaders = {
+  "payments.test_warning":
+    "Es cobraran {amount} a la targeta que acostes a {reader} i després es tornaran. SumUp es pot quedar una comissió.",
   "payments.disconnect_confirm": "Vols desconnectar este proveïdor?",
   "payments.readers_search": "Busca lectors de targetes",
   "payments.readers_search_hint": "Busca lectors",
