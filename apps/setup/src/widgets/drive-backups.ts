@@ -126,9 +126,6 @@ export class SetupDriveBackups extends LitElement {
       p {
         margin: 0 0 var(--wt-space-2);
       }
-      .looking {
-        color: var(--wt-color-text-muted);
-      }
       .error {
         margin: 0 0 var(--wt-space-2);
         font-size: var(--wt-font-size-sm);
