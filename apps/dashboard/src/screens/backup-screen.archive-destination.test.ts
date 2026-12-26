@@ -866,7 +866,7 @@ async function setRetainCount(el: BackupScreen, value: string) {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("another S3-compatible bucket", () => {
-  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
     "shows the full endpoint label for off-box storage at 390 px in %s",
     async (locale) => {
       const previousLocale = currentLocale();
