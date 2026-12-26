@@ -34,7 +34,7 @@ import { basisPointsToDecimal, rateOn, stringToBasisPoints } from "@waitron/shar
 
 describe("required content-language wording", () => {
   it.each([
-    ["ES", "Barcelona", "Catalonia", "Cataluña", "Catalunya", "Cataluña"],
+    ["ES", "Barcelona", "Catalonia", "Cataluña", "Catalunya", "Cataluña", "Katalunia"],
     [
       "ES",
       "Valencia",
@@ -42,8 +42,9 @@ describe("required content-language wording", () => {
       "la Comunitat Valenciana",
       "la Comunitat Valenciana",
       "Comunidade Valenciana",
+      "Valentziako Erkidegoa",
     ],
-    ["ES", "A Coruña", "Galicia", "Galicia", "Galícia", "Galicia"],
+    ["ES", "A Coruña", "Galicia", "Galicia", "Galícia", "Galicia", "Galizia"],
     [
       "ES",
       "Illes Balears",
@@ -51,16 +52,24 @@ describe("required content-language wording", () => {
       "las Illes Balears",
       "les Illes Balears",
       "Illas Baleares",
+      "Balear Uharteak",
     ],
-    ["ES", "Madrid", "Spain", "España", "Espanya", "España"],
-    ["ES", null, "Spain", "España", "Espanya", "España"],
-    ["GB", null, null, null, null, null],
-    ["XX", null, null, null, null, null],
-  ])("looks up the area for %s / %s", (country, area, en, es, catalan, galician) => {
+    ["ES", "Madrid", "Spain", "España", "Espanya", "España", "Espainia"],
+    ["ES", null, "Spain", "España", "Espanya", "España", "Espainia"],
+    ["GB", null, null, null, null, null, null],
+    ["XX", null, null, null, null, null, null],
+  ])("looks up the area for %s / %s", (country, area, en, es, catalan, galician, basque) => {
     expect(resolveInstalledContentLanguageNote({ country, area })?.area ?? null).toEqual(
       en === null
         ? null
-        : { en, es, "ca-ES": catalan, "ca-ES-valencia": catalan, "gl-ES": galician },
+        : {
+            en,
+            es,
+            "ca-ES": catalan,
+            "ca-ES-valencia": catalan,
+            "gl-ES": galician,
+            "eu-ES": basque,
+          },
     );
   });
 });
