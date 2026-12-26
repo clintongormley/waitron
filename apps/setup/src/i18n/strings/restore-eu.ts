@@ -58,9 +58,16 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file": "Segurtasun-kopiaren fitxategia",
   "restore.backup_file_help_label": "Segurtasun-kopiaren fitxategiari buruzko laguntza",
   "restore.backup_file_help":
-    "Zerrendan Waitron zerbitzari honetara konektatutako USB memorietako edo diskoetako segurtasun-kopiak ageri dira. Aukeratu berreskuratzen ari zaren Waitron zerbitzariaren kopia. Kopia kanpoko biltegian badago, deskargatu fitxategia USB memoria batera lehenik.",
+    "Zerrendan Waitron zerbitzari honetara konektatutako USB memorietako edo diskoetako segurtasun-kopiak eta igotzen duzun fitxategia ageri dira. Aukeratu berreskuratzen ari zaren Waitron zerbitzariaren kopia. Kopia kanpoko biltegian badago, deskargatu fitxategia lehenik. 4\u00a0GB baino gehiagoko fitxategietarako USB memoria behar da.",
   "restore.backup_file_missing": "Aukeratu segurtasun-kopiaren fitxategi bat.",
   "restore.drive.look_again": "Bilatu berriro",
+  "restore.upload.action": "Igo fitxategi bat",
+  "restore.upload.sending": "Igotzen… {total}(e)tik {sent}. Utzi orri hau irekita.",
+  "restore.upload.uploaded": "Igota",
+  "restore.upload.too_large": "Fitxategiak 4\u00a0GB baino gehiago ditu.",
+  "restore.upload.not_backup": "Fitxategia ez da Waitronen segurtasun-kopia bat.",
+  "restore.upload.no_space": "Waitron zerbitzariak ez du nahikoa leku libre fitxategi honetarako.",
+  "restore.upload.in_progress": "Waitron zerbitzaria dagoeneko fitxategi bat jasotzen ari da.",
   "restore.drive.looking": "Segurtasun-kopien fitxategiak bilatzen…",
   "restore.drive.none_found":
     "Ez da segurtasun-kopiarik aurkitu Waitron zerbitzari honetara konektatutako USB memorietan edo diskoetan.",

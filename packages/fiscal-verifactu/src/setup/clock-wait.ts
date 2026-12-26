@@ -297,11 +297,6 @@ export const clockRowStrings = {
   "ca-ES-valencia": { ...clockWaitCa, ...clockWaitValencia },
   "eu-ES": clockWaitEu,
   "gl-ES": clockWaitGl,
-  "eu-ES": {
-    serverTime: "Waitron zerbitzariaren ordua",
-    thisDevice: "Gailu hau",
-    unavailable: "Ez dago erabilgarri",
-  },
 } satisfies Record<string, ClockRowWords>;
 
 /** "02:30": the taken-minute wait's figure, `formatRemaining` with two-digit minutes. */
