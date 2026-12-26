@@ -2404,6 +2404,11 @@ const topics: {
     base: VENUE_SERVICE_STRINGS["gl-ES"],
   },
   {
+    name: "Basque Dashboard Bookings",
+    english: { ...BOOKINGS_STRINGS.en, ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "en") },
+    base: { ...BOOKINGS_STRINGS["eu-ES"], ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "eu-ES") },
+  },
+  {
     name: "Galician Dashboard Bookings",
     english: { ...BOOKINGS_STRINGS.en, ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "en") },
     base: { ...BOOKINGS_STRINGS["gl-ES"], ...localizedCodeText(BOOKINGS_CODE_MESSAGES, "gl-ES") },
