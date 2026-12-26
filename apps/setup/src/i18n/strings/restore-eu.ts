@@ -104,7 +104,6 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.show_secret": "Erakutsi sarbide-gako sekretua",
   "restore_bucket.hide_secret": "Ezkutatu sarbide-gako sekretua",
   "restore_bucket.endpoint_hint": "Amazon S3 ez den beste biltegi baterako",
-  "restore_bucket.choose_folder": "Karpeta honetan hainbat kopia daude.",
   "restore_bucket.folder_required":
     "Waitron zerbitzariak ezin izan du segurtasun-kopia identifikatu karpeta zehatza jakin gabe.",
   "restore_bucket.check.bucket":

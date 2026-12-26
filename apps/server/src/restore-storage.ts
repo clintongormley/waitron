@@ -51,9 +51,14 @@ export async function findStorageBackups(
   const backups: Backup[] = [];
   const bucket = checkedRestoreBucket(input);
   const open = deps.openStore ?? createS3FolderStore;
+  let failure: unknown;
   async function collect(folder: BucketConfig, store: S3ObjectStore) {
     const { prefix } = folder;
-    const files = await (deps.listFiles ?? listFiles)(folder, signal);
+    const files = await (deps.listFiles ?? listFiles)(folder, signal).catch((error: unknown) => {
+      if (folder === bucket || signal.aborted) throw error;
+      failure ??= error;
+      return [];
+    });
     for (const { key, size } of files) {
       const parsed = parseBackupArchiveKey(key);
       if (parsed)
@@ -66,11 +71,16 @@ export async function findStorageBackups(
           takenAt: parsed.timestamp.toISOString(),
         });
     }
-    const read = await readPointer(store, undefined, { signal, requireRecovery: true });
-    if (read) {
-      const { nodeId, generation } = read.pointer.body;
-      const date = await newestUpload(store, generation, {}, { signal });
-      backups.push({ kind: "live", prefix, nodeId, takenAt: date?.toISOString() ?? null });
+    try {
+      const read = await readPointer(store, undefined, { signal, requireRecovery: true });
+      if (read) {
+        const { nodeId, generation } = read.pointer.body;
+        const date = await newestUpload(store, generation, {}, { signal });
+        backups.push({ kind: "live", prefix, nodeId, takenAt: date?.toISOString() ?? null });
+      }
+    } catch (error) {
+      if (signal.aborted) throw error;
+      failure ??= error;
     }
   }
   const root = open(bucket);
@@ -101,6 +111,7 @@ export async function findStorageBackups(
       await collect(child, open(child));
     }
   }
+  if (!backups.length && failure) throw failure;
   backups.sort((a, b) =>
     a.takenAt === b.takenAt
       ? 0
@@ -108,7 +119,7 @@ export async function findStorageBackups(
         ? -1
         : 1,
   );
-  return { backups, incomplete };
+  return { backups, incomplete: incomplete || failure !== undefined };
 }
 
 export async function downloadStorageBackup(

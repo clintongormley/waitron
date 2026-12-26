@@ -153,3 +153,25 @@ it("only preselects the newest dated backup in a complete search for one box", a
     expect(result.selected).toEqual(selected);
   }
 });
+
+it("reports a broken connection while reading the download", async () => {
+  const api = new SetupApi(
+    "",
+    async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.error(new TypeError("disconnected"));
+          },
+        }),
+      ),
+  );
+  await expect(
+    api.downloadStorageBackup(
+      REVIEWED_BUCKET.bucket,
+      { prefix: "", key: "file" },
+      new AbortController().signal,
+      vi.fn(),
+    ),
+  ).rejects.toMatchObject({ code: "restore.connection_interrupted" });
+});

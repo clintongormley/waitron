@@ -98,9 +98,41 @@ it("skips unsafe child names without hiding a scheduled backup in another folder
   const result = await findStorageBackups(bucket, signal, {
     openStore: () => ({
       ...createMemoryObjectStore(),
-      listFolders: async () => ["..", "scheduled"],
+      listFolders: async () => ["..", generationName(0, nodeId, new Date(takenAt)), "scheduled"],
     }),
     listFiles: async ({ prefix }) => (prefix === "venue" ? [] : [archive]),
   });
   expect(result.backups.map((row) => row.prefix)).toEqual(["venue/scheduled"]);
+});
+
+it.each(["live", "child"])("keeps a scheduled file when the %s cannot be read", async (fault) => {
+  const store = createMemoryObjectStore();
+  const result = await findStorageBackups(bucket, signal, {
+    openStore: () => ({
+      ...store,
+      get: fault === "live" ? async () => ({ body: new Uint8Array(), etag: "broken" }) : store.get,
+      listFolders: async () => ["child"],
+    }),
+    listFiles: async ({ prefix }) => {
+      if (prefix === "venue") return [archive];
+      if (fault === "child") throw new Error("access denied");
+      return [];
+    },
+  });
+  expect(result).toEqual({
+    incomplete: true,
+    backups: [{ kind: "file", prefix: "venue", key, size: 301, nodeId, takenAt }],
+  });
+});
+
+it("refuses an unreadable root even if there is a live copy", async () => {
+  const { live } = await liveCopy();
+  await expect(
+    findStorageBackups(bucket, signal, {
+      openStore: () => ({ ...live, listFolders: async () => [] }),
+      listFiles: async () => {
+        throw new Error("access denied");
+      },
+    }),
+  ).rejects.toThrow("access denied");
 });

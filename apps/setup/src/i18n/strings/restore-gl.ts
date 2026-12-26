@@ -99,7 +99,6 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.show_secret": "Mostra a chave secreta",
   "restore_bucket.hide_secret": "Oculta a chave secreta",
   "restore_bucket.endpoint_hint": "Para provedores distintos de Amazon S3",
-  "restore_bucket.choose_folder": "Este cartafol contén varias copias.",
   "restore_bucket.folder_required":
     "O servidor non puido identificar a copia de seguridade sen o seu cartafol exacto.",
   "restore_bucket.check.bucket":

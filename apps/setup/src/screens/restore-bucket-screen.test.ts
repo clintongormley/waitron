@@ -161,6 +161,7 @@ describe("the backup location's page before", () => {
     });
     press(el);
     await vi.waitFor(() => expect(text(el.shadowRoot)).toContain("Downloading backup:"));
+    expect(q(el, "setup-drive-backups")!.shadowRoot!.querySelector("input")!.disabled).toBe(true);
     expect(q<WtMasterKeyInput>(el, "wt-master-key-input")!.disabled).toBe(true);
     q(el, "[data-test=back]")!.click();
     await el.updateComplete;
@@ -180,6 +181,26 @@ describe("the backup location's page before", () => {
       expect(await bottomOf(el)).toBe("The selected backup is no longer available."),
     );
     expect(find).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores a refresh that finishes after Back", async () => {
+    const { el, download, find, selected } = await readyFile();
+    let finish!: () => void;
+    find.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ backups: [selected], selected, incomplete: false });
+        }),
+    );
+    download.mockRejectedValueOnce({ code: "restore.copy_changed" });
+    press(el);
+    await vi.waitFor(() => expect(find).toHaveBeenCalledTimes(2));
+    q(el, "[data-test=back]")!.click();
+    expect(find.mock.calls[1]![1].aborted).toBe(true);
+    finish();
+    await find.mock.results[1]!.value;
+    await el.updateComplete;
+    expect(q(el, "setup-drive-backups")).toBeNull();
   });
 
   it("reviews the file’s saved live location and returns to the list", async () => {
@@ -206,6 +227,27 @@ describe("the backup location's page before", () => {
     press(el);
     await checkShown(el);
     expect(download).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the list when the saved live folder is refused", async () => {
+    const { el, previewRestore, previewBucketRestore } = await readyFile();
+    previewRestore.mockResolvedValueOnce({
+      ...RESTORABLE_PREVIEW,
+      liveLocation: {
+        bucket: { ...REVIEWED_BUCKET.bucket, prefix: "other" },
+        writtenAt: LAST_WRITE,
+      },
+    });
+    previewBucketRestore.mockRejectedValueOnce({ code: "restore.stream_folder_required" });
+    press(el);
+    await checkShown(el);
+    inCheck(el, "[data-test=use-live]")!.click();
+    await vi.waitFor(async () => expect(await bottomOf(el)).not.toBe(""));
+    expect(q(el, "[data-test=prefix]")).toBeNull();
+    q(el, "[data-test=back]")!.click();
+    await el.updateComplete;
+    expect(q(el, "setup-drive-backups")!.shadowRoot!.querySelector("input")!.checked).toBe(true);
+    expect(q<KeyField>(el, "wt-master-key-input")!.value).toBe(REVIEWED_BUCKET.masterKey);
   });
 
   it("Find backups then Review backup opens the selected scheduled file", async () => {

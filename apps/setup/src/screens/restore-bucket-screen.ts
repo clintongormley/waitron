@@ -208,7 +208,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   readonly #return = new RestoreReturn(this, {
     masterKey: () => this.masterKey,
     openedWith: () => this.#baseline?.masterKey,
-    review: (copy) => void copy.review({ skipLiveCheck: this.#skipsLiveCheck }),
+    review: () => this.#reviewSelected(),
   });
   #baseline?: BucketCopy;
   #scope?: DraftScope<BucketCopy>;
@@ -263,9 +263,18 @@ export class SetupRestoreBucketScreen extends LitElement {
     if (changed.has("refusal")) this.feedback.newRefusal("refusal");
     if (changed.has("invalidField")) this.feedback.newRefusal("field");
     if (changed.has("request") && this.request !== undefined) {
-      this.bucket = this.request.bucket;
+      const { storage } = this.request;
+      this.bucket = storage?.bucket ?? this.request.bucket;
       this.masterKey = this.request.masterKey;
-      if (!bucketFields.some((field) => field === this.invalidField))
+      if (
+        storage &&
+        (!bucketFields.some((field) => field === this.invalidField) || storage.previous)
+      ) {
+        this.results = storage.results;
+        this.#previous = storage.previous;
+        this.reviewBucket =
+          storage.results.selected?.kind === "live" ? this.request.bucket : undefined;
+      } else if (!bucketFields.some((field) => field === this.invalidField))
         this.#showLive(this.bucket, this.liveSince ?? null);
       this.asked = this.answered;
       this.#answeredSourceId = this.asked && this.request.selectedSourceId;
@@ -386,6 +395,10 @@ export class SetupRestoreBucketScreen extends LitElement {
       return;
     }
     this.folderRequired = false;
+    this.#reviewSelected();
+  }
+
+  #reviewSelected() {
     const selected = this.results?.selected;
     if (!selected) return;
     this.searchError = undefined;
@@ -419,15 +432,23 @@ export class SetupRestoreBucketScreen extends LitElement {
   #confirmed({ credentials, oldBoxGone }: RestoreCheckConfirmedDetail): void {
     const { preview } = this.#return;
     if (preview === undefined) return;
+    const storage =
+      this.results && !this.fromFile
+        ? { bucket: this.bucket, results: this.results, previous: this.#previous }
+        : undefined;
     const file = this.#return.copy?.downloadedFile;
     if (file)
-      return dispatchRestoreRequested(this, {
-        ...credentials,
-        file,
-        masterKey: this.masterKey,
-        selectedSourceId: preview.sourceId,
-        oldBoxGone,
-      });
+      return dispatchRestoreRequested(
+        this,
+        {
+          ...credentials,
+          file,
+          masterKey: this.masterKey,
+          selectedSourceId: preview.sourceId,
+          oldBoxGone,
+        },
+        storage,
+      );
     if (!this.reviewBucket) return;
     const answered = this.#answeredOldBox;
     dispatchBucketRestoreRequested(
@@ -441,6 +462,7 @@ export class SetupRestoreBucketScreen extends LitElement {
         venueConfirmed: preview.taxpayer.taxId || null,
       },
       answered ? this.asked : undefined,
+      storage,
     );
   }
 
@@ -634,6 +656,14 @@ export class SetupRestoreBucketScreen extends LitElement {
             cause?.code === "restore.stream_folder_required" ||
             (this.previewField && this.previewField !== "masterKey")
           ) {
+            if (this.#previous || this.fromFile) {
+              this.previewField = undefined;
+              this.searchError =
+                cause?.code === "restore.stream_folder_required"
+                  ? "restore_bucket.folder_required"
+                  : "shell.bucket.request_failed";
+              return;
+            }
             this.results = undefined;
             this.reviewBucket = undefined;
             this.masterKey = "";

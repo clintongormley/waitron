@@ -658,8 +658,9 @@ it("keeps a download through clock preparation and removes it on discard", async
   await h.ok(h.send(stagedId, { action: "clock-challenge" }));
   const held = await h.recovery.takeDownload(downloaded);
   expect(await readFile(held.artifactPath)).toEqual(Buffer.from(h.artifact));
-  await held.dispose();
   await h.recovery.discard(String(stagedId));
+  expect(await readFile(held.artifactPath)).toEqual(Buffer.from(h.artifact));
+  await held.dispose();
   await expect(stat(artifactPath)).rejects.toMatchObject({ code: "ENOENT" });
   await expect(h.recovery.takeDownload(downloaded)).rejects.toMatchObject({
     code: "restore.copy_changed",

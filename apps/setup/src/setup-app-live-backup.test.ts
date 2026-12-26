@@ -16,6 +16,7 @@ import {
   cleanupWidgets,
   confirmRestore,
   driveChoice,
+  enterLocation,
   fakeDriveList,
   fakeFileRestoreApi,
   mountWidget,
@@ -88,7 +89,7 @@ async function refusedLocation(app: SetupApp): Promise<SetupRestoreBucketScreen>
 }
 
 /** The shell on "Restore this backup?" for a file whose live backup is newer. */
-async function mountNewer() {
+async function mountApp() {
   const box = fakeFileRestoreApi();
   box.previewRestore.mockImplementation(async () => ({
     ...structuredClone(RESTORABLE_PREVIEW),
@@ -110,6 +111,10 @@ async function mountNewer() {
   });
   const { el: app } = await mountWidget<SetupApp>("setup-app", { api });
   await expect.poll(() => shown(app)).toBe("mode");
+  return { app, api };
+}
+async function mountNewer() {
+  const { app, api } = await mountApp();
   Object.assign(app, { screen: "restore" });
   await app.updateComplete;
   const form = fileScreen(app)!;
@@ -506,3 +511,50 @@ it("Back on the check page of a location the person entered returns to that loca
   expect(shown(app)).toBe("restore-bucket");
   expect(warning(app).open).toBe(false);
 });
+
+it.each(["file", "live"] as const)(
+  "keeps the storage list after a refused %s restore",
+  async (kind) => {
+    const { app, api } = await mountApp();
+    Object.assign(app, { screen: "restore-bucket" });
+    await app.updateComplete;
+    const form = locationScreen(app)!;
+    await form.updateComplete;
+    const live = {
+      kind: "live" as const,
+      prefix: "restaurant/child",
+      nodeId: "box",
+      takenAt: WRITTEN,
+    };
+    const file = { ...live, kind: "file" as const, key: "scheduled", size: 500 };
+    const selected = kind === "file" ? file : live;
+    api.findStorageBackups = vi.fn(async () => ({
+      backups: [live, file],
+      selected,
+      incomplete: false,
+    }));
+    api.downloadStorageBackup = vi.fn(async () => ({ downloaded: "chosen" }));
+    enterLocation(form);
+    await userEvent.click(inside(form, "find")!);
+    await expect.poll(() => inside(form, "master-key")).not.toBeNull();
+    await typeMasterKey(form, KEY);
+    await userEvent.click(inside(form, "review")!);
+    const check = await locationCheck(app);
+    (kind === "file" ? api.restore : api.restoreFromBucket).mockRejectedValueOnce(LIVE_REFUSAL);
+    await confirmRestore(check);
+    await expect.poll(() => locationScreen(app) !== form).toBe(true);
+    await expect.poll(() => shown(app)).toBe("restore-bucket");
+    const returned = await locationCheck(app);
+    expect(inside(returned, "old-box-heading")).not.toBeNull();
+    await userEvent.click(inside(returned, "back")!);
+    const page = locationScreen(app)!;
+    const rows = page.shadowRoot!.querySelector("setup-drive-backups")!.shadowRoot!;
+    expect([...rows.querySelectorAll("input")].map((r) => r.checked)).toEqual([
+      kind === "live",
+      kind === "file",
+    ]);
+    expect(keyShown(page)).toBe(KEY);
+    await userEvent.click(inside(page, "back")!);
+    expect(inside<HTMLInputElement>(page, "prefix")!.value).toBe(BUCKET.prefix);
+  },
+);

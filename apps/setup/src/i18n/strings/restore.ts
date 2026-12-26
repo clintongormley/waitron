@@ -97,7 +97,6 @@ export const restoreEn = {
   "restore_bucket.show_secret": "Show secret access key",
   "restore_bucket.hide_secret": "Hide secret access key",
   "restore_bucket.endpoint_hint": "For storage other than Amazon S3",
-  "restore_bucket.choose_folder": "This folder holds several copies.",
   "restore_bucket.folder_required":
     "The box could not identify the backup without its exact folder.",
   "restore_bucket.check.bucket": "The backup location details are incomplete or invalid.",
@@ -267,7 +266,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.show_secret": "Mostrar clave secreta",
   "restore_bucket.hide_secret": "Ocultar clave secreta",
   "restore_bucket.endpoint_hint": "Para proveedores distintos de Amazon S3",
-  "restore_bucket.choose_folder": "Esta carpeta contiene varias copias.",
   "restore_bucket.folder_required":
     "El servidor no pudo identificar la copia de seguridad sin su carpeta exacta.",
   "restore_bucket.check.bucket":
@@ -439,7 +437,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.show_secret": "Mostra la clau secreta",
   "restore_bucket.hide_secret": "Amaga la clau secreta",
   "restore_bucket.endpoint_hint": "Per a serveis diferents d’Amazon S3",
-  "restore_bucket.choose_folder": "Aquesta carpeta conté diverses còpies.",
   "restore_bucket.folder_required":
     "El servidor no ha pogut identificar la còpia de seguretat sense la seva carpeta exacta.",
   "restore_bucket.check.bucket":
@@ -531,7 +528,6 @@ export const restoreValencia = {
   "restore.master_key_missing": "Introduïx la clau mestra.",
   "restore.acknowledge_help":
     "Un servidor encara en funcionament pot tindre dades més recents que la còpia.",
-  "restore_bucket.choose_folder": "Esta carpeta conté diverses còpies.",
   "restore_bucket.folder_required":
     "El servidor no ha pogut identificar la còpia de seguretat sense la seua carpeta exacta.",
   "restore_bucket.find": "Cerca còpies",

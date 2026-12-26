@@ -10,7 +10,9 @@ export async function readDownload(
   const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader();
   let pending = "";
   while (reader) {
-    const { value, done } = await reader.read();
+    const { value, done } = await reader.read().catch(() => {
+      throw { code: "restore.connection_interrupted" };
+    });
     if (done) break;
     const lines = (pending + value).split("\n");
     pending = lines.pop()!;
