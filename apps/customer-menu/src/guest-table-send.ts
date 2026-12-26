@@ -150,19 +150,21 @@ export async function tableDecision(action?: "withdraw", payBy?: string) {
   const decision = (await reply.json()) as {
     submissionId: string;
     payBy?: string;
-    state: "waiting" | "pay" | "sent" | "withdrawn" | "declined" | "refused";
+    state: "waiting" | "pay" | "paid" | "sent" | "withdrawn" | "declined" | "refused";
     reason?: string;
     billId?: string;
   };
   if (
     decision.submissionId !== pending.waiting ||
-    !["waiting", "pay", "sent", "withdrawn", "declined", "refused"].includes(decision.state) ||
+    !["waiting", "pay", "paid", "sent", "withdrawn", "declined", "refused"].includes(
+      decision.state,
+    ) ||
     pendingTableOrder()?.waiting !== pending.waiting
   )
     throw new Error();
   if (decision.state !== "waiting" && decision.state !== "pay") {
     sessionStorage.removeItem(storage());
-    if (decision.state === "sent") {
+    if (decision.state === "sent" || decision.state === "paid") {
       const selected = sessionStorage.getItem(billKey());
       rememberBill(
         pending.pass,

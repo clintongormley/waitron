@@ -892,7 +892,8 @@ function showMenu(
               }
               const edition = current()?.menu?.ordering?.edition;
               const key = edition && basketKey(edition);
-              if (decision.state !== "sent" && key && saved.draftKey !== key) {
+              const completed = decision.state === "sent" || decision.state === "paid";
+              if (!completed && key && saved.draftKey !== key) {
                 const draft = collectionValue(saved.draftKey);
                 if (draft && saveCollectionValue(key, draft))
                   sessionStorage.removeItem(saved.draftKey);
@@ -901,13 +902,13 @@ function showMenu(
                 current()?.resolveOrder?.(undefined, decision.reason ?? "orderRejected");
                 return;
               }
-              const sent = decision.state === "sent";
-              if (sent) sessionStorage.removeItem(saved.draftKey);
-              const message = sent
-                ? "dish.sent"
-                : decision.state === "withdrawn"
-                  ? "orderNotSent"
-                  : "table.declined";
+              if (completed) sessionStorage.removeItem(saved.draftKey);
+              const message =
+                decision.state === "sent"
+                  ? "dish.sent"
+                  : decision.state !== "declined"
+                    ? "orderNotSent"
+                    : "table.declined";
               current()?.resolveOrder?.(message);
             } catch (error) {
               if (error instanceof Response && (error.status === 401 || error.status === 410)) {

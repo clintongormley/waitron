@@ -400,7 +400,12 @@ export class TableCheckout {
     });
   };
 
-  view(words: Words, venue: string | ReturnType<typeof html>, tableName?: string) {
+  view(
+    words: Words,
+    venue: string | ReturnType<typeof html>,
+    tableName?: string,
+    outcome?: string,
+  ) {
     const attempt = this.attempt;
     const { text, language } = words;
     const payment = attempt?.payment;
@@ -553,6 +558,7 @@ export class TableCheckout {
                         <h1 class="menu-title" tabindex="-1" ${ref(this.focusTitle)}>
                           ${text.paidAmount!.replace("{price}", money(attempt.amount))}
                         </h1>
+                        ${attempt.orderId && (outcome === "dish.sent" || outcome === "orderNotSent") ? html`<span>${text[outcome]}</span>` : nothing}
                         ${receipt?.email && payment?.emailQueued ? html`<span>${text.receiptSent!.replace("{email}", () => receipt.email!)}</span>` : nothing}
                         ${latest?.billId === attempt.billId && latest.owed && Number(latest.owed) > 0 && latest.payments?.some((p) => p.paymentId === payment?.paymentId && p.state === "paid") ? amountRemainder(tableName ? text.remainingAt!.replace("{table}", () => tableName) : text.remaining!, decimal(latest.owed), money) : nothing}
                       </div>

@@ -4829,7 +4829,7 @@ for (const exit of ["Back", "Decline", "Reload"]) {
   });
 }
 
-it("opens direct checkout for the submitted order and waits for Sent before clearing the basket", async () => {
+it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", async (state) => {
   const { key, read, original, show } = await payFirstBasket();
   let submissionId = "";
   let sent = false;
@@ -4839,7 +4839,7 @@ it("opens direct checkout for the submitted order and waits for Sent before clea
     if (url === "/_order/api/orders" || url === "/_order/api/orders/" + submissionId)
       return Response.json(
         sent
-          ? { state: "sent", submissionId, billId: "first" }
+          ? { state, submissionId, billId: "first" }
           : { state: "pay", submissionId, payBy: "2026-12-26T14:05:00Z" },
       );
     if (url === "/_order/api/payments") {
@@ -4867,6 +4867,14 @@ it("opens direct checkout for the submitted order and waits for Sent before clea
   sent = true;
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.poll(() => sessionStorage.getItem(key)).toBeNull();
+  await expect
+    .element(
+      page
+        .getByRole("status")
+        .filter({ hasText: "Paid €7.00" })
+        .getByText(state === "paid" ? "Order not sent." : "Sent", { exact: true }),
+    )
+    .toBeVisible();
 });
 
 it("keeps an accepted order across reload and restores the basket when payment expires", async () => {
