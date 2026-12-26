@@ -871,7 +871,7 @@ it.each([
 );
 
 async function payBack(
-  { venue, app, cookie, personId, tabId }: Awaited<ReturnType<typeof dailyBill>>,
+  { venue, app, cookie, personId, tabId, hasAssignedDrawer }: Awaited<ReturnType<typeof dailyBill>>,
   amount: string,
   from?: { id: string },
 ) {
@@ -881,7 +881,7 @@ async function payBack(
     tabId,
     payment!.id,
     amount,
-    { overpaid: true, drawer: "none" },
+    { overpaid: true, ...(!hasAssignedDrawer && { drawer: "none" }) },
   );
   expect(refund.status, JSON.stringify(refund.json)).toBe(200);
 }
