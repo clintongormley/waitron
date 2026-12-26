@@ -44,7 +44,7 @@ export const basqueOrders = {
   "orders.detail.details_corrected_credit_replaced":
     "Faktura berriro egin da datuak zuzenduta: {invoice} {customer} · aurreko abonua {credit}, ordezkoa {replacement}",
   "orders.detail.rung_by": "Kobratu duena: {name}",
-  "orders.detail.closed_by_box": "Waitron zerbitzaria, laneguna ixtean",
+  "orders.detail.closed_by_box": "Waitron zerbitzaria, negozio-eguna ixtean",
   "orders.detail.payments": "Ordainketak",
   "orders.detail.cash": basqueOverview["reports.cash"],
   "orders.detail.card": basqueOverview["reports.card"],
@@ -239,7 +239,7 @@ export const basqueOrders = {
   "receipts.invalid_email": "Sartu helbide elektroniko bat, adibidez izena@example.com.",
   "reports.custom_dates": "Noiztik / Noiz arte",
   "reports.range_backwards": "Amaiera-data hasiera-data baino lehenagokoa da.",
-  "reports.this_business_day": "Lanegun hau",
+  "reports.this_business_day": "Negozio-egun hau",
   "search.clear": "Garbitu bilaketa",
   "tax_office.refused.date": "Data ez da baliozkoa. Formatua eguna, hilabetea eta urtea da.",
 } satisfies Partial<Record<StringKey, string>>;

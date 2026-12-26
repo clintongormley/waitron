@@ -195,6 +195,28 @@ it.each([
 });
 
 it.each([
+  [actionChoice, "comp", "Doan (% 100)"],
+  [actionChoice, "discount_percent", "Ehunekoa"],
+  [actionChoice, "discount_amount", "Zenbatekoa"],
+  [kindName, "void", "Baliogabetzea"],
+  [kindName, "comp", "Deskontua"],
+] as const)("names the Basque adjustment editor choice %s %s", (read, key, expected) => {
+  expect(read(key, "eu-ES")).toBe(expected);
+});
+
+it("uses the till’s business day label in both Basque reports", () => {
+  const day = tillText("find_page.business-day", "eu-ES");
+  expect(adjustmentsText("adjustment_report.this_business_day", "eu-ES")).toBe(day);
+  expect(dashboardText("reports.this_business_day", "eu-ES")).toBe(day);
+});
+
+it("names the permission required to cancel a prepared dish in Basque", () => {
+  expect(adjustmentsText("adjustments.void_rule", "eu-ES")).toContain(
+    `«${dashboardText("permission.adjustment.approve", "eu-ES")}»`,
+  );
+});
+
+it.each([
   ["the free option", actionChoice, "comp", "De balde (100\u00a0%)"],
   ["the percentage option", actionChoice, "discount_percent", "Unha porcentaxe"],
   ["the amount option", actionChoice, "discount_amount", "Un importe"],
@@ -1813,6 +1835,16 @@ const topics: {
     name: "Basque shared table and search controls",
     english: { ...tableWords.en, ...searchWords.en, ...TABLE_CUSTOMISATION_STRINGS.en },
     base: { ...tableWords.eu, ...searchWords.eu, ...TABLE_CUSTOMISATION_STRINGS["eu-ES"] },
+  },
+  {
+    name: "Basque dashboard Adjustments",
+    english: ADJUSTMENTS_STRINGS.en,
+    base: ADJUSTMENTS_STRINGS["eu-ES"] ?? {},
+  },
+  {
+    name: "Basque dashboard Adjustments refusals",
+    english: localizedCodeText(ADJUSTMENTS_CODE_MESSAGES, "en"),
+    base: localizedCodeText(ADJUSTMENTS_CODE_MESSAGES, "eu-ES"),
   },
   {
     name: "Basque dashboard Orders",
