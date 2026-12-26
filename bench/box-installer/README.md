@@ -115,10 +115,10 @@ docker cp waitron-b3-rehearsal:/work/installed-evidence.tar "$inputs/results/"
 
 The first case uses fresh firmware settings for each boot.
 With both protections on, it runs the packaged reader alone and expects `ready`.
-On a read-only blank target the installer must refuse a missing chip (`no-tpm`) and firmware
-in setup mode (`secure-boot-off`). The serial markers check the refusal reasons. The hashes on those boots only confirm
-the read-only attachment kept the bytes intact. The occupied target is writable,
-so a write before its refusal changes the hash and fails the run.
+On a blank target the installer must refuse a missing chip (`no-tpm`) and firmware
+in setup mode (`secure-boot-off`). It must also refuse the occupied test disk.
+Each boot uses a writable disposable target. The rig checks the serial response
+and compares the whole disk before and after each boot.
 The second creates a blank 12 GiB virtual disk, firmware-boots the installer, installs,
 then detaches the source image. The first disk boot retains a recovery key, seals a key to the virtual
 TPM and requests its own restart while Docker stays stopped. Two subsequent boots must open
