@@ -217,6 +217,16 @@ export async function authorizeManager(
 const DUMMY_SECRET = generateTotpSecret();
 const WINDOW_MS = 15 * 60 * 1000;
 
+export function outsideLoginBlocked(failures: PersonLoginRow["outsideFailures"], now: number) {
+  // A later deadline was set before the clock moved back.
+  return (
+    failures != null &&
+    !Array.isArray(failures) &&
+    failures.until > now &&
+    failures.until <= now + WINDOW_MS
+  );
+}
+
 async function recordStep(tx: Transaction, id: string, step: number) {
   await tx.update(persons).set({ lastLoginStep: step }).where(eq(persons.id, id));
 }
@@ -271,7 +281,7 @@ async function outsideProof(
     return false;
   const now = Date.now();
   const failures = person.outsideFailures ?? [];
-  if (!Array.isArray(failures) && failures.until > now) return false;
+  if (outsideLoginBlocked(failures, now)) return false;
   if (
     !input.recoveryCode &&
     secret &&
@@ -286,7 +296,9 @@ async function outsideProof(
     !input.recoveryCode ||
     (consume && !(await consumeRecoveryCode(tx, person.id, input.recoveryCode)))
   ) {
-    const recent = Array.isArray(failures) ? failures.filter((time) => time > now - WINDOW_MS) : [];
+    const recent = Array.isArray(failures)
+      ? failures.filter((time) => time > now - WINDOW_MS && time <= now)
+      : [];
     await tx
       .update(persons)
       .set({ outsideFailures: recent.length >= 4 ? { until: now + WINDOW_MS } : [...recent, now] })

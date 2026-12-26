@@ -1,3 +1,4 @@
+import { outsideLoginBlocked } from "./manager-login.js";
 import type { KeyRing } from "@waitron/credentials";
 import { insertSignInChallenge } from "./sign-in-challenges.js";
 import { queueSecurityChangeMail } from "./security-change-mail.js";
@@ -342,13 +343,7 @@ async function verifyAssertion(
     throw new AppError("passkey.verification_failed", {});
   }
   if (!verification.verified) throw new AppError("passkey.verification_failed", {});
-  const failures = cred.outsideFailures;
-  if (
-    dashboardAddress() !== null &&
-    failures &&
-    !Array.isArray(failures) &&
-    failures.until > Date.now()
-  )
+  if (dashboardAddress() !== null && outsideLoginBlocked(cred.outsideFailures, Date.now()))
     throw new AppError("passkey.verification_failed", {});
   return {
     id: cred.id,

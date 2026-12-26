@@ -727,6 +727,22 @@ describe("outside password sign-in", () => {
     }
   });
 
+  it.each([4, 5])("ignores %i failures from before a backward clock correction", async (count) => {
+    const email = "clock-" + String(count) + "@x.com";
+    const personId = await seedManager(suite.db, { email });
+    await withAuthenticator(personId);
+    const [recoveryCode] = await run((tx) => replaceRecoveryCodes(tx, personId));
+    const input = { email, password: "correct horse" };
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 86400000);
+    try {
+      for (let i = 0; i < count; i++) expect(await outside(input)).toBeNull();
+    } finally {
+      clock.mockRestore();
+    }
+    expect(await outside(input)).toBeNull();
+    expect((await outside({ ...input, recoveryCode }))?.personId).toBe(personId);
+  });
+
   it("counts only recent second-proof failures across spellings and never prolongs a block", async () => {
     const email = "limit@x.com";
     const personId = await seedManager(suite.db, { email });

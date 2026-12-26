@@ -186,25 +186,31 @@ describe("signing in and checking a passkey", () => {
     );
   });
 
-  it("honours the failure deadline only on outside passkey login", async () => {
-    const personId = await seedPerson(suite.db, "admin");
-    const address = "staff.example.org";
-    const local = await seedSigningPasskey(personId);
-    const remote = await seedSigningPasskey(personId, 0, address);
-    const login = async (sign: typeof local) => {
-      const begun = await run((tx) => beginPasskeyAuthentication(tx, { rpId: RP_ID }));
-      return signIn(begun.challengeHandle, sign(begun.options.challenge));
-    };
-    const deadline = (until: number) =>
-      suite.db.update(persons).set({ outsideFailures: { until } }).where(eq(persons.id, personId));
-    await deadline(Date.now() + 900000);
-    const outside = () => withOutsideDashboard(address, () => login(remote));
-    expect(await codeOf(outside)).toBe("passkey.verification_failed");
-    expect(await sessionCount()).toBe(0);
-    expect((await login(local)).personId).toBe(personId);
-    await deadline(Date.now() - 1);
-    expect((await outside()).personId).toBe(personId);
-  });
+  it.each([-1, 86400000])(
+    "honours the outside passkey deadline until expiry or clock correction (%i ms)",
+    async (offset) => {
+      const personId = await seedPerson(suite.db, "admin");
+      const address = "staff.example.org";
+      const local = await seedSigningPasskey(personId);
+      const remote = await seedSigningPasskey(personId, 0, address);
+      const login = async (sign: typeof local) => {
+        const begun = await run((tx) => beginPasskeyAuthentication(tx, { rpId: RP_ID }));
+        return signIn(begun.challengeHandle, sign(begun.options.challenge));
+      };
+      const deadline = (until: number) =>
+        suite.db
+          .update(persons)
+          .set({ outsideFailures: { until } })
+          .where(eq(persons.id, personId));
+      await deadline(Date.now() + 900000);
+      const outside = () => withOutsideDashboard(address, () => login(remote));
+      expect(await codeOf(outside)).toBe("passkey.verification_failed");
+      expect(await sessionCount()).toBe(0);
+      expect((await login(local)).personId).toBe(personId);
+      await deadline(Date.now() + offset);
+      expect((await outside()).personId).toBe(personId);
+    },
+  );
 
   it("refuses a sign-in against a fresh sign-in check's challenge, starting no session", async () => {
     const { personId, token } = await openManagementSession(suite.db, "admin");
