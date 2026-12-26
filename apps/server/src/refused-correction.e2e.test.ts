@@ -28,7 +28,7 @@ import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { correctCustomer } from "./testing/customer-fix.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
-import { addDish } from "./testing/added-dish.js";
+import { addDish, seatedWithOneHeld } from "./testing/added-dish.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import * as gb from "./testing/full-invoice-give-back.js";
 import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
@@ -588,8 +588,7 @@ it.each<[string, ((id: string) => Promise<unknown>)[], object, number, string[]]
     await standIn().file();
     await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
     const aeat = standIn();
-    const party = await seatedWith(venue, "Octopus");
-    await addDish(venue, party, venue.offerFor("Croquettes"), "hold");
+    const party = await seatedWithOneHeld(venue, ["Octopus"], "Croquettes");
     await fixture.payInCash(venue, party.tabId, "30.00");
     const id = await gb.saleOf(venue, party.tabId);
     await aeat.file(id);

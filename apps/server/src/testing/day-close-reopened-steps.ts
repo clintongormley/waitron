@@ -11,6 +11,7 @@ import {
 import { businessDayAt, businessDayBounds } from "@waitron/shared";
 import type { CloseOfDayRule } from "../close-of-day.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "../daily-report-mail-settings.js";
+import { outstandingBills } from "../overpaid-bills.js";
 import { lineIdOf } from "./adjustment-venue.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./advance-bills.js";
 import { observedBillActionBody } from "./bill-action-fixture.js";
@@ -190,8 +191,29 @@ export function dayCloseReopenedSteps(current: () => AdvanceVenue) {
     return () => db.$count(outgoingMail, eq(outgoingMail.kind, "daily_report"));
   }
 
+  /** What the bill is listed as paid over, in cents, at {@link nextDayClose}. */
+  async function listed(billId: string): Promise<number> {
+    const { at } = await nextDayClose();
+    const over = await inTx(venue(), async (tx) =>
+      outstandingBills(tx, await readVenueClock(tx), at),
+    );
+    return over.find(({ bill }) => bill === billId)?.cents ?? 0;
+  }
+
+  /** The dishes each of the bill's day close alerts names. */
+  const alertsOn = (billId: string) =>
+    venue()
+      .db.all<{ params: string }>(
+        sql`select params from incidents where code = 'bill.closed_at_day_end' order by rowid`,
+      )
+      .map(({ params }) => JSON.parse(params) as Record<string, unknown>)
+      .filter(({ orderId }) => orderId === billId)
+      .map(({ takenOff, notServed }) => ({ takenOff, notServed }));
+
   return {
     dailyReportEmails,
+    listed,
+    alertsOn,
     settled,
     advances,
     onAdvance,

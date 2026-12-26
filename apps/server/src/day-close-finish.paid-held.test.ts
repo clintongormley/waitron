@@ -9,8 +9,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { AppError, businessDayAt, businessDayBounds } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
-import { outstandingBills } from "./overpaid-bills.js";
-import { addDish } from "./testing/added-dish.js";
+import { addDish, seatedWithOneHeld } from "./testing/added-dish.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import {
@@ -27,8 +26,9 @@ import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
-import { deferredCloseKit, RECIPIENT } from "./testing/deferred-close-fixture.js";
+import { deferredCloseKit } from "./testing/deferred-close-fixture.js";
 import { heldCounterOrder } from "./testing/exactly-paid-fixture.js";
+import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
 import { seatWithNoAllergies } from "./testing/party-venue.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
@@ -66,7 +66,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
 
   const venue = () => advanceVenue.venue;
   const steps = dayCloseReopenedSteps(() => advanceVenue);
-  const { settled, receipts, ok, nextDayClose, reopen, advances } = steps;
+  const { settled, receipts, ok, nextDayClose, reopen, advances, listed, alertsOn } = steps;
 
   // The day close passes over a bill a restore marked, so no test's bill reaches the next test's pass.
   afterEach(() => inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore")));
@@ -81,11 +81,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
   type Bill = { tabId: string; partyId: string };
 
   /** A table with an Octopus (20.00) sent and Croquettes (10.00) on hold. */
-  async function held(): Promise<Bill> {
-    const party = await seatedWith(venue(), "Octopus");
-    await addDish(venue(), party, venue().offerFor("Croquettes"), "hold");
-    return party;
-  }
+  const held = (): Promise<Bill> => seatedWithOneHeld(venue(), ["Octopus"], "Croquettes");
 
   const cash = async (billId: string, amount: string, extra = {}) =>
     ok(await advances.cash(billId, amount, extra));
@@ -129,23 +125,6 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
         lineId: (await dishesOf(venue(), tabId)).find((dish) => dish.name === name)!.id,
       });
 
-  async function askForFullInvoice({ tabId }: Bill) {
-    ok(
-      await send(
-        venue().app,
-        venue().cookie,
-        "PUT",
-        `/api/working-orders/${tabId}/invoice-choice`,
-        {
-          revision: await billRevisionOf(venue(), tabId),
-          expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, tabId)),
-          invoiceType: "F1",
-          recipient: RECIPIENT,
-        },
-      ),
-    );
-  }
-
   /** The 30.00 bill, every dish sent, paid and reopened, with an 18.00 Torte added on hold. */
   async function reopenedWithTorte(): Promise<Bill> {
     const party = await seatedWith(venue(), "Octopus", "Croquettes");
@@ -181,28 +160,11 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
     );
   }
 
-  async function listed(billId: string) {
-    const { at } = await nextDayClose();
-    const over = await inTx(venue(), async (tx) =>
-      outstandingBills(tx, await readVenueClock(tx), at),
-    );
-    return over.find(({ bill }) => bill === billId)?.cents ?? 0;
-  }
-
   const tableOf = (partyId: string) =>
     venue().db.get<{ state: string }>(sql`select state from parties where id = ${partyId}`)!.state;
 
   const leftUnpaid = (billId: string) =>
     venue().db.all(sql`select amount from unpaid_departures where working_order_id = ${billId}`);
-
-  const alertsOn = (billId: string) =>
-    venue()
-      .db.all<{ params: string }>(
-        sql`select params from incidents where code = 'bill.closed_at_day_end' order by rowid`,
-      )
-      .map(({ params }) => JSON.parse(params) as Record<string, unknown>)
-      .filter(({ orderId }) => orderId === billId)
-      .map(({ takenOff, notServed }) => ({ takenOff, notServed }));
 
   const OFF = { takenOff: "Croquettes", notServed: "Octopus" };
   const KEPT = { takenOff: undefined, notServed: "Croquettes" };
@@ -305,7 +267,10 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
     ],
     [
       "on a full invoice",
-      setUp(askForFullInvoice, ({ tabId }) => card(tabId, "30.00")),
+      setUp(
+        ({ tabId }) => chooseFullInvoice(venue(), tabId),
+        ({ tabId }) => card(tabId, "30.00"),
+      ),
       ["F1 27.27+2.73", "R1 18.18+1.82"],
       1000,
     ],

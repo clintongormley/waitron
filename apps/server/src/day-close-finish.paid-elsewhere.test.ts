@@ -1,12 +1,9 @@
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { readVenueClock } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { outstandingBills } from "./overpaid-bills.js";
-import { addDish } from "./testing/added-dish.js";
+import { seatedWithOneHeld } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx, seatedWith } from "./testing/bill-venue.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import {
@@ -25,8 +22,7 @@ const main = useVenueDb({
 /** A table's 30.00 bill, its Octopus (20.00) sent and its Croquettes (10.00) on hold, paid in cash. */
 async function paidOn(box: AdvanceVenue) {
   const steps = dayCloseReopenedSteps(() => box);
-  const party = await seatedWith(box.venue, "Octopus");
-  await addDish(box.venue, party, box.venue.offerFor("Croquettes"), "hold");
+  const party = await seatedWithOneHeld(box.venue, ["Octopus"], "Croquettes");
   await steps.settled.pay(party.tabId, "cash", "30.00");
   return { ...party, saleId: await steps.receipts.ownSale(party.tabId) };
 }
@@ -50,10 +46,7 @@ async function closeDay(box: AdvanceVenue) {
 /** The bill's receipt and every correction of it, what is listed to give back, and its alerts. */
 async function stateOf(box: AdvanceVenue, bill: Paid) {
   const { db } = box.venue;
-  const { at } = await dayCloseReopenedSteps(() => box).nextDayClose();
-  const listed = await inTx(box.venue, async (tx) =>
-    outstandingBills(tx, await readVenueClock(tx), at),
-  );
+  const { listed, alertsOn } = dayCloseReopenedSteps(() => box);
   return {
     table: db.get<{ state: string }>(sql`select state from parties where id = ${bill.partyId}`)!
       .state,
@@ -63,14 +56,8 @@ async function stateOf(box: AdvanceVenue, bill: Paid) {
           or corrects_sale_id = ${bill.saleId} order by rowid`,
       )
       .map(({ total }) => total),
-    toGiveBack: listed.find((over) => over.bill === bill.tabId)?.cents ?? 0,
-    alerts: db
-      .all<{ params: string }>(
-        sql`select params from incidents where code = 'bill.closed_at_day_end' order by rowid`,
-      )
-      .map(({ params }) => JSON.parse(params) as Record<string, unknown>)
-      .filter(({ orderId }) => orderId === bill.tabId)
-      .map(({ takenOff, notServed }) => ({ takenOff, notServed })),
+    toGiveBack: await listed(bill.tabId),
+    alerts: alertsOn(bill.tabId),
   };
 }
 
