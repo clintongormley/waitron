@@ -1035,26 +1035,33 @@ it("issues one receipt when a phone order brings an overpaid bill back to exactl
   ]);
 });
 
-it("keeps the fiscal alert and allows retry after refusing a phone order", async () => {
-  const { order, venue, billId, db } = await coveredPhoneOrder();
+function refuseNextSale(venue: Awaited<ReturnType<typeof provisionBillVenue>>) {
   const code = "fiscal.fingerprint_mismatch";
-  const writer = vi.spyOn(venue.backend, "recordSale").mockRejectedValueOnce(
+  return vi.spyOn(venue.backend, "recordSale").mockRejectedValueOnce(
     new IssuanceRefusal(new AppError(code, {}), {
       origin: venue.cfg.origin,
       detectedAt: new Date(),
     }),
   );
+}
+
+it("keeps the fiscal alert and allows retry after refusing a phone order", async () => {
+  const { order, venue, billId, db } = await coveredPhoneOrder();
+  const writer = refuseNextSale(venue);
   expect(await order().finally(() => writer.mockRestore())).toEqual({
     status: 409,
     error: { code: "venue.unavailable", params: {} },
   });
-  expect(await db.select({ code: incidents.code }).from(incidents)).toEqual([{ code }]);
+  expect(await db.select({ code: incidents.code }).from(incidents)).toEqual([
+    { code: "fiscal.fingerprint_mismatch" },
+  ]);
   expect(await order()).toMatchObject({ table: { bills: [{ billId, paid: true }] } });
   expect(fiscalRecordCount(venue, billId)).toBe(1);
 });
 
 it("issues the receipt only when staff accept a waiting phone order that covers the bill", async () => {
-  const { order, venue, billId, ring, tableId, submissionId } = await coveredPhoneOrder();
+  const { order, venue, billId, ring, tableId, submissionId, db, printer } =
+    await coveredPhoneOrder();
   await inTx(venue, (tx) =>
     saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
       doc: { dishes: 40, cents: 299 },
@@ -1064,13 +1071,25 @@ it("issues the receipt only when staff accept a waiting phone order that covers 
   );
   expect(await order()).toMatchObject({ state: "waiting", submissionId });
   expect(fiscalRecordCount(venue, billId)).toBe(0);
-  const answer = await send(
-    venue.appWith({ guestRing: ring }),
-    venue.cookie,
-    "POST",
-    `/api/tables/${tableId}/guest-job/answer`,
-    { kind: "accept", submissionId },
-  );
+  const app = venue.appWith({ guestRing: ring });
+  const accept = () =>
+    send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/answer`, {
+      kind: "accept",
+      submissionId,
+    });
+  const writer = refuseNextSale(venue);
+  const refused = await accept().finally(() => writer.mockRestore());
+  expect(refused.status).toBe(409);
+  expect(refused.json).toMatchObject({ code: "venue.unavailable" });
+  expect(await db.select({ code: incidents.code }).from(incidents)).toEqual([
+    { code: "fiscal.fingerprint_mismatch" },
+  ]);
+  expect(fiscalRecordCount(venue, billId)).toBe(0);
+  const answer = await accept();
   expect(answer.status, JSON.stringify(answer.json)).toBe(204);
   expect(fiscalRecordCount(venue, billId)).toBe(1);
+  const [sale] = await db.select().from(sales);
+  expect(await db.select().from(printJobs).where(eq(printJobs.saleId, sale!.id))).toMatchObject([
+    { kind: "document", printerId: printer!.id },
+  ]);
 });
