@@ -1,7 +1,7 @@
 # Online ordering: collection and table codes
 
 Status: approved by the owner, 22 December 2026 ("all good", with a new way to split equally, section 6).
-Collection and the first part of Table QR codes are built and hidden. For the lanes that build it and their plan readers.
+Collection is built and hidden, and so is Table QR codes except phone payment and changing the two limits. For the lanes that build it and their plan readers.
 
 Decisions marked **owner** are quoted from the session of 22 December 2026. **My call** marks the
 session's own choices, which the owner saw before approving; section 12 lists them together. Statements about

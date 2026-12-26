@@ -109,7 +109,7 @@ Catalan and Galician are mine and need checking; Valencian differs only where sh
 | Dishes and drinks / Amount | Platos y bebidas / Importe | Plats i begudes / Import | Pratos e bebidas / Importe |
 | Codes already printed say “Order and pay from your phone”. | Los códigos ya impresos dicen «Pide y paga desde tu móvil». | Els codis ja impresos diuen «Demana i paga des del mòbil». | Os códigos xa impresos din «Pide e paga desde o móbil». |
 
-The Galician Any till is the longest and may be cut off in the closed field at 390: look at it.
+The Galician Any till was cut short in the closed field at 390, so it says «punto», not «punto de venda».
 
 ## 7. Tasks: first pull request
 Command: `pnpm --filter <package> exec vitest run <file> --maxWorkers=2 --reporter=default`, one at a time. See each test fail, then write the code. A test in a new file first fails because the file it loads does not exist, which proves nothing: add the empty element or function, then see each test fail on its own check. No server file changes.
@@ -361,12 +361,19 @@ Files: `print-label.ts`; its paragraph in `docs/developers/design-system.md`.
 ### Tests that change
 - `table-codes-page.test.ts`: the choices offered, the phone line, and the saved call, which gains the device. `table-codes-page.test-helpers.ts`: zones gain `devices` and `deviceId`.
 - `table-codes-print-dialog.test.ts`, "prints every zone…": ends with Close.
-- `table-codes-provider.test.ts`, `ways-to-order.test.ts:216`, `dashboard-app.search-modules.test.ts:1364`, `routes.test.ts:4250-4330`: their sample zones and devices gain the new fields. No check is removed.
+- `table-codes-provider.test.ts`: the three `settingsHref` checks gain the way back (task 17), and the sample zones their devices.
+- `dashboard-app.search-modules.test.ts`, "opens table codes from its row…": its sample zone gains the new fields. `routes.test.ts`, "keeps an optional order till…": each device gains its profile's name.
+- `table-codes-print-dialog.test.ts` and `table-codes-replace-dialog.test.ts`, "offers the sign-in…": they now also check that nothing is left for a later redraw. Print's opens on Bar with table 2 picked.
+
+### Changed by the review
+- **The device list and somebody else's change.** While the window is open, a till saved elsewhere wins when the person changes the choice without having picked a device. The zone's saved choice is the one it had when the window opened. After a sign-in, a device the person had not picked is worked out again.
+- **Print never widens what was picked.** When every picked table is gone, nothing is chosen. When the picked zone goes off, the list of zones is empty and Print codes is grey. After a sign-in, Print does not open again if its zone is off, or if no zone is on.
+- **Tests that proved the same thing were merged**, so some names in the tasks above are gone: 987 added lines became 905, with the tests for the two points above.
+- **Known and left as it is:** after a reload, going back from the zone's settings puts the zone's window in place of the editor, and one more Back shows that window again. The shared `closeLinkedPainter` does the same for the rota and opening hours.
 
 ### What is not proven
 - No real paper was printed, and only Chromium was tried. Safari and Firefox may ignore the A4 rule.
 - A sheet with one label puts it at the top left, with a complete line round it (run by the reader). Fine to cut.
-- That a choice survives the sign-in is read from the zone's window, which already does it. Task 16's shell test is the proof.
 - In a new tab there is no page to go back to, so task 17 opens the zone's window in place of the editor (run by the reader on a trial version, with Save, Cancel and Escape).
 - Why today's layout put only four labels on that page was not looked into; it may be the long name.
 
@@ -376,21 +383,21 @@ Files: `print-label.ts`; its paragraph in `docs/developers/design-system.md`.
 - Starting on Any till, and the cutting line, came from the watcher and lane P. Do not call them the owner's decisions.
 
 ### Size
-About 290 product lines and 330 of tests, estimated, not prototyped. The first pull request was estimated at 1,050 and came to 1,484, so about 400 is possible.
+342 added product lines and 905 of tests, against an estimate of 290 and 330. The watcher allowed up to 1,000 lines of tests once the review found no more to merge (26 December, 07:42).
 Light review path: one read-only field is added on the server; no database, permission, sale or fiscal file changes, and nothing matches `fiscal-paths.txt`.
 
 ### Land-check for the device and the printed sheet
 
 Land-check:
-product: 230-400
-tests: 260-480
+product: 300-400
+tests: 850-1000
 files:
 - apps/dashboard/src/dashboard-app.search-modules.test.ts
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/table-codes*.ts
 - apps/dashboard/src/screens/table-codes-*
-- apps/dashboard/src/screens/ways-to-order*.test.ts
 - docs/developers/design-system.md
+- docs/developers/shared-pieces.md
 - docs/superpowers/*
 - packages/dashboard-kit/src/contract.ts
 - packages/ui/src/print-label*.ts

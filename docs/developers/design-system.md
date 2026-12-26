@@ -113,8 +113,8 @@ browser never reads `data-theme`. The base block's `color-scheme: light` also st
 nested inside a dark one from being drawn dark. Both are pinned in
 `packages/ui-core/src/tokens/colors.test.ts`. The dashboard nests theme roots inside its own: the
 Appearance preview's two panels (`apps/dashboard/src/widgets/theme-preview.ts`) and the label print
-frame (`packages/ui/src/print-label.ts`), which takes its type from `WAITRON_DEFAULTS.structure`,
-never from the venue.
+frame (`packages/ui/src/print-label.ts`), which takes its type from `WAITRON_DEFAULTS.structure`
+and a sheet's line colour from `WAITRON_DEFAULTS.light`, never from the venue or the person's theme.
 
 Pass `printEquipmentLabel` one `EquipmentLabelContent` for a single label or an array for a
 two-column A4 sheet with a thin cutting line round each label. Each label takes a QR image URL
