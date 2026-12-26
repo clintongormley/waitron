@@ -1333,8 +1333,8 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
   What was paid over is on the Overpaid bills list. A bill with no dish left ends and files
   nothing, unless it already had its receipt, which is corrected to zero.
 - On a bill closed as a deferred payment, what comes off lowers the deferred part first. Only money received over the
-  rest is overpaid. When the bill also took other payments, the corrected receipt still prints, as **Remaining**, the
-  amount deferred at the close.
+  rest is overpaid. When the bill also took other payments, the corrected receipt prints, as **Remaining**,
+  only what is still owed, and nothing once that is 0.00.
 - A correction the day close files does not go to the A4 printer its full invoice was printed on. For a bill a guest
   paid by phone it is emailed only when the department has a receipt contact address. Otherwise it prints on the
   department's receipt printer, or is listed as not delivered when there is none.
