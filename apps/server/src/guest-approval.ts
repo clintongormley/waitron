@@ -2,7 +2,13 @@ import { abandonUnusedSeat, awaitingReview } from "./guest-reservations.js";
 import { VENUE_SERVICE } from "./modules.js";
 import type { DeviceBinding } from "./device-session.js";
 import { endedGuestVisit } from "./guest-visit.js";
-import { diningTables, floorZones, guestTableOrders, type Transaction } from "@waitron/db";
+import {
+  partyTables,
+  diningTables,
+  floorZones,
+  guestTableOrders,
+  type Transaction,
+} from "@waitron/db";
 import { type SQL, isNull, sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
 
 export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
@@ -30,6 +36,35 @@ export function approvalTables(tableId: string) {
     select joined.table_id from party_tables current
     join party_tables joined on joined.party_id = current.party_id
     where current.table_id = ${tableId} and current.left_at is null and joined.left_at is null)`;
+}
+
+export async function waitingForPayment(tx: Transaction, partyId: string, now: number) {
+  const { submissionId, tableId, pending, acceptedBillId } = guestTableOrders;
+  const rows = await tx
+    .select({ submissionId, tableId, pending })
+    .from(guestTableOrders)
+    .innerJoin(partyTables, eq(partyTables.tableId, tableId))
+    .where(
+      and(
+        eq(partyTables.partyId, partyId),
+        isNull(partyTables.leftAt),
+        isNull(acceptedBillId),
+        isNotNull(pending),
+      ),
+    );
+  const waiting = [];
+  for (const row of rows)
+    if (
+      row.pending?.approved &&
+      row.pending.partyId === partyId &&
+      !(await endedGuestVisit(tx, row.pending.visit, now))
+    )
+      waiting.push({
+        submissionId: row.submissionId,
+        tableId: row.tableId,
+        lines: row.pending.details.lines,
+      });
+  return waiting;
 }
 
 export async function waitingAt(tx: Transaction, ids: readonly string[], now: Date) {

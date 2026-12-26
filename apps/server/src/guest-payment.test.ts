@@ -71,7 +71,7 @@ async function readyToPay() {
   const db = suite.db;
   const venue = await provisionBillVenue(db, { printReceipts: true });
   await db.update(floorZones).set({ tableOrdering: "once_seated", tablePayFirst: true });
-  const { tableId, tabId: billId } = await seatedWith(venue);
+  const { partyId, tableId, tabId: billId } = await seatedWith(venue);
   const { ring, pass } = await scanTable(db, tableId);
   await setPhonePaymentForTest(db, true, ring);
   const { menus } = await inTx(venue, (tx) => VENUE_SERVICE.listZoneOffers(tx, venue.zoneId));
@@ -114,8 +114,42 @@ async function readyToPay() {
     "20.00",
     "1.00",
   );
-  return { db, venue, deps, orderId, billId, pass, tableId, write, provider, origin, press };
+  return {
+    db,
+    venue,
+    deps,
+    orderId,
+    billId,
+    pass,
+    partyId,
+    tableId,
+    write,
+    provider,
+    origin,
+    press,
+  };
 }
+
+it("shows the approved dishes in Current orders only until the bill has them", async () => {
+  const { venue, partyId, orderId, tableId, write, pass, press, origin } = await readyToPay();
+  const current = async (id: string) => {
+    const reply = await send(venue.app, venue.cookie, "GET", `/api/parties/${id}/current-orders`);
+    expect(reply.status).toBe(200);
+    return reply.json;
+  };
+  expect(await current(partyId)).toMatchObject({
+    waitingForPayment: [
+      { submissionId: orderId, tableId, lines: [{ name: "Octopus", quantity: 1 }] },
+    ],
+    groups: [],
+    ungrouped: [],
+  });
+  expect(await current((await seatedWith(venue)).partyId)).not.toHaveProperty("waitingForPayment");
+  await write(pass, press, origin);
+  const billed = await current(partyId);
+  expect(billed).not.toHaveProperty("waitingForPayment");
+  expect(billed).toMatchObject({ groups: [], ungrouped: [{ name: "Octopus", released: false }] });
+});
 
 it.each(["till", "phone"])(
   "keeps one dish on the same bill when %s starts Pay first",

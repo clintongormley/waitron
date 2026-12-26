@@ -1,3 +1,4 @@
+import { waitingForPayment } from "./guest-approval.js";
 import { withTransaction } from "@waitron/db";
 import { type PinThrottle, canUseDeviceProfile } from "@waitron/identity";
 import { readRawJsonBody } from "@waitron/server-kit";
@@ -78,7 +79,12 @@ export function mountTillGroupRoutes(
         const { orders, state } = await readCurrentOrdersWithState(tx, partyId);
         if (state !== "open") return orders;
         const courseLateness = await readCourseLateness(tx, orders, Date.now());
-        return courseLateness.length ? { ...orders, courseLateness } : orders;
+        const waiting = await waitingForPayment(tx, partyId, deps.clock.now().instant.getTime());
+        return {
+          ...orders,
+          ...(waiting.length && { waitingForPayment: waiting }),
+          ...(courseLateness.length && { courseLateness }),
+        };
       });
       return c.json(current);
     }),
