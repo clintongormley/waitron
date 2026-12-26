@@ -119,6 +119,8 @@ export function guestApproval(
   const { previous, reasons } = order;
   return html`<wt-dialog
     class="guest-review"
+    ${ref(guard)}
+    .dismissible=${!busy}
     dismiss-on-backdrop
     ${trackDialog()}
     .open=${true}
@@ -130,7 +132,7 @@ export function guestApproval(
   >
     <div class="review-summary">
       ${reasons.includes("first") ? html`<div><strong>${t("table.first_online")}</strong></div>` : nothing}
-      ${reasons.includes("dishes") ? html`<div><strong>${previous.dishes ? fill(t("table.more_items"), { before: String(previous.dishes), now: String(order.dishes) }) : fill(t("table.this_items"), { now: String(order.dishes) })}</strong></div>` : nothing}
+      ${reasons.includes("dishes") ? html`<div><strong>${previous.dishes ? fill(countText(previous.dishes, "table.more_items", "table.more_item"), { before: String(previous.dishes), now: String(order.dishes) }) : fill(countText(order.dishes, "table.this_items", "table.this_item"), { now: String(order.dishes) })}</strong></div>` : nothing}
       ${reasons.includes("cents") ? html`<div><strong>${previous.cents ? fill(t("table.more_money"), { before: money(previous.cents), now: money(order.cents) }) : fill(t("table.this_money"), { now: money(order.cents) })}</strong></div>` : nothing}
       ${allergies.length ? html`<div data-allergy>${fill(t("allergy.guest_line"), { who: t("allergy.allergic_to"), list: allergies.map((code) => allergenName(code, locale).toLocaleLowerCase(locale)).join(", ") })}</div>` : nothing}
     </div>
@@ -148,7 +150,7 @@ export function guestApproval(
         </div>`;
       })}
     </div>
-    <wt-form-actions slot="footer" ${ref(guard)} .error=${error}>
+    <wt-form-actions slot="footer" .error=${error}>
       <dl slot="above">${billTotalPair(t("table.this_order"), centsToDecimal(order.cents))}</dl>
       ${
         gone

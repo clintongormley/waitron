@@ -83,16 +83,37 @@ interface TillDeviceEquipmentCallbacks {
 export class TillDeviceEquipment {
   constructor(private readonly callbacks: TillDeviceEquipmentCallbacks) {}
 
-  readonly #orders = new EquipmentPoll<GuestOrder[]>({
+  readonly #orders = new EquipmentPoll<GuestOrder[] | undefined>({
     live: () => this.callbacks.live(),
-    read: (signal) => this.callbacks.api().getGuestOrders({ signal }),
+    read: async (signal) => {
+      try {
+        return await this.callbacks.api().getGuestOrders({ signal });
+      } catch (error) {
+        const code = (error as { code?: string } | undefined)?.code;
+        if (code === "device.forbidden_action" || code === "permission.denied") return undefined;
+        throw error;
+      }
+    },
     onEquipment: (orders) => this.callbacks.setGuestOrders(orders),
     onRefused: () => this.callbacks.setGuestOrders(),
   });
 
   startPoll(): void {
-    if (this.callbacks.takesOrders()) this.#orders.start(true);
     this.#equipmentPoll.start();
+    this.syncOrders();
+  }
+
+  syncOrders(): void {
+    if (!this.#equipmentPoll.running) return;
+    if (this.callbacks.takesOrders()) this.#orders.start(true);
+    else if (this.#orders.running) {
+      this.#orders.stop();
+      this.callbacks.setGuestOrders();
+    }
+  }
+
+  orderAnswered(): void {
+    this.#orders.cancelReads();
   }
 
   refreshOrderAlerts(): void {

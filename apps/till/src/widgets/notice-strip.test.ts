@@ -60,6 +60,9 @@ describe("till-notice-strip", () => {
     });
     const bar = () => root(el).querySelector<HTMLElement>("[data-order-strip]");
     expect(strip(el)?.querySelector('[data-notice-tone="error"]')).toBeVisible();
+    expect(strip(el)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      bar()!.getBoundingClientRect().top,
+    );
     expect(flat(bar())).toContain("Terrace · Table 12 · Order waiting");
     expect(flat(bar())).not.toContain("Table 17");
     expect(flat(bar()?.querySelector("[aria-hidden]") ?? null)).toBe("+2");

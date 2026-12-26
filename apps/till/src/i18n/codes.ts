@@ -1842,12 +1842,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Os pedidos en liña están pechados.",
   },
   "table.seated": {
-    "eu-ES": "Ez da eskaera bidali. Bezeroak kontu bat aukeratu behar du.",
-    en: "Order not sent. The guest needs to choose a bill.",
-    es: "Pedido no enviado. El cliente tiene que elegir una cuenta.",
-    "ca-ES": "Comanda no enviada. El client ha de triar un compte.",
-    "ca-ES-valencia": "No s’ha enviat esta comanda. El client ha de triar un compte.",
-    "gl-ES": "Pedido non enviado. O cliente ten que escoller unha conta.",
+    "eu-ES": "Ez da eskaera bidali. Bezeroak ez du konturik aukeratu.",
+    en: "Order not sent. The guest has not chosen a bill.",
+    es: "Pedido no enviado. El cliente no ha elegido ninguna cuenta.",
+    "ca-ES": "Comanda no enviada. El client no ha triat cap compte.",
+    "ca-ES-valencia": "No s’ha enviat esta comanda. El client no ha triat cap compte.",
+    "gl-ES": "Pedido non enviado. O cliente non escolleu ningunha conta.",
   },
   "table.guests_needed": {
     "eu-ES": "Mahaikide kopurua falta da.",

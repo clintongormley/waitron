@@ -1,8 +1,4 @@
-import { guestApproval, guestApprovalStyles } from "./widgets/guest-approval.js";
-import { tableWarningError } from "./state/refusal-errors.js";
-import { OrderBar } from "./guest-order-alert.js";
-import type { GuestOrder } from "./api/floor-api.js";
-
+import { GuestOrders } from "./guest-orders.js";
 import { needsReceiptChoice } from "./widgets/pay-delivery.js";
 import { READ_LIMIT_MS as FLOOR_POLL_LIMIT_MS } from "./api/till-request.js";
 import { TillScreenBodies } from "./till-screen-bodies.js";
@@ -490,7 +486,7 @@ export class TillApp extends TillStartup {
       },
     };
   }
-  static override styles = [...tillAppSheets, guestApprovalStyles];
+  static override styles = tillAppSheets;
 
   readonly #lookupInvoiceAddress: TillApi["addressLookup"] = (operation, signal) =>
     this.api.addressLookup(operation, signal);
@@ -1460,14 +1456,12 @@ export class TillApp extends TillStartup {
     ].filter((id) => id !== "");
   }
   @state() private pinClockNotice?: StaffNotice;
-  readonly #orderBar = new OrderBar<Extract<GuestOrder, { alert: boolean }>>(
-    this,
-    (order) => order.submissionId,
-  );
-  #requestedTable?: string;
-  @state() private reviewingOrder?: GuestOrder;
-  @state() private waitingTables: string[] = [];
-  @state() private guestOrders: GuestOrder[] = [];
+  private readonly guestOrderFlow = new GuestOrders(this, {
+    api: () => this.api,
+    answered: () => this.#equipmentFlow.orderAnswered(),
+    failed: (error) => (this.errorKey = error),
+    message: (error) => errorText(error, this.tableMenus, this.tables),
+  });
   @state() private pinNotices: StaffNotice[] = [];
 
   @state() private tableSelectedMenuId = "";
@@ -1914,35 +1908,7 @@ export class TillApp extends TillStartup {
     fixedPayReader: () => this.#fixedPayReader(),
     paymentsStarted: () => this.#paymentsStarted,
     takesOrders: () => this.capabilities.includes("take-orders"),
-    setWaitingTables: (read) => {
-      // Stopping the PIN poll for sign-in carries Review through to the authorised read.
-      if (read && this.#requestedTable !== undefined && !read.includes(this.#requestedTable))
-        this.#requestedTable = undefined;
-      const labels = read ?? [];
-      if (labels.length || this.waitingTables.length) this.waitingTables = labels;
-    },
-    setGuestOrders: (orders) => {
-      if (!orders) {
-        this.reviewingOrder = undefined;
-        this.guestFailure = undefined;
-        if (this.guestOrders.length) this.guestOrders = [];
-        return;
-      }
-      if (this.#requestedTable !== undefined) {
-        const matches = orders.filter(
-          (order) => "alert" in order && order.alert && order.table === this.#requestedTable,
-        );
-        this.reviewingOrder = matches.length === 1 ? matches[0] : undefined;
-        this.#requestedTable = undefined;
-      }
-      const id = this.reviewingOrder?.submissionId;
-      if (id !== undefined) {
-        const current = orders.find((row) => "alert" in row && row.submissionId === id);
-        if (current || (this.answeringGuest !== id && this.guestFailure?.id !== id))
-          this.reviewingOrder = current;
-      }
-      if (orders.length || this.guestOrders.length) this.guestOrders = orders;
-    },
+    ...this.guestOrderFlow.callbacks,
     staffNotices: () => this.staffNotices,
     setStaffNotices: (value) => (this.staffNotices = value),
     checkTimeOffered: () => this.checkTimeOffered,
@@ -2648,9 +2614,7 @@ export class TillApp extends TillStartup {
   }
 
   override willUpdate(changed: PropertyValues): void {
-    this.#orderBar.update(
-      this.guestOrders.flatMap((order) => ("alert" in order && order.alert ? [order] : [])),
-    );
+    if (changed.has("capabilities")) this.#equipmentFlow.syncOrders();
     this.#restore.decide(!this.hasUpdated);
     if (changed.has("activeTabKey") || changed.has("drill") || changed.has("api"))
       this.#kitchenEntryCounts.close();
@@ -5917,14 +5881,7 @@ export class TillApp extends TillStartup {
       openingHost: this.#openingHost,
       found: this.#foundBillPayHost,
       activeTableTitle: this.#activeTableTitle.bind(this),
-      orderJobs: () => ({
-        orders: this.guestOrders,
-        busy: this.answeringGuest,
-        choose: (order: GuestOrder) => {
-          if ("alert" in order) this.reviewingOrder = order;
-          else void this.#answerOrder(order, "allow");
-        },
-      }),
+      orderJobs: () => this.guestOrderFlow.jobs(),
       canPayFromFloor: this.#canPayFromFloor.bind(this),
       cancelCredit: () => this.#cancelCredit,
       captureOwner: () => this.#captureOwner,
@@ -6079,61 +6036,6 @@ export class TillApp extends TillStartup {
     );
   }
 
-  async #answerOrder(order: GuestOrder, kind: "accept" | "decline" | "allow") {
-    const id = order.submissionId;
-    if (this.answeringGuest === id) return;
-    this.answeringGuest = id;
-    this.guestFailure = undefined;
-    try {
-      await this.api.answerGuestJob(order.tableId, { kind, submissionId: id });
-      this.guestOrders = this.guestOrders.flatMap((row): GuestOrder[] =>
-        row.submissionId !== id
-          ? [row]
-          : kind === "decline"
-            ? [
-                {
-                  submissionId: id,
-                  tableId: order.tableId,
-                  zoneId: order.zoneId,
-                  reason: "declined",
-                },
-              ]
-            : [],
-      );
-      if (this.reviewingOrder?.submissionId === id) this.reviewingOrder = undefined;
-    } catch (error) {
-      if (kind === "allow") this.errorKey = tableWarningError(error);
-      else if (this.reviewingOrder?.submissionId === id)
-        this.guestFailure = { id, error: tableWarningError(error) };
-    } finally {
-      if (this.answeringGuest === id) this.answeringGuest = undefined;
-    }
-  }
-
-  #renderGuestReview() {
-    const order = this.reviewingOrder;
-    if (!order || !("alert" in order)) return nothing;
-    const id = order.submissionId;
-    const failure = this.guestFailure;
-    return keyed(
-      id,
-      guestApproval(
-        order,
-        this.answeringGuest === id,
-        !this.guestOrders.some((row) => "alert" in row && row.submissionId === id),
-        failure?.id === id ? errorText(failure.error, this.tableMenus, this.tables) : "",
-        (kind) => this.#answerOrder(order, kind),
-        () => {
-          this.reviewingOrder = undefined;
-          this.guestFailure = undefined;
-        },
-      ),
-    );
-  }
-
-  @state() private answeringGuest?: string;
-  @state() private guestFailure?: { id: string; error: CounterError };
-
   #renderPaymentsPaused() {
     const notice = pausingNotice(this.staffNotices);
     if (!this.paymentsPausedOpen || notice === undefined) return nothing;
@@ -6155,17 +6057,7 @@ export class TillApp extends TillStartup {
         : this.staffNotices;
     return html`<till-notice-strip
         slot="notices"
-        .orders=${
-          wordsOnly
-            ? []
-            : this.#orderBar.rows.map((order) => ({
-                room: order.room,
-                table: order.table,
-                review: () => {
-                  this.reviewingOrder = order;
-                },
-              }))
-        }
+        .orders=${wordsOnly ? [] : this.guestOrderFlow.alerts()}
         .notices=${notices}
         .checkTimeOffered=${this.checkTimeOffered}
         .canOpenDrawer=${this.#mayOpenDrawer}
@@ -6253,10 +6145,8 @@ export class TillApp extends TillStartup {
         .loggedOutByOther=${this.#lockedForRefusedPerson}
         .clockNotice=${this.pinClockNotice}
         .changedOwnPinFor=${this.ownPinChangedFor}
-        .waitingTables=${this.waitingTables}
-        .reviewTable=${(table: string) => {
-          this.#requestedTable = table;
-        }}
+        .waitingTables=${this.guestOrderFlow.waitingTables}
+        .reviewTable=${this.guestOrderFlow.request}
         .notices=${this.pinNotices}
         .pinFeedback=${this.pinHandover}
         @check-again=${() => void this.router?.checkNow()}
@@ -6317,7 +6207,7 @@ export class TillApp extends TillStartup {
             )
           : nothing
       }
-      ${this.#renderGuestReview()} ${this.#renderPaymentsPaused()}
+      ${this.guestOrderFlow.render()} ${this.#renderPaymentsPaused()}
       ${this.#renderDiskStop(coveringSignIn)}
       <div
         class="app"

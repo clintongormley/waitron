@@ -56,6 +56,10 @@ export class EquipmentPoll<T = DeviceEquipment> {
   stop(): void {
     this.#timer?.stop();
     this.#timer = undefined;
+    this.cancelReads();
+  }
+
+  cancelReads(): void {
     for (const read of this.#reads) read.abort();
     this.#reads.clear();
   }

@@ -67,6 +67,8 @@ import { mountPaymentsApi } from "./payments-api.js";
 import { deletePrinter } from "./printer-delete.js";
 import { requestFromBox } from "./request-from-box.js";
 import type { OwnedStaffNoticeSource } from "./staff-notices.js";
+import { VENUE_SERVICE } from "@waitron/venue-service";
+import { createZone } from "./testing/service-zone.js";
 import { createTable } from "./testing/live-table.js";
 import { provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 
@@ -219,10 +221,47 @@ it("routes waiting table labels to the assigned PIN screen and widens signed-in 
   expect(await pin(venue.cookie)).toMatchObject({ waitingTables: [] });
   expect(await signed(venue.cookie2, 90000)).toMatchObject([{ alert: true }]);
   await assign(a);
+  const { id: other } = await inTx((tx) => createZone(tx, { name: "Patio" }));
+  const select = (id: string) =>
+    inTx(async (tx) => {
+      const current = await VENUE_SERVICE.readDeviceZoneSelection(tx, a);
+      await VENUE_SERVICE.setDeviceZoneSelection(tx, a, {
+        ...current,
+        selectedZoneIds: [id],
+        startingZoneId: id,
+      });
+    });
+  await select(other);
+  expect(await pin(venue.cookie)).toMatchObject({ waitingTables: [] });
+  expect(await signed(venue.cookie, 90000)).toMatchObject([{ alert: false }]);
+  await select(zoneId);
+  expect(await pin(venue.cookie)).toMatchObject({ waitingTables: ["Garden 12"] });
+  const [profile] = await suite.db
+    .select()
+    .from(deviceProfiles)
+    .where(eq(deviceProfiles.id, profileId));
+  const capabilities = profile!.capabilities;
+  if (!Array.isArray(capabilities)) throw new Error("Missing device capabilities");
+  expect(capabilities).toContain("take-orders");
   await suite.db
     .update(deviceProfiles)
-    .set({ capabilities: [] })
+    .set({ capabilities: capabilities.filter((flag) => flag !== "take-orders") })
     .where(eq(deviceProfiles.id, profileId));
+  expect(await pin(venue.cookie)).toMatchObject({ waitingTables: [] });
+  await suite.db
+    .update(deviceProfiles)
+    .set({ capabilities })
+    .where(eq(deviceProfiles.id, profileId));
+  expect(await pin(venue.cookie)).toMatchObject({ waitingTables: ["Garden 12"] });
+  const [row] = await suite.db
+    .select()
+    .from(guestTableOrders)
+    .where(eq(guestTableOrders.tableId, tableId));
+  const pending = row!.pending!;
+  await suite.db
+    .update(guestTableOrders)
+    .set({ pending: { ...pending, visit: { ...pending.visit, openedAt: openedAt - 86400000 } } })
+    .where(eq(guestTableOrders.tableId, tableId));
   expect(await pin(venue.cookie)).toMatchObject({ waitingTables: [] });
 });
 

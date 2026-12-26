@@ -240,9 +240,17 @@ describe("the staff notices an open till keeps", () => {
       const review = () =>
         strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!;
       pastEarlyPress();
+      holdPressClock();
       await userEvent.click(review());
       const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
       expect(dialog.open).toBe(true);
+      if (how === "backdrop") {
+        await userEvent.click(document.body, { force: true, position: { x: 4, y: 4 } });
+        await settle(el);
+        expect(dialog.open).toBe(true);
+        pastEarlyPress();
+        pastEarlyPress();
+      }
       if (how === "Escape") await userEvent.keyboard("{Escape}");
       else await userEvent.click(document.body, { force: true, position: { x: 4, y: 4 } });
       await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
@@ -261,7 +269,7 @@ describe("the staff notices an open till keeps", () => {
     ["after", "bill.limit_reached", "The bill has reached its limit."],
     ["after", "table.not_open", "This table is closed to online orders."],
     ["after", "ordering.not_open", "Online ordering is closed."],
-    ["after", "table.seated", "Order not sent. The guest needs to choose a bill."],
+    ["after", "table.seated", "Order not sent. The guest has not chosen a bill."],
     ["after", "table.guests_needed", "The number of guests is missing."],
     ["after", "pass.invalid", "The guest’s table link is invalid."],
   ] as const)(
@@ -285,6 +293,11 @@ describe("the staff notices an open till keeps", () => {
       pastEarlyPress();
       pastEarlyPress();
       await userEvent.click(dialog.querySelector('[data-answer="accept"]')!);
+      if (code === "order.changed") {
+        await userEvent.keyboard("{Escape}");
+        await settle(el);
+        expect(dialog.open).toBe(true);
+      }
       orders = [];
       if (when === "before") await poll(el);
       reply.resolve(Response.json({ error: { code } }, { status: 409 }));
@@ -417,6 +430,71 @@ describe("the staff notices an open till keeps", () => {
     expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
   });
 
+  it("follows take-orders changes during the same sign-in", async () => {
+    const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+    const client = new TillApi("", async () => Response.json([waiting]));
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    await signIn(el);
+    await settle(el);
+    const bar = () => strip(el).node?.shadowRoot?.querySelector("[data-order-strip]");
+    expect(bar()).toBeVisible();
+    const profile = el as unknown as { capabilities: CapabilityFlag[] };
+    const original = profile.capabilities;
+    profile.capabilities = original.filter((flag) => flag !== "take-orders");
+    await poll(el);
+    expect(bar()).toBeNull();
+    profile.capabilities = original;
+    await poll(el);
+    expect(bar()).toBeVisible();
+    const refused = new TillApi("", async () =>
+      Response.json({ error: { code: "device.forbidden_action" } }, { status: 403 }),
+    );
+    api.getGuestOrders = refused.getGuestOrders.bind(refused);
+    await poll(el);
+    expect(bar()).toBeNull();
+  });
+
+  it("does not revive an accepted order from a slower poll", async () => {
+    const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+    const slow = deferred<Response>();
+    const client = new TillApi("", async () => Response.json([waiting]));
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    api.answerGuestJob = vi.fn(async () => {});
+    await signIn(el);
+    await settle(el);
+    const bar = () => strip(el).node?.shadowRoot?.querySelector("[data-order-strip]");
+    pastEarlyPress();
+    await userEvent.click(bar()!.querySelector("wt-button")!);
+    const delayed = new TillApi("", async () => slow.promise);
+    api.getGuestOrders = delayed.getGuestOrders.bind(delayed);
+    await poll(el);
+    pastEarlyPress();
+    pastEarlyPress();
+    await userEvent.click(el.shadowRoot!.querySelector('[data-answer="accept"]')!);
+    await settle(el);
+    expect(bar()).toBeNull();
+    slow.resolve(Response.json([waiting]));
+    await settle(el);
+    expect(bar()).toBeNull();
+  });
+
+  it.each([
+    [1, "1 item sent in 10 minutes"],
+    [0, "1 item in this order"],
+  ] as const)("uses the singular with %i earlier dishes", async (dishes, words) => {
+    const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+    const order = { ...waiting, dishes: dishes ? 40 : 1, previous: { dishes, cents: 0 } };
+    const client = new TillApi("", async () => Response.json([order]));
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    await signIn(el);
+    await settle(el);
+    pastEarlyPress();
+    await userEvent.click(
+      strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!,
+    );
+    expect(el.shadowRoot!.querySelector(".review-summary")?.textContent).toContain(words);
+  });
+
   it("reviews only an alerted order and closes it without opening the next one", async () => {
     const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
     const first = waiting;
@@ -453,24 +531,28 @@ describe("the staff notices an open till keeps", () => {
     });
     api.getGuestOrders = client.getGuestOrders.bind(client);
     await settle(el);
-    const state = el as unknown as { waitingTables: string[]; guestOrders: unknown[] };
+    const state = (
+      el as unknown as {
+        guestOrderFlow: { waitingTables: string[]; jobs(): { orders: unknown[] } };
+      }
+    ).guestOrderFlow;
     await poll(el);
     expect(state.waitingTables).toEqual(["Garden"]);
     expect(requests).toEqual([]);
     await signIn(el);
     await settle(el);
     expect(state.waitingTables).toEqual([]);
-    expect(state.guestOrders).toEqual([order]);
+    expect(state.jobs().orders).toEqual([order]);
     expect(requests).toEqual(["GET /api/tables/guest-orders"]);
     orders = [];
     await poll(el);
-    expect(state.guestOrders).toEqual([]);
+    expect(state.jobs().orders).toEqual([]);
     orders = [order];
     await poll(el);
-    expect(state.guestOrders).toEqual([order]);
+    expect(state.jobs().orders).toEqual([order]);
     emit(el.shadowRoot!.querySelector("till-shell")!, "logout");
     await settle(el);
-    expect(state.guestOrders).toEqual([]);
+    expect(state.jobs().orders).toEqual([]);
   });
 
   it("refreshes the locked table label on wake before the next poll", async () => {

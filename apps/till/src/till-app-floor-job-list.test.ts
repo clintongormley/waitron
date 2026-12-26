@@ -1154,6 +1154,29 @@ describe("phone orders", () => {
     await expect.element(page.getByText("Order waiting", { exact: true })).toBeVisible();
   });
 
+  it("allows orders from a neighbouring table at the same party", async () => {
+    const party = { tableIds: ["t4", "t7"] };
+    const answerGuestJob = vi.fn(async () => {});
+    const el = await phone({
+      getTablesState: async () => [seated({}, party), seated({ id: "t7", label: "7" }, party)],
+      getGuestOrders: async () => [
+        { tableId: "t4", submissionId: "phone-4", reason: "declined", zoneId: table7.zoneId },
+      ],
+      answerGuestJob,
+    });
+    const root = floor(el)!.shadowRoot!;
+    await userEvent.click(
+      root.querySelector(".floor-job-tables")!.shadowRoot!.querySelector("button")!,
+    );
+    root
+      .querySelector('[data-floor-table="t7"]')!
+      .dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
+      );
+    await page.getByRole("button", { name: "Allow online orders" }).click({ timeout: 1500 });
+    expect(answerGuestJob).toHaveBeenCalledWith("t4", { kind: "allow", submissionId: "phone-4" });
+  });
+
   it("keeps Calling and Review in one table row", async () => {
     const order = phoneOrder();
     const el = await phone({

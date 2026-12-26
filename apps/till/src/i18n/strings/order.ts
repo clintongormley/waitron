@@ -592,7 +592,9 @@ export const catalanOrderEntry = {
   "table.reread_failed":
     "S’ha actualitzat la comanda, però no s’ha pogut tornar a llegir la taula.",
   "table.first_online": "Primera comanda en línia",
+  "table.more_item": "1 article enviat en 10 minuts, {now} més ara",
   "table.more_items": "{before} articles enviats en 10 minuts, {now} més ara",
+  "table.this_item": "1 article en aquesta comanda",
   "table.this_items": "{now} articles en aquesta comanda",
   "table.more_money": "{before} enviats en 10 minuts, {now} més ara",
   "table.this_money": "{now} en aquesta comanda",
@@ -683,6 +685,7 @@ export const valencianOrderEntry = {
   "counter.resume_online": "Reprén les comandes en línia",
   "counter.pause_until": "Fins que les torne a activar",
   "table.this_order": "Esta comanda",
+  "table.this_item": "1 article en esta comanda",
   "table.this_items": "{now} articles en esta comanda",
   "table.this_money": "{now} en esta comanda",
   "product_info.add": "Afig a la comanda",

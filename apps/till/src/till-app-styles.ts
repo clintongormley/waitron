@@ -1,3 +1,4 @@
+import { guestApprovalStyles } from "./widgets/guest-approval.js";
 import { css, unsafeCSS } from "lit";
 import { baseStyles, choicesBesideClose } from "@waitron/ui";
 import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
@@ -133,6 +134,7 @@ export const tillAppStyles = css`
 
 /** Every style sheet the till app's own shadow root adopts, in order. */
 export const tillAppSheets = [
+  guestApprovalStyles,
   serverConnectionNoticeStyles,
   firstReadNoticeStyles,
   floorShellStyles,
