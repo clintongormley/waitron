@@ -1972,12 +1972,15 @@ describe("setup-app", () => {
   it("routes a server-rejected admin email back to review with the cause", async () => {
     const provision = vi.fn().mockRejectedValue({ code: "person.email_invalid", params: {} });
     const el = await mountSetupApp(stubApi({ provision }));
+    patch(el, { mode: "prepare" });
     provisionRequest(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
     expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
       "The admin email address is invalid.",
     );
+    const reason = actionRefusal(await screenHost(el, "review"))!;
+    expect(reason.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
   });
 
   it("routes setup.provisioning_secret_required back to the cert screen", async () => {

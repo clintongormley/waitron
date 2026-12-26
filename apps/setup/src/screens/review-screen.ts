@@ -170,6 +170,17 @@ export class SetupReviewScreen extends LitElement {
     new LocaleChangeController(this);
   }
 
+  #showingRefusal = false;
+
+  override updated(): void {
+    const actions = this.renderRoot.querySelector("wt-form-actions")!;
+    const refused = !!actions.error && !!this.renderRoot.querySelector(".report-group");
+    if (refused && !this.#showingRefusal) {
+      void actions.updateComplete.then(() => actions.scrollIntoView({ block: "end" }));
+    }
+    this.#showingRefusal = refused;
+  }
+
   #row(label: StringKey, value: unknown, testId: string): TemplateResult {
     return html`<dt>${t(label)}</dt>
       <dd data-test=${testId}>${value ?? "—"}</dd>`;
