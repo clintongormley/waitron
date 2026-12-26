@@ -504,7 +504,7 @@ export function createPublicMenuView(
                 if (!serving) return checkTableOrder(deps, pass, body);
                 return lineId
                   ? changeGuestDish({ ...deps, serving, sale }, pass, lineId, body, language)
-                  : placeTableOrder({ ...deps, serving }, pass, body, language);
+                  : placeTableOrder({ ...deps, serving, sale }, pass, body, language);
               }
             : undefined,
         ...(area.tables &&

@@ -1,7 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
 import { withIssuanceTransaction } from "@waitron/core";
-import type { TillSaleDeps } from "./working-order-context.js";
-import { issueWhenFullyPaid } from "./bill-payment-settlement.js";
 import { dishKitchenItems } from "./dish-kitchen.js";
 import { enqueueCorrectionSlips } from "./kitchen-ticket-corrections.js";
 import { correctHoldTickets } from "./order-group-hold-paper.js";
@@ -20,6 +18,7 @@ import { voidTargetOf } from "./adjustments-apply.js";
 import { answer, refuse } from "./collection-send.js";
 import { guestChoiceDifference, only, refused } from "./guest-order.js";
 import {
+  issueGuestBill,
   missedWarning,
   runTableSubmission,
   tableOrderTarget,
@@ -43,7 +42,7 @@ function choices(
 }
 
 export function changeGuestDish(
-  deps: TableDeps & { serving: () => boolean; sale?: TillSaleDeps },
+  deps: TableDeps & { serving: () => boolean },
   pass: string,
   lineId: string,
   value: unknown,
@@ -291,20 +290,8 @@ export function changeGuestDish(
           )
             refuse(409, "bill.covered", {});
           if (decimalToCents(before.paid) > 0 && result.table.bill.total === before.paid) {
-            if (!deps.sale) refuse(503, "venue.unavailable", {});
             issuing = true;
-            const { invoice } = await issueWhenFullyPaid(
-              tx,
-              deps.sale,
-              {
-                ...deps.cfg,
-                origin: GUEST,
-                customerPayment: null,
-              },
-              billId,
-              undefined,
-              {},
-            );
+            const { invoice } = await issueGuestBill(tx, deps, billId);
             issuing = false;
             if (invoice) {
               const refreshed = await tableSummary(deps.ring, deps)(tx, pass, at, billId, language);

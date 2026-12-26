@@ -1,7 +1,9 @@
 import { ensureToday } from "./floor-today-store.js";
 import { approvalTables, closeEndedOrders, recentTableOrders } from "./guest-approval.js";
 import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
-import { refuseOverSimplifiedLimit } from "@waitron/core";
+import { issueWhenFullyPaid } from "./bill-payment-settlement.js";
+import type { TillSaleDeps } from "./working-order-context.js";
+import { withIssuanceTransaction, refuseOverSimplifiedLimit } from "@waitron/core";
 import { seatGuests } from "./guest-seat.js";
 import { totalBeforeEdit, refuseOrderOverSimplifiedLimit } from "./stored-order-lines.js";
 import { inArray, and, eq, isNotNull, isNull, or } from "drizzle-orm";
@@ -19,6 +21,7 @@ import {
 import {
   addDecimal,
   decimal,
+  decimalToCents,
   decimalToCents,
   validateAllergens,
   allergenKinds,
@@ -164,6 +167,7 @@ export type TableDeps = CollectionDeps &
   TableOptions & {
     removals?: Parameters<typeof ensureToday>[1] | undefined;
     ring: KeyRing;
+    sale?: TillSaleDeps | undefined;
   };
 
 function partyAnswer(value: unknown) {
@@ -333,6 +337,22 @@ export function checkTableOrder(deps: TableDeps, pass: string, value: unknown) {
   );
 }
 
+export function issueGuestBill(tx: Transaction, deps: TableDeps, billId: string) {
+  if (!deps.sale) refuse(503, "venue.unavailable", {});
+  return issueWhenFullyPaid(
+    tx,
+    deps.sale,
+    {
+      ...deps.cfg,
+      origin: { source: "customer", deviceId: null },
+      customerPayment: null,
+    },
+    billId,
+    undefined,
+    {},
+  );
+}
+
 export function placeTableOrder(
   deps: TableDeps & { serving: () => boolean },
   pass: string,
@@ -340,7 +360,7 @@ export function placeTableOrder(
   language?: string,
 ) {
   return tableAnswer(() =>
-    withTransaction(deps.db, async (tx) => {
+    withIssuanceTransaction(deps.db, async (tx) => {
       if (!deps.serving()) refuse(503, "venue.unavailable", {});
       const at = deps.now();
       return runTableSubmission(tx, pass, value, async (body) => {
@@ -513,9 +533,18 @@ async function sendQuoted(
       lines: indexes.map((i) => requested[i]!),
     })),
   );
-  const result = await tableSummary(deps.ring, deps)(tx, pass, at, billId, language);
-  if ("error" in result) refuse(409, "bill.closed", { billId });
-  return { table: result.table, lineIds };
+  const summary = async () => {
+    const result = await tableSummary(deps.ring, deps)(tx, pass, at, billId, language);
+    if ("error" in result) refuse(409, "bill.closed", { billId });
+    return result.table;
+  };
+  const table = await summary();
+  const { bill } = table;
+  if (bill && decimalToCents(bill.paid) > 0 && bill.total === bill.paid) {
+    const { invoice } = await issueGuestBill(tx, deps, billId);
+    if (invoice) return { table: await summary(), lineIds };
+  }
+  return { table, lineIds };
 }
 
 export async function tableApproval(

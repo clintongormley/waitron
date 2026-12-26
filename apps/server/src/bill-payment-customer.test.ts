@@ -1,3 +1,4 @@
+import { VENUE_SERVICE } from "./modules.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import { RECIPIENT } from "./testing/deferred-close-fixture.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
@@ -919,4 +920,63 @@ it("prints the original bill's receipt at the venue when only the dish payer gav
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.medium, "email"));
   expect(emails).toMatchObject([{ saleId: dessert.id, recipient: "dessert@example.org" }]);
+});
+
+it("issues one receipt when a phone order brings an overpaid bill back to exactly paid", async () => {
+  const table = await checkout({ cash: false, fire: true, extra: ["Tarta"] });
+  const { db, venue, tableId, workingOrderId: billId } = table;
+  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  await takeCashContribution(venue, billId, "23.00");
+  const [printer] = await db.select().from(printers);
+  await inTx(venue, (tx) =>
+    saveSettings(tx, VENUE_PRINTERS, {
+      doc: { receiptPrinterId: printer!.id, invoicePrinterId: null },
+      expectedRevision: 0,
+      personId: null,
+    }),
+  );
+  await cancelDessert(table);
+  const { ring, pass } = await scanTable(db, tableId);
+  const view = createPublicMenuView(
+    db,
+    "en",
+    { zoneId: venue.zoneId, now: () => new Date(), tables: { ring, annotators: [] } },
+    venue.cfg,
+    { db, backend: venue.backend, clock: venue.clock, admission: testTradingAdmission() },
+  );
+  onTestFinished(() => view.close());
+  const offers = await inTx(venue, (tx) =>
+    VENUE_SERVICE.listZoneOffers(tx, venue.zoneId, { at: new Date() }),
+  );
+  const body = {
+    submissionId: randomUUID(),
+    table: { bill: { billId }, party: null },
+    menuVersionId: offers.menus[0]!.versionId,
+    expectedTotal: "3.00",
+    dishes: [
+      {
+        key: "a",
+        kind: "dish",
+        menuItemId: venue.offerFor("Small beer"),
+        quantity: 1,
+        variantId: null,
+        options: [],
+        extras: [],
+      },
+    ],
+  };
+  const order = () => view.ordering!.tableOrder!(pass, body, () => true, "en");
+  const answer = await order();
+  expect(answer).toMatchObject({
+    table: {
+      bills: [{ billId, paid: true }],
+      bill: { total: "23.00", paid: "23.00", owed: "0.00" },
+    },
+  });
+  expect(await order()).toEqual(answer);
+  expect(fiscalRecordCount(venue, billId)).toBe(1);
+  const [sale] = await db.select().from(sales);
+  expect(await db.select().from(printJobs).where(eq(printJobs.saleId, sale!.id))).toMatchObject([
+    { kind: "document", printerId: printer!.id },
+  ]);
 });
