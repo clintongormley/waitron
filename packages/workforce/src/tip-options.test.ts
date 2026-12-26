@@ -5,7 +5,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { expect, it } from "vitest";
 import { insertTimeEntry, seedFixtureVenue } from "../test/fixtures.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
-import { tipOptions } from "./tip-options.js";
+import { activeTipPersonIds, tipOptions } from "./tip-options.js";
 
 const venue = useVenueDb({ migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS] });
 
@@ -40,4 +40,27 @@ it("offers active people and departments by name once anyone has clocked in, eve
       { id: restaurant!.id, name: "Restaurant" },
     ],
   });
+});
+
+it("refuses a department before the first clock-in and after it is switched off", async () => {
+  const { db } = venue;
+  await seedTaxpayer(db);
+  await seedFixtureVenue(db);
+  const nodeId = await seedNode(db);
+  const [sam] = await seedPersons(db, [{ displayName: "Sam" }]);
+  const [deli] = await db
+    .insert(departments)
+    .values({ name: "Deli", tradingName: "Main" })
+    .returning();
+  const options = () => withTransaction(db, (tx) => activeTipPersonIds(tx, deli!.id));
+  const invalid = expect.objectContaining({
+    code: "management.request_invalid",
+    params: { field: "departmentId" },
+  });
+  await expect(options()).rejects.toThrow(invalid);
+  await insertTimeEntry(db, { nodeId, personId: sam!.id, entryKind: "in" });
+  expect(await options()).toEqual([sam!.id]);
+  await db.update(departments).set({ active: false });
+  await db.insert(departments).values({ name: "Bar", tradingName: "Main" });
+  await expect(options()).rejects.toThrow(invalid);
 });

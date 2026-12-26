@@ -1,3 +1,4 @@
+import { AppError } from "@waitron/shared";
 import { departments, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import { asc, eq } from "drizzle-orm";
@@ -21,4 +22,11 @@ export async function tipOptions(tx: Transaction) {
     .where(eq(departments.active, true))
     .orderBy(asc(departments.name), asc(departments.id));
   return { people, departments: active };
+}
+
+export async function activeTipPersonIds(tx: Transaction, departmentId: string) {
+  const options = await tipOptions(tx);
+  if (!options?.departments.some(({ id }) => id === departmentId))
+    throw new AppError("management.request_invalid", { field: "departmentId" });
+  return options.people.map(({ id }) => id);
 }
