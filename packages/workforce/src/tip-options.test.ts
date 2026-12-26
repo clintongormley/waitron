@@ -127,3 +127,40 @@ it("keeps earlier shares and other departments when someone leaves and a join is
     personIds: [alex!.id],
   });
 });
+
+it("moves the first rule and its whole list together until a later join", async () => {
+  const { db } = venue;
+  await seedTaxpayer(db);
+  await seedFixtureVenue(db);
+  const nodeId = await seedNode(db);
+  const [sam, alex, jo] = await seedPersons(db, [
+    { displayName: "Sam" },
+    { displayName: "Alex" },
+    { displayName: "Jo" },
+  ]);
+  await insertTimeEntry(db, { nodeId, personId: sam!.id, entryKind: "in" });
+  const [deli] = await db
+    .insert(departments)
+    .values({ name: "Deli", tradingName: "Main" })
+    .returning();
+  const today = "2026-12-26";
+  const first = "2026-12-01";
+  const people = [sam!.id, alex!.id].sort();
+  const save = (from: string, personIds = people) =>
+    withTransaction(db, (tx) =>
+      saveTipChoice(tx, deli!.id, today, { method: "hours", from, personIds }),
+    );
+  const fifth = async () =>
+    tipChoiceOn(await withTransaction(db, (tx) => readTipHistory(tx, deli!.id)), "2026-12-05");
+  await save(today);
+  await save(first, [...people].reverse());
+  expect(await fifth()).toEqual({ method: "hours", from: first, personIds: people });
+  await save("2026-12-10");
+  expect(await fifth()).toBeNull();
+  const all = [...people, jo!.id];
+  await save(today, all);
+  await expect(save(first, all)).rejects.toMatchObject({
+    code: "management.request_invalid",
+    params: { field: "from" },
+  });
+});

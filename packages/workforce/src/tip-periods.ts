@@ -23,6 +23,12 @@ export function tipChoiceOn(history: TipHistory, day: string): TipChoice | null 
   return { method: rule.method, from, personIds: personIds.sort() };
 }
 
+export function isFirstTipChoice({ rules, members }: TipHistory): boolean {
+  return (
+    rules.length === 1 && members.every((row) => row.from === rules[0]!.from && row.until === null)
+  );
+}
+
 export function changeTipChoice(
   history: TipHistory,
   today: string,
@@ -42,6 +48,16 @@ export function changeTipChoice(
       : [...history.rules.filter((r) => r.from < from), { from, method }];
   const before = new Set(current?.personIds.filter((id) => active.has(id)));
   const after = new Set(personIds);
+  if (
+    current?.method === method &&
+    current.from !== from &&
+    before.size === after.size &&
+    personIds.every((id) => before.has(id))
+  ) {
+    if (!isFirstTipChoice(history))
+      throw new AppError("management.request_invalid", { field: "from" });
+    return { rules: [{ from, method }], members: history.members.map((row) => ({ ...row, from })) };
+  }
   const members: Member[] = [];
   const joining = new Set(personIds.filter((id) => !before.has(id)));
   for (const row of history.members) {
