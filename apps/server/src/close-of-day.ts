@@ -127,7 +127,6 @@ function moneyMovingOn(error: unknown): string | undefined {
 function leftOpenBy(error: unknown): { workingOrderId: string; reason: string } | undefined {
   if (!isAppError(error)) return undefined;
   if (hasCode(error, "bill.dish_not_made")) return { ...error.params, reason: "dish_not_made" };
-  if (hasCode(error, "bill.overpaid")) return { ...error.params, reason: "overpaid" };
   if (hasCode(error, "bill.reopened")) return { ...error.params, reason: "reopened" };
   if (hasCode(error, "copied_bill.unanswered"))
     return { ...error.params, reason: "copied_bill_unanswered" };

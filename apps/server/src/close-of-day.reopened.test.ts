@@ -531,24 +531,32 @@ describe("a reopened bill the day close leaves reopened", () => {
     ]);
   });
 
-  it("is closed at the next look once its dish on hold is cancelled, below its advance", async () => {
-    const billId = await advances.seated("Salad bowl", "Small plate");
+  it("is logged again in the same business day when it is left open for another reason, and closed once neither holds, below its advance", async () => {
+    const billId = await advances.seated("Salad bowl", "Small plate", "Snack");
     await advances.advance(billId, "20.00");
-    await settled.pay(billId, "cash", "5.00");
+    await settled.pay(billId, "cash", "9.00");
     await reopen(billId);
+    const second = await moveToNewBill(billId, 3);
     await onAdvance.discount(billId, "Salad bowl", "9.00");
     await holdDish(billId);
-    // A card under way makes the day close look again each minute.
-    const other = await printedUnpaid();
-    await reopen(other.tabId);
-    await strandedPending(venue(), other.tabId, 100);
+    const copied = (mark: number) =>
+      venue().db.run(sql`update working_orders set before_restore = ${mark} where id = ${billId}`);
+    // The second bill, still to be issued, makes the day close look again each minute.
     const job = await nextDaysJob();
 
     expect(await job.pass()).toBeNull();
     await cancelDish(billId, 3);
+    copied(1);
+    expect(await job.pass()).toBeNull();
+    copied(0);
     expect(await job.pass()).toBeNull();
 
-    expect(job.logged).toEqual([leftOpen(billId, "dish_not_made"), reopenedClosed(billId)]);
+    expect(job.logged).toEqual([
+      leftOpen(billId, "dish_not_made"),
+      leftOpen(billId, "copied_bill_unanswered"),
+      reopenedClosed(billId),
+      expect.objectContaining({ fields: { workingOrderId: second, saleId: expect.any(String) } }),
+    ]);
   });
 
   it.each([
