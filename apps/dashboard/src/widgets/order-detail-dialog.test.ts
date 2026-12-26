@@ -815,29 +815,14 @@ it.each([
 });
 
 it.each([
-  ["en-GB", "bill", "card", "cash", /Card\s€15\.00/, /Refunded in cash\s€5\.00/],
-  ["es-ES", "bill", "card", "cash", /Tarjeta\s15,00\s€/, /Devuelto en efectivo\s5,00\s€/],
-  ["en-GB", "sale", "card", "cash", /Card\s€15\.00/, /Refunded in cash\s€5\.00/],
-  ["en-GB", "bill", "cash", "cash", /Cash\s€15\.00/, /Refund\s€5\.00/],
-  [
-    "en-GB",
-    "bill",
-    "booking_advance",
-    "cash",
-    /Booking payment\s€15\.00/,
-    /Refunded in cash\s€5\.00/,
-  ],
-  [
-    "en-GB",
-    "bill",
-    "booking_advance",
-    "outside_waitron",
-    /Booking/,
-    /Refunded outside Waitron\s€5\.00/,
-  ],
-] as const)(
-  "in %s shows on a %s paid by %s a payout by %s",
-  async (locale, source, method, back, charge, payout) => {
+  ["en-GB", "bill", "card", /Card\s€15\.00/, /Refunded in cash\s€5\.00/],
+  ["es-ES", "bill", "card", /Tarjeta\s15,00\s€/, /Devuelto en efectivo\s5,00\s€/],
+  ["en-GB", "sale", "card", /Card\s€15\.00/, /Refunded in cash\s€5\.00/],
+  ["en-GB", "bill", "cash", /Cash\s€15\.00/, /Refund\s€5\.00/],
+  ["en-GB", "bill", "booking_advance", /Booking payment\s€15\.00/, /Refunded in cash\s€5\.00/],
+])(
+  "shows a cash payout in %s for a %s paid by %s",
+  async (locale, source, method, charge, payout) => {
     setLocale(locale);
     const payment: OrderDetailDto["payments"][number] = {
       ...detail.payments[0]!,
@@ -846,7 +831,7 @@ it.each([
       refunds: [
         {
           ...detail.payments[0]!.refunds[0]!,
-          method: back,
+          method: "cash",
           applied: "5.00",
           state: "completed",
           reason: "Dish removed",
@@ -877,6 +862,41 @@ it.each([
     expect(line.querySelector("div")!.textContent).toMatch(payout);
   },
 );
+
+// The refunds as the server's finish-party-advances.test.ts reads them for such an order.
+it("shows a booking's payment given back partly outside Waitron and partly in cash", async () => {
+  setLocale("en-GB");
+  const back = { tip: "0.00", state: "completed", reason: "Overpaid", createdAt: "2026-09-30" };
+  const order: OrderDetailDto = {
+    ...detail,
+    payments: [
+      {
+        ...detail.payments[0]!,
+        method: "booking_advance",
+        applied: "10.00",
+        refunds: [
+          { ...back, method: "outside_waitron", applied: "8.00" },
+          { ...back, method: "cash", applied: "2.00" },
+        ],
+      },
+    ],
+  };
+  const api = {
+    getOrder: vi.fn().mockResolvedValue(order),
+    liveData: new LiveData(),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+  });
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Booking payment"));
+  const line = [...el.shadowRoot!.querySelectorAll("li")].find((item) =>
+    item.textContent!.includes("Booking payment"),
+  )!;
+  expect(
+    [...line.querySelectorAll("div")].map((row) => row.textContent!.trim().split(/\s*·/)[0]),
+  ).toEqual(["Refunded outside Waitron €8.00", "Refunded in cash €2.00"]);
+});
 
 it("explains when a bill outside the session's scope cannot be opened", async () => {
   setLocale("en-GB");

@@ -16,6 +16,9 @@ import { addDay, decimal } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
+import { parseTransactionsQuery } from "./find-bill-query.js";
+import { readFindTransactions } from "./find-bill-transactions.js";
+import { readOrderDetail } from "./orders-detail.js";
 import { tenderRefundBySubmission } from "./settled-bill-payable.js";
 import { startOnlinePayment } from "./online-payment.js";
 import { REASONS } from "./testing/adjustment-venue.js";
@@ -1036,18 +1039,41 @@ describe("a refund of a booking's payment", () => {
     },
   );
 
-  it("names on the booking's row what went back each way", async () => {
+  it("names what went back each way on the booking's row, the bill, its order and the sales", async () => {
     const { billId, advances } = await booked(DISHES, ["10.00"]);
     await takeOff(billId, advances[0]!);
     await pay(billId, ["cash 18.90"]);
     ok(await reopenInPlace(venue(), billId));
-    ok(await steps.billDiscount(billId, "8.00"));
+    ok(await steps.billDiscount(billId, "10.00"));
     const [paid] = (await balanceOf(billId)).payments;
-    ok(await refund(billId, paid!.id, "5.00", { outside: true }));
-    ok(await refund(billId, paid!.id, "3.00"));
+    ok(await refund(billId, paid!.id, "8.00", { outside: true }));
+    ok(await refund(billId, paid!.id, "2.00"));
+
     expect(await shownOnBooking(advances[0]!)).toMatchObject({
-      usedOn: { refunded: "3.00", refundedOutside: "5.00" },
+      usedOn: { refunded: "2.00", refundedOutside: "8.00" },
     });
+    expect((await balanceOf(billId)).payments).toMatchObject([
+      { refunds: [{ method: "outside_waitron" }, { method: "cash" }] },
+      { refunds: [] },
+    ]);
+    const order = await inTx(venue(), (tx) => readOrderDetail(tx, billId, "all", false));
+    expect(order.payments).toMatchObject([
+      {
+        method: "booking_advance",
+        applied: "10.00",
+        refunds: [
+          { method: "outside_waitron", applied: "8.00", tip: "0.00", state: "completed" },
+          { method: "cash", applied: "2.00", tip: "0.00", state: "completed" },
+        ],
+      },
+      { method: "cash", applied: "18.90", refunds: [] },
+    ]);
+    const query = parseTransactionsQuery(new URLSearchParams({ preset: "any", type: "refund" }));
+    const { rows } = await inTx(venue(), (tx) => readFindTransactions(tx, query));
+    expect(rows.slice(0, 2).map(({ amount, methods }) => [amount, methods])).toEqual([
+      ["-2.00", [{ method: "cash", last4: null }]],
+      ["-8.00", [{ method: "outside_waitron", last4: null }]],
+    ]);
   });
 
   it("no longer goes back outside Waitron once the bill has closed over it", async () => {

@@ -481,8 +481,6 @@ export async function reserveTenderRefund(
   }
   if (request.cashInstead && (refundable.method !== "card" || request.manualConfirmed === true))
     throw invalid("cashInstead");
-  // Only a booking's payment is stored as `other`.
-  if (request.outside && refundable.method !== "other") throw invalid("outside");
   const method = request.outside
     ? "outside_waitron"
     : refundable.method === "card" && !request.cashInstead

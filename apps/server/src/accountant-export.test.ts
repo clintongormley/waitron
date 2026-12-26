@@ -57,6 +57,8 @@ import {
   renderAccountantWorkbook,
 } from "./accountant-export.js";
 import { ACCOUNTANT_EXPORT_WORDS } from "./i18n/accountant-export.js";
+import { COPIED_BILLS_REPORT_WORDS } from "./i18n/copied-bills-report.js";
+import { DAILY_REPORT_EMAIL_WORDS } from "./i18n/daily-report-email.js";
 import { DEFERRED_PAYMENT_EXPORT_WORDS } from "./i18n/deferred-payment-export.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
 import { row, sheetNamed, worksheetText } from "./testing/xlsx-rows.js";
@@ -2424,4 +2426,40 @@ describe("refunds without a corrective", () => {
       expect(row(xml, 4)).toEqual([...shared, "", "", ...tail, "21.00", "4.13", "0.87"]);
     },
   );
+
+  const languages = ["en", "es", "gl-ES", "ca-ES", "ca-ES-valencia"] as const;
+  it.each(languages)("names money given back outside Waitron (%s)", async (language) => {
+    const heading = COPIED_BILLS_REPORT_WORDS[language].difference[4];
+    const name = DAILY_REPORT_EMAIL_WORDS[language].methods.outside_waitron;
+    if (language === "en") expect([heading, name]).toEqual(["Method", "Outside Waitron"]);
+    const files = unzipSync(
+      await renderAccountantWorkbook(
+        {
+          invoices: [],
+          purchases: [],
+          outsidePayments: [],
+          deferredPayments: [],
+          refundsWithoutCorrective: [
+            {
+              id: "refund-1",
+              refundedAt: "2026-11-03T12:00:00.000Z",
+              amount: decimal("8.00"),
+              tip: decimal("0.00"),
+              method: "outside_waitron",
+              reason: "Party cancelled",
+              requestedBy: "Ana",
+              authorizedBy: "Luis",
+              saleId: "sale-1",
+              invoiceNumber: "A/1",
+              takenOffBy: null,
+              vat: [{ rate: "10.00", base: decimal("7.27"), tax: decimal("0.73") }],
+            },
+          ],
+        },
+        language,
+      ),
+    );
+    const xml = strFromU8(files["xl/worksheets/sheet4.xml"]!);
+    expect([row(xml, 2)[4], row(xml, 3)[4]]).toEqual([heading, name]);
+  });
 });

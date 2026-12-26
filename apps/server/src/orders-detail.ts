@@ -44,6 +44,7 @@ import {
   readInvoiceDeliveries,
   type PrinterOffer,
 } from "./invoice-delivery-status.js";
+import { refundsOfPayments } from "./closed-bill-money.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { storedRecipientIdentifier } from "./invoice-selection.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
@@ -234,7 +235,7 @@ export async function readOrderDetail(
     invoices: row.saleId === null ? [] : await readInvoices(tx, row.saleId),
     reissue: row.saleId === null ? null : await readReissue(tx, row.saleId),
     tenders: row.saleId === null ? [] : await readTenders(tx, row.saleId),
-    payments: row.kind === "bill" ? await readBillPayments(tx, id) : [],
+    payments: row.kind === "bill" ? await readBillPayments(tx, id, row.saleId) : [],
     party: row.partyId === null ? null : await readParty(tx, row.partyId, row.tables),
     departure: row.kind === "bill" ? await readDeparture(tx, id) : null,
     reprints: row.saleId === null ? [] : await readReprints(tx, row.saleId),
@@ -698,7 +699,11 @@ function orderRefundOf(
   };
 }
 
-async function readBillPayments(tx: Transaction, billId: string): Promise<OrderBillPayment[]> {
+async function readBillPayments(
+  tx: Transaction,
+  billId: string,
+  saleId: string | null,
+): Promise<OrderBillPayment[]> {
   const payments = await tx
     .select({
       id: billPayments.id,
@@ -712,27 +717,25 @@ async function readBillPayments(tx: Transaction, billId: string): Promise<OrderB
     .from(billPayments)
     .where(eq(billPayments.workingOrderId, billId))
     .orderBy(billPayments.createdAt, sql`${billPayments}.rowid`);
-  if (payments.length === 0) return [];
-  const refunds = await tx
-    .select({
-      billPaymentId: refundRows.billPaymentId,
-      ...ORDER_REFUND_COLUMNS,
-    })
-    .from(refundRows)
-    .where(
-      inArray(
-        refundRows.billPaymentId,
-        payments.map((payment) => payment.id),
-      ),
-    )
-    .orderBy(refundRows.createdAt, sql`${refundRows}.rowid`);
+  const refunds = await refundsOfPayments(
+    tx,
+    payments.map((payment) => payment.id),
+  );
   return payments.map((payment) => ({
     method: payment.method,
     state: payment.state,
     applied: centsToDecimal(receivedBeforeTip(payment)),
     tip: centsToDecimal(payment.tip),
     createdAt: payment.createdAt,
-    refunds: refunds.filter((refund) => refund.billPaymentId === payment.id).map(orderRefundOf),
+    refunds: refunds
+      // A refund on `saleId` is listed under that sale's tender.
+      .filter(
+        (refund) =>
+          refund.paymentId === payment.id && (refund.saleId === null || refund.saleId !== saleId),
+      )
+      .map((refund) =>
+        orderRefundOf({ ...refund, applied: refund.appliedAmount, tip: refund.tipAmount }),
+      ),
   }));
 }
 
