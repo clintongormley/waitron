@@ -269,6 +269,29 @@ describe("moveOrderLines", () => {
     expect(await linesOf(from)).toHaveLength(0);
   });
 
+  it("rolls back the move if one selected line cannot be updated", async () => {
+    const { cfg, coffeeId, waterId } = await setupVenue();
+    const from = await openTabOn(cfg, await seedTable(cfg, "R1"), [
+      { productId: coffeeId, quantity: "1" },
+      { productId: waterId, quantity: "1" },
+    ]);
+    const to = await openTabOn(cfg, await seedTable(cfg, "R2"), []);
+    const original = await linesOf(from);
+
+    await expect(
+      asApp(async (tx) => {
+        tx.run(sql`create temp trigger skip_second before update of working_order_id
+          on working_order_lines when old.line_no = 2 begin select raise(ignore); end`);
+        return moveOrderLines(tx, cfg, from, to, undefined);
+      }),
+    ).rejects.toMatchObject({
+      code: "tab.line_not_found",
+      params: { tabId: from, lineId: original[1]!.id },
+    });
+    expect(await linesOf(from)).toEqual(original);
+    expect(await linesOf(to)).toEqual([]);
+  });
+
   it("moves only the NAMED subset, leaving the rest on the source", async () => {
     const { cfg, coffeeId, waterId } = await setupVenue();
     const t1 = await seedTable(cfg, "S1");

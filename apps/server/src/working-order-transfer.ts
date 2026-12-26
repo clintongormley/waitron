@@ -201,19 +201,23 @@ export async function moveOrderLines(
           originalDiscounts: opts.originalDiscounts,
         }
       : null;
-  // Moved in place so every row keyed on the line id survives. Destination numbers start beyond its
-  // current maximum, so no update collides on `(working_order_id, line_no)`.
-  for (let index = 0; index < source.length; index++) {
-    const line = source[index]!;
-    await tx
-      .update(workingOrderLines)
-      .set({ workingOrderId: toTabId, lineNo: base + index + 1 })
-      .where(
-        and(eq(workingOrderLines.workingOrderId, fromTabId), eq(workingOrderLines.id, line.id)),
-      );
-  }
   if (source.length > 0) {
     const lineIds = source.map((line) => line.id);
+    // One bound array keeps the source order even beyond SQLite's parameter limit.
+    // Unary + keeps SQLite from searching the whole source bill for each id.
+    const updated = tx.all<{ id: string }>(sql`
+      update working_order_lines
+      set working_order_id = ${toTabId}, line_no = ${base} + selected.key + 1
+      from json_each(${JSON.stringify(lineIds)}) as selected
+      where working_order_lines.id = selected.value
+        and +working_order_lines.working_order_id = ${fromTabId}
+      returning id
+    `);
+    if (updated.length !== lineIds.length) {
+      const movedIds = new Set(updated.map((row) => row.id));
+      const lineId = lineIds.find((id) => !movedIds.has(id))!;
+      throw new AppError("tab.line_not_found", { tabId: fromTabId, lineId });
+    }
     const moved = [{ fromBillId: fromTabId, lineIds }];
     const into = opts.discounts;
     if (into === "undo") await giveSharesBack(tx, fromTabId, toTabId);
