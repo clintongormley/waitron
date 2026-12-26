@@ -470,7 +470,7 @@ describe("Orders routes", () => {
         { kind: "corrective", saleId: corrective!.id, issueDay: "2026-02-01" },
       ],
       tenders: [{ method: "cash", amount: due }],
-      party: { tables: [expect.stringMatching(/^Mesa /)] },
+      party: { tables: [expect.stringMatching(/^Table /)] },
       departure: { reason: "Se marcharon sin pagar", recordedBy: "Sophia", authorizedBy: "Sophia" },
     });
   });

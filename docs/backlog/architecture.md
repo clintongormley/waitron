@@ -117,10 +117,7 @@ are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
   The regional cuts' local launches refused at Mailpit's absent Docker socket; their native setup
   component views and database/media checks do not qualify those live screens.
 - **A976 — remaining test-venue defaults.** Menu-period rule samples use English names.
-  Rename the shared bill venue’s table prefix with the order list, orders API and deferred close
-  assertions that read it. The bill venue's customer names, venue "Sala", devices "Barra" and "Terraza" and
-  the fiscal fixture’s "Local principal" remain. Change the party venue’s beer selector with the
-  till profile actions suite and the order venue’s sale name with the transaction receipt suite.
+  The shared bill venue’s customer names and the fiscal fixture’s "Local principal" remain.
   The shared bill and order venues use Anna, Administrator and Sophia for staff samples.
   The shared party venue uses Administrator, including station authorizer readbacks.
   Local receipt-language, receipt-guests, till-receipt, promotion-endpoint and till-reroute

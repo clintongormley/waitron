@@ -196,7 +196,7 @@ export async function provisionBillVenue(
         country: "ES",
         taxId: "61000002T",
         legalName: "Tarjetas SL",
-        name: "Sala",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
         addressLine1: "Calle Mayor 1",
@@ -299,7 +299,7 @@ export async function provisionBillVenue(
     };
   });
   const devices = [];
-  for (const [index, name] of ["Barra", "Terraza"].entries()) {
+  for (const [index, name] of ["Bar", "Terrace"].entries()) {
     const device = await enrolDeviceForTest(db, cfg, { name, profileId: seeded.profileId });
     await db
       .update(deviceRows)
@@ -776,7 +776,7 @@ async function seatedWithRelease(
   release: "fire" | "hold",
 ): Promise<{ partyId: string; tabId: string; tableId: string; revision: number }> {
   const { id: tableId } = await withTransaction(venue.db, (tx) =>
-    createTable(tx, { label: `Mesa s${floorLabelSuffix()}`, zoneId: venue.zoneId }),
+    createTable(tx, { label: `Table s${floorLabelSuffix()}`, zoneId: venue.zoneId }),
   );
   const seated = await send(venue.app, venue.cookie, "POST", `/api/tables/${tableId}/seat`, {});
   if (seated.status !== 200) throw new Error(`seatedWith: seating answered ${seated.status}`);

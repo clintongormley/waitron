@@ -975,7 +975,7 @@ describe("release", () => {
     expect(madeHere).toMatchObject({ stationId: bar, state: "ready", firedAt: expect.any(String) });
     expect(dishItem).toMatchObject({ stationId: grill, firedAt: null });
     expect(
-      (await jobs(passPrinter)).map((job) => decodeTicket(job.payload).includes("CANA")),
+      (await jobs(passPrinter)).map((job) => decodeTicket(job.payload).includes("BEER")),
     ).toEqual([false]);
     const at = new Date("2026-10-02T18:45:00.000Z");
     await inTx(venue, async (tx) => {
@@ -1003,10 +1003,10 @@ describe("release", () => {
       expect(
         (await jobs(barPrinter))
           .slice(barJobs)
-          .every((job) => !decodeTicket(job.payload).includes("CANA")),
+          .every((job) => !decodeTicket(job.payload).includes("BEER")),
       ).toBe(true);
       expect(
-        (await jobs(passPrinter)).every((job) => !decodeTicket(job.payload).includes("CANA")),
+        (await jobs(passPrinter)).every((job) => !decodeTicket(job.payload).includes("BEER")),
       ).toBe(true);
     } finally {
       vi.useRealTimers();

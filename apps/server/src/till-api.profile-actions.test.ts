@@ -1372,7 +1372,7 @@ describe("screens and actions are separate", () => {
     const park = await send(cookie, "POST", "/api/working-orders", {
       dining: "eat_in",
       id: randomUUID(),
-      lines: [{ menuItemId: v.counterItem("Caña"), quantity: "1" }],
+      lines: [{ menuItemId: v.counterItem("Draught beer"), quantity: "1" }],
     });
     expect(park.status).toBe(200);
   });
@@ -1421,7 +1421,7 @@ describe("the order of a sale's refusals", () => {
       tendered: "3.00",
       dining: "eat_in",
       basket: {
-        lines: [{ menuItemId: v.counterItem("Caña"), quantity: "1" }],
+        lines: [{ menuItemId: v.counterItem("Draught beer"), quantity: "1" }],
         zoneId: deli.id,
       },
     });
@@ -1431,7 +1431,7 @@ describe("the order of a sale's refusals", () => {
 
 describe("the person's permission and the profile's action are both needed", () => {
   it("takes a presented bill's cash payment on a till without take-orders", async () => {
-    const billId = await counterOrder(v, "Caña");
+    const billId = await counterOrder(v, "Draught beer");
     await placeByHand(v, billId);
     const paid = await send(
       sessions.get("take-orders")!,
@@ -1519,11 +1519,11 @@ describe("the person's permission and the profile's action are both needed", () 
     return bill!.status;
   }
 
-  /** A table's bill of a Caña and a Flan, served, its ticket printed and unpaid: Reopen bill
+  /** A table's bill of a Draught beer and a Flan, served, its ticket printed and unpaid: Reopen bill
    * takes it. */
   async function printedTableBill(): Promise<string> {
     const { tabId } = await seat(v, await v.table(`Printed ${randomUUID().slice(0, 8)}`));
-    await order(v, tabId, "Caña", "Flan");
+    await order(v, tabId, "Draught beer", "Flan");
     await withTransaction(suite.db, async (tx) => {
       await serveLine(tx, v.cfg, tabId, 1);
       await serveLine(tx, v.cfg, tabId, 2);
@@ -1624,11 +1624,11 @@ describe("the person's permission and the profile's action are both needed", () 
       number
     >;
 
-  /** The Caña served and the Flan not, printed anyway: a bill whose unserved dishes may be
+  /** The Draught beer served and the Flan not, printed anyway: a bill whose unserved dishes may be
    * stopped. */
   async function unservedBill(): Promise<string> {
     const { tabId } = await seat(v, await v.table(`Unserved ${randomUUID().slice(0, 8)}`));
-    await order(v, tabId, "Caña", "Flan");
+    await order(v, tabId, "Draught beer", "Flan");
     await withTransaction(suite.db, (tx) => serveLine(tx, v.cfg, tabId, 1));
     await printOrderForTest(
       { admission: testTradingAdmission(), db: suite.db, backend: v.backend, clock: v.clock },
@@ -1853,13 +1853,13 @@ describe("the person's permission and the profile's action are both needed", () 
     });
   }
 
-  /** A printed table bill reopened in place on a till that may do everything, with a Caña added
+  /** A printed table bill reopened in place on a till that may do everything, with a Draught beer added
    * since, so a close files. */
   async function changedReopenedBill(): Promise<string> {
     const billId = await printedTableBill();
     const reopened = await reopenInPlace((await signIn(CAPABILITY_FLAGS)).cookie, billId);
     expect(reopened.status, JSON.stringify(reopened.body)).toBe(200);
-    await order(v, billId, "Caña");
+    await order(v, billId, "Draught beer");
     return billId;
   }
 
@@ -2002,7 +2002,7 @@ describe("the person's permission and the profile's action are both needed", () 
   async function reopenedFullInvoiceBill(): Promise<string> {
     const { cookie } = await signIn(CAPABILITY_FLAGS);
     const { tabId } = await seat(v, await v.table(`Full ${randomUUID().slice(0, 8)}`));
-    await order(v, tabId, "Caña", "Flan");
+    await order(v, tabId, "Draught beer", "Flan");
     await withTransaction(suite.db, async (tx) => {
       await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
       await serveLine(tx, v.cfg, tabId, 1);
@@ -2070,7 +2070,7 @@ describe("the person's permission and the profile's action are both needed", () 
   });
 
   it("pays for items on an open bill on a till without take-orders", async () => {
-    const billId = await counterOrder(v, "Caña", "Flan");
+    const billId = await counterOrder(v, "Draught beer", "Flan");
 
     const paid = await payFirstDishWithoutTakeOrders(billId);
 
@@ -2078,7 +2078,7 @@ describe("the person's permission and the profile's action are both needed", () 
     expect(await statusOfBill(billId)).toBe("open");
   });
 
-  /** A Counter order of a Caña and a Flan sent with no receipt, in the counter zone made to take
+  /** A Counter order of a Draught beer and a Flan sent with no receipt, in the counter zone made to take
    * payment after sending while the order opens; the zone's own setting is put back after. */
   async function sentCounterOrder(): Promise<string> {
     const zone = eq(floorZones.id, v.counter.zoneId);
@@ -2090,7 +2090,7 @@ describe("the person's permission and the profile's action are both needed", () 
       tx.update(floorZones).set({ paidWhen: "ticket_then_pay" }).where(zone),
     );
     try {
-      const billId = await counterOrder(v, "Caña", "Flan");
+      const billId = await counterOrder(v, "Draught beer", "Flan");
       await placeOrder(
         { admission: testTradingAdmission(), db: suite.db, backend: v.backend, clock: v.clock },
         v.cfg,
@@ -2153,7 +2153,7 @@ describe("the person's permission and the profile's action are both needed", () 
       const park = await send(cookie, "POST", "/api/working-orders", {
         dining: "eat_in",
         id: randomUUID(),
-        lines: [{ menuItemId: v.counterItem("Caña"), quantity: "1" }],
+        lines: [{ menuItemId: v.counterItem("Draught beer"), quantity: "1" }],
       });
       expect(park.status).toBe(200);
     },
@@ -2164,7 +2164,7 @@ describe("the person's permission and the profile's action are both needed", () 
     const park = await send(cookie, "POST", "/api/working-orders", {
       dining: "eat_in",
       id: randomUUID(),
-      lines: [{ menuItemId: v.counterItem("Caña"), quantity: "1" }],
+      lines: [{ menuItemId: v.counterItem("Draught beer"), quantity: "1" }],
     });
     expect({ status: park.status, error: park.body.error }).toEqual(forbidden("take-orders"));
   });
@@ -2175,7 +2175,7 @@ describe("a shared kitchen display", () => {
     const { cookie, deviceId } = await signIn(CAPABILITY_FLAGS);
     const kds = await profile(CAPABILITY_FLAGS, "kds");
     await suite.db.update(devices).set({ deviceProfileId: kds }).where(eq(devices.id, deviceId));
-    const order = await counterOrder(v, "Caña");
+    const order = await counterOrder(v, "Draught beer");
     for (const [path, body] of [
       ["/api/working-orders", { dining: "eat_in", id: randomUUID(), lines: [] }],
       [`/api/working-orders/${order}/payments`, billPayment("cash")],
@@ -2194,7 +2194,7 @@ describe("a shared kitchen display", () => {
 
   it("reaches no ordering, payment or drawer route on its own cookie, with nobody signed in", async () => {
     const cookie = await display(CAPABILITY_FLAGS);
-    const order = await counterOrder(v, "Caña");
+    const order = await counterOrder(v, "Draught beer");
     for (const [path, body] of [
       ["/api/working-orders", { dining: "eat_in", id: randomUUID(), lines: [] }],
       [`/api/working-orders/${order}/payments`, cash],

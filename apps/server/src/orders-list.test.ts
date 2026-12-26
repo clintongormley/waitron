@@ -148,7 +148,7 @@ describe("each status, from the product's own write paths", () => {
       stillOwed: "3.00",
       invoiceNumber: null,
       staff: [{ id: venue.operatorId, name: "Anna" }],
-      tables: [expect.stringMatching(/^Mesa /)],
+      tables: [expect.stringMatching(/^Table /)],
       counter: false,
     });
   });

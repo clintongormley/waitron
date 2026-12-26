@@ -2067,7 +2067,7 @@ describe("a Restaurant profile on another department's zone", () => {
 
   it("refuses Reopen naming a table in another department's zone, filing nothing", async () => {
     const { partyId, tabId } = await seat(v, await v.table(`Left ${randomUUID().slice(0, 8)}`));
-    await order(v, tabId, "Caña");
+    await order(v, tabId, "Draught beer");
     await withTransaction(suite.db, (tx) => serveLine(tx, v.cfg, tabId, 1));
     await printOrderForTest(
       { admission: testTradingAdmission(), db: suite.db, backend: v.backend, clock: v.clock },
