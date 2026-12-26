@@ -14,10 +14,13 @@ import { startGroup } from "./order-group-records.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { seedBillSetMenu, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { unsentDishLines } from "./working-order-kitchen-fire.js";
+import { TORTE } from "./testing/venue-dessert.js";
+import { observedMoveBillBody } from "./testing/move-bill-fixture.js";
 import {
   inTx,
   paymentRows,
   provisionBillVenue,
+  seatedWith,
   send,
   tartaByReaderBody,
   withTablePayFirst,
@@ -59,7 +62,7 @@ async function addRound(id: string) {
       tx,
       venue.cfg,
       id,
-      ["Croquettes", "Tarta"].map((name) => ({ menuItemId: venue.offerFor(name), quantity: "1" })),
+      ["Croquettes", TORTE].map((name) => ({ menuItemId: venue.offerFor(name), quantity: "1" })),
     );
     await insertTabRound(tx, venue.cfg, round, round.rows);
   });
@@ -87,13 +90,24 @@ function dishes(id: string) {
   );
 }
 
-it.each(["cash", "reader", "manual", "split", "items"])(
+it.each(["cash", "reader", "manual", "split", "items", "moved"])(
   "refuses %s before taking money or moving dishes",
   (mode) =>
     withTablePayFirst(venue, async () => {
       const dest = await unanswered();
-      const id = dest.tabId;
+      const source = mode === "moved" ? await seatedWith(venue) : dest;
+      const id = source.tabId;
       await addRound(id);
+      if (mode === "moved") {
+        const url = `/api/bills/${id}/move`;
+        const body = await observedMoveBillBody(venue.db, url, {
+          to: { tableId: dest.tableId },
+          expectedPartyRevision: source.revision,
+          otherPartyId: dest.partyId,
+          expectedOtherPartyRevision: dest.revision,
+        });
+        expect(await post(url, body)).toMatchObject({ status: 200 });
+      }
       const calls = venue.card.collectCalls.length;
       const jobs = drawerJobs();
       const before = dishes(id);
