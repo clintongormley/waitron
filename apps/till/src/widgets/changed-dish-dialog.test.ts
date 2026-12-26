@@ -596,6 +596,24 @@ describe("till-changed-dish-dialog", () => {
     for (const type of types) document.body.removeEventListener(type, heard);
   });
 
+  it("retries the staff read separately from the discount refusal", async () => {
+    const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: viewOf({
+        refusal: "Why.",
+        approve: "Ask for approval",
+        approversFailure: "Could not read who can approve this.",
+      }),
+    });
+    const retry = vi.fn();
+    el.addEventListener("changed-dish-approve", retry);
+    expect(text(one(el, ".form-message"))).toBe("Why.");
+    expect(all(el, "[data-changed-approve]")).toEqual([]);
+    const button = one(el, "[data-first-read-retry]");
+    expect(text(button)).toBe("Try again");
+    button.click();
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
   it("offers an approver's PIN under the refusal, and sends the PIN step's answer or its cancel", async () => {
     const martha = { personId: "p-m", displayName: "Martha" };
     const refused = viewOf({ refusal: "Why.", approve: "Ask for approval" });

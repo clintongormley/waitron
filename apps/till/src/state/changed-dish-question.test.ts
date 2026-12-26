@@ -431,10 +431,12 @@ describe("the question about an amount off a dish whose price changed", () => {
     fire("changed-dish-choose", { discountId: "d-burger", choice: "remove" });
     question.ask(notPermitted, request());
 
+    const originalRefusal = question.view!.refusal;
     fire("changed-dish-approve");
     await expect
-      .poll(() => question.view?.refusal)
-      .toContain("Could not read who can approve this.");
+      .poll(() => question.view?.approversFailure)
+      .toBe("Could not read who can approve this.");
+    expect(question.view?.refusal).toBe(originalRefusal);
     expect(question.view?.approval).toBeNull();
     fire("changed-dish-pin", { personId: "p-m", pin: "7777" });
     expect(sent).toHaveLength(1);

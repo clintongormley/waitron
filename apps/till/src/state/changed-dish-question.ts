@@ -63,6 +63,7 @@ export interface ChangedDishView {
   ready: boolean;
   /** Why the box refused the answers as a whole. */
   refusal: string | null;
+  approversFailure?: string;
   /** The button that asks for an approver's PIN, while the refusal is one an approver lifts. */
   approve: string | null;
   /** The approver's PIN step, while it is open. */
@@ -399,12 +400,10 @@ export class ChangedDishQuestion implements ReactiveController {
       items,
       confirm: !single || items[0]!.choice === "edit",
       ready: this.#answersOf(asked) !== null,
-      refusal:
-        asked.refusal === null
-          ? null
-          : asked.approval === "unread"
-            ? `${whyRefused(asked.refusal)} ${t("discount_check.approvers_failed")}`
-            : whyRefused(asked.refusal),
+      refusal: asked.refusal === null ? null : whyRefused(asked.refusal),
+      ...(asked.approval === "unread"
+        ? { approversFailure: t("discount_check.approvers_failed") }
+        : {}),
       approve:
         asked.refusal === null || "exceeds" in asked.refusal
           ? null
