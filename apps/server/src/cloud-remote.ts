@@ -240,6 +240,7 @@ function outsideBoxOrBackup(method: string, path: string): boolean {
     case "GET":
     case "HEAD":
       return (
+        (method === "GET" && /^box\/shutdown\/download\/[^/]+$/.test(operation)) ||
         /^box\/(health|upgrade-settings|shutdown)$/.test(operation) ||
         /^backup\/(status|settings-evidence|stream|recovery-pack|download)$/.test(operation) ||
         /^backup\/download\/[a-f0-9-]+\/file$/.test(operation)

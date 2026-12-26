@@ -151,6 +151,7 @@ In **Sign-in**, choose **Add passkey** beside **Passkeys**.
 Follow your password manager’s prompt to add it. To remove a passkey, choose **Remove** beside it.
 On the venue's network, add and use passkeys at `https://waitron.local`, not at the box's IP address.
 
+Set up your authenticator app at the venue before you sign in from outside.
 At your venue’s outside staff address, enter your usual email and password together with a code
 from your authenticator app or a recovery code. Google sign-in is unavailable there.
 

@@ -238,7 +238,10 @@ async function recordStep(tx: Transaction, id: string, step: number) {
 // Return null so the caller commits a failed second proof before sending password.invalid.
 export async function loginOutsideManager(
   tx: Transaction,
-  input: Parameters<typeof loginManager>[1] & { checked: SecretCheck },
+  input: Parameters<typeof loginManager>[1] & {
+    checked: SecretCheck;
+    onRefusal?: (reason: string) => void;
+  },
 ) {
   const person = await findPersonLogin(tx, { email: input.email });
   const matches = trustedVerdict(
@@ -251,7 +254,12 @@ export async function loginOutsideManager(
   return startManagementSession(tx, { method: "password", personId: person.id });
 }
 
-type OutsideProof = { totpKeyRing: KeyRing; totp?: string; recoveryCode?: string };
+type OutsideProof = {
+  onRefusal?: (reason: string) => void;
+  totpKeyRing: KeyRing;
+  totp?: string;
+  recoveryCode?: string;
+};
 
 export async function outsideResetProof(
   tx: Transaction,
@@ -281,11 +289,18 @@ async function outsideProof(
   const shaped = /^[0-9]{6}$/.test(token);
   const step = totpStep(shaped ? token : "000000", secret?.value ?? DUMMY_SECRET);
   const recovery = await matchesRecoveryCode(tx, person?.id ?? "", input.recoveryCode ?? "");
-  if (!matches || person?.status !== "active" || !person.totpSecret || dashboardAddress() === null)
+  function refuse(reason: string) {
+    input.onRefusal?.(reason);
     return false;
+  }
+  if (!person) return refuse("unknown_account");
+  if (person.status !== "active") return refuse(person.status);
+  if (!matches) return refuse("code" in input ? "temporary_password_invalid" : "wrong_password");
+  if (!person.totpSecret) return refuse("not_enrolled");
+  if (dashboardAddress() === null) return refuse("missing_address");
   const now = Date.now();
   const failures = person.outsideFailures ?? [];
-  if (outsideLoginBlocked(failures, now)) return false;
+  if (outsideLoginBlocked(failures, now)) return refuse("outside_blocked");
   if (
     !input.recoveryCode &&
     secret &&
@@ -307,7 +322,7 @@ async function outsideProof(
       .update(persons)
       .set({ outsideFailures: recent.length >= 4 ? { until: now + WINDOW_MS } : [...recent, now] })
       .where(eq(persons.id, person.id));
-    return false;
+    return refuse(token || input.recoveryCode ? "wrong_code" : "missing_code");
   }
   return true;
 }

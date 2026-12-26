@@ -3554,7 +3554,8 @@ it("preserves a manager changing their own email through staff details", async (
 
 it("requires a second proof outside and leaves local passwords available", async () => {
   const { managerId } = await setupVenue();
-  const local = mountApp();
+  const log = vi.fn<Logger>();
+  const local = mountApp(undefined, undefined, undefined, log);
   const staff = createStaffApp(local, async () => "https://staff.example.test");
   const attempt = (password: string, totp?: string) =>
     staff.request("https://staff.example.test/management-api/session", {
@@ -3576,6 +3577,16 @@ it("requires a second proof outside and leaves local passwords available", async
   expect(accepted.headers.get("set-cookie")).toContain("waitron_management_session=");
   expect(accepted.headers.get("set-cookie")).toContain("; Secure");
   for (const failed of failures) expect((await failed).status).toBe(401);
+  expect(log).toHaveBeenCalledWith(
+    "warn",
+    "password.invalid",
+    expect.objectContaining({ logReason: "wrong_password" }),
+  );
+  expect(log).toHaveBeenCalledWith(
+    "warn",
+    "password.invalid",
+    expect.objectContaining({ logReason: "not_enrolled" }),
+  );
 }, 20000);
 
 it("requires a real session for the staff roster through the remote entrance", async () => {
@@ -3648,6 +3659,32 @@ it("hides Google and refuses login, linking and callback on the staff listener",
     expect(response.headers.has("set-cookie")).toBe(false);
   }
   expect(exchange).not.toHaveBeenCalled();
+});
+
+it("keeps local reset requests available when the outside allowance runs out", async () => {
+  await setupVenue();
+  const sent: AccountEmail[] = [];
+  const local = mountApp(async (message) => {
+    sent.push(message);
+    return "sent";
+  });
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(local, async () => origin);
+  for (let i = 0; i <= 30; i++) {
+    const reply = await staff.request(origin + "/management-api/password-reset", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: STAFF_EMAIL }),
+    });
+    expect.soft(reply.status).toBe(202);
+  }
+  await local.settle();
+  await local.flushMail();
+  expect(sent).toHaveLength(1);
+  expect((await requestReset(local, STAFF_EMAIL)).status).toBe(202);
+  await local.settle();
+  await local.flushMail();
+  expect(sent).toHaveLength(2);
 });
 
 it("sends a password-reset code for a request on the remote staff site", async () => {
@@ -3997,6 +4034,17 @@ it("shares the outside refusal queue across addresses and closes only the overfl
     expect(overflow.status).toBe(401);
     expect(overflow.headers.get("connection")).toBe("close");
     expect(await overflow.json()).toEqual({ error: { code: "password.invalid", params: {} } });
+    const options = await staff.request(origin + "/management-api/passkey/auth/options", {
+      method: "POST",
+    });
+    const { challengeHandle } = (await options.json()) as { challengeHandle: string };
+    const passkey = await staff.request(origin + "/management-api/passkey/auth/verify", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ challengeHandle, response: { id: "removed" } }),
+    });
+    expect(await passkey.json()).toEqual({ error: { code: "passkey.not_registered", params: {} } });
+    expect(passkey.headers.get("connection")).toBe("close");
     await vi.advanceTimersByTimeAsync(32000);
     for (const response of await Promise.all(waiting)) {
       expect(response.status).toBe(401);

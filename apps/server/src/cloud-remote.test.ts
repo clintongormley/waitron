@@ -327,6 +327,8 @@ it("keeps local network controls and unlisted box and backup operations off the 
   const origin = "https://staff.example.test";
   const staff = createStaffApp(app, async () => origin);
   for (const [method, path] of [
+    ["POST", "box/shutdown/download/file"],
+    ["GET", "box/shutdown/download/file/extra"],
     ["GET", "box/network"],
     ["POST", "box/network/scan"],
     ["POST", "box/network/join"],
@@ -343,6 +345,7 @@ it("keeps local network controls and unlisted box and backup operations off the 
     const reply = await staff.request(origin + "/api/" + path, { method });
     expect.soft(reply.status, method + " " + path).toBe(404);
   }
+  expect((await staff.request(origin + "/api/box/shutdown/download/archive.zip")).status).toBe(200);
 });
 
 it("the staff entrance answers public availability and no other /public/ path", async () => {

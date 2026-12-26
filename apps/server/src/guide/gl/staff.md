@@ -84,6 +84,7 @@ Para confirmar un enderezo de correo novo, introduce o código que recibas nel. 
 
 En **Inicio de sesión**, escolle **Engade unha clave de acceso** a carón de **Claves de acceso**. Segue as indicacións do xestor de contrasinais. Para quitar unha clave de acceso, escolle **Retira** ao seu carón. Na rede do local, engade e usa as claves de acceso en `https://waitron.local`, non no enderezo IP do servidor.
 
+Configura a aplicación de autenticación no local antes de iniciar sesión desde fóra.
 No enderezo de acceso do persoal desde fóra do local, introduce o correo e o contrasinal
 habituais xunto cun código da aplicación de autenticación ou de recuperación. Alí non podes
 iniciar sesión con Google.

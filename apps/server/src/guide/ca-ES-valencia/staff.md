@@ -158,6 +158,7 @@ A **Inici de sessió**, tria **Afig una clau d’accés** al costat de **Claus d
 Seguix les indicacions del teu gestor de contrasenyes per a afegir-la. Per a traure una clau d’accés, tria **Trau** al seu costat.
 A la xarxa del local, afig i usa les claus d’accés a `https://waitron.local`, no a l’adreça IP del servidor.
 
+Configura l’aplicació d’autenticació al local abans d’iniciar la sessió des de fora.
 A l’adreça d’accés del personal des de fora del local, introduïx l’adreça electrònica i la
 contrasenya habituals amb un codi de l’aplicació d’autenticació o de recuperació. Allí no
 pots iniciar la sessió amb Google.

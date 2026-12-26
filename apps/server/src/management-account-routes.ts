@@ -28,7 +28,12 @@ import {
 } from "@waitron/server-kit";
 import { AppError, isAppError, isUuid } from "@waitron/shared";
 import type { Hono, Context } from "hono";
-import { type AccountActionRateLimiter, createOutsidePasswordQueue } from "./account-rate-limit.js";
+import {
+  type AccountActionRateLimiter,
+  type createOutsidePasswordQueue,
+  createAccountActionRateLimiter,
+  createPasswordResetCooldown,
+} from "./account-rate-limit.js";
 import type { ManagementApiDeps } from "./management-api-deps.js";
 import { run } from "./management-api-errors.js";
 import { type managementSite, isRemoteStaffRequest } from "./request-from-box.js";
@@ -45,11 +50,13 @@ export function mountManagementAccountRoutes(
   acceptPasswordReset: (email: string) => boolean,
   passwordResetRateLimiter: AccountActionRateLimiter,
   completionRateLimiter: AccountActionRateLimiter,
+  outside: ReturnType<typeof createOutsidePasswordQueue>,
 ): void {
-  const outside = createOutsidePasswordQueue();
-  async function refuseOutside(c: Context): Promise<never> {
+  const acceptOutsideReset = createPasswordResetCooldown();
+  const outsideReset = createAccountActionRateLimiter();
+  async function refuseOutside(c: Context, reason = "malformed"): Promise<never> {
     if (!(await outside.refuse())) c.header("Connection", "close");
-    throw new AppError("password.invalid", {});
+    throw new AppError("password.invalid", {}, { reason });
   }
   app.get("/management-api/staff-roster", (c) =>
     run(c, log, async () => {
@@ -83,6 +90,10 @@ export function mountManagementAccountRoutes(
       }
       const { email, password, totp, recoveryCode } = body;
       const remote = isRemoteStaffRequest(c);
+      let reason = "temporary_password_invalid";
+      const onRefusal = (cause: string) => {
+        reason = cause;
+      };
       if (/^[0-9]{6}$/.test(password)) {
         if (remote) {
           const changeRequired = await outside.check(() =>
@@ -92,9 +103,10 @@ export function mountManagementAccountRoutes(
               keyRing: credentialKeyRing,
               totp,
               recoveryCode,
+              onRefusal,
             }),
           );
-          if (!changeRequired) return refuseOutside(c);
+          if (!changeRequired) return refuseOutside(c, reason);
           return c.json({ changeRequired });
         }
         const changeRequired = await checkTemporaryPassword(deps.db, {
@@ -119,7 +131,7 @@ export function mountManagementAccountRoutes(
             checked,
           };
           const opened = remote
-            ? await loginOutsideManager(tx, input)
+            ? await loginOutsideManager(tx, { ...input, onRefusal })
             : await loginManager(tx, input);
           if (!opened) return null;
           // Deliberately in the sign-in's transaction: if this read throws, the sign-in fails with
@@ -142,7 +154,7 @@ export function mountManagementAccountRoutes(
         );
         throw error;
       }
-      if (!session) return refuseOutside(c);
+      if (!session) return refuseOutside(c, reason);
       finishAttempt?.("success");
       setManagementCookie(c, session.token, secureCookie(c));
       return c.json({ personId: session.personId, offerPasskey: session.offerPasskey });
@@ -155,14 +167,23 @@ export function mountManagementAccountRoutes(
     run(c, log, async () => {
       await deps.assertAccountMailPrimary?.();
       const body = await readJsonBody<{ email?: unknown }>(c);
-      passwordResetRateLimiter.check(
-        typeof body.email === "string" ? body.email.trim().toLowerCase() : "invalid-email",
-      );
-      if (((await deps.accountMailMode?.(deps.db)) ?? "unconfigured") === "unconfigured")
-        throw new AppError("account_action.delivery_unavailable", {});
+      const remote = isRemoteStaffRequest(c);
+      try {
+        (remote ? outsideReset : passwordResetRateLimiter).check(
+          typeof body.email === "string" ? body.email.trim().toLowerCase() : "invalid-email",
+        );
+        if (((await deps.accountMailMode?.(deps.db)) ?? "unconfigured") === "unconfigured")
+          throw new AppError("account_action.delivery_unavailable", {});
+        if (typeof body.email === "string")
+          await assertPasswordResetAttemptAvailable(deps.db, body.email);
+      } catch (error) {
+        if (remote && isAppError(error) && error.code === "account_action.rate_limited")
+          return c.body(null, 202);
+        throw error;
+      }
       if (typeof body.email === "string") {
-        await assertPasswordResetAttemptAvailable(deps.db, body.email);
-        if (!acceptPasswordReset(body.email)) return c.body(null, 202);
+        const accept = remote ? acceptOutsideReset : acceptPasswordReset;
+        if (!accept(body.email)) return c.body(null, 202);
         // Answered before the lookup, so a known address answers as fast as an unknown one.
         // Shutdown waits for the write through `settle`, not for the email.
         const email = body.email;
@@ -218,9 +239,17 @@ export function mountManagementAccountRoutes(
       // The refusal deadline runs outside the database write lock.
       const refusalReady = delay(20);
       const credentials = { email, code, password, keyRing: credentialKeyRing };
+      let reason = "temporary_password_invalid";
       const completion = remote
         ? await outside.check(() =>
-            completeDashboardPasswordReset(deps.db, { ...credentials, totp, recoveryCode }),
+            completeDashboardPasswordReset(deps.db, {
+              ...credentials,
+              totp,
+              recoveryCode,
+              onRefusal: (cause) => {
+                reason = cause;
+              },
+            }),
           )
         : typeof pin === "string" && purpose === "invitation"
           ? await withTransaction(deps.db, (tx) =>
@@ -228,7 +257,7 @@ export function mountManagementAccountRoutes(
             )
           : await completeDashboardPasswordReset(deps.db, credentials);
       if (completion === null) {
-        if (remote) return refuseOutside(c);
+        if (remote) return refuseOutside(c, reason);
         await refusalReady;
         throw new AppError("account_action.invalid", {});
       }

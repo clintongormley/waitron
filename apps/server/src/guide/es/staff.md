@@ -161,6 +161,7 @@ En **Inicio de sesión**, elige **Añadir llave de acceso** junto a **Llaves de 
 Sigue las instrucciones de tu gestor de contraseñas para añadirla. Para eliminar una llave de acceso, elige **Eliminar** junto a ella.
 En la red del local, añade y usa las llaves de acceso en `https://waitron.local`, no en la dirección IP del servidor.
 
+Configura la aplicación de autenticación en el local antes de iniciar sesión desde fuera.
 En la dirección de acceso del personal desde fuera del local, introduce tu correo y contraseña
 habituales junto con un código de la aplicación de autenticación o de recuperación. Allí no
 puedes iniciar sesión con Google.

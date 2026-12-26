@@ -511,7 +511,11 @@ async function completeCredentialActionByCode(
   return finishClaimedAction(tx, input, proof.action.personId, proof.nowIso, preparedHash);
 }
 
-type ResetInput = RecoveryCode & { totp?: string; recoveryCode?: string };
+type ResetInput = RecoveryCode & {
+  onRefusal?: (reason: string) => void;
+  totp?: string;
+  recoveryCode?: string;
+};
 
 async function outsideTemporaryPassword(tx: Transaction, input: ResetInput, consume: boolean) {
   const proof = await findRecoveryCode(tx, input, "password_reset");

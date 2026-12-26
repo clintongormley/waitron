@@ -11,6 +11,7 @@ import { exchangeGoogleCode } from "./google-oidc.js";
 import {
   createAccountActionRateLimiter,
   createPasswordResetCooldown,
+  createOutsidePasswordQueue,
 } from "./account-rate-limit.js";
 import type { ManagementApiDeps } from "./management-api-deps.js";
 import { requireVenueCfg } from "./management-request-fields.js";
@@ -57,6 +58,7 @@ export function mountManagementApi(
       : deps.googleOidc!.redirectUri;
   const passwordThrottle = deps.passwordThrottle ?? createPasswordThrottle();
   const credentialChangeThrottle = createPasswordThrottle();
+  const outside = createOutsidePasswordQueue();
   const acceptPasswordReset = createPasswordResetCooldown();
   const acceptInvitation = createPasswordResetCooldown();
   const passwordResetRateLimiter =
@@ -103,6 +105,7 @@ export function mountManagementApi(
     acceptPasswordReset,
     passwordResetRateLimiter,
     completionRateLimiter,
+    outside,
   );
 
   mountManagementMembershipRoutes(app, deps, log, credentialKeyRing);
@@ -128,6 +131,7 @@ export function mountManagementApi(
     passkeyOrigins,
     secureCookie,
     withCredentialChange,
+    outside,
   );
 
   return {
