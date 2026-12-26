@@ -2,9 +2,9 @@ import type { shellEn } from "./shell.js";
 
 export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.venue_error.import_hours":
-    "{day} eguneko ordutegia ez dator bat negozio-eguna aldatzeko ordu berriarekin.",
+    "Irekiera-ordutegi hau ez dator bat negozio-eguna aldatzeko ordu berriarekin: {day}.",
   "shell.venue_error.import_week":
-    "{weekday} eguneko ordutegia ({season}) ez dator bat negozio-eguna aldatzeko ordu berriarekin.",
+    "Irekiera-ordutegi hau ez dator bat negozio-eguna aldatzeko ordu berriarekin: {weekday} ({season}).",
   "shell.problem_report.title": "Jakinarazi arazo bat",
   "shell.problem_report.cancel": "Utzi",
   "shell.problem_report.description": "Zer gertatu da?",
