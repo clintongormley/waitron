@@ -142,6 +142,25 @@ it("keeps the original bill visible while the phone's only dish is being paid af
   expect(await left(tabId)).toMatchObject({ billId: tabId });
   await expect(pay(left)).resolves.toMatchObject({ created: true });
   expect(await left(tabId)).toMatchObject({ billId: tabId });
+  const result = await settlePendingBillPayments({
+    db,
+    cfg: venue.cfg,
+    backend: venue.backend,
+    clock: venue.clock,
+    admission: testTradingAdmission(),
+    onlineProvider: async () => ({
+      provider: "sumup",
+      initiate: async () => {
+        throw new Error("Unexpected new checkout");
+      },
+      lookup: async () => ({ state: "paid", checkoutId: randomUUID(), externalRef: randomUUID() }),
+      cancel: async () => "unresolved",
+    }),
+  });
+  expect(result.errors).toEqual([]);
+  const [dish] = await db.select().from(workingOrderLines).where(eq(workingOrderLines.id, lineId));
+  expect(await statusOf(venue, dish!.workingOrderId)).toBe("settled");
+  expect(await left(tabId)).toMatchObject({ billId: tabId });
 });
 
 it("two phones choose the same portion", async () => {

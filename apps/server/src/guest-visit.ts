@@ -180,15 +180,15 @@ export async function resolveVisit(
 
   const ended = { status: 410, error: "visit.ended" } as const;
   if (resolved.tableId !== visit.tableId || !resolved.partyId) return ended;
-  // A pending payment for selected dishes temporarily holds those lines on a separate bill.
+  // Paying for selected dishes moves their lines onto a separate bill, even after settlement.
   const own = tx.all<{ id: string }>(sql`
     select id from working_orders w
-    where party_id = ${resolved.partyId} and status in ('open', 'placed') and exists (
+    where party_id = ${resolved.partyId} and exists (
       select 1 from working_order_lines l where l.phone_id = ${visit.phoneId}
         and l.working_order_id in (
           select w.id union all
           select child.id from working_orders child join bill_payments p on p.working_order_id = child.id
-          where child.items_paid_from = w.id and p.state = 'pending'
+          where child.items_paid_from = w.id and p.state in ('pending', 'received')
         )
     )`);
   const bills = resolved.bills.filter((bill) => own.some(({ id }) => id === bill.billId));
@@ -421,7 +421,16 @@ export function tableSummary(
     return {
       table: {
         ...(chosen && {
-          bill: await guestBillBalance(tx, chosen, at, header.place, language, visit.phoneId, db),
+          bill: await guestBillBalance(
+            tx,
+            chosen,
+            at,
+            header.place,
+            language,
+            visit.phoneId,
+            db,
+            !visit.replaced,
+          ),
         }),
         version: 1,
         at: at.toISOString(),

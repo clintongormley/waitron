@@ -258,6 +258,14 @@ it("ends old scans on replacement but keeps the ordering phone's open bill payab
     .update(workingOrders)
     .set({ status: "settled", settledAt: at.toISOString() })
     .where(eq(workingOrders.id, seat.tabId));
+  expect(await resolveVisit(db, ring, visit.pass, at.getTime())).toMatchObject({
+    bills: [{ billId: seat.tabId, paid: true }],
+  });
+  expect(await resolveVisit(db, ring, other.pass, at.getTime())).toEqual(ended);
+  await db
+    .update(parties)
+    .set({ state: "closed", closedAt: at.toISOString() })
+    .where(eq(parties.id, seat.partyId));
   expect(await resolveVisit(db, ring, visit.pass, at.getTime())).toEqual(ended);
 });
 
