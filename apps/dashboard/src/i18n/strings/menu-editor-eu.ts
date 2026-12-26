@@ -27,7 +27,7 @@ export const basqueMenuEditor = {
   "home.missing": "Falta da: {name}",
   "home.remove": "Kendu lasterbidea",
   "home.not_shown_nothing_to_order": "Ez da ageri, atal honetan ez dagoelako zer eskatu",
-  "home.not_shown_disabled_menu": "Ez da ageri, txertatutako karta desgaituta dagoelako",
+  "home.not_shown_disabled_menu": "Ez da ageri, txertatutako karta desaktibatuta dagoelako",
   "home.not_shown_extra_only": "Ez da ageri, gehigarri gisa soilik saltzen delako",
   "home.not_shown_not_on_sale": "Ez da ageri, karta honetan saltzen ez delako",
   "home.tile_section": "Atala",

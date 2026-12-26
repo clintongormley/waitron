@@ -3521,7 +3521,7 @@ function localizedCodeText(
 function productCodeText(locale: "eu-ES" | "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) =>
-      /^(category|allergen|product|media)\.|^(clock\.unconfirmed|course\.not_found|unit\.not_found)$/.test(
+      /^(category|allergen|diet|product|media)\.|^(clock\.unconfirmed|course\.not_found|unit\.not_found)$/.test(
         code,
       ),
     ),
@@ -4779,7 +4779,7 @@ it.each([
   expect(words).not.toBe(dashboardEnglish[key]);
 });
 
-it.each(["diet.invalid_contains_tag", "time_zone.unreadable", "management.request_invalid"])(
+it.each(["time_zone.unreadable", "management.request_invalid"])(
   "names the catalogue refusal %s in Basque",
   (code) => {
     const words = dashboardCodes[code]["eu-ES"];

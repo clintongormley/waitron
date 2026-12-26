@@ -351,18 +351,33 @@ it.each(["ca-ES-valencia", "gl-ES", "eu-ES"] as const)(
   "uses the same save verb for a style and the menu in %s",
   async (locale) => {
     setLocale(locale);
-    const { el } = await mount();
+    await mount();
     await page.getByRole("link", { name: t("customer_menu.style.change"), exact: true }).click();
-    if (locale === "eu-ES") {
-      const heading = el.shadowRoot!.querySelector("wt-combobox[name=headingFont]")!;
-      expect(heading.shadowRoot!.textContent).toContain("Gailuarena");
-    }
     const save = page.getByRole("button", { name: t("customer_menu.style.save"), exact: true });
     await expect.element(save).toBeVisible();
     const button = (save.element().getRootNode() as ShadowRoot).host;
     expect(button.textContent?.trim().split(" ")[0]).toBe(t("action.save"));
   },
 );
+
+it("names the font and colour controls in the Basque style editor", async () => {
+  setLocale("eu-ES");
+  const { el } = await mount();
+  await page.getByRole("link", { name: t("customer_menu.style.change"), exact: true }).click();
+  const heading = el.shadowRoot!.querySelector("wt-combobox[name=headingFont]")!;
+  expect(heading.shadowRoot!.textContent).toContain("Gailuarena");
+  for (const name of [
+    "Aukeratu kolorea: Orriaren kolorea",
+    "Berrezarri lehenetsia: Orriaren kolorea",
+  ]) {
+    await expect.element(page.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  expect(
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+      'wt-input[name="headingColor"]',
+    )!.hint,
+  ).toContain("Lehenetsia");
+});
 
 it("leaves room around the Catalan Style action row when it wraps", async () => {
   setLocale("ca-ES");
