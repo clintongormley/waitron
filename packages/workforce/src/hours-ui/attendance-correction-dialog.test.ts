@@ -1048,3 +1048,76 @@ describe("attendance correction Cancel", () => {
     expect(sent).toEqual([]);
   });
 });
+
+async function departmentDialog() {
+  const view = dayWithShifts();
+  view.tipDepartments = [
+    { id: "bar", name: "Bar" },
+    { id: "deli", name: "Deli" },
+  ];
+  view.tipShifts = [0, 2].map((i) => ({
+    entryId: "time-" + i,
+    start: Date.parse(view.record.entries[i]!.entry.eventAt),
+    end: Date.parse(view.record.entries[i + 1]!.entry.eventAt),
+    changes: [{ at: 0, departments: ["bar"] }],
+  }));
+  const { el } = await mount({ managerDay: { name: "Javier", view } });
+  return { el, sent: watch(el) };
+}
+
+it("saves just the second shift's departments without asking the worker or requiring a reason", async () => {
+  const { el, sent } = await departmentDialog();
+  const fields = el.shadowRoot!.querySelectorAll("wt-combobox");
+  expect(fields).toHaveLength(2);
+  expect(fields[1]!.values).toEqual(["bar"]);
+  await userEvent.click(fields[1]!);
+  await page.getByRole("option", { name: "Deli" }).click();
+  await userEvent.keyboard("{Escape}");
+  expect(save(el).textContent?.trim()).toBe("Save");
+  expect(field(el, "attendanceReason")).toBeNull();
+  await userEvent.click(save(el));
+  expect(sent[0]?.detail).toEqual({
+    changes: [],
+    reason: "",
+    tipEdits: [{ entryId: "time-2", changes: [{ at: 0, departments: ["bar", "deli"] }] }],
+  });
+});
+
+it("keeps department changes ordered within the shift and asks for a reason when hours also change", async () => {
+  const { el, sent } = await departmentDialog();
+  const add = page.getByRole("button", { name: "Add a change of department" }).first();
+  expect(add.elements()).toHaveLength(1);
+  await add.click();
+  await userEvent.click(save(el));
+  expect(sent).toEqual([]);
+  const name = "change-time-0-1";
+  await fill(el, name, "12:00");
+  expect(save(el).disabled).toBe(true);
+  await fill(el, name, "10:30");
+  await userEvent.click(el.shadowRoot!.querySelectorAll("wt-combobox")[1]!);
+  await page.getByRole("option", { name: "Deli" }).click();
+  await userEvent.keyboard("{Escape}");
+  await add.click();
+  await fill(el, "change-time-0-2", "10:15");
+  expect(save(el).disabled).toBe(true);
+  await page.getByRole("button", { name: "Remove change" }).last().click();
+  await fill(el, "attendanceTime1", "11:50");
+  expect(save(el).textContent?.trim()).toBe("Save and send to Javier");
+  await userEvent.click(save(el));
+  expect(sent).toEqual([]);
+  await fill(el, "attendanceReason", "Finished early");
+  await userEvent.click(save(el));
+  expect(sent[0]?.detail).toEqual({
+    changes: [{ target: { entryId: "time-1" }, at: "2026-01-05T10:50:00.000Z", offsetMinutes: 60 }],
+    reason: "Finished early",
+    tipEdits: [
+      {
+        entryId: "time-0",
+        changes: [
+          { at: 0, departments: ["bar"] },
+          { at: Date.parse("2026-01-05T09:30Z"), departments: ["deli"] },
+        ],
+      },
+    ],
+  });
+});

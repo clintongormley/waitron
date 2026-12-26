@@ -3,6 +3,11 @@ import type { CorrectionItem } from "../attendance-contract.js";
 
 export const hoursViewEnglish = {
   "hours.worked_would_be": "Worked would be {time}.",
+  "hours.changes_at": "Changes at",
+  "hours.add_change": "Add a change of department",
+  "hours.remove_change": "Remove change",
+  "hours.choose_department": "Choose a department.",
+  "hours.change_order": "The change must be inside the shift and after the previous change.",
   "hours.department": "Department",
   "hours.both": "Both",
   "hours.all": "All",
@@ -179,6 +184,11 @@ export const hoursViewEnglish = {
 
 export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.worked_would_be": "El tiempo trabajado sería de {time}.",
+  "hours.changes_at": "Cambia a las",
+  "hours.add_change": "Añadir un cambio de departamento",
+  "hours.remove_change": "Quitar cambio",
+  "hours.choose_department": "Elige un departamento.",
+  "hours.change_order": "El cambio debe estar dentro del turno y ser posterior al anterior.",
   "hours.department": "Departamento",
   "hours.both": "Ambos",
   "hours.all": "Todos",
@@ -357,6 +367,11 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
 
 export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.worked_would_be": "El temps treballat seria de {time}.",
+  "hours.changes_at": "Canvia a les",
+  "hours.add_change": "Afegeix un canvi de departament",
+  "hours.remove_change": "Treu el canvi",
+  "hours.choose_department": "Tria un departament.",
+  "hours.change_order": "El canvi ha de ser dins del torn i posterior a l’anterior.",
   "hours.department": "Departament",
   "hours.both": "Tots dos",
   "hours.all": "Tots",
@@ -541,6 +556,8 @@ export const hoursViewValencian: Partial<Record<keyof typeof hoursViewEnglish, s
   "hours.save_to_worker": "Guarda i envia a {name}",
   "hours.remove_shift": "Lleva el torn afegit",
   "hours.remove_break": "Lleva el descans afegit",
+  "hours.add_change": "Afig un canvi de departament",
+  "hours.remove_change": "Lleva el canvi",
   "hours.add_shift": "Afig un torn",
   "hours.add_break": "Afig un descans",
   "hours.change_clock_out": "Canvia l’eixida",
@@ -590,6 +607,11 @@ export const hoursViewValencian: Partial<Record<keyof typeof hoursViewEnglish, s
 
 export const hoursViewGalician: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.worked_would_be": "O tempo traballado sería de {time}.",
+  "hours.changes_at": "Cambia ás",
+  "hours.add_change": "Engade un cambio de departamento",
+  "hours.remove_change": "Quita o cambio",
+  "hours.choose_department": "Escolle un departamento.",
+  "hours.change_order": "O cambio debe estar dentro da quenda e ser posterior ao anterior.",
   "hours.department": "Departamento",
   "hours.both": "Ambos",
   "hours.all": "Todos",
@@ -801,6 +823,12 @@ export const basqueScheduleWords = {
 
 export const hoursViewBasque: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.worked_would_be": "Lan egindako denbora {time} izango litzateke.",
+  "hours.changes_at": "Aldaketa ordua",
+  "hours.add_change": "Gehitu sail aldaketa",
+  "hours.remove_change": "Kendu aldaketa",
+  "hours.choose_department": "Aukeratu sail bat.",
+  "hours.change_order":
+    "Aldaketak txandaren barruan eta aurreko aldaketaren ondoren izan behar du.",
   "hours.department": "Saila",
   "hours.both": "Biak",
   "hours.all": "Guztiak",
