@@ -194,6 +194,11 @@ export const basquePay = {
   "bill_pay.keep_comes_to": "Kontu honen guztizkoa",
   "bill_pay.keep_stays_full": "{number} zenbakiko faktura osoan geratuko da",
   "bill_pay.keep_stays_ticket": "{number} zenbakiko tiketean geratuko da",
+  "bill_pay.refund_difference": "Itzuli aldea",
+  "bill_pay.refund_question":
+    "{difference} itzuliko da eta {number} {left}-ra zuzenduko da. Kontu hau {zero}-an geratuko da eta orain itxiko da.",
+  "bill_pay.refund_question_unsent":
+    "{difference} itzuliko da eta {number} {left}-ra zuzenduko da. Kontu hau {zero}-an geratuko da.",
   "bill_pay.taken_off_on": "{number} zenbakiko agirian aplikatuta",
   "bill_pay.given_back": "Itzulitakoa: {amount}",
   "bill_pay.refund": "Itzuli",

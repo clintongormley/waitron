@@ -410,7 +410,7 @@ export interface RefundHost {
 export class BillRefunds {
   constructor(
     private readonly actions: RefundActions,
-    private readonly app: RefundHost,
+    readonly app: RefundHost,
   ) {}
 
   #openingBillRefund?: () => boolean;

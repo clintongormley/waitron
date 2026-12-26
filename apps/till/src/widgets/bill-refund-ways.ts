@@ -1,26 +1,49 @@
 import { compareDecimal, decimal } from "@waitron/shared";
 import type { LitElement, TemplateResult } from "lit";
 import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
-import { refundChoices } from "./give-back-lines.js";
+import { refundChoices as sharedChoices } from "@waitron/ui";
+import { codeMessage } from "../i18n/codes.js";
+import { currentLocale } from "../i18n/t.js";
 
 type Way = RefundDestination["method"];
+type Paid = Pick<BillPaymentView, "id" | "method" | "cardLast4">;
 
-/** Where a bill's Refund window sends the money. */
-export class BillRefundWays {
+export function refundChoices(
+  offers: readonly RefundDestination[],
+  payments: readonly Pick<BillPaymentView, "id" | "cardLast4">[],
+  chosen: string,
+  busy: boolean,
+  choose: (offer: RefundDestination) => void,
+  requested?: string | null,
+  afterCash?: TemplateResult,
+) {
+  return sharedChoices(offers, payments, {
+    locale: currentLocale(),
+    chosen,
+    busy,
+    choose,
+    requested,
+    afterCash: chosen === "cash" ? afterCash : undefined,
+    reason: codeMessage,
+  });
+}
+
+/** Where a bill's refund sends the money. */
+export class BillRefundWays<P extends Paid = BillPaymentView> {
   #way: Way = "cash";
 
   constructor(
-    private readonly host: LitElement & {
-      payment: BillPaymentView;
+    private readonly host: Pick<LitElement, "requestUpdate"> & {
+      payment: P;
       takesCash: boolean;
       busy: boolean;
       overpaid?: {
-        payments: readonly BillPaymentView[];
+        payments: readonly P[];
         destinations?: readonly RefundDestination[];
       };
     },
     private readonly requested: () => string | null,
-    private readonly chosen: (payment?: BillPaymentView) => void,
+    private readonly chosen: (payment?: P) => void,
   ) {}
 
   get way(): Way {
@@ -32,8 +55,17 @@ export class BillRefundWays {
     this.host.requestUpdate();
   }
 
+  /** Opens where the first payment it draws on came in: no till took a booking's payment. */
   reset() {
-    this.#way = this.offers()[0]?.method ?? "cash";
+    const { payment, overpaid } = this.host;
+    const offers = this.offers();
+    const cash = offers.find(({ method }) => method === "cash");
+    const id = cash?.paymentId ?? cash?.shares?.[0]?.paymentId;
+    const first = overpaid?.payments.find((paid) => paid.id === id) ?? payment;
+    const outside =
+      first.method === "booking_advance" &&
+      offers.find(({ method }) => method === "outside_waitron");
+    this.#way = (outside || offers[0])?.method ?? "cash";
   }
 
   /** What this device may offer; `most` is each way's limit where the box names no ways. */

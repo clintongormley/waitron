@@ -539,3 +539,46 @@ it("updates the table when Take off succeeds after Pay closes", async () => {
   await expect.poll(() => tableOrder(el).billBalance?.outstanding).toBe("400.00");
   expect(notice(el)).toBeNull();
 });
+
+it.each([
+  ["cash", "settled", `Give the customer ${money("500.00")} in cash.`],
+  ["outside_waitron", "open", `Refunded ${money("500.00")} outside Waitron.`],
+] as const)(
+  "Refund the difference by %s with the bill then %s closes Pay and says so",
+  async (way, status, message) => {
+    let owed = balanceOf({
+      total: "500.00",
+      outstanding: "500.00",
+      bookingPaymentsWaiting: [acme],
+    });
+    const nothing = balanceOf({
+      ...{ total: "500.00", received: "500.00", outstanding: "0.00", status },
+    });
+    const takeOffBookingPayment = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "bill.overpaid", status: 409 })
+      .mockImplementationOnce(async () => (owed = nothing));
+    const api = stubApi({
+      getTill: vi.fn().mockResolvedValue(readerTill),
+      getPartyBills: vi.fn().mockResolvedValue([billOf({ bookingPaymentWaiting: true })]),
+      getBillBalance: vi.fn(async () => owed),
+      takeOffBookingPayment,
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+    await openDialog(el, "rest");
+    for (const next of ["booking-payment", "take-off-confirm", "take-off-refund", `way="${way}"`]) {
+      await vi.waitFor(() => expect(inDialog(el, `[data-${next}]`)).not.toBeNull());
+      await userEvent.click(inDialog(el, `[data-${next}]`)!);
+      await flush(el);
+    }
+    await userEvent.click(inDialog(el, "[data-take-off-refund]")!);
+
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-nfc-notice]")).toMatchObject({
+        ...{ open: true, message, duration: 0 },
+      }),
+    );
+    expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
+  },
+);

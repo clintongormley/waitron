@@ -235,6 +235,7 @@ export class BillPayEntry {
       return this.opts.takeOffAction().step({
         balance: this.pay.balance,
         billName: this.pay.billName,
+        takesCash: this.pay.takesCash,
         take: this.pay.takeOff,
         keep: this.pay.keep,
       });

@@ -42,3 +42,13 @@ it("keeps the difference with keepDifference, the amount shown staying and, when
     expectedKept: "200.00",
   });
 });
+
+it("refunds the difference the way chosen, with no keepDifference", async () => {
+  const fetcher = vi.fn().mockResolvedValue(response({}));
+  const refund = { expectedKept: "4.00", refundDifference: "cash" } as const;
+  await new TillApi("", fetcher).takeOffBookingPayment("wo-4", "sub-1", "sale-f3", refund);
+  expect(bodyOf(fetcher)).toEqual({
+    ...{ submissionId: "sub-1", advanceSaleId: "sale-f3" },
+    ...refund,
+  });
+});

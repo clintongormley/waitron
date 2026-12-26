@@ -669,6 +669,8 @@ describe("the overpaid refund's main button names only the amount", () => {
       expect(ways(el)).toEqual([...(takesCash ? ["Cash"] : []), "Outside Waitron"]);
       expect(root(el).querySelector('[data-way] [slot="detail"]')).toBeNull();
       if (takesCash) {
+        expect(continueText(el)).toBe("Record €20.00 refunded");
+        await click(el, '[data-way="cash"]');
         expect(continueText(el)).toBe("Refund €35.00");
         await click(el, '[data-way="outside_waitron"]');
       } else expect(root(el).querySelector("wt-choice-tile")).toBeNull();
@@ -689,6 +691,30 @@ describe("the overpaid refund's main button names only the amount", () => {
     },
   );
 
+  it("opens on Cash when Cash gives back a guest's money before the booking's", async () => {
+    const offer = { available: true, reason: null, maximum: "22.00" };
+    const guest = paymentOf({ id: "guest", applied: "2.00", tendered: "2.00" });
+    const shares = [
+      { paymentId: "guest", amount: "2.00" },
+      { paymentId: "booking", amount: "20.00" },
+    ];
+    const el = await mount({
+      payment: booking,
+      takesCash: true,
+      suggested: "22.00",
+      overpaid: {
+        excess: "22.00",
+        bill: "Bill 1",
+        payments: [guest, booking],
+        destinations: [
+          { ...offer, method: "cash", shares },
+          { ...offer, method: "outside_waitron", maximum: "20.00", paymentId: "booking" },
+        ],
+      },
+    });
+    expect(continueText(el)).toBe("Refund €22.00");
+  });
+
   it.each([true, false])(
     "offers both ways beside one booking payment, on a device that takes cash: %s",
     async (takesCash) => {
@@ -702,7 +728,9 @@ describe("the overpaid refund's main button names only the amount", () => {
       const asks = capture<RefundAsk>(el, "bill-refund-continue");
       expect(ways(el)).toEqual([...(takesCash ? ["Cash"] : []), "Outside Waitron"]);
       const cashFrom = () => root(el).querySelector("[name=drawer]");
+      expect(cashFrom()).toBeNull();
       if (takesCash) {
+        await click(el, '[data-way="cash"]');
         await vi.waitFor(() => expect(cashFrom()).not.toBeNull());
         await click(el, '[data-way="outside_waitron"]');
       }

@@ -1,6 +1,7 @@
 import { payWholeAfterAnswer } from "./state/payment-allergy.js";
 import { payFullRecipient } from "./state/pay-invoice-printer.js";
 import { tablesTitle } from "./state/floor-today.js";
+import { bookingDifferenceRefunded } from "./screens/booking-difference-refunded.js";
 import { readRefundBalance } from "./screens/till-bill-refund.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 import type { ReopenedPaymentWay } from "./state/till-app-types.js";
@@ -276,7 +277,7 @@ export class TillPayViews {
           if (this.options.billPaying?.id === open.id)
             this.options.billPaying = { ...this.options.billPaying, guestHandedBack: true };
         }}
-        .keep=${{ approvers: () => this.options.app.api.listApprovers("sale.rectify"), unsentRound: this.options.unsentOnScreen(open.billId), reread: () => results.rereadBillPaying(open.id, open.billId) }}
+        .keep=${{ approvers: (right: "sale.rectify" | "sale.refund") => this.options.app.api.listApprovers(right), unsentRound: this.options.unsentOnScreen(open.billId), reread: () => results.rereadBillPaying(open.id, open.billId) }}
         .takeOff=${async (saleId: string, keep?: BookingKeep) => {
           const key = crypto.randomUUID();
           const session = this.options.placement.operatorSession();
@@ -292,6 +293,8 @@ export class TillPayViews {
           );
           if (!taken) return;
           await results.showBillPayingBalance(open.id, open.billId, taken, results.nextTick());
+          if (keep?.refundDifference)
+            await bookingDifferenceRefunded(this.options.refunds().app, open, taken, keep);
         }}
         .zeroClose=${counterZeroPay(
           open,

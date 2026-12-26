@@ -84,12 +84,13 @@ async function askKeep(el: TillBillPayDialog): Promise<void> {
 }
 
 describe("Keep the difference", () => {
-  it("the refusal offers Keep the difference and Stop", async () => {
+  it("the refusal offers Keep the difference, Refund the difference and Stop", async () => {
     const el = await mount({ takeOff: vi.fn().mockRejectedValue(exceeds) });
     await refused(el);
 
     expect(text(button(el, "keep"))).toBe("Keep the difference");
     expect(button(el, "keep")!.variant).toBe("primary");
+    expect(text(button(el, "refund"))).toBe("Refund the difference");
     expect(text(button(el, "stop"))).toBe("Stop");
     expect(
       button(el, "keep")!.compareDocumentPosition(button(el, "stop")!) &
