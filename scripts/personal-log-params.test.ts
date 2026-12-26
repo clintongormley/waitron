@@ -63,6 +63,10 @@ const REVIEWED_TYPES: ReadonlyMap<string, string> = new Map([
     "inherits idEmisorFactura, on the list, from FacturaParams (packages/fiscal-verifactu/src/errors.ts:15); adds AEAT's reply codes and message",
   ],
   ["MemberRef", "a menu section member: a kind and a product or section id"],
+  [
+    "NotCheckedEntry",
+    "what a month's check against AEAT left not checked: a month, invoice numbers and a count; no person",
+  ],
   ["Operacion", "an enum of AEAT operations: Alta or Anulacion"],
   ["OrphanRemediation", "an enum of what a reconcile sweep did with an orphaned payment"],
   ["OvertakenEdition", "a menu edition: a version id, a number and an instant"],

@@ -1,6 +1,6 @@
-// English and Spanish sentences for every alert code. `{name}` slots are filled from the alert's
-// params; `AlertMessageTable` in `@waitron/dashboard-kit` lists the slot kinds. Kept free of imports
-// so the root guard (`scripts/alert-codes.test.ts`) can load it.
+// Sentences for every alert code, in each language the Dashboard offers or previews. `{name}` slots
+// are filled from the alert's params; `AlertMessageTable` in `@waitron/dashboard-kit` lists the slot
+// kinds. Kept free of imports so the root guard (`scripts/alert-codes.test.ts`) can load it.
 
 // An open payment incident swallows later detections for the same till and code, so its figures
 // are from when it was raised, and a bill payment's alert may stand for more than one payment.
@@ -979,6 +979,24 @@ export const ALERT_MESSAGES: Readonly<
       "Zerga Agentziaren (AEAT) erantzuneko lerro kopurua ez dator bat bidalitako fakturazio-erregistroen kopuruarekin. Waitronek ez du lerro bakar bat ere aplikatu eta erregistroak berriz bidaltzeko ilaran jarri ditu. Atxikitakoek atxikita jarraitzen dute. Bidalitako erregistroak eta AEATren lerroak «AEATri bidaltzea» orrian daude.",
     "gl-ES":
       "A Axencia Tributaria (AEAT) respondeu cun número de liñas distinto do de rexistros de facturación que Waitron enviou. Waitron non aplicou ningunha das respostas e deixou os rexistros pendentes de enviar de novo, agás os que xa estaban retidos. Os rexistros enviados e as liñas da resposta están en «Envío á AEAT».",
+  },
+  "fiscal.reconcile_not_checked": {
+    en: "Waitron could not fully check your invoices against the tax agency's (AEAT) list.",
+    es: "Waitron no ha podido comprobar por completo las facturas con la lista de la AEAT.",
+    "ca-ES":
+      "Waitron no ha pogut comprovar del tot les factures amb la llista de l’Agència Tributària (AEAT).",
+    "eu-ES":
+      "Waitronek ezin izan du osorik egin zure fakturen eta Zerga Agentziaren (AEAT) zerrendaren arteko alderaketa.",
+    "gl-ES":
+      "Waitron non puido comprobar por completo as facturas coa lista da Axencia Tributaria (AEAT).",
+    items: {
+      param: "periods",
+      en: "{month:month}, {left:not_checked}.",
+      es: "{month:month}, {left:not_checked}.",
+      "ca-ES": "{month:month}, {left:not_checked}.",
+      "eu-ES": "{month:month}, {left:not_checked}.",
+      "gl-ES": "{month:month}, {left:not_checked}.",
+    },
   },
   "fiscal.duplicado_anulado": {
     en: "The tax agency (AEAT) already holds this invoice record as cancelled. The record and AEAT's answer are on Fiscal filing.",
@@ -2031,6 +2049,24 @@ export const ALERT_WORDS: Readonly<
       "ca-ES-valencia": "",
       "eu-ES": "",
       "gl-ES": "",
+    },
+  },
+  not_checked: {
+    words: {
+      unplaced: {
+        en: "new AEAT records with no readable invoice number: {count:count}",
+        es: "registros nuevos de la AEAT sin número de factura legible: {count:count}",
+        "ca-ES": "registres nous de l’AEAT sense número de factura llegible: {count:count}",
+        "eu-ES": "faktura-zenbaki irakurgarririk gabeko AEATren erregistro berriak: {count:count}",
+        "gl-ES": "rexistros novos da AEAT sen número de factura lexible: {count:count}",
+      },
+    },
+    otherwise: {
+      en: "not checked: {numbers}",
+      es: "sin comprobar: {numbers}",
+      "ca-ES": "sense comprovar: {numbers}",
+      "eu-ES": "egiaztatu gabe: {numbers}",
+      "gl-ES": "sen comprobar: {numbers}",
     },
   },
   online_payment: {

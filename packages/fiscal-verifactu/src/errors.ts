@@ -5,6 +5,13 @@ import type { CreditAdmission } from "@waitron/fiscal";
 
 export type Operacion = "Alta" | "Anulacion";
 
+/** What one month's check left not checked; `month` is `YYYY-MM`. */
+export type NotCheckedEntry =
+  /** `numbers` is what the alert shows: the first of `invoices`, with how many more. */
+  | { month: string; numbers: string; invoices: string[] }
+  /** How many records name no invoice. */
+  | { month: string; left: "unplaced"; count: number };
+
 /** An invoice as AEAT's `IDFactura` names it; the date is `DD-MM-YYYY`. */
 export interface FacturaParams {
   idEmisorFactura: string;
@@ -300,6 +307,9 @@ declare module "@waitron/shared" {
       numSerieFactura: string;
       fechaExpedicionFactura: string;
     };
+
+    /** `./reconcile-not-checked.ts`: AEAT's list held records Waitron could not read or place. */
+    "fiscal.reconcile_not_checked": { periods: NotCheckedEntry[] };
 
     /**
      * `./drain.ts`'s `claimBatch`: a registro's own stamped `entorno` disagrees with the draining

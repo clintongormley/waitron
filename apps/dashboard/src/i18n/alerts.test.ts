@@ -320,6 +320,7 @@ const UNMARKED_SLOTS: readonly string[] = [
   "minutes",
   "newNumber",
   "number",
+  "numbers",
   "numSerieFactura",
   "orderNumber",
   "paymentRef",
@@ -796,6 +797,36 @@ describe("an invoice the office printer is holding", () => {
   });
 });
 
+it.each([
+  [
+    "en",
+    "Waitron could not fully check your invoices against the tax agency's (AEAT) list. December 2026, not checked: A/1, A/2. January 2027, new AEAT records with no readable invoice number: 1,050.",
+  ],
+  [
+    "es",
+    "Waitron no ha podido comprobar por completo las facturas con la lista de la AEAT. Diciembre de 2026, sin comprobar: A/1, A/2. Enero de 2027, registros nuevos de la AEAT sin número de factura legible: 1.050.",
+  ],
+])("names every month the check with AEAT left open, in one alert (%s)", (locale, words) => {
+  const periods = [
+    { month: "2026-12", numbers: "A/1, A/2" },
+    { month: "2027-01", left: "unplaced", count: 1050 },
+  ];
+  expect(alertMessage("fiscal.reconcile_not_checked", { periods }, locale)).toBe(words);
+});
+
+it.each([
+  ["ca-ES", "registres nous de l’AEAT sense número de factura llegible: 3."],
+  ["ca-ES-valencia", "registres nous de l’AEAT sense número de factura llegible: 3."],
+  ["gl-ES", "rexistros novos da AEAT sen número de factura lexible: 3."],
+  [
+    "eu-ES",
+    "2026(e)ko abendua, faktura-zenbaki irakurgarririk gabeko AEATren erregistro berriak: 3.",
+  ],
+])("calls AEAT's records with no invoice number new (%s)", (locale, words) => {
+  const periods = [{ month: "2026-12", left: "unplaced", count: 3 }];
+  expect(alertMessage("fiscal.reconcile_not_checked", { periods }, locale)).toContain(words);
+});
+
 it("names only registered word lists in its word-list slots, variants and words for one included", () => {
   const unknown = Object.entries(ALERT_MESSAGES).flatMap(([code, entry]) =>
     [entry, entry.one, entry.items, ...Object.values(entry.variants ?? {})]
@@ -806,6 +837,7 @@ it("names only registered word lists in its word-list slots, variants and words 
             (m) =>
               m[1] !== "money" &&
               m[1] !== "date" &&
+              m[1] !== "month" &&
               m[1] !== "bytes" &&
               m[1] !== "percent" &&
               m[1] !== "minute" &&
@@ -824,7 +856,10 @@ it("names no word list inside a word list's words, which would show a dash", () 
   const nested = LISTED_WORDS.flatMap((words) => [words.en, words.es]).flatMap((text) =>
     [...text.matchAll(/\{[A-Za-z0-9_]+:([a-z_]+)\}/g)]
       .filter(
-        (m) => !["money", "date", "bytes", "percent", "minute", "duration", "zone"].includes(m[1]!),
+        (m) =>
+          !["money", "date", "bytes", "percent", "minute", "duration", "count", "zone"].includes(
+            m[1]!,
+          ),
       )
       .map((m) => m[0]),
   );

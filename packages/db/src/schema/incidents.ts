@@ -19,7 +19,7 @@ export type IncidentSeverity = "warning" | "error";
  * `packages/db/src/change-feed.ts`), so the rule is the code's to keep.
  *
  * `code` and `params` come from a structured code+params pair rather than from a message
- * string, so the dashboard can word each alert in English or Spanish
+ * string, so the dashboard can word each alert in its own languages
  * (`apps/dashboard/src/i18n/alert-messages.ts`). A prose column here would reach a screen
  * untranslatable.
  */

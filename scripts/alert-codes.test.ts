@@ -3,8 +3,7 @@
 //   underscores (`/"([a-z_]+\.[a-z_]+)"/`). A single-quoted or backtick code, a code with a digit or a
 //   second dot, and a code built at runtime all escape the scan.
 // - A code counts as recorded because its text appears in a listed file, not because anything in
-//   production raises it. The `clock.` and `fiscal.reconcile_` codes are counted although no
-//   production path raises them today.
+//   production raises it.
 // - A file that only names a code and hands it to a writer elsewhere (as `packages/fiscal/src/clock.ts`
 //   builds the clock warnings `packages/core/src/record-sale.ts` records) is scanned only if listed.
 // - The writers check recognises only `recordIncident(`, `recordIncidentOnce(` and `incidents(tx`.
@@ -43,6 +42,7 @@ const INCIDENT_CODE_SOURCES = [
   "packages/fiscal-verifactu/src/clock-corrected-incident.ts",
   "packages/fiscal-verifactu/src/drain.ts",
   "packages/fiscal-verifactu/src/reconcile.ts",
+  "packages/fiscal-verifactu/src/reconcile-not-checked.ts",
   "packages/fiscal-verifactu/src/record-remedy.ts",
   "packages/payments-stripe/src/reconciler.ts",
   "packages/payments-sumup/src/provider.ts",

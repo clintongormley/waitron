@@ -17,6 +17,7 @@ import { openAcceptedWithErrorsCase } from "./filing-cases.js";
 import { keepAnswerBeforeClearing } from "./history.js";
 import { imputationMonth, toAeatDate } from "./registro-row.js";
 import { retainLookupConflict } from "./reconcile-conflicts.js";
+import { refreshNotCheckedAlert } from "./reconcile-not-checked.js";
 import {
   liveLookupHeader,
   lookupSystem,
@@ -268,6 +269,8 @@ export async function reconcile(
       // was not a mismatch): `reported === "Correcto"` on a local `aceptado` row, OR
       // `reported === "AceptadoConErrores"` on a local `aceptado_con_errores` row (see `isDrift`).
     }
+    const month = `${normalizedPeriod.year}-${normalizedPeriod.month}`;
+    await refreshNotCheckedAlert(tx, month, result, detectedAt);
     deps.signal?.throwIfAborted();
   });
 

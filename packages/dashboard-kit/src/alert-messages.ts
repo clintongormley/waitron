@@ -3,6 +3,7 @@ import {
   formatBytes,
   formatDuration,
   formatMoney,
+  formatMonthTitle,
   numberFormat,
   formatPercent,
   formatRecentMinute,
@@ -16,7 +17,8 @@ export { formatBytes };
 /** `{name}` is filled with the param as it is; `{name:count}` groups a number in the requested language;
  * `{name:percent}` formats a number in percentage points (12 gives 12% in English);
  * `{name:money}` writes a decimal-string param as
- * euros, the way the requested language writes them; `{name:date}` writes a `YYYY-MM-DD` param as
+ * euros, the way the requested language writes them; `{name:month}` writes a `YYYY-MM` param as its
+ * month and year, to start a sentence; `{name:date}` writes a `YYYY-MM-DD` param as
  * that calendar day, the way the requested language writes it; `{name:bytes}` writes a number of
  * bytes as gigabytes, megabytes or kilobytes, the way the requested language writes them;
  * `{name:minute}` writes an instant in the browser's zone and the requested language;
@@ -61,6 +63,7 @@ export function hasAlertMessage(code: string): boolean {
 
 const DECIMAL = /^-?\d+(?:\.\d+)?$/;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/;
 const DATE_LOCALES = {
   en: "en-GB",
   es: "es-ES",
@@ -129,6 +132,10 @@ function fillSlots(
           : formatParam(value);
       }
       if (kind === "date") return formatDay(value, l);
+      if (kind === "month")
+        return typeof value === "string" && MONTH.test(value)
+          ? formatMonthTitle(value, pickLocale(DATE_LOCALES, l))
+          : "—";
       if (kind === "bytes") return formatBytes(value, l);
       if (kind === "percent")
         return typeof value === "number" && Number.isFinite(value) ? formatPercent(value, l) : "—";
