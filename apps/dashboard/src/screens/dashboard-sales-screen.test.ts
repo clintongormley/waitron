@@ -148,6 +148,7 @@ afterEach(() => {
   cleanupWidgets();
   for (const key of [
     "waitron.sales.tender",
+    "waitron.sales.tips",
     "waitron.sales.overpaid",
     "waitron.sales.vat",
     "waitron.sales.outside-payments",
@@ -260,6 +261,7 @@ describe("dashboard-sales-screen", () => {
     expect(bannerLinks(root)[0]?.label).toContain("Change");
     const figures = () => reportRoot(root, "tips").textContent!.replace(/\s+/g, " ");
     expect(figures()).toMatch(/Person.*Hours.*Tips.*Ana.*4 h 30 min.*8[.]00/);
+    expect(reportRoot(root, "tips").querySelector(".columns-trigger")).not.toBeNull();
     await setDate(el, "to", "2030-06-15");
     await flush(el);
     expect(root.textContent).toContain("Tips in Deli before 5 Jun 2030 are not shared out.");
@@ -268,6 +270,14 @@ describe("dashboard-sales-screen", () => {
       /Person.*Tips.*Deli.*Restaurant.*Ana.*6[.]75.*8[.]00.*4 h 30 min.*1[.]25.*Not shared out.*2[.]00.*Total.*8[.]75.*10[.]00/,
     );
     expect(reportRoot(root, "tips").querySelectorAll('[part="tip-hours"]')).toHaveLength(1);
+    const table = reportRoot(root, "tips");
+    await userEvent.click(page.elementLocator(table.querySelector(".columns-trigger")!));
+    await userEvent.click(
+      page.elementLocator(table.querySelector('[data-column-row="department-d"] .eye-toggle')!),
+    );
+    expect(localStorage.getItem("waitron.sales.tips:columns")).toContain("department-d");
+    expect(table.querySelector('[part="tip-hours"]')).toBeNull();
+    expect(figures()).toMatch(/Total.*8[.]75/);
     el.canExport = false;
     await el.updateComplete;
     expect(root.querySelector("[data-test=tips-table]")).toBeNull();
