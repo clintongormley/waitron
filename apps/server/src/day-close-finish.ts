@@ -38,7 +38,7 @@ const LEFT_UNPAID = (tx: Transaction) =>
  */
 export async function leaveOwing(
   tx: Transaction,
-  deps: CloseOfDayDeps,
+  deps: Pick<CloseOfDayDeps, "clock" | "log">,
   cfg: SaleOriginConfig,
   billId: string,
   takenOff: readonly string[] = [],

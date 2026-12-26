@@ -45,7 +45,7 @@ import { openedCorrection, previewedSplit } from "./testing/invoice-correction.j
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
-import { payInCash, printBill } from "./testing/split-after-print-fixture.js";
+import { payInCash, printBill, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { combineParties } from "./testing/table-action-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { useDepartmentPrinters } from "./testing/venue-printing.js";
@@ -317,6 +317,47 @@ it("leaves both unpaid when closing one reopened bill closes the other first", a
 
   expect(await standing(from)).toMatchObject({ filed: [3000, -1000], left: LEFT(2000) });
   expect(await standing(to)).toMatchObject({ filed: [1000, 1000], left: LEFT(2000) });
+});
+
+it("names the held dish and what is owed in one alert on a source bill it closes first", async () => {
+  const { tabId: from, partyId } = await seatedWith(venue(), "Octopus", "Croquettes", "Croquettes");
+  const to = await moveToNewBill(from, 3);
+  for (const id of [from, to])
+    ok(await printBill(venue(), { partyId: steps.partyOf(id) }, id, true));
+  await reopen(to);
+  await reopen(from);
+  await steps.moveDish(from, to, 2);
+  await addDish(venue(), { partyId, tabId: from }, venue().offerFor(TORTE), "hold");
+
+  await closeDay();
+
+  expect(await standing(from)).toMatchObject({ filed: [3000, -1000], left: LEFT(2000) });
+  const alerts = venue().db.all(sql`select json_extract(params, '$.takenOff') as takenOff,
+    json_extract(params, '$.owed') as owed from incidents where code = 'bill.closed_at_day_end'
+    and json_extract(params, '$.orderId') = ${from} order by rowid`);
+  expect(alerts).toEqual([{ takenOff: TORTE, owed: "20.00" }]);
+});
+
+it("does not leave unpaid a source bill opened and reopened today, whose dish an older bill holds", async () => {
+  const { rule, at } = await nextDayClose();
+  const party = await seatedWith(venue(), "Octopus", "Croquettes");
+  ok(await printBill(venue(), party, party.tabId, true));
+  const { clock, appAt } = venue();
+  const app = appAt({ ...clock, now: () => ({ ...clock.now(), instant: at }) });
+  ok(await reopenInPlace(venue(), party.tabId, { app, approver: settled.ADMIN_PIN() }));
+  const older = await moveToNewBill(party.tabId);
+  venue().db
+    .run(sql`update working_orders set trusted_opened_at = ${rule.dayStartedAt.toISOString()}
+    where id = ${party.tabId}`);
+
+  await closeDay();
+
+  expect(await standing(party.tabId)).toMatchObject({
+    status: "placed",
+    filed: [3000, -1000],
+    left: [],
+  });
+  expect(await standing(older)).toMatchObject({ filed: [1000], left: LEFT(1000) });
 });
 
 it.each<[string, () => Promise<string>]>([

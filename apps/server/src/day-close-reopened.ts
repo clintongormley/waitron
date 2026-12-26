@@ -19,7 +19,6 @@ import { ZERO } from "./bill-allocation.js";
 import { excessOnIssuedSale, excessPayments } from "./bill-overpaid.js";
 import { linkCardBillPayments, readHeld, receivedHoldsMoney } from "./bill-payment-rows.js";
 import { partPaymentTenders, readyToIssue } from "./bill-payment-settlement.js";
-import { raiseClosedAtDayEnd } from "./day-close-alert.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
 import type { CloseOfDayRule } from "./close-of-day.js";
 import { cancelHeldDishes } from "./day-close-held.js";
@@ -101,14 +100,14 @@ export function dayStartAt(venueClock: BusinessDayClock, at: Date): Date {
  * {@link readyForDayClose} for a reopened bill closed only because a bill the day close is issuing
  * holds one of its dishes. One the day close would leave open by itself, reopened since the business
  * day began or an online order for a later day, is refused `bill.dish_not_made` while it holds a dish
- * the kitchen is not making. Raises the alert on it, as the close that follows raises none.
+ * the kitchen is not making; so the names it answers are only ever of a bill whose day has ended.
  */
 export async function readySourceForDayClose(
   tx: Transaction,
-  deps: Pick<TillSaleDeps, "clock" | "log">,
+  deps: Pick<TillSaleDeps, "clock">,
   cfg: SaleOriginConfig,
   billId: string,
-): Promise<void> {
+): Promise<string[]> {
   const venueClock = await readVenueClock(tx);
   const rule = { dayStartedAt: dayStartAt(venueClock, deps.clock.now().instant), venueClock };
   if (
@@ -116,7 +115,7 @@ export async function readySourceForDayClose(
     (await ordersWithUnfiredDish(tx, [billId])).has(billId)
   )
     throw new AppError("bill.dish_not_made", { workingOrderId: billId });
-  await raiseClosedAtDayEnd(tx, deps, cfg, billId, await readyForDayClose(tx, cfg, billId));
+  return readyForDayClose(tx, cfg, billId);
 }
 
 /** Whoever opened the bill's table, else took its last payment, of a query joining `parties`. */
