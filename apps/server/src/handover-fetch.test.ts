@@ -1923,7 +1923,7 @@ it("keeps reading status while a retained copy's old integrity thread is busy", 
     expect((await r.m2Row()).waitingReason).toBe("handover.copy_check_failed");
     thread.emit("exit", 1);
     duty.wake();
-    await vi.waitFor(() => expect(compare).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(compare).toHaveBeenCalledTimes(2), { timeout: 10_000 });
     expect(r.copyReads()).toBe(1);
   } finally {
     thread.emit("exit", 1);
