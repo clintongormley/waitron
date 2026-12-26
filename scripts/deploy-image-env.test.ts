@@ -35,6 +35,7 @@ const read = (path: string): string => readFileSync(`${ROOT}${path}`, "utf8");
 const DOCKERFILE = read("deploy/Dockerfile");
 const COMPOSE = read("deploy/compose.yml");
 const WAITRON_SH = read("deploy/waitron.sh");
+const BOOTSTRAP = read("scripts/box/upgrades/bootstrap.sh");
 const CI = read(".github/workflows/ci.yml");
 const IMAGE_SMOKE = read(".github/workflows/image-smoke.yml");
 // Fetched onto every box beside compose.yml, so a line it still calls REQUIRED is an instruction an
@@ -381,6 +382,10 @@ describe("the release's declaration folder", () => {
   });
 });
 
+function hostNodeVersion(): string {
+  return only(BOOTSTRAP, /^version=(\d+\.\d+\.\d+)$/m, "version of the box's own Node");
+}
+
 describe("the Node version the images are built on", () => {
   // Dependabot proposes a new version only for a tag that names one in full, and a fingerprint would
   // stop a release taking the newest rebuild of that version.
@@ -389,6 +394,16 @@ describe("the Node version the images are built on", () => {
     const from = /^[ \t]*FROM[ \t]+(?:--\S+[ \t]+)*(?!--)(\S*node\S*)/gim;
     const images = [...DOCKERFILE.matchAll(from)].map((match) => match[1]);
     expect(new Set(images)).toEqual(new Set([`node:${version}`, `node:${version}-slim`]));
+  });
+
+  it("is also the version the box's own tools run on, with a checksum line for each archive", () => {
+    const version = only(DOCKERFILE, /^FROM node:(\S+) AS build$/m, "build stage's Node");
+    expect(hostNodeVersion(), "change version and checksums in bootstrap.sh").toBe(version);
+    const archives = [...BOOTSTRAP.matchAll(/\b[0-9a-f]{64} {2}(\S+\.tar\.xz)\b/g)];
+    expect(archives.map((match) => match[1])).toEqual([
+      `node-v${version}-linux-arm64.tar.xz`,
+      `node-v${version}-linux-x64.tar.xz`,
+    ]);
   });
 });
 
@@ -1406,7 +1421,7 @@ describe("the box image carries Litestream's licence and a notice naming the pin
   it("names only pinned versions in the image and host runtime notices", () => {
     const { packageVersion, libvips } = libvipsRelease();
     expect(new Set(NOTICES.match(/\b\d+\.\d+\.\d+\b/g))).toEqual(
-      new Set([libvips, packageVersion, pinned, versitygwPin(), fontRelease(), "26.7.0"]),
+      new Set([libvips, packageVersion, pinned, versitygwPin(), fontRelease(), hostNodeVersion()]),
     );
   });
 

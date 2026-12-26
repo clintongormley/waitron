@@ -22,7 +22,7 @@ NETWORK_HOST="${WAITRON_TEST_HOST_ROOT:-}/opt/waitron-host/box/network-host.mjs"
 NETWORK_CHANGE="${WAITRON_TEST_HOST_ROOT:-}/opt/waitron-host/box/network-change.mjs"
 HOST_DIR="${WAITRON_HOST_DIR:-${WAITRON_TEST_HOST_ROOT:-}/opt/waitron-host}"
 STORAGE_HOST="$HOST_DIR/box/storage/storage-host.mjs"
-HOST_NODE="$HOST_DIR/node-v26.7.0/bin/node"
+HOST_NODE="$HOST_DIR/node/bin/node"
 
 # 2024-10-28T00:00:00Z and 2100-01-01T00:00:00Z, in milliseconds.
 FIRST_TARGET_MS=1730073600000

@@ -23,7 +23,7 @@ it("rejects changed rows after reboot without replacing the original comparison 
   try {
     const box = join(root, "box"),
       bin = join(root, "bin"),
-      nodeBin = `${box}-host/node-v26.7.0/bin`;
+      nodeBin = `${box}-host/node/bin`;
     for (const folder of [box, bin, nodeBin]) mkdirSync(folder, { recursive: true });
     const before = '{"checksum":"original"}\n';
     writeFileSync(join(box, "before.json"), before);
@@ -68,10 +68,7 @@ it.each(["restore", "keep"])(
       writeFileSync(join(bin, "flock"), '#!/bin/sh\n[ ! -e "$GATE_HOLD" ]\n', { mode: 0o700 });
       const payload = upgradePayload("manual"),
         start = payload.indexOf(`bash /opt/waitron-host/waitron.sh ${choice}\n`);
-      const end = payload.indexOf(
-        "/opt/waitron-host/node-v26.7.0/bin/node --input-type=module",
-        start,
-      );
+      const end = payload.indexOf("/opt/waitron-host/node/bin/node --input-type=module", start);
       const commands = payload.slice(start, end).replaceAll("/opt/waitron-host/waitron.sh", script);
       const result = spawnSync("bash", ["-ec", `${commands}\nflock -n host-operation true`], {
         env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GATE_HOLD: held },
@@ -90,7 +87,7 @@ it("waits for the source's completed stable start before comparing or stopping i
   try {
     const box = join(root, "box"),
       bin = join(root, "bin"),
-      nodeBin = `${box}-host/node-v26.7.0/bin`;
+      nodeBin = `${box}-host/node/bin`;
     for (const folder of [box, bin, nodeBin]) mkdirSync(folder, { recursive: true });
     writeFileSync(join(box, "before.json"), '{"checksum":"original"}\n');
     writeFileSync(

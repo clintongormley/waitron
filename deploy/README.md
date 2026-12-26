@@ -191,11 +191,17 @@ to `.env`, so the app's container sees, read-only, the USB drives the host mount
 `/run/waitron-drives`. A checked upgrade does the same. The module runs on Node.js, so `install`
 does this only when the machine has it where the box's request service looks: in systemd's
 service path (`/usr/local/sbin`, `/usr/local/bin`, `/usr/sbin` or `/usr/bin`), or the copy a
-checked upgrade keeps in `/opt/waitron-host/node-v26.7.0/`. Without it, `install` says so, and
+checked upgrade keeps in `/opt/waitron-host/node/`. Without it, `install` says so, and
 running `install` again once the box is running, which is a checked upgrade, brings it. When there
 is no Node.js, a step fails, or the clock service was not installed, `install` removes that `.env`
 line, and the app sees no drive.
 `reset` leaves the service and the group alone.
+
+`/opt/waitron-host/node` is a link to the version `scripts/box/upgrades/bootstrap.sh` installed. When
+Dependabot proposes a new Node in `deploy/Dockerfile`, `scripts/deploy-image-env.test.ts` fails until
+that pull request also changes the version and its two checksum lines in `bootstrap.sh`, and the
+version in `deploy/third-party/README.md`. The test does not check the checksum values: copy them from
+that version's `SHASUMS256.txt`.
 
 The service runs only when the app asks, and sets the clock only while the system says its clock is
 not synchronised. To set it, it stops the running time service (such as `systemd-timesyncd` or

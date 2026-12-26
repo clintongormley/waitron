@@ -53,7 +53,7 @@ install -D -m 0755 "$repo/scripts/box/upgrades/bootstrap.sh" "$root/opt/waitron-
   cp /etc/resolv.conf "$root/etc/resolv.conf"
   chroot "$root" bash /opt/waitron-host/box/upgrades/bootstrap.sh /opt/waitron-host /opt/waitron
 )
-install -m 0644 "$root/opt/waitron-host/node-v26.7.0/LICENSE" "$root/app/third-party/node-host-LICENSE"
+install -m 0644 "$root/opt/waitron-host/node/LICENSE" "$root/app/third-party/node-host-LICENSE"
 install -d -m 0755 "$root/opt/waitron-host/box"
 for module in disk-start disk-key disk-recovery-key preboot disk-state name-tag name-tag-host network-host network-manager network-change host-protocol wifi-record wifi-boot-copy; do
   install -m 0644 "$repo/scripts/box/$module.mjs" "$root/opt/waitron-host/box/"
