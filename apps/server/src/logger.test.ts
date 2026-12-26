@@ -140,7 +140,7 @@ describe("createLogger personal data", () => {
       name: "Patio",
       label: "T4",
       holderDeviceName: "Bar till",
-      venueName: "Bar del Port",
+      venueName: "The Old Port",
       personId: "p1",
       ownerId: "p2",
     };
@@ -336,7 +336,7 @@ describe("maskPersonalData keeps the first and last character of each piece", ()
     ["Martha Parker-Foster", "M***a P***r"],
     ["Àngel", "À***l"],
     ["Ann Bo", "*** ***"],
-    ["Bar del Port", "*** *** P***t"],
+    ["The Old Port", "*** *** P***t"],
     ["\u{1D49C}lex", "\u{1D49C}***x"],
     ["\u{1D49C}na", "***"],
   ])("writes the name %j as %j", (value, masked) => {
@@ -380,6 +380,6 @@ describe("maskPersonalData keeps the first and last character of each piece", ()
   });
 
   it("leaves a key not on the list as it is", () => {
-    expect(maskPersonalData("venueName", "Bar del Port")).toBe("Bar del Port");
+    expect(maskPersonalData("venueName", "The Old Port")).toBe("The Old Port");
   });
 });

@@ -40,10 +40,10 @@ type SmtpRig = Awaited<ReturnType<typeof smtpRig>>;
 
 const MARTHA_EMAIL = "martha.lewis@example.test";
 const MARTHA_NAME = "Martha Lewis";
-const VENUE_LEGAL_NAME = "Jordi Puig Ferrer";
+const VENUE_LEGAL_NAME = "Jamie King Foster";
 const VENUE_TAX_ID = "12345678Z";
-const LOCATION_NAME = "Bar del Port";
-const TODAY_NAME = "Soler";
+const LOCATION_NAME = "The Old Port";
+const TODAY_NAME = "Spencer";
 const GEORGE_EMAIL = "george.hill@example.test";
 const GEORGE_NAME = "George Hill";
 
@@ -488,7 +488,7 @@ describe("the recovery page, the log file and stdout carry no person's details",
         "today",
         () => new AppError("table.label_taken", { todayName: TODAY_NAME, field: "name" }),
         "table.label_taken",
-        { todayName: "Soler", field: "name" },
+        { todayName: "Spencer", field: "name" },
       ],
       [
         "plan",
@@ -505,7 +505,7 @@ describe("the recovery page, the log file and stdout carry no person's details",
             venueName: LOCATION_NAME,
           }),
         "restore.stream_venue_unconfirmed",
-        { legalName: "Jordi Puig Ferrer", taxId: "12345678Z", venueName: "Bar del Port" },
+        { legalName: "Jamie King Foster", taxId: "12345678Z", venueName: "The Old Port" },
       ],
       [
         "merchants",
@@ -519,7 +519,7 @@ describe("the recovery page, the log file and stdout carry no person's details",
         "payment.provider_merchant_ambiguous",
         {
           merchants: [
-            { code: "MC1", merchantName: "Jordi Puig Ferrer" },
+            { code: "MC1", merchantName: "Jamie King Foster" },
             { code: "MC2", merchantName: "Martha Lewis" },
           ],
         },
@@ -571,14 +571,14 @@ describe("the recovery page, the log file and stdout carry no person's details",
       { todayName: "S***r", field: "name", event: "table.label_taken" },
       { label: "Patio 1", event: "table.label_taken" },
       {
-        legalName: "J***i P***g F***r",
+        legalName: "J***e K***g F***r",
         taxId: "1***Z",
         venueName: LOCATION_NAME,
         event: "restore.stream_venue_unconfirmed",
       },
       {
         merchants: [
-          { code: "MC1", merchantName: "J***i P***g F***r" },
+          { code: "MC1", merchantName: "J***e K***g F***r" },
           { code: "MC2", merchantName: "M***a L***s" },
         ],
         event: "payment.provider_merchant_ambiguous",
@@ -602,7 +602,7 @@ describe("the recovery page, the log file and stdout carry no person's details",
       ["editorName", "M***a L***s"],
       ["holderPersonName", "M***a L***s"],
       ["todayName", "S***r"],
-      ["legalName", "J***i P***g F***r"],
+      ["legalName", "J***e K***g F***r"],
       ["taxId", "1***Z"],
     ]) {
       expect(page).toContain(`&quot;${key}&quot;:&quot;${masked}&quot;`);
