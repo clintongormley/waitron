@@ -87,13 +87,13 @@ const LOCALE = "es-ES";
 // Each product's staff, customer-facing and kitchen names differ (docs/developers/products.md).
 const MENU: { name: string; customer: string; kitchen: string; price: string }[] = [
   { name: "Seafood rice", customer: "Valencian rice", kitchen: "RICE PAN", price: "35.00" },
-  { name: "Steak", customer: "Chuletón a la brasa", kitchen: "CHULETA", price: "25.00" },
-  { name: "Red wine bottle", customer: "Rioja crianza", kitchen: "RED BTL", price: "30.00" },
-  { name: "House salad", customer: "Ensalada de la casa", kitchen: "ENSAL", price: "12.00" },
+  { name: "Steak", customer: "Grilled ribeye", kitchen: "RIBEYE", price: "25.00" },
+  { name: "Red wine bottle", customer: "Aged Rioja", kitchen: "RED BTL", price: "30.00" },
+  { name: "House salad", customer: "Garden salad", kitchen: "SALAD", price: "12.00" },
   { name: "Tarta", customer: "Tarta de queso", kitchen: "TARTA", price: "18.00" },
   { name: "Small beer", customer: "Glass of lager", kitchen: "BEER SMALL", price: "3.00" },
-  { name: "Croquettes", customer: "Croquetas de jamón", kitchen: "CROQ", price: "10.00" },
-  { name: "Octopus", customer: "Pulpo a la gallega", kitchen: "PULPO", price: "20.00" },
+  { name: "Croquettes", customer: "Ham croquettes", kitchen: "CROQ", price: "10.00" },
+  { name: "Octopus", customer: "Galician octopus", kitchen: "OCTO", price: "20.00" },
 ];
 
 /** The customer-facing name of the menu product staff call `name`. */
@@ -232,7 +232,7 @@ export async function provisionBillVenue(
     await seedDepartmentReceipt(db, department.id, { operationDescription: "Restaurante" });
   const seeded = await withTransaction(db, async (tx) => {
     const cat = await createMenu(tx, { name: `Bill menu ${cfg.nodeId}` });
-    const category = await createCategory(tx, { name: "Platos" });
+    const category = await createCategory(tx, { name: "Dishes" });
     const productIds = new Map<string, string>();
     for (const item of MENU) {
       const product = await createProduct(tx, {

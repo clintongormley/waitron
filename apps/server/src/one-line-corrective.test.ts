@@ -54,7 +54,7 @@ async function roll(saleId: string, locale?: string): Promise<string[]> {
 }
 
 /** The dishes' customer-facing names, none of which a one-line document prints. */
-const DISHES = /Valencian rice|Chulet/u;
+const DISHES = /Valencian rice|Grilled/u;
 
 /** The A4 page's texts of `saleId`, each row's cells joined by " | ", top to bottom. */
 async function a4(saleId: string): Promise<string[]> {

@@ -90,7 +90,7 @@ useVenueDb({
     venue = await provisionBillVenue(db);
     await inTx(venue, async (tx) => {
       const [category] = db.all<{ id: string }>(
-        sql`select id from categories where name = 'Platos'`,
+        sql`select id from categories where name = 'Dishes'`,
       );
       const ids = new Map<string, string>();
       for (const [name, price] of [

@@ -187,7 +187,7 @@ describe("changing a sent dish while a New order waits on the bill", () => {
       slip.includes("*** RETIRADO ***"),
     );
     expect(recalledSlips).toHaveLength(1);
-    expect(recalledSlips[0]).toContain("CHULETA");
+    expect(recalledSlips[0]).toContain("RIBEYE");
     const fresh = await kitchenItemOf(bill.billId, 1);
     expect(fresh).toMatchObject({ note: "no onions" });
     expect(fresh!.id).not.toBe(bill.dish.id);
@@ -227,7 +227,7 @@ describe("changing a sent dish while a New order waits on the bill", () => {
       .where(eq(workingOrderLines.workingOrderId, bill.billId))
       .orderBy(workingOrderLines.lineNo);
     expect(lines).toEqual([
-      expect.objectContaining({ lineNo: 1, kitchenName: "CHULETA" }),
+      expect.objectContaining({ lineNo: 1, kitchenName: "RIBEYE" }),
       { lineNo: 2, kitchenName: "BEER SMALL", sentAt: expect.any(String) },
     ]);
     expect((await kitchenItemOf(bill.billId, 2))!.firedAt).not.toBeNull();

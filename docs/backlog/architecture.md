@@ -114,7 +114,7 @@ are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
   The regional cuts' local launches refused at Mailpit's absent Docker socket; their native setup
   component views and database/media checks do not qualify those live screens.
 - **A976 — remaining test-venue defaults.** Menu-period rule samples use English names.
-  The bill venue still has "Platos" and Spanish dish names including "Tarta".
+  The bill venue still has "Tarta", "Tarta de queso" and "TARTA".
   The party venue still has "Tarta" and the customer names
   "Hamburguesa de la casa", "Agua mineral", "Flan de huevo" and "Tarta de queso".
   Both use "Restaurante" for the department operation description. The fiscal fixture still
@@ -440,9 +440,7 @@ also qualifies the historical operation-description references in this section.
   samples use Main room and Drinks where present.
   Other display samples in those files remain.
   The shared `setupVenue` uses Administrator, Drinks, Coffee and Water.
-  BillVenue still needs English names for Tarta and for the customer and kitchen names of
-  Steak, House salad, Croquettes and Octopus. Red wine bottle still needs an English customer
-  name. Its other Spanish venue labels still need triage.
+  BillVenue still needs English names for Tarta. Its other Spanish venue labels still need triage.
   PartyVenue uses Red wine bottle and Water as
   staff keys, retaining customer Rioja crianza / Agua mineral and the
   independent recorded Vino.

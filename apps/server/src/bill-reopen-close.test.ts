@@ -394,7 +394,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     expect(more).toEqual([]);
     expect(ticket!.saleId).toBe(correction!.id);
     expect(ticket!.lines).toEqual(
-      expect.arrayContaining(["DUPLICADO", "Pulpo a la gallega 20,00", "TOTAL 48,00 €"]),
+      expect.arrayContaining(["DUPLICADO", "Galician octopus 20,00", "TOTAL 48,00 €"]),
     );
   });
 
@@ -1177,7 +1177,7 @@ describe("A reopened bill, closed", () => {
     expect(more).toEqual([]);
     expect(ticket!.saleId).toBe(party.correctionId);
     expect(ticket!.lines).toEqual(
-      expect.arrayContaining(["DUPLICADO", "Pulpo a la gallega 20,00", "TOTAL 48,00 €"]),
+      expect.arrayContaining(["DUPLICADO", "Galician octopus 20,00", "TOTAL 48,00 €"]),
     );
   });
 
@@ -1218,7 +1218,7 @@ describe("A reopened bill, closed", () => {
     expect(more).toEqual([]);
     expect(version!.saleId).toBe(party.correctionId);
     expect(version!.lines).toEqual(
-      expect.arrayContaining(["DUPLICADO", "Pulpo a la gallega 20,00", "TOTAL 48,00 €"]),
+      expect.arrayContaining(["DUPLICADO", "Galician octopus 20,00", "TOTAL 48,00 €"]),
     );
     expect(charged!.saleId).toBe(chargedId);
     expect(charged!.lines).toEqual(expect.arrayContaining(["DUPLICADO", "TOTAL 18,00 €"]));
@@ -1239,9 +1239,7 @@ describe("A reopened bill, closed", () => {
     const [version, ...more] = await ticketsSince(was);
     expect(more).toEqual([]);
     expect(version!.saleId).toBe(latest!.id);
-    expect(version!.lines).toEqual(
-      expect.arrayContaining(["DUPLICADO", "Pulpo a la gallega 20,00"]),
-    );
+    expect(version!.lines).toEqual(expect.arrayContaining(["DUPLICADO", "Galician octopus 20,00"]));
   });
 
   it("reprints its receipt, then each correction by differences in the order they were filed", async () => {
@@ -1263,7 +1261,7 @@ describe("A reopened bill, closed", () => {
       expect.arrayContaining([
         "DUPLICADO",
         "Tarta de queso × -1 -18,00",
-        "Pulpo a la gallega 20,00",
+        "Galician octopus 20,00",
         "TOTAL 2,00 €",
       ]),
     );

@@ -63,7 +63,7 @@ export async function provisionCancelInvoiceVenue(db: Database): Promise<CancelI
         hardwareUnit: "kg",
       })
       .returning({ id: units.id });
-    const [category] = db.all<{ id: string }>(sql`select id from categories where name = 'Platos'`);
+    const [category] = db.all<{ id: string }>(sql`select id from categories where name = 'Dishes'`);
     // Taken away at 21%, 0.55 is invoiced 0.45 + 0.10 by the menu's gross arithmetic and 2.10 is
     // 1.74 + 0.36, while those bases taxed at 21% are 0.09 and 0.37; Coffee with two 0.50 extras at
     // 10% matches both ways.

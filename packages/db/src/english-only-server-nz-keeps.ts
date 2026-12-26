@@ -187,8 +187,8 @@ export const SERVER_NZ_KEEPS = {
     findings: 42,
   },
   "apps/server/src/transaction-receipt-api.test.ts": {
-    reason: "Spanish receipt labels and, until A976, shared bill description",
-    findings: 8,
+    reason: "Spanish receipt labels",
+    findings: 6,
   },
   "apps/server/src/unpaid-departure.test.ts": { reason: VERIFACTU_NAMES, findings: 8 },
   "apps/server/src/receipt-document.test.ts": {
