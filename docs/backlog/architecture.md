@@ -122,7 +122,7 @@ are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
   its Veri*Factu table and column names, its es-ES locale, its street address and the Spanish names
   two of its units are given under `es`.
   The nine local party suites use English table, party, course and printer samples.
-  The filing order-portion suite still has Spanish dish samples. Shared helpers' dish names and selectors
+  Shared helpers' dish names and selectors
   remain, including those read by the working-order and receipt-print suites.
   Native allergy, kitchen-note and bill-identity suites use English sample location names.
   The bill, party and clock fixtures
@@ -212,7 +212,7 @@ are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
   configuration-import and print-agent suites keep their es-ES locales; the alert and print-agent
   suites keep the operation description "Venta en establecimiento", the configuration-import
   suite its legal name, Madrid street addresses and the drink
-  "Mojito", the errors suite its guest surname "Soler", and the clearing suite the Spanish names its
+  "Mojito", and the clearing suite the Spanish names its
   shared party venue (`apps/server/src/testing/party-venue.ts`) creates.
   The device-api suite (`apps/server/src/device-api.test.ts`) gives English names to what it
   creates; two of its comments still name the shared helper's default station "Cocina" and one its
@@ -410,7 +410,7 @@ also qualifies the historical operation-description references in this section.
   The shared adjustment venue uses Anna and Martha for its staff and manager samples.
   Local `issuance-pass.test.ts`, `till-sale-tender-block.test.ts`, `sale-till-source.receipt.test.ts`,
   `served.test.ts`, `report-api.categories-reconcile.test.ts` and `demo-seed.db.test.ts` use English staff display names.
-  The recovery-page personal-data suite uses Martha Lewis and George Hill as staff samples. Its Spanish venue legal-name, location and table-name samples remain.
+  The recovery-page personal-data suite uses Martha Lewis and George Hill as staff samples.
   The shared boot provision-body and stream-pause fixtures use Administrator for their staff display sample.
   The menu include-folder, menu-patch and menu-schedule route suites use English staff display names.
   Account-invitation and box-alert-email duty staff samples use Anna; so do the two-role invitation
@@ -431,7 +431,7 @@ also qualifies the historical operation-description references in this section.
   Other display samples in those files remain.
   The shared `setupVenue` uses Administrator, Drinks, Coffee and Water.
   Other Spanish venue labels in BillVenue still need triage.
-  Server tests still use Spanish names for helpers and variables such as `tartaByReaderBody` and `tarta`.
+  Rename the local `tarta` variable in `cancel-unserved.test.ts`.
   Local draft, party-seating, zone-refusal, tab, split-bill and `move-merge.test.ts` fixtures use Daily menu
   for menus and Drinks or Dishes for renamed categories; the tab suite's category stays ES drinks.
   Other display samples in those files remain.
@@ -441,7 +441,6 @@ also qualifies the historical operation-description references in this section.
   names; the till-sale size option uses Size and Large. Their customer and kitchen wording stays.
   Local party-suite table, party,
   course and printer samples use English. Spanish display samples remain in
-  `order-portions.filing.test.ts`,
   `till-api.move-bill.test.ts` and `till-api.groups.test.ts`;
   other shared-helper samples and their consumers' dish selectors also remain. Keep those selectors
   with their fixture text. Triage remaining menu, printer, counter, station,
@@ -563,7 +562,7 @@ also qualifies the historical operation-description references in this section.
   configuration-import and print-agent suites keep their es-ES locales; the alert and print-agent
   suites keep the operation description "Venta en establecimiento", the configuration-import
   suite its legal name, Madrid street addresses and the drink
-  "Mojito", the errors suite its guest surname "Soler", and the clearing suite the Spanish names its
+  "Mojito", and the clearing suite the Spanish names its
   shared party venue (`apps/server/src/testing/party-venue.ts`) creates.
   The server's adjustment venue gives English customer-facing and kitchen dish names and English
   category, printer, device, location and administrator names; its locale, street address,
@@ -667,7 +666,7 @@ also qualifies the historical operation-description references in this section.
   labels are read from its strings table, and the files that still need non-English text are held
   at their counts in `KEEPS_NON_ENGLISH`, each with its reason.
 
-The detail also lists private staff, dish and record names still to check. The shared party venue uses Administrator for its staff display sample and station authorizer readbacks. The shared bill and order venues use Anna, Administrator and Sophia for staff samples. Local receipt-language, receipt-guests, till-receipt, promotion-endpoint and till-reroute fixtures use English staff display names. Use `Main room` for remaining local venue seeds. The till-sale suite uses English venue, staff, product, extra, option and unit samples; its Veri*Factu names, es-ES locale, street address and two units' Spanish names remain. Current-order, order-group, order-draft, served, certificate, backup-settings and backup-room fixture names use `Main room`. Local published-menu, menu-patch, current-order, integrated-sale, delivery, pay-and-dispatch and stuck-payment fixtures use Administrator, Main room and Drinks where present. Shared dish samples remain in their helpers and consumers, including party bill-action, bill-move and arriving-dish suites. Till-API bill-move/groups and order-portion filing suites still use Spanish display samples; other shared-helper names and their consumers' dish selectors and screen expectations remain.
+The detail also lists private staff, dish and record names still to check. The shared party venue uses Administrator for its staff display sample and station authorizer readbacks. The shared bill and order venues use Anna, Administrator and Sophia for staff samples. Local receipt-language, receipt-guests, till-receipt, promotion-endpoint and till-reroute fixtures use English staff display names. Use `Main room` for remaining local venue seeds. The till-sale suite uses English venue, staff, product, extra, option and unit samples; its Veri*Factu names, es-ES locale, street address and two units' Spanish names remain. Current-order, order-group, order-draft, served, certificate, backup-settings and backup-room fixture names use `Main room`. Local published-menu, menu-patch, current-order, integrated-sale, delivery, pay-and-dispatch and stuck-payment fixtures use Administrator, Main room and Drinks where present. Shared dish samples remain in their helpers and consumers, including party bill-action, bill-move and arriving-dish suites. The till API bill-move and groups suites still use Spanish display samples; other shared-helper names and their consumers' dish selectors and screen expectations remain.
 
 ## A1308. Rationalise the tables, background jobs, environment variables and files
 
