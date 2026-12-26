@@ -18,6 +18,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { authorize, type Authorization } from "@waitron/identity";
+import { profileAllows } from "@waitron/layouts";
 import { enqueuePrintJob } from "@waitron/printing";
 import { resolveVenueClock } from "@waitron/reporting";
 import { readJsonBody } from "@waitron/server-kit";
@@ -29,6 +30,7 @@ import {
   resolveActiveLocale,
 } from "@waitron/shared";
 import "./errors.js";
+import { readRefundDrawers } from "./drawer-close-reminders.js";
 import { readDrawerCloseForPrint } from "./drawer-close-report.js";
 import { formatDrawerCloseTicket } from "./drawer-close-ticket.js";
 import { resolveLoginLocale } from "./login-locale.js";
@@ -171,6 +173,24 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
           );
       }),
     ),
+  );
+
+  app.get("/api/refund-drawers", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { passive: true });
+      await assertRequestDevice(deps, c, session);
+      const drawers = await withTransaction(deps.db, async (tx) => {
+        await assertStillSignedIn(tx, session);
+        if (
+          !profileAllows(session.device, "open-cash-drawer") ||
+          !profileAllows(session.device, "take-cash")
+        )
+          return null;
+        const lookup = printerLookup(tx, deviceOrigin(session.deviceId));
+        return (await resolveDrawerAssignment(lookup)) ? null : readRefundDrawers(tx);
+      });
+      return c.json({ drawers });
+    }),
   );
 
   app.get(WAITER_FLOAT, (c) =>
