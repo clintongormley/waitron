@@ -374,7 +374,12 @@ describe("who may see what", () => {
     await numberOrder(tabId, 1187);
     const answer = await find("1187", venue.supervisorDashboard);
     expect(answer.rows).toMatchObject([
-      { id: tabId, customer: { name: "1187", detail: null }, booking: null },
+      {
+        id: tabId,
+        at: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/),
+        customer: { name: "1187", detail: null },
+        booking: null,
+      },
     ]);
     const visible = answer.rows.map((row) => ({ ...row, id: undefined, at: undefined }));
     expect(JSON.stringify({ ...answer, rows: visible })).not.toMatch(/marta|612/i);

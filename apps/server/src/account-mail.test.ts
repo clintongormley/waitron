@@ -2,7 +2,7 @@ import * as brand from "./mail-brand.js";
 import { uploadImage } from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import { putThemeInUse } from "./testing/theme-logo.js";
-import { BUILT_IN_LABEL, PERSON_ROLE_NAMES, pickStaffText } from "@waitron/shared";
+import { BUILT_IN_LABEL, PERSON_ROLE_NAMES, isUuid, pickStaffText } from "@waitron/shared";
 import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
@@ -89,6 +89,19 @@ describe("account mail owner", () => {
         now: time,
       }),
     );
+  function mailWithoutIds() {
+    return JSON.stringify(suite.db.all(sql`select * from outgoing_mail`), (key, value: unknown) => {
+      if (typeof value !== "string") return value;
+      if (
+        key === "dedupe_key" &&
+        value.startsWith("account:") &&
+        isUuid(value.slice("account:".length))
+      )
+        return undefined;
+      return isUuid(value) ? undefined : value;
+    });
+  }
+
   async function setVenueLogo() {
     const source = await samplePreparedImage({ width: 100, height: 40 });
     const { image } = await withTransaction(suite.db, (tx) =>
@@ -208,9 +221,7 @@ describe("account mail owner", () => {
       expect(suite.db.get<{ status: string }>(sql`select status from outgoing_mail`)?.status).toBe(
         "sent",
       );
-      expect(JSON.stringify(suite.db.all(sql`select * from outgoing_mail`))).not.toContain(
-        submitted!.code,
-      );
+      expect(mailWithoutIds()).not.toContain(submitted!.code);
       expect(
         await withTransaction(suite.db, async (tx) => {
           if (purpose === "pin_recovery") {
@@ -517,9 +528,7 @@ describe("account mail owner", () => {
       } else {
         expect(relayCodes).toEqual(["111111", "222222"]);
         expect(connections).toEqual([]);
-        expect(JSON.stringify(suite.db.all(sql`select * from outgoing_mail`))).not.toMatch(
-          /111111|222222/,
-        );
+        expect(mailWithoutIds()).not.toMatch(/111111|222222/);
       }
       await expect(
         withTransaction(suite.db, (tx) =>
