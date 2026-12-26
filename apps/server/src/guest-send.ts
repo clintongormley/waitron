@@ -1,12 +1,6 @@
 import { ensureToday } from "./floor-today-store.js";
-import {
-  unusedSeat,
-  abandonUnusedSeat,
-  awaitingReview,
-  approvalTables,
-  closeEndedOrders,
-  recentTableOrders,
-} from "./guest-approval.js";
+import { unusedSeat, abandonUnusedSeat, awaitingReview } from "./guest-reservations.js";
+import { approvalTables, closeEndedOrders, recentTableOrders } from "./guest-approval.js";
 import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { seatGuests } from "./guest-seat.js";

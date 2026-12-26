@@ -1,23 +1,9 @@
-import { bumpPartyRevision } from "./parties.js";
+import { abandonUnusedSeat, awaitingReview } from "./guest-reservations.js";
 import { VENUE_SERVICE } from "./modules.js";
 import type { DeviceBinding } from "./device-session.js";
 import { endedGuestVisit } from "./guest-visit.js";
-import {
-  workingOrders,
-  workingOrderLines,
-  orderDrafts,
-  billPayments,
-  diningTables,
-  floorZones,
-  guestTableOrders,
-  type Transaction,
-} from "@waitron/db";
-import { type SQL, isNull, notExists, sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
-
-export function awaitingReview() {
-  const { pending } = guestTableOrders;
-  return and(isNotNull(pending), sql`${pending} ->> '$.approved' is null`);
-}
+import { diningTables, floorZones, guestTableOrders, type Transaction } from "@waitron/db";
+import { type SQL, isNull, sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
 
 export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
   const cutoff = new Date(at.getTime() - 600000).toISOString();
@@ -172,117 +158,5 @@ export async function tableGuestOrders(tx: Transaction, at: Date, deviceId?: str
           reason: row.reason,
           zoneId: row.zoneId,
         },
-  );
-}
-
-export async function releaseGuestReservations(
-  tx: Transaction,
-  cause: "restore" | "emergency_switch" | { cancelledBill: string },
-) {
-  const cancelledBill = typeof cause === "string" ? undefined : cause.cancelledBill;
-  const { pending, acceptedBillId } = guestTableOrders;
-  const due = await tx
-    .select()
-    .from(guestTableOrders)
-    .where(
-      and(
-        sql`${pending} ->> '$.approved' = 1`,
-        cancelledBill ? eq(acceptedBillId, cancelledBill) : undefined,
-      ),
-    );
-  for (const row of due) {
-    if (row.acceptedBillId) {
-      const bill = workingOrders;
-      const ended = await tx
-        .update(bill)
-        .set({ status: "abandoned" })
-        .where(
-          and(
-            eq(bill.id, row.acceptedBillId),
-            eq(bill.status, "open"),
-            or(
-              eq(bill.beforeRestore, false),
-              cancelledBill ? isNotNull(bill.copiedFingerprint) : undefined,
-            ),
-            notExists(
-              tx
-                .select()
-                .from(billPayments)
-                .where(
-                  and(
-                    eq(billPayments.workingOrderId, bill.id),
-                    or(
-                      isNull(billPayments.phoneId),
-                      cause === "restore"
-                        ? eq(billPayments.state, "received")
-                        : inArray(billPayments.state, ["received", "pending"]),
-                    ),
-                  ),
-                ),
-            ),
-          ),
-        )
-        .returning({ partyId: bill.partyId, copied: bill.beforeRestore })
-        .get();
-      if (!ended) continue;
-      if (ended.partyId) await bumpPartyRevision(tx, ended.partyId);
-      await tx
-        .update(guestTableOrders)
-        .set({ acceptedBillId: null })
-        .where(eq(guestTableOrders.submissionId, row.submissionId));
-      if (cancelledBill && !ended.copied) continue;
-    }
-    await tx
-      .update(guestTableOrders)
-      .set({ pending: null, reason: "withdrawn" })
-      .where(eq(guestTableOrders.submissionId, row.submissionId));
-    await abandonUnusedSeat(tx, row.pending);
-  }
-}
-
-export async function abandonUnusedSeat(
-  tx: Transaction,
-  pending: typeof guestTableOrders.$inferSelect.pending,
-) {
-  const partyId = pending?.partyId;
-  if (!partyId || pending.visit.partyId) return;
-  const bill = workingOrders;
-  const abandoned = await tx
-    .update(bill)
-    .set({ status: "abandoned" })
-    .where(and(eq(bill.source, "customer"), unusedSeat(tx, partyId)))
-    .returning({ id: bill.id })
-    .get();
-  if (abandoned) await bumpPartyRevision(tx, partyId);
-}
-
-export function unusedSeat(tx: Transaction, partyId: string) {
-  const bill = workingOrders;
-  return and(
-    eq(bill.partyId, partyId),
-    eq(bill.billNumber, 1),
-    isNull(bill.billName),
-    notExists(
-      tx
-        .select()
-        .from(guestTableOrders)
-        .where(
-          and(
-            awaitingReview(),
-            sql`${guestTableOrders.pending} ->> '$.body.table.bill.billId' = ${bill.id}`,
-          ),
-        ),
-    ),
-    eq(bill.status, "open"),
-    notExists(
-      tx.select().from(workingOrderLines).where(eq(workingOrderLines.workingOrderId, bill.id)),
-    ),
-    notExists(
-      tx
-        .select()
-        .from(orderDrafts)
-        .where(and(eq(orderDrafts.billId, bill.id), eq(orderDrafts.state, "open"))),
-    ),
-    notExists(tx.select().from(billPayments).where(eq(billPayments.workingOrderId, bill.id))),
   );
 }

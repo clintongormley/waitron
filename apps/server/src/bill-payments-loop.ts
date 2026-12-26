@@ -1,4 +1,4 @@
-import { releaseGuestReservations } from "./guest-approval.js";
+import { releaseGuestReservations } from "./guest-reservations.js";
 import { clockUnusableAt } from "./clock-unusable.js";
 import { IssuanceRefusal, withIssuanceTransaction } from "@waitron/core";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
