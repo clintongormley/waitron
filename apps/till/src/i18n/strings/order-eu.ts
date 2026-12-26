@@ -3,8 +3,6 @@ import type { StringKey } from "../strings.js";
 
 export const basqueOrderEntry = {
   "bill_pay.quiet_amount": "Ordaintzeko",
-  "close_paid.print": "Itxi eta inprimatu",
-  "close_paid.email": "Itxi eta bidali e-postaz",
   "close_paid.closed": "Kontua itxita.",
   "deferred_close.close": "Itxi kontua",
   "deferred_close.unanswered": "Waitron zerbitzariak ez du erantzun.",

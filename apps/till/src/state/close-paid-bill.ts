@@ -372,6 +372,7 @@ export class PaidBillClose {
     return {
       busy: view.busy,
       refusal: view.refusal,
+      full: this.till.invoice(billId) !== null,
       send: (recipient: string) => this.#close(view, "email", recipient),
       cancel: () => this.#update(view, { emailing: false }),
     };

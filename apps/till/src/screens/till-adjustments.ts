@@ -494,8 +494,7 @@ export class TillAdjustments {
     }
   }
 
-  /** What the bill has taken, read from the box: the listed figure can miss a payment, and a Free
-   * or a cancel that reaches it settles the bill and issues its invoice and fiscal record. Undefined
+  /** What the bill has taken, read from the box: the listed figure can miss a payment. Undefined
    * when it cannot be read. */
   async #takenNow(open: Adjusting): Promise<string | undefined> {
     const limit = limited(TABLE_REQUEST_LIMIT_MS);

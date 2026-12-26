@@ -1326,7 +1326,10 @@ describe("the foot of an open bill with nothing left to pay", () => {
 
   it.each<[string, Partial<TillTableOrderScreen>]>([
     ["reopened", { bills: [{ ...exact, reopened: true }] }],
-    ["printed and waiting for payment", { bills: [{ ...exact, status: "placed" }] }],
+    [
+      "printed and waiting for payment",
+      { bills: [{ ...exact, status: "placed", invoiceNumber: "A/1" }] },
+    ],
     ["being cancelled", { bills: [{ ...exact, cancelled: true }] }],
     [
       "overpaid",
@@ -1374,7 +1377,7 @@ describe("the foot of an open bill with nothing left to pay", () => {
 
   it("draws the email step over the order, and leaves it with the screen", async () => {
     const closing = paidBill();
-    const step = { busy: false, refusal: undefined, send: vi.fn(), cancel: vi.fn() };
+    const step = { busy: false, full: false, refusal: undefined, send: vi.fn(), cancel: vi.fn() };
     const { el } = await mountPaid({
       paidBill: { ...closing, emailStep: (id: string) => (id === "wo-4" ? step : null) },
     });

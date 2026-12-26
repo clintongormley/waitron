@@ -186,7 +186,7 @@ describe("which buttons a paid bill has", () => {
   });
 });
 
-describe("Close and print", () => {
+describe("Print receipt", () => {
   it("closes the bill with the till's request, then prints the receipt it owes", async () => {
     const till = setUp();
     await press(till);
@@ -438,7 +438,7 @@ describe("a close the box refuses or does not answer", () => {
   });
 });
 
-describe("Close and email", () => {
+describe("Email receipt", () => {
   it("asks for the address before it closes, and Cancel closes nothing", async () => {
     const till = setUp();
     await till.ready();

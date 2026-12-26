@@ -50,11 +50,12 @@ type ClosingFoot = ReturnType<PaidBillClose["buttons"]> & {
   onPress(way: CloseWay): void;
 };
 
-export const CLOSE_WORDS = {
-  print: "close_paid.print",
-  email: "close_paid.email",
-  close: "deferred_close.close",
-} as const;
+/** What the button closing a bill `way` says, `full` when the bill closes as a full invoice. */
+export function closeWord(way: CloseWay, full: boolean) {
+  if (way === "close") return "deferred_close.close";
+  if (way === "print") return full ? "payment.print_invoice" : "action.print_receipt";
+  return full ? "payment.email_invoice" : "payment.email_receipt";
+}
 
 /** The full invoice an order closes as, and what its line's choices do. */
 interface ClosingInvoice extends PayInvoice {
@@ -263,7 +264,7 @@ function closingButtons(closes: ClosingFoot, busy: boolean): TemplateResult {
         variant=${n === 0 ? "primary" : "secondary"}
         .disabled=${off}
         @click=${() => !off && closes.onPress(way)}
-        >${t(CLOSE_WORDS[way])}</wt-button
+        >${t(closeWord(way, !!closes.invoice))}</wt-button
       >`,
   )}`;
 }

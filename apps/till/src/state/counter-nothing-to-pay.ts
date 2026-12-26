@@ -26,7 +26,7 @@ export interface CounterNothingToPay {
 
 /** An unsent basket at 0.00 is closed with a receipt: the box refuses a full invoice on a payment
  * that carries the basket (A555), so a choice held for it is let go. A placed order, or one with
- * a set menu, keeps its choice. True when the box holds the choice saved: it is put back to a
+ * all sent or a set menu, keeps its choice. True when the box holds it saved: it is put back to a
  * receipt first. */
 export function dropChoiceOnNothingToPay(app: CounterNothingToPay): boolean {
   const { store } = app;
