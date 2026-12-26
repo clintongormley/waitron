@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { ensureOperator } from "./testing/cancel-line.js";
 import { unboundLineCohort } from "./testing/portion-bill.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
@@ -378,8 +379,8 @@ describe("A803 waiting copy: copyHeldGroups", () => {
     });
 
     it("a held dish with no course waits, and has no course to name", async () => {
-      const a = await seatWith([{ names: ["Tarta"], release: "hold", courseId: null }]);
-      expect(await markOf(a.partyId, a.billId, "Tarta")).toEqual({
+      const a = await seatWith([{ names: [TORTE], release: "hold", courseId: null }]);
+      expect(await markOf(a.partyId, a.billId, TORTE)).toEqual({
         waits: true,
         firedAt: null,
         course: undefined,
@@ -443,7 +444,7 @@ describe("A803 waiting copy: copyHeldGroups", () => {
           groups: [
             {
               release: "hold",
-              lines: [{ menuItemId: v.item("Tarta"), quantity: "1", courseId: desserts }],
+              lines: [{ menuItemId: v.item(TORTE), quantity: "1", courseId: desserts }],
             },
           ],
           operatorId: OPERATOR,
@@ -452,7 +453,7 @@ describe("A803 waiting copy: copyHeldGroups", () => {
       );
 
       expect(await billRevision(a.billId)).toBeGreaterThan(revision);
-      expect(await markOf(a.partyId, a.billId, "Tarta")).toMatchObject({
+      expect(await markOf(a.partyId, a.billId, TORTE)).toMatchObject({
         waits: true,
         course: "Desserts",
       });
@@ -484,7 +485,7 @@ describe("A803 waiting copy: copyHeldGroups", () => {
     });
 
     it("a dish wholly cancelled has nothing left to wait for; part cancelled, the rest waits", async () => {
-      const a = await seatWith([{ names: ["Flan", "Tarta"], release: "hold" }]);
+      const a = await seatWith([{ names: ["Flan", TORTE], release: "hold" }]);
       const cancel = (lineId: string, quantity: number) =>
         inTx(v, (tx) =>
           tx.insert(lineServiceCancellations).values({
@@ -496,7 +497,7 @@ describe("A803 waiting copy: copyHeldGroups", () => {
           }),
         );
       await cancel((await lineOf(a.billId, "Flan")).id, 1000);
-      const cake = await lineOf(a.billId, "Tarta");
+      const cake = await lineOf(a.billId, TORTE);
       await inTx(v, (tx) =>
         tx
           .update(workingOrderLines)
@@ -509,7 +510,7 @@ describe("A803 waiting copy: copyHeldGroups", () => {
         waits: false,
         released: false,
       });
-      expect(await markOf(a.partyId, a.billId, "Tarta")).toMatchObject({
+      expect(await markOf(a.partyId, a.billId, TORTE)).toMatchObject({
         waits: true,
         released: false,
       });
@@ -519,12 +520,12 @@ describe("A803 waiting copy: copyHeldGroups", () => {
   it("A803 waiting copy: copyHeldGroups copies a held group shared by a leaving and a staying bill, moving only the leaving dish and its extras", async () => {
     const a = await seatWith([
       { names: ["Burger"], release: "fire" },
-      { names: ["Flan", "Tarta"], release: "hold" },
+      { names: ["Flan", TORTE], release: "hold" },
     ]);
     const flan = await lineOf(a.billId, "Flan");
     const g = flan.groupId!;
-    const bill2 = await moveToNewBill(a.partyId, a.billId, [(await lineOf(a.billId, "Tarta")).id]);
-    const cake = await lineOf(bill2, "Tarta");
+    const bill2 = await moveToNewBill(a.partyId, a.billId, [(await lineOf(a.billId, TORTE)).id]);
+    const cake = await lineOf(bill2, TORTE);
     const extra = await addExtra(bill2, cake.id);
     const b = await otherParty();
     const [bFired] = await groupsOf(b);
@@ -565,10 +566,10 @@ describe("A803 waiting copy: copyHeldGroups", () => {
 
   it("A803 waiting copy: copyHeldGroups keeps two held groups of one course as two copies, in the source's order", async () => {
     const a = await seatWith([
-      { names: ["Tarta"], release: "hold" },
+      { names: [TORTE], release: "hold" },
       { names: ["Flan"], release: "hold" },
     ]);
-    const cake = await lineOf(a.billId, "Tarta");
+    const cake = await lineOf(a.billId, TORTE);
     const flan = await lineOf(a.billId, "Flan");
     const [g2, g3] = [cake.groupId!, flan.groupId!];
     expect(g2).not.toBe(g3);
@@ -592,14 +593,14 @@ describe("A803 waiting copy: copyHeldGroups", () => {
       [copies.get(g3), bFired!.position + 2, bFired!.displayNumber + 2, b, "held"],
     ]);
     expect((await linesOf(a.billId)).map((line) => [line.name, line.groupId])).toEqual([
-      ["Tarta", copies.get(g2)],
+      ["Torte", copies.get(g2)],
       ["Flan", copies.get(g3)],
     ]);
   });
 
   it("A803 waiting copy: copyHeldGroups removes a source group the copy empties, with a removed event naming the mover", async () => {
-    const a = await seatWith([{ names: ["Tarta"], release: "hold" }]);
-    const cake = await lineOf(a.billId, "Tarta");
+    const a = await seatWith([{ names: [TORTE], release: "hold" }]);
+    const cake = await lineOf(a.billId, TORTE);
     const g = cake.groupId!;
     const b = await otherParty();
 
@@ -614,21 +615,19 @@ describe("A803 waiting copy: copyHeldGroups", () => {
   });
 
   it("A803 waiting copy: copyHeldGroups copies the recorded HOLD stations that hold a moved dish, and no others", async () => {
-    const grill = await stationWithPrinter("Grill", ["Tarta"]);
+    const grill = await stationWithPrinter("Grill", [TORTE]);
     const pastry = await stationWithPrinter("Pastry", ["Flan"]);
     await inTx(v, (tx) => setStationPrinting(tx, { printHeldWork: true }, [grill, pastry]));
     try {
-      const a = await seatWith([{ names: ["Flan", "Tarta"], release: "hold" }]);
+      const a = await seatWith([{ names: ["Flan", TORTE], release: "hold" }]);
       const g = (await lineOf(a.billId, "Flan")).groupId!;
       expect(await holdStationsOf(g)).toEqual([grill, pastry].sort());
       const source = await groupRow(g);
       expect(source.holdPrintedAt).not.toBeNull();
-      const bill2 = await moveToNewBill(a.partyId, a.billId, [
-        (await lineOf(a.billId, "Tarta")).id,
-      ]);
+      const bill2 = await moveToNewBill(a.partyId, a.billId, [(await lineOf(a.billId, TORTE)).id]);
       const b = await otherParty();
 
-      const copies = await copy(bill2, a.partyId, b, [(await lineOf(bill2, "Tarta")).id]);
+      const copies = await copy(bill2, a.partyId, b, [(await lineOf(bill2, TORTE)).id]);
 
       const copyId = copies.get(g)!;
       expect(await holdStationsOf(copyId)).toEqual([grill]);
@@ -640,17 +639,15 @@ describe("A803 waiting copy: copyHeldGroups", () => {
   });
 
   it("A803 waiting copy: copyHeldGroups gives the copy no HOLD station that never got HOLD paper", async () => {
-    const grill = await stationWithPrinter("Grill without HOLD paper", ["Tarta"]);
+    const grill = await stationWithPrinter("Grill without HOLD paper", [TORTE]);
     const pastry = await stationWithPrinter("Pastry with HOLD paper", ["Flan"]);
     await inTx(v, (tx) => setStationPrinting(tx, { printHeldWork: true }, [pastry]));
     try {
-      const a = await seatWith([{ names: ["Flan", "Tarta"], release: "hold" }]);
+      const a = await seatWith([{ names: ["Flan", TORTE], release: "hold" }]);
       const g = (await lineOf(a.billId, "Flan")).groupId!;
       expect(await holdStationsOf(g)).toEqual([pastry]);
-      const bill2 = await moveToNewBill(a.partyId, a.billId, [
-        (await lineOf(a.billId, "Tarta")).id,
-      ]);
-      const cake = await lineOf(bill2, "Tarta");
+      const bill2 = await moveToNewBill(a.partyId, a.billId, [(await lineOf(a.billId, TORTE)).id]);
+      const cake = await lineOf(bill2, TORTE);
       expect(await kitchenItemOf(cake.id)).toMatchObject({ stationId: grill, firedAt: null });
       const b = await otherParty();
 
@@ -665,10 +662,10 @@ describe("A803 waiting copy: copyHeldGroups", () => {
   it("A803 waiting copy: copyHeldGroups records attendance for each event it writes when given a recorder", async () => {
     const a = await seatWith([
       { names: ["Burger"], release: "fire" },
-      { names: ["Tarta"], release: "hold" },
+      { names: [TORTE], release: "hold" },
     ]);
-    const g = (await lineOf(a.billId, "Tarta")).groupId!;
-    const bill2 = await moveToNewBill(a.partyId, a.billId, [(await lineOf(a.billId, "Tarta")).id]);
+    const g = (await lineOf(a.billId, TORTE)).groupId!;
+    const bill2 = await moveToNewBill(a.partyId, a.billId, [(await lineOf(a.billId, TORTE)).id]);
     const b = await otherParty();
     const before = (await eventsOf(g)).length;
     const facts: Parameters<AttendanceRecorder>[1][] = [];
@@ -677,7 +674,7 @@ describe("A803 waiting copy: copyHeldGroups", () => {
       facts.push(fact);
     };
 
-    const copies = await copy(bill2, a.partyId, b, [(await lineOf(bill2, "Tarta")).id], {
+    const copies = await copy(bill2, a.partyId, b, [(await lineOf(bill2, TORTE)).id], {
       recorder,
       at,
     });
@@ -700,10 +697,10 @@ describe("A803 waiting copy: copyHeldGroups", () => {
   });
 
   it("A803 waiting copy: copyHeldGroups writes one lines_moved event on each side, naming the mover", async () => {
-    const a = await seatWith([{ names: ["Flan", "Tarta"], release: "hold" }]);
+    const a = await seatWith([{ names: ["Flan", TORTE], release: "hold" }]);
     const g = (await lineOf(a.billId, "Flan")).groupId!;
-    const bill2 = await moveToNewBill(a.partyId, a.billId, [(await lineOf(a.billId, "Tarta")).id]);
-    const cake = await lineOf(bill2, "Tarta");
+    const bill2 = await moveToNewBill(a.partyId, a.billId, [(await lineOf(a.billId, TORTE)).id]);
+    const cake = await lineOf(bill2, TORTE);
     const b = await otherParty();
     const before = (await eventsOf(g)).length;
 
@@ -739,13 +736,13 @@ describe("A803 waiting copy: copyHeldGroups", () => {
   it("A803 waiting copy: copyHeldGroups ignores a dish of a fired group, an extras line and a dish of another party's held group it is given", async () => {
     const a = await seatWith([
       { names: ["Burger"], release: "fire" },
-      { names: ["Tarta", "Paella"], release: "hold" },
+      { names: [TORTE, "Paella"], release: "hold" },
     ]);
     const burger = await lineOf(a.billId, "Burger");
-    const cake = await lineOf(a.billId, "Tarta");
+    const cake = await lineOf(a.billId, TORTE);
     const extra = await addExtra(a.billId, cake.id);
-    const c = await seatWith([{ names: ["Tarta"], release: "hold" }]);
-    const otherCake = await lineOf(c.billId, "Tarta");
+    const c = await seatWith([{ names: [TORTE], release: "hold" }]);
+    const otherCake = await lineOf(c.billId, TORTE);
     const b = await otherParty();
     const linesBefore = await linesOf(a.billId);
     const bGroupsBefore = await groupsOf(b);
@@ -762,7 +759,7 @@ describe("A803 waiting copy: copyHeldGroups", () => {
   });
 
   it("A803 waiting copy: copyHeldGroups leaves a snooze behind", async () => {
-    const a = await seatWith([{ names: ["Flan", "Tarta"], release: "hold" }]);
+    const a = await seatWith([{ names: ["Flan", TORTE], release: "hold" }]);
     const g = (await lineOf(a.billId, "Flan")).groupId!;
     const snoozeCommand = await commandFor(v, a.partyId);
     await inTx(v, (tx) =>
@@ -770,10 +767,10 @@ describe("A803 waiting copy: copyHeldGroups", () => {
     );
     const snoozed = (await groupRow(g)).remindAt;
     expect(snoozed).not.toBeNull();
-    const bill2 = await moveToNewBill(a.partyId, a.billId, [(await lineOf(a.billId, "Tarta")).id]);
+    const bill2 = await moveToNewBill(a.partyId, a.billId, [(await lineOf(a.billId, TORTE)).id]);
     const b = await otherParty();
 
-    const copies = await copy(bill2, a.partyId, b, [(await lineOf(bill2, "Tarta")).id]);
+    const copies = await copy(bill2, a.partyId, b, [(await lineOf(bill2, TORTE)).id]);
 
     expect((await groupRow(copies.get(g)!)).remindAt).toBeNull();
     expect((await groupRow(g)).remindAt).toBe(snoozed);
@@ -792,13 +789,13 @@ describe("A1327 waiting copy: copyWaitingGroups", () => {
   });
 
   /**
-   * Held group G of Flan (Pastry), Tarta (Grill) and Paella (Fryer), fired with every station
+   * Held group G of Flan (Pastry), Torte (Grill) and Paella (Fryer), fired with every station
    * waiting for the pass and only Grill and Pastry printing held work: each dish waits, Flan and
-   * Tarta on HOLD paper. Tarta and Paella then move to Bill 2, keeping G.
+   * Torte on HOLD paper. Torte and Paella then move to Bill 2, keeping G.
    */
   async function waitingGroup() {
     const n = ++stationNumber;
-    const grill = await stationWithPrinter(`Waiting grill ${n}`, ["Tarta"]);
+    const grill = await stationWithPrinter(`Waiting grill ${n}`, [TORTE]);
     const pastry = await stationWithPrinter(`Waiting pastry ${n}`, ["Flan"]);
     const fryer = await stationWithPrinter(`Waiting fryer ${n}`, ["Paella"]);
     stations.push(grill, pastry, fryer);
@@ -806,15 +803,15 @@ describe("A1327 waiting copy: copyWaitingGroups", () => {
       await setStationPrinting(tx, { printHeldWork: true }, [grill, pastry]);
       await setStationsWaitForPass(tx, true, [grill, pastry, fryer]);
     });
-    const a = await seatWith([{ names: ["Flan", "Tarta", "Paella"], release: "hold" }]);
+    const a = await seatWith([{ names: ["Flan", TORTE, "Paella"], release: "hold" }]);
     const g = (await lineOf(a.billId, "Flan")).groupId!;
     expect(await holdStationsOf(g)).toEqual([grill, pastry].sort());
     await fire(a.partyId, g);
     const bill2 = await moveToNewBill(a.partyId, a.billId, [
-      (await lineOf(a.billId, "Tarta")).id,
+      (await lineOf(a.billId, TORTE)).id,
       (await lineOf(a.billId, "Paella")).id,
     ]);
-    const cake = await lineOf(bill2, "Tarta");
+    const cake = await lineOf(bill2, TORTE);
     const rice = await lineOf(bill2, "Paella");
     for (const dish of [cake, rice])
       expect(await kitchenItemOf(dish.id)).toMatchObject({
@@ -961,15 +958,15 @@ describe("A1327 waiting copy: copyWaitingGroups", () => {
   });
 
   it("A1327 waiting copy: copyWaitingGroups ignores a dish of a held group it is given", async () => {
-    const a = await seatWith([{ names: ["Tarta"], release: "hold" }]);
-    const cake = await lineOf(a.billId, "Tarta");
+    const a = await seatWith([{ names: [TORTE], release: "hold" }]);
+    const cake = await lineOf(a.billId, TORTE);
     const b = await otherParty();
     const bGroupsBefore = await groupsOf(b);
 
     const copies = await copyWaiting(a.billId, a.partyId, b, [cake.id]);
 
     expect([...copies]).toEqual([]);
-    expect((await lineOf(a.billId, "Tarta")).groupId).toBe(cake.groupId);
+    expect((await lineOf(a.billId, TORTE)).groupId).toBe(cake.groupId);
     expect(await groupsOf(b)).toEqual(bGroupsBefore);
   });
 });
@@ -1036,8 +1033,8 @@ function pointedAt<
 
 describe("A803 waiting copy: copyHeldGroups and drafts", () => {
   it("A803 waiting copy: copyHeldGroups points the moving bill's draft at the copy", async () => {
-    const a = await seatWith([{ names: ["Tarta", "Flan", "Paella"], release: "hold" }]);
-    const cake = await lineOf(a.billId, "Tarta");
+    const a = await seatWith([{ names: [TORTE, "Flan", "Paella"], release: "hold" }]);
+    const cake = await lineOf(a.billId, TORTE);
     const g = cake.groupId!;
     const draftId = await openDraft(a.partyId, a.billId);
     await draftLine(draftId, 1, { slot: 0, joinGroupId: g });
@@ -1061,16 +1058,16 @@ describe("A803 waiting copy: copyHeldGroups and drafts", () => {
   });
 
   it("A803 waiting copy: copyHeldGroups leaves a staying bill's draft on the source group", async () => {
-    const a = await seatWith([{ names: ["Flan", "Tarta"], release: "hold" }]);
+    const a = await seatWith([{ names: ["Flan", TORTE], release: "hold" }]);
     const g = (await lineOf(a.billId, "Flan")).groupId!;
-    const bill2 = await moveToNewBill(a.partyId, a.billId, [(await lineOf(a.billId, "Tarta")).id]);
+    const bill2 = await moveToNewBill(a.partyId, a.billId, [(await lineOf(a.billId, TORTE)).id]);
     const staying = await openDraft(a.partyId, a.billId);
     await draftLine(staying, 0, { slot: 0, joinGroupId: g });
     await draftLine(staying, 1, { slot: 1, afterGroupId: g });
     const before = await draftLineRows(staying);
     const b = await otherParty();
 
-    const copies = await copy(bill2, a.partyId, b, [(await lineOf(bill2, "Tarta")).id]);
+    const copies = await copy(bill2, a.partyId, b, [(await lineOf(bill2, TORTE)).id]);
 
     expect(copies.has(g)).toBe(true);
     expect(await draftLineRows(staying)).toEqual(before);
@@ -1078,10 +1075,10 @@ describe("A803 waiting copy: copyHeldGroups and drafts", () => {
 
   it("A803 waiting copy: copyHeldGroups leaves a reference to a group that got no copy as it was", async () => {
     const a = await seatWith([
-      { names: ["Tarta"], release: "hold" },
+      { names: [TORTE], release: "hold" },
       { names: ["Flan"], release: "hold" },
     ]);
-    const cake = await lineOf(a.billId, "Tarta");
+    const cake = await lineOf(a.billId, TORTE);
     const g3 = (await lineOf(a.billId, "Flan")).groupId!;
     const draftId = await openDraft(a.partyId, a.billId);
     await draftLine(draftId, 0, { slot: 0, joinGroupId: g3 });
@@ -1097,10 +1094,10 @@ describe("A803 waiting copy: copyHeldGroups and drafts", () => {
 
   it("A803 waiting copy: copyHeldGroups points each draft reference at its own group's copy", async () => {
     const a = await seatWith([
-      { names: ["Tarta"], release: "hold" },
+      { names: [TORTE], release: "hold" },
       { names: ["Flan"], release: "hold" },
     ]);
-    const cake = await lineOf(a.billId, "Tarta");
+    const cake = await lineOf(a.billId, TORTE);
     const flan = await lineOf(a.billId, "Flan");
     const [g1, g2] = [cake.groupId!, flan.groupId!];
     const draftId = await openDraft(a.partyId, a.billId);
@@ -1121,8 +1118,8 @@ describe("A803 waiting copy: copyHeldGroups and drafts", () => {
   });
 
   it("A803 waiting copy: copyHeldGroups leaves a discarded draft of the moving bill as it was", async () => {
-    const a = await seatWith([{ names: ["Tarta"], release: "hold" }]);
-    const cake = await lineOf(a.billId, "Tarta");
+    const a = await seatWith([{ names: [TORTE], release: "hold" }]);
+    const cake = await lineOf(a.billId, TORTE);
     const g = cake.groupId!;
     const draftId = await openDraft(a.partyId, a.billId);
     await draftLine(draftId, 0, { slot: 0, joinGroupId: g });
@@ -1139,9 +1136,9 @@ describe("A803 waiting copy: copyHeldGroups and drafts", () => {
   });
 
   it("A803 waiting copy: copyHeldGroups: a staying bill's draft naming a source group the copy removed is refused at its next save, as for any emptied held group", async () => {
-    const a = await seatWith([{ names: ["Tarta"], release: "hold" }]);
-    const g = (await lineOf(a.billId, "Tarta")).groupId!;
-    const bill2 = await moveToNewBill(a.partyId, a.billId, [(await lineOf(a.billId, "Tarta")).id]);
+    const a = await seatWith([{ names: [TORTE], release: "hold" }]);
+    const g = (await lineOf(a.billId, TORTE)).groupId!;
+    const bill2 = await moveToNewBill(a.partyId, a.billId, [(await lineOf(a.billId, TORTE)).id]);
     const save = (lines: unknown[]) =>
       inTx(v, async (tx) => {
         const edit = await readBillEditState(tx, a.billId);
@@ -1160,7 +1157,7 @@ describe("A803 waiting copy: copyHeldGroups and drafts", () => {
     expect(line).toMatchObject({ joinGroupId: g });
     const b = await otherParty();
 
-    await copy(bill2, a.partyId, b, [(await lineOf(bill2, "Tarta")).id]);
+    await copy(bill2, a.partyId, b, [(await lineOf(bill2, TORTE)).id]);
 
     expect((await groupRow(g)).state).toBe("removed");
     await expect(
@@ -1291,7 +1288,7 @@ describe("A803 waiting copy: Move this bill", () => {
     const source = (await lineOf(a.billId, "Flan")).groupId!;
     const b = await seatWith([
       { names: ["Water"], release: "fire" },
-      { names: ["Tarta"], release: "hold" },
+      { names: [TORTE], release: "hold" },
     ]);
     const before = await groupsOf(b.partyId);
     const [table] = await v.db
@@ -1430,12 +1427,12 @@ async function tableOf(partyId: string): Promise<string> {
   return table!.tableId;
 }
 
-/** Bill 1 keeps Flan in held group G; Bill 2 holds Tarta in the same G. */
+/** Bill 1 keeps Flan in held group G; Bill 2 holds Torte in the same G. */
 async function sharedHeldGroup(before: { names: string[]; release: Release }[] = []) {
-  const a = await seatWith([...before, { names: ["Flan", "Tarta"], release: "hold" }]);
+  const a = await seatWith([...before, { names: ["Flan", TORTE], release: "hold" }]);
   const flan = await lineOf(a.billId, "Flan");
-  const bill2 = await moveToNewBill(a.partyId, a.billId, [(await lineOf(a.billId, "Tarta")).id]);
-  return { ...a, g: flan.groupId!, flan, bill2, cake: await lineOf(bill2, "Tarta") };
+  const bill2 = await moveToNewBill(a.partyId, a.billId, [(await lineOf(a.billId, TORTE)).id]);
+  return { ...a, g: flan.groupId!, flan, bill2, cake: await lineOf(bill2, TORTE) };
 }
 
 describe("A803 waiting copy: what the copy does afterwards", () => {
@@ -1499,7 +1496,7 @@ describe("A803 waiting copy: what the copy does afterwards", () => {
     const a = await sharedHeldGroup();
     const b = await otherParty();
     await moveWholeBill(a.bill2, a.partyId, { tableId: await tableOf(b) });
-    const copyId = (await lineOf(a.bill2, "Tarta")).groupId!;
+    const copyId = (await lineOf(a.bill2, TORTE)).groupId!;
     expect(copyId).not.toBe(a.g);
     const firedAt = async () => [
       (await kitchenItemOf(a.flan.id)).firedAt,
@@ -1608,12 +1605,10 @@ describe("A803 waiting copy: what the copy does afterwards", () => {
     try {
       const a = await seatWith([
         { names: ["Burger"], release: "fire" },
-        { names: ["Tarta"], release: "hold" },
+        { names: [TORTE], release: "hold" },
       ]);
-      const g = (await lineOf(a.billId, "Tarta")).groupId!;
-      const bill2 = await moveToNewBill(a.partyId, a.billId, [
-        (await lineOf(a.billId, "Tarta")).id,
-      ]);
+      const g = (await lineOf(a.billId, TORTE)).groupId!;
+      const bill2 = await moveToNewBill(a.partyId, a.billId, [(await lineOf(a.billId, TORTE)).id]);
       const { id: earlierCourse } = await inTx(v, (tx) =>
         createCourse(tx, { name: "First course" }),
       );
@@ -1638,7 +1633,7 @@ describe("A803 waiting copy: what the copy does afterwards", () => {
 
       await moveWholeBill(bill2, a.partyId, { tableId: await tableOf(b) });
 
-      const copyId = (await lineOf(bill2, "Tarta")).groupId!;
+      const copyId = (await lineOf(bill2, TORTE)).groupId!;
       expect(await reminders()).toEqual({
         source: null,
         copy: { groupId: copyId, courseName: "Desserts", dueAt: null },
@@ -1676,7 +1671,7 @@ describe("A803 waiting copy: what the copy does afterwards", () => {
       tableId: await v.table(`Copy ${++tableNumber}`),
     });
 
-    const copyId = (await lineOf(a.bill2, "Tarta")).groupId!;
+    const copyId = (await lineOf(a.bill2, TORTE)).groupId!;
     const shown = await inTx(v, async (tx) => ({
       source: (await readCurrentOrders(tx, a.partyId)).groups,
       copy: (await readCurrentOrders(tx, partyId!)).groups,
@@ -1838,9 +1833,9 @@ function movedSlip(station: string, orderLine: string, from: string, to: string,
 }
 
 /**
- * Grill (Burger, Tarta) and Pastry (Flan), each with its own printer, Pastry printing held work
+ * Grill (Burger, Torte) and Pastry (Flan), each with its own printer, Pastry printing held work
  * when `holdPaper` and Grill when `grillHoldPaper`. A party at Table 5: Bill 1 keeps a fired water line and the held Flan; Bill 2 has a fired
- * Burger and the held Tarta. Flan and Tarta share held group G, the party's third, so a copy at a
+ * Burger and the held Torte. Flan and Torte share held group G, the party's third, so a copy at a
  * new party (fired group 1, copy 2) never shares G's number.
  */
 async function paperTable(
@@ -1852,7 +1847,7 @@ async function paperTable(
   },
 ) {
   const n = ++paperNumber;
-  const grill = await stationWithPrinter(`Paper grill ${n}`, ["Burger", "Tarta"]);
+  const grill = await stationWithPrinter(`Paper grill ${n}`, ["Burger", TORTE]);
   const pastry = await stationWithPrinter(`Paper pastry ${n}`, ["Flan"]);
   paperStations.push(grill, pastry);
   if (tarta?.splitAtPastry) {
@@ -1884,11 +1879,11 @@ async function paperTable(
         },
         {
           release: "hold",
-          lines: ["Flan", "Tarta"].map((name) => ({
+          lines: ["Flan", TORTE].map((name) => ({
             menuItemId: v.item(name),
             quantity: "1",
             courseId: desserts,
-            ...(name === "Tarta" && tarta !== undefined ? { extras: tarta.extras } : {}),
+            ...(name === TORTE && tarta !== undefined ? { extras: tarta.extras } : {}),
           })),
         },
       ],
@@ -1899,7 +1894,7 @@ async function paperTable(
   const flan = await lineOf(seated.tabId, "Flan");
   const bill2 = await moveToNewBill(seated.partyId, seated.tabId, [
     (await lineOf(seated.tabId, "Burger")).id,
-    (await lineOf(seated.tabId, "Tarta")).id,
+    (await lineOf(seated.tabId, TORTE)).id,
   ]);
   return {
     n,
@@ -1938,7 +1933,7 @@ describe("A803 waiting copy: kitchen paper", () => {
     const { partyId } = await moveWholeBill(t.bill2, from, {
       tableId: tableId ?? (await v.table(label)),
     });
-    const copyId = (await lineOf(t.bill2, "Tarta")).groupId!;
+    const copyId = (await lineOf(t.bill2, TORTE)).groupId!;
     return { partyId: partyId!, copyId, marks };
   }
 
@@ -2130,7 +2125,7 @@ describe("A803 waiting copy: kitchen paper", () => {
 
     await inTx(v, (tx) => splitTable(tx, v.cfg, t.partyId, tableId, t.bill2, splitting));
 
-    const copyId = (await lineOf(t.bill2, "Tarta")).groupId!;
+    const copyId = (await lineOf(t.bill2, TORTE)).groupId!;
     expect((await groupRow(copyId)).displayNumber).not.toBe((await groupRow(t.g)).displayNumber);
     const orderLine = await orderLineOf(t.bill2);
     const slips = (await printed(t.grill.printer))
@@ -2157,7 +2152,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       pastry: (await printed(t.pastry.printer)).length,
     };
     const burger = await lineOf(t.bill2, "Burger");
-    const cake = await lineOf(t.bill2, "Tarta");
+    const cake = await lineOf(t.bill2, TORTE);
     const splitting = {
       operatorId: OPERATOR,
       expectedPartyRevision: await revisionOf(v, t.partyId),
@@ -2175,7 +2170,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       ),
     );
 
-    const copyId = (await lineOf(newBill, "Tarta")).groupId!;
+    const copyId = (await lineOf(newBill, TORTE)).groupId!;
     expect((await groupRow(copyId)).displayNumber).not.toBe((await groupRow(t.g)).displayNumber);
     const fromNumber = await orderNumberOf(t.bill2);
     const toNumber = await orderNumberOf(newBill);
@@ -2289,12 +2284,12 @@ describe("A803 waiting copy: kitchen paper", () => {
       );
     }
 
-    /** {@link paperTable} with Grill waiting for the pass and G fired: Tarta waits on HOLD paper. */
+    /** {@link paperTable} with Grill waiting for the pass and G fired: Torte waits on HOLD paper. */
     async function waitingTable(grillHoldPaper = true, extras?: Parameters<typeof paperTable>[2]) {
       const t = await paperTable(true, grillHoldPaper, extras);
       await inTx(v, (tx) => setStationsWaitForPass(tx, true, [t.grill.id]));
       await fire(t.partyId, t.g);
-      const cake = await kitchenItemOf((await lineOf(t.bill2, "Tarta")).id);
+      const cake = await kitchenItemOf((await lineOf(t.bill2, TORTE)).id);
       expect(cake.requestedAt).not.toBeNull();
       expect(cake.firedAt).toBeNull();
       return t;
@@ -2302,7 +2297,7 @@ describe("A803 waiting copy: kitchen paper", () => {
 
     async function releaseCake(t: Awaited<ReturnType<typeof paperTable>>) {
       const mark = (await printed(t.grill.printer)).length;
-      await release(t.grill.id, (await lineOf(t.bill2, "Tarta")).id);
+      await release(t.grill.id, (await lineOf(t.bill2, TORTE)).id);
       return (await printed(t.grill.printer)).slice(mark);
     }
 
@@ -2406,7 +2401,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       const first = await moveBill2(t, table8);
       await answerNoAllergies(first.partyId);
       await fire(first.partyId, first.copyId);
-      expect((await kitchenItemOf((await lineOf(t.bill2, "Tarta")).id)).firedAt).toBeNull();
+      expect((await kitchenItemOf((await lineOf(t.bill2, TORTE)).id)).firedAt).toBeNull();
 
       const second = await moveBill2(t, table9);
 
@@ -2492,7 +2487,7 @@ describe("A803 waiting copy: kitchen paper", () => {
         );
       }
       await moveWholeBill(t.bill2, t.partyId, { counter: { zoneId: null } });
-      const cake = await lineOf(t.bill2, "Tarta");
+      const cake = await lineOf(t.bill2, TORTE);
       expect(cake.groupId).toBeNull();
       expect(await kitchenItemOf(cake.id)).toMatchObject({
         firedAt: null,
@@ -2620,7 +2615,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       expect((await printed(t.grill.printer)).slice(mark)).toEqual([
         expect.arrayContaining([`*** ${words.holdChanged} ***`, `${words.add} SLICE × 1`]),
       ]);
-      const tartas = (await linesOf(t.bill2)).filter(({ name }) => name === "Tarta");
+      const tartas = (await linesOf(t.bill2)).filter(({ name }) => name === TORTE);
       expect(tartas).toHaveLength(2);
       for (const { id } of tartas)
         expect(await kitchenItemOf(id)).toMatchObject({ firedAt: null, holdPaperQueued: true });
@@ -2630,7 +2625,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       const t = await waitingAtCounter();
       await editCounterDish(t, { quantity: "2" });
       const lineIds = (await linesOf(t.bill2))
-        .filter(({ name }) => name === "Tarta")
+        .filter(({ name }) => name === TORTE)
         .map(({ id }) => id);
       const mark = (await printed(t.grill.printer)).length;
 
@@ -2686,7 +2681,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       expect((await printed(t.grill.printer)).slice(mark)).toEqual([
         expect.arrayContaining([`*** ${words.holdChanged} ***`, `${words.add} SLICE × 1`]),
       ]);
-      const tartas = (await linesOf(t.bill2)).filter(({ name }) => name === "Tarta");
+      const tartas = (await linesOf(t.bill2)).filter(({ name }) => name === TORTE);
       expect(tartas).toHaveLength(2);
       expect(tartas.map(({ id }) => id)).toContain(t.cake.id);
       const added = tartas.find(({ id }) => id !== t.cake.id)!;
@@ -2699,7 +2694,7 @@ describe("A803 waiting copy: kitchen paper", () => {
         await setStationsWaitForPass(tx, true, [t.pastry.id]);
         await setRoutingCell(
           tx,
-          { row: { kind: "product", productId: v.productId("Tarta") }, zoneId: null },
+          { row: { kind: "product", productId: v.productId(TORTE) }, zoneId: null },
           { kind: "station", stationId: t.pastry.id },
         );
       });
@@ -2708,7 +2703,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       await editCounterDish(t, { quantity: "2" });
 
       const added = (await linesOf(t.bill2)).find(
-        ({ id, name }) => id !== t.cake.id && name === "Tarta",
+        ({ id, name }) => id !== t.cake.id && name === TORTE,
       )!;
       expect(await kitchenItemOf(added.id)).toMatchObject({
         stationId: t.pastry.id,
@@ -2758,7 +2753,7 @@ describe("A803 waiting copy: kitchen paper", () => {
           const extra = await addExtras(
             tx,
             v.cfg,
-            v.productId("Tarta"),
+            v.productId(TORTE),
             [{ name: hadPaper ? "Cream side" : "Custard side" }],
             { staffNameOnly: true },
           );
@@ -2811,7 +2806,7 @@ describe("A803 waiting copy: kitchen paper", () => {
         listId,
         productIds: [cream],
       } = await inTx(v, async (tx) => {
-        const extras = await addExtras(tx, v.cfg, v.productId("Tarta"), [
+        const extras = await addExtras(tx, v.cfg, v.productId(TORTE), [
           { name: "Cream", customerName: "Whipped cream", kitchenName: "CREAM" },
         ]);
         await publishWorkingMenu(tx, v.tables.menuId);
@@ -2851,7 +2846,7 @@ describe("A803 waiting copy: kitchen paper", () => {
 
     it("A1368: a whole dish moved to an unprinted group releases at the counter without FIRE", async () => {
       const t = await paperTable(true);
-      const cake = await lineOf(t.bill2, "Tarta");
+      const cake = await lineOf(t.bill2, TORTE);
       await inTx(v, async (tx) => {
         await setStationPrinting(tx, { printHeldWork: false }, [t.grill.id]);
         await setStationsWaitForPass(tx, true, [t.grill.id]);
@@ -3021,7 +3016,7 @@ describe("A803 waiting copy: kitchen paper", () => {
 
     /**
      * {@link paperTable} with only Grill printing held work and Flan moved to Bill 2 beside the
-     * Tarta, both stations waiting for the pass, G fired: the Tarta waits on Grill's HOLD paper and
+     * Torte, both stations waiting for the pass, G fired: the Torte waits on Grill's HOLD paper and
      * the Flan at Pastry, which never had any.
      */
     async function mixedStationTable() {
@@ -3032,7 +3027,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       expect(await holdStationsOf(t.g)).toEqual([t.grill.id]);
       await inTx(v, (tx) => setStationsWaitForPass(tx, true, [t.grill.id, t.pastry.id]));
       await fire(t.partyId, t.g);
-      for (const name of ["Tarta", "Flan"])
+      for (const name of [TORTE, "Flan"])
         expect(await kitchenItemOf((await lineOf(t.bill2, name)).id)).toMatchObject({
           requestedAt: expect.any(String),
           firedAt: null,
@@ -3169,7 +3164,7 @@ describe("A803 waiting copy: kitchen paper", () => {
 
     it("A1327: Split a table taking the waiting tarta loose lists it under HOLD and its release prints FIRE", async () => {
       const t = await waitingTable();
-      const cake = await lineOf(t.bill2, "Tarta");
+      const cake = await lineOf(t.bill2, TORTE);
 
       const {
         table8,
@@ -3198,7 +3193,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       ]);
       await answerNoAllergies(partyId);
       const releaseMark = (await printed(t.grill.printer)).length;
-      await release(t.grill.id, (await lineOf(newBill, "Tarta")).id);
+      await release(t.grill.id, (await lineOf(newBill, TORTE)).id);
       expect((await printed(t.grill.printer)).slice(releaseMark)).toEqual([
         fireTicket(t.grill.name, table8, toNumber, 1, "SLICE × 1"),
       ]);
@@ -3221,17 +3216,17 @@ describe("A803 waiting copy: kitchen paper", () => {
       expect(released[0]![0]).not.toMatch(/\*\*\*/);
     });
 
-    /** The party's bill-to-bill moves of Bill 2's waiting Tarta, each by its real writer. */
+    /** The party's bill-to-bill moves of Bill 2's waiting Torte, each by its real writer. */
     const BETWEEN_BILLS = {
       "Split bill": async (t: Awaited<ReturnType<typeof paperTable>>) => {
-        const cake = await lineOf(t.bill2, "Tarta");
+        const cake = await lineOf(t.bill2, TORTE);
         const command = { ...(await commandFor(v, t.partyId)), partyId: t.partyId };
         return (
           await inTx(v, (tx) => splitBill(tx, v.cfg, t.bill2, [{ lineNo: cake.lineNo }], command))
         ).billId;
       },
       "Move dishes": async (t: Awaited<ReturnType<typeof paperTable>>) => {
-        const cake = await lineOf(t.bill2, "Tarta");
+        const cake = await lineOf(t.bill2, TORTE);
         const command = { ...(await commandFor(v, t.partyId)), partyId: t.partyId };
         await inTx(v, (tx) => moveDishes(tx, v.cfg, t.bill2, t.bill1, [cake.id], command));
         return t.bill1;
@@ -3252,7 +3247,7 @@ describe("A803 waiting copy: kitchen paper", () => {
 
         const to = await BETWEEN_BILLS[action](t);
 
-        expect((await lineOf(to, "Tarta")).groupId).toBe(t.g);
+        expect((await lineOf(to, TORTE)).groupId).toBe(t.g);
         const toNumber = await orderNumberOf(to);
         expect((await printed(t.grill.printer)).slice(mark)).toEqual([
           movedSlip(t.grill.name, `${words.order} ${fromNumber} -> ${toNumber}`, t.label, t.label, [
@@ -3263,7 +3258,7 @@ describe("A803 waiting copy: kitchen paper", () => {
           ]),
         ]);
         const releaseMark = (await printed(t.grill.printer)).length;
-        await release(t.grill.id, (await lineOf(to, "Tarta")).id);
+        await release(t.grill.id, (await lineOf(to, TORTE)).id);
         expect((await printed(t.grill.printer)).slice(releaseMark)).toEqual([
           fireTicket(t.grill.name, t.label, toNumber, 3, "SLICE × 1"),
         ]);
@@ -3286,7 +3281,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       };
       await inTx(v, (tx) => moveGuests(tx, v.cfg, t.partyId, tableId, moving));
 
-      expect((await lineOf(t.bill2, "Tarta")).groupId).toBe(t.g);
+      expect((await lineOf(t.bill2, TORTE)).groupId).toBe(t.g);
       expect(await orderNumberOf(t.bill2)).toBe(fromNumber);
       expect((await printed(t.grill.printer)).slice(mark)).toEqual([
         movedSlip(t.grill.name, `${words.order} ${fromNumber}`, t.label, label, [
@@ -3435,7 +3430,7 @@ describe("A803 waiting copy: races", () => {
     const side = winner as "left" | "right";
     expect(await holderNow(tables[side])).toBe(won);
     expect(await holderNow(tables[loser as "left" | "right"])).toBeNull();
-    const cake = await lineOf(t.bill2, "Tarta");
+    const cake = await lineOf(t.bill2, TORTE);
     const copies = await groupsOf(won);
     expect(copies.map((group) => [group.id, group.state])).toEqual([
       [(await lineOf(t.bill2, "Burger")).groupId, "fired"],
@@ -3495,7 +3490,7 @@ describe("A803 waiting copy: races", () => {
 
       const { winner } = judge(task, outcomes, trace);
       expect(winner).toBe(order[0]);
-      const cake = await lineOf(t.bill2, "Tarta");
+      const cake = await lineOf(t.bill2, TORTE);
       const newPrints = [
         ...(await printed(t.grill.printer)).slice(marks.grill),
         ...(await printed(t.pastry.printer)).slice(marks.pastry),
@@ -3598,8 +3593,8 @@ describe("A803 waiting copy: how long a group has been held", () => {
   }
 
   it("A803 waiting copy: Move this bill: the copy shows the time its source was held, and so does a copy of the copy", async () => {
-    const a = await seatWith([{ names: ["Tarta"], release: "hold" }]);
-    const source = (await lineOf(a.billId, "Tarta")).groupId!;
+    const a = await seatWith([{ names: [TORTE], release: "hold" }]);
+    const source = (await lineOf(a.billId, TORTE)).groupId!;
     const held = minutesAgo(20);
     await backdateGroup(source, held);
     const before = await shownGroup(a.partyId, source);
@@ -3609,7 +3604,7 @@ describe("A803 waiting copy: how long a group has been held", () => {
       tableId: await v.table(`Copy ${++tableNumber}`),
     });
 
-    const copy = (await lineOf(a.billId, "Tarta")).groupId!;
+    const copy = (await lineOf(a.billId, TORTE)).groupId!;
     expect(copy).not.toBe(source);
     const shown = await shownGroup(first.partyId!, copy);
     expect(shown.sentAt).toBe(held);
@@ -3619,14 +3614,14 @@ describe("A803 waiting copy: how long a group has been held", () => {
       tableId: await v.table(`Copy ${++tableNumber}`),
     });
 
-    const again = (await lineOf(a.billId, "Tarta")).groupId!;
+    const again = (await lineOf(a.billId, TORTE)).groupId!;
     expect(again).not.toBe(copy);
     expect((await shownGroup(second.partyId!, again)).sentAt).toBe(held);
   });
 
   it("A803 waiting copy: Split a table: the copy shows the time its source was held", async () => {
-    const a = await seatWith([{ names: ["Tarta"], release: "hold" }]);
-    const source = (await lineOf(a.billId, "Tarta")).groupId!;
+    const a = await seatWith([{ names: [TORTE], release: "hold" }]);
+    const source = (await lineOf(a.billId, TORTE)).groupId!;
     const held = minutesAgo(20);
     await backdateGroup(source, held);
     const before = await shownGroup(a.partyId, source);
@@ -3634,7 +3629,7 @@ describe("A803 waiting copy: how long a group has been held", () => {
 
     const split = await splitToNewTable(a.partyId, a.billId);
 
-    const copy = (await lineOf(a.billId, "Tarta")).groupId!;
+    const copy = (await lineOf(a.billId, TORTE)).groupId!;
     expect(copy).not.toBe(source);
     const shown = await shownGroup(split.partyId, copy);
     expect(shown.sentAt).toBe(held);
@@ -3642,15 +3637,15 @@ describe("A803 waiting copy: how long a group has been held", () => {
   });
 
   it("A803 waiting copy: the copy's number and position at the other table still come after the groups there", async () => {
-    const a = await seatWith([{ names: ["Tarta"], release: "hold" }]);
-    await backdateGroup((await lineOf(a.billId, "Tarta")).groupId!, minutesAgo(20));
+    const a = await seatWith([{ names: [TORTE], release: "hold" }]);
+    await backdateGroup((await lineOf(a.billId, TORTE)).groupId!, minutesAgo(20));
     const tableId = await v.table(`Copy ${++tableNumber}`);
     const { partyId } = await seat(v, tableId);
     await orderForParty(v, partyId, ["Water"]);
 
     await moveWholeBill(a.billId, a.partyId, { tableId });
 
-    const copy = (await lineOf(a.billId, "Tarta")).groupId!;
+    const copy = (await lineOf(a.billId, TORTE)).groupId!;
     const groups = await groupsOf(partyId);
     expect(groups.at(-1)!.id).toBe(copy);
     expect(groups.at(-1)!.displayNumber).toBe(groups.length);
@@ -3678,7 +3673,7 @@ describe("A803 waiting copy: how long a group has been held", () => {
 
     await moveWholeBill(t.bill2, t.partyId, { tableId: await tableOf(later.partyId) });
 
-    const copy = (await lineOf(t.bill2, "Tarta")).groupId!;
+    const copy = (await lineOf(t.bill2, TORTE)).groupId!;
     expect(await heldOrder([olderGroup, laterGroup, copy])).toEqual([laterGroup, copy, olderGroup]);
   });
 });

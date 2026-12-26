@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { reopenBill } from "./bill-reopen.js";
 import { holderOf } from "./parties.js";
@@ -1444,7 +1445,7 @@ describe("department transfer read boundaries", () => {
   });
   it("lists the dishes of one send in the bill's line order whatever their ticket ids", async () => {
     const f = await ready();
-    f.tab = await counterOrder(v, "Burger", "Paella", "Flan", "Tarta", "Burger", "Paella");
+    f.tab = await counterOrder(v, "Burger", "Paella", "Flan", TORTE, "Burger", "Paella");
     await withTransaction(suite.db, (tx) => retargetOrderServiceContext(tx, f.tab, f.az));
     await placeOrder(
       { admission: testTradingAdmission(), db: suite.db, backend: v.backend, clock: v.clock },

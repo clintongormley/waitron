@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -84,7 +85,7 @@ async function save(partyId: string, billId: string, operatorId = venue.operator
       draftId: null,
       revision: 0,
       expectedEdit: blank(billId),
-      lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+      lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
     }),
   );
 }
@@ -533,7 +534,7 @@ describe("table composition compares every affected bill before moving anything"
           operatorId: venue.operatorId,
           submissionId: randomUUID(),
           groups: [
-            { release: "fire", lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }] },
+            { release: "fire", lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }] },
           ],
         });
       });
@@ -775,7 +776,7 @@ describe("A803 race replay: Split a table against another command, from one read
 
   for (const order of orders) {
     it(`A803 race replay: two splits of one party from one read: one commits, the other is refused, and one new party exists (${order[0]} asked first)`, async () => {
-      const anna = await seatedWith(venue, "Tarta", "Small beer", "Octopus");
+      const anna = await seatedWith(venue, TORTE, "Small beer", "Octopus");
       const tables = {
         left: await joinFree(anna.partyId),
         right: await joinFree(anna.partyId),
@@ -803,7 +804,7 @@ describe("A803 race replay: Split a table against another command, from one read
       expect(holderOf(tables[order[0]])).toBe(won.partyId);
       expect(holderOf(tables[order[1]])).toBe(anna.partyId);
       expect(namesOn(anna.tabId)).toEqual(
-        order[0] === "left" ? ["Tarta", "Octopus"] : ["Tarta", "Small beer"],
+        order[0] === "left" ? ["Torte", "Octopus"] : ["Torte", "Small beer"],
       );
       expect(billsOf(won.partyId).flatMap(namesOn)).toEqual([
         order[0] === "left" ? "Small beer" : "Octopus",
@@ -816,7 +817,7 @@ describe("A803 race replay: Split a table against another command, from one read
     ["split", "pay"],
   ] as const) {
     it(`A803 race replay: a split with a loose dish and a payment taking that dish: one commits (${order[0]} asked first)`, async () => {
-      const anna = await seatedWith(venue, "Tarta", "Tarta");
+      const anna = await seatedWith(venue, TORTE, TORTE);
       const table = await joinFree(anna.partyId);
       const [dish, staying] = linesOf(anna.tabId);
       const expectedEdit = await inTx(venue, (tx) => readBillEditState(tx, anna.tabId));
@@ -897,7 +898,7 @@ describe("A803 race replay: Split a table against another command, from one read
           draftId: null,
           revision: 0,
           expectedEdit: await readBillEditState(tx, anna.tabId),
-          lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+          lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
         }),
       );
       const draftId = saved.draft!.id;
@@ -946,7 +947,7 @@ describe("A803 race replay: Split a table against another command, from one read
     ["split", "move"],
   ] as const) {
     it(`A803 race replay: a split and a Move dishes of the same dish: one commits (${order[0]} asked first)`, async () => {
-      const anna = await seatedWith(venue, "Tarta", "Small beer");
+      const anna = await seatedWith(venue, TORTE, "Small beer");
       const table = await joinFree(anna.partyId);
       const beerLineId = lineNamed(anna.tabId, "Small beer").id;
       const moving = {
@@ -971,7 +972,7 @@ describe("A803 race replay: Split a table against another command, from one read
         partyId?: string;
         billId?: string;
       };
-      expect(namesOn(anna.tabId)).toEqual(["Tarta"]);
+      expect(namesOn(anna.tabId)).toEqual(["Torte"]);
       if (order[0] === "move") {
         expect(holderOf(table)).toBe(anna.partyId);
         expect(namesOn(won.billId!)).toEqual(["Small beer"]);
@@ -997,7 +998,7 @@ describe("A803 race replay: Split a table against another command, from one read
             {
               release: "hold",
               lines: [
-                { menuItemId: venue.offerFor("Tarta"), quantity: "1" },
+                { menuItemId: venue.offerFor(TORTE), quantity: "1" },
                 { menuItemId: venue.offerFor("Small beer"), quantity: "1" },
               ],
             },
@@ -1009,7 +1010,7 @@ describe("A803 race replay: Split a table against another command, from one read
         }),
       );
       const beerLine = lineNamed(anna.tabId, "Small beer");
-      const cakeLine = lineNamed(anna.tabId, "Tarta");
+      const cakeLine = lineNamed(anna.tabId, TORTE);
       const source = beerLine.groupId!;
       const firing = {
         operatorId: venue.operatorId,
@@ -1036,7 +1037,7 @@ describe("A803 race replay: Split a table against another command, from one read
       } else {
         expect(holderOf(table)).toBe(won.partyId);
         expect(groupStateOf(source)).toEqual({ partyId: anna.partyId, state: "held" });
-        expect(lineNamed(anna.tabId, "Tarta").groupId).toBe(source);
+        expect(lineNamed(anna.tabId, TORTE).groupId).toBe(source);
         const [newBill] = billsOf(won.partyId);
         const moved = lineNamed(newBill!, "Small beer");
         expect(moved.groupId).not.toBe(source);

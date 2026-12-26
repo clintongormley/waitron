@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { seedZone } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
@@ -140,7 +141,7 @@ async function placedOrder(...names: string[]): Promise<string> {
   return id;
 }
 
-/** Records a corrective for the bill's whole issued invoice of one Tarta, so it owes nothing. */
+/** Records a corrective for the bill's whole issued invoice of one Torte, so it owes nothing. */
 async function creditWholeInvoice(billId: string): Promise<void> {
   const [issued] = venue.db.all<{ id: string }>(
     sql`select id from sales where working_order_id = ${billId}`,
@@ -303,7 +304,7 @@ describe("the sale routes while the full-disk stop holds", () => {
 
   it("refuses settling an issued order that owes nothing", async () => {
     const settle = async (disk: DiskFullState) => {
-      const id = await placedOrder("Tarta");
+      const id = await placedOrder(TORTE);
       await issueOrderInvoice(
         {
           admission: testTradingAdmission(),

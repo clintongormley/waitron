@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { Hono } from "hono";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { mountOrdersApi } from "./orders-api.js";
@@ -1513,7 +1514,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).toMatchObject({
       status: 200,
     });
-    await saveDish(partyId, billId, venue.offerFor("Tarta"));
+    await saveDish(partyId, billId, venue.offerFor(TORTE));
     expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("closed_empty");
     const filter = parseTransactionsQuery(new URLSearchParams({ preset: "any", type: "overpaid" }));
     expect(
@@ -1531,7 +1532,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
 
   it("sets aside the extra and discards the morning basket at day close", async () => {
     const { partyId, billId, paymentId } = await overpaidBill();
-    await saveDish(partyId, billId, venue.offerFor("Tarta"));
+    await saveDish(partyId, billId, venue.offerFor(TORTE));
     expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
     expect(await paymentOf(paymentId)).toEqual({ applied: "10.00", tip: "0.00" });
     expect(await inTx(venue, (tx) => readBillEditState(tx, billId))).toMatchObject({
@@ -1684,7 +1685,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     "keeps excess card money as a tip on an issued bill (day closed: %s)",
     async (dayClosed) => {
       const { billId, partyId, paymentId } = await overpaidBill("hand-keyed");
-      if (!dayClosed) await saveDish(partyId, billId, venue.offerFor("Tarta"));
+      if (!dayClosed) await saveDish(partyId, billId, venue.offerFor(TORTE));
       if (dayClosed) {
         const { outcome } = await closeBillOnNextDay(venue, billId);
         expect(outcome.kind).toBe("issued");

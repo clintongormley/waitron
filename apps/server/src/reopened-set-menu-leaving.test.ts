@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -678,8 +679,8 @@ describe("a copy of an earlier correction, drawn after a later one", () => {
     ["the Ham its Daily left leaves", () => billWith(["Soup", "Ham"], ["Water"]), ["Soup", "Ham"]],
     [
       "a dish of no set menu leaves",
-      () => billWith(["Soup", "Sirloin"], ["Water", "Tarta"]),
-      ["Water", "Tarta"],
+      () => billWith(["Soup", "Sirloin"], ["Water", TORTE]),
+      ["Water", TORTE],
     ],
     [
       "the second Water of a row of two leaves",
@@ -842,7 +843,7 @@ describe("a corrected paper's rows, as drawn with their discounts, add up to its
 
 describe("a full invoice made from a receipt already corrected names only what leaves it since", () => {
   const leave = ROUTES["Pay for items"];
-  const DISHES = ["Water", "Paella", "Tarta"];
+  const DISHES = ["Water", "Paella", TORTE];
 
   /** The names and quantities of the lines of the corrections filed against `invoice`. */
   const namedOff = (invoice: string) =>
@@ -930,10 +931,10 @@ describe("a full invoice made from a receipt already corrected names only what l
 });
 
 describe("Pay for items of a dish that joined a set menu while its printed bill was reopened", () => {
-  /** Soup, Water and Tarta printed; reopened, a Ham moved on that makes a Daily with the Soup, and
+  /** Soup, Water and Torte printed; reopened, a Ham moved on that makes a Daily with the Soup, and
    * closed again: 6.00 off for the Soup, 17.00 on for the Daily and the Ham's supplement. */
   async function soupJoinedADaily() {
-    const bill = await billWith(["Soup", "Ham"], ["Water", "Tarta"]);
+    const bill = await billWith(["Soup", "Ham"], ["Water", TORTE]);
     const move = async (from: string, to: string | null) => {
       const lineId = await specLineId(spec, from, "Ham");
       const command = await commandFor(venue, bill.partyId);
@@ -993,7 +994,7 @@ describe("Pay for items of a dish that joined a set menu while its printed bill 
       [newBill, null, 600],
     ]);
     expect(openReopenings(bill)).toEqual([]);
-    // Ham 12.00, Water 2.00, Tarta 15.00.
+    // Ham 12.00, Water 2.00, Torte 15.00.
     expect(await inTx(venue, (tx) => storedOrderTotal(tx, bill.tabId))).toBe("29.00");
     expect(standing(live)).toBe(2900);
   });

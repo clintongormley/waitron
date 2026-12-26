@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -63,8 +64,8 @@ useVenueDb({
 type Bill = { partyId: string; tabId: string };
 type Pay = { amount: string; tip?: string; method?: "cash" | "manual" | "reader" };
 
-/** A Tarta (18.00) and Croquettes (10.00) sent, neither served. */
-const nothingServed = () => seatedWith(venue, "Tarta", "Croquettes");
+/** A Torte (18.00) and Croquettes (10.00) sent, neither served. */
+const nothingServed = () => seatedWith(venue, TORTE, "Croquettes");
 
 async function ok(answer: Promise<Answer>) {
   const { status, json } = await answer;
@@ -442,16 +443,14 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
       expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, bill.tabId)),
       submissionId: randomUUID(),
       expectedPartyRevision: await partyRevision(bill.partyId),
-      groups: [
-        { lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }], release: "fire" },
-      ],
+      groups: [{ lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }], release: "fire" }],
     });
     expect(await sending).toEqual({ status: 409, json: closed(bill) });
     expect(await linesOf(bill.tabId)).toEqual([]);
     expect(recordCount()).toBe(before);
   });
 
-  const tarta = () => [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }];
+  const tarta = () => [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }];
   const editOf = (bill: Bill) => inTx(venue, (tx) => readBillEditState(tx, bill.tabId));
   const saves = {
     basket: async (bill: Bill) => {

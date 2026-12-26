@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
 import { addFixtureExtra } from "./testing/portion-bill.js";
@@ -102,7 +103,7 @@ async function contribute(
 
 describe("Find Bills SQL paging", () => {
   it("finds the same live table by its own label or its name for today", async () => {
-    const { tableId, tabId } = await seatedWith(venue, "Tarta");
+    const { tableId, tabId } = await seatedWith(venue, TORTE);
     const [table] = await venue.db
       .update(diningTables)
       .set({ todayName: "Window" })
@@ -153,7 +154,7 @@ describe("Find Bills SQL paging", () => {
         .update(workingOrderLines)
         .set({ quantity: 3000 })
         .where(eq(workingOrderLines.id, lines[0]!.id));
-      await addFixtureExtra(tx, venue.cfg, id, parentId, venue.offerFor("Tarta"));
+      await addFixtureExtra(tx, venue.cfg, id, parentId, venue.offerFor(TORTE));
     });
     expect(await inTx(venue, (tx) => readFindBill(tx, id))).toMatchObject({ itemCount: 3 });
     await inTx(venue, (tx) =>
@@ -282,7 +283,7 @@ describe("Find Bills SQL paging", () => {
       zoneId: venue.counterZone,
       operatorId: venue.operatorId,
     });
-    const more = await named("Two dishes", "Tarta", "Tarta");
+    const more = await named("Two dishes", TORTE, TORTE);
     await inTx(venue, (tx) => clearProductUnit(tx, productId));
 
     const result = await list({ sort: "items", direction: "ascending" });
@@ -317,7 +318,7 @@ describe("Find Bills SQL paging", () => {
   });
 
   it("keeps an open draft outside Find a bill while the current order count includes it", async () => {
-    const seated = await seatedWith(venue, "Tarta");
+    const seated = await seatedWith(venue, TORTE);
     await inTx(venue, (tx) =>
       saveDraft(tx, seated.partyId, venue.operatorId, {
         billId: seated.tabId,
@@ -615,7 +616,7 @@ describe("Find Bills SQL paging", () => {
   });
   it("includes open and placed bills and paid counter orders awaiting handover", async () => {
     const held = await parked(venue, "Small beer");
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     const placed = await parked(venue, "Octopus");
     await placeOrder(
       {
@@ -657,7 +658,7 @@ describe("Find Bills SQL paging", () => {
   });
   it("leaves out a counter bill closed as a deferred payment while its kitchen ticket waits, never as paid", async () => {
     const kit = deferredCloseKit(venue, venue.counterZone);
-    const deferredBill = await placedIssuedBill(venue, "Tarta");
+    const deferredBill = await placedIssuedBill(venue, TORTE);
     await kit.close(await kit.requestFor(deferredBill, "18.00", null));
     const paid = await placedIssuedBill(venue, "Croquettes");
     expect((await collect(venue, paid, "10.00")).status).toBe(200);
@@ -671,7 +672,7 @@ describe("Find Bills SQL paging", () => {
     expect(found.rows.map((r) => r.workingOrderId)).toEqual([paid]);
   });
   it("derives net applied payments, tips and completed refunds from the same balance facts", async () => {
-    const id = (await seatedWith(venue, "Tarta")).tabId;
+    const id = (await seatedWith(venue, TORTE)).tabId;
     const paymentId = await contribute(id, "10.00", "2.00");
     expect((await list()).rows[0]).toMatchObject({
       total: "18.00",
@@ -704,7 +705,7 @@ describe("Find Bills SQL paging", () => {
   });
   it("finds a selected bill’s debt while its table stays open for another bill", async () => {
     const first = await seatedWith(venue, "Small beer");
-    const second = await seatedWith(venue, "Tarta");
+    const second = await seatedWith(venue, TORTE);
     await inTx(venue, async (tx) => {
       await VENUE_SERVICE.setBillName(tx, first.tabId, "Riley");
       await tx.insert(partyTables).values({
@@ -835,7 +836,7 @@ describe("Find Bills SQL paging", () => {
     });
   });
   it("filters any credited staff before counts, with no-zone allowed controls", async () => {
-    const own = await parked(venue, "Small beer", "Tarta");
+    const own = await parked(venue, "Small beer", TORTE);
     const other = await parkedBy(venue, venue.supervisorId, "Octopus");
     await parkedBy(venue, venue.operatorId, "Small beer");
     const placed = await parkedBy(venue, venue.supervisorId, "Small beer");
@@ -894,7 +895,7 @@ describe("Find Bills SQL paging", () => {
     });
   });
   it("retains both staff credits, table names and exact row facts", async () => {
-    const party = await seatedWith(venue, "Tarta", "Small beer");
+    const party = await seatedWith(venue, TORTE, "Small beer");
     await inTx(venue, async (tx) => {
       await tx
         .update(workingOrders)
@@ -980,7 +981,7 @@ describe("Find Bills SQL paging", () => {
     ).toEqual([ten, two, empty]);
   });
   it("ignores pending, failed and declined payments and pending refunds in the received total", async () => {
-    const id = await parked(venue, "Tarta");
+    const id = await parked(venue, TORTE);
     await inTx(venue, async (tx) => {
       const inserted = await tx
         .insert(billPayments)
@@ -1059,7 +1060,7 @@ describe("Find Bills SQL paging", () => {
         stillOwed: "0.00",
       }),
     ]);
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     await contribute(party.tabId, "18.00");
     expect((await list()).rows.map((row) => row.workingOrderId)).toEqual([counter]);
     await expect(inTx(venue, (tx) => readFindBill(tx, party.tabId))).rejects.toMatchObject({
@@ -1068,7 +1069,7 @@ describe("Find Bills SQL paging", () => {
   });
   it("sorts each semantic column in both directions with stable ties", async () => {
     const first = await parkedBy(venue, venue.supervisorId, "Small beer");
-    const second = await parkedBy(venue, venue.operatorId, "Tarta", "Small beer");
+    const second = await parkedBy(venue, venue.operatorId, TORTE, "Small beer");
     const third = await placedIssuedBill(venue, "Croquettes");
     await contribute(second, "1.00");
     await inTx(venue, async (tx) => {
@@ -1121,7 +1122,7 @@ describe("Find Bills SQL paging", () => {
   });
   it("sorts distinct recorded zones while keeping no-zone rows last", async () => {
     const counter = await parked(venue, "Small beer");
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     const noZone = await inTx(venue, (tx) =>
       seedWorkingOrder(tx, {
         source: "operator_script",
@@ -1151,7 +1152,7 @@ describe("Find Bills SQL paging", () => {
       collectionStatus: "waiting_for_payment",
     });
     expect((await list({ q: row.invoiceNumber! })).rows.map((r) => r.workingOrderId)).toEqual([id]);
-    const party = await departed(venue, "Tarta");
+    const party = await departed(venue, TORTE);
     const debt = await inTx(venue, (tx) => readFindBill(tx, party.tabId));
     expect(debt).toMatchObject({
       partyId: party.partyId,
@@ -1227,7 +1228,7 @@ describe("Find Bills SQL paging", () => {
       stillOwed: "0.00",
       collectionStatus: null,
     });
-    const pending = await placedIssuedBill(venue, "Tarta");
+    const pending = await placedIssuedBill(venue, TORTE);
     await inTx(venue, (tx) =>
       tx.insert(billPayments).values({
         workingOrderId: pending,
@@ -1347,7 +1348,7 @@ describe("Find a bill's owed and counter bills", () => {
   }
 
   it("owes a bill left unpaid, part-paid or not, and not a seated table's printed bill", async () => {
-    const left = await departed(venue, "Tarta");
+    const left = await departed(venue, TORTE);
     const partPaid = await seatedWith(venue, "Red wine bottle");
     await contribute(partPaid.tabId, "5.00");
     const departure = await send(
@@ -1362,7 +1363,7 @@ describe("Find a bill's owed and counter bills", () => {
       },
     );
     expect(departure.status, JSON.stringify(departure.json)).toBe(200);
-    const printed = await printedAtTable("Tarta");
+    const printed = await printedAtTable(TORTE);
     const presented = await placedIssuedBill(venue, "Small beer");
     await seatedWith(venue, "Octopus");
     await parked(venue, "Small beer");
@@ -1380,7 +1381,7 @@ describe("Find a bill's owed and counter bills", () => {
   });
 
   it("stops owing a bill left unpaid once a correction gives back all it owed", async () => {
-    const left = await departed(venue, "Tarta");
+    const left = await departed(venue, TORTE);
     expect(await ids({ owed: "true" })).toEqual(new Set([left.tabId]));
     await credit(venue, left.tabId, "16.36", "-18.00");
     expect(await inTx(venue, (tx) => readFindBill(tx, left.tabId))).toMatchObject({
@@ -1391,7 +1392,7 @@ describe("Find a bill's owed and counter bills", () => {
   });
 
   it("stops owing a bill left unpaid once Reopen bill credits its receipt", async () => {
-    const left = await departed(venue, "Tarta");
+    const left = await departed(venue, TORTE);
     expect(await ids({ owed: "true" })).toEqual(new Set([left.tabId]));
     const reopened = await splitFixture.split(venue, left.tabId, venue.cookie, venue.app, {
       to: { tableId: left.tableId },
@@ -1407,7 +1408,7 @@ describe("Find a bill's owed and counter bills", () => {
     const presented = await placedIssuedBill(venue, "Small beer");
     const waiting = await placedIssuedBill(venue, "Croquettes");
     expect((await collect(venue, waiting, "10.00")).status).toBe(200);
-    const seated = await seatedWith(venue, "Tarta");
+    const seated = await seatedWith(venue, TORTE);
     const left = await departed(venue, "Octopus");
 
     expect(await ids({ counter: "true" })).toEqual(new Set([held, presented, waiting]));
@@ -1420,7 +1421,7 @@ describe("Find a bill's owed and counter bills", () => {
 
 describe("Find a bill on a bill reopened in place", () => {
   it("totals its live lines, not its receipt", async () => {
-    const party = await seatedWith(venue, "Tarta", "Croquettes");
+    const party = await seatedWith(venue, TORTE, "Croquettes");
     await store.db
       .run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
       where name = 'Counter till'`);

@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { saveCounterAddition } from "./testing/counter-addition.js";
 import { seedZone } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -361,7 +362,7 @@ describe("a bill moved between service modes sends each dish to the kitchen once
   ])(
     "pays a printed table bill from $section at the numbered counter it moved to",
     async ({ ready, waiting, slips }) => {
-      const party = await seatedWith(venue, "Octopus", "Tarta");
+      const party = await seatedWith(venue, "Octopus", TORTE);
       const id = party.tabId;
       const edit = await inTx(venue, (tx) => readBillEditState(tx, id));
       const printed = await post(`/api/parties/${party.partyId}/end-meal`, {
@@ -614,7 +615,7 @@ describe("a bill moved between service modes sends each dish to the kitchen once
 
 describe("money on a moved bill", () => {
   it("finishes a card payment still at the reader on the bill it began on, after the bill moved party", async () => {
-    const firstParty = await seatedWith(venue, "Tarta", "Octopus"); // €18.00 + €20.00
+    const firstParty = await seatedWith(venue, TORTE, "Octopus"); // €18.00 + €20.00
     const secondParty = await seatedWith(venue, "Small beer");
     const split = await send(
       venue.app,
@@ -671,7 +672,7 @@ describe("money on a moved bill", () => {
   });
 
   it("keeps a partly paid bill's payments where they were, on the same bill", async () => {
-    const { secondParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { secondParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
     expect((await cashContribution(billId, "5.00")).status).toBe(200);
     const before = await paymentRows(venue, billId);
 
@@ -686,7 +687,7 @@ describe("money on a moved bill", () => {
   });
 
   it("refunds an earlier payment after the move, through the same bill", async () => {
-    const { secondParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { secondParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
     const card = await cardContribution(billId, "5.00");
     const paymentId = (card.json.payment as { id: string }).id;
     expect((await moveTo(billId, secondParty.tableId)).status).toBe(200);
@@ -715,7 +716,7 @@ describe("money on a moved bill", () => {
 
   it("keeps a part payment taken before the move, and settles the rest in one invoice of both dishes", async () => {
     const { secondParty, billId } = await splitAtTwoParties(
-      ["Tarta", "Octopus", "Croquettes"],
+      [TORTE, "Octopus", "Croquettes"],
       [2, 3],
     );
     const paid = await cashContribution(billId, "20.00");
@@ -744,7 +745,7 @@ describe("money on a moved bill", () => {
     const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
     await parkOrder(deps, venue.cfg, {
       id,
-      lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+      lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
       zoneId: ticketThenPayZone,
       operatorId: venue.operatorId,
     });
@@ -818,7 +819,7 @@ describe("the counter's held list after a move", () => {
   });
 
   it("counts a card payment still at the reader as a payment, though nothing has been received yet", async () => {
-    const orderId = await counterOrder("Tarta");
+    const orderId = await counterOrder(TORTE);
     const calls = venue.card.collectCalls.length;
     const release = venue.card.holdNextCollect();
     const paying = cardContribution(orderId, "18.00");
@@ -879,7 +880,7 @@ describe("paying a moved bill, by its state", () => {
     const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
     await parkOrder(deps, venue.cfg, {
       id,
-      lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+      lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
       zoneId: ticketThenPayZone,
       operatorId: venue.operatorId,
     });
@@ -943,7 +944,7 @@ describe("paying a moved bill, by its state", () => {
 
 describe("a move while a whole bill is being paid by card at the reader", () => {
   it("keeps the moved bill separate from the receiving table's bill made at seating, being paid in full, and both complete", async () => {
-    const { secondParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { secondParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
     const { release, paying } = await wholeBillAtReader(secondParty.tabId);
 
     const moved = await moveTo(billId, secondParty.tableId, {}, venue.cookie2);
@@ -963,7 +964,7 @@ describe("a move while a whole bill is being paid by card at the reader", () => 
 
   it("keeps a counter order being paid in full separate from the party's bill made at seating, and its card completes on it", async () => {
     const seatedParty = await seatedWith(venue, "Small beer");
-    const orderId = await counterOrder("Tarta");
+    const orderId = await counterOrder(TORTE);
     const { release, paying } = await wholeBillAtReader(orderId);
 
     const moved = await moveTo(orderId, seatedParty.tableId, {}, venue.cookie2);
@@ -976,13 +977,13 @@ describe("a move while a whole bill is being paid by card at the reader", () => 
     expect(await statusOf(venue, orderId)).toBe("settled");
     expect(fiscalRecordCount(venue, orderId)).toBe(1);
     expect(partyOfBill(orderId)).toBe(seatedParty.partyId);
-    expect(linesNamed(orderId)).toEqual(["Tarta"]);
+    expect(linesNamed(orderId)).toEqual(["Torte"]);
     expect(await statusOf(venue, seatedParty.tabId)).toBe("open");
     expect(linesNamed(seatedParty.tabId)).toEqual(["Small beer"]);
   });
 
   it("keeps the moved bill separate from the receiving table's bill made at seating, with a card refund in progress", async () => {
-    const firstParty = await seatedWith(venue, "Tarta", "Octopus");
+    const firstParty = await seatedWith(venue, TORTE, "Octopus");
     const secondParty = await seatedWith(venue, "Croquettes");
     const split = await post(
       `/api/bills/${firstParty.tabId}/move-dishes`,
@@ -1032,7 +1033,7 @@ describe("two tills moving one counter order", () => {
     it(`refuses the second till's move, read with no party, as party.out_of_date (till ${first} first)`, async () => {
       const firstParty = await seatedWith(venue, "Small beer");
       const secondParty = await seatedWith(venue, "Small beer");
-      const orderId = await counterOrder("Tarta");
+      const orderId = await counterOrder(TORTE);
       // Each till read the order at the counter, with no party.
       const tillA = () =>
         post(
@@ -1076,7 +1077,7 @@ describe("two tills moving one counter order", () => {
   }
 
   it("refuses a move naming a party for a bill another till has taken to the counter", async () => {
-    const { firstParty, secondParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { firstParty, secondParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
     const read = revisionOf(firstParty.partyId);
     const toCounter = await post(
       `/api/bills/${billId}/move`,
@@ -1110,7 +1111,7 @@ describe("two tills moving one counter order", () => {
   });
 
   it("still refuses a party's bill sent with neither a party nor its revision", async () => {
-    const { secondParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { secondParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
 
     const answer = await post(`/api/bills/${billId}/move`, {
       to: { tableId: secondParty.tableId },
@@ -1128,7 +1129,7 @@ describe("two tills moving one counter order", () => {
 
 describe("the move route", () => {
   it("refuses a paid bill with 409 bill.paid, changing nothing", async () => {
-    const { firstParty, secondParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { firstParty, secondParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
     expect((await cashContribution(billId, "20.00")).status).toBe(200);
     const revisions = [revisionOf(firstParty.partyId), revisionOf(secondParty.partyId)];
 
@@ -1141,7 +1142,7 @@ describe("the move route", () => {
   });
 
   it("answers 401 without a session", async () => {
-    const { secondParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { secondParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
 
     const answer = await send(venue.app, "", "POST", `/api/bills/${billId}/move`, {
       to: { tableId: secondParty.tableId },
@@ -1176,7 +1177,7 @@ describe("the move route", () => {
   it.each(BAD_TARGETS.map((to) => ({ to })))(
     "answers the target $to with 400 management.request_invalid, changing nothing",
     async ({ to }) => {
-      const { firstParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+      const { firstParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
       const revision = revisionOf(firstParty.partyId);
 
       const answer = await post(`/api/bills/${billId}/move`, {
@@ -1194,7 +1195,7 @@ describe("the move route", () => {
   );
 
   it("answers a malformed table id as the seat and tab routes do, with 404 table.not_found", async () => {
-    const { firstParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { firstParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
     const revision = revisionOf(firstParty.partyId);
 
     const answer = await post(`/api/bills/${billId}/move`, {
@@ -1211,7 +1212,7 @@ describe("the move route", () => {
   });
 
   it("answers a malformed counter zone id as the sale route does, with 400 shared.invalid_id", async () => {
-    const { firstParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { firstParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
     const revision = revisionOf(firstParty.partyId);
 
     const answer = await post(`/api/bills/${billId}/move`, {
@@ -1230,7 +1231,7 @@ describe("the move route", () => {
   it.each([["merge"], ["separate"], ["together"], [null], [1]])(
     "A803 no merge flag: a bills key of any value, including an invalid one, is ignored (%j)",
     async (bills) => {
-      const { secondParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+      const { secondParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
 
       const answer = await moveTo(billId, secondParty.tableId, { bills });
 
@@ -1247,7 +1248,7 @@ describe("the move route", () => {
     ["expectedOtherPartyRevision", "3"],
     ["otherPartyId", "not-a-uuid"],
   ])("answers a malformed %s with 400 management.request_invalid", async (field, value) => {
-    const { firstParty, secondParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { firstParty, secondParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
 
     const answer = await post(`/api/bills/${billId}/move`, {
       to: { tableId: secondParty.tableId },
@@ -1262,7 +1263,7 @@ describe("the move route", () => {
   });
 
   it("answers a move sent with the target read free (otherPartyId null) to a table a party now holds with 409 party.out_of_date, changing nothing", async () => {
-    const { firstParty, secondParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { firstParty, secondParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
     const revisions = [revisionOf(firstParty.partyId), revisionOf(secondParty.partyId)];
 
     const answer = await post(`/api/bills/${billId}/move`, {
@@ -1282,7 +1283,7 @@ describe("the move route", () => {
   });
 
   it("takes a move sent with the target read free (otherPartyId null) to a table still free, opening a new party there", async () => {
-    const { firstParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { firstParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
     const to = await freeTable();
 
     const answer = await post(`/api/bills/${billId}/move`, {
@@ -1307,12 +1308,12 @@ describe("the move route", () => {
       expectedPartyRevision: revisionOf(firstParty.partyId),
       groups: [
         { lines: [{ menuItemId: venue.offerFor("Small beer"), quantity: "1" }], release: "fire" },
-        { lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }], release: "hold" },
+        { lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }], release: "hold" },
       ],
     });
     expect(placed.status).toBe(200);
     const [cakeLine] = venue.db.all<{ id: string }>(
-      sql`select id from working_order_lines where working_order_id = ${firstParty.tabId} and name = 'Tarta'`,
+      sql`select id from working_order_lines where working_order_id = ${firstParty.tabId} and name = ${TORTE}`,
     );
     const to = await freeTable();
 
@@ -1338,7 +1339,7 @@ describe("the move route", () => {
   });
 
   it("answers a move sent with the target read free to its own party's table with 409 table.already_in_party, changing nothing", async () => {
-    const { firstParty, secondParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { firstParty, secondParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
     const revisions = [revisionOf(firstParty.partyId), revisionOf(secondParty.partyId)];
 
     const answer = await post(`/api/bills/${billId}/move`, {
@@ -1358,7 +1359,7 @@ describe("the move route", () => {
   });
 
   it("answers a move sent with the target read free and another party's revision with 400, changing nothing", async () => {
-    const { firstParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { firstParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
     const revision = revisionOf(firstParty.partyId);
     const to = await freeTable();
 
@@ -1381,7 +1382,7 @@ describe("the move route", () => {
   });
 
   it("answers the other party's revision sent without its id with 400, changing nothing", async () => {
-    const { firstParty, secondParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { firstParty, secondParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
     const revisions = [revisionOf(firstParty.partyId), revisionOf(secondParty.partyId)];
 
     const answer = await post(`/api/bills/${billId}/move`, {
@@ -1400,7 +1401,7 @@ describe("the move route", () => {
   });
 
   it("takes the other party's id in upper case as in lower", async () => {
-    const { firstParty, secondParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { firstParty, secondParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
 
     const answer = await post(`/api/bills/${billId}/move`, {
       to: { tableId: secondParty.tableId },
@@ -1414,7 +1415,7 @@ describe("the move route", () => {
   });
 
   it("answers a move to a table the party it read there has left with 409 party.out_of_date", async () => {
-    const { firstParty, secondParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { firstParty, secondParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
     const read = {
       expectedPartyRevision: revisionOf(firstParty.partyId),
       otherPartyId: secondParty.partyId,
@@ -1440,7 +1441,7 @@ describe("the move route", () => {
   });
 
   it("keeps the bill separate by default, moves a party's first bill while it holds another, and answers the new codes with 409", async () => {
-    const { firstParty, secondParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { firstParty, secondParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
     const own = await moveTo(billId, firstParty.tableId);
     const first = await post(`/api/bills/${firstParty.tabId}/move`, {
       to: { counter: { zoneId: null } },
@@ -1464,7 +1465,7 @@ describe("the move route", () => {
   });
 
   it("moving Bill 1 onto a party with a Bill 1 numbers the incoming bill 2", async () => {
-    const firstParty = await seatedWith(venue, "Tarta");
+    const firstParty = await seatedWith(venue, TORTE);
     const secondParty = await seatedWith(venue, "Small beer");
     const numberOf = (billId: string) =>
       venue.db.all(sql`select bill_number from working_orders where id = ${billId}`);
@@ -1480,7 +1481,7 @@ describe("the move route", () => {
   });
 
   it("A803 no main bill (move): a bill moved onto a table held by another party stays its own open bill, beside the open bill already there", async () => {
-    const { secondParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { secondParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
 
     const answer = await moveTo(billId, secondParty.tableId);
 
@@ -1492,7 +1493,7 @@ describe("the move route", () => {
   });
 
   it("moves a bill to the counter in the requested zone and clears its party and number", async () => {
-    const { firstParty, billId } = await splitAtTwoParties(["Tarta", "Octopus"], [2]);
+    const { firstParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
     const identity = () =>
       venue.db.all(sql`select party_id, bill_number from working_orders where id = ${billId}`);
     expect(identity()).toEqual([{ party_id: firstParty.partyId, bill_number: 2 }]);
@@ -1532,7 +1533,7 @@ it("sends a saved Counter addition when moving the order to a table", async () =
     id,
     zoneId: ticketThenPayZone,
     operatorId: venue.operatorId,
-    lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+    lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
   });
   await placeOrder(deps, venue.cfg, id, venue.operatorId);
   await inTx(venue, (tx) =>

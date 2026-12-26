@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { saveDraftForTest as saveDraft } from "./testing/draft-command-fixture.js";
 import { randomUUID } from "node:crypto";
@@ -98,7 +99,7 @@ describe("permanent course deletion", () => {
       await tx
         .update(products)
         .set({ courseId: id, active: false })
-        .where(eq(products.id, v.productId("Tarta")));
+        .where(eq(products.id, v.productId(TORTE)));
     });
     const before = await inTx(v, (tx) => tx.select().from(products).orderBy(products.id));
     const courseBefore = await inTx(v, (tx) =>

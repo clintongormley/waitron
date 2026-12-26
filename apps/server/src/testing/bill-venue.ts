@@ -1,3 +1,4 @@
+import { TORTE } from "./venue-dessert.js";
 import { startVenueDay } from "./venue-day.js";
 import { personStaffRoles, persons } from "@waitron/db";
 import { ADJUSTMENTS_PERMISSIONS } from "@waitron/adjustments";
@@ -90,7 +91,7 @@ const MENU: { name: string; customer: string; kitchen: string; price: string }[]
   { name: "Steak", customer: "Grilled ribeye", kitchen: "RIBEYE", price: "25.00" },
   { name: "Red wine bottle", customer: "Aged Rioja", kitchen: "RED BTL", price: "30.00" },
   { name: "House salad", customer: "Garden salad", kitchen: "SALAD", price: "12.00" },
-  { name: "Tarta", customer: "Cheesecake", kitchen: "SLICE", price: "18.00" },
+  { name: TORTE, customer: "Cheesecake", kitchen: "SLICE", price: "18.00" },
   { name: "Small beer", customer: "Glass of lager", kitchen: "BEER SMALL", price: "3.00" },
   { name: "Croquettes", customer: "Ham croquettes", kitchen: "CROQ", price: "10.00" },
   { name: "Octopus", customer: "Galician octopus", kitchen: "OCTO", price: "20.00" },
@@ -807,7 +808,7 @@ async function seatedWithRelease(
   return { partyId, tabId: seated.json.tabId as string, tableId, revision: row!.revision };
 }
 
-/** Park and place a Tarta order, optionally seed its invoice, run `beforeMove` on the sent order,
+/** Park and place a Torte order, optionally seed its invoice, run `beforeMove` on the sent order,
  * then move it through the route. */
 export async function placedCounterBillMovedTo(
   venue: BillVenue,
@@ -820,7 +821,7 @@ export async function placedCounterBillMovedTo(
   const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
   await parkOrder(deps, venue.cfg, {
     id,
-    lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+    lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
     zoneId,
     operatorId: venue.operatorId,
   });

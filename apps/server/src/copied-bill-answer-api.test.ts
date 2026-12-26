@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -83,7 +84,7 @@ async function counterOrder(place: boolean): Promise<string> {
   const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
   await parkOrder(deps, venue.cfg, {
     id,
-    lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+    lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
     zoneId: venue.zoneId,
     operatorId: venue.operatorId,
   });

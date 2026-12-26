@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -23,7 +24,7 @@ useVenueDb({
   },
 });
 async function fixture() {
-  const id = await tabWith(venue, "Tarta");
+  const id = await tabWith(venue, TORTE);
   const [order] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, id));
   const [line] = await venue.db
     .select()
@@ -98,7 +99,7 @@ async function run(
       lines: [
         {
           workingOrderLineId: p.line.id,
-          menuItemId: venue.offerFor("Tarta"),
+          menuItemId: venue.offerFor(TORTE),
           quantity: "1",
           note: "changed",
         },
@@ -196,7 +197,7 @@ function httpBody(
           lines: [
             {
               workingOrderLineId: p.line.id,
-              menuItemId: venue.offerFor("Tarta"),
+              menuItemId: venue.offerFor(TORTE),
               quantity: "1",
               note: "changed",
             },

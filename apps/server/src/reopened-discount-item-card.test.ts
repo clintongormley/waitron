@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -93,11 +94,11 @@ const print = async ({ tabId }: Bill) =>
     expectedRevision: await revisionOf(tabId),
   });
 
-/** A Paella, a Tarta and a Lemonade taken away, the Lemonade at 21% VAT, 10% off the bill, paid in
+/** A Paella, a Torte and a Lemonade taken away, the Lemonade at 21% VAT, 10% off the bill, paid in
  * cash; reopened. */
 async function reopenedWithTenOff() {
   const bill = await steps.bill(
-    ["Paella", "Tarta", "Lemonade"].map((name) => ({ name, quantity: "1" })),
+    ["Paella", TORTE, "Lemonade"].map((name) => ({ name, quantity: "1" })),
     "takeaway",
   );
   await discountSpecLine(corrected.spec, bill.tabId, null, 1000);

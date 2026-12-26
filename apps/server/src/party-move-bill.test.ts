@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { createPartyBill } from "./parties.js";
 import { guestBillBalance } from "./guest-table.js";
 import { settleEmptyBill } from "./settle-empty-bill.js";
@@ -963,7 +964,7 @@ describe("what a move refuses, changing nothing", () => {
     const leaving = await commandFor(v, p.lewis.partyId);
     await inTx(v, (tx) => moveGuests(tx, v.cfg, p.lewis.partyId, elsewhere, { ...leaving }));
     const stranger = await seat(v, p.lewisTable);
-    await order(v, stranger.tabId, "Tarta");
+    await order(v, stranger.tabId, TORTE);
     // The probe: without this the stale revision would be refused whichever party it named.
     expect(await revisionOf(v, stranger.partyId)).toBe(stale.expectedOtherPartyRevision);
 
@@ -978,7 +979,7 @@ describe("what a move refuses, changing nothing", () => {
       code: "party.out_of_date",
       params: { partyId: p.lewis.partyId, revision: await revisionOf(v, p.lewis.partyId) },
     });
-    expect((await linesOf(v, stranger.tabId)).map((l) => l.name)).toEqual(["Tarta"]);
+    expect((await linesOf(v, stranger.tabId)).map((l) => l.name)).toEqual(["Torte"]);
   });
 
   it("refuses a request read against a party that has since left the table free", async () => {
@@ -1257,13 +1258,13 @@ describe("move a counter order into a party", () => {
     const table = await v.table("Table D1");
     const anna = await seat(v, table);
     await order(v, anna.tabId, "Burger");
-    const orderId = await counterOrder(v, "Tarta");
+    const orderId = await counterOrder(v, TORTE);
 
     const result = await move(orderId, { tableId: table });
 
     expect(result).toEqual({ partyId: anna.partyId, billId: orderId });
     expect((await linesOf(v, anna.tabId)).map((l) => l.name)).toEqual(["Burger"]);
-    expect((await linesOf(v, orderId)).map((l) => l.name)).toEqual(["Tarta"]);
+    expect((await linesOf(v, orderId)).map((l) => l.name)).toEqual(["Torte"]);
     expect((await billRow(v, orderId)).status).toBe("open");
     expect(await numbersOf(v, anna.partyId)).toEqual([
       [anna.tabId, 1, null],
@@ -1284,7 +1285,7 @@ describe("move a counter order into a party", () => {
         tx,
         v.cfg,
         orderId,
-        [{ menuItemId: v.counterItem("Tarta"), quantity: "1" }],
+        [{ menuItemId: v.counterItem(TORTE), quantity: "1" }],
         null,
         { deliveryTableId: counterTable, creditedTo: OPERATOR },
       ),
@@ -1309,7 +1310,7 @@ describe("move a counter order into a party", () => {
     "checks changed quantity and counter placement (pending %s)",
     async (pending) => {
       const id = randomUUID();
-      const menuItemId = v.item("Tarta");
+      const menuItemId = v.item(TORTE);
       await parkOrder({ db: v.db }, v.cfg, {
         id,
         unplaced: true,
@@ -1680,7 +1681,7 @@ describe("move a counter order into a party", () => {
   it("keeps a discounted dish parked when a table draft cannot carry its discount", async () => {
     const tableId = await v.table("Discount destination");
     const id = randomUUID();
-    const lines = [{ menuItemId: v.counterItem("Tarta"), quantity: "1" }];
+    const lines = [{ menuItemId: v.counterItem(TORTE), quantity: "1" }];
     await parkOrder({ db: v.db }, v.cfg, {
       id,
       unplaced: true,
@@ -1703,8 +1704,8 @@ describe("move a counter order into a party", () => {
 
   it.each([
     { menuItemId: () => v.item("Burger"), quantity: "1" },
-    { menuItemId: () => v.item("Tarta"), quantity: "7" },
-    { menuItemId: () => v.item("Tarta"), quantity: "1", note: "Warm" },
+    { menuItemId: () => v.item(TORTE), quantity: "7" },
+    { menuItemId: () => v.item(TORTE), quantity: "1", note: "Warm" },
   ])("rejects a draft that changes a parked dish %#", async ({ menuItemId, ...rest }) => {
     const tableId = await v.table(randomUUID().slice(0, 8));
     const id = randomUUID();
@@ -1713,7 +1714,7 @@ describe("move a counter order into a party", () => {
       unplaced: true,
       operatorId: OPERATOR,
       zoneId: v.counter.zoneId,
-      lines: [{ menuItemId: v.counterItem("Tarta"), quantity: "1" }],
+      lines: [{ menuItemId: v.counterItem(TORTE), quantity: "1" }],
     });
     const before = await snapshot([], [id], [tableId]);
     const placement = {
@@ -1800,7 +1801,7 @@ describe("move a counter order into a party", () => {
       unplaced: true,
       operatorId: OPERATOR,
       zoneId: v.counter.zoneId,
-      lines: [{ menuItemId: v.counterItem("Tarta"), quantity: "1", note: "Warm" }],
+      lines: [{ menuItemId: v.counterItem(TORTE), quantity: "1", note: "Warm" }],
     });
     await cashContribution(v, id, "1.00");
     const payments = await paymentsOf(v, id);
@@ -1809,7 +1810,7 @@ describe("move a counter order into a party", () => {
     const placement = {
       revision,
       guestCount: 3,
-      lines: [{ menuItemId: v.item("Tarta"), quantity: "1", note: "Warm" }],
+      lines: [{ menuItemId: v.item(TORTE), quantity: "1", note: "Warm" }],
     };
     const occupied = await v.table("Table with open bill");
     const table = await seat(v, occupied);
@@ -1818,8 +1819,8 @@ describe("move a counter order into a party", () => {
     const read = () => snapshot([table.partyId], [id, table.tabId, counter]);
     const before = await read();
     for (const [targetBillId, to, menuItemId] of [
-      [counter, { counter: { zoneId: v.counter.zoneId } }, v.counterItem("Tarta")],
-      [table.tabId, { tableId: occupied }, v.item("Tarta")],
+      [counter, { counter: { zoneId: v.counter.zoneId } }, v.counterItem(TORTE)],
+      [table.tabId, { tableId: occupied }, v.item(TORTE)],
     ] as const) {
       await expect(
         move(id, to, {
@@ -1846,7 +1847,7 @@ describe("move a counter order into a party", () => {
     expect(await ticketsOf(id)).toEqual([]);
     expect(await lineRows(id)).toEqual([]);
     expect(await inTx(v, (tx) => readDrafts(tx, result.partyId!))).toMatchObject([
-      { billId: id, lines: [{ menuItemId: v.item("Tarta"), note: "Warm" }] },
+      { billId: id, lines: [{ menuItemId: v.item(TORTE), note: "Warm" }] },
     ]);
     expect(await paymentsOf(v, id)).toEqual(payments);
     expect((await billRow(v, id)).unplaced).toBe(false);
@@ -1860,7 +1861,7 @@ describe("move a counter order into a party", () => {
       unplaced: true,
       operatorId: OPERATOR,
       zoneId: v.counter.zoneId,
-      lines: [{ menuItemId: v.counterItem("Tarta"), quantity: "1" }],
+      lines: [{ menuItemId: v.counterItem(TORTE), quantity: "1" }],
     });
     await issueOrderInvoice(
       { db: v.db, backend: v.backend, clock: v.clock, admission: testTradingAdmission() },
@@ -1880,7 +1881,7 @@ describe("move a counter order into a party", () => {
           placement: {
             revision: (await billRow(v, id)).revision,
             guestCount: null,
-            lines: [{ menuItemId: v.item("Tarta"), quantity: "1" }],
+            lines: [{ menuItemId: v.item(TORTE), quantity: "1" }],
           },
         },
       ),
@@ -1891,7 +1892,7 @@ describe("move a counter order into a party", () => {
 
   it("seats a counter order at a free table as a new party's Bill 1", async () => {
     const table = await v.table("Table D3");
-    const orderId = await counterOrder(v, "Tarta");
+    const orderId = await counterOrder(v, TORTE);
 
     const result = await move(
       orderId,
@@ -1957,7 +1958,7 @@ describe("the service area of a moved bill", () => {
     const table = await v.table("Table presented");
     const anna = await seat(v, table);
     await order(v, anna.tabId, "Burger");
-    const placed = await placedCounterOrder("Tarta");
+    const placed = await placedCounterOrder(TORTE);
     const linesBefore = await lineRows(placed);
     const before = await inTx(v, (tx) => VENUE_SERVICE.findOrderContext(tx, placed));
     expect(before!.serviceMode).toBe("ticket_then_pay");
@@ -1994,7 +1995,7 @@ describe("the dishes of an open bill moved between service modes", () => {
     const table = await v.table("Table send 1");
     const anna = await seat(v, table);
     await order(v, anna.tabId, "Burger");
-    const orderId = await counterOrder(v, "Tarta");
+    const orderId = await counterOrder(v, TORTE);
     expect(await ticketsOf(orderId)).toEqual([]);
 
     await move(orderId, { tableId: table });
@@ -2018,7 +2019,7 @@ describe("the dishes of an open bill moved between service modes", () => {
     const table = await v.table("Table send 2");
     const anna = await seat(v, table);
     await order(v, anna.tabId, "Burger");
-    const orderId = await counterOrder(v, "Tarta");
+    const orderId = await counterOrder(v, TORTE);
 
     const result = await move(orderId, { tableId: table });
 
@@ -2030,7 +2031,7 @@ describe("the dishes of an open bill moved between service modes", () => {
   });
 
   it("sends a pay-first counter order's dish when it is seated at a free table", async () => {
-    const orderId = await counterOrder(v, "Tarta");
+    const orderId = await counterOrder(v, TORTE);
 
     await move(
       orderId,
@@ -2055,11 +2056,11 @@ describe("the dishes of an open bill moved between service modes", () => {
     await parkOrder({ db: v.db }, v.cfg, {
       id: orderId,
       zoneId: ticketThenPayZone,
-      lines: [{ menuItemId: v.item("Tarta"), quantity: "1" }],
+      lines: [{ menuItemId: v.item(TORTE), quantity: "1" }],
       operatorId: OPERATOR,
     });
 
-    const productId = v.productId("Tarta");
+    const productId = v.productId(TORTE);
     await v.db.execute(sql`update products set available = 0 where id = ${productId}`);
     try {
       await move(orderId, { tableId: table });
@@ -2089,7 +2090,7 @@ describe("the dishes of an open bill moved between service modes", () => {
     const table = await v.table("Table archived 1");
     const anna = await seat(v, table);
     await order(v, anna.tabId, "Burger");
-    const orderId = await counterOrder(v, "Tarta", "Paella");
+    const orderId = await counterOrder(v, TORTE, "Paella");
     const riceDish = v.productId("Paella");
     v.db.run(sql`update products set active = 0 where id = ${riceDish}`);
     try {
@@ -2178,7 +2179,7 @@ describe("A773 waiter request", () => {
     );
 
   it("requests a counter order's dish when it is seated at a free table and every station waits", async () => {
-    const orderId = await counterOrder(v, "Tarta");
+    const orderId = await counterOrder(v, TORTE);
     await everyStationWaiting(async (printerId) => {
       await move(
         orderId,
@@ -2204,7 +2205,7 @@ describe("A773 waiter request", () => {
     await order(v, anna.tabId, "Burger");
     const annaTickets = await ticketsOf(anna.tabId);
     expect(annaTickets).toEqual([expect.objectContaining({ firedAt: expect.any(String) })]);
-    const orderId = await counterOrder(v, "Tarta");
+    const orderId = await counterOrder(v, TORTE);
     await everyStationWaiting(async (printerId) => {
       const result = await move(orderId, { tableId: table });
 
@@ -2581,7 +2582,7 @@ describe("two tills at once", () => {
       const lewisTable = await v.table(`Table bar ${first} L`);
       const anna = await seat(v, annaTable);
       const lewis = await seat(v, lewisTable);
-      const orderId = await counterOrder(v, "Tarta");
+      const orderId = await counterOrder(v, TORTE);
       const read = [await revisionOf(v, anna.partyId), await revisionOf(v, lewis.partyId)];
       const tillMoves = (tableId: string, otherPartyId: string, otherRevision: number) => () =>
         inTx(v, (tx) =>
@@ -2772,7 +2773,7 @@ describe("A803 no main bill (move)", () => {
     const table = await v.table("Table A803 4");
     const anna = await seat(v, table);
     await order(v, anna.tabId, "Burger");
-    const orderId = await counterOrder(v, "Tarta");
+    const orderId = await counterOrder(v, TORTE);
 
     const result = await move(orderId, { tableId: table });
 
@@ -2783,7 +2784,7 @@ describe("A803 no main bill (move)", () => {
       status: "open",
     });
     expect((await linesOf(v, anna.tabId)).map((l) => l.name)).toEqual(["Burger"]);
-    expect((await linesOf(v, orderId)).map((l) => l.name)).toEqual(["Tarta"]);
+    expect((await linesOf(v, orderId)).map((l) => l.name)).toEqual(["Torte"]);
     expect(await numbersOf(v, anna.partyId)).toEqual([
       [anna.tabId, 1, null],
       [orderId, 2, null],

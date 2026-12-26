@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import {
   ACME,
   fullInvoice,
@@ -579,7 +580,7 @@ it.each(["invoice", "dining", "current"])(
   async (choice) => {
     const f = await fixture("unasked", [], true);
     const { partyId, tabId } = f.destination!;
-    await order(v, tabId, "Paella", "Tarta");
+    await order(v, tabId, "Paella", TORTE);
     const target = await split(v, partyId, tabId, [2]);
     if (choice === "current") {
       await fullInvoice(v, target, ACME);
@@ -838,7 +839,7 @@ it("takes the guest count and draft from the till when seating an unplaced order
   });
   const lines = [
     { menuItemId: v.counterItem("Burger"), quantity: "2", options, extras },
-    { menuItemId: v.counterItem("Tarta"), quantity: "1" },
+    { menuItemId: v.counterItem(TORTE), quantity: "1" },
   ];
   const id = randomUUID();
   const parked = await app.request("/api/working-orders", {
@@ -910,7 +911,7 @@ it("takes the guest count and draft from the till when seating an unplaced order
   expect(draft!.lines).toMatchObject([
     { menuItemId: v.item("Burger"), options, extras },
     { menuItemId: v.item("Burger"), options, extras },
-    { menuItemId: v.item("Tarta") },
+    { menuItemId: v.item(TORTE) },
   ]);
   expect(allergy.ticks).toHaveLength(2);
   for (const [index, guestId] of guestIds.entries())

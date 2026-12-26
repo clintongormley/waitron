@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
 import { DatabaseSync } from "node:sqlite";
@@ -51,7 +52,7 @@ async function counterVenue(): Promise<Venue> {
     const [tarta] = await tx
       .select({ id: products.id })
       .from(products)
-      .where(eq(products.name, "Tarta"));
+      .where(eq(products.name, TORTE));
     const counter = await offerProducts(tx);
     const station = await createStation(tx, { name: "Pastry" });
     await setBuiltInRoleForTest(tx, venue.operatorId, "supervisor");
@@ -223,7 +224,7 @@ describe("raising, lowering and adjusting a stored custom line", () => {
 
   it("raising a comped one charges the extra units in full", async () => {
     const v = await counterVenue();
-    // Tarta keeps the bill above zero, so the comp does not close it.
+    // Torte keeps the bill above zero, so the comp does not close it.
     const id = await park(v, [{ menuItemId: v.tarta, quantity: "1" }, custom()]);
     const [, stored] = await linesOf(v, id);
     const comped = await adjust(v, id, stored!.id, {
@@ -609,7 +610,7 @@ describe("the kitchen checks and a custom line", () => {
     );
     expect(sale.status, JSON.stringify(sale.json)).toBe(200);
     expect(sale.json.deadEnds).toEqual([
-      expect.objectContaining({ key: "1", name: "Tarta", stationId: fallback, why: "closed" }),
+      expect.objectContaining({ key: "1", name: "Torte", stationId: fallback, why: "closed" }),
     ]);
 
     const order = await deadEndsOfOrder(v, id);

@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -83,7 +84,7 @@ async function listedBill({ printedReceipt = false } = {}): Promise<{
   party: Party;
   receipt: string;
 }> {
-  const party = await seatedWith(venue, "Tarta", "Croquettes");
+  const party = await seatedWith(venue, TORTE, "Croquettes");
   await printed(venue, party);
   const receipt = await saleOf(venue, party.tabId);
   if (printedReceipt) await printAll();
@@ -308,8 +309,8 @@ describe("each way of sending the bill again also sends its earlier receipt stil
   });
 
   it("Orders' Print after the bill is closed without paying", async () => {
-    const party = await seatedWith(venue, "Tarta", "Croquettes");
-    ok(await serve(venue, party, party.tabId, "Tarta"));
+    const party = await seatedWith(venue, TORTE, "Croquettes");
+    ok(await serve(venue, party, party.tabId, TORTE));
     ok(await printBill(venue, party, party.tabId, true));
     const receipt = await saleOf(venue, party.tabId);
     await forgetDelivery(receipt);

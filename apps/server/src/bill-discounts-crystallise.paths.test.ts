@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -173,13 +174,13 @@ function closeDay(billId: string) {
   );
 }
 
-/** A Counter order of one Tarta (18.00) in the prepay Counter zone, placed unpaid. */
+/** A Counter order of one Torte (18.00) in the prepay Counter zone, placed unpaid. */
 async function placedCounterOrder(): Promise<string> {
   const id = randomUUID();
   const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
   await parkOrder(deps, venue.cfg, {
     id,
-    lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+    lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
     zoneId: counterZone,
     operatorId: venue.operatorId,
   });
@@ -189,7 +190,7 @@ async function placedCounterOrder(): Promise<string> {
 
 describe("the payment path's figures take held discounts off", () => {
   it("completes and issues a bill paid its discounted total in cash", async () => {
-    const billId = await tabWith(venue, "Steak", "Tarta");
+    const billId = await tabWith(venue, "Steak", TORTE);
     await tenPercentOn(billId);
 
     const paid = await pay(billId, {
@@ -210,7 +211,7 @@ describe("the payment path's figures take held discounts off", () => {
   });
 
   it("reads the discounted total against the simplified-invoice limit", async () => {
-    const billId = await tabWith(venue, "Steak", "Tarta");
+    const billId = await tabWith(venue, "Steak", TORTE);
     await tenPercentOn(billId);
     await expect(
       inTx(venue, (tx) =>
@@ -235,7 +236,7 @@ describe("the payment path's figures take held discounts off", () => {
   });
 
   it("shares the discounted total in an equal split", async () => {
-    const billId = await tabWith(venue, "Steak", "Tarta");
+    const billId = await tabWith(venue, "Steak", TORTE);
     await tenPercentOn(billId);
     const half = await preview(billId, { kind: "share", shareOf: 2 });
     expect(half.status, JSON.stringify(half.json)).toBe(200);
@@ -271,7 +272,7 @@ describe("a placed order's figure takes its held discounts off (D23)", () => {
 
 describe("every invoice path writes the bill's held discounts first", () => {
   it("Print the bill", async () => {
-    const party = await seatedWith(venue, "Steak", "Tarta");
+    const party = await seatedWith(venue, "Steak", TORTE);
     await tenPercentOn(party.tabId);
     await printTheBill(party);
     expect(await salesOf(venue, party.tabId)).toEqual([{ total: 3870 }]);
@@ -281,7 +282,7 @@ describe("every invoice path writes the bill's held discounts first", () => {
   });
 
   it("unpaid departure", async () => {
-    const party = await seatedWith(venue, "Steak", "Tarta");
+    const party = await seatedWith(venue, "Steak", TORTE);
     await tenPercentOn(party.tabId);
     const departed = await send(
       venue.app,
@@ -303,7 +304,7 @@ describe("every invoice path writes the bill's held discounts first", () => {
   });
 
   it("the close of day", async () => {
-    const party = await seatedWith(venue, "Steak", "Tarta");
+    const party = await seatedWith(venue, "Steak", TORTE);
     await tenPercentOn(party.tabId);
     expect(await closeDay(party.tabId)).toMatchObject({ kind: "issued" });
     expect(await salesOf(venue, party.tabId)).toEqual([{ total: 3870 }]);
@@ -313,7 +314,7 @@ describe("every invoice path writes the bill's held discounts first", () => {
   });
 
   it("the reader's second transaction", async () => {
-    const billId = await tabWith(venue, "Steak", "Tarta");
+    const billId = await tabWith(venue, "Steak", TORTE);
     await tenPercentOn(billId);
     const paid = await pay(billId, {
       kind: "contribution",
@@ -333,7 +334,7 @@ describe("every invoice path writes the bill's held discounts first", () => {
 
 describe("paths nobody is asked on write a discount that no longer holds as it stood", () => {
   it("the close of day, with its activity entry", async () => {
-    const party = await seatedWith(venue, "Tarta", "Steak");
+    const party = await seatedWith(venue, TORTE, "Steak");
     const discountId = await cutDownOn(venue, giver, party.tabId);
     expect(await closeDay(party.tabId)).toMatchObject({ kind: "issued" });
     expect(await salesOf(venue, party.tabId)).toEqual([{ total: 2500 }]);
@@ -344,7 +345,7 @@ describe("paths nobody is asked on write a discount that no longer holds as it s
   });
 
   it("the reader's second transaction, with its activity entry", async () => {
-    const billId = await tabWith(venue, "Tarta", "Steak");
+    const billId = await tabWith(venue, TORTE, "Steak");
     // Held once the card is at the reader: the payment's first transaction is asked.
     const release = venue.card.holdNextCollect();
     const calls = venue.card.collectCalls.length;
@@ -369,7 +370,7 @@ describe("paths nobody is asked on write a discount that no longer holds as it s
   });
 
   it("a cash payment is asked, and refused", async () => {
-    const billId = await tabWith(venue, "Tarta", "Steak");
+    const billId = await tabWith(venue, TORTE, "Steak");
     await cutDownOn(venue, giver, billId);
     const paid = await pay(billId, {
       kind: "contribution",

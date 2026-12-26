@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -195,7 +196,7 @@ const PATHS: Path[] = [
   },
   {
     name: "Pay for items in cash",
-    bill: () => tab("Seafood rice", "Tarta"),
+    bill: () => tab("Seafood rice", TORTE),
     send: ({ billId }, shown) =>
       payForTarta(billId, {
         method: "cash",
@@ -206,7 +207,7 @@ const PATHS: Path[] = [
   },
   {
     name: "Pay for items by reader",
-    bill: () => tab("Seafood rice", "Tarta"),
+    bill: () => tab("Seafood rice", TORTE),
     send: ({ billId }, shown) => payForTarta(billId, withShown(shown)),
   },
   {
@@ -408,7 +409,7 @@ describe("a source bill while Pay for items' reader card is out", () => {
   }
 
   it("refuses a full invoice saved on the source, which the capture then issues as the receipt shown", async () => {
-    const { billId: sourceId } = await tab("Small beer", "Tarta");
+    const { billId: sourceId } = await tab("Small beer", TORTE);
     const contributed = await pay(sourceId, {
       kind: "contribution",
       shareOf: undefined,
@@ -426,7 +427,7 @@ describe("a source bill while Pay for items' reader card is out", () => {
   });
 
   it("takes the same change on a source still owing once the items payment has settled", async () => {
-    const { billId: sourceId } = await tab("Small beer", "Tarta");
+    const { billId: sourceId } = await tab("Small beer", TORTE);
 
     const { refusal } = await tartaByHeldReader(sourceId, () => choose(sourceId, CUSTOMER));
     expect(refusal).toMatchObject({ code: "order.payment_in_flight" });
@@ -442,7 +443,7 @@ describe("a source bill while Pay for items' reader card is out", () => {
   });
 
   it("refuses a merge that would keep the other bill's full invoice on the source", async () => {
-    const { billId: sourceId } = await tab("Small beer", "Tarta");
+    const { billId: sourceId } = await tab("Small beer", TORTE);
     const [into] = await inTx(venue, (tx) =>
       tx
         .select({
@@ -487,7 +488,7 @@ describe("a source bill while Pay for items' reader card is out", () => {
 
 describe("a bill reopened in place", () => {
   async function reopened(): Promise<{ billId: string; revision: number }> {
-    const { tabId } = await seatedWith(venue, "Tarta");
+    const { tabId } = await seatedWith(venue, TORTE);
     await printOrderForTest(
       { ...venue, admission: testTradingAdmission() },
       venue.cfg,

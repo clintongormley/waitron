@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { observedOrderSender } from "./testing/order-writer-fixture.js";
@@ -196,7 +197,7 @@ describe("a receipt-language change while orders are open", () => {
   it("counts every blocking order", async () => {
     reset();
     await seatedWith(venue, "Seafood rice");
-    await seatedWith(venue, "Tarta");
+    await seatedWith(venue, TORTE);
     expect(await changeTo("gl-ES")).toEqual(refusedFor(2));
   });
 
@@ -315,7 +316,7 @@ describe("a receipt-language change while orders are open", () => {
 
   it("accepts a change while paid bills from a merge sit on a party still seated", async () => {
     reset();
-    const survivor = await seatedWith(venue, "Tarta");
+    const survivor = await seatedWith(venue, TORTE);
     const merged = await paidPartyBill();
     const table = rows<{ table_id: string }>(
       sql`select table_id from party_tables where party_id = ${merged.partyId} and left_at is null`,
@@ -382,7 +383,7 @@ describe("a receipt-language change while orders are open", () => {
       const sold = await counterCash(id, "53.00", {
         lines: [
           { menuItemId: counter.offerFor(productId("Seafood rice")), quantity: "1" },
-          { menuItemId: counter.offerFor(productId("Tarta")), quantity: "1" },
+          { menuItemId: counter.offerFor(productId(TORTE)), quantity: "1" },
         ],
       });
       expect(sold.status).toBe(200);
@@ -498,7 +499,7 @@ describe("a receipt-language change while orders are open", () => {
 
   it("does not count a seated party's abandoned bill, which is no longer open", async () => {
     reset();
-    const party = await seatedWith(venue, "Seafood rice", "Tarta");
+    const party = await seatedWith(venue, "Seafood rice", TORTE);
     const split = await till(
       "POST",
       `/api/bills/${party.tabId}/move-dishes`,
@@ -545,7 +546,7 @@ describe("a receipt-language change while orders are open", () => {
   // a named refusal: a known gap, kept here so a change to it is seen.
   it("a dish move off a bill holding a line fails once the language is changed underneath it, which is why such a bill blocks a change", async () => {
     reset();
-    const party = await seatedWith(venue, "Seafood rice", "Tarta");
+    const party = await seatedWith(venue, "Seafood rice", TORTE);
     const before = dishLines(party.tabId);
     venue.db.run(
       sql`update settings set doc = json_set(doc, '$.invoiceLocales', json('["gl-ES"]')) where module = 'venue'`,

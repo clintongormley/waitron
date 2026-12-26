@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import * as partiesApi from "./parties.js";
 import { eq } from "drizzle-orm";
@@ -196,12 +197,12 @@ it("reports the rise of the box's quote where a pending discount takes its share
 
 it("still answers when a bill's saved dish can no longer be sold, leaving that bill unpriced", async () => {
   const { partyId, first, second } = await table(true);
-  await saveDraft(partyId, first, ["Tarta"]);
+  await saveDraft(partyId, first, [TORTE]);
   await saveDraft(partyId, second!, ["Small beer"]);
   const tarta = await venue.db
     .select({ id: products.id })
     .from(products)
-    .where(eq(products.name, "Tarta"));
+    .where(eq(products.name, TORTE));
   const logged: Parameters<Logger>[] = [];
   const app: Hono = venue.appWith({ log: (...line) => void logged.push(line) });
   try {

@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -33,12 +34,12 @@ useVenueDb({
 });
 const edit = (id: string) => inTx(venue, (tx) => readBillEditState(tx, id));
 async function fixture(counter = false) {
-  const id = counter ? randomUUID() : await tabWith(venue, "Tarta");
+  const id = counter ? randomUUID() : await tabWith(venue, TORTE);
   if (counter)
     await parkOrder({ db: venue.db }, venue.cfg, {
       id,
       zoneId: venue.zoneId,
-      lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+      lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
     });
   const [order] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, id));
   return order!;

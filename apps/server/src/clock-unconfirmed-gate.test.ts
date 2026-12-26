@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -265,7 +266,7 @@ function productIdOf(name: string): string {
   return row!.id;
 }
 
-const tarta = () => [{ menuItemId: counter.offerFor(productIdOf("Tarta")), quantity: "1" }];
+const tarta = () => [{ menuItemId: counter.offerFor(productIdOf(TORTE)), quantity: "1" }];
 
 function rowCount(table: string, where = sql`1 = 1`): number {
   const [row] = venue.db.all<{ n: number }>(
@@ -416,7 +417,7 @@ function tenderRefund(saleId: string, tenderId: string, cancellationId: string) 
   return (app: Hono) => as(app, "POST", `/api/transactions/${saleId}/refunds`, body);
 }
 
-/** A counter order of one Tarta, parked by the operator; filed and placed when `issued`. */
+/** A counter order of one Torte, parked by the operator; filed and placed when `issued`. */
 async function counterOrder(issued: boolean): Promise<string> {
   const id = randomUUID();
   const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
@@ -887,7 +888,7 @@ it("an automatic save can add dishes but only a deliberate save can settle a bil
 describe("the till's money routes behind the start clock gate", () => {
   it("refuses only the comp that closes a bill until time is confirmed, then files it once", async () => {
     const closes = await tabWith(venue, threeEuroDish());
-    const staysOpen = await tabWith(venue, threeEuroDish(), "Tarta");
+    const staysOpen = await tabWith(venue, threeEuroDish(), TORTE);
     const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, GIVE_AWAY_REASON));
     const state = startClockState();
     const holds = startClockGateHolds(

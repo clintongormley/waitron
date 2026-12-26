@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -112,7 +113,7 @@ const outOfDate = (billId: string) => ({
   params: { workingOrderId: billId, ...closeRevision(venue, billId) },
 });
 
-/** Pay's whole payment of an order of one Tarta, its basket sent with it unchanged. */
+/** Pay's whole payment of an order of one Torte, its basket sent with it unchanged. */
 function payBasket(billId: string, workingOrderLineId: string) {
   return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/payments`, {
     submissionId: randomUUID(),
@@ -122,7 +123,7 @@ function payBasket(billId: string, workingOrderLineId: string) {
     tendered: "0.00",
     dining: "eat_in",
     basket: {
-      lines: [{ workingOrderLineId, menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+      lines: [{ workingOrderLineId, menuItemId: venue.offerFor(TORTE), quantity: "1" }],
     },
   });
 }
@@ -190,7 +191,7 @@ const AMOUNT = { code: "management.request_invalid", params: { field: "amount" }
 
 describe("closing a bill that has nothing left to pay", () => {
   it("files a table bill's receipt once, however often it is pressed", async () => {
-    const { tabId } = await seatedWith(venue, "Tarta", "Croquettes");
+    const { tabId } = await seatedWith(venue, TORTE, "Croquettes");
     await takeCashContribution(venue, tabId, "18.00");
     await seedGivenAwayLine(venue, tabId, 2);
     expect(await statusOf(venue, tabId)).toBe("open");
@@ -223,7 +224,7 @@ describe("closing a bill that has nothing left to pay", () => {
   });
 
   it("files one receipt when two tills press at once", async () => {
-    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+    const id = await sentCounterOrder(venue, sendFirst, [TORTE]);
     await storeCash(venue, id, "18.00");
     const before = fiscalRecordCount(venue);
 
@@ -241,7 +242,7 @@ describe("closing a bill that has nothing left to pay", () => {
   });
 
   it("puts one original on paper when two tills press print at once", async () => {
-    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+    const id = await sentCounterOrder(venue, sendFirst, [TORTE]);
     await storeCash(venue, id, "18.00");
 
     const asked = await Promise.all(
@@ -257,10 +258,10 @@ describe("closing a bill that has nothing left to pay", () => {
   });
 
   it.each(["17.00", "19.00"])("refuses an 18.00 bill holding %s", async (held) => {
-    const { tabId } = await seatedWith(venue, "Tarta");
+    const { tabId } = await seatedWith(venue, TORTE);
     await storeCash(venue, tabId, held);
     await expectRefused(tabId, await press(tabId), AMOUNT);
-    const counter = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+    const counter = await sentCounterOrder(venue, sendFirst, [TORTE]);
     await storeCash(venue, counter, held);
     await expectRefused(counter, await press(counter), AMOUNT, "placed");
   });
@@ -269,7 +270,7 @@ describe("closing a bill that has nothing left to pay", () => {
     ["the rest of the bill", "8.00", 1000],
     ["more than is left", "18.00", 500],
   ])("names the card under way for %s", async (_, held, pending) => {
-    const { tabId } = await seatedWith(venue, "Tarta");
+    const { tabId } = await seatedWith(venue, TORTE);
     await storeCash(venue, tabId, held);
     await strandedPending(venue, tabId, pending);
     await expectRefused(tabId, await press(tabId), {
@@ -279,7 +280,7 @@ describe("closing a bill that has nothing left to pay", () => {
   });
 
   it("names the card its provider has not answered for on a sent order", async () => {
-    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+    const id = await sentCounterOrder(venue, sendFirst, [TORTE]);
     await storeCash(venue, id, "18.00");
     await inTx(venue, (tx) =>
       tx.insert(payments).values({
@@ -301,7 +302,7 @@ describe("closing a bill that has nothing left to pay", () => {
   });
 
   it("refuses a tip", async () => {
-    const { tabId } = await seatedWith(venue, "Tarta");
+    const { tabId } = await seatedWith(venue, TORTE);
     await storeCash(venue, tabId, "18.00");
     await expectRefused(tabId, await press(tabId, { tip: "2.00" }), {
       code: "bill.tip_not_allowed",
@@ -310,7 +311,7 @@ describe("closing a bill that has nothing left to pay", () => {
   });
 
   it("names the refund under way", async () => {
-    const { tabId } = await seatedWith(venue, "Tarta");
+    const { tabId } = await seatedWith(venue, TORTE);
     const payment = await storeCash(venue, tabId, "23.00");
     await inTx(venue, (tx) =>
       tx.insert(refunds).values({
@@ -334,7 +335,7 @@ describe("closing a bill that has nothing left to pay", () => {
   });
 
   it("refuses while the box's time is unconfirmed, and closes once it is confirmed", async () => {
-    const { tabId } = await seatedWith(venue, "Tarta");
+    const { tabId } = await seatedWith(venue, TORTE);
     await storeCash(venue, tabId, "18.00");
     let waiting = true;
     const holds = () => waiting;
@@ -349,7 +350,7 @@ describe("closing a bill that has nothing left to pay", () => {
   });
 
   it("refuses a table screen that has not seen the latest change", async () => {
-    const { tabId } = await seatedWith(venue, "Tarta");
+    const { tabId } = await seatedWith(venue, TORTE);
     await storeCash(venue, tabId, "18.00");
     const seen = await inTx(venue, (tx) => readBillEditState(tx, tabId));
     const stale = { ...seen, editorVersion: seen.editorVersion + 1 };
@@ -359,7 +360,7 @@ describe("closing a bill that has nothing left to pay", () => {
   });
 
   it("refuses a Counter screen that has not seen a dish given away since, then closes from a fresh one", async () => {
-    const id = await heldCounterOrder(venue, payFirst, ["Tarta"]);
+    const id = await heldCounterOrder(venue, payFirst, [TORTE]);
     const seen = closeRevision(venue, id);
     await seedGivenAwayLine(venue, id, 1);
     expect(closeRevision(venue, id)).not.toEqual(seen);
@@ -377,7 +378,7 @@ describe("closing a bill that has nothing left to pay", () => {
   });
 
   it("answers a Counter screen left open on a closed order with its receipt", async () => {
-    const id = await heldCounterOrder(venue, payFirst, ["Tarta"]);
+    const id = await heldCounterOrder(venue, payFirst, [TORTE]);
     const seen = closeRevision(venue, id);
     await seedGivenAwayLine(venue, id, 1);
     expect((await press(id)).status).toBe(200);
@@ -399,7 +400,7 @@ describe("closing a bill that has nothing left to pay", () => {
     ["null", null],
     ["a revision that is not a number", "1"],
   ])("refuses a Counter close naming %s", async (_, revision) => {
-    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], { givenAway: [1] });
+    const id = await sentCounterOrder(venue, sendFirst, [TORTE], { givenAway: [1] });
     const answer = await press(id, { revision });
     await expectRefused(
       id,
@@ -411,7 +412,7 @@ describe("closing a bill that has nothing left to pay", () => {
   });
 
   it("closes a table bill that names no revision of its own", async () => {
-    const { tabId } = await seatedWith(venue, "Tarta");
+    const { tabId } = await seatedWith(venue, TORTE);
     await storeCash(venue, tabId, "18.00");
     expect((await press(tabId, { revision: undefined })).status).toBe(200);
     expect(filedOf(venue, tabId)).toMatchObject([{ total: 1800, tendered: 1800 }]);
@@ -420,7 +421,7 @@ describe("closing a bill that has nothing left to pay", () => {
   it.each(["its basket", "0.00"])(
     "closes a reopened Counter order of 0.00 from Pay sending %s",
     async (sent) => {
-      const id = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+      const id = await sentCounterOrder(venue, sendFirst, [TORTE]);
       const { db, backend, clock } = venue;
       const deps = { db, backend, clock, admission: testTradingAdmission() };
       await issueOrderInvoice(deps, venue.cfg, id, venue.operatorId);
@@ -439,7 +440,7 @@ describe("closing a bill that has nothing left to pay", () => {
   );
 
   it("closes a pay-first order of free dishes and sends them to the kitchen", async () => {
-    const id = await heldCounterOrder(venue, payFirst, ["Tarta"]);
+    const id = await heldCounterOrder(venue, payFirst, [TORTE]);
     await seedGivenAwayLine(venue, id, 1);
     expect(await dishesInKitchen(id)).toBe(0);
     expect((await press(id)).status).toBe(200);
@@ -451,8 +452,8 @@ describe("closing a bill that has nothing left to pay", () => {
     "files the full invoice chosen for a Counter order of 0.00 (%s)",
     async (stage) => {
       const id = await (stage === "sent"
-        ? sentCounterOrder(venue, sendFirst, ["Tarta"], { givenAway: [1] })
-        : heldCounterOrder(venue, payFirst, ["Tarta"]));
+        ? sentCounterOrder(venue, sendFirst, [TORTE], { givenAway: [1] })
+        : heldCounterOrder(venue, payFirst, [TORTE]));
       if (stage !== "sent") await seedGivenAwayLine(venue, id, 1);
       await chooseFullInvoice(venue, id);
       expect(await press(id)).toMatchObject({
@@ -463,7 +464,7 @@ describe("closing a bill that has nothing left to pay", () => {
   );
 
   it("closes a bill of 0.00 whose money was all given back", async () => {
-    const { tabId } = await seatedWith(venue, "Tarta");
+    const { tabId } = await seatedWith(venue, TORTE);
     const payment = await takeCashContribution(venue, tabId, "5.00");
     await refundCashAsManager(venue, tabId, payment, "5.00");
     await seedGivenAwayLine(venue, tabId, 1);
@@ -472,13 +473,13 @@ describe("closing a bill that has nothing left to pay", () => {
   });
 
   it("closes a sent Counter order of 0.00 that took no payment", async () => {
-    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], { givenAway: [1] });
+    const id = await sentCounterOrder(venue, sendFirst, [TORTE], { givenAway: [1] });
     expect(await press(id)).toMatchObject({ status: 200, json: { invoice: { total: "0.00" } } });
     expect(filedOf(venue, id)).toMatchObject([{ total: 0, tendered: 0, operationDate: null }]);
   });
 
   it("closes a bill its advance covers alone, taking the advance off", async () => {
-    const { tabId } = await seatedWith(venue, "Tarta", "Croquettes");
+    const { tabId } = await seatedWith(venue, TORTE, "Croquettes");
     await takeCashContribution(venue, tabId, "18.00", true);
     await seedGivenAwayLine(venue, tabId, 2);
     const before = fiscalRecordCount(venue);
@@ -490,7 +491,7 @@ describe("closing a bill that has nothing left to pay", () => {
 
   it("sends a pay-first table's waiting dish to the kitchen", () =>
     withTablePayFirst(venue, async () => {
-      const billId = await tabWith(venue, "Tarta");
+      const billId = await tabWith(venue, TORTE);
       await storeCash(venue, billId, "18.00");
       expect(await dishesInKitchen(billId)).toBe(0);
       expect((await press(billId)).status).toBe(200);
@@ -499,7 +500,7 @@ describe("closing a bill that has nothing left to pay", () => {
     }));
 
   it("sends a pay-first Counter order's waiting dish to the kitchen", async () => {
-    const id = await heldCounterOrder(venue, payFirst, ["Tarta"]);
+    const id = await heldCounterOrder(venue, payFirst, [TORTE]);
     await storeCash(venue, id, "18.00");
     expect(await dishesInKitchen(id)).toBe(0);
     expect((await press(id)).status).toBe(200);
@@ -517,8 +518,8 @@ describe("closing a bill that has nothing left to pay", () => {
     async (stage, way) => {
       const sent = stage === "sent";
       const id = await (sent
-        ? sentCounterOrder(venue, sendFirst, ["Tarta"])
-        : heldCounterOrder(venue, payFirst, ["Tarta"]));
+        ? sentCounterOrder(venue, sendFirst, [TORTE])
+        : heldCounterOrder(venue, payFirst, [TORTE]));
       await storeCash(venue, id, "18.00");
       const before = fiscalRecordCount(venue);
 
@@ -564,8 +565,8 @@ describe("closing a bill that has nothing left to pay", () => {
     async (stage, way) => {
       const sent = stage === "sent";
       const id = await (sent
-        ? sentCounterOrder(venue, sendFirst, ["Tarta"])
-        : heldCounterOrder(venue, payFirst, ["Tarta"]));
+        ? sentCounterOrder(venue, sendFirst, [TORTE])
+        : heldCounterOrder(venue, payFirst, [TORTE]));
       await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
       const recipient = "ana@example.test";
       const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
@@ -601,9 +602,9 @@ describe("closing a bill that has nothing left to pay", () => {
   );
 
   it("refuses a sent Counter order holding a new dish not sent", async () => {
-    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+    const id = await sentCounterOrder(venue, sendFirst, [TORTE]);
     await inTx(venue, (tx) =>
-      saveCounterAddition(tx, venue, venue.operatorId, id, venue.offerFor("Tarta")),
+      saveCounterAddition(tx, venue, venue.operatorId, id, venue.offerFor(TORTE)),
     );
     await storeCash(venue, id, "36.00");
     await expectRefused(
@@ -615,7 +616,7 @@ describe("closing a bill that has nothing left to pay", () => {
   });
 
   it("leaves a reopened bill that owes nothing open", async () => {
-    const party = await printed(venue, await seatedWith(venue, "Tarta"));
+    const party = await printed(venue, await seatedWith(venue, TORTE));
     await takeCashContribution(venue, party.tabId, "18.00");
     expect((await reopenInPlace(venue, party.tabId)).status).toBe(200);
     const [record] = filedOf(venue, party.tabId);
@@ -633,7 +634,7 @@ describe("closing a bill that has nothing left to pay", () => {
 describe("a bill Pay for items reopened and left open, its card declined", () => {
   /** An 18.00 and a 10.00 dish printed, `held` stored, then the card for the first declined. */
   async function reopenedByPayForItems(held?: string) {
-    const party = await printed(venue, await seatedWith(venue, "Tarta", "Croquettes"));
+    const party = await printed(venue, await seatedWith(venue, TORTE, "Croquettes"));
     const id = party.tabId;
     if (held !== undefined) await takeCashContribution(venue, id, held);
     const [dish] = await dishesOf(venue, id);
@@ -724,7 +725,7 @@ const THU_1200 = "2026-03-19T11:00:00.000Z";
 
 describe("the dates of a receipt closed after its payment", () => {
   it("are a Counter order's latest payment and the press, days later", async () => {
-    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], { opened: MON_2200 });
+    const id = await sentCounterOrder(venue, sendFirst, [TORTE], { opened: MON_2200 });
     await storeCash(venue, id, "8.00", MON_2200);
     await storeCash(venue, id, "10.00", MON_2230);
     const answer = await press(id, {}, venue.appAt(clockAt(THU_1200)));
@@ -738,7 +739,7 @@ describe("the dates of a receipt closed after its payment", () => {
     ["before its business day ends", "2026-03-17T01:00:00.000Z", "2026-03-17"],
     ["days later", THU_1200, "2026-03-19"],
   ])("are the press alone for a free Counter order pressed %s", async (_, at, issueDate) => {
-    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], {
+    const id = await sentCounterOrder(venue, sendFirst, [TORTE], {
       opened: MON_2200,
       givenAway: [1],
     });
@@ -748,7 +749,7 @@ describe("the dates of a receipt closed after its payment", () => {
   });
 
   it("are the same when Counter Pay saves its basket and finds the order paid", async () => {
-    const id = await heldCounterOrder(venue, payFirst, ["Tarta"], MON_2200);
+    const id = await heldCounterOrder(venue, payFirst, [TORTE], MON_2200);
     await storeCash(venue, id, "18.00", MON_2230);
     const app = venue.appAt(clockAt(THU_1200));
     const saved = await send(app, venue.cookie, "GET", `/api/working-orders/${id}`);
@@ -765,7 +766,7 @@ describe("the dates of a receipt closed after its payment", () => {
         lines: [
           {
             workingOrderLineId: line!.workingOrderLineId,
-            menuItemId: venue.offerFor("Tarta"),
+            menuItemId: venue.offerFor(TORTE),
             quantity: "1",
           },
         ],
@@ -778,7 +779,7 @@ describe("the dates of a receipt closed after its payment", () => {
   });
 
   it("keep the quarter the latest payment was accepted in", async () => {
-    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], {
+    const id = await sentCounterOrder(venue, sendFirst, [TORTE], {
       opened: "2026-03-31T19:00:00.000Z",
     });
     await storeCash(venue, id, "18.00", "2026-03-31T20:00:00.000Z");
@@ -803,7 +804,7 @@ describe("the dates of a receipt closed after its payment", () => {
   });
 
   it("are the day's end and the press for a table bill, as when a payment closes it", async () => {
-    const { tabId } = await seatedWith(venue, "Tarta");
+    const { tabId } = await seatedWith(venue, TORTE);
     openedAt(venue, tabId, MON_2200);
     await storeCash(venue, tabId, "18.00", MON_2230);
     const answer = await press(tabId, {}, venue.appAt(clockAt(THU_1200)));
@@ -814,7 +815,7 @@ describe("the dates of a receipt closed after its payment", () => {
   });
 
   it("are the same as the payment recovery job gives a sent Counter order", async () => {
-    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], { opened: MON_2200 });
+    const id = await sentCounterOrder(venue, sendFirst, [TORTE], { opened: MON_2200 });
     await storeCash(venue, id, "18.00", MON_2230);
     const pass = await settlePendingBillPayments({
       admission: testTradingAdmission(),

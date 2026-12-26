@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { createOpenOrder } from "./working-order-open.js";
 import { AppError, decimal, deviceId } from "@waitron/shared";
@@ -58,7 +59,7 @@ async function owner(p: { partyId: string; tabId: string }, personId = venue.adm
       expectedEdit,
       draftId: null,
       revision: 0,
-      lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+      lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
     }),
   );
 }

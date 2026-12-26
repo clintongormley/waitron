@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { ALL_MODULES } from "@waitron/composition";
 import { stopReturnedCollection } from "./collection-cancel.js";
 import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
@@ -416,7 +417,7 @@ describe("recovery after a crash (design §8 test 13)", () => {
   });
 
   it("leaves a card whose provider row is still attempting pending, holding the bill", async () => {
-    const billId = await tabWith(venue, "Seafood rice", "Tarta");
+    const billId = await tabWith(venue, "Seafood rice", TORTE);
     venue.card.crashNextCollect("attempting");
     await cardContribution(billId, "20.00");
     const [payment] = await paymentRows(venue, billId);
@@ -529,7 +530,7 @@ describe("the loop's own edges", () => {
   );
 
   it("dates a capture whose provider row carries no time at the pass", async () => {
-    const billId = await tabWith(venue, "Seafood rice", "Tarta");
+    const billId = await tabWith(venue, "Seafood rice", TORTE);
     const id = await strandedPending(venue, billId, 1000);
     const paymentRef = `untimed-${randomUUID()}`;
     await inTx(venue, (tx) =>

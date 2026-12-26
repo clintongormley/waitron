@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -71,7 +72,7 @@ async function save(partyId: string, billId: string, operatorId = venue.operator
       draftId: null,
       revision: 0,
       expectedEdit: blank(billId),
-      lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+      lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
     }),
   );
 }
@@ -642,7 +643,7 @@ describe("bill merges require both editors and release the consumed bill", () =>
         revision: right.draft!.revision,
         expectedEdit: right.edit,
         lines: [
-          { id: right.draft!.lines[0]!.id, menuItemId: venue.offerFor("Tarta"), quantity: "3" },
+          { id: right.draft!.lines[0]!.id, menuItemId: venue.offerFor(TORTE), quantity: "3" },
         ],
       };
       await merge(p.partyId, p.tabId, from, await billEdits(p.tabId, from));
@@ -727,7 +728,7 @@ describe("bill merges require both editors and release the consumed bill", () =>
           expectedEdit: edit,
           lines: ids.map((id) => ({
             id,
-            menuItemId: venue.offerFor("Tarta"),
+            menuItemId: venue.offerFor(TORTE),
             quantity: id === right.draft!.lines[0]!.id ? "3" : "1",
             noMerge: true,
           })),
@@ -763,7 +764,7 @@ describe("bill merges require both editors and release the consumed bill", () =>
         operatorId: venue.operatorId,
         submissionId: randomUUID(),
         groups: [
-          { release: "fire", lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }] },
+          { release: "fire", lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }] },
         ],
       });
     });

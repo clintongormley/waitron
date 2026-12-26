@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -103,7 +104,7 @@ function snapshot(billId: string) {
 }
 
 /**
- * A table bill of Steak, Tarta and two Small beers, sent in one course (held at the kitchen with
+ * A table bill of Steak, Torte and two Small beers, sent in one course (held at the kitchen with
  * `release: "hold"`), holding 10% off the bill, with a card payment of 10.00 pending at the second
  * till's reader.
  */
@@ -116,7 +117,7 @@ async function paying(
     party.partyId,
     [
       { menuItemId: venue.offerFor("Steak"), quantity: "1" },
-      { menuItemId: venue.offerFor("Tarta"), quantity: "1" },
+      { menuItemId: venue.offerFor(TORTE), quantity: "1" },
       { menuItemId: venue.offerFor("Small beer"), quantity: "2" },
     ],
     release,
@@ -479,7 +480,7 @@ describe("while a card payment is pending, every edit of a counter order is refu
     const id = randomUUID();
     await parkOrder({ db: venue.db }, venue.cfg, {
       id,
-      lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+      lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
       zoneId: counterZone,
       operatorId: venue.operatorId,
     });
@@ -499,7 +500,7 @@ describe("while a card payment is pending, every edit of a counter order is refu
       expectedEdit: null,
       dining: "eat_in",
       lines: [
-        { workingOrderLineId: line!.id, menuItemId: venue.offerFor("Tarta"), quantity: "1" },
+        { workingOrderLineId: line!.id, menuItemId: venue.offerFor(TORTE), quantity: "1" },
         { menuItemId: venue.offerFor("Small beer"), quantity: "1" },
       ],
     });

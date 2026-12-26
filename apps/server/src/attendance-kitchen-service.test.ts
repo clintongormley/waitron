@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { billShare } from "./testing/bill-payment-fixture.js";
 import { partyRevision } from "./parties.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -218,7 +219,7 @@ async function state() {
 }
 describe("kitchen service attendance", () => {
   it("group preparation captures each affected bill once at one trusted instant", async () => {
-    const party = await seatedWith(v, "House salad", "Tarta");
+    const party = await seatedWith(v, "House salad", TORTE);
     const [line] = await suite.db
       .select()
       .from(workingOrderLines)

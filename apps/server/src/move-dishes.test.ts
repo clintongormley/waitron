@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { billRefundFields, seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
@@ -377,7 +378,7 @@ describe("A803 move dishes: the moves that succeed", () => {
   });
 
   it("A803 move dishes: after a €10 contribution on Bill 1 (€30), its unpaid €12 Burger moves to Bill 2 and the payment stays on Bill 1", async () => {
-    const p = await party([dish("Burger"), dish("Tarta"), dish(BEER)]);
+    const p = await party([dish("Burger"), dish(TORTE), dish(BEER)]);
     expect(await total(p.bill1)).toBe(3000);
     const paymentId = await cashContribution(v, p.bill1, "10.00");
     const [burger] = await dishIds(p.bill1, "Burger");
@@ -619,7 +620,7 @@ async function saveCakeDraft(partyId: string, billId: string, operatorId: string
       draftId: expectedEdit.draftId,
       revision: expectedEdit.draftRevision ?? 0,
       expectedEdit,
-      lines: [{ menuItemId: v.item("Tarta"), quantity: "1" }],
+      lines: [{ menuItemId: v.item(TORTE), quantity: "1" }],
     }),
   );
 }

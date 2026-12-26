@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { readBillBalance } from "./bill-balance.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { setRoutingCell } from "@waitron/venue-service";
@@ -658,7 +659,7 @@ describe("a held dish on a whole table bill presented or paid before its group f
       orderGroups(tx, partyId, [
         { names: ["Burger"], release: "fire" },
         { names: ["Flan", "Water"], release: "hold" },
-        { names: ["Tarta"], release: "hold" },
+        { names: [TORTE], release: "hold" },
       ]),
     );
     const printerId = await printerAtStationOf(tabId, 2);
@@ -680,8 +681,8 @@ describe("a held dish on a whole table bill presented or paid before its group f
     expect(flan.sentAt).not.toBeNull();
     expect(flan.sentAt).toBe(firedAtOf(flan.id));
     expect(byName.get("Water")!.sentAt).toBe(flan.sentAt);
-    expect(byName.get("Tarta")!.sentAt).toBeNull();
-    expect(firedAtOf(byName.get("Tarta")!.id)).toBeNull();
+    expect(byName.get(TORTE)!.sentAt).toBeNull();
+    expect(firedAtOf(byName.get(TORTE)!.id)).toBeNull();
     expect(await ticketsPrinting(printerId, "FLAN")).toBe(1);
     expect(
       v.db.all(sql`select fired_at is not null as fired from ticket_items

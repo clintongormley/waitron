@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -245,7 +246,7 @@ async function refused(
 
 describe("Print the bill", () => {
   it("issues the bill's ticket and leaves the table seated", async () => {
-    const party = await seatedWith(venue, "Red wine bottle", "Tarta");
+    const party = await seatedWith(venue, "Red wine bottle", TORTE);
     await serveAll(party);
 
     const answer = await end(party);
@@ -339,7 +340,7 @@ describe("Print the bill", () => {
 
   it("refuses a bill that is not the party's", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
-    const stranger = await seatedWith(venue, "Tarta");
+    const stranger = await seatedWith(venue, TORTE);
 
     await refused(end(party, { billId: stranger.tabId }), stranger.tabId, {
       code: "working_order.not_open",
@@ -349,7 +350,7 @@ describe("Print the bill", () => {
 
   it("issues a merged-in party's bill through the surviving party, refusing it through the merged-away one", async () => {
     const survivor = await seatedWith(venue, "Red wine bottle");
-    const merged = await seatedWith(venue, "Tarta");
+    const merged = await seatedWith(venue, TORTE);
     await serveAll(merged);
     venue.db.run(
       sql`update parties set state = 'closed', closed_at = ${new Date().toISOString()}, merged_into_party_id = ${survivor.partyId} where id = ${merged.partyId}`,
@@ -399,7 +400,7 @@ describe("Print the bill", () => {
   });
 
   it("warns of a dish not marked served, listing it as one the kitchen has, and issues nothing", async () => {
-    const party = await seatedWith(venue, "Red wine bottle", "Tarta");
+    const party = await seatedWith(venue, "Red wine bottle", TORTE);
     const [wine, tarta] = await linesOf(party.tabId);
     await inTx(venue, (tx) =>
       markServed(tx, venue.cfg, party.partyId, [{ lineId: wine!.id, quantity: "1" }], {
@@ -413,13 +414,13 @@ describe("Print the bill", () => {
       code: "meal_end.unserved_dishes",
       params: {
         workingOrderId: party.tabId,
-        dishes: [{ lineId: tarta!.id, dishName: "Tarta", quantity: "1.000", released: true }],
+        dishes: [{ lineId: tarta!.id, dishName: TORTE, quantity: "1.000", released: true }],
       },
     });
   });
 
   it("lists a weighed dish with its unit and code, and a counted one with neither", async () => {
-    const party = await seatedWith(venue, "Red wine bottle", "Tarta");
+    const party = await seatedWith(venue, "Red wine bottle", TORTE);
     const [wine, tarta] = await linesOf(party.tabId);
     const kg = { unitName: { es: "kg" }, hardwareUnit: "kg" as const };
     await inTx(venue, (tx) =>
@@ -434,7 +435,7 @@ describe("Print the bill", () => {
       params: {
         dishes: [
           { lineId: wine!.id, dishName: "Red wine bottle", quantity: "1.000", released: true },
-          { lineId: tarta!.id, dishName: "Tarta", quantity: "0.200", released: true, ...kg },
+          { lineId: tarta!.id, dishName: TORTE, quantity: "0.200", released: true, ...kg },
         ],
       },
     });
@@ -444,7 +445,7 @@ describe("Print the bill", () => {
     const party = await seatedWith(venue, "Red wine bottle");
     const [wine] = await linesOf(party.tabId);
     await inTx(venue, (tx) =>
-      addFixtureExtra(tx, venue.cfg, party.tabId, wine!.id, venue.offerFor("Tarta")),
+      addFixtureExtra(tx, venue.cfg, party.tabId, wine!.id, venue.offerFor(TORTE)),
     );
 
     await refused(end(party), party.tabId, {
@@ -459,20 +460,20 @@ describe("Print the bill", () => {
   });
 
   it("lists a dish on hold as one the kitchen does not have", async () => {
-    const party = await seatedHeldWith(venue, "Tarta");
+    const party = await seatedHeldWith(venue, TORTE);
     const [tarta] = await linesOf(party.tabId);
 
     await refused(end(party), party.tabId, {
       code: "meal_end.unserved_dishes",
       params: {
         workingOrderId: party.tabId,
-        dishes: [{ lineId: tarta!.id, dishName: "Tarta", quantity: "1.000", released: false }],
+        dishes: [{ lineId: tarta!.id, dishName: TORTE, quantity: "1.000", released: false }],
       },
     });
   });
 
   it("prints anyway with printAnyway, the unserved dish on the ticket", async () => {
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
 
     const answer = await end(party, { printAnyway: true });
 
@@ -483,12 +484,12 @@ describe("Print the bill", () => {
         .from(saleLines)
         .where(eq(saleLines.saleId, answer.saleId)),
     );
-    expect(printed).toEqual([{ name: "Tarta", quantity: 1000 }]);
+    expect(printed).toEqual([{ name: "Torte", quantity: 1000 }]);
     expect(answer).toMatchObject({ total: "18.00", owed: "18.00" });
   });
 
   it("a dish cancelled in full is not listed", async () => {
-    const party = await seatedWith(venue, "Red wine bottle", "Tarta");
+    const party = await seatedWith(venue, "Red wine bottle", TORTE);
     const [wine] = await linesOf(party.tabId);
     await inTx(venue, (tx) => cancelLine(tx, venue.cfg, party.tabId, 2));
     await inTx(venue, (tx) =>
@@ -512,7 +513,7 @@ describe("Print the bill", () => {
         revision: 0,
         lines: [
           {
-            menuItemId: venue.offerFor("Tarta"),
+            menuItemId: venue.offerFor(TORTE),
             quantity: "1",
             options: [],
             extras: [],

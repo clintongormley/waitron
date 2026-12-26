@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { GIVE_AWAY_REASON } from "./testing/cancel-line.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -445,7 +446,7 @@ describe("late issuance rolls back its initiating command", () => {
 
 describe("closing a bill with nothing left to pay by paying 0.00", () => {
   it("leaves the bill open with nothing filed when its record is refused, then closes it once", async () => {
-    const billId = await tabWith(venue, "Tarta");
+    const billId = await tabWith(venue, TORTE);
     await paid(billId, 1800);
     const press = () =>
       send(
@@ -490,7 +491,7 @@ describe("closing a bill with nothing left to pay by paying 0.00", () => {
 
 describe("a declined Pay for items card whose table's invoice is refused", () => {
   it("leaves the card pending and records one refusal incident", async () => {
-    const billId = await tabWith(venue, "Tarta", "Tarta");
+    const billId = await tabWith(venue, TORTE, TORTE);
     const [bill] = await suite.db.select().from(workingOrders).where(eq(workingOrders.id, billId));
     const lines = await suite.db
       .select({ id: workingOrderLines.id, lineTotal: workingOrderLines.lineTotal })
@@ -512,7 +513,7 @@ describe("a declined Pay for items card whose table's invoice is refused", () =>
     fault.enabled = true;
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    // Putting the second Tarta back would take the table's bill past this limit, so it stays on
+    // Putting the second Torte back would take the table's bill past this limit, so it stays on
     // its own bill and the table's bill, which its own payment covers, is issued.
     const answer = payForItems(
       {

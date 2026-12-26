@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { eq, inArray, sql } from "drizzle-orm";
@@ -201,9 +202,9 @@ async function emailToGuest(billId: string) {
   );
 }
 
-/** A printed bill of a Tarta reopened, an Octopus added and closed again with Print. */
+/** A printed bill of a Torte reopened, an Octopus added and closed again with Print. */
 async function closedWithOctopus(): Promise<Party> {
-  const party = await printedBill("Tarta");
+  const party = await printedBill(TORTE);
   await reopen(party.tabId);
   await order(party, "Octopus");
   await close(party.tabId, "print");
@@ -274,7 +275,7 @@ function verbOf(text: string): string {
 
 describe("the till's bill read of a bill's reopening", () => {
   it("shows an open bill with no receipt as neither reopened nor closed", async () => {
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
 
     expect(await readOf(party)).toEqual({
       reopened: false,
@@ -284,7 +285,7 @@ describe("the till's bill read of a bill's reopening", () => {
   });
 
   it("shows a printed bill never reopened with its receipt printed today", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
 
     expect(await readOf(party)).toEqual({
       reopened: false,
@@ -298,14 +299,14 @@ describe("the till's bill read of a bill's reopening", () => {
   });
 
   it("shows a bill whose receipt is from an earlier trading day as needing Issue corrective receipts to reopen", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     const later = venue.appAt(await clockDayAfter(venue, party.tabId));
 
     expect((await readOf(party, later)).reopenNeedsRectify).toBe(true);
   });
 
   it("shows a reopened bill with nothing changed since its receipt", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     await reopen(party.tabId);
 
     expect(await readOf(party)).toEqual({
@@ -320,7 +321,7 @@ describe("the till's bill read of a bill's reopening", () => {
   });
 
   it("shows a reopened bill with a dish added as reopened, writing nothing", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     await reopen(party.tabId);
     await order(party, "Octopus");
     const before = await storedOf(party.tabId);
@@ -331,7 +332,7 @@ describe("the till's bill read of a bill's reopening", () => {
   });
 
   it("takes a discount given while reopened off the bill's total and outstanding, and lists it", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     await reopen(party.tabId);
     await tenPercentOff(party.tabId);
 
@@ -345,7 +346,7 @@ describe("the till's bill read of a bill's reopening", () => {
   });
 
   it("shows a reopened bill given a discount as reopened, writing nothing", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     await reopen(party.tabId);
     await tenPercentOff(party.tabId);
     const before = await storedOf(party.tabId);
@@ -357,7 +358,7 @@ describe("the till's bill read of a bill's reopening", () => {
   });
 
   it("reads a reopened bill given a discount with no savepoint, and no write statement but the change-log drain", async () => {
-    const party = await printedBill("Tarta", "Croquettes");
+    const party = await printedBill(TORTE, "Croquettes");
     await reopen(party.tabId);
     await tenPercentOff(party.tabId);
 
@@ -385,7 +386,7 @@ describe("the till's bill read of a bill's reopening", () => {
   });
 
   it("shows a bill closed again with a dish added as its printed corrected receipt", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     await reopen(party.tabId);
     await order(party, "Octopus");
     await close(party.tabId, "print");
@@ -399,7 +400,7 @@ describe("the till's bill read of a bill's reopening", () => {
   });
 
   it("shows a bill closed again by email as its emailed corrected receipt", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     await reopen(party.tabId);
     await order(party, "Octopus");
     await close(party.tabId, "email");
@@ -413,7 +414,7 @@ describe("the till's bill read of a bill's reopening", () => {
   });
 
   it("shows a bill closed again on a clock behind its receipt's time as its corrected receipt", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     const receipt = await documentOf(await ownSale(party.tabId));
     await reopen(party.tabId);
     await order(party, "Octopus");
@@ -429,7 +430,7 @@ describe("the till's bill read of a bill's reopening", () => {
   });
 
   it("shows a bill closed again unchanged by email as its emailed receipt", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     // An email of a printed receipt follows only once its print is done.
     venue.db.run(sql`update print_jobs set status = 'done'`);
     await reopen(party.tabId);
@@ -443,7 +444,7 @@ describe("the till's bill read of a bill's reopening", () => {
   });
 
   it("shows a bill closed again unchanged by print, after a close that emailed its correction, as its emailed corrected receipt", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     await reopen(party.tabId);
     await order(party, "Octopus");
     await close(party.tabId, "email");
@@ -459,7 +460,7 @@ describe("the till's bill read of a bill's reopening", () => {
   });
 
   it("shows a bill closed again with no changes, after a close that emailed its correction, as its emailed corrected receipt", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     await reopen(party.tabId);
     await order(party, "Octopus");
     await close(party.tabId, "email");
@@ -475,7 +476,7 @@ describe("the till's bill read of a bill's reopening", () => {
   });
 
   it("shows a bill closed again unchanged by email, then corrected outside any close, as its printed correction", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     venue.db.run(sql`update print_jobs set status = 'done'`);
     await reopen(party.tabId);
     await close(party.tabId, "email");
@@ -494,22 +495,22 @@ describe("the till's bill read of a bill's reopening", () => {
   });
 
   it("names each bill's newest document as core's own reads work it out, for every bill in one read", async () => {
-    const never = await printedBill("Tarta");
-    const corrected = await printedBill("Tarta");
+    const never = await printedBill(TORTE);
+    const corrected = await printedBill(TORTE);
     await fileCorrectiveOf(
       venue,
       brandSaleId(await ownSale(corrected.tabId)),
       "1.00",
       await adminSessionOf(venue),
     );
-    const madeInvoice = await printedBill("Tarta");
+    const madeInvoice = await printedBill(TORTE);
     await payInCash(venue, madeInvoice.tabId, "18.00");
     const { invoiceSaleId } = await makeFullInvoice(
       venue.app,
       adminCookie,
       await ownSale(madeInvoice.tabId),
     );
-    const invoiceCorrected = await printedBill("Tarta");
+    const invoiceCorrected = await printedBill(TORTE);
     await payInCash(venue, invoiceCorrected.tabId, "18.00");
     const madeAgain = await makeFullInvoice(
       venue.app,
@@ -525,16 +526,16 @@ describe("the till's bill read of a bill's reopening", () => {
     const twice = await closedWithOctopus();
     await reopen(twice.tabId);
     await cancelEveryDish(twice.tabId);
-    const stepped = await printedBill("Tarta");
+    const stepped = await printedBill(TORTE);
     const receiptAt = (await documentOf(await ownSale(stepped.tabId))).at;
     await reopen(stepped.tabId);
     await order(stepped, "Octopus");
     await close(stepped.tabId, "print", clockAt(Date.parse(receiptAt) - 1000));
-    const replaced = await printedBill("Tarta");
+    const replaced = await printedBill(TORTE);
     await payInCash(venue, replaced.tabId, "18.00");
     const refused = await makeFullInvoice(venue.app, adminCookie, await ownSale(replaced.tabId));
     const replacement = await replaceRefused(venue, refused.invoiceSaleId);
-    const replacedCorrected = await printedBill("Tarta");
+    const replacedCorrected = await printedBill(TORTE);
     await payInCash(venue, replacedCorrected.tabId, "18.00");
     const refusedAgain = await makeFullInvoice(
       venue.app,
@@ -600,7 +601,7 @@ describe("the till's bill read of a bill's reopening", () => {
   });
 
   it("shows a receipt never reopened, emailed to the guest, as its emailed receipt", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     venue.db.run(sql`update print_jobs set status = 'done'`);
     await emailToGuest(party.tabId);
 
@@ -624,7 +625,7 @@ describe("the till's bill read of a bill's reopening", () => {
   });
 
   it("shows a bill closed again by email whose email failed as its printed receipt", async () => {
-    const party = await printedBill("Tarta");
+    const party = await printedBill(TORTE);
     venue.db.run(sql`update print_jobs set status = 'done'`);
     await reopen(party.tabId);
     await close(party.tabId, "email");
@@ -639,7 +640,7 @@ describe("the till's bill read of a bill's reopening", () => {
   });
 
   it("shows a bill the day close issued as its filed receipt", async () => {
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     ok(await serve(venue, party, party.tabId));
     await closeBillOnNextDay(venue, party.tabId);
 

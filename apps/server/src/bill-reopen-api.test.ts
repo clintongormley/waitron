@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { parkOrder } from "./working-order-open.js";
@@ -93,9 +94,9 @@ async function ownSale(billId: string) {
   return sale!;
 }
 
-/** A table's bill of a Tarta, served and printed, unpaid. */
+/** A table's bill of a Torte, served and printed, unpaid. */
 async function printedTableBill() {
-  return printed(venue, await seatedWith(venue, "Tarta"));
+  return printed(venue, await seatedWith(venue, TORTE));
 }
 
 /** Answers "Has this table paid?" on the copied bill `billId`. */
@@ -209,7 +210,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
         unplaced: true,
         operatorId: venue.operatorId,
         zoneId: venue.counterZone,
-        lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+        lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
       });
       if (issued)
         await issueOrderInvoice(
@@ -235,7 +236,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
   );
 
   it("reopens a paid Counter order", async () => {
-    const id = await placedIssuedBill(venue, "Tarta");
+    const id = await placedIssuedBill(venue, TORTE);
     expect((await collect(venue, id, "18.00")).status).toBe(200);
     expect(await statusOf(venue, id)).toBe("settled");
 
@@ -305,7 +306,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
   });
 
   it("refuses an open bill", async () => {
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     await expectRefused(party.tabId, () => reopen(party.tabId), {
       status: 409,
       code: "bill.not_closed",
@@ -313,7 +314,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
   });
 
   it("refuses a sent bill with no receipt", async () => {
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     const id = await placedCounterBillMovedTo(venue, venue.counterZone, party);
     await expectRefused(id, () => reopen(id), { status: 409, code: "bill.not_closed" });
   });
@@ -338,7 +339,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
   });
 
   it("refuses a bill left unpaid, its party closed or still open", async () => {
-    const party = await departed(venue, "Tarta");
+    const party = await departed(venue, TORTE);
     const refusal = { status: 409, code: "bill.left_unpaid" };
     const partyState = async () =>
       (
@@ -391,7 +392,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
   });
 
   it("refuses while the box waits for its time to be confirmed, so no bill's day is judged by a wrong clock", async () => {
-    const id = await placedIssuedBill(venue, "Tarta");
+    const id = await placedIssuedBill(venue, TORTE);
     const refuse = vi
       .spyOn(venue.backend, "refuseUntilRecordable")
       .mockRejectedValue(new AppError("clock.unconfirmed", {}));
@@ -404,11 +405,11 @@ describe("POST /api/working-orders/:id/reopen", () => {
   });
 
   it("refuses a bill corrected to zero, and reopens one corrected only in part", async () => {
-    const zero = await placedIssuedBill(venue, "Tarta");
+    const zero = await placedIssuedBill(venue, TORTE);
     await credit(venue, zero, "16.36", "-18.00");
     await expectRefused(zero, () => reopen(zero), { status: 409, code: "bill.closed_at_zero" });
 
-    const part = await placedIssuedBill(venue, "Tarta");
+    const part = await placedIssuedBill(venue, TORTE);
     await credit(venue, part, "2.73", "-3.00");
     const answer = await reopen(part);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -421,7 +422,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
   });
 
   it("refuses while the venue's time zone is not ready, as no trading day can be told", async () => {
-    const id = await placedIssuedBill(venue, "Tarta");
+    const id = await placedIssuedBill(venue, TORTE);
     const expectedRevision = await billRevision(id);
     const operator = { personId: venue.operatorId, sessionId: randomUUID() };
     await expect(
@@ -440,7 +441,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
   });
 
   it("refuses an earlier day's bill to staff with no approver, naming Issue corrective receipts", async () => {
-    const id = await placedIssuedBill(venue, "Tarta");
+    const id = await placedIssuedBill(venue, TORTE);
     const app = await dayAfter(id);
     await expectRefused(id, () => reopen(id, { app }), {
       status: 403,
@@ -451,7 +452,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
   });
 
   it("reopens an earlier day's bill on a supervisor's PIN, recording who approved", async () => {
-    const id = await placedIssuedBill(venue, "Tarta");
+    const id = await placedIssuedBill(venue, TORTE);
     const app = await dayAfter(id);
 
     const answer = await reopen(id, {
@@ -466,7 +467,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
   });
 
   it("refuses an earlier day's bill on an approver lacking Issue corrective receipts", async () => {
-    const id = await placedIssuedBill(venue, "Tarta");
+    const id = await placedIssuedBill(venue, TORTE);
     const app = await dayAfter(id);
     await expectRefused(
       id,
@@ -476,7 +477,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
   });
 
   it("reopens an earlier day's bill for a supervisor with no approver", async () => {
-    const id = await placedIssuedBill(venue, "Tarta");
+    const id = await placedIssuedBill(venue, TORTE);
     const app = await dayAfter(id);
 
     const answer = await reopen(id, { app, cookie: venue.supervisorTill });
@@ -488,7 +489,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
   });
 
   it("refuses an approver that is not an object as that field, not as a wrong PIN", async () => {
-    const id = await placedIssuedBill(venue, "Tarta");
+    const id = await placedIssuedBill(venue, TORTE);
     const answer = await send(
       await dayAfter(id),
       venue.cookie,
@@ -503,7 +504,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
   });
 
   it("refuses an earlier day's bill on a wrong PIN", async () => {
-    const id = await placedIssuedBill(venue, "Tarta");
+    const id = await placedIssuedBill(venue, TORTE);
     const app = await dayAfter(id);
     await expectRefused(
       id,
@@ -514,7 +515,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
   });
 
   it("after four wrong PINs refuses even the right one 429 pin.throttled, until the wait is over", async () => {
-    const id = await placedIssuedBill(venue, "Tarta");
+    const id = await placedIssuedBill(venue, TORTE);
     const clockAt = { now: 1_000 };
     const app = venue.appWith({
       clock: await clockDayAfter(venue, id),
@@ -539,7 +540,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
   });
 
   it("judges the day by the bill's own receipt, not by a later corrective", async () => {
-    const id = await placedIssuedBill(venue, "Tarta");
+    const id = await placedIssuedBill(venue, TORTE);
     const clock = await clockDayAfter(venue, id);
     await credit({ ...venue, clock }, id, "2.73", "-3.00");
     const app = venue.appAt(clock);
@@ -556,7 +557,7 @@ describe("POST /api/working-orders/:id/reopen", () => {
     "leaves a %s bill closed when its answer cannot be read, so trying again reopens it",
     async (whose, spyOnAnswer) => {
       const party = whose === "table's" ? await printedTableBill() : null;
-      const id = party?.tabId ?? (await placedIssuedBill(venue, "Tarta"));
+      const id = party?.tabId ?? (await placedIssuedBill(venue, TORTE));
       const stored = async () => ({
         status: await statusOf(venue, id),
         bill: await billRevision(id),

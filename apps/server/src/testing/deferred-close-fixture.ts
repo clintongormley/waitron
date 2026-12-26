@@ -1,3 +1,4 @@
+import { TORTE } from "./venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import {
@@ -120,13 +121,13 @@ export function deferredCloseKit(venue: BillVenue, counterZone: string) {
     });
   }
 
-  /** A counter order of one Tarta (18.00), parked and, unless `open`, placed. */
+  /** A counter order of one Torte (18.00), parked and, unless `open`, placed. */
   async function counterOrder(state: "open" | "placed", issued = false): Promise<string> {
     const id = randomUUID();
     const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
     await parkOrder(deps, venue.cfg, {
       id,
-      lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+      lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
       zoneId: counterZone,
       operatorId: venue.operatorId,
     });

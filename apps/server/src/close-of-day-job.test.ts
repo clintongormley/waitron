@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -241,7 +242,7 @@ describe("bills.close_of_day", () => {
         id,
         zoneId,
         operatorId: venue.operatorId,
-        lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+        lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
       });
       if (free) await seedGivenAwayLine(venue, id, 1);
       await placeOrder(

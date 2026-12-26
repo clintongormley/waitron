@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { seededRandom } from "@waitron/adjustments/testing/random.js";
@@ -80,7 +81,7 @@ it.each(SEEDS)("prints every document of random bill %i right", async (seed) => 
   let givenBack = false;
 
   const menu = ["Soup", "Hake", "Ham", "Sirloin", "Soup", "Ham", "Lemonade", "Lemonade", "Hake"];
-  menu.push("Paella", "Water", "Tarta", "Olives", "Coffee", "Cake");
+  menu.push("Paella", "Water", TORTE, "Olives", "Coffee", "Cake");
   const dishes = Array.from({ length: int(3, 6) }, () => {
     const name = pick(menu);
     const quantity = chance(0.35) ? "2" : "1";

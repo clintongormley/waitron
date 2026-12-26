@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -35,7 +36,7 @@ it.each(["merge", "move-dishes", "both"])(
     const { tabId, partyId } = await seatedWith(
       venue,
       "Octopus",
-      "Tarta",
+      TORTE,
       "Croquettes",
       ...(both ? ["Octopus"] : []),
     );

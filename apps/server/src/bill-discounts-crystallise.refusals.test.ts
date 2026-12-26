@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -127,7 +128,7 @@ async function partyOf(billId: string): Promise<string> {
 
 describe("a payment that would complete the bill is asked before money moves", () => {
   it("refuses cash, and leaves no payment row", async () => {
-    const billId = await tabWith(venue, "Tarta", "Steak");
+    const billId = await tabWith(venue, TORTE, "Steak");
     await cutDownOn(venue, giver, billId);
 
     expectRefused(await cash(billId, "25.00"));
@@ -139,7 +140,7 @@ describe("a payment that would complete the bill is asked before money moves", (
   });
 
   it("refuses a reader card in its first transaction: the provider is asked for nothing", async () => {
-    const billId = await tabWith(venue, "Tarta", "Steak");
+    const billId = await tabWith(venue, TORTE, "Steak");
     await cutDownOn(venue, giver, billId);
     const calls = venue.card.collectCalls.length;
 
@@ -151,7 +152,7 @@ describe("a payment that would complete the bill is asked before money moves", (
   });
 
   it("takes a part payment, which issues nothing", async () => {
-    const billId = await tabWith(venue, "Tarta", "Steak");
+    const billId = await tabWith(venue, TORTE, "Steak");
     await cutDownOn(venue, giver, billId);
 
     const paid = await cash(billId, "10.00");
@@ -162,7 +163,7 @@ describe("a payment that would complete the bill is asked before money moves", (
   });
 
   it("the preview refuses a payment that would complete the bill, and not a part one", async () => {
-    const billId = await tabWith(venue, "Tarta", "Steak");
+    const billId = await tabWith(venue, TORTE, "Steak");
     await cutDownOn(venue, giver, billId);
 
     expectRefused(await preview(billId, { kind: "share", shareOf: 1 }));
@@ -173,7 +174,7 @@ describe("a payment that would complete the bill is asked before money moves", (
 
   it("refuses a counter sale", async () => {
     const id = randomUUID();
-    const tarta = venue.offerFor("Tarta");
+    const tarta = venue.offerFor(TORTE);
     const steak = venue.offerFor("Steak");
     await parkOrder({ db: venue.db }, venue.cfg, {
       id,
@@ -222,7 +223,7 @@ describe("a payment that would complete the bill is asked before money moves", (
 
 describe("every other path that would issue the invoice is asked", () => {
   it("Print the bill", async () => {
-    const party = await seatedWith(venue, "Tarta", "Steak");
+    const party = await seatedWith(venue, TORTE, "Steak");
     await cutDownOn(venue, giver, party.tabId);
     const { billId, editorVersion, draftId, draftRevision } = await inTx(venue, (tx) =>
       readBillEditState(tx, party.tabId),
@@ -249,7 +250,7 @@ describe("every other path that would issue the invoice is asked", () => {
   });
 
   it("unpaid departure", async () => {
-    const party = await seatedWith(venue, "Tarta", "Steak");
+    const party = await seatedWith(venue, TORTE, "Steak");
     await cutDownOn(venue, giver, party.tabId);
     const departed = await send(
       venue.app,
@@ -268,7 +269,7 @@ describe("every other path that would issue the invoice is asked", () => {
   });
 
   it("the deferred close", async () => {
-    const party = await seatedWith(venue, "Tarta", "Steak");
+    const party = await seatedWith(venue, TORTE, "Steak");
     await cutDownOn(venue, giver, party.tabId);
     await expect(
       kit.close(await kit.requestFor(party.tabId, "25.00", party.partyId)),
@@ -294,12 +295,12 @@ describe("every other path that would issue the invoice is asked", () => {
   }
 
   it("Pay for items, for the new bill: the reader is asked for nothing", async () => {
-    const sourceId = await tabWith(venue, "Tarta", "Small beer", "Steak");
+    const sourceId = await tabWith(venue, TORTE, "Small beer", "Steak");
     await cutDownOn(venue, giver, sourceId);
     const calls = venue.card.collectCalls.length;
     const payments = paymentCount();
 
-    // The Tarta and the beer move to a bill of their own, the Tarta's 50.00 off with it.
+    // The Torte and the beer move to a bill of their own, the Torte's 50.00 off with it.
     expectRefused(await payForItemsByReader(sourceId, [1, 2], "3.00"));
 
     expect(venue.card.collectCalls).toHaveLength(calls);
@@ -308,8 +309,8 @@ describe("every other path that would issue the invoice is asked", () => {
   });
 
   it("Pay for items, for the source bill it would issue: the reader is asked for nothing", async () => {
-    const sourceId = await tabWith(venue, "Tarta", "Steak");
-    // 50.00 off the Steak takes all of it, so paying for the Tarta leaves the source covered.
+    const sourceId = await tabWith(venue, TORTE, "Steak");
+    // 50.00 off the Steak takes all of it, so paying for the Torte leaves the source covered.
     await cutDownOn(venue, giver, sourceId, 2);
     const calls = venue.card.collectCalls.length;
 
@@ -321,7 +322,7 @@ describe("every other path that would issue the invoice is asked", () => {
   });
 
   it("a cancel that leaves a part-paid bill exactly covered", async () => {
-    const party = await seatedWith(venue, "Tarta", "Steak", "Small beer");
+    const party = await seatedWith(venue, TORTE, "Steak", "Small beer");
     await cutDownOn(venue, giver, party.tabId);
     expect((await cash(party.tabId, "25.00")).status).toBe(200);
     const beer = await lineIdOf(venue, party.tabId, 3);
@@ -356,7 +357,7 @@ describe("every other path that would issue the invoice is asked", () => {
 
 describe("a completion after money moved is not asked", () => {
   it("the card follow-up writes the discount as it stood, with its activity entry", async () => {
-    const billId = await tabWith(venue, "Tarta", "Steak");
+    const billId = await tabWith(venue, TORTE, "Steak");
     const discountId = await cutDownOn(venue, giver, billId);
     await capturedPendingPayment(venue, billId, 2500);
 

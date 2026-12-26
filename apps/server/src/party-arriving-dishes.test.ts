@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { seedZone, seedPerson } from "@waitron/db/testing/seed.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -379,7 +380,7 @@ describe("dishes arriving in a party (A96, P16)", () => {
       addTabRound(tx, v.cfg, originalParty.tabId, [
         { menuItemId: v.item("Burger"), quantity: "1", courseId: starterCourseId },
         { menuItemId: v.item("Flan"), quantity: "1", courseId: dessertCourseId },
-        { menuItemId: v.item("Tarta"), quantity: "1", courseId: mainCourseId },
+        { menuItemId: v.item(TORTE), quantity: "1", courseId: mainCourseId },
       ]),
     );
     const targetTable = await v.table("Courses 2");
@@ -437,7 +438,7 @@ describe("dishes arriving in a party (A96, P16)", () => {
         { menuItemId: v.item("Burger"), quantity: "1", courseId: starterCourseId },
         { menuItemId: v.item("Flan"), quantity: "1", courseId: dessertCourseId },
         { menuItemId: v.item("Burger"), quantity: "1", hold: true },
-        { menuItemId: v.item("Tarta"), quantity: "1", courseId: mainCourseId },
+        { menuItemId: v.item(TORTE), quantity: "1", courseId: mainCourseId },
       ]),
     );
     const targetTable = await v.table("No course 2");
@@ -512,7 +513,7 @@ describe("dishes arriving in a party (A96, P16)", () => {
       await inTx(v, (tx) =>
         addTabRound(tx, v.cfg, originalParty.tabId, [
           { menuItemId: v.item("Burger"), quantity: "1", courseId: starterCourseId },
-          { menuItemId: v.item("Tarta"), quantity: "1", courseId: retired },
+          { menuItemId: v.item(TORTE), quantity: "1", courseId: retired },
           { menuItemId: v.item("Flan"), quantity: "1", courseId: dessertCourseId },
           { menuItemId: v.item("Burger"), quantity: "1", hold: true },
         ]),
@@ -560,7 +561,7 @@ describe("dishes arriving in a party (A96, P16)", () => {
       await inTx(v, (tx) =>
         addTabRound(tx, v.cfg, originalParty.tabId, [
           { menuItemId: v.item("Burger"), quantity: "1", courseId: starterCourseId },
-          { menuItemId: v.item("Tarta"), quantity: "1", courseId: thirdCourseId },
+          { menuItemId: v.item(TORTE), quantity: "1", courseId: thirdCourseId },
           { menuItemId: v.item("Flan"), quantity: "1", courseId: fourthCourseId },
           { menuItemId: v.item("Burger"), quantity: "1", hold: true },
         ]),
@@ -592,7 +593,7 @@ describe("dishes arriving in a party (A96, P16)", () => {
   it("puts an open counter order's dishes, sent to the kitchen at the move, in one new fired group", async () => {
     const targetTable = await v.table("Counter 1");
     const receivingParty = await seat(v, targetTable);
-    const counter = await counterOrder(v, BEER, "Tarta");
+    const counter = await counterOrder(v, BEER, TORTE);
     expect(await firedTicketsOf(counter)).toEqual([]);
 
     await move(counter, { tableId: targetTable });
@@ -753,7 +754,7 @@ describe("dishes arriving in a party (A96, P16)", () => {
     const [burger, wineLine] = await lineRows(receivingParty.tabId);
     const [own] = await groupsOf(receivingParty.partyId);
     expect([burger!.groupId, wineLine!.groupId]).toEqual([own!.id, null]);
-    const counter = await counterOrder(v, "Tarta");
+    const counter = await counterOrder(v, TORTE);
 
     const result = await move(counter, { tableId: targetTable });
 
@@ -768,7 +769,7 @@ describe("dishes arriving in a party (A96, P16)", () => {
       ["Red wine bottle", null],
     ]);
     expect((await lineRows(counter)).map((l) => [l.name, l.groupId])).toEqual([
-      ["Tarta", groups[1]!.id],
+      ["Torte", groups[1]!.id],
     ]);
     expect((await billRow(v, counter)).partyId).toBe(receivingParty.partyId);
   });

@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -83,7 +84,7 @@ const freeTable = async (label: string, zoneId = venue.zoneId) =>
 
 async function deliveryTo(deliveryTableId: string) {
   const id = randomUUID();
-  const lines = [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }];
+  const lines = [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }];
   await inTx(venue, (tx) =>
     createOpenOrder(tx, venue.cfg, id, lines, null, { deliveryTableId, zoneId: venue.counterZone }),
   );
@@ -157,9 +158,9 @@ const salesOf = async (held: Held, text: string) =>
 describe("orders, their guests and their tables", () => {
   it("a table's guest and table are found together", async () => {
     const held = await readyList(suite.db);
-    const marta = await seated("Marta Ruiz", "Terrace 3", "Tarta");
-    await seated("Marta Vega", "Terrace 4", "Tarta");
-    await seated("Bruno", "Garden 3", "Tarta");
+    const marta = await seated("Marta Ruiz", "Terrace 3", TORTE);
+    await seated("Marta Vega", "Terrace 4", TORTE);
+    await seated("Bruno", "Garden 3", TORTE);
     for (const text of ["marta terrace 3", "3 ruiz", "Ruiz Terrace"])
       expect(await held.list.find(text)).toEqual([marta.tabId]);
     expect(await held.list.find("terrace")).toHaveLength(2);
@@ -169,7 +170,7 @@ describe("orders, their guests and their tables", () => {
 
   it("a guest and a table saved on two records of one visit are found together", async () => {
     const held = await readyList(suite.db);
-    const party = await seated("Marta", "Terrace 3", "Tarta");
+    const party = await seated("Marta", "Terrace 3", TORTE);
     await inTx(venue, (tx) => guestOf(tx, party.tabId, "Rosa Gil"));
     expect(await held.list.find("rosa terrace marta")).toEqual([party.tabId]);
     await changeGuest(suite.db, party.tabId, { name: "Ana" });
@@ -178,7 +179,7 @@ describe("orders, their guests and their tables", () => {
   });
 
   it("a renamed guest and a renamed table are found by the new words and not the old", async () => {
-    const party = await seated("Marta", "Terrace 3", "Tarta");
+    const party = await seated("Marta", "Terrace 3", TORTE);
     const table = await freeTable("Pool 1", venue.counterZone);
     const delivery = await deliveryTo(table);
     const held = await readyList(suite.db);
@@ -213,7 +214,7 @@ describe("orders, their guests and their tables", () => {
   });
 
   it("a table called or marked for clearing writes nothing again, and one renamed does", async () => {
-    const party = await seated("Marta", "Terrace 3", "Tarta");
+    const party = await seated("Marta", "Terrace 3", TORTE);
     const table = await freeTable("Pool 1", venue.counterZone);
     const delivery = await deliveryTo(table);
     const held = await readyList(suite.db);
@@ -249,7 +250,7 @@ describe("orders, their guests and their tables", () => {
   });
 
   it("a moved party's paid and unpaid bills are found by the new table, and still by the old, which its row names too", async () => {
-    const party = await seated("Marta", "Terrace 3", "Tarta", "Small beer");
+    const party = await seated("Marta", "Terrace 3", TORTE, "Small beer");
     const paid = await splitOff(party, party.tabId);
     await takeCashContribution(venue, paid, "3.00");
     expect(await statusOf(venue, paid)).toBe("settled");
@@ -262,7 +263,7 @@ describe("orders, their guests and their tables", () => {
   });
 
   it("a finished party keeps the table name it had", async () => {
-    const party = await seated("Marta", "Terrace 3", "Tarta");
+    const party = await seated("Marta", "Terrace 3", TORTE);
     await printed(venue, party);
     await payInCash(venue, party.tabId, "18.00");
     const held = await readyList(suite.db);
@@ -274,7 +275,7 @@ describe("orders, their guests and their tables", () => {
   });
 
   it("merged bills give the bill that lives on", async () => {
-    const party = await seated("Marta", "Terrace 3", "Tarta", "Small beer", "Octopus");
+    const party = await seated("Marta", "Terrace 3", TORTE, "Small beer", "Octopus");
     const second = await splitOff(party, party.tabId);
     const third = await splitOff(party, party.tabId);
     await inTx(venue, (tx) => guestOf(tx, third, "Rosa Gil"));
@@ -290,7 +291,7 @@ describe("orders, their guests and their tables", () => {
 
   it("a bill reopened and split gives the old receipt, its credit and the new receipts", async () => {
     const held = await readyList(suite.db);
-    const party = await printed(venue, await seated("Marta", "Terrace 3", "Tarta", "Small beer"));
+    const party = await printed(venue, await seated("Marta", "Terrace 3", TORTE, "Small beer"));
     await inTx(venue, (tx) => guestOf(tx, party.tabId, "Rosa Gil"));
     const receipt = await invoiceOf(venue, party.tabId);
     const { billId } = await ok(split(venue, party.tabId, venue.cookie));
@@ -314,7 +315,7 @@ describe("orders, their guests and their tables", () => {
 
   it("gives the same list when built again", async () => {
     const held = await readyList(suite.db);
-    const anna = await seated("Anna", "Terrace 3", "Tarta", "Small beer");
+    const anna = await seated("Anna", "Terrace 3", TORTE, "Small beer");
     const beth = await seated("Beth", "Terrace 4", "Octopus");
     await held.list.refresh(new AbortController().signal);
     await move(anna, beth.tableId, beth);
@@ -328,7 +329,7 @@ describe("orders, their guests and their tables", () => {
 
 describe("receipts, invoices, payments and numbers", () => {
   const paidTarta = async () => {
-    const id = await placedIssuedBill(venue, "Tarta");
+    const id = await placedIssuedBill(venue, TORTE);
     expect((await collect(venue, id, "18.00")).status).toBe(200);
     return id;
   };
@@ -355,7 +356,7 @@ describe("receipts, invoices, payments and numbers", () => {
 
   it("a correction, a credit and a full invoice made from a receipt belong to its order", async () => {
     const held = await readyList(suite.db);
-    const order = await parked(venue, "Tarta");
+    const order = await parked(venue, TORTE);
     await inTx(venue, (tx) => guestOf(tx, order, "Rosa Gil"));
     const { receipt, credit, fullInvoice, beerRefund } = await seedReissuedReceipt(venue, order, {
       refundBeer: true,
@@ -383,7 +384,7 @@ describe("receipts, invoices, payments and numbers", () => {
 
   it("payments carried to a new bill find that bill", async () => {
     const held = await readyList(suite.db);
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     const paymentId = await payByCard(venue, party.tabId, "5.00");
     await printed(venue, party);
     await showCard(paymentId, "0091");
@@ -412,7 +413,7 @@ describe("receipts, invoices, payments and numbers", () => {
   it("a sale returned by the other box is found by its bill's guest", async () => {
     const templateSaleId = (await invoiceOf(venue, await paidTarta())).id;
     const held = await readyList(suite.db);
-    const order = await parked(venue, "Tarta");
+    const order = await parked(venue, TORTE);
     const [linked, unlinked] = await inTx(venue, async (tx) => {
       await guestOf(tx, order, "Rosa Gil");
       const other = await seedWorkingOrder(tx);
@@ -431,7 +432,7 @@ describe("receipts, invoices, payments and numbers", () => {
 
   it("a deposit is found by the bill it was used on", async () => {
     const held = await readyList(suite.db);
-    const party = await seated("Marta", "Terrace 3", "Tarta");
+    const party = await seated("Marta", "Terrace 3", TORTE);
     await payInCash(venue, party.tabId, "5.55", true);
     const deposit = suite.db.get<{ id: string }>(
       sql`select advance_sale_id as id from bill_advances where working_order_id = ${party.tabId}`,
@@ -443,7 +444,7 @@ describe("receipts, invoices, payments and numbers", () => {
 
   it("an amount, a payment's part and a card's digits are found", async () => {
     const held = await readyList(suite.db);
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     const payment = await payByCard(venue, party.tabId, "12.34");
     await payInCash(venue, party.tabId, "5.66");
     expect(await statusOf(venue, party.tabId)).toBe("settled");
@@ -496,7 +497,7 @@ describe("receipts, invoices, payments and numbers", () => {
 
   it("a refund of a payment on an open bill finds the bill", async () => {
     const held = await readyList(suite.db);
-    const party = await seatedWith(venue, "Tarta");
+    const party = await seatedWith(venue, TORTE);
     const payment = await payInCash(venue, party.tabId, "4.44");
     expect(await held.list.find("4.44")).toEqual([]);
     await refundCashAsManager(venue, party.tabId, payment, "4.44");
@@ -616,7 +617,7 @@ describe("bookings", () => {
 
   it("a booking's name or phone finds the bill it was seated on, also after a merge", async () => {
     const held = await readyList(suite.db);
-    const party = await seatedOnBooking("Tarta", "Small beer");
+    const party = await seatedOnBooking(TORTE, "Small beer");
     for (const text of ["612345678", "612 34 56 78", "0034 612345678", "345678", "ruiz terrace"])
       expect(await held.list.find(text), text).toEqual([party.tabId]);
     for (const text of ["window", "nuts"]) expect(await held.list.find(text), text).toEqual([]);
@@ -628,7 +629,7 @@ describe("bookings", () => {
 
   it("a booking's phone finds the old receipt, its credit and the new receipts of a bill split after print", async () => {
     const held = await readyList(suite.db);
-    const party = await printed(venue, await seatedOnBooking("Tarta", "Small beer"));
+    const party = await printed(venue, await seatedOnBooking(TORTE, "Small beer"));
     const receipt = await invoiceOf(venue, party.tabId);
     const reopened = (await ok(split(venue, party.tabId, venue.cookie))).billId as string;
     await ok(printBill(venue, party, reopened));
@@ -641,7 +642,7 @@ describe("bookings", () => {
 
   it("a deposit is found by its booking, and once used by the booking's bill alone", async () => {
     const held = await readyList(suite.db);
-    const party = await seatedOnBooking("Tarta");
+    const party = await seatedOnBooking(TORTE);
     const deposit = await issueBookingPayment(
       { venue },
       { bookingId: party.bookingId, tableId: party.tableId, day: venueToday() },
@@ -667,7 +668,7 @@ describe("bookings", () => {
   it("Order details gives the booking of the bill that lives on, in one read", async () => {
     const read = vi.spyOn(BOOKINGS_CUSTOMERS, "read");
     onTestFinished(() => read.mockRestore());
-    const party = await seatedOnBooking("Tarta", "Small beer", "Octopus");
+    const party = await seatedOnBooking(TORTE, "Small beer", "Octopus");
     const second = await splitOff(party, party.tabId);
     const third = await splitOff(party, party.tabId);
     await inTx(venue, (tx) => guestOf(tx, second, "Rosa Gil", "rosa@example.org"));
@@ -683,7 +684,7 @@ describe("bookings", () => {
   });
 
   it("Order details gives an order's own guests before those of a bill merged into it", async () => {
-    const party = await seatedOnBooking("Tarta", "Small beer");
+    const party = await seatedOnBooking(TORTE, "Small beer");
     const other = await splitOff(party, party.tabId);
     await book({ contactName: "Bo Li", bookingTime: "22:00", tabId: other, status: "seated" });
     await inTx(venue, async (tx) => {
@@ -699,7 +700,7 @@ describe("bookings", () => {
   });
 
   it("Order details gives the booking for a bill reopened and split", async () => {
-    const party = await printed(venue, await seatedOnBooking("Tarta", "Small beer", "Octopus"));
+    const party = await printed(venue, await seatedOnBooking(TORTE, "Small beer", "Octopus"));
     const reopened = (await ok(split(venue, party.tabId, venue.cookie))).billId as string;
     await splitOff(party, reopened);
     expect(await guestIn(reopened)).toEqual(MARTA);
@@ -725,7 +726,7 @@ describe("bookings", () => {
   it("with Bookings off, no booking is copied and a sale still saves", async () => {
     const held = await readyList(suite.db, { modules: withoutBookings });
     expect(held.list.tables).not.toContain("bookings");
-    const { tabId } = await seatedOnBooking("Tarta");
+    const { tabId } = await seatedOnBooking(TORTE);
     expect(await held.list.find("612345678")).toEqual([]);
     expect(await held.list.find("terrace")).toEqual([tabId]);
     await payInCash(venue, tabId, "18.00");

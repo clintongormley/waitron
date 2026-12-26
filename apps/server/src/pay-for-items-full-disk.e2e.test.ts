@@ -2,6 +2,7 @@
 // on macOS a disk image the harness makes with hdiutil (`./testing/full-disk.ts`). Without one each
 // case is reported SKIPPED; with CI=true or WAITRON_REQUIRE_TEST_TOOLS=1 it FAILS instead
 // (testing-guide.md, "The full-disk start tests run on a small filesystem").
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -99,11 +100,11 @@ function lineNamed(billId: string, name: string): string {
   return row!.id;
 }
 
-/** Pay for items of one Tarta in cash, as the till sends it now. */
+/** Pay for items of one Torte in cash, as the till sends it now. */
 async function tartaInCash(party: { partyId: string; tabId: string }) {
   return {
     submissionId: randomUUID(),
-    picks: [{ lineId: lineNamed(party.tabId, "Tarta") }],
+    picks: [{ lineId: lineNamed(party.tabId, TORTE) }],
     partyId: party.partyId,
     expectedPartyRevision: revisionOf(venue, party.partyId),
     expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, party.tabId))],
@@ -126,9 +127,7 @@ const FIGURE = {
     tip: "0.00",
     change: "0.00",
     bill: {
-      lines: [
-        expect.objectContaining({ name: "Tarta", quantity: "1.000", unitPriceGross: "18.00" }),
-      ],
+      lines: [expect.objectContaining({ name: TORTE, quantity: "1.000", unitPriceGross: "18.00" })],
       setMenus: { copies: [], dishes: [], exact: true, recorded: {}, setMenus: [] },
       discounts: [],
     },
@@ -139,7 +138,7 @@ it("on a full disk, a large bill's Pay for items preview answers its figure and 
   const small = needDisk(ctx);
   const party = await seatedWith(
     venue,
-    "Tarta",
+    TORTE,
     ...Array.from({ length: 300 }, (_, i) => (i % 2 === 0 ? "Croquettes" : "Small beer")),
   );
   const body = await tartaInCash(party);
@@ -156,7 +155,7 @@ it("on a full disk, a printed bill's Pay for items preview answers its figure no
   const small = needDisk(ctx);
   const party = await printed(
     venue,
-    await seatedWith(venue, "Tarta", ...Array.from({ length: 300 }, () => "Small beer")),
+    await seatedWith(venue, TORTE, ...Array.from({ length: 300 }, () => "Small beer")),
   );
   const body = await tartaInCash(party);
   const { app, stop } = wiredForFullDisk();

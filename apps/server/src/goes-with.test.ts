@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -86,10 +87,10 @@ async function kitchen(grillWaits: boolean): Promise<Kitchen> {
     const { id: grill } = await createStation(tx, { name: "Grill" });
     const { id: bar } = await createStation(tx, { name: "Bar" });
     const desserts = await createCourse(tx, { name: "Desserts", displayOrder: 3 });
-    await routeProductTo(tx, v.productId("Tarta"), grill);
+    await routeProductTo(tx, v.productId(TORTE), grill);
     await routeProductTo(tx, v.productId("Red wine bottle"), bar);
     await routeProductTo(tx, v.productId(BEER), bar);
-    await setProductCourse(tx, v.productId("Tarta"), desserts.id);
+    await setProductCourse(tx, v.productId(TORTE), desserts.id);
     await setProductCourse(tx, v.productId("Red wine bottle"), desserts.id);
     const printer = async (name: string, stationId: string) => {
       const { id } = await createPrinter(tx, {
@@ -217,12 +218,12 @@ async function queueGroups(k: Kitchen, stationId: string) {
 describe("A773 fire paper: Goes with the stations holding dishes for the pass", () => {
   it("A773 fire paper: the stations holding a group's dishes for the pass", async () => {
     const k = await kitchen(false);
-    const [releasedBefore] = await place(k, [{ names: ["Tarta"], release: "fire" }]);
+    const [releasedBefore] = await place(k, [{ names: [TORTE], release: "fire" }]);
     await inTx(k.v, (tx) => setStationsWaitForPass(tx, true, [k.grill]));
     const [passControlled, held, cancelled] = await place(k, [
-      { names: ["Tarta"], release: "fire" },
-      { names: ["Tarta"], release: "hold" },
-      { names: ["Tarta"], release: "fire" },
+      { names: [TORTE], release: "fire" },
+      { names: [TORTE], release: "hold" },
+      { names: [TORTE], release: "fire" },
     ]);
     await inTx(k.v, async (tx) => {
       const [line] = await tx
@@ -253,8 +254,8 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
     const k = await kitchen(true);
     await withPastry(k);
     const [heldBoth, firedBoth, twoAtPastry] = await place(k, [
-      { names: ["Tarta", "Flan"], release: "hold" },
-      { names: ["Flan", "Tarta"], release: "fire" },
+      { names: [TORTE, "Flan"], release: "hold" },
+      { names: ["Flan", TORTE], release: "fire" },
       { names: ["Flan", "Flan"], release: "fire" },
     ]);
     expect(
@@ -270,7 +271,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
 
   it("A773 fire paper: a dish fired before request times were kept counts as released", async () => {
     const k = await kitchen(false);
-    const [group] = await place(k, [{ names: ["Tarta"], release: "fire" }]);
+    const [group] = await place(k, [{ names: [TORTE], release: "fire" }]);
     await inTx(k.v, async (tx) => {
       await setStationsWaitForPass(tx, true, [k.grill]);
       const [line] = await tx
@@ -287,7 +288,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
 
   it("A773 fire paper: the bar's ticket names the station whose dish the pass holds", async () => {
     const k = await kitchen(true);
-    const [desserts] = await place(k, [{ names: ["Tarta", "Red wine bottle"], release: "hold" }]);
+    const [desserts] = await place(k, [{ names: [TORTE, "Red wine bottle"], release: "hold" }]);
     await fire(k, desserts!);
 
     const bar = await papers(k, k.barPrinter);
@@ -311,7 +312,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
 
   it("A773 fire paper: two bills of one group", async () => {
     const k = await kitchen(true);
-    const [desserts] = await place(k, [{ names: ["Red wine bottle", "Tarta"], release: "hold" }]);
+    const [desserts] = await place(k, [{ names: ["Red wine bottle", TORTE], release: "hold" }]);
     const [cake] = await inTx(k.v, (tx) =>
       tx
         .select({ lineNo: workingOrderLines.lineNo })
@@ -319,7 +320,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
         .where(
           and(
             eq(workingOrderLines.workingOrderId, k.tabId),
-            eq(workingOrderLines.productId, k.v.productId("Tarta")),
+            eq(workingOrderLines.productId, k.v.productId(TORTE)),
           ),
         ),
     );
@@ -336,7 +337,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
     const k = await kitchen(true);
     await withPastry(k);
     const [desserts] = await place(k, [
-      { names: ["Red wine bottle", "Tarta", "Flan"], release: "hold" },
+      { names: ["Red wine bottle", TORTE, "Flan"], release: "hold" },
     ]);
     const [flan] = await inTx(k.v, (tx) =>
       tx
@@ -363,7 +364,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
 
   it("A773 fire paper: a reprint after the pass's dish is served has no cue", async () => {
     const k = await kitchen(true);
-    const [desserts] = await place(k, [{ names: ["Tarta", "Red wine bottle"], release: "hold" }]);
+    const [desserts] = await place(k, [{ names: [TORTE, "Red wine bottle"], release: "hold" }]);
     await fire(k, desserts!);
     await releaseAtPass(k, desserts!);
 
@@ -379,7 +380,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
         .where(
           and(
             eq(workingOrderLines.workingOrderId, k.tabId),
-            eq(workingOrderLines.productId, k.v.productId("Tarta")),
+            eq(workingOrderLines.productId, k.v.productId(TORTE)),
           ),
         ),
     );
@@ -401,7 +402,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
   describe("A773 fire paper: no cue without dishes held for the pass", () => {
     it("A773 fire paper: no cue when nobody waits for the pass", async () => {
       const k = await kitchen(false);
-      const [desserts] = await place(k, [{ names: ["Tarta", "Red wine bottle"], release: "hold" }]);
+      const [desserts] = await place(k, [{ names: [TORTE, "Red wine bottle"], release: "hold" }]);
       await fire(k, desserts!);
       const both = [...(await papers(k, k.barPrinter)), ...(await papers(k, k.grillPrinter))];
       expect(both).toHaveLength(2);
@@ -410,7 +411,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
 
     it("A773 fire paper: no cue when a held dish on another bill sits at a station that does not wait", async () => {
       const k = await kitchen(false);
-      const [desserts] = await place(k, [{ names: ["Red wine bottle", "Tarta"], release: "hold" }]);
+      const [desserts] = await place(k, [{ names: ["Red wine bottle", TORTE], release: "hold" }]);
       const [cake] = await inTx(k.v, (tx) =>
         tx
           .select({ lineNo: workingOrderLines.lineNo })
@@ -418,7 +419,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
           .where(
             and(
               eq(workingOrderLines.workingOrderId, k.tabId),
-              eq(workingOrderLines.productId, k.v.productId("Tarta")),
+              eq(workingOrderLines.productId, k.v.productId(TORTE)),
             ),
           ),
       );
@@ -437,7 +438,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
 
     it("A773 fire paper: no cue for an anomalous held made-here record", async () => {
       const k = await kitchen(true);
-      const [desserts] = await place(k, [{ names: ["Tarta", "Red wine bottle"], release: "hold" }]);
+      const [desserts] = await place(k, [{ names: [TORTE, "Red wine bottle"], release: "hold" }]);
       await inTx(k.v, async (tx) => {
         const [wine] = await tx
           .select({ id: workingOrderLines.id })
@@ -472,7 +473,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
     it("A773 fire paper: no cue on the bar's advance HOLD ticket", async () => {
       const k = await kitchen(true);
       await inTx(k.v, (tx) => setStationPrinting(tx, { printHeldWork: true }, [k.bar]));
-      await place(k, [{ names: ["Tarta", "Red wine bottle"], release: "hold" }]);
+      await place(k, [{ names: [TORTE, "Red wine bottle"], release: "hold" }]);
       const hold = await papers(k, k.barPrinter);
       expect(hold).toHaveLength(1);
       expect(hold[0]![0]).toBe(`*** ${words.hold} ***`);
@@ -485,7 +486,7 @@ describe("A773 fire paper: the cue on the station card", () => {
   it("A773 fire paper: a station's queue names the stations holding its group's dishes for the pass", async () => {
     const k = await kitchen(true);
     const [desserts, drinks] = await place(k, [
-      { names: ["Tarta", "Red wine bottle"], release: "hold" },
+      { names: [TORTE, "Red wine bottle"], release: "hold" },
       { names: [BEER], release: "hold" },
     ]);
     await fire(k, desserts!);
@@ -506,7 +507,7 @@ describe("A773 fire paper: the cue on the station card", () => {
     const k = await kitchen(true);
     await withPastry(k);
     const [desserts] = await place(k, [
-      { names: ["Tarta", "Red wine bottle", "Flan"], release: "hold" },
+      { names: [TORTE, "Red wine bottle", "Flan"], release: "hold" },
     ]);
     await fire(k, desserts!);
     expect((await queueGroups(k, k.bar)).get(desserts!)).toMatchObject({
@@ -516,7 +517,7 @@ describe("A773 fire paper: the cue on the station card", () => {
 
   it("A773 fire paper: the pass board's groups carry no cue key", async () => {
     const k = await kitchen(true);
-    const [desserts] = await place(k, [{ names: ["Tarta", "Red wine bottle"], release: "hold" }]);
+    const [desserts] = await place(k, [{ names: [TORTE, "Red wine bottle"], release: "hold" }]);
     await fire(k, desserts!);
     const by = await passDevice(k);
     const board = await withTransaction(db, async (tx) => {
@@ -541,7 +542,7 @@ describe("A773 fire paper: the station names in the cue", () => {
     expect(listed).toEqual(["asador", "Pastry"]);
 
     const [desserts] = await place(k, [
-      { names: ["Tarta", "Red wine bottle", "Flan"], release: "hold" },
+      { names: [TORTE, "Red wine bottle", "Flan"], release: "hold" },
     ]);
     await fire(k, desserts!);
 
@@ -561,7 +562,7 @@ describe("A773 fire paper: the station names in the cue", () => {
     const k = await kitchen(true);
     const pastry = await withPastry(k);
     const [desserts] = await place(k, [
-      { names: ["Tarta", "Red wine bottle", "Flan"], release: "hold" },
+      { names: [TORTE, "Red wine bottle", "Flan"], release: "hold" },
     ]);
     await fire(k, desserts!);
     await releaseAtPass(k, desserts!);

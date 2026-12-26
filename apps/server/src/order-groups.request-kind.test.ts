@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq, inArray, ne } from "drizzle-orm";
@@ -356,7 +357,7 @@ describe("A773 request kind of arriving dishes", () => {
   const send = observedRelocationSender(() => suite.db, rawSend);
 
   it("gives arrival at a party with a group added, and a held course's arrival next_course", async () => {
-    const p = await seatedWith(v, "House salad", "Tarta");
+    const p = await seatedWith(v, "House salad", TORTE);
     const lines = await suite.db
       .select()
       .from(workingOrderLines)
@@ -392,7 +393,7 @@ describe("A773 request kind of arriving dishes", () => {
   });
 
   async function splitOff() {
-    const source = await seatedWith(v, "House salad", "Tarta");
+    const source = await seatedWith(v, "House salad", TORTE);
     const [secondDish] = await suite.db
       .select({ id: workingOrderLines.id })
       .from(workingOrderLines)
@@ -445,7 +446,7 @@ describe("A773 request kind of arriving dishes", () => {
 
   it("gives arrival at a party that already ordered added", async () => {
     const { source, billId } = await splitOff();
-    const destination = await seatedWith(v, "Tarta");
+    const destination = await seatedWith(v, TORTE);
     const moved = await send(v.app, v.cookie, "POST", `/api/bills/${billId}/move`, {
       operatorId: v.adminId,
       to: { tableId: destination.tableId },

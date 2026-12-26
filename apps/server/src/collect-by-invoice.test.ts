@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { closeZeroBill } from "./bill-payments.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { billShare } from "./testing/bill-payment-fixture.js";
@@ -66,7 +67,7 @@ async function placedCake(zoneId: string, issued = false): Promise<string> {
   const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
   await parkOrder(deps, venue.cfg, {
     id,
-    lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+    lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
     zoneId,
     operatorId: venue.operatorId,
   });
@@ -205,7 +206,7 @@ describe("collecting a presented bill follows its invoice, not its zone (spec §
 });
 
 describe("collecting an invoice that carries a corrective invoice", () => {
-  // Tarta's 18.00 invoice (10% VAT, 16.36 and 1.64), corrected by default by a corrective of
+  // Torte's 18.00 invoice (10% VAT, 16.36 and 1.64), corrected by default by a corrective of
   // -2.20 base (-2.42): the customer owes 15.58.
   async function correctedCake(
     credit: { base: string; total: string } = { base: "2.20", total: "-2.42" },
@@ -409,7 +410,7 @@ describe("collecting an invoice that carries a corrective invoice", () => {
     return row!.collectedAt;
   }
 
-  // Tarta's 18.00 is a 16.36 base at 10%: a corrective of that base reverses the whole invoice.
+  // Torte's 18.00 is a 16.36 base at 10%: a corrective of that base reverses the whole invoice.
   const wholeInvoice = { base: "16.36", total: "-18.00" };
 
   it("opens the cash drawer when a corrected bill is collected in cash", async () => {
@@ -485,7 +486,7 @@ describe("collecting an invoice that carries a corrective invoice", () => {
     const billId = await placedCake(ticketThenPayZone, true);
     const [issued] = await salesOf(billId);
 
-    // An 18.18 base at 10% is 20.00, more than Tarta's 18.00 invoice.
+    // An 18.18 base at 10% is 20.00, more than Torte's 18.00 invoice.
     await expect(correctBill(billId, { base: "18.18", total: "-20.00" })).rejects.toMatchObject({
       code: "sale.correction_exceeds_total",
       params: { saleId: issued!.id, remaining: "18.00", correction: "-20.00" },

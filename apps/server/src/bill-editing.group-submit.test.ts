@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -50,7 +51,7 @@ async function fixture() {
   });
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
-const fresh = () => ({ menuItemId: venue.offerFor("Tarta"), quantity: "1" });
+const fresh = () => ({ menuItemId: venue.offerFor(TORTE), quantity: "1" });
 async function edit(id: string) {
   return inTx(venue, (tx) => readBillEditState(tx, id));
 }

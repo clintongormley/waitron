@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -204,7 +205,7 @@ const priced = (line: { name: string; unitPriceGross: number; lineTotal: number 
 
 describe("Reopen to split gives a printed bill's discounts again", () => {
   it("holds a whole bill's 10% again on the new bill at list prices, covering a dish added there, and its record names the printed one", async () => {
-    const party = await seat("Steak", "Tarta");
+    const party = await seat("Steak", TORTE);
     await give(party.tabId, null, { action: "discount_percent", percentBp: 1000 }, "Slow kitchen");
     await fixture.printed(venue, party);
     const [printedRecord] = await recordsOn(party.tabId);
@@ -215,7 +216,7 @@ describe("Reopen to split gives a printed bill's discounts again", () => {
     expect((await fixture.dishesOf(venue, newBill)).map(priced)).toEqual([
       { name: "Steak", unitPriceGross: 2500, lineTotal: 2500 },
       { name: "Croquettes", unitPriceGross: 100, lineTotal: 100 },
-      { name: "Tarta", unitPriceGross: 1800, lineTotal: 1800 },
+      { name: "Torte", unitPriceGross: 1800, lineTotal: 1800 },
     ]);
     const [held, ...others] = await reads.held(newBill);
     expect(others).toEqual([]);
@@ -259,9 +260,9 @@ describe("Reopen to split gives a printed bill's discounts again", () => {
   });
 
   it("holds a dish's amount, a dish's Free and an extra's Free again on their copies, each at the stage its record holds", async () => {
-    const party = await seat("Steak", "Tarta", "Red wine bottle");
+    const party = await seat("Steak", TORTE, "Red wine bottle");
     await give(party.tabId, "Croquettes", { action: "comp" });
-    await give(party.tabId, "Tarta", { action: "comp" });
+    await give(party.tabId, TORTE, { action: "comp" });
     await give(party.tabId, "Steak", { action: "discount_amount", amount: "0.50" });
     await fixture.printed(venue, party);
     const printedRecords = await recordsOn(party.tabId);
@@ -277,7 +278,7 @@ describe("Reopen to split gives a printed bill's discounts again", () => {
     expect((await fixture.dishesOf(venue, newBill)).map(priced)).toEqual([
       { name: "Steak", unitPriceGross: 2500, lineTotal: 2500 },
       { name: "Croquettes", unitPriceGross: 100, lineTotal: 100 },
-      { name: "Tarta", unitPriceGross: 1800, lineTotal: 1800 },
+      { name: "Torte", unitPriceGross: 1800, lineTotal: 1800 },
       { name: "Red wine bottle", unitPriceGross: 3000, lineTotal: 3000 },
     ]);
     const held = (await reads.held(newBill)).map((row) => ({
@@ -304,13 +305,13 @@ describe("Reopen to split gives a printed bill's discounts again", () => {
           reapplies: recordOf("Croquettes").id,
         },
         {
-          on: "Tarta",
+          on: "Torte",
           action: "comp",
           percentBp: null,
           amount: null,
           origin: "given",
-          givenStage: recordOf("Tarta").stage,
-          reapplies: recordOf("Tarta").id,
+          givenStage: recordOf(TORTE).stage,
+          reapplies: recordOf(TORTE).id,
         },
         {
           on: "Steak",
@@ -329,7 +330,7 @@ describe("Reopen to split gives a printed bill's discounts again", () => {
   });
 
   it("takes a discount given again off the new bill with Remove, like any held discount", async () => {
-    const party = await seat("Steak", "Tarta");
+    const party = await seat("Steak", TORTE);
     await give(party.tabId, null, { action: "discount_percent", percentBp: 1000 });
     await fixture.printed(venue, party);
     const newBill = await reopen(party.tabId);
@@ -353,7 +354,7 @@ describe("Reopen to split gives a printed bill's discounts again", () => {
   });
 
   it("holds a discount reopened twice once on the third bill, naming the second bill's record", async () => {
-    const party = await seat("Steak", "Tarta");
+    const party = await seat("Steak", TORTE);
     await give(party.tabId, null, { action: "discount_percent", percentBp: 1000 });
     await fixture.printed(venue, party);
     const second = await reopen(party.tabId);
@@ -371,11 +372,11 @@ describe("Reopen to split gives a printed bill's discounts again", () => {
     expect(await reads.shown(third)).toBe("39.60");
   });
 
-  it("holds a Free given on one of a till row's two Tartas again on that portion's copy, joined to the other's, and records it at the new invoice as at the first", async () => {
+  it("holds a Free given on one of a till row's two Tortes again on that portion's copy, joined to the other's, and records it at the new invoice as at the first", async () => {
     const party = await seatedWith(venue);
-    await orderOn(party, party.tabId, [{ menuItemId: venue.offerFor("Tarta"), quantity: "2" }]);
+    await orderOn(party, party.tabId, [{ menuItemId: venue.offerFor(TORTE), quantity: "2" }]);
     const tartas = (await fixture.dishesOf(venue, party.tabId)).map(({ id }) => id);
-    await give(party.tabId, "Tarta", { action: "comp" }, null, { quantity: "1", lineIds: tartas });
+    await give(party.tabId, TORTE, { action: "comp" }, null, { quantity: "1", lineIds: tartas });
     await fixture.printed(venue, party);
     const [printedRecord] = await recordsOn(party.tabId);
     expect(printedRecord!.splits).toHaveLength(1);
@@ -393,20 +394,20 @@ describe("Reopen to split gives a printed bill's discounts again", () => {
     );
   });
 
-  it("holds 0.50 off a till row of two Tarta portions again on each portion's copy, and records it at the new invoice as at the first", async () => {
+  it("holds 0.50 off a till row of two Torte portions again on each portion's copy, and records it at the new invoice as at the first", async () => {
     const party = await seatedWith(venue);
     const portions = await inTx(venue, (tx) =>
       addPortionRound(
         tx,
         venue.cfg,
         party.tabId,
-        [{ menuItemId: venue.offerFor("Tarta"), quantity: "2" }],
+        [{ menuItemId: venue.offerFor(TORTE), quantity: "2" }],
         { fire: true },
       ),
     );
     const lineIds = portions.map(({ lineId }) => lineId);
     expect(lineIds).toHaveLength(2);
-    await give(party.tabId, "Tarta", { action: "discount_amount", amount: "0.50" }, null, {
+    await give(party.tabId, TORTE, { action: "discount_amount", amount: "0.50" }, null, {
       lineIds,
     });
     await fixture.printed(venue, party);
@@ -470,7 +471,7 @@ describe("Reopen to split and an amount the printed invoice took nothing of", ()
 
 describe("Reopen to split and a share of another bill's discount", () => {
   it("takes 10% once when the dish moved off before printing comes back from its copy to the bill reopened, the waiter keeping it", async () => {
-    const party = await seat("Steak", "Tarta");
+    const party = await seat("Steak", TORTE);
     await give(party.tabId, null, { action: "discount_percent", percentBp: 1000 });
     const move = async (from: string, to: string | null, name: string, keep?: "keep") => {
       const line = (await fixture.dishesOf(venue, from)).find((one) => one.name === name)!;
@@ -484,19 +485,19 @@ describe("Reopen to split and a share of another bill's discount", () => {
       );
       return billId;
     };
-    const copy = await move(party.tabId, null, "Tarta");
+    const copy = await move(party.tabId, null, TORTE);
     expect(await reads.shown(copy)).toBe("16.20");
     await fixture.printed(venue, party);
 
     const newBill = await reopen(party.tabId);
-    await move(copy, newBill, "Tarta", "keep");
+    await move(copy, newBill, TORTE, "keep");
 
-    // The Steak 25.00, its Croquettes 1.00 and the Tarta 18.00, less 10% once.
+    // The Steak 25.00, its Croquettes 1.00 and the Torte 18.00, less 10% once.
     expect(await reads.shown(newBill)).toBe("39.60");
   });
 
   it("holds a dish's share again as a share, which takes from the Steak alone and records at the new invoice as on the same bill never printed", async () => {
-    /** A Steak with its Croquettes and a Tarta, the Steak holding 4.00 as a share of Table 4's
+    /** A Steak with its Croquettes and a Torte, the Steak holding 4.00 as a share of Table 4's
      * discount, printed: its bill's lines and records once printed. */
     const printedWithShare = async (party: Party) => {
       const steak = (await fixture.dishesOf(venue, party.tabId)).find(
@@ -519,9 +520,9 @@ describe("Reopen to split and a share of another bill's discount", () => {
       );
       await fixture.printed(venue, party);
     };
-    const neverPrinted = await seat("Steak", "Tarta");
+    const neverPrinted = await seat("Steak", TORTE);
     await printedWithShare(neverPrinted);
-    const party = await seat("Steak", "Tarta");
+    const party = await seat("Steak", TORTE);
     await printedWithShare(party);
     const [printedRecord] = await recordsOn(party.tabId);
 

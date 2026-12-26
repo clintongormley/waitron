@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -273,7 +274,7 @@ async function sell() {
         dining: "eat_in",
         basket: {
           zoneId: counter.zoneId,
-          lines: [{ menuItemId: counter.offerFor(productIdOf("Tarta")), quantity: "1" }],
+          lines: [{ menuItemId: counter.offerFor(productIdOf(TORTE)), quantity: "1" }],
         },
       }),
     },

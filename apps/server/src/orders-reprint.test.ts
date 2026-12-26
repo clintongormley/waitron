@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
@@ -565,7 +566,7 @@ describe("a dashboard receipt copy of a receipt corrected by differences", () =>
   /** A counter bill's paid receipt and a correction by differences filed after it; with `reopened`, the
    * bill was reopened in place and closed unchanged before the correction. */
   async function corrected(reopened: boolean) {
-    const billId = await placedIssuedBill(venue, "Tarta");
+    const billId = await placedIssuedBill(venue, TORTE);
     expect((await collect(venue, billId, "18.00")).status).toBe(200);
     const [own] = await inTx(venue, (tx) =>
       tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, billId)),

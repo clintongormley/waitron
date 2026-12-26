@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -46,9 +47,9 @@ useVenueDb({
   },
 });
 
-/** A table's bill of a Tarta (18.00), printed and paid, and its receipt. */
+/** A table's bill of a Torte (18.00), printed and paid, and its receipt. */
 async function paidReceipt() {
-  const { tabId: billId } = await printed(venue, await seatedWith(venue, "Tarta"));
+  const { tabId: billId } = await printed(venue, await seatedWith(venue, TORTE));
   await payInCash(venue, billId, "18.00");
   return { billId, receiptId: await fixture.saleOf(venue, billId) };
 }
@@ -184,7 +185,7 @@ describe("what still refuses reopening a receipt made a full invoice", () => {
   });
 
   it("a bill left unpaid", async () => {
-    const { tabId: billId } = await departed(venue, "Tarta");
+    const { tabId: billId } = await departed(venue, TORTE);
     const receiptId = await fixture.saleOf(venue, billId);
     await fixture.makeFullInvoice(venue.app, adminCookie, receiptId);
     await expectRefused(billId, { status: 409, code: "bill.left_unpaid" });

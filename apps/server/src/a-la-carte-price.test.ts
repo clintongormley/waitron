@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it } from "vitest";
@@ -64,12 +65,12 @@ useVenueDb({
           name: "Side",
           minPicks: 0,
           maxPicks: 1,
-          items: [{ productId: venue.productId("Tarta"), maxQuantity: 1, price: "1.50" }],
+          items: [{ productId: venue.productId(TORTE), maxQuantity: 1, price: "1.50" }],
         },
         venue.cfg.locale,
       );
       await writeProductModifiers(tx, flan, [{ kind: "extras", id: extras.id }]);
-      extra = { listId: extras.id, picks: [{ productId: venue.productId("Tarta"), quantity: 1 }] };
+      extra = { listId: extras.id, picks: [{ productId: venue.productId(TORTE), quantity: 1 }] };
       daily = await setMenuOnFullMenu(tx, venue.tables.menuId, flan);
       const [dessert, main] = await tx
         .insert(kitchenCourses)

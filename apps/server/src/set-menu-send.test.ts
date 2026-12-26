@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
@@ -41,7 +42,7 @@ useVenueDb({
     venue = await setupPartyVenue(db);
     await inTx(venue, async (tx) => {
       const flan = venue.productId("Flan");
-      const topping = venue.productId("Tarta");
+      const topping = venue.productId(TORTE);
       const options = await createOptionList(
         tx,
         {

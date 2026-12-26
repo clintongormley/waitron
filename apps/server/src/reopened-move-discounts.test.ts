@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -164,7 +165,7 @@ async function payFor(bill: Bill, names: string[]) {
 describe("moving a dish off a reopened bill holds its printed discounts again", () => {
   it("holds a printed 10% once over two moves, in one reopening or two, as on the bill never printed", async () => {
     const twoMoves = async (print: boolean, closedBetween = false) => {
-      const bill = await billWith("Flan", BEER, "Tarta");
+      const bill = await billWith("Flan", BEER, TORTE);
       await holdOffBill(bill);
       if (print) await printAndReopen(bill);
       await move(bill, ["Flan"]);
@@ -172,7 +173,7 @@ describe("moving a dish off a reopened bill holds its printed discounts again", 
         await printAndReopen(bill);
         expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
       }
-      await move(bill, ["Tarta"]);
+      await move(bill, [TORTE]);
       const held = await inTx(venue, (tx) => readPendingDiscounts(tx, [bill.tabId]));
       return {
         total: await totalOf(bill.tabId),

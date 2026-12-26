@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -155,7 +156,7 @@ async function sentWithMeasuredExtra() {
         precision: 0,
       })
       .returning({ id: units.id });
-    await assignProductUnit(tx, v.productId("Tarta"), each!.id);
+    await assignProductUnit(tx, v.productId(TORTE), each!.id);
     const list = await createExtraList(
       tx,
       {
@@ -172,7 +173,7 @@ async function sentWithMeasuredExtra() {
             portion: "0.5",
           },
           {
-            productId: v.productId("Tarta"),
+            productId: v.productId(TORTE),
             maxQuantity: 2,
             preselected: false,
             price: "1.00",
@@ -286,7 +287,7 @@ describe("a sent dish's unit on staff screens", () => {
           lines: [
             {
               ...round.lines[0]!,
-              extras: [{ listId, picks: [{ productId: v.productId("Tarta"), quantity: 2 }] }],
+              extras: [{ listId, picks: [{ productId: v.productId(TORTE), quantity: 2 }] }],
             },
           ],
         },
@@ -294,7 +295,7 @@ describe("a sent dish's unit on staff screens", () => {
       ),
     );
     const billWithEach = await inTx(v, (tx) => readTabLines(tx, seat.tabId));
-    const counted = billWithEach.find((line) => line.name === "Tarta");
+    const counted = billWithEach.find((line) => line.name === TORTE);
     expect(counted).toMatchObject({ quantity: "4.000" });
     expect(counted).not.toHaveProperty("unitName");
   });

@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
@@ -262,7 +263,7 @@ it("refuses a change that holds nothing, or something no booking can be", async 
 });
 
 it("refuses to change or cancel a booking whose guests have sat down, and leaves their bill", async () => {
-  const party = await seatedWith(venue, "Tarta");
+  const party = await seatedWith(venue, TORTE);
   const id = await book({ tableId: party.tableId, tabId: party.tabId, status: "seated" });
   const before = await stored(id);
   const over = refused(409, "booking.invalid_transition", { bookingId: id });

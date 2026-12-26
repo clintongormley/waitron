@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -91,10 +92,10 @@ function partyRevision(partyId: string): number {
   return row!.revision;
 }
 
-/** A party bill of Seafood rice (35.00) and Tarta (18.00), sent to the kitchen, marked as a switch leaves it unless
+/** A party bill of Seafood rice (35.00) and Torte (18.00), sent to the kitchen, marked as a switch leaves it unless
  * `marked` is false. */
 async function tab(marked = true): Promise<string> {
-  const { tabId: billId } = await seatedWith(venue, "Seafood rice", "Tarta");
+  const { tabId: billId } = await seatedWith(venue, "Seafood rice", TORTE);
   if (marked) await mark(billId);
   return billId;
 }
@@ -676,7 +677,7 @@ describe("a marked bill paid off by an edit holds its invoice until it is answer
     return (paid.json.payment as { id: string }).id;
   }
 
-  /** The 53.00 bill paid 40.00, then its Tarta paid for on a bill of its own: 35.00 owed, 40.00
+  /** The 53.00 bill paid 40.00, then its Torte paid for on a bill of its own: 35.00 owed, 40.00
    * paid; then marked. */
   async function overpaidMarked(method: "cash" | "card" = "cash") {
     const billId = await tab(false);

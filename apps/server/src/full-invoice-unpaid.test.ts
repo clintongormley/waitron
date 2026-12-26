@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { inArray, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -30,7 +31,7 @@ useVenueDb({
 
 describe("a receipt made a full invoice before it is paid", () => {
   it("takes the rest of the bill's money onto the receipt, and the ticket names the full invoice, then its replacement", async () => {
-    const party = await printed(venue, await seatedWith(venue, "Tarta"));
+    const party = await printed(venue, await seatedWith(venue, TORTE));
     await payInCash(venue, party.tabId, "5.00");
     const receipt = await invoiceOf(venue, party.tabId);
     const swap = await makeFullInvoice(venue.app, venue.cookie, receipt.id);
@@ -72,7 +73,7 @@ describe("a receipt made a full invoice before it is paid", () => {
 
   it("owes no original of the receipt once it is paid", async () => {
     const jobsAfterPaying = async (swapped: boolean) => {
-      const billId = await placedIssuedBill(venue, "Tarta");
+      const billId = await placedIssuedBill(venue, TORTE);
       const receipt = await invoiceOf(venue, billId);
       if (swapped) await makeFullInvoice(venue.app, venue.cookie, receipt.id);
       await payInCash(venue, billId, "18.00");

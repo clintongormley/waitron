@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { oneBill, observedRelocationSender } from "./testing/table-action-fixture.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
@@ -72,7 +73,7 @@ function api(attendance?: AttendanceRecorder) {
   return app;
 }
 async function prepare(action: Action) {
-  const source = await seatedWith(v, "House salad", "Tarta");
+  const source = await seatedWith(v, "House salad", TORTE);
   const { id: free } = await run((tx) =>
     createTable(tx, { label: "Destination", zoneId: v.zoneId }),
   );
@@ -153,7 +154,7 @@ async function state() {
 
 describe("attendance for dishes arriving in a party", () => {
   it("captures both held and fired arrivals at the supplied command instant", async () => {
-    const p = await seatedWith(v, "House salad", "Tarta");
+    const p = await seatedWith(v, "House salad", TORTE);
     const lines = await suite.db
       .select()
       .from(workingOrderLines)

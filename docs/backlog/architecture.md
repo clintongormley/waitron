@@ -114,7 +114,6 @@ are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
   The regional cuts' local launches refused at Mailpit's absent Docker socket; their native setup
   component views and database/media checks do not qualify those live screens.
 - **A976 — remaining test-venue defaults.** Menu-period rule samples use English names.
-  The bill and party venues still use "Tarta" for staff.
   The shared bill and order venues use Anna, Administrator and Sophia for staff samples.
   The shared party venue uses Administrator, including station authorizer readbacks.
   Local receipt-language, receipt-guests, till-receipt, promotion-endpoint and till-reroute
@@ -122,8 +121,7 @@ are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
   The till-sale suite uses English venue, staff, product, extra, option and unit samples; it keeps
   its Veri*Factu table and column names, its es-ES locale, its street address and the Spanish names
   two of its units are given under `es`.
-  The nine local party suites use English table, party, course and printer samples; shared
-  dish selectors remain.
+  The nine local party suites use English table, party, course and printer samples.
   The filing order-portion suite still has Spanish dish samples. Shared helpers' dish names and selectors
   remain, including those read by the working-order and receipt-print suites.
   Native allergy, kitchen-note and bill-identity suites use English sample location names.
@@ -436,7 +434,7 @@ also qualifies the historical operation-description references in this section.
   samples use Main room and Drinks where present.
   Other display samples in those files remain.
   The shared `setupVenue` uses Administrator, Drinks, Coffee and Water.
-  BillVenue still needs an English staff name for Tarta. Its other Spanish venue labels still need triage.
+  Other Spanish venue labels in BillVenue still need triage.
   Local draft, party-seating, zone-refusal, tab, split-bill and move/merge fixtures use Daily menu
   for menus and Drinks or Dishes for renamed categories; the tab suite's category stays ES drinks.
   Other display samples in those files remain.
@@ -445,15 +443,13 @@ also qualifies the historical operation-description references in this section.
   The till API modifier fixture uses Cheese, Preparation, Cold and Hot for distinct staff
   names; the till-sale size option uses Size and Large. Their customer and kitchen wording stays.
   Local party-suite table, party,
-  course and printer samples use English. Shared dish samples remain in their helpers and
-  consumers, including `party-bill-actions.test.ts`, `party-move-bill.test.ts` and
-  `party-arriving-dishes.test.ts`. Spanish display samples remain in
+  course and printer samples use English. Spanish display samples remain in
   `order-portions.filing.test.ts`,
   `till-api.move-bill.test.ts` and `till-api.groups.test.ts`;
   other shared-helper samples and their consumers' dish selectors also remain. Keep those selectors
   with their fixture text. Triage menu, seasonal venue and zone, printer, counter, station,
   kitchen-ticket grouping, payment and queue widget, variant media, and device and printer deletion
-  samples, plus the beer and cake names in `bill-editing.table-actions.test.ts`. Keep the accented search cases.
+  samples. Keep the accented search cases.
   Triage private record bindings and projections in the recipient builder, boot and restart reset tests. Fiscal-sale tests keep the Spanish operation description and accented dish names on the printed receipt.
   Bookings’ native suites use English
   sample location, operation, contact and note text. Native provisioning and floor-plan-set route
@@ -635,7 +631,7 @@ also qualifies the historical operation-description references in this section.
   The separate `report-api.categories-reconcile.test.ts` still has Spanish sample names.
   The card refund tests use English notes, current orders uses English dish and staff samples,
   and fiscal readiness uses English sample rejection messages. The counter handover tests use
-  English zone names and still reference the shared `Tarta` dish.
+  English zone names.
   The server alert, device, kitchen, station and till suites in A2188 use English table, dish, device and customer samples.
   They keep Veri*Factu names, fiscal error codes, the fake AEAT's Spanish refusal text, the
   kitchen ticket's and printed invoice's Spanish wording, accented sort, wrap and character-table

@@ -1,3 +1,4 @@
+import { TORTE } from "./venue-dessert.js";
 import { startVenueDay } from "./venue-day.js";
 import { ensureOperator } from "./cancel-line.js";
 import { testTradingAdmission } from "./trading-admission.js";
@@ -69,7 +70,7 @@ const MENU: { name: string; customer: string; kitchen: string; price: string }[]
   { name: "Water", customer: "Mineral water", kitchen: "STILL WATER", price: "2.00" },
   { name: "Flan", customer: "Egg custard", kitchen: "FLAN", price: "5.00" },
   { name: "Paella", customer: "Valencian paella", kitchen: "PAELLA", price: "20.00" },
-  { name: "Tarta", customer: "Cheesecake", kitchen: "SLICE", price: "15.00" },
+  { name: TORTE, customer: "Cheesecake", kitchen: "SLICE", price: "15.00" },
   { name: BEER, customer: "Small draught beer", kitchen: "BEER", price: "3.00" },
 ];
 

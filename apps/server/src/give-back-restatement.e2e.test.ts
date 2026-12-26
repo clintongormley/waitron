@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { describe, expect, it } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { previewCorrectionAmounts } from "@waitron/core";
@@ -257,10 +258,10 @@ describe("Every way to give back on a receipt files what the rule picks", () => 
   });
 
   it("files by differences a give-back that would restate the receipt as VAT on no base", async () => {
-    const billId = await tabWith(venue, "Tarta", "Tarta");
+    const billId = await tabWith(venue, TORTE, TORTE);
     await fixture.payPart(venue, billId, { cash: "36.00" });
     const saleId = await fixture.saleOf(venue, billId);
-    // Each Tarta's base rounds down (16.36), so 35.99 given back takes the whole 32.72 base.
+    // Each Torte's base rounds down (16.36), so 35.99 given back takes the whole 32.72 base.
     expect(filedInvoiceOf(venue.db, saleId).breakdown).toEqual([
       expect.objectContaining({ rate: "10.00", base: "32.72", vat: "3.28" }),
     ]);

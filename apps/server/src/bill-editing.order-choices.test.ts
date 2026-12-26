@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -33,13 +34,13 @@ const operations = ["label", "receipt-language", "invoice-choice", "place"] as c
 type Operation = (typeof operations)[number];
 const edit = (id: string) => inTx(venue, (tx) => readBillEditState(tx, id));
 async function fixture(counter = false) {
-  const id = counter ? randomUUID() : await tabWith(venue, "Tarta");
+  const id = counter ? randomUUID() : await tabWith(venue, TORTE);
   if (counter)
     await parkOrder({ db: venue.db }, venue.cfg, {
       id,
       operatorId: venue.operatorId,
       zoneId: venue.zoneId,
-      lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+      lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
     });
   const [order] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, id));
   return order!;

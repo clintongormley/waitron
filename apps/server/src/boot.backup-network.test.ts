@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import {
   HELD_BACKUP_KEY,
@@ -241,7 +242,7 @@ async function cashSale(base: string, via: RequestInit, workingOrderId: string):
       tendered: "20.00",
       basket: {
         zoneId: counter.zoneId,
-        lines: [{ menuItemId: counter.offerFor(productIdOf("Tarta")), quantity: "1" }],
+        lines: [{ menuItemId: counter.offerFor(productIdOf(TORTE)), quantity: "1" }],
       },
     }),
   });
@@ -311,7 +312,7 @@ async function managerCookie(): Promise<string> {
 
 it("starts, completes a decryptable backup with venue data, sells and answers health", async () => {
   let scratch = "";
-  const productId = productIdOf("Tarta");
+  const productId = productIdOf(TORTE);
   await bootAndTrade(
     async (dir) => {
       scratch = dir;

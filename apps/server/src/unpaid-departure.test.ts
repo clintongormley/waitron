@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { reopeningsOf } from "./testing/bill-reopenings.js";
 import { billRefundFields, seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
@@ -1667,7 +1668,7 @@ describe("what is refused", () => {
             lines: [{ menuItemId: venue.offerFor("Red wine bottle"), quantity: "1" }],
             release: "fire",
           },
-          { lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }], release: "hold" },
+          { lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }], release: "hold" },
         ],
       },
     );
@@ -1716,7 +1717,7 @@ describe("what is refused", () => {
             lines: [{ menuItemId: venue.offerFor("Red wine bottle"), quantity: "1" }],
             release: "fire",
           },
-          { lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }], release: "hold" },
+          { lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }], release: "hold" },
         ],
       },
     );

@@ -1,4 +1,5 @@
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
+import { TORTE } from "./testing/venue-dessert.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import { RECIPIENT } from "./testing/deferred-close-fixture.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
@@ -142,7 +143,7 @@ async function saysEmailQueued(submissionId: string) {
 
 it.each(["advance", "final"])("emails one %s guest receipt", async (choice) => {
   const final = choice === "final";
-  const { db, request, pay } = await checkout({ extra: final ? [] : ["Tarta"] });
+  const { db, request, pay } = await checkout({ extra: final ? [] : [TORTE] });
   expect(await pay()).toEqual({ state: "paid" });
   expect(await pay()).toEqual({ state: "paid" });
   expect(
@@ -165,7 +166,7 @@ it.each(["advance", "final"])("emails one %s guest receipt", async (choice) => {
 it.each([true, false])(
   "emails the closing receipt to the payer who gave an address (first charge without email %s)",
   async (first) => {
-    const { db, request, tableId, pay } = await checkout({ cash: false, extra: ["Tarta"] });
+    const { db, request, tableId, pay } = await checkout({ cash: false, extra: [TORTE] });
     request.applied = decimal("10.00");
     request.receiptEmail = null;
     const balance = async () => {
@@ -210,7 +211,7 @@ it.each(["phone", "cash", "email", "two emails", "open correction"])(
       workingOrderId: billId,
       request,
       pay,
-    } = await checkout({ cash: false, extra: ["Tarta"], noReceipt });
+    } = await checkout({ cash: false, extra: [TORTE], noReceipt });
     await db.update(floorZones).set({ tableOrdering: "once_seated" });
     const [printer] = await db.select().from(printers);
     await inTx(venue, (tx) =>
@@ -361,7 +362,7 @@ it.each([
 ] as const)(
   "keeps the firm's %s delivery when the final payer's email is %s",
   async (medium, email) => {
-    const table = await checkout({ cash: false, fire: true, extra: ["Tarta"] });
+    const table = await checkout({ cash: false, fire: true, extra: [TORTE] });
     const { db, venue, workingOrderId, request, tableId, pay } = table;
     const [printer] = await db.select().from(printers);
     await inTx(venue, (tx) =>
@@ -428,7 +429,7 @@ it.each([
 it.each(["venue printer", "missing printer", "unsent draft"])(
   "a cancellation leaves no balance during guest checkout with %s",
   async (scenario) => {
-    const table = await checkout({ extra: ["Tarta"], noReceipt: true });
+    const table = await checkout({ extra: [TORTE], noReceipt: true });
     const { db, venue, workingOrderId, pay, openings } = table;
     const configured = scenario !== "missing printer";
     const [printer] = await db.select().from(printers);
@@ -472,7 +473,7 @@ it.each(["venue printer", "missing printer", "unsent draft"])(
 );
 
 it("a waiter pays for Items by reader after a guest chose no receipt", async () => {
-  const { db, venue, workingOrderId, pay } = await checkout({ extra: ["Tarta"], noReceipt: true });
+  const { db, venue, workingOrderId, pay } = await checkout({ extra: [TORTE], noReceipt: true });
   expect(await pay()).toEqual({ state: "paid" });
   expect(await db.select().from(sales)).toEqual([]);
   const calls = venue.card.collectCalls.length;
@@ -557,7 +558,7 @@ it.each([true, false])(
         submissionId: randomUUID(),
         expectedPartyRevision: revisionOf(venue, partyId),
         groups: [
-          { release: "fire", lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }] },
+          { release: "fire", lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }] },
         ],
       });
       expect(added.status, JSON.stringify(added.json)).toBe(200);
@@ -594,7 +595,7 @@ function saveDessert({ venue, partyId, workingOrderId }: Awaited<ReturnType<type
       revision: 0,
       lines: [
         {
-          menuItemId: venue.offerFor("Tarta"),
+          menuItemId: venue.offerFor(TORTE),
           quantity: "1",
           options: [],
           extras: [],
@@ -691,7 +692,7 @@ it.each([false, true])(
     const { venue, db, workingOrderId, request, pay, tableId } = await checkout({
       cash: false,
       fire: true,
-      extra: ["Tarta"],
+      extra: [TORTE],
     });
     if (full) {
       await db.update(taxpayer).set({ taxpayerDomicile: "8 Fiscal Street, Madrid" });
@@ -771,7 +772,7 @@ it.each(["open", "covered", "settled"])(
     const covered = state !== "open";
     const { db, venue, workingOrderId, request, pay } = await checkout({
       cash: covered,
-      extra: ["Tarta"],
+      extra: [TORTE],
     });
     if (state === "covered") await takeCashContribution(venue, workingOrderId, "16.50");
     let openings = await db.select().from(drawerOpens);
@@ -808,7 +809,7 @@ it.each(["open", "covered", "settled"])(
     const dessert = issued.find((row) => row.workingOrderId !== workingOrderId)!;
     expect(dessert).toMatchObject({ source: "customer", operatorId: null, deviceId: null });
     expect(await db.select().from(saleLines).where(eq(saleLines.saleId, dessert.id))).toMatchObject(
-      [{ name: "Tarta", lineGross: 1800 }],
+      [{ name: "Torte", lineGross: 1800 }],
     );
     expect(
       await db.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.medium, "email")),
@@ -820,7 +821,7 @@ it.each(["open", "covered", "settled"])(
 it("emails the closing bill to its own payer when another phone buys dessert", async () => {
   const { db, venue, workingOrderId, tableId, request, pay } = await checkout({
     cash: false,
-    extra: ["Tarta"],
+    extra: [TORTE],
   });
   request.applied = decimal("20.00");
   expect(await pay()).toEqual({ state: "paid" });
@@ -846,7 +847,7 @@ it("emails the closing bill to its own payer when another phone buys dessert", a
 it("says an email is queued only for the payment whose own address it went to", async () => {
   const { venue, workingOrderId, tableId, request, pay } = await checkout({
     cash: false,
-    extra: ["Tarta"],
+    extra: [TORTE],
   });
   for (const { id } of await venue.db.select().from(departments))
     await seedDepartmentReceipt(venue.db, id, {
@@ -884,7 +885,7 @@ it("says an email is queued only for the payment whose own address it went to", 
 it("prints the original bill's receipt at the venue when only the dish payer gave an address", async () => {
   const { db, venue, workingOrderId, tableId, request, pay } = await checkout({
     cash: false,
-    extra: ["Tarta"],
+    extra: [TORTE],
   });
   const [printer] = await db.select().from(printers);
   await inTx(venue, (tx) =>

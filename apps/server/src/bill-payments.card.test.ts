@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import * as readerPayments from "./bill-reader-payment.js";
 import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { completeBillPayment } from "./bill-payment-settlement.js";
@@ -243,7 +244,7 @@ it.each(["receipt", "full invoice"])(
 
 describe("a card on a reader: the three phases (design §5.3)", () => {
   it("reserves the payment while the reader runs, then records it received", async () => {
-    const billId = await tabWithDishes("Seafood rice", "Tarta");
+    const billId = await tabWithDishes("Seafood rice", TORTE);
     const { answer, release } = await heldCard(billId, "20.00");
 
     const during = await balance(billId);
@@ -282,7 +283,7 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
   });
 
   it("charges the reader on the device's own reader, never the other till's", async () => {
-    const billId = await tabWithDishes("Tarta");
+    const billId = await tabWithDishes(TORTE);
     await cardContribution(billId, "5.00", { cookie: venue.cookie2 });
     await cardContribution(billId, "5.00");
 
@@ -293,7 +294,7 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
   });
 
   it("charges the reader the request names when it names one", async () => {
-    const billId = await tabWithDishes("Tarta");
+    const billId = await tabWithDishes(TORTE);
     const [other] = venue.db.all<{ id: string }>(
       sql`select id from card_readers where provider_ref = 'reader-2'`,
     );
@@ -848,7 +849,7 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
   });
 
   it("issues the invoice from the capture that pays the bill, under the device", async () => {
-    const billId = await tabWithDishes("Seafood rice", "Tarta");
+    const billId = await tabWithDishes("Seafood rice", TORTE);
     await cashContribution(billId, "23.00");
 
     const paid = await cardContribution(billId, "30.00");
@@ -1079,8 +1080,8 @@ describe("a malformed payment body", () => {
 });
 
 describe("change versus tip (design §8 test 1)", () => {
-  // Steak €25.00 + House salad €12.00 + Small beer €3.00 = €40.00, and a Tarta, so €18.00 stays owing.
-  const bill = () => tabWithDishes("Steak", "House salad", "Small beer", "Tarta");
+  // Steak €25.00 + House salad €12.00 + Small beer €3.00 = €40.00, and a Torte, so €18.00 stays owing.
+  const bill = () => tabWithDishes("Steak", "House salad", "Small beer", TORTE);
 
   it("gives €10.00 change on €50.00 cash for a €40.00 part payment", async () => {
     const billId = await bill();
@@ -1153,7 +1154,7 @@ describe("change versus tip (design §8 test 1)", () => {
 
 describe("retries (design §8 test 10, §5.1)", () => {
   it("the same submission id twice makes one bill payment, one collect and one tender", async () => {
-    const billId = await tabWithDishes("Tarta");
+    const billId = await tabWithDishes(TORTE);
     const submissionId = randomUUID();
     const calls = venue.card.collectCalls.length;
     const body: Body = {
@@ -1179,7 +1180,7 @@ describe("retries (design §8 test 10, §5.1)", () => {
   });
 
   it("recovers through a second till without moving the payment to its reader", async () => {
-    const billId = await tabWithDishes("Tarta");
+    const billId = await tabWithDishes(TORTE);
     const body: Body = {
       submissionId: randomUUID(),
       kind: "share",
@@ -1348,7 +1349,7 @@ describe("several devices (design §8 test 12, §5.2), each race in both orders"
 
   it("cash first while a third card is at the reader: the card for the same last €30.00 is refused order.payment_in_flight", async () => {
     // €58.00: €18.00 paid, a €10.00 card at the reader, then the last €30.00 twice.
-    const billId = await tabWithDishes("Steak", "House salad", "Small beer", "Tarta");
+    const billId = await tabWithDishes("Steak", "House salad", "Small beer", TORTE);
     await cashContribution(billId, "18.00");
     const third = await heldCard(billId, "10.00");
     const calls = venue.card.collectCalls.length;
@@ -1472,7 +1473,7 @@ describe("several devices (design §8 test 12, §5.2), each race in both orders"
   });
 
   it("refuses a void, a round and abandoning the bill while its card is at the reader, and leaves another bill of the party alone", async () => {
-    const billId = await tabWithDishes("Seafood rice", "Tarta", "Small beer", "Small beer");
+    const billId = await tabWithDishes("Seafood rice", TORTE, "Small beer", "Small beer");
     const drinks = venue.db
       .all<{
         id: string;

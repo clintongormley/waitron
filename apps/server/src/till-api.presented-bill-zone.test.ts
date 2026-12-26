@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { workingOrders } from "@waitron/db";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { readBillEditState } from "./bill-editing.js";
@@ -228,7 +229,7 @@ const notAllowed = (zoneId: string) => ({
 
 describe("a presented bill moving with its party", () => {
   it("takes the new zone, its department and its service mode, so the new zone's till takes its payment and the old one's is refused", async () => {
-    const { anna, presented } = await presentedSplit("Tarta");
+    const { anna, presented } = await presentedSplit(TORTE);
     expect(await contextOf(presented)).toMatchObject({ zoneId: terrace });
 
     const moved = await moveParty(anna.partyId, await freeTable(indoor));
@@ -242,7 +243,7 @@ describe("a presented bill moving with its party", () => {
   });
 
   it("moves the open bill made at seating with it, while a settled bill keeps the zone it was paid in", async () => {
-    const { anna, presented } = await presentedSplit("Tarta");
+    const { anna, presented } = await presentedSplit(TORTE);
     expect((await payInCash(presented, "18.00")).status).toBe(200);
     expect(await statusOf(venue, presented)).toBe("settled");
 
@@ -257,8 +258,8 @@ describe("a presented bill moving with its party", () => {
   });
 
   it("files the same lines, total and VAT after the move as an unmoved presented bill", async () => {
-    const { anna, presented } = await presentedSplit("Tarta", "Octopus");
-    const control = await presentedSplit("Tarta", "Octopus");
+    const { anna, presented } = await presentedSplit(TORTE, "Octopus");
+    const control = await presentedSplit(TORTE, "Octopus");
     const priced = () =>
       inTx(venue, async (tx) =>
         issuancePass(tx, presented, await priceStoredOrderForIssuance(tx, presented)),
@@ -288,7 +289,7 @@ describe("a presented bill moving with its party", () => {
 
 describe("a presented bill moved on its own", () => {
   it("takes the zone of another party's table it joins", async () => {
-    const { presented } = await presentedSplit("Tarta");
+    const { presented } = await presentedSplit(TORTE);
     const lewisTable = await freeTable(indoor);
     expect((await post(`/api/tables/${lewisTable}/seat`, {})).status).toBe(200);
 
@@ -301,7 +302,7 @@ describe("a presented bill moved on its own", () => {
   });
 
   it("takes the zone of a free table it opens a party at", async () => {
-    const { presented } = await presentedSplit("Tarta");
+    const { presented } = await presentedSplit(TORTE);
 
     const moved = await moveBill(presented, await freeTable(indoor));
 

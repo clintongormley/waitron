@@ -1,3 +1,4 @@
+import { TORTE } from "./testing/venue-dessert.js";
 import { mockRowIdOrder } from "./testing/descending-ids.js";
 import { addFixtureExtra } from "./testing/portion-bill.js";
 import { oneBill, observedTableActionBody } from "./testing/table-action-fixture.js";
@@ -97,7 +98,7 @@ async function floorGuests(tableId: string): Promise<number | null> {
 }
 
 async function annaAtTwo() {
-  const anna = await seatedWith(venue, "Tarta", "Octopus");
+  const anna = await seatedWith(venue, TORTE, "Octopus");
   const second = await freeTable();
   const joined = await post(`/api/parties/${anna.partyId}/join`, {
     tableId: second,
@@ -118,7 +119,7 @@ async function annaAtTwo() {
 
 describe("the table action routes", () => {
   it("move guests to a free table, answering the party and its bills", async () => {
-    const anna = await seatedWith(venue, "Tarta");
+    const anna = await seatedWith(venue, TORTE);
     const to = await freeTable();
 
     const answer = await post(`/api/parties/${anna.partyId.toUpperCase()}/move`, {
@@ -132,7 +133,7 @@ describe("the table action routes", () => {
   });
 
   it("move guests to another party's table keeps every bill, for each of two moves sending the same request", async () => {
-    const anna = await seatedWith(venue, "Tarta");
+    const anna = await seatedWith(venue, TORTE);
     const lewis = await seatedWith(venue, "Small beer");
     const beth = await seatedWith(venue, "Octopus");
     const chris = await seatedWith(venue, "Small beer");
@@ -160,7 +161,7 @@ describe("the table action routes", () => {
   });
 
   it("join tables, answering the party that holds them all", async () => {
-    const anna = await seatedWith(venue, "Tarta");
+    const anna = await seatedWith(venue, TORTE);
     const lewis = await seatedWith(venue, "Small beer");
 
     const answer = await post(`/api/parties/${anna.partyId}/join`, {
@@ -199,12 +200,12 @@ describe("the table action routes", () => {
       expectedPartyRevision: revisionOf(anna.partyId),
       groups: [
         { lines: [{ menuItemId: venue.offerFor("Small beer"), quantity: "1" }], release: "fire" },
-        { lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }], release: "hold" },
+        { lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }], release: "hold" },
       ],
     });
     expect(placed.status).toBe(200);
     const [cake] = venue.db.all<{ id: string }>(
-      sql`select id from working_order_lines where working_order_id = ${anna.tabId} and name = 'Tarta'`,
+      sql`select id from working_order_lines where working_order_id = ${anna.tabId} and name = ${TORTE}`,
     );
     const second = await freeTable();
     const joined = await post(`/api/parties/${anna.partyId}/join`, {
@@ -309,7 +310,7 @@ describe("the table action routes", () => {
     it.each([["merge"], ["separate"], ["together"], [null], [1]])(
       `A803 no merge flag: ${path} with a bills key of any value, including an invalid one, ignores it (%j)`,
       async (bills) => {
-        const anna = await seatedWith(venue, "Tarta");
+        const anna = await seatedWith(venue, TORTE);
         const lewis = await seatedWith(venue, "Small beer");
 
         const answer = await post(`/api/parties/${anna.partyId}/${path}`, {
@@ -675,7 +676,7 @@ describe("A803 action results:", () => {
   });
 
   it("Move guests onto a seated table answers the receiving party's bills, its own first", async () => {
-    const anna = await seatedWith(venue, "Tarta");
+    const anna = await seatedWith(venue, TORTE);
     const lewis = await seatedWith(venue, "Small beer");
 
     const answer = await post(`/api/parties/${anna.partyId}/move`, {
@@ -694,7 +695,7 @@ describe("A803 action results:", () => {
   });
 
   it("Join a seated table answers the joining party's bills, its own first", async () => {
-    const anna = await seatedWith(venue, "Tarta");
+    const anna = await seatedWith(venue, TORTE);
     const lewis = await seatedWith(venue, "Small beer");
 
     const answer = await post(`/api/parties/${anna.partyId}/join`, {
@@ -753,7 +754,7 @@ describe("A803 action results:", () => {
   });
 
   it("split taking the staying party's only unpaid bill, with no other bill left, leaves the staying party one new empty bill", async () => {
-    const anna = await seatedWith(venue, "Tarta");
+    const anna = await seatedWith(venue, TORTE);
     const second = await freeTable();
     const joined = await post(`/api/parties/${anna.partyId}/join`, {
       tableId: second,
@@ -781,7 +782,7 @@ describe("A803 action results:", () => {
   });
 
   it("joining after moving the last bill answers its replacement without adding another", async () => {
-    const anna = await seatedWith(venue, "Tarta");
+    const anna = await seatedWith(venue, TORTE);
     const counter = await post(`/api/bills/${anna.tabId}/move`, {
       to: { counter: { zoneId: null } },
       partyId: anna.partyId,
@@ -806,7 +807,7 @@ describe("A803 action results:", () => {
   });
 
   it("the party's revision moves once per action, also when a bill was inserted", async () => {
-    const moving = await seatedWith(venue, "Tarta");
+    const moving = await seatedWith(venue, TORTE);
     const moved = await post(`/api/parties/${moving.partyId}/move`, {
       toTableId: await freeTable(),
       expectedPartyRevision: moving.revision,
@@ -818,7 +819,7 @@ describe("A803 action results:", () => {
       selection: oneBill(null),
       expectedPartyRevision: revision,
     });
-    const empty = await seatedWith(venue, "Tarta");
+    const empty = await seatedWith(venue, TORTE);
     const toCounter = await post(`/api/bills/${empty.tabId}/move`, {
       to: { counter: { zoneId: null } },
       partyId: empty.partyId,
@@ -1098,7 +1099,7 @@ describe("A803 split: the route", () => {
   }
 
   it("a selection answers the new party and its bills, whole first and the new bill last, and no source", async () => {
-    const { anna, second, octopusBill } = await annaWith("Tarta", "Small beer");
+    const { anna, second, octopusBill } = await annaWith(TORTE, "Small beer");
     const [, beer] = lineIdsOf(anna.tabId);
 
     const answer = await post(
@@ -1121,7 +1122,7 @@ describe("A803 split: the route", () => {
   });
 
   it("upper-case ids name the same bills and dishes, and are answered lower-cased", async () => {
-    const { anna, second, octopusBill } = await annaWith("Tarta", "Small beer");
+    const { anna, second, octopusBill } = await annaWith(TORTE, "Small beer");
     const [, beer] = lineIdsOf(anna.tabId);
 
     const answer = await post(
@@ -1139,7 +1140,7 @@ describe("A803 split: the route", () => {
   });
 
   it("an empty selection opens a new empty bill at the leaving table", async () => {
-    const { anna, second } = await annaWith("Tarta", "Small beer");
+    const { anna, second } = await annaWith(TORTE, "Small beer");
 
     const answer = await post(
       `/api/parties/${anna.partyId}/split-table`,
@@ -1153,7 +1154,7 @@ describe("A803 split: the route", () => {
   });
 
   it("an empty selection after moving the last bill keeps its replacement and gives the leaving table one empty bill", async () => {
-    const anna = await seatedWith(venue, "Tarta");
+    const anna = await seatedWith(venue, TORTE);
     const second = await freeTable();
     const joined = await post(`/api/parties/${anna.partyId}/join`, {
       tableId: second,
@@ -1228,7 +1229,7 @@ describe("A803 split: the route", () => {
     ],
     ["a whole id twice", (billId) => ({ wholeBillIds: [billId, billId], loose: [] })],
   ])("%s is refused management.request_invalid on selection, changing nothing", async (_, make) => {
-    const { anna, second } = await annaWith("Tarta", "Small beer");
+    const { anna, second } = await annaWith(TORTE, "Small beer");
     const [cake] = lineIdsOf(anna.tabId);
     const revision = revisionOf(anna.partyId);
 
@@ -1250,7 +1251,7 @@ describe("A803 split: the route", () => {
     ["a bill id", (bill: string) => bill],
     ["null", () => null],
   ])("a body with %s as billId and no selection refuses, moving nothing", async (_, billOf) => {
-    const { anna, second, octopusBill } = await annaWith("Tarta");
+    const { anna, second, octopusBill } = await annaWith(TORTE);
     const revision = revisionOf(anna.partyId);
 
     const answer = await post(`/api/parties/${anna.partyId}/split-table`, {
@@ -1270,7 +1271,7 @@ describe("A803 split: the route", () => {
   });
 
   it("a body naming both goes by its selection", async () => {
-    const { anna, second, octopusBill } = await annaWith("Tarta");
+    const { anna, second, octopusBill } = await annaWith(TORTE);
 
     const answer = await post(`/api/parties/${anna.partyId}/split-table`, {
       expectedEdits: [],
@@ -1317,7 +1318,7 @@ describe("A803 split: the route", () => {
     }
 
     it("a dish the bill does not hold: 400 tab.line_not_found", async () => {
-      const { anna, second } = await annaWith("Tarta", "Small beer");
+      const { anna, second } = await annaWith(TORTE, "Small beer");
 
       const answer = await refusal(anna, second, randomUUID());
 
@@ -1326,7 +1327,7 @@ describe("A803 split: the route", () => {
     });
 
     it("a loose pick below an advance gives its shortfall, with nothing moved", async () => {
-      const { anna, second } = await annaWith("Tarta", "Small beer");
+      const { anna, second } = await annaWith(TORTE, "Small beer");
       const paid = await pay(anna.tabId, {
         kind: "contribution",
         amount: "18.00",
@@ -1350,7 +1351,7 @@ describe("A803 split: the route", () => {
     });
 
     it("an extra's id: 400 tab.transfer_modifier_line", async () => {
-      const { anna, second } = await annaWith("Tarta");
+      const { anna, second } = await annaWith(TORTE);
       const [cake] = lineIdsOf(anna.tabId);
       const beer = await inTx(venue, (tx) =>
         addFixtureExtra(tx, venue.cfg, anna.tabId, cake!, venue.offerFor("Small beer")),
@@ -1363,7 +1364,7 @@ describe("A803 split: the route", () => {
     });
 
     it("a new bill over the simplified-invoice limit: 409 sale.total_exceeds_simplified_limit", async () => {
-      const { anna, second } = await annaWith("Tarta", "Small beer");
+      const { anna, second } = await annaWith(TORTE, "Small beer");
       const app = new Hono();
       mountTillApi(
         app,
@@ -1386,7 +1387,7 @@ describe("A803 split: the route", () => {
     });
 
     it("another person's unsent dishes on the source: 409 draft.taken_over with the conflicts", async () => {
-      const { anna, second } = await annaWith("Tarta", "Small beer");
+      const { anna, second } = await annaWith(TORTE, "Small beer");
       await withTransaction(venue.db, (tx) =>
         saveDraftForTest(tx, anna.partyId, venue.adminId, {
           billId: anna.tabId,
@@ -1659,7 +1660,7 @@ describe("A803 split: the panel's read", () => {
 
   it("answers the party's open and presented bills in number order, each with the dishes and balance of its own reads", async () => {
     const { familyParty, lewis } = await lewisWithAnnaFamilyBill(
-      "Tarta",
+      TORTE,
       "Small beer",
       "Octopus",
       "Small beer",
@@ -1800,12 +1801,12 @@ describe("A803 split: the panel's read", () => {
       expectedPartyRevision: revisionOf(anna.partyId),
       groups: [
         { lines: [{ menuItemId: venue.offerFor("Small beer"), quantity: "1" }], release: "fire" },
-        { lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }], release: "hold" },
+        { lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }], release: "hold" },
       ],
     });
     expect(placed.status, JSON.stringify(placed.json)).toBe(200);
     const [cake] = venue.db.all<{ groupId: string }>(
-      sql`select group_id as groupId from working_order_lines where working_order_id = ${anna.tabId} and name = 'Tarta'`,
+      sql`select group_id as groupId from working_order_lines where working_order_id = ${anna.tabId} and name = ${TORTE}`,
     );
     const marks = async () => {
       const sources = await read(anna.partyId);
@@ -1827,7 +1828,7 @@ describe("A803 split: the panel's read", () => {
     };
     const waiting = [
       ["Small beer", undefined],
-      ["Tarta", true],
+      [TORTE, true],
     ];
     expect(await marks()).toEqual({ sources: waiting, bill: waiting });
 
@@ -1839,7 +1840,7 @@ describe("A803 split: the panel's read", () => {
 
     const none = [
       ["Small beer", undefined],
-      ["Tarta", undefined],
+      [TORTE, undefined],
     ];
     expect(await marks()).toEqual({ sources: none, bill: none });
   });
@@ -1874,7 +1875,7 @@ describe("A803 split: the panel's read", () => {
 
   describe("the revision it answers with its rows", () => {
     async function twoBillsOnTwoTables() {
-      const anna = await seatedWith(venue, "Tarta", "Octopus");
+      const anna = await seatedWith(venue, TORTE, "Octopus");
       const second = await freeTable();
       const joined = await post(`/api/parties/${anna.partyId}/join`, {
         tableId: second,
@@ -2017,7 +2018,7 @@ describe("A803 split: the panel's read", () => {
           revision: 0,
           lines: [
             {
-              menuItemId: venue.offerFor("Tarta"),
+              menuItemId: venue.offerFor(TORTE),
               variantId: null,
               menuVersionId: null,
               quantity: "1",
@@ -2253,7 +2254,7 @@ describe("a party holding a bill reopened in place", () => {
   });
 
   it("Split a table moving one dish off the reopened bill is refused", async () => {
-    const anna = await reopened("Tarta", "Small beer");
+    const anna = await reopened(TORTE, "Small beer");
     const [, beer] = lineIdsOf(anna.tabId);
     const second = await freeTable();
     const joined = await post(`/api/parties/${anna.partyId}/join`, {
