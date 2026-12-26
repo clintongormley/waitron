@@ -7,6 +7,7 @@ import { basqueFloor } from "./strings/floor-eu.js";
 import { DASHBOARD_NAMES, dietName, NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import { enBoxTimeWords, esBoxTimeWords } from "@waitron/ui/src/i18n/box-time.js";
 import {
+  hoursViewBasque,
   hoursViewCatalan,
   hoursViewEnglish,
   hoursViewGalician,
@@ -39,6 +40,9 @@ import {
 import { catalanOrderEntry, valencianOrderEntry } from "./strings/order.js";
 import { galicianOrderEntry } from "./strings/order-gl.js";
 import { catalanPay, valencianPay } from "./strings/pay.js";
+import { basqueRefunds } from "./strings/refunds-eu.js";
+import { basqueSettlement } from "./strings/settlement-eu.js";
+import { basqueShifts } from "./strings/shifts-eu.js";
 import { basquePay } from "./strings/pay-eu.js";
 import { galicianPay } from "./strings/pay-gl.js";
 import {
@@ -6439,6 +6443,11 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
     ...basqueOrderEntry,
     ...basqueDiscounts,
     ...basquePay,
+    ...billMoneyWords("eu-ES"),
+    ...basqueShifts,
+    ...basqueSettlement,
+    ...basqueRefunds,
+    ...hoursViewBasque,
     ...basqueKitchen,
     "server.none_answering": readStateCopy("eu-ES").unreachable,
     ...basqueTableAllergies,

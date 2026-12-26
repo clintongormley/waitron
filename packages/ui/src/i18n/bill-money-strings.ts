@@ -183,6 +183,61 @@ export function billMoneyWords(locale: string) {
         "give_back.how": "Como devolver",
         "give_back.method_limit": "ata {amount}",
       };
+    case "eu-ES":
+      return {
+        "bill_refund.amount": "Itzuli beharreko zenbatekoa",
+        "bill_refund.amount_invalid":
+          "Zenbatekoak 0 baino handiagoa izan behar du, eta gehienez {amount}.",
+        "refund.provider_balance_unavailable":
+          "Ordainketa-hornitzaileak oraindik ezin du itzulketa hau egin.",
+        "tender_refund.failed": "Itzulketak huts egin du. Saiakera honetan ez da dirurik itzuli.",
+        "give_back.amount": "Itzultzekoa",
+        "give_back.way_terminal": "Beste datafonoan",
+        "give_back.change_amount": "Zenbateko hau ezin da horrela itzuli.",
+        "give_back.uw_left": "Oraindik {amount} falta da itzultzeko.",
+        "give_back.terminal_heading": "Itzuli dirua beste datafonoan",
+        "give_back.terminal_explain":
+          "Txartel honekin beste datafono batean kobratu zen. Waitronek ezin du dirua bere kabuz itzuli. Itzuli orain {amount} datafono hartan eta gero berretsi hemen.",
+        "give_back.terminal_done": "Beste datafonoan {amount} itzuli dut",
+        "give_back.terminal_required": "Berretsi dirua beste datafonoan itzuli duzula.",
+        "give_back.terminal_record": "Erregistratu itzulketa",
+        "bill_pay.method_booking": "Erreserbaren ordainketa",
+        "bill_pay.refund_failed_row": "Ez da gauzatu",
+        "paid.title": "Ordainduta",
+        "bill_pay.stop_requested": "Gelditzeko eskatu da. Ordainketa egiaztatzen…",
+        "bill_pay.online_pending": "Lineako ordainketa abian",
+        "bill_pay.drawer_failed": "Tiradera ez da ireki",
+        "bill_pay.refund_waiting": "Ordainketa-hornitzailearen zain",
+        "bill_pay.return_card": "Txartelera itzultzekoa: {amount}",
+        "bill_pay.return_cash": "Eskudirutan itzultzekoa: {amount}",
+        "bill_pay.return_digits": "{card} txartelera itzultzekoa: {amount}",
+        "bill_pay.state_declined": "Ukatuta",
+        "bill_pay.state_failed": "Huts egin du",
+        "bill_refund.card_digits": "Amaieran {last4} duen txartela",
+        "find_page.history_by": "Egilea: {name}",
+        "find_page.history_card": "Txartelera itzulita",
+        "find_page.history_cash": "Eskudirutan itzulita",
+        "find_page.history_digits": "{card} txartelera itzulita",
+        "find_page.includes_tip": "{amount} eskupekoa barne",
+        "find_page.tip_card": "Eskupekoa txartelera itzulita",
+        "find_page.tip_cash": "Eskupekoa eskudirutan itzulita",
+        "find_page.tip_digits": "Eskupekoa {card} txartelera itzulita",
+        "find_page.tip_kept": "{amount} eskupeko gisa utzita",
+        "tender.card": "Txartela",
+        "tender.cash": "Eskudirua",
+        "bill_pay.balance": "Kontu hau",
+        "bill_pay.outstanding": "Ordaintzeko falta dena",
+        "bill_pay.overpaid": "Gehiegi ordainduta",
+        "bill_pay.paid": "Ordainduta",
+        "bill_pay.reading": "Kontuko ordainketak irakurtzen…",
+        "bill_pay.reserved": "Txartel bidezko ordainketa abian",
+        "find_page.tip_changed": "Itzul daitekeen eskupekoa aldatu da.",
+        "bill_pay.tip": "Eskupekoa",
+        "bill_pay.total": "Guztira",
+        "give_back.discount": "Deskontua",
+        "give_back.how": "Itzultzeko modua",
+        "give_back.method_limit": "gehienez {amount}",
+      };
     default:
       return {
         "bill_refund.amount": "Amount to refund",
@@ -226,7 +281,7 @@ export function billMoneyWords(locale: string) {
         "tender.cash": "Cash",
         "bill_pay.balance": "This bill",
         "bill_pay.outstanding": "Still to pay",
-        "bill_pay.overpaid": locale === "eu-ES" ? "Gehiegi ordainduta" : "Overpaid",
+        "bill_pay.overpaid": "Overpaid",
         "bill_pay.paid": "Paid",
         "bill_pay.reading": "Reading the bill's payments…",
         "bill_pay.reserved": "Card payment in progress",
@@ -248,18 +303,22 @@ export function fill(text: string, values: Record<string, string>): string {
 
 export const billSettlementMessages = {
   "bill.not_overpaid": {
+    "eu-ES": "Kontu honetan ez da guztizkoa baino gehiago ordaindu.",
     en: "This bill has nothing paid over what it comes to.",
     es: "Esta cuenta no tiene nada pagado de más.",
     "ca-ES": "Al compte no hi ha cap import pagat de més.",
     "gl-ES": "Nesta conta non se pagou nada de máis.",
   },
   "bill.overpaid_changed": {
+    "eu-ES": "Kontu honetan soberan ordaindutako zenbatekoa aldatu da.",
     en: "What this bill was paid over its total has changed.",
     es: "Lo pagado de más en esta cuenta ha cambiado.",
     "ca-ES": "L’import pagat de més ha canviat.",
     "gl-ES": "Cambiou o importe pagado de máis nesta conta.",
   },
   "bill.refund_exceeds_payment": {
+    "eu-ES":
+      "Ordainketa honetatik itzul daitekeena baino gehiago da. Eskupekoa ordainketa osoarekin batera bakarrik itzultzen da",
     en: "That is more than can be refunded from this payment. A tip is refunded only with the whole payment",
     es: "Es más de lo que se puede devolver de este pago. La propina solo se devuelve con el pago entero",
     "ca-ES":
@@ -268,6 +327,8 @@ export const billSettlementMessages = {
       "O importe supera o que se pode devolver deste pagamento. A propina só se devolve co pagamento enteiro.",
   },
   "tender.refund_in_progress": {
+    "eu-ES":
+      "Ordainketa honetako txartel-itzulketa bat txartel-enpresaren erantzunaren zain dago oraindik.",
     en: "A card refund of this payment is still waiting for the card company's answer.",
     es: "Una devolución a tarjeta de este pago aún espera la respuesta de la compañía de la tarjeta.",
     "ca-ES":
@@ -275,6 +336,7 @@ export const billSettlementMessages = {
     "gl-ES": "Unha devolución con tarxeta deste pagamento segue á espera do provedor da tarxeta.",
   },
   "bill.refund_unsupported": {
+    "eu-ES": "Txartel bidezko ordainketa hau ezin da automatikoki itzuli.",
     en: "This card payment can't be refunded automatically.",
     es: "Este pago con tarjeta no se puede devolver automáticamente.",
     "ca-ES": "El pagament amb targeta no es pot retornar automàticament.",

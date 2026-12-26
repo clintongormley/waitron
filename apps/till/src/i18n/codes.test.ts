@@ -2281,8 +2281,7 @@ it.each([
   ["ca-ES", "A SumUp ja consten 17,00\u00a0€ retornats."],
   ["ca-ES-valencia", "En SumUp ja consten 17,00\u00a0€ retornats."],
   ["gl-ES", "En SumUp xa constan devoltos 17,00\u00a0€."],
-  // Basque has no words of its own for it.
-  ["eu-ES", "SumUp shows 17,00\u00a0€ already refunded."],
+  ["eu-ES", "SumUp-en arabera, 17,00\u00a0€ itzuli dira dagoeneko."],
 ])("names what SumUp already refunded in %s", (locale, words) => {
   expect(codeMessage("tender.refunded_elsewhere", locale, { money: "17.00" })).toBe(words);
   expect(codeMessage("tender.refunded_elsewhere", locale)).toBe(

@@ -12,7 +12,7 @@ import {
 import { CONFLICT_RECOVERY_STRINGS } from "../packages/fiscal-verifactu/src/dashboard/conflict-recovery-strings.js";
 import { DOMAIN_TABLES } from "../apps/dashboard/src/i18n/domain.js";
 import { ALERT_MESSAGES, ALERT_WORDS } from "../apps/dashboard/src/i18n/alert-messages.js";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   CODE_MESSAGES as dashboardCodes,
   codeMessage as dashboardCodeMessage,
@@ -105,7 +105,10 @@ import {
   initialSetupWords,
   initialSetupValencia,
 } from "../apps/setup/src/i18n/initial-setup-strings.js";
-import { CODE_TABLES as tillCodeTables } from "../apps/till/src/i18n/codes.js";
+import {
+  codeMessage as tillCodeMessage,
+  CODE_TABLES as tillCodeTables,
+} from "../apps/till/src/i18n/codes.js";
 import { t as tillText } from "../apps/till/src/i18n/t.js";
 import {
   helpEn as tillHelpEnglish,
@@ -3976,28 +3979,30 @@ it.each([
   expect(dashboardText(key, "gl-ES")).toContain(term);
 });
 
-it("covers every till help entry in Galician without fallback", () => {
-  const keys = Object.keys(tillHelpEnglish) as (keyof typeof tillHelpEnglish)[];
-  const galician = Object.fromEntries(keys.map((key) => [key, tillHelpText(key, "gl-ES")]));
-  expect(keys.filter((key) => galician[key] === tillHelpEnglish[key])).toEqual([]);
-  checkWords(tillHelpEnglish, galician);
-});
+it.each(["gl-ES", "eu-ES"] as const)(
+  "covers every till help entry in %s without fallback",
+  (locale) => {
+    const keys = Object.keys(tillHelpEnglish) as (keyof typeof tillHelpEnglish)[];
+    const translated = Object.fromEntries(keys.map((key) => [key, tillHelpText(key, locale)]));
+    expect(keys.filter((key) => translated[key] === tillHelpEnglish[key])).toEqual([]);
+    checkWords(tillHelpEnglish, translated);
+  },
+);
 
 function refusalRows(name: string, table: unknown): Record<string, Strings> {
   const entries = table as Record<string, Strings>;
   return typeof entries.en === "string" ? { [name]: table as Strings } : entries;
 }
 
-it.each(Object.entries(tillCodeTables))(
-  "covers the %s refusal table in Galician",
-  (name, table) => {
+describe.each(["gl-ES", "eu-ES"] as const)("till refusals in %s", (locale) => {
+  it.each(Object.entries(tillCodeTables))("covers the %s refusal table", (name, table) => {
     const rows = refusalRows(name, table);
     const english = localizedCodeText(rows, "en");
-    const galician = localizedCodeText(rows, "gl-ES");
-    expect(Object.keys(galician).toSorted()).toEqual(Object.keys(english).toSorted());
-    checkWords(english, galician);
-  },
-);
+    const translated = localizedCodeText(rows, locale);
+    expect(Object.keys(translated).toSorted()).toEqual(Object.keys(english).toSorted());
+    checkWords(english, translated);
+  });
+});
 
 it("names the Galician filing page consistently in navigation and the rejection alert", () => {
   const filing = AEAT_CERTIFICATE_STRINGS["gl-ES"];
@@ -4308,3 +4313,22 @@ it.each([...new Set([...SUPPORTED_LOCALE_CODES, "ca-ES", "ca-ES-valencia", "gl-E
     expect(gaps).toEqual([]);
   },
 );
+
+it("covers the complete Basque till preview before English fallback", () => {
+  const words = tillCatalogues["eu-ES"];
+  expect(Object.keys(words).sort()).toEqual(Object.keys(tillEnglish).sort());
+  checkWords(tillEnglish, words);
+});
+
+it("joins advance invoices in the language of the Basque refusal", () => {
+  const invoiceNumbers = ["T-4", "T-8"];
+  expect(tillCodeMessage("give_back.paid_by_advance", "eu-ES", { invoiceNumbers })).toContain(
+    "T-4 eta T-8",
+  );
+});
+it("uses the Basque Find and Refund labels in settlement help", () => {
+  const words = tillCatalogues["eu-ES"];
+  const help = tillHelpText("help.give_money_back", "eu-ES");
+  expect(help).toContain("«" + words["find_bill.open"] + "»");
+  expect(help).toContain("«" + words["give_back.title"] + "»");
+});

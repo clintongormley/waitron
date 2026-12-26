@@ -21,7 +21,7 @@ it.each([
   ["ca-ES", "Aquest compte", "Pagat de més"],
   ["ca-ES-valencia", "Este compte", "Pagat de més"],
   ["gl-ES", "Esta conta", "Pago de máis"],
-  ["eu-ES", "This bill", "Gehiegi ordainduta"],
+  ["eu-ES", "Kontu hau", "Gehiegi ordainduta"],
 ])("names the bill and the excess in %s and leaves no blank labels", (locale, title, excess) => {
   const words = billMoneyWords(locale);
   expect(words["bill_pay.balance"]).toBe(title);

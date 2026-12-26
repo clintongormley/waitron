@@ -151,9 +151,9 @@ describe("CashPayHost's check of the cash chosen", () => {
     }
   });
 
-  it("shows the Cash screen and a short payment in Galician", async () => {
+  it.each(["gl-ES", "eu-ES"])("shows the Cash screen and a short payment in %s", async (locale) => {
     const previous = currentLocale();
-    setLocale("gl-ES");
+    setLocale(locale);
     try {
       const { el } = await mountWidget<CashHostTest>("cash-host-test", {});
       el.cash.open(undefined);

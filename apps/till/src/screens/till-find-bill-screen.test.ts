@@ -5435,3 +5435,18 @@ it("opens a booking's window, and reads the results again once it was cancelled"
   expect(requests(fetcher)).toHaveLength(reads + 1);
   expect(shown(el)).toHaveLength(1);
 });
+
+it("shows a saved sale in Basque with its venue date and amount", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-16T08:00:00Z"));
+  const { el } = await mount(
+    answering([transactionRow({ type: "sale", amount: "43.50" })]),
+    "eu-ES",
+  );
+  await ready(el);
+  const sale = row(el);
+  expect(words(sale.querySelector("[data-way]"))).toContain(t("find_page.card", "eu-ES"));
+  expect(words(sale.querySelector("[data-way]"))).not.toContain(t("find_page.card", "en-GB"));
+  expect(words(sale.querySelector("[data-time]"))).toBe(formatRelativeDay(1, "eu-ES"));
+  expect(words(sale.querySelector("[data-amount]"))).toBe("43,50 €");
+});
