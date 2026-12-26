@@ -1,3 +1,6 @@
+import { Readable } from "node:stream";
+import { downloadStorageBackup } from "./restore-storage.js";
+
 import { AppError } from "@waitron/shared";
 import * as stream from "@waitron/stream";
 import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
@@ -5,7 +8,7 @@ import { BACKUP_NODE_ID } from "./testing/backup-node.js";
 import { backupArchiveKey } from "./backup-keys.js";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, readFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createFirstSetupCoordinator } from "@waitron/provisioning";
@@ -333,4 +336,73 @@ it("reports a refused file listing like a refused live backup request", async ()
   expect(answer.status).toBe(502);
   expect(await answer.json()).toEqual({ error: { code: "backup.stream_request_failed", params } });
   expect(files.close).toHaveBeenCalledOnce();
+});
+
+async function downloadFixture() {
+  const { files, open } = storageFixture();
+  const dir = await mkdtemp(join(tmpdir(), "restore-storage-"));
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  const controller = new AbortController();
+  const progress = vi.fn();
+  const download = (prefix = "venue", name = key) =>
+    downloadStorageBackup(bucket, { prefix, key: name }, dir, controller.signal, progress);
+  return { open, files, dir, controller, progress, download };
+}
+
+it("rejects unlisted files and folders before downloading", async () => {
+  const { files, download } = await downloadFixture();
+  for (const [prefix, name] of [
+    ["venue", "nested/" + key],
+    ["venue/other", key],
+    ["venue", backupArchiveKey(new Date(0), { nodeId: BACKUP_NODE_ID })],
+  ] as const) {
+    await expect(download(prefix, name)).rejects.toMatchObject({ code: "restore.copy_changed" });
+  }
+  expect(files.readStream).not.toHaveBeenCalled();
+});
+
+it("streams a listed backup into disposable staging with byte counts", async () => {
+  const { open, files, dir, progress, download } = await downloadFixture();
+  open.mockReturnValue({ ...createMemoryObjectStore(), listFolders: async () => ["scheduled"] });
+  vi.mocked(stream.createS3FileStore).mockImplementation(({ prefix }) =>
+    prefix === "venue/scheduled"
+      ? files
+      : { ...files, readStream: async () => Readable.from([Buffer.alloc(301)]) },
+  );
+  const bytes = Buffer.alloc(301, 42);
+  files.readStream.mockResolvedValue(Readable.from([bytes.subarray(0, 100), bytes.subarray(100)]));
+  const file = await download("venue/scheduled");
+  expect(await readFile(file.artifactPath)).toEqual(bytes);
+  expect(progress.mock.calls).toEqual([
+    [100, 301],
+    [301, 301],
+  ]);
+  await file.dispose();
+  expect(await readdir(dir)).toEqual([]);
+});
+
+it("drops a partial backup on disconnect or short read", async () => {
+  const { files, dir, controller, progress, download } = await downloadFixture();
+  files.readStream.mockImplementation(async () => Readable.from([Buffer.alloc(100)]));
+  await expect(download()).rejects.toMatchObject({ code: "restore.copy_changed" });
+  progress.mockImplementation(() => controller.abort());
+  await expect(download()).rejects.toThrow();
+  expect(controller.signal.aborted).toBe(true);
+  expect(await readdir(dir)).toEqual([]);
+});
+
+it("refuses a larger replacement as a changed copy and removes it", async () => {
+  const { files, dir, download } = await downloadFixture();
+  files.readStream.mockResolvedValue(Readable.from([Buffer.alloc(302)]));
+  await expect(download()).rejects.toMatchObject({ code: "restore.copy_changed" });
+  expect(await readdir(dir)).toEqual([]);
+});
+
+it("reserves startup space before opening the file", async () => {
+  const { files, download } = await downloadFixture();
+  vi.spyOn(files, "list").mockResolvedValue([
+    { key, size: Number.MAX_SAFE_INTEGER, lastModified: new Date() },
+  ]);
+  await expect(download()).rejects.toMatchObject({ code: "restore.archive_resource_limit" });
+  expect(files.readStream).not.toHaveBeenCalled();
 });

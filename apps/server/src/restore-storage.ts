@@ -1,3 +1,8 @@
+import { mkdir } from "node:fs/promises";
+import { Readable } from "node:stream";
+import { freeBytes } from "./free-bytes.js";
+import { START_FREE_SPACE_FLOOR } from "./start-space.js";
+import { capacity, receiveSetupArchive } from "./setup-archive-upload.js";
 import { AppError, isAppError, hasCode } from "@waitron/shared";
 import {
   createS3FileStore,
@@ -104,4 +109,46 @@ export async function findStorageBackups(
         : 1,
   );
   return { backups, incomplete };
+}
+
+export async function downloadStorageBackup(
+  bucket: BucketConfig,
+  choice: { prefix: string; key: string },
+  stagingDir: string,
+  signal: AbortSignal,
+  progress: (bytes: number, total: number) => void,
+) {
+  const { backups } = await findStorageBackups(bucket, signal);
+  const selected = backups.find(
+    (item) => item.kind === "file" && item.prefix === choice.prefix && item.key === choice.key,
+  );
+  if (selected?.kind !== "file" || !selected.size) throw new AppError("restore.copy_changed", {});
+  const { size, key, prefix } = selected;
+  await mkdir(stagingDir, { recursive: true, mode: 0o700 });
+  const free = await freeBytes(stagingDir);
+  if (free === null || free - size < START_FREE_SPACE_FLOOR) throw capacity();
+  signal.throwIfAborted();
+  const files = createS3FileStore(checkedRestoreBucket({ ...bucket, prefix }));
+  try {
+    const source = await files.readStream(key, { signal });
+    try {
+      return await receiveSetupArchive(
+        {
+          headers: new Headers(),
+          signal,
+          body: Readable.toWeb(source) as Request["body"],
+        },
+        stagingDir,
+        { storage: { size, progress } },
+      );
+    } finally {
+      source.destroy();
+    }
+  } catch (error) {
+    if (isAppError(error) && hasCode(error, "backup.destination_request_failed"))
+      throw new AppError("backup.stream_request_failed", { ...error.params, operation: "get" });
+    throw error;
+  } finally {
+    files.close();
+  }
 }
