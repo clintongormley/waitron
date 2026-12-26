@@ -1600,13 +1600,20 @@ it("reads the venue's printers again when that setting or a department's changes
   ]);
 });
 
-it("refreshes both Sales reports when an outstanding balance changes", () => {
+it("refreshes both Sales reports when an outstanding balance or tip share changes", () => {
   const api = new DashboardApi();
   for (const query of [
     dashboardQuery(api, "getDailyClose", ["2026-11-22"]),
     dashboardQuery(api, "getSalesPeriod", ["2026-11-22", "2026-11-23"]),
   ]) {
     for (const type of [
+      "time_entries",
+      "attendance_questions",
+      "attendance_answers",
+      "tip_rules",
+      "tip_members",
+      "departments",
+      "settings.workforce",
       "bill_payments",
       "refunds",
       "working_orders",
