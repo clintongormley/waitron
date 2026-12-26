@@ -1125,46 +1125,53 @@ describe("the day close on dishes moved off a reopened bill", () => {
     expect(await statusOf(venue(), second)).toBe("open");
   });
 
-  it("names a new bill that cannot close for a dish on hold on the reopened one, holds the report an hour for it, and issues it once staff cancel that dish", async () => {
+  /** Marks the bill as one staff must still say was paid on the old box or not, or no longer. */
+  const mark = (billId: string, waits: 0 | 1) =>
+    venue().db.run(sql`update working_orders set before_restore = ${waits} where id = ${billId}`);
+
+  it("names a new bill that cannot close while staff have not answered for the reopened one, holds the report an hour for it, and issues it once they do", async () => {
     await dailyReportEmails();
-    const reports = async () =>
-      (
-        await venue().db.select().from(outgoingMail).where(eq(outgoingMail.kind, "daily_report"))
-      ).map(({ params }) => params.stuckBills);
+    const reports = () =>
+      venue()
+        .db.all<{ stuck: string }>(
+          sql`select json_extract(params, '$.stuckBills') as stuck from outgoing_mail
+            where kind = 'daily_report'`,
+        )
+        .map(({ stuck }) => stuck);
     const { tabId } = await printedUnpaid();
     await reopen(tabId);
     const second = await moveToNewBill(tabId);
-    await holdDish(tabId);
+    mark(tabId, 1);
     const anHourIn = (await nextDayClose()).at;
     const stuckBills: { current: readonly string[] } = { current: [] };
     const job = newJob({ at: new Date(anHourIn.getTime() - 60_000), stuckBills });
 
     expect(await job.pass()).toBeNull();
     expect(stuckBills.current).toEqual([second]);
-    expect(await reports()).toEqual([]);
+    expect(reports()).toEqual([]);
 
     expect(await job.pass(anHourIn)).toBeNull();
     expect(stuckBills.current).toEqual([second]);
-    expect(await reports()).toEqual([second]);
-    expect(job.logged).toEqual([leftOpen(tabId, "dish_not_made")]);
+    expect(reports()).toEqual([second]);
+    expect(job.logged).toEqual([leftOpen(tabId, "copied_bill_unanswered")]);
 
-    await cancelDish(tabId, 2);
+    mark(tabId, 0);
     expect(await job.pass(new Date(anHourIn.getTime() + 60_000))).toBeNull();
     expect(ownReceipts(second)).toEqual([{ total: 1000, source: "business_day_close" }]);
     expect(stuckBills.current).toEqual([]);
-    expect(await reports()).toEqual([second]);
+    expect(reports()).toEqual([second]);
   });
 
-  it("names a bill that is itself reopened when it cannot close for a dish on hold on another reopened one", async () => {
+  it("names a bill that is itself reopened when it cannot close while staff have not answered for another reopened one", async () => {
     const { from, to } = await dishMovedBetweenPaidBills();
-    await holdDish(from);
+    mark(from, 1);
     const stuckBills: { current: readonly string[] } = { current: [] };
     const job = newJob({ at: (await nextDayClose()).at, stuckBills });
 
     expect(await job.pass()).toBeNull();
 
     expect(stuckBills.current).toEqual([to]);
-    expect(job.logged).toEqual([leftOpen(from, "dish_not_made")]);
+    expect(job.logged).toEqual([leftOpen(from, "copied_bill_unanswered")]);
     for (const id of [from, to]) expect(isReopened(id)).toBe(true);
   });
 });

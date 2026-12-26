@@ -60,7 +60,7 @@ vi.mock("./day-close-reopened.js", async (importOriginal) => {
   return {
     ...original,
     readyForDayClose: (...args: Parameters<typeof original.readyForDayClose>) => {
-      const refusal = refused.get(args[1]);
+      const refusal = refused.get(args[2]);
       return refusal ? Promise.reject(refusal) : original.readyForDayClose(...args);
     },
   };
@@ -200,9 +200,10 @@ function unreadMovingMoney(times: number) {
   const all = venue.db.all.bind(venue.db);
   let reads = 0;
   const spy = vi.spyOn(venue.db, "all").mockImplementation(((query: Parameters<typeof all>[0]) => {
-    const { queryChunks = [] } = query as unknown as { queryChunks?: { value?: unknown }[] };
+    const { queryChunks = [] } = query as unknown as { queryChunks?: unknown[] };
     const text = queryChunks
-      .map(({ value }) => (Array.isArray(value) ? value.join("") : ""))
+      .map((chunk) => (chunk as { value?: unknown } | null)?.value)
+      .map((value) => (Array.isArray(value) ? value.join("") : ""))
       .join("");
     if (text.includes("from refunds where state = 'pending'") && ++reads <= times) throw failure;
     return all(query);
