@@ -2231,6 +2231,7 @@ describe("a Restaurant profile in its own zones", () => {
       partyId: null,
       openedAt: Date.now(),
       joinCount: 0,
+      generation: 0,
       departureNumber: 0,
     };
     const details = {
@@ -2317,6 +2318,7 @@ describe("a Restaurant profile in its own zones", () => {
       partyId: null,
       openedAt: 0,
       joinCount: 0,
+      generation: 0,
       departureNumber: 0,
     };
     const body = { submissionId, table: { bill: { newBill: { name: null, knownSeated: false } } } };
