@@ -217,7 +217,11 @@ export function draftRow(view: DraftRowView): TemplateResult {
       : undefined;
   const set = line.placementReview?.setPrice;
   const old = review?.before && { ...review.before, quantity: line.quantity };
-  const supplement = old && set && compareDecimal(lineGross(old), lineGross(line)) !== 0;
+  const supplement =
+    old &&
+    set &&
+    view.coursePrice?.covered !== false &&
+    compareDecimal(lineGross(old), lineGross(line)) !== 0;
   const splittable = view.portion === "splittable";
   const name = lineProductName(line.product);
   const label =
@@ -283,19 +287,21 @@ export function draftRow(view: DraftRowView): TemplateResult {
       supplement
         ? lineTotal(
             lineGross(old),
-            lineGross(line),
+            view.coursePrice?.amount ?? lineGross(line),
             "row-price place-price",
-            coursePriceText({ amount: lineGross(line), covered: true, names: [set.name] }),
+            coursePriceText(
+              view.coursePrice ?? { amount: lineGross(line), covered: true, names: [set.name] },
+            ),
             false,
             "+",
           )
         : old
           ? lineTotal(
               draftLinePrice(old),
-              set ? draftLinePrice(line) : (view.coursePrice?.amount ?? view.price),
+              view.coursePrice?.amount ?? view.price,
               "row-price place-price",
-              set ? formatMoney(draftLinePrice(line), currentLocale()) : price,
-              !set && inMenu,
+              price,
+              inMenu,
             )
           : view.priceBefore === undefined
             ? html`<span class="row-price" ?data-in-menu=${inMenu}>${price}</span>`
@@ -304,10 +310,16 @@ export function draftRow(view: DraftRowView): TemplateResult {
   </button>`;
   return html`${
       set?.before
-        ? html`<div class="draft-row">
-            <div class="draft-row-open">
+        ? html`<div
+            class="entry draft-row"
+            part="entry"
+            ?data-plain=${view.plain}
+            ?data-grip-box=${view.gripBox}
+          >
+            <div class="draft-row-open" style="cursor: default">
               <span class="row-text"
-                >${set.name}<span class="place-reason"
+                ><span class="row-name"><span class="product-name">${set.name}</span></span
+                ><span class="place-reason"
                   >${fill(t("floor.destination_price"), { zone: line.placementReview!.zone })}</span
                 ></span
               >${lineTotal(decimal(set.before), decimal(set.now), "row-price place-price")}

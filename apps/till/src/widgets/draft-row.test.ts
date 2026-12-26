@@ -738,15 +738,29 @@ describe("a new dish's compact row", () => {
       quantity: "1",
       setMenuId: "daily",
     };
+    const setPrice = { name: "Lunch", before: "12.00", now: "14.00" };
     const { el, store } = await rows([
-      { ...before, product, placementReview: { place: "T1", zone: "Room", before } },
+      { ...before, product, placementReview: { place: "T1", zone: "Room", before, setPrice } },
     ]);
     el.coursePrices = new Map([[store.lines[0]!, { amount: decimal("4.50"), covered: true }]]);
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector(".place-price s")).toBeTruthy();
-    expect(el.shadowRoot!.querySelector(".place-price")!.textContent).toContain(
+    expect(el.shadowRoot!.querySelector("[data-draft-row] .place-price s")).toBeTruthy();
+    expect(el.shadowRoot!.querySelector("[data-draft-row] .place-price")!.textContent).toContain(
       "+" + formatMoney("4.50", currentLocale()),
     );
+    const dish = store.lines[0]!;
+    const shown = () => el.shadowRoot!.querySelector("[data-draft-row] .place-price")!.textContent;
+    el.coursePrices = new Map([
+      [dish, { amount: decimal("0.00"), covered: true, names: ["Lunch"] }],
+    ]);
+    await el.updateComplete;
+    expect(shown()).toContain("in Lunch");
+    dish.product = { ...dish.product, unitPrice: "3.00" };
+    el.coursePrices = new Map([[dish, { amount: decimal("10.00"), covered: false }]]);
+    await el.updateComplete;
+    expect(shown()).toContain(formatMoney("7.00", currentLocale()));
+    expect(shown()).toContain(formatMoney("10.00", currentLocale()));
+    expect(el.shadowRoot!.querySelectorAll(".entry.draft-row")).toHaveLength(2);
   });
 
   it("wraps a moved dish’s menu name and keeps its old price together", async () => {
