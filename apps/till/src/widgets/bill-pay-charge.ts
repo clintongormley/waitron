@@ -40,7 +40,9 @@ import { PEOPLE } from "./split-equally-pay.js";
 import type { PayChild } from "../till-history-steps.js";
 import { payCaptureWarning } from "./bill-payments-list.js";
 import { shareTitle } from "./share-pay.js";
-import { fill, t } from "../i18n/t.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { firstReadNotice, fieldLoading } from "./first-read-notice.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AllocationPreview, OutsideCardDetails } from "../api/payments-api.js";
 import { cashShort, typedAmount } from "../state/bill-payment.js";
@@ -119,7 +121,16 @@ export class BillPayCharge {
   constructor(
     private readonly pay: TillBillPayDialog,
     private readonly opts: ChargeOptions,
-  ) {}
+  ) {
+    this.#otherAmount = new FirstListRead(
+      pay,
+      () =>
+        opts.beforeManual() !== undefined &&
+        (pay.preview ?? this.quoteForChoice())?.charged == null,
+      { locale: currentLocale },
+    );
+  }
+  readonly #otherAmount: FirstListRead;
   cashPressed = false;
   #keyRead = false;
   #declining = false;
@@ -638,6 +649,19 @@ export class BillPayCharge {
     });
   }
 
+  failedQuotePanel(quote: TablePayQuote | null) {
+    if (quote?.refusal?.code !== "unread" || quote.refusal !== this.opts.shownRefusal())
+      return null;
+    return firstReadNotice(
+      quote.refusal.unreachable ? "box-unreachable" : { failed: "bill_pay.balance_unavailable" },
+      () => {
+        if (this.openingQuote() !== quote || this.pay.busy) return;
+        return this.pay.retryQuote?.(quote.request);
+      },
+      true,
+    );
+  }
+
   otherCardPay(): TemplateResult {
     const quote = this.openingQuote();
     const preview = quote?.preview ?? this.pay.preview;
@@ -645,8 +669,10 @@ export class BillPayCharge {
     const refused = this.opts.shownRefusal()?.field === "otherCardMachineId";
     const receiptIncomplete =
       preview !== null && this.ownReceiptAsked(preview) && this.opts.ownReceipt() === null;
+    const failure = shown?.charged == null ? this.failedQuotePanel(quote) : null;
     return otherCardPay({
       billName: this.pay.billName,
+      loading: failure ?? fieldLoading(this.#otherAmount.view),
       amount: shown?.charged == null ? "" : this.opts.money(shown.charged),
       breakdown:
         shown && shown.tip !== "0.00"
@@ -660,10 +686,11 @@ export class BillPayCharge {
       sumUpConnected: this.pay.sumUpConnected,
       reference: this.opts.externalRef(),
       refused,
-      feedback: refused
-        ? ""
-        : this.opts.messages().bottom() ||
-          (receiptIncomplete ? codeMessage("bill.allocation_changed") : ""),
+      feedback:
+        refused || failure
+          ? ""
+          : this.opts.messages().bottom() ||
+            (receiptIncomplete ? codeMessage("bill.allocation_changed") : ""),
       recovery: recoveryLink(this.opts.shownRefusal()),
       notice: this.pay.notice,
       capture: payCaptureWarning(

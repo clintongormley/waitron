@@ -1,5 +1,5 @@
 import type { PartyAllergyRead } from "@waitron/module";
-import type { TillApi } from "../api/client.js";
+import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { TableAllergy } from "../screens/table-allergy.js";
 import type { BillPaymentResults } from "./bill-payment-results.js";
 import type { TillTableOpening } from "./till-table-opening.js";
@@ -504,8 +504,9 @@ export class TillTableReads {
         if (follow) await this.followBillsRead(answer, before, false, splitRead);
       }
       return answer;
-    } catch {
-      if (read === this.partyBillsRead) this.host.settlement.billsRead(settlement, "failed");
+    } catch (error) {
+      if (read === this.partyBillsRead)
+        this.host.settlement.billsRead(settlement, isBoxUnreachable(error) ? "offline" : "failed");
       if (
         read === this.partyBillsRead &&
         !retainOnFailure &&

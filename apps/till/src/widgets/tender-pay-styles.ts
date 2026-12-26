@@ -9,6 +9,13 @@ export const tenderPayStyles = css`
   .direct-foot {
     --wt-foot-padding-inline: var(--wt-space-3);
   }
+  .receipt-retry {
+    --wt-foot-padding-bottom: var(--wt-space-3);
+  }
+  .receipt-retry > div {
+    display: grid;
+    gap: var(--wt-space-2);
+  }
   .direct-foot .payments {
     margin-block-end: var(--wt-space-3);
   }

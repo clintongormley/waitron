@@ -25,7 +25,7 @@ import { requestBillReaderStop, type BillReaderStop } from "./bill-reader-stop.j
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { TillDocumentDelivery } from "../screens/till-document-delivery.js";
 import * as pending from "./pending-card-watch.js";
-import type { TillApi } from "../api/client.js";
+import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
 import * as reader from "./presented-reader.js";
 import {
@@ -163,10 +163,12 @@ export class BillPaymentResults {
           ? await this.app.api().getBillBalance(billId)
           : (await readRefundBalance(this.app.api(), billId))!;
       if (balance === undefined) throw new Error("Unread bill balance");
-    } catch {
+    } catch (error) {
       const now = this.app.billPayingNow(id);
-      if (now !== null && now.refusal === null)
-        this.app.billPaying = { ...now, refusal: { code: "unread" } };
+      const unreachable = isBoxUnreachable(error);
+      const refusal: PayRefusal = { code: "unread", balanceRead: true, unreachable };
+      if (now && (!now.refusal || now.refusal.balanceRead))
+        this.app.billPaying = { ...now, refusal };
       return undefined;
     }
     if (current?.() === false) return undefined;

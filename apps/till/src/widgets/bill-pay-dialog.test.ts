@@ -537,6 +537,64 @@ it("takes the tip chosen in Pay to Other card machine and keeps it after a decli
   expect(amount()).toBe(money("130.00"));
 });
 
+it("rechecks an unread Other card amount without recording a payment", async () => {
+  const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
+  await showCardQuote(el, "120.00");
+  const reads = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
+  const confirmed = capture(el, "bill-pay-confirm");
+  await click(el, "[data-quiet-pay-manual]");
+  el.quoteContext = "updated bill";
+  await expect.poll(() => reads.length).toBe(1);
+  const request = reads[0]!;
+  el.checkedQuote = {
+    request,
+    preview: null,
+    cash: null,
+    refusal: { code: "unread" },
+    revisions: {},
+  };
+  await el.updateComplete;
+  expect(root(el).querySelector("[data-first-read-retry]")).not.toBeNull();
+  expect(button(el, "[data-pay-continue]").disabled).toBe(true);
+  expect(button(el, "[data-other-card-declined]").disabled).toBe(false);
+  el.retryQuote = vi.fn(async () => {});
+  await click(el, "[data-first-read-retry]");
+  expect(el.retryQuote).toHaveBeenCalledExactlyOnceWith(request);
+  expect(reads).toEqual([request]);
+  expect(button(el, "[data-pay-continue]").disabled).toBe(true);
+  expect(confirmed).toEqual([]);
+});
+
+it("waits for the Other card amount without offering to record it", async () => {
+  const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
+  await showCardQuote(el, "120.00");
+  await click(el, "[data-quiet-pay-manual]");
+  const quote = el.checkedQuote;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    el.checkedQuote = null;
+    await el.updateComplete;
+    const shape = () => root(el).querySelector(".field-loading wt-placeholder");
+    expect(shape()).toBeNull();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(shape()).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(4700);
+    expect(root(el).querySelector('[data-stage="waiting"]')).not.toBeNull();
+    const fields = root(el).querySelector(".other-card-fields")!.getBoundingClientRect();
+    const placeholder = shape()!.getBoundingClientRect();
+    expect(placeholder.bottom).toBeLessThan(fields.top);
+    expect(placeholder.width).toBe(fields.width);
+    expect(button(el, "[data-pay-continue]").disabled).toBe(true);
+    el.checkedQuote = quote;
+    await el.updateComplete;
+    expect(shape()).toBeNull();
+    expect(root(el).querySelector('[data-stage="waiting"]')).toBeNull();
+    expect(text(root(el).querySelector("[data-quiet-pay-amount]"))).toBe(money("120.00"));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("shows the configured machines and goes back without recording a declined charge", async () => {
   const machines = [
     { id: "bar", name: "Bar terminal", paysInto: "other" },
@@ -1296,10 +1354,42 @@ describe("till-bill-pay-dialog: the bill's balance", () => {
     expect(text(root(el).querySelector("[data-pay-outstanding]"))).toContain(money("90.00"));
   });
 
-  it("says the balance is being read while it has none", async () => {
-    const el = await mount({ balance: null });
-    expect(text(root(el).querySelector("[data-pay-balance]"))).toContain(t("bill_pay.reading"));
-  });
+  it.each([false, true])(
+    "shows a slow balance read until the amount arrives (quiet %s)",
+    async (quiet) => {
+      const el = await mount({ quiet, way: "whole" });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        el.balance = null;
+        await el.updateComplete;
+        const shape = () => root(el).querySelector("[data-pay-balance] wt-placeholder");
+        expect(shape()).toBeNull();
+        await vi.advanceTimersByTimeAsync(300);
+        expect(shape()).not.toBeNull();
+        const bar = shape()!.getBoundingClientRect();
+        const wholeTop = () =>
+          root(el).querySelector('[data-quiet-pay-way="whole"]')!.getBoundingClientRect().top;
+        const before = quiet ? wholeTop() : null;
+        await vi.advanceTimersByTimeAsync(4700);
+        expect(root(el).querySelector('[data-pay-balance] [data-stage="waiting"]')).not.toBeNull();
+        el.balance = balanceOf();
+        await el.updateComplete;
+        expect(shape()).toBeNull();
+        expect(root(el).querySelector('[data-stage="waiting"]')).toBeNull();
+        if (quiet) {
+          const amount = root(el)
+            .querySelector("wt-amount-block")!
+            .shadowRoot!.querySelector('[part="amount"]')!
+            .getBoundingClientRect();
+          expect.soft(bar.top).toBe(amount.top);
+          expect.soft(bar.height).toBe(amount.height);
+          expect(wholeTop()).toBe(before);
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 });
 
 describe("till-bill-pay-dialog: paying for items", () => {
@@ -1714,6 +1804,9 @@ describe("till-bill-pay-dialog: paying for items", () => {
     setLocale(locale);
     const el = await mount({ lines: [] });
     expect(text(root(el).querySelector("[data-items-none]"))).toBe(words);
+    const message = root(el).querySelector("[data-items-none] [role=status]");
+    expect(text(message)).toBe(words);
+    expect(getComputedStyle(message!).textAlign).toBe("center");
   });
 });
 
@@ -5885,5 +5978,23 @@ it.each([
     const sheet = root(el).querySelector("till-device-sheet")!;
     await new Promise(requestAnimationFrame);
     expect(menuOpen(sheet.shadowRoot!.querySelector("wt-row-actions")!)).toBe(fresh);
+  },
+);
+
+it.each(["cash", "manual", "window"])(
+  "%s warns when the displayed balance failed to refresh",
+  async (step) => {
+    const el = await mount({
+      quiet: step !== "window",
+      way: "whole",
+      handheld: true,
+      takesManualCard: true,
+    });
+    if (step === "manual") await showCardQuote(el, "120.00");
+    if (step !== "window") await click(el, `[data-quiet-pay-${step}]`);
+    el.refusal = { code: "unread", balanceRead: true };
+    el.retryBalance = async () => {};
+    await el.updateComplete;
+    expect(actions(el).error).toBe(t("bill_pay.read_failed"));
   },
 );

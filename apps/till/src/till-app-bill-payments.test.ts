@@ -4973,15 +4973,24 @@ describe("till-app: the bill payment dialog's own steps", () => {
     expect(api.getPartyBills).toHaveBeenCalledTimes(billReads);
   });
 
-  it("says when the bill's payments cannot be read", async () => {
+  it("retries the balance without taking payment", async () => {
     const { el } = await mountApp({
       getBillBalance: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
     });
     await openTable(el);
     await openDialog(el, "items");
 
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.read_failed"));
-    expect(text(inDialog(el, "[data-pay-balance]"))).toBe(t("bill_pay.reading"));
+    expect(inDialog(el, "[data-first-read-failed]")?.textContent).toContain(
+      t("server.none_answering"),
+    );
+    expect(inDialog(el, "[data-pay-balance]")).toBeNull();
+    expect(inDialog(el, "wt-form-actions")!.error).toBe("");
+    vi.mocked(api.getBillBalance).mockClear().mockResolvedValue(balanceOf());
+    inDialog(el, "[data-first-read-retry]")!.click();
+    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("120.00");
+    expect(api.getBillBalance).toHaveBeenCalledOnce();
+    expect(inDialog(el, "[data-first-read-retry]")).toBeNull();
+    expect(sent()).toEqual([]);
   });
 
   it("puts a refusal of the cash handed over under that field", async () => {
@@ -5124,9 +5133,13 @@ describe("till-app: a bill that already holds money", () => {
       expect(printReceipt).not.toHaveBeenCalled();
       if (state === "loading") {
         try {
-          expect(
-            text(settlement.shadowRoot!.querySelector('[slot="message"] [role="status"]')),
-          ).toBe("Checking what is still owed…");
+          await expect
+            .poll(() =>
+              settlement.shadowRoot!.querySelector(
+                '[slot="message"] [role="status"] wt-placeholder',
+              ),
+            )
+            .not.toBeNull();
           expect(page.getByRole("button", { name: "Pay Bill 2 · Ana" }).query()).toBeNull();
           const paid = settlement.shadowRoot!.querySelector("till-paid-screen")!;
           expect(paid.shadowRoot!.querySelector("[data-pay-next]")).toBeNull();
@@ -5146,7 +5159,10 @@ describe("till-app: a bill that already holds money", () => {
             ?.getAttribute("variant"),
         ).toBe("secondary");
         afterPaid = true;
-        await page.getByRole("button", { name: "Try again" }).click({ timeout: 2000 });
+        await page
+          .elementLocator(settlement.shadowRoot!.querySelector('[slot="message"]')!)
+          .getByRole("button", { name: "Try again" })
+          .click({ timeout: 2000 });
       }
       afterPaid = true;
       await page.getByRole("button", { name: "Pay Bill 2 · Ana" }).click({ timeout: 2000 });
@@ -8472,6 +8488,24 @@ describe("till-app: a bill payment on the card reader", () => {
       held,
     };
   }
+
+  it("retries the balance on Paid without repeating the card payment", async () => {
+    const { el, getBillBalance, confirm } = await lateContribution();
+    await confirm(1);
+    expect(paidScreen(el)).not.toBeNull();
+    getBillBalance.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await dialog(el)!.keep!.reread();
+    await expect.poll(() => dialog(el)?.refusal?.code).toBe("unread");
+    expect(paidScreen(el)?.querySelector("[data-first-read-failed]")?.textContent).toContain(
+      t("server.none_answering"),
+    );
+    getBillBalance.mockClear();
+    inDialog(el, "[data-first-read-retry]")!.click();
+    await expect.poll(() => dialog(el)?.refusal).toBeNull();
+    expect(getBillBalance).toHaveBeenCalledOnce();
+    expect(paidScreen(el)).not.toBeNull();
+    expect(sent()).toHaveLength(1);
+  });
 
   it("clears a failed balance read when Check again returns the balance", async () => {
     const { el, getBillBalance, held } = await lateContribution();

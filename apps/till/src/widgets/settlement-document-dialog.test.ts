@@ -2412,6 +2412,77 @@ it.each([
   },
 );
 
+it("shows a timed wait on Paid and retries only the delivery read", async () => {
+  const { el } = await mountWidget<TillSettlementDocumentDialog>(
+    "till-settlement-document-dialog",
+    {
+      result: { ...invoiceOf("12.00"), invoiceType: "F2" },
+      paid: { amount: "12.00", method: "cash", change: "0.00", tip: "0.00" },
+      canPrintReceipt: true,
+    },
+  );
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    el.originalReceiptBusy = true;
+    await el.updateComplete;
+    const receipt = () => el.shadowRoot!.querySelector('[slot="receipt"]')!;
+    await vi.advanceTimersByTimeAsync(1000);
+    const facts = () => el.shadowRoot!.querySelector(".paid-facts")!.getBoundingClientRect();
+    const bar = receipt().querySelector("wt-placeholder")!.getBoundingClientRect();
+    const amount = el
+      .shadowRoot!.querySelector("till-paid-screen")!
+      .shadowRoot!.querySelector("wt-amount-block")!
+      .getBoundingClientRect();
+    expect.soft(bar.left).toBe(facts().left);
+    expect.soft(bar.top - amount.bottom).toBeGreaterThanOrEqual(12);
+    const before = facts().top;
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(receipt().querySelector('[data-stage="waiting"]')).toBeTruthy();
+    el.originalReceiptBusy = false;
+    el.deliveriesReadFailed = true;
+    await el.updateComplete;
+    expect.soft(receipt().getBoundingClientRect().left).toBe(facts().left);
+    const read = vi.fn();
+    el.addEventListener("refresh-receipt", read);
+    receipt().querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    expect(read).toHaveBeenCalledWith(expect.objectContaining({ detail: "read-only" }));
+    el.canPrintReceipt = false;
+    await el.updateComplete;
+    expect(receipt().textContent).not.toContain(t("paid.open_delivery"));
+    el.deliveriesReadFailed = false;
+    el.canPrintReceipt = true;
+    await el.updateComplete;
+    expect(facts().top).toBe(before);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("shows a timed wait on Paid until the remaining bills arrive", async () => {
+  const { el } = await mountWidget<TillSettlementDocumentDialog>(
+    "till-settlement-document-dialog",
+    {
+      result: invoiceOf("12.00"),
+      paid: { amount: "12.00", method: "cash", change: "0.00", tip: "0.00" },
+    },
+  );
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    el.paidTable = { table: "Table 4", bill: "Bill 1", checking: true };
+    await el.updateComplete;
+    const message = () => el.shadowRoot!.querySelector('[slot="message"]');
+    expect(message()?.querySelector("wt-placeholder")).toBeNull();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(message()?.querySelector('[data-stage="waiting"]')).toBeTruthy();
+    expect(message()?.querySelector("wt-placeholder")).toBeNull();
+    el.paidTable = { ...el.paidTable, checking: false };
+    await el.updateComplete;
+    expect(message()).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("offers the next bill at what a card still waiting on it leaves to pay, its unsent dishes counted, and at no amount when cards take all of it", async () => {
   const next = billOf({
     workingOrderId: "wo-5",
@@ -2847,6 +2918,15 @@ describe("after a close whose document has not gone out", () => {
   const printOn = (el: TillSettlementDocumentDialog) =>
     el.shadowRoot!.querySelector<HTMLElement>("[data-print-undelivered]")!;
 
+  it("reads only after closing a bill when delivery status failed", async () => {
+    const { el, send } = await closedWindow({ deliveriesReadFailed: true });
+    const read = vi.fn();
+    el.addEventListener("refresh-receipt", read);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    expect(read).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ detail: "read-only" }));
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("says the bill closed and why nothing printed, and offers a printer, email and Done alone", async () => {
     const { el } = await closedWindow();
     expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Customer document");
@@ -3011,4 +3091,41 @@ describe("after a close whose document has not gone out", () => {
     });
     expect(parts(el)).toEqual(["Refunded.", why, "Print on Terrace", "Send by email", "Done"]);
   });
+});
+
+it("Counter has one retry after losing both reads", async () => {
+  const pending = deferred<void>();
+  const retry = vi.fn(() => pending.promise);
+  const { el } = await mountWidget<TillSettlementDocumentDialog>(
+    "till-settlement-document-dialog",
+    {
+      result: invoiceOf("12.00"),
+      paid: { amount: "12.00", method: "card", change: null, tip: "0.00" },
+      originalReceiptReadFailed: true,
+      deliveryOffline: true,
+      counterPaid: {
+        number: 12,
+        sourceNumber: 11,
+        collected: false,
+        waitingForHandOver: true,
+        retry,
+        items: {
+          amount: "12.00",
+          dishes: [{ name: "Lunch", quantity: "1", lineNo: 1 }],
+          tip: "0.00",
+        },
+        remaining: null,
+      },
+    },
+  );
+  expect(el.shadowRoot!.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+  const read = vi.fn();
+  el.addEventListener("refresh-receipt", read);
+  const button = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!;
+  button.click();
+  expect(read).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ detail: "read-only" }));
+  expect(retry).toHaveBeenCalledOnce();
+  await expect.poll(() => button.hasAttribute("loading")).toBe(true);
+  pending.resolve();
+  await expect.poll(() => button.hasAttribute("loading")).toBe(false);
 });

@@ -302,6 +302,7 @@ export const tillTicketViewStyles = css`
     border-color: var(--wt-color-warning);
   }
 
+  .original-delivery > .field-loading,
   .original-delivery p {
     flex-basis: 100%;
     margin: 0;
@@ -349,5 +350,20 @@ export const tillTicketViewStyles = css`
 
   .receipt-actions wt-button {
     flex: 1;
+  }
+`;
+
+export const paidReadStyles = css`
+  .paid-receipt[slot="receipt"]:has(> .field-loading, > .first-read-notice) {
+    margin: var(--wt-space-3) var(--wt-space-5) 0;
+  }
+  .paid-receipt .field-loading.first-content-read,
+  .paid-receipt .field-loading wt-placeholder {
+    min-block-size: calc(var(--wt-tap-min) - var(--wt-space-3));
+    block-size: calc(var(--wt-tap-min) - var(--wt-space-3));
+  }
+  .bill-check {
+    display: grid;
+    gap: var(--wt-space-2);
   }
 `;

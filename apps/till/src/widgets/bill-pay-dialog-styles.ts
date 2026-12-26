@@ -1,3 +1,4 @@
+import { firstReadNoticeStyles } from "./first-read-notice.js";
 import { paymentTakenStyles } from "./payment-taken.js";
 import { css, unsafeCSS } from "lit";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
@@ -164,6 +165,10 @@ export const billPayDialogStyles = css`
 
   [data-pay-lines][data-unpriced] wt-dish-pick-row::part(portion-amount) {
     color: var(--wt-color-text-muted);
+  }
+
+  .quiet-pay-controls > [data-first-read-failed]:not(:last-child) {
+    margin-block-end: var(--wt-space-2);
   }
 
   [data-quiet-pay] [data-pay-own-receipt] {
@@ -365,6 +370,7 @@ export const paymentRowStyles = css`
 
 export const billPayDialogStyleSheets = [
   baseStyles,
+  firstReadNoticeStyles,
   choiceRowStyles,
   quietPayStyles,
   itemsPayStyles,

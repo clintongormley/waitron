@@ -48,7 +48,9 @@ import {
   separateRow,
 } from "./bill-payments-list.js";
 import { holdsOtherPayments, shareList, shareTitle } from "./share-pay.js";
-import { fill, t } from "../i18n/t.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { firstReadNotice, fieldLoading } from "./first-read-notice.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { AllocationPreview, OutsideCardDetails } from "../api/payments-api.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { Field, Method } from "./bill-pay-refusal-field.js";
@@ -101,11 +103,42 @@ export class BillPayEntry {
     void focusIn(this.pay, 'input[value="contribution"]');
   }
 
+  readonly #balanceRead: FirstListRead;
+
+  #readingBalance = () =>
+    this.pay.balance === null &&
+    this.pay.refusal?.code !== "unread" &&
+    this.opts.shownRefusal()?.code !== "zero_close.unread";
+
+  messageRefusal() {
+    return this.pay.retryBalance &&
+      !this.opts.cashScreen() &&
+      !this.opts.beforeManual() &&
+      (this.pay.quiet || !this.pay.balance || this.opts.opening())
+      ? null
+      : this.opts.shownRefusal();
+  }
+
+  balanceLoading(): TemplateResult | typeof nothing {
+    if (this.pay.retryBalance)
+      return firstReadNotice(
+        this.pay.refusal?.unreachable
+          ? "box-unreachable"
+          : { failed: this.pay.balance ? "bill_pay.read_failed" : "bill_pay.balance_unavailable" },
+        this.pay.retryBalance,
+        true,
+      );
+    return this.#readingBalance()
+      ? html`<div data-pay-balance>${fieldLoading(this.#balanceRead.view)}</div>`
+      : nothing;
+  }
+
   constructor(
     private readonly pay: TillBillPayDialog,
     private readonly opts: EntryOptions,
     private readonly charge: BillPayCharge,
   ) {
+    this.#balanceRead = new FirstListRead(pay, this.#readingBalance, { locale: currentLocale });
     watchReaderChoice(
       pay,
       () => pay.refreshChoice && pay.balance,
@@ -279,14 +312,14 @@ export class BillPayEntry {
     const removeTip = tip !== null && (partItems || !this.opts.quietTip());
     const quoted = checked != null || cashChecked != null;
     const stillToPay = Number(this.opts.people().trim());
-    const reading =
-      this.pay.balance === null && this.opts.shownRefusal()?.code !== "zero_close.unread"
-        ? html`<p role="status" data-pay-balance>${t("bill_pay.reading")}</p>`
-        : nothing;
-    const feedback = this.opts.messages().fullScreenFeedback(this.#late, {
-      way: !reviewingAmount,
-      tip: this.opts.quietTip() && (!this.opts.itemsOnScreen() || reviewItems),
-    });
+    const failedQuote = this.charge.failedQuotePanel(quote);
+    const reading = failedQuote ?? this.balanceLoading();
+    const feedback = failedQuote
+      ? this.#late
+      : this.opts.messages().fullScreenFeedback(this.#late, {
+          way: !reviewingAmount,
+          tip: this.opts.quietTip() && (!this.opts.itemsOnScreen() || reviewItems),
+        });
     const warning = replacement
       ? fill(t("bill_pay.unanswered_card"), {
           amount: this.opts.money(moneyPlus(replacement.applied, replacement.tip)),
@@ -364,6 +397,13 @@ export class BillPayEntry {
     const choice = ownReceipt
       ? this.charge.ownReceiptChoice(receipt.applied, this.pay.receiptLanguage)
       : nothing;
+    const loadingAmount =
+      reading !== nothing &&
+      !amount &&
+      !failedQuote &&
+      this.#readingBalance() &&
+      !reviewItems &&
+      !emptyItems;
     const besideGuests = sharePay && ownReceipt && this.opts.landscape().matches;
     const beside =
       this.opts.landscape().matches && this.pay.delivery.visible && !this.pay.delivery.separate();
@@ -404,10 +444,12 @@ export class BillPayEntry {
             ? this.opts.money("0.00")
             : reviewItems
               ? amount || undefined
-              : amount,
+              : loadingAmount
+                ? reading
+                : amount,
       amountMuted: emptyItems || previous !== null,
       breakdown: quietTipBreakdown({
-        showTip: !waiting && this.charge.tipsOnCard && (base !== null || items),
+        showTip: !waiting && this.charge.tipsOnCard && (base !== null || items || loadingAmount),
         amount: base === null ? "" : this.opts.money(base),
         wording: partItems
           ? "bill_pay.items_breakdown"
@@ -415,7 +457,7 @@ export class BillPayEntry {
             ? "bill_pay.quiet_breakdown_share"
             : "bill_pay.quiet_breakdown",
         tip: tip === null || base === null ? undefined : this.opts.money(tip),
-        busy: this.pay.busy || itemsUnpriced || own.has("cardTip"),
+        busy: loadingAmount || this.pay.busy || itemsUnpriced || own.has("cardTip"),
         expanded: this.opts.quietTip(),
         edit: () => {
           if (!removeTip) {
@@ -437,7 +479,8 @@ export class BillPayEntry {
             : this.#quietTipEditor(errors)
           : nothing
       }
-      ${reading} ${pendingFirst ? this.payments(waiting?.submissionId) : nothing}
+      ${loadingAmount ? nothing : reading}
+      ${pendingFirst ? this.payments(waiting?.submissionId) : nothing}
       ${
         waiting || sharePay || reviewItems || reviewingAmount
           ? nothing
@@ -566,7 +609,7 @@ export class BillPayEntry {
       value: this.opts.typedAmountValue(),
       ownReceipt: this.opts.ownReceipt(),
       decline: this.pay.notice?.lateDecline ? this.pay.notice.message : this.#late,
-      notices: html`${this.opts.notices(this.opts.held())}${payCaptureWarning(this.pay.itemCapture ?? this.pay.balance?.captureWarning)}${this.pay.notice?.lateDecline ? nothing : payRefusal(this.pay.notice)}`,
+      notices: html`${this.balanceLoading()}${this.opts.notices(this.opts.held())}${payCaptureWarning(this.pay.itemCapture ?? this.pay.balance?.captureWarning)}${this.pay.notice?.lateDecline ? nothing : payRefusal(this.pay.notice)}`,
       feedback: this.#footLine(this.opts.messages().bottom()),
       back: () => this.opts.backFromChild("amount"),
       type: (value) => {

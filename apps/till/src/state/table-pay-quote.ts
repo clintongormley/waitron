@@ -1,4 +1,4 @@
-import type { TillApi } from "../api/client.js";
+import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { BillRevisions, MealEndUnservedDish } from "../api/floor-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { ItemsInvoice } from "../api/item-payment-types.js";
@@ -217,7 +217,11 @@ function quoteReader(
         refusal.text = reopenUnservedText(dishes);
       }
       const unread = refusal.code === "network" || refusal.code === "server.internal";
-      return { preview: null, refusal: unread ? { code: "unread" } : refusal, error };
+      return {
+        preview: null,
+        refusal: unread ? { code: "unread", unreachable: isBoxUnreachable(error) } : refusal,
+        error,
+      };
     }
   };
 }

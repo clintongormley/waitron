@@ -1,6 +1,5 @@
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
-import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import { inheritEquipmentOption } from "../widgets/equipment-labels.js";
 import { equipmentTakeover } from "../widgets/equipment-dialog.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
@@ -28,7 +27,12 @@ import {
 import { billBalanceStyles } from "../widgets/bill-pay-dialog-styles.js";
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
 import { fieldLoading, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
-import { printerReadFailure, receiptPrinterNote } from "./receipt-printer-note.js";
+import {
+  deliveryReadFailure,
+  printStatusNote,
+  printerReadFailure,
+  receiptPrinterNote,
+} from "./receipt-printer-note.js";
 import { renderReceipt } from "./till-receipt-preview.js";
 import {
   deliveryRefusalLine,
@@ -133,6 +137,12 @@ export class TillTicketView extends LitElement {
     this.invoicePrinterLoading &&
     !this.invoicePrinterReadFailed &&
     !(this.printDocument === "receipt" ? this.receiptEquipment : this.invoiceEquipment);
+  readonly #printRead = new FirstListRead(
+    this,
+    () =>
+      !!this.result && this.originalReceiptPrint === undefined && !this.originalReceiptReadFailed,
+    { locale: currentLocale },
+  );
   readonly #printerRead = new FirstListRead(this, this.#firstRead, { locale: currentLocale });
   @property({ attribute: false }) receiptEquipment?: RoleEquipment;
   @property({ attribute: false }) deviceReceiptRole?: RoleEquipment;
@@ -654,11 +664,7 @@ export class TillTicketView extends LitElement {
           : nothing
       }
       ${
-        this.deliveriesReadFailed
-          ? html`<p role="status" data-test="delivery-read-failed">
-              ${t(this.#rereadsByItself ? "invoice.delivery_rechecking" : "invoice.delivery_read_failed")}
-            </p>`
-          : nothing
+        this.deliveriesReadFailed ? deliveryReadFailure(this, this.#rereadsByItself, busy) : nothing
       }
       ${deliveryRefusalLine(this.deliveryRefusal, receipt)}
       ${this.invoicePrintersEnabled && this.savedA4Retry === undefined && !this.#showBillA4Printer ? nothing : this.renderInvoicePrint()}
@@ -813,19 +819,21 @@ export class TillTicketView extends LitElement {
                   : nothing
               }
               ${
-                // An A4 or email attempt says where the invoice is, and a window whose closing
-                // prints the original says what happens next; "not sent to a printer", or a receipt
-                // failure that no longer matters, would contradict either.
+                // A later delivery or a print on close supersedes the earlier receipt status.
                 closingPrints ||
                 !statusShown ||
                 (!this.originalReceiptReadFailed &&
                   ((notQueued && attempt != null && attempt.medium !== "receipt") ||
                     failedButSuperseded))
                   ? nothing
-                  : html`<p>
-                        ${this.originalReceiptReadFailed ? t(this.#rereadsByItself ? "invoice.print_rechecking" : "invoice.print_status_failed") : this.originalReceiptPrint === undefined ? t("invoice.print_checking") : this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.failureCode === "printer.deleted" ? t(showPrintReprint ? "invoice.print_failed_deleted_choose" : "invoice.print_failed_deleted") : t(this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.printerWithdrawn ? "invoice.print_failed_withdrawn" : this.originalReceiptPrint.status === "failed" && !this.originalReceiptPrint.canRetry ? "invoice.print_auto_retry" : this.originalReceiptPrint.status === "failed" && this.#mayHaveArrived ? "invoice.print_failed_check" : this.originalReceiptPrint.status === "done" && this.originalReceiptPrint.handover ? "invoice.print_completed" : `invoice.print_${this.originalReceiptPrint.status}`)}
-                      </p>
-                      ${this.originalReceiptPrint?.status === "not_queued" ? nothing : invoiceFallbackNote(this.originalReceiptPrint?.fallback)}`
+                  : printStatusNote(
+                      this,
+                      this.#printRead.view,
+                      this.#rereadsByItself,
+                      receiptBusy,
+                      showPrintReprint,
+                      this.#mayHaveArrived,
+                    )
               }
               ${retryFirst ? retry : nothing} ${this.renderDelivery()}
               ${
@@ -840,7 +848,11 @@ export class TillTicketView extends LitElement {
                   : nothing
               }
               ${
-                closingPrints || this.autoRefreshDelivery || !statusShown
+                closingPrints ||
+                this.autoRefreshDelivery ||
+                !statusShown ||
+                ((this.originalReceiptReadFailed || this.deliveriesReadFailed) &&
+                  !this.#rereadsByItself)
                   ? nothing
                   : html`<wt-button
                       variant="secondary"

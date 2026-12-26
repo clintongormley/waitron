@@ -215,6 +215,11 @@ export class TillPayViews {
         .otherCardMachines=${this.options.otherCardMachines()}
         .otherCardMachineVenue=${this.options.issuer()?.nif}
         .checkTimeOffered=${this.options.bill.checkTimeOffered}
+        .retryBalance=${
+          open.refusal?.balanceRead && !open.refunding && !open.asked
+            ? () => this.options.paymentChecks().retryBalance(open)
+            : undefined
+        }
         .refreshChoice=${async () => {
           const sentAt = results.nextTick();
           const balance = await readRefundBalance(this.options.app.api, open.billId);
@@ -231,6 +236,7 @@ export class TillPayViews {
         .asked=${open.asked}
         .preview=${open.preview}
         .quoteContext=${quiet ? this.options.paymentChecks().billPayQuoteContext(open) : ""}
+        .retryQuote=${(request: TablePayQuoteRequest) => this.options.paymentChecks().onBillPayQuote(request)}
         .checkedQuote=${open.quote ?? null}
         .refusal=${open.refusal}
         .failedCardWarning=${open.surface === "counter" && !open.found && open.billId === this.options.placement.store.id ? counterFailedCard(this.options.placement.store, open.balance) : failedCard(open.found?.invoice?.failedCountedCard, open.balance?.outstanding)}
@@ -356,6 +362,7 @@ export class TillPayViews {
         .takesManualCard=${this.options.bill.capabilities.includes("hand-keyed-card-payment")}
         .tableName=${open.surface === "table" ? this.options.activeTableTitle() : ""}
         .equipment=${this.options.bill.deviceEquipment}
+        .retryEquipment=${this.options.equipmentFlow().retrySheetEquipment}
         .canScan=${canFilm()}
         .fixedReader=${this.options.fixedPayReader()}
         .autoPicking=${this.options.payAutoPicking()}

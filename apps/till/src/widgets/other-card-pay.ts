@@ -43,14 +43,19 @@ export function otherCardEntry(
 export const otherCardPayStyles = css`
   ${payTitleStyles}
 
+  .other-card-loading,
   .other-card-steps,
   .other-card-fields {
     max-inline-size: var(--wt-form-max-width);
     margin-inline: auto;
   }
 
+  .other-card-loading,
   .other-card-steps {
     margin-block: 0 var(--wt-space-4);
+  }
+
+  .other-card-steps {
     padding: var(--wt-space-3) var(--wt-space-4) var(--wt-space-3) var(--wt-space-6);
     border-radius: var(--wt-radius-md);
     background: var(--wt-color-surface-lifted);
@@ -116,6 +121,7 @@ export const otherCardPayStyles = css`
 export function otherCardPay(view: {
   billName: string;
   amount: string;
+  loading?: TemplateResult;
   breakdown: string;
   machines: readonly TillOtherCardMachine[];
   machineId: string | undefined;
@@ -157,7 +163,7 @@ export function otherCardPay(view: {
     body: html`${
         amount === ""
           ? view.feedback === ""
-            ? html`<p role="status">${t("bill_pay.reading")}</p>`
+            ? html`<div class="other-card-loading">${view.loading}</div>`
             : nothing
           : html`<ol class="other-card-steps">
               <li>${fill(t("other_card.type_amount"), { amount })}</li>

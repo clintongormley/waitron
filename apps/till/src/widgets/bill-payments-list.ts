@@ -1,3 +1,4 @@
+import type { BillPayEntry } from "./bill-pay-entry.js";
 import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
 import type { TillApi } from "../api/client.js";
 import { watchFirstRead, type FirstReadStage } from "../state/first-read.js";
@@ -82,7 +83,7 @@ export function payCreditNotice(credit: string | null): TemplateResult | typeof 
 export function paymentResult(
   pay: TillBillPayDialog,
   way: PayWay | undefined,
-  payments: TemplateResult | typeof nothing,
+  entry: BillPayEntry,
   step: SheetView,
   next: boolean,
 ): SheetView {
@@ -94,8 +95,8 @@ export function paymentResult(
       pay.showsTaken ? pay.paymentSlip : undefined,
       way === "items" && pay.balance?.beingPaidOn !== undefined,
     );
-  const body = html`${billPayBalance(pay.balance)} ${taken} ${refundNotice(pay.refunded)}
-  ${payments}
+  const balance = pay.balance === null ? entry.balanceLoading() : billPayBalance(pay.balance);
+  const body = html`${balance} ${taken} ${refundNotice(pay.refunded)} ${entry.payments()}
   ${next || pay.cashUnanswered ? nothing : unreadPayConfirmation(pay.confirmationLocked, pay.refusal)}${step.body}`;
   return { body, actions: step.actions };
 }

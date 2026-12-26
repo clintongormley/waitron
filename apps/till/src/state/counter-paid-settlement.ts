@@ -199,7 +199,7 @@ export class CounterPaidSettlement implements ReactiveController {
       handOver: waiting?.canHandOver === true ? () => void this.#handOver(visit) : undefined,
       remaining: visit.remaining,
       addedLines: visit.addedLines,
-      retry: () => void this.#refresh(visit),
+      retry: () => this.#refresh(visit),
     };
   }
 }

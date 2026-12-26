@@ -12,7 +12,9 @@ import "@waitron/ui/src/components/wt-icon.js";
 import "./equipment-scanner.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import { equipmentOption, savedChoiceOption } from "./equipment-labels.js";
-import { carriedText, t } from "../i18n/t.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { failedReadPanel, fieldLoading, firstReadNoticeStyles } from "./first-read-notice.js";
+import { carriedText, currentLocale, t } from "../i18n/t.js";
 import type { DeviceEquipment, EquipmentItem, EquipmentRole } from "../api/device-session-api.js";
 import type { EquipmentCode } from "../state/equipment-nfc.js";
 import {
@@ -146,6 +148,7 @@ export function payScanView(
 type EquipmentRowSource = Pick<
   TillBillPayDialog,
   | "equipment"
+  | "retryEquipment"
   | "equipmentSaving"
   | "equipmentErrors"
   | "readerReason"
@@ -166,6 +169,7 @@ export function payEquipmentRow(
 ): TemplateResult {
   return html`<till-pay-equipment
     .equipment=${source.equipment}
+    .retryEquipment=${source.retryEquipment}
     .cardRequired=${cardRequired}
     .open=${open}
     .saving=${source.equipmentSaving}
@@ -189,6 +193,8 @@ export function payEquipmentRow(
 export class TillPayEquipment extends LitElement {
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
+    firstReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -215,6 +221,23 @@ export class TillPayEquipment extends LitElement {
         flex: 1;
         min-width: 0;
         overflow-wrap: anywhere;
+      }
+
+      [data-pay-equipment-summary]:has(.field-loading) {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+      }
+
+      [data-pay-equipment-summary] .field-loading {
+        flex: 1;
+        min-inline-size: 0;
+        min-block-size: 1lh;
+      }
+
+      [data-pay-equipment-summary] wt-placeholder {
+        min-block-size: 0;
+        block-size: 1lh;
       }
 
       .heading {
@@ -292,7 +315,7 @@ export class TillPayEquipment extends LitElement {
     `,
   ];
 
-  /** As the server last said; `null` before it has been read. */
+  @property({ attribute: false }) retryEquipment?: () => Promise<boolean>;
   @property({ attribute: false }) equipment: DeviceEquipment | null = null;
   /** A card is the payment method, so the reader is required. */
   @property({ type: Boolean }) cardRequired = false;
@@ -318,11 +341,13 @@ export class TillPayEquipment extends LitElement {
     this.dispatchEvent(new CustomEvent<T>(type, { detail, bubbles: true, composed: true }));
   }
 
+  readonly #read = new FirstListRead(this, () => this.equipment === null && !this.retryEquipment, {
+    locale: currentLocale,
+  });
+
   #summary(): TemplateResult {
     if (this.equipment === null)
-      return this.fixedReader === null
-        ? html`${t("pay_equipment.reading")}`
-        : html`<b>${this.fixedReader.name}</b> · ${t("pay_equipment.reading")}`;
+      return html`${this.fixedReader === null ? nothing : html`<b>${this.fixedReader.name}</b>`}${fieldLoading(this.#read.view)}`;
     const reader = payReaderOf(this.equipment);
     const readerName = this.fixedReader?.name ?? (reader.kind === "ready" ? reader.name : null);
     const printer = payPrinterOf(this.equipment);
@@ -538,12 +563,13 @@ export class TillPayEquipment extends LitElement {
     const heading = html`<span class="heading" data-pay-equipment-heading
       >${t("pay_equipment.heading")}</span
     >`;
-    if (!this.open)
+    const retry = equipment === null ? this.retryEquipment : undefined;
+    if (!this.open && !retry)
       return html`<div class="row" data-pay-equipment>
         <div class="line">
           <div class="text">
             ${heading}
-            <span data-pay-equipment-summary>${this.#summary()}</span>
+            <div data-pay-equipment-summary>${this.#summary()}</div>
           </div>
           ${this.#buttons()}
         </div>
@@ -554,9 +580,11 @@ export class TillPayEquipment extends LitElement {
         ${this.#buttons()}
       </div>
       ${
-        equipment === null
-          ? html`<span data-pay-equipment-summary>${t("pay_equipment.reading")}</span>`
-          : html`${this.#readerField(equipment)} ${this.#printerField(equipment)}`
+        retry
+          ? failedReadPanel(t("device.chooser.failed"), retry)
+          : equipment === null
+            ? html`<div data-pay-equipment-summary>${fieldLoading(this.#read.view)}</div>`
+            : html`${this.#readerField(equipment)} ${this.#printerField(equipment)}`
       }
       ${this.#question()}
     </div>`;

@@ -107,9 +107,7 @@ import type { Field, Method } from "./bill-pay-refusal-field.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { BillPayCharge } from "./bill-pay-charge.js";
 import { BillPayEntry, type EntryOptions, type ReplacePending } from "./bill-pay-entry.js";
-
 type SeparatePayHistory = Pick<PayHistory, "enterPayChild" | "backFromPayChild" | "retirePayChild">;
-
 export type { PayRefusal } from "./pay-refusal.js";
 export type { PayLine } from "./items-pay.js";
 export type { PayTaken, RefundNotice } from "./payment-taken.js";
@@ -118,8 +116,8 @@ export type { BillPayConfirmDetail, PayRequest, PayWay } from "./bill-pay-confir
 @customElement("till-bill-pay-dialog")
 export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) refreshChoice?: () => Promise<void>;
+  @property({ attribute: false }) retryBalance?: () => Promise<void>;
   static override styles = [...billPayDialogStyleSheets, amountPayStyles, otherCardPayStyles];
-
   @property({ attribute: false }) panelInset = 0;
   @property({ attribute: false }) replacePending?: ReplacePending;
   @property({ attribute: false }) countPending?: (id: string) => Promise<void>;
@@ -132,6 +130,7 @@ export class TillBillPayDialog extends LitElement {
   @property() amount = "";
   @property({ attribute: false }) asked: PayRequest | null = null;
   @property({ attribute: false }) preview: AllocationPreview | null = null;
+  @property({ attribute: false }) retryQuote?: (request: TablePayQuote["request"]) => Promise<void>;
   @property() quoteContext = "";
   @property({ attribute: false }) checkedQuote: TablePayQuote | null = null;
   @property({ attribute: false }) failedCardWarning?: string | null;
@@ -196,6 +195,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) quiet = false;
   @property({ type: Boolean }) printedTableBill = false;
   @property() billName = "";
+  @property({ attribute: false }) retryEquipment?: () => Promise<boolean>;
   @property({ attribute: false }) equipment: DeviceEquipment | null = null;
   @property({ attribute: false }) equipmentSaving: { role: EquipmentRole; id: string } | null =
     null;
@@ -227,7 +227,7 @@ export class TillBillPayDialog extends LitElement {
   @state() private outside: OutsideCardDetails = {};
   readonly #feedback = new PayFeedback(this);
   readonly #messages = new PayMessages(() => ({
-    refusal: this.#shownRefusal,
+    refusal: this.#payEntry.messageRefusal(),
     method: this.method,
     cardSent: this.asked?.pay.method === "card",
     way: this.chosenWay,
@@ -1160,7 +1160,7 @@ export class TillBillPayDialog extends LitElement {
       place: this.paidBack || this.openingBack || this.tableName || t("action.back"),
       back: this.#paidStep ? () => this.#backFromChild("paid") : undefined,
       fullInvoice: this.savedInvoice !== null,
-      notices: this.#notices(),
+      notices: html`${this.#notices()}${this.#payEntry.balanceLoading()}`,
       warnings: this.#warnings("message"),
       close: () => this.#requestClose(),
     };
@@ -1413,7 +1413,7 @@ export class TillBillPayDialog extends LitElement {
       : this.asked === null || this.preview === null
         ? this.#payEntry.form()
         : this.#charge.confirmStep(this.asked, this.preview);
-    return paymentResult(this, this.#takenWay, this.#payEntry.payments(), step, this.nextOffered);
+    return paymentResult(this, this.#takenWay, this.#payEntry, step, this.nextOffered);
   }
   #nextActions(): SheetView {
     const left = this.taken?.pending === undefined ? this.#sharesLeft() : 0;

@@ -49,6 +49,7 @@ export function settlementDocumentView({
     .paid=${document.paid ?? null}
     .earlierCards=${document.earlierCards}
     .paidTable=${paidTable}
+    .deliveryOffline=${(delivery.originalReceiptReadFailed && delivery.printOffline) || (delivery.invoiceDeliveriesReadFailed && delivery.emailOffline)}
     .panelInset=${panelInset}
     .newSale=${document.surface === "counter" && !document.keepsBasket}
     .countedSlipId=${document.slipPaymentId}

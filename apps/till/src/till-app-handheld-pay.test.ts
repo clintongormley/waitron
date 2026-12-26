@@ -1204,24 +1204,69 @@ describe("till-app: paying a table from a handheld", () => {
     expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
   });
 
-  it("says to reopen Pay when the checked amount could not be read", async () => {
+  it.each([
+    [{ code: "server.internal", status: 503 }, "bill_pay.read_failed"],
+    [new TypeError("Failed to fetch"), "server.none_answering"],
+  ] as const)(
+    "retries a failed balance refresh with the amount and Charge available (%s)",
+    async (failure, message) => {
+      const getBillBalance = vi.fn().mockResolvedValue(balanceOf());
+      const { el } = await mountApp(onPhone({ getBillBalance }));
+      const order = await openPhoneTable(el);
+      await pressPaySheet(el, order);
+      await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("120.00");
+      getBillBalance.mockRejectedValueOnce(failure);
+      await dialog(el)!.keep!.reread();
+      await expect.poll(() => dialog(el)?.refusal?.code).toBe("unread");
+      expect(dialog(el)?.balance?.outstanding).toBe("120.00");
+      await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
+      expect(inDialog(el, "[data-first-read-failed]")?.textContent).toContain(t(message));
+      const refresh = deferred<ReturnType<typeof balanceOf>>();
+      getBillBalance.mockClear().mockReturnValueOnce(refresh.promise);
+      inDialog(el, "[data-first-read-retry]")!.click();
+      await dialog(el)!.updateComplete;
+      await el.updateComplete;
+      expect(inDialog(el, "[data-first-read-retry]")?.hasAttribute("loading")).toBe(true);
+      refresh.resolve(balanceOf());
+      await expect.poll(() => dialog(el)?.refusal).toBeNull();
+      expect(getBillBalance).toHaveBeenCalledOnce();
+      expect(sent()).toEqual([]);
+    },
+  );
+
+  it("retries the checked amount without charging", async () => {
+    const second = deferred<AllocationPreview>();
     const previewBillPayment = vi
       .fn()
       .mockRejectedValueOnce({ code: "server.internal", status: 503 })
+      .mockReturnValueOnce(second.promise)
       .mockResolvedValue(wholeCard);
     const { el } = await mountApp(onPhone({ previewBillPayment }));
     const order = await openPhoneTable(el);
     await pressPaySheet(el, order);
 
-    await expect.poll(() => inDialog(el, "wt-form-actions")?.error).toBe(t("bill_pay.read_failed"));
+    await expect
+      .poll(() => inDialog(el, "[data-first-read-failed]")?.textContent)
+      .toContain(t("bill_pay.balance_unavailable"));
     expect(inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(true);
     expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(true);
     expect(sent()).toEqual([]);
 
-    await closeBillPay(el);
-    await pressPaySheet(el, order);
+    const retry = () => inDialog(el, "[data-first-read-retry]")!;
+    retry().focus();
+    retry().click();
+    await expect.poll(() => previewBillPayment.mock.calls.length).toBe(2);
+    expect(retry()?.hasAttribute("loading")).toBe(true);
+    second.reject(new TypeError("Failed to fetch"));
+    await expect.poll(() => retry()?.hasAttribute("loading")).toBe(false);
+    expect(inDialog(el, "[data-first-read-failed]")?.textContent).toContain(
+      t("server.none_answering"),
+    );
+    expect(dialog(el)?.shadowRoot?.activeElement).toBe(retry());
+    retry().click();
     await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
-    expect(previewBillPayment).toHaveBeenCalledTimes(2);
+    await expect.poll(() => dialog(el)?.shadowRoot?.activeElement?.localName).toBe("wt-top-bar");
+    expect(previewBillPayment).toHaveBeenCalledTimes(3);
     expect(sent()).toEqual([]);
   });
 
@@ -2576,6 +2621,24 @@ describe("a parked counter bill from Find a bill", () => {
     await expect.poll(() => dialog(el)?.balance?.workingOrderId).toBe("wo-parked");
     expect(inDialog(el, "[data-pay-deferred]")).not.toBeNull();
     expect(api.takeBillPayment).not.toHaveBeenCalled();
+  });
+
+  it("retries a failed equipment read without picking the free reader", async () => {
+    const getDeviceEquipment = vi.fn().mockRejectedValue({ status: 500 });
+    const setDeviceEquipment = vi.fn().mockResolvedValue(equipmentWith(SECOND_READER));
+    const el = await openRow(parked, onPhone({ getDeviceEquipment, setDeviceEquipment }));
+    await expect.poll(() => dialog(el)).toBeTruthy();
+    await choosePayMethod(el, "card");
+    const row = inDialog(el, "till-pay-equipment")!.shadowRoot!;
+    const retry = () => row.querySelector<HTMLElement>("[data-first-read-retry]");
+    await expect.poll(retry).toBeTruthy();
+    getDeviceEquipment.mockResolvedValue(equipmentWith(null));
+    retry()!.click();
+    await expect
+      .poll(() => row.querySelector('wt-combobox[name="receiptPrinterId"]'))
+      .toHaveProperty("value", BAR_PRINTER.id);
+    expect(retry()).toBeNull();
+    expect(setDeviceEquipment).not.toHaveBeenCalled();
   });
 
   it("on a handheld, a counter bill's pay window keeps the folded row and draws no device sheet", async () => {

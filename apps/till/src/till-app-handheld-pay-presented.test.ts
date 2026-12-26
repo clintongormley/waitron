@@ -478,7 +478,13 @@ describe("a presented bill on a handheld", () => {
     getBillBalance.mockRejectedValue(new Error("offline"));
     await payFromSheet(el, { method: "card", readerId: "r2" });
     expect(dialog(el)).not.toBeNull();
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.read_failed"));
+    expect(inDialog(el, "[data-first-read-failed]")?.textContent).toContain(
+      t("bill_pay.balance_unavailable"),
+    );
+    getBillBalance.mockResolvedValue(balance);
+    inDialog(el, "[data-first-read-retry]")!.click();
+    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("10.00");
+    expect(api.pay).toHaveBeenCalledOnce();
   });
 
   it("a takeaway presented bill is charged on the reader as takeaway (A1522)", async () => {

@@ -2,7 +2,7 @@ import { PayEmail } from "../state/pay-email.js";
 import { TickingClock } from "@waitron/ui";
 import type { LitElement } from "lit";
 import { diag } from "../diagnostics.js";
-import type { TillApi } from "../api/client.js";
+import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { DeviceEquipment, EquipmentChange, RoleEquipment } from "../api/device-session-api.js";
 import type { InvoiceDeliveryStatus, OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
@@ -76,6 +76,8 @@ interface DocumentDeliveryView {
   originalReceiptAvailable: boolean;
   originalReceiptPrint?: OriginalReceiptPrint;
   originalReceiptBusy: boolean;
+  printOffline?: boolean;
+  emailOffline?: boolean;
   originalReceiptReadFailed: boolean;
   invoiceDeliveries?: InvoiceDeliveryStatus | null;
   invoiceDeliveriesReadFailed: boolean;
@@ -548,14 +550,18 @@ export class TillDocumentDelivery {
     );
   }
 
-  async refreshReceiptPrint(): Promise<void> {
+  readonly onRefreshReceipt = (event: CustomEvent & { read?: Promise<void> }): void => {
+    event.read = this.refreshReceiptPrint(event);
+  };
+
+  readonly refreshReceiptPrint = async (event?: CustomEvent): Promise<void> => {
     const target = this.ticketDeliveryTarget();
     if (target === undefined || this.#view.originalReceiptBusy) return;
     const session = this.callbacks.operatorSession();
     const visit = this.#receiptPrintVisit;
     this.#update({ originalReceiptBusy: true });
     try {
-      if (!target.transaction) {
+      if (!target.transaction && event?.detail !== "read-only") {
         const email = this.payEmail.send(this.callbacks.api(), target.id, session);
         if (email) {
           try {
@@ -572,7 +578,7 @@ export class TillDocumentDelivery {
       if (this.#ticketIsCurrent(target, session, visit))
         this.#update({ originalReceiptBusy: false });
     }
-  }
+  };
 
   #readTicketDelivery(target: TicketDeliveryTarget, session: number, visit: number) {
     return Promise.all([
@@ -590,9 +596,9 @@ export class TillDocumentDelivery {
       const status = await readTicketReceiptPrint(this.callbacks.api(), target);
       if (!this.#ticketIsCurrent(target, session, visit)) return;
       this.#update({ originalReceiptPrint: status, originalReceiptReadFailed: false });
-    } catch {
+    } catch (error) {
       if (!this.#ticketIsCurrent(target, session, visit)) return;
-      this.#update({ originalReceiptReadFailed: true });
+      this.#update({ originalReceiptReadFailed: true, printOffline: isBoxUnreachable(error) });
       if (deliversAsFullInvoice(this.callbacks.result()))
         this.#scheduleDeliveryReread(target, session, visit);
     }
@@ -621,10 +627,10 @@ export class TillDocumentDelivery {
           invoicePrinterError: confirmed ? "" : t("invoice.delivery_read_failed"),
         });
       }
-    } catch {
+    } catch (error) {
       if (!this.#ticketIsCurrent(target, session, visit) || read !== this.#invoiceDeliveryReads)
         return;
-      this.#update({ invoiceDeliveriesReadFailed: true });
+      this.#update({ invoiceDeliveriesReadFailed: true, emailOffline: isBoxUnreachable(error) });
       if (this.#view.invoicePrinterBlocked && this.#invoicePrinterSaved)
         this.#update({ invoicePrinterError: t("invoice.delivery_read_failed") });
     }

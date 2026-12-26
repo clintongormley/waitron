@@ -355,7 +355,6 @@ export const catalanCorrections = {
   "invoice.print_printing": "S’està imprimint l’original.",
   "invoice.print_queued": "L’original està pendent d’imprimir.",
   "invoice.print_not_queued": "L’original no s’ha enviat a cap impressora.",
-  "invoice.print_checking": "S’està comprovant la impressió de l’original…",
   "invoice.print_status_failed": "No s’ha pogut comprovar la impressió de l’original.",
   "invoice.not_delivered": "Factura completa sense lliurar",
   "invoice.may_not_be_delivered": "Pot ser que la factura completa no s’hagi lliurat",
