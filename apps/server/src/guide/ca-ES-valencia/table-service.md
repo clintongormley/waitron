@@ -2407,6 +2407,11 @@ amb **Cobra** com sempre. Quan el pagament cobrix tot el compte, Waitron emet de
 del compte, per 0,00 €, i el compte queda pagat. En tots dos casos, la factura del compte mostra els
 plats i després el pagament descomptat, amb el seu número de factura, la data i l’import.
 
+Si hi ha plats que esperen el pagament per a anar a cuina, Waitron et pregunta per les
+al·lèrgies abans de **Descompta** o **Conserva la diferència**, encara que el pagament només
+cobrisca una part del compte. Els plats van a cuina quan el compte queda pagat. Si ja has
+respost per a este grup, no t’ho torna a preguntar.
+
 Descomptar és definitiu. El pagament es queda en este compte: cap caixa no el pot tornar a
 descomptar, i si es reobri el compte imprés, el pagament es manté en el compte reobert. No mou
 diners eixa nit, així que el tancament de caixa del dia no l’inclou.

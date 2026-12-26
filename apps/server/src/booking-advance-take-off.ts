@@ -17,6 +17,7 @@ import { readBillBalance, type BillBalance } from "./bill-balance.js";
 import { advancesLeftWaiting } from "./booking-advance-left.js";
 import { waitingBookingAdvances } from "./booking-advance-waiting.js";
 import { fundsOf, readBillFigures, readHeld } from "./bill-payment-rows.js";
+import { assertPaymentAllergyAnswered } from "./bill-payment-allergy.js";
 import { issueWhenFullyPaid } from "./bill-payment-settlement.js";
 import { checkTradingFor, findSubmission } from "./bill-payments.js";
 import { pinnedAt } from "./issue-moment.js";
@@ -143,6 +144,7 @@ export async function takeOffBookingAdvance(
     if (compareDecimal(kept, ZERO) <= 0 || compareDecimal(kept, req.expectedKept ?? ZERO) !== 0)
       throw new AppError("advance.keep_changed", { workingOrderId, kept: money(kept) });
   }
+  await assertPaymentAllergyAnswered(tx, workingOrderId, order.partyId);
   if (compareDecimal(applied, left) < 0) {
     await refuseOtherOpenBill(tx, workingOrderId, order.partyId);
     approvedBy = (

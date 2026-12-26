@@ -1,3 +1,5 @@
+import { deferred } from "../test/clock-app.js";
+import { allergyView } from "../test/allergy-app-fixture.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
@@ -6,6 +8,11 @@ import { setLocale } from "./i18n/t.js";
 import type { BillPaymentView, WaitingBookingPayment } from "./api/payments-api.js";
 import {
   balanceOf,
+  closeBillPay,
+  emit,
+  lock,
+  shell,
+  dialog,
   billOf,
   flush,
   inDialog,
@@ -377,4 +384,158 @@ it("after cash, Take off refused as overpaid offers Keep, which closes the bill 
     [undefined],
     [{ expectedKept: "500.00" }],
   ]);
+});
+
+it.each([
+  "Take off",
+  "Keep",
+  "Keep cancel",
+  "Cancel",
+  "save refused",
+  "Pay closed",
+  "staff changed",
+])("%s when applying an advance asks about allergies", async (mode) => {
+  const keep = mode.startsWith("Keep");
+  const cancel = mode === "Cancel" || mode === "Keep cancel";
+  const total = keep ? "800.00" : "1000.00";
+  let owed = balanceOf({ total, outstanding: total, bookingPaymentsWaiting: [acme] });
+  const takeOffBookingPayment = vi.fn();
+  if (keep)
+    takeOffBookingPayment.mockRejectedValueOnce({
+      code: "advance.exceeds_bill",
+      status: 409,
+      advances: "1000.00",
+      mealTotal: total,
+    });
+  takeOffBookingPayment.mockRejectedValueOnce({ code: "allergy.unanswered", partyId: "v1" });
+  if (keep)
+    takeOffBookingPayment.mockRejectedValueOnce({
+      code: "authorization.not_permitted",
+      status: 403,
+    });
+  takeOffBookingPayment.mockImplementationOnce(
+    async () =>
+      (owed = balanceOf({ total, received: total, status: "settled", outstanding: "0.00" })),
+  );
+  const savePartyAllergy = vi.fn().mockResolvedValue(allergyView("none"));
+  if (mode === "save refused") savePartyAllergy.mockRejectedValueOnce({ code: "allergy.invalid" });
+  const api = stubApi({
+    getTill: vi.fn().mockResolvedValue(readerTill),
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([billOf({ total, outstanding: total, bookingPaymentWaiting: true })]),
+    getBillBalance: vi.fn(async () => owed),
+    takeOffBookingPayment,
+    listApprovers: vi.fn().mockResolvedValue([{ personId: "boss", displayName: "Marta" }]),
+    previewPartyAllergy: vi
+      .fn()
+      .mockResolvedValue(allergyView(null, { kind: "lines", orderId: "wo-4", lineNos: [] })),
+    savePartyAllergy,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el);
+  await openDialog(el, "rest");
+  const click = async (key: string) => {
+    await userEvent.click(inDialog(el, key)!);
+    await flush(el);
+  };
+  await click("[data-booking-payment]");
+  await click("[data-take-off-confirm]");
+  const override = { personId: "boss", pin: "1234" };
+  if (keep) {
+    await click("[data-take-off-keep]");
+    await click("[data-take-off-keep]");
+  }
+  const question = () => el.shadowRoot!.querySelector("till-party-allergy-dialog");
+  await expect.poll(question).not.toBeNull();
+  const root = question()!.shadowRoot!;
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(question());
+  expect(inDialog(el, "till-supervisor-override-dialog")).toBeNull();
+  expect(inDialog(el, "[data-take-off]")).not.toBeNull();
+  const answer = (key: string) => userEvent.click(root.querySelector<HTMLElement>(key)!);
+  const first = keep ? 1 : 0;
+  if (mode === "Pay closed" || mode === "staff changed") {
+    if (mode === "staff changed") {
+      emit(shell(el), "logout");
+      await expect.poll(() => lock(el)).not.toBeNull();
+      emit(lock(el), "logged-in", { personId: "p2", displayName: "Ben", permissions: [] });
+      await flush(el);
+      expect(lock(el)).toBeNull();
+    } else await closeBillPay(el);
+    await expect.poll(question).toBeNull();
+    expect(takeOffBookingPayment).toHaveBeenCalledOnce();
+    return;
+  }
+  if (!cancel) await answer("[data-none]");
+  if (mode === "save refused") await expect.poll(() => question()?.refusal).toBeTruthy();
+  if (cancel || mode === "save refused") {
+    await answer("[data-cancel]");
+    await expect.poll(() => inDialog(el, "[data-take-off]")).toBeNull();
+    expect(inDialog(el, "[data-booking-payment]")).not.toBeNull();
+    expect(inDialog(el, "till-supervisor-override-dialog")).toBeNull();
+    expect(takeOffBookingPayment).toHaveBeenCalledTimes(first + 1);
+    return;
+  }
+  await vi.waitFor(() => expect(takeOffBookingPayment).toHaveBeenCalledTimes(first + 2));
+  expect(savePartyAllergy.mock.invocationCallOrder[0]).toBeLessThan(
+    takeOffBookingPayment.mock.invocationCallOrder[first + 1]!,
+  );
+  expect(takeOffBookingPayment.mock.calls[first]).toEqual([
+    "wo-4",
+    expect.any(String),
+    acme.saleId,
+    keep ? { expectedKept: "200.00" } : undefined,
+  ]);
+  expect(takeOffBookingPayment.mock.calls[first + 1]).toEqual(
+    takeOffBookingPayment.mock.calls[first],
+  );
+  if (keep) {
+    await vi.waitFor(() => expect(inDialog(el, "till-supervisor-override-dialog")).not.toBeNull());
+    inDialog(el, "till-supervisor-override-dialog")!.dispatchEvent(
+      new CustomEvent("override-confirm", { detail: override }),
+    );
+    await vi.waitFor(() => expect(takeOffBookingPayment).toHaveBeenCalledTimes(4));
+    expect(takeOffBookingPayment.mock.calls[3]![3]).toEqual({ override, expectedKept: "200.00" });
+  }
+  await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("0.00");
+});
+
+it("updates the table when Take off succeeds after Pay closes", async () => {
+  const waiting = balanceOf({
+    total: "1400.00",
+    outstanding: "1400.00",
+    bookingPaymentsWaiting: [acme],
+  });
+  const answer = deferred<typeof waiting>();
+  const takeOffBookingPayment = vi.fn(() => answer.promise);
+  const api = stubApi({
+    getTill: vi.fn().mockResolvedValue(readerTill),
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([
+        billOf({ total: "1400.00", outstanding: "1400.00", bookingPaymentWaiting: true }),
+      ]),
+    getBillBalance: vi.fn().mockResolvedValue(waiting),
+    takeOffBookingPayment,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el);
+  await openDialog(el, "rest");
+  await userEvent.click(inDialog(el, "[data-booking-payment]")!);
+  await flush(el);
+  await userEvent.click(inDialog(el, "[data-take-off-confirm]")!);
+  expect(takeOffBookingPayment).toHaveBeenCalledOnce();
+  await closeBillPay(el);
+  expect(notice(el)).not.toBeNull();
+  answer.resolve(
+    balanceOf({
+      total: "1400.00",
+      received: "1000.00",
+      outstanding: "400.00",
+      payments: [takenOff],
+      bookingPaymentsWaiting: [],
+    }),
+  );
+  await expect.poll(() => tableOrder(el).billBalance?.outstanding).toBe("400.00");
+  expect(notice(el)).toBeNull();
 });

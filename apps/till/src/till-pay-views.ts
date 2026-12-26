@@ -1,3 +1,4 @@
+import { payWholeAfterAnswer } from "./state/payment-allergy.js";
 import { payFullRecipient } from "./state/pay-invoice-printer.js";
 import { tablesTitle } from "./state/floor-today.js";
 import { readRefundBalance } from "./screens/till-bill-refund.js";
@@ -272,12 +273,18 @@ export class TillPayViews {
         .keep=${{ approvers: () => this.options.app.api.listApprovers("sale.rectify"), unsentRound: this.options.unsentOnScreen(open.billId), reread: () => results.rereadBillPaying(open.id, open.billId) }}
         .takeOff=${async (saleId: string, keep?: BookingKeep) => {
           const key = crypto.randomUUID();
-          const taken = await this.options.app.api.takeOffBookingPayment(
+          const session = this.options.placement.operatorSession();
+          const current = () =>
+            this.options.app.isConnected &&
+            session === this.options.placement.operatorSession() &&
+            this.options.bill.billPayingNow(open.id)?.billId === open.billId;
+          const taken = await payWholeAfterAnswer(
+            this.options.tableAllergy(),
             open.billId,
-            key,
-            saleId,
-            keep,
+            current,
+            () => this.options.app.api.takeOffBookingPayment(open.billId, key, saleId, keep),
           );
+          if (!taken) return;
           await results.showBillPayingBalance(open.id, open.billId, taken, results.nextTick());
         }}
         .zeroClose=${counterZeroPay(
