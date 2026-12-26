@@ -109,7 +109,7 @@ export async function finishTable(
     args.operatorId,
     attendance,
     args.expectedEdits,
-    args.keepCallsAfter,
+    { keepCallsAfter: args.keepCallsAfter },
   );
   await handOverFinishedBills(tx, partyId);
   return closed;
@@ -164,7 +164,7 @@ export async function closeParty(
   operatorId: string | null,
   attendance: { recorder: AttendanceRecorder } | undefined,
   expectedEdits: BillEditExpected[],
-  keepCallsAfter?: string,
+  options: { keepCallsAfter?: string | undefined; dayClose?: true } = {},
 ): Promise<{ state: "closed" }> {
   await refuseReopenedBills(tx, emptyBillIds);
   await requirePartyClosingEdits(tx, partyId, operatorId, expectedEdits);
@@ -193,9 +193,14 @@ export async function closeParty(
   const tables = await memberTables(tx, partyId);
   await tx
     .update(parties)
-    .set({ state: "closed", closedAt: at, closedBy: operatorId })
+    .set({
+      state: "closed",
+      closedAt: at,
+      closedBy: operatorId,
+      closedAtDayClose: options.dayClose ?? false,
+    })
     .where(eq(parties.id, partyId));
-  await leaveForClearing(tx, tables, at, keepCallsAfter);
+  await leaveForClearing(tx, tables, at, options.keepCallsAfter);
   await closePartyTables(tx, partyId);
   return { state: "closed" };
 }
