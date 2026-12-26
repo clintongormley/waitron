@@ -1,5 +1,5 @@
-import { AppError } from "@waitron/shared";
-import { departments, type Transaction } from "@waitron/db";
+import { AppError, businessDayAt } from "@waitron/shared";
+import { departments, readVenueClock, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import { and, asc, eq, gte, isNull } from "drizzle-orm";
 import { timeEntries } from "./schema/time-entries.js";
@@ -90,11 +90,13 @@ export async function saveTipChoice(
   await writeMembers(tx, departmentId, before, after);
 }
 
-export async function leaveTipLists(tx: Transaction, today: string, personId: string) {
+export async function leaveTipLists(tx: Transaction, personId: string, at = new Date()) {
   const open = await tx
     .select()
     .from(tipMembers)
     .where(and(eq(tipMembers.personId, personId), isNull(tipMembers.until)));
+  if (!open.length) return;
+  const today = businessDayAt(await readVenueClock(tx), at);
   for (const member of open) {
     const before = { rules: [], members: [member] };
     await writeMembers(tx, member.departmentId, before, endTipMembership(before, today, personId));

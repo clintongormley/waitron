@@ -100,7 +100,7 @@ it("keeps earlier shares and other departments when someone leaves and a join is
   await withTransaction(db, (tx) =>
     saveTipChoice(tx, bar!.id, first, { ...initial, method: "own" }),
   );
-  await withTransaction(db, (tx) => leaveTipLists(tx, tenth, sam!.id));
+  await withTransaction(db, (tx) => leaveTipLists(tx, sam!.id, new Date("2026-12-10T12:00:00Z")));
   const changed = {
     method: "equal",
     from: fifth,

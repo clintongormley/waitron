@@ -1,3 +1,4 @@
+import { leaveTipLists } from "@waitron/workforce";
 import { type Transaction, withTransaction } from "@waitron/db";
 import {
   queueInvitation,
@@ -258,6 +259,7 @@ export function mountManagementStaffRoutes(
           status,
           locale: body.locale as string | null | undefined,
         });
+        if (status === "suspended") await leaveTipLists(tx, personId);
       });
       return c.body(null, 204);
     }),
@@ -283,6 +285,7 @@ export function mountManagementStaffRoutes(
         await authorizeManager(tx, { managementSessionId: sessionId, permission: "person.admin" });
         await requireFreshManagementSignIn(tx, sessionId);
         await deactivatePerson(tx, { managementSessionId: sessionId, personId });
+        await leaveTipLists(tx, personId);
       });
       return c.body(null, 204);
     }),

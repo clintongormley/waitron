@@ -1,6 +1,7 @@
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import {
   CORE_MIGRATIONS,
+  departments,
   outgoingMail,
   personRoles,
   persons,
@@ -11,16 +12,18 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { registerModulePermissions } from "@waitron/identity";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
-import { eq } from "drizzle-orm";
+import { seedVenue } from "@waitron/db/testing/seed.js";
+import { WORKFORCE_MIGRATIONS } from "@waitron/workforce";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { mountManagementApi } from "./management-api.js";
 import { readDuringWrite } from "./testing/read-during-write.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
 
 registerModulePermissions([{ permission: "fiscal.remedy", defaultHolders: [] }]);
-const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS] });
 const operations = [
   "email",
   "status",
@@ -378,3 +381,27 @@ it.each([
     await suite.db.select().from(personRoles).where(eq(personRoles.personId, f.target.id)),
   ).toEqual(before);
 });
+
+it.each(["status", "deactivate"] as const)(
+  "ends tip membership on the trading day of %s",
+  async (operation) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-10T01:00:00Z"));
+      await seedVenue(suite.db, { timeZone: "Europe/Madrid", dayCutover: "05:00" });
+      const f = await fixture(operation, "waiter");
+      const [bar] = await suite.db
+        .insert(departments)
+        .values({ name: "Bar", tradingName: "Main" })
+        .returning();
+      await suite.db.run(sql`insert into tip_members (department_id, person_id, starts_on)
+      values (${bar!.id}, ${f.target.id}, '2026-12-01')`);
+      expect((await change(operation, f)).status).toBe(204);
+      expect(await suite.db.all(sql`select ends_before from tip_members`)).toEqual([
+        { ends_before: "2026-12-09" },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
