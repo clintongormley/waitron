@@ -51,6 +51,7 @@ export async function queueDailyReportMail(
 }
 
 export interface DailyReportFacts {
+  stuckOrders?: { numbers: number[]; more: number };
   businessDay: string;
   salesUrl: string;
   totals: ReturnType<typeof summariseClosures> & { tips: string; gross: string };
@@ -132,8 +133,10 @@ export function dailyReportMail(deps: {
       const { businessDay, salesUrl, totals } = facts;
       const copy = DAILY_REPORT_EMAIL_WORDS[localLanguage];
       const orders = [...stuckOrders].sort((a, b) => a - b);
-      const names = orders.slice(0, 4).map(String);
-      if (orders.length > 4) names.push(copy.more(orders.length - 4));
+      const numbers = orders.slice(0, 4);
+      const more = orders.length - numbers.length;
+      const names = numbers.map(String);
+      if (more) names.push(copy.more(more));
       const money = (amount: string) =>
         moneySpacing(formatMoney(amount, localLanguage), localLanguage);
       const day = formatAbsoluteDate(businessDay, localLanguage);
@@ -147,7 +150,7 @@ export function dailyReportMail(deps: {
           locale: cloudEmailLocale(language),
           timeZone,
           expiresAt: mail.notAfter,
-          facts,
+          facts: numbers.length ? { ...facts, stuckOrders: { numbers, more } } : facts,
         },
         ...renderEmail(SERVER_THEME_DEFAULTS, {
           sender: venue,

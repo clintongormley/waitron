@@ -23,6 +23,7 @@ export interface CloudEmailGrant {
   paid?: boolean;
   collectionMail?: boolean;
   invoiceBranding?: boolean;
+  dailyReportStuckOrders?: boolean;
 }
 const record = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
@@ -652,8 +653,17 @@ async function sendCloudMail(
       message = { ...message, facts };
     }
   }
-  const { pdf, ...template } =
+  const { pdf, ...original } =
     message.class === "invoice" ? message : { ...message, pdf: undefined };
+  let template = original;
+  const withoutOrders =
+    template.class === "daily_report" && template.facts.stuckOrders
+      ? { ...template, facts: { ...template.facts } }
+      : undefined;
+  if (withoutOrders) {
+    delete withoutOrders.facts.stuckOrders;
+    if (grant.dailyReportStuckOrders !== true) template = withoutOrders;
+  }
   if (pdf && (pdf.bytes.length === 0 || pdf.bytes.length > 1024 * 1024))
     return { status: "refused" };
   const attachment = pdf && {
@@ -717,6 +727,17 @@ async function sendCloudMail(
           ? { ...content, ...(logo && { logo: logo.toString("base64") }) }
           : undefined,
       );
+      if (
+        submit &&
+        withoutOrders &&
+        template !== withoutOrders &&
+        response.status === 400 &&
+        record(value) &&
+        value.error === "invalid_message"
+      ) {
+        template = withoutOrders;
+        continue;
+      }
       if (typedRetry)
         return response.ok ? retryReceipt(value, messageId) : retryRefusal(response, value);
       if (!response.ok) {

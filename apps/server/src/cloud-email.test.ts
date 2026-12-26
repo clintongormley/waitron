@@ -718,9 +718,16 @@ it("submits only the signed daily report totals and dated link", async () => {
     },
   };
   const submit = vi.fn();
+  const refusals: number[] = [];
   const f = await installationFixture(undefined, {
     email: async (v, _saved, _req, res, sent) => {
       submit(JSON.parse(String(v[7])), sent.report);
+      const refusal = refusals.shift();
+      if (refusal) {
+        res.statusCode = refusal;
+        res.end('{"error":"invalid_message"}');
+        return;
+      }
       res.end(
         JSON.stringify({
           version: 1,
@@ -744,6 +751,36 @@ it("submits only the signed daily report totals and dated link", async () => {
       undefined,
     );
     expect(submit.mock.calls[0]![0]).not.toHaveProperty("report");
+    const facts = { ...payload.facts, stuckOrders: { numbers: [12], more: 0 } };
+    const report = { ...payload, facts };
+    const supported = { ...authority, dailyReportStuckOrders: true };
+    submit.mockClear();
+    expect(await f.client.sendEmail(authority, id, report)).toEqual({ status: "sent" });
+    expect(submit.mock.calls[0]![0].facts).toEqual(payload.facts);
+    submit.mockClear();
+    refusals.push(500);
+    expect(await f.client.sendEmail(supported, id, report)).toEqual({
+      status: "unknown",
+      failureCode: "mail.relay_unknown",
+    });
+    expect(submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ facts }), undefined);
+    submit.mockClear();
+    refusals.push(400);
+    expect(await f.client.sendEmail(supported, id, report)).toEqual({ status: "sent" });
+    expect(submit.mock.calls.map(([body]) => body)).toEqual([
+      expect.objectContaining({ messageId: id, facts }),
+      expect.objectContaining({ messageId: id, facts: payload.facts }),
+    ]);
+    const saved = JSON.parse(
+      await readFile(join(f.stateDir, "cloud/connection.json"), "utf8"),
+    ) as SavedCloudState;
+    for (const send of [sendCloudEmail, sendCloudMailRetry]) {
+      submit.mockClear();
+      refusals.push(400, 400);
+      const result = await send(saved, supported, randomUUID(), report);
+      expect(submit).toHaveBeenCalledTimes(2);
+      expect(result.status).toBe(send === sendCloudEmail ? "rejected" : "refused");
+    }
   } finally {
     await f.close();
   }
