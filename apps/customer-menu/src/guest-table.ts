@@ -95,6 +95,9 @@ export function followTable(
   return {
     refresh,
     end,
+    orderAccepted() {
+      applied = issued;
+    },
     startOwn() {
       if (current) current = { ...current, bill: undefined };
       pending = undefined;
@@ -135,8 +138,7 @@ export function followTable(
       turn = ++issued;
       // A replay returns the bill at the time of the change, even after the visit ended.
     }
-    const previous = sessionStorage.getItem(key);
-    const saved = ownName(pass) ? null : previous;
+    const saved = ownName(pass) ? null : sessionStorage.getItem(key);
     const chosen =
       pending ?? (saved?.startsWith(pass + ":") ? saved.slice(pass.length + 1) : undefined);
     const read = (id?: string) =>
@@ -179,7 +181,6 @@ export function followTable(
         table = response.ok ? ((await response.json()) as GuestTable) : undefined;
       }
       if (signal.aborted || ended || locked() || turn <= applied) return;
-      if (sessionStorage.getItem(key) !== previous) return;
       ended = response.status === 410 || response.status === 401;
       if (!table && !ended) return;
       applied = turn;

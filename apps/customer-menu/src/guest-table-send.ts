@@ -4,6 +4,7 @@ import { postCollection, RetryUnavailable } from "./collection-checkout.js";
 
 export type Pending = {
   waiting?: string;
+  billAtSend?: string;
   summary?: {
     table: { name: string; area: string };
     rows: { count: number; price: string; name: string; description: string }[];
@@ -32,6 +33,7 @@ export async function sendTableOrder(
     if (!input || input === "retry") return null;
     pending = {
       summary: JSON.parse(sessionStorage.getItem("table-summary") ?? "null"),
+      billAtSend: sessionStorage.getItem(billKey()) ?? undefined,
       pass: input.pass,
       language: input.language,
       body: JSON.stringify({ ...input.basket, submissionId: crypto.randomUUID() }),
@@ -149,7 +151,10 @@ export async function tableDecision(action?: "withdraw") {
     throw new Error();
   if (decision.state !== "waiting") {
     sessionStorage.removeItem(storage());
-    if (decision.state === "sent") rememberBill(pending.pass, decision.billId);
+    if (decision.state === "sent") {
+      const selected = sessionStorage.getItem(billKey());
+      if (!selected || selected === pending.billAtSend) rememberBill(pending.pass, decision.billId);
+    }
     if (decision.state === "refused" && decision.reason === "table.seated") {
       sessionStorage.removeItem(billKey());
       rememberChoice(pending.pass, pending.body);

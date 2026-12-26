@@ -232,3 +232,27 @@ it("ignores an earlier check when a new order is waiting", async () => {
   expect(sessionStorage.getItem(billKey())).toBeNull();
   expect(orders.pendingTableOrder()?.waiting).toBe("second");
 });
+
+it("shows a newer waiter reply even when the previous read saved the bill", async () => {
+  const { followTable } = await import("./guest-table.js");
+  const show = vi.fn();
+  const table = followTable(Promise.resolve("signed"), "en", show, () => false);
+  const signal = new AbortController().signal;
+  const bill = { billId: "first" };
+  const latest = { bill, bills: [bill], call: "coming" };
+  let answer!: (response: Response) => void;
+  vi.spyOn(window, "fetch")
+    .mockResolvedValueOnce(Response.json({ ...latest, call: "none" }))
+    .mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      }),
+    );
+  const first = table.refresh(signal);
+  const second = table.refresh(signal);
+  await first;
+  expect(sessionStorage.getItem(billKey())).toBe("signed:first");
+  answer(Response.json(latest));
+  await second;
+  expect(show).toHaveBeenLastCalledWith(latest, false);
+});

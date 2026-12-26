@@ -5141,6 +5141,7 @@ const decisions = [
   "search",
   "language",
   "payment",
+  "payment on another bill",
   "withdrawn",
   "sent",
   "declined",
@@ -5226,7 +5227,9 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       }
       if (submissionId && String(url).startsWith("/_order/api/table")) {
         const view = await (await original(url, init)).json();
-        if (outcome === "payment" && view.bill) {
+        if (outcome === "payment on another bill" && view.bill)
+          view.bills.push({ billId: "second", number: 2, name: null, paid: false });
+        if (outcome.startsWith("payment") && view.bill) {
           view.phonePayment = true;
           Object.assign(view.bill, {
             total: answer ? "13.00" : "6.00",
@@ -5262,6 +5265,8 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
           if (outcome === "language refusal")
             return Response.json({ state: "refused", reason: "bill.closed", submissionId });
           if (outcome === "language") await new Promise<void>((done) => replies.push(done));
+          if (outcome === "payment on another bill")
+            return Response.json({ state: "sent", submissionId, billId: "first" });
           return Response.json({ state: "sent", submissionId });
         }
         if (reloaded && outcome === "area closed")
@@ -5402,7 +5407,7 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       expect(sends).toHaveLength(1);
       return;
     }
-    if (outcome === "payment") {
+    if (outcome.startsWith("payment")) {
       const data = document.getElementById("customer-menu-data")!;
       const snapshot = JSON.parse(data.textContent!);
       snapshot.order.tablePay = true;
@@ -5420,6 +5425,11 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       await userEvent.keyboard("{Escape}");
       await orderTab.click();
       const button = (name: string) => page.getByRole("button", { name, exact: true });
+      if (outcome === "payment on another bill") {
+        await page.getByRole("button", { name: /Garden.*Bill 1/ }).click();
+        await button("Bill 2").click();
+        await expect.element(page.getByRole("button", { name: /Garden.*Bill 2/ })).toBeVisible();
+      }
       await button("Pay €6.00").click();
       await button("Another amount").click();
       const amount = page.getByRole("textbox", { name: "Amount", exact: true });
@@ -5427,6 +5437,10 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       answer = true;
       document.dispatchEvent(new Event("visibilitychange"));
       await expect.poll(() => announcement()?.textContent).toBe("Sent");
+      if (outcome === "payment on another bill") {
+        const { billKey } = await import("./guest-first-order.js");
+        expect(sessionStorage.getItem(billKey())).toBe("signed:second");
+      }
       await expect.element(amount, { timeout: 1000 }).toHaveValue("5.00");
       await button("Back to Pay").click();
       await button("Our order").click();
@@ -5848,6 +5862,7 @@ it("keeps the accepted bill across a late table read on reload until the bill di
   let submissionId = "";
   let reload = false;
   let gone = false;
+  let consumed = false;
   let older: (() => void) | undefined;
   let selected: (() => void) | undefined;
   read.mockImplementation(async (url, init) => {
@@ -5875,10 +5890,19 @@ it("keeps the accepted bill across a late table read on reload until the bill di
         await new Promise<void>((done) => {
           older = done;
         });
-      return Response.json({
+      const response = Response.json({
         ...view,
         bills: gone ? [bills[0], { ...second, billId: "third", name: "Jo" }] : bills,
       });
+      if (!gone) {
+        const json = response.json.bind(response);
+        response.json = async () => {
+          const body = await json();
+          consumed = true;
+          return body;
+        };
+      }
+      return response;
     }
     return original(url, init);
   });
@@ -5894,7 +5918,7 @@ it("keeps the accepted bill across a late table read on reload until the bill di
   mountCustomerMenu(document);
   await expect.poll(() => !!older && !!selected, { timeout: 1500 }).toBe(true);
   older!();
-  await new Promise(requestAnimationFrame);
+  await expect.poll(() => consumed).toBe(true);
   expect(sessionStorage.getItem(billKey())).toBe("signed:second");
   selected!();
   await page.getByRole("button", { name: /Garden.*Sam/ }).click();
