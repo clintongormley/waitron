@@ -283,7 +283,7 @@ export function mountSetupOperationRoutes(
       )
         throw new AppError("setup.owner_required", {});
       const { environment, venue } = request;
-      if (payload.errorReportsEnabled && !deps.initialiseErrorReports)
+      if (payload.errorReportsEnabled !== undefined && !deps.initialiseErrorReports)
         throw new AppError("setup.not_ready", {});
       if (rawStaffEmail !== undefined && typeof rawStaffEmail !== "boolean")
         invalidRequest("cloudStaffEmail");
@@ -356,7 +356,10 @@ export function mountSetupOperationRoutes(
         if (email !== undefined) {
           await withTransaction(db, (tx) => saveSmtpSettings(tx, ring, email, null));
         }
-        if (payload.errorReportsEnabled) await deps.initialiseErrorReports!(environment);
+        await deps.initialiseErrorReports?.(
+          environment,
+          payload.errorReportsEnabled ?? mode !== "demo",
+        );
         await operation?.advance("secret_sealed");
       }
 

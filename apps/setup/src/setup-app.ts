@@ -5,7 +5,7 @@ import {
   readStyles,
   failedRead,
 } from "./widgets/read-state.js";
-import { deepMerge, sameDraftValue, switchMode } from "./setup-draft.js";
+import { deepMerge, sameDraftValue, reportDraft, switchMode } from "./setup-draft.js";
 import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
 import {
   FirstSetupSession,
@@ -179,7 +179,7 @@ export function assembleBody(draft: DeepPartial<ProvisionBody>): ProvisionBody {
     delete body.aeatCert;
   }
   if (draft.mode === "demo") delete body.email;
-  if (draft.mode === "demo" || body.errorReportsEnabled !== true) delete body.errorReportsEnabled;
+  if (draft.mode === "demo") delete body.errorReportsEnabled;
   if (draft.mode !== "prepare" || body.cloudStaffEmail !== true) delete body.cloudStaffEmail;
   if (draft.mode !== "demo") delete body.demoVenueNameSource;
   delete body.registeredAddress;
@@ -871,6 +871,7 @@ export class SetupApp extends LitElement {
 
   /** Seeded with the defaults every ES deli shares, so a screen only has to collect what differs. */
   @state() private draft: DeepPartial<ProvisionBody> = {
+    ...reportDraft.read(),
     venue: {
       country: "ES",
       fiscalTerritory: "ES-common",
@@ -1024,6 +1025,7 @@ export class SetupApp extends LitElement {
       restore: (draft) => {
         if (draft.aeatCert === undefined) this.#certificateIdentity = undefined;
         this.draft = draft;
+        reportDraft.save(draft.errorReportsEnabled);
       },
     });
     this.#rootScope.commit(this.#rootBaseline);
@@ -1216,7 +1218,8 @@ export class SetupApp extends LitElement {
     }
     this.#registerRoot();
     const before = this.draft;
-    const { mode, configurationImport } = event.detail.patch;
+    const { mode, configurationImport, errorReportsEnabled } = event.detail.patch;
+    if (errorReportsEnabled !== undefined) reportDraft.save(errorReportsEnabled);
     if (
       configurationImport === false ||
       (mode !== undefined && mode !== before.mode && this.#certificateIdentity)
@@ -1613,9 +1616,8 @@ export class SetupApp extends LitElement {
         configurationImport: true,
         newTaxpayer: state.newTaxpayer,
       }),
-      ...(this.draft.errorReportsEnabled === undefined && this.#firstSession!.errorReportsEnabled
-        ? { errorReportsEnabled: true }
-        : {}),
+      errorReportsEnabled:
+        this.draft.errorReportsEnabled ?? this.#firstSession!.errorReportsEnabled,
       venue: {
         ...structuredClone(state.venue),
         admin: {
@@ -2150,6 +2152,7 @@ export class SetupApp extends LitElement {
           ));
       awaitingReply = false;
       if (!this.isConnected || generation !== this.#rootGeneration) return;
+      reportDraft.save();
       this.#rootBaseline = submitted;
       this.#rootScope?.commit(submitted);
       this.cloudSignedIn = submitted.mode !== "live" && this.#cloudSignInTab !== undefined;

@@ -205,7 +205,7 @@ export async function parseProvisionPayload(
   secret: FiscalContribution["provisioningSecret"];
   secretExpected: boolean;
   rawSecret: unknown;
-  errorReportsEnabled: boolean;
+  errorReportsEnabled: boolean | undefined;
 }> {
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     invalidRequest("body");
@@ -294,7 +294,7 @@ export async function parseProvisionPayload(
     secret,
     secretExpected,
     rawSecret: checkedSecret,
-    errorReportsEnabled: errorReports === true,
+    errorReportsEnabled: errorReports,
   };
 }
 function throwawayMarker(

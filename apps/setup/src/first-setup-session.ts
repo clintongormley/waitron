@@ -15,7 +15,7 @@ interface SavedOwner {
   claimPending: boolean;
   reviewing?: true;
   owner?: FirstSetupOwner;
-  errorReportsEnabled?: true;
+  errorReportsEnabled?: boolean;
 }
 const token = (value: unknown): value is string =>
   typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
@@ -114,7 +114,10 @@ function readSaved(text: string): SavedOwner {
   const owner = value.owner;
   if (value.reviewing !== undefined && (value.reviewing !== true || !owner))
     failure("setup.attempt_invalid");
-  if (value.errorReportsEnabled !== undefined && (value.errorReportsEnabled !== true || !owner))
+  if (
+    value.errorReportsEnabled !== undefined &&
+    (typeof value.errorReportsEnabled !== "boolean" || !owner)
+  )
     failure("setup.attempt_invalid");
   if (
     owner !== undefined &&
@@ -174,7 +177,7 @@ export class FirstSetupSession {
     else delete this.#saved!.reviewing;
     this.#save();
   }
-  get errorReportsEnabled(): true | undefined {
+  get errorReportsEnabled(): boolean | undefined {
     return this.#saved?.errorReportsEnabled;
   }
   /** Whether the last refresh found the box refusing this tab's saved key; the key is then dropped. */
@@ -542,7 +545,7 @@ export class FirstSetupSession {
     return this.#run(async (current) => {
       const owner = this.#owner();
       if (settings.errorReportsEnabled !== undefined) {
-        this.#saved!.errorReportsEnabled = settings.errorReportsEnabled ? true : undefined;
+        this.#saved!.errorReportsEnabled = settings.errorReportsEnabled;
         this.#save();
       }
       try {
@@ -573,7 +576,9 @@ export class FirstSetupSession {
       firstSetup: { attemptId: owner.attemptId, revision: owner.revision },
       ...(settings.aeatCert === undefined ? {} : { aeatCert: settings.aeatCert }),
       ...(settings.email === undefined ? {} : { email: settings.email }),
-      ...(settings.errorReportsEnabled === true ? { errorReportsEnabled: true } : {}),
+      ...(settings.errorReportsEnabled !== undefined
+        ? { errorReportsEnabled: settings.errorReportsEnabled }
+        : {}),
     };
   }
 }

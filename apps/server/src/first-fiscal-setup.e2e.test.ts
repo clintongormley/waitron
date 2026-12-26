@@ -548,7 +548,7 @@ it.each([
       }
       const activated = await post("/setup-api/provision", {
         ...live,
-        ...(optedIn ? { errorReportsEnabled: true } : {}),
+        ...(staffLanguage ? { errorReportsEnabled: optedIn } : {}),
       });
       if (change !== "none") {
         expect(activated).toMatchObject({
@@ -616,6 +616,12 @@ it.each([
       server = undefined;
       const db = new DatabaseSync(join(venueDir, "venue.db"), { readOnly: true });
       try {
+        const choice = db
+          .prepare("select doc from settings where module = 'cloud_error_reports'")
+          .get();
+        expect(JSON.parse(String(choice?.doc ?? "null"))).toEqual({
+          enabled: staffLanguage !== "es",
+        });
         expect(
           db
             .prepare(

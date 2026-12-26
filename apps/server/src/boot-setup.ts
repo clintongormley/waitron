@@ -220,9 +220,9 @@ export function mountSetupRoutes({
         guard: firstSetup.assertOtherAllowed,
       }),
       writeClockSteps: () => setupClock.writePending(),
-      initialiseErrorReports: async (environment) => {
+      initialiseErrorReports: async (environment, enabled) => {
         await createCloudErrorReports({ ...cloudReportOptions, environment }).setEnabled(
-          true,
+          enabled,
           true,
         );
       },

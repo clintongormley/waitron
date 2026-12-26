@@ -712,6 +712,31 @@ describe("setup-app", () => {
     expect(mode.shadowRoot!.querySelector("[data-test=choose-live]")).not.toBeNull();
   });
 
+  it("keeps automatic reports off across a reload before provisioning", async () => {
+    const api = stubApi();
+    const review = async () => {
+      const el = await mountSetupApp(api);
+      patch(el, { mode: "prepare" });
+      goto(el, "review");
+      await el.updateComplete;
+      const screen = await screenHost(el, "review");
+      return { el, box: screen.shadowRoot!.querySelector<HTMLInputElement>("#error-reports")! };
+    };
+    const first = await review();
+    expect(first.box.checked).toBe(true);
+    first.box.click();
+    first.el.remove();
+    const next = await review();
+    expect(next.box.checked).toBe(false);
+    provisionRequest(next.el);
+    await flush(next.el);
+    expect(vi.mocked(api.provision).mock.calls[0]?.[0]).toMatchObject({
+      errorReportsEnabled: false,
+    });
+    next.el.remove();
+    expect((await review()).box.checked).toBe(true);
+  });
+
   it("passes the status's example error report to review, from boot and from a fresh check", async () => {
     const reviewExample = async (el: Awaited<ReturnType<typeof mountSetupApp>>) => {
       patch(el, { mode: "prepare" });
@@ -3181,6 +3206,9 @@ describe("resetting a join that stopped partway", () => {
 });
 
 describe("assembleBody", () => {
+  it.each(["prepare", "live"] as const)("keeps reporting off in %s", (mode) => {
+    expect(assembleBody({ mode, errorReportsEnabled: false }).errorReportsEnabled).toBe(false);
+  });
   it("omits the aeatCert key entirely for a demo draft (never null/empty)", () => {
     const body = assembleBody({ mode: "demo", venue: { taxId: "B1" } });
     expect("aeatCert" in body).toBe(false);

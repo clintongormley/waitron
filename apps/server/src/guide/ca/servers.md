@@ -549,10 +549,12 @@ Si durant cinc minuts el servidor detecta que potser els clients no poden obrir 
 
 ## Envia informes d’errors automàticament {#error-reports}
 
-Durant la configuració, a la pantalla de revisió i preparació, o a **Sistema → Serveis al núvol**,
-activa els informes d’errors per ajudar Waitron a detectar errors d’una versió.
-La tria només afecta aquest servidor. En un servidor nou o de substitució, l’enviament comença
-desactivat. Les dues pàgines mostren un exemple al costat de l’opció o indiquen que la versió
+L’enviament automàtic d’informes d’errors està activat per defecte. Pots desactivar-lo
+a **Revisa i activa el servidor** durant la configuració o a **Sistema → Serveis al núvol**.
+Quan es connecta per primera vegada a Cloud, el servidor també pot enviar errors anteriors.
+Si desactives l’enviament abans de connectar, no n’envia cap. Quan restaures una còpia
+de seguretat, recuperes l’opció desada.
+Les dues pàgines mostren un exemple al costat de l’opció o indiquen que la versió
 no en té cap. La llista `logs` de l’exemple sempre és buida. Els informes automàtics no inclouen
 línies del registre.
 

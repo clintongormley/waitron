@@ -321,7 +321,7 @@ export class SetupReviewScreen extends LitElement {
                   type="checkbox"
                   name="error-reports"
                   aria-describedby="error-reports-detail"
-                  .checked=${this.draft.errorReportsEnabled === true}
+                  .checked=${this.draft.errorReportsEnabled !== false}
                   @change=${(event: Event) =>
                     dispatchSetupPatch(this, {
                       errorReportsEnabled: (event.currentTarget as HTMLInputElement).checked,

@@ -62,9 +62,10 @@ async function incident(minute: number, overrides: Partial<typeof incidents.$inf
   });
 }
 
-it("starts off and groups only eligible incidents from after opt-in", async () => {
+it("groups only eligible incidents after reporting is turned back on", async () => {
   const f = await fixture();
   const sender = f.reports();
+  await sender.setEnabled(false);
   await incident(0);
   expect(await sender.enabled()).toBe(false);
   await sender.run(signal());
@@ -96,6 +97,39 @@ it("starts off and groups only eligible incidents from after opt-in", async () =
       logs: [],
     },
   ]);
+});
+
+it("sends earlier errors on first connection by default", async () => {
+  const f = await fixture();
+  f.registration(undefined);
+  const sender = f.reports();
+  expect(await sender.enabled()).toBe(true);
+  await incident(1);
+  await sender.run(signal());
+  expect(f.sendErrorReport).not.toHaveBeenCalled();
+  f.registration("first");
+  expect(await sender.run(signal())).toBe(true);
+  expect(f.sendErrorReport).toHaveBeenCalledOnce();
+});
+
+it("keeps off before connection, after reconnect and on a replacement box", async () => {
+  const f = await fixture();
+  f.registration(undefined);
+  const sender = f.reports();
+  await incident(1);
+  await sender.setEnabled(false);
+  f.registration("first");
+  await sender.run(signal());
+  await incident(2);
+  f.registration("second");
+  await f.reports().run(signal());
+  expect(f.sendErrorReport).not.toHaveBeenCalled();
+  const replacement = await fixture();
+  const restored = replacement.reports();
+  expect(await restored.setEnabled(true, true)).toBe(false);
+  await incident(3);
+  await restored.run(signal());
+  expect(replacement.sendErrorReport).not.toHaveBeenCalled();
 });
 
 it("carries excess occurrences into the next report", async () => {

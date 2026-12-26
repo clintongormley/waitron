@@ -65,3 +65,16 @@ export function switchMode(
   delete switched.errorReportsEnabled;
   return switched;
 }
+
+const reportChoice = "waitron-setup-error-reports";
+
+export const reportDraft = {
+  read() {
+    const saved = sessionStorage.getItem(reportChoice);
+    return saved === null ? {} : { errorReportsEnabled: saved === "true" };
+  },
+  save(enabled?: boolean) {
+    if (enabled === undefined) sessionStorage.removeItem(reportChoice);
+    else sessionStorage.setItem(reportChoice, String(enabled));
+  },
+};
