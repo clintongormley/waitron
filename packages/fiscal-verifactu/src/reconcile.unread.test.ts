@@ -67,11 +67,19 @@ const scope = () => ({
 
 const HOUR = 3_600_000;
 const later = (ms: number) => new Date(NOW.getTime() + ms);
-const clockAt = (at: Date) => ({ now: () => ({ ...seeded.clock.now(), instant: at }) });
+const clockAt = (at: () => Date) => ({
+  ...seeded.clock,
+  now: () => ({ ...seeded.clock.now(), instant: at() }),
+});
 
 const run = (client: VerifactuClient, month = "07", at = NOW) =>
   reconcile(
-    { db: suite.db, clock: clockAt(at), resolveClient: staticResolver(client), scope: scope() },
+    {
+      db: suite.db,
+      clock: clockAt(() => at),
+      resolveClient: staticResolver(client),
+      scope: scope(),
+    },
     { year: "2026", month },
   );
 
@@ -86,7 +94,9 @@ const alerts = async () =>
   (await withTransaction(suite.db, listOpenIncidents)).filter(({ code }) => code === CODE);
 const periods = async () =>
   (await alerts()).map(({ params }) =>
-    (params.periods as { invoices?: string[] }[]).map(({ invoices: _, ...shown }) => shown),
+    (params.periods as object[]).map((entry) =>
+      Object.fromEntries(Object.entries(entry).filter(([name]) => name !== "invoices")),
+    ),
   );
 
 const ACCEPTED = { estado: "aceptado", resent: null };
@@ -232,7 +242,7 @@ describe("the alert for a month not fully checked", () => {
     const restarted = () =>
       createReconciliationSweep({
         db: suite.db,
-        clock: { now: () => clockAt(at).now() },
+        clock: clockAt(() => at),
         retryMs: 300_000,
         scope: scope(),
         resolveClient: staticResolver(client),
