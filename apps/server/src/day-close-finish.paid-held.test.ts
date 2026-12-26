@@ -20,7 +20,7 @@ import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
-import { RECIPIENT } from "./testing/deferred-close-fixture.js";
+import { deferredCloseKit, RECIPIENT } from "./testing/deferred-close-fixture.js";
 import { heldCounterOrder } from "./testing/exactly-paid-fixture.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
 import { seatWithNoAllergies } from "./testing/party-venue.js";
@@ -145,6 +145,12 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
     await reopen(party.tabId);
     await addDish(venue(), party, venue().offerFor("Tarta"), "hold");
     return party;
+  }
+
+  /** Closes the rest of the 30.00 bill as a deferred payment. */
+  async function defer({ tabId, partyId }: Bill) {
+    const kit = deferredCloseKit(venue(), counterZone);
+    await kit.close(await kit.requestFor(tabId, "30.00", partyId));
   }
 
   const salesOf = (billId: string) =>
@@ -593,6 +599,29 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
 
     await closeDay();
     expect(filed(bill.tabId)).toEqual([3000, -1000]);
+  });
+
+  describe("and closed as a deferred payment", () => {
+    it.each<[string, (bill: Bill) => Promise<unknown>, string]>([
+      ["all of it", () => Promise.resolve(), "0.00"],
+      ["10.00 of it", ({ tabId }) => cash(tabId, "20.00"), "0.00"],
+      ["5.00 of it", ({ tabId }) => cash(tabId, "25.00"), "5.00"],
+    ])("comes off what was never received first: %s", async (_, pay, over) => {
+      const bill = await held();
+      await pay(bill);
+      await defer(bill);
+
+      await closeDay();
+
+      expect(await papers(bill.tabId)).toEqual([F2, TO_20]);
+      expect(alertsOn(bill.tabId)).toEqual([OFF]);
+      expect(tableOf(bill.partyId)).toBe("closed");
+      expect(await listed(bill.tabId)).toBe(Number(over) * 100);
+      expect(await steps.onAdvance.balance(bill.tabId)).toMatchObject({
+        total: "20.00",
+        overpaid: over,
+      });
+    });
   });
 });
 

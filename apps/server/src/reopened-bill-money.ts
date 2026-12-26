@@ -13,6 +13,7 @@ import { readBillAdvances } from "./bill-advances.js";
 import { advancesTakenOff, readBillFigures } from "./bill-payment-rows.js";
 import {
   closedBillMoney,
+  deferredCentsSql,
   givenBackCentsSql,
   handedBackCentsSql,
   heldCentsSql,
@@ -34,6 +35,7 @@ type SaleMoney = {
   own: string;
   invoice: string | null;
   hasAdvance: number;
+  deferred: number;
   givenBack: number;
   handedBack: number;
   advanceReturned: number;
@@ -67,6 +69,7 @@ async function readOnSale(
         exists (select 1 from bill_advances a join bill_payments p on p.id = a.bill_payment_id
           where p.working_order_id = s.working_order_id) as hasAdvance,
         ${keptCentsSql(sql`s.id`, sql`s.working_order_id`)} + ${heldCentsSql(sql`s.working_order_id`)} as kept,
+        ${deferredCentsSql(sql`s.id`)} as deferred,
         ${givenBackCentsSql(sql`s.id`)} as "givenBack",
         ${handedBackCentsSql(sql`s.id`)} as "handedBack",
         ${waitingAdvanceRefundSql(sql`s.working_order_id`)} as "advanceReturned"
@@ -83,6 +86,7 @@ async function readOnSale(
         invoice: row.invoice,
         hasAdvance: row.hasAdvance,
         kept: Number(row.kept),
+        deferred: Number(row.deferred),
         givenBack: Number(row.givenBack),
         handedBack: Number(row.handedBack),
         advanceReturned: Number(row.advanceReturned),
@@ -162,15 +166,17 @@ async function returnedDue(tx: Transaction, billId: string, liveDue: Decimal, sa
 
 function moneyAt(
   liveDue: Decimal,
-  { kept, givenBack, advanceReturned }: SaleMoney,
+  { kept, deferred, givenBack, advanceReturned }: SaleMoney,
   returnedTotal?: number,
 ): ReopenedBillMoney {
   const live = decimalToCents(liveDue) - givenBack;
   const due = (returnedTotal ?? live) + advanceReturned;
+  const owed = due - kept;
   return {
     due,
     kept,
-    owed: due - kept,
+    // A lower total comes off the deferred payment, never received, before anything is overpaid.
+    owed: Math.max(owed, Math.min(0, owed + deferred)),
     ...(returnedTotal === undefined ? {} : { returnedAdjustment: returnedTotal - live }),
   };
 }

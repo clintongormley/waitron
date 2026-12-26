@@ -286,15 +286,26 @@ export function advanceExcessCents(tx: Transaction, billId: string): number {
 export const wholeOverpaidSql = (sale: SQL, bill: SQL) =>
   sql`${undecidedCentsSql(sale, bill)} + ${advanceExcessCentsSql(sale, bill)}`;
 
+/** What of the sale `sale` was closed as a deferred payment, in cents. {@link keptCentsSql} counts it,
+ * though it was never received. */
+export function deferredCentsSql(sale: SQL): SQL {
+  return sql`(select coalesce(sum(dt.amount), 0) from tenders dt
+    where dt.sale_id = ${sale} and dt.method = 'deferred')`;
+}
+
 /** What the bill owes on its sale, in cents: the sale's total and its correctives', excluding advance reversals
- * outside a reopening. A reopened bill already refunds those on the advance itself. Subtract {@link keptCentsSql}. */
+ * outside a reopening. A reopened bill already refunds those on the advance itself. Subtract {@link keptCentsSql}.
+ * A total below what was kept comes off the deferred payment first; only the rest is overpaid. */
 function beforeHeldSql(sale: SQL, bill: SQL): SQL {
-  return sql`(select os.total + coalesce((select sum(oc.total +
+  return sql`(select case when b.deferred = 0 then b.owed
+      else max(b.owed, min(0, b.owed + b.deferred)) end
+    from (select os.total + coalesce((select sum(oc.total +
       case when ${closedReopening(sql`oc`, sql`ob`)}
         then 0 else ${deductedBySql(sql`oc.id`)} end)
       from sales oc left join returned_sale_bills ob on ob.sale_id = oc.id
-      where ${correctivesOf(sql`oc`, sql`os.id`)}), 0) - ${keptCentsSql(sale, bill)}
-    from sales os where os.id = ${sale})`;
+      where ${correctivesOf(sql`oc`, sql`os.id`)}), 0) - ${keptCentsSql(sale, bill)} as owed,
+      ${deferredCentsSql(sql`os.id`)} as deferred
+    from sales os where os.id = ${sale}) b)`;
 }
 
 /** Whether the bill `bill`, holding no money set aside (`held`), has kept more on its sale `sale` than
