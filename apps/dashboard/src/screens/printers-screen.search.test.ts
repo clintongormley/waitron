@@ -56,13 +56,16 @@ it.each([
   await expect.element(queue).toHaveAttribute("aria-selected", "true");
 });
 
-it("explains the first printer calibration step in Galician", async () => {
+it.each([
+  ["gl-ES", galicianPrinters],
+  ["eu-ES", basquePrinters],
+] as const)("explains the first printer calibration step in %s", async (locale, words) => {
   const { app } = await mountPrinterApp({ path: path("p1", "calibrate", "1") });
-  setLocale("gl-ES");
-  const heading = galicianPrinters["printers.calibrate_named"].replace("{name}", "Kitchen");
-  const description = galicianPrinters["printers.calibration_progress"]
+  setLocale(locale);
+  const heading = words["printers.calibrate_named"].replace("{name}", "Kitchen");
+  const description = words["printers.calibration_progress"]
     .replace("{step}", "1")
-    .replace("{name}", galicianPrinters["printers.calibration_layout"]);
+    .replace("{name}", words["printers.calibration_layout"]);
   await expect.element(page.getByRole("dialog", { name: heading, exact: true })).toBeVisible();
   expect(
     printerScreen(app)

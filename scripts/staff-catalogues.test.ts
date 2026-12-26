@@ -3504,7 +3504,7 @@ function deviceScreenWords(strings: Strings): Strings {
     ...dashboardDevices(strings),
     ...Object.fromEntries(
       Object.entries(strings).filter(([key]) =>
-        /^printers\.(agent_|agents_|add_printer$|add_agent|delete_agent|edit_agent|saved_agents|scan_agents|scan_loading|no_agents|join_|pairing_|name$|not_reported|last_seen|status_active|bluetooth_unavailable|job_|jobs_|queue_|queued_|delivered_|view_job|resend_job|filter_|move_|newer_jobs|older_jobs|preview_|reprint_|no_jobs|no_printout|printout_missing|row_actions|status$|title$|agents_tab|table_loading|link_unavailable|actions$|open$|test_page_hold_|test_page_reason_)/.test(
+        /^printers\.(yes$|no$|calibrat|edit_calibrate|setting_unavailable|paper_roll|paper_width|resolution|measure_|sample_|portable_question|drawer_(?!delete_)|ruler_|test_answer_choose|qr_square|test_qr_|agent_|agents_|add_printer$|add_agent|delete_agent|edit_agent|saved_agents|scan_agents|scan_loading|no_agents|join_|pairing_|name$|not_reported|last_seen|status_active|bluetooth_unavailable|job_|jobs_|queue_|queued_|delivered_|view_job|resend_job|filter_|move_|newer_jobs|older_jobs|preview_|reprint_|no_jobs|no_printout|printout_missing|row_actions|status$|title$|agents_tab|table_loading|link_unavailable|actions$|open$|test_page_hold_|test_page_reason_)/.test(
           key,
         ),
       ),
