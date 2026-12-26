@@ -62,7 +62,7 @@ let staffCookie: string;
 
 beforeEach(async () => {
   await seedVenue(suite.db, {
-    name: "Barra",
+    name: "Counter",
     invoiceLocales: ["es-ES"],
   });
   cfg = {

@@ -192,7 +192,7 @@ async function venueWith(
       hasCashDrawer: false,
     });
     const [profile] = await seedDeviceProfiles(tx, {
-      name: "Barra",
+      name: "Counter",
       formFactor: "pos",
       capabilities: [...BASIC_ACTIONS, "print-receipt", "open-cash-drawer", "take-cash"],
     });
@@ -223,7 +223,7 @@ async function venueWith(
     },
     () => {},
   );
-  const device = await enrolDeviceForTest(db, cfg, { name: "Barra", profileId });
+  const device = await enrolDeviceForTest(db, cfg, { name: "Counter", profileId });
   const deviceCookie = `${DEVICE_COOKIE}=${device.deviceId}.${device.token}`;
   const login = await app.request("/api/session", {
     method: "POST",

@@ -36,7 +36,7 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     await seedVenue(db, {
-      name: "Barra",
+      name: "Counter",
       invoiceLocales: ["es-ES"],
     });
 

@@ -853,7 +853,7 @@ describe("advance HOLD tickets (Task 6)", () => {
           { kind: "station", stationId: barId },
         );
         const printer = await createPrinter(tx, {
-          name: "Barra",
+          name: "Counter",
           transport: "cloud_poll",
           pollId: `poll-${randomUUID()}`,
         });
@@ -1035,7 +1035,7 @@ describe("advance HOLD tickets (Task 6)", () => {
               { kind: "station", stationId },
             );
           const printer = await createPrinter(tx, {
-            name: "Barra",
+            name: "Counter",
             transport: "cloud_poll",
             pollId: `poll-${randomUUID()}`,
           });

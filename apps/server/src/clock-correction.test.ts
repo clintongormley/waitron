@@ -36,9 +36,9 @@ const UNSYNCHRONISED: ClockServiceStatus = {
   lastSyncAt: null,
 };
 
-const LUIS: ClockAdminConfirm = {
+const LEWIS: ClockAdminConfirm = {
   personId: "0b6f1c1e-7f2a-4a35-9c1d-2f0e5a8b9c10",
-  personName: "Luis",
+  personName: "Lewis",
   reading: {
     boxAt: new Date(START_MS).toISOString(),
     witnessAt: new Date(START_MS + H).toISOString(),
@@ -46,14 +46,14 @@ const LUIS: ClockAdminConfirm = {
   },
 };
 
-const ANA_ON_A_TILL: ClockAdminConfirm = {
+const ANNA_ON_A_TILL: ClockAdminConfirm = {
   personId: "5d2a9b7e-1c3f-4e8a-b6d0-7a1f2e3c4b5d",
-  personName: "Ana",
+  personName: "Anna",
   role: "staff",
-  reading: LUIS.reading,
+  reading: LEWIS.reading,
   device: {
     deviceId: "8e4c2a1b-9d7f-4b3e-a5c6-1f0e2d3c4b5a",
-    deviceLabel: "Barra 1",
+    deviceLabel: "Counter 1",
     address: "10.0.0.7",
   },
 };
@@ -253,8 +253,8 @@ function byAdmin(h: Harness, over: Partial<SetInput> = {}): SetInput {
     measuredAt: h.measured(),
     stepsSeen: h.correction.steps(),
     witnesses: [],
-    admin: LUIS,
-    requester: { source: "admin", person: LUIS.personId },
+    admin: LEWIS,
+    requester: { source: "admin", person: LEWIS.personId },
     ...over,
   };
 }
@@ -262,12 +262,12 @@ function byAdmin(h: Harness, over: Partial<SetInput> = {}): SetInput {
 function byStaff(h: Harness, over: Partial<SetInput> = {}): SetInput {
   return byAdmin(h, {
     source: "staff",
-    admin: ANA_ON_A_TILL,
+    admin: ANNA_ON_A_TILL,
     witnesses: [],
     requester: {
       source: "staff",
-      person: ANA_ON_A_TILL.personId,
-      device: ANA_ON_A_TILL.device!.deviceId,
+      person: ANNA_ON_A_TILL.personId,
+      device: ANNA_ON_A_TILL.device!.deviceId,
     },
     admit: async () => null,
     ...over,
@@ -294,7 +294,7 @@ describe("setting the box's clock", () => {
       confirmedAt: SET_AT,
     });
     expect(h.hostSets).toEqual([
-      { targetMs: START_MS + H, requester: { source: "admin", person: LUIS.personId } },
+      { targetMs: START_MS + H, requester: { source: "admin", person: LEWIS.personId } },
     ]);
     expect(h.correction.steps()).toBe(1);
   });
@@ -977,16 +977,16 @@ describe("a person's set", () => {
     await h.correction.set(byStaff(h));
     expect(h.hostSets[0]!.requester).toEqual({
       source: "staff",
-      person: ANA_ON_A_TILL.personId,
-      device: ANA_ON_A_TILL.device!.deviceId,
+      person: ANNA_ON_A_TILL.personId,
+      device: ANNA_ON_A_TILL.device!.deviceId,
     });
-    expect(JSON.stringify(h.hostSets)).not.toMatch(/Ana|Barra/);
+    expect(JSON.stringify(h.hostSets)).not.toMatch(/Anna|Counter/);
   });
 
   it("records an administrator's step under admin with the person", async () => {
     const h = harness();
     await h.correction.set(byAdmin(h));
-    expect(h.seatCalls[0]).toMatchObject({ source: "admin", admin: LUIS });
+    expect(h.seatCalls[0]).toMatchObject({ source: "admin", admin: LEWIS });
   });
 });
 
@@ -1044,7 +1044,7 @@ describe("a staff member's set", () => {
     expect(await h.correction.set(byStaff(h))).toMatchObject({ set: true });
     expect(h.seatCalls[0]).toMatchObject({
       source: "staff",
-      admin: { ...ANA_ON_A_TILL, role: "staff" },
+      admin: { ...ANNA_ON_A_TILL, role: "staff" },
     });
   });
 

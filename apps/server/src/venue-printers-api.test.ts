@@ -38,7 +38,7 @@ let managerCookie: string;
 let staffCookie: string;
 
 beforeEach(async () => {
-  await seedVenue(suite.db, { name: "Barra" });
+  await seedVenue(suite.db, { name: "Counter" });
   const sessions = await withTransaction(suite.db, async (tx) => {
     const [mgr] = await seedPersons(tx, {
       displayName: "The Manager",

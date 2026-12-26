@@ -944,7 +944,7 @@ describe("an advance's record to AEAT", () => {
   });
 
   it("omits a table name containing a dollar sign", async () => {
-    const tableLabel = `Terraza $& 2 ${randomUUID().slice(0, 8)}`;
+    const tableLabel = `Terrace $& 2 ${randomUUID().slice(0, 8)}`;
     const { billId } = await bill120(tableLabel);
 
     const paid = await cash(billId, "30.00", { ownReceipt: true });

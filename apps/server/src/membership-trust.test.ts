@@ -63,7 +63,7 @@ describe("the held document's check against the keys this box stores", () => {
   async function box(): Promise<{ db: Database; nodeId: string }> {
     const db = suite.db;
     await seedVenue(db, {
-      name: "Barra",
+      name: "Counter",
       invoiceLocales: ["es-ES"],
     });
     const nodeId = await seedNode(db);
@@ -118,7 +118,7 @@ describe("the held document's check against the keys this box stores", () => {
   it("refuses a document signed by a key only venue.db names, with reason untrusted_signer", async () => {
     const { db, nodeId } = await box();
     await seedVenueSettings(db, {
-      name: "Terraza",
+      name: "Terrace",
       invoiceLocales: ["es-ES"],
     });
     await seedBusinessDay(db, {});

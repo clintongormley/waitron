@@ -285,14 +285,14 @@ async function frozenLabel(billId: string): Promise<string> {
   return advance!.orderLabel!;
 }
 
-/** Renames the party on `billId` «Terraza 2», so its live heading changes. */
+/** Renames the party on `billId` «Terrace 2», so its live heading changes. */
 async function renameBill(billId: string): Promise<void> {
   await inTx(venue(), async (tx) => {
     const [order] = await tx
       .select({ partyId: workingOrders.partyId })
       .from(workingOrders)
       .where(eq(workingOrders.id, billId));
-    await tx.update(parties).set({ name: "Terraza 2" }).where(eq(parties.id, order!.partyId!));
+    await tx.update(parties).set({ name: "Terrace 2" }).where(eq(parties.id, order!.partyId!));
   });
 }
 
@@ -338,7 +338,7 @@ describe("an advance made a full invoice: the receipt note, the heading and the 
       tx.select({ id: sales.id }).from(sales).where(eq(sales.correctsSaleId, invoiceSaleId)),
     );
     await renameBill(billId);
-    expect(label).not.toContain("Terraza 2");
+    expect(label).not.toContain("Terrace 2");
 
     for (const saleId of [invoiceSaleId, creditSaleId, r1!.id])
       expect((await readTicket(saleId)).orderLabel, saleId).toBe(label);

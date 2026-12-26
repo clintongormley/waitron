@@ -134,10 +134,8 @@ are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
   customer-facing and kitchen names to its dishes and wine-glass variant, and English category,
   printer, device, location and administrator names. Its legal name and operation description
   remain; it keeps its street address, its es-ES locale, its reasons' Spanish translations, setup's default station
-  "Cocina" and the Spanish ticket and receipt words its es-ES venue prints. Some of its suites
-  keep their own Spanish samples, among them the apply suite's "Barra" counter zones
-  and the receipt and portions suites' customer
-  "Cliente SL".
+  "Cocina" and the Spanish ticket and receipt words its es-ES venue prints. The receipt and portions suites keep
+  the customer "Cliente SL".
   The kitchen-ticket renderer suite (`apps/server/src/kitchen-ticket.test.ts`) uses English
   station, table, dish, note and place names; it keeps the Spanish ticket words its es-ES cases
   print, the accented samples its wrapping and character checks read ("Jalapeños
@@ -219,8 +217,7 @@ are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
   shared party venue (`apps/server/src/testing/party-venue.ts`) creates.
   The device-api suite (`apps/server/src/device-api.test.ts`) gives English names to what it
   creates; two of its comments still name the shared helper's default station "Cocina" and one its
-  products (café, agua), names no check in it reads. The station-alert and party suites still
-  hold other Spanish samples, among them "Mesa 7" and "Terraza" in the party suites. The
+  products (café, agua), names no check in it reads. Review remaining station-alert and party samples. The
   configuration-transfer suite (`apps/server/src/configuration-transfer.test.ts`) gives English
   names to what it creates; it still reads the default kitchen station setup names "Cocina" for a
   Spanish venue (`packages/provisioning/src/starter-content.ts`), and keeps its accented product key, official holiday
