@@ -9,6 +9,8 @@ On 2026-10-11, [CI attempt 1's venue-service shard 2](https://github.com/clinton
 passed 317 database tests, then reported `Failed to connect to the browser session` before any
 browser test started; attempt 2 passed on the same commit, and so did local macOS runs of shard
 `2/4` with a warm and a cold dependency cache. The cause is still unknown.
+On 26 December, Linux shard 2/4 under CPU load with coverage (Vitest 5.1.2) connected to the tester in 1.50 s.
+It passed 21 Chromium files before the 360 s deadline interrupted `opening-hours-week.a11y.test.ts`.
 
 Every `test-venue-service` shard now logs each browser start-up step with its time,
 and a failed shard keeps the artifact `venue-service-diagnostics-<shard>` (its whole output, 5 s
