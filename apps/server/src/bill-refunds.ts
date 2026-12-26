@@ -775,7 +775,8 @@ export async function refundPayment(
           now: deps.clock.now().instant,
         });
         const offer = balance.refundDestinations?.[req.keptTip ? "keptTip" : "overpaid"].find(
-          (choice) => choice.method === "cash" && choice.available,
+          (choice) =>
+            choice.method === (req.outside ? "outside_waitron" : "cash") && choice.available,
         );
         if (
           !offer?.shares ||

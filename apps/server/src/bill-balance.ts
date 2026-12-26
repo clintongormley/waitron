@@ -182,8 +182,8 @@ export interface BillBalance {
 }
 
 interface RefundDestination {
-  method: "cash" | "card";
-  /** Cash spanning several payments has no single refund URL. */
+  method: "cash" | "card" | "outside_waitron";
+  /** A way spanning several payments has no single refund URL. */
   paymentId?: string;
   shares?: { paymentId: string; amount: Decimal }[];
   maximum: Decimal;
@@ -239,6 +239,19 @@ export function overpaidShares(
   for (const { row, cents } of excessShares(sources, refunds, centsToDecimal(mealExtra), applied))
     applied.set(row.id, (applied.get(row.id) ?? 0) + cents);
   return applied;
+}
+
+function offerOf(
+  method: RefundDestination["method"],
+  parts: { paymentId: string; amount: Decimal }[],
+): RefundDestination {
+  return {
+    method,
+    ...(parts.length === 1 ? { paymentId: parts[0]!.paymentId } : { shares: parts }),
+    maximum: money(sumDecimals(parts.map((part) => part.amount))),
+    available: true,
+    reason: null,
+  };
 }
 
 async function refundDestinations(
@@ -319,17 +332,19 @@ async function refundDestinations(
     });
     // With only returned payments left, the press is refused and says why.
     const cash = held.length ? held : parts;
-    if (parts.length)
-      result.unshift({
-        method: "cash",
-        ...(cash.length === 1 ? { paymentId: cash[0]!.paymentId } : { shares: cash }),
-        maximum: money(sumDecimals(cash.map((part) => part.amount))),
-        available: true,
-        reason: null,
-      });
+    if (parts.length) result.unshift(offerOf("cash", cash));
     return result;
   }
   const destinations = { overpaid: choices(applied), keptTip: choices(kept) };
+  // Whatever Cash takes first, a booking's own money may have gone back by other means.
+  const outside = reopened
+    ? excessShares(
+        payable.filter(({ row }) => row.method === "booking_advance"),
+        refunds,
+        centsToDecimal(mealExtra),
+      ).map(({ row, cents }) => ({ paymentId: row.id, amount: centsToDecimal(cents) }))
+    : [];
+  if (outside.length) destinations.overpaid.push(offerOf("outside_waitron", outside));
   return destinations.overpaid.length || destinations.keptTip.length ? destinations : undefined;
 }
 

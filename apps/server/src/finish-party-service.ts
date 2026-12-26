@@ -39,6 +39,7 @@ import {
 import { cancelItem, type CancelItemCommand } from "./line-cancel.js";
 import { reopenBill } from "./bill-reopen.js";
 import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
+import { readBillBalance } from "./bill-balance.js";
 import { closeSettledReopenedBill } from "./bill-reopen-close.js";
 import { readListedCorrection } from "./refund-receipt-way.js";
 import { closedBillMoney } from "./closed-bill-money.js";
@@ -288,7 +289,8 @@ async function finish(
       }
       for (const dish of ticked) await cancel(dish, "remove_charge");
       const { overpaid, waits } = await readFinishMoney(tx, deps, deviceCfg, billId);
-      if (waits) waiting.set(billId, centsToDecimal(overpaid));
+      if (waits || (overpaid > 0 && (await offersOutside(tx, billId))))
+        waiting.set(billId, centsToDecimal(overpaid));
       // A discount that no longer holds is written as the preview priced it, not refused: a
       // broken-up menu's own goes, and an amount is cut down to what is left.
       else await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId, false);
@@ -328,6 +330,13 @@ function deviceReopening(cfg: OriginConfig, args: FinishPartyArgs) {
   const { origin } = cfg;
   if (args.reopen === undefined || origin.source !== "device") throw invalid("refundHandoff");
   return { ...args.reopen, cfg: { ...cfg, origin } };
+}
+
+/** Whether a booking's payment on the reopened bill `billId` could be given back outside Waitron,
+ * which its close would end. */
+async function offersOutside(tx: Transaction, billId: string): Promise<boolean> {
+  const { refundDestinations } = await readBillBalance(tx, billId, { now: null });
+  return refundDestinations?.overpaid.some(({ method }) => method === "outside_waitron") === true;
 }
 
 /** What the reopened bill `billId` is overpaid once its dishes are off, in cents, and whether it waits

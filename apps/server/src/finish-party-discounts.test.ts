@@ -1187,7 +1187,13 @@ it("weighs a booking's payment against the bill once every chosen dish is off", 
     booking: "18.00",
   });
   const { soup, main, water: wine } = order;
-  await checkFinish(order, [wine.id, soup, main], [wine.id, soup], "26.00");
+  await checkFinish(order, [wine.id, soup, main], [wine.id, soup], "26.00", undefined, "open");
+  const paid = await order.venue.db.select().from(billPayments);
+  await payBack(
+    order,
+    "26.00",
+    paid.find(({ method }) => method !== "booking_advance"),
+  );
   expect(await filedByRate(order)).toEqual({ "10.00": 1900 });
 });
 

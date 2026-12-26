@@ -920,11 +920,12 @@ export function mountBillPaymentsApi(
       const paymentId = c.req.param("paymentId");
       const body = asObject(await readRawJsonBody<unknown>(c));
       const paid = await readRefundPayment(deps.db, id, paymentId);
-      const tender = body.cashInstead === true ? "cash" : refundTender(paid);
+      const tender =
+        body.outside === true ? undefined : body.cashInstead === true ? "cash" : refundTender(paid);
       assertTakesTender(session.device, tender);
       await assertRequestDevice(deps, c, session);
       const refund = parseRefund(body);
-      if (tender === "cash" && !refund.outside && profileAllows(session.device, "open-cash-drawer"))
+      if (tender === "cash" && profileAllows(session.device, "open-cash-drawer"))
         refund.requireDrawer = true;
       const saleCfg = {
         ...sendingCfg(cfg, c, session.device),
