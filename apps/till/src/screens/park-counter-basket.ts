@@ -12,6 +12,7 @@ export interface HoldDetail {
   returnToCounter?: () => void;
   correctName?: boolean;
   move?: () => void;
+  reread?: true;
 }
 
 export async function finishPark(
@@ -21,7 +22,7 @@ export async function finishPark(
   choicesSaved: boolean,
 ) {
   if (detail.move) {
-    if (!options.store.persisted) {
+    if (detail.reread || !options.store.persisted) {
       options.store.markPersisted();
       if ((await options.reloadCounterOrder(options.store.id, session)) !== "read") return;
     }

@@ -5,7 +5,6 @@ import { TillApp } from "./till-app.js";
 import { frames } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { setLocale } from "./i18n/t.js";
-import type { SaleLine } from "./api/order-types.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillBillDiscountRow } from "./widgets/bill-discount-row.js";
@@ -23,6 +22,7 @@ import {
   stubApi,
 } from "../test/bill-pay-app.js";
 import { menu } from "../test/allergy-app-fixture.js";
+import { retrievedCounterOrder } from "../test/invoice-choice-requests-app.js";
 
 import { expectPinInMiddle } from "./till-app-discounts.test-helpers.js";
 
@@ -373,53 +373,49 @@ it.each([true, false])("Remove past a limit, approved: %s", async (allowed) => {
 
 type Asked = { expectedEdit: unknown; revision?: number; expectedRevision?: number };
 async function savedOrder(held = tenPercent, placed = false) {
-  let revision = 4;
-  let lines: SaleLine[] = [
-    { workingOrderLineId: "l-steak", menuItemId: "offer-steak", quantity: "1.000" },
-    { workingOrderLineId: "l-beer", menuItemId: "offer-beer", quantity: "2.000" },
-  ];
-  const calls: string[] = [];
-  const edit = () => ({ billId: "wo-9", editorVersion: revision, draftId: null, draftRevision: 0 });
-  const write = (name: string, { expectedEdit, ...asked }: Asked) => {
+  const [calls, waiting]: [string[], ((reply: unknown) => void)[]] = [[], []];
+  const answered = () => new Promise((reply) => waiting.push(reply));
+  const dish = { workingOrderLineId: "l-steak", menuItemId: "offer-steak", quantity: "1.000" };
+  const beers = { workingOrderLineId: "l-beer", menuItemId: "offer-beer", quantity: "2.000" };
+  let [revision, lines] = [4, [dish, beers]];
+  const edit = () => ({ billId: "wo-1", editorVersion: revision, draftId: null, draftRevision: 0 });
+  const write = async (name: string, { expectedEdit, ...asked }: Asked, sent = lines) => {
+    await answered();
     expect([asked.revision ?? asked.expectedRevision, expectedEdit]).toEqual([revision, edit()]);
     calls.push(name);
-    return { revision: ++revision, party: null, id: "wo-9", status: "placed" };
+    lines = sent.map((one) => ({ ...{ workingOrderLineId: "l-flan" }, ...one }));
+    return { revision: ++revision, party: null, id: "wo-1", status: "placed" };
   };
-  const save = vi.fn(async (_id: string, asked: Asked & { lines: SaleLine[] }) => {
-    const sent = asked.lines.map((one) => ({ workingOrderLineId: "l-flan", ...one }));
-    lines = [...(placed ? lines : []), ...sent];
-    return write("save", asked);
-  });
-  const kitchenNote = { scope: { workingOrderId: "wo-9" }, note: null, revision: 0 };
-  const order = async () => ({
-    ...{ id: "wo-9", orderNumber: 9, zoneId: null, dining: "eat_in", total: "8.00", lines },
-    ...{ revision, expectedEdit: edit(), canAddRound: placed, kitchenNote },
+  const save = vi.fn((_id: string, asked: Asked & { lines: typeof lines }) =>
+    write("save", asked, [...(placed ? lines : []), ...asked.lines]),
+  );
+  const read = vi.fn(async () => ({
+    ...{ id: "wo-1", kitchenNote: { scope: { workingOrderId: "wo-1" }, note: null, revision: 0 } },
+    ...{ orderNumber: 9, zoneId: null, revision, expectedEdit: edit(), canAddRound: placed, lines },
     discounts: calls.includes("remove") ? [] : [held],
-  });
-  const listed = ({ workingOrderLineId: id }: SaleLine, at: number) =>
-    line({ id: id!, lineNo: at + 1, ...(placed ? {} : { sentAt: null, firedAt: null }) });
-  const api = stubApi({
-    getTill: vi.fn(async () => orderTakingTill),
-    listDefaultZoneOffers: vi.fn(async () => menu("v1")),
-    ...{ retrieveWorkingOrder: vi.fn(order), retrievePlacedOrder: vi.fn(order) },
+  }));
+  const listed = ({ workingOrderLineId: id }: typeof dish, at: number) =>
+    line({ id, lineNo: at + 1, ...(placed ? {} : { sentAt: null, firedAt: null }) });
+  const { el, api } = await retrievedCounterOrder(null, {
+    ...{ getTill: async () => orderTakingTill, listDefaultZoneOffers: async () => menu("v1") },
+    listWorkingOrders: vi.fn(async () => (calls.length > 0 && (await answered()), [])),
+    ...{ retrieveWorkingOrder: read, retrievePlacedOrder: read },
     getTabLines: vi.fn(async () => ({ revision, lines: lines.map(listed) })),
     ...{ updateWorkingOrder: save, sendCounterRound: save },
-    removeDiscount: vi.fn(async (_id: string, _d: string, asked: Asked) => write("remove", asked)),
+    removeDiscount: vi.fn((_id: string, _d: string, asked: Asked) => write("remove", asked)),
   });
-  const { el } = await mountWidget<TillApp>("till-app", { api });
-  await flush(el);
-  emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
-  await flush(el);
   const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
-  emit(counter, placed ? "pay-waiting-order" : "retrieve-order", { id: "wo-9" });
+  if (placed) emit(counter, "pay-waiting-order", { id: "wo-1" });
   await flush(el, 8);
   const [{ store }, basket] = [counter, counter.shadowRoot!.querySelector("till-basket")!];
   const row = () => basket.shadowRoot!.querySelector<TillBillDiscountRow>("till-bill-discount-row");
+  const press = () => (removeOf(row()!).click(), flush(el, 12));
+  const answer = (reply?: unknown) => (waiting.splice(0).forEach((go) => go(reply)), flush(el, 12));
   const shown = () => store.lines.map((one) => [one.product.name, +one.quantity, one.note].join());
   const flan = { id: "product-offer-flan", menuItemId: "offer-flan", name: "Flan" };
   const add = () => store.addProduct({ ...store.lines[0]!.product, ...flan }, "1");
   const drop = () => emit(basket, "remove-draft-line", { line: store.lines[1]! });
-  return { el, api, calls, row, shown, store, add, drop, save };
+  return { el, api, calls, waiting, counter, row, press, answer, shown, store, add, drop };
 }
 type Saved = Awaited<ReturnType<typeof savedOrder>>;
 const onBeer = { kind: "line", lineId: "l-beer" } as const;
@@ -433,28 +429,32 @@ it.each([
   ["a removed dish", (o: Saved) => o.drop(), [steak]],
   ["a count", (o: Saved) => o.store.setLineQuantity(1, "5"), [steak, "Beer,5,"]],
   ["a note", (o: Saved) => o.store.setLineExtras(1, { note: "ice" }), [steak, "Beer,2,ice"]],
-] as const)("Remove at the Counter first saves %s", async (what, change, after, held?, placed?) => {
+] as const)("Remove saves %s, and takes no dish", async (what, change, after, held?, placed?) => {
   const order = await savedOrder(held, placed);
   change(order);
-  removeOf(order.row()!).click();
-  await flush(order.el, 12);
+  await order.press();
+  for (; order.waiting.length > 0 && !order.calls.includes("remove"); await order.answer()) {
+    order.add();
+    expect(order.shown()).toEqual(after);
+  }
   expect(order.calls).toEqual(what === "nothing" ? ["remove"] : ["save", "remove"]);
-  expect([order.shown(), order.row()]).toEqual([after, null]);
+  order.add();
+  expect([order.shown(), order.row()]).toEqual([[...after, flan], null]);
 });
 
-it.each(["refused", "left"])("Remove sends nothing when its save is %s", async (how) => {
+it.each(["refused", "left", "left late", "sent"])("Remove sends nothing: save %s", async (how) => {
   const order = await savedOrder();
   order.add();
-  let answer!: (saved: Promise<never>) => void;
-  order.save.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-  removeOf(order.row()!).click();
-  await flush(order.el);
-  expect(removeOf(order.row()!).disabled).toBe(true);
-  if (how === "left") order.store.clear();
-  answer(how === "left" ? ({ revision: 5 } as never) : Promise.reject({ code: "sale.x" }));
-  await flush(order.el, 12);
-  expect(order.calls).toEqual([]);
-  if (how === "left") return;
+  if (how === "sent") emit(order.counter, "place-order");
+  await order.press();
+  expect(order.api.updateWorkingOrder).toHaveBeenCalledOnce();
+  expect(removeOf(order.row()!).disabled).toBe(how !== "sent");
+  if (how === "left late") await order.answer();
+  if (how.startsWith("left")) order.store.clear();
+  await order.answer(how === "refused" ? Promise.reject({ code: "sale.x" }) : undefined);
+  expect(order.calls).toEqual(how === "refused" ? [] : ["save"]);
+  if (how.startsWith("left")) return expect(order.api.removeDiscount).not.toHaveBeenCalled();
   expect([order.shown(), removeOf(order.row()!).disabled]).toEqual([[steak, beer, flan], false]);
-  expect(appRefusal(order.el)).toMatchTextContent("Request unsuccessful, please try again.");
+  if (how === "refused")
+    expect(appRefusal(order.el)).toMatchTextContent("Request unsuccessful, please try again.");
 });

@@ -31,7 +31,6 @@ import {
   type PastLimitWording,
 } from "./past-limit-words.js";
 
-/** The bill a Remove acts on, as the screen showing it held it when Remove was pressed. */
 export interface DiscountRemoval {
   api: Pick<TillApi, "removeDiscount" | "listApprovers">;
   orderId: string;
@@ -41,8 +40,9 @@ export interface DiscountRemoval {
   current: () => boolean;
   /** Reads the bill again, as after a comp. */
   reread: () => Promise<unknown>;
-  /** Set while that bill holds unsaved changes: saves them, then runs `saved` unless the save was
-   * refused, in which case it has said why. */
+  lockEdits?: () => () => void;
+  /** Set while that bill holds unsaved changes: saves them, then runs `saved` once they are stored
+   * and read again. A save that stops to ask runs it after the answer, with this promise ended. */
   save?: ((saved: () => void) => Promise<void>) | undefined;
 }
 
@@ -409,23 +409,12 @@ export class BillDiscountsController implements ReactiveController {
   }
 
   async remove(detail: RemoveDiscountDetail, refused?: (said: string) => void): Promise<boolean> {
-    const send = () =>
-      this.#send(detail, refused === undefined ? undefined : (error) => refused(saidOf(error)));
-    const shown = this.#removing === null ? this.#ports.removal(detail.counter) : null;
-    if (!shown?.save) return send();
-    const removals: Promise<boolean>[] = [];
-    const saved = async () => {
-      this.#setRemoving(detail.discountId);
-      const read = await shown.reread().finally(() => this.#setRemoving(null));
-      return read === "read" && shown.current() && send();
-    };
-    this.#setRemoving(detail.discountId);
-    const saving = shown.save(() => void (shown.current() && removals.push(saved())));
-    await saving.finally(() => removals.length === 0 && this.#setRemoving(null));
-    return (await removals[0]) ?? false;
+    return this.#send(
+      detail,
+      refused === undefined ? undefined : (error) => refused(saidOf(error)),
+    );
   }
 
-  /** One Remove at a time: `removing` stays set from the tap through its PIN step's answer. */
   async #send(
     { discountId, counter }: RemoveDiscountDetail,
     refused: (error: RemoveRefusal) => void = (error) => this.#ports.refused(error),
@@ -436,6 +425,16 @@ export class BillDiscountsController implements ReactiveController {
     const removal = { ...shown };
     this.#setRemoving(discountId);
     try {
+      if (shown.save) {
+        const save = { out: true, stored: false };
+        await shown.save(() => {
+          if (save.out) save.stored = true;
+          else if (shown.current()) void this.#send({ discountId, counter }, refused);
+        });
+        save.out = false;
+        if (!save.stored || !shown.current()) return false;
+        Object.assign(removal, this.#ports.removal(counter));
+      }
       const sent = await this.#attempt(counter, removal, discountId);
       if (typeof sent === "boolean") return sent;
       const past = refusedPastLimits(sent.error);
@@ -585,6 +584,7 @@ export class BillDiscountsController implements ReactiveController {
     approver?: { personId: string; pin: string },
   ): Promise<boolean | { error: unknown }> {
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    const unlock = removal.lockEdits?.();
     try {
       const observed = {
         expectedRevision: removal.revision,
@@ -620,6 +620,7 @@ export class BillDiscountsController implements ReactiveController {
       return { error };
     } finally {
       limit.done();
+      unlock?.();
     }
   }
 

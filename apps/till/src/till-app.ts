@@ -1015,9 +1015,10 @@ export class TillApp extends TillStartup {
     const [{ id, revision, dirty }, session] = [this.#store, this.#operatorSession];
     const current = () => !this.#hasLeftCounterOrder(id, session);
     const save = dirty ? this.#counterPlacement.saveThen : undefined;
+    const lockEdits = () => this.#store.lockEdits();
     const reread = () => this.#loading.reloadCounterOrder(id, session);
     const expectedEdit = this.#counterExpectedEdit(id);
-    return { api: this.api, orderId: id, revision, expectedEdit, current, reread, save };
+    return { api: this.api, orderId: id, revision, expectedEdit, current, reread, save, lockEdits };
   }
 
   #tableRemoval(): DiscountRemoval | null {
@@ -2335,7 +2336,6 @@ export class TillApp extends TillStartup {
   @state() private counterDiningChoice?: { orderId: string; choice: DiningChoice };
   /** Re-entry guard for {@link TillCounterPlacement.hold}, set before its first await. */
   @state() private parking = false;
-  /** Re-entry guard for {@link TillCounterPlacement.place}; also disables Place while in flight. */
   @state() private placing = false;
   readonly #counterListRefresh = new CounterListRefresh({
     api: () => this.api,

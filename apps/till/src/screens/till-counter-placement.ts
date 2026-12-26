@@ -822,8 +822,11 @@ export class TillCounterPlacement {
     }
   }
 
-  readonly saveThen = (move: () => void) =>
-    this.hold(new CustomEvent<parking.HoldDetail>("park-order", { detail: { move } }));
+  readonly saveThen = async (move: () => void) => {
+    const detail: parking.HoldDetail = { move, reread: true };
+    if (!this.options.placing() && !this.options.submitting() && !this.options.store.editsLocked)
+      await this.hold(new CustomEvent("park-order", { detail }));
+  };
 
   async hold(
     event: Event,
@@ -868,6 +871,7 @@ export class TillCounterPlacement {
       if (options.store.persisted) {
         if (!(await options.counterKitchenNote.flush()) || session !== options.operatorSession())
           return;
+        options.store.sending = detail.reread === true;
         const expectedEdit = options.counterExpectedEdit(id);
         const rename =
           !detail.move &&
@@ -968,6 +972,7 @@ export class TillCounterPlacement {
         );
       }
     } finally {
+      options.store.sending = false;
       options.setParking(false);
     }
     if (session !== options.operatorSession()) return;
