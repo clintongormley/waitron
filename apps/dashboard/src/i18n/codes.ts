@@ -1922,7 +1922,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esa solicitude xa non está pendente.",
   },
   "device.pairing_hold_lapsed": {
-    "eu-ES": "Gailuek jada ezin dute leiho honetatik parekatzea eskatu.",
+    "eu-ES":
+      "Gailuek jada ezin dute leiho honetatik parekatzea eskatu. Baliteke zain zeuden gailuek berriro eskatu behar izatea.",
     en: "Devices can no longer ask to join from this dialog, and any that were waiting may have to ask again.",
     es: "Este diálogo ya no acepta dispositivos, y los que esperaban pueden tener que solicitarlo de nuevo.",
     "ca-ES":
@@ -2048,7 +2049,7 @@ export const CODE_MESSAGES: Readonly<
   },
   "device.binding_invalid": {
     "eu-ES":
-      "Profil honek ezin du inprimagailu edo txartel-irakurgailu hori erabili, edo gailua desaktibatuta dago.",
+      "Profil honek ezin du inprimagailu edo txartel-irakurgailu hori erabili, edo inprimagailua edo irakurgailua desaktibatuta dago.",
     en: "This profile cannot use that printer or card reader, or it has been switched off.",
     es: "Este perfil no puede usar esa impresora o lector de tarjetas, o se ha desactivado.",
     "ca-ES":
@@ -3036,6 +3037,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Una propina suggerida ha de ser superior al 0 % i com a màxim del 100 %.",
   },
   "payment.provider_in_use": {
+    "eu-ES": "Hornitzaile honek oraindik baditu txartel-irakurgailuak aktibatuta.",
     "ca-ES": "Aquest proveïdor encara té lectors de targetes activats.",
     "ca-ES-valencia": "Este proveïdor encara té lectors de targetes activats.",
     "gl-ES": "Este provedor aínda ten lectores de tarxetas activados.",
@@ -3065,6 +3067,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese provedor de pagamentos non está dispoñible",
   },
   "payment.provider_duplicate": {
+    "eu-ES": "Arazo bat dago ordainketa-hornitzailearen konfigurazioan.",
     "ca-ES": "Hi ha un problema amb la configuració del proveïdor de pagaments.",
     "gl-ES": "Hai un problema coa configuración do provedor de pagamentos.",
     en: "There is a problem with the payment provider setup",
@@ -3085,6 +3088,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O lector rexeitou o emparellamento.",
   },
   "payment.credential_environment_mismatch": {
+    "eu-ES":
+      "Kredentzial horiek eta lokala ingurune desberdinetakoak dira (probak edo produkzioa).",
     "ca-ES": "Les credencials són d’un entorn diferent del del local (proves o producció).",
     en: "Those credentials are for a different environment (test vs live) than this venue",
     es: "Esas credenciales son de un entorno distinto (prueba o real) al de este local",
@@ -4399,6 +4404,7 @@ export function codeMessage(
   ) {
     const operation = pickLocale(
       {
+        "eu-ES": params.kind === "pair" ? "Parekatzen" : "Parekatzea desegiten",
         en: params.kind === "pair" ? "Pairing" : "Unpairing",
         es: params.kind === "pair" ? "El emparejamiento" : "La desvinculación",
         "ca-ES": params.kind === "pair" ? "L’aparellament" : "El desemparellament",
@@ -4408,6 +4414,10 @@ export function codeMessage(
     );
     return pickLocale(
       {
+        "eu-ES":
+          params.seconds === 1
+            ? "{operation} ari da oraindik. Eskaera segundo bat barru iraungiko da, gutxi gorabehera."
+            : "{operation} ari da oraindik. Eskaera {seconds} segundo barru iraungiko da, gutxi gorabehera.",
         en: "{operation} is still running. Its request expires in about {seconds} seconds.",
         es: "{operation} sigue en curso. La solicitud vence en unos {seconds} segundos.",
         "ca-ES":

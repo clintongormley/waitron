@@ -259,7 +259,7 @@ export const basqueDevices = {
     "Konektatutako irakurgailu batean kobratzen du txartelarekin",
   "device_profiles.till.kitchen": "Sukaldea",
   "device_profiles.till.kitchen_hint.pass_monitor":
-    "Pasea erakusten du, «Hasi» eta «Prest» aukerarik gabe.",
+    "Pasea erakusten du, «Bidali orain» eta «Prest» aukerarik gabe.",
   "device_profiles.till.kitchen_hint.station":
     "Zerbitzuan zehar, eskuko gailu batean irekitzen da.",
   "device_profiles.till.kitchen_none": "Bat ere ez",

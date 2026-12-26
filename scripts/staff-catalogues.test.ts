@@ -260,9 +260,42 @@ it("names the same drawer in Galician device profiles and printer settings", () 
   );
 });
 
-it("names the Galician calibration job in its print button", () => {
-  const job = dashboardText("printers.job_sample_receipt", "gl-ES");
-  expect(dashboardText("printers.sample_receipt", "gl-ES")).toContain(job.toLowerCase());
+it.each(["gl-ES", "eu-ES"] as const)(
+  "names the %s calibration job in its print button",
+  (locale) => {
+    const job = dashboardText("printers.job_sample_receipt", locale);
+    expect(dashboardText("printers.sample_receipt", locale)).toContain(job.toLowerCase());
+  },
+);
+
+it("names the Basque Fire button in the pass display setting", () => {
+  expect(dashboardText("device_profiles.till.kitchen_hint.pass_monitor", "eu-ES")).toContain(
+    tillCatalogues["eu-ES"]["pass.fire"],
+  );
+});
+
+it.each([
+  [
+    "pair",
+    1,
+    "Parekatzen ari da oraindik. Eskaera segundo bat barru iraungiko da, gutxi gorabehera.",
+  ],
+  [
+    "forget",
+    17,
+    "Parekatzea desegiten ari da oraindik. Eskaera 17 segundo barru iraungiko da, gutxi gorabehera.",
+  ],
+] as const)("explains the pending Basque Bluetooth %s command", (kind, seconds, message) => {
+  expect(dashboardCodeMessage("printer.bluetooth_command_busy", "eu-ES", { kind, seconds })).toBe(
+    message,
+  );
+});
+
+it("names the disabled equipment and the pending requests in Basque", () => {
+  expect
+    .soft(dashboardCodeMessage("device.binding_invalid", "eu-ES"))
+    .toContain("inprimagailua edo irakurgailua desaktibatuta");
+  expect.soft(dashboardCodeMessage("device.pairing_hold_lapsed", "eu-ES")).toContain("zain zeuden");
 });
 
 it.each([
@@ -3181,7 +3214,7 @@ function dashboardCardReaderCodeText(
   return localizedCodeText(
     Object.fromEntries(
       Object.entries(dashboardCodes).filter(([code]) =>
-        /^reader\.|^payment\.(pairing_(expired|refused)|provider_(disabled|unknown))$|^module\.disabled$/.test(
+        /^reader\.|^payment\.(pairing_(expired|refused)|provider_(disabled|unknown|duplicate|in_use)|credential_environment_mismatch)$|^module\.disabled$/.test(
           code,
         ),
       ),
