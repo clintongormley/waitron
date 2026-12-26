@@ -23,11 +23,11 @@ See each failure before its fix. Run `pnpm --filter @waitron/<app> exec vitest r
 - [ ] **guest-table-send.test.ts · Remember the accepted bill on either answer.** The saved selection is missing. In `tableDecision`, only for a still-matching sent answer, reuse direct Send’s `clearChoice` and save `pending.pass:billId` under `billKey()` from `guest-first-order.ts`. Ignore stale replies.
 - [ ] **customer-menu-app.test.ts · Reload while waiting with two bills.** Release an older table response after acceptance. Assert the saved choice survives before answering `/_order/api/table/<accepted id>`, then check the ticked name and one send. If the older read erases the choice, discard it in `followTable`. Preserve #7279’s typed payment. Check that a vanished bill (400) falls back to the list via the existing unselected read. Lane P reviews only a visible change. The file list allows `guest-table.ts` if needed.
 
-Estimate 20–65 product additions (including about 15 lines in four generated files) and 65–130 test additions. The second plan records the 8b prerequisite.
+Estimate 20–65 product additions (including about 15 lines in four generated files) and 65–193 test additions. The second plan records the 8b prerequisite.
 
 Land-check:
 product: 20-65
-tests: 65-130
+tests: 65-193
 files:
 - docs/superpowers/plans/2026-12-26-k-a2360-accepted-bill.md
 - docs/superpowers/plans/2026-12-23-i-a2276-table-order.md
@@ -42,3 +42,4 @@ files:
 - apps/customer-menu/src/guest-table-send.test.ts
 - apps/customer-menu/src/guest-table.ts
 - apps/customer-menu/src/customer-menu-app.test.ts
+- apps/customer-menu/src/customer-menu-live.ts
