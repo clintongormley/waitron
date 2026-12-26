@@ -127,6 +127,18 @@ it.each<[string, string | undefined, string[], string?, string[]?]>([
   expect(replace.mock.calls).toEqual([[ids]]);
 });
 
+it("opens Print on all of the only zone that is on, after All zones", async () => {
+  const { choose, press, heading, buttons, pills } = await openReplace({
+    ...live(zone("Bar"), zone("Garden", { mode: "off" })),
+    codes: { bar: ["1", "2"], garden: ["30"] },
+  });
+  await choose("All zones");
+  await expect.poll(buttons).toContain("Replace 3 codes");
+  await press("Replace 3 codes");
+  await expect.poll(heading).toBe("Print codes");
+  await expect.poll(pills).toEqual(["All*", "1+", "2+"]);
+});
+
 it("replaces once however often it is pressed, then opens Print codes", async () => {
   let finish!: () => void;
   const replace = vi.fn<Replace>(() => new Promise((resolve) => (finish = resolve)));
