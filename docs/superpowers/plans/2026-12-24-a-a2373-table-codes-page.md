@@ -307,8 +307,8 @@ files:
 Now 2b only: the card, with phone payment and the two limits, and the label's line. Without task 12, about 30 lines fewer of product and of tests. Section 14 has the block for 2a.
 
 Land-check:
-product: 350-520
-tests: 320-500
+product: 600-700
+tests: 550-650
 files:
 - apps/dashboard/src/dashboard-app.search-modules.test.ts
 - apps/dashboard/src/i18n/codes.ts
