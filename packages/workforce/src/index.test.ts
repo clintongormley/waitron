@@ -59,6 +59,7 @@ describe("the public surface", () => {
         "clockTipOptions",
         "workingTipOptions",
         "tipOpenings",
+        "tipAssignments",
         "workforceCorrectionStatus",
         "workforceEntryKind",
         "rosterVersions",

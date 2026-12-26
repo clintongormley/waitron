@@ -16,6 +16,8 @@ type Classification =
 // The publisher and other decision-maker columns also reach the server’s workforce-decisions.json.
 const CLASSIFIED: Record<string, Classification> = {
   // The server exports membership dates and department names in tips.json alongside the shares.
+  // The server exports assignment times and department names in tips.json.
+  tip_assignments: { in: [], out: ["entry_id", "changes"] },
   tip_members: { in: [], out: ["department_id", "person_id", "starts_on", "ends_before"] },
   employments: {
     in: [

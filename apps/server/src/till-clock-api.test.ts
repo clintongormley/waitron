@@ -466,7 +466,7 @@ it("requires a listed department or all at an unscheduled clock-in and counts th
       { start: "2026-01-06", end: "2026-01-07" },
       await readVenueClock(tx),
       null,
-      options.map(({ id }) => ({ departmentId: id, assignments: new Map(), openings: new Map() })),
+      options.map(({ id }) => ({ departmentId: id, openings: new Map() })),
     ),
   );
   expect(totals.get("bar")?.get("2026-01-06")?.get(venue.personId)).toBe(90);
@@ -537,7 +537,7 @@ it("moves tip minutes without clocking out and allows a change on break", async 
       { start: "2026-01-06", end: "2026-01-07" },
       await readVenueClock(tx),
       null,
-      options.map(({ id }) => ({ departmentId: id, assignments: new Map(), openings: new Map() })),
+      options.map(({ id }) => ({ departmentId: id, openings: new Map() })),
     ),
   );
   expect(totals.get("bar")?.get("2026-01-06")?.get(venue.personId)).toBe(20);

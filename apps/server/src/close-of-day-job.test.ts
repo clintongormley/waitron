@@ -263,6 +263,11 @@ describe("bills.close_of_day", () => {
     expect(
       await venue.db.select().from(tipOpenings).where(eq(tipOpenings.departmentId, shop!.id)),
     ).toEqual([{ departmentId: shop!.id, businessDay: addDays(today, -5), ranges: null }]);
+    at = day(-3).endAt + HOUR;
+    await look(job());
+    expect(
+      await venue.db.select().from(tipOpenings).where(eq(tipOpenings.departmentId, shop!.id)),
+    ).toContainEqual({ departmentId: shop!.id, businessDay: addDays(today, -4), ranges: null });
   });
 
   it.each([false, true])(

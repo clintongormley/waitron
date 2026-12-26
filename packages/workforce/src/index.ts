@@ -207,4 +207,4 @@ export { approveAttendanceDay } from "./day-approvals.js";
 export { approveAttendanceDays, readAttendanceManagerQueue } from "./attendance-approval-queue.js";
 export type { DayApproval } from "./attendance-contract.js";
 export { maySelfApproveAttendance } from "./corrections.js";
-export { tipOpenings } from "./schema/tip-sharing.js";
+export { tipOpenings, tipAssignments } from "./schema/tip-sharing.js";

@@ -20,6 +20,8 @@ Lane P’s `~/waitron-campaign-p/designs/a793/round-2/{design,builder-notes}.md`
 
 ## PR 3a · Clocking and counting
 
+Lane P passed the till pictures at 297310eb05 on 26 December. The following review fixes cover counting, saved facts, the personal export and test checks. They leave the till screens unchanged.
+
 **Staff can choose where they work and report exporters can check counted hours in Sales.**
 
 - All three Clock in buttons use the same choice. Take the current published shift or the next on this venue trading day (`businessDayAt` on both sides). Prep means every list. With no assigned area or an unreadable rota, one list needs no question, several need one department, Both or All. Remember the last valid answer. Initially require a choice. One-department venues see nothing new.
@@ -39,8 +41,8 @@ Lane P’s `~/waitron-campaign-p/designs/a793/round-2/{design,builder-notes}.md`
 
 ```text
 Land-check:
-product: 550-850
-tests: 600-800
+product: 550-960
+tests: 600-1000
 files:
 - docs/superpowers/plans/2026-12-26-a793-department-hours.md
 - docs/superpowers/plans/2026-12-26-a793-tip-shares.md
@@ -109,4 +111,4 @@ files:
 ```
 </details>
 
-The watcher cleared up to 850 product lines for 3a on 26 December at 21:46. The limit for 3b stays at 700. Count generated files separately. Rebuild workforce’s starting migration last in 3a and obtain the watcher’s reset turn. Update guides in five languages, cut anything outside the drawings or review findings before each final read, and obtain lane P’s picture pass before requesting landing.
+After both branch reviews, the watcher cleared up to 960 product and 1,000 test lines for 3a on 26 December at 23:25. Both saved facts stay in 3a, along with the departments in the personal export and the fallback for missing days. The limit for 3b stays at 700. Count generated files separately. Rebuild workforce’s starting migration last in 3a and obtain the watcher’s reset turn. Update guides in five languages, cut anything outside the drawings or review findings before each final read, and obtain lane P’s picture pass before requesting landing.

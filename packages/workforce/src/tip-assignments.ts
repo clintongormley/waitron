@@ -88,16 +88,16 @@ export async function saveTipAssignments(
       departments: choice === null ? tipDepartments.map((d) => d.id) : [choice],
     });
   } else if (choice !== undefined) throw new AppError("attendance.state_changed", {});
-  if (assignments.length)
-    await tx.insert(tipAssignments).values({
-      entryId,
-      changes: assignments.map((a) => ({
-        ...a,
-        ...(a.at === 0 && tipDepartments ? { chosen: true } : {}),
-        by: input.recordedByPersonId ?? input.personId,
-        recordedAt: input.at,
-      })),
-    });
+  // An empty list keeps a rota published later out of this shift. Dated membership still applies.
+  await tx.insert(tipAssignments).values({
+    entryId,
+    changes: assignments.map((a) => ({
+      ...a,
+      ...(a.at === 0 && tipDepartments ? { chosen: true } : {}),
+      by: input.recordedByPersonId ?? input.personId,
+      recordedAt: input.at,
+    })),
+  });
 }
 
 function listedDepartments(tx: Transaction, personId: string, from: string) {

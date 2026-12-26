@@ -1,9 +1,9 @@
 import type { ModuleTimeRecordExport } from "@waitron/module";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, max } from "drizzle-orm";
 import { groupBy } from "./group-by.js";
 import { type BusinessDayClock, businessDayAt, cutoverForBusinessDay } from "@waitron/shared";
 import { keptTipShares } from "./kept-tip-shares.js";
-import { persons, departments, openingHours, type Transaction } from "@waitron/db";
+import { persons, departments, openingHours, specialDayDates, type Transaction } from "@waitron/db";
 import {
   dailyTipShares,
   tipServiceWeights,
@@ -84,22 +84,27 @@ async function currentOpenings(
   dates: string[],
 ) {
   const configured = await tx
-    .selectDistinct({ id: openingHours.departmentId })
+    .selectDistinct({ id: openingHours.departmentId, date: specialDayDates.date })
     .from(openingHours)
+    .leftJoin(specialDayDates, eq(openingHours.specialDayDateId, specialDayDates.id))
     .where(inArray(openingHours.departmentId, ids));
   const service = await resolveDepartmentsDays(
     tx,
-    configured.map((r) => r.id!),
+    [...new Set(configured.map((r) => r.id!))],
     dates,
     input,
   );
   return ids.map((departmentId) => ({
     departmentId,
     openings: new Map(
-      [...(service.get(departmentId) ?? [])].map(([day, { ranges }]) => [
-        day,
-        ranges.map((range) => rangeSpan(range, cutoverForBusinessDay(input, day))),
-      ]),
+      [...(service.get(departmentId) ?? [])]
+        .filter(([day]) =>
+          configured.some((row) => row.id === departmentId && (!row.date || row.date === day)),
+        )
+        .map(([day, { ranges }]) => [
+          day,
+          ranges.map((range) => rangeSpan(range, cutoverForBusinessDay(input, day))),
+        ]),
     ),
   }));
 }
@@ -109,24 +114,43 @@ export async function saveTipOpenings(
   clock: BusinessDayClock,
   businessDay: string,
 ) {
-  const ids = await tx.select({ id: departments.id }).from(departments);
+  const ids = await tx
+    .select({ id: departments.id })
+    .from(departments)
+    .where(eq(departments.active, true));
   if (!ids.length) return;
+  const previous = await tx
+    .select({ id: tipOpenings.departmentId, day: max(tipOpenings.businessDay) })
+    .from(tipOpenings)
+    .groupBy(tipOpenings.departmentId);
+  const last = new Map(previous.map(({ id, day }) => [id, day]));
+  const dates = [businessDay];
+  const latest = previous
+    .map((row) => row.day)
+    .sort()
+    .at(-1);
+  if (latest)
+    for (let day = addDays(latest, 1); day < businessDay; day = addDays(day, 1)) dates.push(day);
   const rows = await currentOpenings(
     tx,
     clock,
     ids.map((d) => d.id),
-    [businessDay],
+    dates,
   );
-  await tx
-    .insert(tipOpenings)
-    .values(
-      rows.map(({ departmentId, openings }) => ({
-        departmentId,
-        businessDay,
-        ranges: openings.get(businessDay) ?? null,
-      })),
-    )
-    .onConflictDoNothing();
+  for (const date of dates) {
+    const due = rows.filter((row) => date === businessDay || last.has(row.departmentId));
+    if (!due.length) continue;
+    await tx
+      .insert(tipOpenings)
+      .values(
+        due.map(({ departmentId, openings }) => ({
+          departmentId,
+          businessDay: date,
+          ranges: openings.get(date) ?? null,
+        })),
+      )
+      .onConflictDoNothing();
+  }
 }
 
 export async function readDailyTips(
@@ -164,13 +188,7 @@ export async function readDailyTips(
     if (ranges === null) openings.delete(businessDay);
     else openings.set(businessDay, ranges);
   }
-  const hours = await readTipMinutes(
-    tx,
-    { start, end: addDays(to, 1) },
-    input,
-    policy,
-    service.map((row) => ({ ...row, assignments: new Map() })),
-  );
+  const hours = await readTipMinutes(tx, { start, end: addDays(to, 1) }, input, policy, service);
   for (const [businessDay, daily] of groupBy(
     dated.sort((a, b) => a.movedAt.localeCompare(b.movedAt)),
     (m) => businessDayAt(input, new Date(m.movedAt)),
