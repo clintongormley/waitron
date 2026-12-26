@@ -153,7 +153,8 @@ export async function closeCollectionReturned(db: Database, now: Date): Promise<
   });
 }
 
-/** Closes the alert once the bill declares none of its refunds; one still waiting covers nothing. */
+/** Closes the alert once the bill's corrections, or money paid again, make up for its uncorrected
+ * refunds. One still waiting keeps it open, unless it is all tip; a failed one does not count. */
 export async function closeReturnedRefundCorrected(db: Database, now: Date): Promise<void> {
   const alerts = sql`select id, sale_id as sale from incidents
     where code = 'bill.returned_refund_uncorrected' and acknowledged_at is null`;

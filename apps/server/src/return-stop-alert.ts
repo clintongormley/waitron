@@ -7,8 +7,8 @@ import { checkedSender } from "./return-records-check.js";
 import type { ReturnRecordsDeps } from "./return-records.js";
 import "./errors.js";
 
-type Why = { hours: boolean; clock: boolean; differs: boolean };
-type Stop = { nodeId: string; index: number; since: Date; why: Why };
+type Why = "hours" | "clock" | "differs" | undefined;
+type Stop = { nodeId: string; since: Date; why: Why };
 
 /** The returns this box is refusing, one for each part a box sends. Kept in memory, so a refusal
  * that rolls its batch back cannot take the alert with it. */
@@ -25,34 +25,34 @@ function passesByItself(error: unknown): boolean {
 }
 
 /** Runs `receive` for a batch from a box this one trusts, and keeps whether its return is stopped. */
-export async function watchReturn<T>(
+export async function watchReturn(
   deps: ReturnRecordsDeps & { returnStops: ReturnStops },
   raw: unknown,
   receive: (
     sender: Awaited<ReturnType<typeof checkedSender>>,
-    answered: (accounted: boolean) => void,
-  ) => Promise<T>,
-): Promise<T> {
+  ) => Promise<{ accounted: boolean; reply: Response }>,
+): Promise<Response> {
   const sender = await checkedSender(deps, raw);
   const { body, source } = sender;
   const stops = deps.returnStops;
-  const key = `${source} ${body.part === "others" ? "others" : "own"}`;
-  const index = Number(body.index);
-  const last = index === Number(body.count) - 1;
-  const hours = !deps.modules.some((row) => row.name === body.module && row.fiscal !== undefined);
-  const refused = (clock: boolean, differs: boolean) => {
+  const others = body.part === "others";
+  const key = `${source} ${others ? "others" : "own"}`;
+  const hours = deps.modules.some((row) => row.name === body.module && row.fiscal === undefined);
+  const refused = (why: Why) => {
     const since = stops.get(key)?.since ?? deps.now?.() ?? new Date();
-    stops.set(key, { nodeId: source, index, since, why: { hours, clock, differs } });
+    stops.set(key, { nodeId: source, since, why: hours ? "hours" : why });
   };
   try {
-    return await receive(sender, (accounted) => {
-      // The old box stops at an answer that says its rows differ, though this batch is stored.
-      if (!accounted && !last) refused(false, !hours);
-      // Every retry starts again at the first batch, so an earlier one going in proves nothing.
-      else if (last || index >= (stops.get(key)?.index ?? 0)) stops.delete(key);
-    });
+    const { accounted, reply } = await receive(sender);
+    const last = body.index === (body.count as number) - 1;
+    // The old box sends nothing past a batch not accounted for. After the last of its own, every
+    // invoice is here all the same; of an earlier box's, a correction was held back.
+    if (!accounted && (others || !last)) refused(others ? undefined : "differs");
+    else if (last) stops.delete(key);
+    return reply;
   } catch (error) {
-    if (!passesByItself(error)) refused(codeOf(error) === "fiscal.return_clock_ahead", false);
+    if (!passesByItself(error))
+      refused(codeOf(error) === "fiscal.return_clock_ahead" ? "clock" : undefined);
     throw error;
   }
 }
@@ -66,7 +66,8 @@ export function returnStopAlertSource(stops: ReturnStops): AlertSource {
       const chart = stops.size > 0 ? await readNodeMembership(tx) : null;
       for (const { nodeId, since, why } of stops.values()) {
         const listed = chart?.body.nodes.find((row) => row.nodeId === nodeId);
-        if (listed === undefined || listed.standing === "evicted" || alerts.has(nodeId)) continue;
+        if (listed === undefined || listed.standing === "evicted") continue;
+        if (why === "hours" && alerts.has(nodeId)) continue;
         const [box] = await tx.select({ name: nodes.name }).from(nodes).where(eq(nodes.id, nodeId));
         alerts.set(nodeId, {
           key: `handover.return_stopped:${nodeId}`,
@@ -74,7 +75,12 @@ export function returnStopAlertSource(stops: ReturnStops): AlertSource {
           severity: "error",
           since: since.toISOString(),
           screen: "servers",
-          params: { box: box!.name, ...why },
+          params: {
+            box: box!.name,
+            hours: why === "hours",
+            clock: why === "clock",
+            differs: why === "differs",
+          },
         });
       }
       return [...alerts.values()];

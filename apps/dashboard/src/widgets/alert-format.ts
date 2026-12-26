@@ -147,7 +147,8 @@ export function alertDestination(alert: AlertView, screen: string): AlertDestina
       alert.code === "bill.day_close_stuck" ||
       alert.code === "bill.corrected_twice" ||
       alert.code === "bill.collection_refund_owed" ||
-      alert.code === "bill.collection_refunded_elsewhere") &&
+      alert.code === "bill.collection_refunded_elsewhere" ||
+      alert.code === "bill.returned_refund_uncorrected") &&
     typeof orderId === "string"
     ? { screen, orderId }
     : { screen };

@@ -48,6 +48,8 @@ Run, not reasoned: a third box takes over before the old one returns; "Will not 
 
 ## Pull request 2: an old box's records have been refused for an hour
 
+2026-12-26: built instead by A2467's second pull request, at once rather than after an hour (`apps/server/src/return-stop-alert.ts`).
+
 Its own later pull request, up to 40 product lines. When an old box's records have been refused for an hour, the new box shows one alert that says so. Today it only writes "unknown" in its log. It covers every cause. Lane P reads its words. It holds nothing back.
 
 ## Reuse search

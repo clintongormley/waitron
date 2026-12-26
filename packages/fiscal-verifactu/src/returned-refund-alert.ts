@@ -5,18 +5,19 @@ import { sql } from "drizzle-orm";
 import type { ReturnRow } from "./handover-return.js";
 import "./errors.js";
 
-/** The old box corrects an invoice only once its refund finishes. This box does it instead when its
- * copy holds the bill still reopened, or the give-back; otherwise staff here must. */
+/** Tells staff of each invoice whose returned refund still waits and which this box will not correct
+ * by itself. The box does so only when its copy holds the bill still reopened, or the give-back. */
 export async function raiseRefundsLeftUncorrected(
   tx: Transaction,
   returned: readonly ReturnRow[],
   now: Date,
 ): Promise<void> {
   const ids = JSON.stringify(returned.map((row) => row.id));
-  type Row = { id: string; code: string; number: number; receipt: number; amount: number };
+  type Row = Record<"id" | "code" | "orderId", string> &
+    Record<"number" | "receipt" | "amount", number>;
   const rows = tx.all<Row>(sql`
     select s.id, i.code, s.invoice_number as number, s.counterparty_tax_id is null as receipt,
-      sum(r.applied_amount) as amount
+      sum(r.applied_amount) as amount, coalesce(s.working_order_id, s.id) as orderId
     from refunds r join sales s on s.id = r.sale_id join invoice_series i on i.id = s.series_id
     where r.id in (select value from json_each(${ids})) and r.state = 'pending' and r.applied_amount > 0
       and not exists (select 1 from invoice_correction_refunds l where l.tender_refund_id = r.id)
@@ -25,9 +26,9 @@ export async function raiseRefundsLeftUncorrected(
       and not exists (select 1 from incidents a
         where a.code = 'bill.returned_refund_uncorrected' and a.sale_id = s.id)
     group by s.id`);
-  for (const { id, code, number, receipt, amount } of rows) {
+  for (const { id, code, number, receipt, amount, orderId } of rows) {
     const invoice = formatInvoiceNumber(code, number);
-    const params = { invoice, amount: centsToDecimal(amount), receipt: Boolean(receipt) };
+    const params = { invoice, amount: centsToDecimal(amount), receipt: Boolean(receipt), orderId };
     const error = new AppError("bill.returned_refund_uncorrected", params);
     const alert = { origin: jobOrigin("handover_return"), saleId: saleId(id), error };
     await recordIncidentOnce(tx, { ...alert, severity: "warning", detectedAt: now });

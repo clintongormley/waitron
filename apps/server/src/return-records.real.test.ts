@@ -95,7 +95,7 @@ import {
 import { mountReturnRecordsApi } from "./return-records-api.js";
 import { returnStopAlertSource, type ReturnStops } from "./return-stop-alert.js";
 import { readHoldings } from "./old-box-holdings.js";
-import { signAsThisBox } from "./handover-signing.js";
+import * as signing from "./handover-signing.js";
 import { orderReset } from "./reset-order.js";
 import { mountResetOrderApi } from "./reset-order-api.js";
 import { recordTakeover } from "@waitron/fiscal-verifactu/test/takeover-fixture.js";
@@ -976,7 +976,7 @@ it("returns an earlier box's records the main box lacks before the old box's own
     { db: current.db, node: current.node, nodeId: receiverId },
     { targetNodeId: source.nodeId, personId: person!.id, acceptLoss: false },
   );
-  const query = await signAsThisBox(
+  const query = await signing.signAsThisBox(
     { node: old.node, ring, nodeId: source.nodeId },
     "reset-query",
     {
@@ -1740,7 +1740,6 @@ const withHours = ALL_MODULES.filter(
 async function returning(options: { hours?: boolean } = {}) {
   const returnStops: ReturnStops = new Map();
   const clock = { at: now };
-  let onlyOnOld = "";
   const sending = options.hours ? withHours : modules;
   const { source, receiverId, app } = await activatedTakeover({
     operationId: "stopped-return",
@@ -1752,7 +1751,6 @@ async function returning(options: { hours?: boolean } = {}) {
         const saleId = await seedSale(old.db, seeded, number);
         const pending = await originalFor(old.db, seeded, saleId, number);
         await withTransaction(old.db, (tx) => appendToChain(tx, seeded.nodeId, pending));
-        onlyOnOld = saleId;
       }
       if (!options.hours) return;
       const personId = await seedPerson(old.db, { displayName: "Ana" });
@@ -1784,6 +1782,12 @@ async function returning(options: { hours?: boolean } = {}) {
   });
   onTestFinished(() => spy.mockRestore());
   const codes: (string | undefined)[] = [];
+  const answered = async (response: Response) => {
+    const { error } = (await response.json()) as {
+      error?: { code: string; params?: { reason?: string } };
+    };
+    return error && [error.code, error.params?.reason].filter(Boolean).join(": ");
+  };
   const pass = async (sign?: () => string) => {
     codes.length = 0;
     return runReturnRecordsPass({
@@ -1797,10 +1801,7 @@ async function returning(options: { hours?: boolean } = {}) {
         const signed = JSON.parse(String(init?.body)) as { signature: string };
         if (sign) signed.signature = sign();
         const response = await app.request(String(url), { ...init, body: JSON.stringify(signed) });
-        const { error } = (await response.clone().json()) as {
-          error?: { code: string; params?: { reason?: string } };
-        };
-        codes.push(error && [error.code, error.params?.reason].filter(Boolean).join(": "));
+        codes.push(await answered(response.clone()));
         return response;
       },
     });
@@ -1811,19 +1812,29 @@ async function returning(options: { hours?: boolean } = {}) {
     );
   const records = () =>
     current.db.all<{ n: number }>(sql`select count(*) as n from verifactu_records`)[0]!.n;
-  return { source, receiverId, onlyOnOld, clock, change, codes, pass, alerts, records };
+  /** The first of two batches, signed by the old box with `parts` in it; the refusal it meets. */
+  const send = async (parts: Record<string, CanonicalValue>) => {
+    const sender = { db: old.db, node: old.node, ring, nodeId: source.nodeId };
+    const signed = await signing.signAsThisBox(sender, "return-batch", {
+      venue: (await returnVenue(sender)) as CanonicalValue,
+      sourceNodeId: source.nodeId,
+      destinationNodeId: receiverId,
+      inventory: "0".repeat(64),
+      nonce: "one",
+      count: 2,
+      index: 0,
+      module: "fiscal-verifactu",
+      payload: {},
+      ...parts,
+    });
+    const init = { method: "POST", body: JSON.stringify(signed) };
+    return answered(await app.request("/api/node/return-records", init));
+  };
+  return { source, clock, change, codes, pass, send, alerts, records };
 }
 type Returning = Awaited<ReturnType<typeof returning>>;
 
-it.each<
-  [
-    string,
-    string,
-    (box: Returning) => void | Promise<void>,
-    (box: Returning) => void | Promise<void>,
-    object?,
-  ]
->([
+it.each<[string, string, (box: Returning) => void, object?]>([
   [
     "a refund neither pending nor completed",
     "fiscal.return_invalid: invalid refund or order state",
@@ -1832,18 +1843,12 @@ it.each<
         batch.refunds = [{ id: "refund", state: "failed" }];
       };
     },
-    ({ change }) => {
-      change.batch = undefined;
-    },
   ],
   [
     "a clock behind the records",
     "fiscal.return_clock_ahead",
     ({ clock }) => {
       clock.at = new Date("2026-07-19T00:00:00.000Z");
-    },
-    ({ clock }) => {
-      clock.at = now;
     },
     { clock: true },
   ],
@@ -1855,9 +1860,6 @@ it.each<
         batch.sales![0]!.series_id = "opened-later";
       };
     },
-    ({ change }) => {
-      change.batch = undefined;
-    },
   ],
   [
     "a record that breaks its chain",
@@ -1866,9 +1868,6 @@ it.each<
       change.batch = (batch) => {
         batch.records![0]!.huella = "0".repeat(64);
       };
-    },
-    ({ change }) => {
-      change.batch = undefined;
     },
   ],
   [
@@ -1879,16 +1878,13 @@ it.each<
         batch.records![0]!.secuencia = 1;
       };
     },
-    ({ change }) => {
-      change.batch = undefined;
-    },
   ],
 ])(
   "shows one alert while it refuses the old box's invoices for %s, until they go in",
-  async (_label, code, breakIt, mend, also = {}) => {
+  async (_label, code, breakIt, also = {}) => {
     const box = await returning();
     expect(await box.alerts()).toEqual([]);
-    await breakIt(box);
+    breakIt(box);
     await box.pass();
     expect(box.codes.at(-1)).toBe(code);
     const held = box.records();
@@ -1908,7 +1904,8 @@ it.each<
     await box.pass();
     expect(await box.alerts()).toEqual(stopped);
     expect(box.records()).toBe(held);
-    await mend(box);
+    box.change.batch = undefined;
+    box.clock.at = now;
     expect(await box.pass()).toBe("confirmed");
     expect(await box.alerts()).toEqual([]);
     expect(box.records()).toBe(2);
@@ -1938,9 +1935,90 @@ it("shows the alert when the boxes' payments differ and later invoices are still
     .mockImplementation(async (...args) => (await receive(...args)) && answers++ > 0);
   onTestFinished(() => spy.mockRestore());
   expect(await box.pass()).toBe("clash");
-  expect(await box.alerts()).toHaveLength(1);
+  expect(await box.alerts()).toMatchObject([{ params: { differs: true, hours: false } }]);
   expect(await box.pass()).toBe("confirmed");
   expect(await box.alerts()).toEqual([]);
+});
+
+it.each([
+  ["cannot take the next one yet", new AppError("node.read_only", {})],
+  ["refuses the next one", new AppError("fiscal.return_invalid", { reason: "row" })],
+  ["cannot sign its receipt", undefined],
+])(
+  "keeps the alert, and its first time, when the refused batch goes in but the new box %s",
+  async (_label, next) => {
+    const box = await returning();
+    const receive = fiscalSeat.receive.bind(fiscalSeat);
+    const meets = [new AppError("fiscal.return_invalid", { reason: "row" }), undefined, next];
+    const spy = vi.spyOn(fiscalSeat, "receive").mockImplementation(async (...args) => {
+      const refusal = meets.shift();
+      if (refusal) throw refusal;
+      return receive(...args);
+    });
+    onTestFinished(() => spy.mockRestore());
+    await box.pass();
+    const told = await box.alerts();
+    expect(told).toMatchObject([{ since: now.toISOString() }]);
+    expect(box.records()).toBe(0);
+    box.clock.at = new Date(now.getTime() + 30_000);
+    const sign = signing.signAsThisBox;
+    const signer = vi.spyOn(signing, "signAsThisBox").mockImplementation((deps, kind, body) => {
+      if (kind === "return-receipt" && next === undefined) throw new Error("no key");
+      return sign(deps, kind, body);
+    });
+    onTestFinished(() => signer.mockRestore());
+    await box.pass();
+    signer.mockRestore();
+    expect(box.records()).toBe(1);
+    expect(await box.alerts()).toEqual(told);
+    expect(await box.pass()).toBe("confirmed");
+    expect(await box.alerts()).toEqual([]);
+  },
+);
+
+it.each<Record<string, CanonicalValue>>([{ count: { toString: null } }, { index: { at: 0 } }])(
+  "refuses, with the alert, a signed batch whose place is no number: %o",
+  async (place) => {
+    const box = await returning();
+    expect(await box.send(place)).toBe("handover.return_refused: batch");
+    expect(await box.alerts()).toHaveLength(1);
+    expect(await box.pass()).toBe("confirmed");
+    expect(await box.alerts()).toEqual([]);
+  },
+);
+
+it.each([0, 1])(
+  "does not say the boxes differ when an earlier box's correction waits, in batch %i of two",
+  async (index) => {
+    const box = await returning();
+    const spy = vi.spyOn(fiscalSeat, "receive").mockResolvedValue(false);
+    onTestFinished(() => spy.mockRestore());
+    expect(await box.send({ part: "others", index })).toBeUndefined();
+    expect(await box.alerts()).toMatchObject([
+      { params: { clock: false, differs: false, hours: false } },
+    ]);
+    spy.mockResolvedValue(true);
+    expect(await box.send({ part: "others", index: 1 })).toBeUndefined();
+    expect(await box.alerts()).toEqual([]);
+  },
+);
+
+it("does not say it has the invoices when it lacks the module that would take them", async () => {
+  const box = await returning();
+  expect(await box.send({ module: "another-regime" })).toBe("handover.return_refused: module");
+  expect(await box.alerts()).toMatchObject([{ params: { hours: false } }]);
+});
+
+it.each([
+  ["first", ["workforce", "fiscal-verifactu"]],
+  ["last", ["fiscal-verifactu", "workforce"]],
+])("shows the refused invoices when working hours are refused too, %s", async (_when, order) => {
+  const box = await returning({ hours: true });
+  for (const module of order) {
+    const hours = module === "workforce";
+    expect(await box.send(hours ? { module } : { module, part: "others" })).toBeDefined();
+  }
+  expect(await box.alerts()).toMatchObject([{ params: { hours: false } }]);
 });
 
 it("drops the alert once the old box is removed from the venue", async () => {

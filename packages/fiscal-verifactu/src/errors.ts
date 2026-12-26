@@ -116,8 +116,15 @@ declare module "@waitron/shared" {
      */
     "fiscal.return_invalid": { reason: string };
     "fiscal.return_record_clash": Record<string, never>;
-    "bill.returned_refund_uncorrected": { invoice: string; amount: string; receipt: boolean };
     "fiscal.return_clock_ahead": { recordAt: string; clockAt: string };
+    /** An incident: an old box's refund of `amount` on `invoice` came back still waiting, and this
+     * box will not correct it. */
+    "bill.returned_refund_uncorrected": {
+      invoice: string;
+      amount: string;
+      receipt: boolean;
+      orderId: string;
+    };
     "fiscal.record_invalid": { fields: string[]; codes: string[] };
     "fiscal.record_already_corrected": { registroId: string };
     "fiscal.remedy_invalid": { registroId: string };

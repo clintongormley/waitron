@@ -16,12 +16,15 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { formatInvoiceNumber, listOpenIncidents, markIncidentHandled } from "@waitron/core";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
+import { startManagementSession } from "@waitron/identity";
 import { endorseKey, signDocumentBody } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { readBillEditState } from "./bill-editing.js";
 import { closeReturnedRefundCorrected } from "./bill-refund-alerts.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
+import { mountOrdersApi } from "./orders-api.js";
 import { mountReturnRecordsApi } from "./return-records-api.js";
 import { returnStopAlertSource, type ReturnStops } from "./return-stop-alert.js";
 import { runReturnRecordsPass } from "./return-records.js";
@@ -283,6 +286,21 @@ const uncorrected = async (box: BillVenue) =>
 const stopped = (box: BillVenue, stops: ReturnStops) =>
   inTx(box, (tx) => returnStopAlertSource(stops).read({ tx, now: new Date() }));
 
+/** The invoice number of the order the alert opens on the Dashboard. */
+async function openedFrom(box: BillVenue, { params }: { params: Record<string, unknown> }) {
+  const orders = new Hono();
+  const deps = { ...box, tradingContext: box.cfg, invoiceEmailAvailable: async () => false };
+  mountOrdersApi(orders, deps, () => {});
+  const { token } = await inTx(box, (tx) =>
+    startManagementSession(tx, { method: "password", personId: box.adminId }),
+  );
+  const cookie = `${MANAGEMENT_COOKIE}=${token}`;
+  const url = `/management-api/orders/${String(params.orderId)}`;
+  const answer = await send(orders, cookie, "GET", url);
+  ok(answer);
+  return (answer.json.row as { invoiceNumber: string }).invoiceNumber;
+}
+
 /** Gives 12.00 back on a closed bill from Find a bill, and the box does not hear the answer. */
 async function goodwillUnheard(on: BillVenue, billId: string) {
   const saleId = await sale.saleOf(on, billId);
@@ -322,6 +340,7 @@ it.each(["a reopened bill", "a closed bill"])(
     };
     const told = await uncorrected(spare);
     expect(told).toMatchObject([{ severity: "warning", params }]);
+    expect(await openedFrom(spare, told[0]!)).toBe(params.invoice);
     expect(await stopped(spare, stops)).toEqual([]);
     expect(await pass()).toBe("confirmed");
     expect(await uncorrected(spare)).toEqual(told);
@@ -350,10 +369,28 @@ it.each(["open", "closed"])(
     expect(await pass()).toBe("confirmed");
     const told = await uncorrected(spare);
     expect(told).toMatchObject([{ params: { amount: "12.00" } }]);
+    expect(await openedFrom(spare, told[0]!)).toBe(told[0]!.params.invoice);
     await check(spare);
     expect(correctedOn(spare)).toEqual([]);
     expect(await pass()).toBe("confirmed");
     expect(await uncorrected(spare)).toEqual(told);
+  },
+);
+
+it.each(["lacks", "holds"])(
+  "opens the receipt a refund was made on, once made a full invoice, on a box that %s its bill",
+  async (there) => {
+    const old = await oldBox();
+    old.db.run(sql`update taxpayer set taxpayer_domicile = 'Calle Fiscal 8, Madrid'`);
+    const early = there === "lacks" ? await takeOver(old) : undefined;
+    const { billId } = await sell(old);
+    const spare = early ?? (await takeOver(old));
+    await sale.makeFullInvoice(old.app, old.cookie, await sale.saleOf(old, billId));
+    await goodwillUnheard(old, billId);
+    expect(await (await returning(old, spare))()).toBe("confirmed");
+    const [told] = await uncorrected(spare);
+    expect(told).toMatchObject({ params: { amount: "12.00", receipt: true } });
+    expect(await openedFrom(spare, told!)).toBe(told!.params.invoice);
   },
 );
 

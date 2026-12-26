@@ -62,7 +62,12 @@ it("raises one alert for a waiting refund this box has no correction for, and no
     {
       code: "bill.returned_refund_uncorrected",
       severity: "warning",
-      params: { invoice: expect.stringMatching(/\/1$/) as string, amount: "0.40", receipt: true },
+      params: {
+        invoice: expect.stringMatching(/\/1$/) as string,
+        amount: "0.40",
+        receipt: true,
+        orderId: saleId,
+      },
     },
   ]);
   expect(await raise(["refund"])).toEqual(told);

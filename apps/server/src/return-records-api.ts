@@ -47,11 +47,11 @@ export function mountReturnRecordsApi(
     },
     "return-records.failed",
   );
-  const watched = (c: Context, receive: Parameters<typeof watchReturn<Response>>[2]) =>
+  const watched = (c: Context, receive: Parameters<typeof watchReturn>[2]) =>
     run(c, log, async () => watchReturn(deps, await readJsonBody<unknown>(c), receive));
   app.use("/api/node/return-records", peerBodyLimit(524288));
   app.post("/api/node/return-records", (c) =>
-    watched(c, async ({ body, chart, source }, answered) => {
+    watched(c, async ({ body, chart, source }) => {
       const seat = checkedSeat(deps, body);
       const outcome = await withNodeTransaction(deps.node, async (node) => {
         const operation = await readOpenHandoverOperation(node, deps.nodeId);
@@ -138,10 +138,9 @@ export function mountReturnRecordsApi(
       // A refusal must not undo facts the venue transaction has already accounted for.
       if (outcome === "before activation") refuseReturn("activating");
       if (typeof outcome !== "boolean") throw new AppError(outcome.refusal, outcome.params ?? {});
-      answered(outcome);
       const digest = returnDigest({ module: body.module!, payload: body.payload! });
       c.header("Cache-Control", "no-store");
-      return c.json(
+      const reply = c.json(
         await signAsThisBox(deps, "return-receipt", {
           venue: body.venue!,
           sourceNodeId: body.sourceNodeId!,
@@ -155,6 +154,7 @@ export function mountReturnRecordsApi(
         }),
         200,
       );
+      return { accounted: outcome, reply };
     }),
   );
 }
