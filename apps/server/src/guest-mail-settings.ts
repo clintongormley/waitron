@@ -1,5 +1,5 @@
 import { defineSettingsDocument } from "@waitron/db";
-import { contentLanguageCode } from "@waitron/shared";
+import { contentLanguageCode, resolveReceiptText } from "@waitron/shared";
 
 interface GuestMailSettings {
   ready: Record<string, string>;
@@ -42,3 +42,14 @@ export const GUEST_MAIL_SETTINGS = defineSettingsDocument<GuestMailSettings>({
     return { ok: true, doc: { ready, receipt } };
   },
 });
+
+export function guestMessage(
+  messages: Record<string, string>,
+  language: string,
+  details: Record<string, string>,
+) {
+  return resolveReceiptText(messages, language, language)?.replace(
+    /\{(venue|number|amount)\}/g,
+    (_, key: string) => details[key]!,
+  );
+}

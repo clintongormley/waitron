@@ -1,3 +1,4 @@
+import { guestMessage } from "./guest-mail-settings.js";
 import { COUNTRY_PACKS, FALLBACK_RECEIPT_LOCALE } from "@waitron/country-packs";
 import { mailLogo, type MailLogo } from "./mail-brand.js";
 import { mailWords } from "./i18n/mail-words.js";
@@ -85,12 +86,14 @@ export async function composeInvoiceEmail({
   privacy,
   cloud,
   orderUrl,
+  receipt,
   logo,
 }: {
   document: ReceiptDocumentInput;
   privacy?: InvoiceEmailPrivacy;
   logo?: MailLogo;
   orderUrl?: string;
+  receipt?: Record<string, string>;
   cloud?: { timeZone: string; expiresAt: string };
 }): Promise<MailMessage> {
   const image = logo && (await mailLogo(logo).catch(() => undefined));
@@ -107,6 +110,10 @@ export async function composeInvoiceEmail({
   const caption = `${title} ${invoiceNumber}`;
   const amount = moneySpacing(formatMoney(total, locale), locale);
   const sender = letterhead.tradingName ?? letterhead.legalName;
+  const body =
+    (invoiceType ?? "F2") === "F2" &&
+    receipt &&
+    guestMessage(receipt, locale, { number: invoiceNumber, venue: sender, amount });
   const notice = privacyNotice(document, privacy);
   const divider = invoiceNumber.lastIndexOf("/");
   const filename = invoicePdfFileName(
@@ -125,6 +132,7 @@ export async function composeInvoiceEmail({
       ...(image && { logo: image.size }),
       sender,
       title: caption,
+      ...(body && { body }),
       highlight: { label: labels.taxTotalColumn, value: amount },
       ...(badge && { badge }),
       ...(orderUrl && { action: { label: invoiceOrderLabel(locale), url: orderUrl } }),

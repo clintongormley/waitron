@@ -1333,7 +1333,11 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   expect(page.getByRole("button", { name: "Pay" }).query()).toBeNull();
 });
 
-async function collectionBasket(at: string | null, scheme?: keyof typeof menuAppearances) {
+async function collectionBasket(
+  at: string | null,
+  scheme?: keyof typeof menuAppearances,
+  language = menu.language,
+) {
   atPath("/_order/collect");
   onTestFinished(() => {
     sessionStorage.removeItem(JSON.stringify(["guest-basket", location.pathname, "lunch"]));
@@ -1370,7 +1374,7 @@ async function collectionBasket(at: string | null, scheme?: keyof typeof menuApp
   const main = openMenu(
     "none",
     {},
-    { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } },
+    { ...menu, language, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } },
     scheme && prepareMenuAppearance(WAITRON_DEFAULTS, menuAppearances[scheme]),
     undefined,
     { order: { place: "collect", label: "Collection" } },
@@ -1389,6 +1393,14 @@ async function fillContact() {
   await page.getByRole("textbox", { name: /^Name/ }).fill("Sam");
   await page.getByRole("textbox", { name: /Email/ }).fill("sam@example.org");
 }
+
+it("keeps the French menu language when collection controls are English", async () => {
+  const { read } = await collectionBasket(null, undefined, "fr");
+  await fillContact();
+  await page.getByRole("button", { name: /Pay.*6[.,]50/ }).click();
+  const request = read.mock.calls.find(([url]) => url === "/_order/api/orders")![1];
+  expect(JSON.parse(String(request?.body))).toMatchObject({ collection: { language: "fr" } });
+});
 
 it.each([null, "2026-12-23T12:00:00.000Z"])(
   "checks collection at %s without a table pass",

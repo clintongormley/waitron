@@ -1,3 +1,4 @@
+import { GUEST_MAIL_SETTINGS } from "./guest-mail-settings.js";
 import { readMailLogo } from "./mail-brand.js";
 import { and, eq, min, max, ne } from "drizzle-orm";
 import {
@@ -6,6 +7,7 @@ import {
   collectionSchedule,
   printJobs,
   readVenue,
+  readSettings,
   withTransaction,
   type Database,
   type OutgoingMailFailureCode,
@@ -84,17 +86,21 @@ export function invoiceMail(deps: {
       return delivery ? { recipient: delivery.recipient!, prepared: delivery } : null;
     },
     async compose(delivery, mail) {
-      const { document, privacy, timeZone, orderId, logo } = await withTransaction(
+      const { document, privacy, timeZone, orderId, logo, receipt } = await withTransaction(
         deps.db,
         async (tx) => {
           const document = await deps.readDocument(tx, delivery);
+          const orderId = deps.collection && (await receiptOrderId(tx, delivery));
           return {
             document,
             logo: await readMailLogo(tx, document).catch(() => {
               deps.log?.("warn", "invoice.logo_unavailable");
               return null;
             }),
-            orderId: deps.collection && (await receiptOrderId(tx, delivery)),
+            orderId,
+            receipt: orderId
+              ? (await readSettings(tx, GUEST_MAIL_SETTINGS)).doc.receipt
+              : undefined,
             privacy: await deps.readPrivacy?.(tx, delivery),
             timeZone: (await readVenue(tx)).timeZone,
           };
@@ -114,6 +120,7 @@ export function invoiceMail(deps: {
       return (deps.render ?? composeInvoiceEmail)({
         document: { ...document, duplicate: delivery.designation === "duplicate" },
         ...(logo && { logo }),
+        ...(key && receipt && { receipt }),
         ...(origin && { orderUrl: `${origin}/_order/o/${key}` }),
         cloud: { timeZone, expiresAt: mail.notAfter },
         ...(privacy === undefined ? {} : { privacy }),

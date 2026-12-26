@@ -869,7 +869,7 @@ export class GuestBasket {
               return;
             }
           }
-          const collection = { at: collectionAt, language, name, email };
+          const collection = { at: collectionAt, language: menu.language, name, email };
           const shown =
             warning &&
             result?.warnings?.filter(({ key }) => basket.dishes.some((dish) => dish.key === key));
