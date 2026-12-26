@@ -816,6 +816,18 @@ async function raised(old: BillVenue, now: BillVenue) {
   return (await alerts(now)).map(({ params }) => [params.invoice, params.amount].join(" "));
 }
 
+it.each([true, false])(
+  "names the document both boxes corrected (shared replacement %s)",
+  async (shared) => {
+    const { venue, saleId } = await sold("receipt", { reader: "25.00" });
+    if (shared) await replaceRefused(venue, saleId, "corrective");
+    await sendUnheard(venue, saleId, "12.00");
+    const spare = await takeOver(venue, "N");
+    if (!shared) for (const box of [venue, spare]) await replaceRefused(box, saleId, "corrective");
+    expect(await raised(venue, spare)).toContain(shared ? "R/1 12.00" : "A/1 12.00");
+  },
+);
+
 it.each([
   ["A/1", "25.00", "once"],
   ["F/1", "5.00", "once"],

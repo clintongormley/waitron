@@ -53,7 +53,9 @@ export const correctedByBothBoxes = (tx: Transaction) => {
         null as turn from invoice_corrections
       union all select null, o.id, k.corrective_sale_id, k.working_order_id, k.rowid
         from bill_reopenings k join sales o on o.working_order_id = k.working_order_id) c
-    join sales s on s.id = c.sale join sales filed on filed.id = c.filed join sales n on n.id = filed.corrects_sale_id
+    join sales s on s.id = c.sale join sales filed on filed.id = c.filed join sales own on own.id = filed.corrects_sale_id
+    join sales n on n.id = iif(own.replaces_original = 1
+      and not exists (select 1 ${returned} and k.corrects_sale_id = own.id), own.corrects_sale_id, own.id)
     join invoice_series i on i.id = n.series_id
     where exists (select 1 from ${request} and r.node_id <> filed.node_id)
       and not exists (select 1 from incidents a where a.code = 'bill.corrected_twice' and a.sale_id = filed.id)

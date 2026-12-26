@@ -407,6 +407,8 @@ box taken over last (`newestVersionFirst`), not from the version stored last. Tw
   "and has not taken over again since" test of `sales_customer_correction_insert` to
   `sales_restatement_names_latest`, `versionNamedBySql` and `newestVersionFirst`.
 
+When the old box issued a full invoice for A/1 and the new box replaced the refused receipt A/1, both documents stood for €37.00 each without an alert (lane L, #7382, 26 December 2026).
+
 **A2443. Refunds on invoices only the old box issued.** The records come back without the dish
 lines. When only the old box made a full invoice or replaced a refused receipt, the new box refused
 even the first 5.00 refund (`sale.correction_history_unusable`). The same refund worked when only
