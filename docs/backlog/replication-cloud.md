@@ -330,7 +330,10 @@ kept a tip and when. Without the dishes the box cannot correct the receipt and r
 meal refund. The tip total can be wrong if the bill history is missing.
 
 After an emergency switch, a refund the old box recorded after settlement blocks more refunds on that payment,
-even if it failed or was already in the copy. If the refund failed here but completed there,
+even if it failed or was already in the copy. One exception is a declined SumUp refund at collection
+cancellation. Staff can try the card again on a recorded sale once every emergency source box with
+a refund on that payment has returned its records, unless a payment difference or a full return
+blocks it. If the refund failed here but completed there,
 the accountant can compare the two outcomes in Payment differences when the invoice records match. The excess alert does not cover that difference.
 If the receiving box lacks a refund made before settlement and the payment is refunded twice
 after an emergency switch, the alert may show too little or never appear.

@@ -108,8 +108,8 @@ async function paid(
               vatBreakdown: [],
               locale: "en-GB",
               invoiceLocales: ["en-GB"],
-              fiscalBackend: "none",
-              fiscalState: "not_applicable",
+              fiscalBackend: options.collection ? "verifactu" : "none",
+              fiscalState: options.collection ? "recorded" : "not_applicable",
             })
             .returning()
         )[0]!
@@ -893,7 +893,7 @@ describe("cash for a card payment the provider already lists as returned", () =>
   });
 });
 
-it.each(["balance", "difference", "returned"])(
+it.each(["balance", "difference", "returned", "second", "other time"])(
   "checks the returned cancellation %s before permitting card repayment",
   async (kind) => {
     const db = store.db;
@@ -917,6 +917,7 @@ it.each(["balance", "difference", "returned"])(
     const pending = await prior(target, {
       nodeId: sourceNodeId,
       appliedAmount: 2300,
+      createdAt: kind === "other time" ? "2026-10-16T07:59:59.000Z" : AT,
       state: "pending",
       completedAt: null,
     });
@@ -931,6 +932,17 @@ it.each(["balance", "difference", "returned"])(
       await db
         .insert(handoverPaymentDifferences)
         .values({ operationId, saleId, differenceKey: "payment", oldBox: [], newBox: [] });
+    if (kind === "second") {
+      const other = await seedNode(db);
+      await returnedCollection(db, other, cfg.nodeId, ACTOR.authorizedBy);
+      await prior(target, {
+        nodeId: other,
+        state: "failed",
+        completedAt: null,
+        failedAt: AT,
+        createdAt: "2026-10-16T08:00:01.000Z",
+      });
+    }
     if (kind !== "balance") await finish();
     await db
       .update(refunds)
