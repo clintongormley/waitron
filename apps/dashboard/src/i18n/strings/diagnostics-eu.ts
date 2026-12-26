@@ -55,7 +55,7 @@ export const basqueDiagnostics = {
   "problem_report.delete": "Txosten hau ezabatu nahi duzu?",
   "problem_report.no_description": "Deskribapenik gabe",
   "problem_report.by_box":
-    "Waitronek ezin izan du AEATren erantzun bat osorik irakurri. Ez duzu ezer egin behar.",
+    "Waitronek ezin izan du osorik irakurri Zerga Agentziaren (AEAT) erantzun bat.",
   "problem_report.heading": "Deskribapena",
   "problem_report.review_title": "Berrikusteko dauden arazoen deskribapenak",
   "problem_report.review_empty": "Ez dago berrikusteko deskribapenik.",
