@@ -132,7 +132,7 @@ export function dailyReportMail(deps: {
     async compose({ logo, language, localLanguage, venue, timeZone, stuckOrders, facts }, mail) {
       const { businessDay, salesUrl, totals } = facts;
       const copy = DAILY_REPORT_EMAIL_WORDS[localLanguage];
-      const orders = [...new Set(stuckOrders)].sort((a, b) => a - b);
+      const orders = [...stuckOrders].sort((a, b) => a - b);
       const numbers = orders.slice(0, 4);
       const more = orders.length - numbers.length;
       const names = numbers.map(String);

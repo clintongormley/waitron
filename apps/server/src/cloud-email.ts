@@ -653,7 +653,9 @@ async function sendCloudMail(
       message = { ...message, facts };
     }
   }
-  let { pdf, ...template } = message.class === "invoice" ? message : { ...message, pdf: undefined };
+  const { pdf, ...original } =
+    message.class === "invoice" ? message : { ...message, pdf: undefined };
+  let template = original;
   const withoutOrders =
     template.class === "daily_report" && template.facts.stuckOrders
       ? { ...template, facts: { ...template.facts } }
