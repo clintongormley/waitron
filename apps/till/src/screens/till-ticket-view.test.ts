@@ -2815,6 +2815,7 @@ describe("A790 recorded document then printer", () => {
           const area = el.shadowRoot!.querySelector(".printer-options")!;
           const toggle = part(el, "invoice-printer-toggle")!.getBoundingClientRect();
           expect(toggle.top - area.getBoundingClientRect().top).toBeGreaterThanOrEqual(4);
+          expect(toggle.left).toBe(part(el, "document-back")!.getBoundingClientRect().left);
           expect.soft(document.documentElement.scrollWidth).toBe(width);
           await document.fonts.ready;
           const short = role === "receipt" ? bar : office;
