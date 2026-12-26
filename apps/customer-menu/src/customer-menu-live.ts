@@ -242,7 +242,7 @@ export function watchPage(
     }
   }
   function pressed(event: Event) {
-    if (page.orderOutcome === "dish.sent" || page.orderOutcome === "orderWithdrawn") {
+    if (page.orderOutcome === "dish.sent" || page.orderOutcome === "orderNotSent") {
       page.orderOutcome = undefined;
       if (page.orderAnnouncement) page.orderAnnouncement.textContent = "";
     }

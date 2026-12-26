@@ -310,7 +310,7 @@ export function heading(
       : nothing;
   const outcome = page.orderOutcome;
   const error = html`${table?.callFailed === "waiter" && waiter !== nothing ? formMessage(text.checkFailed!) : nothing}
-  ${!outcome ? nothing : outcome === "dish.sent" || outcome === "orderWithdrawn" ? html`<div>${text[outcome]}</div>` : formMessage(text[outcome] ?? text.orderRejected!)}`;
+  ${!outcome ? nothing : outcome === "dish.sent" || outcome === "orderNotSent" ? html`<div>${text[outcome]}</div>` : formMessage(text[outcome] ?? text.orderRejected!)}`;
   const reply = table?.call === "calling" || table?.call === "coming" ? text[table.call] : area;
   const line = html`<span slot="detail">${reply}</span>`;
   const billLabel = (bill: BillLabel) => text.billNumber!.replace("{n}", String(bill.number));

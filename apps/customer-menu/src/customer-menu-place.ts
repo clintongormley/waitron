@@ -212,8 +212,8 @@ function orderRows(
     ${order.rows.map(
       (row) =>
         html`<div class="order-line waiting-dish">
-          <strong
-            >${countedName(row.count, row)}${row.description ? html`<span class="description">${row.description}</span>` : nothing}</strong
+          <span
+            >${countedName(row.count, row)}${row.description ? html`<span class="description">${row.description}</span>` : nothing}</span
           ><span>${formatMoney(row.price, language)}</span>
         </div>`,
     )}

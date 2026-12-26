@@ -5245,7 +5245,9 @@ it.each(["withdrawn", "sent", "declined", "first decline", ...Object.keys(rechec
         const order = host.waitingOrder!;
         host.waitingOrder = { ...order, rows: [{ ...order.rows[0]!, count: 2 }] };
         await host.updateComplete;
-        expect(root.querySelector(".waiting-dish strong")).toHaveTextContent("Roast pepper × 2");
+        expect(root.querySelector(".waiting-dish > :first-child")).toHaveTextContent(
+          "Roast pepper × 2",
+        );
         host.waitingOrder = order;
         for (const selector of [".order-line", ".order-summary"]) {
           expect(root.querySelector(selector)!.textContent).toContain(formatMoney("7.00", "es"));
@@ -5381,15 +5383,15 @@ it.each(["withdrawn", "sent", "declined", "first decline", ...Object.keys(rechec
       const count = root.querySelector(".order-line > :first-child")!;
       expect(count.textContent?.trim()).toBe("Roast pepper");
       expect(getComputedStyle(count).borderTopWidth).toBe("0px");
-      expect(Number(getComputedStyle(count).fontWeight)).toBeGreaterThanOrEqual(600);
+      expect.soft(getComputedStyle(count).fontWeight).toBe("400");
       expect(
         menuPage().getByText("This order", { exact: true }).element().parentElement,
       ).toHaveTextContent("This order€7.00");
       const beforeWithdrawal = announcement();
       await page.getByRole("button", { name: "Change order" }).click();
-      const takenBack = () => menuPage().getByText("Order taken back");
+      const takenBack = () => menuPage().getByText("Order not sent.");
       await expect.poll(() => takenBack().query()).toBeVisible();
-      expect(beforeWithdrawal).toHaveTextContent("Order taken back");
+      expect(beforeWithdrawal).toHaveTextContent("Order not sent.");
       expect(announcement()).toBe(beforeWithdrawal);
       await expectTitleFocus();
       const view = page.getByRole("button", { name: /View order/ });

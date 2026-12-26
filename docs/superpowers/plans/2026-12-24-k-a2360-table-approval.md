@@ -32,7 +32,7 @@ The watcher cleared up to 900 product and 950 test lines, excluding generated fi
 - [ ] In `guest-approval.ts` use one state table for pending baskets, verified visit details without passes, the guest’s allergy answer, outcomes and original sent totals. Lines can change quantities and lose their group (working-order-line-edits.ts:376, working-order-transfer.ts:715). Return the allergy answer and what each dish contains to the waiter. Register limits as in `collection-settings.ts`. Regenerate core, disclose reset and run migration guards. Report generated lines separately from the estimates.
 - [ ] In `guest-send.test.ts` add this order to the table’s previous ten minutes across all phones and bills, including joined tables. Count quoted cents and dishes once at send. Include drinks and each set dish, exclude extras and set headers, count each weighed portion once. **Accept** keeps the rolling total. Test concurrent sends and the ten-minute cutoff. At the defaults, exactly 40 dishes and €400.00 pass the size check. One extra dish or cent makes the order wait.
 - [ ] In `guest-approval.test.ts` hold an unseated table’s first **On their own** order. Staff seating or acceptance lets ordinary orders through until Finish. Keep **Once seated** closed while free. Assert no seating, bill change, kitchen work, print job, stock change or charge while waiting, refused or withdrawn. Keep pay-before-send areas disabled until their checkout waits for approval and verified payment before sending.
-- [ ] Allow one waiting order per table. Keep another phone’s basket unsent. After **Accept** or **Take back**, check any fresh send against the usual rules. After **Decline**, block new orders from every phone at that table until a waiter seats it or presses **Allow online orders**. Test both ways to reopen ordering and that time alone never reopens it. Otherwise a copied code could keep interrupting service.
+- [ ] Allow one waiting order per table. Keep another phone’s basket unsent. After **Accept** or **Change order**, check any fresh send against the usual rules. After **Decline**, block new orders from every phone at that table until a waiter seats it or presses **Allow online orders**. Test both ways to reopen ordering and that time alone never reopens it. Otherwise a copied code could keep interrupting service.
 - [ ] Race Accept against Accept, Refuse and withdrawal. Only the first answer counts. In one transaction recheck waiting status, visit, seating, bill, payment and quote, seat if needed and send once. No automatic acceptance or timeout. If the visit ends, table changes party, area closes or quote fails, close as refused with the reason on both screens. A fresh send checks seating again. Drop Sat down in `guest-seat.ts`, retain allergy jobs. Test list, answer and **Allow online orders** permissions in `till-api.profile-{actions,zones}.test.ts`.
 
 Report generated lines separately.
@@ -155,7 +155,7 @@ The watcher cleared up to 485 product and 480 test lines on 26 Dec at 05:10. Thi
   | Failed recheck | Show the reason returned by the box. Show a closed table only for a staff decline. |
   | Waiting | Waiting for a waiter to accept your order |
   | Refused by a waiter | Order declined: phone ordering is closed for this table. |
-  | After a successful **Change order** | Order taken back |
+  | After a successful **Change order** | Order not sent. |
 
 - [ ] Translate screens and guides. Check EN/ES/GL at 390 and 1120 in both themes before P’s read.
 

@@ -177,7 +177,6 @@ partyNo|No|No|No|Non
 partyYes|Yes|Sí|Sí|Si
 orderWaiting|Waiting for a waiter to accept your order|Esperando a que un camarero acepte tu pedido|Esperant que un cambrer accepti la teva comanda|Agardando a que un camareiro acepte o teu pedido
 changeOrder|Change order|Cambiar el pedido|Canvia la comanda|Cambiar o pedido
-orderWithdrawn|Order taken back|Pedido cancelado|Comanda cancel·lada|Pedido cancelado
 table.waiting|Another order at this table is waiting for a waiter to accept it.|Otro pedido de esta mesa está esperando a que un camarero lo acepte.|Una altra comanda d’aquesta taula està esperant que un cambrer l’accepti.|Outro pedido desta mesa está agardando a que un camareiro o acepte.
 table.guests_needed|Order not sent: the number of guests is missing.|Pedido no enviado: falta el número de comensales.|Comanda no enviada: falta el nombre de comensals.|Pedido non enviado: falta o número de comensais.
 table.declined|Order declined: phone ordering is closed for this table.|Pedido rechazado: ya no se puede pedir desde el móvil en esta mesa.|Comanda rebutjada: ja no es pot demanar des del mòbil en aquesta taula.|Pedido rexeitado: xa non se pode pedir desde o móbil nesta mesa.

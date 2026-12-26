@@ -854,7 +854,7 @@ function showMenu(
               const message = sent
                 ? "dish.sent"
                 : decision.state === "withdrawn"
-                  ? "orderWithdrawn"
+                  ? "orderNotSent"
                   : "table.declined";
               finish(message, sent);
             } catch (error) {
@@ -933,11 +933,11 @@ function showMenu(
     line.lang = language;
     const message = pending && pending.waiting ? "orderWaiting" : outcome;
     line.textContent =
-      message === "orderWaiting" || message === "dish.sent" || message === "orderWithdrawn"
+      message === "orderWaiting" || message === "dish.sent" || message === "orderNotSent"
         ? text[message]!
         : "";
   } else main.replaceChildren(page);
-  if (outcome === "orderWithdrawn" || outcome === "table.declined")
+  if (outcome === "orderNotSent" || outcome === "table.declined")
     void page.updateComplete.then(() => {
       page.renderRoot.querySelector<HTMLElement>("header .menu-title")?.focus();
     });
