@@ -252,7 +252,10 @@ export function createCloudErrorReports({
         const version = incidentRelease();
         if (!state || version === null) return;
         if (registration) state.registration = registration;
-        (state.unreadableReplies ??= []).push({ code, version, time: Date.now() });
+        const waiting = (state.unreadableReplies ??= []);
+        // A save can fail with the file already in place, so the caller queues the code again.
+        if (!waiting.some((reply) => reply.code === code && reply.version === version))
+          waiting.push({ code, version, time: Date.now() });
         await save(state);
       }),
     async run(signal: AbortSignal): Promise<boolean> {

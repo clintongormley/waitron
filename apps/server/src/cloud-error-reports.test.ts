@@ -490,7 +490,11 @@ it.each(["opt-out", "database", "registration", "not a release"])(
   },
 );
 
-it.each([[["registration-one"]], [["registration-one", undefined]]])(
+it.each([
+  [["registration-one"]],
+  [["registration-one", undefined]],
+  [[undefined, "registration-one"]],
+])(
   "never sends the next registration a code queued under %j, though nothing ran in between",
   async (earlier) => {
     const f = await fixture();
@@ -510,3 +514,31 @@ it.each([[["registration-one"]], [["registration-one", undefined]]])(
     );
   },
 );
+
+it("sends the first registration a code queued before it", async () => {
+  build("1.12.0");
+  const f = await fixture();
+  f.registration(undefined);
+  const sender = f.reports();
+  await sender.setEnabled(true);
+  await sender.queue(code);
+  expect(await sender.run(signal())).toBe(false);
+  f.registration("registration-one");
+  while (await sender.run(signal()));
+  expect(f.sendErrorReport.mock.calls.map(([to, , body]) => [to, JSON.parse(body).code])).toEqual([
+    ["registration-one", code],
+  ]);
+});
+
+it("sends a code queued twice only once for each version", async () => {
+  const f = await fixture();
+  const sender = f.reports();
+  await sender.setEnabled(true);
+  for (const version of ["1.12.0", "1.12.0", "1.13.0"]) {
+    build(version);
+    await sender.queue(code);
+  }
+  while (await sender.run(signal()));
+  const sent = f.sendErrorReport.mock.calls.map(([, , body]) => JSON.parse(body));
+  expect(sent).toMatchObject(["1.12.0", "1.13.0"].map((version) => ({ code, version })));
+});

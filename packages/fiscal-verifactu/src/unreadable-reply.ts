@@ -147,7 +147,7 @@ export function watchedClient(options: ClientOptions, report: Report): Verifactu
     };
     const tell = (reasons: string[], text = body) => {
       if (text === undefined || reasons.length === 0) return;
-      // A page or a cut-off reply is told apart, so an outage cannot hide a changed form.
+      // Told apart, so an outage cannot hide a changed field.
       if (!/<\/(?:[^\s<>:]+:)?Envelope\s*>/.test(text))
         reasons = [/<html[\s>]/i.test(text) ? "HTML page" : "Cut off"];
       for (const reason of new Set(reasons)) quietly(() => report(reportOf(request, reason, text)));
