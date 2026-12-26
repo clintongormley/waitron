@@ -87,6 +87,7 @@ function stubApi(overrides: Partial<Record<keyof SetupApi, unknown>> = {}): Setu
     ...joinStubs(),
     restore: vi.fn().mockResolvedValue({ restoreStaged: true, restarting: true }),
     listRestoreDrives: fakeDriveList(),
+    uploadedBackup: vi.fn().mockResolvedValue(null),
     restoreFromBucket: vi.fn().mockResolvedValue({ restoreStaged: true, restarting: true }),
     startCloudRecovery: vi.fn(),
     cloudRecoveryStatus: vi.fn(),

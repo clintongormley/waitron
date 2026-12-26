@@ -62,6 +62,7 @@ async function mount(
   const api = {
     ...box,
     listRestoreDrives,
+    uploadedBackup: vi.fn().mockResolvedValue(null),
     firstSetupStatus: vi.fn().mockResolvedValue({ claimed: false }),
     firstSetupOfferings: vi.fn().mockResolvedValue({ modules: [] }),
     getDiscovery: vi.fn().mockResolvedValue({ caDownloadAvailable: false }),

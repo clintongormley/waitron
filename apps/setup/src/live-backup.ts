@@ -1,4 +1,4 @@
-import type { BucketCopy, DriveFileChoice } from "./api/client.js";
+import type { BucketCopy, BackupFileChoice } from "./api/client.js";
 import type { KeptBucketRestoreRequest, KeptRestoreRequest } from "./events.js";
 
 /**
@@ -7,7 +7,7 @@ import type { KeptBucketRestoreRequest, KeptRestoreRequest } from "./events.js";
  */
 export interface LiveBackup extends BucketCopy {
   /** Opened by the same master key as the location. */
-  readonly file: DriveFileChoice;
+  readonly file: BackupFileChoice;
 }
 
 // Neither request names a copy: nothing was sent, so its check page opens with nothing ticked.

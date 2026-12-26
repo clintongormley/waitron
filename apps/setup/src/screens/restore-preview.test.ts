@@ -135,9 +135,7 @@ it.each(["file", "key"])(
     await vi.waitFor(() => expect(transport).toHaveBeenCalledTimes(1));
     await fill(
       el,
-      changed === "key"
-        ? el.shadowRoot!.querySelector<SetupDriveBackups>("[data-test=file]")!.file!
-        : driveChoice(OLDER_DRIVE_BACKUP),
+      changed === "key" ? driveChoice(DRIVE_BACKUP) : driveChoice(OLDER_DRIVE_BACKUP),
       changed === "key" ? "different-key" : "archive-secret",
     );
     await child(el)!.updateComplete;

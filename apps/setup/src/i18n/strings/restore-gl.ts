@@ -53,7 +53,7 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file": "Ficheiro de copia de seguridade",
   "restore.backup_file_help_label": "Axuda sobre o ficheiro de copia de seguridade",
   "restore.backup_file_help":
-    "A lista amosa os ficheiros de copia de seguridade das memorias USB ou discos conectados a este servidor. Escolle a copia do servidor que estás recuperando. Se a copia está no almacenamento fóra do servidor, descarga antes o ficheiro a unha memoria USB.",
+    "A lista amosa os ficheiros de copia de seguridade das memorias USB ou discos conectados a este servidor, e o ficheiro que subas. Escolle a copia do servidor que estás recuperando. Se a copia está no almacenamento fóra do servidor, descarga antes o ficheiro. Un ficheiro de máis de 4\u00a0GB necesita unha memoria USB.",
   "restore.backup_file_missing": "Escolle un ficheiro de copia de seguridade.",
   "restore.drive.look_again": "Busca de novo",
   "restore.drive.looking": "Buscando ficheiros de copia…",
@@ -65,6 +65,13 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.drive.unavailable": "Este servidor non pode ler unidades USB.",
   "restore.drive.failed": "O servidor non puido ler as memorias USB.",
   "restore.drive.list_failed": "Non se puido completar a solicitude. Téntao de novo.",
+  "restore.upload.action": "Sube un ficheiro",
+  "restore.upload.sending": "Subindo… {sent} de {total}. Non peches esta páxina.",
+  "restore.upload.uploaded": "Subido",
+  "restore.upload.too_large": "O ficheiro supera os 4\u00a0GB.",
+  "restore.upload.not_backup": "O ficheiro non é unha copia de seguridade de Waitron.",
+  "restore.upload.no_space": "O servidor non ten espazo libre suficiente para este ficheiro.",
+  "restore.upload.in_progress": "O servidor xa está recibindo un ficheiro.",
   "restore.master_key_missing": "Escribe a chave mestra.",
   "restore.before": "Antes de restaurar",
   "restore.acknowledge_help":

@@ -1,6 +1,6 @@
 import type {
   BucketRestoreBody,
-  DriveFileChoice,
+  BackupFileChoice,
   RecoveryRestoreCredentials,
 } from "./api/client.js";
 import type { DeepPartial, Screen } from "./setup-app.js";
@@ -63,7 +63,7 @@ export function dispatchResetRequested(el: EventTarget): void {
 }
 
 export interface RestoreRequestDetail extends RecoveryRestoreCredentials {
-  file: DriveFileChoice;
+  file: BackupFileChoice;
   masterKey: string;
   /** The `sourceId` Review backup answered for `file`. */
   selectedSourceId: string;

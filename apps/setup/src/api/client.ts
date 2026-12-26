@@ -6,6 +6,7 @@ import type {
   CloudAddressReply,
   RegisteredAddressParts,
 } from "@waitron/country-packs";
+import { sendBackupFile, type UploadedBackup } from "./backup-upload.js";
 import { firstSetupHeaders } from "./first-setup-types.js";
 import type {
   FirstSetupOwner,
@@ -215,11 +216,20 @@ export interface DriveFileChoice {
   path: string;
 }
 
-export const sameDriveFile = (
-  a: DriveFileChoice | undefined,
-  b: DriveFileChoice | undefined,
-): boolean =>
-  a === undefined || b === undefined ? a === b : a.drive === b.drive && a.path === b.path;
+/** A backup file to restore: one on a drive, or the uploaded one by the id the box gave it. */
+export type BackupFileChoice = DriveFileChoice | { uploaded: string };
+
+export const uploadedId = (file: BackupFileChoice | undefined): string | undefined =>
+  file !== undefined && "uploaded" in file ? file.uploaded : undefined;
+
+export function sameBackupFile(
+  a: BackupFileChoice | undefined,
+  b: BackupFileChoice | undefined,
+): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  if ("uploaded" in a || "uploaded" in b) return uploadedId(a) === uploadedId(b);
+  return a.drive === b.drive && a.path === b.path;
+}
 
 /** A refusal about the chosen backup file: unreadable on its drive, or refused as a file. */
 export function fileRefusal(error: unknown): "unreadable" | "file" | undefined {
@@ -390,13 +400,15 @@ async function apiError(res: Response): Promise<ApiError> {
   };
 }
 
+const UPLOAD_PATH = "/setup-api/recovery/upload";
+
 /** The box copies or reads the drive file while the request stays open, so a dropped connection
  * is answered as its own code. Each other field is a string or an object, as the box's drive
  * parser takes them. */
 async function sendDriveRequest(
   fetchImpl: typeof fetch,
   url: string,
-  body: { file: DriveFileChoice } & Record<string, unknown>,
+  body: { file: BackupFileChoice } & Record<string, unknown>,
 ): Promise<Response> {
   let response: Response;
   try {
@@ -785,7 +797,7 @@ export class SetupApi {
 
   /** `oldBoxGone` answers `restore.stream_source_live`/`restore.stream_source_unchecked`. */
   async restore(
-    file: DriveFileChoice,
+    file: BackupFileChoice,
     masterKey: string,
     selectedSourceId: string,
     oldBoxGone: boolean,
@@ -829,9 +841,48 @@ export class SetupApi {
     return this.#request("/setup-api/recovery/drives", "POST", {});
   }
 
+  /** The file an earlier upload left on the box, or null. */
+  uploadedBackup(): Promise<UploadedBackup | null> {
+    return this.#request(UPLOAD_PATH, "GET");
+  }
+
+  /** `onSent` is told the bytes sent so far. Aborting `signal` stops the upload, and the promise
+   * then never settles. */
+  async uploadBackup(
+    file: File,
+    onSent: (bytes: number) => void,
+    signal: AbortSignal,
+  ): Promise<UploadedBackup> {
+    const url = `${this.#baseUrl}${UPLOAD_PATH}?name=${encodeURIComponent(file.name)}`;
+    await this.#assertUploadWelcome(url, signal);
+    const response = await sendBackupFile(url, file, onSent, signal);
+    if (response.status === 408)
+      throw { code: "restore.connection_interrupted", status: 408 } satisfies ApiError;
+    if (!response.ok) throw await apiError(response);
+    return (await response.json()) as UploadedBackup;
+  }
+
+  /** Firefox reports a refusal that arrives while it is still sending as a dropped connection, so
+   * an empty file goes first: the box answers that it is not a backup, unless it would refuse any
+   * file. */
+  async #assertUploadWelcome(url: string, signal: AbortSignal): Promise<void> {
+    const fetchImpl = this.#fetchImpl;
+    const answer = await fetchImpl(url, {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/octet-stream" },
+      body: "",
+      signal,
+    }).catch(() => {
+      throw { code: "restore.connection_interrupted" } satisfies ApiError;
+    });
+    const refusal = await apiError(answer);
+    if (refusal.code !== "restore.upload_not_backup") throw refusal;
+  }
+
   /** Checks the backup once on the box, so the clock requests that follow carry only its id. */
   async stageRecovery(
-    file: DriveFileChoice,
+    file: BackupFileChoice,
     masterKey: string,
     eventId: string,
   ): Promise<{ stagedId: string }> {
@@ -855,7 +906,7 @@ export class SetupApi {
     return this.#request("/setup-api/cloud-recovery/preview", "POST", { pointId, masterKey });
   }
 
-  async previewRestore(file: DriveFileChoice, masterKey: string): Promise<RecoveryBackupPreview> {
+  async previewRestore(file: BackupFileChoice, masterKey: string): Promise<RecoveryBackupPreview> {
     const response = await sendDriveRequest(
       this.#fetchImpl,
       this.#baseUrl + "/setup-api/restore/preview",
