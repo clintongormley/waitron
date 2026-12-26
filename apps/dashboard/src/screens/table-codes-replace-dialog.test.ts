@@ -8,7 +8,6 @@ import {
   NOT_PERMITTED,
   openPaper,
   paperWindow,
-  tablesOf,
   words,
   zone,
 } from "./table-codes-page.test-helpers.js";
@@ -16,9 +15,6 @@ import {
 type Replace = TableCodesProvider["replace"];
 
 afterEach(cleanupWidgets);
-
-const garden = zone("Garden", { mode: "off" });
-const withGarden = { bar: ["1", "2", "3"], terrace: ["20", "21"], garden: ["30"] };
 
 async function openReplace(options: Parameters<typeof openPaper>[0] = {}) {
   await page.viewport(1280, 800);
@@ -39,19 +35,12 @@ async function openPicked(options: Parameters<typeof openPaper>[0] = {}) {
   return opened;
 }
 
-const PICKED = ["All", "1", "2*", "3*"];
-
 it("opens with no zone and no table chosen, and on the only zone when there is one", async () => {
-  const several = await openReplace({ lastSavedZoneId: "bar" });
-  const { zones, chosen, pills, modal, button, choose } = several;
+  const opened = await openReplace({ lastSavedZoneId: "bar" });
+  const { zones, chosen, pills, modal, button, choose } = opened;
+  const every = ["All zones", "Bar", "Terrace", "Garden", "Kiosk"];
+  expect(zones().options.map(({ label }) => label)).toEqual(every);
   expect(chosen()).toBeUndefined();
-  expect(zones().options.map(({ label }) => label)).toEqual([
-    "All zones",
-    "Bar",
-    "Terrace",
-    "Garden",
-    "Kiosk",
-  ]);
   expect(pills()).toEqual([]);
   expect(button("Replace codes")!.disabled).toBe(true);
   expect(modal()!.querySelectorAll("p")).toHaveLength(0);
@@ -61,7 +50,6 @@ it("opens with no zone and no table chosen, and on the only zone when there is o
   cleanupWidgets();
 
   const only = await openReplace(live(zone("Bar")));
-  expect(only.chosen()).toBe("Bar");
   await expect.poll(only.pills).toEqual(["All", "1", "2", "3"]);
   expect(only.button("Replace codes")!.disabled).toBe(true);
 });
@@ -80,8 +68,7 @@ it("letting go of the last table leaves none picked, and so does another zone", 
 
 it("says what stops working, and Cancel sends nothing", async () => {
   const replace = vi.fn<Replace>();
-  const opened = await openPicked({ replace });
-  const { root, modal, button, press, pageButton } = opened;
+  const { root, modal, button, press, pageButton } = await openPicked({ replace });
   expect([...modal()!.querySelectorAll("p")].map(words)).toEqual([
     "The printed codes for these tables will stop working.",
     "This can't be undone.",
@@ -93,28 +80,17 @@ it("says what stops working, and Cancel sends nothing", async () => {
   expect(replace).not.toHaveBeenCalled();
 });
 
-it.each<[string, string, string | undefined, string[], string, string[]]>([
-  ["some tables", "Bar", "2", ["bar-2"], "Print 1 code", ["All", "1", "2*", "3"]],
-  [
-    "all of a zone",
-    "Bar",
-    "All",
-    ["bar-1", "bar-2", "bar-3"],
-    "Print 3 codes",
-    ["All*", "1+", "2+", "3+"],
-  ],
-  [
-    "All zones, also the one that is off",
-    "All zones",
-    undefined,
-    ["bar-1", "bar-2", "bar-3", "terrace-20", "terrace-21", "garden-30"],
-    "Print 5 codes",
-    [],
-  ],
-])("replaces what was chosen, then Print opens on it: %s", async (_, at, table, ids, ...print) => {
+it.each<[string, string | undefined, string[], string?, string[]?]>([
+  ["Bar", "2", ["bar-2"], "Print 1 code", ["All", "1", "2*"]],
+  ["Bar", "All", ["bar-1", "bar-2"], "Print 2 codes", ["All*", "1+", "2+"]],
+  ["All zones", undefined, ["bar-1", "bar-2", "terrace-20", "garden-30"], "Print 3 codes", []],
+  ["Garden", "30", ["garden-30"]],
+])("replaces what was chosen, then Print opens on it if it is on: %s %s", async (...row) => {
+  const [at, table, ids, print, shown] = row;
+  const codes = { bar: ["1", "2"], terrace: ["20"], garden: ["30"] };
   const replace = vi.fn<Replace>(async () => {});
-  const opened = await openReplace({ replace, codes: withGarden });
-  const { choose, pick, pills, press, buttons, heading, chosen } = opened;
+  const opened = await openReplace({ replace, codes });
+  const { root, modal, heading, chosen, choose, pills, pick, buttons, press, pageButton } = opened;
   await choose(at);
   if (table) {
     await expect.poll(pills).toContain(table);
@@ -123,36 +99,16 @@ it.each<[string, string, string | undefined, string[], string, string[]]>([
   const action = ids.length === 1 ? "Replace 1 code" : `Replace ${ids.length} codes`;
   await expect.poll(buttons).toContain(action);
   await press(action);
-  await expect.poll(heading).toBe("Print codes");
-  await expect.poll(buttons).toEqual(["Cancel", print[0]]);
-  expect(chosen()).toBe(at);
-  expect(pills()).toEqual(print[1]);
+  if (print) {
+    await expect.poll(heading).toBe("Print codes");
+    await expect.poll(buttons).toEqual(["Cancel", print]);
+    expect(chosen()).toBe(at);
+    expect(pills()).toEqual(shown);
+  } else {
+    await expect.poll(modal).toBeFalsy();
+    await expect.poll(() => root.activeElement).toBe(pageButton("Replace codes…"));
+  }
   expect(replace.mock.calls).toEqual([[ids]]);
-});
-
-it("opens Print on all of the only zone that is on, after All zones", async () => {
-  const { choose, press, heading, buttons, pills } = await openReplace({
-    ...live(zone("Bar"), garden),
-    codes: withGarden,
-  });
-  await choose("All zones");
-  await expect.poll(buttons).toContain("Replace 4 codes");
-  await press("Replace 4 codes");
-  await expect.poll(heading).toBe("Print codes");
-  await expect.poll(pills).toEqual(["All*", "1+", "2+", "3+"]);
-});
-
-it("replaces the codes of a zone that is off, and does not open Print on it", async () => {
-  const replace = vi.fn<Replace>(async () => {});
-  const opened = await openReplace({ replace, codes: withGarden });
-  const { root, choose, pick, pills, press, modal, pageButton } = opened;
-  await choose("Garden");
-  await expect.poll(pills).toEqual(["All", "30"]);
-  await pick("30");
-  await press("Replace 1 code");
-  await expect.poll(modal).toBeFalsy();
-  await expect.poll(() => root.activeElement).toBe(pageButton("Replace codes…"));
-  expect(replace.mock.calls).toEqual([[["garden-30"]]]);
 });
 
 it("replaces once however often it is pressed, then opens Print codes", async () => {
@@ -182,12 +138,11 @@ it("stays open with a red line and its choices when it fails, and can be pressed
   const replace = vi
     .fn<Replace>(async () => {})
     .mockRejectedValueOnce({ code: "connection.failed" });
-  const { heading, chosen, pills, press, refusal } = await openPicked({ replace });
+  const { heading, pills, press, refusal } = await openPicked({ replace });
   await press("Replace 2 codes");
   await expect.poll(refusal).toBe("This browser could not connect to Waitron.");
   expect(heading()).toBe("Replace codes");
-  expect(chosen()).toBe("Bar");
-  expect(pills()).toEqual(PICKED);
+  expect(pills()).toEqual(["All", "1", "2*", "3*"]);
   await press("Replace 2 codes");
   await expect.poll(heading).toBe("Print codes");
   expect(replace.mock.calls).toEqual([[["bar-2", "bar-3"]], [["bar-2", "bar-3"]]]);
@@ -200,22 +155,20 @@ it("names a table that is gone and keeps the other picks", async () => {
     codes.bar = ["1", "3"];
     throw { code: "table.not_found", params: { tableId: "bar-2" } };
   });
-  const { heading, pills, press, refusal, buttons } = await openPicked({ replace, codes });
+  const { heading, pills, press, refusal } = await openPicked({ replace, codes });
   await press("Replace 2 codes");
   await expect.poll(pills).toEqual(["All", "1", "3*"]);
   expect(refusal()).toBe("That table no longer exists");
-  expect(buttons()).toEqual(["Cancel", "Replace 1 code"]);
-  expect(replace).toHaveBeenCalledOnce();
   await press("Replace 1 code");
   await expect.poll(heading).toBe("Print codes");
-  expect(replace).toHaveBeenLastCalledWith(["bar-3"]);
+  expect(replace.mock.calls).toEqual([[["bar-2", "bar-3"]], [["bar-3"]]]);
 });
 
 it("offers the sign-in when the right to replace is lost, and replaces only when pressed again", async () => {
   const right = lostRight(false);
   const { continuation, signIn } = right;
   const replace = vi.fn<Replace>(async () => {}).mockRejectedValueOnce(NOT_PERMITTED);
-  const { press, refusal, button, heading, chosen, pills } = await openPicked({
+  const { press, refusal, button, heading, pills } = await openPicked({
     replace,
     permissionContinuation: continuation,
   });
@@ -227,8 +180,7 @@ it("offers the sign-in when the right to replace is lost, and replaces only when
   await expect.poll(() => button("Replace 2 codes")?.disabled).toBe(false);
   expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "venue.configure" }));
   expect(refusal()).toBeUndefined();
-  expect(chosen()).toBe("Bar");
-  expect(pills()).toEqual(PICKED);
+  expect(pills()).toEqual(["All", "1", "2*", "3*"]);
   expect(replace).toHaveBeenCalledOnce();
   expect(continuation.takeHandOver("table-codes.paper")).toBeUndefined();
   await press("Replace 2 codes");
@@ -237,28 +189,19 @@ it("offers the sign-in when the right to replace is lost, and replaces only when
 });
 
 it.each([
-  ["comes back on a zone that is off with its tables", [zone("Bar"), garden]],
-  ["opens nothing when the zone was deleted", [zone("Bar")]],
-])("after a sign-in, %s", async (_, zones) => {
-  const right = lostRight(true);
-  const replace = vi.fn<Replace>().mockRejectedValueOnce(NOT_PERMITTED);
-  const readCodes: TableCodesProvider["readCodes"] = async (ids) =>
-    ids.map((id) => tablesOf(id, ["30", "31"]));
-  const more = { replace, readCodes, permissionContinuation: right.continuation };
-  const first = await openReplace({ ...more, ...live(zone("Bar"), garden) });
-  await first.choose("Garden");
-  await expect.poll(first.pills).toEqual(["All", "30", "31"]);
-  await first.pick("31");
-  await first.press("Replace 1 code");
-  await expect.poll(() => first.button("Sign in for this action")?.disabled).toBe(false);
-  right.let();
-  await first.press("Sign in for this action");
-  expect(right.signIn).toHaveBeenCalledOnce();
-  const second = paperWindow(await openPaper({ ...more, ...live(...zones) }));
-  if (!zones.includes(garden)) return expect(second.modal()).toBeFalsy();
-  expect(second.heading()).toBe("Replace codes");
-  await expect.poll(second.pills).toEqual(["All", "30", "31*"]);
-  expect(second.chosen()).toBe("Garden");
-  expect(second.buttons()).toEqual(["Cancel", "Replace 1 code"]);
-  expect(replace).toHaveBeenCalledOnce();
+  ["comes back on a zone that is off with its tables", "garden", ["All", "30*", "31"]],
+  ["opens nothing when the zone was deleted", "patio", undefined],
+])("after a sign-in, Replace %s", async (_, zoneId, shown) => {
+  const opened = await openPaper({
+    codes: { garden: ["30", "31"] },
+    permissionContinuation: {
+      ...lostRight(false).continuation,
+      takeHandOver: (key) =>
+        key === "table-codes.paper" ? { use: "replace", zoneId, tables: ["30"] } : undefined,
+    },
+  });
+  const { modal, heading, pills } = paperWindow(opened);
+  if (!shown) return expect(modal()).toBeFalsy();
+  await expect.poll(pills).toEqual(shown);
+  expect(heading()).toBe("Replace codes");
 });

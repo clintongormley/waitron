@@ -188,12 +188,7 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
     press(PAPER, "Print 5 codes"),
     shows(PAPER, "The public address is not ready."),
   ],
-  "replacing with nothing chosen": [
-    {},
-    replace,
-    shows(PAPER, "Replace codes"),
-    (opened) => expect(opened.paper(PAPER).button("Replace codes")?.disabled).toBe(true),
-  ],
+  "replacing with nothing chosen": [{}, replace, shows(PAPER, "Replace codes")],
   "replacing one table": [{}, replace, pickBar2, shows(PAPER, "Replace 1 code")],
   "when the codes could not be replaced": [
     { replace: refuse },

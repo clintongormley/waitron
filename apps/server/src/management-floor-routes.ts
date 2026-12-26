@@ -313,9 +313,8 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
   app.post("/management-api/table-codes/replace", (c) =>
     runBodyTables(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const body = await readJsonBody<unknown>(c);
+      const { tables: ids } = await readJsonBody<{ tables?: unknown }>(c);
       await withVenueAuth(deps, sessionId, async (tx) => {
-        const ids: unknown = isRecord(body) ? body.tables : undefined;
         if (!Array.isArray(ids) || !ids.length || !ids.every((id) => typeof id === "string"))
           throw new AppError("management.request_invalid", { field: "tables" });
         const codes = await tableCodes(tx, deps.credentialKeyRing, new Set(ids));

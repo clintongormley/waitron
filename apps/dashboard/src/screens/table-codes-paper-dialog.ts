@@ -16,7 +16,8 @@ import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { togglePill, togglePillStyles } from "@waitron/ui/src/toggle-pill.js";
 import { codeMessage, codeOf, refusedPermission } from "../i18n/codes.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
+import { countOf } from "../widgets/count-text.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -30,7 +31,7 @@ export type PaperUse = "print" | "replace";
 
 export interface CarriedPaper {
   use: PaperUse;
-  /** Null means All zones. Replace opens without one, and leaves the choice to the person. */
+  /** Null means All zones. Absent, Replace opens on the only zone, or on none. */
   zoneId?: string | null;
   /** Absent means All. */
   tables?: readonly string[];
@@ -66,11 +67,10 @@ export class TableCodesPaperDialog extends LitElement {
     `,
   ];
 
-  @property({ attribute: false }) use: PaperUse = "print";
-  /** The zones offered. */
+  @property({ attribute: false }) use!: PaperUse;
   @property({ attribute: false }) zones: readonly TableCodesZone[] = [];
   /** The zone to open on. Print turns one that is not offered into the only zone or All zones;
-   *  Replace leaves it empty. */
+   *  Replace shows none, and turns only an absent one into the only zone. */
   @property({ attribute: false }) zoneId?: string | null;
   /** The tables of that zone to open with picked; absent means All. */
   @property({ attribute: false }) tables?: readonly string[];
@@ -81,7 +81,7 @@ export class TableCodesPaperDialog extends LitElement {
   @state() private codes?: ReadonlyMap<string, readonly TableCodesTable[]>;
   @state() private reading = true;
   @state() private failure?: { error: unknown };
-  /** The tables picked by hand; undefined means All, and empty that a read took them all away. */
+  /** The tables picked by hand; undefined means All, and empty means none. */
   @state() private picked?: ReadonlySet<string>;
   @state() private busy = false;
   @state() private printed = false;
@@ -140,9 +140,7 @@ export class TableCodesPaperDialog extends LitElement {
     const read = await this.provider.readCodes(this.zones.map(({ id }) => id));
     if (!read) return false;
     this.codes = new Map(read.map(({ zoneId, tables }) => [zoneId, tables]));
-    this.picked =
-      this.picked &&
-      new Set(this.#tables.map(({ label }) => label).filter((label) => this.picked!.has(label)));
+    this.picked = this.picked && new Set(this.#chosen.map(({ label }) => label));
     return true;
   }
 
@@ -190,12 +188,11 @@ export class TableCodesPaperDialog extends LitElement {
   }
 
   async #replace() {
-    const choice = this.#choice;
     this.busy = true;
     this.#clearRefusal();
     try {
       await this.provider.replace(this.#chosen.map(({ id }) => id));
-      this.#replaced = choice;
+      this.#replaced = this.#choice;
       this.renderRoot.querySelector("wt-dialog")?.closeAfter("saved");
     } catch (error) {
       this.#refuse(error);
@@ -286,9 +283,7 @@ export class TableCodesPaperDialog extends LitElement {
   #action(count: number) {
     if (this.refused) return t("permission_sign_in.heading");
     if (count === 0) return t(`table_codes.${this.use}_title`);
-    return count === 1
-      ? t(`table_codes.${this.use}_count_one`)
-      : fill(`table_codes.${this.use}_count`, { count: String(count) });
+    return countOf(`table_codes.${this.use}_count`, count);
   }
 
   override render() {

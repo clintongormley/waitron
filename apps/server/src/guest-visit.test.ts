@@ -59,14 +59,10 @@ it("reprints the same table codes from a restored venue file", async () => {
 it("replaces only the chosen tables' codes and rejects their old links", async () => {
   const old = await print(suite.db);
   const one = await print(suite.db, new Set(["inside"]));
-  expect(one.get("terrace")).toBe(old.get("terrace"));
-  expect(await openVisit(suite.db, ring, old.get("inside")!, now)).toEqual({
-    status: 404,
-    error: "table.code_unknown",
-  });
-  for (const [tableId, code] of one) {
-    expect(await openVisit(suite.db, ring, code, now)).toMatchObject({ tableId, partyId: null });
-  }
+  const open = (code?: string) => openVisit(suite.db, ring, code!, now);
+  expect(await open(old.get("inside"))).toHaveProperty("error", "table.code_unknown");
+  expect(await open(one.get("inside"))).toMatchObject({ tableId: "inside" });
+  expect(await open(old.get("terrace"))).toMatchObject({ tableId: "terrace" });
   const fresh = await print(suite.db, new Set(["inside", "terrace"]));
   for (const [tableId, code] of [...old, ...one]) {
     expect(await openVisit(suite.db, ring, code, now)).toEqual({

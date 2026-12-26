@@ -113,7 +113,7 @@ Not drawn:
   - **Watcher clarification, 26 Dec 01:52 and 02:48, [A2417](../plans/2026-12-26-a2417-room-off.md)**. A phone with a selected bill keeps the usual bill list, Pay where available and Call waiter during service. A bill moved alone stays on its own.
 - **Phone payment changes:** the codes still work, and the line under them stays right. It always says "Order from your phone" and never mentions paying (owner, 26 Dec 2026 11:18), so nothing needs reprinting.
 - **Printing again** gives the same code for the same table (K59 `guest-visit.ts:40`), so reprinting one lost code leaves the others alone.
-- **Replace codes** ends the printed codes of the chosen tables only: some tables, a whole zone, or All zones. Zones that are off are listed and included. The Print window then opens on the same choice, except for a zone that is off, which cannot be printed.
+- **Replace codes** ends the printed codes of the chosen tables only: some tables, a whole zone, or All zones. Zones that are off are listed and included. The Print window then opens on the same choice. After All zones it opens on the only zone that is on, if there is just one. After a zone that is off it does not open, because that zone cannot be printed.
 - A phone that scanned **before** a replacement keeps ordering for up to 12 hours today (K59 `guest-visit.ts:140–155`), so replacing would not stop misuse. Lane K's **A2376** ends those visits at once, except that a guest with an open bill can still see and pay it. The page does not open to restaurants before that.
 - "Table changes appear after the floor resets." is dropped: the Print window shows the table names it will print. K59 also prints tables planned for the next reset; whether their codes work before it was not checked.
 

@@ -204,6 +204,7 @@ it("prints the new codes when they change between opening and printing", async (
 it.each([
   ["opens nothing when its zone is now off", "garden", "once_seated", undefined],
   ["opens nothing on All zones when none is on", null, "off", undefined],
+  ["opens on the only zone that is on after All", null, "once_seated", ["All", "1", "2", "3"]],
   ["has nothing chosen when its tables are gone", "bar", "once_seated", ["All", "1", "2", "3"]],
 ] as const)("after a sign-in, Print %s", async (_, zoneId, mode, shown) => {
   const opened = await openPaper({
