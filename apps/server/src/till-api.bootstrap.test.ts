@@ -298,14 +298,14 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
     // offers) and drops the retired one. Cleaned up in `finally` so the shared venue's default `[]`
     // case stays order-independent.
     await suite.db.insert(kitchenCourses).values([
-      { name: "Postres", displayOrder: 2, heldUntilFired: true },
+      { name: "Desserts", displayOrder: 2, heldUntilFired: true },
       {
-        name: "Entrantes",
+        name: "Starters",
         displayOrder: 1,
         fireAnyTime: true,
         active: true,
       },
-      { name: "Retirado", displayOrder: 0, active: false },
+      { name: "Retired", displayOrder: 0, active: false },
     ]);
     const [zone] = await suite.db
       .select({ id: floorZones.id, departmentId: floorZones.departmentId })
@@ -318,18 +318,17 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
       const res = await app.request("/api/till");
       expect(res.status).toBe(200);
       const body = (await res.json()) as { courses: { name: string; displayOrder: number }[] };
-      // Active-only, by display_order: Entrantes (1) before Postres (2); the deactivated Retirado absent.
       expect(body.courses).toEqual([
         {
           id: expect.any(String),
-          name: "Entrantes",
+          name: "Starters",
           displayOrder: 1,
           fireAnyTime: true,
           fireNowZoneIds: [zone!.id],
         },
         {
           id: expect.any(String),
-          name: "Postres",
+          name: "Desserts",
           displayOrder: 2,
           fireNowZoneIds: [],
         },

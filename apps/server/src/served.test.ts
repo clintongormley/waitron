@@ -162,7 +162,7 @@ async function setupVenue(): Promise<Venue> {
   });
   return inTx(async (tx) => {
     const menu = await createMenu(tx, { name: `Served menu` });
-    const category = await createCategory(tx, { name: "Platos" });
+    const category = await createCategory(tx, { name: "Dishes" });
     const productId = {} as Record<Dish, string>;
     for (const [dish, unitPrice] of Object.entries(DISHES) as [Dish, string][]) {
       productId[dish] = (

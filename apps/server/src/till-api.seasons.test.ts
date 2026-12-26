@@ -45,8 +45,9 @@ async function seasonVenue() {
     dayCutover: "06:00",
     seed: async (tx) => {
       const restaurant = await createBareDepartment(tx, "Restaurant", SUNDAY_00_15);
-      const diningRoomId = (await createServiceZone(tx, { name: "Sala", departmentId: restaurant }))
-        .id;
+      const diningRoomId = (
+        await createServiceZone(tx, { name: "Dining room", departmentId: restaurant })
+      ).id;
       const dish = async (menuName: string, name: string) => {
         const menuId = (await createMenu(tx, { name: menuName })).id;
         const product = await createProduct(tx, {
@@ -58,8 +59,8 @@ async function seasonVenue() {
         const itemId = (await addProductToMenu(tx, { menuId, productId: product.id })).id;
         return { menuId, itemId, versionId: await publishWorkingMenu(tx, menuId) };
       };
-      const dinnerMenu = await dish("Cena", "Solomillo");
-      const lateBarMenu = await dish("Copas", "Gin tonic");
+      const dinnerMenu = await dish("Evening menu", "Sirloin");
+      const lateBarMenu = await dish("Cocktails", "Gin and tonic");
       const period = async (name: string, menuId: string) =>
         (await saveMenuPeriod(tx, restaurant, { name, menuId, staffMenuIds: [] })).id;
       const dinner = await period("Dinner", dinnerMenu.menuId);

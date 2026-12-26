@@ -238,7 +238,7 @@ it("keeps who published, giving the exporting person's editions to the new admin
   const [owner] = await target.db
     .select({ id: persons.id })
     .from(persons)
-    .where(eq(persons.displayName, "Ana"));
+    .where(eq(persons.displayName, "Alice"));
   expect(owner!.id).not.toBe(lunch.administrator);
   expect(
     await target.db

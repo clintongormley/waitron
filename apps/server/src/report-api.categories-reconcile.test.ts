@@ -90,7 +90,7 @@ describe("the category report reconciles with the till's sales", () => {
           country: "ES",
           taxId: "71234567W",
           legalName: "Deli Test SL",
-          name: "Sala principal",
+          name: "Main room",
           fiscalTerritory: "ES-common",
           invoiceLocales: [LOCALE],
           addressLine1: "Calle Mayor 1",
@@ -121,14 +121,14 @@ describe("the category report reconciles with the till's sales", () => {
       simplifiedInvoiceLimit: null,
     });
 
-    // Drinks > Softs; Water sits in Drinks itself; Bread and Olives have no category. Sold taken
+    // Drinks > Soft drinks; Water sits in Drinks itself; Bread and Olives have no category. Sold taken
     // away, Cola and Olives at 21% and the rest at 10%: two rates, and prices whose VAT does not
     // divide evenly, so a net summed some other way would drift a cent.
     const { products, managerSid } = await withTransaction(suite.db, async (tx) => {
       const menu = await createMenu(tx, { name: "Delicatessen" });
-      const drinks = await createCategory(tx, { name: "Bebidas" });
+      const drinks = await createCategory(tx, { name: "Drinks" });
       const softs = await createCategory(tx, {
-        name: "Refrescos",
+        name: "Soft drinks",
         parentId: drinks.id,
       });
       const product = async (name: string, categoryId: string | null, unitPrice: string) =>
@@ -142,9 +142,9 @@ describe("the category report reconciles with the till's sales", () => {
         ).id;
       const ids = {
         cola: await product("Cola", softs.id, "2.35"),
-        water: await product("Agua", drinks.id, "1.15"),
-        bread: await product("Pan", null, "0.95"),
-        olives: await product("Aceitunas", null, "3.33"),
+        water: await product("Water", drinks.id, "1.15"),
+        bread: await product("Bread", null, "0.95"),
+        olives: await product("Olives", null, "3.33"),
       };
       await tx.update(departments).set({ dining: "takeaway" });
       await setTakeawayVatRate(tx, ids.cola, "21.00");
@@ -277,8 +277,8 @@ describe("the category report reconciles with the till's sales", () => {
       // The fixture reached every kind of row it is meant to: a parent with its own product and a
       // child, and Uncategorised.
       expect(flatten(report.tree).map((n) => [n.kind, n.name, n.depth, n.direct.lines])).toEqual([
-        ["category", "Bebidas", 0, 2],
-        ["category", "Refrescos", 1, 2],
+        ["category", "Drinks", 0, 2],
+        ["category", "Soft drinks", 1, 2],
         ["uncategorised", "", 0, 3],
       ]);
     }

@@ -76,7 +76,7 @@ function body(
       seriesCode: "A",
       fullSeriesCode: "FF",
       correctiveSeriesCode: "R",
-      name: "Sala",
+      name: "Main room",
       fiscalTerritory: "ES-common",
       invoiceLocales: ["es-ES"],
       operationDescription: "On-site sale",
@@ -159,7 +159,7 @@ const post = async (app: Hono, value: unknown, path = "/setup-api/provision") =>
   }
 };
 beforeEach(async () => {
-  await seedVenue(suite.db, { name: "Sala" });
+  await seedVenue(suite.db, { name: "Main room" });
   await withTransaction(suite.db, async (tx) => {
     await tx.delete(venueCredentials);
   });
@@ -261,7 +261,7 @@ describe("setup provision email credential", () => {
             mode: "smtp",
             smtp: {
               url: "smtp://venue-user:smtp-secret-231q@smtp.example.test:587?requireTLS=true",
-              from: { name: "Sala", address: "venue@example.test" },
+              from: { name: "Main room", address: "venue@example.test" },
             },
           });
         },
@@ -387,7 +387,7 @@ describe("setup provision email credential", () => {
         mode: "smtp",
         smtp: {
           url: "smtp://venue-user:smtp-secret-231q@smtp.example.test:587?requireTLS=true",
-          from: { name: "Sala", address: "venue@example.test" },
+          from: { name: "Main room", address: "venue@example.test" },
         },
       });
       expect((await operations.read())?.phase).toBe("secret_sealed");
@@ -431,7 +431,7 @@ describe("setup provision email credential", () => {
         mode: "smtp",
         smtp: {
           url: "smtp://venue-user:smtp-secret-231q@smtp.example.test:587?requireTLS=true",
-          from: { name: "Sala", address: "venue@example.test" },
+          from: { name: "Main room", address: "venue@example.test" },
         },
       });
     } finally {

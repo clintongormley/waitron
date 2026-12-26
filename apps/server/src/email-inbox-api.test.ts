@@ -39,7 +39,7 @@ async function setupVenue(): Promise<{ admin: string; manager: string; staff: st
         country: "ES",
         taxId: `${nif}K`,
         legalName: "Inbox Test SL",
-        name: "Sala",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: ["es-ES"],
         addressLine1: "Calle Uno 1",

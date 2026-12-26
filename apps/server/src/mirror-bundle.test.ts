@@ -77,7 +77,7 @@ async function setupVenue(): Promise<AdoptResult> {
         country: "ES",
         taxId: nextNif(),
         legalName: "Mirror Bundle SL",
-        name: "Sala principal",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
         addressLine1: "Calle Mayor 1",
@@ -166,7 +166,7 @@ describe("assembleMirrorBundle (primary side)", () => {
 
     expect(bundle.taxpayer.country).toBe("ES");
     expect(bundle.taxpayer.taxId).toMatch(/^\d{8}K$/);
-    expect(bundle.primaryNode.name).toBe("Sala principal");
+    expect(bundle.primaryNode.name).toBe("Main room");
     expect(bundle.primaryNode.filingModule).toBe("verifactu");
 
     const r = bundle.reservedIdentity;
