@@ -1296,10 +1296,29 @@ describe("till-bill-pay-dialog: the bill's balance", () => {
     expect(text(root(el).querySelector("[data-pay-outstanding]"))).toContain(money("90.00"));
   });
 
-  it("says the balance is being read while it has none", async () => {
-    const el = await mount({ balance: null });
-    expect(text(root(el).querySelector("[data-pay-balance]"))).toContain(t("bill_pay.reading"));
-  });
+  it.each([false, true])(
+    "shows a slow balance read until the amount arrives (quiet %s)",
+    async (quiet) => {
+      const el = await mount({ quiet, way: "whole" });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        el.balance = null;
+        await el.updateComplete;
+        const shape = () => root(el).querySelector("[data-pay-balance] wt-placeholder");
+        expect(shape()).toBeNull();
+        await vi.advanceTimersByTimeAsync(300);
+        expect(shape()).not.toBeNull();
+        await vi.advanceTimersByTimeAsync(4700);
+        expect(root(el).querySelector('[data-pay-balance] [data-stage="waiting"]')).not.toBeNull();
+        el.balance = balanceOf();
+        await el.updateComplete;
+        expect(shape()).toBeNull();
+        expect(root(el).querySelector('[data-stage="waiting"]')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 });
 
 describe("till-bill-pay-dialog: paying for items", () => {

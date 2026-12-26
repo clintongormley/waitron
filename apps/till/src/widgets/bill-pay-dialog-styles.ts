@@ -1,3 +1,4 @@
+import { firstReadNoticeStyles } from "./first-read-notice.js";
 import { paymentTakenStyles } from "./payment-taken.js";
 import { css, unsafeCSS } from "lit";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
@@ -365,6 +366,7 @@ export const paymentRowStyles = css`
 
 export const billPayDialogStyleSheets = [
   baseStyles,
+  firstReadNoticeStyles,
   choiceRowStyles,
   quietPayStyles,
   itemsPayStyles,

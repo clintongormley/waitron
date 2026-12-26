@@ -1413,7 +1413,7 @@ export class TillBillPayDialog extends LitElement {
       : this.asked === null || this.preview === null
         ? this.#payEntry.form()
         : this.#charge.confirmStep(this.asked, this.preview);
-    return paymentResult(this, this.#takenWay, this.#payEntry.payments(), step, this.nextOffered);
+    return paymentResult(this, this.#takenWay, this.#payEntry, step, this.nextOffered);
   }
   #nextActions(): SheetView {
     const left = this.taken?.pending === undefined ? this.#sharesLeft() : 0;

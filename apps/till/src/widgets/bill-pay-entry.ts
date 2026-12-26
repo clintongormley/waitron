@@ -48,7 +48,9 @@ import {
   separateRow,
 } from "./bill-payments-list.js";
 import { holdsOtherPayments, shareList, shareTitle } from "./share-pay.js";
-import { fill, t } from "../i18n/t.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { fieldLoading } from "./first-read-notice.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { AllocationPreview, OutsideCardDetails } from "../api/payments-api.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { Field, Method } from "./bill-pay-refusal-field.js";
@@ -101,11 +103,25 @@ export class BillPayEntry {
     void focusIn(this.pay, 'input[value="contribution"]');
   }
 
+  readonly #balanceRead: FirstListRead;
+
+  #readingBalance = () =>
+    this.pay.balance === null &&
+    this.pay.refusal?.code !== "unread" &&
+    this.opts.shownRefusal()?.code !== "zero_close.unread";
+
+  balanceLoading() {
+    return this.#readingBalance()
+      ? html`<div data-pay-balance>${fieldLoading(this.#balanceRead.view)}</div>`
+      : nothing;
+  }
+
   constructor(
     private readonly pay: TillBillPayDialog,
     private readonly opts: EntryOptions,
     private readonly charge: BillPayCharge,
   ) {
+    this.#balanceRead = new FirstListRead(pay, this.#readingBalance, { locale: currentLocale });
     watchReaderChoice(
       pay,
       () => pay.refreshChoice && pay.balance,
@@ -279,10 +295,7 @@ export class BillPayEntry {
     const removeTip = tip !== null && (partItems || !this.opts.quietTip());
     const quoted = checked != null || cashChecked != null;
     const stillToPay = Number(this.opts.people().trim());
-    const reading =
-      this.pay.balance === null && this.opts.shownRefusal()?.code !== "zero_close.unread"
-        ? html`<p role="status" data-pay-balance>${t("bill_pay.reading")}</p>`
-        : nothing;
+    const reading = this.balanceLoading();
     const feedback = this.opts.messages().fullScreenFeedback(this.#late, {
       way: !reviewingAmount,
       tip: this.opts.quietTip() && (!this.opts.itemsOnScreen() || reviewItems),

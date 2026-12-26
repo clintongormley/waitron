@@ -4981,7 +4981,7 @@ describe("till-app: the bill payment dialog's own steps", () => {
     await openDialog(el, "items");
 
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.read_failed"));
-    expect(text(inDialog(el, "[data-pay-balance]"))).toBe(t("bill_pay.reading"));
+    expect(inDialog(el, "[data-pay-balance]")).toBeNull();
   });
 
   it("puts a refusal of the cash handed over under that field", async () => {
