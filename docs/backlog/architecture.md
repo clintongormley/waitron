@@ -115,11 +115,12 @@ are the audit's, taken on `a3be14ba4`; re-find them on current `main`.
   component views and database/media checks do not qualify those live screens.
 - **A976 — remaining test-venue defaults.** Menu-period rule samples use English names.
   The bill venue still has "Platos" and Spanish dish names including "Tarta".
-  Rename "Tarjetas SL" in `receipt-look-restatements.ts` together with its centred lines in `receipt-document.test.ts`.
   The party venue still has "Tarta" and the customer names
   "Hamburguesa de la casa", "Agua mineral", "Flan de huevo" and "Tarta de queso".
   Both use "Restaurante" for the department operation description. The fiscal fixture still
   has "Local principal".
+  Rename "Tarjetas SL" in `apps/server/scripts/receipt-look-restatements.ts` together with
+  its centred lines in `apps/server/src/receipt-document.test.ts`.
   The shared bill and order venues use Anna, Administrator and Sophia for staff samples.
   The shared party venue uses Administrator, including station authorizer readbacks.
   Local receipt-language, receipt-guests, till-receipt, promotion-endpoint and till-reroute
