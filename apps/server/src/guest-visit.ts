@@ -513,6 +513,7 @@ export function tableSummary(
       header.call = "calling";
     }
     return {
+      replaced: visit.replaced,
       table: {
         ...(chosen && {
           bill: await guestBillBalance(

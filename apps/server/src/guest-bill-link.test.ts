@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { beforeEach, expect, it } from "vitest";
-import { parties, workingOrders, type Transaction } from "@waitron/db";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { floorZones, parties, serviceCommands, workingOrders, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 
@@ -15,11 +15,20 @@ import {
   tableCodes,
   verifyVisit,
 } from "./guest-visit.js";
+import { readRows } from "./adjustment-rows.js";
+import { createPublicMenuView } from "./customer-menu-public-view.js";
+import { createCustomerMenuApp } from "./customer-menu-public.js";
+import { changeGuestDish } from "./guest-dish.js";
+import { placeTableOrder } from "./guest-send.js";
+import { VENUE_SERVICE } from "./modules.js";
 import { closePartyTables } from "./party-close.js";
+import { guestBuild } from "./testing/guest-build.js";
+import { placeGroups } from "./testing/group-submit-fixture.js";
 import { mergeCheckedBills } from "./testing/bill-action-fixture.js";
 import { moveBill } from "./testing/move-bill-fixture.js";
 import {
   commandFor,
+  OPERATOR,
   inTx,
   orderForParty,
   pay,
@@ -45,6 +54,7 @@ let v: PartyVenue;
 const run = <T>(work: (tx: Transaction) => Promise<T>) => inTx(v, work);
 
 beforeEach(async () => {
+  vi.useRealTimers();
   v = await setupPartyVenue(suite.db);
 });
 
@@ -77,21 +87,14 @@ const resolve = (pass: string, billId?: string) =>
 const visitOf = (pass: string) => run((tx) => verifyVisit(tx, ring, pass, now));
 async function moveTo(tableId: string, partyId: string, billId: string, otherPartyId?: string) {
   const command = await commandFor(v, partyId);
-  const other = otherPartyId && (await commandFor(v, otherPartyId)).expectedPartyRevision;
-  await run((tx) =>
-    moveBill(
-      tx,
-      v.cfg,
-      billId,
-      { tableId },
-      {
-        ...command,
-        partyId,
-        otherPartyId: otherPartyId ?? null,
-        ...(other !== undefined && { expectedOtherPartyRevision: Number(other) }),
-      },
-    ),
-  );
+  const other = otherPartyId === undefined ? undefined : await commandFor(v, otherPartyId);
+  const options = {
+    ...command,
+    partyId,
+    otherPartyId: otherPartyId ?? null,
+    expectedOtherPartyRevision: other?.expectedPartyRevision,
+  };
+  await run((tx) => moveBill(tx, v.cfg, billId, { tableId }, options));
 }
 
 it("opens the bill on a second phone with the first phone's limits and its own id", async () => {
@@ -144,13 +147,8 @@ it("follows a moved and a joined bill", async () => {
   const guest = await scan(door);
   const second = await share(guest.pass, joined.tabId);
   await moveTo(door, from.partyId, from.tabId, joined.partyId);
-  const command = await commandFor(v, joined.partyId);
-  await run((tx) =>
-    mergeCheckedBills(tx, v.cfg, from.tabId, joined.tabId, {
-      ...command,
-      invoiceChoice: undefined,
-    }),
-  );
+  const known = { ...(await commandFor(v, joined.partyId)), invoiceChoice: undefined };
+  await run((tx) => mergeCheckedBills(tx, v.cfg, from.tabId, joined.tabId, known));
   expect(await open(second)).toMatchObject({ billId: from.tabId });
 });
 
@@ -164,13 +162,9 @@ it("opens the bill of a guest who scanned a free table", async () => {
   expect(await visitOf(luis.pass)).toMatchObject({ partyId: null, joinCount: 0 });
   expect(await resolve(luis.pass, first.tabId)).toMatchObject({ partyId: first.partyId });
 
-  await run(async (tx) => {
-    await tx
-      .update(parties)
-      .set({ state: "closed", closedAt: new Date(now).toISOString() })
-      .where(eq(parties.id, first.partyId));
-    await closePartyTables(tx, first.partyId);
-  });
+  const closed = { state: "closed", closedAt: new Date(now).toISOString() } as const;
+  await v.db.update(parties).set(closed).where(eq(parties.id, first.partyId));
+  await run((tx) => closePartyTables(tx, first.partyId));
   const next = await seat(v, table);
   expect(await open(link)).toEqual(dead);
   expect(await open(await share(pass, next.tabId))).toEqual(dead);
@@ -194,35 +188,29 @@ it("opens a printed bill and a reopened one", async () => {
   expect(await open(link)).toMatchObject({ billId });
   await pay(v, billId, "17.00");
   expect(await open(link)).toEqual(dead);
-  await run(async (tx) =>
-    reopenBillAsTill(
-      tx,
-      { backend: v.backend, clock: v.clock, admission: testTradingAdmission() },
-      v.cfg,
-      billId,
-      await readOrderRevision(tx, billId),
-      v.operator,
-    ),
-  );
+  const till = { backend: v.backend, clock: v.clock, admission: testTradingAdmission() };
+  const revision = await run((tx) => readOrderRevision(tx, billId));
+  await run((tx) => reopenBillAsTill(tx, till, v.cfg, billId, revision, v.operator));
   expect(await open(link)).toMatchObject({ billId });
 });
 
-it.each(["paid", "cancelled", "replaced codes", "twelve hours"])(
+const endings: Record<string, (billId: string) => Promise<unknown>> = {
+  paid: (billId) => pay(v, billId, "17.00"),
+  cancelled: (id) =>
+    v.db.update(workingOrders).set({ status: "abandoned" }).where(eq(workingOrders.id, id)),
+  "replaced codes": () => run((tx) => tableCodes(tx, ring, true)),
+  "twelve hours": async () => vi.setSystemTime(now + 12 * hour),
+};
+
+it.each(Object.keys(endings))(
   "refuses a closed or cancelled bill, replaced codes and twelve hours: %s",
   async (end) => {
     const { pass, billId } = await ana();
     const link = await share(pass, billId);
-    let at = now + 12 * hour - 1;
-    expect(await open(link, at)).toMatchObject({ billId });
-    if (end === "paid") await pay(v, billId, "17.00");
-    if (end === "cancelled")
-      await v.db
-        .update(workingOrders)
-        .set({ status: "abandoned" })
-        .where(eq(workingOrders.id, billId));
-    if (end === "replaced codes") await run((tx) => tableCodes(tx, ring, true));
-    if (end === "twelve hours") at++;
-    expect(await open(link, at)).toEqual(dead);
+    vi.useFakeTimers({ toFake: ["Date"], now: now + 12 * hour - 1 });
+    expect(await open(link, Date.now())).toMatchObject({ billId });
+    await endings[end]!(billId);
+    expect(await open(link, Date.now())).toEqual(dead);
   },
 );
 
@@ -246,4 +234,97 @@ it("refuses an altered link, and a correct 88-character link body signed as a ta
     expect(await open(bad)).toEqual(dead);
   expect(await visitOf(link)).toEqual(dead);
   expect(await open(link)).toMatchObject({ billId });
+});
+
+async function publicDoor() {
+  const guest = await ana();
+  const view = createPublicMenuView(v.db, "en", {
+    zoneId: v.tables.zoneId,
+    now: () => new Date(),
+    tables: { ring, annotators: [] },
+  });
+  onTestFinished(() => view.close());
+  vi.useFakeTimers({ toFake: ["Date"], now });
+  const log = vi.fn();
+  const origin = "https://guest.example";
+  const allowed = async () => true;
+  const site = async () => origin;
+  const app = createCustomerMenuApp(await guestBuild(), view, allowed, log, undefined, site);
+  const post = (billLink: unknown, from = origin) =>
+    app.request("/_order/api/visits", {
+      method: "POST",
+      headers: { Origin: from, "Content-Type": "application/json", "Accept-Language": "ca" },
+      body: JSON.stringify({ billLink }),
+    });
+  const link = await share(guest.pass, guest.billId);
+  return { ...guest, ordering: view.ordering!, log, post, link };
+}
+
+it("opens a bill link only from the public site, without the write lock or logging it", async () => {
+  const { ordering, log, post, pass, billId, link, endsAt } = await publicDoor();
+  const shared = expect.objectContaining({ bill: expect.objectContaining({ billId, link }) });
+  expect(await ordering.call!(pass, "waiter", billId)).toEqual({ table: shared });
+  const lock = vi.spyOn(v.db, "withWriteLock");
+  onTestFinished(() => lock.mockRestore());
+  const foreign = await post(link, "https://other.example");
+  expect(foreign.status).toBe(403);
+  expect(await foreign.json()).toMatchObject({ error: { code: "request.foreign" } });
+  const reply = await post(link);
+  expect(reply.status).toBe(200);
+  expect(reply.headers.get("cache-control")).toBe("no-store");
+  expect(await reply.json()).toEqual({ pass: expect.any(String), endsAt, table: shared });
+  expect(lock).not.toHaveBeenCalled();
+  const opening = vi.spyOn(ordering, "openBill").mockRejectedValueOnce(new Error(link));
+  expect((await post(link)).status).toBe(503);
+  expect(opening.mock.lastCall).toEqual([link, "ca"]);
+  expect(log).toHaveBeenCalledOnce();
+  expect(JSON.stringify(log.mock.calls)).not.toContain(link);
+});
+
+it.each(Object.keys(endings))("answers every dead link alike: %s", async (end) => {
+  const { ordering, post, pass, billId, link } = await publicDoor();
+  await endings[end]!(billId);
+  for (const bad of [link, "a".repeat(88) + link.slice(88), "made-up", "", 7, null]) {
+    const reply = await post(bad);
+    expect(reply.status).toBe(401);
+    expect(await reply.text()).toBe('{"error":{"code":"pass.invalid","params":{}}}');
+  }
+  if (end === "paid")
+    expect(await ordering.table!(pass, billId)).not.toHaveProperty("table.bill.link");
+});
+
+it("an order's and a dish's saved reply hold no link", async () => {
+  await v.db.update(floorZones).set({ tableOrdering: "on_their_own" });
+  const { ordering, pass, partyId, billId, link } = await publicDoor();
+  const at = new Date(now);
+  const deps = { db: v.db, cfg: v.cfg, ring, now: () => at, serving: () => true };
+  const choice = { quantity: 1, options: [], extras: [] };
+  const { menus } = await run((tx) => VENUE_SERVICE.listZoneOffers(tx, v.tables.zoneId, { at }));
+  const water = { key: "a", kind: "dish", menuItemId: v.item("Water"), variantId: null };
+  await placeTableOrder(deps, pass, {
+    submissionId: randomUUID(),
+    table: { bill: { billId }, party: null },
+    menuVersionId: menus[0]!.versionId,
+    expectedTotal: "2.00",
+    dishes: [{ ...water, ...choice }],
+  });
+  const lines = [{ menuItemId: v.item("Tarta"), quantity: "1" }];
+  const groups = [{ lines, release: "hold" as const }];
+  await run((tx) => placeGroups(tx, v.cfg, partyId, { groups, operatorId: OPERATOR }));
+  const held = (await run((tx) => readRows(tx, billId))).at(-1)!;
+  await changeGuestDish(deps, pass, held.id, {
+    submissionId: randomUUID(),
+    billId,
+    change: { kind: "cancel", saved: choice },
+  });
+  const saved = await v.db.select().from(serviceCommands);
+  const replies = saved.filter((row) => row.scopeKind === "guest").map((row) => row.result.value);
+  expect(replies).toHaveLength(2);
+  for (const reply of replies) expect(reply).toHaveProperty("table.bill.billId", billId);
+  expect(JSON.stringify(saved)).not.toContain(link);
+  expect(await ordering.table!(pass, billId)).toHaveProperty("table.bill.link", link);
+  await run((tx) => tableCodes(tx, ring, true));
+  const kept = await ordering.table!(pass, billId);
+  expect(kept).toHaveProperty("table.bill.billId", billId);
+  expect(kept).not.toHaveProperty("table.bill.link");
 });
