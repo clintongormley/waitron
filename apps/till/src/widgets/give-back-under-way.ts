@@ -1,12 +1,6 @@
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  compareDecimal,
-  decimal,
-  formatMoney,
-  subtractDecimal,
-  sumDecimals,
-} from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import { UPRIGHT_PHONE } from "./chooser-styles.js";
 import { baseStyles, MediaQueryController, wayLines, type RefundWayRow } from "@waitron/ui";
 import "./supervisor-override-dialog.js";
@@ -648,27 +642,11 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   @state() private selectedWay = "";
   #payout(left: string) {
-    const { now, held: deferred } = cashNow(this.tenders);
-    let held = deferred;
-    // Combined Cash can draw only on the receipt. Deposits use the plain cash route.
-    const amounts = [decimal(now)];
-    if (this.lostCard === null) {
-      for (const row of this.tenders) {
-        if (row.returned) continue;
-        if (row.method !== "card" || row.saleId !== undefined || !positive(row.appliedRemaining))
-          continue;
-        if (row.cashInsteadBlocked) {
-          held = { amount: row.appliedRemaining, reason: { code: "drawer.no_printer" } };
-          break;
-        }
-        if (row.pendingRefundId !== null || row.waiting) break;
-        amounts.push(decimal(row.appliedRemaining));
-      }
-    }
-    const available = sumDecimals(amounts);
+    const cash = cashNow(this.tenders, this.lostCard === null);
+    const { held, available } = cash;
     const allowed = refundMethodAllowed({ method: "cash", manual: false }, this.capabilities);
     const saved = this.#savedCash();
-    const cashInstead = saved === null ? amounts.length > 1 || undefined : saved.cashInstead;
+    const cashInstead = saved === null ? cash.combined || undefined : saved.cashInstead;
     const amount =
       saved?.amount ??
       (positive(left) && positive(available) && allowed ? least(left, available) : null);
@@ -692,7 +670,7 @@ export class TillGiveBackUnderWay extends LitElement {
           void this.#run(
             this.#giveCash(saved ?? { amount: amount!, ...(cashInstead && { cashInstead }) }),
             "give_back.uw_unknown",
-            cashInstead,
+            saved?.tenderId ? true : cashInstead,
           ),
       });
     }
@@ -732,14 +710,16 @@ export class TillGiveBackUnderWay extends LitElement {
       showLeft: !selected || compareDecimal(decimal(selected.most), decimal(left)) > 0,
       body: html`
         ${
-          amount === null && !allowed && positive(left) && (positive(now) || held !== null)
+          amount === null && !allowed && positive(left) && (positive(available) || held !== null)
             ? html`<p data-no-cash>${t("give_back.uw_no_cash")}</p>`
             : nothing
         }
         ${
           rows.length === 0
             ? nothing
-            : wayLines(rows, selected?.id ?? "", currentLocale(), { busy: this.busy || barred })
+            : wayLines(rows, selected?.id ?? "", currentLocale(), {
+                busy: this.busy || barred,
+              })
         }
       `,
     };

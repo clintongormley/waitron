@@ -83,10 +83,7 @@ async function cashSources(
   if (cashInstead)
     return {
       paying,
-      payments: receiptCashSources(
-        payments.filter((row) => row.saleId === saleId),
-        (row) => row.method,
-      ),
+      payments: receiptCashSources(payments),
     };
   if (tenderId === undefined)
     return {
@@ -123,7 +120,6 @@ async function readCashPayout(
 ) {
   const correction = await readCorrectionRow(tx, correctionId);
   const legs = await readCorrectionLegs(tx, correctionId);
-  // One request's links share one time, so these stay in payment order.
   const earlier = legs.refunds.filter((_, i) => legs.requestIds[i] === ask.submissionId);
   const sources =
     ask.tenderId === undefined && earlier.length === 0
@@ -228,19 +224,26 @@ export async function giveCorrectionCash(
         originals.some(
           (original) =>
             original.id === refund.tenderId &&
-            (ask.cashInstead
-              ? original.saleId === correction.originalSaleId
-              : ask.tenderId !== undefined
+            (ask.cashInstead ||
+              (ask.tenderId !== undefined
                 ? original.method === "card" && original.id === ask.tenderId
-                : original.method === "cash"),
+                : original.method === "cash")),
         ),
     );
     if (given !== amount || !samePayment)
       throw new AppError("submission.id_reused", { submissionId: ask.submissionId });
     const ordered = ask.cashInstead
-      ? receiptCashSources(
-          earlier,
-          (row) => originals.find((original) => original.id === row.tenderId)!.method,
+      ? paying.sales.flatMap(({ saleId }) =>
+          ["cash", "card"].flatMap((method) =>
+            earlier.filter((row) =>
+              originals.some(
+                (original) =>
+                  original.id === row.tenderId &&
+                  original.saleId === saleId &&
+                  original.method === method,
+              ),
+            ),
+          ),
         )
       : earlier;
     return {

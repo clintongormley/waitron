@@ -1600,26 +1600,76 @@ describe("Refund method", () => {
     expect(api.previewGiveBack.mock.lastCall![1]).toMatchObject({ way: "cash", cashInstead: true });
   });
 
-  it("uses plain cash for a deposit after the receipt payments are exhausted", async () => {
-    const api = withView({
-      ways: [CASH],
-      refundDestinations: { dishes: [], goodwill: [], extra: [] },
-    });
-    const { el } = await mount(api);
-    await choose(el, "goodwill");
-    await reason(el, "complaint");
-    await type(el, "5");
-    await openRefundMethod(el);
-    await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
-    submit(el).click();
-    await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledOnce());
-    expect(api.giveBack.mock.lastCall![1].request).toEqual({
-      purpose: "goodwill",
-      amount: "5.00",
-      extra: "0.00",
-      way: "cash",
-    });
-  });
+  it.each(["first", "deposit", "drawer", "waiting"])(
+    "Cash for a card deposit or limited by a missing drawer: %s",
+    async (mode) => {
+      const first = mode === "first" || mode === "waiting";
+      const blocked = mode === "drawer" || mode === "waiting";
+      const cash = first ? "49.50" : "15.00";
+      const card = mode === "drawer" ? "25.00" : "22.00";
+      const total = first ? "71.50" : blocked ? "40.00" : card;
+      const held = { code: "invoice_correction.own_money_left", params: { money: cash } };
+      const wait = first ? held : null;
+      const own = mode === "deposit" ? [] : [{ ...CASH, moneyLeft: cash }];
+      const api = withView({
+        ways: [
+          ...own,
+          {
+            ...CARD,
+            extraLeft: "0.00",
+            moneyLeft: card,
+            reason: wait,
+            cashInstead: {
+              available: !first && !blocked,
+              reason: blocked ? { code: "drawer.no_printer" } : wait,
+            },
+          },
+        ],
+        refundDestinations: {
+          dishes: [],
+          extra: [],
+          goodwill: [
+            { way: "cash", maximum: blocked ? cash : total, available: true, reason: null },
+            { way: CARD.way, maximum: card, available: !first, reason: wait },
+          ],
+        },
+      });
+      if (blocked) {
+        const underWay = { ...UNDER_WAY, gross: total, moneyBack: cash, left: card, fileNow: null };
+        const part = { kind: "correction", amount: total, state: "pending" } as const;
+        const parts = [{ ...part, cashGiven: cash, correctionId: underWay.id }];
+        const result = { parts, underWay, rest: null, refusal: null, replayed: false };
+        api.giveBack.mockResolvedValue(result);
+      }
+      const { el } = await mount(api);
+      await choose(el, "goodwill");
+      await reason(el, "complaint");
+      await type(el, total);
+      await openRefundMethod(el);
+      expect(way(el, "cash")).toMatchObject({
+        selected: true,
+        disabled: false,
+        hint: "up to €" + (blocked ? cash : total),
+      });
+      expect(text(root(el))).not.toContain(t("refund_payout.no_drawer"));
+      if (blocked) {
+        expect(way(el, CARD.way)).toMatchObject({ disabled: first, hint: "up to €" + card });
+        await vi.waitFor(() => expect(text(submit(el))).toBe("Refund €" + cash));
+        expect(text(root(el).querySelector("[data-left]"))).toBe("€" + card + " left to refund.");
+      }
+      await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
+      submit(el).click();
+      await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledOnce());
+      const payout = blocked ? { cashInstead: true, cashAmount: cash } : { cashInstead: true };
+      const ask = { purpose: "goodwill", amount: total, extra: "0.00", way: "cash", ...payout };
+      expect(api.previewGiveBack.mock.lastCall![1]).toEqual(ask);
+      expect(api.giveBack.mock.lastCall![1].request).toEqual(ask);
+      if (blocked) {
+        await vi.waitFor(() => expect(underWay(el)?.correction.left).toBe(card));
+        expect(heading(el)).toBe("Refund under way");
+      }
+    },
+  );
 
   it("sends combined Cash with a refund PIN", async () => {
     const api = splitRefundApi();
@@ -4792,7 +4842,9 @@ describe("sending", () => {
       leftUnderWay: "15.00",
     });
     api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-    const el = await press(api, "cash", "45");
+    const el = await ready(api, "cash", "45");
+    expect(text(submit(el))).toBe("Refund €30.00");
+    submit(el).click();
     await vi.waitFor(() => expect(bottom(el)).toBe(t("give_back.lost")));
     expect(text(root(el).querySelector("[data-lost]"))).toBe("€30.00 Cash");
   });

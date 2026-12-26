@@ -302,15 +302,13 @@ async function matchesPayout(
     .select({ id: tenders.id })
     .from(tenders)
     .where(
-      cashInstead
-        ? eq(tenders.saleId, saleId)
-        : and(
-            inArray(
-              tenders.saleId,
-              paying.map((sale) => sale.saleId),
-            ),
-            eq(tenders.method, "cash"),
-          ),
+      and(
+        inArray(
+          tenders.saleId,
+          paying.map((sale) => sale.saleId),
+        ),
+        cashInstead ? undefined : eq(tenders.method, "cash"),
+      ),
     );
   return rows.every((row) => originals.some(({ id }) => id === row.tenderId));
 }
@@ -446,6 +444,13 @@ export async function giveBack(
     const pressLegs = await legsOf(tx, earlier, ask);
     const legs = pressLegs.own;
     const rows = [...earlier.refund, ...earlier.extra, ...legs];
+    if (
+      ask.request.way === "cash" &&
+      cashInstead &&
+      rows.reduce((sum, row) => sum + row.appliedAmount + row.tipAmount, 0) !==
+        cents(ask.request.cashAmount ?? ask.request.amount) + cents(ask.request.extra)
+    )
+      throw new AppError("submission.id_reused", { submissionId: ask.ids.refund });
     if (!(await matchesPayout(tx, saleId, ask.request, rows)))
       throw new AppError("submission.id_reused", { submissionId: ask.ids.refund });
     const manual = rows.some((row) => row.manual);
@@ -538,7 +543,7 @@ export async function giveBack(
     throw invalid("cancelCollectionId");
 
   const payments =
-    combinedPayments ??
+    combinedPayments?.filter((row) => row.saleId === saleId) ??
     (await readRefundableTenders(tx, saleId)).filter((row) =>
       ask.request.way === "cash" ? row.method === "cash" : row.tenderId === ask.request.way,
     );

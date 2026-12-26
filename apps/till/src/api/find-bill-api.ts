@@ -226,6 +226,7 @@ export class FindBillApi extends DrawerApi {
       extra: request.extra,
       way: request.way,
       cashInstead: request.cashInstead,
+      cashAmount: request.cashAmount,
       fromCancel: request.fromCancel,
       cancelCollectionId: request.cancelCollectionId,
       correctiveDelivery: request.correctiveDelivery,

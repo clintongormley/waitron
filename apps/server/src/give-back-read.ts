@@ -113,7 +113,6 @@ export interface GiveBackView {
   /** The refunds this read counts; a press sends them back as `refundsSeen`. */
   refundIds: string[];
   choices: Record<GiveBackPurpose, Availability>;
-  /** For cash deposits use ordinary cash from ways, even when this list is empty. */
   refundDestinations: Record<GiveBackPurpose, (Availability & { way: string; maximum: string })[]>;
 }
 
@@ -341,17 +340,21 @@ export function waitsForEarlierPayments(reason: WaitReason | null): boolean {
   );
 }
 
-/** Leaves out a payment already returned, unless none is left: the refund then says why. */
-export function receiptCashSources<T extends { method: string; returned?: true }>(
-  payments: readonly T[],
-  method: (row: T) => string,
-) {
-  const held = payments.filter((row) => !row.returned);
-  const rows = held.length ? held : payments;
-  return [
-    ...rows.filter((row) => method(row) === "cash"),
-    ...rows.filter((row) => method(row) === "card"),
-  ];
+/** Each deposit waits until earlier sales are exhausted, even when it holds cash. */
+export function receiptCashSources(payments: readonly PaymentTender[]) {
+  const sources: PaymentTender[] = [];
+  for (const id of new Set(payments.map((row) => row.saleId))) {
+    const rows = payments.filter((row) => row.saleId === id);
+    sources.push(...rows.filter((row) => row.method === "cash"));
+    for (const row of rows.filter((row) => row.method === "card")) {
+      if (row.returned) continue;
+      if (row.pendingRefundId !== null) return sources.length ? sources : [row];
+      sources.push(row);
+    }
+    const returned = rows.find((row) => row.returned);
+    if (returned) return sources.length ? sources : [returned];
+  }
+  return sources;
 }
 
 /** Each way, and the reason it cannot be used on this device: its own `reason`, else the device's
@@ -370,10 +373,7 @@ function waysOf(
   combined = false,
 ) {
   let cash = combined
-    ? receiptCashSources(
-        refundable.filter((row) => row.saleId === ownSaleId),
-        (row) => row.method,
-      )
+    ? receiptCashSources(refundable)
     : refundable.filter((tender) => tender.method === "cash");
   if (combined) {
     // The write fills payments in order. Only offer the part before a blocked card.
@@ -409,7 +409,7 @@ function waysOf(
         (cannotRefund.has(first.tenderId)
           ? { code: "tender.refund_unavailable", params: { tenderId: first.tenderId } }
           : heldReason));
-    const cashReason = pendingReason ?? heldReason ?? cashRefusal;
+    const cashReason = pendingReason ?? cashRefusal ?? heldReason;
     const own = group.filter((tender) => tender.saleId === ownSaleId);
     const overpaidHere = Math.min(
       overpaid,
@@ -578,6 +578,7 @@ interface GiveBackFacts {
   correctable: number;
   /** What a press on the cash way gives now, in cents ({@link cashGivenNow}). */
   cashNow: number;
+  combinedTotal: number;
   /** What the receipt's closed bill was paid over what it owes, in cents ({@link closedOverpaidCents}). */
   overpaid: number;
   /** The receipt's payment money less what Correct invoice could give back now, in cents, before
@@ -648,7 +649,6 @@ export async function readFacts(
   const plainRoom = correctable.amounts.refundable - correctable.amounts.correctable;
   const overpaidOffered = Math.min(overpaid, Math.max(0, plainRoom));
   const inputs = [
-    correctable.tenders,
     correctable.paying[0]?.saleId,
     device,
     await readersThatCannotRefund(tx, deps, correctable.tenders),
@@ -656,7 +656,16 @@ export async function readFacts(
     await heldAdvanceSales(tx, correctable.paying, correctable.tenders),
     overpaidOffered,
   ] as const;
-  const waysHere = waysOf(...inputs, combined);
+  let cashInputs = correctable.tenders;
+  if (
+    (combined || eitherPayout) &&
+    correctable.paying.length > 1 &&
+    (!correctable.amounts.correctable || (await recordsUnchecked()))
+  )
+    cashInputs = correctable.tenders.filter((row) => row.saleId === saleId);
+  const waysHere = combined
+    ? waysOf(cashInputs, ...inputs, true)
+    : waysOf(correctable.tenders, ...inputs);
   const ways = waysHere.map(({ way }) =>
     cashInstead && way.cashInstead !== undefined
       ? { ...way, reason: way.cashInstead.reason, manual: false }
@@ -757,7 +766,7 @@ export async function readFacts(
   // check on the extra).
   const goodwillBeside = overpaid === 0 || !owes || correctable.fullInvoice || plainRoom > overpaid;
   const payouts = eitherPayout
-    ? [...waysOf(...inputs, true), ...waysHere.filter(({ way }) => way.way !== "cash")]
+    ? [...waysOf(cashInputs, ...inputs, true), ...waysHere.filter(({ way }) => way.way !== "cash")]
     : [];
   function destinations(purpose: GiveBackPurpose) {
     return payouts.flatMap(({ way, here, overpaidHere }) => {
@@ -817,6 +826,13 @@ export async function readFacts(
     tenders: combined ? (waysHere[0]?.group ?? []) : correctable.tenders,
     correctable: correctable.amounts.correctable,
     cashNow: cashGivenNow(correctable.tenders),
+    // Without a drawer the card share stays on the correction for a later press.
+    combinedTotal: combined
+      ? receiptCashSources(cashInputs).reduce(
+          (sum, row) => sum + decimalToCents(decimal(row.appliedRemaining)),
+          0,
+        )
+      : 0,
     overpaid,
     plainRoom,
     overpaidOn: new Map(waysHere.map(({ way, overpaidHere }) => [way.way, overpaidHere])),

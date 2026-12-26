@@ -1,4 +1,5 @@
 import { compareDecimal, decimal, sumDecimals } from "@waitron/shared";
+import { refundMaximum } from "@waitron/ui";
 import type {
   CorrectiveDelivery,
   GiveBackLine,
@@ -124,11 +125,6 @@ export function offeredWays(
         reason: offer.reason,
       };
     });
-  // Cash from an advance belongs to the earlier receipt and uses plain cash.
-  if (takesCash && purpose !== "extra" && !offers.some((row) => row.way === "cash")) {
-    const deposit = view.ways.find((row) => row.way === "cash" && positive(row.moneyLeft));
-    if (deposit) rows.unshift(deposit);
-  }
   return rows;
 }
 
@@ -231,8 +227,10 @@ export function refundRequest(
   view: GiveBackView,
 ): GiveBackRequest {
   const { lines, refundDestinations } = view;
-  const combined =
-    draft.way === "cash" && refundDestinations?.[purpose].some((row) => row.way === "cash");
+  const cash =
+    draft.way === "cash" && refundDestinations?.[purpose].find((row) => row.way === "cash");
+  const amount = typedMoney(draft.amount)!;
+  const cashAmount = cash && purpose !== "extra" ? refundMaximum(cash.maximum, amount) : amount;
   const portionCounts = refundsCancellationFirst(lines, draft.lineIds) ? {} : draft.portionCounts;
   const fromCancel =
     purpose === "dishes" &&
@@ -247,10 +245,11 @@ export function refundRequest(
     purpose,
     ...(purpose === "dishes" ? { lineIds: [...draft.lineIds] } : {}),
     ...(Object.keys(portionCounts).length === 0 ? {} : { portionCounts: { ...portionCounts } }),
-    amount: typedMoney(draft.amount)!,
+    amount,
+    ...(cashAmount !== amount && { cashAmount }),
     extra,
     way: draft.way,
-    ...(combined && { cashInstead: true }),
+    ...(cash && { cashInstead: true }),
     ...(fromCancel === undefined ? {} : { fromCancel }),
   };
 }

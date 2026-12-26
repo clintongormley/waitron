@@ -69,7 +69,6 @@ export interface GiveBackView {
   /** The refunds this read counts; a press sends them back as `refundsSeen`. */
   refundIds: string[];
   choices: Record<GiveBackPurpose, GiveBackAvailability>;
-  /** For cash deposits use ordinary cash from ways, even when this list is empty. */
   refundDestinations?: Record<
     GiveBackPurpose,
     (GiveBackAvailability & { way: string; maximum: string })[]
@@ -88,6 +87,8 @@ export interface GiveBackRequest {
   extra: string;
   way: string;
   cashInstead?: true;
+  /** Cash payable now out of amount, excluding any separate extra. Omit for the full amount. */
+  cashAmount?: string;
   /** The cancels the window was opened filled in with. */
   fromCancel?: string[];
   cancelCollectionId?: string;

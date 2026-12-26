@@ -70,6 +70,8 @@ export interface GiveBackRequest {
   /** `"cash"` or a card's tender id, as the read's `ways` name them. */
   way: string;
   cashInstead?: true;
+  /** Cash payable now out of amount, excluding any separate extra. Omit for the full amount. */
+  cashAmount?: string;
   /** The cancels the window filled in after Cancel and refund was opened with. */
   fromCancel?: string[];
   /** Where the corrective full invoice goes, as staff chose it or, `byDefault`, kept the form's;
@@ -163,6 +165,11 @@ export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackReq
   if (typeof body.way !== "string" || body.way === "") throw invalid("way");
   if (body.cashInstead !== undefined && typeof body.cashInstead !== "boolean")
     throw invalid("cashInstead");
+  if (
+    body.cashAmount !== undefined &&
+    (body.way !== "cash" || body.cashInstead !== true || !moneyCents(body.cashAmount, "cashAmount"))
+  )
+    throw invalid("cashAmount");
   if (purpose === "dishes" ? body.lineIds === undefined : body.lineIds !== undefined)
     throw invalid("lineIds");
   const lineIds = body.lineIds === undefined ? undefined : idsOf(body.lineIds, "lineIds");
@@ -183,6 +190,7 @@ export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackReq
     amount: body.amount as string,
     extra: body.extra as string,
     way: body.way.toLowerCase(),
+    ...(body.cashAmount !== undefined && { cashAmount: body.cashAmount as string }),
     ...(body.cashInstead === true ? { cashInstead: true } : {}),
     ...(lineIds === undefined ? {} : { lineIds }),
     ...(body.portionCounts === undefined
@@ -558,8 +566,8 @@ export async function planWithRights(
       const usable = view.ways.filter(
         (row) => row.reason === null || waitsForEarlierPayments(row.reason),
       );
-      if (rest > sumCents(usable.map((row) => row.moneyLeft)) - refund - extraApplied)
-        throw invalid("amount");
+      const total = combined ? facts.combinedTotal : sumCents(usable.map((row) => row.moneyLeft));
+      if (rest > total - refund - extraApplied) throw invalid("amount");
       const named = cancellationOnly
         ? owing
         : ticked.filter((line) => cents(line.left) - owedHere(line) > 0);
@@ -613,6 +621,7 @@ export async function planWithRights(
   )
     throw new AppError("give_back.changed", { saleId });
   if (
+    (combined && amount - leftUnderWay !== cents(request.cashAmount ?? request.amount)) ||
     refund + extraApplied > wayMoney ||
     (request.cashInstead && refund + extra + rest === leftUnderWay)
   )

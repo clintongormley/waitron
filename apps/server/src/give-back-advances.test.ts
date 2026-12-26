@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { asc, eq, inArray, sql } from "drizzle-orm";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, vi, onTestFinished } from "vitest";
 import { devices, incidents, invoiceCorrections, refunds, saleLines, sales } from "@waitron/db";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { listAdjustmentReasons } from "@waitron/adjustments";
@@ -104,6 +104,27 @@ async function tableWith(
   return { saleId: await restId(billId), depositIds };
 }
 
+const drawerJobs = () =>
+  venue().db.all<{ n: number }>(sql`select count(*) as n from print_jobs where kind = 'drawer'`)[0]!
+    .n;
+
+async function openFor(saleId: string, gross: string) {
+  const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
+  return openedCorrection(
+    venue(),
+    saleId,
+    {
+      submissionId: randomUUID(),
+      gross,
+      reasonId: reason!.id,
+      note: "Cold",
+      expectedSplit: await previewedSplit(venue(), saleId, { gross }),
+      override: { personId: venue().adminId, pin: "1234" },
+    },
+    venue().cookie,
+  );
+}
+
 async function openCorrectionOf(saleId: string) {
   const [row] = await inTx(venue(), (tx) =>
     tx
@@ -131,6 +152,7 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
 
   it("does not need a drawer for the receipt's cash when only the deposit used a card", async () => {
     const { saleId } = await exampleTable("card", "cash");
+    const body = await pressBody(saleId, "71.50", "cash", { cashInstead: true });
     const device = eq(devices.id, venue().deviceId);
     const [row] = await venue().db.select().from(devices).where(device);
     await venue().db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
@@ -140,18 +162,148 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
         .set({ cashDrawerPrinterId: row!.cashDrawerPrinterId })
         .where(device);
     });
+    expect((await viewOf(saleId)).ways[1]?.cashInstead?.reason?.code).toBe("drawer.no_printer");
     expect((await viewOf(saleId)).refundDestinations.goodwill[0]).toMatchObject({
       way: "cash",
       available: true,
       maximum: "49.50",
     });
+    expect((await press(saleId, body)).status).toBe(400);
+    expect(await refundsOf(saleId)).toEqual([]);
+    const allowed = { ...body, cashAmount: "49.50" };
+    expect((await press(saleId, { ...allowed, cashAmount: "49.51" })).status).toBe(400);
+    const paid = await press(saleId, allowed);
+    expect(paid.json).toMatchObject({ underWay: { moneyBack: "49.50", left: "22.00" } });
+    expectRepeated(await press(saleId, allowed), paid);
+    expect((await press(saleId, body)).status).toBe(409);
+    expect(await refundsOf(saleId)).toEqual([{ appliedAmount: 4950, state: "completed" }]);
   });
 
-  it("limits the combined Cash choice to the receipt without its deposit", async () => {
-    const { saleId } = await exampleTable("cash");
-    expect((await viewOf(saleId)).refundDestinations.goodwill).toEqual([
-      { way: "cash", maximum: "49.50", available: true, reason: null },
-    ]);
+  it.each(["resumed", "partial", "new"])(
+    "returns the card deposit in cash on a %s refund",
+    async (mode) => {
+      const { saleId, advanceId } = await exampleTable("card");
+      const resumed = mode !== "new";
+      const body = await pressBody(saleId, resumed ? "71.50" : "49.50");
+      const first = await press(saleId, body);
+      expectRepeated(await press(saleId, body), first);
+      expect(first.status, JSON.stringify(first.json)).toBe(200);
+      if (resumed)
+        expect(first.json).toMatchObject({ underWay: { left: "22.00", moneyBack: "49.50" } });
+      expect(await refundsOf(saleId)).toEqual([{ appliedAmount: 4950, state: "completed" }]);
+      expect(await refundsOf(advanceId)).toEqual([]);
+      const partial = mode === "partial";
+      if (partial) await depositCardRefund(saleId, advanceId, "5.50");
+      const second = resumed
+        ? await resumeCash((await openCorrectionOf(saleId)).id, partial ? "16.50" : "22.00")
+        : await press(saleId, await pressBody(saleId, "22.00", "cash", { cashInstead: true }));
+      expect(second.status, JSON.stringify(second.json)).toBe(200);
+      const paid = [...(await refundsOf(saleId)), ...(await refundsOf(advanceId))];
+      expect(paid.map((row) => row.appliedAmount).sort((a, b) => a - b)).toEqual(
+        partial ? [550, 1650, 4950] : [2200, 4950],
+      );
+      expect(paid.every((row) => row.state === "completed")).toBe(true);
+      expect(paid.reduce((sum, row) => sum + row.appliedAmount, 0)).toBe(7150);
+    },
+  );
+
+  function resumeCash(id: string, amount: string) {
+    return send(venue().app, venue().cookie, "POST", `/api/invoice-corrections/${id}/cash`, {
+      amount,
+      submissionId: randomUUID(),
+      cashInstead: true,
+      override: { personId: venue().adminId, pin: "1234" },
+    });
+  }
+
+  async function refundAll(saleId: string) {
+    const offer = { way: "cash", maximum: "71.50", available: true, reason: null };
+    expect((await viewOf(saleId)).refundDestinations.goodwill[0]).toEqual(offer);
+    const body = await pressBody(saleId, "71.50", "cash", { cashInstead: true });
+    const before = drawerJobs();
+    const first = await press(saleId, body);
+    expect(first).toMatchObject({ status: 200, json: { underWay: null } });
+    expectRepeated(await press(saleId, body), first);
+    expect(drawerJobs()).toBe(before + 1);
+  }
+
+  it.each(["card", "cash"] as const)("includes the %s deposit in combined Cash", async (method) => {
+    const { saleId, advanceId } = await exampleTable(method);
+    await refundAll(saleId);
+    expect(await refundsOf(advanceId)).toEqual([{ appliedAmount: 2200, state: "completed" }]);
+    expect(await refundsOf(saleId)).toEqual([{ appliedAmount: 4950, state: "completed" }]);
+  });
+
+  it.each([
+    ["71.50", "22.00"],
+    ["55.00", "5.50"],
+    ["49.51", "0.01"],
+  ])(
+    "files the same corrections in order for €%s in one or two presses",
+    async (amount, balance) => {
+      async function records(combined: boolean) {
+        const { saleId, advanceId } = await exampleTable("card");
+        const body = await pressBody(saleId, amount, "cash", combined ? { cashInstead: true } : {});
+        expect((await press(saleId, body)).status).toBe(200);
+        if (!combined) {
+          const { id } = await openCorrectionOf(saleId);
+          expect((await resumeCash(id, balance)).status).toBe(200);
+        }
+        const [deposit] = await correctivesAgainst(advanceId);
+        const [receipt] = await correctivesAgainst(saleId);
+        expect([receipt!.seriesId, receipt!.number]).toEqual([
+          deposit!.seriesId,
+          deposit!.number + 1,
+        ]);
+        return [deposit!, receipt!].map((row, index) => {
+          const record = filedInvoiceOf(venue().db, row.id);
+          const original = filedInvoiceOf(venue().db, index === 0 ? advanceId : saleId);
+          expect(record.corrects).toEqual([
+            {
+              number: original.number,
+              issuerTaxId: original.issuerTaxId,
+              issuedOn: original.issuedOn,
+            },
+          ]);
+          return {
+            ...record,
+            number: row.number - deposit!.number,
+            corrects: record.corrects.map((ref) => ({ ...ref, number: index })),
+          };
+        });
+      }
+      expect(await records(true)).toEqual(await records(false));
+    },
+  );
+
+  it("offers only receipt money while records need checking", async () => {
+    const { saleId } = await exampleTable("card");
+    const backend = venue().backend;
+    const check = vi.spyOn(backend, "checkIntegrity").mockResolvedValue({
+      ok: false,
+      checked: 1,
+      issues: [{ code: "predecessor-hash-mismatch", params: {} }],
+    } as Awaited<ReturnType<typeof backend.checkIntegrity>>);
+    onTestFinished(() => check.mockRestore());
+    expect((await viewOf(saleId)).refundDestinations.goodwill[0]?.maximum).toBe("49.50");
+    const request = { purpose: "goodwill", amount: "71.50", way: "cash", cashInstead: true };
+    expect((await previewGiveBack(saleId, request)).status).toBe(400);
+  });
+
+  it("one Cash press crosses a reader deposit and a cash deposit once", async () => {
+    const { saleId, depositIds } = await tableWith(
+      [
+        ["reader", "10.00"],
+        ["cash", "12.00"],
+      ],
+      [
+        ["cash", "20.00"],
+        ["card", "29.50"],
+      ],
+    );
+    await refundAll(saleId);
+    expect(await refundsOf(depositIds[0]!)).toEqual([{ appliedAmount: 1000, state: "completed" }]);
+    expect(await refundsOf(depositIds[1]!)).toEqual([{ appliedAmount: 1200, state: "completed" }]);
   });
 
   it("both paid in cash: one cash way holds both tickets' cash, and a €55.00 preview on it leaves nothing under way", async () => {
@@ -390,6 +542,68 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
     expect(await refundsOf(saleId)).toEqual([{ appliedAmount: 4950, state: "completed" }]);
   });
 
+  function returnedOutside(amount: string) {
+    const reads: Partial<PaymentProvider> = Object.assign(venue().card, {
+      existingRefundRefs: async () => ["outside"],
+      lookupCompletedRefunds: async (processorRef: string) => ({
+        kind: "known" as const,
+        processorRef,
+        captured: decimal(amount),
+        refunds: [{ providerRefundRef: "outside", amount: decimal(amount) }],
+      }),
+    });
+    onTestFinished(() => {
+      delete reads.existingRefundRefs;
+      delete reads.lookupCompletedRefunds;
+    });
+  }
+
+  it.each(["returned", "pending"])(
+    "stops Cash before a %s receipt card on resumption",
+    async (state) => {
+      const bill = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+      const deposit = await cardDeposit(bill, "22.00", "reader");
+      expect((await cash(bill, "20.00")).status).toBe(200);
+      expect(
+        (await cash(bill, "29.50", { method: "card", entry: "reader", tendered: undefined }))
+          .status,
+      ).toBe(200);
+      const saleId = await restId(bill);
+      const card = (await viewOf(saleId)).ways.find(
+        (row) => row.way !== "cash" && row.moneyLeft === "29.50",
+      )!;
+      if (state === "returned") returnedOutside("29.50");
+      else venue().card.scriptNextRefund({ made: "pending", answer: "made" });
+      const id = await openFor(saleId, "71.50");
+      const first = await send(
+        venue().app,
+        venue().cookie,
+        "POST",
+        `/api/transactions/${saleId}/refunds`,
+        {
+          submissionId: randomUUID(),
+          tenderId: card.way,
+          appliedAmount: "29.50",
+          tipAmount: "0.00",
+          reason: "Sent back",
+          invoiceCorrectionId: id,
+          override: { personId: venue().adminId, pin: "1234" },
+        },
+      );
+      expect(first.json).toMatchObject(
+        state === "pending" ? { state: "pending" } : { state: "failed", returned: "29.50" },
+      );
+      const pay = (amount: string) => resumeCash(id, amount);
+      expect((await pay("42.00")).json).toMatchObject({
+        code: "invoice_correction.cash_short",
+        params: { cashLeft: "20.00" },
+      });
+      expect((await pay("20.00")).status).toBe(200);
+      expect((await pay("22.00")).status).not.toBe(200);
+      expect(await refundsOf(deposit)).toEqual([]);
+    },
+  );
+
   it("says on the open refund that SumUp returned the deposit, once its card was tried", async () => {
     const { saleId, depositIds } = await tableWith([["reader", "22.00"]], [["cash", "49.50"]]);
     const advanceId = depositIds[0]!;
@@ -400,19 +614,7 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
     const read = async () => (await call("GET", `/api/invoice-corrections/${id}`)).json;
     expect(await read()).toMatchObject({ state: "open", left: "5.50" });
     expect(await read()).not.toHaveProperty("returned");
-    const reads: Partial<PaymentProvider> = Object.assign(venue().card, {
-      existingRefundRefs: async () => ["outside"],
-      lookupCompletedRefunds: async (processorRef: string) => ({
-        kind: "known" as const,
-        processorRef,
-        captured: decimal("22.00"),
-        refunds: [{ providerRefundRef: "outside", amount: decimal("22.00") }],
-      }),
-    });
-    onTestFinished(() => {
-      delete reads.existingRefundRefs;
-      delete reads.lookupCompletedRefunds;
-    });
+    returnedOutside("22.00");
 
     const tried = await call("POST", `/api/transactions/${advanceId}/refunds`, {
       submissionId: randomUUID(),
@@ -460,20 +662,7 @@ describe("Give money back in cash when the cash deposit was taken on an earlier 
     amount: string,
     cashInstead = false,
   ) {
-    const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
-    const correctionId = await openedCorrection(
-      venue(),
-      saleId,
-      {
-        submissionId: randomUUID(),
-        gross,
-        reasonId: reason!.id,
-        note: "Cold",
-        expectedSplit: await previewedSplit(venue(), saleId, { gross }),
-        override: { personId: venue().adminId, pin: "1234" },
-      },
-      venue().cookie,
-    );
+    const correctionId = await openFor(saleId, gross);
     return send(
       venue().app,
       venue().cookie,
@@ -483,13 +672,23 @@ describe("Give money back in cash when the cash deposit was taken on an earlier 
     );
   }
 
-  it("refuses to take even one cent of the cash deposit on a resumed combined payout", async () => {
-    const { saleId, advanceId } = await exampleTable("cash");
-    expect((await correctionCash(saleId, "55.00", "49.51", true)).json).toMatchObject({
-      code: "invoice_correction.cash_short",
-      params: { cashLeft: "49.50" },
+  it("requires sale.refund for the first cent of an earlier day's deposit on resumed Cash", async () => {
+    const saleId = await depositThreeDaysEarlier();
+    expect(await correctionCash(saleId, "55.00", "49.51", true)).toEqual({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
     });
-    expect(await refundsOf(advanceId)).toEqual([]);
+    const url = `/api/invoice-corrections/${(await openCorrectionOf(saleId)).id}/cash`;
+    const body = {
+      submissionId: randomUUID(),
+      amount: "49.51",
+      cashInstead: true,
+      override: { personId: venue().adminId, pin: "1234" },
+    };
+    const pay = () => send(venue().app, venue().cookie, "POST", url, body);
+    const first = await pay();
+    expect(first.json).toMatchObject({ correction: { left: "5.49" } });
+    expectRepeated(await pay(), first);
   });
 
   it("gives a correction's €5.00 from tonight's cash to a person who takes payments, with no PIN", async () => {
@@ -1178,11 +1377,6 @@ describe("a small first give-back on a ticket whose deposit the invoice re-split
 });
 
 describe("two refund windows and an advance's payment (A2349)", () => {
-  const drawerJobs = () =>
-    venue().db.all<{ n: number }>(
-      sql`select count(*) as n from print_jobs where kind = 'drawer'`,
-    )[0]!.n;
-
   /** Presses `amount` of `saleId` on `way` from two windows open together: the second is refused. */
   async function pressedTwice(saleId: string, amount: string, way: string) {
     const bodies = [await pressBody(saleId, amount, way), await pressBody(saleId, amount, way)];
