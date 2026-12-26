@@ -1,3 +1,4 @@
+import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { payments } from "@waitron/payments";
 import {
   refreshOnlinePayment,
@@ -53,6 +54,7 @@ import {
   sales,
   tableMerges,
   billPayments,
+  incidents,
   guestTableOrders,
   saveSettings,
   kitchenCourses,
@@ -1861,6 +1863,45 @@ async function approvedCheckout() {
       "https://example.org",
     );
   return { deps, id, visit, table, v, pay, initiate, recover, paymentDeps, provider };
+}
+
+for (const marking of ["restore", "emergency_switch"] as const) {
+  it.each(["approved", "paying", "paid"])(
+    marking + " keeps only paid rounds of a copied phone order (%s)",
+    async (stage) => {
+      const { deps, id, visit, pay, recover } = await approvedCheckout();
+      if (stage !== "approved") await pay(visit.pass);
+      const order = (await db.select().from(guestTableOrders).get())!;
+      const partyId = order.pending!.partyId!;
+      const paid = stage === "paid";
+      if (paid) expect(await recover()).toMatchObject({ received: 1 });
+      await inTx((tx) => leaveOpenBillsForStaffTx(tx, marking));
+      expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({
+        state: paid ? "sent" : "withdrawn",
+      });
+      if (!paid) {
+        expect(
+          await db.select().from(workingOrders).where(eq(workingOrders.partyId, partyId)),
+        ).toMatchObject([{ status: "abandoned" }]);
+        expect(await pay(visit.pass)).toMatchObject({ error: { code: "order.not_waiting" } });
+        if (stage === "paying") {
+          expect(await recover()).toMatchObject({
+            received: 0,
+            errors: [{ error: expect.stringContaining("bill.attestation_contradicted") }],
+          });
+          expect(
+            await db
+              .select()
+              .from(incidents)
+              .where(eq(incidents.code, "payment.bill_settle_failed")),
+          ).toMatchObject([{ params: { workingOrderId: order.acceptedBillId } }]);
+          expect(await db.select().from(payments)).toMatchObject([{ state: "captured" }]);
+        }
+      }
+      expect(await ticketsOf(partyId)).toHaveLength(paid ? 1 : 0);
+      expect(await db.select().from(sales)).toHaveLength(paid ? 1 : 0);
+    },
+  );
 }
 
 it.each(["Back", "timeout"])(

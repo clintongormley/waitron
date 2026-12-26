@@ -172,7 +172,11 @@ export async function tableGuestOrders(tx: Transaction, at: Date, deviceId?: str
   );
 }
 
-export async function expireGuestApprovals(tx: Transaction, now: Date, cancelledBill?: string) {
+export async function expireGuestApprovals(
+  tx: Transaction,
+  trigger: Date | "copy",
+  cancelledBill?: string,
+) {
   const { pending, acceptedBillId } = guestTableOrders;
   const due = await tx
     .select()
@@ -182,7 +186,9 @@ export async function expireGuestApprovals(tx: Transaction, now: Date, cancelled
         isNotNull(pending),
         cancelledBill
           ? eq(acceptedBillId, cancelledBill)
-          : sql`${pending} ->> '$.payBy' <= ${now.toISOString()}`,
+          : trigger === "copy"
+            ? sql`${pending} ->> '$.payBy' is not null`
+            : sql`${pending} ->> '$.payBy' <= ${trigger.toISOString()}`,
       ),
     );
   for (const row of due) {
@@ -205,7 +211,9 @@ export async function expireGuestApprovals(tx: Transaction, now: Date, cancelled
                     eq(billPayments.workingOrderId, bill.id),
                     or(
                       isNull(billPayments.phoneId),
-                      inArray(billPayments.state, ["received", "pending"]),
+                      trigger === "copy"
+                        ? eq(billPayments.state, "received")
+                        : inArray(billPayments.state, ["received", "pending"]),
                     ),
                   ),
                 ),
@@ -220,11 +228,12 @@ export async function expireGuestApprovals(tx: Transaction, now: Date, cancelled
         .update(guestTableOrders)
         .set({ acceptedBillId: null })
         .where(eq(guestTableOrders.submissionId, row.submissionId));
-      if (row.pending?.payBy && row.pending.payBy > now.toISOString()) continue;
+      if (trigger !== "copy" && row.pending?.payBy && row.pending.payBy > trigger.toISOString())
+        continue;
     }
     await tx
       .update(guestTableOrders)
-      .set({ pending: null, reason: "expired" })
+      .set({ pending: null, reason: trigger === "copy" ? "withdrawn" : "expired" })
       .where(eq(guestTableOrders.submissionId, row.submissionId));
     await abandonUnusedSeat(tx, row.pending);
   }
