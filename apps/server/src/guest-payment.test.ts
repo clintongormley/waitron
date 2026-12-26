@@ -161,11 +161,19 @@ it.each(["till", "phone"])(
       send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
         submissionId: orderId,
       });
+    const floor = async () => {
+      const reply = await send(app, venue.cookie, "GET", "/api/tables/state");
+      expect(reply.status).toBe(200);
+      if (!Array.isArray(reply.json)) throw new Error("Expected tables");
+      return reply.json.find((row: { id: string }) => row.id === tableId);
+    };
+    expect(await floor()).toMatchObject({ guestPayment: "waiting" });
     const expected = { status: 200, json: { billId } };
     if (first === "till") expect(await till()).toEqual(expected);
     await write(pass, press, origin);
     expect(await till()).toEqual(expected);
     expect(await till()).toEqual(expected);
+    expect(await floor()).toMatchObject({ guestPayment: "online" });
     expect(await db.select().from(workingOrderLines)).toMatchObject([{ workingOrderId: billId }]);
     expect(await db.select().from(billPayments)).toMatchObject([{ state: "pending" }]);
     const [payment] = await db.select().from(payments);
@@ -174,6 +182,7 @@ it.each(["till", "phone"])(
       await settlePendingBillPayments({ ...deps, onlineProvider: async () => provider }),
     ).toMatchObject({ failed: 1, errors: [] });
     expect(await db.select().from(workingOrderLines)).toMatchObject([{ workingOrderId: billId }]);
+    expect(await floor()).not.toHaveProperty("guestPayment");
     expect(await db.select().from(ticketItems)).toEqual([]);
     expect(await cashPayment(venue, venue.cookie, billId, "20.00")).toMatchObject({ status: 200 });
     expect(await db.select().from(ticketItems)).toHaveLength(1);

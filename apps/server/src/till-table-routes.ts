@@ -1,5 +1,5 @@
 import { bodyId } from "./menu-request-fields.js";
-import { allowTableOrders, tableGuestOrders } from "./guest-approval.js";
+import { allowTableOrders, floorGuestPayments, tableGuestOrders } from "./guest-approval.js";
 import { acceptTableOrder, declineTableOrder, payGuestOrder } from "./guest-send.js";
 import { previewFinish } from "./finish-party-pricing.js";
 import { bookingsInWindow } from "./floor-booking-warnings.js";
@@ -175,15 +175,20 @@ export function mountTillTableRoutes(
       const { device } = await requireSession(deps, c);
       const read = async (tx: Transaction) => {
         const scope = await readZoneScope(tx, device.deviceProfileId);
-        return (
-          await listTablesWithState(
-            tx,
-            deps.floorAnnotators ?? [],
-            deps.clock.now().instant,
-            log,
-            profileAllows(device, "take-orders"),
-          )
+        const now = deps.clock.now().instant;
+        const orders = profileAllows(device, "take-orders");
+        const tables = (
+          await listTablesWithState(tx, deps.floorAnnotators ?? [], now, log, orders)
         ).filter((table) => inScope(scope, table.zoneId));
+        if (!orders) return tables;
+        const seated = new Map(
+          tables.flatMap((t) => (t.party ? [[t.id, t.party.id] as const] : [])),
+        );
+        if (!seated.size) return tables;
+        const payments = await floorGuestPayments(tx, seated, now.getTime());
+        return tables.map((table) =>
+          payments.has(table.id) ? { ...table, guestPayment: payments.get(table.id) } : table,
+        );
       };
       const current = await deps.db.withWriteLock(async () => {
         if (await todayReconciliationDue(deps.db, deps.clock.now().instant)) return null;

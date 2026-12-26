@@ -3,6 +3,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import type { DeviceBinding } from "./device-session.js";
 import { endedGuestVisit } from "./guest-visit.js";
 import {
+  billPayments,
   partyTables,
   diningTables,
   floorZones,
@@ -65,6 +66,44 @@ export async function waitingForPayment(tx: Transaction, partyId: string, now: n
         lines: row.pending.details.lines,
       });
   return waiting;
+}
+
+export async function floorGuestPayments(
+  tx: Transaction,
+  seated: Map<string, string>,
+  now: number,
+) {
+  const { tableId, pending, acceptedBillId } = guestTableOrders;
+  const rows = await tx
+    .select({ tableId, pending, acceptedBillId, phone: billPayments.phoneId })
+    .from(guestTableOrders)
+    .leftJoin(
+      billPayments,
+      and(
+        eq(billPayments.workingOrderId, acceptedBillId),
+        eq(billPayments.state, "pending"),
+        isNotNull(billPayments.phoneId),
+      ),
+    )
+    .where(
+      and(
+        inArray(tableId, [...seated.keys()]),
+        isNull(guestTableOrders.sentAt),
+        isNotNull(pending),
+      ),
+    );
+  const states = new Map<string, "waiting" | "online">();
+  for (const row of rows) {
+    if (!row.pending?.approved || row.pending.partyId !== seated.get(row.tableId)) continue;
+    if (row.phone) states.set(row.tableId, "online");
+    else if (
+      !row.acceptedBillId &&
+      !states.has(row.tableId) &&
+      !(await endedGuestVisit(tx, row.pending.visit, now))
+    )
+      states.set(row.tableId, "waiting");
+  }
+  return states;
 }
 
 export async function waitingAt(tx: Transaction, ids: readonly string[], now: Date) {
