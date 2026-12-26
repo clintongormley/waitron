@@ -176,7 +176,7 @@ it.each([
   });
 
   await signedInMinutesAgo(60);
-  const saved = await send(ana, "GET", `/${making.id}/file`, { headers: { range: "bytes=0-3" } });
+  const saved = await send(ana, "GET", `/${making.id}/file`);
   expect(saved.status).toBe(200);
   expect(Object.fromEntries(saved.headers)).toMatchObject({
     "content-type": "application/octet-stream",
@@ -200,6 +200,38 @@ it.each([
     expect(await answer(send(ana, method, path))).toEqual(refusal(404, "backup.download_missing"));
   for (const secret of [stateDir, view.name])
     expect(JSON.stringify(log.mock.calls)).not.toContain(secret);
+});
+
+it("serves only the requested bytes of the same ready backup", async () => {
+  const { send, ready, requested, handles } = await box();
+  const { id, file } = await ready();
+  const part = (range: string, tag = '"' + id + '"') =>
+    send(ana, "GET", file, { headers: { range, "if-range": tag } });
+  const past = await part(`bytes=${BYTES}-`);
+  expect(past.status).toBe(416);
+  expect(past.headers.get("content-range")).toBe(`bytes */${BYTES}`);
+  expect.soft(handles.map((handle) => handle.fd)).toEqual([-1]);
+  expect(await requested(ana)).toBe(false);
+  const piece = await send(ana, "GET", file, { headers: { range: "bytes=4-9" } });
+  expect(piece.status).toBe(206);
+  expect(Object.fromEntries(piece.headers)).toMatchObject({
+    "content-length": "6",
+    "content-range": `bytes 4-9/${BYTES}`,
+  });
+  expect(await piece.text()).toBe("backup");
+  const last = await part(`bytes=${BYTES - 1}-${BYTES}`);
+  expect.soft(last.headers.get("content-length")).toBe("1");
+  await last.body?.cancel();
+  const multiple = await part("bytes=0-1,3-4");
+  expect.soft(multiple.status).toBe(200);
+  await multiple.body?.cancel();
+  const manager = await openManagementSession(suite.db, "manager");
+  expect((await send(manager, "GET", file, { headers: { range: "bytes=4-" } })).status).toBe(403);
+  const replaced = await part("bytes=4-", '"other"');
+  expect(replaced.status).toBe(200);
+  expect(await size(replaced)).toBe(BYTES);
+  await send(ana, "DELETE", `/${id}`);
+  expect((await part("bytes=4-")).status).toBe(404);
 });
 
 it("prepares only within 15 minutes of a sign-in, by password or by passkey, which reading the state does not keep alive", async () => {
@@ -284,6 +316,15 @@ it("records each person's first save of each file and emails every administrator
   const both = await Promise.all([send(ana, "GET", first.file), send(ana, "GET", first.file)]);
   expect(await Promise.all(both.map(size))).toEqual([BYTES, BYTES]);
   expect(await size(await send(ana, "GET", first.file))).toBe(BYTES);
+  const tag = both[0]!.headers.get("etag");
+  expect(tag).toBe(`"${first.id}"`);
+  expect(both[0]!.headers.get("accept-ranges")).toBe("bytes");
+  const resumed = await send(ana, "GET", first.file, {
+    headers: { range: `bytes=${BYTES - 7}-`, "if-range": tag! },
+  });
+  expect(resumed.status).toBe(206);
+  expect(resumed.headers.get("etag")).toBe(tag);
+  expect(await size(resumed)).toBe(7);
   await expectMailedSavesBy(ana);
   expect(await size(await send(berta, "GET", first.file))).toBe(BYTES);
   await expectMailedSavesBy(ana, berta);

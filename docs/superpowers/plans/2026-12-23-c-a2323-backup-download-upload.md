@@ -1,5 +1,7 @@
 # A2323: download a backup from the Backups page, upload one on setup's restore page (plan)
 
+**26 December 2026 · A2407 section 1.** The [backup download route](../../../apps/server/src/backup-download-api.ts) now lets a browser request the remaining bytes while the session and file are valid. This replaces the whole-file rule in PR 1 steps 2 and 3 and the download half of “Carrying on a broken upload or download where it stopped” under “Left out, on purpose”. The 4 GB limit and uploads are unchanged.
+
 Changed 23 December with the fresh reader's report (receipts/a2323/plan-read.md), and 24 December with lane P's read of the drawings (receipts/a2323/impeccable-drawing-review-1.md): where an older sentence below says "Make the file", the button is "Prepare the file".
 Base: Waitron main `7d30ccc36d`, read 23 December 2026. Two pull requests: PR 1 the download, PR 2 the upload (the owner lands it). Nothing is built or drawn. "Read" means read in the code; "ran" means measured today. File names without a folder are in `apps/server/src/`.
 
