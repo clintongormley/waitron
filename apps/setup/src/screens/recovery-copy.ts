@@ -16,7 +16,7 @@ import { fileRefusal, sameBackupFile } from "../api/client.js";
 import "./restore-check.js";
 
 interface StagedCopy {
-  eventId: string;
+  eventId?: string;
   api: SetupApi;
   id: Promise<string>;
 }
@@ -233,7 +233,9 @@ export class SetupRecoveryCopy extends LitElement {
   }
   #stage(eventId: string): StagedCopy {
     if (this.#staged?.eventId !== eventId) {
-      this.#discardStaged();
+      // Staging transfers the encrypted download to the new slot. Keep it until that succeeds.
+      const previous = this.file && "downloaded" in this.file ? this.#staged : undefined;
+      if (!previous) this.#discardStaged();
       const staged: StagedCopy = {
         eventId,
         api: this.api,
@@ -242,7 +244,8 @@ export class SetupRecoveryCopy extends LitElement {
           .then(({ stagedId }) => stagedId),
       };
       staged.id.catch(() => {
-        if (this.#staged === staged) this.#staged = undefined;
+        if (this.#staged === staged) this.#staged = previous;
+        else if (previous) this.#discard(previous);
       });
       this.#staged = staged;
     }
@@ -251,7 +254,10 @@ export class SetupRecoveryCopy extends LitElement {
   #discardStaged(): void {
     const staged = this.#staged;
     this.#staged = undefined;
-    void staged?.id
+    if (staged) this.#discard(staged);
+  }
+  #discard(staged: StagedCopy): void {
+    void staged.id
       .then(
         (stagedId) => staged.api.discardStagedRecovery(stagedId),
         () => {},
@@ -373,6 +379,8 @@ export class SetupRecoveryCopy extends LitElement {
     const selectionId = this.selectionId;
     const api = this.api;
     const masterKey = this.masterKey;
+    if (file && "downloaded" in file)
+      this.#staged ??= { api, id: Promise.resolve(file.downloaded) };
     const attempt = ++this.#attempt;
     const current = () =>
       this.isConnected &&
@@ -513,6 +521,10 @@ export class SetupRecoveryCopy extends LitElement {
           }
           .liveSince=${this.#asksOldBox ? liveSince : undefined}
           .liveUnknown=${this.#asksOldBox && this.liveUnknown}
+          @restore-check-confirmed=${() => {
+            // The final restore still needs the encrypted file when this page disconnects.
+            if (this.file && "downloaded" in this.file) this.#staged = undefined;
+          }}
           @restore-check-back=${() => this.back()}
         ></setup-restore-check>`;
   }

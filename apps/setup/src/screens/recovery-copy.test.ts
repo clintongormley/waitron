@@ -7,6 +7,8 @@ import {
   OLDER_DRIVE_BACKUP,
   REVIEWED_BUCKET,
   cleanupWidgets,
+  confirmRestore,
+  fakeFileRestoreApi,
   driveChoice,
   mountWidget,
 } from "../widgets/test-helpers.js";
@@ -294,6 +296,49 @@ const discarded = (calls: { path: string; init: RequestInit }[]) =>
   at(calls, "/setup-api/recovery/stage/discard").map(
     ({ init }) => (JSON.parse(init.body as string) as { stagedId: string }).stagedId,
   );
+
+it.each(["before staging", "after staging", "staging interrupted", "confirmed"])(
+  "releases a storage download only on abandoning review (%s)",
+  async (step) => {
+    const box = fakeFileRestoreApi();
+    const file = { downloaded: "saved-archive" };
+    const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", {
+      api: box.api,
+      file,
+      masterKey: REVIEWED_BUCKET.masterKey,
+    });
+    await el.review();
+    await el.updateComplete;
+    const check = el.shadowRoot!.querySelector<SetupRestoreCheck>("setup-restore-check")!;
+    expect(check).not.toBeNull();
+    if (step === "confirmed") {
+      el.addEventListener("restore-check-confirmed", () => el.remove());
+      await confirmRestore(check);
+      await vi.waitFor(() => expect(el.isConnected).toBe(false));
+      expect(box.stageRecovery).toHaveBeenCalledWith(
+        file,
+        REVIEWED_BUCKET.masterKey,
+        expect.any(String),
+      );
+      expect(box.discardStagedRecovery).not.toHaveBeenCalled();
+    } else {
+      if (step === "after staging") await check.prepare!(request(), () => true);
+      if (step === "staging interrupted") {
+        const lost = { code: "restore.connection_interrupted" };
+        box.stageRecovery.mockRejectedValueOnce(lost);
+        const pending = check.prepare!(request(), () => true);
+        el.back();
+        await expect(pending).rejects.toEqual(lost);
+      } else el.back();
+      await vi.waitFor(() =>
+        expect(box.discardStagedRecovery).toHaveBeenCalledWith(
+          step === "after staging" ? "staged-event-1" : file.downloaded,
+        ),
+      );
+      expect(box.discardStagedRecovery).toHaveBeenCalledOnce();
+    }
+  },
+);
 
 it("sends nothing once the chosen copy has changed before a clock request", async () => {
   const { el, calls, prepare } = await mounted();
