@@ -160,6 +160,19 @@ describe("till-pay-equipment", () => {
       expect(summary(el)).toBe("Reader 2 · sin impresora");
     });
 
+    it("leaves one line beside the practice reader while the printer loads", async () => {
+      const el = await mount({ fixedReader: { name: "Test reader" } });
+      el.style.width = "520px";
+      const height = el.offsetHeight;
+      el.equipment = null;
+      await el.updateComplete;
+      await expect.poll(() => q(el, "wt-placeholder")).toBeTruthy();
+      expect(el.offsetHeight).toBe(height);
+      expect(q(el, "wt-placeholder")!.getBoundingClientRect().left).toBeGreaterThan(
+        q(el, "[data-pay-equipment-summary] b")!.getBoundingClientRect().right,
+      );
+    });
+
     it("keeps the same wait when the equipment row opens, until the choices arrive", async () => {
       const el = await mount();
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

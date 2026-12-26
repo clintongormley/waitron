@@ -420,17 +420,25 @@ export class TillDeviceEquipment {
     return readerReasonOf(payReaderOf(this.callbacks.deviceEquipment()), this.#readerLoss);
   }
 
+  retrySheetEquipment?: () => Promise<boolean>;
+
   /** The sheet's opening read; once it answers, a device that has had no reader picks up the one
    * free reader it is offered, through the same request as a list pick (design default 18), while
    * `idle` says the Pay that opened is still open with nothing being sent or locked, and no payment
    * was started while the read was out. */
   async readForSheet(idle: () => boolean): Promise<void> {
     const opening = ++this.#paySheetOpenings;
+    this.retrySheetEquipment = undefined;
     const picks = this.#payEquipmentPicks.card_terminal;
     const payments = this.callbacks.paymentsStarted();
     this.callbacks.setPayAutoPicking(this.#autoPickCandidate() !== null);
     const answered = await this.readEquipmentBounded();
     if (opening !== this.#paySheetOpenings) return;
+    if (!answered && this.callbacks.deviceEquipment() === null) {
+      // Retrying only reads. Auto-picking belongs to the opening.
+      this.retrySheetEquipment = () => this.readEquipmentBounded();
+      this.callbacks.requestPayUpdate();
+    }
     // A change out or a pick of the reader made since the opening has the waiter's say instead.
     const id =
       answered &&

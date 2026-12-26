@@ -365,6 +365,7 @@ export class TillPayViews {
         .takesManualCard=${this.options.bill.capabilities.includes("hand-keyed-card-payment")}
         .tableName=${open.surface === "table" ? this.options.activeTableTitle() : ""}
         .equipment=${this.options.bill.deviceEquipment}
+        .retryEquipment=${this.options.equipmentFlow().retrySheetEquipment}
         .canScan=${canFilm()}
         .fixedReader=${this.options.fixedPayReader()}
         .autoPicking=${this.options.payAutoPicking()}

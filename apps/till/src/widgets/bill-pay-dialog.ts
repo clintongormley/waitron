@@ -196,6 +196,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) quiet = false;
   @property({ type: Boolean }) printedTableBill = false;
   @property() billName = "";
+  @property({ attribute: false }) retryEquipment?: () => Promise<boolean>;
   @property({ attribute: false }) equipment: DeviceEquipment | null = null;
   @property({ attribute: false }) equipmentSaving: { role: EquipmentRole; id: string } | null =
     null;

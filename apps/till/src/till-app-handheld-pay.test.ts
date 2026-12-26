@@ -2579,6 +2579,24 @@ describe("a parked counter bill from Find a bill", () => {
     expect(api.takeBillPayment).not.toHaveBeenCalled();
   });
 
+  it("retries a failed equipment read without picking the free reader", async () => {
+    const getDeviceEquipment = vi.fn().mockRejectedValue({ status: 500 });
+    const setDeviceEquipment = vi.fn().mockResolvedValue(equipmentWith(SECOND_READER));
+    const el = await openRow(parked, onPhone({ getDeviceEquipment, setDeviceEquipment }));
+    await expect.poll(() => dialog(el)).toBeTruthy();
+    await choosePayMethod(el, "card");
+    const row = inDialog(el, "till-pay-equipment")!.shadowRoot!;
+    const retry = () => row.querySelector<HTMLElement>("[data-first-read-retry]");
+    await expect.poll(retry).toBeTruthy();
+    getDeviceEquipment.mockResolvedValue(equipmentWith(null));
+    retry()!.click();
+    await expect
+      .poll(() => row.querySelector('wt-combobox[name="receiptPrinterId"]'))
+      .toHaveProperty("value", BAR_PRINTER.id);
+    expect(retry()).toBeNull();
+    expect(setDeviceEquipment).not.toHaveBeenCalled();
+  });
+
   it("on a handheld, a counter bill's pay window keeps the folded row and draws no device sheet", async () => {
     const el = await openRow(parked, onPhone());
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
