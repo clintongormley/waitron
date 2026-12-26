@@ -5828,7 +5828,7 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   let refused = false;
   let printed = false;
   let phonePayment = false;
-  let stale = false;
+  let stale = "";
   let firstBody = "";
   const collection = sessionStorage.getItem("collection-checkout");
   vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
@@ -5842,8 +5842,10 @@ it("reload resumes the same payment and Back stops only this table checkout", as
     }
     if (url === "/_order/api/payments") {
       if (stale) {
-        phonePayment = stale = false;
-        return Response.json({ error: { code: "payment.not_offered" } }, { status: 409 });
+        phonePayment = false;
+        const code = stale;
+        stale = "";
+        return Response.json({ error: { code } }, { status: 409 });
       }
       if (!refused) {
         refused = true;
@@ -5890,21 +5892,25 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   expect(page.getByRole("button", { name: /^Pay/ }).query()).toBeNull();
   await expect.element(button("Call waiter")).toBeVisible();
   await expect.element(page.getByText("Lunch", { exact: true })).toBeVisible();
-  for (const live of [true, false]) {
+  for (const refusal of ["", "payment.not_offered", "invoice_delivery.email_unavailable"]) {
     phonePayment = true;
     await vi.advanceTimersByTimeAsync(10000);
     await button("Pay €6.00").click();
     await button("Everything €6.00").click();
     await page.getByRole("button", { name: /12.5%/ }).click();
-    if (live) {
+    if (!refusal) {
       phonePayment = false;
       await vi.advanceTimersByTimeAsync(10000);
     } else {
-      stale = true;
+      stale = refusal;
       await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
       await button("Pay €6.75").click();
     }
-    await expect.element(page.getByText("Phone payment is unavailable.")).toBeVisible();
+    const message =
+      refusal === "invoice_delivery.email_unavailable"
+        ? "We can’t email the receipt."
+        : "Phone payment is unavailable.";
+    await expect.element(page.getByText(message)).toBeVisible();
     await expect.element(button("Ask for the bill"), { timeout: 1500 }).toBeVisible();
     expect(sessionStorage.getItem("guest-pay:" + pass)).toBeNull();
   }

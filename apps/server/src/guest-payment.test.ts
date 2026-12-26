@@ -235,7 +235,7 @@ it("refuses a new part payment without a receipt when email stops working", asyn
 it.each(["everything", "amount"] as const)(
   "switching off blocks a new %s payment but keeps a reserved one",
   async (kind) => {
-    const { db, payer, press, write, origin, initiate } = await checkout();
+    const { db, payer, press, write, origin, initiate, emailReady } = await checkout();
     const request = {
       ...press,
       table: { ...press.table, what: { kind }, toBill: kind === "amount" ? "5.00" : "20.00" },
@@ -250,6 +250,9 @@ it.each(["everything", "amount"] as const)(
     await setPhonePaymentForTest(db, true);
     const started = await write(payer.pass, request, origin);
     expect(started).toMatchObject({ payment: { toBill: request.table.toBill } });
+    emailReady.mockResolvedValue(false);
+    expect(await write(payer.pass, request, origin)).toEqual(started);
+    emailReady.mockResolvedValue(true);
     await setPhonePaymentForTest(db, false);
     expect(await write(payer.pass, request, origin)).toEqual(started);
     expect(initiate).toHaveBeenCalledTimes(1);

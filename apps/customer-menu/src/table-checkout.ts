@@ -94,7 +94,8 @@ export class TableCheckout {
               this.reload();
             } else this.clear();
             this.failure = "pay." + code;
-            if (code === "payment.not_offered") this.reload();
+            if (code === "payment.not_offered" || code === "invoice_delivery.email_unavailable")
+              this.reload();
             return;
           }
           throw new Error();

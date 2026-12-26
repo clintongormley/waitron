@@ -1756,12 +1756,13 @@ it("exchanges a code and refreshes only the current party summary without taking
   const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
   const tableCode = (await withTransaction(db, (tx) => tableCodes(tx, ring, false))).get(tableId);
   const emailReady = vi.fn(async () => false);
+  const log = vi.fn();
   let at = new Date("2026-12-23T12:00:00Z");
   const view = createPublicMenuView(db, "en", {
     zoneId: zone.id,
     now: () => at,
     tables: { ring, annotators: [] },
-    payment: { invoiceEmailAvailable: emailReady },
+    payment: { invoiceEmailAvailable: emailReady, log },
   });
   onTestFinished(() => view.close());
   const origin = "https://guest.example";
@@ -1856,6 +1857,11 @@ it("exchanges a code and refreshes only the current party summary without taking
   expect(await offered()).toBe(false);
   emailReady.mockRejectedValueOnce(new Error("Missing mail key"));
   expect(await offered()).toBe(false);
+  expect(log).toHaveBeenCalledWith(
+    "warn",
+    "invoice_delivery.email_check_failed",
+    expect.any(Object),
+  );
   emailReady.mockResolvedValue(true);
   expect(await offered()).toBe(true);
   expect(lock).not.toHaveBeenCalled();
