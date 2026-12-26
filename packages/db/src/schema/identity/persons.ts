@@ -42,7 +42,7 @@ export const persons = table(
     outsideFailures: json<number[] | { until: number }>("outside_failures"),
     lastLoginStep: count("last_login_step"),
     outsidePasskeyOffers: labelList("outside_passkey_offers"),
-    /** Null = never offered a passkey at sign-in (`packages/identity/src/passkey-offer.ts`). */
+    /** Local sign-in only. Outside offers are tracked per address (`packages/identity/src/passkey-offer.ts`). */
     passkeyOfferedAt: tsString("passkey_offered_at"),
     /** Required at every human-account boundary; nullable for internal principals and low-level
      * fixtures. */

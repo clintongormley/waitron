@@ -346,14 +346,18 @@ export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
       try {
         const checked = await checkManagerPassword(deps.db, { email: view.email }, password);
         personId = await withTransaction(deps.db, async (tx) => {
-          const session = await loginManager(tx, {
-            email: view.email,
-            password,
-            ...(totp === "" ? {} : { totp }),
-            ...(recoveryCode === "" ? {} : { recoveryCode }),
-            totpKeyRing: deps.credentialKeyRing,
-            checked,
-          });
+          const session = await loginManager(
+            tx,
+            {
+              email: view.email,
+              password,
+              ...(totp === "" ? {} : { totp }),
+              ...(recoveryCode === "" ? {} : { recoveryCode }),
+              totpKeyRing: deps.credentialKeyRing,
+              checked,
+            },
+            "confirmation",
+          );
           const { authorizedBy } = await withInspectorAdmitted(() =>
             authorizeManager(tx, { managementSessionId: session.token, permission: "node.manage" }),
           );

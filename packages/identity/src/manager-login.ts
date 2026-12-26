@@ -110,6 +110,7 @@ async function completeManagerLogin(
     checked?: SecretCheck;
   },
   person: PersonLoginRow | undefined,
+  purpose: "dashboard" | "confirmation",
   missingFactorCode: "totp.required" | "password.invalid",
 ): Promise<ManagementSession> {
   const personId = person?.id ?? null;
@@ -139,8 +140,9 @@ async function completeManagerLogin(
     const secret = openText(input.totpKeyRing, "totp", person.totpSecret);
     const step =
       input.totp !== undefined && secret !== null ? totpStep(input.totp, secret.value) : null;
-    const totpOk = step !== null && step > (person.lastLoginStep ?? -1);
-    if (totpOk) await recordStep(tx, person.id, step);
+    const totpOk =
+      step !== null && (purpose === "confirmation" || step > (person.lastLoginStep ?? -1));
+    if (totpOk && purpose === "dashboard") await recordStep(tx, person.id, step);
     const recoveryOk =
       !totpOk &&
       input.recoveryCode !== undefined &&
@@ -171,9 +173,10 @@ export async function loginManager(
     /** From {@link checkManagerPassword}, taken before the transaction opened. */
     checked?: SecretCheck;
   },
+  purpose: "dashboard" | "confirmation" = "dashboard",
 ): Promise<ManagementSession> {
   const person = await findPersonLogin(tx, { email: input.email });
-  return completeManagerLogin(tx, input, person, "totp.required");
+  return completeManagerLogin(tx, input, person, purpose, "totp.required");
 }
 
 export async function loginManagerById(
@@ -194,6 +197,7 @@ export async function loginManagerById(
     tx,
     input,
     person,
+    "confirmation",
     input.askForCode ? "totp.required" : "password.invalid",
   );
 }
