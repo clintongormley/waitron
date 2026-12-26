@@ -1381,6 +1381,25 @@ describe("a card refund the box knows is waiting", () => {
 });
 
 describe("Refund method", () => {
+  it("shows a terminal refund started after this window opened when choosing how to refund", async () => {
+    const api = fakeGiveBackApi(VIEW);
+    let notice: { name: string; amount: string } | null = null;
+    Object.assign(api, { terminalRefund: async () => ({ notice }) });
+    const { el } = await mount(api);
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await type(el, "5");
+    expect(root(el).querySelector("[data-terminal-notice]")).toBeNull();
+    notice = { name: "Ana", amount: "5.00" };
+    await openRefundMethod(el);
+    await vi.waitFor(() =>
+      expect(root(el).textContent).toContain(
+        "Ana is already refunding €5.00 on the separate terminal.",
+      ),
+    );
+    expect(way(el, "cash")!.disabled).toBe(false);
+  });
+
   it("shows a payment on account's card waiting for the bill's own payments, with what they hold", async () => {
     const deposit = {
       ...CARD,

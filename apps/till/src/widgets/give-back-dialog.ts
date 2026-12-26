@@ -1,5 +1,6 @@
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 import { decimal, subtractDecimal } from "@waitron/shared";
 import {
   baseStyles,
@@ -259,7 +260,6 @@ export class TillGiveBackDialog extends LitElement {
     this.#lastStep = step;
     void focusFirstControl(this.shadowRoot!);
   }
-  /** The receipt as read now, or undefined when it cannot be. */
   async #load(): Promise<GiveBackView | undefined> {
     this.loadRefusal = null;
     try {
@@ -948,7 +948,7 @@ export class TillGiveBackDialog extends LitElement {
           subtitle,
           this.step?.kind === "terminal" ? "" : backLabel,
           backName,
-          html`${this.active && !underWay && (!this.step || this.step.kind === "terminal") ? terminalNotice(this.api, this.saleId, currentLocale(), this.step ? sentNow(this.step.ask) : undefined, true) : nothing}${form.body}`,
+          html`${this.active && !underWay && (!this.step || this.step.kind === "terminal") ? keyed(this.choosingWay, html`${terminalNotice(this.api, this.saleId, currentLocale(), this.step ? sentNow(this.step.ask) : undefined, true)}`) : nothing}${form.body}`,
           underWay ? this.underWayNow.foot : form.footer,
           this.#writing() || this.confirming,
           () => {
