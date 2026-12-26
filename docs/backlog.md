@@ -144,7 +144,7 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 ### Fiscal records, invoices and the asesor
 
 - **Reopening a bill with goodwill after a VAT change.**
-  [Detail](backlog/fiscal.md#checks-after-a-correction-or-a-move-to-the-counter)
+  [Detail](backlog/fiscal.md#reopening-a-bill-after-a-vat-change)
 
 - **A setup page left open can take the invoice code another box of the company just took** (fiscal,
   left open by A2371): in the minute after that box is set up, restored, promoted, switched or given a

@@ -8,7 +8,7 @@
 The open entries are listed in [the backlog](../backlog.md), under "Fiscal records, invoices and the asesor". This file holds
 their full text.
 
-## Checks after a correction or a move to the counter
+## Reopening a bill after a VAT change
 
 - **A reopened bill holding goodwill, after a VAT rate change (found by A2333's review, 24 December 2026).**
   Money was given back on a dish the guest kept, the VAT rate then changed, and the bill was reopened:
@@ -1190,8 +1190,11 @@ review of #5763):
 
 ## Decisions and deliberate limits
 
-**Collection after a correction (C50, watcher, 26 Dec 2026).** After a separate €2.42 credit, the ticket
-and reprint kept the €18 total and showed €15.58 cash or €20 cash with €4.42 change.
+**Collection after a correction (C50).**
+
+The original keeps its total without an extra line for the corrected amount (watcher, 26 December
+2026). After a €2.42 credit, the ticket and reprint showed €18 total and €15.58 cash or €20 cash
+with €4.42 change.
 
 **The box issues a refused correction again by itself (owner, 2026-12-22, "By itself
 (Recommended)").** Once for each correction AEAT refused for a future date

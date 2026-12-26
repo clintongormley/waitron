@@ -97,7 +97,7 @@ it("the credit cancelling a receipt prints no payment, nothing owed and no price
 });
 
 /** Takes the payment `body` on the bill `billId` on the first till. */
-function pay(billId: string, body: Record<string, string>) {
+function pay(billId: string, body: Record<string, unknown>) {
   return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/payments`, {
     submissionId: randomUUID(),
     kind: "contribution",
@@ -427,3 +427,20 @@ it("keeps the guests when a full invoice changes customer", async () => {
   expect((await a4(invoice.saleId)).guests).toBe(4);
   expect(await printedText(invoice.saleId)).toContain(receiptLabelsFor(venue.cfg.locale).perPerson);
 });
+
+it.each([2, null])(
+  "uses the party of four on a full invoice despite payment guestCount %s",
+  async (guestCount) => {
+    const { tabId } = await fourGuests();
+    await giveBack.chooseFullInvoice(venue, tabId);
+    const paid = await pay(tabId, {
+      method: "cash",
+      amount: "12.00",
+      applied: "12.00",
+      tendered: "12.00",
+      guestCount,
+    });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect((await a4(await giveBack.saleOf(venue, tabId))).guests).toBe(4);
+  },
+);
