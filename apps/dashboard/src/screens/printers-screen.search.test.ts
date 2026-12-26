@@ -4,6 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import { navigationGuardFor, type WtInput } from "@waitron/ui";
 import type { PrintJobRow } from "../api/printing-api.js";
 import { fill, setLocale, t } from "../i18n/t.js";
+import { basquePrinters } from "../i18n/strings/printers-eu.js";
 import { galicianPrinters } from "../i18n/strings/printers-gl.js";
 import { cleanupWidgets, readPanels } from "../widgets/test-helpers.js";
 import {
@@ -41,11 +42,14 @@ const queuedJob: PrintJobRow = {
 const path = (id: string, editor = "edit", step?: string) =>
   `/printers/view/printers/printer/${id}/editor/${editor}${step ? `/step/${step}` : ""}`;
 
-it("names the print queue in Galician", async () => {
+it.each([
+  ["gl-ES", galicianPrinters["printers.jobs_title"]],
+  ["eu-ES", basquePrinters["printers.jobs_title"]],
+] as const)("names the print queue in %s", async (locale, title) => {
   await mountPrinterApp({ path: "/printers/view/queue" });
-  setLocale("gl-ES");
+  setLocale(locale);
   const queue = page.getByRole("tab", {
-    name: galicianPrinters["printers.jobs_title"],
+    name: title,
     exact: true,
   });
   await expect.element(queue).toHaveAttribute("aria-selected", "true");

@@ -250,6 +250,7 @@ it.each([
   ["ca-ES", "Pot haver-se imprès"],
   ["ca-ES-valencia", "Pot haver-se imprés"],
   ["gl-ES", "Pode que se imprimise"],
+  ["eu-ES", "Baliteke inprimatu izana"],
 ] as const)("names an uncertain print outcome in %s", (locale, wording) => {
   expect(jobStatusName("unknown", locale)).toBe(wording);
 });
@@ -314,4 +315,14 @@ it.each(["ca-ES", "ca-ES-valencia"])("names purchase regimes and VAT kinds in %s
   expect(regimeName("equivalence_surcharge", locale)).toBe("Recàrrec d’equivalència");
   expect(vatKindName("ordinary", locale)).toBe("Corrent");
   expect(vatKindName("capital", locale)).toBe("Bé d’inversió");
+});
+
+it("names printer connections and queue states in Basque", () => {
+  expect(transportName("network_tcp", "eu-ES")).toBe("Sarea (TCP)");
+  expect(transportName("cloud_poll", "eu-ES")).toBe("Hodeiko kontsulta");
+  expect(jobStatusName("queued", "eu-ES")).toBe("Ilaran");
+  expect(jobStatusName("printing", "eu-ES")).toBe("Inprimatzen");
+  expect(jobStatusName("held", "eu-ES")).toBe("Zain");
+  expect(jobStatusName("done", "eu-ES")).toBe("Eginda");
+  expect(jobStatusName("failed", "eu-ES")).toBe("Huts egin du");
 });

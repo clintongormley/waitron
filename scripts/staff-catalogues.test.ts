@@ -2186,7 +2186,7 @@ const topics: {
     base: localizedCodeText(MEDIA_CODE_MESSAGES, "gl-ES"),
   },
   {
-    name: "Basque Dashboard devices and profiles",
+    name: "Basque Dashboard devices, profiles and print queue",
     english: deviceScreenWords(dashboardEnglish),
     base: deviceScreenWords(dashboardCatalogues["eu-ES"] ?? {}),
   },
@@ -3503,7 +3503,11 @@ function deviceScreenWords(strings: Strings): Strings {
   return {
     ...dashboardDevices(strings),
     ...Object.fromEntries(
-      Object.entries(strings).filter(([key]) => key.startsWith("printers.join_deny")),
+      Object.entries(strings).filter(([key]) =>
+        /^printers\.(join_deny|job_|jobs_|queue_|queued_|delivered_|view_job|resend_job|filter_|move_|newer_jobs|older_jobs|preview_|reprint_|no_jobs|no_printout|printout_missing|row_actions|status$|title$|agents_tab|table_loading|link_unavailable|actions$|open$|test_page_hold_|test_page_reason_)/.test(
+          key,
+        ),
+      ),
     ),
   };
 }

@@ -220,6 +220,8 @@ invoices, allergens and diets. Keep each key in one place.
     - apps/dashboard/src/i18n/strings/*-eu.ts
     - apps/dashboard/src/i18n/codes.ts
     - apps/dashboard/src/screens/devices-screen.test.ts
+    - apps/dashboard/src/i18n/domain.ts
+    - apps/dashboard/src/i18n/domain.test.ts
     - apps/dashboard/src/screens/printers-screen.search.test.ts
     - apps/dashboard/src/screens/payments-screen.bill-recovery.test.ts
     - apps/dashboard/src/widgets/reader-list-columns.ts
