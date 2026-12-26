@@ -1,3 +1,5 @@
+import { cashFrom, readRefundDrawer } from "@waitron/ui";
+import type { TillApi } from "../api/client.js";
 import type { RefundRight } from "../state/bill-state.js";
 import { centsToDecimal, stringToCents } from "@waitron/shared";
 import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
@@ -6,7 +8,7 @@ import {
   type RefundAsk,
   type RefundSubmission,
 } from "../state/bill-payment.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 export function cashPayoutRefusal(code: string): string | undefined {
   return code === "drawer.no_printer" ? t("refund_payout.no_drawer") : undefined;
@@ -60,5 +62,67 @@ export function* refundSubmissions<T extends { paymentId: string }>(
     yield { part, submission: refundSubmissionFor(bill, part.paymentId, ask(part), previous) };
     parts.shift();
     previous = null;
+  }
+}
+
+export type DrawerRead = Pick<TillApi, "refundDrawers">;
+
+export class RefundDrawer {
+  private drawers: Awaited<ReturnType<DrawerRead["refundDrawers"]>> | undefined = null;
+  private read?: AbortController;
+  private unavailable = false;
+  private failed = false;
+  private value = "";
+
+  constructor(private update: () => void) {}
+
+  async load(api?: DrawerRead, unavailable = false) {
+    this.read?.abort();
+    this.value = "";
+    this.failed = false;
+    this.unavailable = unavailable;
+    this.drawers = api ? undefined : null;
+    if (!api) return;
+    const read = (this.read = new AbortController());
+    try {
+      const drawers = await api.refundDrawers({ signal: read.signal });
+      if (read.signal.aborted) return;
+      this.drawers = drawers;
+      if (drawers && !unavailable) this.value = readRefundDrawer(drawers) ?? "";
+    } catch {
+      if (read.signal.aborted) return;
+      this.failed = true;
+    }
+    this.update();
+  }
+
+  get request() {
+    return this.value ? { drawer: this.value } : {};
+  }
+
+  get error() {
+    return this.failed ? t("first_read.failed") : "";
+  }
+
+  valid(api?: DrawerRead) {
+    if (this.failed) void this.load(api, this.unavailable);
+    return this.drawers === null || !!this.value;
+  }
+
+  field(busy: boolean, attempted: boolean) {
+    if (!this.drawers) return undefined;
+    return cashFrom({
+      locale: currentLocale(),
+      drawers: this.drawers,
+      value: this.value,
+      busy,
+      attempted: attempted || this.unavailable,
+      unavailable: this.unavailable,
+      choose: (value) => {
+        this.value = value;
+        this.unavailable = false;
+        this.update();
+      },
+    });
   }
 }

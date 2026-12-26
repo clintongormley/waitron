@@ -307,6 +307,7 @@ export function renderBillRefunding(view: {
     : t("bill_refund.counter_order");
   return html`<till-bill-refund-dialog
       .noticeApi=${view.api}
+      .drawerApi=${view.api}
       .billId=${open.billId}
       .panelInset=${view.panelInset}
       .previous=${view.previous ?? null}

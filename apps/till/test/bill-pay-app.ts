@@ -416,6 +416,7 @@ export let drafts: DraftServer;
 
 export function stubApi(overrides: Record<string, unknown> = {}): TillApi {
   return {
+    refundDrawers: async () => null,
     getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"])),
     getContentLanguages: vi
       .fn()

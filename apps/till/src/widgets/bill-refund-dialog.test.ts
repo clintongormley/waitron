@@ -259,6 +259,90 @@ it("shows no cash summary when one cash payment can refund the excess", async ()
   expect(root(el).textContent).not.toContain("The cash drawer opens.");
 });
 
+it("requires Cash from before requesting approval and clears a vanished drawer", async () => {
+  const drawerApi = {
+    refundDrawers: vi
+      .fn()
+      .mockResolvedValueOnce([{ id: "bar", name: "Bar" }])
+      .mockResolvedValue([]),
+  };
+  const el = await mount({ takesCash: true, drawerApi });
+  const asks = capture<RefundAsk>(el, "bill-refund-continue");
+  await choose(el, "twice");
+  await click(el, "[data-refund-continue]");
+  expect(asks).toEqual([]);
+  const drawer = () => field(el, "drawer")!;
+  expect(drawer().error).toBe("Choose where the cash comes from.");
+  drawer().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
+  await el.updateComplete;
+  await click(el, "[data-refund-continue]");
+  expect(asks).toEqual([
+    { appliedAmount: "50.00", tipAmount: "0.00", reason: "Charged twice", drawer: "bar" },
+  ]);
+  el.refusal = { code: "drawer.assignment_changed" };
+  await vi.waitFor(() =>
+    expect(
+      root(el)
+        .querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=drawer]")
+        ?.options.map((o) => o.value),
+    ).toEqual(["none"]),
+  );
+  expect(drawer().value).toBe("");
+  expect(drawer().error).toBeTruthy();
+});
+
+it("keeps card refunds available if the drawer list fails and retries on Cash", async () => {
+  const drawerApi = {
+    refundDrawers: vi
+      .fn()
+      .mockRejectedValueOnce(new Error())
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValue([]),
+  };
+  const el = await mount({ payment: cardWithTip, takesCash: true, drawerApi });
+  const asks = capture<RefundAsk>(el, "bill-refund-continue");
+  await choose(el, "twice");
+  await click(el, "[data-refund-continue]");
+  expect(asks).toEqual([]);
+  expect(actions(el).error).toBe("Request unsuccessful, please try again.");
+  await click(el, '[data-way="pay-1"]');
+  await click(el, "[data-refund-continue]");
+  expect(asks).toHaveLength(1);
+  await click(el, '[data-way="cash"]');
+  await click(el, "[data-refund-continue]");
+  await vi.waitFor(() => expect(field(el, "drawer")?.label).toBe("Cash from"));
+  expect(asks).toHaveLength(1);
+});
+
+it("leaves an assigned drawer implicit", async () => {
+  const el = await mount({ takesCash: true, drawerApi: { refundDrawers: async () => null } });
+  const asks = capture<RefundAsk>(el, "bill-refund-continue");
+  await choose(el, "twice");
+  expect(field(el, "drawer")).toBeNull();
+  await click(el, "[data-refund-continue]");
+  expect(asks).toEqual([{ appliedAmount: "50.00", tipAmount: "0.00", reason: "Charged twice" }]);
+});
+
+it("offers an explicit no-drawer choice for cash only", async () => {
+  const el = await mount({
+    payment: cardWithTip,
+    takesCash: true,
+    drawerApi: { refundDrawers: async () => [] },
+  });
+  const asks = capture<RefundAsk>(el, "bill-refund-continue");
+  await choose(el, "twice");
+  const drawer = field(el, "drawer");
+  expect(drawer?.label).toBe("Cash from");
+  drawer!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "none" } }));
+  await el.updateComplete;
+  await click(el, "[data-refund-continue]");
+  expect(asks[0]).toMatchObject({ cashInstead: true, drawer: "none" });
+  await click(el, '[data-way="pay-1"]');
+  expect(field(el, "drawer")).toBeNull();
+  await click(el, "[data-refund-continue]");
+  expect(asks[1]).toEqual({ appliedAmount: "40.00", tipAmount: "5.00", reason: "Charged twice" });
+});
+
 it("starts a single card payment on Cash without a PIN hint and asks for cash", async () => {
   const el = await mount({
     payment: { ...cardWithTip, entry: "manual", cardLast4: "4242" },
