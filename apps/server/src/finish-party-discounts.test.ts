@@ -691,7 +691,10 @@ async function giveBackOn(
   const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, REASONS.house));
   const request = ask("dishes", "1.00", { lineIds });
   const body = await giveBackBody({ app }, cookie, sale!.id, request, reasonId);
-  const given = await send(app, cookie, "POST", `/api/transactions/${sale!.id}/give-back`, body);
+  const given = await send(app, cookie, "POST", `/api/transactions/${sale!.id}/give-back`, {
+    ...body,
+    drawer: "none",
+  });
   expect(given.status, JSON.stringify(given.json)).toBe(200);
 }
 
@@ -878,7 +881,7 @@ async function payBack(
     tabId,
     payment!.id,
     amount,
-    { overpaid: true },
+    { overpaid: true, drawer: "none" },
   );
   expect(refund.status, JSON.stringify(refund.json)).toBe(200);
 }
@@ -989,7 +992,10 @@ it.each([
     const { lines } = await viewOf(saleId);
     const { id } = lines.find((line) => JSON.stringify(line.descriptions).includes(refunded))!;
     const dishes = { purpose: "dishes", lineIds: [id] };
-    const given = await press(saleId, await pressBody(saleId, "3.00", "cash", dishes));
+    const given = await press(saleId, {
+      ...(await pressBody(saleId, "3.00", "cash", dishes)),
+      drawer: "none",
+    });
     expect(given.status, JSON.stringify(given.json)).toBe(200);
     const fresh = await quoteFor(order);
     expect.soft(await fresh.quote()).toMatchObject({ prices: { [main]: null, [soup]: "0.00" } });

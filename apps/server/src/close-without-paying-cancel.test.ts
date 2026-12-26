@@ -395,7 +395,7 @@ describe("cancelling it", () => {
           appliedAmount: "5.00",
           tipAmount: "0.00",
           reason: "Extra",
-          ...(tip === "0.00" ? {} : { manualConfirmed: true }),
+          ...(tip === "0.00" ? { drawer: "none" } : { manualConfirmed: true }),
         },
       );
       expect(status, JSON.stringify(body)).toBe(200);

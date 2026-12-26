@@ -1431,6 +1431,7 @@ describe("closing it", () => {
           tipAmount: "0.00",
           reason: "Paid more than the bill",
           overpaid: true,
+          drawer: "none",
         },
       );
     };

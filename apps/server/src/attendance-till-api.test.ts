@@ -381,6 +381,7 @@ describe("till refund attendance", () => {
       vi.setSystemTime(new Date("2026-10-14T15:00:00Z"));
       const request = {
         submissionId: "attendance-refund",
+        ...(method === "cash" ? { drawer: "none" } : {}),
         appliedAmount: "1.00",
         tipAmount: "0.00",
         reason: "Customer paid too much",

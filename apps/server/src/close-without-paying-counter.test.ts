@@ -641,6 +641,7 @@ describe("the cancel ending on a Counter order", () => {
         appliedAmount: "5.00",
         tipAmount: "0.00",
         manualConfirmed: true,
+        ...(payment!.method === "cash" ? { drawer: "none" } : {}),
         reason: "Extra",
       },
     );

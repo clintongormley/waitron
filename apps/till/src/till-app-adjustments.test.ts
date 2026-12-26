@@ -294,6 +294,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     listGroups: vi.fn().mockResolvedValue({ revision: 3, groups: [], printProblems: [] }),
     logout: vi.fn().mockResolvedValue(undefined),
     openDrawer: vi.fn().mockResolvedValue(undefined),
+    refundDrawers: vi.fn().mockResolvedValue(null),
     listDrafts: drafts.listDrafts,
     saveDraft: drafts.saveDraft,
     submitDraft: drafts.submitDraft,

@@ -354,7 +354,7 @@ export function correctedBills(current: () => CorrectedBillVenue) {
           : ask("dishes", amount, { lineIds: [lineId] });
       const body = await giveBackBody(giving, cookie, saleId, request, reasonId);
       const path = `/api/transactions/${saleId}/give-back`;
-      const answer = await send(app, cookie, "POST", path, body);
+      const answer = await send(app, cookie, "POST", path, { ...body, drawer: "none" });
       expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     },
 

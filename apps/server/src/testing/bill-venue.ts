@@ -565,6 +565,7 @@ export function refundAsManager(
     receipt?: unknown;
     manualConfirmed?: boolean;
     cashInstead?: true;
+    drawer?: string;
   } = {},
 ): Promise<Answer> {
   return send(
@@ -582,6 +583,7 @@ export function refundAsManager(
       ...(more.receipt === undefined ? {} : { receipt: more.receipt }),
       ...(more.manualConfirmed === undefined ? {} : { manualConfirmed: more.manualConfirmed }),
       ...(more.cashInstead ? { cashInstead: true } : {}),
+      drawer: more.drawer,
     },
   );
 }
