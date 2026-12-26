@@ -11,7 +11,7 @@ export async function refuseMovingDiscountedDishes(
   const reduced = await readGivenDiscountDishIds(tx, lineIds);
   if (reduced.size === 0) return;
   const [dish] = await tx
-    .select({ name: workingOrderLines.name })
+    .select({ id: workingOrderLines.id, name: workingOrderLines.name })
     .from(workingOrderLines)
     .where(
       inArray(
@@ -22,5 +22,5 @@ export async function refuseMovingDiscountedDishes(
     .orderBy(workingOrderLines.lineNo)
     .limit(1);
   if (dish !== undefined)
-    throw new AppError("set_menu.moves_with_set_menu", { dishName: dish.name });
+    throw new AppError("set_menu.moves_with_set_menu", { dishName: dish.name, lineId: dish.id });
 }

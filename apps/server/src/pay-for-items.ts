@@ -193,8 +193,9 @@ async function readPicks(
   for (const [id, dishes] of dishesOf) {
     const menu = byId.get(id);
     if (guest && dishes.some((dish) => !whole.has(dish.id))) {
-      const part = dishes.find((dish) => ids.has(dish.id));
-      if (part) throw new AppError("set_menu.moves_with_set_menu", { dishName: part.name });
+      const row = dishes.find((dish) => ids.has(dish.id));
+      if (row)
+        throw new AppError("set_menu.moves_with_set_menu", { dishName: row.name, lineId: row.id });
     }
     if (
       menu?.setMenuRole !== "set_menu" ||

@@ -10,8 +10,7 @@ import {
   type Decimal,
   type HardwareUnit,
 } from "@waitron/shared";
-import "@waitron/ui/src/components/wt-dish-pick-row.js";
-import "@waitron/ui/src/components/wt-stepper.js";
+import { portionRow } from "@waitron/ui/src/bill-money/portion-row.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { payPortionGroups } from "../state/items-paid.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
@@ -19,7 +18,7 @@ import { itemsChoiceOf, owesNothing, paysOnNewBill } from "../state/pay-for-item
 import { tableSetMenuBill } from "../state/table-set-menu-bill.js";
 import { billDiscountsViews } from "./bill-discount-row.js";
 import { dishQuantityText, storedExtraLabel } from "./dish-format.js";
-import { dotPartStyles, dotParts } from "@waitron/ui/src/dot-parts.js";
+import { dotPartStyles } from "@waitron/ui/src/dot-parts.js";
 import "./set-menu-bill-view.js";
 import {
   setMenuDishAmount,
@@ -317,52 +316,31 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
     }
     field.change(next);
   };
-  return html`<wt-dish-pick-row
-    name="line"
-    data-pay-line=${line.lineNo}
-    ?data-set-menu-dish=${!review && line.setMenu !== undefined}
-    .displayOnly=${(review ?? false) || free}
-    .label=${grouped ? dishQuantityText(line.name, String(count), line) : pickLabel(line, count)}
-    .amount=${
+  return portionRow({
+    lineNo: line.lineNo,
+    inMenu: !review && line.setMenu !== undefined,
+    displayOnly: (review ?? false) || free,
+    name: line.name,
+    label: grouped ? dishQuantityText(line.name, String(count), line) : pickLabel(line, count),
+    amount:
       (review && field.unpriced) || covered
         ? ""
         : free
           ? t("comp.free")
           : !review && line.setMenu !== undefined
             ? setMenuDishAmount(total)
-            : money(total)
-    }
-    .checked=${units > 0}
-    .indeterminate=${units > 0 && units < remaining}
-    .disabled=${busy}
-    .portionLabel=${stepping ? t("bill_pay.paying_portions") : ""}
-    .portionAmount=${portion}
-    @wt-change=${(event: Event) => {
-      event.stopPropagation();
-      setCount(units === 0 ? (field.wholeFirst ? remaining : 1) : 0);
-    }}
-  >
-    ${details.length === 0 ? nothing : html`<span slot="details">${dotParts(details)}</span>`}
-    ${
-      stepping
-        ? html`<wt-stepper
-            slot="stepper"
-            variant="portion"
-            .label=${[line.name, ...(line.description ?? [])].join(" · ")}
-            .value=${units}
-            .min=${1}
-            .max=${remaining}
-            .disabled=${busy}
-            .formatCount=${(value: number, max: number) =>
-              fill(t("give_back.portion_count"), { count: String(value), total: String(max) })}
-            .decreaseLabel=${(name: string) => fill(t("action.decrease"), { label: name })}
-            .increaseLabel=${(name: string) => fill(t("action.increase"), { label: name })}
-            @wt-change=${(event: CustomEvent<{ value: number }>) => {
-              event.stopPropagation();
-              setCount(event.detail.value);
-            }}
-          ></wt-stepper>`
-        : nothing
-    }
-  </wt-dish-pick-row>`;
+            : money(total),
+    details,
+    units,
+    remaining,
+    busy,
+    wholeFirst: field.wholeFirst ?? false,
+    portionLabel: t("bill_pay.paying_portions"),
+    portionAmount: portion,
+    formatCount: (value, max) =>
+      fill(t("give_back.portion_count"), { count: String(value), total: String(max) }),
+    decreaseLabel: (name) => fill(t("action.decrease"), { label: name }),
+    increaseLabel: (name) => fill(t("action.increase"), { label: name }),
+    setCount,
+  });
 }

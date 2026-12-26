@@ -49,6 +49,7 @@ calling|Calling a waiter|Llamando a un camarero|S’està cridant un cambrer|Cha
 coming|A waiter is on the way|Un camarero va de camino|Un cambrer ve de camí|Un camareiro vai de camiño
 pay.payment.not_offered|Phone payment is unavailable.|El pago por móvil no está disponible.|El pagament amb el mòbil no està disponible.|O pagamento co móbil non está dispoñible.
 pay.payment.in_progress|Another payment is in progress.|Hay otro pago en curso.|Hi ha un altre pagament en curs.|Hai outro pagamento en curso.
+pay.payment.dishes_taken|You can no longer pay for a dish you chose.|Ya no puedes pagar un plato que has elegido.|Ja no pots pagar un plat que has triat.|Xa non podes pagar un prato que escolliches.
 pay.payment.amount_changed|The amount due has changed.|El importe pendiente ha cambiado.|L’import pendent ha canviat.|O importe pendente cambiou.
 pay.clock.unconfirmed|The restaurant’s clock hasn’t been confirmed.|No se ha confirmado la hora del reloj del restaurante.|No s’ha confirmat l’hora del rellotge del restaurant.|Non se confirmou a hora do reloxo do restaurante.
 pay.clock.unusable|The restaurant’s clock is wrong.|El reloj del restaurante marca una hora incorrecta.|El rellotge del restaurant marca una hora incorrecta.|O reloxo do restaurante marca unha hora incorrecta.
@@ -67,6 +68,9 @@ addTip|Add a tip?|¿Quieres dejar propina?|Vols deixar propina?|Queres deixar pr
 noTip|No|No|No|Non
 otherTip|Other|Otra|Una altra|Outra
 tip|Tip|Propina|Propina|Propina
+whatIOrdered|What I ordered|Lo que he pedido|El que he demanat|O que pedín
+chooseDishes|Choose dishes|Elegir platos|Tria plats|Escoller pratos
+continue|Continue|Continuar|Continua|Continuar
 anotherAmount|Another amount|Otro importe|Un altre import|Outro importe
 amount|Amount|Importe|Import|Importe
 remaining|Still to pay|Queda por pagar|Pendent de pagar|Por pagar
@@ -171,6 +175,10 @@ maximumDish|Maximum {count}|Máximo {count}|Màxim {count}|Máximo {count}
 chooseDish|Choose {dish}|Elige {dish}|Tria {dish}|Escolle {dish}
 add|Add|Añadir|Afegeix|Engadir
 addDish|Add {dish}|Añadir {dish}|Afegeix {dish}|Engadir {dish}
+beingPaid|Being paid|En proceso de pago|En procés de pagament|En proceso de pagamento
+youOrderedThis|You ordered this|Lo has pedido tú|Ho has demanat tu|Pedíchelo ti
+payingFor|Paying for|Pagas|Pagues|Pagas
+portionCount|{count} of {total}|{count} de {total}|{count} de {total}|{count} de {total}
 increaseDish|Increase {dish}|Aumentar {dish}|Augmenta {dish}|Aumentar {dish}
 decreaseDish|Decrease {dish}|Reducir {dish}|Redueix {dish}|Reducir {dish}
 collectionReady|Your order {number} is ready|Tu pedido {number} está listo|La teva comanda {number} està a punt|O teu pedido {number} está listo

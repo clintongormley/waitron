@@ -433,6 +433,9 @@ it.each([
     const result = await write(payer.pass, press, origin);
     expect(result).toMatchObject({ status: 409, error: { code } });
     if (kind === "correction") expect(result).toEqual({ status: 409, error: { code, params: {} } });
+    const what = { kind: "dishes" as const, lines: [{ lineId: randomUUID(), quantity: 1 }] };
+    const question = { ...press, asking: true as const, table: { ...press.table, what } };
+    if (code === "bill.closed") expect(await write(payer.pass, question, origin)).toEqual(result);
     expect(initiate).not.toHaveBeenCalled();
     const bill = await inTx(venue, (tx) =>
       guestBillBalance(

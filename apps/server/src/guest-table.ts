@@ -448,6 +448,10 @@ async function guestCourses(
             unitPriceGross: line.unitPriceGross,
             priceQuantity: line.priceQuantity,
           }),
+        ...((discount > 0 ||
+          [setMenu ?? "", ...parts.map((part) => part.id)].some((id) => net.has(id))) && {
+          discounted: true as const,
+        }),
         state,
         mine: line.mine === true,
         canChange,

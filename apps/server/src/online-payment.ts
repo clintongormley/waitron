@@ -83,6 +83,7 @@ import { fingerprint } from "./parties.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { prepareIssueClock } from "@waitron/fiscal";
 import { pinnedAt } from "./issue-moment.js";
+import { withTransactionUndone } from "./undone-write.js";
 import type { BillPaymentDeps } from "./bill-payment-types.js";
 import type { TradingContext } from "./trading-context.js";
 import type { Decimal } from "@waitron/shared";
@@ -97,6 +98,28 @@ type OnlinePayment = {
   receiptEmail: string | null;
   what?: "amount" | "everything" | DishSelection;
 };
+
+/** The customer's page stops waiting for an answer after this long. */
+const QUESTION_MS = 3000;
+
+/** Carries a question's answer out of the payment's own steps. */
+class Answered extends Error {
+  constructor(readonly reply: { toBill: string } | { busy: true }) {
+    super("answered");
+  }
+}
+
+/** What `request` would charge for its dishes, from the payment's own steps, all undone. */
+async function quoteDishes(...args: Parameters<typeof reserveOnlinePayment>) {
+  const [deps, cfg, request] = args;
+  try {
+    await reserveOnlinePayment(deps, cfg, request, true);
+  } catch (error) {
+    if (error instanceof Answered) return error.reply;
+    refuseGuest(request, error);
+  }
+  throw new Error("A question about dishes reached the payment");
+}
 
 function matchingPayment(
   previous: Awaited<ReturnType<typeof findSubmission>>,
@@ -115,7 +138,9 @@ export async function reserveOnlinePayment(
   deps: BillPaymentDeps,
   cfg: TradingContext,
   request: OnlinePayment,
+  asking = false,
 ) {
+  const began = performance.now();
   const prior = await findSubmission(deps.db, request.workingOrderId, request.submissionId);
   const emailAvailable =
     !prior.payment &&
@@ -123,10 +148,11 @@ export async function reserveOnlinePayment(
     (request.visit
       ? await tableReceiptEmailAvailable(deps.db, deps)
       : request.receiptEmail !== null && (await deps.invoiceEmailAvailable?.(deps.db)) === true);
-  const full = await diskFullBeforePayment(deps);
-  return withIssuanceTransaction(
+  const full = !asking && (await diskFullBeforePayment(deps));
+  return (asking ? withTransactionUndone : withIssuanceTransaction)(
     deps.db,
     async (tx) => {
+      if (asking && performance.now() - began > QUESTION_MS) throw new Answered({ busy: true });
       const { nodeId } = cfg;
       let { workingOrderId } = request;
       const { submissionId, applied, tip, receiptEmail } = request;
@@ -141,7 +167,10 @@ export async function reserveOnlinePayment(
           pass: visit.pass,
           ...(typeof request.what === "object" && { workingOrderId }),
           language: visit.language,
-          what: request.what ?? "everything",
+          what:
+            typeof request.what === "object"
+              ? request.what.lines.map((line) => `${line.lineId} ${line.quantity}`).sort()
+              : (request.what ?? "everything"),
         }),
       });
       if (visit && typeof request.what === "object") {
@@ -213,14 +242,18 @@ export async function reserveOnlinePayment(
         const covered = addDecimal(funds.received, funds.reserved);
         const owed = money(subtractDecimal(funds.total, covered));
         amount = owed;
+        if (asking && !figures.discounts?.worked.takes)
+          throw new GuestPaymentRefusal(409, "bill.no_discount");
         if (typeof request.what === "object") {
-          if (!ownReceipt) throw new GuestPaymentRefusal(409, "payment.receipt_needed");
+          if (!ownReceipt && !asking) throw new GuestPaymentRefusal(409, "payment.receipt_needed");
           workingOrderId = await moveGuestDishes(
             tx,
             cfg,
             deps.admission,
             workingOrderId,
             request.what,
+            reading.instant,
+            visit?.language,
           ).catch((error: unknown) => {
             if (!(error instanceof AppError) || !hasCode(error, "bill.below_advances")) throw error;
             const { advances: credited, excess } = error.params;
@@ -235,7 +268,10 @@ export async function reserveOnlinePayment(
             const remaining = await billPaymentTotal(tx, request.workingOrderId, advances);
             figures = await readBillFigures(tx, workingOrderId, advances);
             amount = money(figures.meal);
-            if (compareDecimal(remaining, covered) < 0 || compareDecimal(amount, applied) !== 0)
+            if (
+              compareDecimal(remaining, covered) < 0 ||
+              (!asking && compareDecimal(amount, applied) !== 0)
+            )
               throw new GuestPaymentRefusal(409, "payment.amount_changed", {
                 owed,
                 toBill: amount,
@@ -243,6 +279,7 @@ export async function reserveOnlinePayment(
             funds = fundsOf(workingOrderId, amount, []);
           }
         }
+        if (asking) throw new Answered({ toBill: amount });
         if (
           request.what === "amount" &&
           compareDecimal(applied, ZERO) > 0 &&
@@ -346,6 +383,19 @@ const tablePaymentRefusals = new Set<ErrorCode>([
   "sale.total_exceeds_simplified_limit",
 ]);
 
+// Only a refusal before checkout can free the phone to submit a new payment.
+function refuseGuest(request: OnlinePayment, error: unknown): never {
+  if (
+    typeof request.what === "object" &&
+    error instanceof AppError &&
+    error.code === "bill.reopened"
+  )
+    throw new GuestPaymentRefusal(409, "bill.closed", { billId: request.workingOrderId });
+  if (request.visit && error instanceof AppError && tablePaymentRefusals.has(error.code))
+    throw new GuestPaymentRefusal(409, error.code);
+  throw error;
+}
+
 // A timed-out write may still commit. Only a saved request can answer "waiting".
 const SAVE_MS = 4000;
 
@@ -364,18 +414,7 @@ async function startCheckout(
     reserveOnlinePayment(deps, cfg, request),
     SAVE_MS,
     null,
-  ).catch((error: unknown) => {
-    // Only a refusal before checkout can free the phone to submit a new payment.
-    if (
-      typeof request.what === "object" &&
-      error instanceof AppError &&
-      error.code === "bill.reopened"
-    )
-      throw new GuestPaymentRefusal(409, "bill.closed", { billId: request.workingOrderId });
-    if (request.visit && error instanceof AppError && tablePaymentRefusals.has(error.code))
-      throw new GuestPaymentRefusal(409, error.code);
-    throw error;
-  });
+  ).catch((error: unknown) => refuseGuest(request, error));
   if (!reservation) return null;
   const { paymentRef, created } = reservation;
   const redirectUrl = publicOrigin && new URL("/_order/back/" + paymentRef, publicOrigin).href;
@@ -738,6 +777,8 @@ export function collectionPaymentWriter(
   ring: KeyRing,
   provider: PolledPaymentProvider,
 ) {
+  // One question at a time for the whole box, because each holds the write lock.
+  let questionOpen = false;
   return async (key: string, press: PaymentPress, origin: string): Promise<PaymentReply | null> => {
     const table = "table" in press ? press.table : undefined;
     const order = table
@@ -815,6 +856,11 @@ export function collectionPaymentWriter(
           }),
           tip: decimal(table?.tip ?? "0"),
         };
+        if ("asking" in press) {
+          if (questionOpen || deps.disk?.noted()) return { busy: true };
+          questionOpen = true;
+          return await quoteDishes(deps, deps.cfg, request).finally(() => (questionOpen = false));
+        }
         if (savedOnly) {
           const previous = await findSubmission(deps.db, workingOrderId, press.submissionId);
           if (!previous.payment && !previous.refund) {

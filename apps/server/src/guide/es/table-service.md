@@ -2303,6 +2303,10 @@ del panel y sigue
 [Falló la comprobación de un cobro con tarjeta](table-service.md#card-check-failed). No vuelvas
 a cobrar una tarjeta que sabes que ya se ha cobrado.
 
+Si un cliente quiere pagar sus platos, dile que pulse **Pagar** en su móvil. **Lo que he pedido**
+marca los platos pedidos desde ese móvil y solo aparece si queda alguno por pagar.
+Con **Elegir platos** empieza sin ninguno marcado. Comprueba con el cliente el importe de **Continuar**.
+
 ## Cerrar una cuenta sin nada por pagar {#close-paid-bill}
 
 Cuando una cuenta abierta con platos suma 0,00 €, o los clientes ya han pagado justo lo que suma,

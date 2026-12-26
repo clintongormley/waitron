@@ -14,8 +14,19 @@ import {
 import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { createRef, ref } from "lit/directives/ref.js";
+import { repeat } from "lit/directives/repeat.js";
 import { html, nothing } from "lit";
 import { postCollection, readPayment, type PaymentStatus } from "./collection-checkout.js";
+import {
+  chosenDishes,
+  dishRowId,
+  dishRows,
+  guestDishRow,
+  hasDiscount,
+  keepPicks,
+  myDishNames,
+  myDishes,
+} from "./table-checkout-dishes.js";
 import type { GuestTable } from "./guest-table.js";
 
 export type PhonePayment = PaymentStatus & { paymentId: string; payUrl: string | null };
@@ -28,13 +39,40 @@ type Attempt = {
   stop?: "requested" | "sent";
 };
 type Words = ReturnType<typeof guestMenuWords>;
+type Bill = NonNullable<GuestTable["bill"]>;
+/** The box's sum for the choice and prices `for`. Without `toBill` the phone's own sum stands.
+ * `was` is the sum the guest last saw for the choice, at the bill's earlier prices. */
+type BoxSum = { for: string; toBill?: string; waiting?: boolean; was?: string };
+
+/** The choice, the bill's total and discount, and the prices of the dishes still owed. */
+const priced = (bill: Bill, chosen: ReturnType<typeof chosenDishes>) => {
+  const owed = bill.courses.flatMap(({ dishes }) => dishes.filter((d) => d.money === "owed"));
+  return JSON.stringify([
+    [chosen, bill.total, bill.discount],
+    owed.map(({ lineId, quantity, price, discounted }) => [lineId, quantity, price, discounted]),
+    bill.setMenus.filter(({ id }) => owed.some((d) => d.setMenu === id)).map((m) => m.price),
+  ]);
+};
+
+/** The refusals after which the guest's choices stay, with the sentence each shows. */
+const keepsChoices: Record<string, string> = {
+  "payment.amount_changed": "payment.amount_changed",
+  "payment.dishes_taken": "payment.dishes_taken",
+  "bill.payment_in_progress": "payment.in_progress",
+  "payment.in_progress": "payment.in_progress",
+  "set_menu.moves_with_set_menu": "payment.dishes_taken",
+  "request.invalid": "request.invalid",
+};
 
 export class TableCheckout {
   private bill?: GuestTable["bill"];
   private rate: number | null | "other" = null;
   private custom = "";
   private latest?: GuestTable;
-  private kind?: "amount" | "everything";
+  private kind?: "amount" | "everything" | "mine" | "dishes";
+  private picks?: Map<string, number>;
+  private box?: BoxSum;
+  private picking = false;
   private checked?: { amount: boolean; tip: boolean; email: boolean };
   private balanceChanged = false;
   private form = createRef<HTMLElement>();
@@ -84,13 +122,29 @@ export class TableCheckout {
         if (!response.ok) {
           if (!stop && [400, 401, 409, 410].includes(response.status)) {
             this.refusedBill = attempt.billId;
-            const { error } = (await response.json()) as { error: { code: string } };
+            const { error } = (await response.json()) as {
+              error: { code: string; params?: { toBill?: string } };
+            };
+            const kept = keepsChoices[error.code];
             const code =
-              error.code === "order.payment_in_flight" ? "payment.in_progress" : error.code;
-            if (code === "payment.amount_changed" && this.bill) {
+              error.code === "order.payment_in_flight"
+                ? "payment.in_progress"
+                : (kept ?? error.code);
+            if (kept && this.bill) {
               sessionStorage.removeItem(this.key);
               this.attempt = undefined;
+              this.picking = !!this.picks;
               this.billChanged(this.latest);
+              const { what } = (JSON.parse(attempt.body) as { table: { what: unknown } }).table;
+              const chosen = this.picks && chosenDishes(this.bill, this.picks);
+              const toBill = error.params?.toBill;
+              // For everything, the right amount is what the refreshed bill owes.
+              if (
+                toBill &&
+                chosen?.what.kind === "dishes" &&
+                JSON.stringify(chosen.what) === JSON.stringify(what)
+              )
+                this.box = { for: priced(this.bill, chosen), toBill };
               this.reload();
             } else this.clear();
             this.failure = "pay." + code;
@@ -146,6 +200,8 @@ export class TableCheckout {
     });
     this.attempt = this.bill = undefined;
     this.kind = undefined;
+    this.picks = this.box = undefined;
+    this.picking = false;
     this.checked = undefined;
     this.balanceChanged = false;
     this.input = "";
@@ -155,6 +211,56 @@ export class TableCheckout {
     this.email = "";
     this.failure = "";
     this.update();
+  }
+
+  private toBill(bill: Bill, chosen: ReturnType<typeof chosenDishes>) {
+    return (this.box?.for === priced(bill, chosen) && this.box.toBill) || chosen?.toBill;
+  }
+
+  private amountChanged() {
+    this.picking = true;
+    if (this.failure !== "pay.payment.dishes_taken") this.failure = "pay.payment.amount_changed";
+  }
+
+  /** On a bill with a discount, asks the box what the ticked dishes cost, half a second after the
+   * last change. Busy, refused or slow, it leaves the phone's own sum. */
+  private ask(was?: string) {
+    const bill = this.bill!;
+    const chosen = this.picks ? chosenDishes(bill, this.picks) : null;
+    const choice = priced(bill, chosen);
+    if (this.box?.for === choice) return;
+    this.box = undefined;
+    if (!hasDiscount(bill) || chosen?.what.kind !== "dishes") return;
+    const { lines } = chosen.what;
+    const box: BoxSum = (this.box = { for: choice, waiting: true, was });
+    setTimeout(async () => {
+      if (this.box !== box) return;
+      try {
+        const response = await fetch("/_order/api/payments", {
+          method: "POST",
+          signal: AbortSignal.timeout(3000),
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + (await this.visit),
+          },
+          body: JSON.stringify({ billId: bill.billId, lines }),
+        });
+        const { toBill } = (await response.json()) as { toBill?: unknown };
+        if (
+          response.ok &&
+          typeof toBill === "string" &&
+          /^\d+\.\d\d$/.test(toBill) &&
+          Number(toBill) > 0 &&
+          Number(toBill) <= Number(bill.owed)
+        )
+          box.toBill = toBill;
+      } catch {
+        // No answer: the phone's own sum stands.
+      }
+      box.waiting = false;
+      if (this.box === box && was && this.toBill(bill, chosen) !== was) this.amountChanged();
+      this.update();
+    }, 500);
   }
 
   billChanged(table?: GuestTable) {
@@ -184,6 +290,20 @@ export class TableCheckout {
           if (this.kind === "amount") this.balanceChanged = true;
         }
         this.bill = bill;
+        if (this.picks) {
+          const before = chosenDishes(previous, this.picks);
+          const shown = this.box?.waiting ? this.box.was : this.toBill(previous, before);
+          const retained = keepPicks(bill, this.picks);
+          const lost = [...this.picks].some(([key, count]) => retained.get(key) !== count);
+          this.picks = retained;
+          const after = chosenDishes(bill, retained);
+          this.ask(shown);
+          const due = this.toBill(bill, after);
+          // While the box is asked, its answer tells a change of a sum the guest saw.
+          const differs = !this.box?.waiting && due !== shown;
+          if (lost) this.failure = "pay.payment.dishes_taken";
+          if (lost || (shown && (differs || Number(due) > Number(bill.owed)))) this.amountChanged();
+        }
       }
     }
     if (this.active) return;
@@ -230,7 +350,7 @@ export class TableCheckout {
     return this.attempt?.payment?.state === "paid";
   }
 
-  private returnChoice?: "amount" | "everything";
+  private returnChoice?: TableCheckout["kind"];
   private focusTitle = (node?: Element) => {
     if (!(node instanceof HTMLElement)) return;
     const choice = this.returnChoice;
@@ -241,8 +361,9 @@ export class TableCheckout {
     });
   };
 
-  view({ text, language }: Words, venue: string | ReturnType<typeof html>, tableName?: string) {
+  view(words: Words, venue: string | ReturnType<typeof html>, tableName?: string) {
     const attempt = this.attempt;
+    const { text, language } = words;
     const payment = attempt?.payment;
     const bill = this.bill;
     const paid = this.paid;
@@ -260,7 +381,16 @@ export class TableCheckout {
       ? (JSON.parse(attempt.body) as { table: { receipt: { kind: string; email?: string } } }).table
           .receipt
       : null;
-    const amount = this.kind === "amount" ? typedMoney(this.input) : (bill?.owed ?? null);
+    const rows = bill && !attempt ? dishRows(bill) : [];
+    const mine = bill && !attempt && !this.kind ? chosenDishes(bill) : null;
+    const picks = this.picks;
+    const selection = picks && bill ? chosenDishes(bill, picks) : null;
+    const waiting = !!this.box?.waiting;
+    const amount = picks
+      ? (waiting ? !this.picking && this.box!.was : this.toBill(bill!, selection)) || null
+      : this.kind === "amount"
+        ? typedMoney(this.input)
+        : (bill?.owed ?? null);
     const remainder = amount && bill ? subtractDecimal(decimal(bill.owed!), decimal(amount)) : null;
     const valid = Number(amount) > 0 && Number(remainder) >= 0;
     const part = this.kind === "amount" && (!valid || Number(remainder) > 0);
@@ -312,7 +442,7 @@ export class TableCheckout {
       }
       const table = {
         billId: bill!.billId,
-        what: { kind: this.kind },
+        what: selection?.what ?? { kind: this.kind },
         toBill: amount,
         tip,
         receipt:
@@ -328,7 +458,19 @@ export class TableCheckout {
       this.update();
       void this.refresh(new AbortController().signal);
     };
+    const backToDishes = !attempt && picks && !this.picking;
+    const title = (name: string) =>
+      html`<div class="title-row">
+        <h1 class="menu-title" tabindex="-1" ${ref(this.focusTitle)}>${name}</h1>
+        <span>${text.toPay!.replace("{price}", money(bill!.owed!))}</span>
+      </div>`;
     const back = () => {
+      if (backToDishes) {
+        this.picking = true;
+        this.failure = "";
+        this.update();
+        return;
+      }
       if (!attempt && this.kind) {
         const choice = this.kind;
         this.clear();
@@ -354,10 +496,10 @@ export class TableCheckout {
                     class="back"
                     variant="ghost"
                     icon="chevron-left"
-                    aria-label=${!attempt && this.kind ? text.backToPay : text.ourOrder}
+                    aria-label=${backToDishes ? text.chooseDishes : !attempt && this.kind ? text.backToPay : text.ourOrder}
                     ?disabled=${!!attempt && (!payment || this.busy || !!attempt.stop)}
                     @click=${back}
-                    >${!attempt && this.kind ? text.pay : text.ourOrder}</wt-button
+                    >${backToDishes ? text.chooseDishes : !attempt && this.kind ? text.pay : text.ourOrder}</wt-button
                   >`
             }
             ${
@@ -381,31 +523,47 @@ export class TableCheckout {
                         >
                       </h1>
                       <span>${money(attempt.amount)}</span>`
-                : !this.kind
-                  ? html`<div class="title-row">
-                        <h1 class="menu-title" tabindex="-1" ${ref(this.focusTitle)}>
-                          ${text.pay}
-                        </h1>
-                        <span>${text.toPay!.replace("{price}", money(bill!.owed!))}</span>
-                      </div>
-                      ${(["everything", "amount"] as const).map(
-                        (kind) =>
-                          html`<wt-choice-tile
-                            size="row"
-                            data-choice=${kind}
-                            .hint=${kind === "everything" ? money(bill!.owed!) : ""}
-                            chevron
-                            check-position="none"
-                            .label=${kind === "amount" ? text.anotherAmount : text.everything}
-                            @click=${() => {
-                              this.kind = kind;
+                : !this.kind || this.picking
+                  ? picks
+                    ? html`${title(text.chooseDishes!)}
+                        <div role="group" aria-label=${text.chooseDishes}>
+                          ${repeat(rows, dishRowId, (row) => {
+                            const id = dishRowId(row);
+                            return guestDishRow(row, picks.get(id) ?? 0, words, (count) => {
+                              if (count) picks.set(id, count);
+                              else picks.delete(id);
                               this.failure = "";
+                              this.ask();
                               this.update();
-                            }}
-                          ></wt-choice-tile>`,
-                      )}`
+                            });
+                          })}
+                        </div>`
+                    : html`${title(text.pay!)}
+                      ${(["everything", "mine", "dishes", "amount"] as const).map((kind) => {
+                        if ((kind === "mine" && !mine) || (kind === "dishes" && !rows.length))
+                          return nothing;
+                        const names = kind === "mine" ? myDishNames(rows, language) : "";
+                        return html`<wt-choice-tile
+                          size="row"
+                          data-choice=${kind}
+                          .hint=${kind === "everything" ? money(bill!.owed!) : kind === "mine" && (mine!.what.kind === "everything" || !hasDiscount(bill!)) ? money(mine!.toBill) : ""}
+                          chevron
+                          check-position="none"
+                          .label=${{ amount: text.anotherAmount, everything: text.everything, mine: text.whatIOrdered, dishes: text.chooseDishes }[kind]}
+                          @click=${() => {
+                            this.kind = kind;
+                            if (kind === "mine") this.picks = myDishes(bill!);
+                            if (kind === "dishes") this.picks = new Map();
+                            this.picking = !!this.picks;
+                            this.failure = "";
+                            this.ask();
+                            this.update();
+                          }}
+                          >${names ? html`<span slot="detail">${names}</span>` : nothing}</wt-choice-tile
+                        >`;
+                      })}`
                   : html`<h1 class="menu-title" tabindex="-1" ${ref(this.focusTitle)}>
-                        ${this.kind === "amount" ? text.anotherAmount : money(bill!.owed!)}
+                        ${this.kind === "amount" ? text.anotherAmount : amount ? money(amount) : text.chooseDishes}
                       </h1>
                       ${
                         this.kind === "amount"
@@ -491,12 +649,29 @@ export class TableCheckout {
               (!attempt && this.kind) ||
               (!paid && payment?.payUrl && !attempt?.stop)
                 ? html`<wt-foot-button-bar class="order-bar">
-                    ${formMessage(this.failure ? (text[this.failure] ?? text.checkFailed!) : "", "message")}
+                    ${formMessage(this.picking && Number(remainder) < 0 ? text.aboveBalance! : this.failure ? (text[this.failure] ?? text.checkFailed!) : "", "message")}
                     ${
-                      !attempt && this.kind
+                      this.picking
                         ? html`<wt-button
                             variant="primary"
-                            ?disabled=${!!(shownAmountError || shownTipError || shownEmailError)}
+                            ?disabled=${!valid}
+                            @click=${() => {
+                              this.picking = false;
+                              this.failure = "";
+                              this.update();
+                            }}
+                            ><span class="order-summary"
+                              ><span>${text.continue}</span>
+                              ${amount ? html`<span>${money(amount)}</span>` : nothing}</span
+                            ></wt-button
+                          >`
+                        : nothing
+                    }
+                    ${
+                      !attempt && this.kind && !this.picking
+                        ? html`<wt-button
+                            variant="primary"
+                            ?disabled=${waiting || !!(shownAmountError || shownTipError || shownEmailError)}
                             @click=${submit}
                             >${text.pay}${total ? " " + formatMoney(total, language) : ""}</wt-button
                           >`

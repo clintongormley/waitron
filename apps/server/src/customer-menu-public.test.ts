@@ -1584,6 +1584,20 @@ it("accepts collection payment presses only from the public site with the order 
   );
   for (let i = 4; i < 20; i++) expect((await post({})).status).toBe(200);
   expect((await post({})).status).toBe(429);
+  const { billId } = table;
+  const ask = (question: object = { billId, lines: [pick] }) =>
+    post({ body: JSON.stringify(question) });
+  expect((await ask({ billId, lines: [] })).status).toBe(400);
+  expect((await ask({ billId, lines: [pick], toBill: "1.00" })).status).toBe(400);
+  writePayment.mockResolvedValueOnce({ busy: true });
+  expect((await ask()).status).toBe(429);
+  writePayment.mockResolvedValue({ toBill: "4.09" });
+  expect(await (await ask()).json()).toEqual({ toBill: "4.09" });
+  const asked = { asking: true, table: { billId, what: selection.what } };
+  expect(writePayment.mock.lastCall).toMatchObject(["key-123456789012", asked, origin]);
+  for (let i = 2; i < 60; i++) expect((await ask()).status).toBe(200);
+  expect((await ask()).status).toBe(429);
+  writePayment.mockResolvedValue({ payment });
   expect(
     (await post({ headers: { ...headers, authorization: "Bearer Key-123456789012" } })).status,
   ).toBe(200);

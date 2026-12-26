@@ -1,5 +1,7 @@
 import { allergenGridStyles } from "@waitron/ui/src/allergen-choices.js";
 import { togglePillStyles } from "@waitron/ui/src/toggle-pill.js";
+import { dotPartStyles } from "@waitron/ui/src/dot-parts.js";
+import { setMenuPayRowStyles } from "@waitron/ui/src/bill-money/set-menu-rows.js";
 import { billHistoryStyles } from "@waitron/ui/src/bill-money/history.js";
 import { choiceControlRowStyles } from "@waitron/ui/src/choice-control-row.js";
 import { formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
@@ -11,6 +13,8 @@ export const customerMenuPageStyles = [
   togglePillStyles,
   allergenGridStyles,
   billHistoryStyles,
+  setMenuPayRowStyles,
+  dotPartStyles,
   formMessageStyles,
   choiceControlRowStyles,
   css`
@@ -479,6 +483,21 @@ export const customerMenuPageStyles = [
       background: transparent;
       outline: 1px solid currentColor;
       outline-offset: calc(-1 * var(--wt-space-1));
+    }
+    wt-dish-pick-row::part(pick),
+    wt-dish-pick-row::part(row),
+    wt-dish-pick-row::part(portion) {
+      background: transparent;
+      padding-inline: 0;
+    }
+    wt-dish-pick-row::part(portion) {
+      padding-inline-start: calc(var(--wt-space-5) + var(--wt-space-2) + var(--wt-space-1) / 2);
+    }
+    wt-dish-pick-row[data-set-menu-dish][disabled] {
+      opacity: var(--wt-opacity-disabled);
+    }
+    wt-dish-pick-row [slot="details"] {
+      font-weight: normal;
     }
     .order-summary {
       display: flex;

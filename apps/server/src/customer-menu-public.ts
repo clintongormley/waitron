@@ -49,6 +49,8 @@ const REPORT_LINK_STYLE = `
 `;
 export type TablePress = {
   submissionId: string;
+  /** Only asks what its dishes would cost. */
+  asking?: true;
   table: {
     billId: string;
     what: { kind: "everything" | "amount" } | DishSelection;
@@ -69,6 +71,8 @@ export type PaymentStatus = {
   emailQueued?: true;
 };
 export type PaymentReply =
+  | { toBill: string }
+  | { busy: true }
   | {
       payment: PaymentStatus & {
         paymentId: string;
@@ -144,7 +148,19 @@ function paymentPress(
     return Object.keys(body).length === 1 && paymentIdField(submissionId)
       ? submissionId
       : undefined;
-  if (Object.keys(body).length !== 2 || !paymentIdField(submissionId)) return;
+  if (Object.keys(body).length !== 2) return;
+  const { billId: asked, lines } = body;
+  if (paymentIdField(asked)) {
+    const what = paymentChoice({ kind: "dishes", lines });
+    if (!what) return;
+    const unpaid = { toBill: "0.00", tip: "0.00", receipt: { kind: "none" } } as const;
+    return {
+      submissionId: crypto.randomUUID(),
+      asking: true,
+      table: { billId: asked, what, ...unpaid },
+    };
+  }
+  if (!paymentIdField(submissionId)) return;
   if (
     object(collection) &&
     Object.keys(collection).length === 1 &&
@@ -288,15 +304,16 @@ export function createCustomerMenuApp(
   const app = new Hono();
   const presses = new Map<string, number>();
   let resetAt = 0;
-  function waitForPass(token: string, read = false) {
+  function waitForPass(token: string, kind: "post" | "read" | "question" = "post") {
     const at = performance.now();
     if (at >= resetAt) {
       presses.clear();
       resetAt = at + 60000;
     }
-    const key = (read ? "read" : "post") + createHash("sha256").update(token).digest("hex");
+    const key = kind + createHash("sha256").update(token).digest("hex");
     const count = presses.get(key) ?? 0;
-    if (count >= (read ? 30 : 20)) return Math.ceil((resetAt - at) / 1000);
+    if (count >= { post: 20, read: 30, question: 60 }[kind])
+      return Math.ceil((resetAt - at) / 1000);
     presses.set(key, count + 1);
     return 0;
   }
@@ -526,7 +543,8 @@ export function createCustomerMenuApp(
         if (resultBody instanceof Response) return resultBody;
         const press = paymentPress(resultBody.body, stopId, cancel);
         if (!press) return invalid();
-        const wait = waitForPass(pass);
+        const question = typeof press === "object" && "asking" in press;
+        const wait = waitForPass(pass, question ? "question" : "post");
         if (wait) return busy(wait);
         if (!serving()) return unavailable();
         const result =
@@ -534,8 +552,9 @@ export function createCustomerMenuApp(
             ? await view.cancelOrder!(pass, press, c.req.header("Accept-Language"))
             : await view.writePayment!(pass, press, origin);
         if (!result || !serving()) return unavailable();
+        if ("busy" in result) return busy();
         if ("error" in result) return c.json({ error: result.error }, result.status);
-        return c.json("order" in result ? result.order : { payment: result.payment });
+        return c.json("order" in result ? result.order : result);
       }
       if (returning && view.returnPayment) {
         const payment = await view.returnPayment(returning);
@@ -675,7 +694,7 @@ export function createCustomerMenuApp(
         if (order || refresh || call || readOrder) {
           const pass = token;
           if (!pass) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
-          const wait = waitForPass(pass, !call && !withdraw);
+          const wait = waitForPass(pass, call || withdraw ? "post" : "read");
           if (wait) return busy(wait);
           if (readOrder) {
             const result = await readOrder(pass, c.req.header("Accept-Language"));

@@ -2387,6 +2387,11 @@ impostos** no panel de control e segue os pasos de
 [Fallou a comprobación dun pagamento con tarxeta](table-service.md#card-check-failed).
 Non volvas facer un cargo que sabes que xa se cobrou.
 
+Se un cliente quere pagar os seus pratos, dille que prema **Pagar** no seu móbil. **O que pedín**
+marca os pratos pedidos desde ese móbil e só aparece se queda algún por pagar.
+Con **Escoller pratos** comeza sen ningún prato marcado. Comproba co cliente
+o importe de **Continuar**.
+
 ## Pechar unha conta sen nada por pagar {#close-paid-bill}
 
 Cando unha conta aberta con pratos suma 0,00 €, ou os comensais xa pagaron xusto o que suma, aparecen
