@@ -235,11 +235,12 @@ it("sends the device only when one is given, and null for Any till", async () =>
 });
 
 it("lists each zone's tables in number order, or null without an online address", async () => {
+  const table = (label: string) => ({ id: `id of ${label}`, label });
   const sheet = (...labels: string[]) => ({
     origin: "https://garden.example",
     venueName: "Garden",
     language: "en",
-    tables: labels.map((label) => ({ label, code: label })),
+    tables: labels.map((label) => ({ ...table(label), code: label })),
   });
   const path = (id: string) => `/management-api/zones/${id}/table-codes`;
   const ready = provider({
@@ -247,8 +248,8 @@ it("lists each zone's tables in number order, or null without an online address"
     [path("terrace")]: sheet("Door"),
   });
   expect(await ready.codes.readCodes(["room", "terrace"])).toEqual([
-    { zoneId: "room", tables: ["Table 2", "Table 10"] },
-    { zoneId: "terrace", tables: ["Door"] },
+    { zoneId: "room", tables: [table("Table 2"), table("Table 10")] },
+    { zoneId: "terrace", tables: [table("Door")] },
   ]);
   const without = provider({
     [path("room")]: sheet("Table 1"),
@@ -258,10 +259,11 @@ it("lists each zone's tables in number order, or null without an online address"
   expect(await without.codes.print([{ zoneId: "terrace" }])).toBe("no_address");
 });
 
-it("replaces every code with one request", async () => {
+it("replaces the codes of exactly the tables it is given, with one request", async () => {
   const { codes, request } = provider();
-  await codes.replace();
-  expect(request.mock.calls).toEqual([["/management-api/table-codes/replace", "POST"]]);
+  const tables = ["t2", "t10"];
+  await codes.replace(tables);
+  expect(request.mock.calls).toEqual([["/management-api/table-codes/replace", "POST", { tables }]]);
 });
 
 const limits = { dishes: 40, cents: 40000, revision: 3 };

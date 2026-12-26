@@ -281,22 +281,27 @@ export interface TableCodesSettings {
   payment: TableCodesPayment;
 }
 
+export interface TableCodesTable {
+  id: string;
+  label: string;
+}
+
 export interface TableCodesProvider {
   /** Publishes null on a failed read. The returned function stops the watch and its deliveries. */
   watch(publish: (view: TableCodesView | null, error?: unknown) => void): () => void;
   /** Without `deviceId` the zone keeps the device it has; null is any till. */
   save(zoneId: string, mode: TableOrderingMode, deviceId?: string | null): Promise<void>;
-  /** Each zone's table names in number order; null when the box has no online address. */
+  /** Each zone's tables in number order; null when the box has no online address. */
   readCodes(
     zoneIds: readonly string[],
-  ): Promise<readonly { zoneId: string; tables: readonly string[] }[] | null>;
+  ): Promise<readonly { zoneId: string; tables: readonly TableCodesTable[] }[] | null>;
   /** Asks the box for the codes again and prints one sheet, or nothing. `tables` names some of the
    *  zone's tables; without it, all are printed. */
   print(
     zones: readonly { zoneId: string; tables?: readonly string[] }[],
   ): Promise<"printed" | "no_address" | "no_tables">;
-  /** Ends every printed code, in every zone. */
-  replace(): Promise<void>;
+  /** Ends the printed codes of the tables with these ids. */
+  replace(tableIds: readonly string[]): Promise<void>;
   /** Publishes null on a failed read. The returned function stops the watch and its deliveries. */
   watchSettings(
     publish: (settings: TableCodesSettings | null, error?: unknown) => void,

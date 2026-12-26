@@ -5,7 +5,7 @@ import { setBillRequest } from "./bill-request.js";
 import type { FloorAnnotator } from "@waitron/module";
 import { guestBillBalance, guestTableHeader } from "./guest-table.js";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import {
   getCredential,
   validatePayload,
@@ -42,12 +42,16 @@ export async function orderingSecret(tx: Transaction, ring: KeyRing) {
   return { secret };
 }
 
-export async function tableCodes(tx: Transaction, ring: KeyRing, replace: boolean) {
+export async function tableCodes(
+  tx: Transaction,
+  ring: KeyRing,
+  replace: false | ReadonlySet<string>,
+) {
   const { secret } = await orderingSecret(tx, ring);
   const key = createHmac("sha256", secret).update("table-code").digest();
   const codes = new Map<string, string>();
   for (const table of await tx.select().from(diningTables)) {
-    const generation = table.orderCodeGeneration + (replace ? 1 : 0);
+    const generation = table.orderCodeGeneration + (replace && replace.has(table.id) ? 1 : 0);
     const code = createHmac("sha256", key)
       .update(JSON.stringify([table.id, generation]))
       .digest("base64url");
@@ -64,7 +68,8 @@ export async function tableCodes(tx: Transaction, ring: KeyRing, replace: boolea
     await tx
       .update(guestTableOrders)
       .set({ pending: null, reason: "visit.ended" })
-      .where(isNotNull(guestTableOrders.pending));
+      // The phone's scan, not the row's table: the guests may have moved before sending.
+      .where(inArray(sql`${guestTableOrders.pending} ->> '$.visit.tableId'`, [...replace]));
   return codes;
 }
 

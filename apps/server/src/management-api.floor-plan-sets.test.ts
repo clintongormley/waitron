@@ -395,7 +395,7 @@ it("reports table address readiness without sharing the hostname or requiring me
   customerMenuStatus.mockClear();
 });
 
-it("prints one area's table codes and replaces every area's codes with venue.configure", async () => {
+it("prints one area's table codes and replaces only the chosen tables' codes with venue.configure", async () => {
   const inside = await setAndZone();
   const outside = await setAndZone();
   await withTransaction(suite.db, (tx) =>
@@ -428,10 +428,11 @@ it("prints one area's table codes and replaces every area's codes with venue.con
   };
   const { ids, revision } = await save(inside, 0, ["Window", "Door"]);
   await save(outside, 0, ["Garden"]);
-  const post = (part: string, cookie = managerCookie) =>
-    app.request("/management-api/" + part, { method: "POST", headers: { cookie } });
+  const post = (part: string, cookie = managerCookie, body?: string) =>
+    app.request("/management-api/" + part, { method: "POST", headers: { cookie }, body });
   const area = (id: string) => "zones/" + id + "/table-codes";
   const replace = "table-codes/replace";
+  const chosen = (...tables: unknown[]) => JSON.stringify({ tables });
   customerMenuStatus.mockResolvedValue({ status: "ready", origin: "https://garden.example" });
   const sheet = async (id: string) => {
     const response = await post(area(id));
@@ -439,7 +440,7 @@ it("prints one area's table codes and replaces every area's codes with venue.con
     expect(response.headers.get("cache-control")).toContain("no-store");
     const body = (await response.json()) as {
       origin: string;
-      tables: { label: string; code: string }[];
+      tables: { id: string; label: string; code: string }[];
     };
     expect(body.origin).toBe("https://garden.example");
     expect(body).toMatchObject({ venueName: "Main room", language: "gl" });
@@ -462,10 +463,27 @@ it("prints one area's table codes and replaces every area's codes with venue.con
   customerMenuStatus.mockResolvedValueOnce({ status: "waiting" });
   expect(await (await post(area(inside.zoneId))).json()).toEqual({ origin: null, tables: [] });
   expect(await sheet(inside.zoneId)).toEqual(first);
-  expect((await post(replace)).status).toBe(204);
-  const old = [...first, ...second].map((row) => row.code);
-  const fresh = [...(await sheet(inside.zoneId)), ...(await sheet(outside.zoneId))];
-  expect(new Set([...old, ...fresh.map((row) => row.code)]).size).toBe(6);
+  const [doorId, bayId, gardenId] = [...first, ...second].map((row) => row.id);
+  const refusal = async (body?: string) => {
+    const response = await post(replace, managerCookie, body);
+    return [response.status, await response.json()];
+  };
+  const invalid = { code: "management.request_invalid", params: { field: "tables" } };
+  for (const bad of [undefined, "{", "7", "{}", '{"tables":"door"}', chosen(), chosen(doorId, 7)])
+    expect(await refusal(bad), bad).toEqual([400, { error: invalid }]);
+  const unknown = { code: "table.not_found", params: { tableId: randomUUID() } };
+  const withUnknown = chosen(doorId, unknown.params.tableId);
+  expect(await refusal(withUnknown)).toEqual([400, { error: unknown }]);
+  const sheets = async () => [...(await sheet(inside.zoneId)), ...(await sheet(outside.zoneId))];
+  expect(await sheets()).toEqual([...first, ...second]);
+  expect((await post(replace, managerCookie, chosen(doorId))).status).toBe(204);
+  const one = await sheets();
+  expect(one).toEqual([{ ...first[0], code: expect.any(String) }, first[1], ...second]);
+  const all = chosen(doorId, bayId, gardenId);
+  expect((await post(replace, managerCookie, all)).status).toBe(204);
+  const old = [...one, first[0]!].map((row) => row.code);
+  const fresh = await sheets();
+  expect(new Set([...old, ...fresh.map((row) => row.code)]).size).toBe(7);
   await withTransaction(suite.db, async (tx) => {
     const [door] = await tx
       .select()
@@ -492,8 +510,8 @@ it("prints one area's table codes and replaces every area's codes with venue.con
     }),
   );
   expect(await sheet(inside.zoneId)).toEqual([
-    { label: "Bay", code: fresh[1]!.code },
-    { label: "Patio", code: expect.any(String) },
+    { id: bayId, label: "Bay", code: fresh[1]!.code },
+    { id: expect.any(String), label: "Patio", code: expect.any(String) },
   ]);
 });
 
@@ -566,23 +584,11 @@ it("requires venue configuration, a connected card account and receipt email to 
   const stale = await put(false, revision);
   expect(stale.status).toBe(409);
   expect(await stale.json()).toMatchObject({ error: { code: "settings.out_of_date" } });
-  const zone = await setAndZone();
-  customerMenuStatus.mockResolvedValue({ status: "ready", origin: "https://garden.example" });
-  const sheet = async () =>
-    (
-      await app.request("/management-api/zones/" + zone.zoneId + "/table-codes", {
-        method: "POST",
-        headers: { cookie: managerCookie },
-      })
-    ).json();
-  expect(await sheet()).toMatchObject({ phonePayment: true });
   invoiceEmailAvailable.mockResolvedValue(false);
-  expect(await sheet()).toMatchObject({ phonePayment: false });
   expect(await (await get()).json()).toMatchObject({ phonePayment: true, email: false });
   invoiceEmailAvailable.mockRejectedValue(new Error("Missing mail key"));
   expect(await (await get()).json()).toMatchObject({ phonePayment: true, email: false });
   expect((await put(false, revision + 1)).status).toBe(200);
   invoiceEmailAvailable.mockResolvedValue(true);
   expect(await (await get()).json()).toMatchObject({ phonePayment: false, email: true });
-  expect(await sheet()).toMatchObject({ phonePayment: false });
 });

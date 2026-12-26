@@ -1,11 +1,14 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { TableCodesProvider, TableCodesZone } from "@waitron/dashboard-kit";
+import type { TableCodesProvider } from "@waitron/dashboard-kit";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import {
+  live,
   lostRight,
   NOT_PERMITTED,
   openPaper,
+  paperWindow,
+  tablesOf,
   words,
   zone,
 } from "./table-codes-page.test-helpers.js";
@@ -19,45 +22,9 @@ async function openPrint(options: Parameters<typeof openPaper>[0] = {}) {
   await page.viewport(1280, 800);
   const opened = await openPaper(options);
   await userEvent.click(opened.pageButton("Print codes…"));
-  const printing = printWindow(opened);
+  const printing = paperWindow(opened);
   await expect.poll(() => printing.modal()?.heading).toBe("Print codes");
   return printing;
-}
-
-/** The zones the page shows, which `send` changes as a live update does. */
-function live(...zones: TableCodesZone[]) {
-  let publish!: Parameters<TableCodesProvider["watch"]>[0];
-  const send = (...next: TableCodesZone[]) => publish({ address: "ready", zones: (zones = next) });
-  const watch: TableCodesProvider["watch"] = (to) => {
-    publish = to;
-    send(...zones);
-    return () => {};
-  };
-  return { watch, send };
-}
-
-function printWindow(opened: Awaited<ReturnType<typeof openPaper>>) {
-  const dialog = opened.paper("dashboard-table-codes-print-dialog");
-  const zones = () => dialog.modal()!.querySelector("wt-combobox")!;
-  const pills = () => [...dialog.modal()!.querySelectorAll<HTMLElement>(".toggle-pill")];
-  return {
-    ...opened,
-    ...dialog,
-    zones,
-    chosen: () => zones().options.find(({ value }) => value === zones().value)?.label,
-    choose: async (label: string) => {
-      await userEvent.click(zones().shadowRoot!.querySelector("[role=combobox]")!);
-      const options = [...zones().shadowRoot!.querySelectorAll("[role=option]")];
-      await userEvent.click(options.find((option) => words(option) === label)!);
-    },
-    /** `*` marks a table picked by hand or All, `+` one that is on because All is. */
-    pills: () =>
-      pills().map((pill) => {
-        if (pill.getAttribute("aria-pressed") !== "true") return words(pill);
-        return words(pill) + (pill.classList.contains("derived") ? "+" : "*");
-      }),
-    pick: (label: string) => userEvent.click(pills().find((pill) => words(pill) === label)!),
-  };
 }
 
 it("prints every zone that is on, asking for each once, and stays open", async () => {
@@ -114,14 +81,14 @@ it("draws loading shapes for one zone's tables, and none for All zones", async (
 });
 
 it("says it is still waiting when All zones takes long to load, without shapes", async () => {
-  let answer!: (codes: { zoneId: string; tables: string[] }[]) => void;
+  let answer!: (codes: ReturnType<typeof tablesOf>[]) => void;
   const { modal, buttons } = await openPrint({
     readCodes: () => new Promise((resolve) => (answer = resolve)),
   });
   const status = () => modal()!.querySelector("[role=status]")?.textContent;
   await expect.poll(status, { timeout: 9_000 }).toBe("Still waiting for the box…");
   expect(modal()!.querySelector("wt-placeholder")).toBeNull();
-  answer([{ zoneId: "bar", tables: ["1"] }]);
+  answer([tablesOf("bar", ["1"])]);
   await expect.poll(buttons).toContain("Print 1 code");
   expect(status()).toBeUndefined();
 }, 15_000);
@@ -171,7 +138,7 @@ it("says No tables, with a grey button, when there is nothing to print", async (
 
 it("names a failed first read, and Try again reads the codes", async () => {
   const readCodes = vi
-    .fn<ReadCodes>(async () => [{ zoneId: "bar", tables: ["1"] }])
+    .fn<ReadCodes>(async () => [tablesOf("bar", ["1"])])
     .mockRejectedValueOnce({ code: "server.internal" });
   const { modal, button, buttons } = await openPrint({ readCodes });
   const failure = () => modal()!.querySelector("[data-first-read-failed]");
@@ -243,10 +210,11 @@ it.each([
     ...live(zone("Bar", { mode }), zone("Garden", { mode: "off" })),
     permissionContinuation: {
       ...lostRight(false).continuation,
-      takeHandOver: (key) => (key === "table-codes.print" ? { zoneId, tables: ["9"] } : undefined),
+      takeHandOver: (key) =>
+        key === "table-codes.paper" ? { use: "print", zoneId, tables: ["bar-9"] } : undefined,
     },
   });
-  const { modal, pills, button } = printWindow(opened);
+  const { modal, pills, button } = paperWindow(opened);
   if (!shown) return expect(modal()).toBeFalsy();
   await expect.poll(pills).toEqual(shown);
   expect(button("Print codes")!.disabled).toBe(true);
@@ -272,7 +240,7 @@ it.each([
   right.let();
   await press("Sign in for this action");
   expect(right.signIn).toHaveBeenCalledOnce();
-  const second = printWindow(await openPaper(more));
+  const second = paperWindow(await openPaper(more));
   if (!pills) return expect(second.modal()).toBeFalsy();
   await expect.poll(second.pills).toEqual(pills);
   expect(second.chosen()).toBe(label);
@@ -314,7 +282,7 @@ it("offers the sign-in when the right to print is lost, keeping the choices", as
   expect(chosen()).toBe("Bar");
   expect(pills()).toEqual(["All", "1", "2*", "3"]);
   expect(print).toHaveBeenCalledOnce();
-  expect(continuation.takeHandOver("table-codes.print")).toBeUndefined();
+  expect(continuation.takeHandOver("table-codes.paper")).toBeUndefined();
 });
 
 it("Cancel prints nothing and returns the keyboard to Print codes…", async () => {
