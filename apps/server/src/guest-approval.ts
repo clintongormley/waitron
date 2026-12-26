@@ -172,19 +172,56 @@ export async function tableGuestOrders(tx: Transaction, at: Date, deviceId?: str
   );
 }
 
-export async function expireGuestApprovals(tx: Transaction, now: Date) {
+export async function expireGuestApprovals(tx: Transaction, now: Date, cancelledBill?: string) {
   const { pending, acceptedBillId } = guestTableOrders;
   const due = await tx
     .select()
     .from(guestTableOrders)
     .where(
       and(
-        isNull(acceptedBillId),
         isNotNull(pending),
-        sql`${pending} ->> '$.payBy' <= ${now.toISOString()}`,
+        cancelledBill
+          ? eq(acceptedBillId, cancelledBill)
+          : sql`${pending} ->> '$.payBy' <= ${now.toISOString()}`,
       ),
     );
   for (const row of due) {
+    if (row.acceptedBillId) {
+      const bill = workingOrders;
+      const ended = await tx
+        .update(bill)
+        .set({ status: "abandoned" })
+        .where(
+          and(
+            eq(bill.id, row.acceptedBillId),
+            eq(bill.status, "open"),
+            eq(bill.beforeRestore, false),
+            notExists(
+              tx
+                .select()
+                .from(billPayments)
+                .where(
+                  and(
+                    eq(billPayments.workingOrderId, bill.id),
+                    or(
+                      isNull(billPayments.phoneId),
+                      inArray(billPayments.state, ["received", "pending"]),
+                    ),
+                  ),
+                ),
+            ),
+          ),
+        )
+        .returning({ partyId: bill.partyId })
+        .get();
+      if (!ended) continue;
+      if (ended.partyId) await bumpPartyRevision(tx, ended.partyId);
+      await tx
+        .update(guestTableOrders)
+        .set({ acceptedBillId: null })
+        .where(eq(guestTableOrders.submissionId, row.submissionId));
+      if (row.pending?.payBy && row.pending.payBy > now.toISOString()) continue;
+    }
     await tx
       .update(guestTableOrders)
       .set({ pending: null, reason: "expired" })

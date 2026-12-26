@@ -1,4 +1,9 @@
-import { collectionPaymentWriter, reserveOnlinePayment } from "./online-payment.js";
+import { payments } from "@waitron/payments";
+import {
+  refreshOnlinePayment,
+  collectionPaymentWriter,
+  reserveOnlinePayment,
+} from "./online-payment.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { answer } from "./collection-send.js";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
@@ -1855,8 +1860,45 @@ async function approvedCheckout() {
       },
       "https://example.org",
     );
-  return { deps, id, visit, table, v, pay, initiate, recover };
+  return { deps, id, visit, table, v, pay, initiate, recover, paymentDeps, provider };
 }
+
+it.each(["Back", "timeout"])(
+  "releases the unpaid bill only after confirmed cancellation on %s",
+  async (action) => {
+    const { visit, pay, paymentDeps, provider } = await approvedCheckout();
+    await pay(visit.pass);
+    const { workingOrderId, paymentRef, createdAt } = (await db.select().from(payments).get())!;
+    const bill = () =>
+      db.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId)).get();
+    const order = () => db.select().from(guestTableOrders).get();
+    const partyId = (await bill())!.partyId!;
+    const back = action === "Back";
+    if (back) {
+      expect(
+        await refreshOnlinePayment(paymentDeps, undefined, workingOrderId, paymentRef, "back"),
+      ).toBe("waiting");
+    }
+    expect(await bill()).toMatchObject({ status: "open" });
+    expect(await order()).toMatchObject({ acceptedBillId: workingOrderId });
+    const result = await settlePendingBillPayments({
+      ...paymentDeps,
+      clock: clockAt(
+        back ? at.getTime() + 1000 : Math.max(at.getTime(), Date.parse(createdAt)) + 600000,
+      ),
+      onlineProvider: async () => provider,
+    });
+    expect(result).toMatchObject({ failed: 1, errors: [] });
+    expect(await bill()).toMatchObject({ status: "abandoned" });
+    expect(await order()).toMatchObject({
+      acceptedBillId: null,
+      sentAt: null,
+      ...(back ? { pending: { partyId } } : { pending: null, reason: "expired" }),
+    });
+    expect(await ticketsOf(partyId)).toEqual([]);
+    expect(await db.select().from(sales)).toEqual([]);
+  },
+);
 
 it("recovery sends a paid phone round once and late Change order returns the paid bill", async () => {
   const { deps, id, visit, pay, recover } = await approvedCheckout();
