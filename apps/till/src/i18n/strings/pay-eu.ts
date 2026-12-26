@@ -115,6 +115,7 @@ export const basquePay = {
   "bill_pay.not_received": "Ordainketa-eskaerak huts egin du.",
   "bill_pay.not_checked":
     "Waitron zerbitzariak ezin izan du ordainketa hau egiaztatu. Baliteke lehen ordainketa kobratu izana.",
+  "bill_pay.receipt_unread": "Ezin izan da tiketa kargatu.",
   "bill_pay.ticket_unread": "Ordainketa erregistratu da. Ezin izan da tiketa kargatu.",
   "bill_pay.payment_failed": "Ordainketa hau kobratu gabe dago erregistratuta.",
   "bill_pay.cancel_reader": "Utzi ordainketa bertan behera",

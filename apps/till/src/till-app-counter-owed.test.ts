@@ -792,6 +792,9 @@ it.each(["decline", "charged", "unread", "covered", "logout"] as const)(
       if (answer === "unread") {
         expect(tender.shadowRoot!.textContent).toContain(t("bill_pay.counted_pending"));
         expect(tender.shadowRoot!.textContent).not.toContain(t("bill_pay.ticket_unread"));
+        expect(
+          tender.shadowRoot!.querySelector('[data-first-read-failed] [role="alert"]')!.textContent,
+        ).toContain(t("bill_pay.receipt_unread"));
         button("[data-first-read-retry]")!.click();
         await flush(el, 10);
       }

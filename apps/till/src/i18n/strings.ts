@@ -2834,6 +2834,7 @@ export const en = {
   "bill_pay.not_received": "Payment request failed.",
   "bill_pay.not_checked":
     "The box could not check this payment. The first payment may have gone through.",
+  "bill_pay.receipt_unread": "The receipt could not be loaded.",
   "bill_pay.ticket_unread": "Payment recorded. The receipt could not be loaded.",
   "bill_pay.payment_failed": "This payment is recorded as not taken.",
   "bill_pay.cancel_reader": "Cancel payment",
@@ -6022,6 +6023,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.not_received": "La solicitud de pago ha fallado.",
   "bill_pay.not_checked":
     "El servidor no pudo comprobar este pago. Es posible que el primer pago se haya completado.",
+  "bill_pay.receipt_unread": "No se pudo cargar el ticket.",
   "bill_pay.ticket_unread": "Pago registrado. No se pudo cargar el ticket.",
   "bill_pay.payment_failed": "Este cobro consta como no cobrado.",
   "bill_pay.cancel_reader": "Cancelar cobro",

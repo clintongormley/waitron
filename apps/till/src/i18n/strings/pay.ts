@@ -201,6 +201,7 @@ export const catalanPay = {
   "bill_pay.taken_on_reader": "{amount} amb targeta a {reader}",
   "bill_pay.tendered": "Efectiu rebut",
   "bill_pay.tendered_short": "L’import no arriba al total del pagament.",
+  "bill_pay.receipt_unread": "No s’ha pogut carregar el tiquet.",
   "bill_pay.ticket_unread": "Pagament registrat. No s’ha pogut carregar el tiquet.",
   "bill_pay.tip_invalid": "La propina ha de ser zero o més i tenir com a màxim dos decimals.",
   "bill_pay.title": "Cobra",

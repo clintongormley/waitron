@@ -94,11 +94,11 @@ export class TenderPayPending {
     const unread = this.#unread;
     if (!unread || unread.bill !== this.host.directBalance) return;
     const counted = countedPaid(unread.bill);
-    return html`<wt-foot-button-bar class="direct-foot">
-      <div slot="message">
+    return html`<wt-foot-button-bar class="direct-foot receipt-retry">
+      <div>
         ${counted ? t("bill_pay.counted_pending") : nothing}
         ${firstReadNotice(
-          { failed: counted ? "paid.receipt_read_failed" : "bill_pay.ticket_unread" },
+          { failed: counted ? "bill_pay.receipt_unread" : "bill_pay.ticket_unread" },
           unread.retry,
           true,
           this.host.busy,
