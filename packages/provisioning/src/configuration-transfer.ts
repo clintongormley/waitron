@@ -442,7 +442,7 @@ async function reachedForeignKeys(
       key.to.push(row.to);
       byId.set(row.id, key);
     }
-    // A row stays when a column it `clears` names a row left behind.
+    // A row still comes when a column it `clears` names a row left behind.
     const clears = Object.keys(declaration.clears ?? {});
     found.push(
       ...[...byId.values()].filter(
@@ -489,8 +489,8 @@ async function refuseWithoutRowid(db: Database | Transaction, tables: Set<string
 }
 
 /**
- * Adds to `leftBehind` every row whose foreign key names a left-behind row, repeating until nothing
- * more is added, so no exported row's foreign key names a row left behind. The `references` lists
+ * Adds to `leftBehind` every row that one of `keys` ties to a left-behind row, repeating until
+ * nothing more is added. The `references` lists
  * are not read.
  *
  * The engine pairs the rows: `parent = +child` takes the parent column's collation (the left

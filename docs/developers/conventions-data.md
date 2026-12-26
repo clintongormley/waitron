@@ -2299,7 +2299,7 @@ department deletion refuses a live profile in `service-delete.ts`, and `checkedS
 behind. The synthetic round-trip and refusal cases are in
 `packages/provisioning/src/configuration-transfer.json-lists.test.ts`; each later list owner adds
 its own declaration, deletion call and round-trip case. Enrolled devices do not travel in
-configuration bundles. Their `devices.made_here_station_ids` list holds at most one station, and
+configuration files. Their `devices.made_here_station_ids` list holds at most one station, and
 `deleteStation` clears that id in the same transaction. Configuration format 49 carries
 `device_profiles.order_zone_ids`. A null list allows every zone
 of the profile's department and an empty list allows none. Removing a zone removes its id from
@@ -7744,14 +7744,14 @@ deleted before the export, which the practice box's own till has to live with to
 
 ### A copy inside one box carries more than a file (2026-12-26, A2370)
 
-Going live copies the practice venue's database into the live one on the same box
-(`apps/server/src/go-live-copy.ts`). It brings what a file brings, and what each module adds in
+The same-box copier (`apps/server/src/go-live-copy.ts`) copies a practice venue into the live one on
+the same box. It brings the tables and settings a file brings, and what each module adds in
 `boxTransfer`: sign-ins, paired tills, sealed logins and the rota from today on. A settings field
 only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
 
-- A file made from a box holding one of every secret contains none of them, and turning the copy into
-  a file is refused. Tests: "a file from a box holding one of every secret contains none of them" in
-  `go-live-copy.test.ts` and "refuses to turn a box copy into a file" in
+- A file made from a box holding people's sign-ins, paired devices and every kind of saved login
+  contains none of their secrets, and turning the copy into a file is refused. Tests: "a file from a box holding one of every secret contains none of them" in
+  `apps/server/src/go-live-copy.test.ts` and "refuses to turn a box copy into a file" in
   `packages/provisioning/src/configuration-transfer.box.test.ts`.
 - The guard refuses a table outside `BOX_TABLES` whatever its class. Its cases are a made-up table,
   `sales`, `verifactu_records`, `nodes` and `settings`.
@@ -7760,8 +7760,8 @@ only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
   `apps/server/src/go-live-rota.test.ts`. It does not notice a left-out column that ought to come.
 - `clears` empties a column naming a row that stays, so the row holding it still comes. Columns a
   check ties together are emptied together, as a shift's place is.
-- A shift comes only with its week. On a Monday, a shift after midnight belongs to Sunday's week,
-  which has ended, so it stays.
+- A shift comes only with its week. A shift of Sunday's week that starts after midnight stays when
+  the copy is made on the Monday, because that week has ended.
 - The box's print agent is given live's node id. With practice's id left on it, the agent still
   printed in the test below, but asking to be enrolled again gave it a second row, and practice's
   printers name the first. Test:

@@ -116,7 +116,7 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
     measure`),
 };
 
-/** The tables that stay behind, by reason. One a module classifies `ledger` or `local` stays too,
+/** The tables a file leaves behind, by reason. One a module classifies `ledger` or `local` stays too,
  * and is not listed. */
 export const TABLES_THAT_STAY: Readonly<Record<string, readonly string[]>> = {
   "a record of what happened, which a new venue starts without": columns(`

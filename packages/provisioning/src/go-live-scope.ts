@@ -11,7 +11,7 @@ export interface GoLiveDocument {
   readonly definition: SettingsDocument<object>;
   /** Added to what the document already transfers. */
   readonly fields: true | readonly string[];
-  /** Undefined: the document does not come. */
+  /** When it answers undefined, the document does not come. */
   readonly change?: (doc: object, context: BoxTransferContext) => object | undefined;
 }
 
