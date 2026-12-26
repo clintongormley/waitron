@@ -41,8 +41,8 @@ const suite = useVenueDb({
 interface Venue {
   venue: BillVenue;
   counter: ZoneOffers;
-  tarta: string;
-  tartaProduct: string;
+  torte: string;
+  torteProduct: string;
 }
 
 /** A Counter whose departments let the till choose eaten here or taken away; the operator is a
@@ -52,13 +52,13 @@ async function counterVenue(): Promise<Venue> {
   const made = await inTx(venue, async (tx) => {
     for (const { id } of await tx.select({ id: departments.id }).from(departments))
       await setDepartmentSalePolicyField(tx, id, "dining", "till_choice");
-    const [tarta] = await tx
+    const [torte] = await tx
       .select({ id: products.id })
       .from(products)
       .where(eq(products.name, TORTE));
     const counter = await offerProducts(tx);
     await setBuiltInRoleForTest(tx, venue.operatorId, "supervisor");
-    return { counter, tarta: counter.offerFor(tarta!.id), tartaProduct: tarta!.id };
+    return { counter, torte: counter.offerFor(torte!.id), torteProduct: torte!.id };
   });
   return { venue, ...made };
 }
@@ -152,8 +152,8 @@ const refusedField = { code: "management.request_invalid", params: { field: "cus
 describe("switching an order with custom items to takeaway", () => {
   it("switching asks for the unchosen items", async () => {
     const v = await counterVenue();
-    const id = await park(v, [custom(), { menuItemId: v.tarta, quantity: "1" }, custom("Cava")]);
-    const [bottle, tarta, cava] = await linesOf(v, id);
+    const id = await park(v, [custom(), { menuItemId: v.torte, quantity: "1" }, custom("Cava")]);
+    const [bottle, torte, cava] = await linesOf(v, id);
     const unchosen = await customProduct(v, "unchosen");
     expect([bottle!.productId, cava!.productId]).toEqual([unchosen, unchosen]);
     const before = await stored(v, id);
@@ -183,7 +183,7 @@ describe("switching an order with custom items to takeaway", () => {
       { lineId: cava!.id, takeawayRateBp: 2100 },
     ];
     for (const wrong of [
-      [...both, { lineId: tarta!.id, takeawayRateBp: 2100 }],
+      [...both, { lineId: torte!.id, takeawayRateBp: 2100 }],
       [...both, { lineId: otherLine!.id, takeawayRateBp: 2100 }],
       [both[0]!, { lineId: cava!.id, takeawayRateBp: 500 }],
       [both[0]!, { lineId: cava!.id, takeawayRateBp: "2100" }],
@@ -204,7 +204,7 @@ describe("switching an order with custom items to takeaway", () => {
       order: { dining: "takeaway", revision: before.order.revision + 1 },
       lines: [
         { id: bottle!.id, productId: rated },
-        { id: tarta!.id, productId: tarta!.productId },
+        { id: torte!.id, productId: torte!.productId },
         { id: cava!.id, productId: rated },
       ],
     });
@@ -218,7 +218,7 @@ describe("switching an order with custom items to takeaway", () => {
 
   it("an order with no custom items switches as today", async () => {
     const v = await counterVenue();
-    const id = await park(v, [{ menuItemId: v.tarta, quantity: "1" }]);
+    const id = await park(v, [{ menuItemId: v.torte, quantity: "1" }]);
     const before = await stored(v, id);
     const switched = await switchTo(v, id, "takeaway");
     expect(switched.status, JSON.stringify(switched.json)).toBe(200);
@@ -396,7 +396,7 @@ describe("a custom item nobody chose a rate for, moved between bills", () => {
         v.venue.operatorId,
       );
       await writeGroupedLines(tx, v.venue.cfg, seated.tabId, [
-        { menuItemId: tables.offerFor(v.tartaProduct), quantity: "1" },
+        { menuItemId: tables.offerFor(v.torteProduct), quantity: "1" },
       ]);
       return { tableId: table.id, tabId: seated.tabId };
     });

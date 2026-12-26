@@ -217,12 +217,12 @@ describe("a dish taken wholly off a reopened bill its receipt lists", () => {
   it("refuses moving the dish kept on the bill as a dish no longer on it", async () => {
     const party = await reopenedServed(TORTE, "Octopus");
     ok(await cancelAll(party.tabId, TORTE));
-    const tarta = await dish(party.tabId, TORTE);
+    const torte = await dish(party.tabId, TORTE);
 
-    expect(refusal(await moveToNewBill(party, tarta.id))).toEqual({
+    expect(refusal(await moveToNewBill(party, torte.id))).toEqual({
       status: 400,
       code: "tab.line_not_found",
-      params: { tabId: party.tabId, lineId: tarta.id },
+      params: { tabId: party.tabId, lineId: torte.id },
     });
   });
 });
@@ -254,13 +254,13 @@ describe("Pay for items on a reopened bill holding a dish taken wholly off", () 
   it("refuses paying for the kept dish as a dish no longer on the bill, filing nothing", async () => {
     const party = await reopenedServed(TORTE, "Octopus");
     ok(await cancelAll(party.tabId, TORTE));
-    const tarta = await dish(party.tabId, TORTE);
+    const torte = await dish(party.tabId, TORTE);
     const filed = filedNow(venue);
 
-    expect(refusal(await payForItem(party, tarta.id, "1.00"))).toEqual({
+    expect(refusal(await payForItem(party, torte.id, "1.00"))).toEqual({
       status: 400,
       code: "tab.line_not_found",
-      params: { tabId: party.tabId, lineId: tarta.id },
+      params: { tabId: party.tabId, lineId: torte.id },
     });
     expect(filedNow(venue)).toEqual(filed);
     expect((await dishesOf(venue, party.tabId)).map(({ name }) => name)).toEqual([
@@ -273,7 +273,7 @@ describe("Pay for items on a reopened bill holding a dish taken wholly off", () 
 describe("a bill reopened while its party is still open", () => {
   it("saves its lines without a dish its receipt lists that was held back, keeping that dish", async () => {
     const { tabId } = await reopenedPaid(await seatedHeldWith(venue, TORTE, "Octopus"));
-    const tarta = await dish(tabId, TORTE);
+    const torte = await dish(tabId, TORTE);
     const octopus = await dish(tabId, "Octopus");
     const totalBefore = await inTx(venue, (tx) => storedOrderTotal(tx, tabId));
     const filedBefore = filedNow(venue);
@@ -283,22 +283,22 @@ describe("a bill reopened while its party is still open", () => {
       ]),
     );
     expect((await dishesOf(venue, tabId)).map(({ name }) => name)).toEqual(["Torte", "Octopus"]);
-    await expectKeptCancelled(venue, tabId, tarta, totalBefore, filedBefore);
+    await expectKeptCancelled(venue, tabId, torte, totalBefore, filedBefore);
   });
 
   it("adds a dish after keeping the bill's last-numbered dish", async () => {
     const { tabId } = await reopenedPaid(await seatedHeldWith(venue, TORTE, "Octopus"));
-    const tarta = await dish(tabId, TORTE);
+    const torte = await dish(tabId, TORTE);
     const octopus = await dish(tabId, "Octopus");
-    expect(octopus.lineNo).toBeGreaterThan(tarta.lineNo);
-    const kept = { workingOrderLineId: tarta.id, menuItemId: tarta.menuItemId, quantity: "1" };
+    expect(octopus.lineNo).toBeGreaterThan(torte.lineNo);
+    const kept = { workingOrderLineId: torte.id, menuItemId: torte.menuItemId, quantity: "1" };
     ok(await saveLines(tabId, [kept]));
 
     ok(await saveLines(tabId, [kept, { menuItemId: venue.offerFor("Croquettes"), quantity: "1" }]));
 
     const lines = await dishesOf(venue, tabId);
     expect(lines.map(({ name, lineNo }) => [name, lineNo])).toEqual([
-      ["Torte", tarta.lineNo],
+      ["Torte", torte.lineNo],
       ["Octopus", octopus.lineNo],
       ["Croquettes", octopus.lineNo + 1],
     ]);
@@ -306,14 +306,14 @@ describe("a bill reopened while its party is still open", () => {
 
   it("leaves the kept dish out of the basket, so saving the same lines again changes nothing", async () => {
     const { tabId } = await reopenedPaid(await seatedHeldWith(venue, TORTE, "Octopus"));
-    const tarta = await dish(tabId, TORTE);
+    const torte = await dish(tabId, TORTE);
     const octopus = await dish(tabId, "Octopus");
     const lines = [
       { workingOrderLineId: octopus.id, menuItemId: octopus.menuItemId, quantity: "1" },
     ];
     ok(await saveLines(tabId, lines));
     const revision = await billRevisionOf(venue, tabId);
-    const cancelled = cancellationRow(tarta.id);
+    const cancelled = cancellationRow(torte.id);
 
     const basket = await act("GET", `/api/working-orders/${tabId}`);
     ok(basket);
@@ -327,6 +327,6 @@ describe("a bill reopened while its party is still open", () => {
     ok(again);
     expect(again.json.revision).toBe(revision);
     expect(await billRevisionOf(venue, tabId)).toBe(revision);
-    expect(cancellationRow(tarta.id)).toEqual(cancelled);
+    expect(cancellationRow(torte.id)).toEqual(cancelled);
   });
 });

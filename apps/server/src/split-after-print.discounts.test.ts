@@ -375,8 +375,8 @@ describe("Reopen to split gives a printed bill's discounts again", () => {
   it("holds a Free given on one of a till row's two Tortes again on that portion's copy, joined to the other's, and records it at the new invoice as at the first", async () => {
     const party = await seatedWith(venue);
     await orderOn(party, party.tabId, [{ menuItemId: venue.offerFor(TORTE), quantity: "2" }]);
-    const tartas = (await fixture.dishesOf(venue, party.tabId)).map(({ id }) => id);
-    await give(party.tabId, TORTE, { action: "comp" }, null, { quantity: "1", lineIds: tartas });
+    const tortes = (await fixture.dishesOf(venue, party.tabId)).map(({ id }) => id);
+    await give(party.tabId, TORTE, { action: "comp" }, null, { quantity: "1", lineIds: tortes });
     await fixture.printed(venue, party);
     const [printedRecord] = await recordsOn(party.tabId);
     expect(printedRecord!.splits).toHaveLength(1);

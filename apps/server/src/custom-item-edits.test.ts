@@ -40,7 +40,7 @@ const suite = useVenueDb({
 interface Venue {
   venue: BillVenue;
   zoneId: string;
-  tarta: string;
+  torte: string;
   stationId: string;
 }
 
@@ -49,14 +49,14 @@ async function counterVenue(): Promise<Venue> {
   const made = await inTx(venue, async (tx) => {
     for (const { id } of await tx.select({ id: departments.id }).from(departments))
       await setDepartmentSalePolicyField(tx, id, "dining", "till_choice");
-    const [tarta] = await tx
+    const [torte] = await tx
       .select({ id: products.id })
       .from(products)
       .where(eq(products.name, TORTE));
     const counter = await offerProducts(tx);
     const station = await createStation(tx, { name: "Pastry" });
     await setBuiltInRoleForTest(tx, venue.operatorId, "supervisor");
-    return { zoneId: counter.zoneId, tarta: counter.offerFor(tarta!.id), stationId: station.id };
+    return { zoneId: counter.zoneId, torte: counter.offerFor(torte!.id), stationId: station.id };
   });
   return { venue, ...made };
 }
@@ -225,7 +225,7 @@ describe("raising, lowering and adjusting a stored custom line", () => {
   it("raising a comped one charges the extra units in full", async () => {
     const v = await counterVenue();
     // Torte keeps the bill above zero, so the comp does not close it.
-    const id = await park(v, [{ menuItemId: v.tarta, quantity: "1" }, custom()]);
+    const id = await park(v, [{ menuItemId: v.torte, quantity: "1" }, custom()]);
     const [, stored] = await linesOf(v, id);
     const comped = await adjust(v, id, stored!.id, {
       action: "comp",
@@ -507,12 +507,12 @@ describe("the kitchen checks and a custom line", () => {
     const id = await park(v, [custom()]);
     const [stored] = await linesOf(v, id);
     for (const [line, field] of [
-      [{ menuItemId: v.tarta, quantity: "1", custom: false }, "lines"],
+      [{ menuItemId: v.torte, quantity: "1", custom: false }, "lines"],
       [custom(undefined, undefined, { quantity: "1.5", makeAt: v.stationId }), "quantity"],
       [resent({ id: randomUUID() }, { makeAt: v.stationId }), "lines"],
       [resent(stored!, { makeAt: v.stationId, name: "Cheaper" }), "lines"],
       [resent(stored!, { makeAt: v.stationId, unitPriceGross: "1.00" }), "lines"],
-      [resent(stored!, { makeAt: v.stationId, menuItemId: v.tarta }), "lines"],
+      [resent(stored!, { makeAt: v.stationId, menuItemId: v.torte }), "lines"],
     ] as const) {
       const answer = await deadEndsOfSale(v, [line], id);
       expect(answer.status, JSON.stringify(answer.json)).toBe(400);
@@ -601,7 +601,7 @@ describe("the kitchen checks and a custom line", () => {
       v,
       [
         resent(nowhere!),
-        { menuItemId: v.tarta, quantity: "1" },
+        { menuItemId: v.torte, quantity: "1" },
         custom("New nowhere"),
         resent(pastry!, { makeAt: v.stationId }),
         custom("New at Pastry", "5.00", { makeAt: v.stationId }),

@@ -460,7 +460,7 @@ describe("a close-of-day ticket's sale date", () => {
 
 describe("a sent Counter order at 0.00 that took a payment", () => {
   /** A free Torte and Croquettes at 10.00, sent on Monday, on a venue whose clock stands at 22:30. */
-  async function tartaGivenAway(): Promise<{ venue: BillVenue; id: string }> {
+  async function torteGivenAway(): Promise<{ venue: BillVenue; id: string }> {
     const provisioned = await provisionBillVenue(suite.db);
     const clock = clockAt(MON_2230);
     const venue = { ...provisioned, clock, app: provisioned.appAt(clock) };
@@ -479,10 +479,10 @@ describe("a sent Counter order at 0.00 that took a payment", () => {
     expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
   }
 
-  /** {@link tartaGivenAway}, 5.00 paid with `tip`, the Croquettes cancelled, then the 5.00 and
+  /** {@link torteGivenAway}, 5.00 paid with `tip`, the Croquettes cancelled, then the 5.00 and
    * `tipBack` given back. */
   async function paidThenGivenBack(method: "cash" | "card", tip: string, tipBack: string) {
-    const { venue, id } = await tartaGivenAway();
+    const { venue, id } = await torteGivenAway();
     // The fake card reader dates its payment by the system clock.
     vi.setSystemTime(MON_2230);
     const payment = await takeContribution(venue, id, "5.00", { method, tip }).finally(() =>
@@ -529,7 +529,7 @@ describe("a sent Counter order at 0.00 that took a payment", () => {
   });
 
   it("is left open when its only advance was given back in full", async () => {
-    const { venue, id } = await tartaGivenAway();
+    const { venue, id } = await torteGivenAway();
     await takeCashContribution(venue, id, "5.00", true);
     await giveAdvanceBack(venue, await openAdvanceCorrection(venue, id));
     await cancelCroquettes(venue, id);

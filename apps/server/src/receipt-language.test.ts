@@ -520,7 +520,7 @@ describe("a card-reader sale files and prints in the venue's language when the o
       const offers = await offerProducts(tx, { zone: "counter" });
       return { zoneId: offers.zoneId, offerFor: offers.offerFor };
     });
-    const [tarta] = suite.db.all<{ id: string }>(
+    const [torte] = suite.db.all<{ id: string }>(
       sql`select id from products where name = ${TORTE}`,
     );
     const deps = {
@@ -529,7 +529,7 @@ describe("a card-reader sale files and prints in the venue's language when the o
       clock: venue.clock,
     };
     await takePrinted(suite.db);
-    return { venue, deps, zoneId, menuItemId: offerFor(tarta!.id) };
+    return { venue, deps, zoneId, menuItemId: offerFor(torte!.id) };
   }
 
   it.each(["directly", "after a lost response"])(
@@ -1609,7 +1609,7 @@ describe("a sale files in the receipt language saved on its order", () => {
   }
 
   /** A counter order parked with one Torte, through the working-order functions. */
-  async function parkedTarta(venue: BillVenue): Promise<{ id: string; zoneId: string }> {
+  async function parkedTorte(venue: BillVenue): Promise<{ id: string; zoneId: string }> {
     const { zoneId } = await inTx(venue, (tx) =>
       offerProducts(tx, { zone: "counter", orderStart: "counter" }),
     );
@@ -1785,7 +1785,7 @@ describe("a sale files in the receipt language saved on its order", () => {
 
     it("files a parked order paid in cash", async () => {
       const venue = await barcelonaVenue();
-      const { id } = await parkedTarta(venue);
+      const { id } = await parkedTorte(venue);
       if (stored !== null) await choose(venue, id, stored);
 
       const paid = await cash(venue, id, "18.00");
@@ -1797,7 +1797,7 @@ describe("a sale files in the receipt language saved on its order", () => {
 
     it("files a parked order a card reader captures", async () => {
       const venue = await barcelonaVenue();
-      const { id } = await parkedTarta(venue);
+      const { id } = await parkedTorte(venue);
       if (stored !== null) await choose(venue, id, stored);
       const paid = await reader(venue, id);
 
@@ -1810,7 +1810,7 @@ describe("a sale files in the receipt language saved on its order", () => {
 
     it("files a card payment captured before a lost response", async () => {
       const venue = await barcelonaVenue();
-      const { id } = await parkedTarta(venue);
+      const { id } = await parkedTorte(venue);
       if (stored !== null) await choose(venue, id, stored);
       const submissionId = randomUUID();
       venue.card.crashNextCollect("captured");
@@ -1897,7 +1897,7 @@ describe("a sale files in the receipt language saved on its order", () => {
 
   it("files a card the reader has charged in the venue's language when the saved one is no longer offered", async () => {
     const venue = await barcelonaVenue();
-    const { id } = await parkedTarta(venue);
+    const { id } = await parkedTorte(venue);
     await choose(venue, id, "es-ES");
     await seedVenueSettings(venue.db, { defaultContentLanguage: "ca", contentLanguages: ["ca"] });
     const paid = await reader(venue, id);
@@ -2017,8 +2017,8 @@ describe("a sale files in the receipt language saved on its order", () => {
       return venue.db.all(sql`select id from sales where working_order_id = ${id}`).length;
     }
 
-    async function placedTarta(venue: BillVenue): Promise<string> {
-      const { id } = await parkedTarta(venue);
+    async function placedTorte(venue: BillVenue): Promise<string> {
+      const { id } = await parkedTorte(venue);
       const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
       await placeOrder(
         { ...deps, admission: testTradingAdmission() },
@@ -2088,7 +2088,7 @@ describe("a sale files in the receipt language saved on its order", () => {
           await inTx(venue, (tx) =>
             tx.update(taxpayer).set({ taxpayerDomicile: "Carrer 1, 08001 Barcelona" }),
           );
-          const id = await placedTarta(venue);
+          const id = await placedTorte(venue);
           await choose(venue, id, "es-ES");
           const { pay, release } = await payHeldAtReader(venue, id, "es-ES");
           const before = await orderRow(venue, id);
@@ -2119,7 +2119,7 @@ describe("a sale files in the receipt language saved on its order", () => {
         "refuses another $method payment without changing the receipt language",
         async (tender) => {
           const venue = await barcelonaVenue();
-          const id = await placedTarta(venue);
+          const id = await placedTorte(venue);
           const { pay, release } = await payHeldAtReader(venue, id, "es-ES");
           let answer;
           try {
@@ -2139,7 +2139,7 @@ describe("a sale files in the receipt language saved on its order", () => {
 
       it("refuses a saved receipt language while a captured card payment waits to be filed", async () => {
         const venue = await barcelonaVenue();
-        const id = await placedTarta(venue);
+        const id = await placedTorte(venue);
         venue.card.crashNextCollect("captured");
         expect((await reader(venue, id)).status).toBe(500);
         const before = await orderRow(venue, id);
@@ -2158,7 +2158,7 @@ describe("a sale files in the receipt language saved on its order", () => {
 
       it("takes the language again once the card has resolved", async () => {
         const venue = await barcelonaVenue();
-        const id = await placedTarta(venue);
+        const id = await placedTorte(venue);
         venue.card.failNextCollect();
         const declined = await reader(venue, id, randomUUID(), "es-ES");
         expect(declined).toMatchObject({ status: 200, json: { outcome: "declined" } });
@@ -2208,7 +2208,7 @@ describe("a sale files in the receipt language saved on its order", () => {
       "stores the language sent with $method for a parked order, one revision on, and files it",
       async (tender) => {
         const venue = await barcelonaVenue();
-        const { id } = await parkedTarta(venue);
+        const { id } = await parkedTorte(venue);
         const before = await orderRow(venue, id);
 
         const paid = await whole(venue, id, {
@@ -2230,8 +2230,8 @@ describe("a sale files in the receipt language saved on its order", () => {
       "writes nothing to a parked order when $method sends no language, or the one already saved",
       async (tender) => {
         const venue = await barcelonaVenue();
-        const bare = (await parkedTarta(venue)).id;
-        const saved = (await parkedTarta(venue)).id;
+        const bare = (await parkedTorte(venue)).id;
+        const saved = (await parkedTorte(venue)).id;
         await choose(venue, saved, "es-ES");
         const bareBefore = await orderRow(venue, bare);
         const savedBefore = await orderRow(venue, saved);
@@ -2260,7 +2260,7 @@ describe("a sale files in the receipt language saved on its order", () => {
 
     it("leaves the receipt language and edit revision alone after a part payment", async () => {
       const venue = await barcelonaVenue();
-      const id = await placedTarta(venue);
+      const id = await placedTorte(venue);
       const before = await orderRow(venue, id);
 
       const paid = await send(
@@ -2286,7 +2286,7 @@ describe("a sale files in the receipt language saved on its order", () => {
 
     it("files in the chosen language when cash covers the rest while a reader payment is pending", async () => {
       const venue = await barcelonaVenue();
-      const id = await placedTarta(venue);
+      const id = await placedTorte(venue);
       const path = `/api/working-orders/${id}/payments`;
       const part = { kind: "contribution", amount: "9.00", applied: "9.00", tip: "0.00" };
       const release = venue.card.holdNextCollect();
@@ -2320,7 +2320,7 @@ describe("a sale files in the receipt language saved on its order", () => {
 
     it("stores and files the language sent with a cash payment on a placed order", async () => {
       const venue = await barcelonaVenue();
-      const id = await placedTarta(venue);
+      const id = await placedTorte(venue);
 
       const paid = await whole(venue, id, { receiptLanguage: "es-ES" });
 
@@ -2334,7 +2334,7 @@ describe("a sale files in the receipt language saved on its order", () => {
       "ignores the language sent with the $method payment of a placed order whose invoice is already issued",
       async (tender) => {
         const venue = await barcelonaVenue();
-        const id = await placedTarta(venue);
+        const id = await placedTorte(venue);
         const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
         await issueOrderInvoice(
           { ...deps, admission: testTradingAdmission() },
@@ -2482,7 +2482,7 @@ describe("a sale files in the receipt language saved on its order", () => {
 
       it("on a payment of a placed order, leaving it as it was", async () => {
         const venue = await barcelonaVenue();
-        const id = await placedTarta(venue);
+        const id = await placedTorte(venue);
         const before = await orderRow(venue, id);
 
         const refused = await whole(venue, id, { receiptLanguage: language });

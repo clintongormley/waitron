@@ -261,7 +261,7 @@ describe("POST /api/parties/:id/end-meal", () => {
 
   it("refuses a dish not marked served as 409 meal_end.unserved_dishes, and prints when told to print anyway", async () => {
     const party = await seatedWith(venue, TORTE);
-    const [tarta] = await inTx(venue, (tx) =>
+    const [torte] = await inTx(venue, (tx) =>
       tx
         .select({ id: workingOrderLines.id })
         .from(workingOrderLines)
@@ -277,7 +277,7 @@ describe("POST /api/parties/:id/end-meal", () => {
         code: "meal_end.unserved_dishes",
         params: {
           workingOrderId: party.tabId,
-          dishes: [{ lineId: tarta!.id, dishName: "Torte", quantity: "1.000", released: true }],
+          dishes: [{ lineId: torte!.id, dishName: "Torte", quantity: "1.000", released: true }],
         },
       },
     });

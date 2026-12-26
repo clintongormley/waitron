@@ -236,39 +236,39 @@ describe("a bill reopened in a party Finish table closed", () => {
   });
 
   it("cancels its dishes together taking their charge off, keeping the dish its receipt lists", async () => {
-    const [tarta, croquettes] = await dishesOf(venue, party.reopened);
+    const [torte, croquettes] = await dishesOf(venue, party.reopened);
     const totalBefore = await inTx(venue, (tx) => storedOrderTotal(tx, party.reopened));
     const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON));
     const { path, body } = await cancelItemsRequest(
       venue.db,
       party.reopened,
-      [tarta!.id, croquettes!.id],
+      [torte!.id, croquettes!.id],
       { reasonId },
     );
     ok(await act("POST", path, body));
     expect(await dishNames(party.reopened)).toEqual(["Torte"]);
     const withoutCroquettes = subtractDecimal(totalBefore, centsToDecimal(croquettes!.lineTotal));
-    await expectKeptCancelled(venue, party.reopened, tarta!, withoutCroquettes, filed);
+    await expectKeptCancelled(venue, party.reopened, torte!, withoutCroquettes, filed);
     expect(await partyState(party.partyId)).toBe("closed");
   });
 
   it("cancels all of a served dish its receipt lists, keeping the dish the receipt names", async () => {
     const before = revisionOf(venue, party.partyId);
-    const tarta = await dish(party.reopened, TORTE);
+    const torte = await dish(party.reopened, TORTE);
     const totalBefore = await inTx(venue, (tx) => storedOrderTotal(tx, party.reopened));
     ok(await cancelOne(party.reopened, TORTE));
     expect(await dishNames(party.reopened)).toEqual(["Torte", "Croquettes"]);
-    await expectKeptCancelled(venue, party.reopened, tarta, totalBefore, filed);
+    await expectKeptCancelled(venue, party.reopened, torte, totalBefore, filed);
     expect(revisionOf(venue, party.partyId)).toBeGreaterThan(before);
     expect(await partyState(party.partyId)).toBe("closed");
   });
 
   it("drops the discount held on a dish its receipt lists once all of that dish is cancelled", async () => {
-    const tarta = await dish(party.reopened, TORTE);
-    ok(await discountBill(party.reopened, tarta.id));
+    const torte = await dish(party.reopened, TORTE);
+    ok(await discountBill(party.reopened, torte.id));
     const held = () => inTx(venue, (tx) => readPendingDiscounts(tx, [party.reopened]));
     expect((await held()).map(({ lineId, origin }) => [lineId, origin])).toEqual([
-      [tarta.id, "given"],
+      [torte.id, "given"],
     ]);
     ok(await cancelOne(party.reopened, TORTE));
     expect(await held()).toEqual([]);
@@ -444,10 +444,10 @@ describe("the new bill a dish moved to off a bill reopened in a closed party", (
   it("still cancels there a dish its receipt lists once the reopened bill has closed", async () => {
     const newBill = await movedOff(TORTE);
     closeReopening(venue, party.reopened);
-    const tarta = await dish(newBill, TORTE);
+    const torte = await dish(newBill, TORTE);
     ok(await cancelOne(newBill, TORTE));
-    expect(await inTx(venue, (tx) => readLineCancellations(tx, [tarta.id]))).toEqual(
-      new Map([[tarta.id, tarta.quantity]]),
+    expect(await inTx(venue, (tx) => readLineCancellations(tx, [torte.id]))).toEqual(
+      new Map([[torte.id, torte.quantity]]),
     );
     expect(await partyState(party.partyId)).toBe("closed");
   });

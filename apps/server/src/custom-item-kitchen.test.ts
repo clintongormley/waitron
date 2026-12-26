@@ -34,7 +34,7 @@ const suite = useVenueDb({
 interface Venue {
   venue: BillVenue;
   zoneId: string;
-  tarta: string;
+  torte: string;
   barId: string;
   barPrinterId: string;
   defaultId: string;
@@ -57,7 +57,7 @@ async function counterVenue(): Promise<Venue> {
   const made = await inTx(venue, async (tx) => {
     for (const { id } of await tx.select({ id: departments.id }).from(departments))
       await setDepartmentSalePolicyField(tx, id, "dining", "till_choice");
-    const [tarta] = await tx
+    const [torte] = await tx
       .select({ id: products.id })
       .from(products)
       .where(eq(products.name, TORTE));
@@ -70,7 +70,7 @@ async function counterVenue(): Promise<Venue> {
     await setBuiltInRoleForTest(tx, venue.operatorId, "supervisor");
     return {
       zoneId: counter.zoneId,
-      tarta: counter.offerFor(tarta!.id),
+      torte: counter.offerFor(torte!.id),
       barId: bar.id,
       barPrinterId: await printingStation(tx, bar.id),
       defaultId: fallback!.id,
@@ -182,16 +182,16 @@ describe("a custom item in the kitchen", () => {
     const v = await counterVenue();
     const id = await park(v, [
       custom(v.barId),
-      { menuItemId: v.tarta, quantity: "1", makeAt: v.barId },
+      { menuItemId: v.torte, quantity: "1", makeAt: v.barId },
     ]);
     await inTx(v.venue, (tx) => deleteStation(tx, v.barId));
-    const [kept, tarta] = await linesOf(v, id);
+    const [kept, torte] = await linesOf(v, id);
     expect(kept!.makeAtStationId).toBe(v.barId);
-    expect(tarta!.makeAtStationId).toBeNull();
+    expect(torte!.makeAtStationId).toBeNull();
     await pay(v, id);
     expect(kitchenOf(v, id).items).toEqual([
       { line_id: kept!.id, station_id: v.defaultId },
-      { line_id: tarta!.id, station_id: v.defaultId },
+      { line_id: torte!.id, station_id: v.defaultId },
     ]);
   });
 
@@ -302,8 +302,8 @@ describe("a custom item in the kitchen", () => {
   it("a menu dish held at an active station is not released when its route makes nothing; one with no station is", async () => {
     const v = await counterVenue();
     const id = await park(v, [
-      { menuItemId: v.tarta, quantity: "1", makeAt: v.barId },
-      { menuItemId: v.tarta, quantity: "1" },
+      { menuItemId: v.torte, quantity: "1", makeAt: v.barId },
+      { menuItemId: v.torte, quantity: "1" },
     ]);
     const [, unchosen] = await linesOf(v, id);
     await inTx(v.venue, (tx) =>

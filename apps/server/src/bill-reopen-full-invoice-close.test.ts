@@ -913,12 +913,12 @@ async function reopenedFullInvoiceCorrectedByDifferences() {
   await fixture.chooseFullInvoice(venue, party.tabId);
   await printed(venue, party);
   const invoiceId = brandSaleId(await fixture.saleOf(venue, party.tabId));
-  const [tarta] = venue.db.all<{ id: string }>(
+  const [torte] = venue.db.all<{ id: string }>(
     sql`select id from sale_lines where sale_id = ${invoiceId} and name = ${TORTE}`,
   );
   await seedFullInvoiceCorrection(venue, invoiceId, "5.00", {
     sessionId: await adminSessionOf(venue),
-    lineIds: [tarta!.id],
+    lineIds: [torte!.id],
     filing: "by differences",
   });
   ok(await reopenInPlace(venue, party.tabId));

@@ -46,7 +46,7 @@ import {
   seatedHeldWith,
   send,
   strandedPending,
-  tartaByReaderBody,
+  torteByReaderBody,
   takeCashContribution,
   tendersOfBill,
 } from "./testing/bill-venue.js";
@@ -482,7 +482,7 @@ it("a waiter pays for Items by reader after a guest chose no receipt", async () 
     venue.cookie,
     "POST",
     `/api/working-orders/${workingOrderId}/item-payments`,
-    await tartaByReaderBody(venue, workingOrderId),
+    await torteByReaderBody(venue, workingOrderId),
   );
   expect(venue.card.collectCalls).toHaveLength(calls + 1);
   expect(result.json).toMatchObject({ payment: { outcome: "received" } });

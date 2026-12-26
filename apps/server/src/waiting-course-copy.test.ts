@@ -1843,7 +1843,7 @@ function movedSlip(station: string, orderLine: string, from: string, to: string,
 async function paperTable(
   holdPaper: boolean,
   grillHoldPaper = holdPaper,
-  tarta?: {
+  torte?: {
     extras: { listId: string; picks: { productId: string; quantity: number }[] }[];
     splitAtPastry?: true;
   },
@@ -1852,9 +1852,9 @@ async function paperTable(
   const grill = await stationWithPrinter(`Paper grill ${n}`, ["Burger", TORTE]);
   const pastry = await stationWithPrinter(`Paper pastry ${n}`, ["Flan"]);
   paperStations.push(grill, pastry);
-  if (tarta?.splitAtPastry) {
+  if (torte?.splitAtPastry) {
     await inTx(v, async (tx) => {
-      for (const { productId } of tarta.extras.flatMap(({ picks }) => picks)) {
+      for (const { productId } of torte.extras.flatMap(({ picks }) => picks)) {
         await setRoutingCell(
           tx,
           { row: { kind: "product", productId }, zoneId: null },
@@ -1885,7 +1885,7 @@ async function paperTable(
             menuItemId: v.item(name),
             quantity: "1",
             courseId: desserts,
-            ...(name === TORTE && tarta !== undefined ? { extras: tarta.extras } : {}),
+            ...(name === TORTE && torte !== undefined ? { extras: torte.extras } : {}),
           })),
         },
       ],
@@ -2470,10 +2470,10 @@ describe("A803 waiting copy: kitchen paper", () => {
 
     async function waitingAtCounter(
       withUnprintedBurger = false,
-      tarta?: Parameters<typeof paperTable>[2],
+      torte?: Parameters<typeof paperTable>[2],
       grillHoldPaper = true,
     ) {
-      const t = await waitingTable(grillHoldPaper, tarta);
+      const t = await waitingTable(grillHoldPaper, torte);
       if (withUnprintedBurger) {
         await inTx(v, (tx) =>
           placeGroups(tx, v.cfg, t.partyId, {
@@ -2617,9 +2617,9 @@ describe("A803 waiting copy: kitchen paper", () => {
       expect((await printed(t.grill.printer)).slice(mark)).toEqual([
         expect.arrayContaining([`*** ${words.holdChanged} ***`, `${words.add} SLICE × 1`]),
       ]);
-      const tartas = (await linesOf(t.bill2)).filter(({ name }) => name === TORTE);
-      expect(tartas).toHaveLength(2);
-      for (const { id } of tartas)
+      const tortes = (await linesOf(t.bill2)).filter(({ name }) => name === TORTE);
+      expect(tortes).toHaveLength(2);
+      for (const { id } of tortes)
         expect(await kitchenItemOf(id)).toMatchObject({ firedAt: null, holdPaperQueued: true });
     });
 
@@ -2683,10 +2683,10 @@ describe("A803 waiting copy: kitchen paper", () => {
       expect((await printed(t.grill.printer)).slice(mark)).toEqual([
         expect.arrayContaining([`*** ${words.holdChanged} ***`, `${words.add} SLICE × 1`]),
       ]);
-      const tartas = (await linesOf(t.bill2)).filter(({ name }) => name === TORTE);
-      expect(tartas).toHaveLength(2);
-      expect(tartas.map(({ id }) => id)).toContain(t.cake.id);
-      const added = tartas.find(({ id }) => id !== t.cake.id)!;
+      const tortes = (await linesOf(t.bill2)).filter(({ name }) => name === TORTE);
+      expect(tortes).toHaveLength(2);
+      expect(tortes.map(({ id }) => id)).toContain(t.cake.id);
+      const added = tortes.find(({ id }) => id !== t.cake.id)!;
       expect(await kitchenItemOf(added.id)).toMatchObject({ firedAt: null, holdPaperQueued: true });
     });
 

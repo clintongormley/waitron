@@ -174,12 +174,12 @@ describe("a payment that would complete the bill is asked before money moves", (
 
   it("refuses a counter sale", async () => {
     const id = randomUUID();
-    const tarta = venue.offerFor(TORTE);
+    const torte = venue.offerFor(TORTE);
     const steak = venue.offerFor("Steak");
     await parkOrder({ db: venue.db }, venue.cfg, {
       id,
       lines: [
-        { menuItemId: tarta, quantity: "1" },
+        { menuItemId: torte, quantity: "1" },
         { menuItemId: steak, quantity: "1" },
       ],
       zoneId: counterZone,
@@ -203,7 +203,7 @@ describe("a payment that would complete the bill is asked before money moves", (
         lines: [
           {
             workingOrderLineId: await lineIdOf(venue, id, 1),
-            menuItemId: tarta,
+            menuItemId: torte,
             quantity: "1",
           },
           {

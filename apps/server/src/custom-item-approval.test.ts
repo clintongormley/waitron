@@ -46,7 +46,7 @@ const PIN = "5555";
 interface Venue {
   venue: BillVenue;
   counter: ZoneOffers;
-  tarta: string;
+  torte: string;
   supervisor: string;
   manager: string;
   /** Staff, PIN 5555, who does not hold `order.custom_item`. */
@@ -68,13 +68,13 @@ async function staffCounter(): Promise<Venue> {
   const made = await inTx(venue, async (tx) => {
     for (const { id } of await tx.select({ id: departments.id }).from(departments))
       await setDepartmentSalePolicyField(tx, id, "dining", "till_choice");
-    const [tarta] = await tx
+    const [torte] = await tx
       .select({ id: products.id })
       .from(products)
       .where(eq(products.name, TORTE));
     const counter = await offerProducts(tx);
     await setBuiltInRoleForTest(tx, venue.operatorId, "staff");
-    return { counter, tarta: counter.offerFor(tarta!.id) };
+    return { counter, torte: counter.offerFor(torte!.id) };
   });
   return {
     venue,
@@ -209,14 +209,14 @@ describe("a supervisor's PIN for a custom item", () => {
 
   it("one approval covers two custom lines in one save", async () => {
     const v = await staffCounter();
-    const { id, answer } = await park(v, [{ menuItemId: v.tarta, quantity: "1" }]);
+    const { id, answer } = await park(v, [{ menuItemId: v.torte, quantity: "1" }]);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    const [tarta] = await linesOf(v, id);
+    const [torte] = await linesOf(v, id);
     const saved = await save(
       v,
       id,
       [
-        { workingOrderLineId: tarta!.id, menuItemId: v.tarta, quantity: "1" },
+        { workingOrderLineId: torte!.id, menuItemId: v.torte, quantity: "1" },
         custom("Bottle of Albarino"),
         custom("Cheese board", "12.00"),
       ],
@@ -267,18 +267,18 @@ describe("a supervisor's PIN for a custom item", () => {
     async () => {
       const v = await staffCounter();
       const late = await lateCounter(v);
-      const unconfirmed = await park(v, [{ menuItemId: v.tarta, quantity: "1" }]);
+      const unconfirmed = await park(v, [{ menuItemId: v.torte, quantity: "1" }]);
       expect([unconfirmed.answer.status, unconfirmed.answer.json]).toMatchObject([
         409,
         { code: "menu_period.ended", params: { needsManager: true } },
       ]);
-      const { id, answer } = await park(v, [{ menuItemId: v.tarta, quantity: "1" }, custom()], {
+      const { id, answer } = await park(v, [{ menuItemId: v.torte, quantity: "1" }, custom()], {
         lateSend: { menuIds: [v.counter.menuId], override: { personId: v.manager, pin: PIN } },
         customItemApproval: approval(v.manager),
       });
       expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-      const [tarta] = await linesOf(v, id);
-      expect(tarta).toMatchObject({ latePeriodName: late, lateConfirmedBy: v.manager });
+      const [torte] = await linesOf(v, id);
+      expect(torte).toMatchObject({ latePeriodName: late, lateConfirmedBy: v.manager });
       const logged = await activities(v);
       expect(logged.map((row) => (row.data as { authorizedBy: string }).authorizedBy)).toEqual([
         v.manager,
@@ -290,7 +290,7 @@ describe("a supervisor's PIN for a custom item", () => {
     const v = await staffCounter();
     await lateCounter(v);
     const before = orderCount(v);
-    const { answer } = await park(v, [{ menuItemId: v.tarta, quantity: "1" }, custom()], {
+    const { answer } = await park(v, [{ menuItemId: v.torte, quantity: "1" }, custom()], {
       lateSend: { menuIds: [v.counter.menuId], override: { personId: v.manager, pin: PIN } },
       customItemApproval: approval(v.manager, "9999"),
     });
@@ -373,7 +373,7 @@ describe("a supervisor's PIN for a custom item", () => {
         prepare.mockRestore();
       }
     };
-    const dish = { menuItemId: v.tarta, quantity: "1" };
+    const dish = { menuItemId: v.torte, quantity: "1" };
     const withApproval = await submissionReads({
       lines: [dish, custom()],
       customItemApproval: approval(v.supervisor),
@@ -416,7 +416,7 @@ describe("a supervisor's PIN for a custom item", () => {
 
   it("a reopened custom line sent again without its id is new, and takes a supervisor's PIN", async () => {
     const v = await staffCounter();
-    const { id, answer } = await park(v, [{ menuItemId: v.tarta, quantity: "1" }, custom()], {
+    const { id, answer } = await park(v, [{ menuItemId: v.torte, quantity: "1" }, custom()], {
       customItemApproval: approval(v.supervisor),
     });
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -424,8 +424,8 @@ describe("a supervisor's PIN for a custom item", () => {
       .select()
       .from(workingOrderLines)
       .where(eq(workingOrderLines.workingOrderId, id));
-    const tarta = stored.find((line) => line.name === TORTE)!;
-    const kept = { workingOrderLineId: tarta.id, menuItemId: v.tarta, quantity: "1" };
+    const torte = stored.find((line) => line.name === TORTE)!;
+    const kept = { workingOrderLineId: torte.id, menuItemId: v.torte, quantity: "1" };
 
     const refused = await save(v, id, [kept, custom()]);
     expect([refused.status, refused.json]).toEqual([403, notPermitted]);

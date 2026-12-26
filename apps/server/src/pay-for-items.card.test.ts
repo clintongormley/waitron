@@ -37,7 +37,7 @@ import {
   provisionBillVenue,
   send,
   statusOf,
-  tartaByReaderBody,
+  torteByReaderBody,
   type BillVenue,
   withTablePayFirst,
 } from "./testing/bill-venue.js";
@@ -105,7 +105,7 @@ useVenueDb({
 });
 
 /** A table's bill holding a coffee (3.00) and a Torte (18.00). */
-const coffeeAndTarta = (withHam = false) =>
+const coffeeAndTorte = (withHam = false) =>
   withTransaction(venue.db, async (tx) => {
     const table = await createTable(tx, {
       label: `M-${randomUUID().slice(0, 8)}`,
@@ -141,7 +141,7 @@ const coffeeAndHam = () =>
 
 /** Pays for 0.020 kg of the ham (0.40) by reader. */
 async function someHamByReader(sourceId: string) {
-  const body = await tartaByReaderBody(venue, sourceId);
+  const body = await torteByReaderBody(venue, sourceId);
   return sendItemsPayment(sourceId, {
     ...body,
     picks: [{ lineId: await lineIdOf(venue, sourceId, 2), quantity: "0.020" }],
@@ -170,16 +170,16 @@ function sendItemsPayment(sourceId: string, body: unknown, app = venue.app) {
   return send(app, venue.cookie, "POST", `/api/working-orders/${sourceId}/item-payments`, body);
 }
 
-async function payTartaByReader(sourceId: string) {
-  return sendItemsPayment(sourceId, await tartaByReaderBody(venue, sourceId));
+async function payTorteByReader(sourceId: string) {
+  return sendItemsPayment(sourceId, await torteByReaderBody(venue, sourceId));
 }
 
 /** Starts paying for the Torte with the reader's collect held; answers the request, its release and
  * the new bill. */
-async function heldTartaPayment(sourceId: string) {
+async function heldTortePayment(sourceId: string) {
   const release = venue.card.holdNextCollect();
   const calls = venue.card.collectCalls.length;
-  const answer = payTartaByReader(sourceId);
+  const answer = payTorteByReader(sourceId);
   await vi.waitFor(() => expect(venue.card.collectCalls.length).toBe(calls + 1));
   return { answer, release, newBill: await billNaming(sourceId) };
 }
@@ -305,7 +305,7 @@ const settle = (cfg = venue.cfg) =>
  * person, that it charged nothing. */
 async function stuckThenFailed(sourceId: string): Promise<{ newBill: string; paymentId: string }> {
   venue.card.stallNextCollect();
-  const answer = await payTartaByReader(sourceId);
+  const answer = await payTorteByReader(sourceId);
   expect(answer.json).toMatchObject({ payment: { outcome: "timeout" } });
   const newBill = await billNaming(sourceId);
   const [payment] = await paymentRows(venue, newBill);
@@ -440,7 +440,7 @@ async function discardColleagueDraft(billId: string, draft: Draft) {
 
 describe("A1515 pay for items on the card reader", () => {
   it("releases only the paid dish from a pay-first table bill after the card is captured", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     const stamps = (id: string) =>
       inTx(venue, (tx) =>
         tx
@@ -449,7 +449,7 @@ describe("A1515 pay for items on the card reader", () => {
           .where(eq(workingOrderLines.workingOrderId, id)),
       );
     await withTablePayFirst(venue, async () => {
-      const { answer, release, newBill } = await heldTartaPayment(sourceId);
+      const { answer, release, newBill } = await heldTortePayment(sourceId);
       try {
         expect(await stamps(newBill)).toEqual([{ sentAt: null }]);
       } finally {
@@ -465,9 +465,9 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a captured card issues the new bill's ticket", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
 
-    const paid = await payTartaByReader(sourceId);
+    const paid = await payTorteByReader(sourceId);
 
     expect(paid.status).toBe(200);
     const newBill = paid.json.billId as string;
@@ -482,9 +482,9 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("answers a reversed two-dish resend with the original bill and charge", async () => {
-    const sourceId = await coffeeAndTarta(true);
+    const sourceId = await coffeeAndTorte(true);
     const body = {
-      ...(await tartaByReaderBody(venue, sourceId)),
+      ...(await torteByReaderBody(venue, sourceId)),
       picks: [
         { lineId: await lineIdOf(venue, sourceId, 1) },
         { lineId: await lineIdOf(venue, sourceId, 2) },
@@ -505,8 +505,8 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("reports the captured charge when the clock prevents a resend from issuing", async () => {
-    const sourceId = await coffeeAndTarta();
-    const body = await tartaByReaderBody(venue, sourceId);
+    const sourceId = await coffeeAndTorte();
+    const body = await torteByReaderBody(venue, sourceId);
     const calls = venue.card.collectCalls.length;
     venue.card.crashNextCollect("captured");
     expect((await sendItemsPayment(sourceId, body)).status).toBe(500);
@@ -533,14 +533,14 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("reports a partially refunded reader charge without issuing or putting the items back", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     const collect = venue.card.collect.bind(venue.card);
     const reader = vi.spyOn(venue.card, "collect").mockImplementationOnce(async (request) => {
       const result = await collect(request);
       return venue.card.partialRefund(result.paymentRef, decimal("5.00"));
     });
 
-    const paid = await payTartaByReader(sourceId).finally(() => reader.mockRestore());
+    const paid = await payTorteByReader(sourceId).finally(() => reader.mockRestore());
     const newBill = await billNaming(sourceId);
 
     expect(paid).toEqual({
@@ -557,8 +557,8 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a declined card puts the items back", async () => {
-    const sourceId = await coffeeAndTarta();
-    const { answer, release, newBill } = await heldTartaPayment(sourceId);
+    const sourceId = await coffeeAndTorte();
+    const { answer, release, newBill } = await heldTortePayment(sourceId);
     const partyDuring = await partyRevisionOf(venue, sourceId);
     venue.card.failNextCollect();
     release();
@@ -580,11 +580,11 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a put-back after a declined card preserves the source's remaining advance", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     await contribute(sourceId, "3.00", true);
     venue.card.failNextCollect();
 
-    const paid = await payTartaByReader(sourceId);
+    const paid = await payTorteByReader(sourceId);
 
     expect(paid.status).toBe(200);
     expect(paid.json.payment).toMatchObject({ outcome: "declined" });
@@ -599,11 +599,11 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a declined card leaves a source the move left paid open, with no invoice", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     await contribute(sourceId, "3.00");
     venue.card.failNextCollect();
 
-    const paid = await payTartaByReader(sourceId);
+    const paid = await payTorteByReader(sourceId);
 
     expect(paid.json.payment).toMatchObject({ outcome: "declined" });
     expect(await invoiceCount(sourceId)).toBe(0);
@@ -614,10 +614,10 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a captured card issues a source the move left paid, and the new bill, once each", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     await contribute(sourceId, "3.00");
 
-    const paid = await payTartaByReader(sourceId);
+    const paid = await payTorteByReader(sourceId);
 
     expect(paid.json.payment).toMatchObject({ outcome: "received" });
     expect(await invoiceCount(sourceId)).toBe(1);
@@ -626,10 +626,10 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a stuck card settled later as charged issues a source the move left paid", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     await contribute(sourceId, "3.00");
     venue.card.stallNextCollect();
-    const answer = await payTartaByReader(sourceId);
+    const answer = await payTorteByReader(sourceId);
     expect(answer.json).toMatchObject({ payment: { outcome: "timeout" } });
     expect(await invoiceCount(sourceId)).toBe(0);
     const newBill = await billNaming(sourceId);
@@ -649,12 +649,12 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("an open correction on an advance of a source the move would leave paid is refused before the reader is asked", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     const advanceId = await advanceOn(sourceId);
     await openCorrectionOf(advanceId);
     const calls = venue.card.collectCalls.length;
 
-    const paid = await payTartaByReader(sourceId);
+    const paid = await payTorteByReader(sourceId);
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(409);
     expect(paid.json).toMatchObject({
@@ -678,10 +678,10 @@ describe("A1515 pay for items on the card reader", () => {
   ])(
     "the preview of paying for the Torte by %s refuses, as the payment does, an open correction on an advance of a source the move would leave paid",
     async (_, pay) => {
-      const sourceId = await coffeeAndTarta();
+      const sourceId = await coffeeAndTorte();
       const advanceId = await advanceOn(sourceId);
       await openCorrectionOf(advanceId);
-      const { picks, ...body } = await tartaByReaderBody(venue, sourceId);
+      const { picks, ...body } = await torteByReaderBody(venue, sourceId);
       const { entry, ...handed } = body;
       void entry;
       const refused = {
@@ -706,11 +706,11 @@ describe("A1515 pay for items on the card reader", () => {
   );
 
   it("on a source the move would leave holding more than it keeps, an open correction of its advance stops the reader but not cash, in the preview as in the payment", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     const advanceId = await advanceOn(sourceId);
     await contribute(sourceId, "5.00");
     await openCorrectionOf(advanceId);
-    const { picks, entry, ...handed } = await tartaByReaderBody(venue, sourceId);
+    const { picks, entry, ...handed } = await torteByReaderBody(venue, sourceId);
     const reader = { method: "card", entry };
     const cash = { method: "cash", tendered: "18.00" };
     const preview = (pay: object) =>
@@ -753,7 +753,7 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("while a reader payment on the source is at the reader, the preview refuses as the payment does", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     const path = `/api/working-orders/${sourceId}/payments`;
     const contribution = await observedPaymentBody(venue.db, path, {
       submissionId: randomUUID(),
@@ -801,11 +801,11 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("an open correction on an advance of a source the move leaves owing does not stop the card", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     await openCorrectionOf(await advanceOn(sourceId));
 
     const paid = await sendItemsPayment(sourceId, {
-      ...(await tartaByReaderBody(venue, sourceId)),
+      ...(await torteByReaderBody(venue, sourceId)),
       picks: [{ lineId: await lineIdOf(venue, sourceId, 1) }],
       applied: "3.00",
     });
@@ -817,9 +817,9 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a correction opened on the source's advance while the card is collected makes the source's invoice wait, and closing it issues it once", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     const advanceId = await advanceOn(sourceId);
-    const { answer, release, newBill } = await heldTartaPayment(sourceId);
+    const { answer, release, newBill } = await heldTortePayment(sourceId);
     const correctionId = await openCorrectionOf(advanceId);
     release();
 
@@ -841,7 +841,7 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("completes the reader give-back while an advance correction holds the invoice", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     const advanceId = await advanceOn(sourceId);
     const path = `/api/working-orders/${sourceId}/payments`;
     const paid = await send(
@@ -861,7 +861,7 @@ describe("A1515 pay for items on the card reader", () => {
     );
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     const paymentId = (paid.json.payment as { id: string }).id;
-    const moved = await payTartaByReader(sourceId);
+    const moved = await payTorteByReader(sourceId);
     expect(moved.status, JSON.stringify(moved.json)).toBe(200);
     expect((await balance(sourceId)).json).toMatchObject({ overpaid: "5.00" });
     const correctionId = await openCorrectionOf(advanceId);
@@ -891,9 +891,9 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("closing a correction of the source's advance leaves the source open while a colleague's order is unsent on it, and discarding the order issues it once", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     const advanceId = await advanceOn(sourceId);
-    const { answer, release } = await heldTartaPayment(sourceId);
+    const { answer, release } = await heldTortePayment(sourceId);
     const draft = await colleagueDraft(sourceId);
     const correctionId = await openCorrectionOf(advanceId);
     release();
@@ -912,9 +912,9 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("closing a correction of the source's advance leaves a colleague's unsent order on the source able to be sent", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     const advanceId = await advanceOn(sourceId);
-    const { answer, release } = await heldTartaPayment(sourceId);
+    const { answer, release } = await heldTortePayment(sourceId);
     const draft = await colleagueDraft(sourceId);
     const correctionId = await openCorrectionOf(advanceId);
     release();
@@ -953,7 +953,7 @@ describe("A1515 pay for items on the card reader", () => {
 
   it("part of a weighed line whose part and rest would cost more than it is refused", async () => {
     const sourceId = await coffeeAndHam();
-    const body = await tartaByReaderBody(venue, sourceId);
+    const body = await torteByReaderBody(venue, sourceId);
     const calls = venue.card.collectCalls.length;
 
     const paid = await sendItemsPayment(sourceId, {
@@ -970,12 +970,12 @@ describe("A1515 pay for items on the card reader", () => {
 
   it("a declined card is logged as a failed collection", async () => {
     const log = vi.fn<Logger>();
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     venue.card.failNextCollect();
 
     await sendItemsPayment(
       sourceId,
-      await tartaByReaderBody(venue, sourceId),
+      await torteByReaderBody(venue, sourceId),
       venue.appWith({ log }),
     );
 
@@ -987,8 +987,8 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("while the card is awaited the items are on the new bill", async () => {
-    const sourceId = await coffeeAndTarta();
-    const { answer, release, newBill } = await heldTartaPayment(sourceId);
+    const sourceId = await coffeeAndTorte();
+    const { answer, release, newBill } = await heldTortePayment(sourceId);
 
     const during = await balance(sourceId);
     const [numbered] = await inTx(venue, (tx) =>
@@ -1012,7 +1012,7 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a stuck card settled later as failed puts the items back", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     const { newBill, paymentId } = await stuckThenFailed(sourceId);
 
     await settle();
@@ -1044,8 +1044,8 @@ describe("A1515 pay for items on the card reader", () => {
   ])(
     "a source %s while the card is awaited keeps the items on their own bill",
     async (_, close) => {
-      const sourceId = await coffeeAndTarta();
-      const { answer, release, newBill } = await heldTartaPayment(sourceId);
+      const sourceId = await coffeeAndTorte();
+      const { answer, release, newBill } = await heldTortePayment(sourceId);
       venue.card.failNextCollect();
       const closed = await close(sourceId);
       release();
@@ -1061,8 +1061,8 @@ describe("A1515 pay for items on the card reader", () => {
   );
 
   it("the same request sent again after an accepted card answers the same bill, charged once", async () => {
-    const sourceId = await coffeeAndTarta();
-    const body = await tartaByReaderBody(venue, sourceId);
+    const sourceId = await coffeeAndTorte();
+    const body = await torteByReaderBody(venue, sourceId);
     const calls = venue.card.collectCalls.length;
 
     const first = await sendItemsPayment(sourceId, body);
@@ -1078,8 +1078,8 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("the same request sent again after a declined card answers the same bill, charged once", async () => {
-    const sourceId = await coffeeAndTarta();
-    const body = await tartaByReaderBody(venue, sourceId);
+    const sourceId = await coffeeAndTorte();
+    const body = await torteByReaderBody(venue, sourceId);
     const calls = venue.card.collectCalls.length;
     venue.card.failNextCollect();
 
@@ -1105,7 +1105,7 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a refused put-back still fails the payment", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     const { newBill, paymentId } = await stuckThenFailed(sourceId);
 
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -1134,7 +1134,7 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a refused put-back issues a source its own payments already cover", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     await contribute(sourceId, "3.00");
     const { newBill } = await stuckThenFailed(sourceId);
 
@@ -1150,7 +1150,7 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a refused put-back leaves a copied source unissued, as no money moved", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     await contribute(sourceId, "3.00");
     const { newBill } = await stuckThenFailed(sourceId);
     await inTx(venue, (tx) =>
@@ -1172,7 +1172,7 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a later payment on the items' own bill that fails moves nothing back", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     const { newBill } = await stuckThenFailed(sourceId);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     await settle({ ...venue.cfg, simplifiedInvoiceLimit: decimal("20.00") }).finally(() =>
@@ -1208,7 +1208,7 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a full disk during the put-back escapes, never absorbed as a refusal", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     const { newBill, paymentId } = await stuckThenFailed(sourceId);
 
     const failing = inTx(venue, (tx) => {
@@ -1250,9 +1250,9 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a card taken after a later payment was written on the items' bill still issues the source", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     await contribute(sourceId, "3.00");
-    const { answer, release, newBill } = await heldTartaPayment(sourceId);
+    const { answer, release, newBill } = await heldTortePayment(sourceId);
     await laterPayment(newBill, "failed");
     release();
 
@@ -1264,9 +1264,9 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a declined card with other money on the items' bill keeps the items there and issues the source", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     await contribute(sourceId, "3.00");
-    const { answer, release, newBill } = await heldTartaPayment(sourceId);
+    const { answer, release, newBill } = await heldTortePayment(sourceId);
     await laterPayment(newBill, "received");
     venue.card.failNextCollect();
     release();
@@ -1282,9 +1282,9 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a card taken while a colleague's order is unsent on the table's bill leaves that bill open, and discarding the order issues it once", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     await contribute(sourceId, "3.00");
-    const { answer, release } = await heldTartaPayment(sourceId);
+    const { answer, release } = await heldTortePayment(sourceId);
     const draft = await colleagueDraft(sourceId);
     release();
 
@@ -1300,9 +1300,9 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a card taken while a colleague's order is unsent on the table's bill leaves that order able to be sent", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     await contribute(sourceId, "3.00");
-    const { answer, release } = await heldTartaPayment(sourceId);
+    const { answer, release } = await heldTortePayment(sourceId);
     const draft = await colleagueDraft(sourceId);
     release();
     expect((await answer).json.payment).toMatchObject({ outcome: "received" });
@@ -1317,9 +1317,9 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a declined card that leaves the items on their own bill leaves the table's bill open while a colleague's order is unsent on it", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     await contribute(sourceId, "3.00");
-    const { answer, release, newBill } = await heldTartaPayment(sourceId);
+    const { answer, release, newBill } = await heldTortePayment(sourceId);
     const draft = await colleagueDraft(sourceId);
     await laterPayment(newBill, "received");
     venue.card.failNextCollect();
@@ -1337,9 +1337,9 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("a full disk noted before the card is asked issues a source its own payments cover, once", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     await contribute(sourceId, "3.00");
-    const body = (await tartaByReaderBody(venue, sourceId)) as PayForItemsRequest;
+    const body = (await torteByReaderBody(venue, sourceId)) as PayForItemsRequest;
     const [session] = await inTx(venue, (tx) =>
       tx
         .select({ id: tillSessions.id })
@@ -1398,7 +1398,7 @@ describe("A1515 pay for items on the card reader", () => {
   });
 
   it("charges the reader the request names when it names one", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     const [other] = venue.db.all<{ id: string }>(
       sql`select id from card_readers where provider_ref = 'reader-2'`,
     );
@@ -1410,7 +1410,7 @@ describe("A1515 pay for items on the card reader", () => {
     holdOther(venue.deviceId);
     try {
       const paid = await sendItemsPayment(sourceId, {
-        ...(await tartaByReaderBody(venue, sourceId)),
+        ...(await torteByReaderBody(venue, sourceId)),
         readerId: other!.id,
       });
 
@@ -1427,7 +1427,7 @@ describe("A1515 pay for items on the card reader", () => {
   ] as const)(
     "answers a practice %s card as the simulator was told",
     async (simulationOutcome, outcome, left) => {
-      const sourceId = await coffeeAndTarta();
+      const sourceId = await coffeeAndTorte();
       const app = new Hono();
       mountTillApi(
         app,
@@ -1446,7 +1446,7 @@ describe("A1515 pay for items on the card reader", () => {
 
       const paid = await sendItemsPayment(
         sourceId,
-        { ...(await tartaByReaderBody(venue, sourceId)), simulationOutcome },
+        { ...(await torteByReaderBody(venue, sourceId)), simulationOutcome },
         app,
       );
 
@@ -1457,11 +1457,11 @@ describe("A1515 pay for items on the card reader", () => {
   );
 
   it("refuses a practice outcome outside practice mode", async () => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
     const calls = venue.card.collectCalls.length;
 
     const paid = await sendItemsPayment(sourceId, {
-      ...(await tartaByReaderBody(venue, sourceId)),
+      ...(await torteByReaderBody(venue, sourceId)),
       simulationOutcome: "captured",
     });
 
@@ -1488,10 +1488,10 @@ describe("A1515 pay for items on the card reader", () => {
     ["a reader id that is not an id", { readerId: "nope" }, "readerId"],
     ["an unknown practice outcome", { simulationOutcome: "maybe" }, "simulationOutcome"],
   ] as const)("refuses %s, naming the field", async (_name, change, field) => {
-    const sourceId = await coffeeAndTarta();
+    const sourceId = await coffeeAndTorte();
 
     const paid = await sendItemsPayment(sourceId, {
-      ...(await tartaByReaderBody(venue, sourceId)),
+      ...(await torteByReaderBody(venue, sourceId)),
       ...change,
     });
 

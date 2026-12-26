@@ -328,7 +328,7 @@ describe("orders, their guests and their tables", () => {
 });
 
 describe("receipts, invoices, payments and numbers", () => {
-  const paidTarta = async () => {
+  const paidTorte = async () => {
     const id = await placedIssuedBill(venue, TORTE);
     expect((await collect(venue, id, "18.00")).status).toBe(200);
     return id;
@@ -374,7 +374,7 @@ describe("receipts, invoices, payments and numbers", () => {
 
   it("an address a receipt was sent to finds its bill", async () => {
     const held = await readyList(suite.db);
-    const order = await paidTarta();
+    const order = await paidTorte();
     const { id } = await invoiceOf(venue, order);
     await markDelivered(venue, id, { medium: "email", recipient: "pepper@example.org" });
     await held.list.refresh(new AbortController().signal);
@@ -411,7 +411,7 @@ describe("receipts, invoices, payments and numbers", () => {
   });
 
   it("a sale returned by the other box is found by its bill's guest", async () => {
-    const templateSaleId = (await invoiceOf(venue, await paidTarta())).id;
+    const templateSaleId = (await invoiceOf(venue, await paidTorte())).id;
     const held = await readyList(suite.db);
     const order = await parked(venue, TORTE);
     const [linked, unlinked] = await inTx(venue, async (tx) => {
@@ -460,7 +460,7 @@ describe("receipts, invoices, payments and numbers", () => {
 
   it("a refund's amount is found once the money is back", async () => {
     const held = await readyList(suite.db);
-    const order = await paidTarta();
+    const order = await paidTorte();
     const { id: saleId } = await invoiceOf(venue, order);
     const refund = await inTx(venue, async (tx) => {
       const [tender] = await tx.select().from(tenders).where(eq(tenders.saleId, saleId));
@@ -506,14 +506,14 @@ describe("receipts, invoices, payments and numbers", () => {
   });
 
   it("an amount written with a space for its thousands is read whole", async () => {
-    const { id } = await invoiceOf(venue, await paidTarta());
+    const { id } = await invoiceOf(venue, await paidTorte());
     const { workingOrderId } = await receiptNumbered(id, 70_001, 123_450);
     const held = await readyList(suite.db);
     expect(await held.hits("1 234,50 €")).toMatchObject({ amount: [workingOrderId] });
   });
 
   it("tells an order number, an invoice number and an amount typed in full apart from the rest", async () => {
-    const { id, seriesId } = await invoiceOf(venue, await paidTarta());
+    const { id, seriesId } = await invoiceOf(venue, await paidTorte());
     const [order, longer] = [await orderNumbered(1187), await orderNumbered(11_875)];
     const invoice = (await receiptNumbered(id, 1187)).workingOrderId;
     const amount = (await receiptNumbered(id, 70_001, 118_700)).workingOrderId;
@@ -544,7 +544,7 @@ describe("receipts, invoices, payments and numbers", () => {
   });
 
   it("the start of a number finds it", async () => {
-    const { id } = await invoiceOf(venue, await paidTarta());
+    const { id } = await invoiceOf(venue, await paidTorte());
     const orders = [
       await orderNumbered(1187),
       await orderNumbered(11_800),
@@ -561,7 +561,7 @@ describe("receipts, invoices, payments and numbers", () => {
   });
 
   it("a number in the middle does not, nor does a single digit or one with a zero before it", async () => {
-    const { id } = await invoiceOf(venue, await paidTarta());
+    const { id } = await invoiceOf(venue, await paidTorte());
     const order = await orderNumbered(51_187);
     await receiptNumbered(id, 61_187);
     const held = await readyList(suite.db);

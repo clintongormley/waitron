@@ -312,7 +312,7 @@ describe("Nothing was served on a printed full invoice", () => {
       ["Torte", 1000, 1800],
       ["House salad", 1000, 0],
     ]);
-    const [tarta, salad] = full;
+    const [torte, salad] = full;
     const [credit, ...others] = correctiveOf(swap.invoiceSaleId);
     expect(others).toEqual([]);
     expect(credit!.total).toBe(-1800);
@@ -324,7 +324,7 @@ describe("Nothing was served on a printed full invoice", () => {
         correctsLineId,
       })),
     ).toEqual([
-      { name: "Torte", quantity: -1000, lineGross: -1800, correctsLineId: tarta!.id },
+      { name: "Torte", quantity: -1000, lineGross: -1800, correctsLineId: torte!.id },
       { name: "House salad", quantity: -1000, lineGross: 0, correctsLineId: salad!.id },
     ]);
   });

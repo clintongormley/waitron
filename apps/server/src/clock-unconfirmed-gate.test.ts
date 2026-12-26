@@ -266,7 +266,7 @@ function productIdOf(name: string): string {
   return row!.id;
 }
 
-const tarta = () => [{ menuItemId: counter.offerFor(productIdOf(TORTE)), quantity: "1" }];
+const torte = () => [{ menuItemId: counter.offerFor(productIdOf(TORTE)), quantity: "1" }];
 
 function rowCount(table: string, where = sql`1 = 1`): number {
   const [row] = venue.db.all<{ n: number }>(
@@ -423,7 +423,7 @@ async function counterOrder(issued: boolean): Promise<string> {
   const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
   await parkOrder(deps, venue.cfg, {
     id,
-    lines: tarta(),
+    lines: torte(),
     zoneId: counter.zoneId,
     operatorId: venue.operatorId,
   });
@@ -502,7 +502,7 @@ const moneyRoutes: Record<string, () => Promise<MoneyRoute>> = {
       kind: "share",
       shareOf: 1,
       dining: "eat_in",
-      basket: { lines: tarta(), zoneId: counter.zoneId },
+      basket: { lines: torte(), zoneId: counter.zoneId },
     };
     return {
       send: (app) => as(app, "POST", `/api/working-orders/${id}/payments`, body),
@@ -580,7 +580,7 @@ const moneyRoutes: Record<string, () => Promise<MoneyRoute>> = {
       shareOf: 1,
       tendered: "18.00",
       dining: "eat_in",
-      basket: { lines: tarta(), zoneId: counter.zoneId },
+      basket: { lines: torte(), zoneId: counter.zoneId },
     };
     return {
       send: (app) => as(app, "POST", `/api/working-orders/${id}/payments`, body),
@@ -1072,7 +1072,7 @@ const dashboardResolutions: Record<string, () => Promise<MoneyRoute>> = {
       method: "card",
       entry: "reader",
       dining: "eat_in",
-      basket: { lines: tarta(), zoneId: counter.zoneId },
+      basket: { lines: torte(), zoneId: counter.zoneId },
     });
     expect(paid.status).toBe(200);
     const [payment] = venue.db.all<{ id: string }>(
@@ -1364,7 +1364,7 @@ describe("money already moved while the start waits", () => {
       method: "card",
       entry: "reader",
       dining: "eat_in",
-      basket: { lines: tarta(), zoneId: counter.zoneId },
+      basket: { lines: torte(), zoneId: counter.zoneId },
     };
     const charged = await as(app, "POST", path, body);
 

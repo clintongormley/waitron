@@ -13,7 +13,7 @@ import {
   provisionBillVenue,
   send,
   statusOf,
-  tartaByReaderBody,
+  torteByReaderBody,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
@@ -82,8 +82,8 @@ async function discountedBill(row: Parameters<typeof holdDiscount>[2], first = c
 
 /** Starts paying `applied` for the Torte by reader with the collect held; answers the request,
  * its release and the new bill. */
-async function heldTartaPayment(sourceId: string, applied: string) {
-  const body = await tartaByReaderBody(venue, sourceId, applied);
+async function heldTortePayment(sourceId: string, applied: string) {
+  const body = await torteByReaderBody(venue, sourceId, applied);
   const release = venue.card.holdNextCollect();
   const calls = venue.card.collectCalls.length;
   const answer = send(
@@ -104,7 +104,7 @@ async function heldTartaPayment(sourceId: string, applied: string) {
 }
 
 /** Declines the held card and answers the request's answer. */
-async function decline(held: Awaited<ReturnType<typeof heldTartaPayment>>) {
+async function decline(held: Awaited<ReturnType<typeof heldTortePayment>>) {
   venue.card.failNextCollect();
   held.release();
   const paid = await held.answer;
@@ -154,7 +154,7 @@ describe("a declined card gives the bill back what Pay for items took of its dis
       const held = await heldOn(sourceId);
       expect(await total(sourceId)).toBe(before);
 
-      const payment = await heldTartaPayment(sourceId, applied);
+      const payment = await heldTortePayment(sourceId, applied);
       expect(await total(payment.newBill)).toBe(applied);
       await decline(payment);
 
@@ -173,7 +173,7 @@ describe("a declined card gives the bill back what Pay for items took of its dis
     };
     const held = (await heldOn(sourceId)).map(withoutId);
 
-    const payment = await heldTartaPayment(sourceId, "13.00");
+    const payment = await heldTortePayment(sourceId, "13.00");
     expect(await heldOn(sourceId)).toEqual([]);
     await decline(payment);
 
@@ -189,7 +189,7 @@ describe("a declined card gives the bill back what Pay for items took of its dis
     "leaves the Torte %s on its own bill when the bill was invoiced while the card was in the reader",
     async (_, row, applied, rest, kept) => {
       const sourceId = await discountedBill(row);
-      const payment = await heldTartaPayment(sourceId, applied);
+      const payment = await heldTortePayment(sourceId, applied);
       const path = `/api/working-orders/${sourceId}/payments`;
       const paidRest = await send(
         venue.app,

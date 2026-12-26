@@ -622,7 +622,7 @@ export async function partyRevisionOf(venue: BillVenue, billId: string): Promise
 }
 
 /** The request paying for the bill's second line by reader, as the till would send it now. */
-export async function tartaByReaderBody(venue: BillVenue, sourceId: string, applied = "18.00") {
+export async function torteByReaderBody(venue: BillVenue, sourceId: string, applied = "18.00") {
   const [party] = await inTx(venue, (tx) =>
     tx
       .select({ partyId: workingOrders.partyId })

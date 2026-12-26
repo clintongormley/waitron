@@ -16,7 +16,7 @@ import {
   seatedWith,
   send,
   tabWith,
-  tartaByReaderBody,
+  torteByReaderBody,
   type Answer,
   type BillVenue,
 } from "./testing/bill-venue.js";
@@ -107,9 +107,9 @@ function pay(billId: string, body: Record<string, unknown>): Promise<Answer> {
   });
 }
 
-async function payForTarta(billId: string, extra: Record<string, unknown>): Promise<Answer> {
+async function payForTorte(billId: string, extra: Record<string, unknown>): Promise<Answer> {
   return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/item-payments`, {
-    ...(await tartaByReaderBody(venue, billId)),
+    ...(await torteByReaderBody(venue, billId)),
     ...extra,
   });
 }
@@ -198,7 +198,7 @@ const PATHS: Path[] = [
     name: "Pay for items in cash",
     bill: () => tab("Seafood rice", TORTE),
     send: ({ billId }, shown) =>
-      payForTarta(billId, {
+      payForTorte(billId, {
         method: "cash",
         entry: undefined,
         tendered: "18.00",
@@ -208,7 +208,7 @@ const PATHS: Path[] = [
   {
     name: "Pay for items by reader",
     bill: () => tab("Seafood rice", TORTE),
-    send: ({ billId }, shown) => payForTarta(billId, withShown(shown)),
+    send: ({ billId }, shown) => payForTorte(billId, withShown(shown)),
   },
   {
     name: "Print the bill",
@@ -388,12 +388,12 @@ describe("a source bill while Pay for items' reader card is out", () => {
     return sale === undefined ? undefined : sale.customer;
   }
 
-  /** Takes the tarta by reader with the receipt shown, runs `whileHeld` while the reader holds
+  /** Takes the torte by reader with the receipt shown, runs `whileHeld` while the reader holds
    * the card, then lets it capture; answers the settled items payment and `whileHeld`'s refusal. */
-  async function tartaByHeldReader(sourceId: string, whileHeld: () => Promise<void>) {
+  async function torteByHeldReader(sourceId: string, whileHeld: () => Promise<void>) {
     const release = venue.card.holdNextCollect();
     const calls = venue.card.collectCalls.length;
-    const paying = payForTarta(sourceId, { shownInvoice: null });
+    const paying = payForTorte(sourceId, { shownInvoice: null });
     let refusal: unknown;
     try {
       await vi.waitFor(() => expect(venue.card.collectCalls.length).toBe(calls + 1));
@@ -420,7 +420,7 @@ describe("a source bill while Pay for items' reader card is out", () => {
     });
     expect(contributed.status, JSON.stringify(contributed.json)).toBe(200);
 
-    const { refusal } = await tartaByHeldReader(sourceId, () => choose(sourceId, CUSTOMER));
+    const { refusal } = await torteByHeldReader(sourceId, () => choose(sourceId, CUSTOMER));
 
     expect(refusal).toMatchObject({ code: "order.payment_in_flight" });
     expect(await issuedCustomerOf(sourceId)).toBeNull();
@@ -429,7 +429,7 @@ describe("a source bill while Pay for items' reader card is out", () => {
   it("takes the same change on a source still owing once the items payment has settled", async () => {
     const { billId: sourceId } = await tab("Small beer", TORTE);
 
-    const { refusal } = await tartaByHeldReader(sourceId, () => choose(sourceId, CUSTOMER));
+    const { refusal } = await torteByHeldReader(sourceId, () => choose(sourceId, CUSTOMER));
     expect(refusal).toMatchObject({ code: "order.payment_in_flight" });
 
     await choose(sourceId, CUSTOMER);
@@ -471,7 +471,7 @@ describe("a source bill while Pay for items' reader card is out", () => {
       recipientCountryCode: CUSTOMER.countryCode,
     };
 
-    const { refusal } = await tartaByHeldReader(sourceId, () =>
+    const { refusal } = await torteByHeldReader(sourceId, () =>
       inTx(venue, (tx) => carryMergeInvoice(tx, sourceId, { into: into!, from, keepFrom: true })),
     );
 
