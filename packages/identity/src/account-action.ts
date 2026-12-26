@@ -587,6 +587,7 @@ export type AccountMailParams = {
   purpose: AccountActionPurpose;
   origin?: string;
   outsideReset?: true;
+  issuedActionId?: string;
 };
 export async function queueAccountMail(
   tx: Transaction,
@@ -688,7 +689,7 @@ export async function issueQueuedAccountAction(
           ),
         )
         .limit(1);
-      if (live) return null;
+      if (live && live.id !== mail.params.issuedActionId) return null;
     }
     if (mail.params.purpose === "email_change" && !person?.pendingEmail) return null;
     return await issueAccountAction(tx, {

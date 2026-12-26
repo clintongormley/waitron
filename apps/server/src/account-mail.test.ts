@@ -22,6 +22,9 @@ import {
   replacePersonPin,
   type AccountActionPurpose,
   queueAccountMail,
+  queueAccountRecovery,
+  withOutsideDashboard,
+  checkTemporaryPassword,
   saveOwnProfile,
   startManagementSession,
   confirmOwnEmailChange,
@@ -319,8 +322,14 @@ describe("account mail owner", () => {
     expect(deps.sendCloudEmail).toHaveBeenCalledTimes(1);
     expect(connections).toEqual([]);
   });
-  it("retries a definitely refused relay with a fresh claim id and action", async () => {
-    await queue();
+  it.each(["local", "outside"])("retries a refused %s reset with fresh IDs", async (side) => {
+    const email = "person@example.test";
+    const request = () =>
+      withOutsideDashboard("staff.example.org", () =>
+        withTransaction(suite.db, (tx) => queueAccountRecovery(tx, { email, now: time })),
+      );
+    if (side === "outside") await request();
+    else await queue();
     deps.resolveAccountRelay = async () => ({
       id: randomUUID(),
       revision: 1,
@@ -351,6 +360,15 @@ describe("account mail owner", () => {
     expect(ids[0]).not.toBe(ids[1]);
     expect(codes).toEqual(["123456", "654321"]);
     expect(suite.db.get(sql`select status from outgoing_mail`)).toMatchObject({ status: "sent" });
+    if (side === "outside") {
+      time = new Date(time.getTime() + 60000);
+      expect(await request()).toBe(true);
+      await runMailPass(deps);
+      expect(codes).toHaveLength(2);
+      expect(
+        await checkTemporaryPassword(suite.db, { email, code: "654321", keyRing, now: time }),
+      ).toBe("password_reset");
+    }
     expect(connections).toEqual([]);
   });
   it("uses the saved SMTP route when the relay is explicitly off", async () => {

@@ -1,6 +1,6 @@
 import "./errors.js";
 import { AppError } from "@waitron/shared";
-import { and, eq, isNotNull, or } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, or } from "drizzle-orm";
 import { persons, personRoles, roles, webauthnCredentials, type Transaction } from "@waitron/db";
 import type { PersonAuthority } from "./authority.js";
 
@@ -21,7 +21,7 @@ const dashboardEnrollment = and(
   or(
     isNotNull(persons.passwordHash),
     isNotNull(persons.googleSubject),
-    isNotNull(webauthnCredentials.id),
+    and(isNotNull(webauthnCredentials.id), isNull(webauthnCredentials.outsideAddress)),
   ),
 );
 

@@ -1,3 +1,4 @@
+import { withOutsideDashboard } from "./management-session.js";
 import { sealText } from "@waitron/credentials";
 import { sql } from "drizzle-orm";
 import { CORE_MIGRATIONS, readActivityForPerson, withTransaction } from "@waitron/db";
@@ -39,6 +40,15 @@ describe("Google OpenID Connect state", () => {
     );
     expect(rows.rows.at(-1)!.state_hash).toHaveLength(64);
     expect(rows.rows.at(-1)!.state_hash).not.toBe(begun.state);
+  });
+
+  it("keeps a local Google callback local", async () => {
+    const { state } = await run((tx) => beginGoogleLogin(tx, config));
+    const claim = () => run((tx) => claimGoogleState(tx, { state }));
+    await expect(withOutsideDashboard("staff.example.org", claim)).rejects.toMatchObject({
+      code: "google.invalid",
+    });
+    expect((await claim()).mode).toBe("login");
   });
 
   it("binds a link ceremony to the signed-in person and consumes state once", async () => {
@@ -85,6 +95,11 @@ describe("Google OpenID Connect state", () => {
         run((tx) => completeGoogleLink(tx, { personId: second, subject: "google-123" })),
       ),
     ).toBe("google.already_linked");
+    await expect(
+      withOutsideDashboard("staff.example.org", () =>
+        run((tx) => loginWithGoogle(tx, { subject: "google-123" })),
+      ),
+    ).rejects.toMatchObject({ code: "google.invalid" });
     const session = await run((tx) => loginWithGoogle(tx, { subject: "google-123" }));
     expect(session.personId).toBe(first);
     expect(

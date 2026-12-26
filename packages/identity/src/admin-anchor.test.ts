@@ -97,6 +97,16 @@ it.each(operations)(
         else await unlinkOwnGoogle(tx, { ...input, keyRing: TOTP_KEY_RING });
       });
     await expect(invoke()).rejects.toMatchObject({ code: "person.last_admin" });
+    if (operation === "suspend") {
+      await suite.db.insert(webauthnCredentials).values({
+        personId: other!.id,
+        credentialId: "remote",
+        publicKey: "key",
+        outsideAddress: "staff.example.org",
+      });
+      await expect(invoke()).rejects.toMatchObject({ code: "person.last_admin" });
+      expect(await hasDashboardEnrollment(suite.db, other!.id)).toBe(false);
+    }
     const [unchanged] = await suite.db.select().from(persons).where(eq(persons.id, target!.id));
     expect(unchanged).toMatchObject({
       status: "active",
