@@ -1046,6 +1046,8 @@ command deadline on 30 October 2026. Its unfinished files were
 `content-languages-screen.a11y.test.ts`, `content-translations-dialog.a11y.test.ts`
 and `extra-list-form.save-state.test.ts`. The retained log identifies assigned
 files, not the pending case, hook or browser command.
+The files started 62.7, 32.4 and 1.3 seconds before cutoff respectively. Another file passed in 65.1 seconds.
+On 26 December all 129 current cases passed in 52.05 seconds on Linux with coverage, two CPUs, one busy process and two workers.
 
 On macOS, the three files passed all 138 cases in 62.92 seconds. The original
 shard-1 command with coverage passed 130 files and 3,327 cases in 104.55 seconds.
