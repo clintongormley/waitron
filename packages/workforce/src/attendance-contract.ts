@@ -30,6 +30,7 @@ export type AttendanceCommandPayload =
       changes: AttendanceChange[];
       reason: string;
       date?: string;
+      tipEdits?: { entryId: string; changes: { at: number; departments: string[] }[] }[];
       replaces?: string;
     }
   | { action: "approve" | "decline" | "accept"; itemId: string }

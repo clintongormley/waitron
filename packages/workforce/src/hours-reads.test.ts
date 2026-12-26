@@ -1385,3 +1385,42 @@ it.each(["legacy", "published", "later"])("prep and late work, rota: %s", async 
     expect(await count("deli")).toBe(300);
   });
 });
+
+it("a manager splits departments without changing clock records or asking the worker", async () => {
+  const { start } = await shift();
+  await listWorker();
+  await f.run((tx) =>
+    tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" }),
+  );
+  const before = await f.entries();
+  const split = (at: number) => ({
+    action: "propose" as const,
+    date: "2026-01-05",
+    personId: f.personId,
+    changes: [],
+    reason: "",
+    tipEdits: [
+      {
+        entryId: start,
+        changes: [
+          { at: 0, departments: ["bar"] },
+          { at, departments: ["bar", "deli"] },
+          { at: Date.parse("2026-01-05T14:00Z"), departments: ["deli"] },
+        ],
+      },
+    ],
+  });
+  const noon = Date.parse("2026-01-05T12:00Z");
+  await expect(send(split(noon))).rejects.toMatchObject({ code: "correction.not_permitted" });
+  for (const hour of ["09", "14", "15", "17"])
+    await expect(
+      send(split(Date.parse(`2026-01-05T${hour}:00Z`)), f.manager),
+    ).rejects.toMatchObject({ code: "correction.invalid", params: { reason: "departments" } });
+  expect((await send(split(noon), f.manager)).entryIds).toEqual([start]);
+  expect(await f.entries()).toEqual(before);
+  expect((await read()).pending.items).toEqual([]);
+  const minutes = await f.run((tx) =>
+    minutesForDepartment(tx, { start: "2026-01-05", end: "2026-01-06" }, clock, null),
+  );
+  expect(minutes.get("2026-01-05")?.get(f.personId)).toBe(300);
+});

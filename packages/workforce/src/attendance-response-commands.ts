@@ -32,7 +32,9 @@ import {
   keepsRequestedArrival,
 } from "./attendance-day-edit.js";
 import { openShiftEntriesAfterDay } from "./open-shift-context.js";
-import type { TimeEntryRecord } from "./projection.js";
+import { tipAssignments } from "./schema/tip-sharing.js";
+import { departments } from "@waitron/db";
+import { projectWorkSessions, type TimeEntryRecord } from "./projection.js";
 import { entryDate, recordInPeriod } from "./record-period.js";
 import { projectTimeRecord } from "./record-projection.js";
 import {
@@ -100,7 +102,11 @@ async function normalize(
     };
   if (command.action === "request" || command.action === "propose") {
     const reason = command.reason.trim();
-    if (!reason || reason.length > 500) invalid("reason");
+    const edits = command.action === "propose" && command.tipEdits;
+    const onlyDepartments = edits && !command.changes.length;
+    if (edits && (!edits.length || !command.date || (onlyDepartments && command.replaces)))
+      invalid("departments");
+    if ((!reason && !onlyDepartments) || reason.length > 500) invalid("reason");
     const changes = command.changes.map((c) => ({
       target:
         "entryId" in c.target
@@ -130,6 +136,7 @@ async function normalize(
       : {
           action: "propose",
           personId: command.personId,
+          ...(edits && { tipEdits: edits }),
           changes,
           reason,
           ...(command.date !== undefined && { date: command.date }),
@@ -277,6 +284,50 @@ export async function executeAttendanceCommand(
     if (!isRecordDate(end)) invalid("date");
     dayAfter = end;
     const recorded = await readRecordedEntries(tx, { personId });
+    if (payload.action === "propose" && payload.tipEdits) {
+      const shifts = new Map<string, { start: number; end: number }>();
+      projectWorkSessions(recorded, null, (session, id) => {
+        if (session.workDate === date)
+          shifts.set(id, {
+            start: Date.parse(session.startedAt),
+            end: Date.parse(session.endedAt),
+          });
+      });
+      const active = new Set(
+        (
+          await tx
+            .select({ id: departments.id })
+            .from(departments)
+            .where(eq(departments.active, true))
+        ).map((d) => d.id),
+      );
+      for (const { entryId, changes } of payload.tipEdits) {
+        const shift = shifts.get(entryId);
+        if (!shift || changes[0]?.at !== 0) invalid("departments");
+        shifts.delete(entryId);
+        let previous = shift.start;
+        for (const [index, { at, departments: ids }] of changes.entries()) {
+          if (
+            !ids.length ||
+            new Set(ids).size !== ids.length ||
+            ids.some((id) => !active.has(id)) ||
+            (index && (!Number.isSafeInteger(at) || at <= previous || at >= shift.end))
+          )
+            invalid("departments");
+          if (index) previous = at;
+        }
+        const savedChanges = changes.map(({ at, departments }) => ({
+          at,
+          departments,
+          by: authorizer,
+          recordedAt: input.now.toISOString(),
+        }));
+        await tx
+          .insert(tipAssignments)
+          .values({ entryId, changes: savedChanges })
+          .onConflictDoUpdate({ target: tipAssignments.entryId, set: { changes: savedChanges } });
+      }
+    }
     const rows = recordInPeriod(projectTimeRecord(recorded), { start: date, end }).entries;
     const effective = new Set(effectiveClockEntries(recorded).map(({ entryId }) => entryId));
     reviewedEntries = [
@@ -318,6 +369,8 @@ export async function executeAttendanceCommand(
         origin: input.origin,
       }),
     ];
+  } else if (payload.action === "propose" && payload.tipEdits && !payload.changes.length) {
+    entryIds = payload.tipEdits.map(({ entryId }) => entryId);
   } else if (payload.action === "request" || payload.action === "propose") {
     let missingKinds = question?.missingKinds;
     let pendingTime: TimeEntryRecord | undefined;

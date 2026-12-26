@@ -430,3 +430,34 @@ it("parses a worker's not-working answer with exactly its keys and refuses it fr
   invalid({ ...value, questionId: "not-a-uuid" });
   invalid(value, "manager");
 });
+
+it("only a manager changing departments alone can omit the reason for a proposal", () => {
+  const part = { at: 0, departments: [extraId] };
+  const edit = { entryId: questionId, changes: [part] };
+  const proposal = {
+    ...base,
+    action: "propose",
+    personId,
+    date: "2026-01-05",
+    reason: "",
+    changes: [],
+    tipEdits: [edit],
+  };
+  expect(parse(proposal, "manager")).toEqual(proposal);
+  invalid(proposal);
+  invalid({ ...workerRequest, tipEdits: [edit] });
+  invalid({ ...proposal, changes: [change] }, "manager");
+  const mixed = { ...proposal, changes: [change], reason: "Late start" };
+  expect(parse(mixed, "manager")).toEqual(mixed);
+  for (const tipEdits of [
+    [],
+    [null],
+    [{ ...edit, changes: [] }],
+    ...[
+      { ...part, by: personId },
+      { ...part, at: "0" },
+      { ...part, departments: [] },
+    ].map((row) => [{ ...edit, changes: [row] }]),
+  ])
+    invalid({ ...proposal, tipEdits }, "manager");
+});
