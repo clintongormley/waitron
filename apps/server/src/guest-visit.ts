@@ -408,6 +408,7 @@ async function currentTable(tx: Transaction, partyId: string, scanned: string) {
 }
 
 export interface TableOptions {
+  payFirstAvailable?: (tx: Transaction) => Promise<boolean>;
   booking?: NonNullable<FloorAnnotator["seating"]>["read"];
   payment?: TablePaymentDeps;
 }

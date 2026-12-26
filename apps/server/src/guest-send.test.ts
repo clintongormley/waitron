@@ -1628,8 +1628,10 @@ it.each(["visit.ended", "order.changed"])(
   },
 );
 
-async function waitingFirstOrder() {
-  const { v, body, deps } = await orderFixture();
+async function waitingFirstOrder(payFirst = false) {
+  const { v, body, deps: base } = await orderFixture();
+  const deps = { ...base, payFirstAvailable: async () => payFirst };
+  if (payFirst) await db.update(floorZones).set({ tablePayFirst: true });
   await db.update(floorZones).set({ tableOrdering: "on_their_own" });
   const table = await inTx((tx) => createTable(tx, { label: "Garden", zoneId: v.zoneId }));
   const visit = await scan(table.id);
@@ -1646,6 +1648,23 @@ async function waitingFirstOrder() {
   expect(await send(visit.pass, id)).toEqual({ state: "waiting", submissionId: id });
   return { deps, id, visit, send, table, v, body };
 }
+
+it("seats a pay-first party on Accept and returns Pay only to the sender without sending dishes", async () => {
+  const { deps, id, visit, table, v } = await waitingFirstOrder(true);
+  const later = { ...deps, now: () => new Date("2026-12-23T12:02:00Z") };
+  const expected = { state: "pay", submissionId: id, payBy: "2026-12-23T12:12:00.000Z" };
+  expect(await accept(later, table.id, id)).toEqual(expected);
+  const other = await scan(table.id, later.now());
+  expect(other.partyId).not.toBeNull();
+  expect(await tableOrderStatus(later, other.pass, id)).toMatchObject({ status: 401 });
+  expect(await withdrawTableOrder(later, visit.pass, id)).toEqual(expected);
+  expect(await tableOrderStatus(later, visit.pass, id)).toEqual(expected);
+  const expired = { ...deps, now: () => new Date(expected.payBy) };
+  expect(await tableOrderStatus(expired, visit.pass, id)).toMatchObject({ state: "refused" });
+  expect(await inTx((tx) => tableGuestOrders(tx, later.now()))).toEqual([]);
+  expect(await db.select().from(workingOrderLines)).toEqual([]);
+  expect(await printed(v)).toEqual([]);
+});
 
 it.each(["withdrawn", "declined"] as const)(
   "keeps the first decision when %s competes with acceptance",
