@@ -217,6 +217,20 @@ describe("the uploaded backup file in the list", () => {
     expect(list.rows()).toEqual([expect.stringContaining(NAME)]);
   });
 
+  it("an answer that comes after the list left the page is dropped", async () => {
+    let answer!: (held: UploadedBackup) => void;
+    const list = await mount(new Promise((resolve) => (answer = resolve)), {
+      list: fakeDriveList(),
+    });
+    await list.shows("looking", false);
+    const told = vi.fn();
+    list.el.addEventListener("drive-file-change", told);
+    list.el.remove();
+    answer(DATED);
+    await answered();
+    expect(told).not.toHaveBeenCalled();
+  });
+
   it("Look again never chooses a file uploaded since the first answer", async () => {
     const list = await mount(null, { list: fakeDriveList() });
     list.uploads.held.mockResolvedValue(DATED);
@@ -284,6 +298,23 @@ describe("sending a backup file", () => {
     await list.choose();
     list.el.remove();
     expect(list.aborted()).toBe(true);
+  });
+
+  it("a file that arrived before the first answer is not chosen again by Look again", async () => {
+    let answer!: (held: null) => void;
+    const list = await mount(new Promise((resolve) => (answer = resolve)));
+    await vi.waitFor(() => expect(list.rows()).toHaveLength(1));
+    await list.choose();
+    await list.arrive(DATED);
+    answer(null);
+    await list.shows("looking", false);
+    await list.chooseLastRow();
+    list.el.list = fakeDriveList();
+    list.uploads.held.mockImplementation(async () => (await answered(), DATED));
+    await list.lookAgain();
+    await answered();
+    await answered();
+    expect(list.changes.at(-1)).toEqual({ file: undefined, automatic: false });
   });
 
   it("a read sent before the file arrived does not take it away", async () => {

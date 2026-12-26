@@ -88,7 +88,7 @@ export class SetupRestoreScreen extends LitElement {
   @state() private previewKeyName?: string | null;
   /** The chosen file is not the one the person reviewed: another upload took its place. */
   @state() private fileChanged = false;
-  /** A file is on its way to the box; leaving this page, as Review does, would stop it. */
+  /** A chosen file is being checked or sent; leaving this page, as Review does, would stop it. */
   @state() private sending = false;
 
   private readonly feedback = new FormFeedback(this);

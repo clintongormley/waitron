@@ -67,7 +67,8 @@ export class BackupUpload implements ReactiveController {
   unread = false;
   #sending?: { stop: AbortController; sent: number; total: number; checked: boolean };
   #refusal?: unknown;
-  /** Moves on with each read and each arrival, so an answer older than either is dropped. */
+  /** Moves on with each read, each arrival and the host leaving the page: an older answer is
+   * dropped. */
   #latest = 0;
   /** No answer has yet had the first read's say in what is chosen. */
   #firstDue = false;
@@ -81,6 +82,7 @@ export class BackupUpload implements ReactiveController {
   }
 
   hostDisconnected(): void {
+    this.#latest += 1;
     this.#stop();
   }
 
@@ -143,6 +145,7 @@ export class BackupUpload implements ReactiveController {
       this.file = arrived;
       this.unread = false;
       this.#latest += 1;
+      this.#firstDue = false;
       this.#ended = true;
       this.#held("arrived");
     } catch (error) {

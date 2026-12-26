@@ -5984,10 +5984,10 @@ change what it reads; the id of a replaced file is refused `restore.copy_changed
 asked for").
 `POST /setup-api/recovery/upload` takes that file as its raw body, up to 4,000,000,000 bytes
 (`MAX_ARCHIVE_UPLOAD_BYTES`), keeps only the last one that arrived whole, and refuses a second
-upload while one is running. It does not hold the provisioning latch (same file, "runs beside
-setup's queue"). With `size` in its query it takes no file: it answers 204, or the refusal a file of
-that size would meet now, and writes nothing (same file, "says whether it would take a file"). The
-setup page asks this first.
+upload while one is running. It does not hold the provisioning latch (same file, "a
+review of a stick's file is answered while an upload runs"). With `size` in its query it takes no
+file: it answers 204, or the refusal a file of that size would meet now, and writes nothing (same
+file, "says whether it would take a file"). The setup page asks this first.
 Preview, stage and restore share the provisioning latch through receipt and validation; a restore keeps it until restart.
 The file validator authenticates ciphertext before decoding it. Publication moves and flushes the
 archive before writing the durable restore marker; input cleanup removes the request's

@@ -20,7 +20,7 @@ import { BackupUpload, type BackupUploads, backupUploadStyles } from "./backup-u
 
 export interface DriveFileChange {
   file: BackupFileChoice | undefined;
-  /** The list changed the choice itself, on its first read: the uploaded file, else the newest,
+  /** The list changed the choice itself, on its first answer: the uploaded file, else the newest,
    * because nothing was chosen, or none because the file passed in is not listed. */
   automatic: boolean;
   /** Another upload took the place of the uploaded file that was chosen, and is now the choice. */
