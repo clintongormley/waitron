@@ -117,8 +117,9 @@ frame (`packages/ui/src/print-label.ts`), which takes its type from `WAITRON_DEF
 never from the venue.
 
 Pass `printEquipmentLabel` one `EquipmentLabelContent` for a single label or an array for a
-two-column sheet. Each label takes a QR image URL (`qr`), a `name` and a `code`. Add a `note`
-to put the name above the image and the note below the code. On a sheet with notes, the code prints at twice the name’s size. The frame waits for every image
+two-column A4 sheet with a thin cutting line round each label. Each label takes a QR image URL
+(`qr`), a `name` and a `code`. Add a `note` to put the name above the image and the note below the
+code. On a sheet with notes, the code prints at twice the name’s size. The frame waits for every image
 to decode before it calls `printFrame` (by default, the browser’s print dialog). If any image
 fails to decode, the frame closes without printing.
 
