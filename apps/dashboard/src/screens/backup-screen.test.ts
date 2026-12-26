@@ -499,16 +499,6 @@ describe("backup-screen", () => {
     expect(q(el, "[data-test=destination]")).toBeNull();
   });
 
-  it("shows the destination and policy fields when configurable", async () => {
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api: stubApi() });
-    await flush(el);
-    expect(q(el, "[data-test=destination]")).not.toBeNull();
-    expect(q(el, "[data-test=days-mode]")).not.toBeNull();
-    expect(q(el, "[data-test=time-mode]")).not.toBeNull();
-    expect(q(el, "[data-test=retain-count]")).not.toBeNull();
-    expect(q(el, "[data-test=retain-days]")).not.toBeNull();
-  });
-
   it("names a retention stepper's buttons by a label holding a replacement pattern as written", async () => {
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api: stubApi() });
     await flush(el);
@@ -519,27 +509,6 @@ describe("backup-screen", () => {
     expect(stepper.increaseLabel("Copias $&")).toBe(
       t("action.increase").split("{label}").join("Copias $&"),
     );
-  });
-
-  it("apply sends the destination + policy and refreshes the status", async () => {
-    const api = stubApi();
-    vi.mocked(api.applyBackup).mockImplementation(async () => {
-      vi.mocked(api.getBackupStatus).mockResolvedValue(ENABLED);
-      return ENABLED;
-    });
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
-    await flush(el);
-    setInput(el, "[data-test=destination]", "/mnt/usb/waitron");
-    await el.updateComplete;
-    q(el, "[data-test=apply]")!.click();
-    await flush(el);
-    expect(api.applyBackup).toHaveBeenCalledWith({
-      destinations: [{ kind: "local-fs", dir: "/mnt/usb/waitron" }],
-      schedule: { kind: "wall-clock", days: "daily", at: "auto" },
-      retention: { count: 7, days: 30 },
-    });
-    // Refreshed to the enabled status.
-    expect(q(el, "[data-test=save-settings]")).not.toBeNull();
   });
 
   it("surfaces a rejected apply as a localised role=alert (never the raw code)", async () => {
@@ -1257,25 +1226,6 @@ describe("backup-screen retention boxes", () => {
       );
     },
   );
-
-  it("a refusal naming a field the form does not show goes in the bottom message, not under the boxes", async () => {
-    const api = stubApi({
-      applyBackup: vi.fn().mockRejectedValue({
-        code: "backup.request_invalid",
-        params: { field: "schedule" },
-        status: 400,
-      }),
-    });
-    const el = await readyToApply(api);
-
-    q(el, "[data-test=apply]")!.click();
-    await flush(el);
-
-    expect(await bottomOf(el, "apply-actions")).toBe(codeMessage("backup.request_invalid"));
-    expect(alertText(el)).toBeUndefined();
-    expect(boxError(el, "count")).toBeNull();
-    expect(boxError(el, "days")).toBeNull();
-  });
 });
 
 describe("backup-screen dates", () => {

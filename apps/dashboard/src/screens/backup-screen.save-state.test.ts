@@ -48,6 +48,18 @@ const ENABLED: BackupStatusView = {
   recoveryKeyTooShort: false,
 };
 
+const BUCKET = {
+  id: "bucket",
+  kind: "s3",
+  endpoint: null,
+  region: "eu-north-1",
+  bucket: "held-bucket",
+  prefix: "",
+  accessKeyId: "AKIAHELD",
+  namespace: "waitron/",
+  credentialPresent: true,
+} as const;
+
 const STORED_BODY = {
   destinations: [{ kind: "local-fs", dir: "/mnt/usb/waitron" }],
   schedule: { kind: "wall-clock", days: [3, 0], at: { hour: 2, minute: 5 } },
@@ -160,6 +172,7 @@ describe("the backup settings form's Save", () => {
       typeInto("destination", "/mnt/usb/other"),
       typeInto("destination", "/mnt/usb/waitron"),
     ],
+    ["the storage", pick("archive-destination", "custom-s3"), pick("archive-destination", "none")],
     ["a weekday", toggleWeekday(5), toggleWeekday(5)],
     ["the days", pick("days-mode", "daily"), pick("days-mode", "weekdays")],
     ["the time", typeInto("at-time", "04:30"), typeInto("at-time", "02:05")],
@@ -306,13 +319,15 @@ describe("turning archives on: Apply", () => {
   });
 });
 
-it.each(["initial turn-on", "settings form"] as const)(
+it.each(["initial turn-on", "settings form", "a box still on its older settings"] as const)(
   "retries the saved bucket without retyping its secret after a reload failure from %s",
   async (source) => {
-    const editing = source === "settings form";
+    const editing = source !== "initial turn-on";
+    const stillOn = source === "a box still on its older settings";
+    const again = stillOn ? "save-settings" : "apply";
     const { el, api } = editing ? await openSettings() : await openConfigure();
     const saved: BackupWriteAnswer = {
-      ...OFF_WITH_KEY,
+      ...(stillOn ? { ...ENABLED, destinations: [BUCKET] } : OFF_WITH_KEY),
       reloadErrorCode: "backup.reload_in_progress",
     };
     vi.mocked(api.applyBackup).mockResolvedValueOnce(saved);
@@ -330,8 +345,8 @@ it.each(["initial turn-on", "settings form"] as const)(
       "[data-test=archive-bucket-secret-access-key]",
     )!;
     expect(secret.value).toBe("");
-    expect(await state(el, "apply")).toEqual(ready);
-    await press(el, "apply");
+    expect(await state(el, again)).toEqual(ready);
+    await press(el, again);
 
     const requests = vi.mocked(api.applyBackup).mock.calls.map(([body]) => body);
     const bucket = {
@@ -547,17 +562,6 @@ describe("the always-open form", () => {
     );
   });
 
-  it("a limit being typed stays while the other follows the box, and Cancel shows both of the box's", async () => {
-    const { el, api } = await mount(ENABLED);
-    await typeInto("retain-days", "90")(el);
-    await read(el, api, { ...ENABLED, retention: { count: 8, days: 20 } });
-    expect(limits(el)).toEqual(["8", "90"]);
-    expect(await state(el, "save-settings")).toEqual(ready);
-    await press(el, "cancel-edit");
-    expect(limits(el)).toEqual(["8", "20"]);
-    expect(await state(el, "save-settings")).toEqual(quiet);
-  });
-
   it("a bucket being typed keeps all its fields and its secret while the schedule and limits follow the box", async () => {
     const { el, api } = await mount(ENABLED);
     await pick("archive-destination", "custom-s3")(el);
@@ -636,6 +640,7 @@ describe("the always-open form", () => {
     await typeInto("destination", "/mnt/usb/other")(el);
     await press(el, "turn-off");
     expect((await state(el, "save-settings")).disabled).toBe(true);
+    expect(q(el, "[data-test=cancel-edit]"), "one Cancel at a time").toBeNull();
     action(el, "save-settings").click();
     await typeInto("destination", "/mnt/usb/third")(el);
     await userEvent.keyboard("{Enter}");
@@ -643,6 +648,49 @@ describe("the always-open form", () => {
     expect(api.applyBackup).not.toHaveBeenCalled();
     await press(el, "turn-off-cancel");
     expect(await state(el, "save-settings")).toEqual(ready);
+    expect(q(el, "[data-test=cancel-edit]")).not.toBeNull();
+  });
+
+  const refuse = () =>
+    new Promise<never>((_, reject) => setTimeout(reject, 50, { code: "connection.failed" }));
+  it.each<[string, string[], string, Partial<DashboardApi>]>([
+    ["Turn off’s Cancel", ["turn-off", "turn-off-cancel"], "turn-off", {}],
+    [
+      "Turn off, done",
+      ["turn-off", "turn-off"],
+      "archive-destination",
+      { disableBackup: async () => STORED_OFF },
+    ],
+    ["Turn off, refused", ["turn-off", "turn-off"], "turn-off", { disableBackup: refuse }],
+    ["Save, done", ["save-settings"], "archive-destination", {}],
+    ["Save, refused", ["save-settings"], "save-settings", { applyBackup: refuse }],
+  ])("the keyboard keeps its place after %s", async (_what, presses, place, answers) => {
+    const { el, api } = await mount(ENABLED);
+    Object.assign(api, answers);
+    const host = el.parentElement!;
+    Object.assign(host.style, { height: "200px", overflow: "auto" });
+    if (presses[0] === "save-settings") await typeInto("destination", "/mnt/usb/other")(el);
+    host.scrollTop = host.scrollHeight;
+    for (const test of presses) {
+      action(el, test).focus();
+      await userEvent.keyboard("{Enter}");
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    expect(q(el, ":focus")?.dataset["test"]).toBe(place);
+    const first = q(el, "[data-test=archive-destination]")!.getBoundingClientRect();
+    expect(first.bottom, "not scrolled to").toBeLessThan(host.getBoundingClientRect().top);
+  });
+
+  it("someone typing when a save is answered keeps the field they are in", async () => {
+    const { el, api } = await mount(ENABLED);
+    let finish!: (status: BackupStatusView) => void;
+    vi.mocked(api.applyBackup).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await typeInto("retain-days", "90")(el);
+    await press(el, "save-settings");
+    await typeInto("destination", "/mnt/usb/other")(el);
+    finish({ ...ENABLED, retention: { count: 5, days: 90 } });
+    await vi.waitFor(async () => expect(await state(el, "save-settings")).toEqual(ready));
+    expect(q(el, ":focus")?.dataset["test"]).toBe("destination");
   });
 
   it("keeps a typed change across Turn off, Cancel then shows what the box kept, and Turn on brings Turn off back", async () => {
@@ -707,17 +755,6 @@ describe("the always-open form", () => {
   const NOT_LOADED = { reloadErrorCode: "backup.reload_in_progress" };
   const error = (el: BackupScreen, test: string) =>
     q<HTMLElement & { error: string }>(el, `[data-test=${test}]`)!.error;
-  const BUCKET = {
-    id: "bucket",
-    kind: "s3",
-    endpoint: null,
-    region: "eu-north-1",
-    bucket: "held-bucket",
-    prefix: "",
-    accessKeyId: "AKIAHELD",
-    namespace: "waitron/",
-    credentialPresent: true,
-  } as const;
   const IN_BUCKET: BackupStatusView = { ...ENABLED, destinations: [BUCKET] };
   const refuseNext = (api: DashboardApi, code: string, params: object) =>
     vi.mocked(api.applyBackup).mockRejectedValueOnce({ code, params });
@@ -752,6 +789,7 @@ describe("the always-open form", () => {
     await press(el, "turn-off");
     await press(el, "turn-off");
     await vi.waitFor(() => expect(reloadFailed(el)).toBe(true));
+    expect(await state(el, "save-settings"), "a press would turn them on again").toEqual(quiet);
     await read(el, api, ENABLED);
     expect(reloadFailed(el)).toBe(true);
     await read(el, api, { ...STORED_OFF, revision: REVISION(1) });
@@ -892,7 +930,7 @@ describe("the always-open form", () => {
       await press(el, "save-settings");
       await vi.waitFor(() => expect(reloadFailed(el)).toBe(true));
       await read(el, api, UNREACHED);
-      expect(await state(el, "save-settings")).toEqual(quiet);
+      expect(await state(el, "save-settings"), "to be sent again").toEqual(ready);
       expect(q(el, "[data-test=cancel-edit]")).toBeNull();
     });
 

@@ -286,7 +286,7 @@ describe("a write whose reload failed", () => {
     reloadErrorCode: "backup.archive_settings_invalid",
   });
 
-  it("keeps the saved draft with Save quiet, and says the box could not load the settings", async () => {
+  it("keeps the saved draft with Save ready, and says the box could not load the settings", async () => {
     const { el, api } = await mount(LOCAL_ONLY, {
       applyBackup: vi.fn().mockResolvedValue(reloadFailed(LOCAL_ONLY)),
     });
@@ -302,7 +302,7 @@ describe("a write whose reload failed", () => {
     await vi.waitFor(() => expect(lines(el)[0]).toContain(t("backup.reload_failed_after_save")));
     expect(api.applyBackup).toHaveBeenCalledOnce();
     expect((q(el, "[data-test=destination]") as Field).value).toBe("/mnt/usb/other");
-    expect(await buttonState(el, "save-settings")).toEqual(["secondary", true]);
+    expect(await buttonState(el, "save-settings")).toEqual(["primary", false]);
     expect(lines(el)).toEqual([
       `${t("backup.reload_failed_after_save")} ${codeMessage("backup.archive_settings_invalid")}`,
     ]);
@@ -339,7 +339,7 @@ describe("a write whose reload failed", () => {
     expect(q(el, "[role=alert]")).toBeNull();
   });
 
-  it("when the saved settings can't be used, shows no refusal and leaves Apply quiet", async () => {
+  it("when the saved settings can't be used, shows no refusal and leaves Apply ready", async () => {
     const off: BackupStatusView = {
       ...LOCAL_ONLY,
       enabled: false,
@@ -367,13 +367,10 @@ describe("a write whose reload failed", () => {
     q(el, "[data-test=apply]")!.click();
     await vi.waitFor(() => expect(lines(el)[0]).toContain(t("backup.reload_failed_after_save")));
     expect(q(el, "[role=alert]")).toBeNull();
-    const apply = q(el, "[data-test=apply]") as HTMLElementTagNameMap["wt-button"];
-    expect(apply).not.toBeNull();
-    await apply.updateComplete;
-    expect([apply.variant, apply.disabled]).toEqual(["secondary", true]);
+    expect(await buttonState(el, "apply")).toEqual(["primary", false]);
   });
 
-  it("after saving settings that can't be used, leaves Apply quiet with the folder kept", async () => {
+  it("after saving settings that can't be used, leaves Apply ready with the folder kept", async () => {
     const unusable: BackupWriteAnswer = {
       ...LOCAL_ONLY,
       enabled: false,
@@ -395,9 +392,7 @@ describe("a write whose reload failed", () => {
     await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).toBeNull());
     await vi.waitFor(() => expect(q(el, "[data-test=apply]")).not.toBeNull());
     expect(q(el, "[role=alert]")).toBeNull();
-    const apply = q(el, "[data-test=apply]") as HTMLElementTagNameMap["wt-button"];
-    await apply.updateComplete;
-    expect([apply.variant, apply.disabled]).toEqual(["secondary", true]);
+    expect(await buttonState(el, "apply")).toEqual(["primary", false]);
     expect((q(el, "[data-test=destination]") as HTMLElementTagNameMap["wt-input"]).value).toBe(
       "/mnt/usb/other",
     );
@@ -562,18 +557,6 @@ describe("choosing where backups go", () => {
     }
   });
 
-  it("Save opens quiet, wakes on a choice change, and quiets when changed back; a forced press while unchanged sends nothing", async () => {
-    const { el, api } = await openOn(LOCAL_ONLY);
-    expect(await buttonState(el, "save-settings")).toEqual(["secondary", true]);
-    await choose(el, "custom-s3");
-    expect(await buttonState(el, "save-settings")).toEqual(["primary", false]);
-    await choose(el, "none");
-    expect(await buttonState(el, "save-settings")).toEqual(["secondary", true]);
-    q(el, "[data-test=save-settings]")!.click();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(api.applyBackup).not.toHaveBeenCalled();
-  });
-
   it("turns off autocorrect, the capital first letter and spellcheck on the folder and every bucket setting", async () => {
     const { el } = await openConfigure();
     await choose(el, "custom-s3");
@@ -708,6 +691,7 @@ describe("choosing where backups go", () => {
         `${codeMessage("backup.archive_test_failed")} ${"The storage did not answer in time."}`,
       ),
     );
+    expect(await buttonState(el, "apply")).toEqual(["primary", false]);
     expect(banner(el)).toBeNull();
   });
 
@@ -730,12 +714,6 @@ describe("choosing where backups go", () => {
     expect(q(el, "[data-test=destination]")).toBeNull();
   });
 });
-
-/** Archives on, stored as a folder and the bucket copy's bucket. */
-const FOLDER_AND_STREAM: BackupStatusView = {
-  ...TWO,
-  destinations: [TWO.destinations[0]!, ON_STREAM_BUCKET.destinations[0]!],
-};
 
 async function openStoredOff(status: BackupStatusView, overrides: Partial<DashboardApi> = {}) {
   const { el, api } = await mount(
@@ -768,20 +746,6 @@ describe("opening a stored folder and bucket", () => {
     },
   );
 
-  it.each([
-    ["a box that is on", openOn, "save-settings", ["secondary", true]],
-    ["a box switched off", openStoredOff, "apply", ["primary", false]],
-  ] as const)(
-    "a stored folder and bucket open, on %s, with the switch on and editable bucket fields",
-    async (_how, open, action, opening) => {
-      const { el } = await open(FOLDER_AND_STREAM);
-      expect(folderSwitch(el)!.checked).toBe(true);
-      expect((q(el, "[data-test=destination]") as Field).value).toBe("/mnt/usb/waitron");
-      expect(choice(el)!.value).toBe("custom-s3");
-      expect(await buttonState(el, action)).toEqual(opening);
-    },
-  );
-
   it("a stored bucket alone opens with the folder switch off and that bucket chosen", async () => {
     const { el } = await openOn(ON_STREAM_BUCKET);
     expect(folderSwitch(el)!.checked).toBe(false);
@@ -791,13 +755,6 @@ describe("opening a stored folder and bucket", () => {
 
   it("a stored folder alone opens with the switch on and no bucket", async () => {
     const { el } = await openOn(LOCAL_ONLY);
-    expect(folderSwitch(el)!.checked).toBe(true);
-    expect((q(el, "[data-test=destination]") as Field).value).toBe("/mnt/usb/waitron");
-    expect(choice(el)!.value).toBe("none");
-  });
-
-  it("a stored folder alone opens, on turning stored-off settings back on, with the switch on and no bucket", async () => {
-    const { el } = await openStoredOff(LOCAL_ONLY);
     expect(folderSwitch(el)!.checked).toBe(true);
     expect((q(el, "[data-test=destination]") as Field).value).toBe("/mnt/usb/waitron");
     expect(choice(el)!.value).toBe("none");
@@ -1189,24 +1146,6 @@ describe("another S3-compatible bucket", () => {
       expect(banner(el)).toBeNull();
     },
   );
-
-  it("a failed bucket test for another bucket says why in the bottom message", async () => {
-    const { el } = await openConfigure({
-      applyBackup: vi
-        .fn()
-        .mockRejectedValue({ code: "backup.archive_test_failed", params: { reason: "timed_out" } }),
-    });
-    await setFolder(el, false);
-    await choose(el, "custom-s3");
-    await fillCustom(el, "SECRET-1");
-    q(el, "[data-test=apply]")!.click();
-    await vi.waitFor(async () =>
-      expect(await bottomOf(el, "apply-actions")).toBe(
-        `${codeMessage("backup.archive_test_failed")} ${"The storage did not answer in time."}`,
-      ),
-    );
-    expect(await buttonState(el, "apply")).toEqual(["primary", false]);
-  });
 
   it("after a save with a new secret the form shows the secret empty with Save quiet", async () => {
     const { el, api } = await openOn(ON_CUSTOM);
@@ -1650,17 +1589,6 @@ describe("turning stored settings back on", () => {
         accessKeyId: "AKIAOWNER",
       },
     ]);
-  });
-
-  it("after a turn-off, the form opens with the stored folder", async () => {
-    const { el } = await mount(LOCAL_ONLY, turnsOff(LOCAL_ONLY));
-    await press(el, "turn-off");
-    await press(el, "turn-off");
-    await vi.waitFor(() => expect(q(el, "[data-test=apply]")).not.toBeNull());
-    await settle();
-    await el.updateComplete;
-    expect((q(el, "[data-test=destination]") as Field).value).toBe("/mnt/usb/waitron");
-    expect(await buttonState(el, "apply")).toEqual(["primary", false]);
   });
 
   it("a later read does not overwrite a folder typed since", async () => {

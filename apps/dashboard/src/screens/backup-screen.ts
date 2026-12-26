@@ -25,6 +25,7 @@ import {
   submitOnEnter,
   type DraftScope,
   UrlStateController,
+  type WtButton,
 } from "@waitron/ui";
 import { dashboardPath } from "../navigation.js";
 import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
@@ -463,8 +464,9 @@ export class BackupScreen extends LitElement {
   }
 
   get #heldBucket(): BucketPlace | null {
-    const unloaded = this.#canRetryReload ? this.#unloaded : null;
-    return heldBucket(this.status) ?? (unloaded?.bucket === "custom-s3" ? unloaded.custom : null);
+    // The box holds what was last saved, loaded or not.
+    if (this.#unloaded === null) return heldBucket(this.status);
+    return this.#unloaded.bucket === "custom-s3" ? this.#unloaded.custom : null;
   }
 
   get #secretRequired(): boolean {
@@ -628,6 +630,7 @@ export class BackupScreen extends LitElement {
     const submitted = withoutSecret({ ...sent, cloudOn: sent.cloudOn && this.#cloudOffered });
     const generation = this.#generation;
     const scope = this.#archiveScope;
+    let pressed = this.#button("save-settings") ?? this.#button("apply");
     try {
       const status = await this.api.applyBackup(body);
       if (generation !== this.#generation) return;
@@ -638,17 +641,43 @@ export class BackupScreen extends LitElement {
       this.#takeWriteAnswer(status);
       if (!scope?.isDirty()) this.#feedback.reset();
     } catch (error) {
-      if (generation === this.#generation) this.#onApplyRefused(error, body.destinations);
+      if (generation !== this.#generation) return;
+      this.#onApplyRefused(error, body.destinations);
+      // A marked field takes the keyboard.
+      if (this.formRefusal === null) pressed = null;
     } finally {
-      if (generation === this.#generation) this.#answered();
+      if (generation === this.#generation) this.#answered(pressed);
     }
   }
 
-  #answered(): void {
+  #answered(pressed: WtButton | null): void {
     this.submitting = false;
     const read = this.#heldRead;
     this.#heldRead = undefined;
     read?.();
+    if (pressed) void this.#keepPlace(pressed);
+  }
+
+  #button(test: string): WtButton | null {
+    return this.renderRoot.querySelector(`[data-test=${test}]`);
+  }
+
+  #focusFirstField(): void {
+    this.renderRoot
+      .querySelector<HTMLElement>("[data-test=archive-destination]")
+      ?.focus({ preventScroll: true });
+  }
+
+  /** A button that was disabled while sending, or is gone, has lost the keyboard: it goes back to
+   * the button, or to the first field where that can no longer be pressed. */
+  async #keepPlace(pressed: WtButton): Promise<void> {
+    await this.updateComplete;
+    await pressed.updateComplete;
+    const lost =
+      document.activeElement === document.body || this.shadowRoot!.activeElement === pressed;
+    if (!lost) return;
+    if (pressed.isConnected && !pressed.disabled) pressed.focus({ preventScroll: true });
+    else this.#focusFirstField();
   }
 
   async #turnOff(): Promise<void> {
@@ -661,6 +690,7 @@ export class BackupScreen extends LitElement {
     this.refreshError = null;
     this.submitting = true;
     const generation = this.#generation;
+    const pressed = this.#button("turn-off");
     try {
       const status = await this.api.disableBackup();
       if (generation !== this.#generation) return;
@@ -673,7 +703,7 @@ export class BackupScreen extends LitElement {
       this.actionFailure = { code: codeOf(error) };
       this.turnOffArmed = false;
     } finally {
-      if (generation === this.#generation) this.#answered();
+      if (generation === this.#generation) this.#answered(pressed);
     }
   }
 
@@ -737,9 +767,7 @@ export class BackupScreen extends LitElement {
     this.#open(this.#baseline!);
     this.#maskArchiveSecret();
     // Cancel goes with the change, so the keyboard would be left nowhere.
-    this.renderRoot
-      .querySelector<HTMLElement>("[data-test=archive-destination]")!
-      .focus({ preventScroll: true });
+    this.#focusFirstField();
   }
 
   #fill(f: ArchiveDraft): void {
@@ -1138,20 +1166,12 @@ export class BackupScreen extends LitElement {
     });
   }
 
-  get #canRetryReload(): boolean {
-    return (
-      this.status?.enabled === false &&
-      this.status.loadErrorCode === null &&
-      this.reloadErrorCode !== null
-    );
-  }
-
   #saveAction() {
     const s = this.status!;
     return saveActionState(this.#archiveScope, {
-      savableAtOpen: s.enabled
-        ? this.#policyReplaced(s)
-        : this.#canRetryReload || this.#suggesting || (namesSettings(s) && this.#unloaded === null),
+      savableAtOpen:
+        this.#unloaded !== null ||
+        (s.enabled ? this.#policyReplaced(s) : this.#suggesting || namesSettings(s)),
     });
   }
 
@@ -1174,7 +1194,7 @@ export class BackupScreen extends LitElement {
       >
         ${this.#formNeedsAdmin ? this.#adminAction() : nothing}
         ${
-          this.#archiveScope?.isDirty()
+          this.#archiveScope?.isDirty() && !this.turnOffArmed
             ? html`<wt-button
                 slot="cancel"
                 variant="ghost"
@@ -1356,7 +1376,10 @@ export class BackupScreen extends LitElement {
                 variant="ghost"
                 data-test="turn-off-cancel"
                 ?disabled=${this.submitting}
-                @click=${() => (this.turnOffArmed = false)}
+                @click=${() => {
+                  this.turnOffArmed = false;
+                  this.#button("turn-off")!.focus({ preventScroll: true });
+                }}
                 >${t("backup.turn_off.cancel")}</wt-button
               >`
             : nothing

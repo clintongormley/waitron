@@ -40,7 +40,7 @@ For **S3-compatible storage**, enter the bucket name, region, access key ID and 
 
 Choose the days and time, then set how many backups to keep and how old they may be. Leave **After closing** selected if you want backups after close and the day's reports. Then choose **Turn on backups**.
 
-If the message above the buttons says the box could not load the new settings and **Turn on backups** is available, select it again to retry.
+If the message above the buttons says the box could not load the new settings, choose **Save changes** or **Turn on backups** again to retry.
 
 If you can choose **Waitron Cloud**, it uses the box’s Cloud connection. Waitron Cloud can read the sales, staff and customer details, bookings and allergy notes in these copies, because it keeps the key to their database. Select **Every day** so Cloud can receive backups on your venue's schedule. Waitron Cloud decides when its old copies expire.
 
