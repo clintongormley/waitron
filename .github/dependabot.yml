@@ -14,7 +14,8 @@ updates:
       # fflate 0.8.4's ZIP flags disagree: docs/backlog/dependencies.md → fflate stays on 0.8.3.
       - dependency-name: fflate
         versions: ["0.8.4"]
-      # Keep Playwright 1.66.0 while Chromium 161 hides the returning button in wt-input.test.ts.
+      # Chromium 161 failed the button visibility check in wt-input.test.ts.
+      # docs/backlog/dependencies.md → Playwright stays on 1.66.0.
       - dependency-name: playwright
         versions: ["1.66.1"]
     groups:
