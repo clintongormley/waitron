@@ -505,6 +505,129 @@ describe("the always-open form", () => {
     expect(await state(el, "save-settings")).toEqual(quiet);
   });
 
+  it("settings that stop being readable under a typed folder take both guessed limits away, and nothing is sent until both are typed", async () => {
+    const { el, api } = await mount(OFF_WITH_KEY);
+    await typeInto("destination", "/mnt/usb/waitron")(el);
+    await read(el, api, UNUSABLE);
+    expect(value(el, "destination")).toBe("/mnt/usb/waitron");
+    expect(limits(el)).toEqual(["", ""]);
+    await press(el, "apply");
+    await typeInto("retain-count", "60")(el);
+    action(el, "apply").click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(api.applyBackup).not.toHaveBeenCalled();
+    await typeInto("retain-days", "90")(el);
+    await press(el, "apply");
+    await vi.waitFor(() =>
+      expect(api.applyBackup).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          destinations: [{ kind: "local-fs", dir: "/mnt/usb/waitron" }],
+          retention: { count: 60, days: 90 },
+        }),
+      ),
+    );
+  });
+
+  it("a limit saved on another device is shown and sent beside a folder typed here", async () => {
+    const { el, api } = await mount(ENABLED);
+    await typeInto("destination", "/mnt/usb/other")(el);
+    await read(el, api, { ...ENABLED, retention: { count: 5, days: 60 } });
+    expect(value(el, "destination")).toBe("/mnt/usb/other");
+    expect(limits(el)).toEqual(["5", "60"]);
+    await press(el, "save-settings");
+    await vi.waitFor(() =>
+      expect(api.applyBackup).toHaveBeenCalledExactlyOnceWith({
+        ...STORED_BODY,
+        destinations: [{ kind: "local-fs", dir: "/mnt/usb/other" }],
+        retention: { count: 5, days: 60 },
+      }),
+    );
+  });
+
+  it("a limit being typed stays while the other follows the box, and Cancel shows both of the box's", async () => {
+    const { el, api } = await mount(ENABLED);
+    await typeInto("retain-days", "90")(el);
+    await read(el, api, { ...ENABLED, retention: { count: 8, days: 20 } });
+    expect(limits(el)).toEqual(["8", "90"]);
+    expect(await state(el, "save-settings")).toEqual(ready);
+    await press(el, "cancel-edit");
+    expect(limits(el)).toEqual(["8", "20"]);
+    expect(await state(el, "save-settings")).toEqual(quiet);
+  });
+
+  it("a bucket being typed keeps all its fields and its secret while the schedule and limits follow the box", async () => {
+    const { el, api } = await mount(ENABLED);
+    await pick("archive-destination", "custom-s3")(el);
+    await typeInto("archive-bucket-name", "my-bucket")(el);
+    await typeInto("archive-bucket-secret-access-key", "SECRET-1")(el);
+    await read(el, api, {
+      ...ENABLED,
+      destinations: [
+        {
+          id: "bucket",
+          kind: "s3",
+          endpoint: null,
+          region: "eu-north-1",
+          bucket: "their-bucket",
+          prefix: "",
+          accessKeyId: "AKIATHEIRS",
+          namespace: "waitron/",
+          credentialPresent: true,
+        },
+      ],
+      schedule: { kind: "wall-clock", days: "daily", at: { hour: 4, minute: 30 } },
+      retention: { count: 8, days: 20 },
+    });
+    const bucket = () =>
+      ["region", "name", "access-key-id", "secret-access-key"].map((name) =>
+        value(el, `archive-bucket-${name}`),
+      );
+    expect(bucket()).toEqual(["", "my-bucket", "", "SECRET-1"]);
+    expect(folderIsOn(el)).toBe(false);
+    expect([value(el, "days-mode"), value(el, "at-time")]).toEqual(["daily", "04:30"]);
+    expect(limits(el)).toEqual(["8", "20"]);
+    await press(el, "cancel-edit");
+    expect(bucket()).toEqual(["eu-north-1", "their-bucket", "AKIATHEIRS", ""]);
+  });
+
+  it.each(["accepted", "refused"] as const)(
+    "a read that arrives while a save is out fills in nothing before the answer: %s",
+    async (answer) => {
+      const { el, api } = await mount(ENABLED);
+      const sent = { ...ENABLED, retention: { count: 5, days: 90 } };
+      let finish!: () => void;
+      vi.mocked(api.applyBackup).mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          finish = () => (answer === "accepted" ? resolve(sent) : reject(new Error("offline")));
+        }),
+      );
+      await typeInto("retain-days", "90")(el);
+      await press(el, "save-settings");
+      await read(el, api, { ...ENABLED, retention: { count: 8, days: 20 } });
+      expect(limits(el)).toEqual(["5", "90"]);
+      finish();
+      await vi.waitFor(() => expect(limits(el)).toEqual([answer === "accepted" ? "5" : "8", "90"]));
+      expect(await state(el, "save-settings")).toEqual(answer === "accepted" ? quiet : ready);
+    },
+  );
+
+  it("a save the box could not load is not undone under a folder typed since by a read naming the older settings", async () => {
+    const { el, api } = await mount(ENABLED);
+    vi.mocked(api.applyBackup).mockResolvedValueOnce({
+      ...ENABLED,
+      reloadErrorCode: "backup.reload_in_progress",
+    });
+    await typeInto("retain-days", "90")(el);
+    await press(el, "save-settings");
+    await vi.waitFor(() => expect(reloadFailed(el)).toBe(true));
+    await typeInto("destination", "/mnt/usb/other")(el);
+    await read(el, api, ENABLED);
+    expect(limits(el)).toEqual(["5", "90"]);
+    await press(el, "cancel-edit");
+    expect(value(el, "destination")).toBe("/mnt/usb/waitron");
+    expect(limits(el)).toEqual(["5", "90"]);
+  });
+
   it("cannot be sent while Turn off is asking, and can once it is answered", async () => {
     const { el, api } = await mount(ENABLED);
     await typeInto("destination", "/mnt/usb/other")(el);

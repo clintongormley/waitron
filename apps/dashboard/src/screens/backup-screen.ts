@@ -107,6 +107,36 @@ function archivePayload(value: ArchiveDraft): unknown {
   };
 }
 
+/** What a person changes as one: a status fills in each of these whole, or leaves it as it is. */
+const DRAFT_UNITS: readonly (readonly (keyof ArchiveDraft)[])[] = [
+  ["cloudOn"],
+  ["folderOn", "folder"],
+  ["bucket", "custom"],
+  ["daysMode", "weekdays"],
+  ["timeMode", "atTime"],
+  ["retainCount"],
+  ["retainDays"],
+];
+type DraftUnit = (typeof DRAFT_UNITS)[number];
+
+const withUnits = (
+  draft: ArchiveDraft,
+  from: ArchiveDraft,
+  units: readonly DraftUnit[],
+): ArchiveDraft => ({
+  ...draft,
+  ...Object.fromEntries(units.flat().map((name) => [name, from[name]])),
+});
+
+/** A secret is never a baseline: a saved one is held by the box, and Discard never restores one. */
+const withoutSecret = (draft: ArchiveDraft): ArchiveDraft => ({
+  ...draft,
+  custom: { ...draft.custom, secretAccessKey: "" },
+});
+
+const sameUnit = (unit: DraftUnit, a: ArchiveDraft, b: ArchiveDraft): boolean =>
+  sameValue(archivePayload(withUnits(b, a, [unit])), archivePayload(b));
+
 /** A box never set up names none; nor does one whose saved settings are still to be loaded. */
 function namesSettings(s: BackupStatusView): boolean {
   return (
@@ -252,11 +282,15 @@ export class BackupScreen extends LitElement {
   @state() private turnOffArmed = false;
 
   #archiveScope?: DraftScope<ArchiveDraft>;
+  /** The draft scope's baseline: a unit of the form that differs from it was changed by the person. */
+  #baseline?: ArchiveDraft;
+  /** A status read that arrived while a write was out, for when the write is refused. */
+  #heldRead?: () => void;
   #generation = 0;
 
   #archiveValue(): ArchiveDraft {
     return {
-      cloudOn: this.cloudOn && (this.#cloudAvailable || this.status?.cloud === true),
+      cloudOn: this.cloudOn && this.#cloudOffered,
       folderOn: this.folderOn,
       bucket: this.bucket,
       folder: this.folder,
@@ -275,17 +309,15 @@ export class BackupScreen extends LitElement {
     if (!this.status?.isPrimary) {
       this.#archiveScope?.dispose();
       this.#archiveScope = undefined;
+      this.#baseline = undefined;
       return;
     }
-    this.#archiveScope ??= draftScopeFor<ArchiveDraft>(this, {
+    if (this.#archiveScope !== undefined) return;
+    this.#baseline = withoutSecret(this.#archiveValue());
+    this.#archiveScope = draftScopeFor<ArchiveDraft>(this, {
       id: this,
       current: () => this.#archiveValue(),
-      // A secret is never a baseline: a saved one is held by the box, and Discard never restores one.
-      snapshot: (value) => ({
-        ...value,
-        custom: { ...value.custom, secretAccessKey: "" },
-        weekdays: [...value.weekdays],
-      }),
+      snapshot: withoutSecret,
       equal: (a, b) => sameValue(archivePayload(a), archivePayload(b)),
       restore: (value) => this.#fill(value),
     }).scope;
@@ -359,6 +391,7 @@ export class BackupScreen extends LitElement {
     this.#generation++;
     this.#archiveScope?.dispose();
     this.#archiveScope = undefined;
+    this.#heldRead = undefined;
     this.turnOffArmed = false;
     this.secretDemanded = false;
     this.evidenceOpen = false;
@@ -399,14 +432,18 @@ export class BackupScreen extends LitElement {
         },
         async ({ writeAnswers, value }) => {
           this.refreshError = null;
-          if (writeAnswers !== this.#writeAnswers) return;
-          if (this.#canRetryReload && value.enabled) {
-            this.reloadErrorCode = null;
-            this.#savedBucket = null;
-            this.#unloaded = null;
-          }
-          this.#follow(value);
-          if (!value.enabled) this.turnOffArmed = false;
+          const take = () => {
+            if (writeAnswers !== this.#writeAnswers) return;
+            if (this.#canRetryReload && value.enabled) {
+              this.reloadErrorCode = null;
+              this.#savedBucket = null;
+              this.#unloaded = null;
+            }
+            this.#follow(value);
+            if (!value.enabled) this.turnOffArmed = false;
+          };
+          if (this.submitting) this.#heldRead = take;
+          else take();
         },
       );
     } catch (error) {
@@ -453,6 +490,11 @@ export class BackupScreen extends LitElement {
 
   get #cloudAvailable(): boolean {
     return this.status?.cloudBackups === "available";
+  }
+
+  /** The form shows a Cloud choice: the box offers it, or it is saved and can be removed. */
+  get #cloudOffered(): boolean {
+    return this.#cloudAvailable || this.status?.cloud === true;
   }
 
   get #nothingChosen(): boolean {
@@ -592,7 +634,7 @@ export class BackupScreen extends LitElement {
     this.refreshError = null;
     this.submitting = true;
     const body = this.#applyBody();
-    const submitted = this.#archiveValue();
+    const submitted = withoutSecret(this.#archiveValue());
     const generation = this.#generation;
     const scope = this.#archiveScope;
     try {
@@ -601,14 +643,21 @@ export class BackupScreen extends LitElement {
       this.#afterApply(status, body);
       this.#unloaded = this.reloadErrorCode === null ? null : submitted;
       this.#suggesting = false;
-      scope?.commit(submitted);
-      this.#takeWriteAnswer(status);
+      this.#rebase(submitted);
+      this.#takeWriteAnswer(status, scope?.isDirty() ? submitted : undefined);
       if (!scope?.isDirty()) this.#feedback.reset();
     } catch (error) {
       if (generation === this.#generation) this.#onApplyRefused(error, body.destinations);
     } finally {
-      if (generation === this.#generation) this.submitting = false;
+      if (generation === this.#generation) this.#answered();
     }
+  }
+
+  #answered(): void {
+    this.submitting = false;
+    const read = this.#heldRead;
+    this.#heldRead = undefined;
+    read?.();
   }
 
   async #turnOff(): Promise<void> {
@@ -633,35 +682,55 @@ export class BackupScreen extends LitElement {
       this.actionFailure = { code: codeOf(error), action: "off" };
       this.turnOffArmed = false;
     } finally {
-      if (generation === this.#generation) this.submitting = false;
+      if (generation === this.#generation) this.#answered();
     }
   }
 
-  /** Takes a new status, and fills the form in from it unless something typed is waiting there. */
-  #follow(s: BackupStatusView): void {
+  /** Takes a new status, and fills in from it everything the person has not changed. */
+  #follow(s: BackupStatusView, saved?: ArchiveDraft): void {
     const before = this.status;
     const turned = before?.enabled !== s.enabled;
+    const shown = { ...this.#archiveValue(), cloudOn: this.cloudOn };
+    const baseline = this.#baseline;
     this.status = s;
     if (s.storedDisabled) this.#unloaded = null;
-    if (this.#archiveScope?.isDirty()) return;
     if (before !== undefined && !namesSettings(s)) return;
-    const current = this.#archiveValue();
-    const next = this.#savedFields(s);
-    if (!turned && sameValue(archivePayload(next), archivePayload(current))) return;
-    // A switched-off folder's text never makes the draft differ, so the check above cannot keep it.
-    if (!turned && !current.folderOn && !next.folderOn) next.folder = current.folder;
-    this.#open(next);
+    const next = saved ?? this.#savedFields(s);
+    // Kept as typed: a switched-off folder's text, for one, never makes the draft differ.
+    const same = turned ? [] : DRAFT_UNITS.filter((unit) => sameUnit(unit, shown, next));
+    const followed = DRAFT_UNITS.filter(
+      (unit) => !same.includes(unit) && (!baseline || sameUnit(unit, shown, baseline)),
+    );
+    const settled = withUnits(next, shown, same);
+    if (
+      followed.length === 0 &&
+      baseline &&
+      sameValue(archivePayload(settled), archivePayload(baseline))
+    )
+      return;
+    const demanded = this.secretDemanded && !followed.some((unit) => unit.includes("custom"));
+    this.#open(withUnits(shown, next, followed), settled);
+    this.secretDemanded = demanded;
   }
 
-  #open(fields: ArchiveDraft): void {
+  #open(fields: ArchiveDraft, saved = fields): void {
     this.#fill(fields);
     this.#suggesting = !namesSettings(this.status!) && this.#unloaded === null;
-    this.#archiveScope?.commit(this.#archiveValue());
+    this.#rebase(saved);
   }
 
-  #takeWriteAnswer(status: BackupStatusView): void {
+  #rebase(saved: ArchiveDraft): void {
+    this.#baseline = withoutSecret({
+      ...saved,
+      cloudOn: saved.cloudOn && this.#cloudOffered,
+    });
+    this.#archiveScope?.commit(this.#baseline);
+  }
+
+  /** `saved` is what the form was sent as, where it has been changed again since. */
+  #takeWriteAnswer(status: BackupStatusView, saved?: ArchiveDraft): void {
     this.#writeAnswers++;
-    this.#follow(status);
+    this.#follow(status, saved);
   }
 
   #cancel(): void {
@@ -677,8 +746,7 @@ export class BackupScreen extends LitElement {
   }
 
   #savedFields(s: BackupStatusView): ArchiveDraft {
-    if (this.#unloaded === null) return this.#fieldsFrom(s);
-    return { ...this.#unloaded, custom: { ...this.#unloaded.custom, secretAccessKey: "" } };
+    return this.#unloaded ?? this.#fieldsFrom(s);
   }
 
   #fill(f: ArchiveDraft): void {
