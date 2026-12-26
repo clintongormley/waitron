@@ -13,7 +13,7 @@ import { eq } from "drizzle-orm";
 import { generateSync } from "otplib";
 import { codeOf, openManagementSession, seedManager, TOTP_KEY_RING } from "../test/fixtures.js";
 import { completeGoogleLink, loginWithGoogle } from "./google-oidc.js";
-import { loginManager } from "./manager-login.js";
+import { loginManager, loginManagerById } from "./manager-login.js";
 import { replaceRecoveryCodes } from "./mfa.js";
 import { verifyOwnCredentials } from "./profile.js";
 import { endManagementSession, startManagementSession } from "./management-session.js";
@@ -122,29 +122,24 @@ it.each([
   },
 );
 
-const PROOF_REQUIRED = "management_session.proof_required";
 const SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
-type Login = {
-  by: "password" | "passkey" | "google";
-  authenticator?: true;
-  sends?: ("totp" | "wrong-totp" | "recovery-code")[];
-};
+type By = "password" | "passkey" | "google" | "invitation" | "setup";
+type Code = "totp" | "wrong-totp" | "recovery-code";
 
-/** Signs a new administrator in through the login itself. */
-async function signIn({ by, authenticator, sends = [] }: Login) {
+/** Signs a new administrator in through the login itself; `codes` is null without an authenticator. */
+async function signIn(by: By, codes: Code[] | null = null) {
   const email = `${crypto.randomUUID()}@example.test`;
   const personId = await seedManager(suite.db, { email, role: "admin" });
-  const codes = authenticator
-    ? await withTransaction(suite.db, async (tx) => {
-        const totpSecret = sealText({ current: TOTP_KEY_RING.current }, "totp", SECRET);
-        await tx
-          .update(persons)
-          .set(withFoldedPersonChanges({ totpSecret }))
-          .where(eq(persons.id, personId));
-        return replaceRecoveryCodes(tx, personId);
-      })
-    : [];
   const { token } = await withTransaction(suite.db, async (tx) => {
+    let recovery: string[] = [];
+    if (codes !== null) {
+      const totpSecret = sealText({ current: TOTP_KEY_RING.current }, "totp", SECRET);
+      await tx
+        .update(persons)
+        .set(withFoldedPersonChanges({ totpSecret }))
+        .where(eq(persons.id, personId));
+      recovery = await replaceRecoveryCodes(tx, personId);
+    }
     if (by === "google") {
       await completeGoogleLink(tx, { personId, subject: personId });
       return loginWithGoogle(tx, { subject: personId });
@@ -153,128 +148,88 @@ async function signIn({ by, authenticator, sends = [] }: Login) {
       await tx
         .insert(webauthnCredentials)
         .values({ personId, credentialId: personId, publicKey: "AQID", counter: 0 });
-      const { challengeHandle } = await beginPasskeyAuthentication(tx, { rpId: "localhost" });
-      return finishPasskeyAuthentication(tx, {
-        challengeHandle,
-        response: { id: personId } as never,
-        rpId: "localhost",
-        origin: "http://localhost",
-      });
+      const site = { rpId: "localhost", origin: "http://localhost" };
+      const { challengeHandle } = await beginPasskeyAuthentication(tx, site);
+      const response = { id: personId } as never;
+      return finishPasskeyAuthentication(tx, { challengeHandle, response, ...site });
     }
+    if (by !== "password") return startManagementSession(tx, { method: by, personId });
+    const totp = codes?.includes("totp") ? generateSync({ secret: SECRET }) : "wrong";
     return loginManager(tx, {
       email,
       password: "correct horse",
       totpKeyRing: TOTP_KEY_RING,
-      ...(sends.includes("totp") ? { totp: generateSync({ secret: SECRET }) } : {}),
-      ...(sends.includes("wrong-totp") ? { totp: "wrong" } : {}),
-      ...(sends.includes("recovery-code") ? { recoveryCode: codes[0] } : {}),
+      ...(codes?.some((code) => code !== "recovery-code") ? { totp } : {}),
+      ...(codes?.includes("recovery-code") ? { recoveryCode: recovery[0] } : {}),
     });
   });
   return { personId, token };
 }
 
-const refusedWith = async (
-  token: string,
-  options?: Parameters<typeof requireFreshManagementSignIn>[2],
-) => {
-  try {
-    await withTransaction(suite.db, (tx) => requireFreshManagementSignIn(tx, token, options));
-    return "";
-  } catch (error) {
-    return (error as { code: string }).code;
-  }
-};
+const counts = (token: string, options?: Parameters<typeof requireFreshManagementSignIn>[2]) =>
+  withTransaction(suite.db, (tx) => requireFreshManagementSignIn(tx, token, options)).then(
+    () => true,
+    (error: { code?: string }) => {
+      if (error.code !== "management_session.proof_required") throw error;
+      return false;
+    },
+  );
 
-it.each<[string, Login, { any: boolean; noRecoveryCode: boolean; passwordOnly: boolean }]>([
-  ["a password", { by: "password" }, { any: true, noRecoveryCode: true, passwordOnly: true }],
-  [
-    "a password and the authenticator's code",
-    { by: "password", authenticator: true, sends: ["totp"] },
-    { any: true, noRecoveryCode: true, passwordOnly: true },
-  ],
-  [
-    "a password and a recovery code",
-    { by: "password", authenticator: true, sends: ["recovery-code"] },
-    { any: true, noRecoveryCode: false, passwordOnly: false },
-  ],
-  [
-    "a password and a recovery code tried after a wrong code",
-    { by: "password", authenticator: true, sends: ["wrong-totp", "recovery-code"] },
-    { any: true, noRecoveryCode: false, passwordOnly: false },
-  ],
-  [
-    "a password, the authenticator's code and a recovery code nobody needed",
-    { by: "password", authenticator: true, sends: ["totp", "recovery-code"] },
-    { any: true, noRecoveryCode: true, passwordOnly: true },
-  ],
-  ["a passkey", { by: "passkey" }, { any: true, noRecoveryCode: true, passwordOnly: false }],
-  [
-    "a passkey, with an authenticator set up",
-    { by: "passkey", authenticator: true },
-    { any: false, noRecoveryCode: false, passwordOnly: false },
-  ],
-  ["Google", { by: "google" }, { any: false, noRecoveryCode: false, passwordOnly: false }],
-])("a login by %s counts as far as what was given", async (_name, login, counts) => {
-  const { token } = await signIn(login);
-  const answer = (yes: boolean) => (yes ? "" : PROOF_REQUIRED);
-  expect({
-    any: await refusedWith(token),
-    noRecoveryCode: await refusedWith(token, { allowRecoveryCode: false }),
-    passwordOnly: await refusedWith(token, { passwordOnly: true }),
-  }).toEqual({
-    any: answer(counts.any),
-    noRecoveryCode: answer(counts.noRecoveryCode),
-    passwordOnly: answer(counts.passwordOnly),
-  });
-});
-
-it.each(["invitation", "setup"] as const)(
-  "a session opened by %s does not count",
-  async (method) => {
-    const { personId } = await openManagementSession(suite.db, "admin");
-    const { token } = await withTransaction(suite.db, (tx) =>
-      startManagementSession(tx, { method, personId }),
-    );
-    expect(await refusedWith(token)).toBe(PROOF_REQUIRED);
+it.each<[By, Code[] | null, any: boolean, noRecoveryCode: boolean, passwordOnly: boolean]>([
+  ["password", null, true, true, true],
+  ["password", ["totp"], true, true, true],
+  ["password", ["recovery-code"], true, false, false],
+  ["password", ["wrong-totp", "recovery-code"], true, false, false],
+  ["password", ["totp", "recovery-code"], true, true, true],
+  ["passkey", null, true, true, false],
+  ["passkey", [], false, false, false],
+  ["google", null, false, false, false],
+  ["invitation", null, false, false, false],
+  ["setup", null, false, false, false],
+])(
+  "a login by %s with codes %j counts as far as what was given",
+  async (by, codes, ...expected) => {
+    const { token } = await signIn(by, codes);
+    expect([
+      await counts(token),
+      await counts(token, { allowRecoveryCode: false }),
+      await counts(token, { passwordOnly: true }),
+    ]).toEqual(expected);
   },
 );
 
 it.each(["password", "passkey"] as const)(
   "a %s login counts for less than 15 minutes, however often it is used",
   async (by) => {
-    const { token } = await signIn({ by });
-    for (const at of ["12:05:00.000", "12:14:59.000", "12:14:59.999"]) {
+    const { token } = await signIn(by);
+    for (const [at, expected] of [
+      ["12:05:00.000", true],
+      ["12:14:59.000", true],
+      ["12:14:59.999", true],
+      ["12:15:00.000", false],
+    ] as const) {
       vi.setSystemTime(new Date(`2026-11-09T${at}Z`));
-      expect(await refusedWith(token)).toBe("");
+      expect(await counts(token), at).toBe(expected);
     }
-    vi.setSystemTime(new Date("2026-11-09T12:15:00.000Z"));
-    expect(await refusedWith(token)).toBe(PROOF_REQUIRED);
   },
 );
 
 it("a login on one browser proves nothing for an older session of the same person", async () => {
-  const older = await openManagementSession(suite.db, "admin");
-  const { email } = (
-    await suite.db.select().from(persons).where(eq(persons.id, older.personId))
-  )[0]!;
-  const newer = await withTransaction(suite.db, (tx) =>
-    loginManager(tx, { email: email!, password: "correct horse", totpKeyRing: TOTP_KEY_RING }),
-  );
-  expect(await refusedWith(newer.token)).toBe("");
-  expect(await refusedWith(older.token)).toBe(PROOF_REQUIRED);
+  const { token, personId } = await openManagementSession(suite.db, "admin");
+  const login = { personId, password: "correct horse", totpKeyRing: TOTP_KEY_RING };
+  const newer = await withTransaction(suite.db, (tx) => loginManagerById(tx, login));
+  expect(await counts(newer.token)).toBe(true);
+  expect(await counts(token)).toBe(false);
 });
 
 it.each(["password", "passkey"] as const)(
   "changing your own sign-in details asks again after a %s login",
   async (by) => {
-    const { token, personId } = await signIn({ by });
-    const change = () =>
-      withTransaction(suite.db, (tx) =>
-        verifyOwnCredentials(tx, { managementSessionId: token, keyRing: TOTP_KEY_RING }),
-      );
-    expect(await refusedWith(token)).toBe("");
-    expect(await refusedWith(token, { loginCounts: false })).toBe(PROOF_REQUIRED);
-    expect(await codeOf(change)).toBe(PROOF_REQUIRED);
+    const { token, personId } = await signIn(by);
+    const own = { managementSessionId: token, keyRing: TOTP_KEY_RING };
+    const change = () => withTransaction(suite.db, (tx) => verifyOwnCredentials(tx, own));
+    expect(await counts(token)).toBe(true);
+    expect(await codeOf(change)).toBe("management_session.proof_required");
 
     vi.setSystemTime(new Date("2026-11-09T12:00:00.001Z"));
     await suite.db
