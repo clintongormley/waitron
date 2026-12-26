@@ -1,3 +1,6 @@
+import type { Decimal } from "@waitron/shared";
+import type { DishSelection } from "./guest-payment-items.js";
+import type { TableDeps } from "./guest-send.js";
 import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { receiptOriginalJobs } from "./invoice-delivery.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -12,6 +15,21 @@ import { and, eq } from "drizzle-orm";
 import { resolveVisit } from "./guest-visit.js";
 
 export type PaymentVisit = { ring: KeyRing; pass: string; language: string | undefined };
+
+export type OnlinePayment = {
+  submissionId: string;
+  applied: Decimal;
+  tip: Decimal;
+  receiptEmail: string | null;
+} & (
+  | {
+      visit?: PaymentVisit;
+      workingOrderId: string;
+      what?: "amount" | "everything" | DishSelection;
+      approvedOrder?: never;
+    }
+  | { visit: PaymentVisit; approvedOrder: { deps: TableDeps; id: string }; what?: never }
+);
 
 export class GuestPaymentRefusal extends Error {
   constructor(

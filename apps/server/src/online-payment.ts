@@ -73,7 +73,7 @@ import {
   payingPhone,
   printedBillForPayment,
   refusePendingPhonePayment,
-  type PaymentVisit,
+  type OnlinePayment,
 } from "./guest-payment.js";
 import { money, ZERO, confirmAllocation, invalid, MONEY } from "./bill-allocation.js";
 import {
@@ -91,27 +91,9 @@ import { pinnedAt } from "./issue-moment.js";
 import { withTransactionUndone } from "./undone-write.js";
 import type { BillPaymentDeps } from "./bill-payment-types.js";
 import type { TradingContext } from "./trading-context.js";
-import type { Decimal } from "@waitron/shared";
-import { moveGuestDishes, type DishSelection } from "./guest-payment-items.js";
+import { moveGuestDishes } from "./guest-payment-items.js";
+import { withdrawChangedOrder, reserveApprovedOrder } from "./guest-send.js";
 
-import { withdrawChangedOrder, reserveApprovedOrder, type TableDeps } from "./guest-send.js";
-
-type OnlinePayment = {
-  submissionId: string;
-  applied: Decimal;
-  tip: Decimal;
-  receiptEmail: string | null;
-} & (
-  | {
-      visit?: PaymentVisit;
-      workingOrderId: string;
-      what?: "amount" | "everything" | DishSelection;
-      approvedOrder?: never;
-    }
-  | { visit: PaymentVisit; approvedOrder: { deps: TableDeps; id: string }; what?: never }
-);
-
-/** The customer's page stops waiting for an answer after this long. */
 const QUESTION_MS = 3000;
 
 /** Carries a question's answer out of the payment's own steps. */
