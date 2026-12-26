@@ -6313,6 +6313,7 @@ it("keeps Our order, Pay and Call waiter through Off and reload", async () => {
     setMenu: null,
   };
   let state = "menu_only";
+  let phonePayment = false;
   let loaded = false;
   const calls: unknown[] = [];
   vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
@@ -6330,6 +6331,7 @@ it("keeps Our order, Pay and Call waiter through Off and reload", async () => {
     const table = {
       table: { name: "Patio", area: "Garden" },
       ordering: { state },
+      phonePayment,
       call: selected ? "none" : "not_offered",
       bills: selected && state === "menu_only" ? [label, other] : state === "open" ? [label] : [],
       bill: selected
@@ -6376,11 +6378,14 @@ it("keeps Our order, Pay and Call waiter through Off and reload", async () => {
   await vi.advanceTimersByTimeAsync(10000);
   await expect.element(button("Change Roast pepper"), { timeout: 1200 }).not.toBeInTheDocument();
   await expect.element(button("Call waiter"), { timeout: 1200 }).toBeVisible();
+  await expect.element(button("Ask for the bill")).toBeVisible();
+  expect(page.getByRole("button", { name: /^Pay/ }).query()).toBeNull();
   await button("Call waiter").click();
   await expect.poll(() => calls).toEqual([{ what: "waiter", billId: "ours" }]);
   first.remove();
   document.querySelector("#customer-menu-data")!.remove();
   navigation.mockReturnValue("reload");
+  phonePayment = true;
   const second = open();
   await tab.click();
   await expect.element(button("Pay €6.00")).toBeVisible();

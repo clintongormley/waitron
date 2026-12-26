@@ -31,9 +31,14 @@ payment enabled as well. The watcher confirmed at 03:11 on 26 December that the 
 - [ ] **Run each check failing then passing.** In `guest-payment.test.ts` switch Off before and after reserving Everything and Another amount. For table bills only, run the shared check inside the transaction in `reserveOnlinePayment` after matching retries and validating the visit. If Off wins or SumUp has disconnected, refuse before reserving money or calling SumUp. If already reserved, allow identical retry, status, Stop and completion once. PR 2 offers only these two kinds (table-checkout.ts:37). Later dish and split payments must check before moving dishes. Keep changed retries refused, collection and staff payments unchanged.
 - [ ] `customer-menu-public.test.ts` checks live changes, the flag after sending and editing, direct refusal and the saved request. `customer-menu-app.test.ts` checks both modes, the remaining amount on Pay after part payment, totals, calls, stale Pay and return. Floor routes cover permission, initial Off, prerequisites for enabling, stale saves and Off surviving reconnection. With card payments ready but email unavailable, check the table and code replies both say payment is unavailable. Keep the existing email refusal at reservation and its coverage in `online-payment.test.ts:734,2068` (6f984b6d15). Check the saved choice survives a settings transfer. Show lane P both phone states in English, Spanish and Galician at 390 and 1024 in both themes.
 
+The extra tests cover email failure during checkout, payment for chosen dishes, and a guest
+who keeps a bill after the room stops taking phone orders. The test range includes the
+18 lines that set up the restaurant choice and a test card account. Lane P passed the
+guest screens at 9718947a30. The later email refresh and rebase keep the same words and layout.
+
 Land-check:
 product: 135-160
-tests: 200-230
+tests: 270-300
 files:
 - docs/superpowers/plans/2026-12-24-k-a2359-table-payment.md
 - docs/superpowers/specs/2026-12-22-online-ordering-design.md

@@ -38,7 +38,13 @@ import { insertPartyBill, requireBillOfParty, runServiceCommand } from "./partie
 import type { KeyRing } from "@waitron/credentials";
 import { answer, refuse, type CollectionDeps } from "./collection-send.js";
 import { currentGuestMenu, tableServiceHeader } from "./guest-table.js";
-import { resolveVisit, tableSummary, verifyVisit, visitPass, type TableOptions } from "./guest-visit.js";
+import {
+  resolveVisit,
+  tableSummary,
+  verifyVisit,
+  visitPass,
+  type TableOptions,
+} from "./guest-visit.js";
 import { refuseRefundInProgress, refusePendingPartPayment } from "./working-order-edit-state.js";
 import { guestBasket, only, quoteGuestBasket, refused } from "./guest-order.js";
 import { VENUE_SERVICE } from "./modules.js";
