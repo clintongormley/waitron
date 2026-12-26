@@ -1,3 +1,4 @@
+import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { createStaffApp } from "./cloud-remote.js";
 import { chromium, type BrowserServer, type Browser } from "playwright";
@@ -599,13 +600,14 @@ it.each([
 
 it("uses the staff origin for remote time-zone repair and refuses another origin", async () => {
   const staff = createStaffApp(app, async () => "https://staff.example.test");
+  const cookie = await outsideCookie(suite.db, actor);
   const requestRemote = (method: string, origin?: string) =>
     staff.request(
       "https://staff.example.test" + PATH,
       {
         method,
         headers: {
-          cookie: `waitron_management_session=${token}`,
+          cookie,
           "content-type": "application/json",
           ...(origin ? { origin } : { "sec-fetch-site": "same-origin" }),
         },

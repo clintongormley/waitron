@@ -49,7 +49,7 @@ import { AppError } from "@waitron/shared";
 import { cloudArchiveAvailable } from "./cloud-archive-target.js";
 import { createCloudConnection } from "./cloud-client.js";
 import { mountCloudApi } from "./cloud-api.js";
-import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
+import { outsideCookie, setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import type { ReplacementView } from "./cloud-replacement.js";
 import { cloudFixture } from "../test/cloud-fixture.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
@@ -2018,11 +2018,13 @@ it("uses the staff origin for remote Cloud controls and refuses another origin",
       },
       () => {},
     );
+    const cookie = await outsideCookie(suite.db, manager.id);
     const staff = createStaffApp(local, async () => "https://staff.example.test");
+    await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, cookie, true, "passkey"));
     const send = (path: string, origin: string) =>
       staff.request("https://staff.example.test/management-api/cloud/" + path, {
         method: "POST",
-        headers: { cookie: manager.cookie, origin, "content-type": "application/json" },
+        headers: { cookie, origin, "content-type": "application/json" },
         body: "{}",
       });
     expect((await send("start", "https://attacker.test")).status).toBe(403);
@@ -2050,14 +2052,21 @@ it("identifies the actual staff entrance in Cloud status and action replies", as
       },
       () => {},
     );
+    const cookie = await outsideCookie(suite.db, manager.id);
     const staff = createStaffApp(local, async () => "https://staff.example.test");
     const headers = {
-      cookie: manager.cookie,
+      cookie,
       origin: "https://staff.example.test",
       "content-type": "application/json",
     };
     expect(
-      (await (await local.request("/management-api/cloud/status", { headers })).json()).isRemote,
+      (
+        await (
+          await local.request("/management-api/cloud/status", {
+            headers: { ...headers, cookie: manager.cookie },
+          })
+        ).json()
+      ).isRemote,
     ).toBe(false);
     expect(
       (

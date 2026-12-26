@@ -728,3 +728,29 @@ it("offers staff-host passkey registration and authentication separately from th
   ).json()) as { options: { rpId: string } };
   expect(localOptions.options.rpId).toBe("localhost");
 });
+
+it("replaces only the oldest outside login challenge when the box already holds 100", async () => {
+  await setupVenue();
+  const local = mountAppWithMe();
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(local, async () => origin);
+  const url = origin + "/management-api/passkey/auth/options";
+  const ask = async (app: Hono) => {
+    const response = await app.request(url, {
+      method: "POST",
+      headers: { origin, "x-forwarded-host": "staff.example.test" },
+    });
+    expect(response.status).toBe(200);
+    return (await response.json()).challengeHandle as string;
+  };
+  const localId = await ask(local);
+  const outside = [];
+  for (let i = 0; i < 101; i++) outside.push(await ask(staff));
+  expect(
+    suite.db.all(sql`select id, outside_address from sign_in_challenges
+    where kind = 'passkey_login' order by rowid`),
+  ).toEqual([
+    { id: localId, outside_address: null },
+    ...outside.slice(1).map((id) => ({ id, outside_address: "staff.example.test" })),
+  ]);
+});

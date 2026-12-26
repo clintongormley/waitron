@@ -1,3 +1,4 @@
+import { withOutsideDashboard } from "@waitron/identity";
 import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
 import { CLOUD_DIR, CLOUD_STAFF_KEY_FILE, CLOUD_STAFF_CERT_FILE } from "@waitron/store";
 import { isDashboardAssetPath, isDashboardPath } from "@waitron/shared";
@@ -182,12 +183,15 @@ export function createStaffApp(
       ? limit(c, next)
       : next(),
   );
-  let challengeWindowEnd = 0;
-  let challenges = 0;
   staff.all("*", (c) => {
     const url = new URL(c.req.url);
     const path = url.pathname;
     if (/%2f|%5c|%00/i.test(path)) return c.notFound();
+    if (
+      (path.startsWith("/management-api/google/") && path !== "/management-api/google/config") ||
+      path === "/management-api/session/me/google"
+    )
+      return c.notFound();
     // Joining and machine operations stay off remote access.
     if (
       ["membership", "box-joins"].some(
@@ -210,23 +214,9 @@ export function createStaffApp(
           path.startsWith("/help/") ||
           path.startsWith("/legal/")));
     if (!allowed) return c.notFound();
-    if (path === "/management-api/passkey/auth/options" && c.req.method === "POST") {
-      const now = Date.now();
-      if (now >= challengeWindowEnd) {
-        challengeWindowEnd = now + 60000;
-        challenges = 0;
-      }
-      if (challenges >= 20) {
-        const retryAfterSeconds = Math.ceil((challengeWindowEnd - now) / 1000);
-        c.header("Retry-After", String(retryAfterSeconds));
-        return c.json(
-          { error: { code: "password.throttled", params: { retryAfterSeconds } } },
-          429,
-        );
-      }
-      challenges++;
-    }
-    return app.fetch(c.req.raw, { ...(c.env as object), remoteStaff: true });
+    return withOutsideDashboard(url.hostname, () =>
+      app.fetch(c.req.raw, { ...(c.env as object), remoteStaff: true }),
+    );
   });
   return staff;
 }

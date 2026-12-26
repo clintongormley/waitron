@@ -1,3 +1,4 @@
+import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import { createServer } from "node:http";
 import { getRequestListener } from "@hono/node-server";
 import { storedMenuParts } from "@waitron/menu/test/menu-parts.js";
@@ -5038,7 +5039,9 @@ describe("publishing a menu", () => {
 
     const staffOrigin = "https://staff.example.test";
     const staff = createStaffApp(app, async () => staffOrigin);
-    const published = await send(staff, "GET", `${staffOrigin}${path}`);
+    const published = await send(staff, "GET", `${staffOrigin}${path}`, {
+      cookie: await outsideCookie(suite.db, managerPersonId),
+    });
     expect(published.status).toBe(200);
     expect(published.headers.get("cache-control")).toBe("no-store");
     expect(await published.json()).toMatchObject({

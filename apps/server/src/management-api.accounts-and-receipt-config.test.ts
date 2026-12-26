@@ -53,7 +53,7 @@ import type { Logger } from "./logger.js";
 import type { AccountEmail } from "./account-email.js";
 import { flushAccountMail } from "./testing/account-mail.js";
 import { readDuringWrite } from "./testing/read-during-write.js";
-import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
+import { outsideCookie, setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import type { MailTransport } from "./mail-sender.js";
 import type { TradingContext } from "./trading-context.js";
 import type { exchangeGoogleCode } from "./google-oidc.js";
@@ -3578,7 +3578,7 @@ it("keeps password backoff and ordinary password login through the remote entran
 });
 
 it("requires a real session for the staff roster through the remote entrance", async () => {
-  await setupVenue();
+  const { managerId } = await setupVenue();
   const local = mountApp(),
     staff = createStaffApp(local, async () => "https://staff.example.test");
   const url = "https://staff.example.test/management-api/staff-roster";
@@ -3588,7 +3588,9 @@ it("requires a real session for the staff roster through the remote entrance", a
   expect(await anonymous.json()).toEqual({
     error: { code: "management_session.required", params: {} },
   });
-  const cookie = await login(local, MANAGER_EMAIL);
+  const localCookie = await login(local, MANAGER_EMAIL);
+  expect((await staff.request(url, { headers: { cookie: localCookie } })).status).toBe(401);
+  const cookie = await outsideCookie(suite.db, managerId);
   const signed = await staff.request(url, { headers: { cookie } });
   expect(signed.status).toBe(200);
   expect(await signed.json()).toEqual(
@@ -3600,7 +3602,7 @@ it("answers the signed-in remote roster while a venue write is open without touc
   const { managerId, staffId } = await setupVenue();
   const local = mountApp();
   const staff = createStaffApp(local, async () => "https://staff.example.test");
-  const cookie = await login(local, MANAGER_EMAIL);
+  const cookie = await outsideCookie(suite.db, managerId);
   const session = eq(dashboardSessions.personId, managerId);
   const lastSeenAt = new Date(Date.now() - 60_000).toISOString();
   await suite.db.update(dashboardSessions).set({ lastSeenAt }).where(session);
@@ -3625,38 +3627,23 @@ it("answers the signed-in remote roster while a venue write is open without touc
   ).toEqual([{ lastSeenAt }]);
 });
 
-it("keeps the remote Google ceremony and its return on the staff origin", async () => {
-  const { managerId } = await setupVenue();
-  await suite.db
-    .update(persons)
-    .set(withFoldedPersonChanges({ googleSubject: "remote-google" }))
-    .where(eq(persons.id, managerId));
-  const exchange = vi.fn<typeof exchangeGoogleCode>().mockImplementation(async (config) => {
-    if (config.redirectUri !== "https://staff.example.test/management-api/google/callback")
-      throw new Error("wrong redirect");
-    return { subject: "remote-google" };
-  });
-  const staff = createStaffApp(
-    mountApp(undefined, undefined, { exchange }),
-    async () => "https://staff.example.test",
-  );
-  const started = await staff.request("https://staff.example.test/management-api/google/login", {
-    method: "POST",
-  });
-  const authorization = new URL(
-    ((await started.json()) as { authorizationUrl: string }).authorizationUrl,
-  );
-  expect(authorization.searchParams.get("redirect_uri")).toBe(
-    "https://staff.example.test/management-api/google/callback",
-  );
-  expect(started.headers.get("set-cookie")).toContain("; Secure");
-  const callback = await staff.request(
-    `https://staff.example.test/management-api/google/callback?state=${encodeURIComponent(authorization.searchParams.get("state")!)}&code=code`,
-    { headers: { cookie: started.headers.get("set-cookie")!.split(";")[0]! } },
-  );
-  expect(callback.status).toBe(302);
-  expect(callback.headers.get("location")).toBe("https://staff.example.test/?login=google");
-  expect(callback.headers.get("set-cookie")).toContain("; Secure");
+it("hides Google and refuses login, linking and callback on the staff listener", async () => {
+  await setupVenue();
+  const exchange = vi.fn<typeof exchangeGoogleCode>();
+  const local = mountApp(undefined, undefined, { exchange });
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(local, async () => origin);
+  const base = origin + "/management-api/";
+  const config = base + "google/config";
+  expect(await (await local.request(config)).json()).toMatchObject({ configured: true });
+  expect(await (await staff.request(config)).json()).toMatchObject({ configured: false });
+  for (const route of ["google/login", "session/me/google", "google/callback"]) {
+    const method = route === "google/callback" ? "GET" : "POST";
+    const response = await staff.request(base + route, { method });
+    expect(response.status).toBe(404);
+    expect(response.headers.has("set-cookie")).toBe(false);
+  }
+  expect(exchange).not.toHaveBeenCalled();
 });
 
 it("sends a password-reset code for a request on the remote staff site", async () => {

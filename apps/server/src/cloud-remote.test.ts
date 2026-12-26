@@ -564,25 +564,6 @@ it("bounds remote sign-in bodies before forwarding either declared or streamed i
   ).toBe(200);
 });
 
-it("limits remote anonymous passkey challenges and allows a later minute", async () => {
-  const app = new Hono();
-  app.post("/management-api/passkey/auth/options", (c) => c.text("challenge created", 201));
-  const staff = createStaffApp(app, async () => "https://staff.example.test");
-  const clock = vi.spyOn(Date, "now").mockReturnValue(100000);
-  const ask = () =>
-    staff.request("https://staff.example.test/management-api/passkey/auth/options", {
-      method: "POST",
-    });
-  try {
-    for (let i = 0; i < 20; i++) expect((await ask()).status).toBe(201);
-    expect((await ask()).status).toBe(429);
-    clock.mockReturnValue(160000);
-    expect((await ask()).status).toBe(201);
-  } finally {
-    clock.mockRestore();
-  }
-});
-
 it("serves dashboard pages and assets directly, never arbitrary main-app root handlers", async () => {
   const root = await mkdtemp(join(tmpdir(), "waitron-staff-pages-"));
   try {

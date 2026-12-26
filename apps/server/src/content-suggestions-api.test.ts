@@ -1,3 +1,4 @@
+import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { createStaffApp } from "./cloud-remote.js";
 import { Hono } from "hono";
@@ -39,6 +40,7 @@ const CLOUD = "https://cloud.example";
 const JOBS = "/management-api/content-suggestions/jobs";
 const LIST = "/management-api/content-suggestions";
 let managerCookie: string;
+let managerId: string;
 let staffCookie: string;
 const wake = vi.fn();
 
@@ -54,8 +56,10 @@ beforeEach(async () => {
         personId: person!.id,
       });
       const cookie = `${MANAGEMENT_COOKIE}=${session.token}`;
-      if (role === "manager") managerCookie = cookie;
-      else staffCookie = cookie;
+      if (role === "manager") {
+        managerCookie = cookie;
+        managerId = session.personId;
+      } else staffCookie = cookie;
     }
     await writeContentLanguages(tx, { defaultLanguage: "es", languages: ["es", "en"] });
   });
@@ -580,8 +584,9 @@ it.each([
 it("uses the staff origin for a remote suggestion run and refuses another origin", async () => {
   await bread();
   const staff = createStaffApp(mount(), async () => "https://staff.example.test");
+  const cookie = await outsideCookie(suite.db, managerId);
   const sendRemote = (origin: string) =>
-    send(staff, "POST", "https://staff.example.test" + JOBS, { origin, body: "{}" });
+    send(staff, "POST", "https://staff.example.test" + JOBS, { cookie, origin, body: "{}" });
   expect((await sendRemote("https://attacker.test")).status).toBe(403);
   expect((await sendRemote("https://staff.example.test")).status).toBe(200);
   expect(await inTx((tx) => readActiveSuggestionJob(tx))).toMatchObject({ state: "submitting" });

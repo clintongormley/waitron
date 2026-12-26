@@ -37,6 +37,8 @@ import {
 import { seedNode } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  withOutsideDashboard,
+  dashboardSessions,
   beginOwnPasskeyCheck,
   loginManager,
   persons,
@@ -181,14 +183,18 @@ function fixture(
 }
 
 it("verifies remote recovery-pack passkeys against the staff origin and hostname", async () => {
+  await suite.db.update(dashboardSessions).set({ outsideAddress: "staff.example.test" });
   await suite.db.insert(webauthnCredentials).values({
     personId: admin.personId,
+    outsideAddress: "staff.example.test",
     credentialId: "cred-remote",
     publicKey: "AQID",
     counter: 0,
   });
-  const { challengeHandle } = await withTransaction(suite.db, (tx) =>
-    beginOwnPasskeyCheck(tx, { managementSessionId: admin.token, rpId: "staff.example.test" }),
+  const { challengeHandle } = await withOutsideDashboard("staff.example.test", () =>
+    withTransaction(suite.db, (tx) =>
+      beginOwnPasskeyCheck(tx, { managementSessionId: admin.token, rpId: "staff.example.test" }),
+    ),
   );
   const verify = vi.mocked(verifyAuthenticationResponse);
   verify.mockImplementation(async (input) => {

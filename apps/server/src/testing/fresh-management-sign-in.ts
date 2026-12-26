@@ -1,5 +1,5 @@
-import { dashboardSessions, type Transaction } from "@waitron/db";
-import { hashSessionToken } from "@waitron/identity";
+import { dashboardSessions, withTransaction, type Database, type Transaction } from "@waitron/db";
+import { hashSessionToken, startManagementSession, withOutsideDashboard } from "@waitron/identity";
 import { eq } from "drizzle-orm";
 
 export async function setFreshManagementSignIn(
@@ -17,4 +17,11 @@ export async function setFreshManagementSignIn(
       proofMethod: fresh ? proofMethod : null,
     })
     .where(eq(dashboardSessions.tokenHash, hashSessionToken(token)));
+}
+
+export async function outsideCookie(db: Database, personId: string): Promise<string> {
+  const session = await withOutsideDashboard("staff.example.test", () =>
+    withTransaction(db, (tx) => startManagementSession(tx, { method: "passkey", personId })),
+  );
+  return `waitron_management_session=${session.token}`;
 }

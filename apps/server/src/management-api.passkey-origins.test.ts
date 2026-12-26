@@ -75,6 +75,7 @@ async function seedPasskey(personId: string, rpId = RP_ID) {
     tx.insert(webauthnCredentials).values({
       personId,
       credentialId: passkey.credentialId,
+      outsideAddress: rpId === RP_ID ? null : rpId,
       publicKey: passkey.publicKey,
       counter: 0,
     }),
