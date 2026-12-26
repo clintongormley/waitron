@@ -1,3 +1,5 @@
+import { VENUE_SERVICE } from "./modules.js";
+import { wasReopened } from "./receipt-version.js";
 import type { KeyRing } from "@waitron/credentials";
 import { billPayments, type Transaction } from "@waitron/db";
 import { payments } from "@waitron/payments";
@@ -34,4 +36,9 @@ export async function refusePendingPhonePayment(tx: Transaction, phoneId: string
     .where(and(eq(billPayments.phoneId, phoneId), eq(billPayments.state, "pending")))
     .limit(1);
   if (saved) throw new GuestPaymentRefusal(409, "payment.in_progress", saved);
+}
+
+export async function canPayPrintedBill(tx: Transaction, billId: string) {
+  const context = await VENUE_SERVICE.findOrderContext(tx, billId);
+  return context?.tablePayFirst === false && !(await wasReopened(tx, billId));
 }

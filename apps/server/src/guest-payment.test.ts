@@ -794,3 +794,71 @@ it("starts Pay for the seated party after phone ordering switches Off", async ()
     payment: { state: "waiting", payUrl: page.url, amount: "20.00" },
   });
 });
+
+it("offers the printed balance after an advance and cash only in a pay-later room", async () => {
+  const { venue, billId, partyId } = await checkout("15.00", "1.00", "Croquettes");
+  const balance = () =>
+    inTx(venue, (tx) =>
+      guestBillBalance(
+        tx,
+        { billId, name: null, number: 1 },
+        venue.clock.now().instant,
+        venue.zoneId,
+      ),
+    );
+  const bills = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  await bills.advance(billId, "5.00");
+  await printed(venue, { partyId, tabId: billId });
+  await takeCashContribution(venue, billId, "10.00");
+  expect(await balance()).toMatchObject({ printed: true, owed: "15.00", payPrinted: true });
+  await inTx(venue, (tx) =>
+    tx.update(floorZones).set({ tablePayFirst: true }).where(eq(floorZones.id, venue.zoneId)),
+  );
+  expect(await balance()).not.toHaveProperty("payPrinted");
+});
+
+it("reserves the printed remainder once across two phones and a till", async () => {
+  const { db, venue, tableId, partyId, billId, payer, press, write, origin, initiate } =
+    await checkout("15.00", "1.00", "Croquettes");
+  const other = await scanTable(db, tableId);
+  await advanceBills(() => ({ venue, offerFor: venue.offerFor })).advance(billId, "5.00");
+  await printed(venue, { partyId, tabId: billId });
+  await takeCashContribution(venue, billId, "10.00");
+  const table = { ...press.table, receipt: { kind: "none" as const } };
+  expect(
+    await write(
+      payer.pass,
+      {
+        submissionId: randomUUID(),
+        table: { ...table, what: { kind: "amount" }, toBill: "2.00" },
+      },
+      origin,
+    ),
+  ).toMatchObject({ error: { code: "bill.closed" } });
+  expect(initiate).not.toHaveBeenCalled();
+  const result = await write(payer.pass, { ...press, table }, origin);
+  expect(result).toMatchObject({
+    payment: { amount: "16.00", toBill: "15.00", tip: "1.00" },
+  });
+  expect(await write(other.pass, { submissionId: randomUUID(), table }, origin)).toMatchObject({
+    error: { code: "payment.amount_changed", params: { owed: "0.00" } },
+  });
+  expect(initiate).toHaveBeenCalledTimes(1);
+  expect((await cashPayment(venue, venue.cookie, billId, "15.00")).status).toBe(409);
+  if (!result || !("payment" in result)) throw new Error("Missing checkout");
+  expect(await write(payer.pass, { paymentId: result.payment.paymentId }, origin)).toMatchObject({
+    payment: { state: "stopped" },
+  });
+  expect((await cashPayment(venue, venue.cookie, billId, "15.00")).status).toBe(200);
+});
+
+it("refuses the printed balance while the reader holds part of it", async () => {
+  const { venue, partyId, billId, payer, press, write, origin, initiate } = await checkout("16.50");
+  await printed(venue, { partyId, tabId: billId });
+  await strandedPending(venue, billId, 350);
+  const table = { ...press.table, receipt: { kind: "none" as const } };
+  expect(await write(payer.pass, { ...press, table }, origin)).toMatchObject({
+    error: { code: "order.payment_in_flight" },
+  });
+  expect(initiate).not.toHaveBeenCalled();
+});

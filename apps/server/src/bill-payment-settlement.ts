@@ -393,7 +393,15 @@ async function issueOrSettleWhenFullyPaid(
     return { invoice: null, figures };
   }
   if (issued !== undefined) {
-    requireTillSettlement(workingOrderId, cfg);
+    if (
+      "customerPayment" in cfg &&
+      (!phone ||
+        order.status !== "placed" ||
+        cfg.customerPayment?.receiptEmail !== null ||
+        cfg.customerPayment.ownReceipt ||
+        (await wasReopened(tx, workingOrderId)))
+    )
+      requireTillSettlement(workingOrderId, cfg);
     const context = await VENUE_SERVICE.findOrderContext(tx, workingOrderId);
     if (context?.tablePayFirst === true) {
       const notSent = await releasePaidTableRound(tx, cfg, workingOrderId);
@@ -426,6 +434,10 @@ async function issueOrSettleWhenFullyPaid(
     const ticket = await readSettledTicket(deps.backend, tx, cfg, workingOrderId, {
       justSettled: true,
     });
+    if ("customerPayment" in cfg) {
+      await refreshWaitingOriginals(deps.backend, tx, cfg, workingOrderId, { justSettled: true });
+      return { invoice: ticket, figures };
+    }
     if (!zero)
       await enqueueSaleReceipt(
         tx,

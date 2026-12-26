@@ -55,7 +55,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { payments } from "@waitron/payments";
 import { collectionPaymentReader, startOnlinePayment } from "./online-payment.js";
 import { readBillEditState } from "./bill-editing.js";
-import { revisionOf } from "./testing/split-after-print-fixture.js";
+import { printed, revisionOf } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
 const suite = useVenueDb({
@@ -69,15 +69,17 @@ async function checkout({
   ownReceipt = false,
   extra = [],
   noReceipt = false,
+  printReceipts = false,
 }: {
   cash?: boolean;
   fire?: boolean;
   ownReceipt?: boolean;
   extra?: string[];
   noReceipt?: boolean;
+  printReceipts?: boolean;
 } = {}) {
   const db = suite.db;
-  const venue = await provisionBillVenue(db);
+  const venue = await provisionBillVenue(db, { printReceipts });
   const {
     tableId,
     partyId,
@@ -921,4 +923,32 @@ it("prints the original bill's receipt at the venue when only the dish payer gav
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.medium, "email"));
   expect(emails).toMatchObject([{ saleId: dessert.id, recipient: "dessert@example.org" }]);
+});
+
+it("settles the printed sale once by phone after cash without another receipt", async () => {
+  const { db, venue, workingOrderId, partyId, openings, request, pay } = await checkout({
+    printReceipts: true,
+  });
+  await printed(venue, { partyId, tabId: workingOrderId });
+  const [sale] = await db.select().from(sales);
+  const jobs = () => db.select({ id: printJobs.id }).from(printJobs);
+  const original = await jobs();
+  const records = fiscalRecordCount(venue);
+  const body = { ...request, receiptEmail: null, tip: decimal("1.00") };
+  expect(await pay(undefined, body)).toEqual({ state: "paid" });
+  expect(await pay(undefined, body)).toEqual({ state: "paid" });
+  expect(await saysEmailQueued(request.submissionId)).toBe(false);
+  expect(await db.select().from(sales)).toMatchObject([{ id: sale!.id, locale: sale!.locale }]);
+  expect(fiscalRecordCount(venue)).toBe(records);
+  const [card] = await db.select().from(payments);
+  expect(card).toMatchObject({ saleId: sale!.id });
+  expect(
+    (await tendersOfBill(venue, workingOrderId)).sort((a, b) => a.amount - b.amount),
+  ).toMatchObject([
+    { method: "cash", amount: 350 },
+    { method: "card", amount: 1750, tip: 100, billPaymentId: card!.billPaymentId },
+  ]);
+  expect(await db.select().from(invoiceDeliveries)).toEqual([]);
+  expect(await jobs()).toEqual(original);
+  expect(await db.select().from(drawerOpens)).toEqual(openings);
 });
