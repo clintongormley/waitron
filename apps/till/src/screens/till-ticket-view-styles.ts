@@ -344,7 +344,7 @@ export const tillTicketViewStyles = css`
   }
 
   .printer-options[data-expanded] {
-    block-size: calc(7 * var(--wt-tap-min) + var(--wt-space-6));
+    block-size: calc(8 * var(--wt-tap-min));
   }
 
   .receipt-actions wt-button {
