@@ -98,6 +98,11 @@ export class TableCheckout {
   private stoppedOrder?: string;
   private order?: { id: string; total: string; withdraw?: (back?: boolean) => void };
 
+  withdrawalFailed() {
+    this.failure = "checkFailed";
+    this.update();
+  }
+
   closeOrderForm() {
     if (this.order && !this.attempt) this.clear();
   }
@@ -107,7 +112,7 @@ export class TableCheckout {
     { total, needsWaiter }: { total: string; needsWaiter?: boolean },
     withdraw: (back?: boolean) => void,
   ) {
-    if (needsWaiter === false && this.stoppedOrder === id) return withdraw();
+    if (needsWaiter === false && this.stoppedOrder === id) return withdraw(true);
     if (this.active && this.attempt?.orderId !== id) return;
     this.order = { id, total, withdraw: needsWaiter === false ? withdraw : undefined };
     this.kind = "everything";
@@ -147,12 +152,15 @@ export class TableCheckout {
             const { error } = (await response.json()) as {
               error: {
                 code: string;
-                params?: { toBill?: string; differences?: { what: string }[] };
+                params?: { toBill?: string; differences?: { key: string | null; what: string }[] };
               };
             };
             if (attempt.orderId && error.code === "order.changed") {
               this.clear();
-              const missing = error.params?.differences?.some(unavailableDish);
+              const differences = error.params?.differences;
+              if (differences?.some(({ key, what }) => key === null && what === "not_on_menu"))
+                return this.changed(attempt.orderId, "menuChanged");
+              const missing = differences?.some(unavailableDish);
               return this.changed(attempt.orderId, missing ? "choiceChanged" : "order.changed");
             }
             const kept = keepsChoices[error.code];
@@ -202,6 +210,10 @@ export class TableCheckout {
       if (state === "stopped" || state === "refunded") {
         if (attempt.orderId) {
           this.stoppedOrder = attempt.orderId;
+          if (this.order?.withdraw && attempt.stop) {
+            this.clearAttempt();
+            return this.order.withdraw(true);
+          }
           this.order?.withdraw?.();
           return this.clear();
         }
@@ -233,15 +245,20 @@ export class TableCheckout {
     }
   }
 
-  private clear() {
+  private clearAttempt() {
     if (this.attempt?.payment)
       sessionStorage.removeItem("guest-payment:" + this.attempt.payment.paymentId);
     sessionStorage.removeItem(this.key);
+    this.attempt = undefined;
+  }
+
+  private clear() {
+    this.clearAttempt();
     const root = this.form.value?.getRootNode() as ShadowRoot | undefined;
     requestAnimationFrame(() => {
       if (!this.active) root?.querySelector<HTMLElement>("header .menu-title")?.focus();
     });
-    this.attempt = this.bill = undefined;
+    this.bill = undefined;
     this.order = undefined;
     this.kind = undefined;
     this.picks = this.box = undefined;

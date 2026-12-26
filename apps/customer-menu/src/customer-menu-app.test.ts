@@ -4825,7 +4825,15 @@ it("opens direct Pay without waiting for a second answer or announcing a waiter"
   expect(document.querySelector('#customer-menu > [role="status"]')?.textContent).toBe("");
 });
 
-for (const exit of ["Back", "Decline", "Reload"]) {
+it("shows an empty pay-first bill on Our order before sending", async () => {
+  const { show } = await payFirstBasket();
+  await show(false);
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await page.getByRole("tab", { name: "Our order" }).click();
+  await expect.element(page.getByText("Nothing ordered yet"), { timeout: 1000 }).toBeVisible();
+});
+
+for (const exit of ["Back", "Decline", "Reload", "offline withdrawal"]) {
   it(exit + " from direct checkout keeps the basket", async () => {
     const { key, read, respond, show, order } = await payFirstBasket();
     let declined = exit === "Decline";
@@ -4839,12 +4847,20 @@ for (const exit of ["Back", "Decline", "Reload"]) {
       if (url === "/_order/api/payments/abc/stop")
         return Response.json({ payment: { paymentId: "abc", state: "stopped" } });
       const withdraw = "/_order/api/orders/" + order.submissionId + "/withdraw?approved=true";
+      if (url === withdraw && exit === "offline withdrawal") throw new TypeError();
       if (url === withdraw) return Response.json({ ...order, state: "withdrawn" });
       return respond(url, init);
     });
     await show(false);
     await page.getByRole("button", { name: "Pay €7.00" }).click();
     await expect.element(page.getByRole("textbox")).toBeVisible();
+    if (exit === "offline withdrawal") {
+      await page.getByRole("button", { name: "Your order", exact: true }).click();
+      await expect
+        .element(page.getByText("Request unsuccessful, please try again."), { timeout: 1000 })
+        .toBeVisible();
+      return;
+    }
     if (exit === "Back")
       await page.getByRole("button", { name: "Your order", exact: true }).click();
     else {
@@ -4862,13 +4878,11 @@ for (const exit of ["Back", "Decline", "Reload"]) {
         .toHaveAttribute("href", "#en/card");
       await page.getByRole("button", { name: /^(Your|Our) order$/ }).click();
     }
-    if (exit === "Back") {
-      await expect
-        .element(page.getByRole("heading", { name: "Your order" }), { timeout: 1000 })
-        .toBeVisible();
-      expect(page.getByText("Order not sent.").query()).toBeNull();
-      await page.getByRole("button", { name: "Back to menu" }).click();
-    }
+    await expect
+      .element(page.getByRole("heading", { name: "Your order" }), { timeout: 1000 })
+      .toBeVisible();
+    expect(page.getByText("Order not sent.").query()).toBeNull();
+    await page.getByRole("button", { name: "Back to menu" }).click();
     await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
     expect(sessionStorage.getItem(key)).toBeNull();
   });
@@ -4913,7 +4927,7 @@ it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", 
     .toHaveAttribute("aria-selected", "true");
 });
 
-for (const reason of ["sold", "period", "refused", "gone", "price", "dinner"]) {
+for (const reason of ["sold", "period", "refused", "gone", "price", "dinner", "republished"]) {
   it("keeps an accepted order across reload and restores the basket: " + reason, async () => {
     const { key, read, respond, show, order } = await payFirstBasket();
     order.state = "waiting";
@@ -4921,6 +4935,8 @@ for (const reason of ["sold", "period", "refused", "gone", "price", "dinner"]) {
     let dinner: unknown;
     read.mockImplementation(async (url, init) => {
       if (offline && String(url).startsWith("/_order/api/orders/")) throw new TypeError();
+      if (reason === "republished" && dinner && url === "/_order/api/check")
+        return Response.json({ ...(await (await respond(url, init)).json()), needsWaiter: false });
       if (dinner && url === "/_order/api/menu/dinner/en") return Response.json(dinner);
       if (dinner && url === "/_order/api/live/garden")
         return Response.json({
@@ -4937,17 +4953,20 @@ for (const reason of ["sold", "period", "refused", "gone", "price", "dinner"]) {
           return Response.json({ error: { code: "payment.not_offered" } }, { status: 409 });
         order.state = "withdrawn";
         const params = {
-          differences: [
-            {
-              key: "0",
-              what:
-                dinner || reason === "price"
-                  ? "price"
-                  : reason === "period"
-                    ? "time_closed"
-                    : "sold_out",
-            },
-          ],
+          differences:
+            reason === "republished"
+              ? [{ key: null, what: "not_on_menu", now: null }]
+              : [
+                  {
+                    key: "0",
+                    what:
+                      dinner || reason === "price"
+                        ? "price"
+                        : reason === "period"
+                          ? "time_closed"
+                          : "sold_out",
+                  },
+                ],
         };
         return Response.json({ error: { code: "order.changed", params } }, { status: 409 });
       }
@@ -4985,7 +5004,7 @@ for (const reason of ["sold", "period", "refused", "gone", "price", "dinner"]) {
     await page.getByRole("button", { name: "Pay €7.00" }).click();
     await expect.element(page.getByRole("textbox")).toBeVisible();
 
-    if (reason === "dinner") {
+    if (reason === "dinner" || reason === "republished") {
       const data = JSON.parse(document.getElementById("customer-menu-data")!.textContent!);
       data.menu.ordering.edition = "dinner";
       dinner = data;
@@ -5002,7 +5021,12 @@ for (const reason of ["sold", "period", "refused", "gone", "price", "dinner"]) {
     }
     if (reason === "gone")
       await expect.element(page.getByRole("article").getByText("Order not sent.")).toBeVisible();
-    else if (reason === "price" || dinner)
+    else if (reason === "republished") {
+      await expect
+        .element(page.getByText("The menu has changed", { exact: true }), { timeout: 1000 })
+        .toBeVisible();
+      await expect.element(page.getByRole("button", { name: "Pay €14.00" })).toBeVisible();
+    } else if (reason === "price" || dinner)
       await expect.element(page.getByText("The total has changed to €14.00.")).toBeVisible();
     else
       await expect

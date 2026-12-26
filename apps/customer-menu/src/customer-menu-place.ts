@@ -241,7 +241,7 @@ export function tableOrders(
   const message = page.awaitingPayment
     ? words.text.orderAcceptedPay
     : words.text[waitingMessage(waiting)];
-  const bill = visibleTable(page.table)?.bill;
+  const bill = (waiting ? visibleTable(page.table) : page.table)?.bill;
   const contents = html`${
     waiting
       ? html`<div class="order-waiting" aria-live="polite" lang=${words.language}>${message}</div>

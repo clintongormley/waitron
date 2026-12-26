@@ -916,7 +916,10 @@ function showMenu(
             } finally {
               if (action) {
                 withdrawing = false;
-                if (!ended && page.isConnected) display(true);
+                if (!ended && page.isConnected) {
+                  if (back) page.checkout?.withdrawalFailed();
+                  else display(true);
+                }
               }
             }
           };
