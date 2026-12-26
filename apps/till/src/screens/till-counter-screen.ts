@@ -1,3 +1,4 @@
+import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { orderPreviewStyles } from "../widgets/order-preview.js";
 import { counterAddition } from "../state/counter-round.js";
 import { leaveCounterBasket, parksOnLeave } from "../till-tab-switch.js";
@@ -131,7 +132,7 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean }) customItem = false;
   /** Each tap requires fresh approval for `order.custom_item`. */
   @property({ type: Boolean }) customItemAsks = false;
-  @state() private customItemApprovers?: StaffMember[];
+  @state() private customItemApprovers?: StaffMember[] | FailedReadView;
   @state() private customItemApproverError: ApproverRefusal | null = null;
   #customItemAsk = 0;
   readonly #direct = new DirectCounterBalance(this);
@@ -451,16 +452,10 @@ export class TillCounterScreen extends LitElement {
       if (!this.#takesCustomItems()) return this.#closeCustomItemPin();
       this.customItemApproverError = null;
       this.customItemApprovers = approvers;
-    } catch {
+    } catch (error) {
       if (ask !== this.#customItemAsk) return;
-      this.#closeCustomItemPin();
-      this.dispatchEvent(
-        new CustomEvent("custom-item-error", {
-          detail: "custom_item.approvers_failed",
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      if (!this.#takesCustomItems()) return this.#closeCustomItemPin();
+      this.customItemApprovers = failedTillRead(error, "custom_item.approvers_failed");
     } finally {
       limit.done();
     }
@@ -502,14 +497,18 @@ export class TillCounterScreen extends LitElement {
   }
 
   #customItemPinDialog() {
-    if (this.customItemApprovers === undefined) return leavingSheet(nothing);
+    const list = this.customItemApprovers;
+    if (list === undefined) return leavingSheet(nothing);
     return leavingSheet(
       html`<till-supervisor-override-dialog
         data-order-panel
-        .authorizers=${this.customItemApprovers}
+        .authorizers=${Array.isArray(list) ? list : []}
         .error=${this.customItemApproverError}
         .sheet=${{
           heading: t("override.title"),
+          failure: Array.isArray(list)
+            ? undefined
+            : { view: list, retry: () => this.#askCustomItemPin() },
           prompt: t(this.#basketAsk?.prompt ?? "custom_item.approval_prompt"),
         }}
         @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) =>

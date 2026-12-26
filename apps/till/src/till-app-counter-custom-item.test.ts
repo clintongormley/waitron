@@ -1252,15 +1252,30 @@ describe("a person without the permission, through a supervisor's PIN", () => {
     expect(windowOf(counter())).toBeNull();
   });
 
-  it("an approvers list that cannot be read says so and opens nothing", async () => {
-    const { el, counter } = await pinApp({
-      api: { listApprovers: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) },
-    });
-    await askPin(el, counter());
-    expect(approval(counter())).toBeNull();
-    expect(windowOf(counter())).toBeNull();
-    expect(text(appRefusal(el))).toContain(t("custom_item.approvers_failed"));
-  });
+  it.each(["network", "other"])(
+    "retries only the custom item approver list after a %s failure",
+    async (failure) => {
+      const error = failure === "network" ? new TypeError("Failed to fetch") : new Error();
+      const listApprovers = vi.fn().mockRejectedValueOnce(error).mockResolvedValue(APPROVERS);
+      const { el, counter, api } = await pinApp({ api: { listApprovers } });
+      const dialog = await askPin(el, counter());
+      expect(dialog).not.toBeNull();
+      const root = dialog!.shadowRoot!;
+      expect(text(root.querySelector(".sheet-content"))).toContain(
+        failure === "network" ? "Can't reach the box." : t("custom_item.approvers_failed"),
+      );
+      expect(root.querySelector("wt-combobox")).toBeNull();
+      expect(windowOf(counter())).toBeNull();
+      expect(appRefusal(el)).toBeNull();
+      root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+      await flush(el);
+      expect(listApprovers).toHaveBeenCalledTimes(2);
+      expect(root.querySelector("[data-first-read-retry]")).toBeNull();
+      expect(root.querySelector("wt-combobox")).not.toBeNull();
+      expect(api.approveCustomItem).not.toHaveBeenCalled();
+      expect(windowOf(counter())).toBeNull();
+    },
+  );
 
   it("Cancel in the PIN dialog opens nothing", async () => {
     const { el, api, counter } = await pinApp();
