@@ -1,3 +1,4 @@
+import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { scanTable } from "./testing/guest-scan.js";
 import { reserveOnlinePayment } from "./online-payment.js";
 import { randomUUID } from "node:crypto";
@@ -827,6 +828,7 @@ it("rolls back Water when regrouping would leave a phone reservation uncovered",
   const { db, backend, clock } = venue;
   await db.update(floorZones).set({ tableOrdering: "once_seated" });
   const { ring, pass } = await scanTable(db, bill.tableId);
+  await setPhonePaymentForTest(db, true, ring);
   await reserveOnlinePayment(
     {
       db,

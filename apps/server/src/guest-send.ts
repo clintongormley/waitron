@@ -38,7 +38,7 @@ import { insertPartyBill, requireBillOfParty, runServiceCommand } from "./partie
 import type { KeyRing } from "@waitron/credentials";
 import { answer, refuse, type CollectionDeps } from "./collection-send.js";
 import { currentGuestMenu, tableServiceHeader } from "./guest-table.js";
-import { resolveVisit, tableSummary, verifyVisit, visitPass } from "./guest-visit.js";
+import { resolveVisit, tableSummary, verifyVisit, visitPass, type TableOptions } from "./guest-visit.js";
 import { refuseRefundInProgress, refusePendingPartPayment } from "./working-order-edit-state.js";
 import { guestBasket, only, quoteGuestBasket, refused } from "./guest-order.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -76,7 +76,7 @@ export async function tableOrderTarget(
   at: Date,
   billId: string | undefined,
   send: boolean,
-  booking?: TableDeps["booking"],
+  options: TableOptions = {},
   knownSeated = false,
   named = false,
 ) {
@@ -96,7 +96,7 @@ export async function tableOrderTarget(
       selection.menu = current.running;
       return current.state;
     },
-    booking,
+    options.booking,
   );
   if (header.ordering.state !== "open") refuse(409, "table.not_open", header.ordering);
   if (header.payFirst) refuse(409, "ordering.not_open", { state: "off", opensAt: null });
@@ -114,7 +114,7 @@ export async function tableOrderTarget(
       ((!knownSeated && "scannedFree" in visit && visit.scannedFree) ||
         (!named && visit.bills.some((bill) => !bill.paid)))
     ) {
-      const current = await tableSummary(ring)(tx, pass, at);
+      const current = await tableSummary(ring, options)(tx, pass, at);
       if ("table" in current && current.table) refuse(409, "table.seated", current.table);
     }
     return {
@@ -154,11 +154,11 @@ export async function tableOrderTarget(
   };
 }
 
-export type TableDeps = CollectionDeps & {
-  ring: KeyRing;
-  removals?: Parameters<typeof ensureToday>[1] | undefined;
-  booking?: Parameters<typeof tableSummary>[1];
-};
+export type TableDeps = CollectionDeps &
+  TableOptions & {
+    removals?: Parameters<typeof ensureToday>[1] | undefined;
+    ring: KeyRing;
+  };
 
 function partyAnswer(value: unknown) {
   if (value === null || value === undefined) return null;
@@ -248,7 +248,7 @@ export async function quoteTableOrder(
     at,
     id,
     send,
-    deps.booking,
+    deps,
     knownSeated,
     billName !== null,
   );
@@ -507,7 +507,7 @@ async function sendQuoted(
       lines: indexes.map((i) => requested[i]!),
     })),
   );
-  const result = await tableSummary(deps.ring)(tx, pass, at, billId, language);
+  const result = await tableSummary(deps.ring, deps)(tx, pass, at, billId, language);
   if ("error" in result) refuse(409, "bill.closed", { billId });
   return { table: result.table, lineIds };
 }

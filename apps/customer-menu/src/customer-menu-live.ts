@@ -70,7 +70,7 @@ export function watchAvailability(
               const heading = page.renderRoot.querySelector<HTMLElement>(".bill-question");
               heading?.focus({ preventScroll: true });
             });
-          page.checkout?.billChanged(view?.bill);
+          page.checkout?.billChanged(view);
           if (
             sawDecline &&
             page.orderOutcome === "table.declined" &&

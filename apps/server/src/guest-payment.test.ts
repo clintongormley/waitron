@@ -6,7 +6,7 @@ import { advanceBills } from "./testing/advance-bills.js";
 import { openedCorrection } from "./testing/invoice-correction.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
-import { setTipsForTest } from "./testing/payment-settings.js";
+import { setPhonePaymentForTest, setTipsForTest } from "./testing/payment-settings.js";
 import { readBillEditState } from "./bill-editing.js";
 import { guestBillBalance } from "./guest-table.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
@@ -76,6 +76,9 @@ it("two phones press Everything after a waiter takes cash", async () => {
       receiptEmail: "first@example.org",
       visit: { ring: phone.ring, pass: phone.pass, language },
     });
+  await setPhonePaymentForTest(db, true);
+  await expect(pay(left, randomUUID())).rejects.toMatchObject({ code: "payment.not_offered" });
+  await setPhonePaymentForTest(db, true, left.ring);
   await expect(pay(left, randomUUID(), "en", "20.00")).rejects.toMatchObject({
     code: "payment.amount_changed",
     params: { owed: "16.50" },
@@ -137,6 +140,7 @@ async function checkout(toBill = "20.00", tip = "0.00", ...extra: string[]) {
   const venue = await provisionBillVenue(db, { printReceipts: true });
   const { tableId, tabId: billId, partyId } = await seatedWith(venue, "Octopus", ...extra);
   const payer = await scanTable(db, tableId);
+  await setPhonePaymentForTest(db, true, payer.ring);
 
   const page = {
     state: "pending" as const,
@@ -196,6 +200,30 @@ it.each([
   expect(initiate).not.toHaveBeenCalled();
   expect(await db.select().from(billPayments)).toEqual([]);
 });
+
+it.each(["everything", "amount"] as const)(
+  "switching off blocks a new %s payment but keeps a reserved one",
+  async (kind) => {
+    const { db, payer, press, write, origin, initiate } = await checkout();
+    const request = {
+      ...press,
+      table: { ...press.table, what: { kind }, toBill: kind === "amount" ? "5.00" : "20.00" },
+    };
+    await setPhonePaymentForTest(db, false);
+    expect(await write(payer.pass, request, origin)).toMatchObject({
+      status: 409,
+      error: { code: "payment.not_offered" },
+    });
+    expect(await db.select().from(billPayments)).toEqual([]);
+    expect(initiate).not.toHaveBeenCalled();
+    await setPhonePaymentForTest(db, true);
+    const started = await write(payer.pass, request, origin);
+    expect(started).toMatchObject({ payment: { toBill: request.table.toBill } });
+    await setPhonePaymentForTest(db, false);
+    expect(await write(payer.pass, request, origin)).toEqual(started);
+    expect(initiate).toHaveBeenCalledTimes(1);
+  },
+);
 
 it("two phones reserve only the food still owed after cash and a pending tip", async () => {
   const { db, venue, tableId, billId, payer, write, origin, press, initiate, page } =

@@ -1,3 +1,4 @@
+import { tablePaymentOffered } from "./table-payment.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { earlierItemsBill } from "./pay-for-items.js";
 import { reopenedColumn } from "./reopened-party-guard.js";
@@ -168,6 +169,8 @@ export async function reserveOnlinePayment(
       const reading = deps.clock.now();
       await checkTradingFor(tx, deps, cfg, reading);
       const phoneId = visit ? await payingPhone(tx, visit, reading.instant, workingOrderId) : null;
+      if (visit && !(await tablePaymentOffered(tx, deps.paymentsEnabled)))
+        throw new GuestPaymentRefusal(409, "payment.not_offered");
       const readOrder = async (id: string) =>
         (
           await tx

@@ -1,3 +1,4 @@
+import { phonePaymentAvailable, type TablePaymentDeps } from "./table-payment.js";
 import { compareDecimal } from "@waitron/shared";
 import { billPaymentTotal, fundsOf, readHeld, receivedHoldsMoney } from "./bill-payment-rows.js";
 import { setBillRequest } from "./bill-request.js";
@@ -386,9 +387,14 @@ async function currentTable(tx: Transaction, partyId: string, scanned: string) {
   return table;
 }
 
+export interface TableOptions {
+  booking?: NonNullable<FloorAnnotator["seating"]>["read"];
+  payment?: TablePaymentDeps;
+}
+
 export function tableSummary(
   ring: KeyRing,
-  booking?: NonNullable<FloorAnnotator["seating"]>["read"],
+  { booking, payment }: TableOptions = {},
   db?: Database,
 ) {
   return async (
@@ -447,6 +453,7 @@ export function tableSummary(
         ...header,
         bills: menuOnly && !chosen ? [] : visit.bills,
         movedAlone: visit.movedAlone,
+        phonePayment: await phonePaymentAvailable(tx, payment),
       },
     };
   };

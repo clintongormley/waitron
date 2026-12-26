@@ -1,3 +1,4 @@
+import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { sumupClient } from "@waitron/payments-sumup";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
@@ -71,6 +72,7 @@ async function table() {
     .orderBy(workingOrderLines.lineNo);
   const lineId = dish!.id;
   const left = await scanTable(db, tableId);
+  await setPhonePaymentForTest(db, true, left.ring);
   const right = await scanTable(db, tableId);
   const pay = (
     phone: typeof left,
@@ -387,6 +389,7 @@ it("keeps a discounted supplement with its set menu and accepts the whole set", 
   });
   const before = await specRows(spec, billId);
   const phone = await scanTable(db, tableId);
+  await setPhonePaymentForTest(db, true, phone.ring);
   const page = {
     state: "pending" as const,
     checkoutId: randomUUID(),

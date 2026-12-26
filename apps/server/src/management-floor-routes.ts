@@ -5,6 +5,9 @@ import {
   saveSettings,
   readVenueSettings,
 } from "@waitron/db";
+import { PAYMENTS_SETTINGS, readPaymentsSettings } from "@waitron/payments";
+import { sumUpConnectedIn } from "./outside-card.js";
+import { phonePaymentAvailable } from "./table-payment.js";
 import { type Logger, requireManagementSession, readJsonBody } from "@waitron/server-kit";
 import { contentLanguagesOr, savedContentLanguagesIn } from "@waitron/menu";
 import { isUuid, AppError, FALLBACK_LOCALE } from "@waitron/shared";
@@ -233,6 +236,50 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
     }),
   );
 
+  const paymentPath = "/management-api/table-codes/payment";
+  const availability = async (tx: Transaction, providers: Record<string, boolean>) => ({
+    card: await sumUpConnectedIn(tx, providers, deps.paymentsEnabled),
+    email: (await deps.invoiceEmailAvailable?.(tx)) === true,
+  });
+  app.get(paymentPath, (c) =>
+    run(c, log, async () => {
+      c.header("Cache-Control", "no-store");
+      return c.json(
+        await withVenueAuth(deps, requireManagementSession(c), async (tx) => {
+          const { doc, revision } = await readPaymentsSettings(tx);
+          return {
+            revision,
+            phonePayment: doc.phonePayment === true,
+            ...(await availability(tx, doc.providers)),
+          };
+        }),
+      );
+    }),
+  );
+  app.put(paymentPath, (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const body = await readJsonBody<unknown>(c);
+      return withVenueAuth(deps, sessionId, async (tx, personId) => {
+        if (!isRecord(body) || typeof body.phonePayment !== "boolean")
+          throw new AppError("management.request_invalid", { field: "phonePayment" });
+        const { phonePayment, revision } = body;
+        if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0)
+          throw new AppError("management.request_invalid", { field: "revision" });
+        const { doc } = await readPaymentsSettings(tx);
+        const ready = await availability(tx, doc.providers);
+        if (phonePayment && !(ready.card && ready.email))
+          return c.json({ error: { code: "payment.not_offered", params: ready } }, 409);
+        const saved = await saveSettings(tx, PAYMENTS_SETTINGS, {
+          doc: { ...doc, phonePayment },
+          expectedRevision: revision,
+          personId,
+        });
+        return c.json({ revision: saved.revision, phonePayment, ...ready });
+      });
+    }),
+  );
+
   app.post("/management-api/zones/:id/table-codes", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
@@ -247,6 +294,7 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
           deps.venueLocale ?? FALLBACK_LOCALE,
         );
         return {
+          phonePayment: await phonePaymentAvailable(tx, deps),
           venueName: doc.name,
           language: defaultLanguage,
           tables: tables

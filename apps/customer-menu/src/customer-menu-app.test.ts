@@ -5827,6 +5827,8 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   let waiting = "0.00";
   let refused = false;
   let printed = false;
+  let phonePayment = false;
+  let stale = false;
   let firstBody = "";
   const collection = sessionStorage.getItem("collection-checkout");
   vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
@@ -5839,6 +5841,10 @@ it("reload resumes the same payment and Back stops only this table checkout", as
       return Response.json({ payment: { paymentId, state: "waiting" } });
     }
     if (url === "/_order/api/payments") {
+      if (stale) {
+        phonePayment = stale = false;
+        return Response.json({ error: { code: "payment.not_offered" } }, { status: 409 });
+      }
       if (!refused) {
         refused = true;
         firstBody = String(init?.body);
@@ -5857,11 +5863,13 @@ it("reload resumes the same payment and Back stops only this table checkout", as
       table: { name: "Patio", area: "Garden" },
       ordering: { state: "open" },
       call: "none",
+      phonePayment,
       bills: [label],
       bill: {
         ...label,
         ...emptyBill,
         printed,
+        setMenus: [{ id: "lunch", name: "Lunch", price: waiting === "0.00" ? "6.00" : "9.00" }],
         readerPending: waiting === "2.00",
         tips: refused ? null : { percents: [12.5] },
         payments: waiting === "1.00" ? [{ paymentId, state: "waiting" }] : [],
@@ -5878,9 +5886,38 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   const main = open();
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.getByRole("tab", { name: "Our order" }).click();
+  await expect.element(button("Ask for the bill"), { timeout: 1500 }).toBeVisible();
+  expect(page.getByRole("button", { name: /^Pay/ }).query()).toBeNull();
+  await expect.element(button("Call waiter")).toBeVisible();
+  await expect.element(page.getByText("Lunch", { exact: true })).toBeVisible();
+  for (const live of [true, false]) {
+    phonePayment = true;
+    await vi.advanceTimersByTimeAsync(10000);
+    await button("Pay €6.00").click();
+    await button("Everything €6.00").click();
+    await page.getByRole("button", { name: /12.5%/ }).click();
+    if (live) {
+      phonePayment = false;
+      await vi.advanceTimersByTimeAsync(10000);
+    } else {
+      stale = true;
+      await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
+      await button("Pay €6.75").click();
+    }
+    await expect.element(page.getByText("Phone payment is unavailable.")).toBeVisible();
+    await expect.element(button("Ask for the bill")).toBeVisible();
+    expect(sessionStorage.getItem("guest-pay:" + pass)).toBeNull();
+  }
+  phonePayment = true;
+  await vi.advanceTimersByTimeAsync(10000);
   await expect.element(button("Pay €6.00"), { timeout: 1500 }).toBeVisible();
+  const bar = main
+    .querySelector("customer-menu-page")!
+    .shadowRoot!.querySelector("[data-bill-bar]")!;
+  expect(bar.querySelector(".order-summary > :last-child")?.textContent).toBe("€6.00");
   expect(button("Ask for the bill").query()).toBeNull();
   await expect.element(button("Call waiter")).toBeVisible();
+  await expect.element(page.getByText("Lunch", { exact: true })).toBeVisible();
   await button("Pay €6.00").click();
   await button("Everything €6.00").click();
   await expect
@@ -5961,6 +5998,7 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   expect(button("Other").query()).toBeNull();
   await button("Pay €6.00").click();
   await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
+  phonePayment = false;
   main.remove();
   document.querySelector("#customer-menu-data")!.remove();
   navigation.mockReturnValue("reload");
@@ -6046,6 +6084,7 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
       table: { name: "Patio", area: "Garden" },
       ordering: { state: "open" },
       call: "none",
+      phonePayment: true,
       bills: [label],
       bill: {
         ...label,

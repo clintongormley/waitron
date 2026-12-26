@@ -1,4 +1,5 @@
 import { sumupClient } from "@waitron/payments-sumup";
+import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { scanTable } from "./testing/guest-scan.js";
 import { seatGuests } from "./guest-seat.js";
 import { createTable } from "./testing/live-table.js";
@@ -489,6 +490,7 @@ it.each(["table", "collection"])(
     const visit = seat
       ? { ...(await scanTable(venue.db, seat.tableId)), language: "en" }
       : undefined;
+    if (visit) await setPhonePaymentForTest(venue.db, true, visit.ring);
     const input = { ...request, ...(visit && { visit }) };
     const fetch = vi.fn(async () => Response.json({ error_code: "INVALID" }, { status: 400 }));
     const { hosted } = sumupClient({ apiKey: "test", merchantCode: "MC", fetch });
@@ -574,6 +576,7 @@ it("keeps a lost SumUp page reply reserved even when a retry is refused", async 
   const { partyId, tableId } = await seatedWith(venue, "Steak");
   const { request, deps, workingOrderId } = await customerOrder(partyId);
   const visit = { ...(await scanTable(venue.db, tableId)), language: "en" };
+  await setPhonePaymentForTest(venue.db, true, visit.ring);
   const fetch = vi
     .fn<typeof globalThis.fetch>()
     .mockRejectedValueOnce(new Error("lost"))
@@ -669,6 +672,7 @@ it("does not create another SumUp page while the first answer is outstanding", a
 it("keeps a late table link hidden after Stop and settles once on restart without callbacks", async () => {
   const { tableId, tabId: workingOrderId } = await seatedWith(venue, "Octopus");
   const { ring, pass } = await scanTable(venue.db, tableId);
+  await setPhonePaymentForTest(venue.db, true, ring);
   const deps = {
     db: venue.db,
     cfg: venue.cfg,
@@ -692,6 +696,7 @@ it("keeps a late table link hidden after Stop and settles once on restart withou
     lookup,
     cancel: async () => "unresolved",
     initiate: async ({ paymentRef }) => {
+      await setPhonePaymentForTest(venue.db, false);
       await refreshOnlinePayment(deps, provider, workingOrderId, paymentRef, "back");
       return page;
     },
@@ -754,6 +759,7 @@ it("a stopped table checkout leaves ten minutes for the next attempt", async () 
   try {
     const start = Date.now();
     const { ring, pass: token } = await scanTable(venue.db, tableId);
+    await setPhonePaymentForTest(venue.db, true, ring);
     const tableRequest = { ...request, visit: { ring, pass: token, language: "es-ES" } };
     const first = await reserve(tableRequest);
     vi.setSystemTime(start + 300000);

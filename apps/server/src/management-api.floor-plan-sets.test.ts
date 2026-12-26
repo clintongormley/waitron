@@ -1,3 +1,5 @@
+import { setPhonePaymentForTest, setTipsForTest } from "./testing/payment-settings.js";
+import { readPaymentsSettings } from "@waitron/payments";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
@@ -35,6 +37,7 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
 });
 
+const invoiceEmailAvailable = vi.fn(async () => true);
 const isPrimary = vi.fn(() => true);
 const customerMenuStatus =
   vi.fn<() => Promise<import("./cloud-customer-menu.js").CustomerMenuCloudStatus>>();
@@ -134,6 +137,7 @@ beforeAll(async () => {
       db: suite.db,
       cfg: { nodeId: cfg.nodeId },
       venueCfg: cfg,
+      invoiceEmailAvailable,
       tableCodeCloud: { isPrimary, status: customerMenuStatus },
       secureCookies: false,
       rpId: "localhost",
@@ -524,4 +528,59 @@ it("lets only venue managers change table approval limits and protects newer edi
   expect(stale.status).toBe(409);
   expect(await stale.json()).toMatchObject({ error: { code: "settings.out_of_date" } });
   expect(await (await get()).json()).toEqual({ ...edit, revision: 1 });
+});
+
+it("requires venue configuration, a connected card account and receipt email to enable phone payment", async () => {
+  const url = "/management-api/table-codes/payment";
+  const get = (cookie = managerCookie) => app.request(url, { headers: { cookie } });
+  const put = (phonePayment: unknown, revision: number, cookie = managerCookie) =>
+    app.request(url, {
+      method: "PUT",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ phonePayment, revision }),
+    });
+  expect((await get(staffCookie)).status).toBe(403);
+  const initial = await get();
+  expect(initial.status).toBe(200);
+  const state = (await initial.json()) as { revision: number };
+  expect(state).toMatchObject({ phonePayment: false, card: false, email: true });
+  expect((await put(true, state.revision)).status).toBe(409);
+  await setPhonePaymentForTest(suite.db, false, TOTP_KEY_RING);
+  await setTipsForTest(suite.db, true);
+  const { revision } = await readPaymentsSettings(suite.db);
+  expect((await put(true, revision, staffCookie)).status).toBe(403);
+  expect((await put("false", revision)).status).toBe(400);
+  expect((await put(true, -1)).status).toBe(400);
+  invoiceEmailAvailable.mockResolvedValue(false);
+  expect((await put(true, revision)).status).toBe(409);
+  invoiceEmailAvailable.mockResolvedValue(true);
+  const saved = await put(true, revision);
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toMatchObject({
+    phonePayment: true,
+    revision: revision + 1,
+    card: true,
+    email: true,
+  });
+  expect((await readPaymentsSettings(suite.db)).doc.tipsEnabled).toBe(true);
+  const stale = await put(false, revision);
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toMatchObject({ error: { code: "settings.out_of_date" } });
+  const zone = await setAndZone();
+  customerMenuStatus.mockResolvedValue({ status: "ready", origin: "https://garden.example" });
+  const sheet = async () =>
+    (
+      await app.request("/management-api/zones/" + zone.zoneId + "/table-codes", {
+        method: "POST",
+        headers: { cookie: managerCookie },
+      })
+    ).json();
+  expect(await sheet()).toMatchObject({ phonePayment: true });
+  invoiceEmailAvailable.mockResolvedValue(false);
+  expect(await sheet()).toMatchObject({ phonePayment: false });
+  expect(await (await get()).json()).toMatchObject({ phonePayment: true, email: false });
+  expect((await put(false, revision + 1)).status).toBe(200);
+  invoiceEmailAvailable.mockResolvedValue(true);
+  expect(await (await get()).json()).toMatchObject({ phonePayment: false, email: true });
+  expect(await sheet()).toMatchObject({ phonePayment: false });
 });

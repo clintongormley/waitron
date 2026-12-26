@@ -11,6 +11,7 @@ import { republishMenus } from "./testing/publish-menu.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
+import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { guestBuild } from "./testing/guest-build.js";
 import { closePartyTables } from "./party-close.js";
 
@@ -247,7 +248,12 @@ async function cancellationRoute() {
   const view = createPublicMenuView(
     db,
     "en",
-    { zoneId: venue.zoneId, now, tables: { ring, annotators: [] } },
+    {
+      zoneId: venue.zoneId,
+      now,
+      tables: { ring, annotators: [] },
+      payment: { invoiceEmailAvailable: async () => true },
+    },
     venue.cfg,
   );
   onTestFinished(() => view.close());
@@ -270,7 +276,7 @@ async function cancellationRoute() {
       },
       body: JSON.stringify(value),
     });
-  return { view, post, body, partyId, code, origin, pass, now };
+  return { view, post, body, partyId, code, origin, pass, now, ring };
 }
 
 it("reports a missing kitchen destination on a dish change as ordering closed", async () => {
@@ -287,16 +293,19 @@ it("reports a missing kitchen destination on a dish change as ordering closed", 
 
 it("requires the guest origin and visit, then replays a lost cancellation reply after Finish", async () => {
   const db = suite.db;
-  const { view, post, body, partyId, code, origin, pass, now } = await cancellationRoute();
+  const { view, post, body, partyId, code, origin, pass, now, ring } = await cancellationRoute();
   expect((await post("")).status).toBe(403);
   expect((await post("https://other.example")).status).toBe(403);
   expect((await post(origin, "invalid")).status).toBe(401);
   expect(await withTransaction(db, (tx) => readRows(tx, body.billId))).toHaveLength(1);
   const other = (await view.ordering!.visit!(code))!.pass;
+  await setPhonePaymentForTest(db, true, ring);
   const first = await post();
   expect(first.status).toBe(200);
   const saved = await first.json();
-  expect(saved).toMatchObject({ table: { bill: { courses: [], total: "0.00" } } });
+  expect(saved).toMatchObject({
+    table: { phonePayment: true, bill: { courses: [], total: "0.00" } },
+  });
   await withTransaction(db, async (tx) => {
     await tx
       .update(parties)

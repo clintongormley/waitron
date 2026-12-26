@@ -269,7 +269,7 @@ export function changeGuestDish(
               { allowBelowAdvances: true, paymentMode: "fixed-online-allowed" },
             );
           }
-          const result = await tableSummary(deps.ring)(tx, pass, at, billId, language);
+          const result = await tableSummary(deps.ring, deps)(tx, pass, at, billId, language);
           if ("error" in result || !result.table.bill) refuse(409, "bill.closed", { billId });
           if (change.kind === "edit") {
             const updated = result.table.bill.courses
@@ -307,7 +307,7 @@ export function changeGuestDish(
             );
             issuing = false;
             if (invoice) {
-              const refreshed = await tableSummary(deps.ring)(tx, pass, at, billId, language);
+              const refreshed = await tableSummary(deps.ring, deps)(tx, pass, at, billId, language);
               if ("error" in refreshed) refuse(409, "bill.closed", { billId });
               return { table: refreshed.table };
             }

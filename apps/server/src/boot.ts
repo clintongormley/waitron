@@ -2834,6 +2834,8 @@ async function bootServer(
       venueLocale,
       credentialKeyRing: ring,
       tableRemovals,
+      paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
+      invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
       tableCodeCloud: cloudConnection && {
         isPrimary: cloudPrimary,
         status: () => cloudConnection.customerMenuStatus("table-codes"),
@@ -4180,6 +4182,7 @@ async function bootServer(
   });
 
   const paymentDeps = {
+    paymentsEnabled,
     counterReceipts,
     onlineProvider: async () => (await sumupClientForVenue({ db, ring })).hosted,
     db,
@@ -4213,6 +4216,7 @@ async function bootServer(
       venueLocale,
       seams.guestOrder && {
         ...seams.guestOrder,
+        payment: paymentDeps,
         tables: {
           removals: tableRemovals,
           ring,

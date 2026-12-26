@@ -80,6 +80,7 @@ import { createOptionList, writeProductModifiers, updateProduct } from "@waitron
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 
 import { serve } from "@hono/node-server";
+import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { guestBuild } from "./testing/guest-build.js";
 import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
@@ -399,7 +400,8 @@ it("quotes a first order but returns the current table if staff seated it after 
   const free = await inTx((tx) => createTable(tx, { label: "Free", zoneId: v.zoneId }));
   const { pass } = await scan(free.id, new Date("2026-12-23T22:59:00Z"));
   const after = new Date("2026-12-23T23:01:00Z");
-  const later = { ...deps, now: () => after };
+  await setPhonePaymentForTest(db, true, ring);
+  const later = { ...deps, now: () => after, payment: { invoiceEmailAvailable: async () => true } };
   expect(await checkTableOrder(later, pass, start)).toMatchObject({ total: "22.00" });
   expect(await inTx((tx) => tableSummary(ring)(tx, pass, after))).toMatchObject({
     table: { bills: [], guests: null },
@@ -411,7 +413,10 @@ it("quotes a first order but returns the current table if staff seated it after 
   ]);
   expect(refusal).toMatchObject({
     status: 409,
-    error: { code: "table.seated", params: { guests: 3, bills: [{ billId: tabId }] } },
+    error: {
+      code: "table.seated",
+      params: { phonePayment: true, guests: 3, bills: [{ billId: tabId }] },
+    },
   });
   expect(await checkTableOrder(later, pass, start)).toMatchObject({ total: "22.00" });
   expect(await inTx((tx) => tableSummary(ring)(tx, pass, after))).toMatchObject({
@@ -716,7 +721,13 @@ async function guestApp(limit = false) {
   const view = createPublicMenuView(
     db,
     "en",
-    { zoneId: v.zoneId, now: deps.now, tables: { ring, annotators: [] }, collection: { ring } },
+    {
+      zoneId: v.zoneId,
+      now: deps.now,
+      tables: { ring, annotators: [] },
+      payment: { invoiceEmailAvailable: async () => true },
+      collection: { ring },
+    },
     limit ? { ...v.cfg, simplifiedInvoiceLimit: decimal("30.00") } : v.cfg,
   );
   onTestFinished(() => view.close());
@@ -739,6 +750,7 @@ async function guestApp(limit = false) {
 
 it("replays a committed order after losing the HTTP reply without dispatching twice", async () => {
   const { app, body, headers, seat } = await guestApp();
+  await setPhonePaymentForTest(db, true, ring);
   const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
   onTestFinished(() => {
     server.close();
@@ -761,7 +773,8 @@ it("replays a committed order after losing the HTTP reply without dispatching tw
   const retry = await send();
   expect(retry.status).toBe(200);
   expect(await retry.text()).toBe(captured);
-  const { lineIds } = JSON.parse(captured);
+  const { lineIds, table } = JSON.parse(captured);
+  expect(table.phonePayment).toBe(true);
   expect(lineIds).toHaveLength(1);
   expect(await firedTicketLineIds(seat.partyId)).toEqual(lineIds);
   for (const rows of [parties, workingOrders, orderGroups])
