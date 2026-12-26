@@ -25,7 +25,8 @@ separate follow-ups.
 for Slice 2. Keep the preview in a file on the box for manager review, outside backups. The plan
 replaces the October proposal for a table and server log collection. The owner approved the revised drawings on 22 December 2026.
 Signed-in staff can save the till or Dashboard preview on the box. Managers can open, download
-and delete it in Diagnostics. Setup stays download-only. Cloud descriptions still have their
+and delete it in Diagnostics. The box adds a report of its own for each kind of answer from AEAT it
+cannot read (A2475). Setup stays download-only. Cloud descriptions still have their
 own administrator review. Combining the lists waits for a drawing (watcher, 22 December 21:09).
 
 - **Slice 3 — triage and forwarding.** Automate GitHub issue creation through Waitron Cloud.
@@ -71,6 +72,7 @@ own administrator review. Combining the lists waits for a drawing (watcher, 22 D
 - **A1048 / A2478. Automatic error reports start on** (owner, 2026-12-26: “respect the switch, but turn it on by default”).
   This replaces the 2026-10-24 opt-in decision. The venue backup carries the choice.
   Pending reports stay on the box. While reporting is on, a connected box sends error-severity incident codes, sources, versions, times
-  and counts through its Cloud registration. The Cloud receiver contract carries
+  and counts through its Cloud registration, and the code of each kind of answer from AEAT it
+  cannot read, once for each version (A2475). The Cloud receiver contract carries
   an empty log list from this sender. Masked log text and crash files remain in
   the logging and diagnostics work above. [Cloud receiver contract](https://github.com/waitron-io/waitron-cloud/blob/8a01c948da6abe35b03967e9e09b3e62bc2c7465/docs/box-error-reports.md#send-a-report).
