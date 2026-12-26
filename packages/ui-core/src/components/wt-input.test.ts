@@ -539,12 +539,18 @@ test("a long password stops before a caller's text button on a phone", async () 
     });
   };
   await checkSpace();
+  const action = button.getBoundingClientRect();
+  const box = input.getBoundingClientRect();
+  expect(action.top - box.top).toBeCloseTo(box.bottom - action.bottom);
   button.textContent = "Show current password";
   await checkSpace();
   button.style.fontSize = "32px";
   await checkSpace();
   button.remove();
   await vi.waitFor(() => expect(textArea(input).right).toBe(original));
+  field.labelAbove = true;
+  await field.updateComplete;
+  expect(input.getBoundingClientRect().height).toBe(44);
 });
 
 test("reveals and masks the same password by pointer and keyboard without editing or submitting", async () => {
