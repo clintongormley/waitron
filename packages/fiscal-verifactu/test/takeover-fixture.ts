@@ -5,17 +5,18 @@ import type { NodeId } from "@waitron/shared";
 import { currentSif } from "../src/registro-sif.js";
 import { seedFixtureSif } from "./sif-fixture.js";
 
-/** Records that `destination` took over filing from `source`, as a finished handover does. */
+/** Records that `destination` took over filing from `source`, as a finished handover of that kind does. */
 export async function recordTakeover(
   db: Database,
   source: NodeId,
   destination: NodeId,
+  scenario: "controlled" | "emergency" = "controlled",
 ): Promise<void> {
   const personId = randomUUID();
   await seedPerson(db, { id: personId, displayName: `Handover operator ${personId}` });
   await db.insert(handoverActivations).values({
     operationId: randomUUID(),
-    scenario: "controlled",
+    scenario,
     sourceNodeId: source,
     destinationNodeId: destination,
     evidence: {} as never,

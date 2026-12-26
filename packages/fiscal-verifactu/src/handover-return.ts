@@ -604,7 +604,7 @@ export async function receiveReturnedOriginals(
               department_id: context ? order.department_id! : null,
               service_mode: context ? order.service_mode! : null,
               items_paid_from: kept(paymentTx, "working_orders", order.items_paid_from),
-              // This copy only carries the refund, with no dishes or tickets, so nobody can finish it.
+              // This copy only carries the refund, without the bill's dishes or kitchen tickets.
               status: "settled",
               settled_at: order.settled_at ?? capture.settled_at!,
               kitchen_ticketed: 0,

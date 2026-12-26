@@ -85,7 +85,8 @@ async function takeOver(from: BillVenue): Promise<BillVenue> {
   const { venue: db, close } = await openVenueDatabase(folder);
   onTestFinished(close);
   const cfg = { ...from.cfg };
-  await recordSuccessor({ ...from, db, cfg }, { series: "N", standard: true });
+  const switched = { series: "N", standard: true, scenario: "emergency" } as const;
+  await recordSuccessor({ ...from, db, cfg }, switched);
   const environment = "preproduction";
   const seat = { clock: from.clock, db, environment, deploymentEnvironment: environment } as const;
   const backend = new VerifactuBackend(seat);
@@ -168,6 +169,37 @@ it.each(["before", "after"])(
     const [paid] = old.db.all<{ at: string }>(sql`select settled_at as at from payments`);
     const shown = when === "after" ? { status: "settled", ...paid } : { status: "open", at: null };
     expect(billOn(spare, bill.billId)).toEqual([shown]);
+  },
+);
+
+it.each(["open", "closed"])(
+  "completes, with no correction yet, the refund of a bill reopened after a copy that held it %s",
+  async (there) => {
+    const old = await oldBox();
+    const { tabId: billId } = await seatedWith(old, "Steak", "House salad");
+    const pay = async () => (await sale.payPart(old, billId, { reader: "37.00" }))!;
+    let spare: BillVenue, paid: Awaited<ReturnType<typeof pay>>;
+    if (there === "open") {
+      spare = await takeOver(old);
+      paid = await pay();
+    } else {
+      paid = await pay();
+      spare = await takeOver(old);
+    }
+    await saladOff(old, billId);
+    await giveBackUnheard(old, { billId, paid });
+    const held = billOn(spare, billId);
+    const pass = await returning(old, spare);
+    expect(await pass()).toBe("confirmed");
+    expect(filedBy(spare, old.cfg.nodeId)).toEqual(filedBy(old, old.cfg.nodeId));
+    expect(billOn(spare, billId)).toEqual(held);
+    await check(spare);
+    expect(refundsOn(spare)).toEqual([{ state: "completed", amount: 1200 }]);
+    expect(await pass()).toBe("confirmed");
+    expect(correctedOn(spare)).toEqual([]);
+    // Once the refund is answered, a bill still open here closes as paid on the old box.
+    const closed = there === "open" ? [{ status: "abandoned", at: null }] : held;
+    expect(billOn(spare, billId)).toEqual(closed);
   },
 );
 

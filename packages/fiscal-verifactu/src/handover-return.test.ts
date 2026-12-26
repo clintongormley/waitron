@@ -1767,7 +1767,7 @@ it("batches pending refund recovery anchors and preserves receiver progress on r
   const order = await seedWorkingOrder(suite.db, {
     nodeId: source.nodeId,
     status: "settled",
-    settledAt: "2026-07-20T17:21:00.000Z",
+    settledAt: "2026-07-20T17:21:30.000Z",
     kitchenTicketed: true,
   });
   await suite.db.insert(tenders).values({
