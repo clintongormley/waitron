@@ -2186,7 +2186,7 @@ const topics: {
     base: localizedCodeText(MEDIA_CODE_MESSAGES, "gl-ES"),
   },
   {
-    name: "Basque Dashboard devices",
+    name: "Basque Dashboard devices and profiles",
     english: deviceScreenWords(dashboardEnglish),
     base: deviceScreenWords(dashboardCatalogues["eu-ES"] ?? {}),
   },
@@ -3488,11 +3488,12 @@ function dashboardPrinterCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "g
 }
 
 function deviceScreenWords(strings: Strings): Strings {
-  return Object.fromEntries(
-    Object.entries(strings).filter(
-      ([key]) => key.startsWith("devices.") || key.startsWith("printers.join_deny"),
+  return {
+    ...dashboardDevices(strings),
+    ...Object.fromEntries(
+      Object.entries(strings).filter(([key]) => key.startsWith("printers.join_deny")),
     ),
-  );
+  };
 }
 
 function dashboardDevices(strings: Strings): Strings {

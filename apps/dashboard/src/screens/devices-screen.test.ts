@@ -5182,6 +5182,27 @@ describe("add a device", () => {
     },
   );
 
+  it("keeps profile names and shows device kinds in Basque during pairing", async () => {
+    const before = currentLocale();
+    try {
+      setLocale("eu-ES");
+      const el = await openAdd(stubApi());
+      await toSettings(el);
+      const group = q(el, "[data-test=pair-profile]")!;
+      expect(
+        Array.from(group.querySelectorAll("label"), (row) =>
+          row.textContent!.trim().replace(/\s+/g, " "),
+        ),
+      ).toEqual([
+        "Counter till Salmenta-puntuko terminala, telefonoa edo tableta",
+        "Waiter handheld Salmenta-puntuko terminala, telefonoa edo tableta",
+        "Pass screen Sukaldeko pantaila",
+      ]);
+    } finally {
+      setLocale(before);
+    }
+  });
+
   it("a right number moves to settings with the name filled in", async () => {
     const api = stubApi();
     const el = await openAdd(api);
