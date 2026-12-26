@@ -526,7 +526,8 @@ async function fetchAuthority(
         }
       }
     }
-    // AEAT's schema makes these fields optional, so one record without them is no fault in the list.
+    // AEAT's schema makes the fingerprint and the software block optional, so one record without
+    // them is no fault in the list.
     if (observed.some(comparable)) uncompared.clear();
     if (uncompared.size > 0) unreadReasons.push("no record holds what the comparison needs");
   }
