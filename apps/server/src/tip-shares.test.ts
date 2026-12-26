@@ -132,7 +132,16 @@ it("returns the payment tip and kept excess to their separate trading days' list
       expect(await read(returned)).toEqual([]);
       vi.setSystemTime(new Date("2026-08-05T02:59:59Z"));
       expect(await read(first)).toEqual([]);
+      expect(await tips.namedTipShares(tx, firstDay, undefined)).toBe("running");
+      vi.setSystemTime(new Date("2026-08-03T12:00:00Z"));
+      expect(
+        await tips.namedTipShares(tx, { ...firstDay, businessDay: "2026-08-03" }, undefined),
+      ).toBeUndefined();
       vi.setSystemTime(new Date("2026-08-05T03:00:00Z"));
+      expect(await tips.namedTipShares(tx, firstDay, undefined, second)).toMatchObject({
+        counted: { from: first, to: first },
+        rows: expect.arrayContaining([expect.objectContaining({ cents: 400 })]),
+      });
       expect((await read(first, second)).map((row) => row.businessDay)).toEqual([first]);
     } finally {
       vi.useRealTimers();

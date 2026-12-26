@@ -46,6 +46,7 @@ export const galicianSales = {
   "sales.device": "Dispositivo",
   "sales.method": "Forma de pagamento",
   "sales.amount": "Importe",
+  "sales.tip_running": "Esta xornada non rematou.",
   "sales.tip_shift": "Faltan fichaxes en {n} quenda. Ese tempo non conta.",
   "sales.tip_shifts": "Faltan fichaxes en {n} quendas. Ese tempo non conta.",
   "sales.tip_view": "Ver as horas",

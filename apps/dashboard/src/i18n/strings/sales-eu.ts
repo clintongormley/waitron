@@ -36,6 +36,7 @@ export const basqueSales = {
   "sales.device": "Gailua",
   "sales.method": "Metodoa",
   "sales.amount": "Zenbatekoa",
+  "sales.tip_running": "Negozio-egun hau ez da amaitu.",
   "sales.tip_shift": "Txanda {n}ean fitxaketak falta dira. Denbora hori ez da zenbatzen.",
   "sales.tip_shifts": "{n} txandatan fitxaketak falta dira. Denbora hori ez da zenbatzen.",
   "sales.tip_view": "Ikusi orduak",

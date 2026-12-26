@@ -1,6 +1,13 @@
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { hoursDayAddress } from "../navigation.js";
 import { css, html, nothing } from "lit";
-import { centsToDecimal, formatAbsoluteDate, formatDayLength, formatMoney } from "@waitron/shared";
+import {
+  centsToDecimal,
+  formatAbsoluteDate,
+  formatDateRange,
+  formatDayLength,
+  formatMoney,
+} from "@waitron/shared";
 import { pressLinkOnSpace, type DataTableColumn } from "@waitron/ui";
 import type { TipShares } from "../api/reporting-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -25,9 +32,12 @@ function warning(message: string, label: string, href: string | false) {
 }
 
 export function renderTipShares(
-  report: TipShares | undefined,
+  report: TipShares | "running" | undefined,
   access: { canViewHours: boolean; canConfigureTips: boolean },
 ) {
+  if (report === "running")
+    return html`<h2>${t("sales.tips_by_person")}</h2>
+      <wt-card>${emptyReadMessage(t("sales.tip_running"))}</wt-card>`;
   if (!report?.rows.length) return nothing;
   const locale = currentLocale();
   const money = (rows: Share[]) =>
@@ -98,7 +108,9 @@ export function renderTipShares(
       date: formatAbsoluteDate(from, locale),
     });
   });
-  const title = t("sales.tips_by_person");
+  const title = report.counted
+    ? `${t("sales.tips_by_person")} · ${formatDateRange(report.counted.from, report.counted.to, locale)}`
+    : t("sales.tips_by_person");
   return html`<h2>${title}</h2>
     ${
       report.missingTimes

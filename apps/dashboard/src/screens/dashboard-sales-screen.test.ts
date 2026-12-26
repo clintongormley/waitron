@@ -172,6 +172,21 @@ function bannerLinks(root: ShadowRoot) {
 }
 
 describe("dashboard-sales-screen", () => {
+  it("explains tips on the running day without a table or warning", async () => {
+    setLocale("en-GB");
+    const api = stubApi({
+      getDailyClose: vi.fn().mockResolvedValue({ ...close, tipShares: "running" }),
+    });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+      api,
+      canExport: true,
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.textContent).toContain("This business day has not ended.");
+    expect(root.querySelector('[data-test="tips-table"], wt-banner')).toBeNull();
+  });
+
   it.each([true, false])("tip warning links (several departments: %s)", async (multi) => {
     setLocale("en-GB");
     const tipShares = {
@@ -239,6 +254,7 @@ describe("dashboard-sales-screen", () => {
         ...period,
         tipShares: {
           ...tipShares,
+          counted: { from: "2030-06-01", to: "2030-06-14" },
           unchosen: [{ department: "Deli", from: "2030-06-05", editable: false }],
           multipleDepartments: true,
           rows: [
@@ -264,6 +280,14 @@ describe("dashboard-sales-screen", () => {
     expect(reportRoot(root, "tips").querySelector(".columns-trigger")).not.toBeNull();
     await setDate(el, "to", "2030-06-15");
     await flush(el);
+    const title = "Tips by person · 1 – 14 Jun 2030";
+    expect(
+      root
+        .querySelector('[data-test="tips-table"]')
+        ?.getAttribute("aria-label")
+        ?.replace(/\s/g, " "),
+    ).toBe(title);
+    expect(root.textContent?.replace(/\s/g, " ")).toContain(title);
     expect(root.textContent).toContain("Tips in Deli before 5 Jun 2030 are not shared out.");
     expect(bannerLinks(root)).toHaveLength(0);
     expect(figures()).toMatch(

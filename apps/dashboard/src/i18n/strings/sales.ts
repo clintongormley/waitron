@@ -36,6 +36,7 @@ export const catalanSales = {
   "sales.device": "Dispositiu",
   "sales.method": "Mètode",
   "sales.amount": "Import",
+  "sales.tip_running": "Aquesta jornada no ha acabat.",
   "sales.tip_shift": "Falten fitxatges en {n} torn. Aquest temps no compta.",
   "sales.tip_shifts": "Falten fitxatges en {n} torns. Aquest temps no compta.",
   "sales.tip_view": "Mostra les hores",
@@ -131,6 +132,7 @@ export const catalanSales = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSales = {
+  "sales.tip_running": "Esta jornada no ha acabat.",
   "sales.tip_shift": "Falten fitxatges en {n} torn. Este temps no compta.",
   "sales.tip_shifts": "Falten fitxatges en {n} torns. Este temps no compta.",
   "sales.tip_before": "Les propines anteriors al {date} no es repartixen.",

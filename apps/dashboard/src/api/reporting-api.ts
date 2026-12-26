@@ -296,6 +296,7 @@ export interface OverpaidReport {
 }
 
 export interface TipShares {
+  counted?: { from: string; to: string };
   missingTimes: number;
   firstMissing?: { personId: string; date: string };
   multipleDepartments: boolean;
@@ -311,7 +312,7 @@ export interface TipShares {
 }
 
 export interface DailyCloseDto {
-  tipShares?: TipShares;
+  tipShares?: TipShares | "running";
   overpaid: OverpaidReport;
   timeZone: string;
   outsidePayments: OutsidePaymentDto[];
@@ -325,7 +326,7 @@ export interface DailyCloseDto {
 }
 
 export interface SalesPeriodDto {
-  tipShares?: TipShares;
+  tipShares?: TipShares | "running";
   overpaid: OverpaidReport;
   from: string;
   to: string;

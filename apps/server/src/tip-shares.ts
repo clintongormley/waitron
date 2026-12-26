@@ -209,7 +209,17 @@ export async function namedTipShares(
   canViewHours = false,
 ) {
   if (!(await hasClockIn(tx))) return undefined;
+  const requested = to;
   to = lastTipDay(input, to);
+  if (input.businessDay > to) {
+    if (
+      input.businessDay === requested &&
+      input.businessDay === addDays(to, 1) &&
+      (await tipMovements(tx, input)).length
+    )
+      return "running" as const;
+    return undefined;
+  }
   const daily = await readDailyTips(tx, input, (await exporter?.paidBreakPolicy?.(tx)) ?? null, to);
   const totals = tipTotals(daily);
   if (!totals.length) return undefined;
@@ -234,6 +244,7 @@ export async function namedTipShares(
     end: addDays(to, 1),
   });
   return {
+    ...(to < requested && { counted: { from: input.businessDay, to } }),
     missingTimes: count,
     ...(canViewHours && first && { firstMissing: first }),
     multipleDepartments: allDepartments.filter((d) => d.active).length > 1,
