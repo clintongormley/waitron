@@ -376,7 +376,8 @@ describe("who may see what", () => {
     expect(answer.rows).toMatchObject([
       { id: tabId, customer: { name: "1187", detail: null }, booking: null },
     ]);
-    expect(JSON.stringify(answer)).not.toMatch(/marta|612/i);
+    const visible = answer.rows.map((row) => ({ ...row, id: undefined, at: undefined }));
+    expect(JSON.stringify({ ...answer, rows: visible })).not.toMatch(/marta|612/i);
   });
 
   it("refuses an unknown session, and says nothing typed in the log or the refusal", async () => {

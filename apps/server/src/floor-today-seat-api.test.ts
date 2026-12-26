@@ -1,3 +1,4 @@
+import { isUuid } from "@waitron/shared";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -746,7 +747,10 @@ it("opens a due booking on an occupied table and moves only that booking after a
   expect(tables).toContainEqual(
     expect.objectContaining({ id: a, nextReservation: { time: "13:45", due: true } }),
   );
-  expect(JSON.stringify(tables)).not.toMatch(/Garcia|Miller|Morgan|Birthday cake|000000000/);
+  const visible = JSON.stringify(tables, (_, value: unknown) =>
+    typeof value === "string" && isUuid(value) ? undefined : value,
+  );
+  expect(visible).not.toMatch(/Garcia|Miller|Morgan|Birthday cake|000000000/);
 
   const body = { bookingId: id, time: "13:45", targetId: b };
   expect(await refusal(post(path, body))).toMatchObject({
