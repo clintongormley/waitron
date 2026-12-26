@@ -5,6 +5,9 @@ import type {
   DashboardRequest,
   LiveData,
   TableCodesDevice,
+  TableCodesLimits,
+  TableCodesPayment,
+  TableCodesSettings,
   TableOrderingMode,
 } from "@waitron/dashboard-kit";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
@@ -148,6 +151,8 @@ export type TableCodeSheet =
     };
 
 const TABLE_ORDERING = "/management-api/venue-service/table-ordering";
+const TABLE_LIMITS = "/management-api/table-codes/approval";
+const TABLE_PAYMENT = "/management-api/table-codes/payment";
 const FLOOR_PLAN_SETS = "/management-api/venue-service/floor-plan-sets";
 
 export class VenueServiceApi {
@@ -310,6 +315,24 @@ export class VenueServiceApi {
 
   replaceTableCodes(): Promise<void> {
     return this.request("/management-api/table-codes/replace", "POST");
+  }
+
+  async tableCodesSettings(): Promise<TableCodesSettings> {
+    const [limits, payment] = await Promise.all([
+      this.request<TableCodesLimits>(TABLE_LIMITS, "GET", undefined, { passive: true }),
+      this.request<TableCodesPayment>(TABLE_PAYMENT, "GET", undefined, { passive: true }),
+    ]);
+    return { limits, payment };
+  }
+
+  saveTableCodesLimits(limits: TableCodesLimits): Promise<TableCodesLimits> {
+    return this.request(TABLE_LIMITS, "PUT", limits);
+  }
+
+  saveTableCodesPayment(
+    payment: Pick<TableCodesPayment, "phonePayment" | "revision">,
+  ): Promise<TableCodesPayment> {
+    return this.request(TABLE_PAYMENT, "PUT", payment);
   }
 
   #read<T>(path: string): Promise<T> {

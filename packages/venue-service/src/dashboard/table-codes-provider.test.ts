@@ -1,4 +1,4 @@
-import { type DashboardRequest, type TableCodesView } from "@waitron/dashboard-kit";
+import { LiveData, type DashboardRequest, type TableCodesView } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, vi } from "vitest";
 import { tableCodes } from "./table-codes.js";
 
@@ -6,6 +6,8 @@ const ORDERING = "/management-api/venue-service/table-ordering";
 const SETS = "/management-api/venue-service/floor-plan-sets";
 const MONTH = "/management-api/venue-service/opening-hours/month?month=";
 const CLOUD = "/management-api/table-codes/address";
+const APPROVAL = "/management-api/table-codes/approval";
+const PAYMENT = "/management-api/table-codes/payment";
 
 afterEach(() => vi.useRealTimers());
 
@@ -87,7 +89,7 @@ const pinToday = () => {
   vi.setSystemTime(new Date(2026, 11, 24, 12));
 };
 
-function provider(answers: Record<string, unknown> = {}) {
+function provider(answers: Record<string, unknown> = {}, liveData?: LiveData) {
   const all: Record<string, unknown> = {
     [ORDERING]: areas,
     [SETS]: sets,
@@ -99,7 +101,7 @@ function provider(answers: Record<string, unknown> = {}) {
     if (all[path] instanceof Error) throw all[path];
     return all[path];
   });
-  return { request, codes: tableCodes.create({ request: request as DashboardRequest }) };
+  return { request, codes: tableCodes.create({ request: request as DashboardRequest, liveData }) };
 }
 
 async function firstView(answers?: Record<string, unknown>) {
@@ -260,4 +262,50 @@ it("replaces every code with one request", async () => {
   const { codes, request } = provider();
   await codes.replace();
   expect(request.mock.calls).toEqual([["/management-api/table-codes/replace", "POST"]]);
+});
+
+const limits = { dishes: 40, cents: 40000, revision: 3 };
+const payment = { phonePayment: true, card: true, email: false, revision: 7 };
+
+it("reads both settings together, and reports a failed read", async () => {
+  const { codes, request } = provider({ [APPROVAL]: limits, [PAYMENT]: payment });
+  const publish = vi.fn();
+  const stop = codes.watchSettings(publish);
+  await vi.waitFor(() => expect(publish).toHaveBeenCalled());
+  stop();
+  expect(publish.mock.calls).toEqual([[{ limits, payment }]]);
+  expect(await codes.readSettings()).toEqual({ limits, payment });
+  const read = (path: string) => [path, "GET", undefined, { passive: true }];
+  expect(request.mock.calls).toEqual([APPROVAL, PAYMENT, APPROVAL, PAYMENT].map(read));
+
+  const failure = new Error("offline");
+  const broken = provider({ [APPROVAL]: limits, [PAYMENT]: failure }).codes;
+  const failed = vi.fn();
+  const stopFailed = broken.watchSettings(failed);
+  await vi.waitFor(() => expect(failed).toHaveBeenCalled());
+  stopFailed();
+  expect(failed.mock.calls).toEqual([[null, failure]]);
+  await expect(broken.readSettings()).rejects.toBe(failure);
+});
+
+it("saves each half with its own revision", async () => {
+  const live = new LiveData();
+  const invalidate = vi.spyOn(live, "invalidate");
+  const { codes, request } = provider({ [APPROVAL]: limits, [PAYMENT]: payment }, live);
+  const publish = vi.fn();
+  const stop = codes.watchSettings(publish);
+  await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(1));
+
+  const newLimits = { dishes: 30, cents: 40050, revision: 3 };
+  expect(await codes.saveLimits(newLimits)).toEqual(limits);
+  expect(request).toHaveBeenCalledWith(APPROVAL, "PUT", newLimits);
+  expect(invalidate.mock.calls).toEqual([[[{ type: "settings.table_approval" }]]]);
+  await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(2));
+
+  const newPayment = { phonePayment: false, revision: 7 };
+  expect(await codes.savePayment(newPayment)).toEqual(payment);
+  expect(request).toHaveBeenCalledWith(PAYMENT, "PUT", newPayment);
+  expect(invalidate.mock.calls.slice(1)).toEqual([[[{ type: "settings.payments" }]]]);
+  await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(3));
+  stop();
 });

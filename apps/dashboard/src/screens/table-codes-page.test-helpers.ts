@@ -62,6 +62,13 @@ export async function openPaper({
     readCodes: async (ids) => ids.map((zoneId) => ({ zoneId, tables: codes[zoneId] ?? [] })),
     print: async () => "printed",
     replace: async () => {},
+    watchSettings: () => () => {},
+    readSettings: async () => ({
+      limits: { dishes: 40, cents: 40000, revision: 0 },
+      payment: { phonePayment: false, card: true, email: true, revision: 0 },
+    }),
+    saveLimits: async (limits) => limits,
+    savePayment: async (payment) => ({ card: true, email: true, ...payment }),
     ...calls,
   };
   const { el, host } = await mountWidget<TableCodesPage>(

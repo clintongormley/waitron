@@ -81,6 +81,10 @@ async function openPage(
     readCodes: vi.fn(),
     print: vi.fn(),
     replace: vi.fn(),
+    watchSettings: vi.fn(() => () => {}),
+    readSettings: vi.fn(),
+    saveLimits: vi.fn(),
+    savePayment: vi.fn(),
   };
   const { el } = await mountWidget<TableCodesPage>("dashboard-table-codes-page", {
     provider,
