@@ -1,5 +1,5 @@
 import { rotaAssignments } from "./tip-assignments.js";
-import { statementChunks, departments as venueDepartments } from "@waitron/db";
+import { readVenueClock, statementChunks, departments as venueDepartments } from "@waitron/db";
 import { publishedShifts, type PersonShiftRow } from "./schedule-reads.js";
 import { tipMembers, tipAssignments, tipOpenings } from "./schema/tip-sharing.js";
 import { serviceMomentAt } from "@waitron/venue-service";
@@ -9,8 +9,18 @@ import { inArray, and, eq, gte, lt, asc, or, gt, isNull } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import { AppError, businessDayAt, type BusinessDayClock } from "@waitron/shared";
-import type { HoursDay, HoursSelection, ManagerHours, PersonHours } from "./attendance-contract.js";
-import { projectAttendanceInboxWork, readAttendanceInboxInputs } from "./attendance-reads.js";
+import type {
+  AttendanceDayView,
+  HoursDay,
+  HoursSelection,
+  ManagerHours,
+  PersonHours,
+} from "./attendance-contract.js";
+import {
+  readAttendanceDay as readDay,
+  projectAttendanceInboxWork,
+  readAttendanceInboxInputs,
+} from "./attendance-reads.js";
 import { dayApprovalsForPerson } from "./day-approvals.js";
 import {
   originalEntry,
@@ -383,6 +393,52 @@ async function tipResolver(
 
     return changes;
   };
+}
+
+export async function readAttendanceDay(
+  tx: Transaction,
+  scope: { personId: string; date: string; manager?: boolean },
+  policy: PaidBreakPolicy | null = null,
+): Promise<AttendanceDayView> {
+  const view = await readDay(tx, scope, policy);
+  if (!scope.manager || !view.record.sessions.length) return view;
+  const tipDepartments = await tx
+    .select({ id: venueDepartments.id, name: venueDepartments.name })
+    .from(venueDepartments)
+    .where(eq(venueDepartments.active, true))
+    .orderBy(asc(venueDepartments.name), asc(venueDepartments.id));
+  if (tipDepartments.length < 2) return view;
+  const entries = view.record.entries.map(({ entry }) => entry);
+  const clock = await readVenueClock(tx);
+  const shifts: NonNullable<AttendanceDayView["tipShifts"]> = [];
+  projectWorkSessions(entries, policy, (session, entryId) => {
+    if (session.workDate === scope.date)
+      shifts.push({
+        entryId,
+        start: Date.parse(session.startedAt),
+        end: Date.parse(session.endedAt),
+        changes: [],
+      });
+  });
+  const days = shifts.map(({ start }) => businessDayAt(clock, new Date(start))).sort();
+  if (!days.length) return view;
+  const resolve = await tipResolver(
+    tx,
+    { start: days[0]!, end: nextDate(days.at(-1)!) },
+    clock,
+    entries,
+    scope.personId,
+  );
+  for (const shift of shifts) {
+    const start = new Date(shift.start);
+    shift.changes = resolve(
+      scope.personId,
+      start.toISOString(),
+      shift.entryId,
+      businessDayAt(clock, start),
+    ).filter((change) => change.at < shift.end);
+  }
+  return { ...view, tipDepartments, tipShifts: shifts };
 }
 
 export async function readPersonalTipAssignments(

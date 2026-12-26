@@ -185,7 +185,7 @@ export type {
   CorrectionItem,
 } from "./attendance-contract.js";
 
-export { readAttendanceInbox, readAttendanceDay } from "./attendance-reads.js";
+export { readAttendanceInbox } from "./attendance-reads.js";
 export type {
   AttendancePrompt,
   AttendanceInbox,
@@ -197,6 +197,7 @@ export { WORKFORCE_PERMISSIONS } from "./permissions.js";
 export {
   readPersonHours,
   readManagerHours,
+  readAttendanceDay,
   readTipMinutes,
   readPersonalTipAssignments,
   countMonthlyHoursIssues,

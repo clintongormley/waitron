@@ -1417,6 +1417,24 @@ it("a manager splits departments without changing clock records or asking the wo
       send(split(Date.parse(`2026-01-05T${hour}:00Z`)), f.manager),
     ).rejects.toMatchObject({ code: "correction.invalid", params: { reason: "departments" } });
   expect((await send(split(noon), f.manager)).entryIds).toEqual([start]);
+  const scope = { personId: f.personId, date: "2026-01-05" };
+  const day = await f.run((tx) => api.readAttendanceDay(tx, { ...scope, manager: true }));
+  expect(day.tipShifts).toEqual([
+    {
+      ...split(noon).tipEdits[0],
+      start: Date.parse("2026-01-05T09:00Z"),
+      end: Date.parse("2026-01-05T17:00Z"),
+    },
+  ]);
+  expect(day.tipDepartments).toEqual(
+    expect.arrayContaining([
+      { id: "bar", name: "Bar" },
+      { id: "deli", name: "Deli" },
+    ]),
+  );
+  const own = await f.run((tx) => api.readAttendanceDay(tx, scope));
+  expect(own.tipShifts).toBeUndefined();
+  expect(own.tipDepartments).toBeUndefined();
   expect(await f.entries()).toEqual(before);
   expect((await read()).pending.items).toEqual([]);
   const minutes = await f.run((tx) =>

@@ -31,7 +31,7 @@ export type AttendanceCommandPayload =
       changes: AttendanceChange[];
       reason: string;
       date?: string;
-      tipEdits?: { entryId: string; changes: { at: number; departments: string[] }[] }[];
+      tipEdits?: TipEdit[];
       replaces?: string;
     }
   | { action: "approve" | "decline" | "accept"; itemId: string }
@@ -114,7 +114,13 @@ export interface DayApproval {
   status: "pending" | "approved";
   digest: string;
 }
+interface TipEdit {
+  entryId: string;
+  changes: { at: number; departments: string[] }[];
+}
 export interface AttendanceDayView {
+  tipDepartments?: { id: string; name: string }[];
+  tipShifts?: (TipEdit & { start: number; end: number })[];
   personId: string;
   date: string;
   timeZone: string;
