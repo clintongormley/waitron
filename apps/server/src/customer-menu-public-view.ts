@@ -16,7 +16,7 @@ import type { TradingContext } from "./trading-context.js";
 import type { KeyRing } from "@waitron/credentials";
 import type { FloorAnnotator, TableRemoval } from "@waitron/module";
 import { currentGuestMenu } from "./guest-table.js";
-import { openVisit, tableSummary, verifiedPassBody } from "./guest-visit.js";
+import { openVisit, tableSummary, type TableOptions, verifiedPassBody } from "./guest-visit.js";
 import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import type { CustomerMenuSnapshot } from "@waitron/customer-menu/snapshot";
 import {
@@ -183,6 +183,7 @@ const VIEW_CHANGES = new Set([
 ]);
 
 interface OrderingArea {
+  payment?: TableOptions["payment"];
   collection?: { ring: KeyRing };
   tables?: {
     removals?: readonly TableRemoval[];
@@ -498,6 +499,7 @@ export function createPublicMenuView(
                   ring: area.tables!.ring,
                   removals: area.tables!.removals,
                   booking,
+                  payment: area.payment,
                 };
                 if (!serving) return checkTableOrder(deps, pass, body);
                 return lineId
@@ -505,7 +507,8 @@ export function createPublicMenuView(
                   : placeTableOrder({ ...deps, serving }, pass, body, language);
               }
             : undefined,
-        ...(area.tables && tableReads(db, area.now, area.tables.ring, booking)),
+        ...(area.tables &&
+          tableReads(db, area.now, area.tables.ring, { booking, payment: area.payment })),
         read: async () => (await readAvailability(db, venueLocale, area)).live,
         async menu(edition?: string, language?: string, collect = false) {
           if (collect) return collectionMenu(edition, language);
@@ -573,13 +576,8 @@ function collectionRoutes(
   };
 }
 
-function tableReads(
-  db: Database,
-  now: () => Date,
-  ring: KeyRing,
-  booking: Parameters<typeof tableSummary>[1],
-) {
-  const summary = tableSummary(ring, booking, db);
+function tableReads(db: Database, now: () => Date, ring: KeyRing, options: TableOptions) {
+  const summary = tableSummary(ring, options, db);
   return {
     visit: (code: string) =>
       db.withReadTransaction(async (tx) => {

@@ -28,6 +28,7 @@ export interface GuestTable {
   askGuests?: boolean;
   guests: number | null;
   payFirst?: boolean;
+  phonePayment?: boolean;
   movedAlone: boolean;
   call?: "none" | "calling" | "coming" | "not_offered";
   billRequested?: boolean;
@@ -268,9 +269,10 @@ export function callBar(
     : nothing;
   if (!table || (withdraw && !table.bill)) return alone;
   const bill = table.bill;
-  const pay = checkout?.button(bill, text, language);
+  const offered = checkout && table.phonePayment;
+  const pay = offered ? checkout.button(bill, text, language) : undefined;
   const refusal = checkout?.refusal(bill, text) ?? "";
-  const canAsk = !(bill && checkout) && table.call && table.call !== "not_offered";
+  const canAsk = !(bill && offered) && table.call && table.call !== "not_offered";
   if (!pay && !refusal && !canAsk) return alone;
   if (bill ? !(Number(bill.owed) > 0) : !waiting(table) || table.call !== "none") return alone;
   const what = bill ? "bill" : "waiter";

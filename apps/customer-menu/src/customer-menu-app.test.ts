@@ -5180,7 +5180,8 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       }
       if (submissionId && String(url).startsWith("/_order/api/table")) {
         const view = await (await original(url, init)).json();
-        if (outcome === "payment" && view.bill)
+        if (outcome === "payment" && view.bill) {
+          view.phonePayment = true;
           Object.assign(view.bill, {
             total: answer ? "13.00" : "6.00",
             owed: answer ? "13.00" : "6.00",
@@ -5188,6 +5189,7 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
             waiting: "0.00",
             payments: [],
           });
+        }
         if (reloaded && outcome === "area closed")
           return Response.json({ ...view, ordering: { state: "area_closed" } });
         if (reloaded && outcome.startsWith("replaced"))
@@ -5827,6 +5829,8 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   let waiting = "0.00";
   let refused = false;
   let printed = false;
+  let phonePayment = false;
+  let stale = "";
   let firstBody = "";
   const collection = sessionStorage.getItem("collection-checkout");
   vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
@@ -5839,6 +5843,12 @@ it("reload resumes the same payment and Back stops only this table checkout", as
       return Response.json({ payment: { paymentId, state: "waiting" } });
     }
     if (url === "/_order/api/payments") {
+      if (stale) {
+        phonePayment = false;
+        const code = stale;
+        stale = "";
+        return Response.json({ error: { code } }, { status: 409 });
+      }
       if (!refused) {
         refused = true;
         firstBody = String(init?.body);
@@ -5857,11 +5867,13 @@ it("reload resumes the same payment and Back stops only this table checkout", as
       table: { name: "Patio", area: "Garden" },
       ordering: { state: "open" },
       call: "none",
+      phonePayment,
       bills: [label],
       bill: {
         ...label,
         ...emptyBill,
         printed,
+        setMenus: [{ id: "lunch", name: "Lunch", price: waiting === "0.00" ? "6.00" : "9.00" }],
         readerPending: waiting === "2.00",
         tips: refused ? null : { percents: [12.5] },
         payments: waiting === "1.00" ? [{ paymentId, state: "waiting" }] : [],
@@ -5878,9 +5890,42 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   const main = open();
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.getByRole("tab", { name: "Our order" }).click();
+  await expect.element(button("Ask for the bill"), { timeout: 1500 }).toBeVisible();
+  expect(page.getByRole("button", { name: /^Pay/ }).query()).toBeNull();
+  await expect.element(button("Call waiter")).toBeVisible();
+  await expect.element(page.getByText("Lunch", { exact: true })).toBeVisible();
+  for (const refusal of ["", "payment.not_offered", "invoice_delivery.email_unavailable"]) {
+    phonePayment = true;
+    await vi.advanceTimersByTimeAsync(10000);
+    await button("Pay €6.00").click();
+    await button("Everything €6.00").click();
+    await page.getByRole("button", { name: /12.5%/ }).click();
+    if (!refusal) {
+      phonePayment = false;
+      await vi.advanceTimersByTimeAsync(10000);
+    } else {
+      stale = refusal;
+      await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
+      await button("Pay €6.75").click();
+    }
+    const message =
+      refusal === "invoice_delivery.email_unavailable"
+        ? "We can’t email the receipt."
+        : "Phone payment is unavailable.";
+    await expect.element(page.getByText(message)).toBeVisible();
+    await expect.element(button("Ask for the bill"), { timeout: 1500 }).toBeVisible();
+    expect(sessionStorage.getItem("guest-pay:" + pass)).toBeNull();
+  }
+  phonePayment = true;
+  await vi.advanceTimersByTimeAsync(10000);
   await expect.element(button("Pay €6.00"), { timeout: 1500 }).toBeVisible();
+  const bar = main
+    .querySelector("customer-menu-page")!
+    .shadowRoot!.querySelector("[data-bill-bar]")!;
+  expect(bar.querySelector(".order-summary > :last-child")?.textContent).toBe("€6.00");
   expect(button("Ask for the bill").query()).toBeNull();
   await expect.element(button("Call waiter")).toBeVisible();
+  await expect.element(page.getByText("Lunch", { exact: true })).toBeVisible();
   await button("Pay €6.00").click();
   await button("Everything €6.00").click();
   await expect
@@ -5961,6 +6006,7 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   expect(button("Other").query()).toBeNull();
   await button("Pay €6.00").click();
   await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
+  phonePayment = false;
   main.remove();
   document.querySelector("#customer-menu-data")!.remove();
   navigation.mockReturnValue("reload");
@@ -6046,6 +6092,7 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
       table: { name: "Patio", area: "Garden" },
       ordering: { state: "open" },
       call: "none",
+      phonePayment: true,
       bills: [label],
       bill: {
         ...label,
@@ -6268,6 +6315,7 @@ it("keeps Our order, Pay and Call waiter through Off and reload", async () => {
     setMenu: null,
   };
   let state = "menu_only";
+  let phonePayment = false;
   let loaded = false;
   const calls: unknown[] = [];
   vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
@@ -6285,6 +6333,7 @@ it("keeps Our order, Pay and Call waiter through Off and reload", async () => {
     const table = {
       table: { name: "Patio", area: "Garden" },
       ordering: { state },
+      phonePayment,
       call: selected ? "none" : "not_offered",
       bills: selected && state === "menu_only" ? [label, other] : state === "open" ? [label] : [],
       bill: selected
@@ -6331,11 +6380,14 @@ it("keeps Our order, Pay and Call waiter through Off and reload", async () => {
   await vi.advanceTimersByTimeAsync(10000);
   await expect.element(button("Change Roast pepper"), { timeout: 1200 }).not.toBeInTheDocument();
   await expect.element(button("Call waiter"), { timeout: 1200 }).toBeVisible();
+  await expect.element(button("Ask for the bill")).toBeVisible();
+  expect(page.getByRole("button", { name: /^Pay/ }).query()).toBeNull();
   await button("Call waiter").click();
   await expect.poll(() => calls).toEqual([{ what: "waiter", billId: "ours" }]);
   first.remove();
   document.querySelector("#customer-menu-data")!.remove();
   navigation.mockReturnValue("reload");
+  phonePayment = true;
   const second = open();
   await tab.click();
   await expect.element(button("Pay €6.00")).toBeVisible();

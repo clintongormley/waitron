@@ -1,3 +1,4 @@
+import { tablePaymentOffered, tableReceiptEmailAvailable } from "./table-payment.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { earlierItemsBill } from "./pay-for-items.js";
 import { reopenedColumn } from "./reopened-party-guard.js";
@@ -117,10 +118,11 @@ export async function reserveOnlinePayment(
 ) {
   const prior = await findSubmission(deps.db, request.workingOrderId, request.submissionId);
   const emailAvailable =
-    request.receiptEmail !== null &&
     !prior.payment &&
     !prior.refund &&
-    (await deps.invoiceEmailAvailable?.(deps.db)) === true;
+    (request.visit
+      ? await tableReceiptEmailAvailable(deps.db, deps)
+      : request.receiptEmail !== null && (await deps.invoiceEmailAvailable?.(deps.db)) === true);
   const full = await diskFullBeforePayment(deps);
   return withIssuanceTransaction(
     deps.db,
@@ -168,6 +170,12 @@ export async function reserveOnlinePayment(
       const reading = deps.clock.now();
       await checkTradingFor(tx, deps, cfg, reading);
       const phoneId = visit ? await payingPhone(tx, visit, reading.instant, workingOrderId) : null;
+      if (
+        visit &&
+        ((!emailAvailable && receiptEmail === null) ||
+          !(await tablePaymentOffered(tx, deps.paymentsEnabled)))
+      )
+        throw new GuestPaymentRefusal(409, "payment.not_offered");
       const readOrder = async (id: string) =>
         (
           await tx

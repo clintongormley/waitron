@@ -3,6 +3,7 @@ import { RECIPIENT } from "./testing/deferred-close-fixture.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import { tableSummary } from "./guest-visit.js";
+import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { readRows } from "./adjustment-rows.js";
@@ -87,6 +88,7 @@ async function checkout({
   );
   const openings = await db.select().from(drawerOpens);
   const { ring, pass } = await scanTable(db, tableId);
+  await setPhonePaymentForTest(db, true, ring);
   const request = {
     workingOrderId,
     submissionId: randomUUID(),
@@ -107,7 +109,7 @@ async function checkout({
         backend: venue.backend,
         clock: venue.clock,
         admission: testTradingAdmission(),
-        invoiceEmailAvailable: async () => !noReceipt,
+        invoiceEmailAvailable: async () => true,
       },
       venue.cfg,
       body,

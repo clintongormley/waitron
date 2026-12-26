@@ -1,3 +1,4 @@
+import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { placeTableOrder } from "./guest-send.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -35,6 +36,7 @@ async function checkout(seat: typeof seatedWith) {
   await db.update(floorZones).set({ tableOrdering: "once_seated" });
   await takeCashContribution(venue, billId, "3.50");
   const first = await scanTable(db, tableId);
+  await setPhonePaymentForTest(db, true, first.ring);
   const other = await scanTable(db, tableId);
   await reserveOnlinePayment(
     {

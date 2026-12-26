@@ -33,7 +33,7 @@ export class TableCheckout {
   private bill?: GuestTable["bill"];
   private rate: number | null | "other" = null;
   private custom = "";
-  private latest?: GuestTable["bill"];
+  private latest?: GuestTable;
   private kind?: "amount" | "everything";
   private checked?: { amount: boolean; tip: boolean; email: boolean };
   private balanceChanged = false;
@@ -94,6 +94,8 @@ export class TableCheckout {
               this.reload();
             } else this.clear();
             this.failure = "pay." + code;
+            if (code === "payment.not_offered" || code === "invoice_delivery.email_unavailable")
+              this.reload();
             return;
           }
           throw new Error();
@@ -155,8 +157,10 @@ export class TableCheckout {
     this.update();
   }
 
-  billChanged(bill: GuestTable["bill"]) {
-    this.latest = bill;
+  billChanged(table?: GuestTable) {
+    this.latest = table;
+    const bill = table?.bill;
+    const offered = table?.phonePayment;
     if (this.bill && !this.attempt) {
       const previous = this.bill;
       if (
@@ -167,6 +171,10 @@ export class TableCheckout {
         !Number(bill.owed)
       ) {
         this.clear();
+      } else if (!offered) {
+        this.refusedBill = bill.billId;
+        this.clear();
+        this.failure = "pay.payment.not_offered";
       } else {
         if (this.rate !== null && !bill.tips) {
           this.clear();
@@ -180,6 +188,7 @@ export class TableCheckout {
     }
     if (this.active) return;
     if (
+      (offered && this.failure === "pay.payment.not_offered") ||
       bill?.billId !== this.refusedBill ||
       !Number(bill?.owed) ||
       (this.failure === "pay.payment.in_progress" && !Number(bill?.waiting))
@@ -246,7 +255,7 @@ export class TableCheckout {
       this.update();
     };
     const money = (value: string) => formatMoney(value, language);
-    const latest = this.latest;
+    const latest = this.latest?.bill;
     const receipt = attempt
       ? (JSON.parse(attempt.body) as { table: { receipt: { kind: string; email?: string } } }).table
           .receipt

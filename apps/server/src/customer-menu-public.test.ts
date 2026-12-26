@@ -1,3 +1,4 @@
+import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { guestBuild } from "./testing/guest-build.js";
 import { request as httpRequest } from "node:http";
 import { serve } from "@hono/node-server";
@@ -1754,11 +1755,14 @@ it("exchanges a code and refreshes only the current party summary without taking
   await db.insert(diningTables).values({ id: tableId, zoneId: zone.id, label: "Window" });
   const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
   const tableCode = (await withTransaction(db, (tx) => tableCodes(tx, ring, false))).get(tableId);
+  const emailReady = vi.fn(async () => false);
+  const log = vi.fn();
   let at = new Date("2026-12-23T12:00:00Z");
   const view = createPublicMenuView(db, "en", {
     zoneId: zone.id,
     now: () => at,
     tables: { ring, annotators: [] },
+    payment: { invoiceEmailAvailable: emailReady, log },
   });
   onTestFinished(() => view.close());
   const origin = "https://guest.example";
@@ -1788,6 +1792,7 @@ it("exchanges a code and refreshes only the current party summary without taking
     table: { name: "Window", area: "Dining" },
     ordering: { state: "menu_only", bookedFor: null },
     payFirst: false,
+    phonePayment: false,
     guests: null,
     askGuests: true,
     call: "not_offered",
@@ -1845,6 +1850,24 @@ it("exchanges a code and refreshes only the current party summary without taking
   expect(await unknown.json()).toEqual({
     error: { code: "request.invalid", params: { field: "billId" } },
   });
+  expect(lock).not.toHaveBeenCalled();
+  await setPhonePaymentForTest(db, true, ring);
+  lock.mockClear();
+  const offered = async () => (await (await choose(billId)).json()).phonePayment;
+  expect(await offered()).toBe(false);
+  emailReady.mockRejectedValueOnce(new Error("Missing mail key"));
+  expect(await offered()).toBe(false);
+  expect(log).toHaveBeenCalledWith(
+    "warn",
+    "invoice_delivery.email_check_failed",
+    expect.any(Object),
+  );
+  emailReady.mockResolvedValue(true);
+  expect(await offered()).toBe(true);
+  expect(lock).not.toHaveBeenCalled();
+  await setPhonePaymentForTest(db, false);
+  lock.mockClear();
+  expect(await offered()).toBe(false);
   const balance = vi.spyOn(guestTable, "guestBillBalance");
   onTestFinished(() => {
     balance.mockRestore();

@@ -199,12 +199,13 @@ it("refuses a menu colour no save would store", () => {
   );
 });
 
-it("carries the tips switch, rates and other card machines and keeps the destination's provider choices", async () => {
+it("carries phone payment, the tips switch, rates and other card machines and keeps the destination's provider choices", async () => {
   const otherCardMachines = [{ id: "m1", name: "Bar terminal", paysInto: "connected_account" }];
   await withTransaction(suite.db, (tx) =>
     saveSettings(tx, payments, {
       doc: {
         providers: { stripe: false },
+        phonePayment: true,
         tipsEnabled: true,
         tipRates: ["4", "12.5"],
         otherCardMachines,
@@ -217,13 +218,14 @@ it("carries the tips switch, rates and other card machines and keeps the destina
   expect(exported).toEqual({
     payments: {
       version: 1,
-      doc: { tipsEnabled: true, tipRates: ["4", "12.5"], otherCardMachines },
+      doc: { phonePayment: true, tipsEnabled: true, tipRates: ["4", "12.5"], otherCardMachines },
     },
   });
   await withTransaction(suite.db, async (tx) => {
     await saveSettings(tx, payments, {
       doc: {
         providers: { sumup: false },
+        phonePayment: false,
         tipsEnabled: false,
         tipRates: ["7"],
         otherCardMachines: [{ id: "m9", name: "Old", paysInto: "other" }],
@@ -235,6 +237,7 @@ it("carries the tips switch, rates and other card machines and keeps the destina
   });
   expect((await readSettings(suite.db, payments)).doc).toEqual({
     providers: { sumup: false },
+    phonePayment: true,
     tipsEnabled: true,
     tipRates: ["4", "12.5"],
     otherCardMachines,

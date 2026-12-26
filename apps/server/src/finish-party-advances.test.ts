@@ -14,6 +14,7 @@ import { fiscalRecordCount, inTx, send, statusOf, type Answer } from "./testing/
 import { bookedParty } from "./testing/booked-party.js";
 import { scanTable } from "./testing/guest-scan.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
+import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { compWholeBill, reasonIdOf } from "./testing/cancel-line.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { dishesOf, reopenInPlace, revisionOf, serve } from "./testing/split-after-print-fixture.js";
@@ -77,6 +78,7 @@ async function payByPhone(billId: string, amount: string) {
     select table_id as tableId from party_tables where party_id = ${await partyOf(billId)}`)!;
   const { ring, pass } = await scanTable(venue().db, tableId);
   const { db, backend, clock, cfg } = venue();
+  await setPhonePaymentForTest(db, true, ring);
   const paid = { state: "paid", checkoutId: randomUUID(), externalRef: randomUUID() } as const;
   const request = {
     workingOrderId: billId,

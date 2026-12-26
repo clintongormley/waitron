@@ -47,6 +47,7 @@ dish.served|Served|Servido|Servit|Servido
 waiter|Call waiter|Llamar al camarero|Crida el cambrer|Chamar o camareiro
 calling|Calling a waiter|Llamando a un camarero|S’està cridant un cambrer|Chamando un camareiro
 coming|A waiter is on the way|Un camarero va de camino|Un cambrer ve de camí|Un camareiro vai de camiño
+pay.payment.not_offered|Phone payment is unavailable.|El pago por móvil no está disponible.|El pagament amb el mòbil no està disponible.|O pagamento co móbil non está dispoñible.
 pay.payment.in_progress|Another payment is in progress.|Hay otro pago en curso.|Hi ha un altre pagament en curs.|Hai outro pagamento en curso.
 pay.payment.amount_changed|The amount due has changed.|El importe pendiente ha cambiado.|L’import pendent ha canviat.|O importe pendente cambiou.
 pay.clock.unconfirmed|The restaurant’s clock hasn’t been confirmed.|No se ha confirmado la hora del reloj del restaurante.|No s’ha confirmat l’hora del rellotge del restaurant.|Non se confirmou a hora do reloxo do restaurante.
