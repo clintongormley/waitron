@@ -55,6 +55,9 @@ Configura un servidor de correu a la mateixa pàgina o fes servir el correu de p
 aparellat amb Cloud de prova.
 
 Després del tancament automàtic, el missatge mostra els totals de l’última jornada comercial tancada.
+Si un compte no es pot tancar, el missatge surt igualment, més o menys una hora després del final
+de la jornada. Pot ser que els totals no incloguin una part d’aquest compte o el compte sencer.
+**Avisos** indica el compte fins que es tanca, i el missatge no es torna a enviar.
 Obre l’enllaç i tria **Descarrega l’informe diari** per desar l’informe complet del servidor.
 També pots rebre aquest missatge després d’un reinici del servidor.
 

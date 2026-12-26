@@ -1266,6 +1266,12 @@ export const ALERT_MESSAGES: Readonly<
       "gl-ES": "Pagouse de máis en 1 conta e aínda non se resolveu.",
     },
   },
+  "bill.day_close_stuck": {
+    en: "The box could not close order {orderNumber} at the end of the day.",
+    es: "El servidor no pudo cerrar el pedido {orderNumber} al final del día.",
+    "ca-ES": "El servidor no ha pogut tancar la comanda {orderNumber} al final de la jornada.",
+    "gl-ES": "O servidor non puido pechar o pedido {orderNumber} ao final do día.",
+  },
   "bill.collection_refund_owed": {
     en: "Order {orderNumber} was cancelled. {amount:money} left to refund.",
     es: "Se canceló el pedido {orderNumber}. Quedan {amount:money} por devolver.",

@@ -1,0 +1,309 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { outgoingMail, readVenueClock, saveSettings, settings, taxpayer } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { AppError, businessDayAt, businessDayBounds, type BusinessDayClock } from "@waitron/shared";
+import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
+import { closeOfDayJob } from "./close-of-day.js";
+import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
+import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
+import { seedCashWithTip } from "./testing/bill-payment-fixture.js";
+import {
+  inTx,
+  provisionBillVenue,
+  seatedHeldWith,
+  seatedWith,
+  strandedPending,
+  type BillVenue,
+} from "./testing/bill-venue.js";
+import { payInCash } from "./testing/split-after-print-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import "./errors.js";
+
+const refused = vi.hoisted(() => new Map<string, Error>());
+vi.mock("./till-sale.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./till-sale.js")>();
+  return {
+    ...original,
+    refuseBillPaymentInFlight: (...args: Parameters<typeof original.refuseBillPaymentInFlight>) => {
+      const refusal = refused.get(args[1]);
+      return refusal ? Promise.reject(refusal) : original.refuseBillPaymentInFlight(...args);
+    },
+  };
+});
+
+let venue: BillVenue;
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    venue = await provisionBillVenue(db);
+    await db.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+  },
+});
+
+beforeEach(async () => {
+  clock = await inTx(venue, readVenueClock);
+  noon = Date.parse(`${businessDayAt(clock, new Date())}T12:00:00Z`);
+  const { id } = venue.db.get<{ id: string }>(
+    sql`select id from persons where email = 'owner@example.test'`,
+  )!;
+  const doc = { enabled: true, recipientIds: [id] };
+  await inTx(venue, (tx) =>
+    saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, { doc, expectedRevision: 0, personId: null }),
+  );
+});
+
+afterEach(async () => {
+  refused.clear();
+  await venue.db.delete(settings).where(eq(settings.module, DAILY_REPORT_MAIL_SETTINGS.module));
+  await venue.db.delete(outgoingMail).where(eq(outgoingMail.kind, "daily_report"));
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+});
+
+let clock: BusinessDayClock;
+let noon: number;
+/** The name of the business day `n` after today's, and a moment counted from its start. */
+const name = (n: number) => new Date(noon + n * 86_400_000).toISOString().slice(0, 10);
+const minutesInto = (n: number, minutes: number) =>
+  new Date(Date.parse(businessDayBounds(clock, name(n)).startAt) + minutes * 60_000);
+
+/** A box that has not looked before, with the alerts naming a bill it could not close. */
+function startedBox() {
+  const stuckBills = { current: [] };
+  let instant = new Date();
+  const job = closeOfDayJob({
+    admission: testTradingAdmission(),
+    db: venue.db,
+    backend: venue.backend,
+    clock: { ...venue.clock, now: () => ({ ...venue.clock.now(), instant }) },
+    cfg: venue.cfg,
+    log: () => {},
+    selling: { mode: () => "primary", role: () => "primary", fenced: () => false },
+    clockUnconfirmed: () => false,
+    clockHoldsBegun: () => 0,
+    clockReleasedAt: () => null,
+    stuckBills,
+  });
+  const alerts = async (at: Date) =>
+    (await inTx(venue, (tx) => overpaidBillAlertSource(stuckBills).read({ tx, now: at }))).filter(
+      ({ code }) => code === "bill.day_close_stuck",
+    );
+  /** One pass at `at`; the failure it ends with, or null. */
+  const look = async (at: Date) => {
+    instant = at;
+    const pass = job.pass({ now: at, signal: new AbortController().signal });
+    return await pass.then(
+      () => null,
+      (error: unknown) => error,
+    );
+  };
+  return {
+    look,
+    alerts,
+    named: async (at: Date) => {
+      expect(await look(at)).toBeNull();
+      return (await alerts(at)).map(({ params }) => params.orderId);
+    },
+  };
+}
+
+const reportRows = () =>
+  venue.db
+    .select()
+    .from(outgoingMail)
+    .where(eq(outgoingMail.kind, "daily_report"))
+    .orderBy(outgoingMail.seq);
+const reportedDays = async () => (await reportRows()).map(({ params }) => params.businessDay);
+
+const billOf = (billId: string) =>
+  venue.db.get<{ status: string; sales: number }>(sql`select status,
+    (select count(*) from sales where working_order_id = working_orders.id) as sales
+    from working_orders where id = ${billId}`)!;
+
+const alertOf = (orderId: string, since: Date) => ({
+  key: `bill.day_close_stuck:${orderId}`,
+  code: "bill.day_close_stuck",
+  params: venue.db.get(
+    sql`select id as orderId, order_number as orderNumber from working_orders where id = ${orderId}`,
+  ),
+  severity: "error",
+  since: since.toISOString(),
+  screen: "orders",
+});
+
+const endMoney = (billId: string) => {
+  venue.db.run(sql`update bill_payments set state = 'failed', failed_at = created_at
+    where working_order_id = ${billId} and state = 'pending'`);
+  venue.db.run(sql`update refunds set state = 'failed', failed_at = created_at
+    where bill_payment_id in (select id from bill_payments where working_order_id = ${billId})`);
+};
+
+/** A refund waiting on the bill's one cash payment. */
+const pendingRefund = (billId: string) =>
+  venue.db.run(sql`insert into refunds (id, submission_id, bill_payment_id, node_id, fingerprint,
+      applied_amount, reason, authorized_by, requested_by, source, method, state, created_at)
+    select ${randomUUID()}, ${randomUUID()}, id, ${venue.cfg.nodeId}, 'stranded',
+      100, 'error', requested_by, requested_by, source, method, 'pending', created_at
+    from bill_payments where working_order_id = ${billId}`);
+
+describe("a bill the day close cannot close", () => {
+  it("holds each day's report an hour, is named until it closes, and changes no report sent", async () => {
+    const { tabId: billId } = await seatedWith(venue, "Octopus");
+    await strandedPending(venue, billId, 1000);
+    const alert = alertOf(billId, minutesInto(1, 0));
+    const box = startedBox();
+
+    for (const minutes of [1, 59, 60, 61]) {
+      const at = minutesInto(1, minutes);
+      expect(await box.look(at)).toBeNull();
+      expect(await reportedDays()).toEqual(minutes < 60 ? [] : [name(0)]);
+      expect(await box.alerts(at)).toEqual(minutes < 61 ? [] : [alert]);
+    }
+    expect(await box.look(minutesInto(2, 1))).toBeNull();
+    expect(await reportedDays()).toEqual([name(0)]);
+    expect(await box.alerts(minutesInto(2, 1))).toEqual([alert]);
+    expect(await box.look(minutesInto(2, 60))).toBeNull();
+    expect(await reportedDays()).toEqual([name(0), name(1)]);
+
+    venue.db.run(sql`update outgoing_mail set status = 'sent', attempts = 1,
+      finished_at = queued_at where kind = 'daily_report'`);
+    const sent = await reportRows();
+    endMoney(billId);
+    for (const next of [box, startedBox()]) {
+      expect(await next.look(minutesInto(2, 61))).toBeNull();
+      expect(await next.alerts(minutesInto(2, 61))).toEqual([]);
+    }
+    expect(await reportRows()).toEqual(sent);
+    expect(billOf(billId)).toEqual({ status: "placed", sales: 1 });
+  });
+
+  it("is named again an hour after the box restarts, while its card stays silent or its charge is in no sale", async () => {
+    const { tabId: billId } = await seatedWith(venue, "Octopus");
+    const { tabId: charged } = await seatedWith(venue, "Octopus");
+    await strandedPending(venue, billId, 1000);
+    refused.set(charged, new AppError("order.payment_in_flight", { workingOrderId: charged }));
+    const restarted = startedBox();
+    expect(await restarted.named(minutesInto(1, 480))).toEqual([]);
+    expect(await restarted.named(minutesInto(1, 539))).toEqual([]);
+    expect(await restarted.named(minutesInto(1, 540))).toEqual([billId, charged]);
+  });
+
+  it.each([
+    ["a refusal", new AppError("fiscal.taxpayer_domicile_missing", {})],
+    ["an error", new TypeError("boom")],
+  ])(
+    "for %s holds back neither the other bills nor the report, and is named at once by a restarted box",
+    async (_, failure) => {
+      const bills: string[] = [];
+      for (let i = 0; i < 3; i++) bills.push((await seatedWith(venue, "Octopus")).tabId);
+      const stuck = bills[1]!;
+      refused.set(stuck, failure);
+      const box = startedBox();
+
+      expect(await box.look(minutesInto(1, 1))).toBe(failure);
+      expect(bills.map((id) => billOf(id).status)).toEqual(["placed", "open", "placed"]);
+      expect(await reportedDays()).toEqual([]);
+      expect(await box.alerts(minutesInto(1, 1))).toEqual([]);
+
+      const alert = alertOf(stuck, minutesInto(1, 0));
+      for (const next of [box, startedBox()]) {
+        expect(await next.look(minutesInto(1, 60))).toBe(failure);
+        expect(await next.alerts(minutesInto(1, 60))).toEqual([alert]);
+      }
+      expect(await reportedDays()).toEqual([name(0)]);
+    },
+  );
+
+  it("is named no more once staff close it", async () => {
+    const { tabId: billId } = await seatedWith(venue, "Octopus");
+    refused.set(billId, new TypeError("boom"));
+    const box = startedBox();
+    const at = minutesInto(1, 60);
+    await box.look(at);
+    expect(await box.alerts(at)).toEqual([alertOf(billId, minutesInto(1, 0))]);
+
+    await payInCash(venue, billId, "20.00");
+    expect(billOf(billId).status).toBe("settled");
+    expect(await box.alerts(at)).toEqual([]);
+  });
+
+  it("stays named, and sends no report, at a look the box's unconfirmed time cuts short", async () => {
+    const { tabId } = await seatedWith(venue, "Octopus");
+    refused.set(tabId, new TypeError("boom"));
+    const box = startedBox();
+    await box.look(minutesInto(1, 60));
+    const reports = await reportRows();
+    expect(reports).toHaveLength(1);
+
+    refused.set(tabId, new AppError("clock.unconfirmed", {} as never));
+    expect(await box.look(minutesInto(2, 60))).toBeNull();
+    expect(await box.alerts(minutesInto(2, 60))).toEqual([alertOf(tabId, minutesInto(1, 0))]);
+    expect(await reportRows()).toEqual(reports);
+  });
+});
+
+describe("a bill left open because a dish is on hold", () => {
+  it("is not named, and holds back no report", async () => {
+    const { tabId: billId } = await seatedHeldWith(venue, "Octopus");
+    const box = startedBox();
+
+    expect(await box.named(minutesInto(1, 1))).toEqual([]);
+    expect(await reportedDays()).toEqual([name(0)]);
+    expect(await box.named(minutesInto(1, 61))).toEqual([]);
+    expect(await startedBox().named(minutesInto(2, 90))).toEqual([]);
+    expect(billOf(billId)).toEqual({ status: "open", sales: 0 });
+  });
+
+  it("is not named while its guest pays by card the next day, though the box has just restarted", async () => {
+    const { tabId: billId } = await seatedHeldWith(venue, "Octopus");
+    await startedBox().look(minutesInto(1, 61));
+    await strandedPending(venue, billId, 1000);
+    const restarted = startedBox();
+
+    expect(await restarted.named(minutesInto(1, 480))).toEqual([]);
+    endMoney(billId);
+    expect(await restarted.named(minutesInto(1, 481))).toEqual([]);
+    expect(billOf(billId)).toEqual({ status: "open", sales: 0 });
+  });
+
+  it("is not named while its guest pays by card, though another bill is stuck, and each payment counts its own hour", async () => {
+    const { tabId: billId } = await seatedHeldWith(venue, "Octopus");
+    const { tabId: stuck } = await seatedWith(venue, "Octopus");
+    await strandedPending(venue, stuck, 100);
+    const box = startedBox();
+    expect(await box.named(minutesInto(1, 1))).toEqual([]);
+    expect(await box.named(minutesInto(1, 61))).toEqual([stuck]);
+
+    await strandedPending(venue, billId, 1000);
+    expect(await box.named(minutesInto(1, 480))).toEqual([stuck]);
+    endMoney(billId);
+    expect(await box.named(minutesInto(1, 481))).toEqual([stuck]);
+
+    await strandedPending(venue, billId, 1000);
+    expect(await box.named(minutesInto(1, 560))).toEqual([stuck]);
+  });
+
+  it.each([
+    ["card", (billId: string) => strandedPending(venue, billId, 100)],
+    ["refund", pendingRefund],
+  ])("gives a %s started just after another its own hour", async (_, start) => {
+    const { tabId: billId } = await seatedHeldWith(venue, "Octopus");
+    const { tabId: control } = await seatedWith(venue, "Octopus");
+    for (const id of [billId, control]) {
+      await seedCashWithTip(venue.db, id, venue.operatorId);
+      await start(id);
+    }
+    const box = startedBox();
+    for (let minute = 1; minute <= 60; minute++)
+      expect(await box.named(minutesInto(1, minute))).toEqual([]);
+    endMoney(billId);
+    await start(billId);
+    expect(await box.named(minutesInto(1, 61))).toEqual([control]);
+    expect(await box.named(minutesInto(1, 120))).toEqual([control]);
+    expect(await box.named(minutesInto(1, 121))).toEqual([billId, control]);
+  });
+});

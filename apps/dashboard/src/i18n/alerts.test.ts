@@ -2480,6 +2480,16 @@ it.each([
   },
 );
 
+it.each([
+  ["en", "The box could not close order 42 at the end of the day."],
+  ["es", "El servidor no pudo cerrar el pedido 42 al final del día."],
+  ["ca-ES", "El servidor no ha pogut tancar la comanda 42 al final de la jornada."],
+  ["ca-ES-valencia", "El servidor no ha pogut tancar la comanda 42 al final de la jornada."],
+  ["gl-ES", "O servidor non puido pechar o pedido 42 ao final do día."],
+])("names the bill the day close could not close (%s)", (locale, sentence) => {
+  expect(alertMessage("bill.day_close_stuck", { orderNumber: 42 }, locale)).toBe(sentence);
+});
+
 it("names the cancelled collection and remaining refund", () => {
   expect(
     alertMessage("bill.collection_refund_owed", { orderNumber: 42, amount: "20.00" }, "en"),

@@ -184,6 +184,7 @@ function job(opts: { selling?: Selling; clock?: ClockDeps } = {}) {
     clockUnconfirmed: () => jobSeesHold(),
     clockHoldsBegun: () => holdsBegun,
     clockReleasedAt: () => null,
+    stuckBills: { current: [] },
     ...opts.clock,
   });
 }
@@ -346,7 +347,7 @@ describe("bills.close_of_day", () => {
       venue.db.select().from(outgoingMail).where(eq(outgoingMail.kind, "daily_report"));
     const bill = await billOpenedAt(day(-2).startAt + HOUR);
     const definition = job();
-    at = day(0).startAt + HOUR;
+    at = day(0).startAt + HOUR - 60_000;
     const held = new AppError("order.payment_in_flight", { workingOrderId: bill });
     refused.set(bill, held);
     try {

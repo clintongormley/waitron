@@ -9871,6 +9871,7 @@ describe("alerts in the shell", () => {
   it.each([
     ["invoice_delivery", "invoice_delivery.uncertain"],
     ["bills", "bill.excess_refund"],
+    ["bills", "bill.day_close_stuck"],
     ["bills", "bill.collection_refund_owed"],
     ["bills", "bill.collection_refunded_elsewhere"],
   ])("opens a filtered-out order from both %s alert surfaces", async (area, code) => {

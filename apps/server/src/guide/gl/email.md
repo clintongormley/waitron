@@ -59,6 +59,9 @@ na súa conta e acceso a **Vendas e cobramentos**. Configura un servidor de corr
 mesma páxina ou usa o correo de pago nun servidor emparellado con Cloud de proba.
 
 Tras o peche automático, o correo amosa os totais da última xornada comercial rematada.
+Se unha conta non se pode pechar, o correo sae igualmente, máis ou menos unha hora despois de rematar a
+xornada. Pode que os totais non inclúan unha parte desa conta ou a conta enteira.
+**Avisos** indica a conta ata que se peche, e o correo non se volve enviar.
 Abre a ligazón e escolle **Descarga o informe diario** para gardar o informe completo
 desde o servidor. Tamén podes recibir esta mensaxe despois de que o servidor se reinicie.
 
