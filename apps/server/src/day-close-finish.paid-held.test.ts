@@ -622,6 +622,27 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
         overpaid: over,
       });
     });
+
+    it.each([
+      ["10.00 of it, which closes it", "20.00", "0.00", "settled", [F2, TO_20]],
+      ["5.00 of it", "25.00", "5.00", "open", [F2]],
+    ])(
+      "a bill staff reopen and lower takes it off that part first: %s",
+      async (_, received, over, status, files) => {
+        const bill = await seatedWith(venue(), "Octopus", "Croquettes");
+        await cash(bill.tabId, received);
+        await defer(bill);
+        await reopen(bill.tabId);
+        await free("Croquettes")(bill);
+
+        expect(await steps.onAdvance.balance(bill.tabId)).toMatchObject({
+          status,
+          total: "20.00",
+          overpaid: over,
+        });
+        expect(await papers(bill.tabId)).toEqual(files);
+      },
+    );
   });
 });
 
