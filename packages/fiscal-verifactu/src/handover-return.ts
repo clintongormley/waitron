@@ -68,13 +68,8 @@ function selectedRecords(select: string | readonly ChainRange[]) {
       and picked.secuencia > json_extract(chosen.value, '$.after'))`;
 }
 
-/**
- * Records in the order they were filed, whatever any clock said: by installation in the order the
- * installations were opened, then by position. A box takes over on a copy of the database of the box
- * before it and opens its installation there, and an identity row is never deleted, so `rowid` gives
- * that order. It says nothing of when two boxes that traded at the same time filed: one
- * installation's records come before the other's, except those a correction needs first.
- */
+// Identity rows survive takeover, so rowid orders installations even when clocks disagree.
+// This order cannot tell which of two boxes trading at once filed first.
 function inFilingOrder(tx: Transaction, records: ReturnRow[]): ReturnRow[] {
   const opened = new Map(
     tx
