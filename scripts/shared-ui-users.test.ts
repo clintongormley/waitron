@@ -8,6 +8,7 @@ const UI = "packages/ui";
 const UI_CORE = "packages/ui-core";
 const HELPERS = {
   cancelPasskeyAuthentication: "passkey-sign-in",
+  CopyFeedback: "copy-feedback",
   Gestures: "gestures",
   guidePageHref: "guide-page-href",
   HorizontalSwipe: "gestures",

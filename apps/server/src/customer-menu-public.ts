@@ -31,6 +31,7 @@ import type { Logger } from "./logger.js";
 
 const VISITS = "/_order/api/visits";
 const TABLE_CODE = /^[A-Za-z0-9_-]{22,43}$/;
+const BILL_LINK = /^[A-Za-z0-9_-]{88}\.[A-Za-z0-9_-]{43}$/;
 const PREFIX = "/_customer-menu/";
 const SLOT = '<script type="application/json" id="customer-menu-data">';
 const ICONS = new Set(["favicon.ico", "favicon.svg", "apple-touch-icon.png"]);
@@ -229,6 +230,7 @@ type PublicView = Pick<
     call?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["call"];
     table?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["table"];
     visit?: (code: string) => Promise<{ pass: string; endsAt: string; table: object } | null>;
+    openBill?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["openBill"];
     visitor?: { code: string; label: string } | undefined;
     read: () => Promise<object>;
     check?: ((body: unknown) => Promise<object | CollectionRefusal>) | undefined;
@@ -405,7 +407,9 @@ export function createCustomerMenuApp(
     const table =
       view.ordering?.visitor &&
       (view.ordering.visit
-        ? pathname.startsWith("/_order/t/") && TABLE_CODE.test(pathname.slice("/_order/t/".length))
+        ? (pathname.startsWith("/_order/t/") &&
+            TABLE_CODE.test(pathname.slice("/_order/t/".length))) ||
+          (pathname.startsWith("/_order/o/") && BILL_LINK.test(pathname.slice("/_order/o/".length)))
         : pathname === "/_order/t/" + view.ordering.visitor.code)
         ? view.ordering
         : undefined;
@@ -626,7 +630,16 @@ export function createCustomerMenuApp(
         if (resultBody instanceof Response) return resultBody;
         const { body } = resultBody;
         if (visit) {
-          const code = (body as { tableCode?: unknown } | null)?.tableCode;
+          const { tableCode: code, billLink: link } = object(body) ? body : {};
+          if (link !== undefined) {
+            const opened =
+              typeof link === "string" && BILL_LINK.test(link)
+                ? await view.ordering!.openBill?.(link, c.req.header("Accept-Language"))
+                : undefined;
+            return opened
+              ? reply(JSON.stringify(opened), "application/json", "no-store")
+              : c.json({ error: { code: "pass.invalid", params: {} } }, 401);
+          }
           if (typeof code !== "string" || !TABLE_CODE.test(code)) return invalid("tableCode");
           const result = await visit(code);
           return result

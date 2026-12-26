@@ -1906,13 +1906,16 @@ it("exchanges a code and refreshes only the current party summary without taking
     printed: false,
     split: null,
     payments: [],
+    link: expect.stringMatching(/^[A-Za-z0-9_-]{88}\.[A-Za-z0-9_-]{43}$/),
   });
   await db.update(floorZones).set({ tableOrdering: "off" });
   const second = crypto.randomUUID();
   await seedWorkingOrder(db, { id: second, partyId, billNumber: 2 });
   const refreshed = await choose(billId);
   expect(refreshed.status).toBe(200);
-  expect(await refreshed.json()).toMatchObject({
+  const off = await refreshed.json();
+  expect(off.bill).not.toHaveProperty("link");
+  expect(off).toMatchObject({
     ordering: { state: "menu_only" },
     bill: { billId, owed: "0.00" },
     bills: [{ billId }, { billId: second }],
@@ -2392,4 +2395,34 @@ it("accepts only a submission ID and the order key for a guest cancellation", as
   const refused = await post();
   expect(refused.status).toBe(409);
   expect(await refused.json()).toEqual({ error });
+});
+
+it("serves the table page for a bill link and collection for an order key", async () => {
+  const { view } = await fixture();
+  const reached = async () => ({});
+  const ordering = {
+    zoneId: "garden",
+    read: reached,
+    menu: async () => (await view.read()).menus.get("lunch")?.get("en"),
+    visitor: { code: "garden", label: "Garden" },
+    visit: async () => null,
+  };
+  const collection = { order: vi.fn(), live: reached, check: reached, send: reached };
+  const build = await guestBuild();
+  const link = "a".repeat(88) + "." + "b".repeat(43);
+  for (const offered of [undefined, collection]) {
+    const app = cloudApp(build, { ...view, ordering: { ...ordering, collection: offered } });
+    const page = await ask(app, "/_order/o/" + link);
+    expect(page.status).toBe(200);
+    const told = ["x-robots-tag", "referrer-policy", "cache-control"];
+    expect(told.map((h) => page.headers.get(h))).toEqual(["noindex", "no-referrer", "no-store"]);
+    const body = await page.text();
+    expect(body).toContain('"order":{"place":"garden","label":"Garden","visit":true');
+    expect(body).not.toContain(link);
+    for (const wrong of [link.slice(1), "a" + link, link + "/extra"])
+      expect((await ask(app, "/_order/o/" + wrong)).status).toBe(404);
+    const order = await ask(app, "/_order/o/" + link.slice(66));
+    expect(order.status).toBe(offered ? 200 : 404);
+    if (offered) expect(await order.text()).toContain('"place":"collect"');
+  }
 });

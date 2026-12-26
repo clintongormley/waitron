@@ -1,5 +1,5 @@
 import { expect, it, onTestFinished, vi } from "vitest";
-import { guestVisit } from "./guest-visit.js";
+import { guestVisit, linkRefusal } from "./guest-visit.js";
 import { mountCustomerMenu } from "./main.js";
 
 it("keeps the original pass through reload, even after expiry, until a fresh scan", async () => {
@@ -72,4 +72,41 @@ it("keeps the original pass through reload, even after expiry, until a fresh sca
   reopen();
   expect(await guestVisit(main)).toBeNull();
   expect(sessionStorage.getItem(key)).toBeNull();
+});
+
+it("keeps its visit on reload and starts again from the link", async () => {
+  const link = "k".repeat(88) + "." + "s".repeat(43);
+  const url = location.href;
+  history.replaceState(null, "", "/_order/o/" + link);
+  const navigation = vi
+    .spyOn(PerformanceNavigationTiming.prototype, "type", "get")
+    .mockReturnValue("navigate");
+  const opened = (pass: string, billId: string) =>
+    Response.json({ pass, table: { bill: { billId } } });
+  const post = vi.spyOn(window, "fetch").mockResolvedValueOnce(opened("first.pass", "first"));
+  const saved = () =>
+    ["visit", "bill"].map((kind) => sessionStorage.getItem(`guest-${kind}:${link}`));
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    for (const kind of ["visit", "bill"]) sessionStorage.removeItem(`guest-${kind}:${link}`);
+    history.replaceState(null, "", url);
+  });
+  const open = () => guestVisit(document.createElement("main"));
+  expect(await open()).toBe("first.pass");
+  expect(post.mock.lastCall![1]!.body).toBe(JSON.stringify({ billLink: link }));
+  navigation.mockReturnValue("reload");
+  expect(await open()).toBe("first.pass");
+  expect(post).toHaveBeenCalledOnce();
+  expect(saved()).toEqual(["first.pass", "first.pass:first"]);
+  navigation.mockReturnValue("navigate");
+  post.mockResolvedValueOnce(opened("second.pass", "joined"));
+  expect(await open()).toBe("second.pass");
+  expect(saved()).toEqual(["second.pass", "second.pass:joined"]);
+  vi.stubGlobal("sessionStorage", undefined);
+  for (const type of ["navigate", "reload"] as const) {
+    navigation.mockReturnValue(type);
+    const main = document.createElement("main");
+    expect([await guestVisit(main), linkRefusal(main)]).toEqual([null, "checkFailed"]);
+  }
 });

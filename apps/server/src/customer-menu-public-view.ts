@@ -15,7 +15,14 @@ import type { TradingContext } from "./trading-context.js";
 import type { KeyRing } from "@waitron/credentials";
 import type { FloorAnnotator, TableRemoval } from "@waitron/module";
 import { currentGuestMenu } from "./guest-table.js";
-import { openVisit, tableSummary, type TableOptions, verifiedPassBody } from "./guest-visit.js";
+import {
+  billLink,
+  openBillLink,
+  openVisit,
+  tableSummary,
+  type TableOptions,
+  verifiedPassBody,
+} from "./guest-visit.js";
 import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import type { CustomerMenuSnapshot } from "@waitron/customer-menu/snapshot";
 import {
@@ -578,6 +585,19 @@ function collectionRoutes(
 
 function tableReads(db: Database, now: () => Date, ring: KeyRing, options: TableOptions) {
   const summary = tableSummary(ring, options, db);
+  // Only here: an order's and a dish's reply are saved, and a saved link would still work.
+  const read = async (...args: Parameters<typeof summary>) => {
+    const result = await summary(...args);
+    if (result.error !== undefined) return result;
+    const { replaced, table } = result;
+    const { bill } = table;
+    const paid = table.bills.some((b) => b.billId === bill?.billId && b.paid);
+    // With a bill, `menu_only` means the area's table ordering is Off, not that the area is closed.
+    if (!bill || replaced || paid || table.ordering.state === "menu_only") return { table };
+    const [tx, pass, at] = args;
+    const link = await billLink(tx, ring, pass, bill.billId, at.getTime());
+    return { table: { ...table, bill: { ...bill, ...(typeof link === "string" && { link }) } } };
+  };
   return {
     visit: (code: string) =>
       db.withReadTransaction(async (tx) => {
@@ -588,9 +608,19 @@ function tableReads(db: Database, now: () => Date, ring: KeyRing, options: Table
         if ("error" in result) return null;
         return { pass: scan.pass, endsAt: scan.endsAt, table: result.table };
       }),
+    openBill: (link: string, language?: string) =>
+      db.withReadTransaction(async (tx) => {
+        const at = now();
+        const opened = await openBillLink(tx, ring, link, at.getTime());
+        if ("error" in opened) return null;
+        const { pass, endsAt, billId } = opened;
+        const result = await read(tx, pass, at, billId, language);
+        if ("error" in result || !result.table.bill || !("link" in result.table.bill)) return null;
+        return { pass, endsAt, table: result.table };
+      }),
     call: (pass: string, what: "waiter" | "bill", billId?: string, language?: string) =>
-      withTransaction(db, (tx) => summary(tx, pass, now(), billId, language, what)),
+      withTransaction(db, (tx) => read(tx, pass, now(), billId, language, what)),
     table: (pass: string, billId?: string, language?: string) =>
-      db.withReadTransaction((tx) => summary(tx, pass, now(), billId, language)),
+      db.withReadTransaction((tx) => read(tx, pass, now(), billId, language)),
   };
 }
