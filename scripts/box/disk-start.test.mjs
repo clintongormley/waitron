@@ -682,6 +682,14 @@ it.each([
 
 it.each([
   ["neither key fits this start", (f) => (f.metadata.tokens[5] = systemKey("2", "0".repeat(64)))],
+  [
+    "the only key does not fit this start",
+    (f) => {
+      delete f.metadata.keyslots[0];
+      delete f.metadata.tokens[6];
+      f.metadata.tokens[5] = systemKey("2", OTHER_POLICY);
+    },
+  ],
   ["both keys fit this start", (f) => (f.metadata.tokens[6] = systemKey("0", RUNNING_POLICY))],
   ["the master key opened the disk", (f) => (f.deps.openedBy = async () => "master")],
   [
@@ -713,6 +721,9 @@ const cutOff = async (options) => {
   await expect(f.change()).rejects.toThrow();
   f.state.cut = undefined;
   return f;
+};
+const refuseLock = async () => {
+  throw Object.assign(new Error("disk_start.refused"), REFUSED);
 };
 const withOrWithoutMaster = [
   ["without a master key", []],
@@ -752,12 +763,30 @@ describe.each([
     expect(f.metadata).toEqual(before);
   });
 
+  it("is still refused when it cannot be repaired", async () => {
+    const f = await cutOff({ cut });
+    const before = header(f);
+    await expect(startDisk({ ...f.deps, locked: refuseLock })).rejects.toMatchObject(REFUSED);
+    expect(f.metadata).toEqual(before);
+  });
+
   it("the read-only gate refuses it and changes nothing", async () => {
     const f = await cutOff({ cut });
     const before = header(f);
     await expect(startDisk({ ...f.deps, checkOnly: true })).rejects.toMatchObject(REFUSED);
     expect(f.metadata).toEqual(before);
   });
+});
+
+it("starts a healthy disk whose leftover note cannot be cleared", async () => {
+  const f = await twoSystems();
+  await fs.writeFile(
+    f.notePath,
+    JSON.stringify({ version: 1, diskUuid: DISK_UUID, running: "2", keep: ["1", "2"] }),
+  );
+  const locked = vi.fn(refuseLock);
+  expect(await startDisk({ ...f.deps, locked })).toMatchObject({ action: "ready", tpmSlots: 2 });
+  expect(locked).toHaveBeenCalledTimes(1);
 });
 
 it.each([

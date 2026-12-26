@@ -4,11 +4,28 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { URL, fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { hashFile, otherSystemRegisters, runningRegisters } from "./start-record.mjs";
+import { hashFile, otherSystemRegisters } from "./start-record.mjs";
 
 // Real starts of one emulated PC; the registers were read from its chip after each start.
 const fixtures = fileURLToPath(new URL("./fixtures/", import.meta.url));
 const recordedHashes = JSON.parse(readFileSync(join(fixtures, "file-hashes.json"), "utf8"));
+
+const installer = readFileSync(
+  new URL("../../../deploy/box/install-dev.sh", import.meta.url),
+  "utf8",
+);
+it.each(["efi/EFI/BOOT/grub.cfg", "a/start.cfg"])(
+  "the installer still writes the recorded %s",
+  (path) => {
+    const written = installer
+      .split(`cat > "$root/boot/${path}" <<CONFIG\n`)[1]
+      .split("CONFIG\n")[0];
+    const recorded = readFileSync(join(fixtures, "boot", path), "utf8");
+    expect(written.replace(/(?<!\\)\$\w*uuid\b/g, "ID").replaceAll("\\$", "$")).toBe(
+      recorded.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "ID"),
+    );
+  },
+);
 
 describe("the start record", () => {
   let folder, bootRoot, hashes;
@@ -44,13 +61,17 @@ describe("the start record", () => {
   };
   const refusal = (reason) => ({ code: "start_record.refused", reason });
 
-  it.each(["a", "b"])(
+  it.each([
+    ["a", "b"],
+    ["b", "a"],
+  ])(
     "reproduces the running start's registers from its own record: system %s",
-    async (system) => {
-      await expect(runningRegisters(start(system))).resolves.toEqual({
-        system,
-        registers: chip(system),
-      });
+    async (system, other) => {
+      await expect(otherSystemRegisters(start(system))).resolves.toMatchObject({ system: other });
+      const { registersPath } = start(other);
+      await expect(otherSystemRegisters({ ...start(system), registersPath })).rejects.toMatchObject(
+        refusal("registers"),
+      );
     },
   );
 
@@ -98,13 +119,13 @@ describe("the start record", () => {
       label + 13,
     );
     writeFileSync(join(folder, "record-a.bin"), Buffer.concat([record, entry]));
-    await expect(runningRegisters(start("a"))).rejects.toMatchObject(refusal("unknown_entry"));
+    await expect(otherSystemRegisters(start("a"))).rejects.toMatchObject(refusal("unknown_entry"));
   });
 
   it("refuses a record in which neither system was started", async () => {
     const record = readFileSync(join(folder, "record-a.bin"));
     writeFileSync(join(folder, "record-a.bin"), record.subarray(0, 32 + record.readUInt32LE(28)));
-    await expect(runningRegisters(start("a"))).rejects.toMatchObject(refusal("unknown_entry"));
+    await expect(otherSystemRegisters(start("a"))).rejects.toMatchObject(refusal("unknown_entry"));
   });
 
   it.each(["a/vmlinuz", "a/initrd.img"])(
@@ -125,12 +146,12 @@ describe("the start record", () => {
 
   it("refuses a command whose hash is not that of its text", async () => {
     edit("record-a.bin", (record) => record.replace("--set=root b2d9", "--set=root b2d8"));
-    await expect(runningRegisters(start("a"))).rejects.toMatchObject(refusal("changed"));
+    await expect(otherSystemRegisters(start("a"))).rejects.toMatchObject(refusal("changed"));
   });
 
   it.each([8, 9])("refuses when the chip's register %s is not the record's", async (register) => {
     writeFileSync(join(folder, "registers-a", String(register)), `${"0".repeat(64)}\n`);
-    await expect(runningRegisters(start("a"))).rejects.toMatchObject(refusal("registers"));
+    await expect(otherSystemRegisters(start("a"))).rejects.toMatchObject(refusal("registers"));
   });
 
   it.each([
@@ -149,6 +170,6 @@ describe("the start record", () => {
     ["holds no SHA-256", (record) => record.replace("\x0b\0\x20\0", "\x12\0\x20\0")],
   ])("refuses a record that %s", async (_, change) => {
     edit("record-a.bin", change);
-    await expect(runningRegisters(start("a"))).rejects.toMatchObject(refusal("unreadable"));
+    await expect(otherSystemRegisters(start("a"))).rejects.toMatchObject(refusal("unreadable"));
   });
 });

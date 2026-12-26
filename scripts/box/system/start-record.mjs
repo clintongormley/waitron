@@ -153,7 +153,10 @@ async function checkMenu(entries, { bootRoot, hashFile }) {
   }
 }
 
-/** @param {StartRecordOptions} options */
+/**
+ * The running system and its menu entries, once its own record, files and chip all agree.
+ * @param {StartRecordOptions} options
+ */
 async function checkedStart(options) {
   const settings = {
     recordPath: "/sys/kernel/security/tpm0/binary_bios_measurements",
@@ -185,17 +188,7 @@ async function checkedStart(options) {
     const real = await readFile(join(settings.registersPath, String(register)), "utf8");
     if (real.trim().toLowerCase() !== registers[register]) throw refused("registers");
   }
-  return { system, registers, menu, settings };
-}
-
-/**
- * The running system and its registers 8 and 9, once its own record, files and chip all agree.
- * @param {StartRecordOptions} [options]
- * @returns {Promise<SystemRegisters>}
- */
-export async function runningRegisters(options = {}) {
-  const { system, registers } = await checkedStart(options);
-  return { system, registers };
+  return { system, menu, settings };
 }
 
 /**

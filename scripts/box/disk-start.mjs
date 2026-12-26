@@ -268,7 +268,8 @@ export async function startDisk({
   if (!checkOnly) {
     const chipKeys = chipKeyDisk({ hostRoot, ownerUid, inspect, command, diskUuid });
     if ((await chipKeys.readNote()) && (await openedBy()) === "chip")
-      await locked(chipKeys.finishChange);
+      // A repair that fails does not decide the start: the disk check below judges the header.
+      await locked(chipKeys.finishChange).catch(() => {});
   }
   let state = await readState();
   const action = diskStartupAction(state);
@@ -579,7 +580,6 @@ function chipKeyDisk({ hostRoot, ownerUid, inspect, command, diskUuid }) {
 
 /** The chip key whose registers are the ones this start left in the chip. */
 async function runningChipKey(chips, readFile) {
-  if (chips.length === 1) return chips[0];
   const values = await Promise.all(
     [5, 7, 8, 9].map((register) => readFile(`/sys/class/tpm/tpm0/pcr-sha256/${register}`, "utf8")),
   );
