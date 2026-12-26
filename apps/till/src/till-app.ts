@@ -1032,8 +1032,7 @@ export class TillApp extends TillStartup {
   }
 
   async #refreshMakeNow(): Promise<void> {
-    const device = this.deviceId;
-    const person = this.tabPerson;
+    const { deviceId: device, tabPerson: person } = this;
     if (device === undefined || person === null || this.screen === "lock") return;
     const api = this.api;
     const boot = this.bootGeneration;

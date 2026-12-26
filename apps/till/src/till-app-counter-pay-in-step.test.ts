@@ -224,12 +224,14 @@ async function counter({
 }
 
 it("says Pay alone for a discounted Counter order holding a new dish, and opens Pay at the box's sum", async () => {
-  const { el, api, add, button, pay, heading, totalLine } = await counter();
+  const { el, api, add, button, pay, heading, totalLine, discount } = await counter();
   expect(pay()).toBe("Pay €15.00");
+  expect(discount()).toBe("−\u2060€15.00");
   expect(heading()).toBe("No. 7 · €15.00");
   await add();
   expect(pay()).toBe("Pay");
   expect(heading()).toBe("No. 7");
+  expect(discount()).toBe("");
   expect(totalLine()).toBeNull();
   expect(button().disabled).toBe(false);
   expect(button().unavailable).toBe(false);
@@ -242,6 +244,7 @@ it("says Pay alone for a discounted Counter order holding a new dish, and opens 
   await closeBillPay(el);
   expect(dialog(el)).toBeNull();
   expect(pay()).toBe("Pay €30.00");
+  expect(discount()).toBe("−\u2060€30.00");
 });
 
 it("shows the box's new sum once a discounted Counter order is saved with a dish taken off", async () => {

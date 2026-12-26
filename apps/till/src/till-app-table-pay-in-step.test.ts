@@ -129,6 +129,29 @@ const closing = (el: TillApp) => ["print", "email"].map((way) => footButton(el, 
 const tableOwes = (el: TillApp) =>
   text(tableOrder(el).shadowRoot!.querySelector("[data-party-outstanding]"));
 
+const discount = (el: TillApp) =>
+  text(
+    tableOrder(el)
+      .shadowRoot!.querySelector("[data-bill-discounts] till-bill-discount-row")!
+      .shadowRoot!.querySelector("[data-discount-amount]"),
+  );
+const half = (takes: string) => ({
+  discounts: [
+    {
+      id: "d1",
+      lines: [],
+      target: { kind: "bill" as const },
+      action: "discount_percent" as const,
+      percentBp: 5000,
+      amount: null,
+      takes,
+      holds: "yes" as const,
+      origin: "given" as const,
+      reasonName: "Regular",
+    },
+  ],
+});
+
 const reads = { bills: "getPartyBills", dishes: "getTabLines" } as const;
 const changes: [string, Partial<PartyBill>, TabLine[], string][] = [
   ["customer", customer, [], "€60.00"],
@@ -153,15 +176,18 @@ it.each(changes)(
 it.each(["open", "placed"] as const)(
   "says Pay alone while another till's new dish is read before its %s bill's total",
   async (status) => {
-    const { el, api, change } = await table({ status });
+    const { el, api, change } = await table({ status, ...half("60.00") });
+    expect(discount(el)).toBe("−\u2060€60.00");
     const held = holdNext(api[reads.bills]);
-    await change({ total: "65.00", outstanding: "65.00" }, soup);
+    await change({ total: "65.00", outstanding: "65.00", ...half("65.00") }, soup);
     await held.asked;
     expect(tableOrder(el).lines).toHaveLength(6);
     expect(pay(el)).toBe("Pay");
+    expect(discount(el)).toBe("");
     held.release();
     await flush(el, 6);
     expect(pay(el)).toBe("Pay €65.00");
+    expect(discount(el)).toBe("−\u2060€65.00");
   },
 );
 

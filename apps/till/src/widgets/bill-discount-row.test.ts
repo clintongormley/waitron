@@ -184,6 +184,33 @@ describe("the bill's foot", () => {
     );
   });
 
+  it("while the order's sum is not known, leaves empty only the amounts a new dish can change, and keeps each × in place", async () => {
+    const bill = [
+      tenPercent,
+      tenEuros,
+      { ...tenEuros, id: "d-cut", holds: "cut_down" as const, takes: "6.50" },
+      { ...menuHalf, id: "d-free", action: "comp" as const, percentBp: null },
+    ];
+    const place = (row: TillBillDiscountRow) => remove(row).getBoundingClientRect().x;
+    const known = (await drawn(discountFoot(view(bill)))).map(place);
+    const rows = await drawn(discountFoot(view(bill, { unpriced: true })));
+
+    expect(rows.map((row) => text(row, "[data-discount-amount]"))).toEqual([
+      "",
+      "−\u2060€10.00",
+      "",
+      "−\u2060€5.50",
+    ]);
+    expect(rows.map((row) => text(row, "[data-discount-label]"))).toEqual([
+      "Discount",
+      "Discount",
+      "Discount",
+      "Free · Lunch menu",
+    ]);
+    expect(text(rows[2]!, "[data-discount-mark]")).toBe("More than the bill");
+    expect(rows.map(place)).toEqual(known);
+  });
+
   it("a discount that holds is not marked", async () => {
     const [row] = await drawn(discountFoot(view([tenPercent])));
 
@@ -278,6 +305,24 @@ describe("the × and the amounts", () => {
 });
 
 describe("under a dish", () => {
+  it.each(["line", "set_menu"] as const)(
+    "leaves a percentage on a %s empty while the order's sum is not known",
+    async (kind) => {
+      const bill = view([{ ...tenPercent, target: { kind, lineId: "burger" } }], {
+        unpriced: true,
+      });
+      const [row] = await drawn(
+        kind === "line"
+          ? discountsUnder(bill, ["burger"], true)
+          : setMenuDiscountsUnder(bill, "burger", "Lunch menu"),
+      );
+
+      expect(text(row!, "[data-discount-label]")).toBe("Discount");
+      expect(text(row!, "[data-discount-amount]")).toBe("");
+      expect(remove(row!).disabled).toBe(false);
+    },
+  );
+
   it("draws a dish's discount as Discount, with its amount and a Remove naming the dish", async () => {
     const rows = await drawn(discountsUnder(view([burgerShare, tenEuros]), ["burger"], true));
     const heard = vi.fn();

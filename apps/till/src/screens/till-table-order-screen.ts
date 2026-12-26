@@ -1467,7 +1467,7 @@ export class TillTableOrderScreen extends LitElement {
       this.lines,
       this.discountRemoving,
       false,
-      this.#setMenu.quotedDiscounts,
+      this.#pay.payQuoteOut(this.#draftStore) ? null : this.#setMenu.quotedDiscounts,
     );
   }
 

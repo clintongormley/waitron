@@ -842,7 +842,7 @@ export class TillCounterScreen extends LitElement {
               allows: () => !this.busy,
               run: (lines: readonly OrderLine[]) => void this.#removeFromBasket(lines),
             }}
-            .discounts=${this.discounts}
+            .discounts=${unpriced ? { ...this.discounts!, unpriced } : this.discounts}
             .cancellingLineId=${this.cancellingLineId}
             @remove-draft-line=${(event: CustomEvent<{ line: OrderLine }>) => {
               event.preventDefault();
