@@ -38,6 +38,11 @@ describe("waiting page wording", () => {
 
   it.each([
     ["en-GB", "The lockout ends in a minute.", "The lockout ends in 2 minutes."],
+    [
+      "eu-ES",
+      "Blokeoa minutu baten buruan amaituko da.",
+      "Blokeoa 2 minuturen buruan amaituko da.",
+    ],
     ["gl-ES", "O bloqueo remata dentro dun minuto.", "O bloqueo remata dentro de 2 minutos."],
     ["es-ES", "El bloqueo termina en un minuto.", "El bloqueo termina en 2 minutos."],
   ] as const)("states when the lockout ends in %s", (locale, singular, plural) => {

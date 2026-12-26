@@ -64,7 +64,7 @@ vi.mock("./login-locale.js", async (importOriginal) => {
     ...actual,
     resolveLoginLocale: (...args: Parameters<typeof actual.resolveLoginLocale>) => {
       const [tag] = args;
-      if (tag === "eu-ES") return tag;
+      if (tag === "eu-ES" || tag === "fr-FR") return tag;
       return regionalLocales.find((locale) => locale === tag) ?? actual.resolveLoginLocale(...args);
     },
   };
@@ -1611,10 +1611,13 @@ describe("the waiting start", () => {
         return codes;
       });
 
-    it("keeps the carry-on refusal in English when the offered language has no words", async () => {
-      const answer = await post({ ...ADMIN, ...BOTH }, false, "eu-ES");
+    it.each([
+      ["eu-ES", "eu-ES"],
+      ["fr-FR", "en-GB"],
+    ] as const)("shows the carry-on refusal for %s in %s", async (requested, shown) => {
+      const answer = await post({ ...ADMIN, ...BOTH }, false, requested);
       expect(answer.status).toBe(403);
-      expect(await answer.text()).toContain(formLine(WAITING_PAGE_WORDS["en-GB"].carryOn.insecure));
+      expect(await answer.text()).toContain(formLine(WAITING_PAGE_WORDS[shown].carryOn.insecure));
     });
 
     it("over plain HTTP the page offers no form, and a sign-in is refused", async () => {

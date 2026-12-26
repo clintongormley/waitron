@@ -1,6 +1,6 @@
 import type { SupportedLocale } from "@waitron/shared";
 
-export type WaitingUiLocale = SupportedLocale | "ca-ES" | "ca-ES-valencia" | "gl-ES";
+export type WaitingUiLocale = SupportedLocale | "ca-ES" | "ca-ES-valencia" | "gl-ES" | "eu-ES";
 
 const catalanBucketWait = {
   title: "S’està esperant la ubicació de la còpia de seguretat",
@@ -11,6 +11,10 @@ export const BUCKET_WAIT_WORDS = {
   "en-GB": {
     title: "Waiting for your backup location",
     body: "This box is checking its backup before taking sales or sending records to the tax agency. The check can take up to a minute.",
+  },
+  "eu-ES": {
+    title: "Segurtasun-kopiaren kokalekuaren zain",
+    body: "Waitron zerbitzari hau segurtasun-kopia egiaztatzen ari da, salmentak erregistratu edo Zerga Agentziari erregistroak bidali aurretik. Minutu bat ere behar izan dezake.",
   },
   "gl-ES": {
     title: "Agardando pola localización das copias de seguridade",
@@ -42,6 +46,13 @@ export const SHUTDOWN_WAIT_WORDS = {
     carry: "Carry on selling on this box",
     keep: "Keep it stopped",
     kept: "This box will stay stopped.",
+  },
+  "eu-ES": {
+    title: "Waitron zerbitzari hau geldituta dago",
+    body: "Administratzaile batek Waitron zerbitzari hau itzali du. Hasi saioa hemen saltzen jarraitzeko edo zerbitzaria geldituta uzteko. Beste zerbitzari batek haren lekua hartu badu, utzi hau geldituta, salmentak eta zerga-erregistroak batera egon daitezen.",
+    carry: "Jarraitu Waitron zerbitzari honetan saltzen",
+    keep: "Utzi geldituta",
+    kept: "Waitron zerbitzari hau geldituta geratuko da.",
   },
   "gl-ES": {
     title: "Este servidor está detido",
@@ -232,6 +243,63 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       carriedOnBody: "It is starting to take sales again. This page reloads in a few seconds.",
     },
   },
+  "eu-ES": {
+    title: ["Waitron zerbitzari hau beste honen zain dago: ", ""],
+    body: [
+      "Ez du salmentarik erregistratuko eta ez dio ezer bidaliko Zerga Agentziari, honako honek lekukoa hartu duen jakin arte: ",
+      ". 15 segundoan behin egiaztatzen du.",
+    ],
+    otherBox: "beste Waitron zerbitzaria",
+    carryOn: {
+      heading: "Jarraitu Waitron zerbitzari nagusi gisa",
+      bucketMain:
+        "Beste Waitron zerbitzari batek lokal honen segurtasun-kopia sinatu berriago bat argitaratu du. Zerbitzari honek ezin du zerbitzari nagusi gisa jarraitu.",
+      openMain: "Ireki beste Waitron zerbitzaria",
+      intro: [
+        "Beste Waitron zerbitzaria itzalita badago soilik: ",
+        ". Zerbitzari honek berriro erregistratuko ditu salmentak, baina gelditu egingo da segurtasun-kopiak beste zerbitzari batek lekukoa hartu duela berresten badu. Berrabiarazten den hurrengoan berriro galdetuko dio beste zerbitzariari.",
+      ],
+      email: "Helbide elektronikoa",
+      password: "Pasahitza",
+      totp: "Autentifikazio-aplikazioaren kodea",
+      recoveryCode: "Edo berreskuratze-kodeetako bat",
+      switchedOff: ["", " itzalita dago"],
+      noOtherRecovery:
+        "Une honetan inor ez da lokal hau segurtasun-kopia batetik leheneratzen edo beste Waitron zerbitzari batera aldatzen ari",
+      action: "Jarraitu Waitron zerbitzari nagusi gisa",
+      emailMissing: "Helbide elektronikoa falta da.",
+      passwordMissing: "Pasahitza falta da.",
+      totpMissing: "Autentifikazio-aplikazioaren kodea edo berreskuratze-kodea behar da.",
+      statementMissing: "Ez da adierazpen hau berretsi.",
+      signInRefused:
+        "Helbide elektroniko eta pasahitz horiek ez datoz bat Waitron zerbitzari honetako ezein konturekin. Ez da ezer aldatu.",
+      totpRequired: "Autentifikazio-aplikazioaren kodea edo berreskuratze-kodea behar da.",
+      notPermitted:
+        "Zure rolak ez dizu uzten lokala zein Waitron zerbitzarik kudeatuko duen aukeratzen. Ez da ezer aldatu.",
+      throttled: (minutes) =>
+        `Okerreko saiakera gehiegi. Blokeoa ${minutes === 1 ? "minutu baten" : `${minutes} minuturen`} buruan amaituko da. Ez da ezer aldatu.`,
+      insecure: "Waitron zerbitzari honek ezin du HTTP bidez zerbitzari nagusi gisa jarraitu.",
+      unavailable: "Ezin izan da Waitron zerbitzari nagusi gisa jarraitzeko inprimakia erakutsi.",
+      failed: "Eragiketak huts egin du, saiatu berriro.",
+      knownHandover: [
+        "Waitron zerbitzari honek dagoeneko eskualdatu dio lokala beste honi: ",
+        ". Ezin du zerbitzari nagusi gisa jarraitu.",
+      ],
+      back: "Itzuli Waitron zerbitzari honen egoerara",
+      knownTitle: "Waitron zerbitzari honek dagoeneko eskualdatu du lokala",
+      restartingTitle: "Waitron zerbitzaria berrabiarazten ari da",
+      restarting:
+        "Beste Waitron zerbitzari batek lekukoa hartu du edo hau itzaltzen ari da. Horregatik, ez du jarraitu. Ez da ezer erregistratu.",
+      restartingAfterRecord:
+        "Zure erabakia erregistratu da, baina beste Waitron zerbitzari batek lekukoa hartu du edo hau itzaltzen ari da. Horregatik, ez du jarraitu.",
+      peerAnsweredTitle: "Beste Waitron zerbitzariak erantzun du",
+      peerAnswered:
+        "Jarraitu aurretik erantzun du. Beraz, Waitron zerbitzari hau normaltasunez abiarazten ari da. Ez da ezer erregistratu. Orria segundo gutxi barru kargatuko da berriro.",
+      carriedOnTitle: "Waitron zerbitzari honek zerbitzari nagusi gisa jarraituko du",
+      carriedOnBody:
+        "Salmentak berriro erregistratzen hasi da. Orria segundo gutxi barru kargatuko da berriro.",
+    },
+  },
   "gl-ES": {
     title: ["Este servidor está a agardar por ", ""],
     body: [
@@ -400,6 +468,13 @@ export const REPLACED_PAGE_WORDS = {
     recovery:
       "To move service back here, shut down the replacement and restore its latest backup onto this box.",
     guide: "Read how to restore the replacement’s backup",
+  },
+  "eu-ES": {
+    title: "Beste Waitron zerbitzari batek ordeztu du hau",
+    body: "Waitron zerbitzari berria da orain lokal honetako zerbitzari nagusia. Utzi zerbitzari hau itzalita.",
+    recovery:
+      "Zerbitzua hona itzultzeko, itzali Waitron zerbitzari berria eta leheneratu haren azken segurtasun-kopia zerbitzari honetan.",
+    guide: "Irakurri nola leheneratu Waitron zerbitzari berriaren segurtasun-kopia",
   },
   "gl-ES": {
     title: "Este servidor foi substituído",

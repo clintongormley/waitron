@@ -1,4 +1,8 @@
 export const cloudSignInCallbackCopy = {
+  "eu-ES": {
+    setup: "Konfiguraziora itzultzen…",
+    installed: "Hodeiko zerbitzuetara itzultzen…",
+  },
   "ca-ES": {
     setup: "S’està tornant a la configuració…",
     installed: "S’està tornant a Serveis al núvol…",

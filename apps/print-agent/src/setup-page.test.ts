@@ -878,3 +878,32 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     expect(words.resetting("1:23")).toContain("1:23");
   },
 );
+
+it("previews Basque setup and refusal only when offered", async () => {
+  const headers = { "Accept-Language": "eu-ES, es;q=0.9" };
+  const app = createSetupApp(deps());
+  expect(await (await app.request("/", { headers })).text()).toContain(setupPageWords.es.title);
+  vi.resetModules();
+  vi.doMock("@waitron/shared", async (original) => {
+    const shared = await original<typeof import("@waitron/shared")>();
+    return { ...shared, SUPPORTED_LOCALE_CODES: [...shared.SUPPORTED_LOCALE_CODES, "eu-ES"] };
+  });
+  try {
+    const preview = (await import("./setup-page.js")).createSetupApp(deps());
+    const form = await (await preview.request("/", { headers })).text();
+    expect(form).toContain('<html lang="eu-ES">');
+    expect(form).toContain(setupPageWords["eu-ES"].addressPrompt);
+    const refused = await preview.request("/setup", {
+      headers,
+      method: "POST",
+      body: new URLSearchParams({ serverUrl: "invalid" }),
+    });
+    expect(refused.status).toBe(400);
+    const html = await refused.text();
+    expect(html).toContain(setupPageWords["eu-ES"].invalidAddress);
+    expect(html).toContain(setupPageWords["eu-ES"].addressLabel);
+  } finally {
+    vi.doUnmock("@waitron/shared");
+    vi.resetModules();
+  }
+});

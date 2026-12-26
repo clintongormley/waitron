@@ -81,6 +81,31 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
       unverified: "The box changed its clock but could not verify the new time.",
     },
   },
+  "eu-ES": {
+    title:
+      "Waitron zerbitzaria segurtasun-kopia leheneratzen ari da eta ordua berresteko zain dago.",
+    unavailable: "Ezin izan da ordua egiaztatzeko pantaila ireki.",
+    keyLabel: "Gako nagusia",
+    keyRefused: "Gako nagusia okerra da.",
+    wrongKey: "Gako nagusia okerra da. Espero den gakoaren data: {keyName}.",
+    keyContinue: "Jarraitu",
+    onBox: "Pantaila hau Waitron zerbitzarian bertan dago. Beraz, haren orduak ez du balio.",
+    setRefused: "Eragiketak huts egin du, saiatu berriro.",
+    setReasons: {
+      later: "Gailu honen ordua leheneratze honetarako hautatutako ordua baino lehenagokoa da.",
+      refused: "Waitron zerbitzariak ezin izan du erlojua gailu honen orduarekin doitu.",
+      challenge: "Waitron zerbitzariak ezin izan du bere ordua gailu honenarekin alderatu.",
+      differs: "Waitron zerbitzariaren eta gailu honen orduak ez datoz bat.",
+      stale: "Waitron zerbitzariaren erlojuaren irakurketa zaharkituta dago.",
+      target_invalid: "Gailu honen data Waitron zerbitzariak onartzen duen tartetik kanpo dago.",
+      host_unavailable: "Waitron zerbitzariaren erloju-zerbitzua ez dago erabilgarri.",
+      synchronised: "Waitron zerbitzariak Internet bidez sinkronizatzen du dagoeneko ordua.",
+      agrees: "Waitron zerbitzariaren ordua bat dator jada gailu honenarekin.",
+      pending_step: "Waitron zerbitzariak ez du amaitu aurreko ordu-aldaketa gordetzen.",
+      unverified:
+        "Waitron zerbitzariak erlojua doitu du, baina ezin izan du ordu berria egiaztatu.",
+    },
+  },
   "gl-ES": {
     title: "O servidor está a restaurar a copia de seguridade e agarda a confirmación da hora.",
     unavailable: "Non se puido abrir a comprobación da hora.",

@@ -14,12 +14,12 @@ import { setupPageWords, type SetupPageWords } from "./i18n/setup-page.js";
 
 function wordsFor(c: Context): SetupPageWords {
   c.header("Vary", "Accept-Language");
-  const locale = matchLocale(
+  const locale: string = matchLocale(
     parseAcceptLanguage(c.req.header("Accept-Language")),
     SUPPORTED_LOCALE_CODES,
     FALLBACK_LOCALE,
   );
-  return setupPageWords[outputLanguage(locale)];
+  return setupPageWords[locale === "eu-ES" ? locale : outputLanguage(locale)];
 }
 
 export interface SetupDeps {
