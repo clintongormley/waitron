@@ -207,6 +207,12 @@ function beforeHeldSql(sale: SQL, bill: SQL): SQL {
     from sales os where os.id = ${sale})`;
 }
 
+/** Whether the bill `bill`, holding no money set aside (`held`), has kept more on its sale `sale` than
+ * the sale and its correctives come to: exactly when {@link undecidedCentsSql} is above zero for it. */
+export function keptOverInvoicedSql(sale: SQL, bill: SQL): SQL {
+  return sql`${beforeHeldSql(sale, bill)} < 0`;
+}
+
 export function owedCentsSql(sale: SQL, bill: SQL): SQL {
   return sql`(${beforeHeldSql(sale, bill)} - ${usedCentsSql(sale, bill)})`;
 }

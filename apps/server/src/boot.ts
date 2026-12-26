@@ -4296,6 +4296,7 @@ async function bootServer(
       db,
       backend: nodeBackend,
       clock: tillClock,
+      invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
       cfg: tradingContext,
       log,
       selling: {

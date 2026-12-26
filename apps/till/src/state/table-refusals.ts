@@ -35,6 +35,7 @@ export const TABLE_REFUSALS: ReadonlySet<string> = new Set([
   "bill.other_party",
   "bill.received_exceeds_total",
   "bill.refund_in_progress",
+  "bill.reopened_away",
   "bill.not_overpaid",
   "bill.overpaid_changed",
   "working_order.not_open",

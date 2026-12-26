@@ -1616,6 +1616,7 @@ describe("till-app", () => {
 
     it.each([
       [{ code: "storage.disk_full", status: 507 }, () => codeMessage("storage.disk_full")],
+      [{ code: "bill.reopened", status: 409 }, () => codeMessage("bill.reopened")],
       [{ code: "server.internal", status: 500 }, () => t("place.error")],
     ])("place-order refused %o shows that refusal's sentence", async (refused, shown) => {
       const { el } = await mountApp({

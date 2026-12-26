@@ -28,6 +28,8 @@ import {
 import { heldCourseGroups, guestBillBalance } from "./guest-table.js";
 import { tableSummary } from "./guest-visit.js";
 import { bodyId, invalid, object } from "./menu-request-fields.js";
+import { refuseAddedFood } from "./reopened-party-guard.js";
+import type { LineEditPlan } from "./working-order-line-edit-plan.js";
 import { holdCancellations, partyAfterEdit, removeFromLine } from "./working-order-removal.js";
 
 const GUEST = { source: "customer", deviceId: null } as const;
@@ -206,29 +208,31 @@ export function changeGuestDish(
                 ),
               );
             const previous = await clashes();
+            const plan: LineEditPlan = {
+              keepRecordedAnswers: true,
+              ...(moving ? { joiningHeldLine: lineId } : {}),
+              ...(sending ? { leavingHeldLine: lineId } : {}),
+              edits: [
+                {
+                  parent,
+                  intent: {
+                    quantity: String(quantity),
+                    note: parent.note,
+                    options: { set: readOptionSelections(change.options) },
+                    extras: { set: readExtraSelections(change.extras) },
+                  },
+                },
+              ],
+              removed: [],
+              fresh: [],
+            };
+            await refuseAddedFood(tx, billId, plan);
             const { changed } = await applyLineEdits(
               tx,
               deps.cfg,
               billId,
               order,
-              {
-                keepRecordedAnswers: true,
-                ...(moving ? { joiningHeldLine: lineId } : {}),
-                ...(sending ? { leavingHeldLine: lineId } : {}),
-                edits: [
-                  {
-                    parent,
-                    intent: {
-                      quantity: String(quantity),
-                      note: parent.note,
-                      options: { set: readOptionSelections(change.options) },
-                      extras: { set: readExtraSelections(change.extras) },
-                    },
-                  },
-                ],
-                removed: [],
-                fresh: [],
-              },
+              plan,
               undefined,
             ).catch(refuseChoice);
             const allergens = (await clashes()).filter((code) => !previous.includes(code));

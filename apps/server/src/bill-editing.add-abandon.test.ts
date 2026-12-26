@@ -363,9 +363,9 @@ describe("DELETE held order checks the session's editor", () => {
   });
 });
 
-describe("abandoning a bill reopened in place", () => {
-  async function reopened(): Promise<Fixture> {
-    const p = await fixture();
+describe("abandoning or sending a bill reopened in place", () => {
+  async function reopened(counter = false): Promise<Fixture> {
+    const p = await fixture(counter);
     await printOrderForTest(
       { ...venue, admission: testTradingAdmission() },
       venue.cfg,
@@ -384,6 +384,25 @@ describe("abandoning a bill reopened in place", () => {
     const answer = await send(venue.app, venue.cookie, "DELETE", `/api/working-orders/${p.id}`, {
       expectedEdit: await edit(p.id),
     });
+
+    expect({ status: answer.status, json: answer.json }).toEqual({
+      status: 409,
+      json: { code: "bill.reopened", params: { workingOrderId: p.id } },
+    });
+    expect(frozen(true)).toEqual(before);
+  });
+
+  it("Sending a Counter order never sent to the kitchen is refused bill.reopened, writing nothing", async () => {
+    const p = await reopened(true);
+    const before = frozen(true);
+
+    const answer = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${p.id}/place`,
+      { expectedEdit: await edit(p.id) },
+    );
 
     expect({ status: answer.status, json: answer.json }).toEqual({
       status: 409,

@@ -30,6 +30,7 @@ import type { KeyRing } from "@waitron/credentials";
 import { answer, refuse, type CollectionDeps } from "./collection-send.js";
 import { currentGuestMenu, guestTableHeader } from "./guest-table.js";
 import { resolveVisit, tableSummary } from "./guest-visit.js";
+import { refuseDishOnEarlierReceipt } from "./reopened-party-guard.js";
 import { refuseRefundInProgress, refusePendingPartPayment } from "./working-order-edit-state.js";
 import { guestBasket, only, quoteGuestBasket, refused } from "./guest-order.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -234,6 +235,7 @@ export async function quoteTableOrder(
     knownSeated,
     billName !== null,
   );
+  if (send && target.billId) await refuseDishOnEarlierReceipt(tx, target.billId);
   const party = partyAnswer(row.party);
   if (send && target.header.askGuests && party?.guests == null)
     refuse(409, "table.guests_needed", {});
