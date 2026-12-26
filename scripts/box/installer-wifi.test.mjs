@@ -342,3 +342,18 @@ it("replaces the first profile when a different network works on a download retr
   expect(names).toHaveLength(1);
   expect(await readFile(join(profilesRoot, names[0]), "utf8")).toContain("ssid=66;");
 });
+
+it("retries verified Wi-Fi only on a fresh offline search", async () => {
+  const { env, wifi, open, calls } = await setup();
+  await open();
+  env.route = "wlan1";
+  await wifi.join(fields);
+  const attempts = () => calls.filter((line) => line.includes("connection up uuid"));
+  await wifi.find(8);
+  expect(attempts()).toHaveLength(1);
+  env.route = null;
+  await wifi.find(9);
+  expect(attempts()).toHaveLength(2);
+  for (env.time = 120000; env.time <= 180000; env.time += 60000) await wifi.tick();
+  expect(attempts()).toEqual([attempts()[0], attempts()[0]]);
+});

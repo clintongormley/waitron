@@ -8,6 +8,9 @@ The watcher cleared this plan at 00:21 CET on 27 December with three changes. Ru
 and test cable arrival during activation. Close, scan and reopen on rescan and after failed joins.
 Tell rows 4 and 14 about the installed worker's startup condition in the backlog.
 
+On 27 December at 00:35 CET the watcher cleared one retry of the working profile per fresh
+offline search. Minute checks keep the hotspot up. The stick runtime owns crash recovery.
+
 ## One pull request · [B3 §§5.3, 5.6 and 7.5](../specs/2026-10-21-b3-usb-installer-design.md)
 
 All module names below are under `scripts/box/`. Write each named case in `installer-wifi.test.mjs` first, see it fail, then implement and rerun with injected commands, a fake clock and temporary directories.

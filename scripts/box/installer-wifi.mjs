@@ -101,14 +101,21 @@ export function createInstallerWifi({
     return candidate;
   }
   return {
-    find(id) {
-      return serial(async () => {
+    async find(id) {
+      const { result, retry } = await serial(async () => {
         await hotspot.close();
         await discard();
         requestId = id;
         state = createNetworkState({ atMs: now() });
-        return check();
+        const result = await check();
+        return {
+          result,
+          retry: !result && working ? activateWifi(run, working).catch(() => {}) : null,
+        };
       });
+      if (!retry) return result;
+      await retry;
+      return serial(() => (requestId === id && state.phase === "probing" ? check() : null));
     },
     tick: () =>
       serial(async () => {
