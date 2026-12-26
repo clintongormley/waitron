@@ -13,6 +13,7 @@ import { eq, asc, and, inArray, sql, isNull, or, type Column } from "drizzle-orm
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { dishKitchenItems } from "./dish-kitchen.js";
 import { readLineCancellations } from "./line-service-state.js";
+import { VENUE_SERVICE } from "./modules.js";
 import { heldPaperStations, recordHeldPaper } from "./order-group-hold-paper.js";
 import { onShownBill } from "./order-group-reads.js";
 import {
@@ -328,6 +329,10 @@ export async function activeGroupLines(tx: Transaction, groupId: string) {
   return lines.filter((line) => line.quantity > (cancellations.get(line.id) ?? 0));
 }
 
+/**
+ * Groups the bill's dishes that have no group, as they arrive at the party. Where the bill is paid
+ * before sending, a dish never sent stays without one: `releasePaidTableRound` sends only those.
+ */
 export async function groupArrivingDishes(
   tx: Transaction,
   cfg: OriginConfig,
@@ -337,7 +342,8 @@ export async function groupArrivingDishes(
   firers: ReadonlyMap<string, MovedFirer>,
   attendance?: { recorder: AttendanceRecorder; at: string },
 ): Promise<{ fired: string | null; held: string[] }> {
-  const dishes = await tx
+  const payFirst = (await VENUE_SERVICE.findOrderContext(tx, billId))?.tablePayFirst === true;
+  const arrived = await tx
     .select({
       id: workingOrderLines.id,
       courseId: workingOrderLines.courseId,
@@ -364,6 +370,9 @@ export async function groupArrivingDishes(
       asc(kitchenCourses.name),
       asc(workingOrderLines.lineNo),
     );
+  const dishes = arrived.filter(
+    (line) => !payFirst || line.sentAt !== null || line.ticketItemId !== null,
+  );
   const released: typeof dishes = [];
   const immediate: typeof dishes = [];
   const heldByCourse = new Map<string | null, typeof dishes>();

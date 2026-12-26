@@ -103,7 +103,8 @@ it("combining allergy answers preserves guests without adding history", async ()
 it("splitting and moving a bill copy the answer without history", async () => {
   const a = await party(),
     b = await party(),
-    c = await party();
+    c = await party(),
+    d = await party();
   const bill = await seedWorkingOrder(suite.db, {
     partyId: a,
     source: "dashboard",
@@ -113,11 +114,41 @@ it("splitting and moving a bill copy the answer without history", async () => {
   const before = await history();
   await tx((t) => splitPartyAllergies(t, a, b, [], person));
   await tx((t) => moveBillAllergies(t, a, c, bill.id, person));
-  for (const id of [b, c])
+  await tx((t) => moveBillAllergies(t, a, d, bill.id, person, true));
+  for (const id of [b, c, d])
     expect(await tx((t) => readPartyAllergy(t, id))).toMatchObject({
       answer: "allergies",
       changedBy: person,
       guests: [expect.objectContaining(guest)],
     });
   expect(await history()).toEqual(before);
+});
+
+it.each([
+  { by: "a customer", newParty: true },
+  { by: "staff", newParty: true },
+  { by: "nobody", newParty: true },
+  { by: "staff", newParty: false },
+])("a bill moved after an answer by $by, new party $newParty", async ({ by, newParty }) => {
+  const a = await party(),
+    b = await party();
+  const mover = await seedPerson(suite.db, { displayName: "Mover" });
+  const bill = await seedWorkingOrder(suite.db, {
+    partyId: a,
+    source: "dashboard",
+    orderNumber: 1,
+  });
+  const answerer = by === "staff" ? person : { source: "customer" as const, deviceId: null };
+  if (by !== "nobody") {
+    await tx((t) => writePartyAllergy(t, a, { answer: "none", guests: [] }, answerer));
+    const allergyAnsweredAt = "2026-01-02T03:04:05.000Z";
+    await suite.db.update(parties).set({ allergyAnsweredAt }).where(eq(parties.id, a));
+  }
+  const unanswered = await tx((t) => readPartyAllergy(t, b));
+  const source = await tx((t) => readPartyAllergy(t, a));
+  const before = await history();
+  await tx((t) => moveBillAllergies(t, a, b, bill.id, mover, newParty));
+  expect(await history()).toEqual(before);
+  expect(await tx((t) => readPartyAllergy(t, b))).toEqual(newParty ? source : unanswered);
+  expect(await tx((t) => readPartyAllergy(t, a))).toEqual(source);
 });

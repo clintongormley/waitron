@@ -827,7 +827,10 @@ moving a paid bill to the counter (`releaseHeldWorkOf`, `apps/server/src/order-g
 and splitting a table or moving a bill onto one (`groupArrivingDishes`,
 `apps/server/src/order-group-transfer.ts`) never ask: they mark the dish
 with no confirmer (`late_confirmed_by` null, `recordLateSendMarks`), and `readLateSendMarks`
-reports it as not agreed, so its ticket and station card read "After last orders" without "— agreed". A dish parked on an earlier
+reports it as not agreed, so its ticket and station card read "After last orders" without "— agreed".
+Where the table pays before sending, a moved dish that is in no group and was never sent is judged
+when its payment sends it, and marked the same way if late (`releasePaidTableRound`,
+`apps/server/src/till-sale.ts`). A dish parked on an earlier
 business day is judged by today's periods alone: placed before today's period selling its menu has
 ended, or on a day no period sells it, it is sent to its station unasked and unmarked.
 

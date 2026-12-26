@@ -2,7 +2,7 @@ import { TORTE } from "./testing/venue-dessert.js";
 import { ensureOperator } from "./testing/cancel-line.js";
 import { unboundLineCohort } from "./testing/portion-bill.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
-import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
+import { clearPartyAllergyForTest, seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -1518,11 +1518,13 @@ describe("A803 waiting copy: what the copy does afterwards", () => {
     expect(cakeAfterSource).toBe(cakeAfterCopy);
   });
 
-  it("A803 waiting copy: firing a copy at a free table asks for the new party's allergy answer first", async () => {
+  it("A803 waiting copy: firing a copy at a free table asks for an allergy answer first when the first table gave none", async () => {
     const a = await seatWith([
       { names: ["Burger"], release: "fire" },
       { names: ["Flan"], release: "hold" },
     ]);
+    // `seatWith` answers No allergies; clear it, so the move has no answer to pass on.
+    await clearPartyAllergyForTest(v.db, a.partyId);
     const tableId = await v.table(`Copy ${++tableNumber}`);
     const { partyId } = await moveWholeBill(a.billId, a.partyId, { tableId });
     const copyId = (await lineOf(a.billId, "Flan")).groupId!;

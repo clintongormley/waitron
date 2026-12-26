@@ -3,6 +3,7 @@ import { saveCounterAddition } from "./testing/counter-addition.js";
 import { seedZone } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { observedTableActionBody } from "./testing/table-action-fixture.js";
+import { observedDraftCommandBody } from "./testing/draft-command-fixture.js";
 import { observedMoveBillBody } from "./testing/move-bill-fixture.js";
 import { readBillEditState } from "./bill-editing.js";
 import { getBillBalance } from "./bill-balance.js";
@@ -11,13 +12,15 @@ import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { issueOrderInvoice, printOrderForTest } from "./testing/issue-order.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   deviceProfiles,
   floorZones,
+  kitchenCourses,
   printJobs,
+  products,
   refunds as refundRows,
   saleLines,
   sales,
@@ -1549,4 +1552,192 @@ it("sends a saved Counter addition when moving the order to a table", async () =
     billId: id,
   });
   expect(stamps()).toEqual([{ sent_at: expect.any(String) }]);
+});
+
+describe("moving dishes where the table pays before sending", () => {
+  /** The venue, seating in a zone that takes payment afterwards. */
+  let payLater: BillVenue;
+  const setOctopusCourse = (courseId: string | null) =>
+    inTx(venue, (tx) => tx.update(products).set({ courseId }).where(eq(products.name, "Octopus")));
+  const setPayFirst = (tablePayFirst: boolean) =>
+    inTx(venue, (tx) =>
+      tx.update(floorZones).set({ tablePayFirst }).where(eq(floorZones.id, venue.zoneId)),
+    );
+  beforeAll(async () => {
+    const { id: zoneId } = await seedZone(venue.db, { name: "Pays afterwards" });
+    await inTx(venue, (tx) => offerProducts(tx, { zone: { zoneId }, orderStart: "table" }));
+    payLater = { ...venue, zoneId };
+    // An arriving dish is grouped by its course: Octopus has one, Croquettes none.
+    const course = { id: randomUUID(), name: "Moved starters", displayOrder: 90 };
+    await venue.db.insert(kitchenCourses).values(course);
+    await setOctopusCourse(course.id);
+    await setPayFirst(true);
+  });
+  afterAll(async () => {
+    await setPayFirst(false);
+    await setOctopusCourse(null);
+  });
+
+  async function ok(path: string, body: unknown, method = "POST") {
+    body = await observedDraftCommandBody(venue.db, method, path, body);
+    body = await observedBillActionBody(venue.db, path, body);
+    body = await observedTableActionBody(venue.db, path, body);
+    const answer = await send(venue.app, venue.cookie, method, path, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    return answer.json;
+  }
+
+  /** Octopus and Croquettes, saved by Pay and send with no money taken. */
+  async function savedRound() {
+    const party = await seatedWith(venue);
+    const drafts = `/api/parties/${party.partyId}/drafts`;
+    const lines = ["Octopus", "Croquettes"].map((name) => ({
+      menuItemId: venue.offerFor(name),
+      quantity: "1",
+    }));
+    const save = { billId: party.tabId, draftId: null, revision: 0, lines };
+    const saved = await ok(drafts, save, "PUT");
+    const draft = saved.draft as { id: string; revision: number; lines: { id: string }[] };
+    await ok(`${drafts}/${draft.id}/submit`, {
+      intent: "pay-and-send",
+      dining: "eat_in",
+      submissionId: randomUUID(),
+      draftRevision: draft.revision,
+      expectedPartyRevision: revisionOf(party.partyId),
+      allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+      groups: [{ lineIds: draft.lines.map(({ id }) => id), release: "fire" }],
+    });
+    return party;
+  }
+
+  /** Moves the bill's dish on line `lineNo` to the table, and returns its new bill's id. */
+  async function moveDish(
+    from: { partyId: string; tabId: string },
+    lineNo: number,
+    toTableId: string,
+    extra: Record<string, unknown> = {},
+  ) {
+    const moved = await ok(`/api/bills/${from.tabId}/move-dishes`, {
+      lineIds: lineIdsAt(from.tabId, [lineNo]),
+      toTableId,
+      expectedPartyRevision: revisionOf(from.partyId),
+      ...extra,
+    });
+    return moved.billId as string;
+  }
+
+  /** The bill's kitchen items, and whether the kitchen was asked to make each. */
+  const kitchenRows = (billId: string) =>
+    venue.db.all<{ name: string; id: string; fired: number }>(
+      sql`select l.name, t.id, t.fired_at is not null as fired from ticket_items t
+          join working_order_lines l on l.id = t.working_order_line_id
+          where l.working_order_id = ${billId} order by l.line_no`,
+    );
+  const ungrouped = async (billId: string) => {
+    const path = `/api/parties/${partyOfBill(billId)}/current-orders`;
+    const { json } = await send(venue.app, venue.cookie, "GET", path);
+    return json.ungrouped;
+  };
+  async function payInFull(billId: string) {
+    const { outstanding } = await getBillBalance(venue, billId, { now: new Date() });
+    const body = {
+      submissionId: randomUUID(),
+      kind: "contribution" as const,
+      amount: outstanding,
+      method: "cash" as const,
+      tendered: outstanding,
+      applied: outstanding,
+      tip: "0.00",
+    };
+    // The second is the same press sent again.
+    for (let press = 0; press < 2; press++)
+      expect(await pay(billId, body)).toMatchObject({ status: 200 });
+    expect(await statusOf(venue, billId)).toBe("settled");
+  }
+
+  /** Pays for a bill whose dishes wait for payment, and finds each sent once. */
+  async function expectSentByPayment(billId: string, ...names: string[]) {
+    expect(kitchenRows(billId)).toEqual([]);
+    expect(await ungrouped(billId)).toMatchObject(
+      names.map((name) => ({ name, billStatus: "open", released: false, kitchen: null })),
+    );
+    await payInFull(billId);
+    expect(kitchenRows(billId)).toMatchObject(names.map((name) => ({ name, fired: 1 })));
+  }
+
+  it.each([
+    { name: "Octopus", lineNo: 1 },
+    { name: "Croquettes", lineNo: 2 },
+  ])("one dish moved to a free table: $name", async ({ name, lineNo }) => {
+    const party = await savedRound();
+    const moved = await moveDish(party, lineNo, await freeTable());
+    await expectSentByPayment(moved, name);
+    await expectSentByPayment(party.tabId, name === "Octopus" ? "Croquettes" : "Octopus");
+  });
+
+  it("one dish moved to a table with guests", async () => {
+    const guests = await seatedWith(venue);
+    const party = await savedRound();
+    const moved = await moveDish(party, 2, guests.tableId, {
+      otherPartyId: guests.partyId,
+      expectedOtherPartyRevision: revisionOf(guests.partyId),
+      expectedEdits: await inTx(venue, async (tx) =>
+        [await readBillEditState(tx, party.tabId), await readBillEditState(tx, guests.tabId)].sort(
+          (a, b) => (a.billId < b.billId ? -1 : 1),
+        ),
+      ),
+    });
+    expect(partyOfBill(moved)).toBe(guests.partyId);
+    await expectSentByPayment(moved, "Croquettes");
+  });
+
+  it.each(["once", "again and back"])("a whole bill moved to a free table, %s", async (moves) => {
+    const { tabId, tableId } = await savedRound();
+    const tables = [await freeTable()];
+    if (moves !== "once") tables.push(await freeTable(), tableId);
+    for (const to of tables) expect(await moveTo(tabId, to)).toMatchObject({ status: 200 });
+    expect(holderOf(tables.at(-1)!)).toBe(partyOfBill(tabId));
+    await expectSentByPayment(tabId, "Octopus", "Croquettes");
+  });
+
+  it("joined tables split", async () => {
+    const { partyId, tabId } = await savedRound();
+    const tableId = await freeTable();
+    await ok(`/api/parties/${partyId}/join`, {
+      tableId,
+      expectedPartyRevision: revisionOf(partyId),
+    });
+    const split = await ok(`/api/parties/${partyId}/split-table`, {
+      tableId,
+      selection: { wholeBillIds: [], loose: [{ billId: tabId, lineIds: lineIdsAt(tabId, [2]) }] },
+      expectedPartyRevision: revisionOf(partyId),
+    });
+    await expectSentByPayment((split.billIds as string[]).at(-1)!, "Croquettes");
+    await expectSentByPayment(tabId, "Octopus");
+  });
+
+  it("a whole bill moved to guests never asked about allergies leaves them unanswered", async () => {
+    const { tabId } = await savedRound();
+    const tableId = await freeTable();
+    await ok(`/api/tables/${tableId}/seat`, {});
+    const partyId = holderOf(tableId);
+    expect(await moveTo(tabId, tableId)).toMatchObject({ status: 200 });
+    expect(partyOfBill(tabId)).toBe(partyId);
+    expect(
+      venue.db.all(sql`select allergy_answer as answer from parties where id = ${partyId}`),
+    ).toEqual([{ answer: null }]);
+  });
+
+  it("leaves a dish already sent as it is when its bill is paid", async () => {
+    const { tabId } = await seatedWith(payLater, "Octopus", "Croquettes");
+    const before = kitchenRows(tabId);
+    expect(before).toMatchObject([
+      { name: "Octopus", fired: 1 },
+      { name: "Croquettes", fired: 1 },
+    ]);
+    expect(await moveTo(tabId, await freeTable())).toMatchObject({ status: 200 });
+    expect(await ungrouped(tabId)).toEqual([]);
+    await payInFull(tabId);
+    expect(kitchenRows(tabId)).toEqual(before);
+  });
 });

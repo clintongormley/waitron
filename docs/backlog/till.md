@@ -1195,6 +1195,10 @@ zone settings refusal say â€œThis device can no longer serve this table's zone.â
 - **Party allergy answers on a join (owner, 2026-10-16; A669).** Keep Allergies whenever either
   party has that answer. Otherwise an unanswered party leaves the combined party unanswered, so
   the next Send asks again; keep No allergies only when both parties answered No allergies.
+- **No allergies goes along to a free table (watcher, 2026-12-26; A2462).** A dish or bill moved from
+  a table to a free one takes that table's No allergies answer, with who gave it and when, in every
+  room. Guests already at a table never receive it from such a move, and a table that gave no answer
+  passes none on.
 
 
 ### A669. An allergy at the table
