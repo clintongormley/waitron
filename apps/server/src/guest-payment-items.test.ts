@@ -15,6 +15,7 @@ import {
   COMP_BILL_REASON,
   ensureOperator,
   reasonIdOf,
+  seedGivenAwayLine,
 } from "./testing/cancel-line.js";
 import { seatWithNoAllergies } from "./testing/party-venue.js";
 import {
@@ -181,6 +182,40 @@ it("keeps the original bill visible while the phone's only dish is being paid af
   const [dish] = await db.select().from(workingOrderLines).where(eq(workingOrderLines.id, lineId));
   expect(await statusOf(venue, dish!.workingOrderId)).toBe("settled");
   expect(await left(tabId)).toMatchObject({ billId: tabId });
+});
+
+it("sends the free dishes left behind when a phone pays for the last dish owed at a table that pays first", async () => {
+  const { db, venue, tabId, left, pay } = await table();
+  // As Pay and send saves them: not sent, and in no group.
+  db.run(sql`delete from ticket_items`);
+  await db.update(workingOrderLines).set({ sentAt: null, groupId: null });
+  await db.update(floorZones).set({ tablePayFirst: true });
+  for (const lineNo of [2, 3]) await seedGivenAwayLine(venue, tabId, lineNo);
+  const waiting = () =>
+    db.all(sql`select l.line_no as line from working_order_lines l
+      where l.sent_at is null order by l.line_no`);
+  await pay(left);
+  expect(waiting()).toHaveLength(3);
+
+  const result = await settlePendingBillPayments({
+    db,
+    cfg: venue.cfg,
+    backend: venue.backend,
+    clock: venue.clock,
+    admission: testTradingAdmission(),
+    onlineProvider: async () => ({
+      provider: "sumup",
+      initiate: async () => {
+        throw new Error("Unexpected new checkout");
+      },
+      lookup: async () => ({ state: "paid", checkoutId: randomUUID(), externalRef: randomUUID() }),
+      cancel: async () => "unresolved",
+    }),
+  });
+
+  expect(result.errors).toEqual([]);
+  expect(await statusOf(venue, tabId)).toBe("open");
+  expect(waiting()).toEqual([]);
 });
 
 it("two phones choose the same portion", async () => {

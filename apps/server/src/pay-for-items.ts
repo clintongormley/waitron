@@ -1,3 +1,4 @@
+import { releaseWhenNothingOwed } from "./after-staff-change.js";
 import { GuestPaymentRefusal } from "./guest-payment.js";
 import { refuseClosedCharge } from "./missing-reader-charge.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
@@ -274,12 +275,14 @@ async function namingDiscountsAsBefore<T>(
  * receipt ({@link withSentOrderOpen}) to a new bill of its party (a new counter order when it has
  * none) that names the bill they came from, and issue the source when what is left of it is paid,
  * unless `holdSourceInvoice`: a card reader's payment can still charge nothing and put the items
- * back, so its source is issued once that payment is received (`completeBillPayment`). The source
- * may be left holding more than it owes; the kitchen is not told, as the items stay where they are
- * served, and the kitchen screen lists every order not yet collected, so the new bill takes the
- * source's hand-over. `sentOrder` is whether the source is a sent Counter order with no receipt,
- * when the caller has read it in this transaction. `mealEndedBy`, for a source reopened from a
- * printed bill, is when that bill's meal had ended by, so the source's invoice is dated no later.
+ * back, so its source is issued once that payment is received (`completeBillPayment`). A source
+ * left with nothing to pay sends its waiting dishes then ({@link releaseWhenNothingOwed}). The
+ * source may be left holding more than it owes; the kitchen is not told of the move, as the items
+ * stay where they are served, and the kitchen screen lists every order not yet collected, so the
+ * new bill takes the source's hand-over. `sentOrder` is whether the source is a sent Counter order
+ * with no receipt, when the caller has read it in this transaction. `mealEndedBy`, for a source
+ * reopened from a printed bill, is when that bill's meal had ended by, so the source's invoice is
+ * dated no later.
  */
 export async function moveItemsToNewBill(
   tx: Transaction,
@@ -344,6 +347,7 @@ export async function moveItemsToNewBill(
       ? {}
       : { datedByLatestAcceptance: true, mealEndedBy: options.mealEndedBy },
   );
+  if (invoice === null) await releaseWhenNothingOwed(tx, sale.deps, sale.cfg, fromBillId);
   return { billId, ...(invoice === null ? {} : { invoice }) };
 }
 

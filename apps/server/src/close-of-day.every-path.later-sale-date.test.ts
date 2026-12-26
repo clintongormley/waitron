@@ -26,7 +26,13 @@ import {
   filedFor,
 } from "./testing/later-sale-date-fixture.js";
 import { paySavedBillInCash } from "./testing/bill-payment-fixture.js";
-import { closeRequest, filedOf, openedAt, storeCash } from "./testing/exactly-paid-fixture.js";
+import {
+  closeRequest,
+  expectClosedByButton,
+  filedOf,
+  openedAt,
+  storeCash,
+} from "./testing/exactly-paid-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { openTillSession } from "./testing/session-device.js";
@@ -370,14 +376,12 @@ const LATE_CLOSES: LateClose[] = [
     },
   },
   {
-    way: "a cancellation that leaves nothing owed",
+    way: "the button after a cancellation that leaves nothing owed",
     total: 1000,
     close: async (venue, id, taken) => {
       await storeCash(venue, id, "10.00", taken);
-      const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1, undefined, {
-        closeConfirmed: true,
-      });
-      expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+      const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1);
+      await expectClosedByButton(venue, venue.cookie, id, cancelled);
     },
   },
   {

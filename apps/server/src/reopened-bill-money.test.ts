@@ -50,6 +50,7 @@ import {
 } from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { paperOf } from "./testing/corrected-rows.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -882,10 +883,9 @@ describe("the money on a reopened bill", () => {
     expect(await moneyOf(billId)).toEqual({ due: 500, kept: 500, owed: 0 });
   });
 
-  async function cancelDish(billId: string, line: number, closeConfirmed = false) {
+  async function cancelDish(billId: string, line: number) {
     ok(
       await cancelItemHttp(venue().db, venue().app, venue().cookie, billId, line, undefined, {
-        closeConfirmed,
         reasonId: await inTx(venue(), cancelReasonId),
         approver: { personId: venue().adminId, pin: "1234" },
       }),
@@ -1066,7 +1066,10 @@ describe("the money on a reopened bill", () => {
           : await seatedTakeaway("Wine box");
     const saleId = await advance(billId, "20.00");
     const cashId = meal === "advance only" ? null : await pay(billId, "cash", "5.00");
-    if (!cashId) await cancelDish(billId, 2, true);
+    if (!cashId) {
+      await cancelDish(billId, 2);
+      ok(await pressClose(venue(), venue().cookie, billId));
+    }
     const invoice = await restId(billId);
     ok(await reopenInPlace(venue(), billId));
     if (meal === "mixed rates") {

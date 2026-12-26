@@ -65,6 +65,7 @@ import {
   type Answer,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 // The rest's invoice of a bill on which an advance was taken, on every path that issues it,
@@ -654,7 +655,7 @@ describe("the rest's invoice takes the advances off", () => {
 
     const removed = await removeDish(bill, "Salad bowl");
 
-    expect(removed.status, JSON.stringify(removed.json)).toBe(200);
+    const closed = await expectClosedByButton(venue, venue.cookie, bill.billId, removed);
     const rest = await restOf(bill.billId);
     expect(rest).toMatchObject({
       total: 0,
@@ -665,7 +666,7 @@ describe("the rest's invoice takes the advances off", () => {
     ]);
     expect(await tendersOf(rest!.id)).toEqual([]);
     expect(filedRecord(rest!.id)).toMatchObject({ total: "0.00", vatTotal: "0.00" });
-    expect(removed.json).toMatchObject({ invoice: { total: "0.00" } });
+    expect(closed.json).toMatchObject({ invoice: { total: "0.00" } });
     expect(await inTx(venue, (tx) => owesOriginal(tx, rest!.id))).toBe(true);
     const [party] = await inTx(venue, (tx) =>
       tx
@@ -682,7 +683,7 @@ describe("the rest's invoice takes the advances off", () => {
 
     const removed = await removeDish(bill, "Reserva bottle");
 
-    expect(removed.status, JSON.stringify(removed.json)).toBe(200);
+    const closed = await expectClosedByButton(venue, venue.cookie, bill.billId, removed);
     const rest = await restOf(bill.billId);
     expect(rest).toMatchObject({ total: 0 });
     const record = filedRecord(rest!.id);
@@ -691,7 +692,7 @@ describe("the rest's invoice takes the advances off", () => {
       ["10.00", "-27.27", "-2.73"],
       ["21.00", "24.79", "5.21"],
     ]);
-    expect(removed.json).toMatchObject({ invoice: { total: "0.00" } });
+    expect(closed.json).toMatchObject({ invoice: { total: "0.00" } });
     expect(await inTx(venue, (tx) => owesOriginal(tx, rest!.id))).toBe(true);
   });
 

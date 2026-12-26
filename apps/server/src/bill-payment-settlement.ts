@@ -1,4 +1,5 @@
 import { completePaidGuestOrder } from "./guest-pay-first-settlement.js";
+import { releaseWhenNothingOwed } from "./after-staff-change.js";
 import { settleEmptyBill } from "./settle-empty-bill.js";
 import {
   completeCustomerPayment,
@@ -917,20 +918,22 @@ async function issueHeldSource(
   payment: PaymentRow,
   sourceId: string,
 ): Promise<void> {
-  await issueHeldBill(
+  const payer = {
+    ...cfg,
+    origin:
+      payment.source === "customer"
+        ? { source: "customer" as const, deviceId: null }
+        : storedDeviceOrigin(payment),
+  };
+  const invoice = await issueHeldBill(
     tx,
     deps,
-    {
-      ...cfg,
-      origin:
-        payment.source === "customer"
-          ? { source: "customer", deviceId: null }
-          : storedDeviceOrigin(payment),
-    },
+    payer,
     sourceId,
     payment.source === "customer" ? undefined : paymentStaffId(payment),
     payment.state === "received" ? { paymentUnderWay: true } : {},
   );
+  if (invoice === null) await releaseWhenNothingOwed(tx, deps, payer, sourceId);
 }
 /** {@link putItemsBack}'s move, true when it moved the items. */
 async function movedItemsBack(

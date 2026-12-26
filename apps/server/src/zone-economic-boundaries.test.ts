@@ -17,6 +17,7 @@ import {
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { decimal, deviceOrigin } from "@waitron/shared";
 import { provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { TradingAdmission } from "./trading-admission.js";
 import { zoneRepairGate } from "./zone-repair-serving.js";
@@ -661,6 +662,15 @@ it.each([
       },
       { fiscal: deps, saleCfg: venue.cfg },
     );
+    expect(venue.db.all(sql`select * from verifactu_records order by rowid`)).toEqual(before);
+    const app = new Hono();
+    mountTillApi(
+      app,
+      { ...deps, cfg: venue.cfg, secureCookies: false, venueLocale: "en-GB", pool: venue.pool },
+      quiet,
+    );
+    const pressed = await pressClose({ db: venue.db, app }, venue.cookie, id);
+    expect(pressed.status, JSON.stringify(pressed.json)).toBe(200);
   } else if (operation === "cancel") {
     await withTransaction(venue.db, async (tx) => {
       const { target, lineId, body } = await observedCancelItem(tx, id, line.lineNo, "1");

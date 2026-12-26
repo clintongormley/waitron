@@ -23,7 +23,7 @@ import {
   type AdjustmentAsk,
 } from "./adjustments-apply.js";
 import { invalid } from "./bill-allocation.js";
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { afterStaffChange } from "./after-staff-change.js";
 import { madeHereSinkFor, replayPrepayMadeHere, sendingCfg } from "./made-here.js";
 import { asObject, optionalMoney, submissionIdOf } from "./bill-payments-api.js";
 import type { Logger } from "./logger.js";
@@ -197,7 +197,7 @@ export function mountAdjustmentsApi(
               ? undefined
               : { recorder: deps.attendance, clock: deps.clock },
             (billId) =>
-              issueIfFullyPaid(
+              afterStaffChange(
                 tx,
                 fiscal,
                 sendingCfg(cfg, c, session.device),
@@ -250,7 +250,8 @@ export function mountAdjustmentsApi(
             }
             const applied = await applyAdjustment(
               tx,
-              cfg,
+              // A repeated request answers again what this device was told to make.
+              { ...cfg, madeHereSink: saleCfg.madeHereSink },
               {
                 ...ask,
                 admission: deps.admission,
@@ -262,7 +263,7 @@ export function mountAdjustmentsApi(
                 ? undefined
                 : { recorder: deps.attendance, clock: deps.clock },
               () =>
-                issueIfFullyPaid(tx, fiscal, saleCfg, id, personId, {
+                afterStaffChange(tx, fiscal, saleCfg, id, personId, {
                   closeZero: COMP_ACTIONS.some((action) => action === ask.action),
                 }),
             );

@@ -30,7 +30,7 @@ import { invalid } from "./bill-allocation.js";
 import { parseBillEditExpecteds } from "./bill-editing.js";
 import { anyReopensAsToday } from "./bill-reopen.js";
 import { asObject } from "./bill-payments-api.js";
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { releaseWhenNothingOwed } from "./after-staff-change.js";
 import { requestBill } from "./bill-request.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import { assertDeviceStillProven, assertProfileAction } from "./device-session.js";
@@ -101,7 +101,8 @@ import { checkQuietTable, snoozeTableWarning } from "./table-warnings.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 import { profileAllows } from "@waitron/layouts";
 import { readZoneScope, inScope, checkZones } from "./zone-access.js";
-import { saleDepsOf, type TillSaleDeps } from "./working-order-context.js";
+import { saleDepsOf } from "./working-order-context.js";
+import { requireEconomicWrite } from "./trading-admission.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
 
@@ -164,7 +165,6 @@ export function mountTillTableRoutes(
   log: Logger,
   pinThrottle: PinThrottle,
   catchUpFloor: (tx: Transaction) => ReturnType<typeof ensureToday>,
-  fiscal: TillSaleDeps,
 ): void {
   mountFloorBookingMoveApi(app, deps, log, pinThrottle, catchUpFloor);
   mountTillBookingApi(app, deps, log, pinThrottle);
@@ -808,13 +808,15 @@ export function mountTillTableRoutes(
               },
               attendance,
             );
-            for (const source of split.looseSourceIds)
-              await issueIfFullyPaid(tx, fiscal, sendCfg, source, personId);
-            if (split.looseSourceIds.length > 0)
+            if (split.looseSourceIds.length > 0) {
+              await requireEconomicWrite(tx, deps.cfg, deps.admission);
+              for (const id of split.looseSourceIds)
+                await releaseWhenNothingOwed(tx, { clock: deps.clock, log }, sendCfg, id);
               await captureKitchenActivity(tx, attendance, personId, [
                 ...split.looseSourceIds,
                 split.billIds.at(-1)!,
               ]);
+            }
             return { partyId: split.partyId, billIds: split.billIds };
           });
         },

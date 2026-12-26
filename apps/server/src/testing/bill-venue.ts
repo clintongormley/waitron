@@ -671,7 +671,7 @@ export async function withSimplifiedInvoiceLimit<T>(
   }
 }
 
-export async function statusOf(venue: BillVenue, billId: string): Promise<string> {
+export async function statusOf(venue: Pick<BillVenue, "db">, billId: string): Promise<string> {
   const [row] = await inTx(venue, (tx) =>
     tx
       .select({ status: workingOrders.status })
@@ -838,6 +838,16 @@ export async function placedCounterBillMovedTo(
     );
   await placeOrder({ ...deps, admission: testTradingAdmission() }, venue.cfg, id, venue.operatorId);
   if (beforeMove !== undefined) await beforeMove(id);
+  await moveCounterBillTo(venue, id, party);
+  return id;
+}
+
+/** Moves a Counter order to a party's table through the route. */
+export async function moveCounterBillTo(
+  venue: BillVenue,
+  id: string,
+  party: { partyId: string; tableId: string },
+): Promise<void> {
   const [row] = venue.db.all<{ revision: number }>(
     sql`select revision from parties where id = ${party.partyId}`,
   );
@@ -853,9 +863,8 @@ export async function placedCounterBillMovedTo(
     expectedOtherPartyRevision: row!.revision,
   });
   if (moved.status !== 200) {
-    throw new Error(`placedCounterBillMovedTo: moving answered ${moved.status}`);
+    throw new Error(`moveCounterBillTo: moving answered ${moved.status}`);
   }
-  return id;
 }
 
 export async function withoutDrawerRight(
