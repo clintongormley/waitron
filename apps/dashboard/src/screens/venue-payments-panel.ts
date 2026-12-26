@@ -160,6 +160,7 @@ export class VenuePaymentsPanel extends LitElement {
   @state() private editor?: { department: Department; choice: TipChoice | null; error: string };
   #departmentScope?: DraftScope<TipChoice | null>;
   #beforeClose?: (reason: LeaveReason) => Promise<boolean>;
+  #datedChoice?: TipChoice;
   #initialChoice: TipChoice | null = null;
   #read!: PaymentSettingsView;
   #scope?: DraftScope<TipsDraft>;
@@ -573,9 +574,12 @@ export class VenuePaymentsPanel extends LitElement {
     const original = this.editor ? this.editor.department.choice : this.#initialChoice;
     const first = (this.editor?.department ?? sharing.departments[0]!).first;
     const changed = choice && !sameSharing(choice, original);
-    const editSharing = (next: TipChoice) =>
-      change(original && sameSharing(next, original) ? original : next);
-    const from = changed ? choice.from : sharing.today;
+    const editedDate = first && choice === this.#datedChoice;
+    const editSharing = (next: TipChoice) => {
+      if (editedDate) this.#datedChoice = next;
+      change(!editedDate && original && sameSharing(next, original) ? original : next);
+    };
+    const from = choice && (changed || editedDate) ? choice.from : sharing.today;
     const disabled = this.saving;
     return html`<div class="tip-fields">
       <div role="radiogroup" aria-label=${t("venue_settings.tip_sharing")}>
@@ -640,7 +644,10 @@ export class VenuePaymentsPanel extends LitElement {
                       label=${t("venue_settings.tip_from")}
                       .value=${choice.from}
                       .error=${this.fieldError?.field === "from" ? t(choice.from > sharing.today ? "venue_settings.tip_future" : "venue_settings.tip_invalid_date") : ""}
-                      @wt-change=${(e: CustomEvent<{ value: string }>) => change({ ...choice, from: e.detail.value })}
+                      @wt-change=${(e: CustomEvent<{ value: string }>) => {
+                        this.#datedChoice = { ...choice, from: e.detail.value };
+                        change(this.#datedChoice);
+                      }}
                     ></wt-input>`
                   : settingsRows([
                       {

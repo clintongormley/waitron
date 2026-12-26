@@ -42,6 +42,12 @@ export function changeTipChoice(
   if (!personIds.length || personIds.some((id) => !active.has(id)))
     throw new AppError("management.request_invalid", { field: "personIds" });
   const current = tipChoiceOn(history, today);
+  if (current && from < current.from && isFirstTipChoice(history)) {
+    return {
+      rules: [{ from, method }],
+      members: personIds.map((personId) => ({ personId, from, until: null })),
+    };
+  }
   const rules =
     method === current?.method
       ? history.rules

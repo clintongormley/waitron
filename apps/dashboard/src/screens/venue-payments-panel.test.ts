@@ -515,6 +515,10 @@ it("moves just the first date and starts a change of people or method today", as
   const date = () => el.shadowRoot!.querySelector("wt-input");
   expect(date()?.value).toBe(choice.from);
   date()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: moved.from } }));
+  await page.getByRole("radio", { name: "Shared" }).click();
+  expect(date()?.value).toBe(moved.from);
+  await page.getByRole("radio", { name: "Each waiter keeps their own" }).click();
+  expect(date()?.value).toBe(moved.from);
   await save.click();
   expect(saveTipSharing).toHaveBeenCalledWith({ departmentId: "d", original: choice, ...moved });
   await expect.element(save).toBeDisabled();
@@ -524,4 +528,9 @@ it("moves just the first date and starts a change of people or method today", as
   await page.getByRole("radio", { name: "Each waiter keeps their own" }).click();
   expect(date()?.value).toBe(moved.from);
   await expect.element(save).toBeDisabled();
+  date()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-12-26" } }));
+  await page.getByRole("radio", { name: "Shared" }).click();
+  await page.getByRole("radio", { name: "Each waiter keeps their own" }).click();
+  expect(date()?.value).toBe("2026-12-26");
+  await expect.element(save).toBeEnabled();
 });
