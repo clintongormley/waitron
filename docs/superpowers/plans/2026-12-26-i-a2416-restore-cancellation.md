@@ -19,7 +19,12 @@ Until the cancellation arrives, the spare knows only its copy and may send the o
 - Counter row (`widgets/counter-floor-row.ts`) and guest page (`collection-received.ts`).
 - Station notice and Started label (`widgets/station-queue.ts`) and slip (`kitchen-ticket-corrections.ts`).
 
-## One pull request · feat/i-a2416-restore-cancellation
+**26 December, 01:56 and 01:57** · The watcher split the work in Lane I questions.md.
+The kitchen change below also covers a reopened order with the original settlement and sends
+cancellations after staff hours. It covers the direct emergency switch only. A second change
+after A2409 PR 1 must bring back failed refunds before online ordering opens.
+
+## Kitchen cancellation · feat/i-a2416-restore-cancellation
 
 - [ ] In `return-records.real.test.ts`, extend `activatedTakeover` to copy a paid Later order **before** cancellation. Run `runReturnRecordsPass` through the real route with filing and venue service enabled. Watch `collectionReleaseJob.pass` wrongly queue a ticket at preparation time. Cover guest and staff cancellations, including after full repayment. Keep a fully refunded, uncancelled order as the control that sends.
 - [ ] Register `venue-service`’s `returnRecords` in composition. Send all cancelled, paid, uncollected orders sorted by order ID, up to 100 per batch. Validate order ID, original sale ID and cancellation time. After `checkedReturn`, supply `own.stopCollection` alongside `recordDifference` only for the former main’s emergency return (`return-records-api.ts:56–99`). Match both IDs to a settled, uncollected order. Save the original time and stop kitchen work together only if cancellation was unset. Preserve release time. No refund or new correction.
@@ -30,9 +35,14 @@ Until the cancellation arrives, the spare knows only its copy and may send the o
 
 ```text
 Land-check:
-product: 80-140
-tests: 140-240
+product: 80-180
+tests: 140-300
 files:
+- apps/server/src/bill-payments-loop.test.ts
+- apps/server/src/errors.ts
+- packages/module/src/errors.ts
+- apps/server/src/return-records.ts
+- docs/backlog/till.md
 - docs/superpowers/plans/2026-12-26-i-a2416-restore-cancellation.md
 - packages/composition/src/modules.ts
 - packages/composition/src/composition.test.ts

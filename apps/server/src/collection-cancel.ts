@@ -172,7 +172,7 @@ export async function stopReturnedCollection(
     where order_id=${orderId} and cancelled_at is null and exists (
     select 1 from working_orders o join sales s on s.working_order_id=o.id
     join sale_settlements st on st.sale_id=s.id
-    where o.id=${orderId} and o.status='settled' and o.collected_at is null
+    where o.id=${orderId} and o.status in ('settled','open') and o.collected_at is null
     and s.id=${saleId} and s.corrects_sale_id is null
     ) returning order_id`);
   if (stopped) await stopDepartureKitchen(tx, cfg, [orderId], undefined, true);

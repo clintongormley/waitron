@@ -3407,71 +3407,81 @@ it.each(["guest", "staff"])(
   },
 );
 
-it.each([false, true])("stops a returned collection once, started=%s", async (started) => {
-  const due = new Date(Date.now() + 600000);
-  const order = await refundableCollection({ due });
-  await order.giveBack("25.00");
-  const pass = () =>
-    collectionReleaseJob({
-      db: venue.db,
-      cfg: venue.cfg,
-      isPrimary: () => true,
-      now: () => due,
-    }).pass({ now: due, signal: new AbortController().signal });
-  const row = { orderId: order.id, saleId: order.saleId, cancelledAt: new Date().toISOString() };
-  const receive = (saleId = order.saleId) =>
-    inTx(venue, (tx) =>
-      collectionReturn!.receive(tx, venue.cfg.nodeId, [{ ...row, saleId }], due, {
-        own: { stopCollection: (entry) => stopReturnedCollection(tx, venue.cfg, entry) },
-      }),
-    );
-  const counts = () =>
-    venue.db.all(
-      sql`select (select count(*) from refunds) as refunds,(select count(*) from sales) as sales,(select count(*) from verifactu_records) as records`,
-    );
-  const before = counts();
-  await receive(randomUUID());
-  expect(await order.waiting()).toBeDefined();
-  if (started) {
-    await pass();
-    expect(order.tickets()).toHaveLength(1);
-    await inTx(venue, (tx) =>
-      tx
-        .update(ticketItems)
-        .set({ state: "preparing" })
-        .where(
-          sql`working_order_line_id in (select id from working_order_lines where working_order_id=${order.id})`,
-        ),
-    );
-    venue.db.run(
-      sql.raw(
-        `create trigger fail_stop before delete on ticket_items when old.working_order_line_id in (select id from working_order_lines where working_order_id='${order.id}') begin select raise(abort,'stop failed'); end`,
-      ),
-    );
-    await expect(receive()).rejects.toThrow();
-    venue.db.run(sql`drop trigger fail_stop`);
+it.each(["waiting", "started", "reopened"])(
+  "stops a returned collection once, %s",
+  async (state) => {
+    const started = state !== "waiting";
+    const due = new Date(Date.now() + 600000);
+    const order = await refundableCollection({ due });
+    if (state !== "reopened") await order.giveBack("25.00");
+    const pass = () =>
+      collectionReleaseJob({
+        db: venue.db,
+        cfg: venue.cfg,
+        isPrimary: () => true,
+        now: () => due,
+      }).pass({ now: due, signal: new AbortController().signal });
+    const row = { orderId: order.id, saleId: order.saleId, cancelledAt: new Date().toISOString() };
+    const receive = (saleId = order.saleId) =>
+      inTx(venue, (tx) =>
+        collectionReturn!.receive(tx, venue.cfg.nodeId, [{ ...row, saleId }], due, {
+          own: { stopCollection: (entry) => stopReturnedCollection(tx, venue.cfg, entry) },
+        }),
+      );
+    const counts = () =>
+      venue.db.all(
+        sql`select (select count(*) from refunds) as refunds,(select count(*) from sales) as sales,(select count(*) from verifactu_records) as records`,
+      );
+    const before = counts();
+    await receive(randomUUID());
     expect(await order.waiting()).toBeDefined();
-    expect(order.correctionSlips()).toBe(0);
-  }
-  expect(await receive()).toBe(true);
-  expect(await receive()).toBe(true);
-  await pass();
-  expect(
-    await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, order.id, due, "manual")),
-  ).toBeNull();
-  expect(order.tickets()).toEqual([]);
-  expect(order.correctionSlips()).toBe(started ? 1 : 0);
-  expect(
-    venue.db.all(
-      sql`select was_started from kitchen_notices where kind='void' and working_order_id=${order.id}`,
-    ),
-  ).toEqual(started ? [{ was_started: 1 }] : []);
-  expect(await order.waiting()).toBeUndefined();
-  await expect(markCollected({ db: venue.db }, venue.cfg, order.id)).rejects.toMatchObject({
-    code: "working_order.not_settled",
-  });
-  expect(counts()).toEqual(before);
-});
+    if (started) {
+      await pass();
+      expect(order.tickets()).toHaveLength(1);
+      await inTx(venue, (tx) =>
+        tx
+          .update(ticketItems)
+          .set({ state: "preparing" })
+          .where(
+            sql`working_order_line_id in (select id from working_order_lines where working_order_id=${order.id})`,
+          ),
+      );
+      if (state === "reopened") expect((await reopenInPlace(venue, order.id)).status).toBe(200);
+      venue.db.run(
+        sql.raw(
+          `create trigger fail_stop before delete on ticket_items when old.working_order_line_id in (select id from working_order_lines where working_order_id='${order.id}') begin select raise(abort,'stop failed'); end`,
+        ),
+      );
+      await expect(receive()).rejects.toThrow();
+      venue.db.run(sql`drop trigger fail_stop`);
+      if (state !== "reopened") expect(await order.waiting()).toBeDefined();
+      expect(order.correctionSlips()).toBe(0);
+    }
+    expect(await receive()).toBe(true);
+    const original = row.cancelledAt;
+    row.cancelledAt = due.toISOString();
+    expect(await receive()).toBe(true);
+    expect(
+      venue.db.get(sql`select cancelled_at from collection_schedule where order_id=${order.id}`),
+    ).toEqual({ cancelled_at: original });
+    await pass();
+    expect(
+      await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, order.id, due, "manual")),
+    ).toBeNull();
+    expect(order.tickets()).toEqual([]);
+    expect(order.correctionSlips()).toBe(started ? 1 : 0);
+    expect(
+      venue.db.all(
+        sql`select was_started from kitchen_notices where kind='void' and working_order_id=${order.id}`,
+      ),
+    ).toEqual(started ? [{ was_started: 1 }] : []);
+    expect(await order.waiting()).toBeUndefined();
+    await expect(markCollected({ db: venue.db }, venue.cfg, order.id)).rejects.toMatchObject({
+      code: "working_order.not_settled",
+    });
+    expect(counts()).toEqual(before);
+  },
+);
 
 it("leaves a collected order alone and refuses invalid or third-box stops", async () => {
   const order = await refundableCollection();

@@ -323,7 +323,10 @@ export async function stopDepartureKitchen(
     .where(
       and(
         inArray(workingOrders.id, billIds),
-        inArray(workingOrders.status, ["placed", "settled"]),
+        inArray(
+          workingOrders.status,
+          operatorId === undefined ? ["open", "settled"] : ["placed", "settled"],
+        ),
         isNull(workingOrders.collectedAt),
       ),
     );
