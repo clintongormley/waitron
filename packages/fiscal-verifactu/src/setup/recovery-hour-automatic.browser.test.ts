@@ -525,9 +525,9 @@ describe("automatic restore", () => {
 
   it("keeps Close available while Yes awaits a reply", async () => {
     let release!: () => void;
-    const el = await mount(
-      refusedAfterConfirm(new Promise<void>((resolve) => (release = resolve))),
-    );
+    const prepare = refusedAfterConfirm(new Promise<void>((resolve) => (release = resolve)));
+    const el = await mount(prepare);
+    el.addEventListener("recovery-cancel", () => el.remove());
     const cancelled = events(el, "recovery-cancel");
     try {
       await pressConfirm(el);
@@ -540,21 +540,13 @@ describe("automatic restore", () => {
     } finally {
       release();
     }
-  });
-
-  it("waits for a second clock when the box and internet disagree without a device reading", async () => {
-    const el = await mount(
-      box([selected], {
-        ...clock,
-        usable: clock.usable.filter((r) => r.source !== "browser"),
-        disagreement: true,
-      }),
-    );
-    await vi.waitFor(() =>
-      expect(
-        el.shadowRoot!.querySelector("wt-box-time-dialog [data-test=clock-wait]"),
-      ).toBeTruthy(),
-    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(actions(prepare)).toEqual([
+      "clock-challenge",
+      "compare-clocks",
+      "clock-challenge",
+      "compare-clocks",
+    ]);
   });
 
   it("focus moved to another dialog while Yes is answered stays there", async () => {

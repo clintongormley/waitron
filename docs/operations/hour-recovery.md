@@ -233,17 +233,18 @@ new restore event with its own countdown"). Keep the page open. At zero the page
 the box again by itself.
 
 - **No second clock** (the box's time service is not synchronised, and the page is on the box
-  itself): the page says the box's time must be correct and it cannot check it over the
+  itself). The same wait applies when the box and internet disagree and the browser has no
+  reading. The page says the box's time must be correct and it cannot check it over the
   internet, then lists two choices: fix the internet connection, or open the page at the address it
   names (the box's first network address, or `waitron.local` when it has none) on a phone or till on the venue's network and carry
   on there. It checks again about every 15 seconds and carries on by itself (`recovery-hour.browser.test.ts`,
-  "with no second clock it explains itself and carries on when the internet arrives", and "with no
+  "%s it explains itself and carries on when the clocks agree", and "with no
   second clock it lists the two ways on, naming the box's address, then says the box's screen cannot
   confirm the time (%s)").
 - **The clocks differ by more than 30 seconds** (the box's time service is not synchronised): the
   **Check the time** window asks which clock is correct. Choose **This device** to set the
-  box’s clock from this device. If you choose **The box** or **Both times are wrong**, correct
-  this device’s time, reconnect to the box and choose **Check again**. If the clocks agree
+  box's clock from this device. If you choose **The box** or **Both times are wrong**, correct
+  this device's time, reconnect to the box and choose **Check again**. If the clocks agree
   and internet time is still unavailable, check both times before choosing **Yes**
   (`recovery-hour.browser.test.ts`, "asks again if the clocks differed after Yes and the device
   was corrected").

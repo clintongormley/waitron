@@ -854,6 +854,23 @@ it("shows a final refusal above Cancel without asking to keep the page open", as
   expect(buttons(el)).toEqual(["Cancel"]);
   expect(text(el.shadowRoot)).not.toContain("Keep this page open.");
   expect(text(entryOf(el)!.shadowRoot)).not.toContain("fault in Waitron");
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=cancel]")));
+});
+
+it("shows a blocked clock once above Cancel and Check again", async () => {
+  const prepare = fakeBox()
+    .mockResolvedValueOnce({ id: "challenge" })
+    .mockResolvedValueOnce({
+      id: "comparison",
+      clock: { usable: [], unavailable: [], releaseBlocked: true },
+    });
+  const { el } = await mount({ prepare });
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(() => expect(buttons(el)).toEqual(["Cancel", "Check again"]));
+  const reason = "The box's time is earlier than this Waitron release.";
+  expect(await bottomOf(el)).toBe(reason);
+  expect(text(entryOf(el)!.shadowRoot)).not.toContain(reason);
 });
 
 it("focuses Try again when Yes loses the connection", async () => {

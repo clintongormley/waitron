@@ -462,9 +462,21 @@ it("clocks that differ explain the refusal, not a failure", async () => {
     vi.useRealTimers();
   }
 });
-it("with no second clock it explains itself and carries on when the internet arrives", async () => {
+const onBoxDisagreement = {
+  ...clock,
+  usable: [
+    { source: "box", lowerMs: instant, upperMs: instant },
+    { source: "internet", lowerMs: instant + 3 * 60_000, upperMs: instant + 3 * 60_000 },
+  ],
+  unavailable: [{ source: "browser", result: "unavailable" as const, reason: "same_machine" }],
+  disagreement: true,
+};
+it.each([
+  ["with no second clock", noSecondClock],
+  ["when internet and box disagree without a device reading", onBoxDisagreement],
+] as const)("%s it explains itself and carries on when the clocks agree", async (_, decision) => {
   const { state, prepare } = scripted();
-  state.decision = noSecondClock;
+  state.decision = decision;
   const { el } = await mountRestore(prepare);
   fakeClock();
   try {
@@ -1749,37 +1761,6 @@ const detailRows = (el: LitElement, list: string) =>
     row.querySelector("dt")?.textContent?.trim(),
     row.querySelector("dd")?.textContent?.replace(/\s+/g, " ").trim(),
   ]);
-it("clocks that differ show one time per clock and ask which is correct; The box and Both times are wrong send nothing", async () => {
-  const decision = {
-    ...clock,
-    usable: [
-      { source: "box", lowerMs: instant, upperMs: instant },
-      { source: "internet", lowerMs: instant + 3 * 60_000, upperMs: instant + 3 * 60_000 },
-    ],
-    unavailable: [{ source: "browser", result: "unavailable" as const, reason: "same_machine" }],
-    disagreement: true,
-  };
-  for (const choice of ["server-correct", "both-wrong"]) {
-    const { state, prepare } = scripted();
-    state.decision = decision;
-    const { el } = await mountRestore(prepare);
-    await vi.waitFor(() => expect(text(el)).toContain("Which time is correct:"));
-    expect(detailRows(el, "clock-times")).toEqual([
-      ["Box time", "18 Oct 2026 14:30"],
-      ["This device", "Unavailable"],
-    ]);
-    expect(text(el)).not.toMatch(/ask for help/);
-    const sent = prepare.mock.calls.length;
-    await userEvent.click(button(el, choice));
-    await el.updateComplete;
-    expect(prepare.mock.calls).toHaveLength(sent);
-    expect(text(el)).toContain(
-      "Please correct the time on this device and then reconnect to the box.",
-    );
-    expect(text(el)).not.toContain("Which time is correct:");
-    expect(action(el)).toBe("Compare the clocks again");
-  }
-});
 it("in Spanish the restore page asks which clock is correct, never pide ayuda", async () => {
   const { el } = await startRestore(undefined, differing);
   el.locale = "es";
