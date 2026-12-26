@@ -224,7 +224,7 @@ export function changeGuestDish(
               removed: [],
               fresh: [],
             };
-            await refuseAddedFood(tx, billId, plan);
+            await refuseAddedFood(tx, billId, plan).catch(refuseChoice);
             const { changed } = await applyLineEdits(
               tx,
               deps.cfg,
