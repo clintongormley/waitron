@@ -225,12 +225,13 @@ it("embeds a small logo beside the PDF and still sends without a readable image"
   const compact = await composeInvoiceEmail({
     document: { ...fixture, result: { ...fixture.result, invoiceType: "F2" } },
     logo: { bytes: small, framing },
+    privacy: { privacyEmail: "privacy@example.test", privacyNoticeUrl: null, taxRecord: true },
     cloud: { timeZone: "Europe/Madrid", expiresAt: "2026-12-29T12:00:00Z" },
   });
   expect(compact.staffNotice).toMatchObject({ pdf: { logo: compact.attachments?.[1]?.content } });
-  expect(compact.staffNotice?.class === "invoice" && compact.staffNotice.pdf).not.toHaveProperty(
-    "issuerName",
-  );
+  if (compact.staffNotice?.class !== "invoice") throw new Error("Missing receipt template");
+  expect(compact.staffNotice.facts).not.toHaveProperty("privacy");
+  expect(compact.staffNotice.pdf).not.toHaveProperty("issuerName");
   expect(compact.html).toContain('width="108" height="28"');
   const fallback = await composeInvoiceEmail({
     document: fixture,

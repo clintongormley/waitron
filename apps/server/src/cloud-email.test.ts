@@ -682,6 +682,8 @@ it("submits a signed 1 MiB invoice PDF and refuses a larger PDF before sending",
     expect(await deliver(branded, named.issuerName, Buffer.alloc(98305))).toEqual({
       privacy: named,
     });
+    const longest = "X".repeat(200);
+    expect((await deliver(branded, longest)).privacy.issuerName).toBe(longest);
     for (const invalid of ["Bad\nName", "A <B>", "A\u00adB", "X".repeat(201)]) {
       expect(await deliver(branded, invalid)).toEqual({ privacy });
     }
