@@ -952,13 +952,16 @@ describe("a bill staff cancelled while it held the guest's money", () => {
     await closeDay();
 
     const closed = { status: "settled", filed: [2000, -2000], left: [] };
-    expect(await standing(billId)).toEqual({ ...closed, overpaid: 500 });
-    ok(await settled.refund(billId, paymentId, "5.00", { tip: "1.00", overpaid: true }));
+    expect(await standing(billId)).toEqual({ ...closed, overpaid: 600 });
+    const { payments } = await inTx(venue(), (tx) => readBillBalance(tx, billId, { now: null }));
+    expect(payments).toMatchObject([{ refundable: { applied: "6.00", tip: "0.00" } }]);
+    ok(await settled.refund(billId, paymentId, "6.00", { overpaid: true }));
+    expect((await settled.refund(billId, paymentId, "6.00", { overpaid: true })).status).toBe(409);
     expect(await standing(billId)).toEqual({ ...closed, overpaid: 0 });
     expect(
       venue().db.all(sql`select sum(applied_amount) as applied, sum(tip_amount) as tip from refunds
         where bill_payment_id = ${paymentId} and state = 'completed'`),
-    ).toEqual([{ applied: 500, tip: 100 }]);
+    ).toEqual([{ applied: 600, tip: 0 }]);
   });
 
   it("is never issued a receipt, should a dish be on it", async () => {
