@@ -2,11 +2,11 @@
 
 ## Reuse search
 
-Searched `apps/{setup,server}/src`, `packages`, `DESIGN.md` and the UI guides for `setup-drive-backups`, `parseBackupArchiveKey`, `readPointer` and `wt-box-time-dialog`. Extend the location form and USB list. Reuse first setup’s clock choices and the till’s window. Borrow only the space check from `backup-master-key-check.ts`. Its filter excludes the lost box.
+Searched `apps/{setup,server}/src`, `packages`, `DESIGN.md` and the UI guides for `setup-drive-backups`, `parseBackupArchiveKey`, `readPointer` and `wt-box-time-dialog`. Extend the location form and USB list. Reuse first setup’s clock choices and the shared window. Use the USB restore space rule in `drive-backup-files.ts`. The backup check filters out the lost box’s files. The continuous copy alone misses scheduled-only venues (lane E, `receipts/a1612/facts.md`).
 
 ## Current design
 
-The owner approved `a1612-1.png` on 26 December 2026 at 13:05, “Yes, build it (Recommended)” in `desk/done/20261226-0502-e-a1612-restore-storage.md`. Lane P’s `designs/a1612/design.md` § What a person sees and `builder-notes.md` cover frames 0–9. Replace the 13 December location, inline clock and retry states. Keep the existing review warnings and live shortcut (`DESIGN.md` lines 4876–4891).
+The owner approved `a1612-1.png` on 26 December 2026 at 13:05, “Yes, build it (Recommended)” in `desk/done/20261226-0502-e-a1612-restore-storage.md`. Lane P’s `~/waitron-campaign-p/designs/a1612/` contains `design.md` § What a person sees and `builder-notes.md` which cover frames 0–9. Replace the 13 December location, inline clock and retry states. Keep the existing review warnings and live shortcut (`DESIGN.md` lines 4876–4891).
 
 ## Pieces used
 
@@ -15,7 +15,7 @@ The owner approved `a1612-1.png` on 26 December 2026 at 13:05, “Yes, build it 
 
 ## PR 1 · Check the time during restore · 1 h 45
 
-- [ ] **Clock** · `recovery-hour-automatic.browser.test.ts` — “asks once and continues once”. Share `first-hour.ts`’s comparison with `recovery-hour.ts` through `clock-wait.ts`. Show seconds, agreement, disagreement, correction and both missing-clock choices including the on-box warning. Internet confirmation closes the window. Leave fiscal behaviour, countdown, handover and emergency switch unchanged.
+- [ ] **Clock** · `recovery-hour-automatic.browser.test.ts` — “asks once and continues once”. Share `first-hour.ts`’s comparison with `recovery-hour.ts` through `clock-wait.ts`. Use `seconds` and omit `required`. Cover agreement, disagreement, correction and both missing-clock choices including the on-box warning. Internet confirmation closes the window. Leave fiscal behaviour, countdown, handover and emergency switch unchanged.
 - [ ] **Page** · `restore-check.test.ts` — “Close keeps answers and cancels this attempt”. Reuse Cancel. Pass retry state and action through `setup-contract.ts` to `restore-check.ts`. Put Try again or Check again beside Cancel. Replace Keep this page open with the failure. Update guide clock steps and remove just the clock bullet.
 
 Land-check:
@@ -35,15 +35,23 @@ files:
 
 ## PR 2 · Restore from your own storage without USB · 2 h 45
 
-- [ ] **Storage** · New `restore-storage.test.ts` — “finds both kinds before the master key”. Share folder checks with `restore-stream.ts`. Search the entered folder and its direct children even with a live copy. Above 24, ask for the exact folder. Combine `readPointer`’s box ID and `newestUpload` with `S3Backend.list` sizes and parsed file dates and IDs.
-- [ ] **Server** · `setup-drive-routes.test.ts` — “rejects unlisted files”. Keep secure setup checks. Recheck the selected folder and name. Review that live copy or download one file into private scratch, reporting bytes. `setup-api.test.ts` — “restores the reviewed bytes”. Extend `receiveRestoreArchive` to reuse the temporary file by ID through preview, preparation and restore. Preserve key, source and old-box checks. Discard on cancellation or expiry. Leave Cloud unchanged.
-- [ ] **Browser** · `restore-bucket-screen.test.ts` — “Find backups then Review backup”. Enter details once. Show an empty result above the buttons or one list, newest first. Show five then Show more, including USB. Only USB keeps filenames and Look again. Label Live backup. Select newest unless several boxes contributed (show short IDs) or a live date is Unknown (put it first). In either case select nothing. Put key and pack below. Lock all but Back during download. Back stops file downloads and ignores late replies. Refresh the list if a file vanished. Back from review keeps choice and key. Back from the list keeps storage details for a fresh search.
-- [ ] **Return** · `setup-app-live-backup.test.ts` — “reviews the file’s saved live location and returns to the list”. Update Join or recover and guide § Choose your copy. Delete A1612.
+- [ ] **Storage** · New `restore-storage.test.ts` — “finds both kinds before the master key”. Reuse folder validation only. Keep `locateBucketCopy` and command-line restore unchanged. Send the exact chosen live folder. Search only for the new list in the entered folder and its direct children even with a live copy. Proposed above 24 children or on truncation, show only direct backups if present, otherwise ask for the exact folder. Combine `readPointer`’s box ID and `newestUpload` with `S3Backend.list` sizes and parsed file dates and IDs.
+- [ ] **Server** · `setup-drive-routes.test.ts` — “rejects unlisted files”. Keep secure setup checks. Recheck the selected folder and name. Review that live copy or download one file with space for its size plus the startup floor. Stream byte counts to Setup from `S3FileStore.readStream`. Release busy on disconnect. `setup-api.test.ts` — “restores the reviewed bytes”. Extend `receiveRestoreArchive` to reuse the temporary file by ID through preview, preparation and restore. Preserve key, source and old-box checks. Extend staged recovery’s single slot with the encrypted file. Hold through countdown, move at final restore and clear on discard, replacement, an hour idle or boot. Leave Cloud unchanged.
+- [ ] **Browser** · `restore-bucket-screen.test.ts` — “Find backups then Review backup”. Enter details once. Show an empty result above the buttons or one list, newest first. Show five then Show more, including USB. Only USB keeps filenames and Look again. Label Live backup. Select newest unless several boxes contributed (show short IDs) or a live date is Unknown (put it first). In either case select nothing. Put key and pack below. Lock all but Back during download. Back stops file downloads and ignores late replies. Focus the first added row on Show more. Keep the old-box question here and wrong-key refusal under the key. Show “The selected backup is no longer available.” and refresh if it vanished. Back from review keeps choice and key. Back from the list keeps storage details for a fresh search.
+- [ ] **Return** · `setup-app-live-backup.test.ts` — “reviews the file’s saved live location and returns to the list”. From USB show the live row alone, selected with the key, auto-review and show refusals there. Retire only Setup’s `shell.bucket.only_backup_files` and its uses. Keep the server code for the command line. Update Join or recover and guide § Choose your copy. Delete A1612.
 
 Land-check:
 product: 420-740
 tests: 350-650
 files:
+- apps/server/src/errors.ts
+- apps/server/src/setup-api-errors.ts
+- apps/server/src/setup-request-fields.ts
+- apps/server/src/s3-backend.ts
+- apps/setup/src/restore-refusal.ts
+- apps/setup/src/setup-app.test.ts
+- docs/developers/shared-pieces.md
+- docs/developers/design-system.md
 - apps/server/src/restore-storage*.ts
 - apps/server/src/restore-stream*.ts
 - apps/server/src/setup-drive-routes*.ts
