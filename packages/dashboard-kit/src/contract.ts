@@ -250,6 +250,7 @@ export interface TableCodesZone {
   devices: readonly TableCodesDevice[];
   /** The one of `devices` chosen to accept them, kept while the zone is off; null is any till. */
   deviceId: string | null;
+  /** Save or Cancel there returns to this zone's window. */
   settingsHref: string;
   /** Its Back returns to the Table QR codes page. */
   floorPlanHref: string;

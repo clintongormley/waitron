@@ -72,11 +72,14 @@ export class TableCodesZoneDialog extends LitElement {
   @state() private refused?: string;
   /** The person chose the device, so it stays when the mode changes. */
   #picked = false;
+  /** The mode and till the zone had when the window opened. */
+  #opened!: Pick<TableCodesZone, "mode" | "deviceId">;
   readonly #feedback = new FormFeedback(this);
   #leave?: ReturnType<typeof draftScopeFor<Choice>>;
 
   override willUpdate() {
     if (this.#leave || this.closed) return;
+    this.#opened = this.zone;
     this.mode = this.zone.mode;
     this.device = this.#startsOn(this.mode);
     this.#leave = draftScopeFor(this, {
@@ -111,8 +114,10 @@ export class TableCodesZoneDialog extends LitElement {
   /** On their own starts on any till only where that is what the zone saved with it: a first order
    *  would otherwise go to no device in particular without anybody having chosen so. */
   #startsOn(mode: TableOrderingMode): string | null | undefined {
-    const { mode: saved, deviceId, devices } = this.zone;
-    if (mode === saved || deviceId !== null) return deviceId;
+    const { mode: saved, deviceId } = this.#opened;
+    const { devices } = this.zone;
+    if (this.zone.deviceId !== null) return this.zone.deviceId;
+    if (mode === saved) return deviceId;
     if (mode === "once_seated" && saved !== "off") return null;
     const used = this.others.map((other) => other.deviceId);
     if (used.every((id) => id === used[0]) && this.#offers(used[0])) return used[0];
@@ -137,7 +142,10 @@ export class TableCodesZoneDialog extends LitElement {
   #takeCarried() {
     const carried = this.permissionContinuation?.takeHandOver(CARRIED_CHOICE) as
       CarriedChoice | undefined;
-    if (carried?.zoneId === this.zone.id) this.#set(carried.mode, carried.device, carried.picked);
+    if (carried?.zoneId !== this.zone.id) return;
+    this.#picked = carried.picked;
+    this.device = carried.device;
+    this.#choose(carried.mode);
   }
 
   readonly #beforeClose = async (reason: LeaveReason) => {

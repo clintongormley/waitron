@@ -22,12 +22,13 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 
-/** A signed-in account change redraws the page, so what was picked crosses it as a hand-over. */
+/** A signed-in account change can redraw the page, so what was picked crosses it as a hand-over. */
 export const CARRIED_PRINT = "table-codes.print";
 
 export interface CarriedPrint {
   zoneId: string | null;
-  tables: readonly string[];
+  /** Absent means All. */
+  tables?: readonly string[];
 }
 
 const ALL_ZONES = "all";
@@ -59,8 +60,8 @@ export class TableCodesPrintDialog extends LitElement {
   @property({ attribute: false }) zones: readonly TableCodesZone[] = [];
   /** The zone to open on; null, or a zone that is not on, opens on the only zone or All zones. */
   @property({ attribute: false }) zoneId: string | null = null;
-  /** The tables of that zone to open with picked; none means All. */
-  @property({ attribute: false }) tables: readonly string[] = [];
+  /** The tables of that zone to open with picked; absent means All. */
+  @property({ attribute: false }) tables?: readonly string[];
   @property({ attribute: false }) provider!: TableCodesProvider;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
 
@@ -68,8 +69,8 @@ export class TableCodesPrintDialog extends LitElement {
   @state() private codes?: ReadonlyMap<string, readonly string[]>;
   @state() private reading = true;
   @state() private failure?: { error: unknown };
-  /** The tables picked by hand; none means All. */
-  @state() private picked: ReadonlySet<string> = new Set();
+  /** The tables picked by hand; undefined means All, and empty that a read took them all away. */
+  @state() private picked?: ReadonlySet<string>;
   @state() private busy = false;
   @state() private printed = false;
   @state() private error = "";
@@ -80,7 +81,8 @@ export class TableCodesPrintDialog extends LitElement {
   override connectedCallback() {
     super.connectedCallback();
     if (this.zones.length === 1) this.zoneId = this.zones[0]!.id;
-    this.picked = new Set(this.tables);
+    if (!this.#zone) this.zoneId = null;
+    this.picked = this.tables && new Set(this.tables);
     void this.#firstCodes();
   }
 
@@ -88,12 +90,18 @@ export class TableCodesPrintDialog extends LitElement {
     return this.zones.find(({ id }) => id === this.zoneId);
   }
 
+  /** The zone chosen went off while the window was open. */
+  get #zoneOff() {
+    return this.zoneId !== null && !this.#zone;
+  }
+
   get #tables() {
     return (this.#zone && this.codes?.get(this.#zone.id)) ?? [];
   }
 
   get #count() {
-    if (this.#zone) return this.picked.size || this.#tables.length;
+    if (this.#zoneOff) return 0;
+    if (this.#zone) return this.picked?.size ?? this.#tables.length;
     return this.zones.reduce((sum, { id }) => sum + (this.codes?.get(id)?.length ?? 0), 0);
   }
 
@@ -113,7 +121,7 @@ export class TableCodesPrintDialog extends LitElement {
     const read = await this.provider.readCodes(this.zones.map(({ id }) => id));
     if (!read) return false;
     this.codes = new Map(read.map(({ zoneId, tables }) => [zoneId, tables]));
-    this.picked = new Set(this.#tables.filter((label) => this.picked.has(label)));
+    this.picked = this.picked && new Set(this.#tables.filter((label) => this.picked!.has(label)));
     return true;
   }
 
@@ -123,8 +131,8 @@ export class TableCodesPrintDialog extends LitElement {
   }
 
   #chooseZone(value: string) {
-    this.zoneId = value;
-    this.picked = new Set();
+    this.zoneId = value === ALL_ZONES ? null : value;
+    this.picked = undefined;
     // A missing address is every zone's, so its sentence stays.
     if (this.codes) this.#clearRefusal();
   }
@@ -132,14 +140,14 @@ export class TableCodesPrintDialog extends LitElement {
   #pick(label: string) {
     const picked = new Set(this.picked);
     if (!picked.delete(label)) picked.add(label);
-    this.picked = picked;
+    this.picked = picked.size ? picked : undefined;
     this.#clearRefusal();
   }
 
   async #print() {
     const zone = this.#zone;
     const chosen = zone ? [zone] : this.zones;
-    const tables = zone && this.picked.size ? { tables: [...this.picked] } : {};
+    const tables = zone && this.picked ? { tables: [...this.picked] } : {};
     this.busy = true;
     this.#clearRefusal();
     try {
@@ -158,7 +166,10 @@ export class TableCodesPrintDialog extends LitElement {
 
   async #signIn(continuation: DashboardPermissionContinuation, permission: string) {
     this.busy = true;
-    const value: CarriedPrint = { zoneId: this.zoneId, tables: [...this.picked] };
+    const value: CarriedPrint = {
+      zoneId: this.zoneId,
+      tables: this.picked && [...this.picked],
+    };
     const outcome = await signInInPlace(continuation, permission, { key: CARRIED_PRINT, value });
     if (outcome === "signed-in") this.#clearRefusal();
     this.busy = false;
@@ -188,10 +199,11 @@ export class TableCodesPrintDialog extends LitElement {
         this.#firstCodes,
         t("table_codes.load_failed"),
       );
-    if (!this.codes) return nothing;
-    if (!this.#count) return html`<p>${t("table_codes.no_tables")}</p>`;
+    if (!this.codes || this.#zoneOff) return nothing;
+    if (!(this.#zone ? this.#tables.length : this.#count))
+      return html`<p>${t("table_codes.no_tables")}</p>`;
     if (!this.#zone) return nothing;
-    const all = this.picked.size === 0;
+    const all = !this.picked;
     return html`<div class="tables" role="group" aria-labelledby="tables">
       <span id="tables">${t("floor_plan_editor.tables")}</span>
       <div class="toggle-pills">
@@ -200,13 +212,13 @@ export class TableCodesPrintDialog extends LitElement {
           pressed: all,
           disabled: this.busy,
           onClick: () => {
-            this.picked = new Set();
+            this.picked = undefined;
             this.#clearRefusal();
           },
         })}${this.#tables.map((label) =>
           togglePill({
             label,
-            pressed: all || this.picked.has(label),
+            pressed: all || !!this.picked?.has(label),
             derived: all,
             disabled: this.busy,
             onClick: () => this.#pick(label),
@@ -226,6 +238,8 @@ export class TableCodesPrintDialog extends LitElement {
 
   override render() {
     const count = this.#count;
+    // Signing in prints nothing, so it needs no count.
+    const ready = !!count || !!this.refused;
     return html`<wt-dialog
       open
       form-width
@@ -242,7 +256,7 @@ export class TableCodesPrintDialog extends LitElement {
           search="never"
           preserve-order
           label=${t("table_codes.zone")}
-          .value=${this.#zone?.id ?? ALL_ZONES}
+          .value=${this.#zoneOff ? "" : (this.zoneId ?? ALL_ZONES)}
           .options=${[
             { value: ALL_ZONES, label: t("device_profiles.all_zones") },
             ...this.zones.map(({ id, name }) => ({ value: id, label: name })),
@@ -262,9 +276,9 @@ export class TableCodesPrintDialog extends LitElement {
           >${t(this.printed ? "action.close" : "action.cancel")}</wt-button
         >
         <wt-button
-          variant=${count ? "primary" : "secondary"}
+          variant=${ready ? "primary" : "secondary"}
           ?loading=${this.busy}
-          ?disabled=${this.busy || !count}
+          ?disabled=${this.busy || !ready}
           @click=${() => this.#press()}
           >${this.#action(count)}</wt-button
         >

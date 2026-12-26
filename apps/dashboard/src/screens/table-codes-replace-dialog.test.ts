@@ -2,13 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { TableCodesProvider } from "@waitron/dashboard-kit";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
-import {
-  lostRight,
-  NOT_PERMITTED,
-  openPaper,
-  signsIn,
-  words,
-} from "./table-codes-page.test-helpers.js";
+import { lostRight, NOT_PERMITTED, openPaper, words } from "./table-codes-page.test-helpers.js";
 
 type Replace = TableCodesProvider["replace"];
 
@@ -77,42 +71,24 @@ it("stays open with a red line when it fails, and can be pressed again", async (
 });
 
 it("offers the sign-in when the right to replace is lost, and replaces only when pressed again", async () => {
-  const { asked, permissionContinuation } = signsIn();
+  const right = lostRight(false);
+  const { continuation, signIn } = right;
   const replace = vi.fn<Replace>(async () => {}).mockRejectedValueOnce(NOT_PERMITTED);
-  const { press, refusal, button } = await openReplace({ replace, permissionContinuation });
+  const { press, refusal, button, print } = await openReplace({
+    replace,
+    permissionContinuation: continuation,
+  });
   await press("Replace all codes");
   await expect.poll(refusal).toBe("You don't have permission to do that.");
   expect(button("Sign in for this action")!.variant).toBe("primary");
-  await press("Sign in for this action");
-  await expect.poll(() => button("Replace all codes")).toBeTruthy();
-  expect(asked).toEqual(["venue.configure"]);
-  expect(refusal()).toBeUndefined();
-  expect(replace).toHaveBeenCalledOnce();
-});
-
-it.each([
-  ["on the same page", false],
-  ["on the page drawn for the new account", true],
-])("opens again after the sign-in and replaces nothing by itself, %s", async (_, replaced) => {
-  const right = lostRight(replaced);
-  const { continuation } = right;
-  const replace = vi.fn<Replace>(async () => {}).mockRejectedValueOnce(NOT_PERMITTED);
-  const more = { replace, permissionContinuation: continuation };
-  const first = await openReplace(more);
-  await first.press("Replace all codes");
-  await expect.poll(first.refusal).toBe("You don't have permission to do that.");
   right.let();
-  await first.press("Sign in for this action");
-  const opened = replaced ? await openPaper({ ...more, zonesLater: true }) : first;
-  const { modal, button, press } = opened.paper("dashboard-table-codes-replace-dialog");
-  if (replaced) {
-    expect(modal()).toBeFalsy();
-    opened.sendZones();
-  }
+  await press("Sign in for this action");
   await expect.poll(() => button("Replace all codes")?.disabled).toBe(false);
+  expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "venue.configure" }));
+  expect(refusal()).toBeUndefined();
   expect(replace).toHaveBeenCalledOnce();
   expect(continuation.takeHandOver("table-codes.replace")).toBeUndefined();
   await press("Replace all codes");
-  await expect.poll(opened.paper("dashboard-table-codes-print-dialog").modal).toBeTruthy();
+  await expect.poll(print.modal).toBeTruthy();
   expect(replace).toHaveBeenCalledTimes(2);
 });

@@ -26,15 +26,13 @@ export const zone = (name: string, more: Partial<TableCodesZone> = {}): TableCod
   ...more,
 });
 
-/** The page with Bar and Terrace on, Garden off and Kiosk paid first, over a box holding `codes`.
- *  With `zonesLater`, the zones arrive only when `sendZones` is called. */
+/** The page with Bar and Terrace on, Garden off and Kiosk paid first, over a box holding `codes`. */
 export async function openPaper({
   codes = { bar: ["1", "2", "3"], terrace: ["20", "21"] } as Record<string, string[]>,
   lastSavedZoneId = null as string | null,
   permissionContinuation = undefined as DashboardPermissionContinuation | undefined,
   zoneId = null as string | null,
   theme = undefined as Theme | undefined,
-  zonesLater = false,
   ...calls
 }: Partial<TableCodesProvider> & {
   codes?: Record<string, string[]>;
@@ -42,19 +40,22 @@ export async function openPaper({
   permissionContinuation?: DashboardPermissionContinuation;
   zoneId?: string | null;
   theme?: Theme;
-  zonesLater?: boolean;
 } = {}) {
-  let sendZones!: () => void;
   const provider: TableCodesProvider = {
     watch(publish) {
       const zones = [
         zone("Bar"),
         zone("Terrace"),
-        zone("Garden", { mode: "off" }),
+        zone("Garden", {
+          mode: "off",
+          devices: [
+            { id: "counter", name: "Counter till", profile: "Restaurant till" },
+            { id: "waiter", name: "Waiter tablet", profile: "Waiter" },
+          ],
+        }),
         zone("Kiosk", { paidBeforeSending: true }),
       ];
-      sendZones = () => publish({ address: "ready", zones });
-      if (!zonesLater) sendZones();
+      publish({ address: "ready", zones });
       return () => {};
     },
     save: async () => {},
@@ -92,22 +93,7 @@ export async function openPaper({
       refusal: () => modal()?.shadowRoot!.querySelector("[data-error]")?.textContent?.trim(),
     };
   };
-  return { el, host, root, pageButton, paper, sendZones: () => sendZones() };
-}
-
-/** A person whose sign-in for more rights succeeds. */
-export function signsIn() {
-  const asked: string[] = [];
-  const permissionContinuation: DashboardPermissionContinuation = {
-    snapshot: () => ({ accountGeneration: 1, authenticated: true, permissions: [] }),
-    subscribe: () => () => {},
-    signIn: async ({ permission }) => {
-      asked.push(permission);
-      return "signed-in";
-    },
-    takeHandOver: () => undefined,
-  };
-  return { asked, permissionContinuation };
+  return { el, host, root, pageButton, paper };
 }
 
 /** A person who lost a right. Their sign-in is stopped until `let` is called; after that it succeeds,

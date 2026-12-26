@@ -2,7 +2,13 @@ import type { TableCodesAddress, TableCodesZone } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations } from "../widgets/test-helpers.js";
-import { NOT_PERMITTED, openPaper, signsIn, words, zone } from "./table-codes-page.test-helpers.js";
+import {
+  lostRight,
+  NOT_PERMITTED,
+  openPaper,
+  words,
+  zone,
+} from "./table-codes-page.test-helpers.js";
 
 afterEach(async () => {
   cleanupWidgets();
@@ -47,15 +53,6 @@ const choose = (label: string) => async (opened: Opened) => {
 };
 const devices = (opened: Opened) =>
   opened.paper(ZONE).modal()!.querySelector("wt-combobox")!.shadowRoot!;
-const TWO_TILLS = zones([
-  zone("Garden", {
-    mode: "off",
-    devices: [
-      { id: "counter", name: "Counter till", profile: "Restaurant till" },
-      { id: "waiter", name: "Waiter tablet", profile: "Waiter" },
-    ],
-  }),
-]);
 const open = (label: string) => (opened: Opened) => userEvent.click(opened.pageButton(label));
 const print = open("Print codes…");
 const replace = open("Replace all codes…");
@@ -121,14 +118,14 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
       save: async () => {
         throw NOT_PERMITTED;
       },
-      permissionContinuation: signsIn().permissionContinuation,
+      permissionContinuation: lostRight(false).continuation,
     },
     choose("Once a waiter seats them"),
     press(ZONE, "Save"),
     shows(ZONE, "Sign in for this action"),
   ],
   "with the list of devices open": [
-    { ...TWO_TILLS, zoneId: "garden" },
+    { zoneId: "garden" },
     choose("On their own"),
     async (opened) => {
       await expect
@@ -139,7 +136,7 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
     },
   ],
   "with no device chosen": [
-    { ...TWO_TILLS, zoneId: "garden" },
+    { zoneId: "garden" },
     choose("On their own"),
     press(ZONE, "Save"),
     (opened) =>

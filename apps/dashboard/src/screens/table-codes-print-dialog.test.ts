@@ -1,12 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { TableCodesProvider } from "@waitron/dashboard-kit";
+import type { TableCodesProvider, TableCodesZone } from "@waitron/dashboard-kit";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import {
   lostRight,
   NOT_PERMITTED,
   openPaper,
-  signsIn,
   words,
   zone,
 } from "./table-codes-page.test-helpers.js";
@@ -23,6 +22,18 @@ async function openPrint(options: Parameters<typeof openPaper>[0] = {}) {
   const printing = printWindow(opened);
   await expect.poll(() => printing.modal()?.heading).toBe("Print codes");
   return printing;
+}
+
+/** The zones the page shows, which `send` changes as a live update does. */
+function live(...zones: TableCodesZone[]) {
+  let publish!: Parameters<TableCodesProvider["watch"]>[0];
+  const send = (...next: TableCodesZone[]) => publish({ address: "ready", zones: (zones = next) });
+  const watch: TableCodesProvider["watch"] = (to) => {
+    publish = to;
+    send(...zones);
+    return () => {};
+  };
+  return { watch, send };
 }
 
 function printWindow(opened: Awaited<ReturnType<typeof openPaper>>) {
@@ -51,7 +62,8 @@ function printWindow(opened: Awaited<ReturnType<typeof openPaper>>) {
 
 it("prints every zone that is on, asking for each once, and stays open", async () => {
   const print = vi.fn<Print>(async () => "printed");
-  const { modal, zones, chosen, pills, buttons, button, press } = await openPrint({ print });
+  const { modal, zones, chosen, choose, pills, buttons, button, press, pageButton } =
+    await openPrint({ print });
   await expect.poll(buttons).toEqual(["Cancel", "Print 5 codes"]);
   expect(chosen()).toBe("All zones");
   expect(zones().options.map(({ label }) => label)).toEqual(["All zones", "Bar", "Terrace"]);
@@ -61,6 +73,12 @@ it("prints every zone that is on, asking for each once, and stays open", async (
   expect(print.mock.calls).toEqual([[[{ zoneId: "bar" }, { zoneId: "terrace" }]]]);
   expect(modal()).toBeTruthy();
   expect(buttons()).toEqual(["Close", "Print 5 codes"]);
+  await choose("Bar");
+  await expect.poll(buttons).toEqual(["Close", "Print 3 codes"]);
+  await press("Close");
+  await expect.poll(modal).toBeFalsy();
+  await userEvent.click(pageButton("Print codes…"));
+  await expect.poll(buttons).toEqual(["Cancel", "Print 5 codes"]);
 });
 
 it.each([
@@ -72,12 +90,9 @@ it.each([
 });
 
 it("opens on the only zone that is on, which can still be changed to All zones", async () => {
-  const { chosen, choose, pills, buttons } = await openPrint({
-    watch(publish) {
-      publish({ address: "ready", zones: [zone("Bar"), zone("Garden", { mode: "off" })] });
-      return () => {};
-    },
-  });
+  const { chosen, choose, pills, buttons } = await openPrint(
+    live(zone("Bar"), zone("Garden", { mode: "off" })),
+  );
   expect(chosen()).toBe("Bar");
   await expect.poll(pills).toEqual(["All*", "1+", "2+", "3+"]);
   await choose("All zones");
@@ -179,13 +194,14 @@ it.each<[string, Print, string]>([
   ],
 ])("says in red that %s and keeps the choices", async (_, print, sentence) => {
   const opened = await openPrint({ print, lastSavedZoneId: "bar" });
-  const { pick, press, refusal, chosen, pills, button } = opened;
+  const { pick, press, refusal, chosen, pills, buttons, button } = opened;
   await expect.poll(pills).toHaveLength(4);
   await pick("2");
   await press("Print 1 code");
   await expect.poll(refusal).toBe(sentence);
   expect(chosen()).toBe("Bar");
   expect(pills()).toEqual(["All", "1", "2*", "3"]);
+  expect(buttons()).toEqual(["Cancel", "Print 1 code"]);
   expect(button("Print 1 code")!.disabled).toBe(false);
   await pick("3");
   await expect.poll(refusal).toBeUndefined();
@@ -194,7 +210,7 @@ it.each<[string, Print, string]>([
 it("prints the new codes when they change between opening and printing", async () => {
   const codes = { bar: ["1", "2"], terrace: [] as string[] };
   const print = vi.fn<Print>(async () => "printed");
-  const { pills, pick, press, buttons } = await openPrint({
+  const { pills, pick, press, buttons, button } = await openPrint({
     codes,
     print,
     lastSavedZoneId: "bar",
@@ -210,87 +226,95 @@ it("prints the new codes when they change between opening and printing", async (
   await press("Print 2 codes");
   await expect.poll(pills).toEqual(["All", "3*", "4"]);
   expect(buttons()).toContain("Print 1 code");
+  codes.bar = ["4"];
+  await press("Print 1 code");
+  await expect.poll(pills).toEqual(["All", "4"]);
+  expect(button("Print codes")!.disabled).toBe(true);
+  await pick("All");
+  await expect.poll(buttons).toContain("Print 1 code");
+});
+
+it.each([
+  ["opens nothing when its zone is now off", "garden", "once_seated", undefined],
+  ["opens nothing on All zones when none is on", null, "off", undefined],
+  ["has nothing chosen when its tables are gone", "bar", "once_seated", ["All", "1", "2", "3"]],
+] as const)("after a sign-in, Print %s", async (_, zoneId, mode, shown) => {
+  const opened = await openPaper({
+    ...live(zone("Bar", { mode }), zone("Garden", { mode: "off" })),
+    permissionContinuation: {
+      ...lostRight(false).continuation,
+      takeHandOver: (key) => (key === "table-codes.print" ? { zoneId, tables: ["9"] } : undefined),
+    },
+  });
+  const { modal, pills, button } = printWindow(opened);
+  if (!shown) return expect(modal()).toBeFalsy();
+  await expect.poll(pills).toEqual(shown);
+  expect(button("Print codes")!.disabled).toBe(true);
+});
+
+it.each([
+  ["opens again on All zones", "All zones", "Print 5 codes", []],
+  ["opens again on all of one zone", "Bar", "Print 3 codes", ["All*", "1+", "2+", "3+"]],
+  ["opens nothing when its zone went off after the refusal", "Bar", "Print 3 codes", undefined],
+])("on the page drawn after a sign-in, Print %s", async (_, label, action, pills) => {
+  const right = lostRight(true);
+  const print = vi.fn<Print>().mockRejectedValueOnce(NOT_PERMITTED);
+  const shown = live(zone("Bar"), zone("Terrace"));
+  const more = { ...shown, print, permissionContinuation: right.continuation };
+  const first = await openPrint({ ...more, lastSavedZoneId: "terrace" });
+  const { choose, chosen, press, button } = first;
+  await choose(label);
+  await expect.poll(() => button(action)).toBeTruthy();
+  await press(action);
+  await expect.poll(() => button("Sign in for this action")?.disabled).toBe(false);
+  if (!pills) shown.send(zone("Terrace"));
+  await expect.poll(chosen).toBe(pills && label);
+  right.let();
+  await press("Sign in for this action");
+  expect(right.signIn).toHaveBeenCalledOnce();
+  const second = printWindow(await openPaper(more));
+  if (!pills) return expect(second.modal()).toBeFalsy();
+  await expect.poll(second.pills).toEqual(pills);
+  expect(second.chosen()).toBe(label);
+});
+
+it("has nothing to print once its zone goes off, until another choice is made", async () => {
+  const shown = live(zone("Bar"), zone("Terrace"));
+  const opened = await openPrint({ ...shown, lastSavedZoneId: "bar" });
+  const { modal, pick, pills, chosen, choose, button } = opened;
+  await expect.poll(pills).toHaveLength(4);
+  await pick("2");
+  shown.send(zone("Terrace"));
+  await expect.poll(pills).toEqual([]);
+  expect(chosen()).toBeUndefined();
+  expect(words(modal()!)).not.toContain("No tables");
+  expect(button("Print codes")!.disabled).toBe(true);
+  await choose("All zones");
+  await expect.poll(() => button("Print 2 codes")?.disabled).toBe(false);
 });
 
 it("offers the sign-in when the right to print is lost, keeping the choices", async () => {
-  const { asked, permissionContinuation } = signsIn();
-  const print = vi.fn<Print>(async () => "printed").mockRejectedValueOnce(NOT_PERMITTED);
-  const { press, refusal, button, chosen } = await openPrint({
+  const right = lostRight(false);
+  const { continuation, signIn } = right;
+  const print = vi.fn<Print>().mockRejectedValueOnce(NOT_PERMITTED);
+  const { pick, press, refusal, button, chosen, pills } = await openPrint({
     print,
-    permissionContinuation,
-    lastSavedZoneId: "terrace",
+    permissionContinuation: continuation,
+    lastSavedZoneId: "bar",
   });
-  await expect.poll(() => button("Print 2 codes")).toBeTruthy();
-  await press("Print 2 codes");
+  await expect.poll(pills).toHaveLength(4);
+  await pick("2");
+  await press("Print 1 code");
   await expect.poll(refusal).toBe("You don't have permission to do that.");
-  await press("Sign in for this action");
-  await expect.poll(() => button("Print 2 codes")).toBeTruthy();
-  expect(asked).toEqual(["venue.configure"]);
-  expect(refusal()).toBeUndefined();
-  expect(chosen()).toBe("Terrace");
-  expect(print).toHaveBeenCalledOnce();
-});
-
-async function losesTheRightToPrint(replaced: boolean) {
-  const right = lostRight(replaced);
-  const print = vi.fn<Print>(async () => "printed").mockRejectedValueOnce(NOT_PERMITTED);
-  const more = { print, permissionContinuation: right.continuation };
-  const first = await openPrint({ ...more, lastSavedZoneId: "bar" });
-  await expect.poll(first.pills).toHaveLength(4);
-  await first.pick("2");
-  await first.press("Print 1 code");
-  await expect.poll(first.refusal).toBe("You don't have permission to do that.");
   right.let();
-  await first.press("Sign in for this action");
-  return { first, print, more };
-}
-
-it("keeps the zone and tables when the sign-in redraws the page", async () => {
-  const { print, more } = await losesTheRightToPrint(true);
-  const readCodes = vi.fn<ReadCodes>(async () => [
-    { zoneId: "bar", tables: ["1", "2", "3"] },
-    { zoneId: "terrace", tables: ["20", "21"] },
-  ]);
-  const opened = await openPaper({ ...more, readCodes, zonesLater: true });
-  const second = printWindow(opened);
-  expect(second.modal()).toBeFalsy();
-  opened.sendZones();
-  await expect.poll(second.modal).toBeTruthy();
-  await expect.poll(second.pills).toEqual(["All", "1", "2*", "3"]);
-  expect(second.chosen()).toBe("Bar");
-  expect(second.refusal()).toBeUndefined();
-  expect(readCodes.mock.calls).toEqual([[["bar", "terrace"]]]);
+  await press("Sign in for this action");
+  await expect.poll(() => button("Print 1 code")?.disabled).toBe(false);
+  expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "venue.configure" }));
+  expect(refusal()).toBeUndefined();
+  expect(chosen()).toBe("Bar");
+  expect(pills()).toEqual(["All", "1", "2*", "3"]);
   expect(print).toHaveBeenCalledOnce();
-  await second.press("Print 1 code");
-  await expect.poll(() => print.mock.calls.length).toBe(2);
-  expect(print).toHaveBeenLastCalledWith([{ zoneId: "bar", tables: ["2"] }]);
-});
-
-it("keeps them when the page is not redrawn, and leaves nothing for later", async () => {
-  const { first, print, more } = await losesTheRightToPrint(false);
-  await expect.poll(() => first.button("Print 1 code")?.disabled).toBe(false);
-  expect(first.chosen()).toBe("Bar");
-  expect(first.pills()).toEqual(["All", "1", "2*", "3"]);
-  expect(first.refusal()).toBeUndefined();
-  expect(print).toHaveBeenCalledOnce();
-  expect(more.permissionContinuation.takeHandOver("table-codes.print")).toBeUndefined();
-});
-
-it("says Close once something has printed", async () => {
-  const print = vi.fn<Print>(async () => "printed").mockResolvedValueOnce("no_tables");
-  const { modal, choose, press, buttons, refusal, pageButton } = await openPrint({ print });
-  await expect.poll(buttons).toEqual(["Cancel", "Print 5 codes"]);
-  await press("Print 5 codes");
-  await expect.poll(refusal).toBe("No tables");
-  expect(buttons()).toEqual(["Cancel", "Print 5 codes"]);
-  await press("Print 5 codes");
-  await expect.poll(buttons).toEqual(["Close", "Print 5 codes"]);
-  await choose("Bar");
-  await expect.poll(buttons).toEqual(["Close", "Print 3 codes"]);
-  await press("Close");
-  await expect.poll(modal).toBeFalsy();
-  await userEvent.click(pageButton("Print codes…"));
-  await expect.poll(buttons).toEqual(["Cancel", "Print 5 codes"]);
+  expect(continuation.takeHandOver("table-codes.print")).toBeUndefined();
 });
 
 it("Cancel prints nothing and returns the keyboard to Print codes…", async () => {

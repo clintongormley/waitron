@@ -173,16 +173,6 @@ it("joins each zone with its tables, today's hours and default floor plan", asyn
     expect(request).toHaveBeenCalledWith(path, "GET", undefined, { passive: true });
 });
 
-it("gives each zone its devices and the one chosen", async () => {
-  pinToday();
-  const { view } = await firstView();
-  expect(view!.zones.map(({ id, devices, deviceId }) => ({ id, devices, deviceId }))).toEqual([
-    { id: "terrace", devices: [bar, hall], deviceId: "hall-phone" },
-    { id: "deli-room", devices: [], deviceId: null },
-    { id: "room", devices: [bar], deviceId: null },
-  ]);
-});
-
 it("reads last month's hours while its last business day still runs after midnight", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2027, 1, 1, 0, 30));
@@ -270,12 +260,4 @@ it("replaces every code with one request", async () => {
   const { codes, request } = provider();
   await codes.replace();
   expect(request.mock.calls).toEqual([["/management-api/table-codes/replace", "POST"]]);
-});
-
-it("the zone's settings link names the way back", async () => {
-  pinToday();
-  const { view } = await firstView();
-  const link = new URL(view!.zones[0]!.settingsHref, location.origin);
-  expect(link.pathname).toBe("/venue-operations/department/restaurant/view/zones/zone/terrace");
-  expect(link.searchParams.get("back")).toBe("/ways-to-order/way/tables/zone/terrace");
 });

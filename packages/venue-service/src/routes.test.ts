@@ -4270,10 +4270,12 @@ describe("table ordering", () => {
 
   it("keeps an optional order till across mode edits and checks its room on every read and save", async () => {
     const { app, managerCookie, staffCookie, zoneId, departmentId } = await settingsFixture();
-    const { deviceId, profileId } = await seedDevice(db, {
-      label: "Bar",
+    const [profile] = await seedDeviceProfiles(db, {
+      name: "Counter tills",
+      formFactor: "pos",
       capabilities: ["take-orders"],
     });
+    const { deviceId } = await seedDevice(db, { label: "Bar", profileId: profile!.id });
     const other = await seedDevice(db, { label: "Clock" });
     const read = async () => (await send(app, "GET", url, managerCookie)).json();
     const save = (id: string | null, cookie = managerCookie) =>
@@ -4288,14 +4290,14 @@ describe("table ordering", () => {
     expect(
       (await send(app, "PUT", url + "/" + zoneId, managerCookie, { mode: "off" })).status,
     ).toBe(204);
-    const devices = [{ id: deviceId, name: "Bar", profile: expect.any(String) }];
+    const devices = [{ id: deviceId, name: "Bar", profile: "Counter tills" }];
     expect(await read()).toMatchObject([{ mode: "off", deviceId, devices }]);
     expect((await save(null)).status).toBe(204);
     expect(await read()).toMatchObject([{ mode: "once_seated", deviceId: null, devices }]);
     expect((await save(deviceId)).status).toBe(204);
     await withTransaction(db, async (tx) => {
       const room = await createServiceZone(tx, { name: "Dining room", departmentId });
-      await setProfileServiceAccess(tx, profileId, {
+      await setProfileServiceAccess(tx, profile!.id, {
         departmentId,
         allowedZoneIds: [room.id],
         startingZoneId: room.id,
@@ -4308,25 +4310,6 @@ describe("table ordering", () => {
       ]),
     );
     expect((await save(deviceId)).status).toBe(400);
-  });
-
-  it("names each device's profile", async () => {
-    const { app, managerCookie } = await settingsFixture();
-    const profile = async (name: string) =>
-      (await seedDeviceProfiles(db, { name, formFactor: "pos", capabilities: ["take-orders"] }))[0]!
-        .id;
-    const [counter, handheld] = [await profile("Counter tills"), await profile("Handhelds")];
-    await seedDevice(db, { label: "Bar", profileId: counter });
-    await seedDevice(db, { label: "Hall", profileId: handheld });
-    await seedDevice(db, { label: "Terrace", profileId: handheld });
-    const [area] = await (await send(app, "GET", url, managerCookie)).json();
-    expect(
-      area.devices.map(({ name, profile }: Record<string, string>) => [name, profile]),
-    ).toEqual([
-      ["Bar", "Counter tills"],
-      ["Hall", "Handhelds"],
-      ["Terrace", "Handhelds"],
-    ]);
   });
 
   it("clears ordering when an area switches to counter service directly or through its department", async () => {

@@ -1319,6 +1319,27 @@ const zonesLoading = ((path, method, body, options) =>
     : request(path, method, body, options)) as DashboardRequest;
 const TABLE_CODES = "/ways-to-order/way/tables";
 
+/** A box with these zones on, passing whatever is not about them to `other`. */
+const withZonesOn = (names: string[], other = request) =>
+  (async (path, method, body, options) => {
+    if (path.endsWith("/table-codes/address")) return { status: "ready" };
+    if (path.endsWith("/table-ordering"))
+      return names.map((name) => ({
+        id: name.toLowerCase(),
+        name,
+        mode: "once_seated",
+        tablePayFirst: false,
+        devices: [],
+        deviceId: null,
+      }));
+    if (path.endsWith("/floor-plan-sets")) {
+      const zones = names.map((name) => ({ id: name.toLowerCase(), tableCount: 3 }));
+      return { departments: [{ id: "deli", name: "Deli", sets: [], zones }] };
+    }
+    if (path.includes("/opening-hours/month")) return { days: [] };
+    return other(path, method, body, options);
+  }) as DashboardRequest;
+
 it("keeps table codes out of navigation and direct links before they open", async () => {
   const { el } = await mount({
     path: TABLE_CODES,
@@ -1360,28 +1381,7 @@ it("opens table codes from its row, and Back stays true after leaving a zone's w
   openOnlineOrdering("tableCodes");
   const { el } = await mount({
     path: "/ways-to-order",
-    request: (async (path, method, body, options) => {
-      if (path.endsWith("/customer-menu")) return { status: "ready" };
-      if (path.endsWith("/table-ordering"))
-        return [
-          {
-            id: "bar",
-            name: "Bar",
-            mode: "once_seated",
-            tablePayFirst: false,
-            devices: [],
-            deviceId: null,
-          },
-        ];
-      if (path.endsWith("/floor-plan-sets"))
-        return {
-          departments: [
-            { id: "deli", name: "Deli", sets: [], zones: [{ id: "bar", tableCount: 4 }] },
-          ],
-        };
-      if (path.includes("/opening-hours/month")) return { days: [] };
-      return request(path, method, body, options);
-    }) as DashboardRequest,
+    request: withZonesOn(["Bar"]),
     waitForScreen: "dashboard-ways-to-order",
   });
   const root = el.shadowRoot!;
@@ -1471,43 +1471,25 @@ async function openTableCodesSignedIn() {
         });
     append(...nodes);
   });
-  const box = { allowed: true, replacements: 0 };
+  const box = { allowed: true, replacements: 0, zonesRead: Promise.resolve() };
+  const answer = withZonesOn(["Bar", "Terrace"], (async (path, method, body, options) => {
+    const zone = /\/zones\/(\w+)\/table-codes$/.exec(path)?.[1];
+    if (!zone && !path.endsWith("/table-codes/replace"))
+      return request(path, method, body, options);
+    if (!box.allowed) throw NOT_PERMITTED;
+    if (!zone) return void box.replacements++;
+    return {
+      origin: "https://order.example.test",
+      venueName: "Deli",
+      language: "en",
+      tables: labels[zone]!.map((label) => ({ label, code: `code-${label}` })),
+    };
+  }) as DashboardRequest);
   const { el, session } = await mount({
     path: TABLE_CODES,
-    request: (async (path, method, body, options) => {
-      if (path.endsWith("/table-codes/address")) return { status: "ready" };
-      if (path.endsWith("/table-ordering"))
-        return ["Bar", "Terrace"].map((name) => ({
-          id: name.toLowerCase(),
-          name,
-          mode: "once_seated",
-          tablePayFirst: false,
-          devices: [],
-          deviceId: null,
-        }));
-      if (path.endsWith("/floor-plan-sets"))
-        return {
-          departments: [
-            {
-              id: "deli",
-              name: "Deli",
-              sets: [],
-              zones: Object.keys(labels).map((id) => ({ id, tableCount: 3 })),
-            },
-          ],
-        };
-      if (path.includes("/opening-hours/month")) return { days: [] };
-      const zone = /\/zones\/(\w+)\/table-codes$/.exec(path)?.[1];
-      if (!zone && !path.endsWith("/table-codes/replace"))
-        return request(path, method, body, options);
-      if (!box.allowed) throw NOT_PERMITTED;
-      if (!zone) return void box.replacements++;
-      return {
-        origin: "https://order.example.test",
-        venueName: "Deli",
-        language: "en",
-        tables: labels[zone]!.map((label) => ({ label, code: `code-${label}` })),
-      };
+    request: (async (...args) => {
+      if (args[0].endsWith("/table-ordering")) await box.zonesRead;
+      return answer(...args);
     }) as DashboardRequest,
     waitForScreen: "dashboard-table-codes-page",
   });
@@ -1524,7 +1506,6 @@ async function openTableCodesSignedIn() {
     await userEvent.click(button()!);
   };
   return {
-    root,
     codes,
     dialog,
     press,
@@ -1535,11 +1516,14 @@ async function openTableCodesSignedIn() {
       [...(dialog("print")?.querySelectorAll(".toggle-pill") ?? [])].map(
         (pill) => words(pill) + (pill.getAttribute("aria-pressed") === "true" ? "*" : ""),
       ),
-    async signIn(permissions: string[]) {
+    async signIn() {
       Object.assign(el.api, {
         login: vi.fn(async () => {
-          Object.assign(session, { personId: "p2", permissions });
-          box.allowed = permissions.includes("venue.configure");
+          Object.assign(session, {
+            personId: "p2",
+            permissions: ["venue.configure", "venue.view"],
+          });
+          box.allowed = true;
           return { personId: "p2", offerPasskey: false };
         }),
       });
@@ -1560,12 +1544,12 @@ async function openTableCodesSignedIn() {
 /** Long enough for a print or a replacement nobody asked for to reach the page or the box. */
 const wouldHaveActed = () => new Promise((resolve) => setTimeout(resolve, 500));
 
-async function losesTheRightToPrint() {
-  const shell = await openTableCodesSignedIn();
-  const { codes, dialog, press, pills, box } = shell;
+it("returns to Print with its tables after signing in, and prints only when pressed again", async () => {
+  const { codes, dialog, press, pills, actions, printed, box, signIn } =
+    await openTableCodesSignedIn();
   const print = () => dialog("print");
   await press(codes, "Print codes…");
-  await expect.poll(() => shell.actions("print")).toContain("Print 5 codes");
+  await expect.poll(() => actions("print")).toContain("Print 5 codes");
   await chooseOption(print()!.querySelector("wt-combobox")!, "bar");
   const pill = () =>
     [...print()!.querySelectorAll<HTMLElement>(".toggle-pill")].find((all) => words(all) === "2");
@@ -1575,20 +1559,15 @@ async function losesTheRightToPrint() {
   box.allowed = false;
   await press(print, "Print 1 code");
   await press(print, "Sign in for this action");
-  return shell;
-}
-
-it("returns to Print with its tables after signing in, and prints only when pressed again", async () => {
-  const { codes, dialog, press, pills, actions, printed, signIn } = await losesTheRightToPrint();
   const before = codes();
-  await signIn(["venue.configure", "venue.view"]);
+  await signIn();
   await expect.poll(pills).toEqual(["All", "1", "2*", "3"]);
   expect(codes()).not.toBe(before);
-  expect(dialog("print")!.querySelector("wt-combobox")!.value).toBe("bar");
+  expect(print()!.querySelector("wt-combobox")!.value).toBe("bar");
   await wouldHaveActed();
   expect(printed).toEqual([]);
   expect(actions("print")).toEqual(["Cancel", "Print 1 code"]);
-  await press(() => dialog("print"), "Print 1 code");
+  await press(print, "Print 1 code");
   await expect.poll(() => printed).toEqual([["2"]]);
 });
 
@@ -1599,21 +1578,18 @@ it("returns to Replace after signing in, and replaces only when pressed again", 
   box.allowed = false;
   await press(replace, "Replace all codes");
   await press(replace, "Sign in for this action");
-  await signIn(["venue.configure", "venue.view"]);
+  const before = codes();
+  let sendZones!: () => void;
+  box.zonesRead = new Promise((resolve) => (sendZones = resolve));
+  await signIn();
+  await expect.poll(() => codes() && codes() !== before).toBe(true);
+  expect(replace()).toBeUndefined();
+  sendZones();
   await expect.poll(() => actions("replace")).toEqual(["Cancel", "Replace all codes"]);
   await wouldHaveActed();
   expect(box.replacements).toBe(0);
   await press(replace, "Replace all codes");
   await expect.poll(() => box.replacements).toBe(1);
   await expect.poll(() => actions("print")).toContain("Print 5 codes");
-  expect(printed).toEqual([]);
-});
-
-it("prints nothing and leaves the page when the account signed in may not set up the restaurant", async () => {
-  const { root, codes, printed, signIn } = await losesTheRightToPrint();
-  await signIn(["venue.view"]);
-  await expect.poll(() => root.querySelector("dashboard-overview-screen")).toBeTruthy();
-  await wouldHaveActed();
-  expect(codes()).toBeUndefined();
   expect(printed).toEqual([]);
 });

@@ -8,7 +8,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import { codeMessage, codeOf, refusedPermission } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 
-/** A signed-in account change redraws the page, so the open window crosses it as a hand-over. */
+/** A signed-in account change can redraw the page, so the open window crosses it as a hand-over. */
 export const CARRIED_REPLACE = "table-codes.replace";
 
 /** The question before every code is replaced. It sends `closed` once it has closed itself. */

@@ -117,7 +117,7 @@ export class TableCodesPage extends LitElement {
 
   @state() private view: TableCodesView | null = null;
   @state() private readError?: TableReadError;
-  /** The Print window, and what it opens on: null for All zones, no tables for All. */
+  /** The Print window, and what it opens on: null for All zones, without tables for All. */
   @state() private printing?: CarriedPrint;
   @state() private replacing = false;
   @state() private zoneGone = false;
@@ -162,16 +162,19 @@ export class TableCodesPage extends LitElement {
   }
 
   /** Opens again the window a sign-in took off the page. It waits for the zones, because Print reads
-   *  its codes once, for the zones it is given. */
+   *  the codes of the zones it has when it opens, and does not read again when more arrive. */
   #reopen() {
-    const print = this.permissionContinuation?.takeHandOver(CARRIED_PRINT);
-    if (print) this.printing = print as CarriedPrint;
+    const print = this.permissionContinuation?.takeHandOver(CARRIED_PRINT) as
+      CarriedPrint | undefined;
+    const on = this.view!.zones.filter(isOn);
+    if (print && (print.zoneId === null ? on.length : on.some(({ id }) => id === print.zoneId)))
+      this.printing = print;
     if (this.permissionContinuation?.takeHandOver(CARRIED_REPLACE)) this.#openReplace();
   }
 
   readonly #openPrint = () => {
     this.zoneGone = false;
-    this.printing = { zoneId: this.lastSavedZoneId, tables: [] };
+    this.printing = { zoneId: this.lastSavedZoneId };
   };
 
   readonly #openReplace = () => {
@@ -345,7 +348,7 @@ export class TableCodesPage extends LitElement {
           .permissionContinuation=${this.permissionContinuation}
           @closed=${() => {
             this.replacing = false;
-            if (this.#replaced) this.printing = { zoneId: null, tables: [] };
+            if (this.#replaced) this.printing = { zoneId: null };
           }}
         ></dashboard-table-codes-replace-dialog>`
       : nothing;
