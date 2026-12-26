@@ -146,6 +146,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este servidor non está preparado para activar este módulo. Non se gardou o cambio.",
   },
   "person.job_roles_changed": {
+    "eu-ES":
+      "Norbaitek pertsona honen lan-rolak aldatu ditu editatzen ari zinela. Zure aldaketak gorde egingo dira berriro kargatu arte.",
     en: "Someone changed this person's staff roles while you were editing. Your changes are kept until you reload.",
     es: "Alguien cambió los roles de personal de esta persona mientras editabas. Tus cambios se conservan hasta que recargues.",
     "ca-ES":
@@ -1124,6 +1126,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Esta conta tamén precisa un código da aplicación de autenticación.",
   },
   "person.self_deactivation": {
+    "eu-ES": "Ezin duzu desgaitu saioa hasteko erabili duzun kontua.",
     en: "You cannot disable the account you are signed in with.",
     es: "No puedes deshabilitar la cuenta con la que has iniciado sesión.",
     "ca-ES": "No pots desactivar el compte amb què has iniciat la sessió.",
@@ -1139,6 +1142,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "A conta coa que iniciaches sesión está desactivada.",
   },
   "person.not_found": {
+    "eu-ES": "Ezin izan da pertsona hori aurkitu.",
     en: "That person could not be found.",
     es: "No se ha encontrado a esa persona.",
     "ca-ES": "No s’ha trobat aquesta persona.",
@@ -1278,6 +1282,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese enderezo electrónico xa está en uso.",
   },
   "person.email_missing": {
+    "eu-ES":
+      "Erabiltzaile honek ez du helbide elektronikorik. Ezin izan zaio gonbidapenik bidali eta ez da ezer aldatu.",
     en: "This user has no email address, so no invitation can be sent and nothing was changed.",
     es: "Este usuario no tiene correo electrónico, así que no se le puede enviar una invitación y no se ha cambiado nada.",
     "ca-ES":
@@ -1300,6 +1306,7 @@ export const CODE_MESSAGES: Readonly<
       "Introduce un teléfono válido ou deixa o campo en branco. Nos números estranxeiros, comeza por + e o prefixo do país.",
   },
   "person.display_name_taken": {
+    "eu-ES": "Bistaratzeko izen hori dagoeneko erabiltzen da.",
     en: "That display name is already in use.",
     es: "Ese nombre visible ya está en uso.",
     "ca-ES": "Aquest nom visible ja es fa servir.",
@@ -1307,6 +1314,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese nome visible xa está en uso.",
   },
   "role.name_required": {
+    "eu-ES": "Idatzi sarbide-rol honen izena.",
     en: "Enter a name for this access role.",
     es: "Introduce un nombre para este rol de acceso.",
     "ca-ES": "Introdueix un nom per a aquest rol d’accés.",
@@ -1314,6 +1322,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Introduce un nome para este rol de acceso.",
   },
   "role.name_taken": {
+    "eu-ES": "Sarbide-rol horren izena dagoeneko erabiltzen da.",
     en: "That access role name is already in use.",
     es: "Ese nombre de rol de acceso ya está en uso.",
     "ca-ES": "Aquest nom de rol d’accés ja es fa servir.",
@@ -1321,6 +1330,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese nome de rol de acceso xa está en uso.",
   },
   "role.permission_unknown": {
+    "eu-ES": "Baimen hau ez dago erabilgarri jada.",
     en: "This permission is no longer available.",
     es: "Este permiso ya no está disponible.",
     "ca-ES": "Aquest permís ja no està disponible.",
@@ -1328,6 +1338,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este permiso xa non está dispoñible.",
   },
   "role.changed": {
+    "eu-ES": "Norbaitek sarbide-rol hau aldatu du editatzen ari zinela.",
     en: "Someone changed this access role while you were editing.",
     es: "Alguien cambió este rol de acceso mientras editabas.",
     "ca-ES": "Algú ha canviat aquest rol d’accés mentre l’editaves.",
@@ -1335,6 +1346,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Alguén cambiou este rol de acceso mentres editabas.",
   },
   "role.built_in": {
+    "eu-ES":
+      "Ezin dira rol integratuak ezabatu edo haien izenak aldatu. Administratzailearen baimenak finkoak dira.",
     en: "Built-in role names cannot change and built-in roles cannot be deleted. Admin's permissions are fixed.",
     es: "Los roles integrados no se pueden renombrar ni eliminar. Los permisos de Admin son fijos.",
     "ca-ES":
@@ -1343,6 +1356,7 @@ export const CODE_MESSAGES: Readonly<
       "Non se pode cambiar o nome dos roles integrados nin eliminalos. O rol de administración ten permisos fixos.",
   },
   "role.not_found": {
+    "eu-ES": "Sarbide-rol hau ez dago erabilgarri jada.",
     en: "This access role is no longer available.",
     es: "Este rol de acceso ya no está disponible.",
     "ca-ES": "Aquest rol d’accés ja no està disponible.",
@@ -1350,12 +1364,16 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este rol de acceso xa non está dispoñible.",
   },
   "role.not_permitted": {
+    "eu-ES":
+      "Rol bat sortzeko, aldatzeko, esleitzeko edo kentzeko, rol horren baimen guztiak behar dituzu.",
     en: "You can only create, change, give or take away a role if you hold all of its permissions.",
     es: "Solo puedes crear, cambiar, dar o quitar un rol si tienes todos sus permisos.",
     "ca-ES": "Només pots crear, canviar, assignar o retirar un rol si tens tots els seus permisos.",
     "gl-ES": "Non tes todos os permisos que concede este rol de acceso.",
   },
   "person.roles_changed": {
+    "eu-ES":
+      "Norbaitek pertsona honen sarbide-rolak aldatu ditu editatzen ari zinela. Zure aldaketak gorde egingo dira berriro kargatu arte.",
     en: "Someone changed this person's access roles while you were editing. Your changes are kept until you reload.",
     es: "Alguien cambió los roles de acceso de esta persona mientras editabas. Tus cambios se conservan hasta que recargues.",
     "ca-ES":
@@ -1366,6 +1384,8 @@ export const CODE_MESSAGES: Readonly<
       "Alguén cambiou os roles de acceso desta persoa mentres editabas. Os teus cambios consérvanse ata que volvas cargar.",
   },
   "person.holds_more": {
+    "eu-ES":
+      "Pertsona honek zuk ez dituzun baimenak ditu. Haren baimen guztiak dituenak soilik alda ditzake haren saioa hasteko moduak.",
     en: "This person can do things you can't, so only someone who can do everything they can may change their sign-in.",
     es: "Esta persona puede hacer cosas que tú no, así que solo alguien que pueda hacer todo lo que ella hace puede cambiar su acceso.",
     "ca-ES":
@@ -1376,6 +1396,8 @@ export const CODE_MESSAGES: Readonly<
       "Non tes todos os permisos desta persoa. Non se pode cambiar o seu acceso desde esta conta.",
   },
   "person.last_admin": {
+    "eu-ES":
+      "Gutxienez administratzaile aktibo batek izan behar du kontrol-panelean saioa hasteko aukera.",
     en: "Keep at least one active Admin who can sign in to the dashboard.",
     es: "Mantén al menos un administrador activo que pueda entrar al panel.",
     "ca-ES": "Mantén com a mínim un administrador actiu que pugui iniciar la sessió al tauler.",
@@ -1384,6 +1406,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O panel quedaría sen unha conta activa de administración que poida iniciar sesión.",
   },
   "person.transition_invalid": {
+    "eu-ES": "Kontuaren uneko egoeran ezin da ekintza hau egin.",
     en: "This action is unavailable for the account's current status.",
     es: "Esta acción no está disponible para el estado actual de la cuenta.",
     "ca-ES": "Aquesta acció no està disponible amb l’estat actual del compte.",

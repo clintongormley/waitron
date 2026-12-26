@@ -1830,6 +1830,16 @@ const topics: {
     base: dashboardSalesCodeText("gl-ES"),
   },
   {
+    name: "Basque dashboard Users and Access roles",
+    english: dashboardUsersAndAccessRoles(dashboardEnglish),
+    base: dashboardUsersAndAccessRoles(dashboardCatalogues["eu-ES"] ?? {}),
+  },
+  {
+    name: "Basque dashboard Users and Access roles refusals",
+    english: dashboardUserCodeText("en"),
+    base: dashboardUserCodeText("eu-ES"),
+  },
+  {
     name: "Galician dashboard Users and Access roles",
     english: dashboardUsersAndAccessRoles(dashboardEnglish),
     base: dashboardUsersAndAccessRoles(dashboardGalician),
@@ -3437,7 +3447,7 @@ function dashboardUsersAndAccessRoles(strings: Strings): Strings {
   );
 }
 
-function dashboardUserCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+function dashboardUserCodeText(locale: "en" | "eu-ES" | "ca-ES" | "ca-ES-valencia"): Strings {
   return Object.fromEntries(
     Object.entries(dashboardCodes)
       .filter(([code, words]) => /^(person|role)\./.test(code) && words[locale] !== undefined)
