@@ -4554,6 +4554,7 @@ async function refundKeptTip(
   shares: { paymentId: string; amount: string }[],
   answer: (paymentId: string) => Response,
   overpaid = false,
+  drawers: { id: string; name: string }[] | null = null,
 ) {
   const keptAt = "2026-12-01T21:41:00Z";
   const { el, fetcher } = await mount(
@@ -4614,6 +4615,8 @@ async function refundKeptTip(
       return json({ ...listPage([tip]), dates: resolvedDates });
     }),
   );
+  if (drawers)
+    vi.spyOn(el.api, "refundDrawers").mockResolvedValueOnce(drawers).mockResolvedValue([]);
   el.capabilities = ["take-cash", "integrated-card-payment"];
   await ready(el);
   await userEvent.click(row(el, "tip:order"));
@@ -4628,6 +4631,66 @@ async function refundKeptTip(
   await userEvent.click(refund());
   return { sheet, fetcher, refund };
 }
+
+it("clears a vanished drawer when refunding an overpayment", async () => {
+  const key = "waitron-dashboard-document-printer:drawer";
+  localStorage.setItem(key, "bar");
+  try {
+    const { sheet } = await refundKeptTip(
+      "cash",
+      [{ paymentId: "card", amount: "5.00" }],
+      () => json({ error: { code: "drawer.assignment_changed" } }, 409),
+      true,
+      [{ id: "bar", name: "Bar" }],
+    );
+    const field = () =>
+      sheet().querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=drawer]");
+    await vi.waitFor(() => expect(field()?.error).toBe("That drawer is unavailable."));
+    expect(field()?.value).toBe("");
+    expect(field()?.options.map((o) => o.value)).toEqual(["none"]);
+  } finally {
+    localStorage.removeItem(key);
+  }
+});
+
+it("requires a drawer choice and sends a kept tip from two payments in one cash refund", async () => {
+  const key = "waitron-dashboard-document-printer:drawer";
+  localStorage.removeItem(key);
+  try {
+    const { sheet, fetcher, refund } = await refundKeptTip(
+      "cash",
+      [
+        { paymentId: "first", amount: "2.00" },
+        { paymentId: "second", amount: "3.00" },
+      ],
+      () => json({ refund: { state: "completed" } }),
+      false,
+      [{ id: "bar", name: "Bar" }],
+    );
+    const sends = () => fetcher.mock.calls.filter(([url]) => String(url).endsWith("/refunds"));
+    expect(sends()).toHaveLength(0);
+    const field = sheet().querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      "wt-combobox[name=drawer]",
+    )!;
+    expect(field.error).toBe("Choose where the cash comes from.");
+    field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
+    pastEarlyPress();
+    await userEvent.click(refund());
+    await vi.waitFor(() => expect(words(sheet())).toContain("Give the customer €5.00 in cash."));
+    expect(sends()).toHaveLength(1);
+    expect(String(sends()[0]![0])).toContain("/first/refunds");
+    expect(JSON.parse(String(sends()[0]![1]!.body))).toMatchObject({
+      drawer: "bar",
+      split: true,
+      keptTip: true,
+      tipAmount: "5.00",
+      cashInstead: true,
+    });
+    expect(localStorage.getItem(key)).toBe("bar");
+  } finally {
+    localStorage.removeItem(key);
+  }
+});
 
 it("says what SumUp had already returned when a tip's card refund fails for that", async () => {
   const { sheet } = await refundKeptTip("card", [{ paymentId: "card", amount: "5.00" }], () =>

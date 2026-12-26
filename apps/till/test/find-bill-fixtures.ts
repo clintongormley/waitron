@@ -146,6 +146,7 @@ export function findBillApi(
 ) {
   const fetcher = vi.fn<typeof fetch>(async (url, init) => {
     const parsed = new URL(String(url), location.origin);
+    if (parsed.pathname === "/api/refund-drawers") return json({ drawers: null });
     if (parsed.pathname === "/api/invoice-corrections")
       return json({ corrections, waitingRefunds });
     if (answer) return answer(parsed, init?.signal);
