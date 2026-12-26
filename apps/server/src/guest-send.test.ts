@@ -25,6 +25,7 @@ import { finishTable } from "./testing/party-close-fixture.js";
 import { closePartyTables } from "./party-close.js";
 import { recentTableOrders, allowTableOrders, tableGuestOrders } from "./guest-approval.js";
 import {
+  openingHours,
   COLLECTION_PAUSE,
   COLLECTION_SETTINGS,
   readCollectionTimes,
@@ -2025,13 +2026,22 @@ it("starts one checkout with the tip when the phone repeats Pay", async () => {
   expect(initiate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: "23.00" }));
 });
 
-it("checks the sender and withdraws a changed order before charging", async () => {
-  const { deps, id, visit, table, v, pay, initiate } = await approvedCheckout();
+it.each(["sold_out", "time_closed"])("withdraws before charging (%s)", async (what) => {
+  const { deps, id, visit, table, v, pay, initiate, paymentDeps } = await approvedCheckout();
   expect(await pay((await scan(table.id)).pass)).toMatchObject({ status: 401 });
-  await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
+  if (what === "sold_out")
+    await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
+  else {
+    await db
+      .update(openingHours)
+      .set({ startsAt: "12:00", endsAt: "13:05" })
+      .where(eq(openingHours.kind, "period"));
+    paymentDeps.clock = clockAt(at.getTime() + 360000);
+  }
+  const key = what === "sold_out" ? "a" : null;
   expect(await pay(visit.pass)).toMatchObject({
     status: 409,
-    error: { code: "order.changed", params: { differences: [{ key: "a", what: "sold_out" }] } },
+    error: { code: "order.changed", params: { differences: [{ key, what }] } },
   });
   expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({ state: "withdrawn" });
   expect(await db.select().from(billPayments)).toEqual([]);

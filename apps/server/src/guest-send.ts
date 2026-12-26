@@ -91,7 +91,7 @@ export async function tableOrderTarget(
   at: Date,
   billId: string | undefined,
   send: boolean,
-  options: TableOptions = {},
+  options: TableOptions & { paying?: boolean } = {},
   knownSeated = false,
   named = false,
 ) {
@@ -113,6 +113,8 @@ export async function tableOrderTarget(
     },
     options.booking,
   );
+  if (options.paying && header.ordering.state === "outside_hours")
+    refuse(409, "order.changed", refused("time_closed"));
   if (header.ordering.state !== "open") refuse(409, "table.not_open", header.ordering);
   if (header.payFirst && !(await options.payFirstAvailable?.(tx)))
     refuse(409, "ordering.not_open", { state: "off", opensAt: null });
@@ -226,7 +228,7 @@ export function missedWarning(
 
 export async function quoteTableOrder(
   tx: Transaction,
-  deps: TableDeps,
+  deps: TableDeps & { paying?: boolean },
   pass: string,
   value: unknown,
   send: boolean,
@@ -586,7 +588,7 @@ export async function reserveApprovedOrder(
     ));
   const order = await quoteTableOrder(
     tx,
-    { ...deps, now: () => at },
+    { ...deps, now: () => at, paying: true },
     pass,
     {
       ...body,
