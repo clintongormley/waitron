@@ -243,7 +243,8 @@ the owner points at the end.
     accept, pinned by a test in Task 5 so the change is seen, and backlog **A1033**. *The other way:*
     store a full invoice's guests too, which changes `recordReceiptGuests`
     (`receipt-guests.ts:41-49`, which skips a full invoice) and its two readers.
-    Update, 26 December 2026 — [A1033](2026-12-26-i-a2431-corrections.md) replaces this decision for copies.
+    Update, 26 December 2026 — A1033 saves the guest count at issue for full invoice copies.
+    See [printer decisions](../../backlog/printers.md#decisions-and-deliberate-limits).
 11. **The pass and Waiting orders do not say "counter".** A moved order is named by its number and
     the table it was paid at, with no group (measured: `[1, "Probe table"]`), as Move this bill → The
     counter names an order today; the MOVED slip and the station notice are what say "counter".

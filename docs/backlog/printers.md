@@ -437,11 +437,13 @@ around A4 printing).
 
 - **Copies on paper and by email use the guests saved at issue (A663 Part 3b, A1033).**
   The owner said of simplified receipts on 16 October 2026, «it should remain the same otherwise
-  it isn't a true duplicate». For full invoices the box saves the default. It counts guests
+  it isn't a true duplicate». For full invoices the box saves the default (watcher, 26 December 2026,
+  subject to the owner’s decision). It counts guests
   only when the party and any parties joined into it have one non-abandoned bill between them
   and the count is between 1 and 999. An advance has no guest line.
   A saved header with no count means no line, even on a full invoice saved before this change.
-  A full invoice that already copied the count from a simplified receipt can now show it for the first time.
+  A full invoice that already copied the count from a simplified receipt can now show it
+  for the first time.
   Only without a saved header does a copy look up the party again
   (`readPrintedGuests`, `apps/server/src/receipt-guests.ts`).
   The till asks for a count to split equally, not at payment (owner, 30 November 2026).

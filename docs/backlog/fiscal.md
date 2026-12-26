@@ -1190,11 +1190,10 @@ review of #5763):
 
 ## Decisions and deliberate limits
 
-**Collection after a correction (C50).**
-
-The original keeps its total without an extra line for the corrected amount (watcher, 26 December
-2026). After a €2.42 credit, the ticket and reprint showed €18 total and €15.58 cash or €20 cash
-with €4.42 change.
+**Collection after a correction (C50).** The watcher ruled out a corrected-total line on 26 December
+2026. After a €2.42 credit, the original and copy showed €18 total and €15.58 cash or €20 cash with
+€4.42 change. The [29 September question about replacing the invoice](../compliance/asesor-questions.md)
+is separate.
 
 **The box issues a refused correction again by itself (owner, 2026-12-22, "By itself
 (Recommended)").** Once for each correction AEAT refused for a future date
