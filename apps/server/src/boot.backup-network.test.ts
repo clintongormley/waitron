@@ -358,21 +358,7 @@ describe("trading with an archive destination the box cannot use", () => {
     try {
       await bootAndTrade(
         async () => {
-          await withTransaction(venue.db, (tx) =>
-            writeArchiveSettings(
-              tx,
-              boxRing(),
-              {
-                enabled: true,
-                cloud: true,
-                destinations: [],
-                schedule: { kind: "interval", ms: 3_600_000 },
-                retention: { count: 7, days: 30 },
-                destinationTimeoutMs: 900_000,
-              },
-              null,
-            ),
-          );
+          await storeArchiveRecord(boxRing(), undefined);
           return backupKeyEnv(HELD_BACKUP_KEY);
         },
         async (_lines, { base, via }) => {
@@ -488,7 +474,7 @@ it.each([
 /** Seals an archive record into the venue database under `ring`. */
 async function storeArchiveRecord(
   ring: KeyRing,
-  dir: string,
+  dir: string | undefined,
   schedule: BackupSchedule = { kind: "interval", ms: 60 * 60 * 1000 },
 ): Promise<void> {
   beforeServerStarts();
@@ -498,7 +484,8 @@ async function storeArchiveRecord(
       ring,
       {
         enabled: true,
-        destinations: [{ kind: "local-fs", id: "primary", dir }],
+        cloud: dir === undefined,
+        destinations: dir === undefined ? [] : [{ kind: "local-fs", id: "primary", dir }],
         schedule,
         retention: { count: 7, days: 30 },
         destinationTimeoutMs: 15 * 60 * 1000,

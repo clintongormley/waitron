@@ -507,6 +507,7 @@ describe("Cloud recovery target", () => {
     });
     let requests = 0;
     let stall = true;
+    let grantMs = 1000;
     const paths: string[] = [];
     const server = createServer({ key: tls.serverKeyPem, cert: tls.serverCertPem }, (req, res) => {
       requests++;
@@ -537,7 +538,7 @@ describe("Cloud recovery target", () => {
                   sessionToken: "session",
                 },
                 recoveryKey: "archive-key",
-                expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+                expiresAt: new Date(Date.now() + grantMs).toISOString(),
                 operationExpiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
               }),
             )
@@ -550,6 +551,11 @@ describe("Cloud recovery target", () => {
       .spyOn(AbortSignal, "timeout")
       .mockImplementation((ms) => originalTimeout(stall && ms > 60_000 ? 500 : ms));
     try {
+      await expect(
+        createCloudRecoveryClient(options).preview(stage, point.id),
+      ).rejects.toMatchObject(cloudUnavailable);
+      expect(requests).toBe(0);
+      grantMs = 15 * 60_000;
       await expect(
         createCloudRecoveryClient(options).restore(stage, point.id),
       ).rejects.toMatchObject(cloudUnavailable);
