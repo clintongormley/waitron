@@ -1,13 +1,21 @@
 import * as space from "./free-bytes.js";
 import * as reset from "./replaced-reset.js";
+import { randomBytes } from "node:crypto";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
+import { loadKeyRing, writePairLinkTx } from "@waitron/credentials";
+import { withNodeTransaction, writeNodeMembership } from "@waitron/db";
+import type { MembershipNode } from "@waitron/membership";
+import { beginHandoverOperationTx, box, recordHandoverRestrictionTx } from "@waitron/node-db";
+import { markJoined } from "./box-tls-install.js";
+import { writeRelinquishmentMark } from "./stop-mark.js";
+import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { holdVenueElsewhere } from "./testing/venue-held-elsewhere.js";
 import { recoveryApp } from "./recovery-surface.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
-import { confirmReset, useFailedBox } from "./testing/recovery-reset.js";
+import { confirmReset, nodeId, useFailedBox } from "./testing/recovery-reset.js";
 
 const failedBox = useFailedBox();
 async function fixture(...args: Parameters<typeof failedBox>) {
@@ -42,16 +50,96 @@ it("requires the exact confirmation on this box over HTTPS", async () => {
   await f.refused(403, "reset", false);
   await f.refused(403, "reset", true, "https://other.test");
 });
-it.each([
-  ["production", true],
-  [null, true],
-  ["preproduction", false],
-] as const)(
-  "requires a preproduction stamp and recorded primary role (%s, %s)",
-  async (stamp, role) => {
-    await (await fixture(stamp, role)).refused(409);
-  },
-);
+it.each(["production", null] as const)("requires a preproduction stamp (%s)", async (stamp) => {
+  await (await fixture(stamp)).refused(409);
+});
+it("resets a box with no recorded role", async () => {
+  const f = await fixture("preproduction", false);
+  expect((await confirmReset(f.app)).status).toBe(202);
+});
+it("refuses a box recorded as secondary", async () => {
+  const f = await fixture("preproduction", true, ({ node }) =>
+    node.update(box).set({ singletonRole: "secondary" }),
+  );
+  expect(await (await f.refused(409)).json()).toEqual({ reason: "remove_other_boxes" });
+});
+const other = "00000000-0000-4000-8000-0000000000aa";
+const chart = (standing: MembershipNode["standing"], otherStanding: MembershipNode["standing"]) =>
+  signedMembershipDoc(1, {
+    signerNodeId: nodeId,
+    nodes: [
+      { nodeId, contactUrl: "https://box.test", standing },
+      { nodeId: other, contactUrl: "https://other.test", standing: otherStanding },
+    ],
+  });
+type Arrange = NonNullable<Parameters<typeof failedBox>[2]>;
+const restrict: Arrange = ({ node }) =>
+  withNodeTransaction(node, (tx) =>
+    recordHandoverRestrictionTx(tx, {
+      nodeId,
+      operationId: null,
+      kind: "superseded",
+      successorNodeId: other,
+      membershipTerm: 1,
+    }),
+  );
+const signs: [string, Arrange, string?][] = [
+  ["a newer box replaced it", (_, dir) => writeFile(join(dir, "replaced.json"), "{}")],
+  ["it handed over", (_, dir) => writeRelinquishmentMark(dir, nodeId)],
+  ["a handover restricts it", restrict],
+  [
+    "it is paired",
+    ({ node }) =>
+      withNodeTransaction(node, (tx) =>
+        writePairLinkTx(
+          tx,
+          loadKeyRing({ WAITRON_CREDENTIALS_KEY: randomBytes(32).toString("base64") }),
+          nodeId,
+          {
+            role: "serves",
+            state: "awaiting_copy",
+            peerNodeId: other,
+            peerPublicKey: "pub",
+            storeUrl: "https://box.test:7443",
+            venueId: "venue",
+            accessKeyId: "access-key",
+            secretAccessKey: "secret-key",
+          },
+        ),
+      ),
+  ],
+  [
+    "the chart lists its spare",
+    ({ db }) => writeNodeMembership(db, chart("serving-primary", "serving-secondary")),
+  ],
+  [
+    "a handover is open",
+    ({ node }) =>
+      withNodeTransaction(node, (tx) =>
+        beginHandoverOperationTx(tx, {
+          nodeId,
+          operationId: other,
+          role: "destination",
+          scenario: "emergency",
+          sourceNodeId: other,
+          destinationNodeId: nodeId,
+          binding: {},
+          fingerprint: "f",
+          state: "return_pending",
+          waitingReason: null,
+        }),
+      ),
+  ],
+  [
+    "the chart does not name it as the main box",
+    ({ db }) => writeNodeMembership(db, chart("sell-only", "evicted")),
+  ],
+  ["it joined another box", (_, dir) => markJoined(dir, other), "joined_another_box"],
+];
+it.each(signs)("refuses a box with no recorded role when %s", async (_, arrange, reason) => {
+  const response = await (await fixture("preproduction", false, arrange)).refused(409);
+  expect(await response.json()).toEqual({ reason: reason ?? "remove_other_boxes" });
+});
 it("checks host overrides independently of trading settings", async () => {
   const f = await fixture();
   for (const env of [
@@ -72,7 +160,7 @@ it("checks for a join after the page opened", async () => {
   await f.refused(409);
 });
 it("refuses a superseded primary", async () => {
-  await (await fixture("preproduction", "restricted")).refused(409);
+  await (await fixture("preproduction", true, restrict)).refused(409);
 });
 it("checks current disk space even after an unrelated startup failure", async () => {
   const f = await fixture();

@@ -92,6 +92,12 @@ it("finds nothing on a box whose second box was removed properly", async () => {
   expect(await answers(await standaloneBox())).toEqual(nothing);
 });
 
+it("finds nothing on a box with no recorded role", async () => {
+  const stateDir = await standaloneBox();
+  await suite.node.delete(box);
+  expect(await answers(stateDir)).toEqual(nothing);
+});
+
 const cases: [string, keyof typeof nothing, (stateDir: string) => Promise<unknown>][] = [
   ["a newer box replaced it", "replacedOrHandedOver", (dir) => state(dir, "replaced.json")],
   ["it handed over", "replacedOrHandedOver", (dir) => writeRelinquishmentMark(dir, nodeId)],
@@ -113,7 +119,6 @@ const cases: [string, keyof typeof nothing, (stateDir: string) => Promise<unknow
     "notServingPrimary",
     () => suite.node.update(box).set({ singletonRole: "secondary" }),
   ],
-  ["it has no recorded role", "notServingPrimary", () => suite.node.delete(box)],
   [
     "it was superseded",
     "notServingPrimary",

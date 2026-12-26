@@ -8,10 +8,10 @@ import type { Hono } from "hono";
 import { afterEach } from "vitest";
 import { CORE_MIGRATIONS, stampDeployment, withNodeTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { NODE_MIGRATIONS, box, recordHandoverRestrictionTx } from "@waitron/node-db";
+import { NODE_MIGRATIONS, box } from "@waitron/node-db";
 import { FRESH, writeRecoveryState } from "../recovery-state.js";
 
-const nodeId = "99999999-9999-4999-8999-999999999999";
+export const nodeId = "99999999-9999-4999-8999-999999999999";
 export function useFailedBox() {
   const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, NODE_MIGRATIONS] });
   const dirs: AsyncDisposable[] = [];
@@ -20,7 +20,8 @@ export function useFailedBox() {
   });
   return async (
     stamp: "production" | "preproduction" | null = "preproduction",
-    role: boolean | "restricted" = true,
+    role = true,
+    arrange?: (databases: typeof suite, stateDir: string) => Promise<unknown>,
   ) => {
     const dir = await mkdtempDisposable(join(tmpdir(), "reset-"));
     dirs.push(dir);
@@ -35,16 +36,7 @@ export function useFailedBox() {
           .insert(box)
           .values({ nodeId, mode: "primary", singletonRole: "primary", roleChangedAt: new Date() }),
       );
-    if (role === "restricted")
-      await withNodeTransaction(suite.node, (tx) =>
-        recordHandoverRestrictionTx(tx, {
-          nodeId,
-          operationId: null,
-          kind: "superseded",
-          successorNodeId: "00000000-0000-4000-8000-0000000000aa",
-          membershipTerm: 1,
-        }),
-      );
+    await arrange?.(suite, stateDir);
     await suite.db.archiveTo(join(venueDir, "venue.db"));
     await suite.node.archiveTo(join(venueDir, "node.db"));
     await writeFile(

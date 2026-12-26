@@ -2,7 +2,7 @@ import { join } from "node:path";
 import type { NodeDatabase, NodeTransaction } from "@waitron/db";
 import {
   readHandoverRestriction,
-  readNodeModeRow,
+  readNodeMode,
   readOpenHandoverOperation,
   readPairLink,
 } from "@waitron/node-db";
@@ -35,9 +35,9 @@ export async function changeUnfinished(stateDir: string): Promise<boolean> {
 }
 
 export async function notServingPrimary(node: Node, nodeId: string): Promise<boolean> {
-  const role = await readNodeModeRow(node, nodeId);
+  const role = await readNodeMode(node, nodeId);
   return (
-    role?.mode !== "primary" ||
+    role.mode !== "primary" ||
     role.singletonRole !== "primary" ||
     (await readHandoverRestriction(node, nodeId)) !== null
   );
