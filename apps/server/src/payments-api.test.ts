@@ -9,6 +9,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import {
+  departments,
   readActivityForSubject,
   persons,
   billPayments,
@@ -26,6 +27,7 @@ import {
   saveSettings,
   type Database,
 } from "@waitron/db";
+import { WorkforceBackend } from "@waitron/workforce";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -3213,6 +3215,57 @@ describe("payments settings", () => {
     app = mountApp(venue);
   });
   const put = (body: object) => send(app, "PUT", path, { cookie: venue.managerCookie, body });
+
+  it("saves department shares with offers off and restricts both actions to venue configuration", async () => {
+    const url = "/management-api/payments/tip-sharing";
+    const cookie = venue.managerCookie;
+    const get = () => send(app, "GET", url, { cookie });
+    const save = (body: object) => send(app, "PUT", url, { cookie, body });
+    const first = await get();
+    expect(first.status).toBe(200);
+    expect(await first.json()).toBeNull();
+    const [clerk] = await suite.db
+      .select()
+      .from(persons)
+      .where(eq(persons.displayName, "The Clerk"));
+    const [bar] = await suite.db
+      .insert(departments)
+      .values({ name: "Bar", tradingName: "Main" })
+      .returning();
+    await withTransaction(suite.db, (tx) =>
+      new WorkforceBackend().clockIn(tx, {
+        nodeId: venue.nodeId,
+        personId: clerk!.id,
+        offsetMinutes: 60,
+        origin: jobOrigin("dashboard"),
+        at: "2026-01-01T10:00:00Z",
+      }),
+    );
+    const settings = (await (await get()).json()) as { today: string };
+    expect(settings).toMatchObject({
+      people: expect.arrayContaining([{ id: clerk!.id, displayName: "The Clerk" }]),
+      departments: [{ id: bar!.id, name: "Bar", choice: null }],
+    });
+    const choice = { method: "equal", from: settings.today, personIds: [clerk!.id] };
+    const body = { departmentId: bar!.id, ...choice };
+    expect((await save(body)).status).toBe(200);
+    for (const field of ["method", "from", "personIds", "departmentId"]) {
+      const bad = await save({ ...body, [field]: field === "method" ? "house" : null });
+      expect(await bad.json()).toMatchObject({
+        error: { code: "management.request_invalid", params: { field } },
+      });
+    }
+    expect(await (await get()).json()).toMatchObject({ departments: [{ id: bar!.id, choice }] });
+    await withTransaction(suite.db, (tx) =>
+      removeBuiltInPermissionForTest(tx, "manager", "venue.configure"),
+    );
+    for (const refused of [await get(), await save(body)]) {
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).toMatchObject({
+        error: { code: "authorization.not_permitted" },
+      });
+    }
+  });
 
   it("returns tips settings and requires hardware management", async () => {
     const response = await send(app, "GET", path, { cookie: venue.managerCookie });

@@ -1,7 +1,14 @@
 import "./errors.js";
 import { validatePayload, putCredential, deleteCredential } from "@waitron/credentials";
-import { type Transaction, newId, saveSettings, venueCredentials, readSettings } from "@waitron/db";
-import { requireFreshManagementSignIn, authorizeManager } from "@waitron/identity";
+import {
+  type Transaction,
+  readVenueClock,
+  newId,
+  saveSettings,
+  venueCredentials,
+  readSettings,
+} from "@waitron/db";
+import { type Permission, requireFreshManagementSignIn, authorizeManager } from "@waitron/identity";
 import {
   readPaymentsSettings,
   PAYMENTS_SETTINGS,
@@ -12,7 +19,8 @@ import {
   type OtherCardMachine,
 } from "@waitron/payments";
 import { type Logger, requireManagementSession, readJsonBody } from "@waitron/server-kit";
-import { AppError, parseSuggestedTipRates } from "@waitron/shared";
+import { tipChoiceOn, tipOptions, readTipHistory, saveTipChoice } from "@waitron/workforce";
+import { AppError, businessDayAt, parseSuggestedTipRates } from "@waitron/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Hono } from "hono";
 import type { PaymentsApiDeps } from "./payments-api-deps.js";
@@ -66,9 +74,68 @@ export function mountPaymentsProviderSettingsRoutes(
   gated: <T>(
     sessionId: string,
     fn: (tx: Transaction, personId: string) => Promise<T>,
+    permission?: Permission,
   ) => Promise<T>,
   requirePaymentsEnabled: (tx: Transaction) => Promise<void>,
 ): void {
+  const sharing = "/management-api/payments/tip-sharing";
+  app.get(sharing, (c) =>
+    run(c, log, async () => {
+      const result = await gated(
+        requireManagementSession(c),
+        async (tx) => {
+          const options = await tipOptions(tx);
+          if (!options) return null;
+          const today = businessDayAt(await readVenueClock(tx), new Date());
+          const active = new Set(options.people.map(({ id }) => id));
+          const departments = [];
+          for (const department of options.departments) {
+            const choice = tipChoiceOn(await readTipHistory(tx, department.id), today);
+            departments.push({
+              ...department,
+              choice: choice && {
+                ...choice,
+                personIds: choice.personIds.filter((id) => active.has(id)),
+              },
+            });
+          }
+          return { today, people: options.people, departments };
+        },
+        "venue.configure",
+      );
+      return c.json(result);
+    }),
+  );
+
+  app.put(sharing, (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const { departmentId, method, from, personIds } =
+        await readJsonBody<Record<string, unknown>>(c);
+      await gated(
+        sessionId,
+        async (tx) => {
+          if (typeof departmentId !== "string")
+            throw new AppError("management.request_invalid", { field: "departmentId" });
+          if (method !== "own" && method !== "equal" && method !== "hours")
+            throw new AppError("management.request_invalid", { field: "method" });
+          if (typeof from !== "string")
+            throw new AppError("management.request_invalid", { field: "from" });
+          if (!Array.isArray(personIds) || personIds.some((id) => typeof id !== "string"))
+            throw new AppError("management.request_invalid", { field: "personIds" });
+          await saveTipChoice(
+            tx,
+            departmentId,
+            businessDayAt(await readVenueClock(tx), new Date()),
+            { method, from, personIds },
+          );
+        },
+        "venue.configure",
+      );
+      return c.json({ ok: true });
+    }),
+  );
+
   function paymentSettingsAnswer({
     doc,
     revision,
