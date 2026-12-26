@@ -633,7 +633,6 @@ export async function readOriginalReceiptPrint(
   return (await readOriginalReceiptPrints(tx, [saleId])).get(saleId)!;
 }
 
-/** {@link readOriginalReceiptPrint} for several sales. */
 export async function readOriginalReceiptPrints(
   tx: Transaction,
   saleIds: readonly string[],
@@ -995,6 +994,7 @@ export async function enqueueRefundDrawer(
   });
   await enqueuePrintJob(tx, printer.id, DRAWER_KICK, null, {
     kind: "drawer",
-    ...(deviceId === null ? { id: refundId, whileSwitchedOff: true } : {}),
+    ...(deviceId === null ? { id: refundId } : {}),
+    whileSwitchedOff: deviceId === null || printers.whileSwitchedOff === true,
   });
 }

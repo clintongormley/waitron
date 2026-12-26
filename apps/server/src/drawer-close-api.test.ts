@@ -2,7 +2,15 @@ import { randomUUID } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
-import { devices, drawerEntries, drawerOpens, personRoles, printers, printJobs } from "@waitron/db";
+import {
+  deviceProfiles,
+  devices,
+  drawerEntries,
+  drawerOpens,
+  personRoles,
+  printers,
+  printJobs,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { setPersonLocale } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -549,4 +557,25 @@ it("leaves the sale path free while it waits for the count request body", async 
   expect(await saved.json()).toMatchObject({
     first: { expected: "10.00", cashMovedWhileCounting: true },
   });
+});
+
+it("offers only eligible drawers for refunds when this till has no assignment", async () => {
+  const read = () => send(venue.app, venue.cookie, "GET", "/api/refund-drawers");
+  const automatic = { status: 200, json: { drawers: null } };
+  expect(await read()).toEqual(automatic);
+  await inTx(venue, (tx) =>
+    tx.update(printers).set({ active: false }).where(eq(printers.id, printerId)),
+  );
+  expect(await read()).toEqual(automatic);
+  await inTx(venue, (tx) =>
+    tx.update(devices).set({ cashDrawerPrinterId: null }).where(eq(devices.id, venue.deviceId)),
+  );
+  expect(await read()).toEqual({
+    status: 200,
+    json: { drawers: [{ id: printerId, name: "Receipt printer" }] },
+  });
+  await inTx(venue, (tx) => tx.update(devices).set({ cashDrawerPrinterId: null }));
+  expect(await read()).toEqual({ status: 200, json: { drawers: [] } });
+  await inTx(venue, (tx) => tx.update(deviceProfiles).set({ capabilities: ["take-cash"] }));
+  expect(await read()).toEqual(automatic);
 });

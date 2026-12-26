@@ -913,7 +913,7 @@ describe("a refund of a booking's payment", () => {
     },
   );
 
-  it("is refused on a till with no cash drawer, or that takes no cash, writing nothing", async () => {
+  it("is refused without a cash source or the right to take cash, writing nothing", async () => {
     const { billId, advances } = await overpaidByBooking(
       CROQUETTES,
       [CROQUETTES, BREAD],
@@ -922,7 +922,7 @@ describe("a refund of a booking's payment", () => {
     const [paid] = (await balanceOf(billId)).payments;
     const before = [await drawers(), fiscalRecordCount(venue())];
     for (const [lacks, status, code] of [
-      ["drawer", 400, "drawer.no_printer"],
+      ["drawer", 409, "drawer.assignment_changed"],
       ["cash", 403, "device.cash_not_allowed"],
     ] as const)
       await tillWithout(venue(), lacks, async () =>

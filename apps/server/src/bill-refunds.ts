@@ -54,7 +54,7 @@ import { refundParentOf, type RefundParent } from "./refund-parent.js";
 import { asBillRefundRefusal } from "./settled-bill-payable.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { captureFor, refuseUnlessProviderRefunds } from "./tender-refunds.js";
-import { withCheck } from "./pin-check-ahead.js";
+import { overrideToCheck, withCheck } from "./pin-check-ahead.js";
 import { withRefundPinCheck } from "./tender-refund-authorization.js";
 import { admitsOwnRepeat, refundNeedsOf, type RefundPermission } from "./refund-permission.js";
 import { receivedOnEarlierDay } from "./trading-day.js";
@@ -68,7 +68,7 @@ import {
   refundPrint,
   reserveTenderRefund,
 } from "./tender-refund-reservation.js";
-import { enqueueRefundDrawer } from "./receipt-print.js";
+import { deviceDrawer, enqueueRefundDrawer } from "./receipt-print.js";
 import type { TenderKind } from "./device-session.js";
 import { isDeviceConfig, type TradingContext } from "./trading-context.js";
 import { fingerprint } from "./parties.js";
@@ -96,6 +96,7 @@ export interface BillRefundRequest {
   /** Staff confirms the refund has already completed on the standalone card terminal. */
   manualConfirmed?: boolean;
   drawer?: string;
+  requireDrawer?: true;
   balanceSeen?: string;
   split?: true;
   splitTotal?: number;
@@ -193,6 +194,26 @@ async function resultOf(
     ...(receipt === undefined ? {} : { receipt }),
     replayed,
   };
+}
+
+export function parseRefundSource(body: Record<string, unknown>, req: BillRefundRequest) {
+  if (body.drawer !== undefined) {
+    if (typeof body.drawer !== "string") throw invalid("drawer");
+    req.drawer = body.drawer;
+  }
+  if (body.split !== undefined) {
+    if (
+      body.split !== true ||
+      req.drawer === undefined ||
+      req.manualConfirmed ||
+      (req.keptTip
+        ? req.overpaid || Number(req.appliedAmount)
+        : !req.overpaid || Number(req.tipAmount))
+    )
+      throw invalid("split");
+    req.split = true;
+  }
+  return req;
 }
 
 /** The bill payment a refund names, with the advance it paid if any, and its card's provider
@@ -349,8 +370,17 @@ export async function refundPayment(
     throw invalid("overpaid");
   let release: (() => void) | undefined;
   try {
-    const needed = async () =>
-      (
+    const needed = async (): Promise<RefundPermission | undefined> => {
+      // A split can need both permissions, whichever payment comes first.
+      if (req.split)
+        return (await overrideToCheck(
+          deps.db,
+          { sessionId: operator.sessionId, permission: "sale.refund" },
+          req.override,
+        ))
+          ? "sale.refund"
+          : "payment.take";
+      return (
         await readRefundSubject(
           deps.db,
           workingOrderId,
@@ -361,6 +391,7 @@ export async function refundPayment(
           paid,
         )
       ).permission;
+    };
     const begin = (checked: SecretCheck | undefined) => {
       const override =
         operator.attempts === undefined ? undefined : withCheck(req.override, checked);
@@ -455,6 +486,15 @@ export async function refundPayment(
           };
         }
         if (dashboard) await requireSettledBill(tx, workingOrderId);
+        else if (req.drawer !== undefined && !req.requireDrawer)
+          throw new AppError("drawer.assignment_changed", {});
+        if (
+          req.requireDrawer &&
+          req.drawer === undefined &&
+          cfg.origin.source === "device" &&
+          !(await deviceDrawer(tx, cfg.origin.deviceId)).drawerPrinterId
+        )
+          throw new AppError("drawer.assignment_changed", {});
         if (earlier.payment !== undefined) {
           throw new AppError("submission.id_reused", { submissionId: req.submissionId });
         }
@@ -683,7 +723,7 @@ export async function refundPayment(
                     viaOverride: approver!.viaOverride,
                   },
                   printers,
-                  cashInstead,
+                  cashInstead && req.drawer === undefined,
                 ),
         });
         if (refund.state === "completed") {
@@ -896,7 +936,7 @@ async function refundThroughTender(
             by.requestedBy,
             { authorizedBy: by.authorizedBy, viaOverride: by.viaOverride },
             printers,
-            needsDrawer,
+            needsDrawer && req.drawer === undefined,
           ),
   });
   return { refund, replayed: false };

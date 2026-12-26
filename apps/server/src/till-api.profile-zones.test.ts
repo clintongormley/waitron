@@ -306,7 +306,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * station the request names;
  * the drawer open, entry and close routes, which use the device's assigned drawer
  * (`drawer-close-api.test.ts` covers continuing a count on another assigned till and refusing a
- * count or entry for a different drawer), the authorizer and reason lists and
+ * count or entry for a different drawer), the refund drawer, authorizer and reason lists and
  * `GET/PUT /api/device/equipment`, which name no zone.
  */
 

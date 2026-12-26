@@ -3221,6 +3221,48 @@ describe("sending", () => {
     expect(text(approval(el)!.shadowRoot!)).toContain("No. 11 · Cancel and refund €20.00");
   });
 
+  it("requires Cash from before asking for a PIN and remembers a successful receipt refund", async () => {
+    const api = fakeGiveBackApi();
+    api.refundDrawers.mockResolvedValue([{ id: "bar", name: "Bar" }]);
+    answering(api, { needs: ["sale.refund"] });
+    const el = await press(api);
+    await el.updateComplete;
+    expect(api.listApprovers).not.toHaveBeenCalled();
+    const drawer = root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      "wt-combobox[name=drawer]",
+    )!;
+    expect(drawer.error).toBe("Choose where the cash comes from.");
+    expect(text(way(el, "cash"))).not.toContain("From the drawer");
+    drawer.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
+    await el.updateComplete;
+    submit(el).click();
+    await approve(el);
+    await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledOnce());
+    expect(sent(api).drawer).toBe("bar");
+    await vi.waitFor(() =>
+      expect(localStorage.getItem("waitron-dashboard-document-printer:drawer")).toBe("bar"),
+    );
+  });
+
+  it("clears a vanished receipt refund drawer and accepts a new choice", async () => {
+    localStorage.setItem("waitron-dashboard-document-printer:drawer", "bar");
+    const api = fakeGiveBackApi();
+    api.refundDrawers.mockResolvedValueOnce([{ id: "bar", name: "Bar" }]).mockResolvedValue([]);
+    api.giveBack.mockRejectedValueOnce({ code: "drawer.assignment_changed", status: 409 });
+    const el = await press(api);
+    await vi.waitFor(() => expect(api.refundDrawers).toHaveBeenCalledTimes(2));
+    const drawer = root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      "wt-combobox[name=drawer]",
+    )!;
+    expect(drawer.value).toBe("");
+    expect(drawer.error).toBeTruthy();
+    drawer.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "none" } }));
+    await el.updateComplete;
+    submit(el).click();
+    await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledTimes(2));
+    expect(sent(api, 1).drawer).toBe("none");
+  });
+
   it("lets the supervisor approve the refund from the PIN sheet", async () => {
     const api = fakeGiveBackApi();
     answering(api, { needs: ["sale.refund"] });

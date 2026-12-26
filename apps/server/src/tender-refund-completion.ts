@@ -72,10 +72,12 @@ export async function completeRefundReservation(
       .returning();
     refund = completed!;
     if (refund.method === "cash") {
-      const printers =
-        source === "dashboard" && steps.drawer !== undefined
-          ? await dashboardDrawer(tx, steps.drawer)
-          : printerLookup(tx, readSaleOrigin(source, refund.deviceId));
+      let printers = printerLookup(tx, readSaleOrigin(source, refund.deviceId));
+      if (steps.drawer !== undefined) {
+        if (await resolveDrawerAssignment(printers))
+          throw new AppError("drawer.assignment_changed", {});
+        printers = await chosenDrawer(tx, steps.drawer);
+      }
       await recordCashDrawerRefund(tx, refund, printers);
       await steps.openDrawer?.(refund, printers);
     }
@@ -92,14 +94,15 @@ export async function completeRefundReservation(
   return refund;
 }
 
-async function dashboardDrawer(tx: Transaction, id: string): Promise<PrinterLookup> {
+async function chosenDrawer(tx: Transaction, id: string): Promise<PrinterLookup> {
   if (id === "none") return async () => undefined;
   if (!(await readRefundDrawers(tx)).some((drawer) => drawer.id === id))
     throw new AppError("drawer.assignment_changed", {});
-  return async (role) =>
+  const lookup: PrinterLookup = async (role) =>
     role === "cash_drawer"
       ? { ...DEFAULT_PRINTER, id, opensDrawer: true, hasCashDrawer: true }
       : undefined;
+  return Object.assign(lookup, { whileSwitchedOff: true });
 }
 
 async function recordCashDrawerRefund(

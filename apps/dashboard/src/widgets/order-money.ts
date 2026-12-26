@@ -1,5 +1,3 @@
-import "@waitron/ui/src/components/wt-combobox.js";
-import { readRefundDrawer } from "../document-printer-preference.js";
 import type { OrderOffer } from "../api/orders-api.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
 import type { DashboardApi } from "../api/client.js";
@@ -149,7 +147,7 @@ export function cardFields(
   const value = draft ?? {
     paymentId: selected ? key(selected) : "",
     amount: overpaid,
-    drawer: readRefundDrawer(drawers) ?? "",
+    drawer: ui.readRefundDrawer(drawers) ?? "",
   };
   const paymentId = selected?.paymentId ?? cash?.shares?.[0]?.paymentId ?? "";
   const missingDrawer = !!cash && !value.drawer;
@@ -171,17 +169,15 @@ export function cardFields(
     locale,
     chosen: value.paymentId,
     afterCash: cash
-      ? html`<wt-combobox
-          name="drawer"
-          search="auto"
-          required
-          label=${t("orders.detail.cash_from")}
-          .options=${[...drawers.map(({ id, name }) => ({ value: id, label: label("orders.detail.drawer", { printer: name }) })), { value: "none", label: t("orders.detail.no_drawer") }]}
-          .value=${value.drawer ?? ""}
-          .disabled=${busy}
-          .error=${attempted && missingDrawer ? t(value.unavailable ? "orders.detail.drawer_unavailable" : "orders.detail.choose_drawer") : ""}
-          @wt-change=${(e: CustomEvent<{ value: string }>) => change({ ...value, drawer: e.detail.value, unavailable: false })}
-        ></wt-combobox>`
+      ? ui.cashFrom({
+          locale,
+          drawers,
+          value: value.drawer ?? "",
+          busy,
+          attempted,
+          unavailable: !!value.unavailable,
+          choose: (drawer) => change({ ...value, drawer, unavailable: false }),
+        })
       : undefined,
     requested: valid ? requested : overpaid,
     busy,
@@ -323,7 +319,8 @@ export function history(balance: OrderMoney) {
             reason !== es["sales.overpaid"]
               ? `${t("payments.bill.refund_reason")}: ${reason}`
               : "",
-            drawer && label("orders.detail.drawer", { printer: drawer.name }),
+            drawer &&
+              fill(billMoneyWords(currentLocale())["give_back.drawer"], { printer: drawer.name }),
           ]
             .filter(Boolean)
             .join("\n"),

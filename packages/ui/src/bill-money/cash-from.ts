@@ -1,0 +1,65 @@
+import { html } from "lit";
+import "../components/wt-combobox.js";
+import type { ComboboxOption } from "../components/wt-combobox.js";
+import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
+
+const key = "waitron-dashboard-document-printer:drawer";
+let sessionDrawer: string | undefined;
+
+type Drawer = { id: string; name: string };
+
+export function readRefundDrawer(drawers: readonly Drawer[]) {
+  let remembered = sessionDrawer;
+  try {
+    remembered ??= localStorage.getItem(key) || undefined;
+  } catch {
+    return null;
+  }
+  return drawers.find(({ id }) => id === remembered)?.id ?? null;
+}
+
+export function rememberRefundDrawer(id: string) {
+  if (id === "none") return;
+  try {
+    localStorage.setItem(key, id);
+    sessionDrawer = undefined;
+  } catch {
+    sessionDrawer = id;
+  }
+}
+
+export function cashFrom({
+  locale,
+  drawers,
+  value,
+  busy,
+  attempted,
+  unavailable,
+  choose,
+}: {
+  locale: string;
+  drawers: readonly Drawer[];
+  value: string;
+  busy: boolean;
+  attempted: boolean;
+  unavailable?: boolean;
+  choose: (id: string) => void;
+}) {
+  const words = billMoneyWords(locale);
+  const options: ComboboxOption[] = drawers.map(({ id, name }) => ({
+    value: id,
+    label: fill(words["give_back.drawer"], { printer: name }),
+  }));
+  options.push({ value: "none", label: words["give_back.no_drawer"], fixed: true });
+  return html`<wt-combobox
+    name="drawer"
+    search="auto"
+    required
+    label=${words["give_back.cash_from"]}
+    .options=${options}
+    .value=${value}
+    .disabled=${busy}
+    .error=${attempted && !value ? words[unavailable ? "give_back.drawer_unavailable" : "give_back.choose_drawer"] : ""}
+    @wt-change=${(e: CustomEvent<{ value: string }>) => choose(e.detail.value)}
+  ></wt-combobox>`;
+}

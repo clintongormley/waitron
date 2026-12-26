@@ -237,6 +237,7 @@ export function setApi(replacement: TillApi): void {
 
 export function stubApi(overrides: Record<string, unknown> = {}): TillApi {
   return notingPersonRefusals({
+    refundDrawers: async () => null,
     getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"])),
     getContentLanguages: vi
       .fn()

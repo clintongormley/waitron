@@ -165,33 +165,45 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
     });
   });
 
-  it("does not need a drawer for the receipt's cash when only the deposit used a card", async () => {
-    const { saleId } = await exampleTable("card", "cash");
-    const body = await pressBody(saleId, "71.50", "cash", { cashInstead: true });
+  it("charges one chosen drawer for both the cash and card deposit once across reassignment", async () => {
+    const { saleId, advanceId } = await exampleTable("card", "cash");
     const device = eq(devices.id, venue().deviceId);
     const [row] = await venue().db.select().from(devices).where(device);
+    const drawer = row!.cashDrawerPrinterId!;
+    const jobs = drawerJobs();
     await venue().db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
-    onTestFinished(async () => {
-      await venue()
-        .db.update(devices)
-        .set({ cashDrawerPrinterId: row!.cashDrawerPrinterId })
-        .where(device);
+    const body = await pressBody(saleId, "71.50", "cash", { cashInstead: true });
+    const chosen = { ...body, drawer };
+    let paid;
+    try {
+      expect((await viewOf(saleId)).refundDestinations.goodwill[0]).toMatchObject({
+        way: "cash",
+        available: true,
+        maximum: "71.50",
+      });
+      expect(await press(saleId, body)).toMatchObject({
+        json: { code: "drawer.assignment_changed" },
+      });
+      expect(await refundsOf(saleId)).toEqual([]);
+      paid = await press(saleId, chosen);
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    } finally {
+      await venue().db.update(devices).set({ cashDrawerPrinterId: drawer }).where(device);
+    }
+    expectRepeated(await press(saleId, chosen), paid);
+    expect(await press(saleId, { ...body, drawer: "none" })).toMatchObject({
+      json: { code: "submission.id_reused" },
     });
-    expect((await viewOf(saleId)).ways[1]?.cashInstead?.reason?.code).toBe("drawer.no_printer");
-    expect((await viewOf(saleId)).refundDestinations.goodwill[0]).toMatchObject({
-      way: "cash",
-      available: true,
-      maximum: "49.50",
-    });
-    expect((await press(saleId, body)).status).toBe(400);
-    expect(await refundsOf(saleId)).toEqual([]);
-    const allowed = { ...body, cashAmount: "49.50" };
-    expect((await press(saleId, { ...allowed, cashAmount: "49.51" })).status).toBe(400);
-    const paid = await press(saleId, allowed);
-    expect(paid.json).toMatchObject({ underWay: { moneyBack: "49.50", left: "22.00" } });
-    expectRepeated(await press(saleId, allowed), paid);
-    expect((await press(saleId, body)).status).toBe(409);
     expect(await refundsOf(saleId)).toEqual([{ appliedAmount: 4950, state: "completed" }]);
+    expect(await refundsOf(advanceId)).toEqual([{ appliedAmount: 2200, state: "completed" }]);
+    expect(
+      venue().db.all(sql`select d.printer_id, d.amount from drawer_entries d
+      join refunds r on d.refund_id=r.id where r.sale_id in (${saleId},${advanceId}) order by d.amount`),
+    ).toEqual([
+      { printer_id: drawer, amount: -4950 },
+      { printer_id: drawer, amount: -2200 },
+    ]);
+    expect(drawerJobs()).toBe(jobs + 1);
   });
 
   it.each(["resumed", "partial", "new"])(
@@ -1561,7 +1573,7 @@ describe("Refund from a booking's payment's own receipt", () => {
     expect(await written()).toEqual(before);
   });
 
-  it("is refused on a device with no cash drawer, or that takes no cash, writing nothing", async () => {
+  it("is refused without a cash source or the right to take cash, writing nothing", async () => {
     const { bookingId } = await bookedBill();
     const asks = [{ cashInstead: true }, {}];
     const bodies = await Promise.all(asks.map((ask) => pressBody(bookingId, "8.00", "cash", ask)));
@@ -1571,15 +1583,28 @@ describe("Refund from a booking's payment's own receipt", () => {
         expect(await press(bookingId, body)).toMatchObject({ status, json: { code } });
     };
     await tillWithout(venue(), "drawer", async () => {
-      const reason = { code: "drawer.no_printer" };
       expect(await viewOf(bookingId)).toMatchObject({
-        refundDestinations: { goodwill: [{ way: "cash", available: false, reason }] },
-        choices: { goodwill: { available: false, reason } },
+        refundDestinations: { goodwill: [{ way: "cash", available: true, reason: null }] },
+        choices: { goodwill: { available: true, reason: null } },
       });
-      await refusedWith(400, "drawer.no_printer");
+      await refusedWith(409, "drawer.assignment_changed");
     });
     await tillWithout(venue(), "cash", () => refusedWith(403, "device.cash_not_allowed"));
     expect(await written()).toEqual(before);
+  });
+
+  it("refunds a booking receipt once without a drawer", async () => {
+    const { bookingId } = await bookedBill();
+    const ask = await pressBody(bookingId, "8.00", "cash", { cashInstead: true });
+    const body = { ...ask, drawer: "none" };
+    const before = await written();
+    await tillWithout(venue(), "drawer", async () => {
+      ok(await press(bookingId, body));
+      const after = await written();
+      expect(after).toMatchObject({ drawers: before.drawers, refunds: before.refunds + 1 });
+      ok(await press(bookingId, body));
+      expect(await written()).toEqual(after);
+    });
   });
 
   it("stays with the booking when one Cash press gives back all the guests' money on the closed bill", async () => {
@@ -1609,6 +1634,7 @@ describe("Refund from a booking's payment's own receipt", () => {
     ["printed", {}],
     ["open", {}],
     ["printed", { cashInstead: true }],
+    ["printed", { drawer: "none" }],
   ])(
     "finishes a correction opened directly on it while its bill is %s (%j), and the bill can then be paid",
     async (state, more) => {
@@ -1642,10 +1668,24 @@ describe("Refund from a booking's payment's own receipt", () => {
         status: 403,
         json: { params: { permission: "sale.refund" } },
       });
+      if ("drawer" in more) {
+        await tillWithout(venue(), "drawer", async () => {
+          const paid = await giveCash(ask);
+          ok(paid);
+          expect(paid.json).toMatchObject({ correction: { state: "filed" } });
+          expect(await written()).toMatchObject({
+            drawers: before.drawers,
+            refunds: before.refunds + 1,
+          });
+          expect((await giveCash(ask)).json).toMatchObject({ replayed: true });
+        });
+        await paidOff(billId, "15.50");
+        return;
+      }
       await tillWithout(venue(), "drawer", async () =>
         expect(await giveCash(ask)).toMatchObject({
-          status: 400,
-          json: { code: "drawer.no_printer" },
+          status: 409,
+          json: { code: "drawer.assignment_changed" },
         }),
       );
       expect(await written()).toEqual(before);

@@ -951,6 +951,19 @@ describe("TillApi", () => {
     expect(init.body).toBe(JSON.stringify({ override: { personId: "sup-1", pin: "4321" } }));
   });
 
+  it.each([{ drawers: null }, { drawers: [] }, { drawers: [{ id: "bar", name: "Bar" }] }])(
+    "keeps automatic and explicit refund drawer choices distinct for %j",
+    async ({ drawers }) => {
+      const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ drawers }));
+      const signal = new AbortController().signal;
+      expect(await new TillApi("", fetchStub).refundDrawers({ signal })).toEqual(drawers);
+      expect(fetchStub).toHaveBeenCalledWith(
+        "/api/refund-drawers",
+        expect.objectContaining({ method: "GET", credentials: "include", signal }),
+      );
+    },
+  );
+
   it("listDrawerAuthorizers GETs the eligible supervisors from /api/drawer/authorizers", async () => {
     const roster = [{ personId: "sup-1", displayName: "Responsable" }];
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse(roster));

@@ -49,7 +49,7 @@ import { clockTime, currentLocale, fill, refusedOnBill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView, RefundDestination } from "../api/payments-api.js";
 import { refundChoices, refundFooter } from "./give-back-lines.js";
-import { cashPayoutRefusal } from "./refund-payout.js";
+import { cashPayoutRefusal, RefundDrawer, type DrawerRead } from "./refund-payout.js";
 import { reasonPicker, voidReasons } from "./reason-picker.js";
 import {
   REASON_MAX,
@@ -94,15 +94,6 @@ type RefundDraft = {
   receipt: RefundDeliveryDraft;
 };
 
-/**
- * Gives back one payment of a bill: the whole of what is left of it, its tip included, or part of
- * it without the tip. It asks why. It holds no request of its own: `bill-refund-continue` carries
- * the ask, which the app sends in the operator's name, or with a supervisor's or manager's PIN when
- * they may not give refunds; {@link retryReasons} reads the reasons again.
- * For a card keyed on a separate terminal the app sets {@link terminal} first, and the dialog asks
- * staff to give it back on that terminal and confirm, sending the same ask confirmed, which always
- * takes one PIN.
- */
 @customElement("till-bill-refund-dialog")
 export class TillBillRefundDialog extends LitElement {
   static override styles = [
@@ -252,12 +243,16 @@ export class TillBillRefundDialog extends LitElement {
   @property({ attribute: false }) previous: RefundNotice | null = null;
   @property({ attribute: false }) panelInset = 0;
 
-  /** The payment given back from; the dialog is opened only with one. */
   @property({ attribute: false }) payment!: BillPaymentView;
   @property({ attribute: false }) noticeApi!: Pick<
     import("../api/client.js").TillApi,
     "terminalRefund"
   >;
+  @property({ attribute: false }) drawerApi?: DrawerRead;
+  @property({ attribute: false }) drawerLocked = false;
+  readonly #drawer = new RefundDrawer(this, () => {
+    if (this.shownRefusal?.code === "waiter_float.refund_at_till") this.shownRefusal = null;
+  });
   @property() billId = "";
   @property({ type: Boolean }) terminal = false;
   @property({ type: Boolean }) takesCash = false;
@@ -273,7 +268,6 @@ export class TillBillRefundDialog extends LitElement {
     destinations?: readonly RefundDestination[];
     excessOnly?: boolean;
   };
-  /** Whether giving back to the card, or in cash, asks an approver's PIN next. */
   @property({ attribute: false }) needsApproval: {
     card: boolean;
     cash: boolean;
@@ -421,8 +415,11 @@ export class TillBillRefundDialog extends LitElement {
       this.#feedback.reset();
       this.active = true;
     }
+    const stale = changed.has("refusal") && this.refusal?.code === "drawer.assignment_changed";
+    if (switched || stale || changed.has("drawerApi") || changed.has("takesCash"))
+      void this.#drawer.load(this.takesCash ? this.drawerApi : undefined, stale);
     if (changed.has("refusal")) {
-      this.shownRefusal = this.refusal;
+      this.shownRefusal = stale ? null : this.refusal;
       if (this.overpaid && this.refusal?.applied !== undefined)
         this.#appliedLimit = typedAmount(this.refusal.applied);
     }
@@ -548,6 +545,7 @@ export class TillBillRefundDialog extends LitElement {
       appliedAmount: this.#part() ? this.#partAmount()! : left.applied,
       tipAmount: this.#part() ? "0.00" : left.tip,
       reason: fixedReason ? "Overpaid" : reason,
+      ...(this.#cash() && this.#drawer.request),
       ...(fixedReason && { overpaid: true }),
       ...(this.#cashPayout() && { cashInstead: true }),
     };
@@ -557,8 +555,12 @@ export class TillBillRefundDialog extends LitElement {
     return this.cashInstead && this.takesCash && this.payment.method === "card";
   }
 
+  #cash() {
+    return this.payment.method !== "card" || this.#cashPayout();
+  }
+
   #approval(): boolean {
-    const cash = this.payment.method !== "card" || this.#cashPayout();
+    const cash = this.#cash();
     if (cash && !this.#part() && compareDecimal(decimal(this.#left().tip), decimal("0")) > 0)
       return this.needsApproval.tipInCash ?? this.needsApproval.cash;
     return this.needsApproval[cash ? "cash" : "card"];
@@ -571,13 +573,8 @@ export class TillBillRefundDialog extends LitElement {
       (this.takesCash && this.payment.method === "card" && this.payment.entry !== "manual")
     )
       return nothing;
-    const keyed = this.payment.entry === "manual";
-    if (!approval && !keyed) return nothing;
-    const key = !keyed
-      ? "bill_refund.approval_next"
-      : approval
-        ? "bill_refund.terminal_next"
-        : "bill_refund.terminal_next_no_pin";
+    if (this.payment.entry !== "manual") return nothing;
+    const key = approval ? "bill_refund.terminal_next" : "bill_refund.terminal_next_no_pin";
     return html`<p class="muted" data-refund-next>${t(key)}</p>`;
   }
 
@@ -635,9 +632,9 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #bottomMessage(): string {
-    return this.shownRefusal !== null && this.#refusalField() === null
-      ? this.#refusalText(this.shownRefusal)
-      : "";
+    if (this.shownRefusal !== null && this.#refusalField() === null)
+      return this.#refusalText(this.shownRefusal);
+    return this.#cash() ? this.#drawer.error : "";
   }
 
   #changed(...fields: Field[]): void {
@@ -658,6 +655,7 @@ export class TillBillRefundDialog extends LitElement {
       await this.#feedback.focus(this.shadowRoot!);
       return;
     }
+    if (this.#cash() && !this.#drawer.valid(this.drawerApi)) return;
     if (!this.#delivery.valid()) return;
     const receipt = this.#delivery.choice;
     this.#emit("bill-refund-continue", {
@@ -805,7 +803,7 @@ export class TillBillRefundDialog extends LitElement {
     </wt-button>`;
   }
 
-  #paymentMethods(most: string) {
+  #paymentMethods(most: string, afterCash?: TemplateResult) {
     const destinations = this.overpaid?.destinations;
     const here = { maximum: most, available: true, reason: null };
     const toCard = { ...here, method: "card" as const, paymentId: this.payment.id };
@@ -816,7 +814,7 @@ export class TillBillRefundDialog extends LitElement {
     return refundChoices(
       offers,
       this.overpaid?.payments ?? [this.payment],
-      this.cashInstead && this.takesCash ? "cash" : this.payment.id,
+      this.#cash() ? "cash" : this.payment.id,
       this.busy,
       (offer) => {
         this.cashInstead = offer.method === "cash";
@@ -827,6 +825,7 @@ export class TillBillRefundDialog extends LitElement {
         this.#scope?.changed();
       },
       requested,
+      afterCash,
     );
   }
 
@@ -862,11 +861,12 @@ export class TillBillRefundDialog extends LitElement {
             this.isConnected && this.active && !this.busy ? this.retryReasons?.() : undefined,
         });
     const amount = this.howMuch === "part" ? this.#amountEntry(errors.get("amount")) : undefined;
+    const drawer = this.#drawer.field(this.busy || this.drawerLocked, this.#feedback.attempted);
     const fields = html`${this.#howMuch()} ${this.overpaid ? amount?.field : nothing} ${reason}
     ${
       this.overpaid?.destinations || (this.takesCash && this.payment.method !== "cash")
-        ? this.#paymentMethods(giving ?? left.applied)
-        : nothing
+        ? this.#paymentMethods(giving ?? left.applied, drawer)
+        : drawer
     }
     ${this.#delivery.render()} ${this.overpaid?.destinations ? nothing : this.#nextStep()}
     ${this.overpaid ? nothing : amount?.field}${amount?.pad}`;
@@ -891,8 +891,8 @@ export class TillBillRefundDialog extends LitElement {
         variant=${fixedReason || (this.#reason() && !this.reasonsLoading) ? "primary" : "secondary"}
         data-refund-continue
         ${ignoreEarlyPress()}
-        .loading=${this.busy}
-        .disabled=${noCash || this.busy || own.size > 0 || this.#delivery.blocked}
+        .loading=${this.busy || (this.#cash() && this.#drawer.loading)}
+        .disabled=${(this.#cash() && this.#drawer.blocked(this.#feedback.attempted)) || noCash || this.busy || own.size > 0 || this.#delivery.blocked}
         @click=${() => void this.#continue()}
       >
         ${

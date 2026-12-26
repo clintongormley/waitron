@@ -9,6 +9,9 @@ import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   activityLog,
+  devices,
+  drawerEntries,
+  drawerOpens,
   deviceProfiles,
   invoiceDeliveries,
   readVenueClock,
@@ -303,7 +306,8 @@ describe("Take off a booking's payment", () => {
     expect(written()).toEqual(before);
   });
 
-  it("cancels a €35 dish of a reopened €1,015 meal, giving back the guests' 15.00 and then 20.00 of the booking's 1,000.00", async () => {
+  const sources = ["assigned", "named", "none", "booking", "booking-none"];
+  it.each(sources)("returns guests’ €15 then booking €20 from %s", async (source) => {
     const { billId, advanceSaleId } = await bookedParty("Set dinner", "29");
     expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
     expect((await pay(billId, "cash", "15.00")).status).toBe(200);
@@ -327,10 +331,53 @@ describe("Take off a booking's payment", () => {
       expect.objectContaining({ method: "cash", maximum: "35.00", shares }),
     ]);
 
-    for (const { paymentId, amount } of shares) {
+    const bookingOnly = source.startsWith("booking");
+    const assigned = source === "assigned" ? shares : bookingOnly ? shares.slice(0, 1) : [];
+    for (const { paymentId, amount } of assigned) {
       const refunded = await steps.refund(billId, paymentId, amount, { overpaid: true });
       expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
       expect(refunded.json.refund).toMatchObject({ appliedAmount: amount, state: "completed" });
+    }
+    if (source !== "assigned") {
+      const device = eq(devices.id, venue.deviceId);
+      const [row] = await venue.db.select().from(devices).where(device);
+      const printerId = row!.cashDrawerPrinterId!;
+      const paymentId = bookingOnly ? booking.id : guests.id;
+      const submissionId = randomUUID();
+      const submit = () =>
+        send(
+          venue.app,
+          venue.cookie,
+          "POST",
+          `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
+          {
+            submissionId,
+            overpaid: true,
+            ...(!bookingOnly && { split: true }),
+            appliedAmount: bookingOnly ? "20.00" : "35.00",
+            tipAmount: "0.00",
+            reason: "Overpaid",
+            drawer: source.endsWith("none") ? "none" : printerId,
+            override: { personId: venue.adminId, pin: "1234" },
+          },
+        );
+      const opens = await venue.db.$count(drawerOpens);
+      const entries = () => venue.db.select().from(drawerEntries).orderBy(drawerEntries.sequence);
+      const beforeEntries = await entries();
+      await venue.db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
+      try {
+        const paid = await submit();
+        expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+        expect(await submit()).toMatchObject({ status: 200, json: { replayed: true } });
+      } finally {
+        await venue.db.update(devices).set({ cashDrawerPrinterId: printerId }).where(device);
+      }
+      expect(await venue.db.$count(drawerOpens)).toBe(opens + Number(!source.endsWith("none")));
+      const added = (await entries()).filter((e) => !beforeEntries.some((b) => b.id === e.id));
+      expect(added.map((e) => e.amount)).toEqual(
+        source.endsWith("none") ? [] : bookingOnly ? [-2000] : [-1500, -2000],
+      );
+      for (const entry of added) expect(entry.printerId).toBe(printerId);
     }
 
     const rest = (await restOf(billId))!;
@@ -494,6 +541,33 @@ describe("Take off a booking's payment", () => {
     );
 
     expect(refused).toMatchObject({ status: 409, json: { code: "bill.refund_of_advance" } });
+    const device = eq(devices.id, venue.deviceId);
+    const [row] = await venue.db.select().from(devices).where(device);
+    await venue.db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
+    try {
+      expect(
+        await send(
+          venue.app,
+          venue.cookie,
+          "POST",
+          `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
+          {
+            submissionId: randomUUID(),
+            appliedAmount: "100.00",
+            tipAmount: "0.00",
+            reason: "Extra",
+            drawer: row!.cashDrawerPrinterId,
+            cashInstead: true,
+            override: { personId: venue.adminId, pin: "1234" },
+          },
+        ),
+      ).toMatchObject({ status: 409, json: { code: "bill.refund_of_advance" } });
+    } finally {
+      await venue.db
+        .update(devices)
+        .set({ cashDrawerPrinterId: row!.cashDrawerPrinterId })
+        .where(device);
+    }
     expect(written()).toEqual(before);
   });
 

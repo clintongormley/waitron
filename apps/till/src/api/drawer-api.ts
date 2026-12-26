@@ -74,6 +74,15 @@ export class DrawerApi extends WaiterFloatApi {
   saveDrawerEntry(body: DrawerEntryRequest): Promise<{ id: string; printerId: string }> {
     return this.#request("/api/drawer/entries", "POST", body);
   }
+  async refundDrawers(options: ReadOptions = {}) {
+    const { drawers } = await this.#request<{ drawers: { id: string; name: string }[] | null }>(
+      "/api/refund-drawers",
+      "GET",
+      undefined,
+      options.signal,
+    );
+    return drawers;
+  }
   readDrawerClose(options: ReadOptions = {}): Promise<DrawerCloseRead> {
     return this.#request("/api/drawer/close", "GET", undefined, options.signal);
   }

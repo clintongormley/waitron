@@ -636,9 +636,16 @@ Se o pagamento ten un tícket ou unha factura de seu, **Devolve** a carón do pa
 conta non teña factura ou unha vez que a factura da conta desconte ese pagamento.
 Se a conta xa se pagou enteira e agora suma menos do que se pagou, **Devolve** devolve dese pagamento o que se pagou de máis.
 
+Se aparece **Orixe do efectivo**, escolle o caixón do que sacarás os cartos. Ábrese unha vez e o
+efectivo previsto baixa polo importe total da devolución, aínda que o cliente pagase con tarxeta.
+Se a impresora do caixón que escolles está desactivada, o caixón pode abrirse cando a volvas activar.
+O navegador lembra o último caixón que usaches. Se os cartos veñen doutro sitio, escolle **Non sae
+dun caixón**. Os cartos cobrados no fondo de cambio dun camareiro só se poden devolver desde un
+caixón.
+
 Escolle **Devolve** co importe que aparece. Se non podes autorizar devolucións, unha persoa
-supervisora ou responsable introduce o seu PIN. Se devolves o diñeiro en efectivo, entrégallo ao
-cliente cando abra o caixón.
+supervisora ou responsable introduce o seu PIN.
+Se devolves en efectivo, entrega os cartos cando remate a devolución.
 
 Co botón ou xesto de retroceso do navegador podes saír da solicitude de autorización e volver
 á devolución co mesmo importe e motivo.
@@ -855,11 +862,13 @@ En **Como devolver**, escolle un método. Cada un indica canto podes devolver de
 Con **Pratos** ou **Un importe**, se no pagamento que escolliches tamén se pagou de máis, activa
 **Devolve tamén o importe pagado de máis** para incluílo na devolución.
 
+Se aparece **Orixe do efectivo**, escolle o caixón do que sacarás os cartos.
+
 Escolle **Devolve** co importe. Se aparece **Precísase a autorización dunha persoa responsable**, pásalle o
 teléfono a unha persoa supervisora ou responsable para que escolla o seu nome en **Quen o aproba**,
 introduza o seu PIN e prema **Autoriza**.
 
-Se devolves o diñeiro en efectivo, entrégallo ao cliente cando abra o caixón. Unha vez feita a
+Unha vez feita a
 devolución, escolle **Volve ao tícket** ou **Busca unha conta**.
 
 Se rexistraches á man un pagamento con tarxeta doutro datáfono, a xanela pídeche que fagas

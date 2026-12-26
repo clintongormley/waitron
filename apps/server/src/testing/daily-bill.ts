@@ -182,7 +182,6 @@ export async function dailyBill(
       ),
     );
   if (booking) {
-    // Its cash refund needs a drawer.
     await venue.db.update(printers).set({ hasCashDrawer: true });
     await venue.db.update(devices).set({ cashDrawerPrinterId: devices.receiptPrinterId });
     const day = venueToday();
@@ -247,6 +246,7 @@ export async function dailyBill(
     );
   return {
     venue,
+    hasAssignedDrawer: Boolean(booking),
     app,
     cookie,
     personId,

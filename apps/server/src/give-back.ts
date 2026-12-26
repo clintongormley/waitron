@@ -1,4 +1,5 @@
-import { and, inArray, ne, sql } from "drizzle-orm";
+import { profileAllows } from "@waitron/layouts";
+import { and, ne, inArray, sql } from "drizzle-orm";
 import {
   adjustmentRefunds,
   findAdjustmentReason,
@@ -57,7 +58,7 @@ import {
 } from "./give-back-press.js";
 import { giveBackOnReader, type PartAuthority } from "./give-back-reader.js";
 import { giveCorrectionCash } from "./invoice-correction-cash.js";
-import { enqueueRefundDrawer } from "./receipt-print.js";
+import { deviceDrawer, enqueueRefundDrawer } from "./receipt-print.js";
 import {
   authorizeRefund,
   ownRepeatAdmitted,
@@ -67,7 +68,11 @@ import {
 } from "./refund-permission.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
-import { authorizeStoredTenderRefund, reserveTenderRefund } from "./tender-refund-reservation.js";
+import {
+  authorizeStoredTenderRefund,
+  refundPrint,
+  reserveTenderRefund,
+} from "./tender-refund-reservation.js";
 import type { TenderRefundReservationRequest } from "./tender-refund-types.js";
 import { captureFor, type TenderRefundDeps } from "./tender-refunds.js";
 import type { TenderRefundRequest } from "./tender-refund-types.js";
@@ -209,12 +214,32 @@ async function checkResend(
   }
   const methods = await tenderMethods(
     tx,
-    ask.request.cashInstead ? [...stored.refund, ...stored.extra].map((row) => row.tenderId!) : [],
+    ask.request.cashInstead
+      ? [...stored.refund, ...stored.extra, ...legs].map((row) => row.tenderId!)
+      : [],
   );
   for (const [index, part] of ask.expected.entries()) {
     if (!present[index] || (orderId !== undefined && part.kind === "extra")) continue;
     if (part.kind === "correction") {
       const row = stored.correction!;
+      for (const leg of legs) {
+        if (
+          leg.method === "cash" &&
+          leg.fingerprint !==
+            refundPrint({
+              saleId: leg.saleId!,
+              tenderId: leg.tenderId!,
+              appliedAmount: leg.appliedAmount,
+              tipAmount: leg.tipAmount,
+              reason: leg.reason,
+              manualConfirmed: false,
+              invoiceCorrectionId: row.id,
+              ...(methods.get(leg.tenderId!) === "card" && { cashInstead: true as const }),
+              ...(ask.drawer === undefined ? {} : { drawer: ask.drawer }),
+            })
+        )
+          throw reused();
+      }
       const counted = Object.entries(row.allocation ?? {}).filter(([, line]) => line.count > 0);
       if (
         row.gross !== part.amount ||
@@ -265,6 +290,7 @@ async function checkResend(
         cfg,
         saleId,
         {
+          ...(ask.drawer === undefined ? {} : { drawer: ask.drawer }),
           submissionId: row.submissionId!,
           tenderId: row.tenderId!,
           appliedAmount: centsToDecimal(row.appliedAmount),
@@ -524,6 +550,16 @@ export async function giveBack(
   });
   if (partsKey(comparablePartsOf(plan.parts)) !== partsKey(ask.expected))
     throw new AppError("give_back.changed", { saleId });
+  const canChoose = who.device !== null && profileAllows(who.device, "open-cash-drawer");
+  if (
+    ask.drawer !== undefined
+      ? !canChoose
+      : canChoose &&
+        refundOf.payout === "cash" &&
+        !(await deviceDrawer(tx, cfg.origin.deviceId)).drawerPrinterId
+  )
+    throw new AppError("drawer.assignment_changed", {});
+  const drawer = ask.drawer === undefined ? {} : { drawer: ask.drawer };
   const manual = manualFor(plan.manual);
   const reason = await reasonTextOf(tx, ask);
   const granted = await authorizeRights(tx, who, rights, refundOf);
@@ -554,6 +590,7 @@ export async function giveBack(
     return {
       kind: row.kind,
       request: {
+        ...drawer,
         submissionId: partSubmissionId(ask.ids[slotOf(ask, row.kind)], written[row.kind]++),
         tenderId: row.tenderId,
         appliedAmount: centsToDecimal(row.applied),
@@ -698,6 +735,7 @@ export async function giveBack(
         ? { manualPaymentRef }
         : opensDrawer
           ? {
+              ...drawer,
               openDrawer: (done, printers) =>
                 enqueueRefundDrawer(
                   tx,
@@ -709,10 +747,12 @@ export async function giveBack(
                     viaOverride: done.authorizedBy !== who.personId,
                   },
                   printers,
-                  refundOf.paidBy === "card" && refundOf.payout === "cash",
+                  ask.drawer === undefined &&
+                    refundOf.paidBy === "card" &&
+                    refundOf.payout === "cash",
                 ),
             }
-          : {},
+          : drawer,
     );
   for (const [index, write] of writes.entries()) {
     const { refund: reserved } = await reserveTenderRefund(
@@ -736,6 +776,8 @@ export async function giveBack(
         cfg,
         opened.correction.id,
         {
+          ...drawer,
+          requireDrawer: canChoose,
           submissionId: ask.ids.leg,
           amount: centsToDecimal(leg),
           ...(cashInstead

@@ -158,7 +158,10 @@ async function answerLate(charged: boolean) {
 async function giveExtraBack({ tabId }: Bill) {
   const { overpaid, payments: paid } = await balanceOf(tabId);
   const till = { app: corrected.app, cookie: corrected.cookie, adminId: corrected.ownerId };
-  const back = await refundAsManager(till, tabId, paid[0]!.id, overpaid, { overpaid: true });
+  const back = await refundAsManager(till, tabId, paid[0]!.id, overpaid, {
+    overpaid: true,
+    drawer: "none",
+  });
   expect(back.status, JSON.stringify(back.json)).toBe(200);
 }
 

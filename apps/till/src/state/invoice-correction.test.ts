@@ -105,14 +105,17 @@ it("cash: a refused first send or a correction refusal on a retry lets a new att
   expect(h.sent[3]!.submissionId).not.toBe(h.sent[2]!.submissionId);
 });
 
-it("cash: forgets the press when its repeat is refused because SumUp already returned the money", async () => {
-  const h = harness([lost(), refusal("tender.refunded_elsewhere")]);
-  await expect(send(h.session)).rejects.toThrow("Failed to fetch");
-  expect(saved(h.session)).not.toBeNull();
-  await expect(send(h.session)).rejects.toMatchObject({ code: "tender.refunded_elsewhere" });
-  expect(h.sent[1]!.submissionId).toBe(h.sent[0]!.submissionId);
-  expect(saved(h.session)).toBeNull();
-});
+it.each(["tender.refunded_elsewhere", "drawer.assignment_changed"])(
+  "cash: forgets a repeat refused after lookup with %s",
+  async (code) => {
+    const h = harness([lost(), refusal(code)]);
+    await expect(send(h.session)).rejects.toThrow("Failed to fetch");
+    expect(saved(h.session)).not.toBeNull();
+    await expect(send(h.session)).rejects.toMatchObject({ code });
+    expect(h.sent[1]!.submissionId).toBe(h.sent[0]!.submissionId);
+    expect(saved(h.session)).toBeNull();
+  },
+);
 
 it("refuses a different amount of cash on the same correction while one waits for its answer", async () => {
   const h = harness([lost()]);
@@ -351,4 +354,16 @@ it("sends the box no receipt id", async () => {
   const request = { amount: "5.00", submissionId: h.sent[0]!.submissionId };
   expect(h.sent).toEqual([request, request]);
   expect(h.session.savedCashOn("sale-1")).toBeUndefined();
+});
+
+it("locks a lost cash refund to its drawer across reopening", async () => {
+  const h = harness([lost(), ok]);
+  const ask = { amount: "5.00", drawer: "bar" };
+  await expect(h.session.giveCash("correction-1", ask)).rejects.toThrow("Failed to fetch");
+  const reopened = h.reopen();
+  await expect(reopened.giveCash("correction-1", { ...ask, drawer: "none" })).rejects.toMatchObject(
+    { kind: "locked" },
+  );
+  await reopened.giveCash("correction-1", ask);
+  expect(h.sent).toEqual([{ ...ask, submissionId: expect.any(String) }, h.sent[0]]);
 });

@@ -16,8 +16,18 @@ import type { AdjustmentReason } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { REASON_MAX, moneyPlus, typedMoney } from "../state/bill-payment.js";
 import { money, refusalLines, refundFoot, type RefundFoot } from "./give-back-result.js";
-import { positive, usable, type refundLimit, type Draft, type Field } from "./give-back-draft.js";
+import { recoveryLinkOf, recoveryText, type SendRefusal } from "./give-back-steps.js";
 import {
+  PURPOSES,
+  positive,
+  usable,
+  type refundLimit,
+  type Draft,
+  type Field,
+} from "./give-back-draft.js";
+import {
+  billExtraRow,
+  choiceRow,
   dishLines,
   refundMaximum,
   refundMethodName,
@@ -81,14 +91,40 @@ export function refundPanel(
 
 /** What the refund is for. Check again, while a card refund waits, is pinned with any refusal. */
 export function refundChoices(
-  rows: TemplateResult[],
-  status: string,
-  errors: readonly string[],
-  recovery: TemplateResult | symbol,
+  view: GiveBackView,
   bill: GiveBackView["billExtra"],
-  checkAgain: (() => void) | null,
-  sending: boolean,
+  options: {
+    choose: (purpose: GiveBackPurpose) => void;
+    refundBill: (id: string, excess: string) => void;
+    waitText: (reason: GiveBackWaitReason) => string;
+    billStatus?: string | { error: string };
+    pending: string;
+    sent: SendRefusal | null;
+    message: string;
+    check: () => void;
+    sending: boolean;
+  },
 ): { body: TemplateResult; footer?: RefundFoot } {
+  const { billStatus, sending } = options;
+  const extra = bill || positive(view.extraPaid);
+  const shown = PURPOSES.filter((purpose) => purpose !== "extra" || extra);
+  const reasons = shown.map((purpose) => view.choices[purpose].reason);
+  const rows = shown.map((purpose) => {
+    if (purpose === "extra" && bill) return billExtraRow(bill, options.refundBill);
+    const hint = purpose === "extra" ? money(view.extraPaid) : "";
+    return choiceRow(purpose, hint, view.choices[purpose], () => options.choose(purpose));
+  });
+  const errors = refusalLines(
+    typeof billStatus === "object" ? billStatus.error : "",
+    options.message,
+    reasons.map((r) => (r ? options.waitText(r) : "")),
+  );
+  const recovery = recoveryLinkOf(
+    options.sent ?? reasons.find((r) => recoveryText(r ?? null)) ?? null,
+  );
+  const status = options.pending || (typeof billStatus === "string" ? billStatus : "");
+  const checkAgain =
+    view.billExtra?.pending || view.ways.some((way) => way.pending) ? options.check : null;
   const reason = bill?.destinations.find((offer) => offer.reason)?.reason;
   const refusal =
     !bill?.pending && reason && !bill?.destinations.some((offer) => offer.available)
@@ -348,6 +384,7 @@ export function refundWays(
     purpose: GiveBackPurpose;
     requested: string | null;
     includeExtra: boolean;
+    drawer?: TemplateResult;
     chosen: string;
     onChoose: (way: GiveBackWay) => void;
     reasonText: (reason: GiveBackWaitReason) => string;
@@ -356,13 +393,16 @@ export function refundWays(
   const rows = ways.map((payment) => ({
     id: payment.way,
     name: refundMethodName(payment.way === "cash", payment.last4),
-    detail: t(
-      payment.way === "cash"
-        ? "give_back.way_cash"
-        : payment.manual
-          ? "give_back.way_terminal"
-          : "give_back.way_reader",
-    ),
+    detail:
+      payment.way === "cash" && options.drawer
+        ? ""
+        : t(
+            payment.way === "cash"
+              ? "give_back.way_cash"
+              : payment.manual
+                ? "give_back.way_terminal"
+                : "give_back.way_reader",
+          ),
     most:
       options.purpose === "extra"
         ? refundMaximum(payment.extraLeft, options.requested)
@@ -377,5 +417,8 @@ export function refundWays(
         : options.reasonText(payment.reason),
     choose: () => options.onChoose(payment),
   }));
-  return wayLines(rows, options.chosen, currentLocale(), { label: t("give_back.back_to") });
+  return wayLines(rows, options.chosen, currentLocale(), {
+    label: t("give_back.back_to"),
+    afterCash: options.chosen === "cash" ? options.drawer : undefined,
+  });
 }

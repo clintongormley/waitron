@@ -558,6 +558,8 @@ export interface BillPaymentResult {
 /** Money to give back from one bill payment. `override` is a holder of the refund permission;
  * `manualConfirmed` says staff has already refunded a hand-keyed card on its terminal. */
 export interface BillRefundRequest {
+  split?: true;
+  drawer?: string;
   submissionId: string;
   appliedAmount: string;
   tipAmount: string;

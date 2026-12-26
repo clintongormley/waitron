@@ -245,8 +245,6 @@ export const catalanCorrections = {
   "bill_refund.part": "Una part",
   "bill_refund.reason_long": "El motiu pot tenir fins a 500 caràcters",
   "bill_refund.continue": "Retorna {amount}",
-  "bill_refund.approval_next":
-    "Si no pots fer devolucions, després ho aprova un responsable o encarregat amb el seu PIN.",
   "bill_refund.terminal_next":
     "Fes la devolució al datàfon on es va fer el pagament. Després l’aprova un responsable o encarregat amb el seu PIN.",
   "bill_refund.terminal":
@@ -494,6 +492,9 @@ export const catalanCorrections = {
 export const valencianCorrections = {
   "give_back.reopened_bill": "El compte continua obert. No s’ha emés el document de devolució.",
   "bill_pay.balance": billMoneyWords("ca-ES-valencia")["bill_pay.balance"],
+  "give_back.no_drawer": billMoneyWords("ca-ES-valencia")["give_back.no_drawer"],
+  "give_back.choose_drawer": billMoneyWords("ca-ES-valencia")["give_back.choose_drawer"],
+  "give_back.drawer_unavailable": billMoneyWords("ca-ES-valencia")["give_back.drawer_unavailable"],
   "give_back.terminal_heading": billMoneyWords("ca-ES-valencia")["give_back.terminal_heading"],
   "give_back.terminal_explain": billMoneyWords("ca-ES-valencia")["give_back.terminal_explain"],
   "give_back.terminal_done": billMoneyWords("ca-ES-valencia")["give_back.terminal_done"],

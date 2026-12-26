@@ -1,3 +1,4 @@
+import { rememberRefundDrawer } from "@waitron/ui";
 import { compareDecimal, decimal, sumDecimals } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type {
@@ -80,6 +81,7 @@ type GiveBackApi = Pick<TillApi, "giveBack" | "previewGiveBack"> & {
  * before `requireEconomicWrite` can raise it (apps/server/src/tender-refund-sends.ts).
  */
 const PROVES_NOTHING = new Set([
+  "drawer.assignment_changed",
   "give_back.changed",
   "sale.correction_not_admitted",
   "fiscal.taxpayer_domicile_missing",
@@ -133,6 +135,7 @@ function fingerprint(ask: GiveBackAsk): string {
         ? {}
         : { allocation: allocationKey(request.allocation) }),
     },
+    ask.drawer,
     ask.reasonId,
     ask.note,
     ask.expected.map((part) =>
@@ -228,6 +231,7 @@ export class GiveBackSession {
     try {
       answer = await this.api.giveBack(saleId, {
         request,
+        ...(sent.drawer && { drawer: sent.drawer }),
         reasonId,
         note,
         expected,
@@ -248,6 +252,8 @@ export class GiveBackSession {
       if (proves) this.#settled.set(saleId, { ids: submissionIds, error });
       throw error;
     }
+    if (sent.drawer && answer.parts.some((part) => part.state === "completed"))
+      rememberRefundDrawer(sent.drawer);
     this.#settled.set(saleId, { ids: submissionIds, answer });
     this.#keep(saved, sent, answer);
     return answer;

@@ -9,6 +9,11 @@ export function billMoneyWords(locale: string) {
         "refund.provider_balance_unavailable":
           "El proveedor de pagos aún no puede hacer esta devolución.",
         "give_back.amount": "A devolver",
+        "give_back.cash_from": "Origen del efectivo",
+        "give_back.drawer": "Cajón de {printer}",
+        "give_back.no_drawer": "No sale de un cajón",
+        "give_back.choose_drawer": "Elige de dónde sale el efectivo.",
+        "give_back.drawer_unavailable": "Ese cajón no está disponible.",
         "give_back.way_terminal": "En el datáfono aparte",
         "give_back.change_amount": "Este importe no se puede devolver de esta forma.",
         "give_back.uw_left": "Quedan {amount} por devolver.",
@@ -69,6 +74,11 @@ export function billMoneyWords(locale: string) {
             ? "No s’ha pogut fer la devolució. Este intent no ha retornat cap import."
             : "No s’ha pogut fer la devolució. Aquest intent no ha retornat cap import.",
         "give_back.amount": "Import per retornar",
+        "give_back.cash_from": "Origen de l’efectiu",
+        "give_back.drawer": "Calaix de {printer}",
+        "give_back.no_drawer": "No surt d’un calaix",
+        "give_back.choose_drawer": "Tria d’on surten els diners.",
+        "give_back.drawer_unavailable": "Aquest calaix no està disponible.",
         "give_back.way_terminal": "A l’altre datàfon",
         "give_back.change_amount": "Aquest import no es pot retornar així.",
         "give_back.uw_left": "Queden {amount} per retornar.",
@@ -118,6 +128,9 @@ export function billMoneyWords(locale: string) {
         "give_back.method_limit": "fins a {amount}",
         ...(locale === "ca-ES-valencia"
           ? {
+              "give_back.drawer_unavailable": "Este calaix no està disponible.",
+              "give_back.no_drawer": "No ix d’un calaix",
+              "give_back.choose_drawer": "Tria d’on ixen els diners.",
               "give_back.way_terminal": "En l’altre datàfon",
               "give_back.change_amount": "Este import no es pot retornar així.",
               "give_back.terminal_busy": "{name} ja està retornant {amount} en l’altre datàfon.",
@@ -145,6 +158,11 @@ export function billMoneyWords(locale: string) {
         "give_back.amount": "Importe que se devolve",
         "give_back.change_amount": "Non se pode devolver este importe deste xeito.",
         "give_back.uw_left": "Quedan {amount} por devolver.",
+        "give_back.cash_from": "Orixe do efectivo",
+        "give_back.drawer": "Caixón de {printer}",
+        "give_back.no_drawer": "Non sae dun caixón",
+        "give_back.choose_drawer": "Escolle de onde sae o efectivo.",
+        "give_back.drawer_unavailable": "Ese caixón non está dispoñible.",
         "give_back.way_terminal": "No outro datáfono",
         "give_back.terminal_busy": "{name} xa está devolvendo {amount} no outro datáfono.",
         "give_back.terminal_heading": "Devolve o importe no outro datáfono",
@@ -196,6 +214,11 @@ export function billMoneyWords(locale: string) {
           "Ordainketa-hornitzaileak oraindik ezin du itzulketa hau egin.",
         "tender_refund.failed": "Itzulketak huts egin du. Saiakera honetan ez da dirurik itzuli.",
         "give_back.amount": "Itzultzekoa",
+        "give_back.cash_from": "Eskudiruaren jatorria",
+        "give_back.drawer": "{printer} inprimagailuaren tiradera",
+        "give_back.no_drawer": "Tiraderatik kanpokoa",
+        "give_back.choose_drawer": "Aukeratu nondik atera eskudirua.",
+        "give_back.drawer_unavailable": "Tiradera hori ez dago erabilgarri.",
         "give_back.way_terminal": "Beste datafonoan",
         "give_back.change_amount": "Zenbateko hau ezin da horrela itzuli.",
         "give_back.uw_left": "Oraindik {amount} falta dira itzultzeko.",
@@ -250,6 +273,11 @@ export function billMoneyWords(locale: string) {
         "refund.provider_balance_unavailable": "The card provider cannot refund this yet.",
         "tender_refund.failed": "The refund failed. No money was refunded by this attempt.",
         "give_back.amount": "Refund",
+        "give_back.cash_from": "Cash from",
+        "give_back.drawer": "{printer} drawer",
+        "give_back.no_drawer": "Not from a drawer",
+        "give_back.choose_drawer": "Choose where the cash comes from.",
+        "give_back.drawer_unavailable": "That drawer is unavailable.",
         "give_back.way_terminal": "On the separate card terminal",
         "give_back.change_amount": "This amount cannot be refunded this way.",
         "give_back.uw_left": "{amount} left to refund.",
@@ -308,6 +336,18 @@ export function fill(text: string, values: Record<string, string>): string {
 }
 
 export const billSettlementMessages = {
+  "waiter_float.refund_at_till": {
+    "eu-ES":
+      "Ez da itzulketa egin. Zerbitzariaren diru-funtsean jasotako eskudirua tiradera batetik bakarrik itzul daiteke.",
+    en: "This refund was not made: cash taken into a waiter’s float can only be refunded from a drawer.",
+    es: "No se hizo la devolución: el efectivo cobrado en el fondo de cambio de un camarero solo se puede devolver desde un cajón.",
+    "ca-ES":
+      "No s’ha fet la devolució: els diners cobrats al fons de canvi d’un cambrer només es poden retornar des d’un calaix.",
+    "ca-ES-valencia":
+      "No s’ha fet la devolució: els diners cobrats al fons de canvi d’un cambrer només es poden retornar des d’un calaix.",
+    "gl-ES":
+      "Non se fixo a devolución: os cartos cobrados no fondo de cambio dun camareiro só se poden devolver desde un caixón.",
+  },
   "bill.not_overpaid": {
     "eu-ES": "Kontu honetan ez da guztizkoa baino gehiago ordaindu.",
     en: "This bill has nothing paid over what it comes to.",

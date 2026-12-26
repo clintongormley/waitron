@@ -227,6 +227,7 @@ export function unansweredAfter<S extends { unconfirmed?: boolean }>(
   if (error === undefined) return null;
   const code = (error as { code?: unknown }).code;
   if (typeof code === "string" && FRESH_ID_AFTER.has(code)) return null;
+  if (!("billId" in sent) && code === "drawer.assignment_changed") return null;
   if ("billId" in sent && paymentNotRecorded(error)) return null;
   return mayHaveSaved(error, earlierUnanswered) ? { ...sent, unconfirmed: true } : sent;
 }

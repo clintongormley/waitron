@@ -1,6 +1,6 @@
 import { TORTE } from "./venue-dessert.js";
 import { startVenueDay } from "./venue-day.js";
-import { personStaffRoles, persons } from "@waitron/db";
+import { deviceProfiles, personStaffRoles, persons } from "@waitron/db";
 import { ADJUSTMENTS_PERMISSIONS } from "@waitron/adjustments";
 import { registerModulePermissions } from "@waitron/identity";
 import {
@@ -565,6 +565,7 @@ export function refundAsManager(
     receipt?: unknown;
     manualConfirmed?: boolean;
     cashInstead?: true;
+    drawer?: string;
   } = {},
 ): Promise<Answer> {
   return send(
@@ -582,6 +583,7 @@ export function refundAsManager(
       ...(more.receipt === undefined ? {} : { receipt: more.receipt }),
       ...(more.manualConfirmed === undefined ? {} : { manualConfirmed: more.manualConfirmed }),
       ...(more.cashInstead ? { cashInstead: true } : {}),
+      drawer: more.drawer,
     },
   );
 }
@@ -854,4 +856,25 @@ export async function placedCounterBillMovedTo(
     throw new Error(`placedCounterBillMovedTo: moving answered ${moved.status}`);
   }
   return id;
+}
+
+export async function withoutDrawerRight(
+  venue: BillVenue,
+  profileId: string,
+  run: () => Promise<void>,
+) {
+  const profile = eq(deviceProfiles.id, profileId);
+  const [saved] = await venue.db.select().from(deviceProfiles).where(profile);
+  const capabilities = saved!.capabilities as string[];
+  await venue.db
+    .update(deviceProfiles)
+    .set({
+      capabilities: capabilities.filter((entry) => entry !== "open-cash-drawer"),
+    })
+    .where(profile);
+  try {
+    await run();
+  } finally {
+    await venue.db.update(deviceProfiles).set({ capabilities }).where(profile);
+  }
 }

@@ -83,13 +83,13 @@ async function cancel(bill: Bill, dish: string) {
 const close = async (bill: Bill, how: "print" | "unchanged") =>
   post(`${bill.tabId}/close-reopened`, { how, expectedRevision: await revisionOf(bill) });
 
-const giveBack = (bill: Bill, payment: string, amount: string) =>
+const giveBack = (bill: Bill, payment: string, amount: string, drawer?: "none") =>
   refundAsManager(
     { app: corrected.app, cookie: corrected.cookie, adminId: corrected.ownerId },
     bill.tabId,
     payment,
     amount,
-    { overpaid: true },
+    { overpaid: true, drawer },
   );
 
 const keepAsTip = ({ tabId }: Bill, overpaid: string) =>
@@ -217,7 +217,7 @@ describe.each([
     const { bill, payment } = await make("cash");
     const records = fiscalRecordCount(venue());
 
-    expect(await giveBack(bill, payment, extra)).toMatchObject({ status: 200 });
+    expect(await giveBack(bill, payment, extra, "none")).toMatchObject({ status: 200 });
 
     expect(filed(bill)).toEqual([paid, `-${extra}`]);
     expect(fiscalRecordCount(venue())).toBe(records + 1);
@@ -270,7 +270,7 @@ describe("a card payment taken on the reopened bill and given back once its set 
     await steps.order(bill, [{ name: "Paella", quantity: "2" }]);
     const card = await pay(bill, "25.00", "reader");
     for (const dish of ["Paella", "Paella", "Ham"]) await cancel(bill, dish);
-    expect(await giveBack(bill, payment, "9.30")).toMatchObject({ status: 200 });
+    expect(await giveBack(bill, payment, "9.30", "none")).toMatchObject({ status: 200 });
     expect(await owes(bill)).toBe("-25.00");
     expect(filed(bill)).toEqual(["17.30"]);
     return { bill, card };
@@ -349,7 +349,7 @@ describe("cancelling a dish of a discounted set menu, 1.00 already given back on
     await cancel(bill, "Soup");
 
     expect(await owes(bill)).toBe("-3.30");
-    expect(await giveBack(bill, payment, "3.30")).toMatchObject({ status: 200 });
+    expect(await giveBack(bill, payment, "3.30", "none")).toMatchObject({ status: 200 });
     expect(filed(bill)).toEqual(["17.30", "-1.00", "-3.30"]);
     expect(steps.stateOf(bill)).toEqual(CLOSED);
   });

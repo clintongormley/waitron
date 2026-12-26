@@ -355,8 +355,6 @@ export const basqueRefunds = {
   "bill_refund.part": "Zati bat",
   "bill_refund.reason_long": "Idatzi arrazoia gehienez 500 karakteretan",
   "bill_refund.continue": "Itzuli {amount}",
-  "bill_refund.approval_next":
-    "Itzulketak zeure kabuz egin ezin badituzu, gainbegirale edo arduradun batek bere PINarekin onartuko du itzulketa hurrengo urratsean.",
   "bill_refund.terminal_next":
     "Ondoren, itzuli dirua kobratzeko erabili zenuen beste datafonoan. Gero, gainbegirale edo arduradun batek bere PINarekin onartuko du itzulketa.",
   "bill_refund.terminal":

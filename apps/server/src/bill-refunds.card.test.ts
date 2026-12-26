@@ -81,6 +81,7 @@ import {
   type Answer,
   type BillVenue,
   partyRevisionOf,
+  withoutDrawerRight,
 } from "./testing/bill-venue.js";
 import { clockAtIso, closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { systemClock } from "./till-backend.js";
@@ -1150,7 +1151,7 @@ it("rolls back the cash payout if the till has no assigned drawer", async () => 
     const drawers = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
     const before = await drawers();
     const { answer } = await refund(billId, card.id, { applied: "5.00", cashInstead: true });
-    expect(answer).toMatchObject({ status: 400, json: { code: "drawer.no_printer" } });
+    expect(answer).toMatchObject({ status: 409, json: { code: "drawer.assignment_changed" } });
     expect(await refundRowsOf(card.id)).toEqual([]);
     expect(await drawers()).toBe(before);
   } finally {
@@ -4425,4 +4426,207 @@ it("reserves a kept card tip until retry confirms the payout in Find a bill", as
   ]);
   expect(callsFor((await onlyRefundOf(card.id)).id)).toHaveLength(1);
   expect(fiscalRecordCount(venue, tabId)).toBe(0);
+});
+
+it.each(["named", "none", "off"])(
+  "pays a split till overpayment once from %s after reassignment",
+  async (choice) => {
+    const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+    const a = await pay(billId, "card", "8.00");
+    const b = await pay(billId, "card", "6.00");
+    await pay(billId, "card", "5.00");
+    expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).status).toBe(200);
+    const device = eq(devices.id, venue.deviceId);
+    const [row] = await venue.db.select().from(devices).where(device);
+    const printerId = row!.cashDrawerPrinterId!;
+    const submissionId = randomUUID();
+    const submit = (drawer: string) =>
+      send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${billId}/payments/${a.id}/refunds`,
+        {
+          submissionId,
+          overpaid: true,
+          appliedAmount: "9.00",
+          tipAmount: "0.00",
+          reason: REASON,
+          drawer,
+          split: true,
+          cashInstead: true,
+          override: { personId: venue.adminId, pin: "1234" },
+        },
+      );
+    const selected = choice === "none" ? choice : printerId;
+    const opens = await venue.db.$count(drawerOpens);
+    const jobs = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
+    const before = await jobs();
+    expect(await submit(selected)).toMatchObject({ json: { code: "drawer.assignment_changed" } });
+    await venue.db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
+    try {
+      if (choice === "off")
+        await venue.db.update(printers).set({ active: false }).where(eq(printers.id, printerId));
+      expect(await submit(randomUUID())).toMatchObject({
+        json: { code: "drawer.assignment_changed" },
+      });
+      expect(await submit(selected)).toMatchObject({
+        status: 200,
+        json: { balance: { overpaid: "0.00" } },
+      });
+    } finally {
+      if (choice === "off")
+        await venue.db.update(printers).set({ active: true }).where(eq(printers.id, printerId));
+      await venue.db.update(devices).set({ cashDrawerPrinterId: printerId }).where(device);
+    }
+    expect(await submit(selected)).toMatchObject({ status: 200, json: { replayed: true } });
+    await withoutDrawerRight(venue, row!.deviceProfileId!, async () => {
+      expect(await submit(selected)).toMatchObject({ status: 200, json: { replayed: true } });
+    });
+    expect(await submit(choice === "none" ? printerId : "none")).toMatchObject({
+      json: { code: "submission.id_reused" },
+    });
+    for (const [payment, amount] of [
+      [a, -800],
+      [b, -100],
+    ] as const) {
+      const paid = await onlyRefundOf(payment.id);
+      expect(paid).toMatchObject({ method: "cash", deviceId: venue.deviceId });
+      expect(
+        await venue.db.select().from(drawerEntries).where(eq(drawerEntries.refundId, paid.id)),
+      ).toMatchObject(choice === "none" ? [] : [{ printerId, amount }]);
+      expect(providerRefundsOf(payment.id)).toEqual([]);
+    }
+    expect(await venue.db.$count(drawerOpens)).toBe(opens + Number(choice !== "none"));
+    expect(await jobs()).toBe(before + Number(choice !== "none"));
+  },
+);
+
+it("requires a source for an unassigned till's cash payment refund", async () => {
+  const billId = await bill("Octopus");
+  const cash = await pay(billId, "cash", "10.00");
+  const device = eq(devices.id, venue.deviceId);
+  const [row] = await venue.db.select().from(devices).where(device);
+  await venue.db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
+  try {
+    const { answer } = await refund(billId, cash.id, { applied: "5.00" });
+    expect(answer).toMatchObject({ json: { code: "drawer.assignment_changed" } });
+    expect(await refundRowsOf(cash.id)).toEqual([]);
+  } finally {
+    await venue.db
+      .update(devices)
+      .set({ cashDrawerPrinterId: row!.cashDrawerPrinterId })
+      .where(device);
+  }
+});
+
+it("returns a mixed kept tip from a chosen till drawer, leaving the waiter's float intact", async () => {
+  const device = eq(devices.id, venue.deviceId);
+  const [row] = await venue.db.select().from(devices).where(device);
+  const printerId = row!.cashDrawerPrinterId!;
+  const float = "/api/waiter-float";
+  const till = (url: string, body: object) => send(venue.app, venue.cookie, "POST", url, body);
+  const taken = await till(float + "/take", {
+    printerId,
+    submissionId: randomUUID(),
+    floatId: null,
+    amount: "20.00",
+  });
+  expect(taken.status).toBe(200);
+  const floatId = taken.json.floatId;
+  onTestFinished(async () => {
+    await venue.db.update(devices).set({ cashDrawerPrinterId: printerId }).where(device);
+    expect(
+      (await till(float + "/start", { printerId, floatId, submissionId: randomUUID() })).status,
+    ).toBe(200);
+    expect((await till(float + "/count", { printerId, floatId, counted: "28.00" })).status).toBe(
+      200,
+    );
+    expect((await till(float + "/finish", { printerId, floatId })).status).toBe(200);
+  });
+  const { tabId: id } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const cash = await pay(id, "cash", "8.00");
+  await pay(id, "card", "6.00");
+  await pay(id, "card", "5.00");
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1)).status).toBe(200);
+  const billUrl = `/api/working-orders/${id}`;
+  expect(
+    (
+      await till(billUrl + "/overpaid/keep-as-tip", {
+        submissionId: randomUUID(),
+        overpaid: "9.00",
+      })
+    ).status,
+  ).toBe(200);
+  await venue.db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
+  const submissionId = randomUUID();
+  const submit = (drawer: string) =>
+    till(billUrl + `/payments/${cash.id}/refunds`, {
+      submissionId,
+      appliedAmount: "0.00",
+      tipAmount: "9.00",
+      keptTip: true,
+      reason: "Tip",
+      drawer,
+      split: true,
+      override: { personId: venue.adminId, pin: "1234" },
+    });
+  const before = await venue.db.$count(refunds);
+  const opens = await venue.db.$count(drawerOpens);
+  expect(await submit("none")).toMatchObject({
+    status: 409,
+    json: { code: "waiter_float.refund_at_till" },
+  });
+  expect(await venue.db.$count(refunds)).toBe(before);
+  for (const replayed of [false, true])
+    expect(await submit(printerId)).toMatchObject({
+      status: 200,
+      json: { replayed, balance: { tips: "0.00" } },
+    });
+  expect(await venue.db.$count(refunds)).toBe(before + 2);
+  expect(await venue.db.$count(drawerOpens)).toBe(opens + 1);
+  expect(await send(venue.app, venue.cookie, "GET", float)).toMatchObject({
+    json: { float: { floatId, expected: "28.00", guestCash: "8.00" } },
+  });
+});
+
+it("checks the supervisor PIN before locking a cash-first split with a card share", async () => {
+  const { tabId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const cash = await pay(tabId, "cash", "8.00");
+  const card = await pay(tabId, "card", "6.00");
+  await pay(tabId, "card", "5.00");
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 1)).status).toBe(200);
+  const cookie = await tillCookieHolding(["payment.take"], "8642");
+  const device = eq(devices.id, venue.deviceId);
+  const [row] = await venue.db.select().from(devices).where(device);
+  await venue.db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
+  try {
+    watchDerivationsAndLock(venue.db, "1234");
+    onTestFinished(async () => void (await watchedOrder()));
+    const answer = await send(
+      venue.app,
+      cookie,
+      "POST",
+      `/api/working-orders/${tabId}/payments/${cash.id}/refunds`,
+      {
+        submissionId: randomUUID(),
+        overpaid: true,
+        appliedAmount: "9.00",
+        tipAmount: "0.00",
+        reason: REASON,
+        drawer: "none",
+        split: true,
+        override: { personId: venue.adminId, pin: "1234" },
+      },
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect((await onlyRefundOf(card.id)).authorizedBy).toBe(venue.adminId);
+    expect(watchedDerivationCount()).toBe(1);
+    expect(await watchedOrder()).toEqual([]);
+  } finally {
+    await venue.db
+      .update(devices)
+      .set({ cashDrawerPrinterId: row!.cashDrawerPrinterId })
+      .where(device);
+  }
 });

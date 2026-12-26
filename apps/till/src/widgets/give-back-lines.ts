@@ -253,6 +253,7 @@ export function refundChoices(
   busy: boolean,
   choose: (offer: RefundDestination) => void,
   requested?: string | null,
+  afterCash?: TemplateResult,
 ) {
   return sharedChoices(offers, payments, {
     locale: currentLocale(),
@@ -260,14 +261,17 @@ export function refundChoices(
     busy,
     choose,
     requested,
+    afterCash: chosen === "cash" ? afterCash : undefined,
     reason: codeMessage,
     detail: (offer, payment) =>
-      t(
-        offer.method === "cash"
-          ? "give_back.way_cash"
-          : payment?.entry === "manual"
-            ? "give_back.way_terminal"
-            : "give_back.way_reader",
-      ),
+      offer.method === "cash" && afterCash
+        ? ""
+        : t(
+            offer.method === "cash"
+              ? "give_back.way_cash"
+              : payment?.entry === "manual"
+                ? "give_back.way_terminal"
+                : "give_back.way_reader",
+          ),
   });
 }

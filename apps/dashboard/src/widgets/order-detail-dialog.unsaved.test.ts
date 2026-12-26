@@ -747,7 +747,7 @@ it("requires a cash source then sends one mixed refund and remembers the drawer"
     expect(card!.getBoundingClientRect().top - drawer.getBoundingClientRect().bottom).toBe(8);
     expect(drawer.options).toEqual([
       { value: "bar", label: "Bar drawer" },
-      { value: "none", label: "Not from a drawer" },
+      { value: "none", label: "Not from a drawer", fixed: true },
     ]);
     expect(drawer.value).toBe("");
     const send = root.querySelector<HTMLElement>("[data-send-card]")!;
@@ -798,7 +798,7 @@ it("clears a withdrawn drawer and can pay a kept tip from outside the drawer", a
     expect(drawer.value).toBe("");
     await expect
       .poll(() => drawer.options)
-      .toEqual([{ value: "none", label: "Not from a drawer" }]);
+      .toEqual([{ value: "none", label: "Not from a drawer", fixed: true }]);
     drawer.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "none" } }));
     await el.updateComplete;
     expect(drawer.error).toBe("");

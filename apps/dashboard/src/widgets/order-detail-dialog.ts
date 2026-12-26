@@ -1,4 +1,3 @@
-import { rememberDocumentPrinter } from "../document-printer-preference.js";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import * as orderMoney from "./order-money.js";
 import { guestFacts, orderPlace } from "./order-guest.js";
@@ -33,6 +32,7 @@ import { LitElement, html, nothing, type PropertyValues, type TemplateResult } f
 import { customElement, property, state } from "lit/decorators.js";
 import {
   terminalNotice,
+  rememberRefundDrawer,
   terminalStep,
   draftScopeFor,
   type LeaveReason,
@@ -318,7 +318,7 @@ export class OrderDetailDialog extends LitElement {
         this.#unanswered.set(id, request);
         const result = await this.api.refundOrderOverpayment(id, paymentId, refund);
         if (refund.drawer && result.refund.state === "completed")
-          rememberDocumentPrinter("drawer", refund.drawer);
+          rememberRefundDrawer(refund.drawer);
         this.#unanswered.delete(id);
         if (this.orderId === id) {
           this.#closeCard();
@@ -383,7 +383,7 @@ export class OrderDetailDialog extends LitElement {
       }
       this.refusal =
         code === "drawer.assignment_changed"
-          ? t("orders.detail.drawer_unavailable")
+          ? billMoneyWords(currentLocale())["give_back.drawer_unavailable"]
           : codeMessage(code);
     } finally {
       this.settling = false;

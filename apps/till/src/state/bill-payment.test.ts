@@ -1086,6 +1086,8 @@ describe("a payment's refunds", () => {
     );
     const steppingDown = { code: "handover.stepping_down", status: 503 };
 
+    const lost = { ...refund, unconfirmed: true };
+    expect(unansweredAfter(lost, { code: "drawer.assignment_changed" })).toBeNull();
     expect(unansweredAfter(refund, steppingDown)).toEqual(refund);
     expect(unansweredAfter(refund, steppingDown, true)).toEqual({ ...refund, unconfirmed: true });
   });

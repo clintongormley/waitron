@@ -1,3 +1,6 @@
+import { html, type LitElement } from "lit";
+import { cashFrom, readRefundDrawer } from "@waitron/ui";
+import type { TillApi } from "../api/client.js";
 import type { RefundRight } from "../state/bill-state.js";
 import { centsToDecimal, stringToCents } from "@waitron/shared";
 import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
@@ -6,7 +9,7 @@ import {
   type RefundAsk,
   type RefundSubmission,
 } from "../state/bill-payment.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 export function cashPayoutRefusal(code: string): string | undefined {
   return code === "drawer.no_printer" ? t("refund_payout.no_drawer") : undefined;
@@ -32,20 +35,21 @@ export function payoutParts(
   payments: BillPaymentView[],
   offer: RefundDestination,
   amount = offer.maximum,
+  order: "cash-first" | "as-offered" = "cash-first",
 ) {
   const shares = offer.shares ?? [{ paymentId: offer.paymentId!, amount: offer.maximum }];
   let left = stringToCents(amount);
-  return shares
-    .map((share) => ({
-      payment: payments.find((p) => p.id === share.paymentId)!,
-      amount: share.amount,
-    }))
-    .sort((a, b) => PAYOUT_ORDER[a.payment.method] - PAYOUT_ORDER[b.payment.method])
-    .flatMap(({ payment, amount }) => {
-      const cents = Math.min(left, stringToCents(amount));
-      left -= cents;
-      return cents ? [{ payment, amount: centsToDecimal(cents) }] : [];
-    });
+  const parts = shares.map((share) => ({
+    payment: payments.find((p) => p.id === share.paymentId)!,
+    amount: share.amount,
+  }));
+  if (order === "cash-first")
+    parts.sort((a, b) => PAYOUT_ORDER[a.payment.method] - PAYOUT_ORDER[b.payment.method]);
+  return parts.flatMap(({ payment, amount }) => {
+    const cents = Math.min(left, stringToCents(amount));
+    left -= cents;
+    return cents ? [{ payment, amount: centsToDecimal(cents) }] : [];
+  });
 }
 
 // Returning from the loop on refusal or uncertainty leaves that payment first for a retry.
@@ -60,5 +64,99 @@ export function* refundSubmissions<T extends { paymentId: string }>(
     yield { part, submission: refundSubmissionFor(bill, part.paymentId, ask(part), previous) };
     parts.shift();
     previous = null;
+  }
+}
+
+export type DrawerRead = Pick<TillApi, "refundDrawers">;
+
+export class RefundDrawer {
+  private drawers: Awaited<ReturnType<DrawerRead["refundDrawers"]>> | undefined = null;
+  private read?: AbortController;
+  private unavailable = false;
+  private failed = false;
+  private value = "";
+
+  constructor(
+    private host: LitElement,
+    private changed?: () => void,
+  ) {}
+
+  get loading() {
+    return this.drawers === undefined && !this.failed;
+  }
+
+  attempted = false;
+
+  blocked(attempted = this.attempted) {
+    return this.loading || (!!this.drawers && !this.value && (attempted || this.unavailable));
+  }
+
+  private focus() {
+    const host = this.host;
+    void host.updateComplete.then(() => {
+      const field = host.shadowRoot?.querySelector<HTMLElement>("wt-combobox[name=drawer]");
+      field?.focus();
+      field?.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  async load(api?: DrawerRead, unavailable = false) {
+    this.read?.abort();
+    this.attempted = false;
+    this.value = "";
+    this.failed = false;
+    this.unavailable = unavailable;
+    this.drawers = api ? undefined : null;
+    if (!api) return;
+    const read = (this.read = new AbortController());
+    try {
+      const drawers = await api.refundDrawers({ signal: read.signal });
+      if (read.signal.aborted) return;
+      this.drawers = drawers;
+      if (drawers && !unavailable) this.value = readRefundDrawer(drawers) ?? "";
+    } catch {
+      if (read.signal.aborted) return;
+      this.failed = true;
+    }
+    this.host.requestUpdate();
+    if (unavailable && this.drawers) this.focus();
+  }
+
+  get request() {
+    return this.value ? { drawer: this.value } : {};
+  }
+
+  get error() {
+    if (this.failed) return t("first_read.failed");
+    return this.unavailable && this.drawers === null ? t("give_back.drawer_unavailable") : "";
+  }
+
+  valid(api?: DrawerRead) {
+    if (this.failed) void this.load(api, this.unavailable);
+    if (this.drawers && !this.value) {
+      this.attempted = true;
+      this.host.requestUpdate();
+      this.focus();
+    }
+    return this.drawers === null || !!this.value;
+  }
+
+  field(busy: boolean, attempted = this.attempted) {
+    if (this.drawers === null) return undefined;
+    if (!this.drawers) return html``;
+    return cashFrom({
+      locale: currentLocale(),
+      drawers: this.drawers,
+      value: this.value,
+      busy,
+      attempted: attempted || this.unavailable,
+      unavailable: this.unavailable,
+      choose: (value) => {
+        this.value = value;
+        this.unavailable = false;
+        this.changed?.();
+        this.host.requestUpdate();
+      },
+    });
   }
 }
