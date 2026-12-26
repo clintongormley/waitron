@@ -2,7 +2,7 @@
 
 ## Reuse search
 
-A1799 · Dashboard at `05958b9885`. Checked [backlog](../../backlog/architecture.md#a1799-one-of-each-round-2-loading-couldnt-load-nothing-here), [PR 4](2026-12-17-d-a1799-other-modules.md) and Lane D’s `receipts/a1799-{pr4,final}/ledger.md`. Searched Dashboard and packages for `firstReadNotice|onConnectionFailure|PanelRetry|panelReadFailure|wt-preview-retry`.
+A1799 · Dashboard at `05958b9885`. Checked [backlog](https://github.com/clintongormley/waitron/blob/caecc8748987cf065349571cbcbb51fb02a23284/docs/backlog/architecture.md#a1799-one-of-each-round-2-loading-couldnt-load-nothing-here), [PR 4](2026-12-17-d-a1799-other-modules.md) and Lane D’s `receipts/a1799-{pr4,final}/ledger.md`. Searched Dashboard and packages for `firstReadNotice|onConnectionFailure|PanelRetry|panelReadFailure|wt-preview-retry`.
 
 - Keep both device lists’ retries (`devices-screen.ts:2367`, `device-profiles-screen.ts:2178`). Correct the stale backlog wording.
 - Extend Venue’s connection callback for Business. Use that pattern for child reads and `screens/panel-retry.ts` when the button moves. Use dashboard-kit’s `panelReadFailure` only for Printers. Group only unreachable reads on Sales (existing check at line 509), Payments (list at line 2356) and Email. Keep each list’s own message for other failures.
@@ -70,7 +70,7 @@ files:
 
 **Both PRs** — Run `pnpm --filter @waitron/dashboard exec vitest run <suites>` (hours use `@waitron/venue-service`). Confirm failure before each fix and passing counts afterwards. Test Enter, busy until the last reply, then heading focus. Keep HTTP 500 warnings local. Name the failed read in every locale for order details, sales and overdue orders. Show empty only after success.
 
-Shorten [A1799](../../backlog/architecture.md#a1799-one-of-each-round-2-loading-couldnt-load-nothing-here). Exclude Menus and Venue settings › Business. For each PR post **READY FOR LANE P** with uncommitted pictures of every changed state (390/1280 px × light/dark × English/Spanish). After `finish-branch` and Lane P’s pass on that revision, request landing with the PR heading and report path (rule 7).
+Shorten [A1799](https://github.com/clintongormley/waitron/blob/caecc8748987cf065349571cbcbb51fb02a23284/docs/backlog/architecture.md#a1799-one-of-each-round-2-loading-couldnt-load-nothing-here). Exclude Menus and Venue settings › Business. For each PR post **READY FOR LANE P** with uncommitted pictures of every changed state (390/1280 px × light/dark × English/Spanish). After `finish-branch` and Lane P’s pass on that revision, request landing with the PR heading and report path (rule 7).
 
 ### A2147 PR 1 · Check card payments and Orders
 

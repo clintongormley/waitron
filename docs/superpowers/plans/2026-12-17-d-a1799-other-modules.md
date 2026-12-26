@@ -1,6 +1,6 @@
 ## Reuse search
 
-Lane D · A1799-CONVERT · PR 4. From `packages/`, `rg -n 'FirstListRead|firstReadNotice|emptyReadMessage|readError|role="(alert|status)"' {media,adjustments,staffing,workforce,fiscal-verifactu}/src/dashboard workforce/src/hours-ui` and `rg -n 'retry-attendance|hours-refresh|retryRead' workforce/src/hours-ui ../apps/dashboard/src`. Keep [A1799’s existing states](../../backlog/architecture.md#a1799-one-of-each-round-2-loading-couldnt-load-nothing-here). Extend the reads below so you can retry in place without losing edits. The screen inventory is in Lane D’s receipts/a1799-pr4/ledger.md.
+Lane D · A1799-CONVERT · PR 4. From `packages/`, `rg -n 'FirstListRead|firstReadNotice|emptyReadMessage|readError|role="(alert|status)"' {media,adjustments,staffing,workforce,fiscal-verifactu}/src/dashboard workforce/src/hours-ui` and `rg -n 'retry-attendance|hours-refresh|retryRead' workforce/src/hours-ui ../apps/dashboard/src`. Keep [A1799’s existing states](https://github.com/clintongormley/waitron/blob/caecc8748987cf065349571cbcbb51fb02a23284/docs/backlog/architecture.md#a1799-one-of-each-round-2-loading-couldnt-load-nothing-here). Extend the reads below so you can retry in place without losing edits. The screen inventory is in Lane D’s receipts/a1799-pr4/ledger.md.
 
 Searching for `readFailure|firstReadNotice|keptRead|dashboardReadNotice|#failure` in dashboard-kit, ui, the Dashboard widgets and venue-service found four reusable parts.
 

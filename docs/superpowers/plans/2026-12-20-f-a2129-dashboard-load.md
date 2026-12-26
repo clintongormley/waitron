@@ -2,7 +2,7 @@
 
 ## Reuse search
 
-Searched `apps/dashboard/src` and `packages/{dashboard-kit,ui}/src` for `onConnectionFailure`, `PanelRetry`, `panelReadFailure` and `holdRetryFocus`. Checked [A1799](../../backlog/architecture.md#a1799-one-of-each-round-2-loading-couldnt-load-nothing-here), its [original plan](2026-12-02-a1799-load-empty-error.md) and [Lane D’s split](2026-12-18-d-a1799-final-retries.md).
+Searched `apps/dashboard/src` and `packages/{dashboard-kit,ui}/src` for `onConnectionFailure`, `PanelRetry`, `panelReadFailure` and `holdRetryFocus`. Checked [A1799](https://github.com/clintongormley/waitron/blob/caecc8748987cf065349571cbcbb51fb02a23284/docs/backlog/architecture.md#a1799-one-of-each-round-2-loading-couldnt-load-nothing-here), its [original plan](2026-12-02-a1799-load-empty-error.md) and [Lane D’s split](2026-12-18-d-a1799-final-retries.md).
 
 - Follow `screens/venue-settings-screen.ts` and `venue-details-panel.ts`. Let the settings card report connection loss, retry and recovery to Email. Keep other errors in their sections.
 - Both printer windows already draw the shared notice. Extend Printers’ use of `screens/panel-retry.ts` to follow the button into either window. Use `panelReadFailure` from `packages/dashboard-kit/src/codes.ts` only here, where failures share a panel regardless of cause.
