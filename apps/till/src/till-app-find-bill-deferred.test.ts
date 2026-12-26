@@ -244,9 +244,9 @@ it("offers the close on a placed Counter bill not yet invoiced that a device wit
   });
 });
 
-it.each([true, false])(
-  "Find a bill changes delivery only with order taking (%s)",
-  async (orders) => {
+it.each([[true], [false], [true, { code: "invoice_delivery.printer_invalid" }]])(
+  "Find a bill changes delivery only with order taking (%s), closing nothing on a refusal (%j)",
+  async (orders, refused = undefined) => {
     const recipient = { ...SPANISH_CUSTOMER, countryCode: "ES" };
     const { el, api } = await closeFromFindBill(
       {
@@ -263,7 +263,9 @@ it.each([true, false])(
           .fn()
           .mockResolvedValue({ printers: [], emailAvailable: true }),
         getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
-        setOrderInvoiceChoice: vi.fn().mockResolvedValue({ revision: 9 }),
+        setOrderInvoiceChoice: refused
+          ? vi.fn().mockRejectedValue(refused)
+          : vi.fn().mockResolvedValue({ revision: 9 }),
       },
       {
         ...left,
@@ -301,6 +303,15 @@ it.each([true, false])(
       "ana@example.org",
     );
     await confirm(el);
+    if (refused) {
+      expect(root.querySelector("wt-form-actions")).toHaveProperty(
+        "error",
+        t("invoice.delivery_printer_changed"),
+      );
+      expect(closing(el)!.busy).toBe(false);
+      expect(api.closeDeferred).not.toHaveBeenCalled();
+      return;
+    }
     expect(api.setOrderInvoiceChoice).toHaveBeenCalledBefore(vi.mocked(api.closeDeferred));
     expect(api.closeDeferred).toHaveBeenCalledWith(
       "wo-9",

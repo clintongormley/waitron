@@ -31,7 +31,7 @@ async function opened(
   const box = { booking: foundBooking(booking), reads: 0, down: false, writes: [] as Write[] };
   const fetcher = vi.fn<typeof fetch>(async (url, init) => {
     const path = new URL(String(url), location.origin).pathname;
-    if (path === "/api/tables/state")
+    if (path === "/api/tables/state" && !box.down)
       return json([
         { id: "table-3", label: "Terrace 3" },
         { id: "table-5", label: "Terrace 5" },
@@ -192,6 +192,17 @@ it("holds Save while the date is missing, says so at the field, and sends a new 
   await press(el, "save");
   await vi.waitFor(() => expect(box.writes).toHaveLength(1));
   expect(box.writes[0]!.body).toEqual({ bookingDate: "2027-01-16", bookingTime: "21:00" });
+});
+
+it("says the tables could not be read when Change booking fails, and opens it on the next press", async () => {
+  const { el, box } = await opened();
+  box.down = true;
+  await press(el, "change");
+  await expect.poll(() => refusal(el)).toBe(t("floor.read_failed"));
+  expect(heading(el)).not.toBe("Change booking");
+  box.down = false;
+  await changing(el);
+  expect(refusal(el)).toBe("");
 });
 
 it("goes back from Change booking to the facts, sending nothing", async () => {

@@ -4476,6 +4476,7 @@ it.each(tipActionCases)(
   },
 );
 
+const manager = { personId: "manager", displayName: "Sam" };
 /** Opens a €5.00 kept tip, or an overpayment, held by `shares` and presses its refund, by `method`, to the end. */
 async function refundKeptTip(
   method: "card" | "cash",
@@ -4488,6 +4489,7 @@ async function refundKeptTip(
     findBillApi(async ({ pathname }) => {
       if (pathname.endsWith("options")) return json(billOptions);
       if (pathname === "/api/bills") return json(listPage([]));
+      if (pathname === "/api/refund-authorizers") return json([manager]);
       if (pathname.endsWith("/refunds")) return answer(pathname.split("/").at(-2)!);
       if (pathname.endsWith("/payments"))
         return json({
@@ -4602,6 +4604,43 @@ it("keeps SumUp's refusal beside the cash to hand over when only part of a tip w
   expect(words(sheet().querySelector(".form-message"))).toBe(
     "SumUp shows €130.00 already refunded.",
   );
+});
+
+it("a tip refund the box refuses for want of the right asks for a manager again after Cancel, says a wrong PIN, and pays on the right one", async () => {
+  const refuse = (code: string) => json({ error: { code } }, 403);
+  const answers = [
+    refuse("authorization.not_permitted"),
+    refuse("authorization.not_permitted"),
+    refuse("pin.invalid"),
+    json({ refund: { state: "completed" } }),
+  ];
+  const { sheet, fetcher } = await refundKeptTip(
+    "cash",
+    [{ paymentId: "card", amount: "5.00" }],
+    () => answers.shift()!,
+  );
+  const approval = () =>
+    (sheet().getRootNode() as ShadowRoot).querySelector("till-supervisor-override-dialog");
+  await expect.poll(() => approval()?.authorizers).toEqual([manager]);
+  approval()!.dispatchEvent(new CustomEvent("override-cancel"));
+  await expect.poll(approval).toBeNull();
+  const again = [...sheet().querySelectorAll("wt-button")].find((b) => words(b) === "Refund €5.00");
+  pastEarlyPress();
+  await userEvent.click(again!);
+  await expect.poll(approval).not.toBeNull();
+  const approve = (pin: string) =>
+    approval()!.dispatchEvent(
+      new CustomEvent("override-confirm", { detail: { personId: "manager", pin } }),
+    );
+  approve("0000");
+  await expect.poll(() => approval()!.shadowRoot!.textContent).toContain(t("override.pin_invalid"));
+  approve("1234");
+  await vi.waitFor(() => expect(words(sheet())).toContain("Give the customer €5.00 in cash."));
+  expect(approval()).toBeNull();
+  const pins = fetcher.mock.calls
+    .filter(([url]) => String(url).endsWith("/refunds"))
+    .map(([, init]) => JSON.parse(String(init!.body)).override?.pin);
+  expect(pins).toEqual([undefined, undefined, "0000", "1234"]);
 });
 
 const give = (amount: string) => `Give the customer ${amount} in cash.`;

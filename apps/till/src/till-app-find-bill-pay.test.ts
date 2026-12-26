@@ -5789,3 +5789,123 @@ it("A2298 shows a pending Pay lookup with Back available and opens ordinary Pay 
   await expect.poll(() => dialog(el)?.busy).toBe(false);
   expect(button.loading).toBe(false);
 });
+
+/** Table 4's cash for S/101 got no answer. Find a bill's Confirm payment is refused with `error`. */
+async function confirmTableCash(error: object, apiOver: Record<string, unknown> = {}) {
+  const collectOrder = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    .mockRejectedValueOnce({ status: 409, ...error })
+    .mockResolvedValue(invoiceOf("52.00"));
+  const { el, api } = await findWaiting([], { collectOrder, ...apiOver });
+  await closeWindow(el);
+  await openTableFour(el, api);
+  emit(tableOrder(el), "pay-presented", { workingOrderId: "wo-52" });
+  await expect.poll(() => pay(el)).not.toBeNull();
+  emit(pay(el)!, "presented-pay", { method: "cash", tendered: "60.00" });
+  await expect.poll(() => pay(el)).toBeNull();
+  const shown = await payFound(el, waiting);
+  const confirm = (row: object | Error = waiting) => {
+    const read = vi.mocked(api.getFindBill).mockReset();
+    if (row instanceof Error) read.mockRejectedValue(row);
+    else read.mockResolvedValue({ ...waiting, ...row });
+    shown.shadowRoot!.querySelector<HTMLElement>("[data-presented-pay-resend]")!.click();
+  };
+  return { el, shown, confirm, collectOrder };
+}
+
+it("table cash confirmed in Find a bill after the bill changed says so and offers the €32.00 now owed", async () => {
+  const { el, shown, confirm } = await confirmTableCash({ code: "bill.allocation_changed" });
+  confirm({ stillOwed: "32.00" });
+  await expect.poll(() => windowOf(el)?.bill?.stillOwed).toBe("32.00");
+  expect(redLine(shown)).toBe(codeMessage("bill.allocation_changed"));
+  await expect.poll(() => shown.amount).toBe("32.00");
+  expect(offered(shown)).toEqual(["on", "on", "on"]);
+});
+
+it("table cash confirmed in Find a bill after the bill changed says it was not recorded when the bill cannot be read", async () => {
+  const { el, confirm } = await confirmTableCash({ code: "bill.allocation_changed" });
+  confirm(new TypeError("Failed to fetch"));
+  await expect.poll(() => appText(el)).toContain(t("tender.owed_changed"));
+  expect([pay(el), windowOf(el)]).toEqual([null, null]);
+});
+
+it("table cash confirmed in Find a bill for a copied bill asks whether the table paid, in place of Pay", async () => {
+  const { el, confirm } = await confirmTableCash(
+    { code: "copied_bill.unanswered", workingOrderId: "wo-52" },
+    { retrieveWorkingOrder: copiedOrder },
+  );
+  confirm();
+  await expect.poll(() => el.shadowRoot!.querySelector("till-copied-bill-dialog")).not.toBeNull();
+  expect(pay(el)).toBeNull();
+});
+
+it("table cash confirmed in Find a bill after the invoice changed says so, and the next cash names the new customer", async () => {
+  const { el, shown, confirm, collectOrder } = await confirmTableCash({
+    code: "invoice.choice_changed",
+  });
+  confirm({ invoiceType: "F1", recipient: { taxId: "B12345674", legalName: "Harbour Foods SL" } });
+  await expect.poll(() => redLine(shown)).toBe(codeMessage("invoice.choice_changed"));
+  await flush(el);
+  emit(shown, "presented-pay", { method: "cash", tendered: "60.00" });
+  await expect.poll(() => ticket(el)).not.toBeNull();
+  expect(collectOrder.mock.lastCall![4]).toEqual({ taxId: "B12345674" });
+});
+
+/** Table 4's reader card for S/101 timed out. Find a bill has S/101 open again. */
+async function foundAfterTimeout(...later: (() => Promise<Response> | Response)[]) {
+  const opened = await payTimedOut({}, later);
+  emit(shell(opened.el), "find-bill");
+  await flush(opened.el);
+  await reopen(opened.el);
+  return opened;
+}
+
+it.each([
+  ["taken", "received", "0.00"],
+  ["refused, with €32.00 still owed", "failed", "32.00"],
+  ["refused, with all of it still owed", "failed", "52.00"],
+] as const)(
+  "Pay opened in Find a bill on a card the box has since %s follows what the bill owes",
+  async (_, state, outstanding) => {
+    const { el, api, posts } = await foundAfterTimeout();
+    const submissionId = String(posts[0]!.body!.submissionId);
+    vi.mocked(api.getBillBalance).mockResolvedValue({
+      ...owing,
+      status: outstanding === "0.00" ? "settled" : "placed",
+      outstanding,
+      payments: [cardPaymentOf({ submissionId, applied: "52.00", state })],
+    });
+    vi.mocked(api.getFindBill).mockResolvedValue({ ...waiting, stillOwed: outstanding });
+    emit(windowOf(el)!, "find-bill-open-pay", { workingOrderId: "wo-52" });
+    if (outstanding === "52.00") {
+      await expect.poll(() => pay(el) && offered(pay(el)!)).toEqual(["on", "on", "on"]);
+      return;
+    }
+    if (outstanding === "0.00") await expect.poll(() => windowOf(el)).toBeNull();
+    else {
+      await expect
+        .poll(() => windowOf(el) && redLine(windowOf(el)!))
+        .toBe(codeMessage("bill.allocation_changed"));
+      expect(windowOf(el)!.bill!.stillOwed).toBe("32.00");
+    }
+    expect(pay(el)).toBeNull();
+  },
+);
+
+it("Check again in Find a bill's window shows Paid once the box says table 4's card was taken", async () => {
+  const { el, posts } = await foundAfterTimeout(() => receivedCard("reader"));
+  windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay]")!.click();
+  await expect.poll(() => ticket(el)?.shadowRoot?.querySelector("till-paid-screen")).toBeTruthy();
+  expectCheck(posts);
+  expect([pay(el), windowOf(el)]).toEqual([null, null]);
+});
+
+it("Check again in Find a bill's window on a reader this till no longer holds says the card may have gone through", async () => {
+  const { el } = await foundAfterTimeout(refusal("reader.not_held", 409));
+  windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay]")!.click();
+  await expect
+    .poll(() => pay(el)?.equipmentErrors)
+    .toEqual({ card_terminal: t("bill_pay.reader_not_held_unknown") });
+  expect(offered(pay(el)!)).toEqual(["on", "greyed", "greyed"]);
+});
