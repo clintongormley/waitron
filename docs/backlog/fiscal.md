@@ -1296,13 +1296,18 @@ own certificate instead ([later.md](later.md#waitron-files-with-its-own-certific
 **The day close closes every bill (owner, 2026-12-24 and 2026-12-25; A2397, fiscal, for the owner to confirm at landing).**
 The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) has a table of each case.
 
-- A dish never sent to the kitchen comes off, on a bill paid in full too: the owner, 25 December, 14:48, "Take it off".
+- With nothing printed and no money held, only the dishes marked served are charged, and those cancelled with their
+  charge kept: every other dish comes off, sent or held. With none to charge the bill is cancelled and files nothing.
+  Money paid and then all given back counts as none held (the owner, 26 December, 22:24 and 22:27).
+- On a bill printed, reopened or holding money (an advance counts), a dish never sent to the kitchen comes off, on a bill paid in full too: the owner, 25 December, 14:48, "Take it off".
   Not yet so when a till took the full amount: the receipt was issued then, with the dish on it, and the day close only
   frees the table.
   This replaces "Issue it, add an alert" of 24 December. A dish waiting at the pass was sent, and stays.
 - The bill then gets its receipt. A printed one is corrected. What is still owed is recorded as left unpaid, naming nobody.
   What was paid over is on the Overpaid bills list. A bill with no dish left ends and files nothing.
-- A Counter order closes the same way. This replaces A2369's rule that one still owing stays open.
+- A Counter order holding money closes the same way; an unpaid one is cancelled, unless a dish was cancelled
+  with its charge kept, which is charged. This replaces A2369's rule that one still owing stays open. One sent and then moved to a table keeps all its dishes, which the database does not let go:
+  with none served it is cancelled whole, and with any served it is charged for all of them.
 - A bill staff cancelled while it held the guest's money closes, and the money is listed.
 - The table is freed once all its bills are done with.
 - Dishes not marked served raise no alert by themselves. The alert names them when a dish came off the bill or it was
@@ -1909,7 +1914,9 @@ dated by the day's end, not by its last payment as that rule would give: a state
 Pay finding its saved order already paid, or by the day close, carries the day the last payment it
 still holds was accepted. One at 0.00 that an advance covers carries the day its business day ended
 when the button or the day close comes after that. So does a sent one at 0.00 that took no payment,
-or whose money was all given back. A free one never sent, closed by its button, carries the issue date alone. One at 0.00 that
+or whose money was all given back, when a button closes it; since A2397 the day close cancels it unless
+one of its dishes was marked served. A free one never sent, closed by its button, carries the issue date
+alone. One at 0.00 that
 holds only a tip carries the day that payment was accepted when the day close closes it. An overpaid
 one the day close closes carries the day its business day ended, whenever it was paid. The day close
 saves an exactly paid one as settled when it was last paid, so Bills closed counts it that day, and,
