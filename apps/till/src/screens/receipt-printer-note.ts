@@ -26,10 +26,15 @@ export interface ReceiptPrinterNoteState {
 export const printerReadFailure = (message: string, loading: boolean, read: () => void) =>
   firstReadNotice({ failed: message }, readStateCopy(currentLocale()), read, true, loading);
 
-export const retryStatus = (host: HTMLElement) =>
-  host.dispatchEvent(
-    new CustomEvent("refresh-receipt", { bubbles: true, composed: true, detail: "read-only" }),
-  );
+export function retryStatus(host: HTMLElement) {
+  const event: CustomEvent & { read?: Promise<void> } = new CustomEvent("refresh-receipt", {
+    bubbles: true,
+    composed: true,
+    detail: "read-only",
+  });
+  host.dispatchEvent(event);
+  return event.read;
+}
 
 export function deliveryReadFailure(host: TillTicketView, automatic: boolean, busy: boolean) {
   if (automatic)

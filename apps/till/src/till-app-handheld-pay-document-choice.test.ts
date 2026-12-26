@@ -304,7 +304,10 @@ describe("the document choice on a handheld", () => {
       .fn()
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockResolvedValue(printed);
-    const { el } = await threeShares(simplified(), { getReceiptPrintStatus });
+    const { el } = await threeShares(simplified(), {
+      getReceiptPrintStatus,
+      getReceiptEmailDeliveries: vi.fn().mockResolvedValue(null),
+    });
     await vi.waitFor(() => expect(documentChoice(el)?.originalReceiptReadFailed).toBe(true));
     expect(text(inChoice(el, "[data-paid-delivery]"))).toBe(t("paid.open_delivery"));
     expect(text(inChoice(el, '.paid-receipt [role="alert"]'))).toContain(
@@ -315,8 +318,12 @@ describe("the document choice on a handheld", () => {
       t("invoice.print_status_failed"),
     );
 
-    inChoice(el, '[data-test="original-delivery"] [data-first-read-retry]')!.click();
+    const retry = inChoice(el, '[data-test="original-delivery"] [data-first-read-retry]')!;
+    retry.focus();
+    expect(retry.matches(":focus-within")).toBe(true);
+    retry.click();
     await flush(el);
+    await expect.poll(() => inChoice(el, "wt-top-bar")?.matches(":focus-within")).toBe(true);
 
     expect(getReceiptPrintStatus).toHaveBeenCalledTimes(2);
     expect(documentChoice(el)!.originalReceiptReadFailed).toBe(false);

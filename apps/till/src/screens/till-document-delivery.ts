@@ -548,6 +548,10 @@ export class TillDocumentDelivery {
     );
   }
 
+  readonly onRefreshReceipt = (event: CustomEvent & { read?: Promise<void> }): void => {
+    event.read = this.refreshReceiptPrint(event);
+  };
+
   readonly refreshReceiptPrint = async (event?: CustomEvent): Promise<void> => {
     const target = this.ticketDeliveryTarget();
     if (target === undefined || this.#view.originalReceiptBusy) return;
