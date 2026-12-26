@@ -1,4 +1,5 @@
 import { deferred } from "../test/clock-app.js";
+import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-request.js";
 import { TillApi } from "./api/client.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import {
@@ -278,25 +279,42 @@ describe("the staff notices an open till keeps", () => {
       const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
       const reply = deferred<Response>();
       let orders = [waiting];
-      const client = new TillApi("", async (_, init) =>
-        init?.method === "POST" ? reply.promise : Response.json(orders),
-      );
+      const timeout = vi.spyOn(AbortSignal, "timeout");
+      onTestFinished(() => {
+        timeout.mockRestore();
+      });
+      let signal: AbortSignal | null | undefined;
+      const client = new TillApi("", async (_, init) => {
+        if (init?.method !== "POST") return Response.json(orders);
+        signal = init.signal;
+        return reply.promise;
+      });
       api.getGuestOrders = client.getGuestOrders.bind(client);
       api.answerGuestJob = client.answerGuestJob.bind(client);
       await signIn(el);
       await settle(el);
-      pastEarlyPress();
-      await userEvent.click(
-        strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!,
-      );
-      const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-      pastEarlyPress();
-      pastEarlyPress();
+      const openReview = async () => {
+        pastEarlyPress();
+        await userEvent.click(
+          strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!,
+        );
+        pastEarlyPress();
+        pastEarlyPress();
+        return el.shadowRoot!.querySelector("wt-dialog")!;
+      };
+      let dialog = await openReview();
       await userEvent.click(dialog.querySelector('[data-answer="accept"]')!);
       if (code === "order.changed") {
+        expect(signal).toBeInstanceOf(AbortSignal);
+        expect(timeout).toHaveBeenCalledWith(TABLE_REQUEST_LIMIT_MS);
         await userEvent.keyboard("{Escape}");
-        await settle(el);
-        expect(dialog.open).toBe(true);
+        await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+        dialog = await openReview();
+        const close = dialog.querySelector('wt-button[slot="cancel"]')!;
+        expect(close.textContent).toContain(en["table.submitted_close"]);
+        await userEvent.click(close);
+        await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+        dialog = await openReview();
       }
       orders = [];
       if (when === "before") await poll(el);

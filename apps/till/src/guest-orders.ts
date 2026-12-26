@@ -1,3 +1,4 @@
+import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-request.js";
 import { nothing, type ReactiveControllerHost, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import type { GuestOrder } from "./api/floor-api.js";
@@ -112,7 +113,13 @@ export class GuestOrders {
     this.host.requestUpdate();
     this.#failure = undefined;
     try {
-      await this.options.api().answerGuestJob(order.tableId, { kind, submissionId: id });
+      const api = this.options.api();
+      const job = { kind, submissionId: id };
+      if (kind === "allow") await api.answerGuestJob(order.tableId, job);
+      else
+        await api.answerGuestJob(order.tableId, job, {
+          signal: AbortSignal.timeout(TABLE_REQUEST_LIMIT_MS),
+        });
       this.options.answered();
       this.#orders = this.#orders.flatMap((row): GuestOrder[] =>
         row.submissionId !== id

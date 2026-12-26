@@ -624,11 +624,13 @@ export class FloorApi extends InvoiceDeliveryApi {
     job:
       | { kind: "accept" | "decline" | "allow"; submissionId: string }
       | { kind: "calling" | "sat_down" | "allergy"; dueAt: string; partyId?: string },
+    options: ReadOptions = {},
   ): Promise<void> {
     return this.#request<void>(
       `/api/tables/${encodeURIComponent(tableId)}/guest-job/answer`,
       "POST",
       job,
+      options.signal,
     );
   }
   snoozeTableWarning(

@@ -120,8 +120,7 @@ export function guestApproval(
   return html`<wt-dialog
     class="guest-review"
     ${ref(guard)}
-    .dismissible=${!busy}
-    dismiss-on-backdrop
+    .dismissOnBackdrop=${!busy}
     ${trackDialog()}
     .open=${true}
     .heading=${order.table}
@@ -160,10 +159,9 @@ export function guestApproval(
           : html`<wt-button
                 slot="cancel"
                 variant="secondary"
-                data-answer="decline"
-                ?disabled=${busy}
-                @click=${() => answer("decline")}
-                >${t("table.decline_order")}</wt-button
+                data-answer=${busy ? nothing : "decline"}
+                @click=${busy ? close : () => answer("decline")}
+                >${busy ? t("table.submitted_close") : t("table.decline_order")}</wt-button
               >
               <wt-button
                 variant="primary"

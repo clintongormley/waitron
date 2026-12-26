@@ -100,13 +100,13 @@ After 90 seconds alert every open till serving the room, even without an assigne
 - [ ] In `guest-order-alert.ts` handle blocked sound and unavailable vibration. A search for `AudioContext|new Audio` in till source found no player. The 15 ms press buzz in `press-buzz.ts` serves taps. Test a freshly loaded PIN screen before any touch, then after a press. Assume silence until interaction where playback is blocked. Use device volume to quiet the beep.
 - [ ] Test a beep and longer buzz on arrival and every 20 seconds independent of button vibration. Before sign-in show only “Table 12 is waiting” («Mesa 12 está esperando»). Remember Review through name and PIN entry. Recheck permissions before opening. Sign-in alone opens nothing. Pass live updates to the PIN poll, include guest_table_orders in equipment updates and keep 15 seconds as backup. Refresh on wake and reconnect. No push to sleeping phones.
 - [ ] Test typing and payment presses in Chromium. Keep red warnings first, then oldest order, then other orders before amber and blue notices under +N. While typing a PIN freeze the bar but keep sound. Check keys at 390 px. Wait for fingers to lift before movement and use holdPressesWhileBusy with FOOT_PRESS_GUARD_MS for 400 ms on moved controls.
-- [ ] Only **Review** opens `wt-dialog`. Ignore presses underway or begun in its first 800 ms (`MOVED_PRESS_GUARD_MS`). Escape or a press outside closes it without answering. Keep the bar until answered or taken back, then clear that order everywhere. Show the next in the bar without opening it.
+- [ ] Only **Review** opens `wt-dialog`. Ignore presses underway or begun in its first 800 ms (`MOVED_PRESS_GUARD_MS`). Before answering, Escape or a press outside closes it. While waiting for the reply, Escape or Close hides Review without cancelling the request. Use the table request deadline (watcher, 26 Dec 04:04). Keep the bar until answered or taken back, then clear that order everywhere. Show the next in the bar without opening it.
 - [ ] Keep the table, room, guest count, all reasons, red allergies and matching dishes, **This order** total, **Decline** and **Accept**. Show **First online order** and **48 items in this order** or **39 items sent in 10 minutes, 8 more now** (likewise for money). At full dialog height only dishes scroll, with the next row partly visible. Put failures above the buttons. After Decline offer **Allow online orders** on the table.
 - [ ] Translate screens and guides. Check EN/ES/GL at 390 and 1120 in both themes before P’s read.
 
 Land-check:
-product: 500-1100
-tests: 400-1000
+product: 500-1130
+tests: 400-1040
 files:
 - packages/ui/src/busy-press.ts
 - docs/developers/shared-pieces.md
@@ -115,6 +115,7 @@ files:
 - apps/till/src/state/equipment-poll.ts
 - apps/till/src/guest-order-alert*.ts
 - apps/till/src/guest-order-alert.mp3
+- apps/till/src/guest-orders.ts
 - apps/server/src/device-api*.ts
 - docs/superpowers/plans/2026-12-24-k-a2360-table-approval.md
 - apps/server/src/device-equipment-api.test.ts
