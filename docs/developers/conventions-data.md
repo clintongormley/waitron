@@ -7760,6 +7760,13 @@ only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
   `apps/server/src/go-live-rota.test.ts`. It does not notice a left-out column that ought to come.
 - `clears` empties a column naming a row that stays, so the row holding it still comes. Columns a
   check ties together are emptied together, as a shift's place is.
+- A module switched off in practice brings its settings and none of its tables, which may not exist.
+  Tests: "copies a practice venue that never installed a module it has switched off" and "brings a
+  switched-off module's settings, none of its rows and no id naming one" in
+  `apps/server/src/go-live-copy.test.ts`.
+- Live's continuous copy gets a folder of its own under practice's, named by its stream id, because
+  one folder holds one venue's copy. Practice's folder refused a copy under live's stream id
+  (`folder_in_use`), and the new one opened.
 - A shift comes only with its week. A shift of Sunday's week that starts after midnight stays when
   the copy is made on the Monday, because that week has ended.
 - The box's print agent is given live's node id. With practice's id left on it, the agent still

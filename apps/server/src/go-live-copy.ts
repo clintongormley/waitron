@@ -1,14 +1,18 @@
 import {
   ensureStreamId,
   readSettings,
+  saveSettings,
   type Database,
   type NodeDatabase,
   type Transaction,
 } from "@waitron/db";
+import { enabledModules } from "@waitron/module";
 import { copyVenue, type GoLiveCopy } from "@waitron/provisioning";
+import { normalisePrefix } from "@waitron/shared";
 import { schemaVersionsByModule } from "./backup-manifest.js";
 import { BACKUP_SETTINGS } from "./backup-settings-document.js";
 import { GO_LIVE_DOCUMENTS } from "./go-live-settings.js";
+import { readModuleConfig } from "./module-config.js";
 import { ALL_MODULES } from "./modules.js";
 
 /** Copies the practice venue in `source` into the live one `target` is making. */
@@ -17,12 +21,20 @@ export async function copyVenueForGoLive(
   target: Transaction,
   copy: GoLiveCopy,
 ): Promise<void> {
+  // The tables of a module practice switched off may not exist.
+  const modules = enabledModules(ALL_MODULES, await readModuleConfig(source.venue));
   await copyVenue(source.venue, target, copy, {
-    modules: ALL_MODULES,
+    modules,
     documents: GO_LIVE_DOCUMENTS,
-    versions: await schemaVersionsByModule(source, ALL_MODULES),
+    versions: await schemaVersionsByModule(source, modules),
   });
-  // Practice's id stays behind, so the two venues' copies never mix in one bucket.
-  if ((await readSettings(target, BACKUP_SETTINGS)).doc.stream !== null)
-    await ensureStreamId(target);
+  const { doc, revision } = await readSettings(target, BACKUP_SETTINGS);
+  if (doc.stream === null) return;
+  // One folder holds one venue's continuous copy, and practice's is in the folder it brings.
+  const prefix = `${normalisePrefix(doc.stream.prefix)}${await ensureStreamId(target)}`;
+  await saveSettings(target, BACKUP_SETTINGS, {
+    doc: { ...doc, stream: { ...doc.stream, prefix } },
+    expectedRevision: revision,
+    personId: null,
+  });
 }

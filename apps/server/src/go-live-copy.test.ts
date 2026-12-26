@@ -5,13 +5,18 @@ import { generateSync } from "otplib";
 import { expect, it } from "vitest";
 import { tryGetCredential } from "@waitron/credentials";
 import {
+  devices,
   readSettings,
   readStreamId,
   readVenueSettings,
+  readVenueStaffLanguage,
+  saveSettings,
+  saveVenueFields,
   venueCredentials,
   withTransaction,
   type Database,
 } from "@waitron/db";
+import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { migratedTableNames, useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   loginManager,
@@ -37,6 +42,7 @@ import {
   createJoinRequest,
   provenDisabledDevice,
 } from "./join-requests.js";
+import { readModuleConfig, writeModuleConfig } from "./module-config.js";
 import { ALL_MODULES } from "./modules.js";
 import { readStreamSettings, writeStreamSettings } from "./stream-host.js";
 import { storeArchivePart } from "./testing/backup-settings.js";
@@ -62,6 +68,13 @@ import { useTestProducer } from "./testing/test-producer.js";
 useTestProducer();
 const source = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const target = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+const OFF = ["payments", "workforce-es"];
+const neverInstalled = useVenueDb({
+  migrations: migrationOptionsFor(
+    manifestSets().filter(({ name }) => !OFF.includes(name)),
+    null,
+  ),
+});
 const today = { today: "2026-12-26", now: new Date("2026-12-26T12:00:00Z") };
 
 const goLive = (administrator: string, sessionId?: string, taxId?: string) =>
@@ -88,7 +101,10 @@ const inHand = async (db: Database) =>
 it("live's saved settings have Stripe off and a backup schedule without Cloud", async () => {
   const { administrator } = await practiceVenue(source);
   const archive = { cloud: true, enabled: true, destinations: [{ id: "stick" }] };
-  await withTransaction(source.db, (tx) => storeArchivePart(tx, archive));
+  await withTransaction(source.db, async (tx) => {
+    await storeArchivePart(tx, archive);
+    await saveVenueFields(tx, { staffLanguage: "ca" }, null);
+  });
 
   await goLive(administrator);
 
@@ -98,11 +114,15 @@ it("live's saved settings have Stripe off and a backup schedule without Cloud", 
   expect(backup.archive).toMatchObject({ enabled: true, destinations: [{ id: "stick" }] });
   expect(backup.archive).not.toHaveProperty("cloud");
   expect(await readStreamId(target.db)).toBeNull();
+  expect(await readVenueStaffLanguage(target.db)).toBe("ca");
 });
 
-it("live reads its continuous copy's settings, under an id of its own", async () => {
+it.each([
+  ["", ""],
+  ["/copies/bar/", "copies/bar/"],
+])("live's continuous copy has a folder of its own inside practice's: %j", async (prefix, root) => {
   const { administrator } = await practiceVenue(source);
-  const bucket = { region: "eu-west-1", bucket: "copies", prefix: "", accessKeyId: "AKIAX" };
+  const bucket = { region: "eu-west-1", bucket: "copies", prefix, accessKeyId: "AKIAX" };
   await withTransaction(source.db, (tx) =>
     writeStreamSettings(tx, ring, { ...bucket, secretAccessKey: "stream-secret" }, null),
   );
@@ -110,8 +130,39 @@ it("live reads its continuous copy's settings, under an id of its own", async ()
 
   const practice = await readStreamSettings(source.db, ring);
   const live = await readStreamSettings(target.db, ring);
-  expect(live!.bucket).toEqual(practice!.bucket);
   expect(live!.streamId).not.toBe(practice!.streamId);
+  expect(live!.bucket).toEqual({ ...practice!.bucket, prefix: `${root}${live!.streamId}` });
+});
+
+const switchedOff = { overrides: new Map(OFF.map((name) => [name, false])) };
+const switchOff = (db: Database) => writeModuleConfig(db, switchedOff, null);
+
+it("copies a practice venue that never installed a module it has switched off", async () => {
+  const { administrator } = await practiceVenue(neverInstalled);
+  await switchOff(neverInstalled.db);
+  await withTransaction(neverInstalled.db, async (tx) => {
+    await seedDeviceProfiles(tx, [{ id: PROFILES.bar, name: "Bar", formFactor: "pos" }]);
+    const till = { label: "Bar", deviceProfileId: PROFILES.bar, tokenHash: "hash" };
+    await tx.insert(devices).values({ ...till, id: TILLS.bar, cardReaderId: READERS.bar });
+  });
+  await copyPractice(neverInstalled, target, administrator, today);
+  expect(await readModuleConfig(target.db)).toEqual(switchedOff);
+  expect(row(target.db, "devices", TILLS.bar).card_reader_id).toBeNull();
+});
+
+it("brings a switched-off module's settings, none of its rows and no id naming one", async () => {
+  const { administrator } = await fullPractice(source);
+  await switchOff(source.db);
+  await withTransaction(source.db, async (tx) => {
+    const { doc, revision: expectedRevision } = await readSettings(tx, PAYMENTS_SETTINGS);
+    const tips = { doc: { ...doc, tipsEnabled: true }, expectedRevision, personId: null };
+    await saveSettings(tx, PAYMENTS_SETTINGS, tips);
+  });
+  await goLive(administrator);
+  expect(await readModuleConfig(target.db)).toEqual(switchedOff);
+  expect((await readSettings(target.db, PAYMENTS_SETTINGS)).doc.tipsEnabled).toBe(true);
+  expect(rowsIn(target.db, "card_readers")).toEqual([]);
+  expect(missingIds(migratedTableNames(source.db), source.db, target.db)).toEqual([]);
 });
 
 it("refuses a venue that already holds a login, and leaves that login there", async () => {
@@ -169,7 +220,10 @@ it("a sealed login opens with this box's key and with no other", async () => {
   expect(column(target.db, "venue_credentials", "purpose").sort()).toEqual(purposes.sort());
   for (const { purpose, value } of coming) {
     expect(await tryGetCredential(target.db, ring, { purpose })).toEqual(value);
-    await expect(tryGetCredential(target.db, other, { purpose })).rejects.toThrow();
+    await expect(tryGetCredential(target.db, other, { purpose })).rejects.toMatchObject({
+      code: "credentials.decrypt_failed",
+      params: { purpose },
+    });
   }
 });
 
@@ -244,6 +298,7 @@ it("points this box's agent at live, and switches off another box's, whose print
   expect(row(target.db, "print_agents", AGENTS.secondBox).active).toBe(0);
   const printer = { agent_id: AGENTS.secondBox, active: 1 };
   expect(row(target.db, "printers", PRINTERS.office)).toMatchObject(printer);
+  expect(row(target.db, "printers", PRINTERS.polling).active).toBe(1);
 });
 
 it("a till deleted in practice is refused, and comes back under its own id when accepted", async () => {
