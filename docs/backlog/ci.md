@@ -228,6 +228,8 @@ once on CI (2026-12-04): `packages/stream/src/supervisor.test.ts`.** On PR #4961
 case passed 3 of 3 runs, and the rerun of the failed job passed. The job log is kept in
 `~/waitron-campaign-c/receipts/a1858-stream-supervisor-flake-20261204/`. A second CI sighting
 makes it a root-cause item.
+On 26 December at `cce6e22a59`, both path cases passed 20 runs each on Linux arm64 with one CPU
+shared with a busy process. The signal mismatch did not recur. Its cause remains unknown.
 
 **The payment reader row failed to open on PR #5034.** See #5094.
 
@@ -252,17 +254,6 @@ searched for beyond this file. The full log is kept at
 `~/waitron-campaign-l/ci-logs/pr2664-run42690313010-test-server-2.log`. On the next sighting keep
 that log too and locate what the hooks were waiting on before changing a deadline.
 
-**Server shard 19 ran silent to the job limit (PR #3342, 2026-11-15).** Run
-[43721700167](https://github.com/clintongormley/waitron/actions/runs/43721700167), job
-`132835178034`: the shard step started at 14:01:02Z and the job was cancelled at its 10-minute
-limit ("The job has exceeded the maximum execution time of 10m0s"); the jobs-logs API answered
-`BlobNotFound`, so no file progress survives. The same branch passed shard 19 in about two minutes on
-its two previous heads. Locally on macOS the same 60-file shard (`--shard=19/24`, CI's excludes and
-the file-progress reporter) passed every file. The server test command now has a diagnostic
-process deadline: a hang inside that step reports unfinished files and a live process snapshot
-before the job limit, within the measured setup allowance. Setup stalls and runner loss remain
-outside that report. Neither this diagnostic nor the passing runs locates the original wait.
-
 **Second sighting of database-open hooks timing out (PR #3898, 2026-11-21).** Run
 [44838869956](https://github.com/clintongormley/waitron/actions/runs/44838869956), job `test-server`
 shard 12: `set-menu-bill.test.ts` and `table-actions.dining.test.ts`, which the branch does not touch,
@@ -270,6 +261,8 @@ each hit the 60-second hook limit while opening their test database; both pass l
 seconds, and the one re-run of the failed job passed. The log is kept at
 `~/waitron-campaign-l/ci-logs/pr3898-run44838869956-test-server-12.log`; it does not show what the
 hooks were waiting on.
+On 26 December at `cce6e22a59`, both files and the 8 December `handover-activation.test.ts` case
+passed together on Linux arm64 with one CPU under load (79 tests). No setup hook timed out.
 
 ## A668-5 normal-push recurrence, 2026-10-16
 
@@ -358,7 +351,6 @@ before retrying and reproduce the pending operation before assigning a cause.
 | Dashboard heading order remains unexplained after #350: `dashboard-app.a11y.test.ts` is a different rule with no colour evidence. | Run/job/date not recorded. | Retain the exact heading-order failure log before assigning a cause. | Retained-log path not recorded. |
 | #414: shard exited 1 with every test passing. Vitest 4.1.11 / #437 closed that exit-1 path; why the reporting call went unanswered remains open. | PR #414; run/job/date not recorded. | Keep the next job log. Under 3.2.7 `onTaskUpdate` hit birpc’s 60-second default; on 4.1.11 an unanswered call instead waits for the 10-minute job cancellation. | Retained-log path not recorded; [CI guide](../developers/ci-and-gates.md), written up rather than fixed (owner, 2026-09-18). |
 | Server shard 2 / #2664: two database-open hooks and a process case timed out on a hosted runner; the re-run passed without locating the wait. | [42690313010](https://github.com/clintongormley/waitron/actions/runs/42690313010); 2026-11-09, shard 2; job ID not recorded. | Keep the log and locate what the hooks were waiting on before changing a deadline. | `~/waitron-campaign-l/ci-logs/pr2664-run42690313010-test-server-2.log`; [Detail](#server-shard-2-stalled-once-on-a-hosted-runner-pr-2664-2026-11-09). |
-| Server shard 19 / #3342: silent to the 10-minute job limit; jobs-logs API returned `BlobNotFound`. Earlier heads and the local shard passed; cause unknown. | [43721700167](https://github.com/clintongormley/waitron/actions/runs/43721700167/job/132835178034); 2026-11-15. | Read the diagnostic deadline's unfinished-file and process report if the test step hangs again; setup and runner loss remain outside it. Locate the wait before changing limits. | [Detail](#server-shard-2-stalled-once-on-a-hosted-runner-pr-2664-2026-11-09); no file progress survives from the original incident. |
 | Server shard 11 / #6048: four cases in three files failed in one job. `cloud-locked-start.test.ts` "the separate locked process exits on expiry and releases its folder" got no output (`expected '' to contain 'cloud-locked.ready'`, line 665); `first-fiscal-document-download.e2e.test.ts` "the built en wizard downloads a recoverable PDF and its saved key authenticates the matching backup" timed out waiting for the fiscal test step's Continue (`locator.evaluate: Timeout 12000ms exceeded`, line 149); `handover-fetch.test.ts` "bounded copy retries > records a thrown comparison as a readable reason, clears it for retry and logs repeated faults once" and "keeps reading status while a retained copy's old integrity thread is busy" never saw the waiting reason (`expected null to be 'handover.copy_check_failed'`, lines 1785 and 1914). The branch's only server change was guide wording; two of the files passed locally (122/122) and the job's re-run passed. First sighting. | [49354947832](https://github.com/clintongormley/waitron/actions/runs/49354947832/job/151888001960) (`test-server (11)`, PR #6048, attempt 1), 2026-12-14. | Whether the three files share a slow runner; each file's duration and the shard's process report. | `~/waitron-campaign-c/ci-logs/pr6048-job151888001960-test-server-11.log`. |
 | `handover-source-start-api.test.ts` (191 cases) ran about five times its table time and pushed its server shard past the 404-second diagnostic deadline, with no test failing: 232 s against 47.6 s in `apps/server/test-durations.json` (lane O's #4460, shard 14, about six other CI runs going), and 309 s on 23 November (lane A's #4150, shard 15; 31 s locally). Each failed-job re-run passed. What the file waits on is unknown; contention is not established. | [45917828220](https://github.com/clintongormley/waitron/actions/runs/45917828220/job/140242446397), 2026-11-27, `test-server (14)` attempt 1; #4150's run id not recorded. | The `[file-progress]` lines for this file and a per-case timing of its slowest cases, to see whether one case or every case slows. | `~/waitron-campaign-o/ci-logs/pr4460-run45917828220-test-server-14.log` |
 | Server shard 23 reached the 404-second test deadline (exit 124) on a GitHub-hosted runner with coverage off. The log recorded 61 files passed, four unfinished and a packing estimate of 437 file-seconds with 16 unmeasured files. Several files took much longer than their weights, including `till-api.fiscal-sale-paths.test.ts` (141.1 s against 36.8 s) and `seed.regional.test.ts` (96.6 s against 37.9 s). The duration table was refreshed in A1789. The cause of the slowdown is unknown. | [46823979298](https://github.com/clintongormley/waitron/actions/runs/46823979298/job/143264935445), PR #4944, 2026-12-02, attempt 1. Again on [48913544803](https://github.com/clintongormley/waitron/actions/runs/48913544803/job/150435086206), PR #5811, 2026-12-12, attempt 1: 16 files passed and four unfinished; `till-api.receipt.test.ts` took 199.1 s against 28.5 s, `department-transfer-api.test.ts` 177.6 s against 23 s, `boot.failed-start.test.ts` 172.6 s against 45.1 s and `node-entry.test.ts` 159.6 s against 15.2 s. That branch changes only guide text in `apps/server`; the failed-job re-run passed. Again on [48946231255](https://github.com/clintongormley/waitron/actions/runs/48946231255/job/150544898088), PR #5850 (only guide text in `apps/server`), 2026-12-12, `test-server (17)`: `boot.test.ts` still running at 236.6 s, `wrong-vat-rates.test.ts` and `boot.stop-mark.test.ts` at about 180 s and 160 s, then SIGTERM, exit 124. | Save the per-file times, unfinished-file and process reports, and runner details. Compare the same files on another shard or runner before assigning a cause. | `~/waitron-campaign-h/receipts/a1789/pr4944-shard23.log`; `~/waitron-campaign/ci-logs/pr5811-job150435086206-test-server-23.log`; `~/waitron-campaign/ci-logs/pr5850-job150544898088-test-server-17.log` |
