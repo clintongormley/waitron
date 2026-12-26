@@ -285,7 +285,7 @@ export async function owesOriginal(tx: Transaction, saleId: string): Promise<boo
  * A sale this box's installation recorded: under its node and a series still live. A restore under
  * a fiscal regime retires the old series; a promoted spare sells under its own node.
  */
-function thisInstallation(nodeId: string): SQL {
+export function thisInstallation(nodeId: string): SQL {
   return and(
     eq(sales.nodeId, nodeId),
     sql`exists (select 1 from ${invoiceSeries} where ${invoiceSeries.id} = ${sales.seriesId} and ${invoiceSeries.retiredAt} is null)`,

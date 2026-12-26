@@ -150,7 +150,7 @@ const billOf = (billId: string) =>
 const alertOf = (orderId: string, since: Date) => ({
   key: `bill.day_close_stuck:${orderId}`,
   code: "bill.day_close_stuck",
-  params: venue.db.get(
+  params: venue.db.get<{ orderId: string; orderNumber: number }>(
     sql`select id as orderId, order_number as orderNumber from working_orders where id = ${orderId}`,
   ),
   severity: "error",
@@ -183,6 +183,22 @@ async function reopenedBill(...names: string[]): Promise<string> {
   await printOrderForTest(till, venue.cfg, party.tabId, venue.operatorId);
   expect((await reopenInPlace(venue, party.tabId, { approver: approver() })).status).toBe(200);
   return party.tabId;
+}
+
+/** Fails the first `times` reads of the money moving on a bill. */
+function unreadMovingMoney(times: number) {
+  const failure = new Error("moving money unread");
+  const all = venue.db.all.bind(venue.db);
+  let reads = 0;
+  const spy = vi.spyOn(venue.db, "all").mockImplementation(((query: Parameters<typeof all>[0]) => {
+    const { queryChunks = [] } = query as unknown as { queryChunks?: { value?: unknown }[] };
+    const text = queryChunks
+      .map(({ value }) => (Array.isArray(value) ? value.join("") : ""))
+      .join("");
+    if (text.includes("from refunds where state = 'pending'") && ++reads <= times) throw failure;
+    return all(query);
+  }) as typeof venue.db.all);
+  return { failure, reads: () => reads, spy };
 }
 
 describe("a bill the day close cannot close", () => {
@@ -356,27 +372,60 @@ describe("a bill the day close cannot close", () => {
     await seedCashWithTip(venue.db, billId, venue.operatorId);
     await strandedPending(venue, billId, 1000);
     const box = startedBox();
-    const failure = new Error("moving money unread");
-    const all = venue.db.all.bind(venue.db);
-    let reads = 0;
-    const spy = vi.spyOn(venue.db, "all").mockImplementation(((
-      query: Parameters<typeof all>[0],
-    ) => {
-      const { queryChunks = [] } = query as unknown as { queryChunks?: { value?: unknown }[] };
-      const text = queryChunks
-        .map(({ value }) => (Array.isArray(value) ? value.join("") : ""))
-        .join("");
-      if (text.includes("from refunds where state = 'pending'") && ++reads === 1) throw failure;
-      return all(query);
-    }) as typeof venue.db.all);
+    const { failure, reads, spy } = unreadMovingMoney(1);
     try {
       expect(await box.look(minutesInto(1, 1))).toBe(failure);
       expect(billOf(later).sales).toBe(1);
       expect(await box.look(minutesInto(1, 2))).toBeNull();
-      expect(reads).toBe(2);
+      expect(reads()).toBe(2);
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it("is named after the hour, and holds the report no longer, while its moving money still cannot be read", async () => {
+    const billId = await reopenedBill("Octopus");
+    await seedCashWithTip(venue.db, billId, venue.operatorId);
+    await strandedPending(venue, billId, 1000);
+    const box = startedBox();
+    const { failure, spy } = unreadMovingMoney(Infinity);
+    try {
+      for (const minutes of [1, 59, 60]) {
+        const at = minutesInto(1, minutes);
+        expect(await box.look(at)).toBe(failure);
+        expect(await reportedDays()).toEqual(minutes < 60 ? [] : [name(0)]);
+        expect(await box.alerts(at)).toEqual(
+          minutes < 60 ? [] : [alertOf(billId, minutesInto(1, 0))],
+        );
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("is left out of the report's email when it is a reopened one, whose receipt the totals count", async () => {
+    const reopened = await reopenedBill("Octopus");
+    const { tabId: unissued } = await seatedWith(venue, "Octopus");
+    for (const id of [reopened, unissued]) refused.set(id, new TypeError("boom"));
+    const at = minutesInto(1, 60);
+    const box = startedBox();
+    await box.look(at);
+    expect((await box.alerts(at)).map(({ params }) => params.orderId)).toEqual([
+      reopened,
+      unissued,
+    ]);
+
+    const [report] = await reportRows();
+    const claim = await dailyReportMail({
+      venueLanguage: "en",
+      nodeId: venue.cfg.nodeId,
+      managementOrigin: "https://box.test",
+    }).claim(venue.db, report!, at);
+
+    expect(report!.params.stuckBills).toBe(`${reopened},${unissued}`);
+    expect(claim).toMatchObject({
+      prepared: { stuckOrders: [alertOf(unissued, at).params!.orderNumber] },
+    });
   });
 
   it("stays named, and sends no report, at a look the box's unconfirmed time cuts short", async () => {

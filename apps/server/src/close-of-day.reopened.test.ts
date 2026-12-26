@@ -978,6 +978,19 @@ describe("the day close on dishes moved off a reopened bill", () => {
     expect(stuckBills.current).toEqual([]);
     expect(await reports()).toEqual([second]);
   });
+
+  it("names a bill that is itself reopened when it cannot close for a dish on hold on another reopened one", async () => {
+    const { from, to } = await dishMovedBetweenPaidBills();
+    await holdDish(from);
+    const stuckBills: { current: readonly string[] } = { current: [] };
+    const job = newJob({ at: (await nextDayClose()).at, stuckBills });
+
+    expect(await job.pass()).toBeNull();
+
+    expect(stuckBills.current).toEqual([to]);
+    expect(job.logged).toEqual([leftOpen(from, "dish_not_made")]);
+    for (const id of [from, to]) expect(isReopened(id)).toBe(true);
+  });
 });
 
 describe("the paper of a bill the day close closes", () => {

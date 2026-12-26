@@ -1261,7 +1261,9 @@ bill left reopened since before the business day began, at a table or the Counte
 basket, files what changed as one correction, naming nobody as the closer, and emails or prints the
 corrected receipt, or lists it as not delivered. An unchanged bill closes and files nothing. It leaves
 open a bill with a held dish, one a restore marked and staff have not answered for, and one with a card
-payment or refund under way, which it looks at again each minute._
+payment or refund under way, which it looks at again each minute. It also leaves open a reopened bill whose
+receipt was issued before an emergency switch, a restore or a change of producer, as the old box may have
+filed the same correction._
 
 - _**Which day the correction counts on.** Sales & takings counts it on the day the bill was reopened; the
   VAT return and the accountant's files count it on the day it was filed, usually the next morning. After

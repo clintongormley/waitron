@@ -734,7 +734,7 @@ export async function closeReopenedSourcesFirst(
   for await (const source of reopenedSources(tx, billId, excluded)) {
     if (origin.source !== "device" && origin.source !== "business_day_close")
       throw new AppError("bill.reopened", { workingOrderId: source });
-    if (dayClose) await readyForDayClose(tx, source);
+    if (dayClose) await readyForDayClose(tx, source, cfg.nodeId);
     const closer = { ...cfg, origin };
     // Either closes `source`'s own sources first, through this function.
     if (how.unsent)

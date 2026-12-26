@@ -1,0 +1,105 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { sql } from "drizzle-orm";
+import { expect, onTestFinished } from "vitest";
+import { openVenueDatabase, stampDeployment, withTransaction, type Database } from "@waitron/db";
+import { VerifactuBackend } from "@waitron/fiscal-verifactu";
+import { DEFAULT_SKIP_RETRY_MS, drain } from "@waitron/fiscal-verifactu/src/drain.js";
+import * as returns from "@waitron/fiscal-verifactu/src/handover-return.js";
+import * as records from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { createFakeAeat } from "@waitron/verifactu/testing";
+import { readBillEditState } from "../bill-editing.js";
+import { leaveOpenBillsForStaffTx } from "../bills-left-for-staff.js";
+import type { AdvanceVenue } from "./advance-bills.js";
+import { inTx, send } from "./bill-venue.js";
+import { provisionDayCloseVenue } from "./day-close-reopened-steps.js";
+import { billRevisionOf } from "./split-after-print-fixture.js";
+import { takeOver as recordSuccessor } from "./taken-over.js";
+
+/** A box that files, for another to take over from ({@link takeOverOnCopy}). */
+export async function provisionOldBox(db: Database): Promise<AdvanceVenue> {
+  const old = await provisionDayCloseVenue(db);
+  await stampDeployment(db, "preproduction");
+  return old;
+}
+
+/** The box that takes over from `from`, on a last copy made now; `from` can go on alone. */
+export async function takeOverOnCopy(from: AdvanceVenue): Promise<AdvanceVenue> {
+  const folder = await mkdtemp(join(tmpdir(), "taken-over-"));
+  onTestFinished(() => rm(folder, { recursive: true }));
+  from.venue.db.run(sql`vacuum into ${join(folder, "venue.db")}`);
+  const { venue: db, close } = await openVenueDatabase(folder);
+  onTestFinished(close);
+  const cfg = { ...from.venue.cfg };
+  await recordSuccessor({ ...from.venue, db, cfg }, { series: "N", standard: true });
+  await withTransaction(db, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
+  const environment = "preproduction";
+  const { clock, appWith } = from.venue;
+  const backend = new VerifactuBackend({
+    clock,
+    db,
+    environment,
+    deploymentEnvironment: environment,
+  });
+  const app = appWith({ backend, box: { db, cfg } });
+  return { ...from, venue: { ...from.venue, db, cfg, backend, app } };
+}
+
+/** The records `old` made come back to `to`, as when the old box is switched on again. */
+export async function comesBack(old: AdvanceVenue, to: AdvanceVenue): Promise<void> {
+  const source = old.venue.cfg.nodeId;
+  const originals = await inTx(old.venue, (tx) => returns.readReturnedOriginals(tx, source));
+  for (const batch of returns.makeReturnedBatches(originals))
+    expect(
+      await inTx(to.venue, (tx) => returns.receiveReturnedOriginals(tx, source, batch, new Date())),
+    ).toMatchObject({ complete: true });
+}
+
+/** Staff answer "Has this table paid?" with no: service goes on at this box. */
+export async function answerNotPaid({ venue }: AdvanceVenue, billId: string): Promise<void> {
+  const edit = await inTx(venue, (tx) => readBillEditState(tx, billId));
+  const { editorVersion, draftId, draftRevision } = edit;
+  const answer = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${billId}/copied-bill-answer`,
+    {
+      expectedRevision: await billRevisionOf(venue, billId),
+      expectedEdit: { billId, editorVersion, draftId, draftRevision },
+      answer: "normal",
+    },
+  );
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+}
+
+/** A stand-in for AEAT. */
+export function standInAgency() {
+  const aeat = createFakeAeat({ tiempoEsperaInicial: 1 });
+  // Two days on, past the day close that dates a correction.
+  let at = Date.now() + 2 * 86_400_000;
+  return {
+    async file({ venue: { db } }: AdvanceVenue) {
+      at += 120_000;
+      aeat.setServerNow(new Date(at));
+      const resolveClient = () => Promise.resolve(aeat.client());
+      const seat = { db, environment: "preproduction" as const, resolveClient };
+      await drain({ ...seat, skipRetryMs: DEFAULT_SKIP_RETRY_MS }, new Date(at));
+    },
+    /** What it accepted comes to, less what each record says it replaces. */
+    holds({ venue: { db } }: AdvanceVenue): string {
+      const held = new Set(aeat.stored().map(({ key }) => key));
+      return db
+        .all<{ id: string }>(sql`select id from sales`)
+        .map(({ id }) => records.filedInvoiceOf(db, id))
+        .filter((r) => held.has(`${r.issuerTaxId}|${r.number}|${r.issuedOn}`))
+        .reduce(
+          (sum, { total, rectifiedAmount: off }) =>
+            sum + Number(total) - Number(off?.base ?? 0) - Number(off?.vat ?? 0),
+          0,
+        )
+        .toFixed(2);
+    },
+  };
+}
