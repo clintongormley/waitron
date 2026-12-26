@@ -120,13 +120,14 @@ it("can switch off the last participant without losing earlier shares or the dep
   expect(tipChoiceOn(afterSam, tenth)).toEqual({ from: tenth, method: "own", personIds: [] });
 });
 
-it("switching off a same-day addition leaves the previous list in force from its original date", () => {
+it("switching off an addition on or before its start leaves the previous list in force from its original date", () => {
   const joined = changeTipChoice(start(), today, {
     from: today,
     method: "own",
     personIds: ["Alex", "Sam", "Taylor"],
   });
   expect(tipChoiceOn(endTipMembership(joined, today, "Taylor"), today)).toEqual(own);
+  expect(endTipMembership(joined, tenth, "Taylor")).toEqual(start());
 });
 
 it("switching off a returning participant keeps the days they were away out of their shares", () => {
