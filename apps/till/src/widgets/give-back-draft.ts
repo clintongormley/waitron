@@ -230,6 +230,7 @@ export function refundRequest(
   const cash =
     draft.way === "cash" && refundDestinations?.[purpose].find((row) => row.way === "cash");
   const amount = typedMoney(draft.amount)!;
+  const cashAmount = cash && purpose !== "extra" ? refundMaximum(cash.maximum, amount) : amount;
   const portionCounts = refundsCancellationFirst(lines, draft.lineIds) ? {} : draft.portionCounts;
   const fromCancel =
     purpose === "dishes" &&
@@ -244,7 +245,8 @@ export function refundRequest(
     purpose,
     ...(purpose === "dishes" ? { lineIds: [...draft.lineIds] } : {}),
     ...(Object.keys(portionCounts).length === 0 ? {} : { portionCounts: { ...portionCounts } }),
-    amount: cash ? refundMaximum(cash.maximum, amount) : amount,
+    amount,
+    ...(cashAmount !== amount && { cashAmount }),
     extra,
     way: draft.way,
     ...(cash && { cashInstead: true }),

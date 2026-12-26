@@ -170,18 +170,12 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
     });
     expect((await press(saleId, body)).status).toBe(400);
     expect(await refundsOf(saleId)).toEqual([]);
-    expect(
-      (
-        await previewGiveBack(saleId, {
-          purpose: "goodwill",
-          amount: "49.51",
-          way: "cash",
-          cashInstead: true,
-        })
-      ).status,
-    ).toBe(400);
-    const allowed = await pressBody(saleId, "49.50", "cash", { cashInstead: true });
-    expect((await press(saleId, allowed)).status).toBe(200);
+    const allowed = { ...body, cashAmount: "49.50" };
+    expect((await press(saleId, { ...allowed, cashAmount: "49.51" })).status).toBe(400);
+    const paid = await press(saleId, allowed);
+    expect(paid.json).toMatchObject({ underWay: { moneyBack: "49.50", left: "22.00" } });
+    expectRepeated(await press(saleId, allowed), paid);
+    expect((await press(saleId, body)).status).toBe(409);
     expect(await refundsOf(saleId)).toEqual([{ appliedAmount: 4950, state: "completed" }]);
   });
 

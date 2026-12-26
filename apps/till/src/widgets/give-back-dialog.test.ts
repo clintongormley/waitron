@@ -1608,9 +1608,8 @@ describe("Refund method", () => {
       const cash = first ? "49.50" : "15.00";
       const card = mode === "drawer" ? "25.00" : "22.00";
       const total = first ? "71.50" : blocked ? "40.00" : card;
-      const wait = first
-        ? { code: "invoice_correction.own_money_left", params: { money: cash } }
-        : null;
+      const held = { code: "invoice_correction.own_money_left", params: { money: cash } };
+      const wait = first ? held : null;
       const own = mode === "deposit" ? [] : [{ ...CASH, moneyLeft: cash }];
       const api = withView({
         ways: [
@@ -1635,6 +1634,13 @@ describe("Refund method", () => {
           ],
         },
       });
+      if (blocked) {
+        const underWay = { ...UNDER_WAY, gross: total, moneyBack: cash, left: card, fileNow: null };
+        const part = { kind: "correction", amount: total, state: "pending" } as const;
+        const parts = [{ ...part, cashGiven: cash, correctionId: underWay.id }];
+        const result = { parts, underWay, rest: null, refusal: null, replayed: false };
+        api.giveBack.mockResolvedValue(result);
+      }
       const { el } = await mount(api);
       await choose(el, "goodwill");
       await reason(el, "complaint");
@@ -1654,10 +1660,14 @@ describe("Refund method", () => {
       await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
       submit(el).click();
       await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledOnce());
-      const amount = blocked ? cash : total;
-      const ask = { purpose: "goodwill", amount, extra: "0.00", way: "cash", cashInstead: true };
+      const payout = blocked ? { cashInstead: true, cashAmount: cash } : { cashInstead: true };
+      const ask = { purpose: "goodwill", amount: total, extra: "0.00", way: "cash", ...payout };
       expect(api.previewGiveBack.mock.lastCall![1]).toEqual(ask);
       expect(api.giveBack.mock.lastCall![1].request).toEqual(ask);
+      if (blocked) {
+        await vi.waitFor(() => expect(underWay(el)?.correction.left).toBe(card));
+        expect(heading(el)).toBe("Refund under way");
+      }
     },
   );
 

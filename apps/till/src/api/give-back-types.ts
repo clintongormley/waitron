@@ -87,6 +87,8 @@ export interface GiveBackRequest {
   extra: string;
   way: string;
   cashInstead?: true;
+  /** Cash payable now out of amount, excluding any separate extra. Omit for the full amount. */
+  cashAmount?: string;
   /** The cancels the window was opened filled in with. */
   fromCancel?: string[];
   cancelCollectionId?: string;

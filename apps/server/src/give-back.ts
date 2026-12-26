@@ -444,6 +444,13 @@ export async function giveBack(
     const pressLegs = await legsOf(tx, earlier, ask);
     const legs = pressLegs.own;
     const rows = [...earlier.refund, ...earlier.extra, ...legs];
+    if (
+      ask.request.way === "cash" &&
+      cashInstead &&
+      rows.reduce((sum, row) => sum + row.appliedAmount + row.tipAmount, 0) !==
+        cents(ask.request.cashAmount ?? ask.request.amount) + cents(ask.request.extra)
+    )
+      throw new AppError("submission.id_reused", { submissionId: ask.ids.refund });
     if (!(await matchesPayout(tx, saleId, ask.request, rows)))
       throw new AppError("submission.id_reused", { submissionId: ask.ids.refund });
     const manual = rows.some((row) => row.manual);
