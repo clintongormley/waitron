@@ -131,7 +131,7 @@ async function venueWith(
         country: "ES",
         taxId: "66000001Y",
         legalName: "Idiomes SL",
-        name: "Sala",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales,
         addressLine1: "Carrer 1",

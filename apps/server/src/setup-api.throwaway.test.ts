@@ -118,7 +118,7 @@ function body(mode: Mode): Record<string, unknown> {
       taxId: "50000000R",
       legalName: "Waitron Dev SL",
       taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid",
-      name: "Sala principal",
+      name: "Main room",
       fiscalTerritory: "ES-common",
       invoiceLocales: ["es-ES"],
       operationDescription: "Retail counter sales",

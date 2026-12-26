@@ -241,7 +241,7 @@ describe("Print API — the agent lifecycle end to end", () => {
   it("enrol → claim (the status written inside the request) → report done", async () => {
     const app = mountApp();
     const { agentId, token } = await joinAndAccept(app, "Kitchen");
-    const printerId = await createPrinter(app, agentId, "Cocina real");
+    const printerId = await createPrinter(app, agentId, "Real kitchen");
     const jobId = await enqueue(printerId, new Uint8Array([0x41, 0x42]));
 
     const claim = await send(app, "POST", "/print-api/agent/jobs", { bearer: token });
@@ -595,7 +595,7 @@ describe("Station ↔ printer mapping routes (hardware.manage)", () => {
     const app = mountApp();
     const agent = await joinAndAccept(app, "Mapping agent");
     const printerId = await createPrinter(app, agent.agentId, "Mapping printer");
-    const stationId = await seedStation(`Cocina ${randomUUID()}`);
+    const stationId = await seedStation(`Kitchen ${randomUUID()}`);
     const at = `/management-api/stations/${stationId}/printers/${printerId}`;
     const byStation = `/management-api/stations/${stationId}/printers`;
     const byPrinter = `/management-api/printers/${printerId}/stations`;
