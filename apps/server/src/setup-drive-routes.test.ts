@@ -1,3 +1,8 @@
+import { AppError } from "@waitron/shared";
+import * as stream from "@waitron/stream";
+import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
+import { BACKUP_NODE_ID } from "./testing/backup-node.js";
+import { backupArchiveKey } from "./backup-keys.js";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -142,7 +147,7 @@ it("is unavailable when the box has no host requests", async () => {
   expect(await response.json()).toEqual({ error: { code: "setup.not_ready", params: {} } });
 });
 
-it("the drive list answers while setup's one-at-a-time queue is held", async () => {
+it("the drive and storage lists answer while setup's one-at-a-time queue is held", async () => {
   const { root, host, places } = await fixture();
   const coordinator = createFirstSetupCoordinator();
   const app = new Hono();
@@ -158,11 +163,15 @@ it("the drive list answers while setup's one-at-a-time queue is held", async () 
   let release!: () => void;
   const held = coordinator.run(() => new Promise<void>((resolve) => (release = resolve)));
   try {
-    const answer = await Promise.race([
-      Promise.resolve(app.request(PATH, LIST, tls())).then((response) => response.status),
+    storageFixture();
+    const answers = await Promise.race([
+      Promise.all([
+        app.request(PATH, LIST, tls()),
+        app.request(storagePath, { ...LIST, body: JSON.stringify({ bucket }) }, tls()),
+      ]).then((responses) => responses.map((response) => response.status)),
       new Promise((resolve) => setTimeout(() => resolve("waited"), 2000)),
     ]);
-    expect(answer).toBe(200);
+    expect(answers).toEqual([200, 200]);
     expect(host.storageList).toHaveBeenCalledOnce();
   } finally {
     release();
@@ -257,4 +266,71 @@ it("with no newer location the answer holds no storage key", async () => {
   const body = await previewed(PREVIEW, "https://box.test", { origin: "https://box.test" }, tls());
   expect(JSON.parse(body)).toEqual(PREVIEW);
   expect(body).not.toContain("secretAccessKey");
+});
+
+const storagePath = "/setup-api/recovery/storage";
+const bucket = { ...LIVE_LOCATION.bucket, prefix: "venue" };
+const takenAt = "2026-09-24T11:00:00.000Z";
+const key = backupArchiveKey(new Date(takenAt), { nodeId: BACKUP_NODE_ID });
+
+function storageFixture() {
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+  const open = vi.spyOn(stream, "createS3FolderStore").mockReturnValue({
+    ...createMemoryObjectStore(),
+    listFolders: async () => [],
+  });
+  const close = vi.fn();
+  const files = {
+    list: async () =>
+      [key, "nested/" + key].map((name) => ({
+        key: name,
+        size: 301,
+        lastModified: new Date(0),
+      })),
+    close,
+    putFile: vi.fn(),
+    putBytes: vi.fn(),
+    getFile: vi.fn(),
+    readStream: vi.fn(),
+    deleteMany: vi.fn(),
+  };
+  vi.spyOn(stream, "createS3FileStore").mockReturnValue(files);
+  return { open, files };
+}
+
+it("lists storage backups over the owner's transport before asking for a master key", async () => {
+  const { app } = await fixture();
+  const { open, files } = storageFixture();
+  const request = { ...LIST, body: JSON.stringify({ bucket }) };
+  expect((await app.request(storagePath, request)).status).toBe(403);
+  expect((await app.request(storagePath, LIST, tls())).status).toBe(400);
+  expect(open).not.toHaveBeenCalled();
+  const answer = await app.request(storagePath, request, tls());
+  expect(answer.status).toBe(200);
+  expect(answer.headers.get("cache-control")).toBe("no-store");
+  expect(await answer.json()).toEqual({
+    backups: [{ kind: "file", prefix: "venue", nodeId: BACKUP_NODE_ID, takenAt, key, size: 301 }],
+    incomplete: false,
+  });
+  expect(open).toHaveBeenCalledWith(bucket);
+  expect(files.close).toHaveBeenCalledOnce();
+});
+
+it("reports a refused file listing like a refused live backup request", async () => {
+  const { app } = await fixture();
+  const { files } = storageFixture();
+  const params = { operation: "list", key: "waitron-", status: 403, name: "AccessDenied" } as const;
+  vi.spyOn(files, "list").mockRejectedValue(
+    new AppError("backup.destination_request_failed", params),
+  );
+  const answer = await app.request(
+    storagePath,
+    { ...LIST, body: JSON.stringify({ bucket }) },
+    tls(),
+  );
+  expect(answer.status).toBe(502);
+  expect(await answer.json()).toEqual({ error: { code: "backup.stream_request_failed", params } });
+  expect(files.close).toHaveBeenCalledOnce();
 });

@@ -7,12 +7,15 @@ import {
   listHostDriveBackups,
   readingReceived,
   readDriveJson,
+  SETUP_DRIVE_BODY_MAX,
   SETUP_DRIVE_LIST_BODY_MAX,
 } from "./drive-backup-files.js";
+import { readBucketConfig } from "@waitron/stream";
+import { findStorageBackups } from "./restore-storage.js";
 import type { SetupDeps } from "./setup-api-deps.js";
-import { directError, runRestore } from "./setup-api-errors.js";
+import { directError, runBucketRestore, runRestore } from "./setup-api-errors.js";
 import { assertOwnerTransport, hasOwnerTransport } from "./setup-recovery-preparation-api.js";
-import { asMasterKey, invalidRequest } from "./setup-request-fields.js";
+import { asMasterKey, asObject, invalidRequest } from "./setup-request-fields.js";
 import "./errors.js";
 
 const runDriveList = createErrorBoundary(
@@ -27,13 +30,24 @@ const runDriveList = createErrorBoundary(
   "setup.drive_list_failed",
 );
 
-/** `POST /setup-api/restore/preview` and `POST /setup-api/recovery/drives`. */
 export function mountSetupDriveRoutes(
   app: Hono,
   deps: SetupDeps,
   log: Logger,
   options: { busy(): boolean; setBusy(value: boolean): void },
 ): void {
+  app.post("/setup-api/recovery/storage", (c) =>
+    runBucketRestore(c, log, async () => {
+      c.header("Cache-Control", "no-store");
+      assertOwnerTransport(c);
+      const request = c.req.raw;
+      if (!isJsonRequest(request)) invalidRequest("body");
+      const body = asObject(await readDriveJson(request, SETUP_DRIVE_BODY_MAX), "body");
+      const bucket = readBucketConfig(body.bucket, invalidRequest);
+      return c.json(await findStorageBackups(bucket, request.signal), 200);
+    }),
+  );
+
   app.post("/setup-api/recovery/drives", (c) =>
     runDriveList(c, log, async () => {
       c.header("Cache-Control", "no-store");

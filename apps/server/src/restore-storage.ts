@@ -26,6 +26,10 @@ async function listFiles(bucket: BucketConfig, signal: AbortSignal) {
   const backend = new S3Backend("restore", createS3FileStore(bucket));
   try {
     return await backend.list(BACKUP_KEY_PREFIX, { signal });
+  } catch (error) {
+    if (isAppError(error) && hasCode(error, "backup.destination_request_failed"))
+      throw new AppError("backup.stream_request_failed", { ...error.params, operation: "list" });
+    throw error;
   } finally {
     backend.close();
   }

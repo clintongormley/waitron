@@ -95,6 +95,7 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
       if (
         c.req.path === "/setup-api/join/start" ||
         c.req.path === "/setup-api/recovery/drives" ||
+        c.req.path === "/setup-api/recovery/storage" ||
         c.req.path === SETUP_UPLOAD_PATH ||
         c.req.path === CERTIFICATE_INSPECTION_PATH
       )
