@@ -8,6 +8,7 @@ export async function tipMovements(
   tx: Transaction,
   input: DailyCloseInput,
   to = input.businessDay,
+  returnedFrom?: DailyCloseInput,
 ) {
   const { rows } = await tx.execute<{
     movedAt: string;
@@ -32,6 +33,13 @@ export async function tipMovements(
       ) end as returnedBefore
     ${payments(input, to)}
     where m.tip <> 0
+    ${
+      returnedFrom
+        ? sql`and m.refund_id is not null and m.payment_id in (
+      select payment_id from (${cashMovements(returnedFrom)}) where refund_id is null and tip > 0
+    )`
+        : sql``
+    }
   `);
   return rows;
 }

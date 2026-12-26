@@ -384,68 +384,83 @@ it.each([false, true])("only service here counts (bar: %s)", async (multiple) =>
   });
 });
 
-it("reverses each person's two euros split three ways even when only the last refund day is requested", async () => {
-  const { db } = suite;
-  const venue = await seedVenueWithSeries(db);
-  const { orderId } = await seedOpenOrder(db, venue, 1);
-  const [dept] = await db
-    .insert(departments)
-    .values({ name: "Deli", tradingName: "Main" })
-    .returning();
-  const first = "2026-08-04",
-    second = "2026-08-05",
-    last = "2026-08-06";
-  const personIds: string[] = [];
-  for (const displayName of ["Ana", "Marc", "Sofia"]) {
-    const id = await seedPerson(db, { displayName });
-    personIds.push(id);
-    await shift(venue.nodeId, id, first, "12:00");
-  }
-  const billPaymentId = await seedBillPayment(
-    db,
-    { workingOrderId: orderId, deviceId: venue.deviceId },
-    {
-      method: "card",
-      applied: "10.00",
-      tip: "2.00",
-      state: "received",
-      at: first + "T12:00:00.000Z",
-    },
-  );
-  for (const day of [second, last])
-    await db.insert(refunds).values({
-      billPaymentId,
-      nodeId: venue.nodeId,
-      method: "card",
-      manual: true,
-      submissionId: crypto.randomUUID(),
-      fingerprint: "fixture",
-      appliedAmount: 0,
-      tipAmount: 100,
-      reason: "Return",
-      authorizedBy: personIds[0]!,
-      requestedBy: personIds[0]!,
-      source: "device",
-      deviceId: venue.deviceId,
-      state: "completed",
-      completedAt: day + "T12:00:00.000Z",
+it.each([
+  { separate: false, together: false },
+  { separate: true, together: false },
+  { separate: true, together: true },
+])(
+  "reverses a two-euro pool split three ways (separate payments $separate, same return day $together)",
+  async ({ separate, together }) => {
+    const { db } = suite;
+    const venue = await seedVenueWithSeries(db);
+    const { orderId } = await seedOpenOrder(db, venue, 1);
+    const [dept] = await db
+      .insert(departments)
+      .values({ name: "Deli", tradingName: "Main" })
+      .returning();
+    const first = "2026-08-04",
+      second = "2026-08-05",
+      last = "2026-08-06";
+    const personIds: string[] = [];
+    for (const displayName of ["Ana", "Marc", "Sofia"]) {
+      const id = await seedPerson(db, { displayName });
+      personIds.push(id);
+      await shift(venue.nodeId, id, first, "12:00");
+    }
+    const pay = () =>
+      seedBillPayment(
+        db,
+        { workingOrderId: orderId, deviceId: venue.deviceId },
+        {
+          method: "card",
+          applied: "10.00",
+          tip: separate ? "1.00" : "2.00",
+          state: "received",
+          at: first + "T12:00:00.000Z",
+        },
+      );
+    const payment = await pay();
+    for (const [day, billPaymentId] of [
+      [together ? last : second, payment],
+      [last, separate ? await pay() : payment],
+    ] as const)
+      await db.insert(refunds).values({
+        billPaymentId,
+        nodeId: venue.nodeId,
+        method: "card",
+        manual: true,
+        submissionId: crypto.randomUUID(),
+        fingerprint: "fixture",
+        appliedAmount: 0,
+        tipAmount: 100,
+        reason: "Return",
+        authorizedBy: personIds[0]!,
+        requestedBy: personIds[0]!,
+        source: "device",
+        deviceId: venue.deviceId,
+        state: "completed",
+        completedAt: day + "T12:00:00.000Z",
+      });
+    await withTransaction(db, async (tx) => {
+      await saveTipChoice(tx, dept!.id, first, { method: "equal", from: first, personIds });
+      const read = async (businessDay: string, to = businessDay) =>
+        tips
+          .tipTotals(
+            await tips.readDailyTips(
+              tx,
+              { businessDay, timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
+              null,
+              to,
+            ),
+          )
+          .map((row) => row.cents);
+      expect(await read(first)).toEqual([67, 67, 66]);
+      if (together) expect(await read(last)).toEqual([-67, -67, -66]);
+      else {
+        expect(await read(second)).toEqual([-34, -33, -33]);
+        expect(await read(last)).toEqual([-33, -34, -33]);
+      }
+      expect(await read(first, last)).toEqual([0, 0, 0]);
     });
-  await withTransaction(db, async (tx) => {
-    await saveTipChoice(tx, dept!.id, first, { method: "equal", from: first, personIds });
-    const read = async (businessDay: string, to = businessDay) =>
-      tips
-        .tipTotals(
-          await tips.readDailyTips(
-            tx,
-            { businessDay, timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
-            null,
-            to,
-          ),
-        )
-        .map((row) => row.cents);
-    expect(await read(first)).toEqual([67, 67, 66]);
-    expect(await read(second)).toEqual([-34, -33, -33]);
-    expect(await read(last)).toEqual([-33, -34, -33]);
-    expect(await read(first, last)).toEqual([0, 0, 0]);
-  });
-});
+  },
+);

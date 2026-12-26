@@ -29,25 +29,14 @@ type DailyTips = {
   shares: Map<string | null, number>;
 };
 
-export async function readDailyTips(
+async function dateMovements(
   tx: Transaction,
   input: DailyCloseInput,
-  policy: PaidBreakPolicy | null,
-  to = input.businessDay,
-): Promise<DailyTips[]> {
-  const movements = await tipMovements(tx, input, to);
-  if (!movements.length) return [];
-  const active = await tx
-    .select({ id: departments.id })
-    .from(departments)
-    .where(eq(departments.active, true))
-    .limit(2);
-  const sole = active.length === 1 ? active[0]!.id : null;
-  const histories = new Map<string, Awaited<ReturnType<typeof readTipHistory>>>();
-  const rows = [];
+  movements: Awaited<ReturnType<typeof tipMovements>>,
+) {
   const refundedOrders = movements.flatMap((m) => (m.refundId && m.orderId ? [m.orderId] : []));
   const kept = await keptTipShares(tx, [...new Set(refundedOrders)]);
-  const dated = movements.flatMap((m) => {
+  return movements.flatMap((m) => {
     const businessDay = businessDayAt(input, new Date(m.movedAt));
     if (!m.refundId) return [{ ...m, day: businessDay }];
     let remaining = m.tip;
@@ -77,12 +66,33 @@ export async function readDailyTips(
       });
     return parts;
   });
+}
+
+export async function readDailyTips(
+  tx: Transaction,
+  input: DailyCloseInput,
+  policy: PaidBreakPolicy | null,
+  to = input.businessDay,
+): Promise<DailyTips[]> {
+  const movements = await tipMovements(tx, input, to);
+  if (!movements.length) return [];
+  const active = await tx
+    .select({ id: departments.id })
+    .from(departments)
+    .where(eq(departments.active, true))
+    .limit(2);
+  const sole = active.length === 1 ? active[0]!.id : null;
+  const histories = new Map<string, Awaited<ReturnType<typeof readTipHistory>>>();
+  const rows = [];
+  const dated = await dateMovements(tx, input, movements);
+  const returned = new Map<string, number>();
   // The return belongs to the report range, but its weights come from the original day.
   let start = input.businessDay;
   for (const { day } of dated) if (day && day < start) start = day;
   const hours = await readTipMinutes(tx, { start, end: addDays(to, 1) }, input, policy);
-  for (const [businessDay, daily] of groupBy(dated, (m) =>
-    businessDayAt(input, new Date(m.movedAt)),
+  for (const [businessDay, daily] of groupBy(
+    dated.sort((a, b) => a.movedAt.localeCompare(b.movedAt)),
+    (m) => businessDayAt(input, new Date(m.movedAt)),
   )) {
     for (const [day, group] of groupBy(daily, (m) => m.day)) {
       const original = { ...input, businessDay: day ?? businessDay };
@@ -107,9 +117,32 @@ export async function readDailyTips(
           credits,
           bills.filter((b) => !b.refundId),
         );
-        // Round the cumulative return so splitting a refund across days doesn't take the extra cent twice.
-        for (const bill of bills) {
-          if (!bill.refundId) continue;
+        const refunds = bills.filter((b) => b.refundId);
+        if (refunds.length && choice && choice.method !== "own" && day) {
+          // A shared day was rounded once. Reverse the cumulative amount from that same pool.
+          const key = JSON.stringify([day, departmentId]);
+          let prior = returned.get(key);
+          if (prior === undefined) {
+            prior = 0;
+            if (day < input.businessDay) {
+              const earlier = await tipMovements(
+                tx,
+                original,
+                addDays(input.businessDay, -1),
+                original,
+              );
+              for (const part of await dateMovements(tx, input, earlier))
+                if (part.day === day && (part.departmentId ?? sole) === departmentId)
+                  prior -= part.tip;
+            }
+          }
+          for (const bill of refunds) {
+            bill.returnedBefore = prior;
+            prior -= bill.tip;
+          }
+          returned.set(key, prior);
+        }
+        for (const bill of refunds) {
           const split = (tip: number) =>
             dailyTipShares(choice, minutes, credits, [{ ...bill, tip }]);
           const before = split(bill.returnedBefore);
