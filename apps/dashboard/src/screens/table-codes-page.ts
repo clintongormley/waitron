@@ -295,8 +295,9 @@ export class TableCodesPage extends LitElement {
       zone.id,
       html`<dashboard-table-codes-zone-dialog
         .zone=${zone}
-        .save=${async (mode: TableOrderingMode) => {
-          await this.provider!.save(zone.id, mode);
+        .others=${this.view!.zones.filter((other) => other.id !== zone.id && isOn(other))}
+        .save=${async (mode: TableOrderingMode, deviceId?: string | null) => {
+          await this.provider!.save(zone.id, mode, deviceId);
           this.lastSavedZoneId = zone.id;
         }}
         .permissionContinuation=${this.permissionContinuation}

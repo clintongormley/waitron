@@ -6,21 +6,36 @@ import {
   type TableCodesZone,
   type TableOrderingMode,
 } from "@waitron/dashboard-kit";
-import { baseStyles, draftScopeFor, saveActionState, type LeaveReason } from "@waitron/ui";
+import {
+  baseStyles,
+  draftScopeFor,
+  FormFeedback,
+  saveActionState,
+  type LeaveReason,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
-import { codeMessage, codeOf, refusedPermission } from "../i18n/codes.js";
+import { codeMessage, codeOf, fieldOf, refusedPermission } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 
 /** A signed-in account change can redraw the page, so the unsaved choice crosses it as a hand-over. */
 const CARRIED_CHOICE = "table-codes.zone-choice";
 
-interface CarriedChoice {
-  zoneId: string;
+const ANY_TILL = "any";
+
+interface Choice {
   mode: TableOrderingMode;
+  /** Null is any till; undefined is nothing chosen, or Off. */
+  device?: string | null;
+}
+
+interface CarriedChoice extends Choice {
+  zoneId: string;
+  picked: boolean;
 }
 
 /** One zone's window, for one opening. It sends `closed` once it has closed itself. */
@@ -33,33 +48,43 @@ export class TableCodesZoneDialog extends LitElement {
         margin: 0;
         text-wrap: balance;
       }
-      wt-segmented-control + p {
+      wt-segmented-control + * {
         margin-block-start: var(--wt-space-4);
       }
     `,
   ];
 
   @property({ attribute: false }) zone!: TableCodesZone;
-  @property({ attribute: false }) save!: (mode: TableOrderingMode) => Promise<void>;
+  /** The other zones that are on. */
+  @property({ attribute: false }) others: readonly TableCodesZone[] = [];
+  @property({ attribute: false }) save!: (
+    mode: TableOrderingMode,
+    deviceId?: string | null,
+  ) => Promise<void>;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
 
   @state() private mode: TableOrderingMode = "off";
+  @state() private device?: string | null;
   @state() private busy = false;
   @state() private closed = false;
   @state() private error = "";
   /** The permission a refused save named, which the next press signs in for. */
   @state() private refused?: string;
-  #leave?: ReturnType<typeof draftScopeFor<TableOrderingMode>>;
+  /** The person chose the device, so it stays when the mode changes. */
+  #picked = false;
+  readonly #feedback = new FormFeedback(this);
+  #leave?: ReturnType<typeof draftScopeFor<Choice>>;
 
   override willUpdate() {
     if (this.#leave || this.closed) return;
     this.mode = this.zone.mode;
+    this.device = this.#startsOn(this.mode);
     this.#leave = draftScopeFor(this, {
       id: this,
-      current: () => this.mode,
-      snapshot: (mode) => mode,
-      equal: (a, b) => a === b,
-      restore: (mode) => this.#choose(mode),
+      current: () => this.#choice,
+      snapshot: (choice) => ({ ...choice }),
+      equal: (a, b) => a.mode === b.mode && a.device === b.device,
+      restore: ({ mode, device }) => this.#set(mode, device, false),
     });
     this.#takeCarried();
   }
@@ -75,8 +100,35 @@ export class TableCodesZoneDialog extends LitElement {
     this.#leave = undefined;
   }
 
+  get #choice(): Choice {
+    return this.mode === "off" ? { mode: "off" } : { mode: this.mode, device: this.device };
+  }
+
+  #offers(id: string | null | undefined) {
+    return this.zone.devices.some((device) => device.id === id);
+  }
+
+  /** On their own starts on any till only where that is what the zone saved with it: a first order
+   *  would otherwise go to no device in particular without anybody having chosen so. */
+  #startsOn(mode: TableOrderingMode): string | null | undefined {
+    const { mode: saved, deviceId, devices } = this.zone;
+    if (mode === saved || deviceId !== null) return deviceId;
+    if (mode === "once_seated" && saved !== "off") return null;
+    const used = this.others.map((other) => other.deviceId);
+    if (used.every((id) => id === used[0]) && this.#offers(used[0])) return used[0];
+    if (devices.length === 1) return devices[0]!.id;
+    return mode === "once_seated" && used.every((id) => id === null) ? null : undefined;
+  }
+
   #choose(mode: TableOrderingMode) {
+    this.#set(mode, this.#picked ? this.device : this.#startsOn(mode), this.#picked);
+  }
+
+  #set(mode: TableOrderingMode, device: string | null | undefined, picked: boolean) {
     this.mode = mode;
+    this.device = device;
+    this.#picked = picked;
+    this.#feedback.reset();
     this.error = "";
     this.refused = undefined;
     this.#leave?.scope.changed();
@@ -85,7 +137,7 @@ export class TableCodesZoneDialog extends LitElement {
   #takeCarried() {
     const carried = this.permissionContinuation?.takeHandOver(CARRIED_CHOICE) as
       CarriedChoice | undefined;
-    if (carried?.zoneId === this.zone.id) this.#choose(carried.mode);
+    if (carried?.zoneId === this.zone.id) this.#set(carried.mode, carried.device, carried.picked);
   }
 
   readonly #beforeClose = async (reason: LeaveReason) => {
@@ -101,16 +153,26 @@ export class TableCodesZoneDialog extends LitElement {
     this.dispatchEvent(new Event("closed"));
   };
 
+  #askForDevice() {
+    this.#set(this.mode, undefined, false);
+    this.#feedback.press();
+    void this.#feedback.focus(this.renderRoot);
+  }
+
   async #save() {
-    const { mode } = this;
+    const choice = this.#choice;
+    const { mode, device } = choice;
+    if (mode !== "off" && device !== null && !this.#offers(device)) return this.#askForDevice();
     this.busy = true;
     this.error = "";
     try {
-      await this.save(mode);
+      await this.save(mode, device);
       if (this.closed) return;
-      this.#leave?.scope.commit(mode);
+      this.#leave?.scope.commit(choice);
       this.renderRoot.querySelector("wt-dialog")?.closeAfter("saved");
     } catch (error) {
+      if (codeOf(error) === "management.request_invalid" && fieldOf(error) === "deviceId")
+        return this.#askForDevice();
       this.error = codeMessage(codeOf(error));
       this.refused = this.permissionContinuation && refusedPermission(error);
     } finally {
@@ -120,7 +182,12 @@ export class TableCodesZoneDialog extends LitElement {
 
   async #signIn(continuation: DashboardPermissionContinuation, permission: string) {
     this.busy = true;
-    const value: CarriedChoice = { zoneId: this.zone.id, mode: this.mode };
+    const value: CarriedChoice = {
+      zoneId: this.zone.id,
+      mode: this.mode,
+      device: this.device,
+      picked: this.#picked,
+    };
     await signInInPlace(continuation, permission, { key: CARRIED_CHOICE, value, draft: this });
     this.busy = false;
     if (this.isConnected) this.#takeCarried();
@@ -151,10 +218,40 @@ export class TableCodesZoneDialog extends LitElement {
     </wt-modal>`;
   }
 
+  #devices(missing: boolean) {
+    const { device } = this;
+    return html`<wt-combobox
+      name="deviceId"
+      search="auto"
+      required
+      label=${t(
+        this.mode === "on_their_own"
+          ? "table_codes.first_orders_on"
+          : "table_codes.large_orders_on",
+      )}
+      .options=${[
+        ...this.zone.devices.map(({ id, name, profile }) => ({
+          value: id,
+          label: name,
+          description: profile,
+        })),
+        { value: ANY_TILL, label: t("table_codes.any_till"), fixed: true },
+      ]}
+      .value=${device === null ? ANY_TILL : (device ?? "")}
+      .error=${missing ? t("table_codes.choose_device") : ""}
+      ?disabled=${this.busy}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        const { value } = event.detail;
+        this.#set(this.mode, value === ANY_TILL ? null : value, true);
+      }}
+    ></wt-combobox>`;
+  }
+
   override render() {
     if (this.closed) return nothing;
     if (this.zone.paidBeforeSending) return this.#paidFirst();
     const action = saveActionState(this.#leave?.scope);
+    const missing = this.#feedback.attempted;
     return html`<wt-dialog
       open
       form-width
@@ -176,7 +273,7 @@ export class TableCodesZoneDialog extends LitElement {
         @wt-change=${(event: CustomEvent<{ value: TableOrderingMode }>) =>
           this.#choose(event.detail.value)}
       ></wt-segmented-control>
-      ${this.mode === "off" ? html`<p>${t("table_codes.menu_only")}</p>` : nothing}
+      ${this.mode === "off" ? html`<p>${t("table_codes.menu_only")}</p>` : this.#devices(missing)}
       <wt-form-actions slot="footer" .error=${this.error}>
         <wt-button
           slot="cancel"
@@ -188,7 +285,7 @@ export class TableCodesZoneDialog extends LitElement {
         <wt-button
           variant=${action.variant}
           ?loading=${this.busy}
-          ?disabled=${this.busy || action.unchanged}
+          ?disabled=${this.busy || action.unchanged || missing}
           @click=${() => this.#press()}
           >${t(this.refused ? "permission_sign_in.heading" : "action.save")}</wt-button
         >

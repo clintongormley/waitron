@@ -9,6 +9,7 @@ import type {
 } from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import { UrlStateController } from "@waitron/ui";
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { en, es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import { dashboardPath } from "../navigation.js";
@@ -322,6 +323,12 @@ type OpenedPage = Awaited<ReturnType<typeof openPage>>;
 
 const MENU_ONLY = "Codes on these tables only open the menu.";
 const SEATED = "once_seated";
+const OWN = "on_their_own";
+const ANY_TILL = "Any till, alert after 90 seconds";
+const CHOOSE_DEVICE = "Choose where orders are accepted.";
+const barTill = { id: "bar-till", name: "Bar till", profile: "Counter" };
+const handheld = { id: "handheld", name: "Handheld 1", profile: "Waiter" };
+const both = [barTill, handheld];
 
 function zoneWindow({ root }: OpenedPage) {
   const editor = () => root.querySelector("dashboard-table-codes-zone-dialog")?.shadowRoot;
@@ -337,11 +344,22 @@ function zoneWindow({ root }: OpenedPage) {
       await userEvent.click(control.shadowRoot!.querySelector(`button[value=${value}]`)!);
     },
     refusal: () => modal()?.shadowRoot!.querySelector("[data-error]")?.textContent?.trim(),
+    devices: () => modal()?.querySelector("wt-combobox"),
+    /** What the closed list shows; empty while nothing is chosen. */
+    accepts: () => {
+      const list = modal()!.querySelector("wt-combobox")!;
+      const shown = words(list.shadowRoot!.querySelector(".trigger")!);
+      return shown === list.label ? "" : shown;
+    },
   };
 }
 
-async function openZone(shown: TableCodesZone, more: Parameters<typeof openPage>[1] = {}) {
-  const opened = await openPage(view([shown, zone("Patio", { mode: "off" })]), {
+async function openZone(
+  shown: TableCodesZone,
+  more: Parameters<typeof openPage>[1] = {},
+  others = [zone("Patio", { mode: "off" })],
+) {
+  const opened = await openPage(view([shown, ...others]), {
     path: `${PAGE}/zone/${shown.id}`,
     ...more,
   });
@@ -372,7 +390,7 @@ it("saves one zone's choice once it has changed, and goes back to its row", asyn
   await choose(SEATED);
   await userEvent.click(button("Save"));
   await expect.poll(() => location.pathname).toBe(PAGE);
-  expect(save.mock.calls).toEqual([["terrace", SEATED]]);
+  expect(save.mock.calls).toEqual([["terrace", SEATED, null]]);
   expect(modal()).toBeFalsy();
   expect(el.lastSavedZoneId).toBe("terrace");
   await expect.poll(() => focusedRow(opened)).toBe("terrace");
@@ -461,6 +479,231 @@ it("a zone paid first says why, and offers Back and its settings", async () => {
   expect(save).not.toHaveBeenCalled();
 });
 
+/** A zone whose guests order `mode`, with both devices offered unless `more` says otherwise. */
+const terrace = (mode: TableCodesZone["mode"], more: Partial<TableCodesZone> = {}) =>
+  zone("Terrace", { mode, devices: both, ...more });
+const bar = (more: Partial<TableCodesZone> = {}) => zone("Bar", { devices: both, ...more });
+const patio = (more: Partial<TableCodesZone> = {}) => zone("Patio", { devices: both, ...more });
+const onBar = { deviceId: barTill.id };
+const onHandheld = { deviceId: handheld.id };
+
+it.each<[string, TableCodesZone, TableCodesZone[], string | null, string]>([
+  ["a zone's saved device", terrace(OWN, onHandheld), [bar(onBar)], null, "Handheld 1"],
+  ["Any till saved with On their own", terrace(OWN), [bar(onBar)], null, ANY_TILL],
+  ["Any till saved with a waiter", terrace(SEATED), [bar(onBar)], null, ANY_TILL],
+  ["the saved device under the other choice", terrace(SEATED, onBar), [], OWN, "Bar till"],
+  ["Any till kept for a waiter", terrace(OWN), [bar(onBar)], SEATED, ANY_TILL],
+  [
+    "the other zones' device in place of a saved Any till",
+    terrace(SEATED),
+    [bar(onHandheld)],
+    OWN,
+    "Handheld 1",
+  ],
+  [
+    "the only device in place of a saved Any till",
+    terrace(SEATED, { devices: [handheld] }),
+    [],
+    OWN,
+    "Handheld 1",
+  ],
+  ["the device a zone kept while off", terrace("off", onBar), [bar(onHandheld)], OWN, "Bar till"],
+  [
+    "the device all the other zones use",
+    terrace("off"),
+    [bar(onBar), patio(onBar)],
+    OWN,
+    "Bar till",
+  ],
+  [
+    "the device of the zones that are on",
+    terrace("off"),
+    [
+      bar(onBar),
+      patio({ mode: "off", ...onHandheld }),
+      zone("Kiosk", { paidBeforeSending: true, devices: both, ...onHandheld }),
+    ],
+    SEATED,
+    "Bar till",
+  ],
+  [
+    "the only device when the other zones' device is not offered",
+    terrace("off", { devices: [handheld] }),
+    [bar(onBar)],
+    SEATED,
+    "Handheld 1",
+  ],
+  [
+    "the only device when no other zone is on",
+    terrace("off", { devices: [handheld] }),
+    [],
+    SEATED,
+    "Handheld 1",
+  ],
+  ["Any till when no zone that is on has a device", terrace("off"), [bar()], SEATED, ANY_TILL],
+  [
+    "Any till when only a zone that is off has a device",
+    terrace("off"),
+    [patio({ mode: "off", ...onBar })],
+    SEATED,
+    ANY_TILL,
+  ],
+  ["nothing On their own without a device to go by", terrace("off"), [bar()], OWN, ""],
+  [
+    "nothing On their own when no device is offered",
+    terrace("off", { devices: [] }),
+    [bar(onBar)],
+    OWN,
+    "",
+  ],
+  [
+    "nothing when the other zones differ",
+    terrace("off"),
+    [bar(onBar), patio(onHandheld)],
+    SEATED,
+    "",
+  ],
+  [
+    "nothing when only some of the other zones have a device",
+    terrace("off"),
+    [bar(onBar), patio()],
+    SEATED,
+    "",
+  ],
+])("starts on %s", async (_, shown, others, chosen, expected) => {
+  const { choose, devices, accepts } = await openZone(shown, {}, others);
+  if (chosen) await choose(chosen);
+  await expect.poll(devices).toBeTruthy();
+  await devices()!.updateComplete;
+  expect(accepts()).toBe(expected);
+});
+
+it("lists each device with its profile and Any till last, named by what waits there", async () => {
+  const { choose, devices } = await openZone(
+    terrace("off", { devices: [{ id: "zinc", name: "Zinc till", profile: "Counter" }, barTill] }),
+  );
+  expect(devices()).toBeNull();
+  await choose(OWN);
+  await expect.poll(() => devices()?.label).toBe("First orders are accepted on");
+  expect(devices()!.required).toBe(true);
+  await userEvent.click(devices()!.shadowRoot!.querySelector(".trigger")!);
+  const rows = () =>
+    [...devices()!.shadowRoot!.querySelectorAll("[role=option]")].map((row) =>
+      [...row.querySelectorAll(".option-label, .option-description")].map(words),
+    );
+  await expect.poll(rows).toEqual([["Bar till", "Counter"], ["Zinc till", "Counter"], [ANY_TILL]]);
+  await userEvent.keyboard("{Escape}");
+  await choose(SEATED);
+  await expect.poll(() => devices()?.label).toBe("Very large orders are accepted on");
+  await choose("off");
+  await expect.poll(devices).toBeNull();
+});
+
+it("changing a zone on Any till to On their own asks for a device", async () => {
+  const { choose, devices, accepts, button, save } = await openZone(terrace(SEATED));
+  await expect.poll(devices).toBeTruthy();
+  expect(accepts()).toBe(ANY_TILL);
+  await choose(OWN);
+  await expect.poll(accepts).toBe("");
+  await userEvent.click(button("Save"));
+  await expect.poll(() => devices()!.error).toBe(CHOOSE_DEVICE);
+  expect(save).not.toHaveBeenCalled();
+});
+
+it("going back to the saved choice makes Save grey, unless a device was picked", async () => {
+  const { choose, devices, accepts, button } = await openZone(terrace(SEATED), {}, [
+    bar(onHandheld),
+  ]);
+  await expect.poll(devices).toBeTruthy();
+  await choose(OWN);
+  await expect.poll(accepts).toBe("Handheld 1");
+  expect(button("Save").disabled).toBe(false);
+  await choose(SEATED);
+  await expect.poll(accepts).toBe(ANY_TILL);
+  expect(button("Save").disabled).toBe(true);
+  await chooseOption(devices()!, barTill.id);
+  expect(button("Save").disabled).toBe(false);
+  await choose("off");
+  await choose(OWN);
+  await expect.poll(accepts).toBe("Bar till");
+  await choose(SEATED);
+  await expect.poll(accepts).toBe("Bar till");
+  expect(button("Save").disabled).toBe(false);
+});
+
+it("asks for a device before saving On their own", async () => {
+  const { choose, devices, button, save, refusal } = await openZone(terrace("off"));
+  await choose(OWN);
+  await expect.poll(devices).toBeTruthy();
+  expect(devices()!.error).toBe("");
+  await userEvent.click(button("Save"));
+  await expect.poll(() => devices()!.error).toBe(CHOOSE_DEVICE);
+  expect(devices()!.matches(":focus-within")).toBe(true);
+  expect(refusal()).toBeUndefined();
+  expect(button("Save").disabled).toBe(true);
+  expect(save).not.toHaveBeenCalled();
+  await chooseOption(devices()!, handheld.id);
+  await expect.poll(() => devices()!.error).toBe("");
+  await userEvent.click(button("Save"));
+  await expect.poll(() => location.pathname).toBe(PAGE);
+  expect(save.mock.calls).toEqual([["terrace", OWN, handheld.id]]);
+});
+
+it("saves null for Any till", async () => {
+  const { devices, accepts, button, save } = await openZone(terrace(OWN, onBar));
+  await expect.poll(devices).toBeTruthy();
+  await userEvent.click(devices()!.shadowRoot!.querySelector(".trigger")!);
+  const row = () =>
+    [...devices()!.shadowRoot!.querySelectorAll("[role=option]")].find(
+      (option) => words(option) === ANY_TILL,
+    );
+  await expect.poll(row).toBeTruthy();
+  await userEvent.click(row()!);
+  await expect.poll(accepts).toBe(ANY_TILL);
+  await userEvent.click(button("Save"));
+  await expect.poll(() => location.pathname).toBe(PAGE);
+  expect(save.mock.calls).toEqual([["terrace", OWN, null]]);
+});
+
+it("saves Off without a device", async () => {
+  const { choose, devices, button, save } = await openZone(terrace(OWN, onBar));
+  await expect.poll(devices).toBeTruthy();
+  await chooseOption(devices()!, handheld.id);
+  await choose("off");
+  await expect.poll(devices).toBeNull();
+  await userEvent.click(button("Save"));
+  await expect.poll(() => location.pathname).toBe(PAGE);
+  expect(save.mock.calls).toEqual([["terrace", "off", undefined]]);
+});
+
+it("marks the list when the box refuses the device", async () => {
+  const save = vi.fn<TableCodesProvider["save"]>().mockRejectedValue({
+    code: "management.request_invalid",
+    params: { field: "deviceId" },
+  });
+  const { choose, devices, accepts, button, refusal } = await openZone(terrace("off", onBar), {
+    save,
+  });
+  await choose(OWN);
+  await expect.poll(accepts).toBe("Bar till");
+  await userEvent.click(button("Save"));
+  await expect.poll(() => devices()!.error).toBe(CHOOSE_DEVICE);
+  expect(save).toHaveBeenCalledOnce();
+  expect(accepts()).toBe("");
+  expect(devices()!.matches(":focus-within")).toBe(true);
+  expect(refusal()).toBeUndefined();
+});
+
+it("asks again when the chosen device is no longer offered", async () => {
+  const { choose, devices, button, save, send } = await openZone(terrace("off", onBar));
+  await choose(OWN);
+  await expect.poll(devices).toBeTruthy();
+  await send(view([terrace("off", { devices: [handheld] })]));
+  await userEvent.click(button("Save"));
+  await expect.poll(() => devices()!.error).toBe(CHOOSE_DEVICE);
+  expect(save).not.toHaveBeenCalled();
+});
+
 function saveRight(replaced: boolean) {
   let handOver: { value: unknown; draft?: object } | undefined;
   let stopped = true;
@@ -519,3 +762,29 @@ it.each([
     expect(save).toHaveBeenCalledOnce();
   },
 );
+
+it.each([
+  ["on the same page", false],
+  ["on the page drawn for the new account", true],
+])("keeps the device through a sign-in, %s", async (_, replaced) => {
+  const right = saveRight(replaced);
+  const save = vi.fn<TableCodesProvider["save"]>().mockRejectedValueOnce(NOT_PERMITTED);
+  const more = { save, continuation: right.continuation };
+  const shown = terrace("off", onBar);
+  const first = await openZone(shown, more);
+  await first.choose(OWN);
+  await expect.poll(first.devices).toBeTruthy();
+  await chooseOption(first.devices()!, handheld.id);
+  await userEvent.click(first.button("Save"));
+  await expect.poll(first.refusal).toBe("You don't have permission to do that.");
+  right.let();
+  await userEvent.click(first.button("Sign in for this action"));
+  const { accepts, button, choose } = replaced ? await openZone(shown, more) : first;
+  await expect.poll(() => button("Save")?.disabled).toBe(false);
+  expect(accepts()).toBe("Handheld 1");
+  await choose(SEATED);
+  await expect.poll(accepts).toBe("Handheld 1");
+  await userEvent.click(button("Save"));
+  await expect.poll(() => location.pathname).toBe(PAGE);
+  expect(save.mock.calls.at(-1)).toEqual(["terrace", SEATED, handheld.id]);
+});
