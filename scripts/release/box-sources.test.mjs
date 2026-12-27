@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -102,4 +103,44 @@ it("refuses to stage the host without its Node notice", () => {
   put("usr/share/doc/local/copyright", "local notice");
   put("opt/waitron-host/node/bin/node", "node");
   expect(() => stage(root, output)).toThrow(/node-host-LICENSE/);
+});
+
+it("supplies notices for the box recipe's Docker packages without requesting Debian sources", () => {
+  const recipe = readFileSync(join(import.meta.dirname, "../../deploy/box/build.sh"), "utf8");
+  const pins = Array.from(recipe.matchAll(/--package='((?:docker-|containerd\.)[^=]+)=([^']+)'/g));
+  expect(pins.length).toBeGreaterThan(0);
+  put(
+    inventory,
+    [
+      ...pins.map(
+        ([, name, version]) =>
+          `Package: ${name}\nStatus: install ok installed\nArchitecture: amd64\nVersion: ${version}`,
+      ),
+      `Package: libc6\n${installed}\nSource: glibc (2.41-1)`,
+    ].join("\n\n"),
+  );
+  put("usr/share/doc/libc6/copyright", "library notice");
+  stage(root, output);
+  expect(read("sources.txt")).toBe("glibc=2.41-1\n");
+  for (const [, name, version] of pins) {
+    const notice = read(`doc/${name}/copyright`);
+    expect(notice).toContain(name);
+    expect(notice).toContain(version);
+    expect(notice).toContain("Apache License");
+    expect(notice).toContain("END OF TERMS AND CONDITIONS");
+  }
+});
+
+it("refuses a new Docker version even when it ships a copyright file", () => {
+  put(inventory, `Package: docker-ce\n${installed}`);
+  put("usr/share/doc/docker-ce/copyright", "other notice");
+  expect(() => stage(root, output)).toThrow(/docker-ce.*1:6.1-2/);
+});
+
+it("keeps installed packages on hold and preserves their notice bytes", () => {
+  put(inventory, `Package: local\n${installed.replace("install ok", "hold ok")}`);
+  const original = Buffer.from([0x61, 0xe9]);
+  put("usr/share/doc/local/copyright", original);
+  stage(root, output);
+  expect(readFileSync(join(output, "doc/local/copyright"))).toEqual(original);
 });

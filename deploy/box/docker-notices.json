@@ -1,0 +1,19 @@
+{
+  "docker-ce": ["5:29.9.3-1~debian.13~trixie", "Docker Engine", "https://github.com/moby/moby"],
+  "docker-ce-cli": ["5:29.9.3-1~debian.13~trixie", "Docker CLI", "https://github.com/docker/cli"],
+  "containerd.io": [
+    "2.4.2-3~debian.13~trixie",
+    "containerd",
+    "https://github.com/containerd/containerd"
+  ],
+  "docker-compose-plugin": [
+    "5.7.0-1~debian.13~trixie",
+    "Docker Compose",
+    "https://github.com/docker/compose"
+  ],
+  "docker-buildx-plugin": [
+    "0.39.0-1~debian.13~trixie",
+    "Docker Buildx",
+    "https://github.com/docker/buildx"
+  ]
+}

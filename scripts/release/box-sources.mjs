@@ -1,6 +1,10 @@
+import { Buffer } from "node:buffer";
 import { isMainScript } from "../is-main-script.mjs";
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+const deploy = join(import.meta.dirname, "../../deploy");
+const docker = JSON.parse(readFileSync(join(deploy, "box/docker-notices.json"), "utf8"));
 
 function installedPackages(root) {
   const database = readFileSync(join(root, "var/lib/dpkg/status"), "utf8");
@@ -12,7 +16,7 @@ function installedPackages(root) {
         match[2].trim(),
       ]),
     );
-    if (fields.Status !== "install ok installed") continue;
+    if (!fields.Status?.endsWith(" installed")) continue;
     if (
       !/^[a-z0-9][a-z0-9+.-]*$/.test(fields.Package ?? "") ||
       !fields.Architecture ||
@@ -43,14 +47,24 @@ export function stage(root, output) {
   const sources = new Set();
   const packages = [];
   for (const pkg of installedPackages(root)) {
-    addSources(sources, pkg);
     const name = pkg.Package;
     const notice = join(root, "usr/share/doc", name, "copyright");
-    if (!existsSync(notice) || !readFileSync(notice, "utf8").trim())
-      throw new Error(`${name} has no copyright notice`);
+    let text = existsSync(notice) ? readFileSync(notice) : Buffer.alloc(0);
+    if (Object.hasOwn(docker, name)) {
+      const [version, project, url] = docker[name];
+      if (version !== pkg.Version) throw new Error(`No pinned notice for ${name}=${pkg.Version}`);
+      text = Buffer.concat([
+        Buffer.from(`${project} (${name}=${version})\n${url}\n`),
+        text,
+        readFileSync(join(deploy, "third-party/licenses/Apache-2.0.txt")),
+      ]);
+    } else {
+      addSources(sources, pkg);
+      if (!text.toString().trim()) throw new Error(`${name} has no copyright notice`);
+    }
     const destination = join(output, "doc", name);
     mkdirSync(destination, { recursive: true });
-    cpSync(notice, join(destination, "copyright"), { dereference: true });
+    writeFileSync(join(destination, "copyright"), text);
     packages.push([name, pkg.Architecture, pkg.Version].join("\t"));
   }
   cpSync(join(root, "usr/share/common-licenses"), join(output, "common-licenses"), {
@@ -63,10 +77,7 @@ export function stage(root, output) {
       throw new Error("Missing node-host-LICENSE");
     cpSync(nodeNotice, join(output, "node-host-LICENSE"), { dereference: true });
   }
-  cpSync(
-    join(import.meta.dirname, "../../deploy/box/source-offer.md"),
-    join(output, "source-offer.md"),
-  );
+  cpSync(join(deploy, "box/source-offer.md"), join(output, "source-offer.md"));
   writeFileSync(join(output, "packages.tsv"), packages.sort().join("\n") + "\n");
   writeFileSync(join(output, "sources.txt"), [...sources].sort().join("\n") + "\n");
 }
