@@ -102,8 +102,13 @@ export async function handleNetworkRead(
     actor: parsed.request.actor,
     permission: parsed.request.actor.source === "person" ? VERB_PERMISSION["network.read"] : null,
   };
+  let command;
   try {
-    const bus = networkBus(run);
+    const bus = networkBus((program, args) => {
+      // Log the method or first property alone. Paths and replies can identify a network.
+      command = program + " " + args[6];
+      return run(program, args);
+    });
     const devices = (await networkDevices(bus)).map((device) => ({
       ...device,
       connected: device.state === 100,
@@ -146,13 +151,19 @@ export async function handleNetworkRead(
       // Ambiguous Wi-Fi selection does not invalidate the observed Ethernet address.
       journal.ambiguousProfiles = true;
     }
+    command = "status";
     return answer({
       ok: true,
       wired: { connected: ethernet?.connected ?? false, address },
       wifi: { connectedSsidHex, savedSsidHex },
       ...(await readStatus()),
     });
-  } catch {
+  } catch (error) {
+    journal.failure = {
+      command,
+      error: error?.message === "network deadline" ? "deadline" : (error?.code ?? error?.name),
+      exit: error?.status,
+    };
     return answer({ ok: false, reason: "host_failed" });
   } finally {
     console.error(JSON.stringify(journal));
