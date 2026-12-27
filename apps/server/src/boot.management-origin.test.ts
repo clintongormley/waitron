@@ -483,7 +483,8 @@ describe("a management change in the running server", () => {
                 "/management-api/session/me/google",
               ].includes(path)
             : area === "api"
-              ? (operation === "backup" && !/\/(upload|restore)/.test(path)) ||
+              ? (method === "GET" && path === "/api/box/shutdown/download/:name") ||
+                (operation === "backup" && !/\/(upload|restore)/.test(path)) ||
                 (operation === "box" &&
                   [
                     "health",
