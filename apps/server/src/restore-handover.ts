@@ -2,18 +2,13 @@ import type { NodeDatabase } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { connectionPair, drizzleNodeSqlite, NODE_FILE } from "@waitron/store";
 import { makeBackupReadScratch } from "./admin-shutdown-backup.js";
-import { readdir, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { copyVenueFiles } from "./venue-private-copy.js";
 import { readRecoveryDatabase } from "./recovery-environment.js";
 import { eq } from "drizzle-orm";
-import {
-  beginSetupMove,
-  errnoOf,
-  setAsideDestinations,
-  START_AGAIN_SET_ASIDE_DIR,
-} from "@waitron/provisioning";
+import { beginSetupMove, errnoOf, setAsideStateFolders } from "@waitron/provisioning";
 import {
   readHandoverRestriction,
   readOpenHandoverOperation,
@@ -47,15 +42,7 @@ async function readOnCopy<T>(roots: Roots, read: (db: NodeDatabase) => Promise<T
 
 async function hasRestoreMark(stateDir: string, source: string) {
   if (await hasRelinquishmentMark(stateDir, source)) return true;
-  const folders = await readdir(join(stateDir, START_AGAIN_SET_ASIDE_DIR), {
-    withFileTypes: true,
-  }).catch((error: unknown) => {
-    if (errnoOf(error) === "ENOENT") return [];
-    throw error;
-  });
-  for (const folder of folders) {
-    if (!folder.isDirectory()) continue;
-    const saved = join(stateDir, setAsideDestinations(folder.name).state);
+  for (const saved of await setAsideStateFolders(stateDir)) {
     if (await hasRelinquishmentMark(saved, source)) return true;
   }
   return false;
