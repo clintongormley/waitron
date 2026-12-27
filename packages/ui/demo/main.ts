@@ -322,6 +322,15 @@ const panel = (theme: "light" | "dark") => `
       selected-count="1"
       selectable-count="3"
     ></wt-selecting-header>
+    <div style="max-width:320px">
+      <wt-selecting-header
+        layout="dashboard"
+        open
+        label="2 selected, 1 hidden"
+        cancel-label="Cancel"
+        more-label="More actions"
+      ></wt-selecting-header>
+    </div>
     <div class="row" style="margin-top:16px; flex-direction:column; align-items:stretch">
       <wt-disclosure heading="Kitchen" summary="No options">
         <wt-input label="Kitchen note"></wt-input>
@@ -659,15 +668,17 @@ for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
     shown: "Password shown",
     hidden: "Password hidden",
   };
-  const selecting = el.querySelector<HTMLElementTagNameMap["wt-selecting-header"]>(
+  for (const selecting of el.querySelectorAll<HTMLElementTagNameMap["wt-selecting-header"]>(
     'wt-selecting-header[layout="dashboard"]',
-  )!;
-  selecting.actions = [
-    { id: "move", label: "Move to…" },
-    { id: "available", label: "Mark available" },
-    { id: "unavailable", label: "Mark unavailable" },
-    { id: "delete", label: "Delete", destructive: true },
-  ];
+  ))
+    selecting.actions = selecting.selectAllLabel
+      ? [{ id: "delete", label: "Delete", destructive: true }]
+      : [
+          { id: "move", label: "Move to…" },
+          { id: "available", label: "Mark available" },
+          { id: "unavailable", label: "Mark unavailable" },
+          { id: "delete", label: "Delete", destructive: true },
+        ];
   const plan = el.querySelector("wt-floor-plan-canvas")!;
   for (const row of el.querySelectorAll<HTMLElementTagNameMap["wt-count-row"]>(".demo-blank-count"))
     row.value = null;

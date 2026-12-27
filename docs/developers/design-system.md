@@ -2102,7 +2102,7 @@ mode. It does not cancel a Delete you have already requested.
 Use the dashboard layout of `wt-selecting-header` directly below Search. Keep the header mounted and
 open it when you enter Select mode. Pass the count, Cancel and More actions labels in the current
 language. Use `cancel-accessible-label` when another Cancel on the page has a different purpose.
-Cancel is at the left and a destructive action at the right edge.
+Cancel is at the left and a destructive action, white with a red line and red words, at the right edge.
 Pass action IDs, labels and any destructive, disabled or loading states. Handle `wt-selecting-action`
 using its `detail.action` ID. `focusAction(id)` focuses that action's button; Units calls it before
 opening its destination picker so the dialog can return focus to Move to… on browsers that leave
@@ -2111,13 +2111,22 @@ Where the list has no heading row with its own box, set `select-all-label` to sh
 the count. The label is spoken only. Pass `selected-count` and `selectable-count`: the box is empty when
 nothing is ticked, a dash when some rows are, and ticked when all are. Leave greyed rows out of both counts and include rows that
 are not loaded yet. `wt-selecting-all` sends `{ all }`: `true` asks the page to tick every row, `false`
-to clear them. On a narrow bar the box and the count go under Cancel and the actions.
+to clear them.
 
-A table counts as narrow when the bar above it has 640 px or less inside its side padding. The bar
-measures it when it opens, or when it takes the dashboard layout while open; a later width change
-takes effect a frame after it. Guard: the opening, hidden-pane, reopening and layout-switch cases in
-`packages/ui/src/components/wt-selecting-header.test.ts`, weaker than the rule: the phone-width case
-checks that a later width change arrives, not that it arrives within a frame.
+The bar stays on one line and folds by what fits, not at a set width. When the line is too long, the
+last ordinary action goes under More actions, together with every destructive one, then one more
+ordinary action at a time. An only action never folds, so a bar with one action needs no
+`more-label`; a bar with two or more does. `focusAction(id)` does nothing for a folded action. Pass
+`countWidthLabel` with the count at 2 or more, so that going from one ticked row to two moves nothing.
+Write the count label as the number, its word and then, after ", ", anything about hidden rows:
+"2 selected, 1 hidden" may take two lines, broken after the comma.
+
+When the line is still too long with everything folded, or with its only action, the bar is tight
+(`data-tight`). The word after the number is then cut with "…", and dropped where not even the dots
+fit. The label's first word and what follows the comma are never cut. The status region keeps the full words for a screen
+reader. If there is still too little room, an only action's words take more than one line, broken
+inside a word where a whole one does not fit. Guard: `packages/ui/src/components/wt-selecting-header.folding.test.ts`,
+weaker than the rule: it checks named widths, labels and text sizes in Chromium.
 
 Guard: `scripts/dashboard-selection-bar.test.ts`, weaker than its name. It looks for a literal
 table selection binding, a live count and a button with a known action word in the same source
