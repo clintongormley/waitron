@@ -56,7 +56,7 @@ export async function readDiskSnapshot<T>(
         await run("umount", [mount]);
       }
     } finally {
-      await run("dmsetup", ["remove", view]);
+      await run("dmsetup", ["remove", "--retry", view]);
     }
   } finally {
     await run("losetup", ["-d", loop]);
@@ -193,6 +193,9 @@ export async function inspectDisk(
 }
 
 if (import.meta.main) {
+  // A normal stop must let the running tool return and its cleanup finish.
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
+    process.on(signal, () => undefined);
   const input = readFileSync(0);
   try {
     console.log(

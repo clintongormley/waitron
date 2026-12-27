@@ -42,7 +42,7 @@ describe("a host module run through a linked folder", () => {
 
   it("bundling the disk reader into the installer does not run box startup", () => {
     const outfile = join(scratch, "installer-disk-inspection.mjs");
-    bundle([{ entry: join(BOX, "disk-start.mjs"), outfile }], {
+    bundle([{ entry: join(BOX, "../../apps/server/src/installer-disk-inspection.ts"), outfile }], {
       run: (tool, args) =>
         execFileSync(join(BOX, "../../apps/server/node_modules/.bin", tool), args),
     });
@@ -51,7 +51,7 @@ describe("a host module run through a linked folder", () => {
       timeout: SPAWN_TIMEOUT_MS,
     });
     expect(child.status, child.stderr).toBe(0);
-    expect(child.stdout).toBe("");
+    expect(child.stdout).toBe('{"status":"unavailable"}\n');
     expect(child.stderr).toBe("");
   });
 

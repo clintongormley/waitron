@@ -6,7 +6,7 @@ import { sql } from "drizzle-orm";
 import { sales, stampDeployment } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedCashSale } from "@waitron/db/testing/seed.js";
-import { seedPendingEnvios } from "@waitron/fiscal-verifactu/test/drain-fixtures.js";
+import { seedPendingSubmissions } from "@waitron/fiscal-verifactu/test/drain-fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { selectFiscalModule } from "@waitron/module";
 import { VENUE_FILE, WAL_SUFFIX, SHM_SUFFIX, JOURNAL_SUFFIX } from "@waitron/store";
@@ -43,7 +43,7 @@ it("replays the filesystem log only on a memory snapshot and releases it after a
     "mount -t btrfs -o nodev,nosuid,noexec,subvol=@volumes /dev/mapper/old-view /run/trial/volumes",
     "read /run/trial/volumes",
     "umount /run/trial/volumes",
-    "dmsetup remove old-view",
+    "dmsetup remove --retry old-view",
     "losetup -d /dev/loop7",
   ]);
 });
@@ -99,7 +99,7 @@ it("reads the newest correction and filing from the WAL with or without shared m
     correctsSaleId: original!.id,
     correctionReason: "article_80",
   });
-  await seedPendingEnvios(suite.db, { count: 1 });
+  await seedPendingSubmissions(suite.db, { count: 1 });
   await expect(readSnapshotVenue(mount)).resolves.toEqual({
     lastSaleAt: original!.issuedAt,
     unsentRecords: 0,
@@ -159,8 +159,18 @@ async function inspect(scenario: string) {
     if (args[0] === "luksUUID") stdout = scenario === "changed" ? randomUUID() : uuid;
     if (args[0] === "luksDump")
       stdout = JSON.stringify({
-        tokens: scenario === "missing" ? {} : { 0: token },
-        keyslots: { 1: {} },
+        tokens:
+          scenario === "missing"
+            ? {}
+            : {
+                0: {
+                  ...token,
+                  keyslots: ["0"],
+                  masterKeyId: diskKeyId(new Uint8Array(16).fill(8)),
+                },
+                1: token,
+              },
+        keyslots: scenario === "retired" ? {} : { 0: {}, 1: {} },
       });
     if (args[0] === "open") {
       secret = input;
@@ -182,7 +192,9 @@ async function inspect(scenario: string) {
   const result = await inspectDisk(
     "/dev/vda",
     uuid,
-    scenario === "invalid" ? "bad" : encodeMasterKeyCode(master),
+    scenario === "invalid"
+      ? "bad"
+      : encodeMasterKeyCode(scenario === "unknown" ? new Uint8Array(16).fill(9) : master),
     command,
     root,
   );
@@ -210,6 +222,8 @@ it("opens only the selected read-only loop and releases both mappings before ans
 it.each([
   ["changed", "unavailable"],
   ["missing", "no-master-slot"],
+  ["retired", "no-master-slot"],
+  ["unknown", "wrong-key"],
   ["invalid", "wrong-key"],
   ["wrong", "wrong-key"],
   ["io", "unavailable"],
