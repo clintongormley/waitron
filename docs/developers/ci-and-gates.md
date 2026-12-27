@@ -2178,6 +2178,16 @@ processor time; #4295 added the helper. On the nightly of 17 December 2026, `tes
 less than 500". On a Mac on 26 December 2026, the ten cases that each fit and refit a table took
 59–85 ms without coverage and 248–326 ms with it in one run, and 66–106 ms and 244–405 ms in another.
 
+The 25-diner D16 case in `set-menu-grouping.test.ts` has a separate timeout. It gets 60 seconds
+when Vitest records coverage or runs in a Stryker worker, including the initial run. Otherwise it
+gets 15 seconds, as does the other row in both modes. The price, saved menu IDs and limit of 350
+solves for 25 diners are checked in every mode.
+
+On 27 December 2026, shared shard 4 in run 52171340169 (attempt 1) timed out on that case
+at 15 seconds. With the 34 files from `node scripts/mutation-shard.mjs shared 4 7` at
+`dd5f1bba2e`, Stryker's initial run on `cb74083025` timed out at 15 seconds before the change
+and passed 1,412 tests with it (`--dryRunOnly --concurrency 2`).
+
 ### One package's failure does not hide the others' results
 
 A CI step that runs several packages' tests in one `pnpm` command passes `--no-bail`: the UI shard

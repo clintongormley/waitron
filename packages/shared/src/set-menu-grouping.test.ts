@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 
 import * as shared from "./index.js";
-import { boundTable, checkOrdinaryTiming } from "./set-menu-fit.fixtures.js";
+import { boundTable, checkOrdinaryTiming, recordingCoverage } from "./set-menu-fit.fixtures.js";
 import type { SetMenuOffer } from "./set-menu-fit.js";
 import type { SetMenuGroupingDish, SetMenuGroupingInput } from "./set-menu-grouping.js";
 import * as placement from "./set-menu-placement.js";
@@ -545,12 +545,15 @@ it("stops weighing discounts after a bounded number of solves, never at a cent m
   expect(solves - plain.solves).toBeLessThan(discountedIds.length);
 }, 15_000);
 
-it.each([
+const inStryker = process.env.STRYKER_MUTATOR_WORKER !== undefined;
+const splitMenus: [number, string[], number][] = [
   [25, ["first", "second", "third"], 350],
-  process.env.STRYKER_MUTATOR_WORKER === undefined ? [50, ["second"], 55] : [10, ["second"], 15],
-])(
-  "keeps every discounted saved menu when each of %i diners' dishes sit in two saved menus, of kinds %j at the same price (D16)",
-  (count, kinds, solveLimit) => {
+  inStryker ? [10, ["second"], 15] : [50, ["second"], 55],
+];
+for (const [count, kinds, solveLimit] of splitMenus) {
+  const title = `keeps every discounted saved menu when each of ${count} diners' dishes sit in two saved menus, of kinds ${JSON.stringify(kinds)} at the same price (D16)`;
+  const timeout = count === 25 && (inStryker || recordingCoverage()) ? 60_000 : 15_000;
+  it(title, { timeout }, () => {
     const soup = dish("soup", "starter", 1200, "soup");
     const hake = dish("hake", "main", 1200, "hake");
     const diners = rowIds("D", count);
@@ -570,9 +573,8 @@ it.each([
     expect(result).toMatchObject({ exact: true, totalCents: count * 2300 });
     expect(result.setMenus.map(({ id }) => id)).toEqual(diners.map((id) => `B-${id}`));
     expect(solves).toBeLessThanOrEqual(solveLimit);
-  },
-  15_000,
-);
+  });
+}
 
 it("weighs a discounted saved menu when a swap lowers the price by moving a dish under a rounded percentage (D16)", () => {
   const starters = (productId: string, surchargeCents: number) => ({
