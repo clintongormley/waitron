@@ -18,3 +18,23 @@ it.each([false, true])(
     expect(await readItemsSource(api, "wo-4", counter)).toEqual({ due: null, lines: [] });
   },
 );
+
+it("retries a discounted Counter bill when the order is missing or newer than the lines", async () => {
+  const api = new TillApi();
+  vi.spyOn(api, "getBillBalance").mockResolvedValue(
+    balanceOf({ total: "108.00", outstanding: "108.00" }),
+  );
+  vi.spyOn(api, "getTabLines").mockResolvedValue({
+    lines: bill120,
+    revision: 0,
+    receiptTradingName: null,
+  });
+  vi.spyOn(api, "retrievePlacedOrder")
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValueOnce({
+      revision: 1,
+      discounts: [{ takes: "12.00", holds: "yes" }],
+    } as Awaited<ReturnType<TillApi["retrievePlacedOrder"]>>);
+  expect(await readItemsSource(api, "wo-4", true)).toBeNull();
+  expect(await readItemsSource(api, "wo-4", true)).toBeNull();
+});

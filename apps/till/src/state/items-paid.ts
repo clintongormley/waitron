@@ -1,9 +1,17 @@
-import { compareDecimal, decimal } from "@waitron/shared";
+import {
+  compareDecimal,
+  decimal,
+  subtractDecimal,
+  sumDecimals,
+  type Decimal,
+  type PendingDiscountView,
+} from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import type { PayLine, PayRequest, PayTaken } from "../widgets/bill-pay-dialog.js";
 import type { PendingBillPayment } from "./till-app-types.js";
 import { leftOf, moneyPlus } from "./bill-payment.js";
+import { billGross } from "./adjust-target.js";
 import { portionGroups } from "./portion-groups.js";
 
 export type PaidDishes = Pick<
@@ -66,6 +74,16 @@ export function paidDishes(asked: PayRequest, lines: readonly PayLine[]): PaidDi
   });
 }
 
+export function discountsMatch(
+  expected: Decimal | undefined,
+  discounts: readonly PendingDiscountView[] = [],
+) {
+  const total = sumDecimals(
+    discounts.filter((d) => d.holds === "yes").map((d) => decimal(d.takes)),
+  );
+  return compareDecimal(expected ?? decimal("0"), total) === 0;
+}
+
 export async function readItemsSource(api: TillApi, source: string, counter = false) {
   try {
     const balance = await api.getBillBalance(source);
@@ -77,6 +95,9 @@ export async function readItemsSource(api: TillApi, source: string, counter = fa
       counter ? api.retrievePlacedOrder(source).catch(() => undefined) : undefined,
     ]);
     if (listed.settled) return { due: null, lines: [] };
+    const expected = subtractDecimal(billGross(listed.lines), decimal(balance.total));
+    const current = order?.revision === listed.revision ? order : undefined;
+    if (counter && !discountsMatch(expected, current?.discounts)) return null;
     const payments = balance.payments.flatMap((payment) => {
       if (payment.state !== "received" && payment.state !== "pending") return [];
       const applied = payment.state === "pending" ? payment.applied : leftOf(payment).applied;
@@ -88,9 +109,8 @@ export async function readItemsSource(api: TillApi, source: string, counter = fa
       due: balance.outstanding,
       ...(payments.length ? { payments } : {}),
       lines: listed.lines,
-      ...(order?.revision === listed.revision
-        ? { setMenus: order.setMenus, discounts: order.discounts }
-        : {}),
+      ...(!counter && compareDecimal(expected, decimal("0")) !== 0 ? { expected } : {}),
+      ...(current ? { setMenus: current.setMenus, discounts: current.discounts } : {}),
     };
   } catch {
     return null;

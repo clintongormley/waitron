@@ -239,7 +239,6 @@ export function remainingDishes(
           ${setMenuDiscountsUnder(view, entry.menu.lineId, entry.menu.name)}
           ${entry.dishes.map(row)}`,
     )}
-    ${discountFoot(view, [...menuIds])}
     ${deductions?.payments?.map(
       ({ method, applied, waiting }) =>
         html` <wt-dish-pick-row
@@ -248,6 +247,7 @@ export function remainingDishes(
           .amount=${money(negateDecimal(decimal(applied)))}
         ></wt-dish-pick-row>`,
     )}
+    ${discountFoot(view, [...menuIds])}
   </section>`;
 }
 

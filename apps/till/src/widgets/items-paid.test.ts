@@ -319,9 +319,19 @@ it("A2065: draws a set menu still owed as Items does, its dishes under it, cover
       amount: "40.00",
       dishes: [{ name: "Paella", quantity: "1", lineNo: 1 }],
       tip: "0.00",
-      source: billOf({ setMenus }),
+      source: billOf({
+        setMenus,
+        discounts: [
+          {
+            ...heldMenu,
+            holds: "yes",
+            takes: "1.00",
+            target: { kind: "set_menu", lineId: "daily" },
+          },
+        ],
+      }),
       remaining: {
-        due: "66.00",
+        due: "65.00",
         lines: [
           { ...tarta, name: "Cake", unitPriceGross: "0.00" },
           { ...vino, name: "Wine", unitPriceGross: "1.50" },
@@ -354,6 +364,8 @@ it("A2065: draws a set menu still owed as Items does, its dishes under it, cover
     ["Beer\u00a0×\u00a012", "", money("36.00")],
   ]);
   await Promise.all(rows.map((row) => row.updateComplete));
+  expect(host.querySelectorAll("till-bill-discount-row")).toHaveLength(1);
+  expect(rows[0]!.nextElementSibling?.localName).toBe("till-bill-discount-row");
   const [menu, cake, wine, beer] = rows;
   const probe = document.createElement("div");
   probe.style.cssText =
@@ -382,7 +394,8 @@ it.each([false, true])(
   async (counter) => {
     const api = new TillApi();
     const lines = [
-      line({ id: "a", name: "Lunch", lineNo: 1, unitPriceGross: "22.00" }),
+      line({ id: "a", name: "Lunch", lineNo: 1, unitPriceGross: "20.00" }),
+      line({ id: "extra", name: "Cheese", lineNo: 4, parentLineNo: 1, unitPriceGross: "2.00" }),
       line({ id: "b", name: "Salad", lineNo: 2, unitPriceGross: "15.00" }),
     ];
     const dish = {
@@ -391,8 +404,8 @@ it.each([false, true])(
       holds: "yes" as const,
       percentBp: 500,
       takes: "1.10",
-      target: { kind: "line" as const, lineId: "a" },
-      lines: [{ lineId: "a", takes: "1.10" }],
+      target: { kind: "line" as const, lineId: "extra" },
+      lines: [{ lineId: "extra", takes: "1.10" }],
     };
     const discounts = [
       dish,
@@ -414,7 +427,15 @@ it.each([false, true])(
       outstanding: "23.00",
       payments: [
         paymentOf({ id: "p1", method: "booking_advance", applied: "5.00", tendered: null }),
-        cardPaymentOf({ id: "p2", applied: "3.00", tip: "1.00" }),
+        cardPaymentOf({
+          id: "p2",
+          applied: "4.00",
+          left: "4.00",
+          givenBack: "1.00",
+          tipLeft: "1.00",
+          tip: "1.00",
+        }),
+        cardPaymentOf({ id: "p5", applied: "2.00", left: "0.00", tipLeft: "0.00" }),
         cardPaymentOf({ id: "p3", state: "pending", applied: "4.00", receivedAt: null }),
         cardPaymentOf({ id: "p4", state: "declined", applied: "9.00", receivedAt: null }),
       ],
@@ -437,31 +458,49 @@ it.each([false, true])(
     const host = document.createElement("div");
     document.body.append(host);
     onTestFinished(() => host.remove());
+    applyTokens(host);
+    host.style.inlineSize = "390px";
     render(
-      counter
-        ? counterItemsPaid({
-            items,
-            remaining,
-            number: 8,
-            sourceNumber: 7,
-            retry: vi.fn(),
-            collected: false,
-            waitingForHandOver: false,
-          })
-        : itemsPaid({ ...items, source: billOf({ discounts }), remaining: remaining! }, "Bill 2")
-            .content,
+      html`<style>
+          ${itemsPaidStyles}</style
+        >${
+          counter
+            ? counterItemsPaid({
+                items,
+                remaining,
+                number: 8,
+                sourceNumber: 7,
+                retry: vi.fn(),
+                collected: false,
+                waitingForHandOver: false,
+              })
+            : itemsPaid(
+                { ...items, source: billOf({ discounts }), remaining: remaining! },
+                "Bill 2",
+              ).content
+        }`,
       host,
     );
     const discountsShown = [...host.querySelectorAll("till-bill-discount-row")];
     await Promise.all(discountsShown.map((row) => row.updateComplete));
     const rows = [...host.querySelectorAll("wt-dish-pick-row, till-bill-discount-row")];
+    await Promise.all(
+      [...host.querySelectorAll("wt-dish-pick-row")].map((row) => row.updateComplete),
+    );
+    const edges = rows.map(
+      (row) =>
+        row
+          .shadowRoot!.querySelector("#dish-amount, [data-discount-amount]")!
+          .getBoundingClientRect().right,
+    );
+    expect(Math.max(...edges) - Math.min(...edges)).toBeLessThan(1);
     const shown = rows.map((row) =>
       row.matches("wt-dish-pick-row")
         ? (row as HTMLElementTagNameMap["wt-dish-pick-row"]).amount
         : row.shadowRoot?.querySelector("[data-discount-amount]")?.textContent?.trim(),
     );
     expect(shown).toEqual(
-      ["22.00", "-1.10", "15.00", "-0.90", "-5.00", "-3.00", "-4.00"].map(money),
+      ["22.00", "-1.10", "15.00", "-5.00", "-3.00", "-4.00", "-0.90"].map(money),
     );
     const cents = shown.reduce(
       (sum, value) => sum + (value!.includes("−") ? -1 : 1) * Number(value!.replace(/\D/g, "")),
