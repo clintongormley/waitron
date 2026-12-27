@@ -40,7 +40,7 @@ import type { FailedReadView } from "../state/first-read.js";
 import { billPayBalance, paymentHistory } from "../widgets/bill-payments-list.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
 import { trackDialog } from "../widgets/track-dialog.js";
-import { remainingTip, tipTitle } from "./find-bill-row.js";
+import { placeName, remainingTip, tipTitle } from "./find-bill-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -612,7 +612,7 @@ export function tipSheet(
           @keydown=${(event: KeyboardEvent) => submitOnEnter(event, refund.button)}
         >
           ${refund.notice()} ${entry.field}
-          ${refundChoices(offers, payments, selected.method === "card" ? selected.paymentId! : selected.method, refund.busy, (o) => refund.choose(o), amount, refund.drawer.field(refund.busy))}
+          ${refundChoices(offers, payments, selected.method === "card" ? selected.paymentId! : selected.method, refund.busy, (o) => refund.choose(o), amount, refund.drawer.field(refund.busy), placeName(row))}
           ${entry.pad}
         </div>
         ${refundFooter(

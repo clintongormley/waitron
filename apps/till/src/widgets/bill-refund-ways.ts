@@ -17,11 +17,13 @@ export const refundWayStyles = css`
   }
 `;
 
-/** Whose money each way gives back of `requested`, named only when the ways differ. */
+/** Whose money each way gives back of `requested`, named when the ways differ, or when it is the
+ * guests' on a bill headed by a booking's customer, `heading`. */
 function whoseMoney(
   offers: readonly RefundDestination[],
   payments: readonly Paid[],
   requested?: string | null,
+  heading?: string | null,
 ) {
   const names = offers.map((offer) => {
     const most = refundMaximum(offer.maximum, requested);
@@ -38,8 +40,12 @@ function whoseMoney(
     if (all) return fill(t("refund_payout.paid_booking"), { payer });
     return [t("refund_payout.paid_guests"), payer].filter(Boolean).join(" · ");
   });
-  return (offer: RefundDestination) =>
-    new Set(names.filter(Boolean)).size > 1 ? names[offers.indexOf(offer)]! : "";
+  const differ = new Set(names.filter(Boolean)).size > 1;
+  const booked = !!heading && payments.some(({ payer }) => payer === heading);
+  return (offer: RefundDestination) => {
+    const name = names[offers.indexOf(offer)]!;
+    return differ || (booked && name === t("refund_payout.paid_guests")) ? name : "";
+  };
 }
 
 export const uncountedCash = (
@@ -92,6 +98,7 @@ export function refundChoices(
   choose: (offer: RefundDestination) => void,
   requested?: string | null,
   afterCash?: TemplateResult,
+  heading?: string | null,
 ) {
   return sharedChoices(offers, payments, {
     locale: currentLocale(),
@@ -101,7 +108,7 @@ export function refundChoices(
     requested,
     afterCash: chosen === "cash" ? afterCash : undefined,
     reason: (code) => cashPayoutRefusal(code) ?? codeMessage(code),
-    detail: whoseMoney(offers, payments, requested),
+    detail: whoseMoney(offers, payments, requested, heading),
   });
 }
 

@@ -3373,7 +3373,14 @@ async function refundKeptTip(
   overpaid = false,
   drawers: { id: string; name: string }[] | null = null,
   keys = "",
-  opened: boolean | { destinations: object[]; payments: object[]; noDrawer?: true } = false,
+  opened:
+    | boolean
+    | {
+        destinations: object[];
+        payments: object[];
+        noDrawer?: true;
+        tableName?: string;
+      } = false,
 ) {
   const given = typeof opened === "object" ? opened : undefined;
   const keptAt = "2026-12-01T21:41:00Z";
@@ -3426,6 +3433,7 @@ async function refundKeptTip(
         type: overpaid ? "overpaid" : "tip",
         transactionId: "tip:order",
         workingOrderId: "order",
+        ...(given?.tableName && { tableName: given.tableName }),
         amount: "5.00",
         keptTips: shares.map(({ paymentId, amount }) => ({
           paymentId,
@@ -3686,10 +3694,31 @@ it.each([
     ["cash", "card", "outside_waitron"].map((method) => offer(method, "5.00", byCard)),
     ["-Cash 5", "*Card 5", "Outside Waitron 5"],
   ],
-])("the Refund method step %s", async (_, payments, destinations, expected) => {
+  [
+    "says the money is the guests' on a bill headed by the customer who booked",
+    [{}, booking],
+    ["cash", "outside_waitron"].map((method) => offer(method, "5.00", { paymentId: "cash" })),
+    ["*Cash 5 Paid by guests", "Outside Waitron 5 Paid by guests"],
+    "Acme SL",
+  ],
+  [
+    "says nothing of it on a bill headed by its table",
+    [{}, booking],
+    ["cash", "outside_waitron"].map((method) => offer(method, "5.00", { paymentId: "cash" })),
+    ["*Cash 5", "Outside Waitron 5"],
+    "Terrace 4",
+  ],
+  [
+    "says nothing of money that is that customer's own",
+    [{}, booking],
+    ["cash", "outside_waitron"].map((method) => offer(method, "5.00", byCard)),
+    ["Cash 5", "*Outside Waitron 5"],
+    "Acme SL",
+  ],
+])("the Refund method step %s", async (_, payments, destinations, expected, tableName?: string) => {
   const noDrawer = expected.length === 3 || undefined;
   const { sheet } = await refundKeptTip("cash", both, () => json({}), true, null, "", {
-    ...{ payments, destinations, noDrawer },
+    ...{ payments, destinations, noDrawer, tableName },
   });
   const ways = [...sheet().querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>("[data-way]")];
   const mark = ({ disabled, selected }: (typeof ways)[0]) => (disabled ? "-" : selected ? "*" : "");
