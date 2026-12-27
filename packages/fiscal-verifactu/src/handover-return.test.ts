@@ -1212,13 +1212,6 @@ it("stops when both boxes independently settled the same sale", async () => {
   const pending = structuredClone(returned);
   pending.refunds.push({ id: "pending", sale_id: source.saleId, state: "pending" });
   expect(await receive(pending)).toEqual({ complete: false });
-  Object.assign(pending.refunds[0]!, {
-    tender_id: "source-tender",
-    applied_amount: 0,
-    tip_amount: 100,
-  });
-  expect(await receive(pending)).toEqual({ complete: true });
-  expect(receiver.db.all(sql`select id from tenders`)).toEqual([{ id: "receiver-tender" }]);
   const withCapture = structuredClone(returned);
   withCapture.captures.push({ id: "capture", sale_id: source.saleId });
   expect(await receive(withCapture)).toEqual({ complete: false });
@@ -1242,6 +1235,13 @@ it("stops when both boxes independently settled the same sale", async () => {
     createdAt: now.toISOString(),
   });
   expect(await receive()).toEqual({ complete: false });
+  Object.assign(pending.refunds[0]!, {
+    tender_id: "source-tender",
+    applied_amount: 0,
+    tip_amount: 100,
+  });
+  expect(await receive(pending)).toEqual({ complete: true });
+  expect(receiver.db.all(sql`select id from tenders`)).toEqual([{ id: "receiver-tender" }]);
   expect(await withTransaction(receiver.db, listFilingCases)).toEqual([]);
 });
 
