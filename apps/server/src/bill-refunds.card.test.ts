@@ -403,32 +403,42 @@ const otherPhonePayments = (billId: string) =>
         .payments,
   );
 
-it("keeps the tip private when the provider already returned the whole payment", async () => {
-  const billId = await bill("Octopus", "Croquettes");
-  const card = await pay(billId, "card", "10.00", venue.cookie, "2.50");
-  returnedByProvider("12.50");
-  expect((await refund(billId, card.id, { applied: "4.00" })).answer).toMatchObject({
-    json: { refund: { state: "failed", returned: "12.50" } },
-  });
-  await inTx(venue, async (tx) => {
-    const balance = await readBillBalance(tx, billId, { now: null });
-    for (const [viewer, tip] of [
-      ["collection", "2.50"],
-      [{}, "0.00"],
-    ] as const) {
-      expect((await guestHistory(tx, balance, viewer)).history).toMatchObject({
-        tips: "0.00",
-        payments: [
-          {
-            applied: "10.00",
-            tip,
-            refunds: [{ state: "completed", appliedAmount: "10.00", tipAmount: tip }],
-          },
-        ],
-      });
-    }
-  });
-});
+it.each<{ earlier: string; way?: Partial<RefundAsk>; left: string; tips: string }>([
+  { earlier: "none", left: "2.50", tips: "0.00" },
+  { earlier: "to the card", way: {}, left: "1.50", tips: "0.00" },
+  { earlier: "in cash", way: { cashInstead: true }, left: "2.50", tips: "-1.00" },
+  { earlier: "outside Waitron", way: { outside: true }, left: "2.50", tips: "-1.00" },
+])(
+  "keeps the tip private when the provider already returned the whole payment (€1.00 of tip before: $earlier)",
+  async ({ way, left, tips }) => {
+    const { tabId: billId } = await seatedWith(venue, "Croquettes");
+    const card = await pay(billId, "card", "10.00", venue.cookie, "2.50");
+    const tipBack = { applied: "0.00", tip: "1.00", ...way };
+    if (way) expect((await refund(billId, card.id, tipBack)).answer).toMatchObject({ status: 200 });
+    returnedByProvider("12.50");
+    expect((await refund(billId, card.id, { applied: "4.00" })).answer).toMatchObject({
+      json: { refund: { state: "failed", returned: left === "1.50" ? "11.50" : "12.50" } },
+    });
+    await inTx(venue, async (tx) => {
+      const balance = await readBillBalance(tx, billId, { now: null });
+      for (const [viewer, tip, tipAmount, total, first] of [
+        ["collection", "2.50", left, tips, way ? [{ tipAmount: "1.00" }] : []],
+        [{}, "0.00", "0.00", "0.00", []],
+      ] as const) {
+        expect((await guestHistory(tx, balance, viewer)).history).toMatchObject({
+          tips: total,
+          payments: [
+            {
+              applied: "10.00",
+              tip,
+              refunds: [...first, { state: "completed", appliedAmount: "10.00", tipAmount }],
+            },
+          ],
+        });
+      }
+    });
+  },
+);
 
 it("says SumUp already returned an open bill's payment, on the press and on its repeat", async () => {
   const billId = await bill("Octopus", "Croquettes");
