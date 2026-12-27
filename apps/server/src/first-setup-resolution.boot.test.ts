@@ -210,8 +210,10 @@ it("direct entry serves recovery when a file blocks the venue directory", async 
   const f = await torn();
   const file = join(f.root, "file");
   await writeFile(file, "ordinary path error");
-  const boot = vi.fn(stopped);
-  const serveResolution = vi.fn((_app: Hono) => stopped());
+  const boot = vi.fn(async () => {
+    throw new Error("strict filesystem refusal");
+  });
+  const serveResolution = vi.fn<(app: Hono) => ReturnType<typeof stopped>>(stopped);
   await entry.startServerOrFirstSetupResolution(
     { WAITRON_STATE_DIR: f.stateDir, WAITRON_VENUE_DIR: join(file, "venue") },
     {},
