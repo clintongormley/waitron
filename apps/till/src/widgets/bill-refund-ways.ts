@@ -18,7 +18,7 @@ export const refundWayStyles = css`
 `;
 
 /** Whose money each way gives back of `requested`, named when the ways differ, or when it is the
- * guests' on a bill that holds a booking's payment. */
+ * guests' and `payments` includes a booking's payment. */
 function whoseMoney(
   offers: readonly RefundDestination[],
   payments: readonly Paid[],
