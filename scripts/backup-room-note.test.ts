@@ -55,6 +55,8 @@ const CO_NAMERS: Readonly<Record<string, string>> = {
     "stages only a checked copy under pair-copy, not the live database",
   "apps/server/src/handover-copy-selection.ts":
     "discards only a staged copy under pair-copy, not the live database",
+  "apps/server/src/installer-disk-inspection.ts":
+    "reads a snapshot of venue.db and removes only its scratch file and directories",
   "apps/server/src/node-entry.ts": "names venue.db in prose and `docker compose run --rm`",
   "apps/server/src/recovery-preparation.ts":
     "reads the live database; removes only its staging folder",
