@@ -53,6 +53,7 @@ import { readyForDayClose, settleClosedWithNoTill } from "./day-close-reopened.j
 import { groupBy } from "./group-by.js";
 import { productKey } from "./added-rows.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
+import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { optionalDocument } from "./optional-document.js";
 import { billLinesToKeep, type KeptBillLines } from "./kept-bill-lines.js";
@@ -74,6 +75,7 @@ import { hasInvoice } from "./sent-order-open.js";
 import { readReceiptCopies, receiptDocumentsOf } from "./receipt-version.js";
 import { correctionPrints } from "./restated-receipt-lines.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
+import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import {
   isDeviceConfig,
@@ -425,7 +427,7 @@ export interface CorrectionDue {
 
 /**
  * The correction due on `billId`, its address only with `showAddress`. Undefined for a bill not
- * reopened, one unchanged since its last close, and one whose change is refused. A discount that no
+ * reopened, one whose close files nothing, and one whose change is refused. A discount that no
  * longer holds is not refused: the refund this is read for closes the bill with it as it stands.
  * Working it out writes the bill's discounts, so all of it is undone.
  */
@@ -471,7 +473,8 @@ export function warnOfClose(
 
 /**
  * Prints the bill a close just closed on `cfg`'s receipt printer: the correction it filed, or,
- * when it filed none, a copy of each document {@link readReceiptCopies} reads. Refuses `receipt.no_printer` when no receipt
+ * when it filed none, a copy of each document {@link readReceiptCopies} reads, or the original of a
+ * full invoice's correction that never went out. Refuses `receipt.no_printer` when no receipt
  * printer resolves.
  */
 export async function printClosedBill(
@@ -490,12 +493,23 @@ export async function printClosedBill(
       billId,
       await ownSaleOf(tx, billId),
     ))
-      await enqueueReceiptReprint(tx, cfg, ticket, saleId, undefined, personId ?? undefined);
+      if (
+        !(await owesInvoiceOriginal(tx, saleId, ticket)) ||
+        typeof (await queueCorrection(tx, deps, cfg, saleId, personId)) === "string"
+      )
+        await enqueueReceiptReprint(tx, cfg, ticket, saleId, undefined, personId ?? undefined);
     return;
   }
   if ((await resolveReceiptPrinter(tx, cfg.origin)) === undefined)
     throw new AppError("receipt.no_printer", {});
   await queueCorrection(tx, deps, cfg, correctiveSaleId, personId);
+}
+
+/** Whether `ticket` corrects a full invoice and its original never went out: a copy is refused. */
+async function owesInvoiceOriginal(tx: Transaction, saleId: SaleId, ticket: TillSaleResult) {
+  if (ticket.invoiceType !== "R1" && ticket.invoiceType !== "R4") return false;
+  const state = await readInvoiceDeliveryState(tx, saleId, { emailAvailable: false });
+  return !state!.status.originalCompleted;
 }
 
 async function queueCorrection(

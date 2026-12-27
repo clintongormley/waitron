@@ -43,6 +43,7 @@ import { lowerAdded, productKey, unusable } from "./added-rows.js";
 import { shareOfPortion, type BillFiling } from "./cancellation-refund-value.js";
 import { copiedRowSources, dishLinesOfRows } from "./copied-row-dishes.js";
 import { withReceiptListPrices } from "./receipt-lines.js";
+import { UNCHANGED, readReturnedCorrections } from "./returned-corrections.js";
 import { priceForIssuance, type PricedInvoice } from "./working-order-invoice.js";
 import "./errors.js";
 import { groupBy } from "./group-by.js";
@@ -122,7 +123,8 @@ interface Draft {
  * The change between the reopened bill `billId` priced now, as `priceForIssuance` prices an unpaid
  * bill for issuing, and the bill as last closed: the invoice its reopening started from with every
  * correction of it but its give-backs, which stay given. Closing files exactly this, and "nothing
- * changed" is `changed` false.
+ * changed" is `changed` false. It is also nothing when another box's returned corrections stand
+ * ({@link readReturnedCorrections}).
  *
  * It writes what `priceForIssuance` writes: the discounts the bill holds, into its lines.
  *
@@ -154,6 +156,7 @@ export async function changeSinceLastClose(
   const advances: BillAdvances = options.dishesOnly
     ? { credits: new Map(), payments: new Map() }
     : await readBillAdvances(tx, [billId]);
+  const returned = await readReturnedCorrections(tx, billId, correctsSaleId);
   const invoice = await priceForIssuance(tx, deps.clock, deps.backend, cfg, billId, {
     asked: options.asked ?? !options.dishesOnly,
     offSaleToo: options.dishesOnly,
@@ -196,6 +199,8 @@ export async function changeSinceLastClose(
   });
   const rates = new Set(vatBreakdown.map((group) => decimalToBasisPoints(group.rate)));
   let drafts = draftsOf(slots, new Set(), billId, onBill);
+  if (returned.closedThere || (returned.some && drafts.length + deductions.length === 0))
+    return { invoice, correctsSaleId, total: ZERO, ...UNCHANGED, onlyMovedOff: false };
   // Core refuses a split that moves at a rate holding no line (`checkPartialCorrectionBreakdown`).
   const represented = new Set([...drafts, ...deductions].map((draft) => draft.rate));
   const bare = new Set([...rates].filter((rate) => !represented.has(rate)));

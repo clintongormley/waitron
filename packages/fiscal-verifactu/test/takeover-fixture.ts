@@ -11,6 +11,7 @@ export async function recordTakeover(
   source: NodeId,
   destination: NodeId,
   scenario: "controlled" | "emergency" = "controlled",
+  activatedAt = "2026-07-20T18:00:00.000Z",
 ): Promise<void> {
   const personId = randomUUID();
   await seedPerson(db, { id: personId, displayName: `Handover operator ${personId}` });
@@ -21,7 +22,7 @@ export async function recordTakeover(
     destinationNodeId: destination,
     evidence: {} as never,
     personId,
-    activatedAt: "2026-07-20T18:00:00.000Z",
+    activatedAt,
   });
 }
 

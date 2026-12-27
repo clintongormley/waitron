@@ -1,0 +1,67 @@
+import { sql } from "drizzle-orm";
+import { correctivesOf, type Transaction } from "@waitron/db";
+import type { SaleId } from "@waitron/shared";
+import { billFingerprints } from "./copied-bill-fingerprint.js";
+
+/** What closing files when the returned corrections stand. */
+export const UNCHANGED = { lines: [], split: [], identities: [], changed: false };
+
+/**
+ * Another box's corrections of the invoice's money come back without their lines, so what they
+ * changed on the bill cannot be read. `some`: it has such corrections; no answer is held for a copy
+ * of the reopened `billId`, so, as a close refuses a bill still waiting for one, no emergency switch
+ * or restore left it open for staff (a planned handover asks nothing); and since it was reopened
+ * nobody added, took off or moved a dish, even back to the same total, and it holds no discount
+ * given here. A receipt's own discount, or one replacing it, names its record, and a change to what
+ * it takes off shows in the price. A dish no receipt row links counts as added unless it was sent,
+ * and last moved, before the switch: one its set menu covers changes no price, so the old box filed
+ * nothing for it. What is done here is timed by this box's own clock, so this is weaker if that is
+ * set back; a dish sent on the old box carries that box's time.
+ * `closedThere`: the box taken over last closed it after the last copy, and nobody has changed it
+ * or its advances since, so what that box filed stands. A bill an emergency switch found open goes
+ * by `closedThere` alone: matching its first receipt again does not undo what that box filed. No
+ * box corrects a reopened bill's money before closing it, so such a correction proves the close;
+ * one by an earlier box proves nothing here, as it may predate the reopening. Read before pricing
+ * writes the bill's discounts, which it reads.
+ */
+export async function readReturnedCorrections(
+  tx: Transaction,
+  billId: string,
+  invoiceId: SaleId,
+): Promise<{ some: boolean; closedThere: boolean }> {
+  const { some, proofs, copied, answered, changed } = tx.get<{
+    some: number;
+    proofs: number;
+    copied: string | null;
+    answered: number;
+    changed: number;
+  }>(
+    sql`select count(c.id) as some, count(a.operation_id) as proofs,
+        (select copied_fingerprint from working_orders where id = ${billId}) as copied,
+        exists (select 1 from copied_bill_answers where working_order_id = ${billId}) as answered,
+        exists (select 1 from working_order_lines l where l.working_order_id = ${billId}
+            and l.parent_line_id is null and l.set_menu_role is not 'set_menu'
+            and not exists (select 1 from sale_line_dishes s where s.dish_line_id = l.id)
+            and max(coalesce(l.sent_at, '9'), coalesce((select max(m.at) from order_events m where m.line_id = l.id
+              and m.kind = 'dish.moved'), '')) >= (select activated_at from handover_activations
+                order by rowid desc limit 1))
+          or exists (select 1 from bill_reopenings r join order_events e
+              on e.from_order_id = r.working_order_id and e.at >= r.reopened_at
+            where r.working_order_id = ${billId} and r.closed_at is null
+              and e.kind in ('dish.cancelled', 'dish.moved'))
+          or exists (select 1 from bill_discounts d where d.reapplies_adjustment_id is null
+            and (d.working_order_id = ${billId} or d.line_id in (
+              select id from working_order_lines where working_order_id = ${billId}))) as changed
+      from sales c left join handover_activations a on a.source_node_id = c.node_id
+        and a.rowid = (select max(rowid) from handover_activations)
+        and not exists (select 1 from bill_payments p join bill_advances d on d.bill_payment_id = p.id
+          join sales o on ${correctivesOf(sql`o`, sql`d.advance_sale_id`)}
+          where p.working_order_id = ${billId} and o.node_id <> c.node_id)
+      where ${correctivesOf(sql`c`, sql`${invoiceId}`)} and c.vat_breakdown <> '[]'
+        and not exists (select 1 from sale_lines l where l.sale_id = c.id)`,
+  )!;
+  return {
+    some: some > 0 && !answered && !changed,
+    closedThere: proofs > 0 && copied === (await billFingerprints(tx, [billId])).get(billId),
+  };
+}

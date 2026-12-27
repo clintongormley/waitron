@@ -14,8 +14,8 @@ let takeovers = 0;
 /**
  * Makes `venue` the box that took over from the one that issued its sales so far: a new node with
  * its own open installation and corrective series, recorded as a finished handover from the old
- * box, or as `scenario` says; that box's records stay as they are. With `standard`, the new box
- * also gets a standard series, for a test that issues a new sale there.
+ * box, or as `scenario` says, at `activatedAt` when given; that box's records stay as they are.
+ * With `standard`, the new box also gets a standard series, for a test that issues a new sale there.
  * `venue.cfg`, and every app `venue.appWith` mounts from now on, name the new box until the test
  * finishes; `venue.app` keeps the old one. Answers the new node.
  */
@@ -25,7 +25,13 @@ export async function takeOver(
     standard = false,
     series = `T${++takeovers}`,
     scenario,
-  }: { standard?: boolean; series?: string; scenario?: "controlled" | "emergency" } = {},
+    activatedAt,
+  }: {
+    standard?: boolean;
+    series?: string;
+    scenario?: "controlled" | "emergency";
+    activatedAt?: string;
+  } = {},
 ): Promise<NodeId> {
   const was = venue.cfg.nodeId;
   const nodeId = await withTransaction(venue.db, async (tx) => {
@@ -40,7 +46,7 @@ export async function takeOver(
       ]);
     return node;
   });
-  await recordTakeover(venue.db, was, nodeId, scenario);
+  await recordTakeover(venue.db, was, nodeId, scenario, activatedAt);
   Object.assign(venue.cfg, { nodeId });
   onTestFinished(() => {
     Object.assign(venue.cfg, { nodeId: was });
