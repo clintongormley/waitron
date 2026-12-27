@@ -133,6 +133,10 @@ describe("Find a bill list routes", () => {
         sql`update settings set doc = json_set(doc, '$.timeZone', ${"Pacific/Honolulu"}) where module = 'business_day'`,
       ),
     );
+    expect(await get("/api/transactions?type=open")).toMatchObject({
+      status: 200,
+      json: { timeZone: "Pacific/Honolulu" },
+    });
     expect(await get("/api/find-bill/options")).toMatchObject({
       status: 200,
       json: { timeZone: "Pacific/Honolulu" },

@@ -1,5 +1,5 @@
 import { groupBy } from "./group-by.js";
-import type { Transaction } from "@waitron/db";
+import { readVenueClock, type Transaction } from "@waitron/db";
 import {
   AppError,
   centsToDecimal,
@@ -111,9 +111,7 @@ export async function readOpenPage(
   });
   const rows = [...listed, ...refunds];
   if (query.type === "all") {
-    const history = { ...query };
-    delete history.type;
-    return readMixedTransactions(tx, history, inZones, found, now, rows);
+    return readMixedTransactions(tx, query, inZones, found, now, rows);
   }
   rows.sort(
     (a, b) =>
@@ -129,5 +127,6 @@ export async function readOpenPage(
     pageSize: 50,
     dates: null,
     transactionStaff,
+    timeZone: (await readVenueClock(tx)).timeZone,
   };
 }
