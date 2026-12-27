@@ -26,6 +26,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { nodeDumpEntry } from "./testing/node-copy.js";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -317,6 +318,13 @@ async function failingOn(
     syncBuiltinESMExports();
   }
   throw new Error("the restore did not fail");
+}
+
+async function retryArtifact() {
+  return buildArtifact([
+    ...FULL_ENTRIES.filter((entry) => entry.name !== "node.dump"),
+    await nodeDumpEntry(suite.node, stagingDir),
+  ]);
 }
 
 function makeRestoreDeps(overrides: Partial<RestoreDeps> = {}): RestoreDeps {
@@ -1302,15 +1310,16 @@ describe("restore hooks (identity phase)", () => {
   });
 
   it("a restore whose migration failed finishes when it is run again, the old identity still set aside", async () => {
+    const artifact = await retryArtifact();
     await seedOldBox();
     const failing = vi.fn(async () => {
       throw new Error("injected migration failure");
     });
-    await expect(restoreFromArtifact(makeRestoreDeps({ migrate: failing }))).rejects.toThrow(
-      "injected migration failure",
-    );
+    await expect(
+      restoreFromArtifact(makeRestoreDeps({ artifact, migrate: failing })),
+    ).rejects.toThrow("injected migration failure");
     await expect(stat(join(stateDir, "trading.env"))).rejects.toMatchObject({ code: "ENOENT" });
-    await restoreFromArtifact(makeRestoreDeps());
+    await restoreFromArtifact(makeRestoreDeps({ artifact }));
     await expectVenueRestored();
     expect(await readFile(join(stateDir, "trading.env"), "utf8")).toBe(TRADING_ENV);
     expect(await readFile(join(stateDir, "trading.env.replaced"), "utf8")).toBe(OLD_IDENTITY);
@@ -1623,8 +1632,10 @@ describe("restore hooks (identity phase)", () => {
   });
 
   it("no series returned → the node must still hold one live standard series, and trading.env is byte-identical", async () => {
+    const artifact = await retryArtifact();
     await restoreFromArtifact(
       makeRestoreDeps({
+        artifact,
         modules: withHooks({ "fiscal-verifactu": async () => ({ report: "ok" }) }),
       }),
     );
@@ -1635,7 +1646,7 @@ describe("restore hooks (identity phase)", () => {
       .set({ retiredAt: new Date() })
       .where(eq(invoiceSeries.id, T.seriesId));
     await expect(
-      restoreFromArtifact(makeRestoreDeps({ modules: withHooks({}) })),
+      restoreFromArtifact(makeRestoreDeps({ artifact, modules: withHooks({}) })),
     ).rejects.toMatchObject({
       code: "restore.hook_failed",
       params: { module: "core", code: "series.no_standard_for_node" },
@@ -1724,6 +1735,7 @@ describe("restore hooks (identity phase)", () => {
   });
 
   it("two modules returning series → restore.series_conflict; an empty list → hook_failed wrapping no_standard_for_node", async () => {
+    const artifact = await retryArtifact();
     const a: RestoreHook = async () => ({
       report: "a",
       series: [{ code: "FA-1", purpose: "standard" }],
@@ -1734,7 +1746,10 @@ describe("restore hooks (identity phase)", () => {
     });
     await expect(
       restoreFromArtifact(
-        makeRestoreDeps({ modules: withHooks({ core: a, "fiscal-verifactu": b }) }),
+        makeRestoreDeps({
+          artifact,
+          modules: withHooks({ core: a, "fiscal-verifactu": b }),
+        }),
       ),
     ).rejects.toMatchObject({
       code: "restore.series_conflict",
@@ -1742,7 +1757,9 @@ describe("restore hooks (identity phase)", () => {
     });
     const empty: RestoreHook = async () => ({ report: "a", series: [] });
     await expect(
-      restoreFromArtifact(makeRestoreDeps({ modules: withHooks({ "fiscal-verifactu": empty }) })),
+      restoreFromArtifact(
+        makeRestoreDeps({ artifact, modules: withHooks({ "fiscal-verifactu": empty }) }),
+      ),
     ).rejects.toMatchObject({
       code: "restore.hook_failed",
       params: { module: "fiscal-verifactu", code: "series.no_standard_for_node" },

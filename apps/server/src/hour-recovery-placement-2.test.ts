@@ -530,6 +530,7 @@ describe("selected-hour admission before archive placement", () => {
       );
       await advanceSeriesTo(suite.db, node.nodeId, 456);
       await suite.db.archiveTo(join(f.roots.venueDir, "venue.db"));
+      await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
       await writeFile(join(f.roots.stateDir, "trading.env"), "staged destination identity");
       const previous = await suite.db.select(seriesWithNextNumber).from(invoiceSeries);
       const allocations = await allocationRows(suite.db);

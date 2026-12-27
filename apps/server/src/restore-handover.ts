@@ -7,7 +7,6 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { copyVenueFiles } from "./venue-private-copy.js";
 import { readRecoveryDatabase } from "./recovery-environment.js";
-import { pairedOrHandingOver } from "./other-box-check.js";
 import { eq } from "drizzle-orm";
 import {
   beginSetupMove,
@@ -16,6 +15,9 @@ import {
   START_AGAIN_SET_ASIDE_DIR,
 } from "@waitron/provisioning";
 import {
+  readHandoverRestriction,
+  readOpenHandoverOperation,
+  readHandoverEvent,
   HANDOVER_CLOSED_STATES,
   nodeHandoverRestriction,
   nodeHandoverOperations,
@@ -59,7 +61,7 @@ async function hasRestoreMark(stateDir: string, source: string) {
   return false;
 }
 
-async function handover(db: NodeDatabase) {
+async function handover(db: NodeDatabase, source: string) {
   const restrictions = await db
     .select()
     .from(nodeHandoverRestriction)
@@ -69,73 +71,69 @@ async function handover(db: NodeDatabase) {
     .from(nodeHandoverOperations)
     .catch(() => null);
   const events = await db
-    .select()
+    .select({ kind: nodeHandoverEvents.kind })
     .from(nodeHandoverEvents)
     .where(eq(nodeHandoverEvents.kind, HANDOVER_EVENT.filingRelinquished))
+    .limit(1)
     .catch(() => null);
   const outgoing = operations?.filter(
     (op) => op.role === "source" && !HANDOVER_CLOSED_STATES.some((state) => state === op.state),
   );
-  const sources = [...(restrictions ?? []), ...(outgoing ?? [])];
   return {
-    successorNodeId: restrictions?.[0]?.successorNodeId ?? outgoing?.[0]?.destinationNodeId ?? null,
-    ask: !restrictions || !operations || !events || sources.length > 0 || events.length > 0,
-    blocked: sources.some(
-      (row) =>
-        !events?.some(
-          (event) => event.nodeId === row.nodeId && event.operationId === row.operationId,
-        ),
-    ),
-    marks: new Set(events?.map((event) => event.nodeId)),
+    successorNodeId:
+      restrictions?.find((row) => row.nodeId === source)?.successorNodeId ??
+      outgoing?.find((row) => row.nodeId === source)?.destinationNodeId ??
+      restrictions?.[0]?.successorNodeId ??
+      outgoing?.[0]?.destinationNodeId ??
+      null,
+    ask:
+      !restrictions ||
+      !operations ||
+      !events ||
+      restrictions.length > 0 ||
+      !!outgoing?.length ||
+      events.length > 0,
   };
 }
 
 export async function restoreHandover(roots: Roots, source: string) {
   const evidence = await readRecoveryDatabase(
     roots,
-    (db) => handover(db as NodeDatabase),
+    (db) => handover(db as NodeDatabase, source),
     NODE_FILE,
   ).catch((error: unknown) =>
-    errnoOf(error) === "ENOENT"
-      ? null
-      : readOnCopy(roots, handover).catch(() => ({ ask: true, successorNodeId: null })),
+    errnoOf(error) === "ENOENT" ? null : readOnCopy(roots, (db) => handover(db, source)),
   );
   return evidence?.ask || !source || (await hasRestoreMark(roots.stateDir, source))
     ? { successorNodeId: evidence?.successorNodeId ?? null }
     : {};
 }
 
-export async function requireSuccessorGone(
-  roots: Roots,
-  source: string,
-  confirmed: boolean,
-  move?: { ask: boolean; successorNodeId: string | null } | null,
-) {
-  if (confirmed) return;
-  const successorNodeId =
-    move === undefined
-      ? (await restoreHandover(roots, source)).successorNodeId
-      : move?.ask || !source || (await hasRestoreMark(roots.stateDir, source))
-        ? (move?.successorNodeId ?? null)
-        : undefined;
-  if (successorNodeId !== undefined)
+export async function requireSuccessorGone(roots: Roots, source: string, confirmed: boolean) {
+  const { successorNodeId } = await restoreHandover(roots, source);
+  if (successorNodeId !== undefined && !confirmed)
     throw new AppError("restore.successor_unconfirmed", { successorNodeId });
 }
 
 /** The caller holds the venue lock through inspection, marking and Move. */
-export async function moveSetupFiles(roots: Roots, source: string, confirmed = false) {
+export async function moveSetupFiles(roots: Roots, source: string) {
+  let sourceFound = false;
   const evidence = await readOnCopy(roots, async (db) => {
-    const result = await handover(db);
-    if (!result.ask)
-      result.ask = !source || (await pairedOrHandingOver(db, source).catch(() => true));
-    return result;
-  }).catch(() => {
+    const restriction = await readHandoverRestriction(db, source);
+    const open = restriction ?? (await readOpenHandoverOperation(db, source));
+    if (!open || ("role" in open && open.role !== "source")) return null;
+    sourceFound = true;
+    return (
+      (await readHandoverEvent(db, source, open.operationId, HANDOVER_EVENT.filingRelinquished)) !==
+      null
+    );
+  }).catch((error: unknown) => {
+    const code = error instanceof Error && "errcode" in error ? Number(error.errcode) & 255 : 0;
+    if (!sourceFound && (code === 11 || code === 26)) return null;
     throw new AppError("setup.not_ready", {});
   });
-  if (evidence?.blocked) throw new AppError("setup.not_ready", {});
-  await requireSuccessorGone(roots, source, confirmed, evidence);
-  for (const id of evidence?.marks ?? [])
-    if (!(await hasRelinquishmentMark(roots.stateDir, id)))
-      await writeRelinquishmentMark(roots.stateDir, id);
+  if (evidence === false) throw new AppError("setup.not_ready", {});
+  if (evidence && !(await hasRelinquishmentMark(roots.stateDir, source)))
+    await writeRelinquishmentMark(roots.stateDir, source);
   return beginSetupMove(roots);
 }

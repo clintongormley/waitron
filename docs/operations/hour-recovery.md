@@ -134,7 +134,7 @@ restoring a box for this business.", each only once it is true, then choose **Re
 a tick missing the page marks it and sends nothing (`apps/setup/src/screens/restore-check.test.ts`,
 "pressing Restore with nothing ticked marks each tick and counts them").
 
-When the box recorded a handover, the page also says "Another box may have taken over" and asks for
+If the box finds a handover record or cannot read a handover table, the page also says "Another box may have taken over" and asks for
 its own tick that the replacement box is switched off for good (the same file's "Restore waits for
 the replacement's own tick when it is %s, then sends the answer").
 
