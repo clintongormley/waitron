@@ -30,7 +30,6 @@ interface SaleFacts {
 }
 
 interface BillPaymentFacts {
-  method: (typeof billPayments.$inferSelect)["method"];
   sale: string | null;
 }
 
@@ -60,6 +59,9 @@ async function saleFacts(
   return facts;
 }
 
+const refundMethod = (method: (typeof refundRows.$inferSelect)["method"]) =>
+  method === "outside_waitron" ? "outside Waitron" : method;
+
 async function billPaymentFacts(
   db: Database,
   billPaymentIds: readonly string[],
@@ -72,7 +74,6 @@ async function billPaymentFacts(
       db
         .select({
           id: billPayments.id,
-          method: billPayments.method,
           code: invoiceSeries.code,
           number: sales.invoiceNumber,
         })
@@ -83,7 +84,6 @@ async function billPaymentFacts(
     );
     for (const row of rows)
       facts.set(row.id, {
-        method: row.method,
         sale:
           row.code === null || row.number === null
             ? null
@@ -150,6 +150,7 @@ export function actionsPersonalData(
                   billPaymentId: refundRows.billPaymentId,
                   amount: refundRows.appliedAmount,
                   tip: refundRows.tipAmount,
+                  method: refundRows.method,
                   state: refundRows.state,
                   at: refundRows.createdAt,
                   requestedBy: refundRows.requestedBy,
@@ -306,7 +307,7 @@ export function actionsPersonalData(
                   sale: sale(row.saleId!).number,
                   amount: centsToDecimal(row.amount),
                   tip: centsToDecimal(row.tip),
-                  method: row.method,
+                  method: refundMethod(row.method),
                   state: row.state,
                   at: row.at,
                   yourPart: rolesOf(row),
@@ -320,7 +321,7 @@ export function actionsPersonalData(
                   sale: bill(row.billPaymentId!).sale,
                   amount: centsToDecimal(row.amount),
                   tip: centsToDecimal(row.tip),
-                  method: bill(row.billPaymentId!).method,
+                  method: refundMethod(row.method),
                   state: row.state,
                   at: row.at,
                   yourPart: rolesOf(row),
