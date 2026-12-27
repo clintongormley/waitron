@@ -144,9 +144,9 @@ export function dueTables(tx: Transaction, rule: CloseOfDayRule, partyId?: strin
 }
 
 /** Frees the table of `partyId` ({@link dueTables}) as Finish table does, naming nobody; a paid bill
- * a refund left owing is left unpaid ({@link leaveOwing}). Any other bill was closed before, so it does
- * not count as closed by the box, even when its unsent basket is dropped. Refuses while money is moving
- * on a bill not left unpaid. */
+ * a refund left owing is left unpaid ({@link leaveOwing}). That bill counts as closed by the box, and so
+ * does an open one with only an unsent basket, which this cancels; a bill closed before does not, even
+ * when its basket is dropped. Refuses while money is moving on a bill not left unpaid. */
 export async function freeTableAtClose(
   tx: Transaction,
   deps: CloseOfDayDeps,
@@ -163,7 +163,8 @@ export async function freeTableAtClose(
     const toFinish = status !== "abandoned" && !leftUnpaid;
     if (toFinish) await refuseMoneyMoving(tx, id);
     const basket = await discardDayCloseDraft(tx, id);
-    if (toFinish) await leaveOwing(tx, deps, cfg, id, basket, false);
+    const cancels = status === "open" && basket.length > 0;
+    if (toFinish) await leaveOwing(tx, deps, cfg, id, basket, cancels);
     expectedEdits.push(await readBillEditState(tx, id));
   }
   const expectedPartyRevision = await partyRevision(tx, partyId);

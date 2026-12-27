@@ -177,6 +177,18 @@ describe("the bills the day close closed", () => {
       [off(TORTE, "1", null)],
     ],
     [
+      "cancelled only as its table is freed, with only a basket",
+      async () => {
+        const { tabId: sold } = await settled.settledCardBill();
+        const billId = await typed(await seatedWith(venue()));
+        venue().db.run(sql`insert into returned_sale_bills (sale_id, working_order_id)
+          select id, ${billId} from sales where working_order_id = ${sold}`);
+        return billId;
+      },
+      "cancelled",
+      [off(TORTE, "1", null)],
+    ],
+    [
       "cancelled, its one dish already taken off by staff",
       async () => {
         const { tabId } = await seatedHeldWith(venue(), TORTE);
@@ -210,16 +222,17 @@ describe("the bills the day close closed", () => {
       "cancelled",
       [],
     ],
-    [
-      "paid, then owing after a refund, when its table is freed",
+    ...[false, true].map((basket): [string, () => Promise<string>, string, object[]] => [
+      `paid, then owing after a refund, when its table is freed${basket ? ", with a basket" : ""}`,
       async () => {
-        const bill = await closedWithBasket(await settled.settledCardBill());
+        const bill = await settled.settledCardBill();
+        if (basket) await closedWithBasket(bill);
         ok(await settled.refund(bill.tabId, bill.cardId, "15.00"));
         return bill.tabId;
       },
       "paid",
-      [off(TORTE, "1", null)],
-    ],
+      basket ? [off(TORTE, "1", null)] : [],
+    ]),
     [
       "cancelled, sent at the Counter and then moved to a table",
       async () => placedCounterBillMovedTo(venue(), await counterZone(), await seatedWith(venue())),
