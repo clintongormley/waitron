@@ -8,9 +8,11 @@ export const UNCHANGED = { lines: [], split: [], identities: [], changed: false 
 
 /**
  * Another box's corrections of the invoice's money come back without their lines, so what they
- * changed on the bill cannot be read: whether there are any (`some`), and whether the box taken over
- * closed the reopened `billId` after the last copy and nobody has changed it or its advances since
- * the switch (`closedThere`), when what that box filed stands. No box corrects a reopened bill's
+ * changed on the bill cannot be read: whether a bill with no fingerprint, as one closed at the
+ * switch has none, has any (`some`), and whether the box taken over closed the reopened `billId`
+ * after the last copy and nobody has changed it or its advances since the switch (`closedThere`),
+ * when what that box filed stands. A bill open at the switch goes by `closedThere` alone: matching
+ * its first receipt again does not undo what that box filed. No box corrects a reopened bill's
  * money before closing it, so any such correction proves the close; one by a box taken over earlier
  * proves it only of a bill already reopened at that switch. Read before pricing writes the bill's
  * discounts, which the comparison counts.
@@ -35,7 +37,7 @@ export async function readReturnedCorrections(
         and not exists (select 1 from sale_lines l where l.sale_id = c.id)`,
   )!;
   return {
-    some: some > 0,
+    some: some > 0 && copied === null,
     closedThere: proofs > 0 && copied === (await billFingerprints(tx, [billId])).get(billId),
   };
 }

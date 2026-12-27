@@ -2126,6 +2126,23 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       await refusedFilingNothing(spare, bill.billId);
     });
 
+    it("stays open and files nothing: a beer added before the copy and paid for there, taken off here", async () => {
+      const { venue } = await sold("receipt");
+      const bill = await paidTable(venue, "30.00", "Octopus", "Croquettes");
+      ok(await reopenInPlace(venue, bill.billId));
+      await order(venue, bill.billId, "Small beer");
+      const spare = await switched(bill, async () => {
+        await sale.payPart(venue, bill.billId, { cash: "3.00" });
+      });
+      await comesBack(venue, spare);
+      expect(corrections(spare)).toEqual(["old 3.00"]);
+      await answerNotPaid(spare, bill.billId);
+      await cancelLine(spare, bill.billId, 3);
+      expect(isOpen(spare, bill.billId)).toBe(true);
+      await refusedFilingNothing(spare, bill.billId);
+      expect(documentsTotal(spare, bill)).toBe(33);
+    });
+
     it.each(["Small beer", "Steak"])(
       "stays open and files nothing: closed at the copy, 5.00 given back there, a %s sold here",
       async (dish) => {
