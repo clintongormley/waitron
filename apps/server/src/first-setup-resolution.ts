@@ -238,6 +238,7 @@ export function createFirstSetupResolutionActions(
 ) {
   const { host } = options;
   const roots = { stateDir: options.stateDir, venueDir: options.venueDir };
+  const reportId = randomUUID();
   const exactKeys = (request: unknown, keys: readonly string[]) => {
     if (
       typeof request !== "object" ||
@@ -469,7 +470,7 @@ export function createFirstSetupResolutionActions(
               );
               await reports
                 .save("setup", {
-                  reportId: randomUUID(),
+                  reportId,
                   deviceName: "Setup",
                   description: "Setup stopped",
                   text: JSON.stringify({ setup: inspection.pair, database: inspection.database }),

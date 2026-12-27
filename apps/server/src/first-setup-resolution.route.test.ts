@@ -483,7 +483,18 @@ import { START_AGAIN_SET_ASIDE_DIR, setAsideDestinations } from "@waitron/provis
 import { RECOVERY_STATE_FILE, PROBLEM_REPORTS_DIR, TRADING_ENV_FILE } from "@waitron/store";
 import { createProblemReportStore } from "./problem-report-store.js";
 
-it.each(["early", "missing identity", "conflicting identity", "report unavailable", "interrupted"])(
+import * as provisioning from "@waitron/provisioning";
+import * as copies from "./venue-private-copy.js";
+it.each([
+  "early",
+  "busy",
+  "retry",
+  "full",
+  "missing identity",
+  "conflicting identity",
+  "report unavailable",
+  "interrupted",
+])(
   "recovery keeps the stopped attempt and restarts only after a current choice (%s)",
   async (scenario) => {
     const f = await firstFiscalFixture();
@@ -497,19 +508,31 @@ it.each(["early", "missing identity", "conflicting identity", "report unavailabl
         await writeFile(join(f.stateDir, PROBLEM_REPORTS_DIR), "blocked");
       const before = await readFile(record);
       const restart = vi.fn();
-      const entry = await resolveFirstSetupEntry(f, {}, restart);
+      const entry = await resolveFirstSetupEntry(
+        f,
+        {},
+        restart,
+        undefined,
+        scenario === "full"
+          ? {
+              ...f,
+              logDir: join(f.stateDir, "logs"),
+              statfs: async () => ({ bavail: 0, frsize: 1 }),
+            }
+          : undefined,
+      );
       if (entry.kind !== "resolution") throw new Error(entry.kind);
       const url = "https://box.test/setup-api/first-setup/resolution";
       const { inspectionId, revision, ownerGeneration } = await (
         await entry.app.request(url)
       ).json();
       const mayHaveSales = scenario === "missing identity";
-      const send = (change = {}) =>
+      const send = (change = {}, secure = true, site = "same-origin") =>
         entry.app.request(
           url + "/recover",
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Sec-Fetch-Site": site, "Content-Type": "application/json" },
             body: JSON.stringify({
               inspectionId,
               revision,
@@ -519,8 +542,24 @@ it.each(["early", "missing identity", "conflicting identity", "report unavailabl
               ...change,
             }),
           },
-          { incoming: { socket } },
+          secure ? { incoming: { socket } } : {},
         );
+      if (scenario === "busy") {
+        const lock = join(f.venueDir, "venue.lock");
+        await mkdir(lock, { recursive: true });
+        try {
+          const statusReply = await entry.app.request(
+            "https://box.test/setup-api/first-setup/status",
+          );
+          expect(statusReply.status).toBe(200);
+          expect(await statusReply.json()).toMatchObject({ resolution: true, mayHaveSales: true });
+          expect((await send()).ok).toBe(false);
+        } finally {
+          await rmdir(lock);
+        }
+      }
+      if (scenario === "early") expect((await send({}, false)).status).toBe(403);
+      if (scenario === "retry") expect((await send({}, true, "cross-site")).status).toBe(403);
       expect((await send({ inspectionId: "a".repeat(64) })).status).toBe(409);
       expect((await send({ mayHaveSales: !mayHaveSales })).status).toBe(409);
       expect((await send({ confirmed: "false" })).status).toBe(400);
@@ -539,6 +578,29 @@ it.each(["early", "missing identity", "conflicting identity", "report unavailabl
       if (scenario !== "report unavailable") expect(await reports.list()).toEqual([]);
       const recovery = join(f.stateDir, RECOVERY_STATE_FILE);
       if (scenario === "interrupted") await mkdir(recovery);
+      if (scenario === "full") {
+        const copy = vi
+          .spyOn(copies, "copyVenueFiles")
+          .mockRejectedValueOnce(Object.assign(new Error("full"), { code: "ENOSPC" }));
+        try {
+          expect(await (await send()).json()).toMatchObject({
+            error: { code: "storage.disk_full" },
+          });
+        } finally {
+          copy.mockRestore();
+        }
+      }
+      if (scenario === "retry") {
+        const move = vi
+          .spyOn(provisioning, "beginSetupMove")
+          .mockRejectedValueOnce(new Error("blocked"));
+        try {
+          expect((await send()).ok).toBe(false);
+          expect(await reports.list()).toHaveLength(1);
+        } finally {
+          move.mockRestore();
+        }
+      }
       const response = await send({ confirmed: ask });
       expect(response.status, await response.clone().text()).toBe(200);
       await vi.waitFor(() => expect(restart).toHaveBeenCalledTimes(1));

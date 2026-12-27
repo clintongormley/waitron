@@ -1,8 +1,9 @@
+import { fullDiskFailure } from "./boot-failure.js";
 import type { Database, NodeDatabase } from "@waitron/db";
 import { AppError } from "@waitron/shared";
-import { connectionPair, drizzleNodeSqlite, NODE_FILE, type VENUE_FILE } from "@waitron/store";
+import { connectionPair, drizzleNodeSqlite, NODE_FILE, VENUE_FILE } from "@waitron/store";
 import { makeBackupReadScratch } from "./admin-shutdown-backup.js";
-import { rm } from "node:fs/promises";
+import { lstat, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { copyVenueFiles } from "./venue-private-copy.js";
@@ -96,12 +97,22 @@ export async function restoreHandover(roots: Roots, source: string) {
   return successorQuestion(roots, source, evidence);
 }
 
+async function venueFile(roots: Roots) {
+  return lstat(join(roots.venueDir, VENUE_FILE)).catch((error: unknown) => {
+    if (errnoOf(error) === "ENOENT") return null;
+    throw error;
+  });
+}
+
 async function successorQuestion(
   roots: Roots,
   source: string,
   evidence: Awaited<ReturnType<typeof handover>> | null,
 ) {
-  return evidence?.ask || !source || (await hasRestoreMark(roots.stateDir, source))
+  return evidence?.ask ||
+    !source ||
+    (!evidence && (await venueFile(roots))) ||
+    (await hasRestoreMark(roots.stateDir, source))
     ? { successorNodeId: evidence?.successorNodeId ?? null }
     : {};
 }
@@ -138,7 +149,8 @@ export async function moveSetupFiles(
       result.ask = !pairs || pairs.length > 0;
     }
     return result;
-  }).catch(() => {
+  }).catch((error: unknown) => {
+    if (fullDiskFailure(error, 0)) throw error;
     throw new AppError("setup.not_ready", {});
   });
   if (
@@ -150,9 +162,14 @@ export async function moveSetupFiles(
     )
   ) {
     if (!evidence.events) throw new AppError("setup.not_ready", {});
-    const venue = await readSetupDatabase(roots, []);
-    if (venue.kind !== "damaged" || venue.seen.kept || venue.seen.records)
-      throw new AppError("setup.not_ready", {});
+    const file = await venueFile(roots);
+    // Opening a file shorter than SQLite's header can discard its write-ahead log.
+    if (file && !file.isFile()) throw new AppError("setup.not_ready", {});
+    if (file && file.size >= 100) {
+      const venue = await readSetupDatabase(roots, []);
+      if (venue.kind !== "damaged" || venue.seen.kept || venue.seen.records)
+        throw new AppError("setup.not_ready", {});
+    }
   }
   await requireSuccessorGone(roots, source, confirmed, evidence);
   for (const id of new Set(evidence?.events?.map((event) => event.nodeId)))

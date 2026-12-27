@@ -275,6 +275,7 @@ const OLD_SECRET = "WAITRON_VAULT_MASTER_KEY=0ldbeef\n";
 async function seedOldBox(): Promise<void> {
   await mkdir(venueDir, { recursive: true, mode: 0o700 });
   await writeFile(venueFile(), OLD_VENUE);
+  await suite.node.archiveTo(join(venueDir, "node.db"));
   await writeFile(join(stateDir, "trading.env"), OLD_IDENTITY);
   await writeFile(join(stateDir, "secrets.env"), OLD_SECRET);
 }

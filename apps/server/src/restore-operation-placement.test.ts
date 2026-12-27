@@ -1,9 +1,11 @@
+import { damagePages } from "../test/damaged-database.js";
+import { appendOnlyTriggers } from "@waitron/store";
 import { finishReplacedReset, writeReplacedResetMarker } from "./replaced-reset.js";
 import { resumeEnvironmentRecovery } from "./recovery-environment.js";
 import { lockVenueDatabase } from "@waitron/db";
 import { appendHandoverEventTx, beginHandoverOperationTx } from "@waitron/node-db";
 import { hasRelinquishmentMark } from "./stop-mark.js";
-import { moveSetupFiles, requireSuccessorGone } from "./restore-handover.js";
+import { moveSetupFiles, requireSuccessorGone, restoreHandover } from "./restore-handover.js";
 import { applyMigrations } from "@waitron/migrations";
 import { readVenue, readCurrentMasterKey } from "@waitron/db";
 import { randomBytes } from "node:crypto";
@@ -962,10 +964,27 @@ it.each([true, false])("setup Move asks only when the spare is paired (%s)", asy
   }
 });
 
+it("asks about a replacement for restore and setup Move when only the venue database remains", async () => {
+  const { deps, validated } = await fixture(regime(async () => ({ report: "restored" })));
+  await mkdir(deps.venueDir);
+  expect(await restoreHandover(deps, NODE)).toEqual({});
+  await writeFile(join(deps.venueDir, "venue.db"), await readFile(validated.databasePath));
+  expect(await restoreHandover(deps, NODE)).toEqual({ successorNodeId: null });
+  await expect(requireSuccessorGone(deps, NODE, false)).rejects.toMatchObject({
+    code: "restore.successor_unconfirmed",
+  });
+  await expect(moveSetupFiles(deps, NODE)).rejects.toMatchObject({
+    code: "restore.successor_unconfirmed",
+  });
+});
+
 const setupMoveHandoverEvidenceCases = [
   ["confirmed", "mark"],
   ["open", "refuse"],
-  ["open readable", "refuse"],
+  ["open missing", "ask"],
+  ["open partial", "refuse"],
+  ["open -wal", "ask"],
+  ["open -journal", "ask"],
   ["open unreadable", "ask"],
   ["missing", "move"],
   ["damaged", "ask"],
@@ -984,9 +1003,23 @@ it.each(setupMoveHandoverEvidenceCases)(
     const { deps, validated } = await fixture(regime(async () => ({ report: "restored" })));
     await mkdir(deps.venueDir);
     const venue = join(deps.venueDir, "venue.db");
-    if (evidence === "open readable")
-      await writeFile(venue, await readFile(validated.databasePath));
+    if (evidence === "open") await writeFile(venue, await readFile(validated.databasePath));
     if (evidence === "open unreadable") await writeFile(venue, "not a database");
+    if (evidence === "open partial") {
+      {
+        using file = new DatabaseSync(venue);
+        file.exec(
+          "create table broken(id); create table ledger(id); insert into ledger values (1)",
+        );
+        for (const { definition } of appendOnlyTriggers(["ledger"]))
+          file.exec("create trigger " + definition);
+      }
+      damagePages(venue, "broken");
+    }
+    if (evidence.startsWith("open -")) {
+      await writeFile(venue, "short");
+      await writeFile(venue + evidence.slice(5), "leftover");
+    }
     const local = join(deps.venueDir, "node.db");
     if (evidence === "damaged") await writeFile(local, "unreadable");
     else if (evidence !== "missing") {
@@ -1066,7 +1099,7 @@ it.each(setupMoveHandoverEvidenceCases)(
           code: evidence === "write failure" ? "ERR_FS_EISDIR" : "setup.not_ready",
         });
         expect(await readdir(deps.venueDir)).toContain("node.db");
-        if (evidence === "open readable")
+        if (evidence === "open")
           expect(await readFile(venue)).toEqual(await readFile(validated.databasePath));
       } else {
         await moving;

@@ -1,5 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { sendRecovery, waitForRecovery } from "./screens/setup-recovery.js";
+import {
+  sendRecovery,
+  takeRecoveryDestination,
+  waitForRecovery,
+} from "./screens/setup-recovery.js";
 import { wizardApi } from "../test/first-setup-browser.js";
 import { q } from "../test/missing-database-browser.js";
 import type { SetupApp } from "./setup-app.js";
@@ -12,6 +16,15 @@ afterEach(() => {
   cleanupWidgets();
   sessionStorage.removeItem(destination);
   sessionStorage.removeItem(FIRST_SETUP_SESSION_KEY);
+});
+
+it.each([
+  { claimed: true, resolution: true },
+  { claimed: false, busy: true },
+])("keeps the recovery destination across a reload during restart %j", async (first) => {
+  sessionStorage.setItem(destination, "role");
+  expect(takeRecoveryDestination(first)).toBeUndefined();
+  expect(takeRecoveryDestination({ claimed: false })).toBe("role");
 });
 
 it.each(["role", "mode"])(

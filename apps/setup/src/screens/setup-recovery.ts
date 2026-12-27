@@ -9,6 +9,7 @@ function unclaimed(first: FirstSetupStatus | undefined) {
 }
 
 export function takeRecoveryDestination(first: FirstSetupStatus) {
+  if (first.busy || first.resolution) return undefined;
   const saved = sessionStorage.getItem(recoveryDestination);
   if (saved !== null) sessionStorage.removeItem(recoveryDestination);
   if (unclaimed(first) && (saved === "role" || saved === "mode")) return saved;

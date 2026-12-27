@@ -334,9 +334,17 @@ async function resolutionApp(
     ),
   );
   app.get("/setup-api/first-setup/status", async (c) =>
-    c.json({ claimed: true, resolution: true, mayHaveSales: await actions.mayHaveSales() }, 200, {
-      "Cache-Control": "no-store",
-    }),
+    c.json(
+      {
+        claimed: true,
+        resolution: true,
+        mayHaveSales: await actions.mayHaveSales().catch(() => true),
+      },
+      200,
+      {
+        "Cache-Control": "no-store",
+      },
+    ),
   );
   const actions = createFirstSetupResolutionActions({ ...roots, host, log });
   mountFirstSetupResolutionApi(app, host, log, {
