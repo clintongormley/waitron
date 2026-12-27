@@ -860,7 +860,7 @@ export const en = {
 
   "nav.cloud": "Cloud services",
   "cloud.intro": "After restoring a backup, connect the venue again.",
-  "cloud.replacement_intro": "Reconnect this restored test box to its existing Cloud venue.",
+  "cloud.replacement_intro": "Reconnect this restored box to its restaurant in Cloud.",
   "cloud.replacement_request": "Request reconnection",
   "cloud.replacement_reissue": "Get a fresh reconnection request",
   "cloud.replacement_check": "Check reconnection",
@@ -6457,7 +6457,7 @@ export const es: Record<StringKey, string> = {
   "nav.cloud": "Servicios Cloud",
   "cloud.intro": "Después de restaurar una copia, vuelve a conectar el local.",
   "cloud.replacement_intro":
-    "Vuelve a conectar este servidor de prueba restaurado con su local existente en Cloud.",
+    "Vuelve a conectar este servidor restaurado con su restaurante en Cloud.",
   "cloud.replacement_request": "Solicitar reconexión",
   "cloud.replacement_reissue": "Obtener una nueva solicitud de reconexión",
   "cloud.replacement_check": "Comprobar reconexión",

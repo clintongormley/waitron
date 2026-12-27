@@ -276,6 +276,7 @@ it("offers restored server reconnection and a synchronous busy guard", async () 
     api,
   });
   await flush(el);
+  expect(el.shadowRoot!.querySelector("#connect")?.textContent).toContain(t("cloud.connect"));
   click(el, "request-reconnection");
   click(el, "request-reconnection");
   expect(calls.filter((url) => url.endsWith("/replacement/prepare"))).toHaveLength(1);
@@ -296,6 +297,8 @@ it("offers restored server reconnection and a synchronous busy guard", async () 
   );
   await expect.poll(() => el.shadowRoot!.textContent).toContain("Waiting for the Cloud owner");
   expect(el.shadowRoot!.querySelector("#check-reconnection")).not.toBeNull();
+  click(el, "connect");
+  await expect.poll(() => calls).toContain("/management-api/cloud/start");
   await expectNoA11yViolations(host);
 });
 
@@ -385,8 +388,10 @@ it.each([
   });
   await expect.poll(() => el.shadowRoot!.querySelector("#check-reconnection")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("#request-reconnection")).toBeNull();
+  expect(el.shadowRoot!.querySelector("#connect")).not.toBeNull();
   click(el, "check-reconnection");
   await expect.poll(() => el.shadowRoot!.textContent).toContain("Cloud owner approved");
+  expect(el.shadowRoot!.querySelector("#connect")).toBeNull();
   expect(checks).toEqual([["/management-api/cloud/replacement/check", {}]]);
 });
 
@@ -1818,6 +1823,7 @@ it.each([
   await expect.poll(() => el.shadowRoot!.textContent).toContain(t("cloud.replacement_intro"));
   expect(el.shadowRoot!.textContent).toContain(t("cloud.not_primary"));
   expect(el.shadowRoot!.querySelector(`#${hiddenButton}`)).toBeNull();
+  expect(el.shadowRoot!.querySelector("#connect")).toBeNull();
 });
 
 it.each([

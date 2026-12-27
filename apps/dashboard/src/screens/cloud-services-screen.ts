@@ -130,6 +130,12 @@ export class CloudServicesScreen extends LitElement {
         flex-wrap: wrap;
         gap: var(--wt-space-3);
       }
+      @media (width <= 480px) {
+        .reconnection-actions {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      }
       #connection-actions {
         margin-block-start: var(--wt-space-3);
       }
@@ -1048,9 +1054,15 @@ export class CloudServicesScreen extends LitElement {
     </div>`;
   }
   #renderStatus(s: CloudConnectionStatus) {
-    const button = (id: string, label: string, request: () => Promise<CloudConnectionStatus>) =>
+    const button = (
+      id: string,
+      label: string,
+      request: () => Promise<CloudConnectionStatus>,
+      variant = "secondary",
+    ) =>
       html`<wt-button
         id=${id}
+        variant=${variant}
         .disabled=${this.busy}
         @click=${() => {
           void this.#run(request);
@@ -1106,7 +1118,6 @@ export class CloudServicesScreen extends LitElement {
                                       `
                                     : nothing
                                 }
-                                ${s.isPrimary ? button("check-reconnection", t("cloud.replacement_check"), () => this.api.checkCloudReplacement()) : nothing}
                               `
                             : s.replacementPending
                               ? html`<p role="status">${t("cloud.replacement_pending")}</p>
@@ -1124,15 +1135,30 @@ export class CloudServicesScreen extends LitElement {
                                           >
                                         `
                                       : nothing
-                                  }
-                                  ${s.isPrimary ? button("check-reconnection", t("cloud.replacement_check"), () => this.api.checkCloudReplacement()) : nothing}`
-                              : s.isPrimary
-                                ? button(
-                                    "request-reconnection",
-                                    t("cloud.replacement_request"),
-                                    () => this.api.prepareCloudReplacement(),
-                                  )
-                                : nothing
+                                  } `
+                              : nothing
+                        }
+                        ${
+                          s.isPrimary
+                            ? html`<div class="actions reconnection-actions">
+                                ${
+                                  s.replacement || s.replacementPending
+                                    ? button(
+                                        "check-reconnection",
+                                        t("cloud.replacement_check"),
+                                        () => this.api.checkCloudReplacement(),
+                                        "primary",
+                                      )
+                                    : button(
+                                        "request-reconnection",
+                                        t("cloud.replacement_request"),
+                                        () => this.api.prepareCloudReplacement(),
+                                        "primary",
+                                      )
+                                }
+                                ${s.replacement?.state === "complete" ? nothing : button("connect", t("cloud.connect"), () => this.#connect())}
+                              </div>`
+                            : nothing
                         }`
                     : html`<p>${t("cloud.intro")}</p>
                         ${

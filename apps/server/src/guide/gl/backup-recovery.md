@@ -88,7 +88,7 @@ Se ves «Este servidor non pode restaurar esta copia», **Escolle outra copia** 
 
 Conserva os paquetes de recuperación anteriores. Pode que precises unha das súas chaves mestras para abrir unha copia.
 
-Nun servidor de probas restaurado desde Waitron Cloud, se **Servizos na nube** indica que non pode ler a solicitude de reconexión gardada, escolle **Obtén unha nova solicitude** e pídelle á persoa propietaria da conta de Cloud que aprobe alí a solicitude nova.
+Nun servidor restaurado desde Waitron Cloud, se **Servizos na nube** indica que non pode ler a solicitude de reconexión gardada, escolle **Obtén unha nova solicitude** e pídelle á persoa propietaria da conta de Cloud que aprobe alí a solicitude nova.
 
 ## Acredita o acceso á copia seleccionada {#proof}
 
@@ -153,9 +153,11 @@ Cando o servidor teña conexión, comprobará os rexistros da AEAT. As facturas 
 
 Se o local usa Waitron Cloud, volve conectar o servidor recuperado:
 
-- En **Sistema → Servizos na nube**, escolle **Conecta con Cloud** ou **Inicia sesión en Waitron Cloud**, a opción que apareza.
+En **Sistema → Servizos na nube**:
+
+- Se aparece **Solicita a reconexión**, escolle esa opción e despois **Abre Cloud**. Pídelle á persoa propietaria en Cloud que aprobe alí a solicitude co código que amosa o servidor. De volta no servidor, escolle **Comproba a reconexión**.
+- Se a solicitude caducou ou non ves ese botón, escolle **Conecta con Cloud** ou **Inicia sesión en Waitron Cloud**, a opción que apareza.
 - Se o servidor amosa un código, escolle **Abre Cloud** e pídelle á persoa propietaria en Cloud que aprobe alí a solicitude. De volta no servidor, escolle **Comproba a conexión** e despois **Conecta este local**.
-- Se no seu lugar aparece **Solicita a reconexión**, escolle esa opción e despois **Abre Cloud**. Pídelle á persoa propietaria en Cloud que aprobe alí a solicitude co código que amosa o servidor. De volta no servidor, escolle **Comproba a reconexión**.
 - Se o acceso remoto está desactivado, escolle **Activa o acceso remoto**.
 
 ## Un conflito de facturación nun servidor en marcha {#invoice-conflict}

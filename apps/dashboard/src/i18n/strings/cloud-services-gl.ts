@@ -2,8 +2,7 @@ import { galicianUsersAndAccessRoles } from "./users-and-access-roles-gl.js";
 
 export const galicianCloudServices = {
   "cloud.intro": "Despois de restaurar unha copia de seguridade, volve conectar o local.",
-  "cloud.replacement_intro":
-    "Volve conectar este servidor de probas restaurado ao seu local actual en Cloud.",
+  "cloud.replacement_intro": "Volve conectar este servidor restaurado co seu restaurante en Cloud.",
   "cloud.replacement_request": "Solicita a reconexión",
   "cloud.replacement_reissue": "Obtén unha nova solicitude",
   "cloud.replacement_check": "Comproba a reconexión",

@@ -201,7 +201,7 @@ còpies.
 
 Conserva els paquets de recuperació anteriors. Potser et caldrà una de les claus mestres per obrir una còpia.
 
-En un servidor de proves restaurat des de Waitron Cloud, si **Serveis al núvol** indica que no es pot llegir la
+En un servidor restaurat des de Waitron Cloud, si **Serveis al núvol** indica que no es pot llegir la
 sol·licitud de reconnexió guardada, tria **Obtín una sol·licitud de reconnexió nova** i demana al propietari de Cloud
 que l’aprove a Cloud.
 
@@ -359,14 +359,16 @@ té.
 
 Si el local fa servir Waitron Cloud, torna a connectar el servidor recuperat:
 
-- A **Sistema → Serveis al núvol**, tria **Connecta’t a Cloud** o **Inicia sessió a Waitron Cloud**,
+A **Sistema → Serveis al núvol**:
+
+- Si apareix **Sol·licita la reconnexió**, tria esta opció i després **Obri Cloud**.
+  Demana al propietari de Cloud que hi aprove la sol·licitud amb el codi que mostra el servidor. De
+  tornada al servidor, tria **Comprova la reconnexió**.
+- Si la sol·licitud ha caducat o no veus este botó, tria **Connecta’t a Cloud** o **Inicia sessió a Waitron Cloud**,
   l’opció que aparega.
 - Si el servidor mostra un codi, tria **Obri Cloud** i demana al propietari de Cloud que hi
   aprove la sol·licitud. De tornada al servidor, tria **Comprova la connexió** i després **Connecta
   este local**.
-- Si en canvi hi apareix **Sol·licita la reconnexió**, tria esta opció i després **Obri Cloud**.
-  Demana al propietari de Cloud que hi aprove la sol·licitud amb el codi que mostra el servidor. De
-  tornada al servidor, tria **Comprova la reconnexió**.
 - Si l’accés remot està desactivat, tria **Activa l’accés remot**.
 
 ## Conflicte de facturació en un servidor en funcionament {#invoice-conflict}
