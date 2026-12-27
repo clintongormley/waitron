@@ -90,6 +90,13 @@ describe("bill money notices", () => {
     expect(text(host.querySelector("dl"))).toBe("Total €20.00 Tip €2.00 Paid €22.00");
   });
 
+  it("shows what the advances of a closed bill with no dish left hold, and offers none of it", () => {
+    const closed = { status: "settled", total: "0.00", received: "0.00" } as const;
+    overpaid({ balance: balance({ ...closed, overpaid: "20.00", overpaidInAdvances: "20.00" }) });
+    expect(text(host.querySelector("dl"))).toContain("Overpaid €20.00");
+    expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
+  });
+
   it("shows earlier goodwill above net Paid on a reopened table", () => {
     const payment = card("30.00");
     overpaid({

@@ -22,7 +22,7 @@ import {
   saleId as brandSaleId,
 } from "@waitron/shared";
 import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
-import { readBillBalance, type BillBalance } from "./bill-balance.js";
+import { ownOverpaid, readBillBalance, type BillBalance } from "./bill-balance.js";
 import type { RefundProviderFor } from "./bill-refunds.js";
 import { filedLineUnit, type StaffUnit } from "./staff-unit-names.js";
 import { cancelsAndFreeByLine, correctionTargetLines } from "./cancelled-lines.js";
@@ -507,12 +507,13 @@ async function closedOverpaidCents(
   if (!includeHeld || bill.source !== "business_day_close") return { overpaid };
   const balance = await readBillBalance(tx, bill.id, { now: null });
   if (!balance.dayClosed || balance.saleId !== saleId) return { overpaid };
+  const own = ownOverpaid(balance);
   return {
     overpaid,
     billExtra: {
       workingOrderId: bill.id,
-      held: centsToDecimal(decimalToCents(balance.overpaid) - overpaid),
-      overpaid: balance.overpaid,
+      held: centsToDecimal(decimalToCents(own) - overpaid),
+      overpaid: own,
       pending: balance.payments.some((payment) =>
         payment.refunds.some((refund) => refund.state === "pending"),
       ),

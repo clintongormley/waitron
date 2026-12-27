@@ -946,7 +946,8 @@ declare module "@waitron/shared" {
     "copied_bill.unanswered": { workingOrderId: string };
     /**
      * The bill would come to less than its payments on account with their own receipts.
-     * `advances` is what the receipts credit, and `excess` is the shortfall.
+     * `advances` is what the receipts credit, and `excess` is the shortfall. Also Keep as tip on extra
+     * an advance holds: `excess` is then that extra.
      */
     "bill.below_advances": { workingOrderId: string; advances: string; excess: string };
     /** Paying for chosen items chose every dish on the bill: that is paying the whole bill. */
@@ -958,8 +959,8 @@ declare module "@waitron/shared" {
     "bill.overpaid_changed": { workingOrderId: string; overpaid: string };
     /** Printing a bill, recording it as an unpaid departure, or taking a booking's advance off it,
      * when it holds, or would then hold, more than it comes to; or closing a reopened bill that comes
-     * to less than its advances, itself or before another bill is paid; or moving a paid bill to the
-     * Counter while it holds more than it comes to. */
+     * to less than its advances, itself or before another bill is paid, except by the day close; or
+     * moving a paid bill to the Counter while it holds more than it comes to. */
     "bill.overpaid": { workingOrderId: string };
     /**
      * Money has been taken on the bill. Paying it in one go by the

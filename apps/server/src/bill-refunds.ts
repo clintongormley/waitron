@@ -40,7 +40,7 @@ import { refuseStoppingPendingPayment } from "./bill-reopen-close.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import { reopenedOverpaid } from "./reopened-bill-money.js";
-import { readBillBalance, toRefundView } from "./bill-balance.js";
+import { ownOverpaid, readBillBalance, toRefundView } from "./bill-balance.js";
 import { readBillExcess, readOnePaymentMoney } from "./bill-payment-rows.js";
 import type { BillBalance, BillRefundView } from "./bill-balance.js";
 import {
@@ -533,14 +533,14 @@ export async function refundPayment(
           const current = req.keptTip
             ? balance!.refundDestinations?.keptTip.find((choice) => choice.method === "cash")
                 ?.maximum
-            : balance!.overpaid;
+            : ownOverpaid(balance!);
           if (
             current === undefined ||
             decimalToCents(current) !== decimalToCents(decimal(req.balanceSeen!))
           )
             throw new AppError("bill.overpaid_changed", {
               workingOrderId,
-              overpaid: money(balance!.overpaid),
+              overpaid: money(ownOverpaid(balance!)),
             });
         }
         let heldLimit: number | undefined;
@@ -785,7 +785,7 @@ export async function refundPayment(
         )
           throw new AppError("bill.overpaid_changed", {
             workingOrderId,
-            overpaid: money(balance.overpaid),
+            overpaid: money(ownOverpaid(balance)),
           });
         let left = total;
         let first: BillRefundResult | undefined;
@@ -871,7 +871,7 @@ export async function refundPayment(
 }
 
 function overpaidOf(balance: BillBalance) {
-  const overpaid = decimal(balance.overpaid);
+  const overpaid = ownOverpaid(balance);
   return decimalToCents(overpaid) > 0 ? overpaid : undefined;
 }
 

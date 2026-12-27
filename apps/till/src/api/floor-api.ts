@@ -147,8 +147,9 @@ export interface PartyBill {
   total: string;
   outstanding: string;
   overpaid?: string;
-  /** What cards still waiting hold of it, not taken off `outstanding` or `stillOwed`; absent when
-   * none are waiting. */
+  /** All its balance says is overpaid, where more; only to show, as the box may refuse the rest. */
+  wholeOverpaid?: string;
+  /** What waiting cards hold of it, not taken off `outstanding` or `stillOwed`; absent if none. */
   reserved?: string;
   /** A payment is pending or received on the bill, which the single payment refuses. */
   hasPayments: boolean;
@@ -162,8 +163,7 @@ export interface PartyBill {
   receiptLanguage?: string;
   /** The issued invoice's number ("A/1"); absent while no sale is filed. */
   invoiceNumber?: string;
-  /** The numbers of the correctives correcting the invoice, oldest first; absent while no sale is
-   * filed. */
+  /** The invoice's correctives' numbers, oldest first; absent while no sale is filed. */
   correctives?: string[];
   /** Its sale's total plus its correctives, whether or not the bill has been paid, or 0.00 once the
    * sale is voided; absent while no sale is filed. */

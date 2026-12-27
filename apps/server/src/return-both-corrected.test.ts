@@ -36,6 +36,7 @@ import { readBillAdvances } from "./bill-advances.js";
 import { currentDocuments } from "./booking-advance-left.js";
 import { copiedRowSources } from "./copied-row-dishes.js";
 import { listDeferredPaymentInvoices } from "./deferred-payment-export.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { deferredCloseVenue } from "./testing/deferred-close-fixture.js";
 import { readFindBills } from "./find-bill-bills.js";
@@ -2015,6 +2016,29 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       ok(await printReopened(spare, billId));
       expect(corrections(spare)).toEqual(before);
       expect(isOpen(spare, billId)).toBe(false);
+    });
+
+    it("closes and files nothing: the old box's day close took off only part of a deposit", async () => {
+      const { venue, offerFor } = await provisionAdvanceVenue(first.db);
+      await stampDeployment(first.db, "preproduction");
+      await letTheTillPrintReceipts(venue);
+      const table = advanceBills(() => ({ venue, offerFor }));
+      const billId = await table.seated("Salad bowl", "Small plate");
+      await table.cardDeposit(billId, "22.00", "reader");
+      await table.payRest(billId, "3.00");
+      const bill = { venue, billId, saleId: await table.restId(billId), paid: "" };
+      await takeOff(venue, billId);
+      const at = new Date(Date.now() + 86_400_000);
+      const spare = await switched(bill, async () => {
+        expect(await newDayCloseJob(venue, { at }).pass()).toBeNull();
+        expect(isOpen(venue, billId)).toBe(false);
+      });
+      await comesBack(venue, spare, false, at);
+      await answerNotPaid(spare, billId);
+      expect(await money(spare, billId)).toBe("open 20.00 25.00 -5.00 5.00");
+      ok(await printReopened(spare, billId));
+      expect(corrections(spare)).toEqual(["old -3.00"]);
+      expect(await money(spare, billId)).toBe("settled 22.00 25.00 -3.00 3.00");
     });
 
     it("waits with a deposit's money given back here once the old box had taken a dish off", async () => {

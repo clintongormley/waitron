@@ -130,7 +130,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       ? overpaidOf(balance)
       : null;
   const received = full ?? (held ? moneyPlus(balance.received, held) : balance.received);
-  const paid = !isZeroDecimal(decimal(received));
+  const paid = !isZeroDecimal(decimal(received)) || balance.overpaidInAdvances !== undefined;
   const hasPayments = notice.balance && notice.balance.payments.length > 0;
   const history = hasPayments
     ? html`<div class="bill-money-actions">
@@ -157,7 +157,8 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       : difference < 0
         ? subtractDecimal(decimal("0"), outstanding)
         : null;
-  const shownExcess = pending ? null : (full ?? excess);
+  const whole = balance.overpaidInAdvances && balance.overpaid;
+  const shownExcess = pending ? null : (full ?? whole ?? excess);
   const refundPending = balance.payments.some(({ refunds }) =>
     refunds.some(({ state }) => state === "pending"),
   );

@@ -15,6 +15,7 @@ import {
 } from "@waitron/db";
 import type { TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js";
 import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
+import { stoppedTakingOff } from "./advance-taken-off.js";
 import {
   listed,
   mealOf,
@@ -100,7 +101,8 @@ async function refundsListedOnReissue(
 
 /** The advances the sale `receiptId` (a receipt made a full invoice, or a full invoice Change
  * customer moved) took off whose deduction line a filed corrective of it, or of its replacement,
- * reversed without deducting the same advance again. A link's credit is left out, as `correctivesOf` leaves it
+ * reversed without deducting the same advance again, but for one whose money stayed its own
+ * ({@link stoppedTakingOff}). A link's credit is left out, as `correctivesOf` leaves it
  * out: the link's new invoice takes the advance off again. */
 async function advancesBackedOut(tx: Transaction, receiptId: SaleId): Promise<SaleId[]> {
   const retained = alias(saleLines, "retained");
@@ -133,7 +135,10 @@ async function advancesBackedOut(tx: Transaction, receiptId: SaleId): Promise<Sa
         ),
       ),
     );
-  return rows.map((row) => brandSaleId(row.advanceId!));
+  const backedOut: SaleId[] = [];
+  for (const { advanceId } of rows)
+    if (!(await stoppedTakingOff(tx, advanceId!))) backedOut.push(brandSaleId(advanceId!));
+  return backedOut;
 }
 
 /**

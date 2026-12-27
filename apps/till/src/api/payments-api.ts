@@ -510,9 +510,10 @@ export interface BillBalance {
   /** The total less received and reserved, negative when overpaid; zero once the bill is
    * abandoned. */
   outstanding: string;
-  /** What received and reserved come to above the total; zero on an abandoned bill.
+  /** All the bill is overpaid, `overpaidInAdvances` included; zero on an abandoned bill.
    * Optional only so the many test balances need not name it; absent reads as zero. */
   overpaid?: string;
+  overpaidInAdvances?: string;
   /** The net tips of the received payments. */
   tips: string;
   payments: BillPaymentView[];

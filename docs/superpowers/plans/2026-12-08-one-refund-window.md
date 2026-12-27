@@ -946,6 +946,7 @@ receipt or a correction of it, "the receipt" below means the invoice that versio
   latest version's deduction rows by the advance sale they name; they are never new lines. A
   reopening does not change them: a close that would leave the bill below its advances refuses
   `bill.below_advance` until lane F's PR 3 builds the advance's own correction (spec §2.5).
+  _26 December 2026 (A2397): the day close now closes it._
 - **Set menus, free items, part quantities.** Matched as today's cancellation value matches them,
   reusing its readers rather than a second pairing: `readBillFiling` and `pairFiling`
   (`apps/server/src/cancellation-refund-value.ts`), `apps/server/src/printed-set-menu-parts.ts` for a set menu's
@@ -1589,7 +1590,7 @@ Built in its own pull request, PR 2b-i-b below, which carries what this task lea
 - Reopened bills are read in the same transaction as the ordinary ones (`dueReopenings`, `close-of-day.ts`)
   and closed before them, so a bill's correction is filed before the receipt of a bill its dishes moved to.
 - A bill reopened after the business day began closes too when an older bill holding its dish is issued.
-- Left reopened: a bill with a held dish, one whose dishes come to less than an advance (until lane F's piece 3c), one waiting for a
+- Left reopened: a bill with a held dish, one whose dishes come to less than an advance (until lane F's piece 3c; _26 December 2026 (A2397): the day close now closes it_), one waiting for a
   restore's answer, one whose first receipt another installation issued (before a switch of box, a restore or a
   change of producer), and one with money under way. The unsent basket of a bill that closes is discarded.
 - A bill that now owes exactly nothing is settled at the end of the business day it was reopened in, or at

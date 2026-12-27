@@ -24,7 +24,7 @@ import {
   saleId as brandSaleId,
   type DeviceOrigin,
 } from "@waitron/shared";
-import { advancesTakenOff } from "./advance-taken-off.js";
+import { advancesTakenOff, stoppedTakingOff } from "./advance-taken-off.js";
 import { creditToZero } from "./cancel-credit.js";
 import { correctionOpenedOn } from "./correction-opened-on.js";
 import { correctionSelection } from "./invoice-correction-legs.js";
@@ -45,7 +45,7 @@ export interface PaymentSale {
 /**
  * The sales whose payments a correction of the invoice `saleId` pays from: its own; then, once it
  * is settled, each advance it took off ({@link advancesTakenOff}), in its deduction lines' order,
- * backed out or not. An advance not yet backed out is left out, with every other such advance,
+ * backed out or not, but for one it stopped taking off ({@link stoppedTakingOff}). An advance not yet backed out is left out, with every other such advance,
  * when one of them no longer stands at its deduction line ({@link movedSinceTakenOff}) or is a
  * booking's payment: a back-out reverses every deduction line at once and credits each advance from
  * it, and a refund to the guests must not credit the booking's receipt.
@@ -61,18 +61,19 @@ export async function correctionPaymentSales(
     .where(eq(saleSettlements.saleId, saleId));
   if (settled === undefined) return own;
   const deductions = await deductionLinesOf(tx, saleId);
-  if (deductions.length === 0) return own;
-  const standingLines = await standingDeductions(tx, saleId, deductions);
+  const target = await correctionTargetFor(tx, brandSaleId(saleId));
+  const lines = await correctionDeductions(tx, target, target === saleId ? deductions : undefined);
+  // A close of the reopened bill can take off one that its receipt did not.
+  const advanceIds = [...new Set([...deductions, ...lines].map((line) => line.advanceId))];
+  if (advanceIds.length === 0) return own;
+  const standingLines = lines.filter((line) => !line.reversed);
   const standing = new Set(standingLines.map((line) => line.advanceId));
-  const takenOff = await advancesTakenOff(
-    tx,
-    deductions.map((line) => line.advanceId),
-  );
+  const takenOff = await advancesTakenOff(tx, advanceIds);
   const advances: PaymentSale[] = [];
-  for (const { advanceId } of deductions) {
+  for (const advanceId of advanceIds) {
     const by = takenOff.get(advanceId);
     if (by?.saleId !== saleId && by?.reissuedAs !== saleId) continue;
-    if (advances.some((entry) => entry.saleId === advanceId)) continue;
+    if (!standing.has(advanceId) && (await stoppedTakingOff(tx, advanceId))) continue;
     advances.push({ saleId: advanceId, advance: { standing: standing.has(advanceId) } });
   }
   for (const line of standingLines)

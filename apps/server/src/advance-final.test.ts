@@ -34,6 +34,7 @@ import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import { readDeferredCloseOffer } from "./deferred-close.js";
 import { endMeal } from "./meal-end.js";
 import { readOrderDetail } from "./orders-detail.js";
+import { outstandingBills } from "./overpaid-bills.js";
 import { owesOriginal } from "./owed-receipts.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { readCancellationContext } from "./line-cancel-context.js";
@@ -1125,9 +1126,9 @@ describe("a bill whose advance has a correction still open", () => {
 });
 
 describe("a bill whose advances exceed its meal", () => {
-  it("is refused by the close of the business day, which issues nothing", async () => {
+  it("is refused Print, and issued once at 0.00 by the close of the business day, which lists the rest", async () => {
     const bill = await seated("Tasting menu");
-    await advance(bill.billId, "30.00");
+    const advanceId = await advance(bill.billId, "30.00");
     // A write that bypasses every writer's checks: only issuance's own refusal is left to hold.
     venue.db.run(
       sql`update working_order_lines set line_total = 2000, unit_price_gross = 2000
@@ -1139,23 +1140,61 @@ describe("a bill whose advances exceed its meal", () => {
         .set({ trustedOpenedAt: new Date(Date.now() - 60_000).toISOString() })
         .where(eq(workingOrders.id, bill.billId)),
     );
+    const everySale = () =>
+      venue.db.all<{ id: string; total: number }>(sql`select id, total from sales order by rowid`);
+    const listed = () =>
+      inTx(venue, async (tx) =>
+        (await outstandingBills(tx, await readVenueClock(tx), new Date())).filter(
+          (row) => row.bill === bill.billId,
+        ),
+      );
+    const closeTheDay = () =>
+      withTransaction(venue.db, async (tx) =>
+        issueBillAtClose(
+          tx,
+          {
+            admission: testTradingAdmission(),
+            db: venue.db,
+            backend: venue.backend,
+            clock: venue.clock,
+          },
+          closeOfDayConfig(venue.cfg),
+          bill.billId,
+          { dayStartedAt: new Date(Date.now() + 60_000), venueClock: await readVenueClock(tx) },
+        ),
+      );
+    const before = everySale();
 
-    const closed = withTransaction(venue.db, async (tx) =>
-      issueBillAtClose(
-        tx,
-        {
-          admission: testTradingAdmission(),
-          db: venue.db,
-          backend: venue.backend,
-          clock: venue.clock,
-        },
-        closeOfDayConfig(venue.cfg),
-        bill.billId,
-        { dayStartedAt: new Date(Date.now() + 60_000), venueClock: await readVenueClock(tx) },
-      ),
-    );
-
-    await expect(closed).rejects.toMatchObject({ code: "advance.exceeds_bill" });
+    // A person's press still refuses, and issues nothing.
+    await expect(printTheBill(bill)).rejects.toMatchObject({ code: "advance.exceeds_bill" });
     expect(await restOf(bill.billId)).toBeUndefined();
+    expect(everySale()).toEqual(before);
+
+    const closed = await closeTheDay();
+    const rest = (await restOf(bill.billId))!;
+    expect(closed).toEqual({ kind: "issued", saleId: rest.id });
+    expect(rest).toMatchObject({
+      total: 0,
+      vatBreakdown: [{ rate: "10.00", base: "0.00", tax: "0.00" }],
+    });
+    expect(everySale()).toEqual([...before, { id: rest.id, total: 0 }]);
+    // Takes off 20.00 of the 30.00: 18.18 and 1.82.
+    expect(
+      venue.db.all(sql`select deducts_sale_id as advanceId, vat_rate as rate, line_total as base,
+          line_gross as gross from sale_lines
+        where sale_id = ${rest.id} and advance_role = 'deduction'`),
+    ).toEqual([{ advanceId, rate: 1000, base: -1818, gross: -2000 }]);
+    expect(filedInvoicesOf(venue.db, rest.id, new Date())).toMatchObject([
+      { kind: "F2", total: "0.00", breakdown: [["10.00", "0.00", "0.00"]], errors: [] },
+    ]);
+    // The advance's own receipt keeps its 30.00, uncorrected, and the other 10.00 is listed.
+    expect(before.find((sale) => sale.id === advanceId)).toEqual({ id: advanceId, total: 3000 });
+    expect(await listed()).toMatchObject([{ bill: bill.billId, cents: 1000 }]);
+    expect(venue.db.get(sql`select status from working_orders where id = ${bill.billId}`)).toEqual({
+      status: "settled",
+    });
+
+    expect(await closeTheDay()).toEqual({ kind: "not_due" });
+    expect(everySale()).toHaveLength(before.length + 1);
   });
 });

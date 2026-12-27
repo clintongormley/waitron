@@ -2,21 +2,33 @@ import { saleLineRows } from "./sale-line-rows.js";
 // Side-effect only: registers this package's error codes (./errors.ts).
 import "./errors.js";
 import { eq } from "drizzle-orm";
-import { insertInChunks, allocateInvoiceNumber, saleLines, saleVoids, sales } from "@waitron/db";
+import {
+  allocateInvoiceNumber,
+  billAdvances,
+  billPayments,
+  billReopenings,
+  insertInChunks,
+  saleLines,
+  saleVoids,
+  sales,
+} from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import {
   AppError,
+  addDecimal,
   basisPointsToDecimal,
   centsToDecimal,
   compareDecimal,
   decimal,
   decimalToCents,
+  divideDecimal,
   localCalendarDate,
+  multiplyDecimal,
   negateDecimal,
   stringToCents,
   sumDecimals,
 } from "@waitron/shared";
-import type { NodeId, SaleId, SaleOrigin, SeriesId } from "@waitron/shared";
+import type { Decimal, NodeId, SaleId, SaleOrigin, SeriesId } from "@waitron/shared";
 import type {
   FiscalBackend,
   FiscalRecordRef,
@@ -215,8 +227,10 @@ export interface RecordCorrectionInput {
  * `partialVatBreakdown` is refused with `sale.correction_breakdown_invalid` first when it disagrees
  * with the correction's own total or lines, and after `sale.correction_line_not_on_invoice`, before
  * the number, with the same code when it disagrees with the invoice or the corrections already
- * recorded against it (including a replacement deduction differing from its advance, and, closing a
- * reopened bill, a deduction reversed and not replaced while its advance stands above zero),
+ * recorded against it (including a replacement deduction differing from its advance, or, for a
+ * booking's payment, from the part of it the reopened bill took, and, closing a
+ * reopened bill, a deduction reversed and not replaced while its advance stands above zero; the day
+ * close may take off less, or none, where that brings the reopened bill to exactly 0.00),
  * or with `sale.correction_history_unusable` when what is stored about them
  * cannot be checked (`checkPartialCorrectionHistory`). A partial correction's lines may name a line
  * or not; without `partialVatBreakdown` they may name the same one, but none that an earlier
@@ -430,6 +444,7 @@ export async function recordCorrection(
       checkDeductionReversals(lines, onInvoice, earlier.lines);
     }
   }
+  const ownAdvances = await advancesOfReopened(tx, input.authz);
   if (partial !== undefined) {
     const closesReopening = "reopeningId" in input.authz;
     // As the preview reads them, the rows corrections added are the invoice's, not those corrections'.
@@ -456,16 +471,22 @@ export async function recordCorrection(
         ],
         earlierLines: earlier.lines.filter((line) => !chargedIds.has(line.id)),
       },
-      { closesReopening },
+      { closesReopening, billAdvances: new Set(ownAdvances.keys()) },
     );
   }
 
   const replaces = (line: RecordSaleLine) =>
     line.advanceRole === "deduction" && line.correctsLineId == null;
   const replaced = new Set(lines.filter(replaces).map((line) => line.deductsSaleId));
+  // The day close may take off less of an advance than it stands at, or none, only where the reopened
+  // bill then comes to exactly nothing: the guest's extra stays on the advance's own receipt.
+  const toNothing =
+    input.origin.source === "business_day_close" &&
+    "reopeningId" in input.authz &&
+    standsAt + totalCents === 0;
   for (const line of lines) {
-    // A partial correction closing a reopened bill stops taking an advance off only once that
-    // advance stands at nothing.
+    // A partial correction closing a reopened bill otherwise stops taking an advance off only once
+    // that advance stands at nothing.
     const dropped =
       partial !== undefined &&
       "reopeningId" in input.authz &&
@@ -485,15 +506,20 @@ export async function recordCorrection(
       storedFigures(sale),
     );
     if (dropped) {
-      if (compareDecimal(standing.total, ZERO) === 0) continue;
+      if (toNothing || compareDecimal(standing.total, ZERO) === 0) continue;
       throw new AppError("sale.correction_breakdown_invalid", {});
     }
     const [group] = standing.vatBreakdown;
+    const gross = -stringToCents(line.lineGross!);
+    const stands = decimalToCents(standing.total);
+    const holds = Math.min(stands, ownAdvances.get(line.deductsSaleId) ?? stands);
+    // Part of a receipt has no filed split of its own.
+    const base = gross === stands ? group!.base : baseOf(gross, line.vatRate);
     if (
       standing.vatBreakdown.length !== 1 ||
       compareDecimal(group!.rate, decimal(line.vatRate)) !== 0 ||
-      decimalToCents(group!.base) !== -stringToCents(line.lineTotal) ||
-      decimalToCents(standing.total) !== -stringToCents(line.lineGross!)
+      decimalToCents(base) !== -stringToCents(line.lineTotal) ||
+      (gross !== holds && !(toNothing && gross > 0 && gross < holds))
     )
       throw new AppError("sale.correction_breakdown_invalid", {});
   }
@@ -633,6 +659,41 @@ export async function recordCorrection(
   );
 
   return { saleId, fiscal };
+}
+
+/** The advances whose payments are on the bill whose reopening the correction closes: Reopen bill
+ * moves the payment to the new bill, not the advance's row. Each with the most, in cents, the bill
+ * may take off for it, null for all its receipt stands at: a booking's payment kept under Keep the
+ * difference put only its `applied` on the bill. */
+async function advancesOfReopened(
+  tx: Transaction,
+  authz: RecordCorrectionInput["authz"],
+): Promise<Map<string, number | null>> {
+  if (!("reopeningId" in authz)) return new Map();
+  const rows = await tx
+    .select({
+      id: billAdvances.advanceSaleId,
+      method: billPayments.method,
+      applied: billPayments.applied,
+    })
+    .from(billAdvances)
+    .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+    .innerJoin(billReopenings, eq(billReopenings.workingOrderId, billPayments.workingOrderId))
+    .where(eq(billReopenings.id, authz.reopeningId));
+  return new Map(
+    rows.map(({ id, method, applied }) => [id, method === "booking_advance" ? applied : null]),
+  );
+}
+
+/** The base of `gross` cents at `rate`, as `splitGross` in `@waitron/menu`, which this package
+ * cannot import, gives it. */
+function baseOf(gross: number, rate: string): Decimal {
+  const hundred = decimal("100");
+  return divideDecimal(
+    multiplyDecimal(centsToDecimal(gross), hundred),
+    addDecimal(hundred, decimal(rate)),
+    2,
+  );
 }
 
 function authorizedAtFirst(first: { authorizedBy: string | null } | undefined) {

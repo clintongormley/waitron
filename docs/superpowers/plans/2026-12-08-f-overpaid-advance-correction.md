@@ -101,10 +101,12 @@ files:
 
 ## 3b · Before issue · 220 / 350 · Before A1950 PR 5
 - [ ] Lift `bill.refund_of_advance` at `bill-refunds.ts:328–330` for Refund at Finish on open bills too. Test booking payments stay excluded. In `{advance-final,advance-corrections,close-of-day,till-app-parties-closing}.test.ts` edit €21 to €11 against €15 advanced. File nothing on edit. More dishes absorb €4 or Finish refunds it, leaving €11 deducted. Hold issue while pending in `bill-payment-settlement.ts`.
-- [ ] Retire `refuseBelowAdvances`, `allowBelowAdvances`, `bill_refund.excess_on_advance` and the refusal checks in all 26 test files matching `bill.below_advances`. Leaving bills below advances open overnight (`close-of-day.ts`, before pricing) is a stopgap until 3c lands.
+- [ ] Retire `refuseBelowAdvances`, `allowBelowAdvances`, `bill_refund.excess_on_advance` and the refusal checks in all 26 test files matching `bill.below_advances`. Leaving bills below advances open overnight (`close-of-day.ts`, before pricing) is a stopgap until 3c lands. _26 December 2026 (A2397): the day close now closes them._
 
 ## 3c · Card tips and day close · 260 / 350 excluding generated baseline · Build last
 - [ ] **Tips** Build §7’s best guess while the accountant confirms it (owner, 8 Dec). In `{bill-overpaid,tender-refund-balance,bill-money-notice}.ts` use ordinary cards then advance cards, newest first within each. Correct and tip together. In `packages/db/triggers/core.sql` admit only the corrected advance’s tender. Test €15 reduced to €11, €4 tip, €0 receipt, no payout, cash refusal and pending/completed refund limits in `{bill-overpaid,tender-refund-balance}.test.ts` and `packages/db/src/schema/bill-payments.test.ts`. Coordinate rebuild with F 4a and L 4a-ii. Disclose reset.
+> **25 December 2026, [A2397](2026-12-25-a2397-day-end-closes-every-bill.md):** its PR 1 replaces the Day close half below. The day close leaves the advance's own receipt as it is and takes off no more than the meal, and the Overpaid bills list shows the rest. The Tips half stays here.
+
 - [ ] **Day close (O2, §7)** Close bills below advances in `close-of-day.ts`. Use ordinary payments then advances, newest first within each. In `close-of-day.test.ts` assert closing corrects the €15 advance to €11 as €4 moves to the Overpaid bills list.
 
 Run named tests red then green, A1950 §2 guards and unchanged golden huella and inmutabilidad. Screens need English and Spanish guides and lane P pictures. Each PR needs two Claude run-it reviewers, a fresh read of fixes and lane L’s read before the owner lands it.

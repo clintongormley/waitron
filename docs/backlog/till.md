@@ -51,10 +51,8 @@ Find a bill, the alert and Sales & takings list an open bill only once it has it
 A reopened bill can come to less than an advance on it, and is then listed. Refund clears it, and
 offers the advance when the other payments cannot cover the extra (`refundDestinations`,
 `apps/server/src/bill-balance.ts`). Keep as tip is refused (`bill.below_advances`) while part of the
-extra lies in the advance. The Dashboard lists such a bill from the next business day but cannot
-settle it: only the till can. On a closed bill whose extra lies in an advance, the Dashboard still
-offers Keep as tip and the box refuses it; the till hides it (`excessCanBeTip`,
-`apps/till/src/screens/bill-money-notice.ts`).
+extra lies in the advance. The day close closes such a bill (A2397); the advance's part then needs
+the bill reopened before a refund.
 [Design](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
 [earlier design](../superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 

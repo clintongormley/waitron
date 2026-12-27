@@ -120,12 +120,13 @@ export function finishOverpaidBlocks(
     const payments = balance === undefined ? [] : liveRefundPayments(balance, waiting !== "");
     const refund = payments.length > 0;
     const label = billNumberLabel(bill);
+    const whole = balance?.overpaid ?? bill.wholeOverpaid ?? excess;
     return [
       {
         billId: id,
         sentence: fill(t("table.finish_overpaid"), {
           bill: label,
-          amount: formatMoney(decimal(excess), currentLocale()),
+          amount: formatMoney(decimal(whole), currentLocale()),
         }),
         excess,
         status: balance === undefined ? "" : waiting || overpaidChoiceReason(balance, payments),
@@ -150,7 +151,8 @@ type FinishOverpaidSheet = (
   closing?: { label: string; total: string; words: string }[];
   /** Finish is closing them, so its button waits. */
   finishing?: boolean;
-  paid: { label: string; total: string; kept?: string }[];
+  /** Closed bills with nothing to settle here; `overpaid` is what their advances hold over them. */
+  paid: { label: string; total: string; kept?: string; overpaid?: string }[];
   blocks: OverpaidBlock[];
   busy: boolean;
   reading: boolean;
@@ -198,11 +200,17 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
           ></wt-menu-row>`,
       )}
       ${view.paid.map(
-        ({ label, total, kept }) =>
+        ({ label, total, kept, overpaid }) =>
           html`<wt-menu-row
             .label=${`${label} · ${formatMoney(total, currentLocale())}`}
-            .value=${kept === undefined ? t("table.bill_paid") : fill(t("table.kept_as_tip"), { amount: formatMoney(kept, currentLocale()) })}
-            check
+            .value=${
+              overpaid !== undefined
+                ? fill(t("table.bill_overpaid"), { amount: formatMoney(overpaid, currentLocale()) })
+                : kept === undefined
+                  ? t("table.bill_paid")
+                  : fill(t("table.kept_as_tip"), { amount: formatMoney(kept, currentLocale()) })
+            }
+            ?check=${overpaid === undefined}
           ></wt-menu-row>`,
       )}
       ${view.blocks.map(

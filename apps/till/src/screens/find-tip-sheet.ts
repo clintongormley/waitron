@@ -60,7 +60,7 @@ import {
 } from "../widgets/give-back-steps.js";
 import { refusalOf, unansweredAfter, type RefundSubmission } from "../state/bill-payment.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
-import { refundNeed, refusedRight, type RefundRight } from "../state/bill-state.js";
+import { overpaidOf, refundNeed, refusedRight, type RefundRight } from "../state/bill-state.js";
 import { readRefundAuthorizers } from "./refund-outcome.js";
 import {
   approverRefusal,
@@ -516,7 +516,8 @@ export function tipSheet(
           capabilities,
         ),
     ) ?? [];
-  const total = undecided ? balance?.overpaid : remainingTip(row);
+  const own = overpaidOf(balance ?? null);
+  const total = undecided ? own : remainingTip(row);
   const selected = refund?.choice;
   if (refund && balance && total && selected && !step && !blocked) {
     const cash = selected.method === "cash";
@@ -650,12 +651,8 @@ export function tipSheet(
           : html`<div class="tip-actions">
               ${action}
               ${
-                refund?.canKeep &&
-                !blocked &&
-                balance?.overpaid &&
-                !isZeroDecimal(decimal(balance.overpaid)) &&
-                excessCanBeTip(balance, balance.overpaid)
-                  ? overpaidActions(balance.overpaid, {
+                refund?.canKeep && !blocked && balance && own && excessCanBeTip(balance, own)
+                  ? overpaidActions(own, {
                       busy: !!busy,
                       keeping: refund.keeping,
                       onKeepAsTip: (amount) => void refund?.keep(amount),

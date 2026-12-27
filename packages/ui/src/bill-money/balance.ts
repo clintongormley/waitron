@@ -27,6 +27,8 @@ export interface BillMoneyBalance {
   outstanding: string;
   reserved: string;
   overpaid?: string;
+  /** The part of `overpaid` its advances hold, neither given back nor kept as a tip. */
+  overpaidInAdvances?: string;
   alreadyRefunded?: string;
   cancelled?: boolean;
   payments: readonly BillMoneyPayment[];
@@ -58,9 +60,11 @@ export function cancelledRefundAmount(balance: BillMoneyBalance | null): Decimal
   return balance?.cancelled ? moneyPlus(balance.received, balance.tips) : undefined;
 }
 
-/** What a bill was paid over its total, or null when nothing is over. */
-export function overpaidOf(balance: Pick<BillMoneyBalance, "overpaid"> | null): string | null {
-  const over = balance?.overpaid;
+/** What a bill's own payments hold over its total, or null when they hold nothing over. */
+export function overpaidOf(balance: { overpaid?: string; overpaidInAdvances?: string } | null) {
+  const over = balance?.overpaidInAdvances
+    ? subtractDecimal(decimal(balance.overpaid!), decimal(balance.overpaidInAdvances))
+    : balance?.overpaid;
   return over === undefined || compareDecimal(decimal(over), decimal("0")) <= 0 ? null : over;
 }
 
@@ -110,8 +114,7 @@ export function billPayBalance(balance: BillMoneyBalance | null, locale: string)
   const words = billMoneyWords(locale);
   if (balance === null)
     return html`<p class="muted" data-pay-balance>${words["bill_pay.reading"]}</p>`;
-  const full = cancelledRefundAmount(balance);
-  const over = full === undefined ? overpaidOf(balance) : overpaidOf({ overpaid: full });
+  const over = overpaidOf({ overpaid: cancelledRefundAmount(balance) ?? balance.overpaid });
   return html`<dl class="balance" data-pay-balance aria-label=${words["bill_pay.balance"]}>
     <div data-pay-total>${billTotalPair(words["bill_pay.total"], balance.total, locale)}</div>
     ${alreadyRefundedRow(balance, locale)} ${tipRow(balance, locale)}

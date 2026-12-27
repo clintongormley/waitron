@@ -51,6 +51,7 @@ import {
   send,
   seatedWith,
   statusOf,
+  takeContribution,
   tendersOfBill,
   type BillVenue,
 } from "./testing/bill-venue.js";
@@ -2160,6 +2161,44 @@ describe("A1515 a bill left owing less than it was paid", () => {
     const { supplyDay, record } = await filedFor(venue, billId);
     expect(supplyDay).toBe("2026-11-25");
     expect(record).toEqual({ operationDate: "2026-11-25", issueDate: "2026-11-26" });
+  });
+});
+
+describe("a closed bill whose advance holds more than it took off", () => {
+  /** €10.00 paid with its own receipt, and `cash` beside it, on a €20.00 bill then made €6.00 in the
+   * database, which the day close issues at 0.00. */
+  async function closedBelowAdvance(cash?: string) {
+    const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+    await takeContribution(venue, billId, "10.00", { ownReceipt: true });
+    const paymentId = cash === undefined ? undefined : await take(billId, "cash", cash, "0.00");
+    venue.db.run(sql`update working_order_lines set unit_price_gross = 300, line_total = 300
+      where working_order_id = ${billId}`);
+    expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
+    expect(await statusOf(venue, billId)).toBe("settled");
+    return { billId, paymentId };
+  }
+  const refusal = { advances: "10.00", excess: "4.00" };
+
+  it("refuses to keep an advance's extra as tip", async () => {
+    const { billId } = await closedBelowAdvance();
+
+    expect(await keepAsTip(billId, "4.00")).toMatchObject({
+      status: 409,
+      json: { code: "bill.below_advances", params: { workingOrderId: billId, ...refusal } },
+    });
+  });
+
+  it("still keeps the bill's own extra", async () => {
+    const { billId, paymentId } = await closedBelowAdvance("5.00");
+
+    expect(await keepAsTip(billId, "9.00")).toMatchObject({
+      status: 409,
+      json: { code: "bill.below_advances", params: { workingOrderId: billId, ...refusal } },
+    });
+    expect(await paymentOf(paymentId!)).toEqual({ applied: "0.00", tip: "0.00" });
+
+    expect(await keepAsTip(billId, "5.00")).toMatchObject({ status: 200 });
+    expect(await paymentOf(paymentId!)).toEqual({ applied: "0.00", tip: "5.00" });
   });
 });
 

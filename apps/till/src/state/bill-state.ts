@@ -64,6 +64,12 @@ export function awaitsReceipt(status: PartyBill["status"], issued: string | unde
   return status === "open" || (status === "placed" && issued === undefined);
 }
 
+/** All a listed bill is overpaid, its advances' part too, or null: what a screen shows, while what it
+ * offers to give back or keep is {@link overpaidOf}. */
+export function wholeOverpaidOf(bill: Pick<PartyBill, "overpaid" | "wholeOverpaid">) {
+  return bill.wholeOverpaid ?? overpaidOf(bill);
+}
+
 /** The bill Finish table's refusal names: an open or placed one owing money, waiting for a card, or
  * reopened with payments on it first, then one paid over its total, closed or not, then an open bill
  * (or {@link awaitsReceipt}) with nothing left to pay: Finish does not wait for one with no dish

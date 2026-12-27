@@ -17,6 +17,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import {
+  collectionSchedule,
   refunds,
   saleSettlements,
   billPayments,
@@ -1353,6 +1354,120 @@ describe("issueBillAtClose", () => {
       expect(filedOf(venue, id)).toEqual([]);
       expect(await statusOf(venue, id)).toBe("open");
     });
+  });
+
+  describe("a bill below its advance", () => {
+    /** A table's bill of `dishes` and a Torte, a €10.00 advance paid, the Torte then taken off in the
+     * database: the till refuses to leave a bill below its advance. */
+    async function belowAdvance(...dishes: string[]) {
+      return torteOff(await seatedWith(venue, TORTE, ...dishes));
+    }
+
+    async function torteOff(party: Party) {
+      await takeCashContribution(venue, party.tabId, "10.00", true);
+      const other = await seatedWith(venue, "Small beer");
+      venue.db
+        .run(sql`update working_order_lines set working_order_id = ${other.tabId}, line_no = 101
+        where working_order_id = ${party.tabId} and name = 'Torte'`);
+      return party;
+    }
+
+    it("issues a bill below its advance at 0.00", async () => {
+      const { tabId } = await belowAdvance("Small beer");
+
+      expect(await close(tabId)).toMatchObject({ kind: "issued" });
+
+      expect(filedOf(venue, tabId)).toMatchObject([{ total: 0, tendered: 0 }]);
+      expect(await statusOf(venue, tabId)).toBe("settled");
+      expect(await close(tabId)).toEqual({ kind: "not_due" });
+    });
+
+    it("holds the cash paid beside the advance", async () => {
+      const { tabId } = await belowAdvance("Small beer");
+      const paymentId = await storeCash(venue, tabId, "2.00");
+
+      expect(await close(tabId)).toMatchObject({ kind: "issued" });
+
+      expect(await statusOf(venue, tabId)).toBe("settled");
+      expect(await paymentRows(venue, tabId)).toContainEqual(
+        expect.objectContaining({ id: paymentId, applied: 0, held: 200 }),
+      );
+    });
+
+    it("closes one with no dish left, filing nothing", async () => {
+      const { tabId } = await belowAdvance();
+      const records = fiscalRecordCount(venue);
+
+      expect(await close(tabId)).toEqual({ kind: "closed_empty" });
+
+      expect(await statusOf(venue, tabId)).toBe("settled");
+      expect(fiscalRecordCount(venue)).toBe(records);
+    });
+
+    it("issues a Counter order whose only dish was given away", async () => {
+      const id = await sentCounterOrder(venue, sendFirst, [TORTE]);
+      await takeCashContribution(venue, id, "10.00", true);
+      venue.db.run(sql`update working_orders set status = 'open' where id = ${id}`);
+      venue.db.run(sql`update working_order_lines set unit_price_gross = 0, line_total = 0
+        where working_order_id = ${id}`);
+      venue.db.run(sql`update working_orders set status = 'placed' where id = ${id}`);
+
+      expect(await close(id)).toMatchObject({ kind: "issued" });
+
+      expect(filedOf(venue, id)).toMatchObject([{ total: 0, tendered: 0 }]);
+      expect(await statusOf(venue, id)).toBe("settled");
+    });
+
+    it("leaves open one with a dish on hold", async () => {
+      const { tabId } = await torteOff(await seatedHeldWith(venue, TORTE, "Small beer"));
+
+      expect(await close(tabId)).toEqual({ kind: "left_open", reason: "dish_not_made" });
+
+      expect(filedOf(venue, tabId)).toEqual([]);
+    });
+
+    it("leaves finding 4's bill open with no error", async () => {
+      // The held dish keeps the bill above its advance.
+      const { partyId, tabId } = await seatedWith(venue, "Small beer");
+      const held = await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
+        billId: tabId,
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, tabId)),
+        submissionId: randomUUID(),
+        expectedPartyRevision: revisionOf(partyId),
+        groups: [
+          { lines: [{ menuItemId: venue.offerFor("Octopus"), quantity: "1" }], release: "hold" },
+        ],
+      });
+      expect(held.status, JSON.stringify(held.json)).toBe(200);
+      await takeCashContribution(venue, tabId, "20.00", true);
+      const records = fiscalRecordCount(venue);
+
+      expect(await close(tabId)).toEqual({ kind: "left_open", reason: "dish_not_made" });
+
+      expect(await statusOf(venue, tabId)).toBe("open");
+      expect(fiscalRecordCount(venue)).toBe(records);
+    });
+  });
+
+  it("leaves a paid order for a later day, and issues it once its day has passed", async () => {
+    const id = await sentCounterOrder(venue, sendFirst, [TORTE]);
+    await storeCash(venue, id, "18.00");
+    const wanted = rule.dayStartedAt.toISOString();
+    await venue.db.insert(collectionSchedule).values({
+      orderId: id,
+      wantedAt: wanted,
+      countedAt: wanted,
+      prepareAt: wanted,
+      name: "Guest",
+      email: "guest@example.test",
+      language: "en",
+    });
+
+    expect(await close(id)).toEqual({ kind: "not_due" });
+
+    const before = new Date(rule.dayStartedAt.getTime() - 1).toISOString();
+    venue.db.run(sql`update collection_schedule set wanted_at = ${before} where order_id = ${id}`);
+    expect(await close(id)).toMatchObject({ kind: "issued" });
   });
 
   describe("a dish the kitchen was never given", () => {

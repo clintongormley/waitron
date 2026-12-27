@@ -2,8 +2,10 @@ import "./errors.js";
 import {
   AppError,
   addDecimal,
+  centsToDecimal,
   compareDecimal,
   decimal,
+  decimalToCents,
   isZeroDecimal,
   negateDecimal,
   subtractDecimal,
@@ -72,7 +74,8 @@ function takesOf(advances: readonly AdvanceCredit[]): Take[] {
  * The rest's invoice of a bill on which advances were taken: what is left at each rate, and one
  * line per advance and rate taking it off. At each rate the rest files the meal's base and VAT less
  * each advance's own filed figures (ruling L1), unless that leaves a base and VAT of opposite signs;
- * there what is left is worked out from its gross and the last deduction line at that rate takes
+ * there what is left is worked out from its gross. Largest first, then earliest, each deduction at
+ * that rate moves as far as its net stays between nothing and its gross; the first takes the rest of
  * the difference. Each rate's line bases then sum to its filed
  * base, and its line grosses to its base plus VAT.
  */
@@ -111,13 +114,15 @@ export function deductAdvances(
     if (vatSignRefused(left.base, left.tax)) {
       const mealGross = addDecimal(meal.base, meal.tax);
       row = splitGross(subtractDecimal(mealGross, sumDecimals(at.map((t) => t.gross))), rate);
-      const mealLineBases = sumDecimals(
-        priced.lines
-          .filter((line) => sameRate(decimal(line.vatRate), rate))
-          .map((l) => decimal(l.lineTotal)),
-      );
-      const others = sumDecimals(at.slice(0, -1).map((take) => take.lineTotal!));
-      at.at(-1)!.lineTotal = subtractDecimal(subtractDecimal(row.base, mealLineBases), others);
+      const bySize = [...at].sort((a, b) => compareDecimal(b.gross, a.gross));
+      let over = decimalToCents(subtractDecimal(row.base, left.base));
+      for (const take of bySize) {
+        const want = over - decimalToCents(take.base);
+        const net = over ? Math.min(0, Math.max(-decimalToCents(take.gross), want)) : want;
+        take.lineTotal = centsToDecimal(net);
+        over = want - net;
+      }
+      bySize[0]!.lineTotal = addDecimal(bySize[0]!.lineTotal!, centsToDecimal(over));
     }
     if (index === -1) vatBreakdown.push({ rate, ...row });
     else vatBreakdown[index] = { ...meal, ...row };

@@ -1104,6 +1104,9 @@ today are refused: STOP for the owner at once.
     _2026-12-09 (A1970): under 0.3.0 only a base and VAT of opposite nonzero signs fall back
     (`vatSignRefused`, `packages/menu/src/pricing.ts:103-106`); the first two shapes above file as
     they work out._
+    _2026-12-26 (A2397): the largest deduction line at `r`, the earlier of two equal ones, takes the
+    difference, not the last, as far as its net stays between nothing and its gross; then the next
+    largest, and so on. What none has room for goes on the largest._
   - Either way each rate's line bases equal its breakdown base and its line grosses equal base
     plus VAT, which a whole credit checks (`record-correction.ts:412-465`); the total is the meal
     less the credit.

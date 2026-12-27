@@ -76,6 +76,7 @@ import {
   send as rawSend,
   seatedWith,
   statusOf,
+  takeContribution,
   tabWith,
   tendersOfBill,
   type Answer,
@@ -83,7 +84,9 @@ import {
   partyRevisionOf,
   withoutDrawerRight,
 } from "./testing/bill-venue.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
 import { clockAtIso, closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { systemClock } from "./till-backend.js";
 import { printSaleReceipt } from "./till-sale.js";
 import { parkOrder } from "./working-order-open.js";
@@ -1617,6 +1620,30 @@ it("pays only one partial cash refund from the balance two dashboards saw", asyn
   expect(await submit(managerCookie, "3")).toMatchObject({
     status: 200,
     json: { balance: { overpaid: "1.00" } },
+  });
+});
+
+it("refunds from the Dashboard the cash beside an advance that a closed bill is below", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  await takeContribution(venue, billId, "12.00", { ownReceipt: true });
+  const cash = await takeContribution(venue, billId, "8.00");
+  expect(await reopenInPlace(venue, billId)).toMatchObject({ status: 200 });
+  await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1);
+  const at = new Date(Date.now() + 24 * HOUR);
+  expect(await newDayCloseJob(venue, { at }).pass()).toBeNull();
+  const [device] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
+  const app = dashboardOrders(clockAtIso(at.toISOString()));
+  const path = `/management-api/orders/${billId}/payments/${cash}/refunds`;
+  const body = { appliedAmount: "8.00", tipAmount: "0.00", overpaid: true, balanceSeen: "8.00" };
+  const drawer = device!.cashDrawerPrinterId!;
+  const asked = { submissionId: randomUUID(), reason: REASON, drawer, ...body };
+  for (const late of [{ balanceSeen: "10.00" }, { split: true, appliedAmount: "9.00" }])
+    expect(await send(app, managerCookie, "POST", path, { ...asked, ...late })).toMatchObject({
+      json: { code: "bill.overpaid_changed", params: { overpaid: "8.00" } },
+    });
+  expect(await send(app, managerCookie, "POST", path, asked)).toMatchObject({
+    status: 200,
+    json: { balance: { overpaid: "2.00", overpaidInAdvances: "2.00" } },
   });
 });
 
