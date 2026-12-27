@@ -39,6 +39,10 @@ const widthOf = (el: Element): number => pixels(getComputedStyle(el), "width");
 const marginsOf = (el: Element): number =>
   pixels(getComputedStyle(el), "margin-left", "margin-right");
 
+type Control = HTMLElement & { disabled?: boolean };
+const canHoldFocus = (control: Control): boolean =>
+  control.isConnected && !control.inert && !control.disabled;
+
 @customElement("wt-selecting-header")
 export class WtSelectingHeader extends LitElement {
   static override styles = [
@@ -359,7 +363,8 @@ export class WtSelectingHeader extends LitElement {
    * More. Infinity while nothing is folded. */
   @state() private kept = Infinity;
 
-  #held: HTMLElement | null = null;
+  /** The control that had focus as an update began, and how many actions stood in the bar then. */
+  #held: { control: Control; kept: number } | null = null;
   #folded: Promise<void> = Promise.resolve();
   readonly #widths = new ResizeObserver(() => this.#fold());
   #watched = new Set<Element>();
@@ -383,15 +388,15 @@ export class WtSelectingHeader extends LitElement {
     return this.renderRoot.querySelector("wt-row-actions");
   }
 
-  override willUpdate(): void {
-    this.#held ??= (this.shadowRoot?.activeElement ?? null) as HTMLElement | null;
+  override willUpdate(changed: PropertyValues): void {
+    const control = this.shadowRoot?.activeElement as Control | null | undefined;
+    if (control)
+      this.#held ??= { control, kept: (changed.get("kept") as number | undefined) ?? this.kept };
   }
 
   override updated(changed: PropertyValues): void {
-    const before = changed.get("kept") as number | undefined;
-    if (before !== undefined) void this.#keepFocus(before);
     // What is folded changes no width. Looking again after folding would hang the page if it did.
-    if (before !== undefined && changed.size === 1) this.#held = null;
+    if (changed.has("kept") && changed.size === 1) void this.#keepFocus();
     else if (this.#folds) this.#folded = this.#foldOnceDrawn();
     else {
       this.#held = null;
@@ -415,7 +420,7 @@ export class WtSelectingHeader extends LitElement {
     // It may have closed meanwhile.
     if (this.isUpdatePending || !this.isConnected || !this.#folds) return;
     this.#fold();
-    if (!this.isUpdatePending) this.#held = null;
+    if (!this.isUpdatePending) void this.#keepFocus();
     this.#watch([...controls, ...this.renderRoot.querySelectorAll(".room, .words")]);
   }
 
@@ -468,24 +473,28 @@ export class WtSelectingHeader extends LitElement {
     this.toggleAttribute("data-tight", !fits(last, now));
   }
 
-  /** Folding an action into More, or out of it, takes the focus its control held. */
-  async #keepFocus(before: number): Promise<void> {
+  /** A control that folds, comes out, goes away or is disabled loses the focus it held. */
+  async #keepFocus(): Promise<void> {
     const held = this.#held;
-    if (!held || (held.isConnected && !held.inert)) return;
+    this.#held = null;
+    if (!held || canHoldFocus(held.control)) return;
     const buttons = this.#buttons;
-    const own = this.#ordered.findIndex(({ id }) => id === held.dataset.test);
+    const own = this.#ordered.findIndex(({ id }) => id === held.control.dataset.test);
     const target = [
       buttons[own],
       this.#more,
-      ...buttons.slice(before),
+      ...buttons.slice(held.kept),
       this.renderRoot.querySelector<WtButton>('[part="cancel"]'),
-    ].find((control) => control && !control.inert && !control.disabled);
+    ].find((control) => control && canHoldFocus(control));
     if (!target) return;
-    if (target !== this.#more) this.#more?.hide();
+    this.#more?.hide();
     // A control drawn in this update cannot take focus until it has drawn itself.
     await target.updateComplete;
-    if (this.shadowRoot!.activeElement === held || document.activeElement === document.body)
-      target.focus({ preventScroll: true });
+    const active = this.shadowRoot!.activeElement;
+    if (active !== held.control && document.activeElement !== document.body) return;
+    // More hands focus to its button only while nothing inside it, a disabled choice included, has it.
+    held.control.blur();
+    target.focus({ preventScroll: true });
   }
 
   override connectedCallback(): void {

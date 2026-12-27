@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, frames, mount, mountInShadowRoot } from "../test-helpers.js";
 import { mountThemed } from "../a11y-helpers.js";
-import type { WtSelectingHeader } from "./wt-selecting-header.js";
+import type { SelectingAction, WtSelectingHeader } from "./wt-selecting-header.js";
 import "./wt-selecting-header.js";
 
 afterEach(cleanup);
@@ -1024,5 +1024,82 @@ describe("folding and unfolding", () => {
     outside.blur();
     await cross(el, from);
     expect(document.activeElement).toBe(document.body);
+  });
+
+  const change = (
+    el: WtSelectingHeader,
+    id: string,
+    state: Partial<SelectingAction> | "removed",
+  ): void => {
+    el.actions = el.actions.flatMap((each) =>
+      each.id !== id ? [each] : state === "removed" ? [] : [{ ...each, ...state }],
+    );
+  };
+
+  it.each([
+    ["disabled", 900, { disabled: true }, '[part="cancel"]'],
+    ["removed", 900, "removed", '[part="cancel"]'],
+    ["disabled", 350, { disabled: true }, more],
+    ["removed", 350, "removed", more],
+  ] as const)(
+    "hands focus on from a button in the bar that is %s at %i px",
+    async (_how, width, state, target) => {
+      const el = await openAt(width, "");
+      part(el, action("move")).focus();
+      change(el, "move", state);
+      await el.updateComplete;
+      await frames(2);
+      expect(el.shadowRoot!.activeElement).toBe(part(el, target));
+    },
+  );
+
+  it.each([
+    ["disabled", { disabled: true }],
+    ["removed", "removed"],
+  ] as const)("closes More and gives it the focus of a choice that is %s", async (_how, state) => {
+    const el = await openAt(350, "");
+    await page.getByRole("button", { name: "More actions" }).click();
+    part(el, '[data-row-choice][data-test="unavailable"]').focus();
+    change(el, "unavailable", state);
+    await el.updateComplete;
+    await frames(2);
+    expect(page.getByRole("menuitem").elements()).toEqual([]);
+    expect(el.shadowRoot!.activeElement).toBe(part(el, more));
+  });
+
+  it("hands focus to Cancel when the last choice under More that can be pressed no longer can", async () => {
+    const el = await openAt(350, "");
+    change(el, "available", { disabled: true });
+    change(el, "unavailable", { disabled: true });
+    await el.updateComplete;
+    await page.getByRole("button", { name: "More actions" }).click();
+    part(el, '[data-row-choice][data-test="delete"]').focus();
+    change(el, "delete", { disabled: true });
+    await el.updateComplete;
+    await frames(2);
+    expect(page.getByRole("menuitem").elements()).toEqual([]);
+    expect(el.shadowRoot!.activeElement).toBe(part(el, '[part="cancel"]'));
+  });
+
+  it("keeps focus on an action while it runs, though it is also disabled", async () => {
+    const el = await openAt(900, "");
+    part(el, action("available")).focus();
+    change(el, "available", { disabled: true, loading: true });
+    await el.updateComplete;
+    await frames(2);
+    expect(el.shadowRoot!.activeElement).toBe(part(el, action("available")));
+  });
+
+  it("leaves focus where a person or a page has put it as the focused action is disabled", async () => {
+    const el = await openAt(900, "");
+    const outside = document.createElement("button");
+    el.parentElement!.append(outside);
+    part(el, action("move")).focus();
+    change(el, "move", { disabled: true });
+    while (el.isUpdatePending) await Promise.resolve();
+    outside.focus();
+    await el.updateComplete;
+    await frames(2);
+    expect(document.activeElement).toBe(outside);
   });
 });
