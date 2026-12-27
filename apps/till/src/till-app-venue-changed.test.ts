@@ -4,12 +4,13 @@ import {
   emit,
   flush,
   lock,
+  mountApp,
   resetDraftServer,
   stubApi,
   till,
   toCounter,
 } from "../test/till-app-fixture.js";
-import { TillApi, type FetchLike } from "./api/client.js";
+import { TillApi, type FetchLike, type MadeHereItem } from "./api/client.js";
 import "./till-app.js";
 import type { TillApp } from "./till-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
@@ -88,4 +89,27 @@ it("goes on naming practice after a later setup read says live", async () => {
   await el.api.getTill();
   await pay();
   expect(sent.map(({ mode }) => mode)).toEqual([null, "prepare", "prepare"]);
+});
+
+it("keeps practice's make-now list for a restart in practice, and never shows it on live", async () => {
+  onTestFinished(() => localStorage.clear());
+  const restarted = async (onboardingIntent: "prepare" | "live") => {
+    const onMadeHere = vi.fn<TillApi["onMadeHere"]>();
+    const getTill = vi.fn().mockResolvedValue({ ...till, onboardingIntent });
+    const { el } = await mountApp({ getTill, onMadeHere });
+    await flush(el);
+    const [make, source] = onMadeHere.mock.calls[0]!;
+    const shown = () => el.shadowRoot!.querySelector("till-make-now")?.shadowRoot!.textContent;
+    return { el, shown, make: (item: MadeHereItem) => make([item], source()!) };
+  };
+  const practice = await restarted("prepare");
+  practice.make({
+    ...{ lineId: "l1", name: "Lager", quantity: "2.000", unitName: null, soldInEach: true },
+    ...{ optionSnapshots: [], extras: [], note: null },
+  });
+  practice.el.remove();
+  const live = await restarted("live");
+  expect(live.shown() ?? "").not.toContain("Lager");
+  live.el.remove();
+  expect((await restarted("prepare")).shown()).toContain("Lager");
 });
