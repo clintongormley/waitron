@@ -544,7 +544,7 @@ Els altres serveis de Cloud continuen connectats.
 
 L’estat al costat de l’interruptor indica la tria desada. Obre l’adreça del personal per comprovar la
 connexió. La pàgina no la comprova. Si falla un canvi, revisa la tria desada i actualitza
-l’estat per tornar a provar la connexió. Si atures l’accés a Cloud, atures tots
+l’estat per tornar a provar la connexió. A **Més**, si atures l’accés a Cloud, atures tots
 els serveis de Cloud.
 
 Si durant cinc minuts el servidor detecta que potser els clients no poden obrir la teva carta en línia, la campana t’avisa i **Ves a Serveis al núvol** obre aquesta pàgina.
@@ -556,7 +556,7 @@ a **Revisa i activa el servidor** durant la configuració o a **Sistema → Serv
 Quan es connecta per primera vegada a Cloud, el servidor també pot enviar errors anteriors.
 Si desactives l’enviament abans de connectar, no n’envia cap. Quan restaures una còpia
 de seguretat, torna l’opció desada en aquella còpia.
-A **Serveis al núvol**, tria **Què s’envia** al costat d’**Informes d’errors automàtics**
+A **Serveis al núvol**, obre **Més** si el servidor està connectat. Tria **Què s’envia** al costat d’**Informes d’errors automàtics**
 per veure què comparteix el servidor i, si està disponible, un exemple d’informe.
 La llista `logs` de l’exemple sempre és buida. Els informes automàtics no inclouen
 línies del registre.
@@ -569,7 +569,7 @@ mentre no pot contactar amb Cloud. Si desactives els informes d’errors, es des
 ## Aprova la recuperació del compte del propietari a Cloud {#cloud-owner-recovery}
 
 Verifica primer el correu a la pàgina de recuperació de Cloud. Al local, obre
-**Sistema → Serveis al núvol** al principal vinculat i carrega les sol·licituds de recuperació.
+**Sistema → Serveis al núvol** al principal vinculat i tria **Més → Recupera un compte de titular de Cloud**.
 Cal tenir la sessió iniciada com a administrador del servidor. Si t’ho demana, inicia sessió com a administrador.
 
 Comprova el correu, el compte, l’organització i l’identificador del local. Si aproves
@@ -585,7 +585,7 @@ Indica si Cloud confirma que està disponible, l’adreça del local a Cloud i q
 les dades per última vegada. Si Cloud no ofereix l’inici d’emergència, la fila no apareix.
 
 Si l’inici d’emergència està desactivat, el pla Connected està inactiu o falta un mètode de
-pagament, obre el compte de Cloud per resoldre-ho. Si Cloud encara no pot obrir el local,
+pagament, tria **Més → Obre el compte de Cloud** per resoldre-ho. Si Cloud encara no pot obrir el local,
 l’allotjament no està disponible per a aquest local. La finestra identifica les dades anteriors.
 El preu diari és orientatiu i no inclou l’IVA.
 

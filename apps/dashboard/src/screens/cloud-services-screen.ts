@@ -12,6 +12,7 @@ import "@waitron/ui/src/components/wt-notice.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-text-preview.js";
 import { QueryController, type DashboardPermissionContinuation } from "@waitron/dashboard-kit";
 import { subscribeLocalDay, formatRecentMinute } from "@waitron/shared";
@@ -174,6 +175,7 @@ export class CloudServicesScreen extends LitElement {
       this.peopleError = codeOf(error);
     },
   );
+  @state() private showingRecovery = false;
   @state() private recoveryRequests?: CloudOwnerRecoveryRequest[];
   @state() private recoveryChoice?: {
     action: "approve" | "refuse";
@@ -204,27 +206,25 @@ export class CloudServicesScreen extends LitElement {
       : "";
   }
   #clearRecovery() {
+    this.showingRecovery = false;
     this.#recoveryGeneration++;
     this.recoveryRequests = undefined;
     this.recoveryChoice = undefined;
     this.recoveryBusy = false;
     this.recoveryReadError = this.recoveryActionError = this.recoveryNotice = undefined;
   }
-  async #onRecoveryLoad() {
-    this.recoveryActionError = this.recoveryNotice = undefined;
+  async #showRecovery(open: boolean) {
+    if (!open) return this.#clearRecovery();
+    this.showingRecovery = true;
+    if (this.status?.isRemote) return;
     await this.#loadRecovery();
     await this.updateComplete;
     if (
-      (document.activeElement === document.body ||
-        this.shadowRoot?.activeElement?.id === "recovery-load") &&
-      this.recoveryReadError
+      this.recoveryReadError &&
+      !this.shadowRoot?.activeElement?.closest("[data-test=cloud-recovery], [slot=footer]")
     )
       this.shadowRoot
-        ?.querySelector<HTMLElement>(
-          dashboardReadError(this.recoveryReadError.error).unreachable
-            ? "h1 + [data-first-read-failed] [data-first-read-retry]"
-            : "#recovery-load ~ [data-first-read-failed] [data-first-read-retry]",
-        )
+        ?.querySelector<HTMLElement>("[data-test=cloud-recovery] [data-first-read-retry]")
         ?.focus();
   }
   async #loadRecovery() {
@@ -325,85 +325,84 @@ export class CloudServicesScreen extends LitElement {
         : codeMessage(action);
     const readState = html`${read ? this.#detailNotice("recovery") : this.#recoveryRead.render("recovery-loading")}
     ${[action, readCode].includes("cloud.owner_recovery_admin_required") ? html`<wt-button id="recovery-sign-in" @click=${() => this.dispatchEvent(new CustomEvent("admin-sign-in", { bubbles: true, composed: true }))}>${t("cloud.recovery_sign_in")}</wt-button>` : nothing}`;
-    return html`<section>
-      <h2>${t("cloud.recovery_title")}</h2>
-      <p>${t(s.isRemote ? "cloud.recovery_local" : "cloud.recovery_help")}</p>
-      ${
-        s.isRemote
-          ? nothing
-          : html` <wt-button
-                id="recovery-load"
-                variant="primary"
-                .disabled=${this.recoveryBusy}
-                @click=${this.#onRecoveryLoad}
-                >${t("cloud.recovery_load")}</wt-button
-              >
-              ${this.recoveryNotice ? html`<p role="status">${t(this.recoveryNotice)}</p>` : nothing}
-              ${choice ? nothing : html`${formMessage(refusal)}${readState}`}
-              ${this.recoveryRequests?.length === 0 ? emptyReadMessage(t("cloud.recovery_empty")) : nothing}
-              ${this.recoveryRequests?.map(
-                (r) =>
-                  html`<div style="--wt-form-actions-in-place: true">
-                    ${this.#recoveryIdentity(r)}
-                    <wt-form-actions
-                      ><wt-button
-                        id=${`recovery-refuse-${r.requestId}`}
-                        aria-label=${`${t("cloud.recovery_refuse")}: ${r.email}`}
-                        variant="danger"
-                        .disabled=${this.recoveryBusy}
-                        @click=${() => this.#askRecovery("refuse", r)}
-                        >${t("cloud.recovery_refuse")}</wt-button
+    return detailRow(
+      "recovery",
+      t("cloud.recovery_title"),
+      "",
+      false,
+      this.showingRecovery,
+      (open) => void this.#showRecovery(open),
+      html`<p>${t(s.isRemote ? "cloud.recovery_local" : "cloud.recovery_help")}</p>
+        ${
+          s.isRemote
+            ? nothing
+            : html` ${this.recoveryNotice ? html`<p role="status">${t(this.recoveryNotice)}</p>` : nothing}
+                ${choice ? nothing : html`${formMessage(refusal)}${readState}`}
+                ${this.recoveryRequests?.length === 0 ? emptyReadMessage(t("cloud.recovery_empty")) : nothing}
+                ${this.recoveryRequests?.map(
+                  (r) =>
+                    html`<div style="--wt-form-actions-in-place: true">
+                      ${this.#recoveryIdentity(r)}
+                      <wt-form-actions
+                        ><wt-button
+                          id=${`recovery-refuse-${r.requestId}`}
+                          aria-label=${`${t("cloud.recovery_refuse")}: ${r.email}`}
+                          variant="danger"
+                          .disabled=${this.recoveryBusy}
+                          @click=${() => this.#askRecovery("refuse", r)}
+                          >${t("cloud.recovery_refuse")}</wt-button
+                        >
+                        <wt-button
+                          id=${`recovery-approve-${r.requestId}`}
+                          aria-label=${`${t("cloud.recovery_approve")}: ${r.email}`}
+                          variant="primary"
+                          .disabled=${this.recoveryBusy}
+                          @click=${() => this.#askRecovery("approve", r)}
+                          >${t("cloud.recovery_approve")}</wt-button
+                        ></wt-form-actions
                       >
-                      <wt-button
-                        id=${`recovery-approve-${r.requestId}`}
-                        aria-label=${`${t("cloud.recovery_approve")}: ${r.email}`}
-                        variant="primary"
-                        .disabled=${this.recoveryBusy}
-                        @click=${() => this.#askRecovery("approve", r)}
-                        >${t("cloud.recovery_approve")}</wt-button
-                      ></wt-form-actions
+                    </div>`,
+                )}
+                <wt-modal
+                  id="recovery-dialog"
+                  size="compact"
+                  .open=${!!choice}
+                  .dismissible=${!this.recoveryBusy}
+                  heading=${t(choice?.action === "refuse" ? "cloud.recovery_refuse" : "cloud.recovery_approve")}
+                  @wt-close=${(e: Event) => {
+                    e.stopPropagation();
+                    this.recoveryChoice = undefined;
+                  }}
+                >
+                  ${
+                    choice
+                      ? html`${this.#recoveryIdentity(choice.request)}
+                          <p>
+                            ${t(choice.action === "approve" ? "cloud.recovery_approve_help" : "cloud.recovery_refuse_help")}
+                          </p>
+                          ${readState}`
+                      : nothing
+                  }
+                  <wt-form-actions slot="footer" .error=${refusal}>
+                    <wt-button
+                      slot="cancel"
+                      id="recovery-cancel"
+                      .disabled=${this.recoveryBusy}
+                      @click=${() => (this.recoveryChoice = undefined)}
+                      >${t("action.cancel")}</wt-button
                     >
-                  </div>`,
-              )}
-              <wt-modal
-                id="recovery-dialog"
-                size="compact"
-                .open=${!!choice}
-                .dismissible=${!this.recoveryBusy}
-                heading=${t(choice?.action === "refuse" ? "cloud.recovery_refuse" : "cloud.recovery_approve")}
-                @wt-close=${(e: Event) => {
-                  e.stopPropagation();
-                  this.recoveryChoice = undefined;
-                }}
-              >
-                ${
-                  choice
-                    ? html`${this.#recoveryIdentity(choice.request)}
-                        <p>
-                          ${t(choice.action === "approve" ? "cloud.recovery_approve_help" : "cloud.recovery_refuse_help")}
-                        </p>
-                        ${readState}`
-                    : nothing
-                }
-                <wt-form-actions slot="footer" .error=${refusal}>
-                  <wt-button
-                    slot="cancel"
-                    id="recovery-cancel"
-                    .disabled=${this.recoveryBusy}
-                    @click=${() => (this.recoveryChoice = undefined)}
-                    >${t("action.cancel")}</wt-button
-                  >
-                  <wt-button
-                    id="recovery-confirm"
-                    variant=${choice?.action === "refuse" ? "danger" : "primary"}
-                    .loading=${this.recoveryBusy}
-                    @click=${() => void this.#decideRecovery()}
-                    >${t(choice?.action === "refuse" ? "cloud.recovery_refuse" : "cloud.recovery_approve")}</wt-button
-                  >
-                </wt-form-actions>
-              </wt-modal>`
-      }
-    </section>`;
+                    <wt-button
+                      id="recovery-confirm"
+                      variant=${choice?.action === "refuse" ? "danger" : "primary"}
+                      .loading=${this.recoveryBusy}
+                      @click=${() => void this.#decideRecovery()}
+                      >${t(choice?.action === "refuse" ? "cloud.recovery_refuse" : "cloud.recovery_approve")}</wt-button
+                    >
+                  </wt-form-actions>
+                </wt-modal>`
+        } `,
+      this.busy || this.recoveryBusy,
+    );
   }
   @state() private status: CloudConnectionStatus | undefined;
   @state() private busy = false;
@@ -499,7 +498,8 @@ export class CloudServicesScreen extends LitElement {
       ],
     } as const;
     const offline = Object.values(reads).filter(
-      ([f]) => f && dashboardReadError(f.error).unreachable,
+      (entry) =>
+        entry !== reads.recovery && entry[0] && dashboardReadError(entry[0].error).unreachable,
     );
     const read = name ? reads[name] : offline[0];
     if (!read || (name && offline.includes(read))) return nothing;
@@ -743,7 +743,7 @@ export class CloudServicesScreen extends LitElement {
       { connecting: requestId },
     );
   }
-  #emergency(s: CloudConnectionStatus) {
+  #emergency() {
     const answer = this.emergency;
     if (answer === null || (!answer && !this.#emergencyFailure)) return nothing;
     const facts = answer?.emergency,
@@ -828,15 +828,13 @@ export class CloudServicesScreen extends LitElement {
         }
         <div class="actions">
           <a href="/backup?recovery-pack=make">${t("cloud.emergency_print_pack")}</a>
-          ${s.accountUrl ? html`<a href=${s.accountUrl} target="_blank" rel="noopener noreferrer">${t("cloud.account")}</a>` : nothing}
         </div>
       `,
     );
   }
-  #billing(s: CloudConnectionStatus) {
+  #billing() {
     if (this.billing === null || (!this.billing && !this.#billingFailure)) return nothing;
     return billingRow(
-      s,
       this.billing,
       this.#billingFailure ? this.#detailNotice("billing") : nothing,
       this.showingBilling,
@@ -849,7 +847,7 @@ export class CloudServicesScreen extends LitElement {
   ) {
     const { remoteStatus, links } = serviceRows(
       s,
-      readsBilling(s) ? html`${this.#billing(s)}${this.#emergency(s)}` : nothing,
+      readsBilling(s) ? html`${this.#billing()}${this.#emergency()}` : nothing,
     );
     return html`${connectionCard(
         s,
@@ -934,31 +932,44 @@ export class CloudServicesScreen extends LitElement {
             </section>`
           : nothing
       }
-      <div class="card switches">${links}</div>
-      <div class="actions" id="connection-actions">
-        ${cloudStopQuestion(
-          s,
-          this.confirmingStop,
-          this.busy,
-          (asking) => {
-            this.confirmingStop = asking;
-            if (!asking && this.#action === "stop") this.error = undefined;
-          },
-          () => void this.#run(() => this.api.revokeCloudConnection(), { action: "stop" }),
-          this.#action === "stop" && this.error ? this.#errorLine(this.error) : null,
-        )}
-        ${
-          // Only once both cards are known to be absent, so no first answer moves the link into a card.
-          s.accountUrl &&
-          readsBilling(s) &&
-          this.billing === null &&
-          (this.emergency === null || !this.#emergencyKey)
-            ? html`<a href=${s.accountUrl} target="_blank" rel="noopener noreferrer"
-                >${t("cloud.account")}</a
-              >`
-            : nothing
-        }
-      </div>`;
+      <div class="card switches">${links}</div> `;
+  }
+  #more(s: CloudConnectionStatus, reports: unknown) {
+    return html`<section class="card more">
+      <wt-disclosure heading=${t("backup.front.more")}>
+        <div class="rows">
+          ${reports}
+          ${
+            s.accountUrl
+              ? html`<div class="entry">
+                  <a
+                    id="cloud-account"
+                    href=${s.accountUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label=${t("cloud.account")}
+                    ><wt-menu-row label=${t("cloud.account")} chevron></wt-menu-row
+                  ></a>
+                </div>`
+              : nothing
+          }
+          ${readsBilling(s) ? this.#recoveryPanel(s) : nothing}
+          <div class="entry">
+            ${cloudStopQuestion(
+              s,
+              this.confirmingStop,
+              this.busy,
+              (asking) => {
+                this.confirmingStop = asking;
+                if (!asking && this.#action === "stop") this.error = undefined;
+              },
+              () => void this.#run(() => this.api.revokeCloudConnection(), { action: "stop" }),
+              this.#action === "stop" && this.error ? this.#errorLine(this.error) : null,
+            )}
+          </div>
+        </div>
+      </wt-disclosure>
+    </section>`;
   }
   #errorLine(code: string | null | undefined) {
     if (!code) return nothing;
@@ -1141,8 +1152,7 @@ export class CloudServicesScreen extends LitElement {
     if (connected)
       return html`<div class="page">
         ${this.#detailNotice("status")} ${this.#errorLine(error)}
-        ${this.#installation(s, installation)} ${readsBilling(s) ? this.#recoveryPanel(s) : nothing}
-        ${reports}
+        ${this.#installation(s, installation)} ${this.#more(s, reports)}
       </div>`;
     return html`<wt-card>
       ${this.#detailNotice("status")} ${checking ? nothing : this.#errorLine(error)}

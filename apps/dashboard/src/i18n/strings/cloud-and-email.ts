@@ -17,11 +17,9 @@ export const catalanCloudAndEmail = {
   "cloud.replacement_warning":
     "Mantén fora de servei el servidor anterior. Després de l’aprovació, cal comprovar per separat l’accés a Cloud i les còpies de seguretat.",
   "cloud.recovery_title": "Recupera un compte de titular de Cloud",
-  "cloud.recovery_help":
-    "Després de verificar el correu electrònic a Cloud, carrega aquí la sol·licitud de recuperació. Comprova el compte i el local abans de decidir.",
+  "cloud.recovery_help": "Comprova el compte i el local abans de decidir.",
   "cloud.recovery_local":
     "Per aprovar o rebutjar la recuperació, obre el tauler a l’adreça del servidor del local. L’accés remot del personal no permet aprovar-la.",
-  "cloud.recovery_load": "Carrega les sol·licituds de recuperació",
   "cloud.recovery_account": "Compte de Cloud",
   "cloud.recovery_venue": "Identificador del local",
   "cloud.recovery_expires": "La sol·licitud caduca",
@@ -324,8 +322,6 @@ export const valencianCloudAndEmail = {
     "Mantín fora de servei el servidor anterior. Després de l’aprovació, cal comprovar per separat l’accés a Cloud i les còpies de seguretat.",
   "cloud.replacement_waiting": "Esperant que el titular del compte de Cloud aprove la substitució.",
   "cloud.replacement_pending": "S’ha guardat la sol·licitud. Consulta’n el resultat a Cloud.",
-  "cloud.recovery_help":
-    "Després de verificar el correu electrònic a Cloud, carrega ací la sol·licitud de recuperació. Comprova el compte i el local abans de decidir.",
   "cloud.recovery_approve_help":
     "Si ho aproves, este compte podrà recuperar l’accés a l’organització. Acaba el procés a la mateixa pàgina de recuperació de Cloud i torna a configurar l’inici de sessió. Si cancel·les, no s’envia cap decisió.",
   "cloud.recovery_refused":

@@ -134,8 +134,8 @@ for (const [language, expected] of [
     await expect.poll(() => dialog.open).toBe(true);
     expect(dialog.heading).toBe(expected.heading);
     expect(rows(el)).toEqual(expected.rows);
-    const link = section(el)!.querySelector<HTMLAnchorElement>("a#cloud-account")!;
-    expect(link.textContent!.trim()).toBe(expected.link);
+    const link = el.shadowRoot!.querySelector<HTMLAnchorElement>("wt-disclosure a#cloud-account")!;
+    expect(link.querySelector("wt-menu-row")!.label).toBe(expected.link);
     expect(link.getAttribute("href")).toBe(`${ORIGIN}/account`);
     expect(link.target).toBe("_blank");
     expect(link.rel).toBe("noopener noreferrer");
@@ -265,7 +265,7 @@ it("clears every plan value when a later read fails, without the screen's own er
   expect(section(el)!.textContent).not.toContain("€30.00");
   expect(el.shadowRoot!.querySelector("[data-test=cloud-error]")).toBeNull();
   expect(el.shadowRoot!.querySelector("wt-card > [data-first-read-failed]")).toBeNull();
-  expect(section(el)!.querySelector("a#cloud-account")!.getAttribute("href")).toBe(
+  expect(el.shadowRoot!.querySelector("wt-disclosure a#cloud-account")!.getAttribute("href")).toBe(
     `${ORIGIN}/account`,
   );
 });
@@ -371,7 +371,9 @@ it("takes the plan away once Cloud access is stopped", async () => {
   const { el } = await open(api);
   await expect.poll(() => rows(el).length).toBe(6);
   revoked = true;
-  el.shadowRoot!.querySelector<HTMLElement>("#stop-access")!.click();
+  el.shadowRoot!.querySelector<HTMLElement>("#stop-access")!
+    .shadowRoot!.querySelector("button")!
+    .click();
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>("#confirm-stop")!.click();
   await expect.poll(() => section(el)).toBeNull();

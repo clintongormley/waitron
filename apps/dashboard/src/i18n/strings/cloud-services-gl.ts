@@ -16,11 +16,9 @@ export const galicianCloudServices = {
   "cloud.replacement_warning":
     "Mantén fóra de servizo o servidor anterior. Tras a aprobación, o acceso a Cloud e as copias de seguridade requiren comprobacións por separado.",
   "cloud.recovery_title": "Recupera a conta da persoa propietaria en Cloud",
-  "cloud.recovery_help":
-    "Tras verificar o teu correo en Cloud, carga aquí a solicitude de recuperación. Revisa a conta e o local antes de decidir.",
+  "cloud.recovery_help": "Revisa a conta e o local antes de decidir.",
   "cloud.recovery_local":
     "Abre este panel no enderezo do servidor do local para aprobar ou rexeitar a recuperación. O acceso remoto do persoal non permite aprobala.",
-  "cloud.recovery_load": "Carga as solicitudes de recuperación",
   "cloud.recovery_account": "Conta de Cloud",
   "cloud.recovery_venue": "Identificador do local",
   "cloud.recovery_expires": "A solicitude caduca",

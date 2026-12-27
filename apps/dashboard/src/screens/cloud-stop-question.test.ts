@@ -38,13 +38,16 @@ it.each(["en", "es-ES"])(
     const root = el.shadowRoot!;
     const find = (id: string) => root.querySelector<HTMLElement>(id)!;
     await expect.poll(() => find("#stop-access")).not.toBeNull();
+    const more = root.querySelector("wt-disclosure")!;
+    more.open = true;
+    await more.updateComplete;
     // Stands the button at the foot of the window, where the question has no room below it.
     el.style.display = "block";
     el.style.paddingBlockStart = `${window.innerHeight}px`;
     find("#stop-access").scrollIntoView({ block: "end" });
     expect(find("#stop-access").getBoundingClientRect().bottom).toBeGreaterThan(850);
 
-    find("#stop-access").click();
+    find("#stop-access").shadowRoot!.querySelector("button")!.click();
     await expect.poll(() => root.activeElement?.id).toBe("cancel-stop");
     const dialog = find("wt-modal#stop-dialog[open][size=compact]");
     expect(dialog.getAttribute("heading")).toBe(

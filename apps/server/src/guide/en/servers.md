@@ -485,7 +485,7 @@ On the main box, open **System → Cloud services**, switch off **Remote access*
 with **Turn off**. Choose **Cancel** to keep it on. Your other Cloud services stay connected.
 
 The status beside the switch is your saved choice. Open your staff address to check whether
-you can connect; this page does not test that connection. If a change fails, check the saved choice and choose **Refresh status** to retry the connection. **Stop Cloud access** is the separate stop for all Cloud services.
+you can connect; this page does not test that connection. If a change fails, check the saved choice and choose **Refresh status** to retry the connection. **More → Stop Cloud access** is the separate stop for all Cloud services.
 
 If the box finds for five minutes that customers may be unable to open your online menu, the bell warns you and **Go to Cloud services** opens this page.
 
@@ -495,7 +495,7 @@ Automatic error reports are on by default, except in Demo. You can turn them off
 provision** during setup or in **System → Cloud services**. When you first connect
 to Cloud, the box can send earlier errors too. If you turn reporting off before
 connecting, it sends none. Restoring a backup brings back the choice saved in that backup.
-In **Cloud services**, choose **What is sent** beside **Automatic error reports** to see
+In **Cloud services**, open **More** if the box is connected. Choose **What is sent** beside **Automatic error reports** to see
 what the box shares and, when available, an example report.
 The example's `logs` list is always empty:
 automatic error reports carry no log lines.
@@ -503,13 +503,13 @@ automatic error reports carry no log lines.
 Once the box is connected to Waitron Cloud, it sends error codes, their
 sources, the Waitron version, times and incident counts under this box’s Cloud
 registration. If the same open incident repeats, it counts once. The box holds
-reports while it cannot reach Cloud. Choose **Turn off error reports** to discard
+reports while it cannot reach Cloud. Choose **Turn off** to discard
 the reports still waiting to be sent.
 
 ## Approve Cloud owner recovery {#cloud-owner-recovery}
 
 If you are recovering a Cloud owner account, verify your email on Cloud’s recovery page first.
-At the venue, open **System → Cloud services** on the paired main box and choose **Load recovery requests**.
+At the venue, open **System → Cloud services** on the paired main box and choose **More → Recover a Cloud owner account**.
 A box administrator must be signed in; use **Sign in as administrator** if asked.
 
 Check the email, account, organisation and venue ID. **Approve recovery** lets you finish on the same
@@ -524,7 +524,7 @@ The window says whether Cloud reports that emergency start is available, shows t
 the row is not shown.
 
 If emergency start is switched off, your Connected plan is inactive or a payment method is
-missing, open the Cloud account to put it right. **Cloud cannot start this venue yet** means the
+missing, choose **More → Open Cloud account** to put it right. **Cloud cannot start this venue yet** means the
 hosting path is not available for this venue. Earlier details are labelled as such. The daily
 price is an estimate excluding VAT.
 

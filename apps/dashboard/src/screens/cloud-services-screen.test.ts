@@ -1,5 +1,10 @@
 import { afterEach, expect, it, onTestFinished } from "vitest";
-import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  openDisclosure,
+  mountWidget,
+  expectNoA11yViolations,
+} from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -21,7 +26,9 @@ async function flush(el: CloudServicesScreen) {
 const retryRead = (el: CloudServicesScreen) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]");
 function click(el: CloudServicesScreen, id: string) {
-  el.shadowRoot!.querySelector<HTMLElement>(`#${id}`)!.click();
+  const control = el.shadowRoot!.querySelector<HTMLElement>(`#${id}`)!;
+  if (control.matches("wt-menu-row")) control.shadowRoot!.querySelector("button")!.click();
+  else control.click();
 }
 it.each([
   ["en", "This box is not connected to Waitron Cloud"],
@@ -868,6 +875,7 @@ for (const locale of ["en", "es"] as const)
       api,
     });
     await flush(el);
+    expect(el.shadowRoot!.querySelector(".page > p:has(wt-notice) + .card .first")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("wt-notice")?.textContent).toContain(
       locale === "en"
         ? "The switch to live sales did not put Lunch online."
@@ -879,6 +887,7 @@ for (const locale of ["en", "es"] as const)
     expect(el.shadowRoot!.textContent).not.toContain(
       locale === "en" ? "Not configured" : "Sin configurar",
     );
+    await openDisclosure(el.shadowRoot!.querySelector("wt-disclosure")!);
     click(el, "stop-access");
     await flush(el);
     expect(calls.filter((v) => v.endsWith("/revoke"))).toHaveLength(0);

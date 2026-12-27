@@ -16,11 +16,9 @@ export const basqueCloudServices = {
   "cloud.replacement_warning":
     "Ez jarri aurreko Waitron zerbitzaria martxan. Onartu ondoren, Clouderako sarbidea eta segurtasun-kopiak bereizita egiaztatu behar dira.",
   "cloud.recovery_title": "Berreskuratu Cloudeko jabearen kontua",
-  "cloud.recovery_help":
-    "Clouden helbide elektronikoa egiaztatutakoan, kargatu hemen berreskuratze-eskaera. Berrikusi kontua eta lokala erabakia hartu aurretik.",
+  "cloud.recovery_help": "Berrikusi kontua eta lokala erabakia hartu aurretik.",
   "cloud.recovery_local":
     "Ireki kontrol-panela lokaleko Waitron zerbitzariaren helbidean berreskuratzea onartzeko edo baztertzeko. Langileen urruneko sarbideak ez du onartzeko aukerarik ematen.",
-  "cloud.recovery_load": "Kargatu berreskuratze-eskaerak",
   "cloud.recovery_account": "Cloudeko kontua",
   "cloud.recovery_venue": "Lokalaren identifikatzailea",
   "cloud.recovery_expires": "Eskaera noiz iraungiko den",

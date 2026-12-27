@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  openDisclosure,
+  expectNoA11yViolations,
+  mountWidget,
+} from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { DashboardApi } from "../api/client.js";
@@ -274,6 +279,13 @@ it.each(["refresh", "error-reports-toggle", "remote-access"])(
         new Promise<Response>((resolve) => {
           respond = resolve;
         }),
+    );
+    const more = f.el.shadowRoot!.querySelector("wt-disclosure")!;
+    expect(more.contains(control("error-reports-toggle"))).toBe(true);
+    await openDisclosure(more);
+    expect(f.find("#error-reports-heading")!.getBoundingClientRect().left).toBeCloseTo(
+      f.find("#remote-access-heading")!.getBoundingClientRect().left,
+      0,
     );
     await userEvent.click(control(id));
     await f.el.updateComplete;

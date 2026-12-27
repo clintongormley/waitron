@@ -16,6 +16,7 @@ export const serviceRowStyles = css`
   .switches .rows {
     margin: 0;
   }
+  .more .rows > .entry:first-child::before,
   .switches .rows > .entry:first-child::before {
     display: none;
   }
@@ -51,7 +52,15 @@ export const serviceRowStyles = css`
     grid-column: 2;
     grid-row: 1 / span 2;
   }
-  .reports:has(+ *) {
+  .more .reports {
+    padding-inline: var(--wt-space-4);
+  }
+  .more #cloud-account {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+  }
+  .card > .reports:has(+ *) {
     margin-block-end: var(--wt-space-4);
   }
   #cloud-signup {
@@ -79,22 +88,22 @@ export function connectionCard(
     value
       ? html`<time datetime=${value}>${formatRecentMinute(value, currentLocale())}</time>`
       : t("cloud.never_contacted");
-  return html`<section class="card">
-    <p class="first" role="status">
-      <dashboard-status-dot tone=${tone}></dashboard-status-dot
-      ><span>${t(`cloud.access_${state}`)}</span>
-    </p>
-    ${!s.isPrimary ? html`<p>${t("cloud.not_primary")}</p>` : nothing}
-    ${s.skippedMenus?.map((menu) => html`<p><wt-notice duration="0">${fill("cloud.skipped_menu", { menu })}</wt-notice></p>`)}
-    <div class="rows">
-      <div class="entry">
-        <wt-menu-row label=${t("cloud.last_contact")}
-          ><span>${date(installation?.lastContactAt)}</span></wt-menu-row
-        >
+  return html`${s.skippedMenus?.map((menu) => html`<p><wt-notice duration="0">${fill("cloud.skipped_menu", { menu })}</wt-notice></p>`)}
+    <section class="card">
+      <p class="first" role="status">
+        <dashboard-status-dot tone=${tone}></dashboard-status-dot
+        ><span>${t(`cloud.access_${state}`)}</span>
+      </p>
+      ${!s.isPrimary ? html`<p>${t("cloud.not_primary")}</p>` : nothing}
+      <div class="rows">
+        <div class="entry">
+          <wt-menu-row label=${t("cloud.last_contact")}
+            ><span>${date(installation?.lastContactAt)}</span></wt-menu-row
+          >
+        </div>
+        ${refresh}
       </div>
-      ${refresh}
-    </div>
-  </section>`;
+    </section>`;
 }
 
 export function planRefusal(accountUrl?: string) {
@@ -112,10 +121,12 @@ export function detailRow(
   open: boolean,
   show: (open: boolean) => void,
   body: unknown,
+  disabled = false,
 ) {
   return html`<div class="entry">
     <wt-menu-row
       id=${id + "-row"}
+      .disabled=${disabled}
       action
       chevron
       label=${label}
@@ -261,7 +272,6 @@ export function reportRow(options: {
 }
 
 export function billingRow(
-  s: CloudConnectionStatus,
   answer: CloudBilling | undefined,
   failure: unknown,
   open: boolean,
@@ -327,17 +337,6 @@ export function billingRow(
           : prices?.status === "unavailable"
             ? html`<p>${t("cloud.billing_prices_unpublished")}</p>`
             : nothing
-      }
-      ${
-        s.accountUrl
-          ? html`<a
-              id="cloud-account"
-              href=${s.accountUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              >${t("cloud.account")}</a
-            >`
-          : nothing
       }
     `,
   );

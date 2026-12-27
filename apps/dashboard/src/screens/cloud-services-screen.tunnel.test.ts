@@ -175,7 +175,9 @@ for (const locale of ["en", "es"] as const)
           .poll(() => el.shadowRoot!.querySelector("[data-test=cloud-error]")?.textContent?.trim())
           .toBe(message);
         expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
-        el.shadowRoot!.querySelector<HTMLElement>("#stop-access")!.click();
+        el.shadowRoot!.querySelector<HTMLElement>("#stop-access")!
+          .shadowRoot!.querySelector("button")!
+          .click();
         await expect.poll(() => el.shadowRoot!.querySelector("#confirm-stop")).not.toBeNull();
         expect(el.shadowRoot!.querySelector("#cancel-stop")).not.toBeNull();
         await expectNoA11yViolations(host);
@@ -431,7 +433,7 @@ it.each([
   const cardGap = probe.getBoundingClientRect().width;
   probe.remove();
   expect(space).toBeGreaterThan(0);
-  const [remote, refresh, stop] = ["#remote-access", "#refresh", "#stop-access"].map((id) =>
+  const [remote, refresh, stop] = ["#remote-access", "#refresh", ".more"].map((id) =>
     root.querySelector(id)!.getBoundingClientRect(),
   );
   const backup = root
@@ -479,11 +481,16 @@ it.each([
     const root = el.shadowRoot!;
     const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
     await expect.poll(() => root.querySelector("#stop-access")).not.toBeNull();
+    const more = root.querySelector("wt-disclosure")!;
+    expect(more.open).toBe(false);
+    expect(more.querySelector("wt-menu-row#stop-access")).not.toBeNull();
+    more.open = true;
+    await more.updateComplete;
     const remote = box("[aria-labelledby=remote-access-heading]");
     expect(root.querySelector("#refresh") !== null).toBe(isPrimary);
     expect(box("#stop-access").top).toBeGreaterThan(remote.bottom);
-    if (!isPrimary) expect(box("#stop-access").left).toBeCloseTo(box(".switches").left, 0);
-    root.querySelector<HTMLElement>("#stop-access")!.click();
+    if (!isPrimary) expect(box(".more").left).toBeCloseTo(box(".switches").left, 0);
+    root.querySelector<HTMLElement>("#stop-access")!.shadowRoot!.querySelector("button")!.click();
     await expect.poll(() => root.querySelector("#confirm-stop")).not.toBeNull();
     const question = root
       .querySelector("#stop-dialog")!

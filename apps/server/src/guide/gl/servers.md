@@ -233,21 +233,21 @@ No servidor principal, abre **Sistema → Servizos na nube**, desactiva **Acceso
 e confirma con **Desactiva**. Escolle **Cancela** para mantelo activado.
 Os demais servizos de Cloud seguen conectados.
 
-O estado a carón do interruptor indica a opción que gardaches. Para comprobar se podes conectar, abre o enderezo do persoal. Se falla un cambio, comproba a opción gardada e escolle **Actualiza o estado** para volver tentar a conexión. **Detén o acceso a Cloud** é a opción que detén todos os servizos de Cloud.
+O estado a carón do interruptor indica a opción que gardaches. Para comprobar se podes conectar, abre o enderezo do persoal. Se falla un cambio, comproba a opción gardada e escolle **Actualiza o estado** para volver tentar a conexión. **Máis → Detén o acceso a Cloud** é a opción que detén todos os servizos de Cloud.
 
 Se durante cinco minutos o servidor detecta que é posible que a clientela non poida abrir a túa carta en liña, a campá avísate e **Vai a Servizos na nube** abre esta páxina.
 
 ## Envía informes automáticos de erros {#error-reports}
 
-O envío automático de informes de erros está activado de maneira predeterminada, agás na demo. Podes desactivalo en **Revisa e configura** durante a configuración ou en **Sistema → Servizos na nube**. Ao conectar por primeira vez con Cloud, o servidor tamén pode enviar erros anteriores. Se desactivas o envío antes de conectar, non envía ningún. Ao restaurar unha copia de seguridade, volve a opción gardada nesa copia. En **Servizos na nube**, escolle **Que se envía** a carón de **Informes automáticos de erros**
+O envío automático de informes de erros está activado de maneira predeterminada, agás na demo. Podes desactivalo en **Revisa e configura** durante a configuración ou en **Sistema → Servizos na nube**. Ao conectar por primeira vez con Cloud, o servidor tamén pode enviar erros anteriores. Se desactivas o envío antes de conectar, non envía ningún. Ao restaurar unha copia de seguridade, volve a opción gardada nesa copia. En **Servizos na nube**, abre **Máis** se o servidor está conectado. Escolle **Que se envía** a carón de **Informes automáticos de erros**
 para ver que comparte o servidor e, se está dispoñible, un exemplo de informe.
 A lista `logs` do exemplo sempre está baleira, porque os informes automáticos de erros non levan liñas de rexistro.
 
-Cando se conecta a Waitron Cloud, o servidor envía os códigos de erro, as súas orixes, a versión de Waitron, as datas e horas e o número de incidencias baixo o rexistro deste servidor en Cloud. Se se repite a mesma incidencia aberta, conta unha soa vez. O servidor garda os informes mentres non poida contactar con Cloud. Escolle **Desactiva os informes de erros** para descartar os que aínda estean pendentes de envío.
+Cando se conecta a Waitron Cloud, o servidor envía os códigos de erro, as súas orixes, a versión de Waitron, as datas e horas e o número de incidencias baixo o rexistro deste servidor en Cloud. Se se repite a mesma incidencia aberta, conta unha soa vez. O servidor garda os informes mentres non poida contactar con Cloud. Escolle **Desactiva** para descartar os que aínda estean pendentes de envío.
 
 ## Aproba a recuperación da conta propietaria de Cloud {#cloud-owner-recovery}
 
-Se estás a recuperar unha conta propietaria de Cloud, verifica primeiro o teu correo na páxina de recuperación de Cloud. No local, abre **Sistema → Servizos na nube** no servidor principal vinculado e escolle **Carga as solicitudes de recuperación**. Debe haber unha sesión aberta cunha conta de Administrador do servidor. Usa **Inicia sesión como administrador** se se che pide.
+Se estás a recuperar unha conta propietaria de Cloud, verifica primeiro o teu correo na páxina de recuperación de Cloud. No local, abre **Sistema → Servizos na nube** no servidor principal vinculado e escolle **Máis → Recupera a conta da persoa propietaria en Cloud**. Debe haber unha sesión aberta cunha conta de Administrador do servidor. Usa **Inicia sesión como administrador** se se che pide.
 
 Comproba o correo, a conta, a organización e o identificador do local. **Aproba a recuperación** permíteche rematar na mesma páxina de recuperación de Cloud e volver configurar o inicio de sesión. **Rexeita a recuperación** remata esa solicitude definitivamente. **Cancela** non envía ningunha decisión. Cando se rexistre a aprobación, volve á mesma páxina de recuperación de Cloud para rematar.
 
@@ -255,7 +255,7 @@ Comproba o correo, a conta, a organización e o identificador do local. **Aproba
 
 Abre **Sistema → Servizos na nube** no servidor principal e escolle **Arranque de emerxencia en Cloud**. A xanela indica se Cloud informa de que o arranque de emerxencia está dispoñible. Tamén amosa o **Enderezo de Cloud** do local e cando se comprobaron os datos por última vez. Se Cloud non ofrece o arranque de emerxencia, a fila non aparece.
 
-Se o arranque está desactivado, o plan Conectado non está activo ou falta un método de pagamento, abre a conta de Cloud para corrixilo. **Cloud aínda non pode arrancar este local.** indica que o aloxamento non está dispoñible para este local. Os datos anteriores indícanse como tales. O prezo diario é aproximado e non inclúe o IVE.
+Se o arranque está desactivado, o plan Conectado non está activo ou falta un método de pagamento, escolle **Máis → Abre a conta de Cloud** para corrixilo. **Cloud aínda non pode arrancar este local.** indica que o aloxamento non está dispoñible para este local. Os datos anteriores indícanse como tales. O prezo diario é aproximado e non inclúe o IVE.
 
 Co permiso para xestionar servidores, a xanela tamén amosa as persoas autorizadas e as que aínda precisan configurar a verificación en dous pasos no seu perfil. A xanela non inicia o local.
 

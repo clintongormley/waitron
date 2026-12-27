@@ -873,11 +873,9 @@ export const en = {
   "cloud.replacement_warning":
     "Keep the previous box out of service. Cloud access and backups need separate checks after approval.",
   "cloud.recovery_title": "Recover a Cloud owner account",
-  "cloud.recovery_help":
-    "After proving your email in Cloud, load your recovery request here. Check the account and venue before deciding.",
+  "cloud.recovery_help": "Check the account and venue before deciding.",
   "cloud.recovery_local":
     "Open this dashboard at the venue’s own box address to approve or refuse recovery. Remote staff access cannot approve recovery.",
-  "cloud.recovery_load": "Load recovery requests",
   "cloud.recovery_account": "Cloud account",
   "cloud.recovery_venue": "Venue ID",
   "cloud.recovery_expires": "Request expires",
@@ -6460,11 +6458,9 @@ export const es: Record<StringKey, string> = {
   "cloud.replacement_warning":
     "Mantén el servidor anterior fuera de servicio. Comprueba por separado el acceso a Cloud y las copias después de la aprobación.",
   "cloud.recovery_title": "Recuperar una cuenta propietaria de Cloud",
-  "cloud.recovery_help":
-    "Después de verificar tu correo en Cloud, carga aquí tu solicitud de recuperación. Comprueba la cuenta y el local antes de decidir.",
+  "cloud.recovery_help": "Comprueba la cuenta y el local antes de decidir.",
   "cloud.recovery_local":
     "Abre este panel en la dirección del servidor del local para aprobar o rechazar la recuperación. El acceso remoto del personal no permite aprobarla.",
-  "cloud.recovery_load": "Cargar solicitudes de recuperación",
   "cloud.recovery_account": "Cuenta de Cloud",
   "cloud.recovery_venue": "ID del local",
   "cloud.recovery_expires": "La solicitud caduca",

@@ -539,7 +539,7 @@ y confirma con **Desactivar**. Elige **Cancelar** para mantenerlo activado.
 Los demás servicios de Cloud siguen conectados.
 
 El estado junto al interruptor es la opción que has guardado. Abre la dirección del personal para
-comprobar si puedes conectarte; esta página no prueba esa conexión. Si un cambio falla, revisa la opción guardada y elige **Actualizar estado** para volver a intentar la conexión. **Detener el acceso a Cloud** es la opción aparte
+comprobar si puedes conectarte; esta página no prueba esa conexión. Si un cambio falla, revisa la opción guardada y elige **Actualizar estado** para volver a intentar la conexión. **Más → Detener el acceso a Cloud** es la opción aparte
 que detiene todos los servicios de Cloud.
 
 Si durante cinco minutos el servidor detecta que es posible que los clientes no puedan abrir tu carta en línea, la campana te avisa e **Ir a Servicios Cloud** abre esta página.
@@ -551,7 +551,7 @@ Puedes desactivarlo en **Revisar y configurar** durante la configuración o en
 **Sistema → Servicios Cloud**. Al conectarse por primera vez a Cloud, el servidor
 también puede enviar errores anteriores. Si desactivas el envío antes de conectar,
 no envía ninguno. Al restaurar una copia de seguridad, vuelve la opción guardada en esa copia.
-En **Servicios Cloud**, elige **Qué se envía** junto a **Informes automáticos de errores**
+En **Servicios Cloud**, abre **Más** si el servidor está conectado. Elige **Qué se envía** junto a **Informes automáticos de errores**
 para ver qué comparte el servidor y, si está disponible, un ejemplo de informe.
 La lista `logs` del ejemplo siempre está vacía: los
 informes automáticos de errores no llevan líneas de registro.
@@ -560,13 +560,13 @@ Cuando se conecta a Waitron Cloud, el servidor envía los códigos de error, sus
 orígenes, la versión de Waitron, las fechas y los recuentos de incidencias bajo
 el registro de este servidor en Cloud. Si se repite la misma incidencia abierta,
 cuenta una sola vez. El servidor guarda los informes mientras no pueda conectar
-con Cloud. Elige **Desactivar los informes de errores** para descartar los que
+con Cloud. Elige **Desactivar** para descartar los que
 queden pendientes de envío.
 
 ## Aprobar la recuperación del propietario de Cloud {#cloud-owner-recovery}
 
 Si estás recuperando una cuenta propietaria de Cloud, verifica primero tu correo en la página de recuperación de Cloud.
-En el local, abre **Sistema → Servicios Cloud** en el servidor principal vinculado y elige **Cargar solicitudes de recuperación**.
+En el local, abre **Sistema → Servicios Cloud** en el servidor principal vinculado y elige **Más → Recuperar una cuenta propietaria de Cloud**.
 Debe haber iniciado sesión un administrador del servidor; usa **Entrar como administrador** si se te pide.
 
 Comprueba el correo, la cuenta, la organización y el ID del local. **Aprobar recuperación** te permite terminar en la misma
@@ -581,7 +581,7 @@ muestra la **Dirección de Cloud** del local y cuándo se consultaron los datos 
 Cloud no ofrece el arranque de emergencia, la fila no aparece.
 
 Si el arranque está desactivado, el plan Conectado no está activo o falta un método de pago,
-abre la cuenta de Cloud para corregirlo. **Cloud aún no puede iniciar este local** indica que el
+elige **Más → Abrir la cuenta de Cloud** para corregirlo. **Cloud aún no puede iniciar este local** indica que el
 alojamiento no está disponible para este local. Los datos anteriores se indican como tales. El
 precio diario es aproximado y no incluye IVA.
 

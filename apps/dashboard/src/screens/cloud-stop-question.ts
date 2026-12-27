@@ -15,16 +15,22 @@ export function cloudStopQuestion(
     ask(open);
     await (root.host as LitElement).updateComplete;
     await root.querySelector<HTMLElementTagNameMap["wt-modal"]>("#stop-dialog")?.updateComplete;
-    const button = root.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    const button = root.querySelector<HTMLElementTagNameMap["wt-button" | "wt-menu-row"]>(
       open ? "#cancel-stop" : "#stop-access",
     );
     await button?.updateComplete;
-    button?.focus();
+    if (open) button?.focus();
+    else button?.shadowRoot?.querySelector("button")?.focus();
   };
   if (!asking)
-    return html`<wt-button id="stop-access" .disabled=${busy} @click=${(e: Event) => show(e, true)}
-      >${t("cloud.stop")}</wt-button
-    >`;
+    return html`<wt-menu-row
+      action
+      chevron
+      label=${t("cloud.stop")}
+      id="stop-access"
+      .disabled=${busy}
+      @click=${(e: Event) => show(e, true)}
+    ></wt-menu-row>`;
   return html`<wt-modal
     id="stop-dialog"
     open
