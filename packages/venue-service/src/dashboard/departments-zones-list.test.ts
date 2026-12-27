@@ -44,6 +44,7 @@ it("keeps departments expanded with each active zone indented below its owning r
     "name",
     "orderStart",
     "paidWhen",
+    "now",
     "actions",
   ]);
   expect(table.columns.at(-1)).toMatchObject({ key: "actions", pinned: "end" });
@@ -256,7 +257,9 @@ it("makes no floor-plan read, on mount or when a zone's menu opens", async () =>
   await userEvent.click(menu.shadowRoot!.querySelector("button")!);
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(reads.filter(([path]) => String(path).includes("/floor-plan"))).toEqual([]);
-  expect(reads).toEqual([]);
+  expect(reads).toEqual([
+    ["/management-api/venue-service/opening-hours", "GET", undefined, { passive: true }],
+  ]);
 });
 
 it("keeps the floor-plan link out of the zone's menu", async () => {
@@ -290,8 +293,8 @@ it("orders the columns as drawn, ignoring an older table's stored order and a st
     [...table.shadowRoot!.querySelectorAll<HTMLTableCellElement>("thead th")].map((th) =>
       th.innerText.trim(),
     ),
-  ).toEqual(["Name", "Service", "Counter payment", "Actions"]);
-  expect(table.shadowRoot!.querySelectorAll('[data-row-key="department:d1"] td')).toHaveLength(4);
+  ).toEqual(["Name", "Service", "Counter payment", "Now", "Actions"]);
+  expect(table.shadowRoot!.querySelectorAll('[data-row-key="department:d1"] td')).toHaveLength(5);
 });
 
 it("has no Also edit column in Spanish either", async () => {
@@ -301,6 +304,7 @@ it("has no Also edit column in Spanish either", async () => {
     VENUE_SERVICE_STRINGS.es["venue.list_name"],
     VENUE_SERVICE_STRINGS.es["venue.list_service"],
     VENUE_SERVICE_STRINGS.es["venue.list_counter_payment"],
+    VENUE_SERVICE_STRINGS.es["period.now"],
     VENUE_SERVICE_STRINGS.es["venue.actions"],
   ]);
   expect(table.columns.find(({ key }) => key === "paidWhen")?.help?.text).toBe(

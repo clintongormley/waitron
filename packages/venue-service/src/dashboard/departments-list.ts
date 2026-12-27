@@ -1,3 +1,4 @@
+import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -302,13 +303,37 @@ export class DepartmentsList extends LitElement {
     }
   }
   @property({ attribute: false }) api?: VenueServiceApi;
+  @state() private hours?: OpeningHoursModel;
+  #detachHours?: () => void;
+  override connectedCallback() {
+    super.connectedCallback();
+    this.requestUpdate();
+  }
   override disconnectedCallback() {
+    this.#detachHours?.();
+    this.#detachHours = undefined;
+    this.hours = undefined;
     this.drag.dispose();
     this.generation = {};
     this.moving = new Set();
     super.disconnectedCallback();
   }
-  protected override willUpdate() {
+  protected override willUpdate(changed: Map<PropertyKey, unknown>) {
+    if (changed.has("api")) {
+      this.#detachHours?.();
+      this.#detachHours = undefined;
+      this.hours = undefined;
+    }
+    if (this.isConnected && !this.#detachHours)
+      this.#detachHours = this.api?.openingHours?.watchOpeningHours(
+        (hours) => {
+          this.hours = hours;
+        },
+        () => {
+          this.hours = undefined;
+        },
+        () => {},
+      );
     this.drag.reconcile();
   }
   @property({ attribute: false }) model?: VenueServiceView;
@@ -454,12 +479,23 @@ export class DepartmentsList extends LitElement {
       (note) => note !== nothing,
     );
   }
+  #now(row: DepartmentZoneRow) {
+    if (row.kind !== "department" || !this.hours?.clockReadable) return nothing;
+    const department = this.hours.departments.find(({ id }) => id === row.id);
+    if (!department) return nothing;
+    if (department.runningPeriodId === null) return t("period.closed_now");
+    const period = department.periods.find(({ id }) => id === department.runningPeriodId);
+    return period && department.runningPeriodEndsAt
+      ? `${period.name} ${format("calendar.until", { time: department.runningPeriodEndsAt })}`
+      : nothing;
+  }
   #phoneRow(row: DepartmentZoneRow, rows: readonly DepartmentZoneRow[]): TablePhoneRow {
     const notes = this.#notes(row);
     const service = this.#policyText(row, "orderStart", rows);
     const payment = this.#policyText(row, "paidWhen", rows);
     const line = phoneRowJoined(
       [
+        this.#now(row),
         service ?? nothing,
         payment && this.#value(row, "orderStart") === "table"
           ? phoneRowLabelled(t("venue.list_counter_payment"), payment)
@@ -565,6 +601,11 @@ export class DepartmentsList extends LitElement {
           text: t("venue.list_counter_payment_help"),
         },
         cell: (row) => this.#policy(row, "paidWhen", rows),
+      },
+      {
+        key: "now",
+        label: t("period.now"),
+        cell: (row) => this.#now(row),
       },
       {
         key: "actions",

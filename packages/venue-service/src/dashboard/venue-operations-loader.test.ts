@@ -185,10 +185,11 @@ it("the initial read opens the department list actively and later live reads are
   expect(request).toHaveBeenCalledWith("/management-api/venue-service", "GET", undefined, {
     passive: false,
   });
+  request.mockClear();
   value(model("New live name"));
   await invalidate(liveData, request);
   await expect.poll(() => shell.model.departments[0]!.name).toBe("New live name");
-  expect(request).toHaveBeenLastCalledWith("/management-api/zones", "GET", undefined, {
+  expect(request).toHaveBeenCalledWith("/management-api/zones", "GET", undefined, {
     passive: true,
   });
   expect(request).toHaveBeenCalledWith("/management-api/venue-service", "GET", undefined, {
@@ -485,7 +486,9 @@ it("opening an already cached query displays it without extending the session", 
           loader.shadowRoot?.querySelector("venue-departments-shell")?.model.departments[0]!.name,
       )
       .toBe("Cached restaurant");
-    expect(request.mock.calls).toHaveLength(count);
+    expect(request.mock.calls.slice(count)).toEqual([
+      ["/management-api/venue-service/opening-hours", "GET", undefined, { passive: true }],
+    ]);
   } finally {
     observation.unsubscribe();
   }

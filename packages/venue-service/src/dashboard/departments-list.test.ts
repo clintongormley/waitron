@@ -11,6 +11,7 @@ import {
 import type { WtDataTable } from "@waitron/ui/src/components/wt-data-table.js";
 import { VenueServiceApi, type VenueServiceView } from "./client.js";
 
+import { departmentHoursModel } from "../testing/department-hours-fixture.js";
 import "./departments-list.js";
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 
@@ -179,6 +180,47 @@ async function action(el: List, key: string) {
 }
 
 describe("department list", () => {
+  it.each([390, 1280])(
+    "refreshes Now and clears it without a readable clock at %i",
+    async (width) => {
+      await viewport(width);
+      const el = await setup();
+      const hours = departmentHoursModel();
+      const department = hours.departments[0]!;
+      department.periods = [
+        {
+          id: "p",
+          name: "Lunch",
+          colour: "orange",
+          menuId: "m",
+          staffMenuIds: [],
+          floorPlanSetId: null,
+        },
+      ];
+      department.runningPeriodId = "p";
+      department.runningPeriodEndsAt = "16:00";
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      onTestFinished(() => {
+        el.remove();
+        vi.useRealTimers();
+      });
+      el.api = new VenueServiceApi(vi.fn().mockImplementation(async () => structuredClone(hours)));
+      const text = () =>
+        table(el).shadowRoot!.querySelector<HTMLElement>('[data-row-key="department:d1"]')!
+          .innerText;
+      await expect.poll(text).toContain("Lunch until 16:00");
+      department.runningPeriodId = null;
+      delete department.runningPeriodEndsAt;
+      await vi.advanceTimersByTimeAsync(60_000);
+      await expect.poll(text).toContain("Closed now");
+      expect(text()).not.toContain("Lunch");
+      hours.clockReadable = false;
+      await vi.advanceTimersByTimeAsync(60_000);
+      await expect.poll(text).not.toContain("Closed now");
+      expect(text()).toContain("Restaurant and bar");
+    },
+  );
+
   it("explains why a device profile prevents the move", async () => {
     const el = await setup();
     const request = vi.fn().mockRejectedValue({ code: "zone.profile_in_use" });
@@ -206,6 +248,7 @@ describe("department list", () => {
       ["name", "Name"],
       ["orderStart", "Service"],
       ["paidWhen", "Counter payment"],
+      ["now", "Now"],
       ["actions", "Actions"],
     ]);
     expect(list.columns.at(-1)).toMatchObject({ key: "actions", pinned: "end" });
@@ -825,6 +868,7 @@ describe("department list", () => {
       VENUE_SERVICE_STRINGS.es["venue.list_name"],
       VENUE_SERVICE_STRINGS.es["venue.list_service"],
       VENUE_SERVICE_STRINGS.es["venue.list_counter_payment"],
+      VENUE_SERVICE_STRINGS.es["period.now"],
       VENUE_SERVICE_STRINGS.es["venue.actions"],
     ]);
     expect(rows(el)[1]!.textContent).toContain(VENUE_SERVICE_STRINGS.es["venue.counter_service"]);
