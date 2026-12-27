@@ -197,8 +197,8 @@ it.each(["Cold", "Pastry", "both"])(
       return { shared, jobs: (await sentJobs(tx)).filter((job) => !before.has(job.id)) };
     });
     const paper = onPrinter(result.jobs, result.shared).printed;
-    expect(paper[0]).toBe("Cold · Pastry");
-    expect(paper.slice(4)).toEqual([
+    expect(paper[0]).toMatch(/^Order 1 +\d\d:\d\d$/);
+    expect(paper.slice(1)).toEqual([
       "Cold",
       ...(recorded === "Pastry" ? [] : ["*** FIRE ***"]),
       "Salad × 1",
@@ -231,16 +231,16 @@ describe("a printer shared by several stations", () => {
 
     expect(jobs).toHaveLength(4);
     const shared = onPrinter(jobs, p);
-    expect(shared.printed.slice(0, 1)).toEqual(["Grill · Pastry"]);
-    const sections = shared.printed.slice(4);
+    expect(shared.printed[0]).toMatch(/^Order 1 +\d\d:\d\d$/);
+    const sections = shared.printed.slice(1);
     expect(sections).toEqual(["Grill", "Steak × 1", "Pastry", "Tart × 1", ""]);
     expect(shared.stationIds).toEqual([venue.y, venue.z].sort());
     expect(shared.lineCount).toBe(2);
 
     expect(onPrinter(jobs, venue.px).printed.join("\n")).toContain("Salad × 1");
-    expect(onPrinter(jobs, venue.py).printed[0]).toBe("Grill");
+    expect(onPrinter(jobs, venue.py).printed[0]).toMatch(/^Order 1 · Grill +\d\d:\d\d$/);
     expect(onPrinter(jobs, venue.py).printed.join("\n")).not.toContain("Tart");
-    expect(onPrinter(jobs, venue.pz).printed[0]).toBe("Pastry");
+    expect(onPrinter(jobs, venue.pz).printed[0]).toMatch(/^Order 1 · Pastry +\d\d:\d\d$/);
     expect(onPrinter(jobs, venue.pz).printed.join("\n")).not.toContain("Steak");
 
     const order = jobs.map((job) => job.printerId);
@@ -266,8 +266,8 @@ describe("a printer shared by several stations", () => {
 
     expect(jobs).toHaveLength(4);
     const shared = onPrinter(jobs, everywhere);
-    expect(shared.printed[0]).toBe("Cold · Grill · Pastry");
-    expect(shared.printed.slice(4)).toEqual([
+    expect(shared.printed[0]).toMatch(/^Order 1 +\d\d:\d\d$/);
+    expect(shared.printed.slice(1)).toEqual([
       "Cold",
       "Salad × 1",
       "Grill",
@@ -315,7 +315,7 @@ describe("a printer shared by several stations", () => {
       return sentJobs(tx);
     });
     const ticket = onPrinter(jobs, pass);
-    expect(ticket.printed.slice(4)).toEqual([
+    expect(ticket.printed.slice(1)).toEqual([
       "Cold",
       "Salad × 1",
       "Grill",
@@ -352,7 +352,7 @@ describe("a printer shared by several stations", () => {
     expect(
       Buffer.from(shared.payload!).equals(Buffer.from(onPrinter(jobs, venue.py).payload!)),
     ).toBe(true);
-    expect(shared.printed[0]).toBe("Grill");
+    expect(shared.printed[0]).toMatch(/^Order 1 · Grill +\d\d:\d\d$/);
     expect(shared.stationIds).toEqual([venue.y]);
   });
 
@@ -383,8 +383,8 @@ describe("a printer shared by several stations", () => {
     const narrowJob = onPrinter(jobs, narrow);
     expect(Buffer.from(wideJob.payload!).equals(Buffer.from(narrowJob.payload!))).toBe(false);
     for (const job of [wideJob, narrowJob]) {
-      expect(job.printed[0]).toBe("Grill · Pastry");
-      expect(job.printed.slice(4)).toEqual(["Grill", "Steak × 1", "Pastry", "Tart × 1", ""]);
+      expect(job.printed[0]).toMatch(/^Order 1 +\d\d:\d\d$/);
+      expect(job.printed.slice(1)).toEqual(["Grill", "Steak × 1", "Pastry", "Tart × 1", ""]);
       expect(job.stationIds).toEqual([venue.y, venue.z].sort());
     }
   });
@@ -410,7 +410,7 @@ describe("a printer shared by several stations", () => {
     const { venue, p, jobs } = result;
 
     const shared = onPrinter(jobs, p);
-    expect(shared.printed.slice(4)).toEqual([
+    expect(shared.printed.slice(1)).toEqual([
       "Grill",
       "Steak × 1",
       "Pastry",
@@ -448,7 +448,7 @@ describe("a printer shared by several stations, on the rest of the order", () =>
     });
     const { venue, p, jobs } = result;
 
-    expect(onPrinter(jobs, p).printed.slice(4)).toEqual([
+    expect(onPrinter(jobs, p).printed.slice(1)).toEqual([
       "Grill",
       "Steak × 1",
       "Pastry",
@@ -528,9 +528,9 @@ describe("a reprint on a printer shared by several stations", () => {
     const shared = onPrinter(reprints, p);
     expect(shared.printed.slice(0, 2)).toEqual([
       expect.stringMatching(/^\*\*\* REPRINT \d\d:\d\d \*\*\*$/),
-      "Grill · Pastry",
+      expect.stringMatching(/^Order 1 +\d\d:\d\d$/),
     ]);
-    expect(shared.printed.slice(5)).toEqual(["Grill", "Steak × 1", "Pastry", "Tart × 1", ""]);
+    expect(shared.printed.slice(2)).toEqual(["Grill", "Steak × 1", "Pastry", "Tart × 1", ""]);
     expect(shared.stationIds).toEqual([venue.y, venue.z].sort());
     expect(shared.lineCount).toBe(2);
   });
@@ -576,14 +576,19 @@ describe("a reprint on a printer shared by several stations", () => {
       const heldPart = shared.printed.slice(heldAt);
       const names = { steak: "Grill", tart: "Pastry" } as const;
       const kitchenName = { steak: "Steak", tart: "Tart" } as const;
-      expect(firedPart[1]).toBe(fired.map((dish) => names[dish]).join(" · "));
+      const stations = (part: string[]) =>
+        part.flatMap((line) =>
+          line
+            .split(" · ")
+            .map((field) => field.trim().split(" ")[0])
+            .filter((name) => name === "Grill" || name === "Pastry"),
+        );
+      expect(stations(firedPart)).toEqual(fired.map((dish) => names[dish]));
       expect(firedPart.filter((text) => text.endsWith(" × 1"))).toEqual(
         fired.map((dish) => `${kitchenName[dish]} × 1`),
       );
-      expect(heldPart.slice(1, 3)).toEqual([
-        "*** HOLD ***",
-        held.map((dish) => names[dish]).join(" · "),
-      ]);
+      expect(heldPart[1]).toBe("*** HOLD ***");
+      expect(stations(heldPart)).toEqual(held.map((dish) => names[dish]));
       expect(heldPart.filter((text) => text.endsWith(" × 1"))).toEqual(
         held.map((dish) => `${kitchenName[dish]} × 1`),
       );

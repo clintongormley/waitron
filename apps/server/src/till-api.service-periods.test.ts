@@ -3737,7 +3737,7 @@ describe("kitchen routing for current and confirmed late dishes", () => {
     expect(await printed(c.downstairs.printerId)).toEqual([
       expect.stringMatching(
         new RegExp(
-          `^Downstairs bar\\n[^]*\\n13:00\\n${kitchenTicketWords("es").group} 1\\nMojito × 1\\n$`,
+          `^Cocktail table · ${kitchenTicketWords("es").order} 1 +13:00\nDownstairs bar\n${kitchenTicketWords("es").group} 1\nMojito × 1\n$`,
         ),
       ),
     ]);
@@ -3768,7 +3768,7 @@ describe("kitchen routing for current and confirmed late dishes", () => {
     expect((await printed(c.downstairs.printerId)).slice(before)).toEqual([
       expect.stringMatching(
         new RegExp(
-          `^Downstairs bar\\n[^]*\\n14:10\\n${kitchenTicketWords("es").group} 2\\nMojito × 1\\n$`,
+          `^Cocktail table · ${kitchenTicketWords("es").order} 1 +14:10\nDownstairs bar\n${kitchenTicketWords("es").group} 2\nMojito × 1\n$`,
         ),
       ),
     ]);
@@ -3794,7 +3794,11 @@ describe("kitchen routing for current and confirmed late dishes", () => {
       { unitPriceGross: 800, latePeriodName: "Lunch", lateConfirmedBy: c.v.personId },
     ]);
     expect(await printed(c.downstairs.printerId)).toEqual([
-      expect.stringMatching(/^Downstairs bar\n[^]*\nMojito × 1\n/),
+      expect.stringMatching(
+        new RegExp(
+          `^Cocktail table · ${kitchenTicketWords("es").order} 1 +14:05\nDownstairs bar\n${kitchenTicketWords("es").group} 1\n${lunchMark}\nMojito × 1\n$`,
+        ),
+      ),
     ]);
     expect(await printed(c.upstairs.printerId)).toEqual([]);
   });
@@ -3855,7 +3859,7 @@ describe("kitchen routing for current and confirmed late dishes", () => {
     expect(await printed(c.upstairs.printerId)).toEqual([
       expect.stringMatching(
         new RegExp(
-          `^Upstairs bar\\n[^]*\\n13:00\\n${kitchenTicketWords("es").group} 1\\nMojito × 1\\n$`,
+          `^Cocktail table · ${kitchenTicketWords("es").order} 1 +13:00\nUpstairs bar\n${kitchenTicketWords("es").group} 1\nMojito × 1\n$`,
         ),
       ),
     ]);
@@ -4064,7 +4068,7 @@ describe("kitchen routing for current and confirmed late dishes", () => {
     expect((await printed(c.downstairs.printerId)).slice(before)).toEqual([
       expect.stringMatching(
         new RegExp(
-          `\\n14:10\\n${kitchenTicketWords("es").group} 1\\n${lunchMark}\\nMojito × 1\\n$`,
+          `^Cocktail table · ${kitchenTicketWords("es").order} 1 +14:10\nDownstairs bar\n${kitchenTicketWords("es").group} 1\n${lunchMark}\nMojito × 1\n$`,
         ),
       ),
     ]);

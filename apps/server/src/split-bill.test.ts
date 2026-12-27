@@ -39,7 +39,7 @@ import { readScopedPassBoard } from "./pass-board.js";
 import { boardCards, EVERY } from "./testing/pass-board-probe.js";
 import { createPrinter } from "@waitron/printing";
 import { attachPrinterToStation } from "./station-printers.js";
-import { printedLines } from "./testing/decode-ticket.js";
+import { printedLines, timedHeading } from "./testing/decode-ticket.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { seedLegacySellingUnits } from "./testing/seed-units.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
@@ -582,7 +582,7 @@ describe("splitting a line the kitchen has", () => {
       ]),
     );
     const [ticket] = await printedBy(printerId);
-    expect(ticket).toContain("T1");
+    expect(ticket![0]).toMatch(/^T1 · /);
     const { billId: checkId } = await asApp((tx) =>
       splitPartyBill(tx, cfg, tabId, [{ lineNo: 1 }]),
     );
@@ -591,7 +591,7 @@ describe("splitting a line the kitchen has", () => {
 
     const slip = (await printedBy(printerId)).at(-1)!;
     expect(slip).toContain("*** CANCELLED ***");
-    expect(slip).toContain("T1");
+    expect(slip[1]).toMatch(/^T1 · /);
     expect(slip).toContain("Water × 1");
     expect(await noticesOn(checkId)).toEqual([
       { orderId: checkId, kind: "moved", quantity: 2000 },
@@ -674,11 +674,8 @@ async function orderNumberOf(orderId: string): Promise<number> {
 function movedSlip(from: string, to: string, orderNumber: string, item: string): unknown[] {
   return [
     `*** ${kitchenTicketWords("en").moved} ***`,
-    "Kitchen",
-    `${kitchenTicketWords("en").order} ${orderNumber}`,
-    `${kitchenTicketWords("en").fromPlace}${from}`,
-    `${kitchenTicketWords("en").toPlace}${to}`,
-    expect.stringMatching(/^\d\d:\d\d$/),
+    timedHeading(`Order ${orderNumber} · Kitchen`),
+    `From: ${from} · To: ${to}`,
     item,
     "",
   ];

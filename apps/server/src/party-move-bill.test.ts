@@ -2362,7 +2362,12 @@ describe("MOVED notices", () => {
     const { partyId } = await move(movedBill, { tableId: chosen }, { otherPartyId: null });
 
     expect(await activeTablesOf(v, partyId!)).toEqual([chosen, two, ten]);
-    const moveSlips = () => printedBy(printerId).map((lines) => [lines[0], ...lines.slice(2, 5)]);
+    const moveSlips = () =>
+      printedBy(printerId).map((lines) => [
+        lines[0],
+        lines[1]!.split(" · ")[0],
+        ...lines.slice(2, 4),
+      ]);
     const movedOrder = (await billRow(v, movedBill)).orderNumber;
     const sourceOrder = (await billRow(v, source.tabId)).orderNumber;
     const route = ["De: Table bill move source", "A:  The window group"];
@@ -2470,13 +2475,13 @@ describe("MOVED notices", () => {
 
     await move(placed, { tableId: table });
 
-    expect(printedBy(printerId).map((lines) => lines.slice(0, 5))).toEqual([
+    expect(printedBy(printerId).map((lines) => lines.slice(0, 3))).toEqual([
       [
         "*** MOVIDO ***",
-        expect.any(String),
-        `Pedido ${(await billRow(v, placed)).orderNumber}`,
-        "De: (mostrador)",
-        "A:  Table notice 5",
+        expect.stringMatching(
+          new RegExp(`^Pedido ${(await billRow(v, placed)).orderNumber} · .+ +\\d\\d:\\d\\d$`),
+        ),
+        "De: (mostrador) · A: Table notice 5",
       ],
     ]);
   });

@@ -1,5 +1,6 @@
 import { withCollectionNumber } from "./joined-receipt.js";
 import "./errors.js";
+import { skipFinished } from "./kitchen-ticket-claim.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, exists, inArray, isNull, not, or, sql, type SQLWrapper } from "drizzle-orm";
 import {
@@ -206,6 +207,7 @@ export async function claimInvoicePrintJobs(
 ): Promise<InvoicePrintJob[]> {
   await expireInvoiceDeliveryClaims(tx, now);
   const jobs = await claimPrintJobs(tx, agentId, {
+    skipFinished,
     ...ctx,
     invoiceReceiptsAt: now.toISOString(),
     invoiceReceiptsAheadAt: latestNextAttempt(now),

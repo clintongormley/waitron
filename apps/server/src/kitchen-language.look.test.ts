@@ -125,7 +125,7 @@ describe("A964 paper layout", () => {
               layout,
               TEST_TIME_ZONE,
             ),
-            contains: ["Grill · Fryer", "Pass chips", w.alsoOnOrder],
+            contains: ["Grill", "Pass roast", "Fryer", "Pass chips", w.alsoOnOrder],
           },
           {
             name: "correction",

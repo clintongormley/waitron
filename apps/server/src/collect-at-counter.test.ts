@@ -370,7 +370,7 @@ describe("moveSettledBillToCounter", () => {
     expect(jobs.map((job) => job.printerId)).toEqual([venue.printerId]);
     const [slip] = jobs.map((job) => job.lines);
     expect(slip![0]).toBe("*** MOVIDO ***");
-    expect(slip).toContain("A:  (mostrador)");
+    expect(slip![2]).toMatch(/ · A: \(mostrador\)$/);
     const text = slip!.join("\n");
     expect(slip!.filter((line) => line.includes("BURG × 2"))).toHaveLength(1);
     expect(text).not.toContain("BURG × 1");

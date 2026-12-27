@@ -237,7 +237,13 @@ describe.each([
       "prints one station's single dish in the same lines as the single-dish slip ($locale, after $after)",
       ({ locale, after, head, body }) => {
         const { order } = kitchenTicketWords(locale);
-        const top = [...head, "Grill", "Table 2", `${order} 17`, "10:00", ...body];
+        const top = [
+          ...head,
+          ...(narrow
+            ? [`Table 2 · ${order} 17`.padEnd(25) + "10:00", "Grill"]
+            : [`Table 2 · ${order} 17 · Grill`.padEnd(37) + "10:00"]),
+          ...body,
+        ];
         expect(
           slip(
             [{ stationName: "Grill", items: [{ qty: 2, name: "Burger", note: "No onions" }] }],
@@ -271,7 +277,7 @@ describe.each([
         { stationName: "Grill", items: [{ qty: 2, name: "Burger", note: "No onions" }] },
         { stationName: "Pastry", items: [{ qty: 1, name: "Flan" }] },
       ]);
-      expect(lines[1]).toBe("Grill · Pastry");
+      expect(lines[1]).toBe("Table 2 · Order 17".padEnd(narrow ? 25 : 37) + "10:00");
       expect(lines.slice(lines.indexOf("Was: Old time"))).toEqual([
         "Was: Old time",
         "Grill",

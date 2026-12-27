@@ -39,7 +39,9 @@ describe("A964 frame menu", () => {
     );
     expect(lines).not.toContain(`*** ${mark} ***`);
     expect(lines).not.toContain("*** REPRINT 13:24 ***");
-    expect(lines).toContain(`${kitchenTicketWords("es").order} 12`);
+    expect(lines).toContain(
+      `Table 7 · ${kitchenTicketWords("es").order} 12 · Grill`.padEnd(37) + "13:24",
+    );
     expect(lines).not.toContain("GROUP 3");
     expect(lines).toContain("Pass roast × 2");
   });
@@ -139,10 +141,7 @@ describe("A964 frame menu", () => {
     ).toEqual([
       "*** REPRINT 13:24 ***",
       "*** HOLD ***",
-      "Grill",
-      "Table 7",
-      "Order 12",
-      "13:24",
+      `Table 7 · Order 12 · Grill`.padEnd(37) + "13:24",
       "GROUP 3",
       "Pass roast × 2",
       "",
@@ -198,10 +197,7 @@ describe("A964 complete paper frames", () => {
           ),
         ),
       ).toEqual([
-        "Grill · Fryer",
-        "Table 7",
-        `${w.order} 12 · Alex`,
-        "13:24",
+        `Table 7 · ${w.order} 12 · Alex`.padEnd(37) + "13:24",
         `${w.fromStation} Bar`,
         `${w.forKitchen}Together`,
         `${w.group} 3`,
@@ -276,10 +272,7 @@ describe("A964 complete paper frames", () => {
     for (const [slip, header, word, tail] of cases)
       expect(printedLines(formatCorrectionSlip(slip, layout, TEST_TIME_ZONE))).toEqual([
         `*** ${header} ***`,
-        "Grill",
-        "Table 7",
-        `${w.order} 12`,
-        "13:24",
+        `Table 7 · ${w.order} 12 · Grill`.padEnd(37) + "13:24",
         `${w.group} 3`,
         `${word}Pass roast × 2`,
         ...tail,
@@ -305,9 +298,7 @@ describe("A964 complete paper frames", () => {
       ),
     ).toEqual([
       `*** ${w.noteRemoved} ***`,
-      "Grill",
-      `${w.order} 12`,
-      "13:24",
+      `${w.order} 12 · Grill`.padEnd(37) + "13:24",
       w.noteRemovedBody,
       `${w.was}: $& Together`,
       `${w.group} 3`,
@@ -334,11 +325,8 @@ describe("A964 complete paper frames", () => {
       ),
     ).toEqual([
       `*** ${w.moved} ***`,
-      "Grill",
-      `${w.order} 12 -> 14`,
-      `${w.fromPlace}${w.counter}`,
-      `${w.toPlace}Table 8`,
-      "13:24",
+      `${w.order} 12 -> 14 · Grill`.padEnd(37) + "13:24",
+      `${w.fromPlace}${w.counter} · ${w.toPlace.trim()} Table 8`,
       w.hold,
       `${w.group} 3`,
       "Pass roast × 2",

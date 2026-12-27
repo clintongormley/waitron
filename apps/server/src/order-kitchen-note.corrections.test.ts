@@ -85,7 +85,7 @@ it("A1378 prints and acknowledges one party note change across two bills", async
   ).filter((job) => !before.has(job.id));
   expect(papers).toHaveLength(1);
   expect(papers[0]!.printoutKind).toBe("kitchen_notice");
-  expect(printedLines(papers[0]!.payload)[3]).toBe(
+  expect(printedLines(papers[0]!.payload)[1]).toContain(
     `${kitchenTicketWords("es").orders} ${numbers.join(", ")} · Ann`,
   );
   const notes = (await inTx(v, (tx) => listStationNotices(tx, stationId))).filter(
@@ -174,7 +174,7 @@ it("A1378 lists only each printer's affected bills on a party note change", asyn
   await set({ partyId: p.partyId }, "Together");
   const jobs = (await v.db.select().from(printJobs)).filter((job) => !before.has(job.id));
   expect(jobs).toHaveLength(2);
-  expect(printedLines(jobs.find((job) => job.printerId === shared)!.payload)[3]).toBe(
+  expect(printedLines(jobs.find((job) => job.printerId === shared)!.payload)[1]).toContain(
     `${kitchenTicketWords("es").orders} ${rows
       .map((row) => row.number)
       .sort((a, b) => a - b)
@@ -191,7 +191,7 @@ it("A1378 lists only each printer's affected bills on a party note change", asyn
       stations: [{ items: [{ name: "PAELLA" }] }],
     },
   });
-  expect(printedLines(jobs.find((job) => job.printerId === bar.printerId)!.payload)[3]).toBe(
+  expect(printedLines(jobs.find((job) => job.printerId === bar.printerId)!.payload)[1]).toContain(
     `${spanish.order} ${numbers.get(second)}`,
   );
   expect(
@@ -717,7 +717,10 @@ it("A807 prints one slip per printer for stations that share one", async () => {
 
   const shared = (await jobsAt(s.shared)).slice(before.shared);
   expect(shared).toHaveLength(1);
-  expect(shared[0]!.slice(0, 2)).toEqual([`*** ${spanish.noteChanged} ***`, "Grill · Pastry"]);
+  expect(shared[0]!.slice(0, 2)).toEqual([
+    `*** ${spanish.noteChanged} ***`,
+    `Table 1 · ${spanish.order} 1`.padEnd(37) + "13:00",
+  ]);
   expect(shared[0]!.slice(-5)).toEqual(["Grill", "BURG × 2", "Pastry", "FLAN × 1", ""]);
   const own = (await jobsAt(s.own)).slice(before.own);
   expect(own).toHaveLength(1);
@@ -838,7 +841,7 @@ it("F6 folds a retained settled bill under the surviving party identity", async 
     .select()
     .from(workingOrders)
     .where(inArray(workingOrders.id, [source.tabId, target.tabId]));
-  expect(printedLines(changed[0]!.payload)).toContain(
+  expect(printedLines(changed[0]!.payload)[1]).toContain(
     `${kitchenTicketWords("es").orders} ${bills
       .map((bill) => bill.orderNumber)
       .sort((a, b) => a - b)

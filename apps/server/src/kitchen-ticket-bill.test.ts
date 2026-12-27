@@ -94,8 +94,8 @@ it("a moved dish shows under its new bill on every kitchen read", async () => {
     )
       .filter((job) => !before.has(job.id))
       .flatMap((job) => printedLines(job.payload));
-    expect(paper).toContain(
-      `${kitchenTicketWords("es").order} ${bills.find((bill) => bill.id === id)!.number}`,
+    expect(paper.join(" ")).toContain(
+      `${kitchenTicketWords("es").order} ${bills.find((bill) => bill.id === id)!.number} `,
     );
     expect(paper.join(" ")).toContain(wanted);
     expect(paper.join(" ")).not.toContain(absent);

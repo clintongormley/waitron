@@ -27,6 +27,7 @@ import {
 } from "@waitron/shared";
 import { eq, and, inArray, isNull, or, isNotNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
+import { inIds } from "./in-ids.js";
 import { groupBy } from "./group-by.js";
 import { freezeKitchenAllergyItems } from "./kitchen-allergy.js";
 import { readKitchenLanguage } from "./kitchen-language.js";
@@ -730,7 +731,7 @@ export async function enqueueFireCorrections(
       { kind: "FIRE CANCELLED" },
       undefined,
       false,
-      [...stations].map((stationId) => ({ ...printer, stationId })),
+      { jobId: id, printers: [...stations].map((stationId) => ({ ...printer, stationId })) },
     );
     await markHoldPaper(tx, items, stations);
     const group = dishes[0]!.group;
@@ -752,7 +753,7 @@ async function printCorrectionSlips(
   change: CorrectionChange,
   read?: PortionRead,
   stationGrouping = false,
-  originalPrinters?: Awaited<ReturnType<typeof printerMappings>>,
+  fire?: { jobId: string; printers: Awaited<ReturnType<typeof printerMappings>> },
 ): Promise<void> {
   const heldGroups = items.flatMap((item) => item.holdGroupId ?? []);
   if (heldGroups.length > 0) {
@@ -765,7 +766,7 @@ async function printCorrectionSlips(
   }
   const stationIds = [...new Set(items.map((i) => i.stationId))];
   if (stationIds.length === 0) return;
-  const mappingRows = originalPrinters ?? (await printerMappings(tx, stationIds));
+  const mappingRows = fire?.printers ?? (await printerMappings(tx, stationIds));
   if (mappingRows.length === 0) return;
 
   if (change.kind === "HOLD CHANGED" && change.direction === "added") {
@@ -814,7 +815,27 @@ async function printCorrectionSlips(
 
   // Identical whole portions with the same correction share one header.
   const whole = read?.whole ?? (await readWholePortionLines(tx, lineIds));
+  const lines = kitchenPrintJobLines;
+  const dishChange = change.kind === "ALLERGY" || change.kind === "HOLD CHANGED";
+  const sources =
+    dishChange || ["VOID", "RECALLED", "HOLD CANCELLED"].includes(change.kind)
+      ? await tx
+          .selectDistinct({
+            id: printJobs.id,
+            printer: printJobs.printerId,
+            station: kitchenPrintJobs.stationId,
+            line: lines.workingOrderLineId,
+          })
+          .from(lines)
+          .innerJoin(
+            printJobs,
+            or(eq(printJobs.id, lines.printJobId), eq(printJobs.resendOf, lines.printJobId)),
+          )
+          .innerJoin(kitchenPrintJobs, eq(kitchenPrintJobs.printJobId, lines.printJobId))
+          .where(inIds(lines.workingOrderLineId, lineIds))
+      : [];
   const slips: {
+    ids: string[];
     stationId: string;
     item: KitchenTicketItem;
     block: KitchenAllergyBlock | null;
@@ -841,15 +862,22 @@ async function printCorrectionSlips(
     const key = merge === undefined ? undefined : JSON.stringify([target.stationId, merge, block]);
     const same = key === undefined ? undefined : byKey.get(key);
     if (same !== undefined) {
+      same.ids.push(target.workingOrderLineId);
       same.thousandths += target.quantity;
       continue;
     }
-    const slip = { stationId: target.stationId, item, block, thousandths: target.quantity };
+    const slip = {
+      ids: [target.workingOrderLineId],
+      stationId: target.stationId,
+      item,
+      block,
+      thousandths: target.quantity,
+    };
     slips.push(slip);
     if (key !== undefined) byKey.set(key, slip);
   }
 
-  for (const { stationId, item, block, thousandths } of slips) {
+  for (const { ids, stationId, item, block, thousandths } of slips) {
     const targets = printersByStation.get(stationId)!;
     const correction =
       change.kind !== "ALLERGY"
@@ -876,12 +904,23 @@ async function printCorrectionSlips(
     for (const group of groupByLayout(targets)) {
       const bytes = renderKitchenPrintDocument(document, group[0]!);
       for (const printer of group) {
+        // After a move the same printer may already have handed out the previous station’s ticket.
+        const matches = sources.filter(
+          (s) => s.printer === printer.printerId && ids.includes(s.line),
+        );
+        const sourceIds = fire
+          ? [fire.jobId]
+          : ids.every((id) => matches.some((s) => s.line === id && s.station === stationId))
+            ? [...new Set(matches.map((s) => s.id))]
+            : undefined;
         const { jobId } = await enqueuePrintJob(
           tx,
           printer.printerId,
           bytes,
           change.kind === "ALLERGY" ? "kitchen_notice" : null,
-          { reprintDocument: document },
+          {
+            reprintDocument: { ...document, sourceIds, changedLines: dishChange ? ids : undefined },
+          },
         );
         // A Reprint repeats the original allergy instructions. Only resending delivers the change.
         if (change.kind !== "ALLERGY") {

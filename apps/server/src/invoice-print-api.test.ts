@@ -363,6 +363,22 @@ describe("invoice receipt API attempt boundary", () => {
       }),
     );
   });
+  it("omits skipped kitchen tickets from the print queue", async () => {
+    const ctx = await setup();
+    const [skipped] = await suite.db
+      .insert(printJobs)
+      .values({
+        printerId: ctx.printer.id,
+        status: "skipped",
+        payload: new Uint8Array([1]),
+      })
+      .returning();
+    const command = await manager(ctx);
+    const listing = await command("/management-api/print-jobs", undefined, "GET");
+    const jobs = await listing.json();
+    expect(jobs).toContainEqual(expect.objectContaining({ id: ctx.job.jobId }));
+    expect(jobs).not.toContainEqual(expect.objectContaining({ id: skipped!.id }));
+  });
   it("blocks a generic result from completing a correlated receipt", async () => {
     const ctx = await setup();
     await held(ctx);

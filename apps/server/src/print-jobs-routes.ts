@@ -135,7 +135,7 @@ export function mountPrintJobsRoutes(
           .leftJoin(invoiceDeliveries, eq(invoiceDeliveries.printJobId, printJobs.id))
           .where(
             or(
-              and(ne(printJobs.status, "done"), ne(printJobs.status, "failed")),
+              inArray(printJobs.status, ["queued", "printing"]),
               and(
                 eq(printJobs.kind, "document"),
                 eq(printJobs.status, "failed"),

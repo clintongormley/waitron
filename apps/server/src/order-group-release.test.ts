@@ -602,14 +602,14 @@ describe("kitchen tickets for a party's groups (Task 5)", () => {
     const v = await setupVenue();
     const s = await specExample(v);
     const [drinks, cold] = (await printed(v)).map(ticketLines);
-    expect(drinks![4]).toBe("GROUP 1 · DRINKS");
-    expect(drinks!.slice(5).join("\n")).toContain(DISHES.beer.kitchen);
-    expect(cold![4]).toBe("GROUP 2 · STARTERS");
+    expect(drinks![1]).toBe("GROUP 1 · DRINKS");
+    expect(drinks!.slice(2).join("\n")).toContain(DISHES.beer.kitchen);
+    expect(cold![1]).toBe("GROUP 2 · STARTERS");
 
     await fire(v, s.partyId, s.warm);
 
     const warm = ticketLines((await printed(v)).at(-1)!);
-    expect(warm[4]).toBe("GROUP 3 · STARTERS");
+    expect(warm[1]).toBe("GROUP 3 · STARTERS");
     expect(warm.filter((text) => text.startsWith("GROUP"))).toEqual(["GROUP 3 · STARTERS"]);
   });
 

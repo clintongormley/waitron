@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "b1aecc73-5276-4b96-aa68-c7c569ac8a76",
+  "id": "93d88861-15d0-40bc-a532-23fd26a0de03",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -7044,7 +7044,7 @@
         },
         "print_jobs_status_ck": {
           "name": "print_jobs_status_ck",
-          "value": "\"print_jobs\".\"status\" in ('queued', 'printing', 'done', 'failed')"
+          "value": "\"print_jobs\".\"status\" in ('queued', 'printing', 'done', 'failed', 'skipped')"
         },
         "print_jobs_printout_kind_ck": {
           "name": "print_jobs_printout_kind_ck",

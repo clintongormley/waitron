@@ -110,7 +110,7 @@ export async function clearOldPrintPayloads(
           rows.map((row) => row.id),
         )}
           and length(payload) > 0 and created_at < ${cutoff}
-          and (status = 'done' or (status = 'failed' and
+          and (status in ('done', 'skipped') or (status = 'failed' and
             (kind = 'drawer' or (kind = 'document' and
               (last_error = ${PRINTER_DELETED} or
                 (attempts >= ${MAX_DELIVERY_ATTEMPTS} and not (${printJobInTrouble(now)})))))))

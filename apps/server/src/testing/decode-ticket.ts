@@ -2,7 +2,33 @@ import jsQR from "jsqr";
 import { expect } from "vitest";
 import { readRasterText } from "@waitron/printing";
 import { escPosCommands } from "@waitron/printing/src/testing/escpos-commands.js";
+import { kitchenTicketWords } from "../i18n/kitchen-ticket.js";
 import { previewPrintJob } from "../print-job-preview.js";
+
+/** A full-width kitchen heading when the fixture leaves the clock running. */
+export function timedHeading(title: string) {
+  const literal = title.padEnd(37).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return expect.stringMatching(new RegExp(`^${literal}\\d\\d:\\d\\d$`));
+}
+
+export function movedSlip(
+  station: string,
+  orderLine: string,
+  from: string,
+  to: string,
+  dishes: string[],
+) {
+  const words = kitchenTicketWords("es");
+  const origin = `${words.fromPlace}${from}`;
+  const places = `${origin} · ${words.toPlace.trimEnd()} ${to}`;
+  return [
+    `*** ${words.moved} ***`,
+    timedHeading(`${orderLine} · ${station}`),
+    ...(places.length <= 42 ? [places] : [origin, `${words.toPlace}${to}`]),
+    ...dishes,
+    "",
+  ];
+}
 
 /** True iff `needle` occurs as a contiguous subsequence of `haystack`; an empty `needle` is present. */
 export function bytesInclude(haystack: Uint8Array, needle: Uint8Array): boolean {

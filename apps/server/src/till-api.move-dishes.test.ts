@@ -314,7 +314,7 @@ it("sends a MOVED slip for just one saved portion sent to another table", async 
     )
     .map(({ payload }) => decodeTicket(payload))
     .filter((paper) => paper.includes(words.moved));
-  expect(slips).toEqual([expect.stringContaining(`${words.toPlace}${target.label}`)]);
+  expect(slips).toEqual([expect.stringContaining(` · ${words.toPlace.trimEnd()} ${target.label}`)]);
   expect(slips[0]).toContain("BEER SMALL × 1");
 });
 
@@ -416,7 +416,7 @@ describe("moving dishes to another table", () => {
       expect.stringContaining(`${numberOf(source.tabId)} -> ${numberOf(moved)}`),
     ]);
     expect(slips[0]).toContain(`${words.fromPlace}${source.label}`);
-    expect(slips[0]).toContain(`${words.toPlace}${target.label}`);
+    expect(slips[0]).toContain(` · ${words.toPlace.trimEnd()} ${target.label}`);
     expect(slips[0]).toContain("Change the cutlery");
     expect(slips[0]).not.toContain("Bring cake at the end");
     expect(slips[0]).toContain("BEER SMALL");

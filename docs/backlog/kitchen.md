@@ -251,6 +251,12 @@ the change (plan PR 8 Decision 1).
   its place changes. Both routes hand `withMovedSlips` the two tables and the target's group
   (`apps/server/src/moved-slips.ts`). The owner turned down keeping the two routes different.
 
+- **Skip finished kitchen tickets when the printer asks for work (A2513, owner 2026-12-27).**
+  Keep the whole ticket if any dish still needs work. A requested reprint still prints. A ticket
+  already handed out can print late, so its cancellation can arrive alone. A skipped ticket keeps
+  its row and releases its paper data after a week. The [plan](../superpowers/plans/2026-12-27-i-a2513-kitchen-tickets.md)
+  covers corrections and the compact heading (A2515, owner 2026-12-27).
+
 - **The party's name prints on every kitchen ticket, as on MOVED slips (A683, owner 2026-10-14).**
   A named party's tickets read `Order 5 · Ana` / `Pedido 5 · Ana`, so the cook meets the name on
   the first ticket. A merged party's tickets use the name of the party it joined. Tickets for

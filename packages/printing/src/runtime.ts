@@ -118,6 +118,7 @@ export async function claimPrintJobs(
     invoiceReceiptsAt?: string;
     /** A receipt queued later than this was queued before the clock stepped back, and is due too. */
     invoiceReceiptsAheadAt?: string;
+    skipFinished?: (tx: Transaction, ids: string[]) => Promise<Set<string>>;
   },
 ): Promise<ClaimedJob[]> {
   await endStaleDrawerJobs(tx);
@@ -142,10 +143,7 @@ export async function claimPrintJobs(
     }
   )`;
   // Keep completed history outside the index ranges, including after planner statistics change.
-  return claimRows<ClaimedJob>(tx, {
-    table: "print_jobs",
-    key: "id",
-    claimable: sql`j.id in (
+  let claimable = sql`j.id in (
         select pending.id from printers p
         cross join print_jobs pending indexed by print_jobs_pull_idx
         where p.kind = 'receipt' and pending.printer_id = p.id
@@ -165,14 +163,33 @@ export async function claimPrintJobs(
           and (w.printout_kind is not 'equipment_label' or j.printout_kind is 'equipment_label')
           and (w.created_at < j.created_at or (w.created_at = j.created_at and w.rowid < j.rowid))
           and ${invoiceDue(sql`w.id`, sql`w.created_at`)}
-      ))`,
-    order: sql`j.printout_kind is 'equipment_label', case when j.status = 'failed' or exists (
+      ))`;
+  const order = sql`j.printout_kind is 'equipment_label', case when j.status = 'failed' or exists (
         select 1 from print_jobs f indexed by print_jobs_pull_idx
         where f.printer_id = j.printer_id and f.kind = 'document'
           and f.status = 'failed' and f.attempts < ${MAX_DELIVERY_ATTEMPTS}
           and (f.created_at < j.created_at or (f.created_at = j.created_at and f.rowid < j.rowid))
           and ${invoiceDue(sql`f.id`, sql`f.created_at`)}
-      ) then 1 else 0 end, j.created_at, j.rowid`,
+      ) then 1 else 0 end, j.created_at, j.rowid`;
+  if (ctx.skipFinished) {
+    const ids = tx
+      .execute<{ id: string }>(
+        sql`
+      select j.id from print_jobs j where ${claimable} order by ${order} limit 1024
+    `,
+      )
+      .rows.map((row) => row.id);
+    if (!ids.length) return [];
+    const skipped = await ctx.skipFinished(tx, ids);
+    const first = ids.find((id) => !skipped.has(id));
+    if (first === undefined) return [];
+    claimable = sql`j.id = ${first}`;
+  }
+  return claimRows<ClaimedJob>(tx, {
+    table: "print_jobs",
+    key: "id",
+    claimable,
+    order: ctx.skipFinished ? sql`j.id` : order,
     limit: 1,
     set: sql`status = 'printing', claimed_at = ${claimedAt}, claimed_by = ${agentId}`,
     // Correlated subqueries: SQLite refuses a RETURNING column from a table an `UPDATE … FROM` joins.

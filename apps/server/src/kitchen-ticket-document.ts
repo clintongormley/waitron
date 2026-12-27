@@ -18,9 +18,15 @@ export type KitchenTicketDocument = {
   parts: [SavedTicket] | [SavedTicket, SavedTicket];
 };
 
-type KitchenPrintDocument =
-  | KitchenTicketDocument
-  | { version: 1; builder: "correction_slip"; timeZone: string; slip: CorrectionSlip };
+type SavedCorrection = {
+  version: 1;
+  builder: "correction_slip";
+  timeZone: string;
+  slip: CorrectionSlip;
+  sourceIds?: string[];
+  changedLines?: string[];
+};
+type KitchenPrintDocument = KitchenTicketDocument | SavedCorrection;
 
 export function kitchenTicketDocument(
   { firedAt, reprintedAt, ...ticket }: KitchenTicket,

@@ -144,12 +144,14 @@ els que hi ha en aquell moment.
 
 ## Torna a imprimir l’original i revisa els avisos {#reprints}
 
+Waitron no imprimeix un tiquet pendent quan tots els seus plats ja s’han servit o anul·lat. Una reimpressió que demanis sí que s’imprimeix. Un tiquet ja enviat a la impressora pot sortir tard, així que comprova si els seus plats ja s’han servit o anul·lat. Una anul·lació, un trasllat, una nota de la comanda o un canvi que Waitron no hagi pogut relacionar amb cap tiquet es pot imprimir sense el tiquet original.
+
 La reimpressió repeteix el bloc d’al·lèrgies original. No genera cap altre avís de correcció.
 Revisa a part els avisos pendents de l’estació. Si reparteixes plats entre comptes, cada còpia
 es queda amb els plats que l’estació ha de preparar i es conserven les instruccions del comensal.
 
-A la capçalera hi ha l’hora de la reimpressió (`*** REIMPRESSIÓ 15:20 ***`). Sota el número
-de comanda es manté l’hora en què es va enviar el primer dels plats. Llegeix totes dues hores
+A la capçalera hi ha l’hora de la reimpressió (`*** REIMPRESSIÓ 15:20 ***`). A la dreta
+veuràs l’hora en què es va enviar el primer plat. Llegeix totes dues hores
 en el fus horari del local.
 
 ## Mantén els plats visibles fins al final del servei {#service-lifetime}

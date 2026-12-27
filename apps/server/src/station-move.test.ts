@@ -1659,9 +1659,9 @@ describe("moveDishesToStation", () => {
         const printed = onBoth.map((job) => decodeTicket(job.payload));
         expect(printed).toHaveLength(2);
         expect(printed[0]).toContain("*** MOVED TO GRILL ***");
-        expect(printed[0]!.split("\n")[1]).toBe("Bar");
+        expect(printed[0]!.split("\n")[1]).toMatch(/ · Bar +\d\d:\d\d$/);
         expect(printed[0]).toContain("BURG");
-        expect(printed[1]!.split("\n")[0]).toBe("Grill");
+        expect(printed[1]!.split("\n")[0]).toMatch(/ · Grill +\d\d:\d\d$/);
         expect(printed[1]).toContain("From Bar");
         expect(printed[1]).toContain("BURG");
       }
@@ -1711,9 +1711,9 @@ describe("moveDishesToStation", () => {
       const printed = (await jobs(printerId)).slice(before).map((job) => decodeTicket(job.payload));
       expect(printed).toHaveLength(4);
       expect(printed[0]).toContain("MOVED TO PASS");
-      expect(printed[0]!.split("\n")[1]).toBe("Bar");
+      expect(printed[0]!.split("\n")[1]).toMatch(/ · Bar +\d\d:\d\d$/);
       expect(printed[1]).toContain("MOVED TO PASS");
-      expect(printed[1]!.split("\n")[1]).toBe("Grill");
+      expect(printed[1]!.split("\n")[1]).toMatch(/ · Grill +\d\d:\d\d$/);
       expect(printed[2]).toContain("From Bar");
       expect(printed[3]).toContain("From Grill");
     } finally {
@@ -2037,7 +2037,7 @@ describe("moveDishesToStation", () => {
         await held.fire();
         const fired = await grillPaperSince(grillBefore);
         expect(fired).toHaveLength(1);
-        expect(fired[0]!.startsWith("Grill")).toBe(true);
+        expect(fired[0]!.split("\n")[0]).toMatch(/ · Grill +\d\d:\d\d$/);
         expect(fired[0]).not.toContain("***");
         expect(fired[0]).toContain("BURG");
       });
@@ -2062,7 +2062,7 @@ describe("moveDishesToStation", () => {
           await held.fire();
           const fired = await grillPaperSince(grillBefore);
           expect(fired).toHaveLength(1);
-          expect(fired[0]!.startsWith("Grill")).toBe(true);
+          expect(fired[0]!.split("\n")[0]).toMatch(/ · Grill +\d\d:\d\d$/);
           expect(fired[0]).not.toContain("***");
           expect(fired[0]).toContain("BURG");
           expect(fired[0]).toContain("PAELLA");
@@ -3295,7 +3295,7 @@ describe("moveDishesToStation", () => {
         await held.fire();
         const fired = await paperSince(barPrinter, barBefore);
         expect(fired).toHaveLength(1);
-        expect(fired[0]!.startsWith("Bar")).toBe(true);
+        expect(fired[0]!.split("\n")[0]).toMatch(/ · Bar +\d\d:\d\d$/);
         expect(fired[0]).not.toContain("***");
         expect(fired[0]).toContain("PAELLA");
         expect(fired[0]).toContain("BURG");

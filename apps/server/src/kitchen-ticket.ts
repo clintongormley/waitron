@@ -478,30 +478,45 @@ function emitGrouped(
   }
 }
 
-function emitOrderLine(
-  b: ReturnType<typeof esc>,
-  order: string,
-  partyName: string | undefined,
-  columns: number,
+function emitHead(
+  b: KitchenTicketBuilder,
+  parts: readonly (string | null | undefined)[],
+  time: string,
 ): void {
-  const label = `${order} · `;
-  const indentRoom = columns - prepareText(label).length;
-  const longestWord =
-    partyName === undefined
-      ? 0
-      : Math.max(
-          ...prepareText(partyName)
-            .split(" ")
-            .map((word) => word.length),
-        );
-  if (partyName !== undefined && indentRoom < Math.min(longestWord, columns)) {
-    for (const part of wrapText(prepareText(order), columns)) b.line(part);
-    for (const part of wrapText(prepareText(partyName), columns)) b.line(part);
+  const { columns } = b.grid;
+  const beside = columns - time.length - 1;
+  const fields = parts.flatMap((part) => (part ? [prepareText(part)] : []));
+  const lines: string[] = [];
+  // Keep a table that fits the roll whole, even when the time needs the next line.
+  const first = fields[0]!.length;
+  const timeRow = first > beside && first <= columns ? 1 : 0;
+  for (const field of fields) {
+    const last = lines.at(-1);
+    const room = lines.length - 1 === timeRow ? beside : columns;
+    if (last && last.length + 3 + field.length <= room) {
+      lines[lines.length - 1] = last + " · " + field;
+    } else {
+      lines.push(...wrapText(field, lines.length === timeRow ? beside : columns));
+    }
+  }
+  lines[timeRow] = (lines[timeRow] ?? "").padEnd(columns - time.length) + time;
+  for (const line of lines) b.line(line);
+}
+
+function emitPair(
+  b: KitchenTicketBuilder,
+  first: string,
+  second: string,
+  firstIndent = 0,
+  secondIndent = 0,
+): void {
+  const both = prepareText(first + " · " + second.trimStart().replace(/^([^:]+:) +/, "$1 "));
+  if (both.length <= b.grid.columns) {
+    b.line(both);
     return;
   }
-  const [line, indent] =
-    partyName === undefined ? [order, 0] : [`${label}${partyName}`, prepareText(label).length];
-  for (const part of wrapText(prepareText(line), columns, indent)) b.line(part);
+  for (const line of wrapText(prepareText(first), b.grid.columns, firstIndent)) b.line(line);
+  for (const line of wrapText(prepareText(second), b.grid.columns, secondIndent)) b.line(line);
 }
 
 function hhmm(at: Date, timeZone: string): string {
@@ -548,15 +563,17 @@ export function formatKitchenTicket(
     );
   if (ticket.takeAway === true)
     emitMarkedHeading(b, `*** ${kitchenTicketWords(ticket.locale).takeAway} ***`);
-  text(
-    ticket.scope === "station"
-      ? ticket.stationName
-      : [...new Set(ticket.stations.map((station) => station.stationName))].join(" · "),
-  );
-  text(ticket.tableLabel);
   const { order } = kitchenTicketWords(ticket.party?.locale ?? ticket.locale);
-  emitOrderLine(b, `${order} ${ticket.orderNumber}`, ticket.party?.name, columns);
-  b.line(hhmm(ticket.firedAt, timeZone));
+  emitHead(
+    b,
+    [
+      ticket.tableLabel,
+      `${order} ${ticket.orderNumber}`,
+      ticket.party?.name,
+      ticket.scope === "station" ? ticket.stationName : undefined,
+    ],
+    hhmm(ticket.firedAt, timeZone),
+  );
   if (ticket.from !== undefined)
     text(`${kitchenTicketWords(ticket.from.locale).fromStation} ${ticket.from.stationName}`);
   emitKitchenNote(b, ticket.kitchenNote, columns);
@@ -705,18 +722,15 @@ export function formatCorrectionSlip(
   const b = esc(layout).init();
   b.printArea(b.grid.widthDots);
   const { columns } = b.grid;
-  const text = (s: string): void => {
-    for (const line of wrapText(prepareText(s), columns)) b.line(line);
-  };
-
   emitMarkedHeading(b, `*** ${slipHeader(slip)} ***`);
   if (slip.takeAway === true)
     emitMarkedHeading(b, `*** ${kitchenTicketWords(slip.locale).takeAway} ***`);
-  text(slip.stationName);
-  if (slip.tableLabel !== null) text(slip.tableLabel);
   const { order } = kitchenTicketWords(slip.party?.locale ?? slip.locale);
-  emitOrderLine(b, `${order} ${slip.orderNumber}`, slip.party?.name, columns);
-  b.line(hhmm(new Date(slip.at), timeZone));
+  emitHead(
+    b,
+    [slip.tableLabel, `${order} ${slip.orderNumber}`, slip.party?.name, slip.stationName],
+    hhmm(new Date(slip.at), timeZone),
+  );
   emitKitchenNote(b, slip.kitchenNote, columns);
   const { add, cancel } = kitchenTicketWords(slip.locale);
   const before =
@@ -772,17 +786,18 @@ export function formatKitchenNoteChangeSlip(
   emitMarkedHeading(b, `*** ${kitchenNoteChangeHeading(slip.orderNoteChange, slip.locale)} ***`);
   if (slip.takeAway === true)
     emitMarkedHeading(b, `*** ${kitchenTicketWords(slip.locale).takeAway} ***`);
-  text(slip.stations.map((station) => station.stationName).join(" · "));
-  if (slip.tableLabel !== null) text(slip.tableLabel);
   const numbers = slip.orderNumbers ?? [slip.orderNumber];
   const words = kitchenTicketWords(slip.locale);
-  emitOrderLine(
+  emitHead(
     b,
-    `${numbers.length === 1 ? words.order : words.orders} ${numbers.join(", ")}`,
-    slip.party?.name,
-    columns,
+    [
+      slip.tableLabel,
+      `${numbers.length === 1 ? words.order : words.orders} ${numbers.join(", ")}`,
+      slip.party?.name,
+      slip.stations.length === 1 ? slip.stations[0]!.stationName : undefined,
+    ],
+    hhmm(new Date(slip.at), timeZone),
   );
-  b.line(hhmm(new Date(slip.at), timeZone));
   emitKitchenNoteChange(b, slip.orderNoteChange, slip.locale, columns);
   if (onlyGroup !== undefined) emitGroup(b, onlyGroup, allItems, columns, slip.locale);
   for (const station of slip.stations) {
@@ -810,19 +825,22 @@ export function formatPartyNameChangeSlip(
 ): Uint8Array {
   const b = esc(layout).init();
   b.printArea(b.grid.widthDots);
-  const text = (value: string): void => {
-    for (const line of wrapText(prepareText(value), b.grid.columns)) b.line(line);
-  };
   const words = kitchenTicketWords(slip.locale);
   emitMarkedHeading(b, `*** ${words.nameChanged} ***`);
-  text(slip.stationNames.join(" · "));
-  if (slip.tableLabel !== null) text(slip.tableLabel);
-  text(
-    `${slip.orderNumbers.length === 1 ? words.order : words.orders} ${slip.orderNumbers.join(", ")}`,
+  emitHead(
+    b,
+    [
+      slip.tableLabel,
+      `${slip.orderNumbers.length === 1 ? words.order : words.orders} ${slip.orderNumbers.join(", ")}`,
+      ...slip.stationNames,
+    ],
+    hhmm(new Date(slip.at), timeZone),
   );
-  text(hhmm(new Date(slip.at), timeZone));
-  text(`${words.was}: ${slip.before ?? words.unnamed}`);
-  text(`${words.now}: ${slip.after ?? words.unnamed}`);
+  emitPair(
+    b,
+    `${words.was}: ${slip.before ?? words.unnamed}`,
+    `${words.now}: ${slip.after ?? words.unnamed}`,
+  );
   return b.feedAndCut().bytes();
 }
 
@@ -862,22 +880,23 @@ export function formatMovedSlip(slip: MovedSlip, layout: EscSetting, timeZone: s
   b.printArea(b.grid.widthDots);
   const { columns } = b.grid;
   const words = kitchenTicketWords(slip.locale);
-  const text = (s: string, indent = 0): void => {
-    for (const line of wrapText(prepareText(s), columns, indent)) b.line(line);
-  };
-  const labelled = (label: string, value: string): void =>
-    text(`${label}${value}`, prepareText(label).length);
-
   emitAllergyHeading(b, [...slip.items, ...slip.held.flatMap((group) => group.items)], slip.locale);
   emitMarkedHeading(b, `*** ${words.moved} ***`);
   if (slip.takeAway === true) emitMarkedHeading(b, `*** ${words.takeAway} ***`);
-  text(slip.stationName);
   const numbers =
     slip.toNumber === undefined ? slip.fromNumber : `${slip.fromNumber} -> ${slip.toNumber}`;
-  emitOrderLine(b, `${words.order} ${numbers}`, slip.partyName, columns);
-  labelled(words.fromPlace, slip.fromText);
-  labelled(words.toPlace, slip.toText);
-  b.line(hhmm(new Date(slip.at), timeZone));
+  emitHead(
+    b,
+    [`${words.order} ${numbers}`, slip.partyName, slip.stationName],
+    hhmm(new Date(slip.at), timeZone),
+  );
+  emitPair(
+    b,
+    words.fromPlace + slip.fromText,
+    words.toPlace + slip.toText,
+    prepareText(words.fromPlace).length,
+    prepareText(words.toPlace).length,
+  );
   emitKitchenNote(b, slip.kitchenNote, columns);
   emitGrouped(b, slip.items, columns, onlyGroupOf(slip.items), slip.locale, false);
   if (slip.held.length > 0) b.line(words.hold);

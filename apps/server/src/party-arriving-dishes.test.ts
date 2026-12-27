@@ -35,7 +35,7 @@ import { fireOrderLines } from "./working-order-kitchen-service.js";
 import { parkOrder } from "./working-order-open.js";
 import { readScopedPassBoard } from "./pass-board.js";
 import { boardCards, EVERY } from "./testing/pass-board-probe.js";
-import { printedLines } from "./testing/decode-ticket.js";
+import { printedLines, timedHeading } from "./testing/decode-ticket.js";
 import { seedSessionDevice } from "./testing/session-device.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import {
@@ -910,7 +910,6 @@ describe("dishes arriving in a party (A96, P16)", () => {
 });
 
 describe("an arriving held group's advance HOLD ticket", () => {
-  const TIME = expect.stringMatching(/^\d\d:\d\d$/);
   let printerId: string | undefined;
 
   async function defaultStation() {
@@ -923,14 +922,10 @@ describe("an arriving held group's advance HOLD ticket", () => {
     return station!;
   }
 
-  /** What a ticket for `billId` at table `label` prints under its mark: station, table, bill, time. */
+  /** What a ticket for `billId` at table `label` prints under its mark: table, bill, station, time. */
   async function head(label: string, billId: string): Promise<unknown[]> {
-    return [
-      (await defaultStation()).name,
-      label,
-      `${kitchenTicketWords("es").order} ${(await billRow(v, billId)).orderNumber}`,
-      TIME,
-    ];
+    const title = `${label} · ${kitchenTicketWords("es").order} ${(await billRow(v, billId)).orderNumber} · ${(await defaultStation()).name}`;
+    return [timedHeading(title)];
   }
 
   /** The default station's printer, attached on first use. */

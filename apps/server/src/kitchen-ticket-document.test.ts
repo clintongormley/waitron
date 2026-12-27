@@ -28,10 +28,8 @@ it("lays out saved version 1 paper with its original times, language and note", 
   expect(readPrintArea(bytes)?.widthDots).toBe(384);
   expect(printedLines(bytes)).toEqual([
     "*** REPRINT 10:14 ***",
+    "Window table · Order 24  10:05",
     "Kitchen",
-    "Window table",
-    "Order 24",
-    "10:05",
     "Pumpkin soup × 1",
     "  * Warm bowl with a spoon and",
     "    a small plate",

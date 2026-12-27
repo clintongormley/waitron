@@ -72,12 +72,26 @@ describe("formatKitchenTicket", () => {
     );
     expect(lines).toEqual([
       "*** HOLD ***",
-      "Grill",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17 · Grill".padEnd(37) + "14:30",
       origin,
       "Steak × 1",
+      "",
+    ]);
+  });
+
+  it("keeps a long table number with its name and puts the time on the next line", () => {
+    const ticket: KitchenTicket = {
+      locale: "en-GB",
+      scope: "station",
+      stationName: "Grill",
+      tableLabel: "Upstairs dining terrace 12",
+      orderNumber: "419",
+      firedAt: new Date(2026, 7, 17, 14, 30),
+      items: [],
+    };
+    expect(printedLines(formatKitchenTicket(ticket, KITCHEN_58, TEST_TIME_ZONE))).toEqual([
+      "Upstairs dining terrace 12",
+      "Order 419 · Grill".padEnd(25) + "14:30",
       "",
     ]);
   });
@@ -99,10 +113,7 @@ describe("formatKitchenTicket", () => {
       ),
     );
     expect(lines).toEqual([
-      "Grill",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17".padEnd(37) + "14:30",
       "From Bar",
       "Grill",
       "Steak × 1",
@@ -371,7 +382,7 @@ describe("formatKitchenTicket", () => {
   });
 
   describe("several stations' scope", () => {
-    it("prints a header naming the stations, table/order/time, and groups items under each station sub-header in order", () => {
+    it("prints the table, order and time, and groups items under each station sub-header in order", () => {
       const bytes = formatKitchenTicket(
         {
           locale: "en-GB",
@@ -389,12 +400,11 @@ describe("formatKitchenTicket", () => {
       );
 
       const text = decodeTicket(bytes);
-      expect(text).toContain("Kitchen · Grill");
+      expect(text.split("\n")[0]).toMatch(/^Table 4 · Order A-17 +14:30$/);
       expect(text).toContain("Table 4");
       expect(text).toContain("A-17");
       expect(text).toContain("14:30");
 
-      // The header names both stations, so the sections are read from below it.
       const body = text.slice(text.indexOf("14:30"));
       // Each station's item appears UNDER that station's sub-header...
       expect(body.indexOf("Kitchen")).toBeGreaterThanOrEqual(0);
@@ -412,7 +422,7 @@ describe("formatKitchenTicket", () => {
 });
 
 describe("one ticket for several stations sharing a printer", () => {
-  it("names the stations in the header and prints a section per station, then the rest of the order", () => {
+  it("names each station in its own section, then the rest of the order", () => {
     const lines = printedLines(
       formatKitchenTicket(
         {
@@ -435,10 +445,7 @@ describe("one ticket for several stations sharing a printer", () => {
       ),
     );
     expect(lines).toEqual([
-      "Grill · Pastry",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17".padEnd(37) + "14:30",
       "Grill",
       "Steak × 2",
       "Pastry",
@@ -477,17 +484,11 @@ describe("joinKitchenTickets", () => {
     expect([...joined.slice(-FEED_THEN_CUT.length)]).toEqual(FEED_THEN_CUT);
     expect(printedLines(joined)).toEqual([
       "*** REPRINT 15:20 ***",
-      "Grill",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17 · Grill".padEnd(37) + "14:30",
       "Steak × 1",
       "*** REPRINT 15:20 ***",
       "*** HOLD ***",
-      "Grill",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17 · Grill".padEnd(37) + "14:30",
       "Tart × 1",
       "",
     ]);
@@ -655,7 +656,12 @@ describe("formatCorrectionSlip", () => {
         TEST_TIME_ZONE,
       ),
     );
-    expect(lines).toEqual([header, "Bar", "Table 4", orderLine, "14:30", "Steak × 1", ""]);
+    expect(lines).toEqual([
+      header,
+      `Table 4 · ${orderLine} · Bar`.padEnd(37) + "14:30",
+      "Steak × 1",
+      "",
+    ]);
   });
   it("prints a CANCELLED header, station, table, order, time, and the item via emitItem, ending in a cut", () => {
     const bytes = formatCorrectionSlip(
@@ -744,11 +750,8 @@ describe("formatMovedSlip", () => {
     const bytes = formatMovedSlip(slip, KITCHEN_80, TEST_TIME_ZONE);
     expect(printedLines(bytes)).toEqual([
       "*** MOVED ***",
-      "Grill",
-      "Order 28 -> 27 · Ann",
-      "From: Table 91",
-      "To:   Table 91",
-      "13:24",
+      "Order 28 -> 27 · Ann · Grill".padEnd(37) + "13:24",
+      "From: Table 91 · To: Table 91",
       "BURG × 1",
       "",
     ]);
@@ -760,11 +763,9 @@ describe("formatMovedSlip", () => {
       printedLines(formatMovedSlip({ ...slip, locale: "es-ES" }, KITCHEN_58, TEST_TIME_ZONE)),
     ).toEqual([
       "*** MOVIDO ***",
+      "Pedido 28 -> 27 · Ann    13:24",
       "Grill",
-      "Pedido 28 -> 27 · Ann",
-      "De: Table 91",
-      "A:  Table 91",
-      "13:24",
+      "De: Table 91 · A: Table 91",
       "BURG × 1",
       "",
     ]);
@@ -778,12 +779,10 @@ describe("formatMovedSlip", () => {
         TEST_TIME_ZONE,
       ),
     );
-    expect(lines.slice(0, 5)).toEqual([
+    expect(lines.slice(0, 3)).toEqual([
       "*** MOVED ***",
-      "Grill",
-      "Order 26",
-      "From: Party",
-      "To:   Party 2",
+      "Order 26 · Grill".padEnd(37) + "13:24",
+      "From: Party · To: Party 2",
     ]);
   });
 
@@ -801,7 +800,7 @@ describe("formatMovedSlip", () => {
     expect(lines.slice(3, 6)).toEqual(expected);
   });
 
-  it("wraps a long order line under the text after the order number at 58 mm", () => {
+  it("keeps a long party name whole at 58 mm", () => {
     const lines = printedLines(
       formatMovedSlip(
         {
@@ -814,10 +813,11 @@ describe("formatMovedSlip", () => {
         TEST_TIME_ZONE,
       ),
     );
-    expect(lines.slice(2, 5)).toEqual([
-      "Pedido 7 · Birthday for the",
-      "           grandmother",
-      "De: Table 91",
+    expect(lines.slice(1, 5)).toEqual([
+      "Pedido 7".padEnd(25) + "13:24",
+      "Birthday for the grandmother",
+      "Grill",
+      "De: Table 91 · A: Table 91",
     ]);
   });
 
@@ -836,8 +836,8 @@ describe("formatMovedSlip", () => {
         TEST_TIME_ZONE,
       ),
     );
-    expect(lines.slice(5)).toEqual([
-      "13:24",
+    expect(lines[1]).toMatch(/ 13:24$/);
+    expect(lines.slice(3)).toEqual([
       "BURG × 1",
       kitchenTicketWords("es").hold,
       `${kitchenTicketWords("es").group} 2`,
@@ -857,7 +857,8 @@ describe("formatMovedSlip", () => {
         TEST_TIME_ZONE,
       ),
     );
-    expect(lines.slice(5)).toEqual(["13:24", "HOLD", "GROUP 1", "STEAK × 1", ""]);
+    expect(lines[1]).toMatch(/ 13:24$/);
+    expect(lines.slice(3)).toEqual(["HOLD", "GROUP 1", "STEAK × 1", ""]);
   });
 
   it("prints the place text the caller gives, such as the counter", () => {
@@ -868,7 +869,7 @@ describe("formatMovedSlip", () => {
         TEST_TIME_ZONE,
       ),
     );
-    expect(lines.slice(3, 5)).toEqual(["From: Table 43", "To:   (counter)"]);
+    expect(lines[2]).toBe("From: Table 43 · To: (counter)");
   });
 
   it("heads each group's run of fired dishes with GROUP n when they span groups", () => {
@@ -886,8 +887,8 @@ describe("formatMovedSlip", () => {
         TEST_TIME_ZONE,
       ),
     );
-    expect(lines.slice(5)).toEqual([
-      "13:24",
+    expect(lines[1]).toMatch(/ 13:24$/);
+    expect(lines.slice(3)).toEqual([
       "GROUP 1",
       "BURG × 1",
       "CHIPS × 2",
@@ -911,7 +912,8 @@ describe("formatMovedSlip", () => {
         TEST_TIME_ZONE,
       ),
     );
-    expect(lines.slice(5)).toEqual(["13:24", "BURG × 1", "CHIPS × 2", ""]);
+    expect(lines[1]).toMatch(/ 13:24$/);
+    expect(lines.slice(3)).toEqual(["BURG × 1", "CHIPS × 2", ""]);
   });
 });
 
@@ -1068,7 +1070,7 @@ describe("the reprint mark and a party's group numbers", () => {
         TEST_TIME_ZONE,
       ),
     );
-    expect(plain).toContain("14:30");
+    expect(plain[0]).toMatch(/ 14:30$/);
     expect(again).toEqual(["*** REPRINT 15:20 ***", ...plain]);
   });
 
@@ -1085,10 +1087,7 @@ describe("the reprint mark and a party's group numbers", () => {
       ),
     );
     expect(lines).toEqual([
-      "Kitchen",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17 · Kitchen".padEnd(37) + "14:30",
       "GROUP 2",
       "Steak × 2",
       "Fish × 1",
@@ -1111,10 +1110,7 @@ describe("the reprint mark and a party's group numbers", () => {
       ),
     );
     expect(lines).toEqual([
-      "Kitchen",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17 · Kitchen".padEnd(37) + "14:30",
       "Bread × 1",
       "GROUP 1",
       "Beer × 2",
@@ -1129,7 +1125,7 @@ describe("the reprint mark and a party's group numbers", () => {
     const lines = printedLines(
       formatKitchenTicket(station([{ qty: 1, name: "Chips" }]), KITCHEN_80, TEST_TIME_ZONE),
     );
-    expect(lines).toEqual(["Kitchen", "Table 4", "Order A-17", "14:30", "Chips × 1", ""]);
+    expect(lines).toEqual(["Table 4 · Order A-17 · Kitchen".padEnd(37) + "14:30", "Chips × 1", ""]);
   });
 
   it("names a combined ticket's one group once under the header, and heads each group within a station otherwise", () => {
@@ -1156,10 +1152,7 @@ describe("the reprint mark and a party's group numbers", () => {
         { stationName: "Kitchen", items: [{ qty: 1, name: "Steak", group: 3 }] },
       ]),
     ).toEqual([
-      "Bar · Kitchen",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17".padEnd(37) + "14:30",
       "GROUP 3",
       "Bar",
       "Beer × 2",
@@ -1179,10 +1172,7 @@ describe("the reprint mark and a party's group numbers", () => {
         },
       ]),
     ).toEqual([
-      "Bar · Kitchen",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17".padEnd(37) + "14:30",
       "Bar",
       "GROUP 1",
       "Beer × 2",
@@ -1342,7 +1332,7 @@ describe("advance HOLD tickets, FIRE slips and HOLD corrections", () => {
         formatKitchenTicket({ ...station(items), mark }, KITCHEN_80, TEST_TIME_ZONE),
       );
       expect(marked).toEqual([`*** ${mark} ***`, ...plain]);
-      expect(plain[4]).toBe("GROUP 4");
+      expect(plain[1]).toBe("GROUP 4");
     },
   );
 
@@ -1364,10 +1354,7 @@ describe("advance HOLD tickets, FIRE slips and HOLD corrections", () => {
     );
     expect(lines).toEqual([
       "*** HOLD ***",
-      "Kitchen",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17".padEnd(37) + "14:30",
       "GROUP 4",
       "Kitchen",
       "Fish × 1",
@@ -1394,10 +1381,7 @@ describe("advance HOLD tickets, FIRE slips and HOLD corrections", () => {
     );
     expect(lines).toEqual([
       "*** HOLD CHANGED ***",
-      "Kitchen",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17 · Kitchen".padEnd(37) + "14:30",
       "GROUP 4",
       row,
       "  + Pepper",
@@ -1415,9 +1399,14 @@ describe("advance HOLD tickets, FIRE slips and HOLD corrections", () => {
       ),
     );
     const words = kitchenTicketWords("es");
-    expect(lines.slice(0, lines.indexOf("Kitchen")).join(" ")).toBe(
-      `*** ${words.fireCancelled} · ${words.hold} ***`,
-    );
+    expect(
+      lines
+        .slice(
+          0,
+          lines.findIndex((line) => line.startsWith("Table 4")),
+        )
+        .join(" "),
+    ).toBe(`*** ${words.fireCancelled} · ${words.hold} ***`);
     expect(lines).toContain("Fish × 1");
   });
 
@@ -1431,10 +1420,7 @@ describe("advance HOLD tickets, FIRE slips and HOLD corrections", () => {
     );
     expect(lines).toEqual([
       "*** HOLD LIFTED ***",
-      "Kitchen",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17 · Kitchen".padEnd(37) + "14:30",
       "GROUP 4",
       "Fish × 1",
       "",
@@ -1454,7 +1440,7 @@ describe("advance HOLD tickets, FIRE slips and HOLD corrections", () => {
         TEST_TIME_ZONE,
       ),
     );
-    expect(lines.slice(6)).toEqual([
+    expect(lines.slice(4)).toEqual([
       "CANCEL: Steak with a very long",
       "    kitchen name indeed × 1",
       "",
@@ -1514,10 +1500,7 @@ describe("a slip for an extra taken off a dish the kitchen has (B11g)", () => {
     );
     expect(lines).toEqual([
       "*** CHANGED ***",
-      "Kitchen",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17 · Kitchen".padEnd(37) + "14:30",
       "BURG × 1",
       "  + Fries",
       "  + Salad × 2",
@@ -1544,10 +1527,7 @@ describe("a slip for an extra taken off a dish the kitchen has (B11g)", () => {
     );
     expect(lines).toEqual([
       "*** HOLD CHANGED ***",
-      "Kitchen",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17 · Kitchen".padEnd(37) + "14:30",
       "GROUP 2",
       "BURG × 1",
       "  + Fries",
@@ -1670,7 +1650,7 @@ describe("a kitchen ticket for a named party", () => {
           TEST_TIME_ZONE,
         ),
       ),
-    ).toEqual(["Grill", "Table 4", "Order 5 · Ann", "13:24", "BURG × 1", ""]);
+    ).toEqual(["Table 4 · Order 5 · Ann · Grill".padEnd(37) + "13:24", "BURG × 1", ""]);
   });
 
   it("prints the Spanish order word at 58 mm", () => {
@@ -1682,18 +1662,18 @@ describe("a kitchen ticket for a named party", () => {
           TEST_TIME_ZONE,
         ),
       ),
-    ).toEqual(["Grill", "Table 4", "Pedido 5 · Ann", "13:24", "BURG × 1", ""]);
+    ).toEqual(["Table 4 · Pedido 5 · Ann 13:24", "Grill", "BURG × 1", ""]);
   });
 
-  it("wraps a long name under the text after the order number at 58 mm, as a MOVED slip does", () => {
+  it("keeps a long name whole at 58 mm, as a MOVED slip does", () => {
     const party = { name: "Birthday for the grandmother", locale: "es-ES" };
     const ticket = printedLines(
       formatKitchenTicket({ ...unnamed, orderNumber: "7", party }, KITCHEN_58, TEST_TIME_ZONE),
     );
-    expect(ticket.slice(2, 5)).toEqual([
-      "Pedido 7 · Birthday for the",
-      "           grandmother",
-      "13:24",
+    expect(ticket.slice(0, 3)).toEqual([
+      "Table 4 · Pedido 7".padEnd(25) + "13:24",
+      "Birthday for the grandmother",
+      "Grill",
     ]);
     const slip = printedLines(
       formatMovedSlip(
@@ -1712,7 +1692,7 @@ describe("a kitchen ticket for a named party", () => {
         TEST_TIME_ZONE,
       ),
     );
-    expect(slip.slice(2, 4)).toEqual(ticket.slice(2, 4));
+    expect(slip.slice(2, 4)).toEqual(ticket.slice(1, 3));
   });
 
   it("prints the name on a ticket for several stations, under the reprint and HOLD marks", () => {
@@ -1740,10 +1720,7 @@ describe("a kitchen ticket for a named party", () => {
     ).toEqual([
       "*** REPRINT 13:40 ***",
       "*** HOLD ***",
-      "Kitchen · Grill",
-      "Table 4",
-      "Order 5 · Ann",
-      "13:24",
+      "Table 4 · Order 5 · Ann".padEnd(37) + "13:24",
       "Kitchen",
       "Steak × 2",
       "Grill",
@@ -1760,13 +1737,17 @@ describe("a kitchen ticket for a named party", () => {
           KITCHEN_80,
           TEST_TIME_ZONE,
         ),
-      ).slice(0, 4),
-    ).toEqual(["*** FIRE ***", "Grill", "Table 4", "Order 5 · Ann"]);
+      ).slice(0, 2),
+    ).toEqual(["*** FIRE ***", "Table 4 · Order 5 · Ann · Grill".padEnd(37) + "13:24"]);
   });
 
   it("prints the order word and number when the party has no name", () => {
     const bytes = formatKitchenTicket(unnamed, KITCHEN_80, TEST_TIME_ZONE);
-    expect(printedLines(bytes)).toEqual(["Grill", "Table 4", "Order 5", "13:24", "BURG × 1", ""]);
+    expect(printedLines(bytes)).toEqual([
+      "Table 4 · Order 5 · Grill".padEnd(37) + "13:24",
+      "BURG × 1",
+      "",
+    ]);
     expect(
       formatKitchenTicket({ ...unnamed, party: undefined }, KITCHEN_80, TEST_TIME_ZONE),
     ).toEqual(bytes);
@@ -1806,10 +1787,9 @@ describe("a dish sent after its period", () => {
       );
       expect(banner("en")).toBe("** AFTER LAST ORDERS — AGREED **");
       expect(lines).toEqual([
-        "Kitchen",
-        "Table 4",
-        "Order A-17",
-        "14:30",
+        ...(layout.paperWidth === "58mm"
+          ? ["Table 4 · Order A-17     14:30", "Kitchen"]
+          : ["Table 4 · Order A-17 · Kitchen".padEnd(37) + "14:30"]),
         ...(layout.paperWidth === "58mm"
           ? ["** AFTER LAST ORDERS —", "AGREED **"]
           : ["** AFTER LAST ORDERS — AGREED **"]),
@@ -1835,10 +1815,7 @@ describe("a dish sent after its period", () => {
       ),
     );
     expect(lines).toEqual([
-      "Kitchen",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17 · Kitchen".padEnd(37) + "14:30",
       "** AFTER LAST ORDERS — AGREED **",
       "Steak × 1",
       "Cava × 1",
@@ -1857,10 +1834,7 @@ describe("a dish sent after its period", () => {
       ),
     );
     expect(lines).toEqual([
-      "Kitchen",
-      "Table 4",
-      "Pedido A-17",
-      "14:30",
+      "Table 4 · Pedido A-17 · Kitchen".padEnd(37) + "14:30",
       banner("es"),
       "Steak × 1",
       "",
@@ -1888,10 +1862,7 @@ describe("a dish sent after its period", () => {
         ),
       );
       expect(lines).toEqual([
-        "Kitchen",
-        "Table 4",
-        `${kitchenTicketWords(locale).order} A-17`,
-        "14:30",
+        `Table 4 · ${kitchenTicketWords(locale).order} A-17 · Kitchen`.padEnd(37) + "14:30",
         banner(locale === "es-ES" ? "es" : "en"),
         "Steak × 1",
         unasked,
@@ -1912,7 +1883,7 @@ describe("a dish sent after its period", () => {
         TEST_TIME_ZONE,
       ),
     );
-    expect(lines.slice(4)).toEqual([
+    expect(lines.slice(1)).toEqual([
       "** AFTER LAST ORDERS — AGREED **",
       "Steak × 2",
       "** AFTER LAST ORDERS **",
@@ -1930,7 +1901,7 @@ describe("a dish sent after its period", () => {
       ),
     );
     expect(columnsFor("58mm")).toBe(30);
-    const markLines = lines.slice(4, -2);
+    const markLines = lines.slice(2, -2);
     expect(markLines.length).toBeGreaterThan(1);
     for (const line of markLines) expect(line.length).toBeLessThanOrEqual(30);
     expect(markLines.join(" ")).toBe(banner("en"));
@@ -1971,7 +1942,7 @@ describe("a dish sent after its period", () => {
       { ...steak, afterPeriodUnasked: true, qty: "2.000" },
     ]);
     expect(
-      printedLines(formatKitchenTicket(ticket(items), KITCHEN_80, TEST_TIME_ZONE)).slice(4),
+      printedLines(formatKitchenTicket(ticket(items), KITCHEN_80, TEST_TIME_ZONE)).slice(1),
     ).toEqual([
       "** AFTER LAST ORDERS — AGREED **",
       "Steak × 2",
@@ -2000,11 +1971,8 @@ describe("a dish sent after its period", () => {
     );
     expect(lines).toEqual([
       "*** MOVED ***",
-      "Grill",
-      "Order 28",
-      "From: Table 91",
-      "To:   Table 92",
-      "14:30",
+      "Order 28 · Grill".padEnd(37) + "14:30",
+      "From: Table 91 · To: Table 92",
       "Steak × 1",
       "HOLD",
       "GROUP 2",
@@ -2025,10 +1993,7 @@ describe("a dish sent after its period", () => {
       ),
     );
     expect(lines).toEqual([
-      "Kitchen",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17 · Kitchen".padEnd(37) + "14:30",
       "GROUP 1",
       "** AFTER LAST ORDERS — AGREED **",
       "Steak × 1",
@@ -2074,10 +2039,7 @@ describe("A773 fire paper: group headings name their dishes' courses", () => {
       { qty: 1, name: "Fish", group: 3, course: mains },
     ];
     expect(lines(station(items))).toEqual([
-      "Grill",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17 · Grill".padEnd(37) + "14:30",
       "GROUP 3 · MAINS",
       "Steak × 2",
       "Fish × 1",
@@ -2093,7 +2055,7 @@ describe("A773 fire paper: group headings name their dishes' courses", () => {
         { qty: 1, name: "Soup", group: 3, course: starters },
         { qty: 1, name: "Fish", group: 3, course: mains },
       ]),
-    )[4];
+    )[1];
     expect(heading).toBe("GROUP 3 · STARTERS, MAINS");
   });
 
@@ -2104,7 +2066,7 @@ describe("A773 fire paper: group headings name their dishes' courses", () => {
           { qty: 1, name: "Bread", group: 4 },
           { qty: 1, name: "Flan", group: 4, course: desserts },
         ]),
-      )[4],
+      )[1],
     ).toBe("GROUP 4 · DESSERTS");
     expect(
       lines(
@@ -2112,7 +2074,7 @@ describe("A773 fire paper: group headings name their dishes' courses", () => {
           { qty: 1, name: "Bread", group: 4 },
           { qty: 1, name: "Flan", group: 4 },
         ]),
-      )[4],
+      )[1],
     ).toBe("GROUP 4");
   });
 
@@ -2122,7 +2084,7 @@ describe("A773 fire paper: group headings name their dishes' courses", () => {
         station([
           { qty: 1, name: "Steak", group: 1, groupLabel: "Terrace 4, Terrace 9", course: mains },
         ]),
-      )[4],
+      )[1],
     ).toBe("GROUP 1 · Terrace 4, Terrace 9 · MAINS");
   });
 
@@ -2135,10 +2097,7 @@ describe("A773 fire paper: group headings name their dishes' courses", () => {
         ]),
       ),
     ).toEqual([
-      "Grill",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17 · Grill".padEnd(37) + "14:30",
       "GROUP 3 · STARTERS",
       "Soup × 1",
       "GROUP 4 · MAINS",
@@ -2156,10 +2115,7 @@ describe("A773 fire paper: group headings name their dishes' courses", () => {
         ]),
       ),
     ).toEqual([
-      "Grill · Bar",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17".padEnd(37) + "14:30",
       "GROUP 2 · MAINS, DRINKS",
       "Grill",
       "Steak × 1",
@@ -2184,10 +2140,7 @@ describe("A773 fire paper: group headings name their dishes' courses", () => {
         ]),
       ),
     ).toEqual([
-      "Grill · Bar",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17".padEnd(37) + "14:30",
       "Grill",
       "GROUP 3 · MAINS",
       "Steak × 1",
@@ -2209,7 +2162,7 @@ describe("A773 fire paper: group headings name their dishes' courses", () => {
       "combined",
     );
     expect(arranged).toHaveLength(2);
-    expect(lines(station(arranged)).slice(4)).toEqual([
+    expect(lines(station(arranged)).slice(1)).toEqual([
       "GROUP 3 · STARTERS, MAINS",
       "Steak × 1",
       "Steak × 1",
@@ -2272,8 +2225,8 @@ describe("A773 fire paper: group headings name their dishes' courses", () => {
         TEST_TIME_ZONE,
       ),
     );
-    expect(moved.slice(5)).toEqual([
-      "14:30",
+    expect(moved[1]).toMatch(/ 14:30$/);
+    expect(moved.slice(3)).toEqual([
       "GROUP 1 · STARTERS",
       "SOUP × 1",
       "GROUP 2 · MAINS",
@@ -2307,7 +2260,7 @@ describe("A773 fire paper: group headings name their dishes' courses", () => {
           { qty: 1, name: "Soup", group: 3, course: { name: "Starters", order: 0 } },
           { qty: 1, name: "Beer", group: 3, course: { name: "Drinks", order: 0 } },
         ]),
-      )[4],
+      )[1],
     ).toBe("GROUP 3 · DRINKS, MAINS, STARTERS");
   });
 
@@ -2359,17 +2312,14 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
       { qty: 1, name: "Cava", group: 4, course: desserts, goesWith: ["Grill", "Pastry"] },
     ];
     expect(lines(ticket(flagged))).toEqual([
-      "Bar",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17 · Bar".padEnd(37) + "14:30",
       "GROUP 4 · DESSERTS",
       "Goes with Grill and Pastry",
       "Moscatel × 2",
       "Cava × 1",
       "",
     ]);
-    expect(lines(ticket(flagged, "es-ES")).slice(4, 6)).toEqual([
+    expect(lines(ticket(flagged, "es-ES")).slice(1, 3)).toEqual([
       `${kitchenTicketWords("es").group} 4 · DESSERTS`,
       "Sale con Grill y Pastry",
     ]);
@@ -2380,7 +2330,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
         { qty: 2, name: "Moscatel", group: 4, course: desserts, goesWith: ["Grill"] },
       ]),
     );
-    expect(spanning.slice(4)).toEqual([
+    expect(spanning.slice(1)).toEqual([
       "GROUP 3",
       "Lager × 1",
       "GROUP 4 · DESSERTS",
@@ -2432,7 +2382,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
         "combined",
       ),
     ).toHaveLength(2);
-    expect(lines(ticket(arranged)).slice(4)).toEqual([
+    expect(lines(ticket(arranged)).slice(1)).toEqual([
       "GROUP 4 · DESSERTS",
       "Goes with Grill",
       "Moscatel × 1",
@@ -2475,17 +2425,13 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
     for (const paper of [KITCHEN_80, KITCHEN_58])
       for (const locale of ["en", "es"]) {
         const heading = `${kitchenTicketWords(locale).group} 4 · DESSERTS`;
-        expect(onPaper(ticket([moscatel], locale), paper).slice(4)).toEqual([
-          heading,
-          cue(locale),
-          "Moscatel × 2",
-          "",
-        ]);
+        expect(
+          onPaper(ticket([moscatel], locale), paper).slice(paper === KITCHEN_58 ? 2 : 1),
+        ).toEqual([heading, cue(locale), "Moscatel × 2", ""]);
         expect(onPaper(grillAndBar([moscatel], locale), paper)).toEqual([
-          "Grill · Bar",
-          "Table 4",
-          `${kitchenTicketWords(locale).order} A-17`,
-          "14:30",
+          `Table 4 · ${kitchenTicketWords(locale).order} A-17`.padEnd(
+            columnsFor(paper.paperWidth) - 5,
+          ) + "14:30",
           heading,
           "Grill",
           "Burger × 1",
@@ -2500,7 +2446,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
   it("A773 fire paper: a wrapped cue takes words down so no later line holds only one station's name or part of it, unless they cannot fit", () => {
     const cueLines = (stations: string[], locale: string, paper: EscSetting) => {
       const printed = onPaper(ticket([{ ...moscatel, goesWith: stations }], locale), paper);
-      return printed.slice(5, printed.indexOf("Moscatel × 2"));
+      return printed.slice(paper === KITCHEN_58 ? 3 : 2, printed.indexOf("Moscatel × 2"));
     };
     const five = ["Grill", "Fryer", "Pastry", "Wok", "Griddle"];
     expect(cueLines(five, "en", KITCHEN_80)).toEqual([
@@ -2536,10 +2482,7 @@ describe("A773 fire paper: Goes with the stations holding dishes for the pass", 
         KITCHEN_58,
       ),
     ).toEqual([
-      "Grill · Bar",
-      "Table 4",
-      "Order A-17",
-      "14:30",
+      "Table 4 · Order A-17".padEnd(25) + "14:30",
       "GROUP 4 · DESSERTS",
       "Grill",
       "Burger × 1",
@@ -2587,7 +2530,7 @@ describe("a takeaway order's kitchen paper", () => {
       ),
     );
     expect(eatIn).not.toContain("*** TAKE AWAY ***");
-    const at = eatIn.indexOf("Grill");
+    const at = eatIn.findIndex((line) => line.startsWith("Order A-17"));
     expect(takeaway).toEqual([...eatIn.slice(0, at), "*** TAKE AWAY ***", ...eatIn.slice(at)]);
   });
 
