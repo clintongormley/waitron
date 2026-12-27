@@ -9,6 +9,7 @@ export type Pending = {
   billAtSend?: string;
   summary?: {
     table: { name: string; area: string };
+    originalTotal?: string;
     unavailable?: { name: string; count: number }[];
     rows: {
       original?: string;
@@ -35,11 +36,11 @@ type OrderWords = Record<string, string | undefined>;
 export function orderChanges(summary: Pending["summary"], text: OrderWords, language: string) {
   const gone = summary?.unavailable ?? [];
   const singular = gone.length === 1 && gone[0]!.count === 1;
-  const price = summary?.rows.some(
-    (row) => row.original !== undefined && row.original !== row.price,
-  )
-    ? text.priceChanged!.replace("{price}", formatMoney(summary.total, language))
-    : undefined;
+  const price =
+    summary?.originalTotal !== summary?.total &&
+    summary?.rows.some((row) => row.original !== undefined && row.original !== row.price)
+      ? text.priceChanged!.replace("{price}", formatMoney(summary.total, language))
+      : undefined;
   return {
     heading: gone.length ? (singular ? text.unavailableOne : text.unavailableMany) : undefined,
     names: gone.map((row) => formatNameWithQuantity(String(row.count), row.name)).join(", "),
@@ -239,7 +240,14 @@ export async function tableDecision(action?: "withdraw", approved = false) {
         summary.total !== revision.total ||
         rows.length !== summary.rows.length ||
         rows.some((row, i) => row.price !== summary.rows[i]!.price);
-      current.summary = { ...summary, unavailable, rows, total: revision.total, needsWaiter: true };
+      current.summary = {
+        ...summary,
+        originalTotal: summary.originalTotal ?? summary.total,
+        unavailable,
+        rows,
+        total: revision.total,
+        needsWaiter: true,
+      };
     }
     if (revised || payable !== current.payable)
       sessionStorage.setItem(storage(), JSON.stringify({ ...current, payable }));

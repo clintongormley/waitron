@@ -345,23 +345,28 @@ it("uses the first answer while another check of the same order is still in flig
   await expect(next).resolves.toMatchObject({ state: "withdrawn" });
 });
 
-it("updates both prices when opposite changes leave the total alone", async () => {
-  const key = "guest-send:" + location.pathname;
-  const lines = [
-    { key: "0", price: "6.00" },
-    { key: "1", price: "8.00" },
-  ];
-  const summary = {
-    needsWaiter: true,
-    total: "14.00",
-    rows: [{ price: "7.00" }, { price: "7.00" }],
-  };
-  const body = JSON.stringify({ dishes: [{ key: "0" }, { key: "1" }] });
-  sessionStorage.setItem(key, JSON.stringify({ waiting: "id", payable: true, summary, body }));
-  const revision = { total: "14.00", lines };
-  vi.spyOn(window, "fetch").mockResolvedValue(
-    Response.json({ submissionId: "id", state: "pay", revision }),
-  );
-  expect((await orders.tableDecision()).updated?.rows).toMatchObject(lines);
-  sessionStorage.removeItem(key);
-});
+it.each([true, false])(
+  "updates rows quietly at the same total (free dish removed: %s)",
+  async (free) => {
+    const key = "guest-send:" + location.pathname;
+    const prices = free ? ["14.00"] : ["6.00", "8.00"];
+    const lines = prices.map((price, i) => ({ key: String(i), price }));
+    const rows = free
+      ? [{ price: "14.00" }, { price: "0.00", name: "Bread", count: 1 }]
+      : [{ price: "7.00" }, { price: "7.00" }];
+    const summary = { needsWaiter: true, total: "14.00", rows };
+    const body = JSON.stringify({ dishes: [{ key: "0" }, { key: "1" }] });
+    sessionStorage.setItem(key, JSON.stringify({ waiting: "id", payable: true, summary, body }));
+    vi.spyOn(window, "fetch").mockResolvedValue(
+      Response.json({
+        submissionId: "id",
+        state: "pay",
+        revision: { total: summary.total, lines },
+      }),
+    );
+    const { updated } = await orders.tableDecision();
+    expect(updated?.rows).toMatchObject(lines);
+    expect(orders.orderChanges(updated, { priceChanged: "Changed" }, "en").price).toBeUndefined();
+    sessionStorage.removeItem(key);
+  },
+);

@@ -24,14 +24,21 @@ First fail `guest-send.test.ts` on two revisions, one price per set and missed w
 
 Rooms stay closed. Leave permissions, payment rules and renames alone. Update the shared backlog after landing.
 
+On 27 December at 22:59 the watcher cleared the larger ranges below for the notices and the review fixes (Lane I, questions.md). The phone names missing dishes and shows the changed total when a remaining price changes and the total differs from the original.
+
 ```
 Land-check:
-product: 80-160
-tests: 100-220
+product: 80-190
+tests: 100-260
 files:
 - apps/server/src/guest-send.ts
 - apps/server/src/guest-send.test.ts
 - apps/customer-menu/src/guest-table-send.ts
+- apps/customer-menu/src/guest-table-send.test.ts
+- apps/customer-menu/src/guest-basket.ts
+- apps/customer-menu/src/table-checkout.ts
+- apps/customer-menu/src/customer-menu-place.ts
+- apps/customer-menu/src/customer-menu-page-styles.ts
 - apps/customer-menu/src/main.ts
 - apps/customer-menu/src/customer-menu-live.ts
 - apps/customer-menu/src/customer-menu-refusal.ts
