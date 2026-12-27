@@ -1226,7 +1226,7 @@ short table name, the current bill and a down arrow. A named bill takes its name
 
 Tap the title to list the bills by number. The check marks the bill on screen. Each row shows what
 is still due, what was paid over its total, or **Paid**. A deferred bill says **Deferred payment**.
-A reopened bill with nothing left to pay says **Reopened**.
+A bill that is open again while its receipt or invoice still stands says **Reopened** when it is paid exactly.
 While a waiting card payment covers all that is left, the row says **Card payment in progress**.
 You can see the current bill’s dishes on the order itself. For other bills, the list shows who
 has dishes to send and marks bills with your dishes **Unsent**. Choose

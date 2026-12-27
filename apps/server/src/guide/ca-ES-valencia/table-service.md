@@ -1283,7 +1283,7 @@ nom que li vas posar.
 
 Toca el títol per a vore els comptes per número. La marca indica el compte que hi ha en pantalla.
 Cada fila mostra el que encara es deu, el que s’ha pagat de més sobre el total, o **Pagat**. Un
-compte ajornat diu **Pagament ajornat**. Un compte reobert sense res per pagar diu **Reobert**. Mentres un pagament amb targeta pendent cobrix tot el que
+compte ajornat diu **Pagament ajornat**. Un compte que torna a estar obert i que té el tiquet o la factura vigent diu **Reobert** si està pagat exactament. Mentres un pagament amb targeta pendent cobrix tot el que
 queda per pagar, la fila diu **Pagament amb targeta en curs**. En la comanda veus els plats del
 compte actual. En els altres comptes, la llista indica qui té plats per enviar i marca amb **Sense
 enviar** els que tenen plats teus. Tria un compte per a obrir-ne la comanda. Tria **Compte

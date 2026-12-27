@@ -1224,7 +1224,7 @@ nom curt de la taula, el compte actual i una fletxa avall. Si has donat un nom a
 
 Toca el títol per veure els comptes per ordre de número. La marca assenyala el compte que tens a la pantalla. Cada fila mostra quant
 queda per pagar, quant s’ha pagat per sobre del total o **Pagat**. Un compte ajornat diu **Pagament ajornat**.
-Un compte reobert sense res per pagar diu **Reobert**.
+Un compte que torna a estar obert i que té el tiquet o la factura vigent diu **Reobert** si està pagat exactament.
 Mentre un pagament amb targeta pendent cobreix tot el que queda per pagar, la fila diu
 **Pagament amb targeta en curs**.
 A la comanda veus els plats del compte actual. Als altres comptes, la llista indica qui té plats

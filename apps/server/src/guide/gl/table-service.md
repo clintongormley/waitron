@@ -1341,7 +1341,7 @@ puxeches un nome á conta, verás ese nome.
 
 Toca o título para ver as contas por orde de número. A que tes na pantalla leva unha marca.
 Cada fila indica canto queda por pagar, canto se pagou de máis ou **Pagada**. Se aprazaches o
-pagamento, verás **Pago aprazado**. Unha conta reaberta sen nada por pagar di **Reaberta**. Mentres un pagamento con tarxeta pendente cobre todo o que
+pagamento, verás **Pago aprazado**. Unha conta que volve estar aberta e que ten o tícket ou a factura en vigor di **Reaberta** se está pagada polo importe exacto. Mentres un pagamento con tarxeta pendente cobre todo o que
 queda por pagar, a fila di **Pagamento con tarxeta en curso**. Os pratos da conta actual están no
 propio pedido. Nas demais contas, a lista indica quen ten pratos por enviar. Se son teus, verás **Sen enviar**.
 Escolle unha conta para abrir o pedido. Para abrir outra, escolle **Conta nova** ao final da
