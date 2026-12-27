@@ -1,3 +1,4 @@
+import { OutsideDashboard } from "./cloud-outside-dashboard.js";
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -51,7 +52,7 @@ import {
   switchRow,
 } from "./cloud-service-rows.js";
 import { backupFrontStyles } from "./backup-front-styles.js";
-import { cloudStopQuestion, remoteOffQuestion } from "./cloud-stop-question.js";
+import { cloudStopQuestion, remoteOffQuestion, focusCancel } from "./cloud-stop-question.js";
 import { cloudRequestAction, cloudVenueRefused } from "./cloud-venue-refused.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
@@ -430,6 +431,11 @@ export class CloudServicesScreen extends LitElement {
   );
   /** Counts applied action results, so a read that started before one cannot replace it. */
   #actionResults = 0;
+  readonly #outside = new OutsideDashboard(
+    this,
+    (value) => (this.busy = value),
+    (s) => this.#showResult(s),
+  );
   readonly #queries = new QueryController(
     this,
     () => this.api.liveData,
@@ -647,6 +653,11 @@ export class CloudServicesScreen extends LitElement {
     )
       this.showingReport = false;
     if (!connectedPage(this.status)) this.confirmingStop = false;
+    if (changed.has("status"))
+      this.#outside.statusChanged(
+        this.status,
+        changed.get("status") as CloudConnectionStatus | undefined,
+      );
     if (!connectedPage(this.status) || !this.status?.remoteAccessEnabled)
       this.confirmingRemoteOff = false;
     if (this.billing === null) this.showingBilling = false;
@@ -931,15 +942,7 @@ export class CloudServicesScreen extends LitElement {
                       if (this.busy) return;
                       if (s.remoteAccessEnabled) {
                         this.confirmingRemoteOff = true;
-                        void this.updateComplete.then(async () => {
-                          const modal =
-                            this.renderRoot.querySelector<HTMLElementTagNameMap["wt-modal"]>(
-                              "#remote-off-dialog",
-                            );
-                          await modal?.updateComplete;
-                          if (modal?.open)
-                            modal.querySelector<HTMLElement>("[slot=cancel]")?.focus();
-                        });
+                        void focusCancel(this, "#remote-off-dialog");
                       } else
                         void this.#run(() => this.api.setCloudRemoteAccess(true), {
                           action: "remote-access",
@@ -959,6 +962,7 @@ export class CloudServicesScreen extends LitElement {
                     closesConnection: s.isRemote,
                   }),
               )}
+              ${this.#outside.render(s, this.busy)}
             </div>
           </section>`
         : nothing

@@ -103,6 +103,9 @@ export class ProfileScreen extends LitElement {
 
   static override styles = [baseStyles, formMessageStyles, profileScreenStyles];
   @property({ attribute: false }) api!: DashboardApi;
+  @property({ attribute: false }) authenticatorOnly?: Awaited<
+    ReturnType<typeof beginAuthenticator>
+  > & { profile: OwnProfile; done: (saved: boolean) => void };
   @property({ attribute: false }) venueCountry?: string;
   readonly #read = new ProfileRead(
     this,
@@ -216,6 +219,13 @@ export class ProfileScreen extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    if (this.authenticatorOnly) {
+      this.profile = this.authenticatorOnly.profile;
+      this.#edit("totp");
+      this.totpQr = this.authenticatorOnly.qr;
+      this.totpSetup = this.authenticatorOnly.setup;
+      return;
+    }
     // dashboard-app.ts renders this screen's Edit button, so it needs the active tab, the initial one
     // included.
     this.#announceTab();
@@ -244,6 +254,8 @@ export class ProfileScreen extends LitElement {
 
   #edit(mode: Mode, id = ""): void {
     if (this.busy) return;
+    if (this.authenticatorOnly && mode === "view")
+      this.authenticatorOnly.done(this.mode === "codes");
     const details = this.mode === "details" || mode === "details";
     this.mode = mode;
     if (details) this.#announceTab();
@@ -504,7 +516,7 @@ export class ProfileScreen extends LitElement {
         this.recoveryCodes = result.codes;
         this.mode = "codes";
         this.#registerDraft();
-        await this.#read.load();
+        if (!this.authenticatorOnly) await this.#read.load();
         return;
       } else if (this.mode === "recovery") {
         const result = await this.api.regenerateRecoveryCodes(credentials);
@@ -1050,7 +1062,7 @@ export class ProfileScreen extends LitElement {
       </div>
     `;
     return html`
-      ${this.#renderDetails(p, editing ? html`<div slot="details">${fields}${this.externalActions ? nothing : this.renderDetailsFooter()}</div>` : undefined)}
+      ${this.authenticatorOnly ? nothing : this.#renderDetails(p, editing ? html`<div slot="details">${fields}${this.externalActions ? nothing : this.renderDetailsFooter()}</div>` : undefined)}
       <wt-modal
         size=${this.mode === "totp" ? "standard" : "compact"}
         heading=${this.#modalHeading()}
@@ -1100,7 +1112,7 @@ export class ProfileScreen extends LitElement {
                 </wt-form-actions>`
         }
       </wt-modal>
-      ${this.#renderPasskeyDelete(p, form.bottom, s.unchanged || form.blocked)}
+      ${this.authenticatorOnly ? nothing : this.#renderPasskeyDelete(p, form.bottom, s.unchanged || form.blocked)}
     `;
   }
 

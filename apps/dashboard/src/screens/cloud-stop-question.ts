@@ -92,3 +92,10 @@ export function remoteOffQuestion(
     </wt-form-actions>
   </wt-modal>`;
 }
+
+export async function focusCancel(host: LitElement, selector: string) {
+  await host.updateComplete;
+  const modal = host.renderRoot.querySelector<HTMLElementTagNameMap["wt-modal"]>(selector);
+  await modal?.updateComplete;
+  if (modal?.open) modal.querySelector<HTMLElement>("[slot=cancel]")?.focus();
+}

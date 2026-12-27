@@ -101,6 +101,18 @@ export const galicianCloudServices = {
   "cloud.remote_on": "Activado",
   "cloud.remote_off": "Desactivado",
   "cloud.remote_off_question": "Desactivar o acceso remoto?",
+  "cloud.outside_heading": "Panel fóra do restaurante",
+  "cloud.outside_on": "Activa o panel desde fóra…",
+  "cloud.outside_off": "Desactiva o panel desde fóra",
+  "cloud.outside_enable": "Activar o panel desde fóra?",
+  "cloud.outside_who":
+    "As persoas con acceso ao panel e unha aplicación de autenticación poderán iniciar sesión desde calquera conexión a internet.",
+  "cloud.outside_missing":
+    "Aínda non poden iniciar sesión desde fóra, porque non teñen aplicación de autenticación:",
+  "cloud.outside_no_app": "A túa aplicación de autenticación non está configurada.",
+  "cloud.outside_unavailable": "O acceso remoto está desactivado.",
+  "cloud.outside_disable": "Desactivar o panel desde fóra?",
+  "cloud.outside_close": "Estás usando este enderezo agora. O panel pecharase aquí.",
   "cloud.remote_help": "Esta páxina perderá a conexión.",
   "cloud.connection_closed": "Pechouse a conexión.",
   "cloud.dashboard_closes": "O panel tamén se pecha fóra do restaurante.",

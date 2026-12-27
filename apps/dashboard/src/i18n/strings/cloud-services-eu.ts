@@ -101,6 +101,18 @@ export const basqueCloudServices = {
   "cloud.remote_on": "Aktibatuta",
   "cloud.remote_off": "Desaktibatuta",
   "cloud.remote_off_question": "Urruneko sarbidea desaktibatu?",
+  "cloud.outside_heading": "Aginte-panela jatetxetik kanpo",
+  "cloud.outside_on": "Aktibatu aginte-panela kanpotik…",
+  "cloud.outside_off": "Desaktibatu aginte-panela kanpotik",
+  "cloud.outside_enable": "Aginte-panela kanpotik aktibatu?",
+  "cloud.outside_who":
+    "Aginte-panelerako sarbidea eta autentifikazio-aplikazioa dituztenek edozein Interneteko konexiotatik hasi ahal izango dute saioa.",
+  "cloud.outside_missing":
+    "Oraindik ezin dute saioa kanpotik hasi, autentifikazio-aplikaziorik ez dutelako:",
+  "cloud.outside_no_app": "Zure autentifikazio-aplikazioa ez dago konfiguratuta.",
+  "cloud.outside_unavailable": "Urruneko sarbidea desaktibatuta dago.",
+  "cloud.outside_disable": "Aginte-panela kanpotik desaktibatu?",
+  "cloud.outside_close": "Helbide hau erabiltzen ari zara. Aginte-panela hemen itxiko da.",
   "cloud.remote_help": "Orri honek konexioa galduko du.",
   "cloud.connection_closed": "Konexioa itxi da.",
   "cloud.dashboard_closes": "Jatetxetik kanpo ere itxiko da panela.",

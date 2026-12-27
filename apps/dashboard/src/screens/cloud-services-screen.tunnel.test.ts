@@ -122,12 +122,16 @@ for (const [locale, on, off, theme] of [
         el.shadowRoot!.querySelector("[aria-labelledby=remote-access-heading]")!.textContent,
       ).not.toContain(t("cloud.remote_menu_help"));
       expect(el.shadowRoot!.querySelector("#stop-access")).not.toBeNull();
+      el.shadowRoot!.getElementById("outside-dashboard")!.click();
+      await el.updateComplete;
+      expect(el.shadowRoot!.textContent).toContain(t("cloud.outside_unavailable"));
       button()!.click();
       await expect.poll(() => writes.length).toBe(3);
       finish(Response.json(status()));
       await expect
         .poll(() => el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent)
         .toContain(on);
+      expect(el.shadowRoot!.textContent).not.toContain(t("cloud.outside_unavailable"));
       expect(writes).toEqual([{ enabled: false }, { enabled: false }, { enabled: true }]);
       await expectNoA11yViolations(host);
       button()!.click();

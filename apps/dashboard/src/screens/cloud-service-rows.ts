@@ -44,6 +44,13 @@ export const serviceRowStyles = css`
     gap: 2px var(--wt-space-3);
     padding: var(--wt-space-3) var(--wt-space-4);
   }
+  .outside-address {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--wt-space-4) var(--wt-space-3);
+    overflow-wrap: anywhere;
+  }
   .service-switch h2,
   .service-switch span {
     grid-column: 1;
@@ -202,6 +209,7 @@ export function switchRow(options: {
   enabled: boolean;
   label: string;
   confirms?: boolean;
+  unavailable?: boolean;
   busy: boolean;
   loading: boolean;
   toggle?: () => void;
@@ -218,6 +226,7 @@ export function switchRow(options: {
             aria-label=${label}
             .loading=${loading}
             .disabled=${busy}
+            .unavailable=${options.unavailable ?? false}
             @click=${toggle}
             >${t(enabled ? "cloud.turn_off" : "cloud.turn_on")}${confirms ? "…" : ""}</wt-button
           >`
