@@ -774,7 +774,7 @@ describe("a start that fails after the venue folder is opened gives the folder b
     60_000,
   );
 
-  async function cloudBackupVenue(enabled: boolean) {
+  async function cloudBackupVenue(enabled: boolean, personal = false) {
     const dir = await seededVenueDir();
     const env = await tradingEnv(dir, await stateDir(undefined, { leaf: true }));
     const ring = loadKeyRing(env);
@@ -795,6 +795,10 @@ describe("a start that fails after the venue folder is opened gives the folder b
           null,
         ),
       );
+      if (personal)
+        store.venue.run(
+          sql`update settings set doc=json_set(doc, '$.stream',json('{"endpoint":null,"bucket":"venue","region":"eu","prefix":"copy"}')) where module='backup'`,
+        );
     } finally {
       await store.close({ keepVenueWal: true });
     }
@@ -834,27 +838,8 @@ describe("a start that fails after the venue folder is opened gives the folder b
     },
   );
 
-  it("drains the log on installed boxes even with scheduled Cloud backups", async () => {
-    const { dir } = await cloudBackupVenue(true);
-    await assertNotAhead(dir, migrationsRoot);
-    expect(existsSync(join(dir, "venue.db-wal"))).toBe(false);
-  });
-
-  it("drains the personal backup log at the installed schema check", async () => {
-    const dir = await seededVenueDir();
-    const store = await openVenueDatabase(dir);
-    try {
-      const doc = {
-        archive: null,
-        stream: { endpoint: null, bucket: "venue", region: "eu", prefix: "copy" },
-      };
-      await store.venue
-        .execute(sql`insert into settings (module, version, revision, doc, updated_at)
-        values ('backup', 1, 1, ${JSON.stringify(doc)}, ${new Date().toISOString()})
-        on conflict (module) do update set doc = excluded.doc`);
-    } finally {
-      await store.close({ keepVenueWal: true });
-    }
+  it.each([true, false])("drains installed logs with personal storage %s", async (personal) => {
+    const { dir } = await cloudBackupVenue(true, personal);
     const log = join(dir, "venue.db-wal");
     expect(existsSync(log)).toBe(true);
     await assertNotAhead(dir, migrationsRoot);

@@ -450,15 +450,16 @@ export class StreamHost {
     await this.#start();
   }
 
-  async #start(freshCloud = false): Promise<void> {
+  async #start(freshCloud = false, retry = false): Promise<void> {
     const reloadCount = this.#reloadCount;
     if (this.#stopped || this.#supervisor !== undefined) return;
-    this.#notStarted = undefined;
+    if (!retry) this.#notStarted = undefined;
     this.#notStartedToSpare = false;
     this.#place = undefined;
     this.#outageSince = undefined;
     const { db, ring, log } = this.#deps;
     if (!this.#deps.isPrimary()) {
+      this.#notStarted = undefined;
       log("info", "stream.not_primary", {});
       return;
     }
@@ -472,6 +473,7 @@ export class StreamHost {
         target === null &&
         (!configure || !cloudBackupEnabled((await readSettings(db, BACKUP_SETTINGS)).doc))
       ) {
+        this.#notStarted = undefined;
         log("info", "stream.not_configured", {});
         return;
       }
@@ -492,7 +494,10 @@ export class StreamHost {
         this.#notStartedFor("no_membership");
         return;
       }
-      if (target === null && !hasOnlyPrimary(membership, this.#deps.nodeId)) return;
+      if (target === null && !hasOnlyPrimary(membership, this.#deps.nodeId)) {
+        this.#notStarted = undefined;
+        return;
+      }
       const superseded = () =>
         this.#stopped || this.#supervisor !== undefined || this.#reloadCount !== reloadCount;
       // The reseal reads the same file and answers for a key that cannot be read, so it runs first.
@@ -563,6 +568,7 @@ export class StreamHost {
           sentPointers: this.#sentPointers,
           onStateChange: () => this.#publish(),
         });
+        this.#notStarted = undefined;
         this.#cloud = cloud;
         this.#supervisor = supervisor;
         await supervisor.start();
@@ -584,7 +590,7 @@ export class StreamHost {
             log("error", "stream.start_failed", { errorCode: codeOf(error) });
             this.#notStartedFor("start_failed");
             this.#cloudRetry = unrefTimer(60000, () => {
-              if (!superseded()) void this.#start(freshCloud);
+              if (!superseded()) void this.#start(freshCloud, true);
             });
           });
         return;
@@ -703,6 +709,7 @@ export class StreamHost {
   }
 
   #notStartedFor(reason: string): void {
+    if (this.#notStarted?.reason === reason) return;
     this.#notStarted = { state: "off", reason, stateSince: this.#deps.now().toISOString() };
     const last = this.#lastCopy;
     if (last && last.place === this.#place) this.#notStarted.lastConfirmedUploadAt = last.at;

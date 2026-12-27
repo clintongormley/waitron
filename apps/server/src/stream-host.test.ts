@@ -784,7 +784,12 @@ describe("the live copy's wiring", () => {
 
       it("tries again a minute after Cloud was offline at startup", async () => {
         await cloudOnly();
+        let release!: () => void;
         const configureCloud = vi.fn(async () => {
+          if (release)
+            await new Promise<void>((done) => {
+              release = done;
+            });
           throw new Error("offline");
         });
         const rt = runtime({ configureCloud });
@@ -792,10 +797,16 @@ describe("the live copy's wiring", () => {
         try {
           await rt.start();
           expect(rt.status()).toMatchObject({ reason: "start_failed" });
+          const failure = rt.status();
+          release = () => {};
           await vi.advanceTimersByTimeAsync(59999);
           expect(configureCloud).toHaveBeenCalledTimes(1);
           await vi.advanceTimersByTimeAsync(1);
           await vi.waitFor(() => expect(configureCloud).toHaveBeenCalledTimes(2));
+          expect(rt.status()).toEqual(failure);
+          release();
+          await vi.advanceTimersByTimeAsync(0);
+          expect(rt.status()).toEqual(failure);
           await rt.suspend();
           await vi.advanceTimersByTimeAsync(60000);
           expect(configureCloud).toHaveBeenCalledTimes(2);

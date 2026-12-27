@@ -49,6 +49,8 @@ compliance”.
   After PR 2, add the Cloud check that decides which box may write when you replace the main box.
   Land that change on Cloud’s main branch before PR 7 switches on live copying
   (watcher, 27 December 2026 at 21:59).
+  If you close the box before it gets access, the last sale stays on its disk alone until the
+  next start with access (settle or accept before PR 7).
 
 - Cloud still refuses a backup above 512 MiB compressed, about six months of trading
   (`MAX_OBJECT_BYTES` in Cloud’s `packages/backups/src/object-transfer.ts`). Even a smaller copy

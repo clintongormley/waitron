@@ -89,6 +89,12 @@ it("re-reads a conflicting revision and shares fresh access only for the origina
     expect(attempts).toBe(5);
     vi.setSystemTime(Date.now() + 60000);
     expect((await credentials()).sessionToken).toBe("session-6");
+    refusal = 503;
+    expect((await credentials()).sessionToken).toBe("session-6");
+    expect((await credentials()).sessionToken).toBe("session-6");
+    vi.setSystemTime(Date.now() + 31000);
+    await expect(credentials()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(attempts).toBe(7);
   } finally {
     vi.useRealTimers();
     await f.close();

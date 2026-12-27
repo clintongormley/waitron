@@ -51,7 +51,9 @@ export function streamConfigurator(
 ) {
   return async (source: Source) => {
     let installation: string | undefined;
+    let temporary = false;
     async function issue() {
+      temporary = false;
       const signal = AbortSignal.timeout(30000);
       return run(
         async () => {
@@ -77,7 +79,11 @@ export function streamConfigurator(
                 }),
               },
               signal,
-            );
+            ).catch(() => {
+              temporary = true;
+              return unavailable();
+            });
+            temporary = response.status >= 500;
             const reply = (await readInstallationReply(response)) as Record<string, unknown>;
             if (attempt === 0 && response.status === 409 && reply?.error === "conflict") continue;
             if (!response.ok) unavailable();
@@ -92,13 +98,17 @@ export function streamConfigurator(
     let current = access;
     let retryAt = 0;
     let pending: Promise<typeof access> | undefined;
+    function duringBackoff() {
+      if (temporary && current.expiration.getTime() > Date.now()) return current;
+      return unavailable();
+    }
     const bucket: BucketConfig = {
       ...location,
       accessKeyId: "",
       secretAccessKey: "",
       async credentials() {
         if (current.expiration.getTime() > Date.now() + 60000) return current;
-        if (Date.now() < retryAt) unavailable();
+        if (Date.now() < retryAt) return duringBackoff();
         pending ??= issue()
           .then((next) => {
             if (!isDeepStrictEqual(next.location, location)) unavailable();
@@ -107,7 +117,7 @@ export function streamConfigurator(
           })
           .catch(() => {
             retryAt = Date.now() + 60000;
-            return unavailable();
+            return duringBackoff();
           })
           .finally(() => {
             pending = undefined;
