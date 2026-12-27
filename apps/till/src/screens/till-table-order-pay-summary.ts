@@ -340,12 +340,12 @@ export class TableOrderPaySummary {
       : compareDecimal(draftDue, decimal("0")) > 0;
   }
 
-  /** Also when new dishes leave a paid bill paid, unless it is reopened. */
+  /** Also when new dishes leave a paid bill paid. */
   payAndSendOffered(): boolean {
     if (this.payOffered()) return true;
     const due = this.#draftBillDue(this.options.draftStore);
     const paid = due !== undefined && compareDecimal(due, decimal("0")) === 0;
-    return paid && this.screen.canSettle && this.chargeable() && !this.options.shownBill?.reopened;
+    return paid && this.screen.canSettle && this.chargeable();
   }
 
   #overpaidHere(): string | null {

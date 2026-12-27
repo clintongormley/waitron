@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { floorZones, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { placeTableOrder } from "./guest-send.js";
 import { openVisit, tableCodes } from "./guest-visit.js";
@@ -18,6 +19,7 @@ import {
   statusOf,
   strandedPending,
   takeContribution,
+  withTablePayFirst,
   type Answer,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
@@ -39,6 +41,7 @@ import {
 } from "./testing/split-after-print-fixture.js";
 import { observedTableActionBody } from "./testing/table-action-fixture.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
+import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 
 // The 0.00 payment a first bill's button sends closes a reopened bill too.
@@ -66,8 +69,18 @@ afterEach(() => void vi.useRealTimers());
 
 const venue = () => v.venue;
 const { refund, settledCardBill, discountDish, reopenedWithDiscount } = settledBillSteps(venue);
-const { ok, draft, sendDish, ownSale, correctivesOf, reopeningsOf, printersOf, emailedTo, email } =
-  reopenedSettleSteps(() => v);
+const {
+  ok,
+  draft,
+  submit,
+  sendDish,
+  ownSale,
+  correctivesOf,
+  reopeningsOf,
+  printersOf,
+  emailedTo,
+  email,
+} = reopenedSettleSteps(() => v);
 
 const emailing = () => venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
 
@@ -286,6 +299,38 @@ describe("a change by staff that leaves a reopened bill exactly paid", () => {
 
     expect(await filedBy(async () => ok(await press(tabId)))).toEqual([-950]);
     expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+
+  it("sends a free dish with Pay and send at a table that pays first, closing and filing nothing", async () => {
+    const { tabId, partyId } = await exactlyPaid();
+    const offer = await inTx(venue(), async (tx) => {
+      const { categoryId } = (
+        await tx.all<{ categoryId: string }>(
+          sql`select category_id as categoryId from products where name = 'Flan'`,
+        )
+      )[0]!;
+      const name = "Tap water";
+      const dish = { categoryId, name, customerName: { es: "Table water" }, kitchenName: "WATER" };
+      const { id } = await createProduct(tx, { ...dish, pricingUnit: "each", unitPrice: "0.00" });
+      return (await offerProducts(tx, { zone: "tables" })).offerFor(id);
+    });
+    const inKitchen = () =>
+      venue().db.all(sql`select l.name from ticket_items t join working_order_lines l
+        on l.id = t.working_order_line_id where l.working_order_id = ${tabId} and l.name = 'Tap water'`);
+    await withTablePayFirst(venue(), async () => {
+      const saved = await draft(partyId, tabId, offer);
+      expect(inKitchen()).toEqual([]);
+
+      expect(
+        await filedBy(async () => ok(await submit(partyId, tabId, saved, "pay-and-send"))),
+      ).toEqual([]);
+
+      expect(inKitchen()).toEqual([{ name: "Tap water" }]);
+      expect(await statusOf(venue(), tabId)).toBe("open");
+      expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+
+      expect(await filedBy(async () => ok(await press(tabId)))).toEqual([-950]);
+    });
   });
 
   it("keeps its table from being joined to another until the button closes it", async () => {

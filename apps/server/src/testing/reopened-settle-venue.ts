@@ -101,6 +101,7 @@ export function reopenedSettleSteps(of: () => ReopenedSettleVenue) {
     partyId: string,
     billId: string,
     saved: { id: string; revision: number; lines: { id: string }[] },
+    intent?: "pay-and-send",
   ) {
     return send(
       venue().app,
@@ -109,6 +110,7 @@ export function reopenedSettleSteps(of: () => ReopenedSettleVenue) {
       `/api/parties/${partyId}/drafts/${saved.id}/submit`,
       {
         dining: "eat_in",
+        ...(intent && { intent }),
         submissionId: randomUUID(),
         expectedPartyRevision: await partyRevisionOf(venue(), billId),
         draftRevision: saved.revision,

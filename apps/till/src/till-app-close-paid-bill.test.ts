@@ -314,12 +314,13 @@ it("closes and prints with one press, then offers Finish table", async () => {
   expect(documentWindow(el)).toBeUndefined();
 });
 
+const CORRECTED = ["Print corrected receipt", "Email corrected receipt"];
+const corrects = (over: object) => ({
+  getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], ...over }),
+});
+const due = corrects({ emailAvailable: true, correctionDue: { fullInvoice: false } });
+
 describe("a reopened bill with nothing owed", () => {
-  const CORRECTED = ["Print corrected receipt", "Email corrected receipt"];
-  const corrects = (over: object) => ({
-    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], ...over }),
-  });
-  const due = corrects({ emailAvailable: true, correctionDue: { fullInvoice: false } });
   const correction = { saleId: "sale-2", fullInvoice: false };
 
   it("follows the box, reading it again after another till's change", async () => {
@@ -1292,6 +1293,7 @@ it.each<[string, Setup, string[]]>([
   ["free", FREE, INVOICE_PAIR],
   ["exactly paid, its payments not read", UNREAD, INVOICE_PAIR],
   ["exactly paid, its payments read", { balance: ordinary }, PAIR],
+  ["reopened and paid", { bill: { reopened: true }, balance: ordinary, api: due }, CORRECTED],
 ])(
   "shows the ways to close, and no payment window, once a free dish is sent on a bill that is %s at a table that pays first",
   async (_, setup, pair) => {
@@ -1367,16 +1369,6 @@ it.each<[string, Setup, string]>([
       .toBe(setup.balance!.outstanding ?? "0.00");
   },
 );
-
-it("offers no Pay and send for a free dish on a reopened paid bill at a table that pays first", async () => {
-  const { el } = await openPaid({ api: { listZones: paysFirst() }, balance: ordinary });
-  await expect.poll(() => tableOrder(el).billBalance).not.toBeNull();
-  tableOrder(el).draftStore!.addProduct({ ...tea, unitPrice: "0.00" }, "1");
-  await expect.poll(() => words(el)).toEqual(["Pay and send €0.00"]);
-  tableOrder(el).bills = tableOrder(el).bills.map((bill) => ({ ...bill, reopened: true }));
-  await tableOrder(el).updateComplete;
-  expect(words(el)).toEqual([]);
-});
 
 const sentDish = row("l-1", "Lubina", "1.000");
 const waitingDish = row("l-2", "Tarta", "1.000", { ...UNSENT, lineNo: 2 });
