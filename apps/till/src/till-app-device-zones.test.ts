@@ -5761,18 +5761,16 @@ describe("a handheld's zones", () => {
       const offers = deferred<ZoneOffers>();
       const { el, api } = await mountTables(selection(all, "room"), "till", {
         listZoneOffers: vi.fn(() => offers.promise),
-        getTablesState: vi
-          .fn()
-          .mockResolvedValue([
-            gardenTable(),
-            {
-              ...tableIn("free", "room"),
-              state: "free",
-              condition: "free",
-              hasOpenTab: false,
-              party: null,
-            },
-          ]),
+        getTablesState: vi.fn().mockResolvedValue([
+          gardenTable(),
+          {
+            ...tableIn("free", "room"),
+            state: "free",
+            condition: "free",
+            hasOpenTab: false,
+            party: null,
+          },
+        ]),
       });
       expect(api.listZoneOffers).toHaveBeenCalledWith("bar");
       const guests = page.getByText("Seat at free", { exact: true });
