@@ -1258,3 +1258,31 @@ it("shows why approving finished days was refused, and marks a clock-out after m
     { days: [{ personId: "former-worker", date: "2026-10-15", digest: "E".repeat(64) }] },
   ]);
 });
+
+it("Edit opens a disagreement with the department from the new day read", async () => {
+  const changes: CorrectionItem["changes"] = [
+    { target: { missingKind: "in" }, at: "2026-10-14T08:00:00.000Z", offsetMinutes: 120 },
+    { target: { missingKind: "out" }, at: "2026-10-14T16:00:00.000Z", offsetMinutes: 120 },
+  ];
+  const dispute: CorrectionItem = {
+    ...item,
+    changes,
+    direction: "manager_proposal",
+    status: "disputed",
+    requestedByPersonId: "manager",
+    workerVersion: { changes },
+  };
+  const m = await mount({ items: [dispute] });
+  m.data.day = {
+    ...day,
+    record: { ...day.record, entries: [] },
+    tipDepartments: [
+      { id: "bar", name: "Bar" },
+      { id: "deli", name: "Deli" },
+    ],
+    tipShifts: [],
+    items: [{ ...dispute, proposedTips: [[{ at: 0, departments: ["bar"] }]] }],
+  };
+  const editor = await openEditor(m);
+  expect(editor.shadowRoot!.querySelector("wt-combobox")?.values).toEqual(["bar"]);
+});

@@ -1,4 +1,5 @@
-import type { Transaction } from "@waitron/db";
+import { savedTipAssignments } from "./tip-assignments.js";
+import { departments, type Transaction } from "@waitron/db";
 import { holds, readPersonAuthority } from "@waitron/identity";
 import { AppError, type Origin } from "@waitron/shared";
 import type { AttendanceDayApprovalTarget, AttendanceManagerQueue } from "./attendance-contract.js";
@@ -52,11 +53,50 @@ async function readManagerQueue(tx: Transaction) {
   return { items, days, entriesByPerson };
 }
 
+export async function addRequestDepartments(
+  tx: Transaction,
+  items: AttendanceManagerQueue["items"],
+) {
+  const requests = items.filter(
+    (item) => item.tipDepartment !== undefined || item.status === "disputed",
+  );
+  if (requests.length) {
+    const saved = await savedTipAssignments(
+      tx,
+      requests.flatMap((item) => item.requestEntryIds),
+    );
+    const names = new Map(
+      (await tx.select({ id: departments.id, name: departments.name }).from(departments)).map(
+        ({ id, name }) => [id, name],
+      ),
+    );
+    for (const item of requests) {
+      if (item.status === "disputed") {
+        item.proposedTips = item.requestEntryIds.flatMap((id, i) => {
+          const { target } = item.changes[i]!;
+          if (!("missingKind" in target) || target.missingKind !== "in") return [];
+          return [
+            (saved.get(id) ?? []).map(({ at, departments }) => ({
+              at,
+              departments: departments ?? [],
+            })),
+          ];
+        });
+        continue;
+      }
+      item.tipDepartmentNames = item.requestEntryIds.flatMap(
+        (id) => saved.get(id)?.[0]?.departments?.map((dept) => names.get(dept) ?? dept) ?? [],
+      );
+    }
+  }
+}
+
 export async function readAttendanceManagerQueue(
   tx: Transaction,
   totalsOptions?: { paidBreakPolicy: PaidBreakPolicy | null },
 ): Promise<AttendanceManagerQueue> {
   const { items, days, entriesByPerson } = await readManagerQueue(tx);
+  await addRequestDepartments(tx, items);
   const finishedDays: AttendanceManagerQueue["finishedDays"] = [];
   for (const [personId, own] of days) {
     const pending = [...own].filter(([, day]) => day.approval.status === "pending");

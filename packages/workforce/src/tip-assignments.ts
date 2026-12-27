@@ -1,11 +1,17 @@
 import { timeEntries } from "./schema/time-entries.js";
 import { shiftFor } from "./shift-for.js";
 import { listShiftsForPerson, type PersonShiftRow } from "./schedule-reads.js";
-import { tipAssignments, tipMembers } from "./schema/tip-sharing.js";
+import { tipAssignments, tipMembers, tipOpenings } from "./schema/tip-sharing.js";
 import { nextDate } from "./record-dates.js";
-import { AppError, businessDayAt, type BusinessDayClock } from "@waitron/shared";
-import { and, asc, desc, sql, eq, gt, isNull, lte, or } from "drizzle-orm";
-import { readVenueClock, departments, type Transaction } from "@waitron/db";
+import {
+  addDay,
+  businessDayBounds,
+  AppError,
+  businessDayAt,
+  type BusinessDayClock,
+} from "@waitron/shared";
+import { inArray, and, asc, desc, sql, eq, gt, isNull, lte, or } from "drizzle-orm";
+import { statementChunks, readVenueClock, departments, type Transaction } from "@waitron/db";
 import type { ClockEventInput } from "./clocking.js";
 
 export function rotaAssignments(shifts: readonly PersonShiftRow[], start: number) {
@@ -23,6 +29,55 @@ export function rotaAssignments(shifts: readonly PersonShiftRow[], start: number
   });
 }
 
+async function tradingDayShifts(
+  tx: Transaction,
+  personId: string,
+  from: string,
+  clock: BusinessDayClock,
+) {
+  const shifts = await listShiftsForPerson(tx, {
+    personId,
+    from,
+    to: nextDate(nextDate(from)),
+  }).catch(() => []);
+  return shifts.filter((s) => businessDayAt(clock, new Date(s.startsAt)) === from);
+}
+
+export async function forgottenShiftChoices(
+  tx: Transaction,
+  personId: string,
+  date: string,
+  defaults?: NonNullable<import("./attendance-contract.js").AttendanceDayView["tipDefaults"]>,
+) {
+  const choices = [];
+  let clock: BusinessDayClock | undefined;
+  // A start before the venue's cutover belongs to the previous trading day.
+  for (const day of [addDay(date, -1), date]) {
+    const departments = await listedDepartments(tx, personId, day);
+    if (!defaults && departments.length < 2) continue;
+    clock ??= await readVenueClock(tx);
+    const bounds = businessDayBounds(clock, day);
+    const shifts = await tradingDayShifts(tx, personId, day, clock);
+    // The current or next rota shift changes only when a shift ends.
+    const end = Date.parse(bounds.endAt);
+    const starts = new Set([
+      Date.parse(bounds.startAt),
+      ...shifts.map((s) => Date.parse(s.endsAt)).filter((at) => at < end),
+    ]);
+    const times = [...starts].sort((a, b) => a - b);
+    for (const [i, start] of times.entries()) {
+      const rota = rotaAssignments(shifts, start);
+      if (defaults) {
+        const listed = departments.map((d) => d.id);
+        const changes = rota.map((row) => ({ at: row.at, departments: row.departments ?? listed }));
+        if (changes[0]?.at !== 0) changes.unshift({ at: 0, departments: listed });
+        defaults.push({ start, end: times[i + 1] ?? end, changes });
+      } else if (rota[0]?.at !== 0) choices.push({ start, end: times[i + 1] ?? end, departments });
+    }
+  }
+  return choices;
+}
+
 export async function clockTipOptions(
   tx: Transaction,
   personId: string,
@@ -30,16 +85,10 @@ export async function clockTipOptions(
   clock: BusinessDayClock,
 ) {
   const from = businessDayAt(clock, at);
-  const shifts = await listShiftsForPerson(tx, {
-    personId,
-    from,
-    to: nextDate(nextDate(from)),
-  }).catch(() => []);
   const assignments = rotaAssignments(
-    shifts.filter((s) => businessDayAt(clock, new Date(s.startsAt)) === from),
+    await tradingDayShifts(tx, personId, from, clock),
     at.getTime(),
   );
-
   if (assignments[0]?.at === 0) return { assignments };
   const lists = await listedDepartments(tx, personId, from);
   if (lists.length < 2) return { assignments };
@@ -71,6 +120,7 @@ export async function saveTipAssignments(
   entryId: string,
   input: ClockEventInput & { tipDepartment?: string | null },
   clock: BusinessDayClock,
+  correctionTime?: Date,
 ) {
   const { assignments, tipDepartments } = await clockTipOptions(
     tx,
@@ -79,7 +129,7 @@ export async function saveTipAssignments(
     clock,
   );
   const choice = input.tipDepartment;
-  if (tipDepartments) {
+  if (tipDepartments && (!correctionTime || input.recordedByPersonId === input.personId)) {
     if (choice === undefined || (choice !== null && !tipDepartments.some((d) => d.id === choice)))
       throw new AppError("attendance.state_changed", {});
     assignments.unshift({
@@ -92,21 +142,42 @@ export async function saveTipAssignments(
     entryId,
     changes: assignments.map((a) => ({
       ...a,
-      ...(a.at === 0 && tipDepartments ? { chosen: true } : {}),
+      ...(!correctionTime && a.at === 0 && tipDepartments ? { chosen: true } : {}),
       by: input.recordedByPersonId ?? input.personId,
-      recordedAt: input.at,
+      recordedAt: correctionTime?.toISOString() ?? input.at,
     })),
   });
 }
 
-function listedDepartments(tx: Transaction, personId: string, from: string) {
+async function availableDepartments(tx: Transaction, day: string) {
+  const saved = await tx
+    .select({ id: tipOpenings.departmentId })
+    .from(tipOpenings)
+    .where(eq(tipOpenings.businessDay, day));
+  return saved.length
+    ? inArray(
+        departments.id,
+        saved.map((d) => d.id),
+      )
+    : eq(departments.active, true);
+}
+
+export async function correctionDepartments(tx: Transaction, day: string) {
+  return tx
+    .select({ id: departments.id, name: departments.name })
+    .from(departments)
+    .where(await availableDepartments(tx, day))
+    .orderBy(asc(departments.name), asc(departments.id));
+}
+
+async function listedDepartments(tx: Transaction, personId: string, from: string) {
   return tx
     .select({ id: departments.id, name: departments.name })
     .from(tipMembers)
     .innerJoin(departments, eq(departments.id, tipMembers.departmentId))
     .where(
       and(
-        eq(departments.active, true),
+        await availableDepartments(tx, from),
         eq(tipMembers.personId, personId),
         lte(tipMembers.from, from),
         or(isNull(tipMembers.until), gt(tipMembers.until, from)),
@@ -155,4 +226,16 @@ export async function workingTipOptions(
     .from(departments)
     .where(eq(departments.id, currentTipDepartment));
   return { ...options, currentTipDepartmentName: assigned?.name };
+}
+
+export async function savedTipAssignments(tx: Transaction, entryIds: string[]) {
+  const saved = new Map<string, (typeof tipAssignments.$inferSelect)["changes"]>();
+  for (const ids of statementChunks(tipAssignments, entryIds)) {
+    for (const row of await tx
+      .select()
+      .from(tipAssignments)
+      .where(inArray(tipAssignments.entryId, ids)))
+      saved.set(row.entryId, row.changes);
+  }
+  return saved;
 }

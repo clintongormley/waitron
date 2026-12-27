@@ -19,6 +19,7 @@ export type AttendanceCommandPayload =
   | { action: "not-working"; questionId: string }
   | {
       action: "request";
+      tipDepartment?: string | null;
       questionId: string | null;
       changes: AttendanceChange[];
       reason: string;
@@ -30,6 +31,8 @@ export type AttendanceCommandPayload =
       changes: AttendanceChange[];
       reason: string;
       date?: string;
+      // A proposed clock-in has no entry id yet. Its start in milliseconds identifies it within this proposal.
+      tipEdits?: TipEdit<string | number>[];
       replaces?: string;
     }
   | { action: "approve" | "decline" | "accept"; itemId: string }
@@ -55,6 +58,9 @@ export interface AttendanceResponseReceipt {
   createdAt: string;
 }
 export interface CorrectionItem {
+  proposedTips?: TipEdit["changes"][];
+  tipDepartmentNames?: string[];
+  tipDepartment?: string | null;
   id: string;
   requestEntryIds: string[];
   personId: string;
@@ -111,7 +117,16 @@ export interface DayApproval {
   status: "pending" | "approved";
   digest: string;
 }
+interface TipEdit<T = string> {
+  entryId: T;
+  changes: { at: number; departments: string[] }[];
+}
 export interface AttendanceDayView {
+  tipDefaults?: (Pick<TipEdit, "changes"> & { start: number; end: number })[];
+  tipChoices?: { start: number; end: number; departments: { id: string; name: string }[] }[];
+  tipDepartments?: { id: string; name: string }[];
+  beforeCutover?: { end: number; departments: { id: string; name: string }[] };
+  tipShifts?: (TipEdit & { start: number; end: number })[];
   personId: string;
   date: string;
   timeZone: string;

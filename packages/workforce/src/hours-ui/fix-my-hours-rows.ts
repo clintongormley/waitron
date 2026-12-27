@@ -297,3 +297,14 @@ export function fixMyHoursOpening(
     })),
   };
 }
+
+export function shiftIndices(rows: FixRow[]): Map<number, number[]> {
+  const shifts = new Map<number, number[]>();
+  rows.forEach(({ shift }, index) => {
+    if (shift === undefined) return;
+    const indices = shifts.get(shift);
+    if (indices) indices.push(index);
+    else shifts.set(shift, [index]);
+  });
+  return shifts;
+}

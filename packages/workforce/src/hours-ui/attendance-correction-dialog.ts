@@ -33,7 +33,6 @@ import {
   dayOffsetSuffix,
   managerDayEdits,
   managerDayField,
-  managerDayRows,
   managerDayView,
   dayWithOpenShiftTimes,
   recordedDate,
@@ -47,6 +46,7 @@ import {
   WIDE_SCREEN,
 } from "./fix-my-hours-fields.js";
 import {
+  shiftIndices,
   canSendFix,
   changedTimes,
   clockInDateByDayStart,
@@ -58,7 +58,6 @@ import {
   openedRows,
   withShiftDates,
   type AskedRotaShift,
-  type FixRow,
   type TillUse,
 } from "./fix-my-hours-rows.js";
 import { rotaShiftFilled, rotaShiftRows, windowRotaButtons } from "./fix-from-rota-shift.js";
@@ -77,7 +76,7 @@ import {
 } from "./fix-from-till-use-window.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import { offsetChoices, timeDraft, validDate, validTime, wallTime } from "./time.js";
+import { selectOffset, offsetChoices, timeDraft, validDate, validTime, wallTime } from "./time.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 
 export type { ManagerDay } from "./hours-day-editor.js";
@@ -89,13 +88,18 @@ export {
   type TillUse,
 } from "./fix-my-hours-rows.js";
 
-interface TimeDraft extends FixRow {
-  inferDate?: boolean;
-}
-interface Draft {
-  rows: TimeDraft[];
-  reason: string;
-}
+import {
+  type TimeDraft,
+  type Draft,
+  managerRows,
+  equalDrafts,
+  draftChanges,
+  invalidTips,
+  tipEdits,
+  departmentFields,
+  workerDepartments,
+  withManagerRows,
+} from "./correction-draft.js";
 
 @customElement("workforce-attendance-correction-dialog")
 export class AttendanceCorrectionDialog extends LitElement {
@@ -179,16 +183,9 @@ export class AttendanceCorrectionDialog extends LitElement {
       this.#opened = true;
       this.#zone = this.timeZone;
       this.draft = {
+        tips: structuredClone(this.managerDay?.view.tipShifts),
         rows: this.managerDay
-          ? managerDayRows(this.managerDay).map(({ change, kind, shift, optional }, _, rows) => ({
-              ...timeDraft(
-                change,
-                optional && wallTime(rows.find((row) => row.shift === shift)!.change).slice(0, 10),
-              ),
-              kind,
-              shift,
-              ...(optional && { optional }),
-            }))
+          ? managerRows(this.managerDay)
           : this.reasonOnly
             ? []
             : day
@@ -208,17 +205,7 @@ export class AttendanceCorrectionDialog extends LitElement {
         id: this,
         current: () => this.draft,
         snapshot: (value) => structuredClone(value),
-        equal: (a, b) => {
-          const values = (draft: Draft) =>
-            JSON.stringify(draft, (key, value: unknown) =>
-              key === "inferDate"
-                ? undefined
-                : key === "rows"
-                  ? (value as TimeDraft[]).filter(({ added, time }) => !added || time !== "")
-                  : value,
-            );
-          return values(a) === values(b);
-        },
+        equal: equalDrafts,
         restore: (value) => {
           this.draft = structuredClone(value);
         },
@@ -243,20 +230,13 @@ export class AttendanceCorrectionDialog extends LitElement {
     });
   }
 
-  #changes(): AttendanceChange[] | null {
-    const result: AttendanceChange[] = [];
-    for (const row of countedRows(this.draft.rows)) {
-      const choice = offsetChoices(row, this.#zone).find(
-        (choice) => String(choice.offset) === row.offset,
-      );
-      if (!choice) return null;
-      result.push({
-        target: structuredClone(row.target),
-        at: choice.at,
-        offsetMinutes: choice.offset,
-      });
-    }
-    return result;
+  #departments() {
+    return workerDepartments(
+      this.#fixDay()?.tipChoices,
+      this.draft.rows,
+      this.#zone,
+      !!(this.rotaShift || this.workerDay?.rotaShifts?.length),
+    );
   }
   #fixDay(): AttendanceDayView | undefined {
     const source = this.reasonOnly ? undefined : this.workerDay;
@@ -287,16 +267,6 @@ export class AttendanceCorrectionDialog extends LitElement {
       this.renderRoot.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(".till-use-choice");
     await row?.updateComplete;
     if (this.open) row?.shadowRoot?.querySelector("button")?.focus();
-  }
-  #shifts(): Map<number, number[]> {
-    const shifts = new Map<number, number[]>();
-    this.draft.rows.forEach(({ shift }, index) => {
-      if (shift === undefined) return;
-      const indices = shifts.get(shift);
-      if (indices) indices.push(index);
-      else shifts.set(shift, [index]);
-    });
-    return shifts;
   }
   #managerErrors(
     view: AttendanceDayView,
@@ -352,7 +322,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       asRecorded(rows[later]!) && !asRecorded(rows[earlier]!) ? earlier : later;
     const typed = (index: number) => !isSkipped(rows[index]!) && !asRecorded(rows[index]!);
     const spans: { start: number; end: number; inIndex: number; outIndex: number }[] = [];
-    for (const indices of this.#shifts().values()) {
+    for (const indices of shiftIndices(this.draft.rows).values()) {
       const inIndex = indices.find((index) => rows[index]!.kind === "in");
       const outIndex = indices.find((index) => rows[index]!.kind === "out");
       if (inIndex === undefined || outIndex === undefined) continue;
@@ -412,7 +382,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       if (!latest || next.end > latest.end) latest = next;
     }
   }
-  #errors(): { rows: { date: string; time: string; offset: string }[]; reason: string } {
+  #errors() {
     const rows = this.draft.rows.map((row) => ({
       date: isSkipped(row) || validDate(row.date) ? "" : this.#t("attendance.date_required"),
       time: isSkipped(row)
@@ -427,7 +397,7 @@ export class AttendanceCorrectionDialog extends LitElement {
           ? this.#t("attendance.offset_required")
           : "",
     }));
-    const changes = this.#changes();
+    const changes = draftChanges(this.draft.rows, this.#zone);
     const fixDay = this.#fixDay();
     if (this.managerDay)
       this.#managerErrors(managerDayView(this.managerDay), changes, rows, "attendance.time_order");
@@ -443,10 +413,20 @@ export class AttendanceCorrectionDialog extends LitElement {
       rows[1]!.time = this.#t("attendance.time_order");
     }
     const reason = this.draft.reason.trim();
+    const edits = tipEdits(this.draft, this.#baseline, this.#zone);
+    const onlyTips = !!(
+      edits.length &&
+      this.managerDay &&
+      changes &&
+      !managerDayEdits(this.managerDay, changes).length
+    );
     return {
       rows,
-      reason:
-        reason === ""
+      edits,
+      onlyTips,
+      reason: onlyTips
+        ? ""
+        : reason === ""
           ? this.#t("attendance.reason_required")
           : reason.length > 500
             ? this.#t("attendance.reason_long")
@@ -456,8 +436,11 @@ export class AttendanceCorrectionDialog extends LitElement {
   #invalid(errors = this.#errors()): boolean {
     return (
       errors.reason !== "" ||
+      (!!this.managerDay && invalidTips(this.draft, this.#baseline, this.managerDay.view)) ||
+      (this.#departments() !== undefined && this.draft.tipDepartment === undefined) ||
       errors.rows.some((row) => row.date || row.time || row.offset) ||
-      (!this.reasonOnly && (this.draft.rows.length === 0 || this.#changes() === null))
+      (!this.reasonOnly &&
+        (this.draft.rows.length === 0 || draftChanges(this.draft.rows, this.#zone) === null))
     );
   }
   #edit(
@@ -490,7 +473,8 @@ export class AttendanceCorrectionDialog extends LitElement {
               )
                 continue;
               candidate.date = candidate.time < start.time ? nextDate(start.date) : start.date;
-              if (candidate !== row) this.#selectOffset(candidate, this.draft.rows[candidateIndex]);
+              if (candidate !== row)
+                selectOffset(this.#zone, candidate, this.draft.rows[candidateIndex]);
             }
           }
         }
@@ -502,11 +486,13 @@ export class AttendanceCorrectionDialog extends LitElement {
           rows.forEach((candidate, i) => {
             const before = this.draft.rows[i]!;
             if (candidate.date !== before.date || candidate.time !== before.time)
-              this.#selectOffset(candidate, before);
+              selectOffset(this.#zone, candidate, before);
           });
-        } else this.#selectOffset(row, this.managerDay ? this.draft.rows[index] : undefined);
+        } else selectOffset(this.#zone, row, this.managerDay ? this.draft.rows[index] : undefined);
       }
-      this.draft = { ...this.draft, rows };
+      const before = this.#departments();
+      this.draft = withManagerRows(this.draft, rows, this.managerDay?.view, this.#baseline);
+      if (before !== this.#departments()) delete this.draft.tipDepartment;
     }
     this.#scope?.changed();
   }
@@ -532,25 +518,6 @@ export class AttendanceCorrectionDialog extends LitElement {
     }
   }
 
-  #selectOffset(row: TimeDraft, previous?: TimeDraft): void {
-    const choices = offsetChoices(row, this.#zone);
-    const originalWall = wallTime(row.original);
-    if (
-      originalWall &&
-      row.date === originalWall.slice(0, 10) &&
-      row.time === originalWall.slice(11, 16)
-    ) {
-      row.offset = String(row.original.offsetMinutes);
-    } else if (choices.length === 1) {
-      row.offset = String(choices[0]!.offset);
-    } else if (
-      !previous ||
-      !choices.some((choice) => String(choice.offset) === previous.offset) ||
-      offsetChoices(previous, this.#zone).length < 2
-    ) {
-      row.offset = "";
-    }
-  }
   async #save(event: Event): Promise<void> {
     event.stopPropagation();
     if (
@@ -566,18 +533,26 @@ export class AttendanceCorrectionDialog extends LitElement {
       await this.#feedback.focus(this.renderRoot);
       return;
     }
-    const all = this.#changes()!;
+    const all = draftChanges(this.draft.rows, this.#zone)!;
     const fixDay = this.#fixDay();
     const changes = this.managerDay
       ? managerDayEdits(this.managerDay, all)
       : fixDay
         ? changedTimes(this.draft.rows, all)
         : all;
-    if ((this.managerDay || fixDay) && !changes.length) return;
+    const { edits, onlyTips } = this.#errors();
+    if ((this.managerDay || fixDay) && !changes.length && !onlyTips) return;
     const reason = this.draft.reason.trim();
     this.dispatchEvent(
       new CustomEvent("correction-save", {
-        detail: fixDay ? { date: fixDay.date, changes, reason } : { changes, reason },
+        detail: fixDay
+          ? {
+              date: fixDay.date,
+              changes,
+              reason,
+              ...(this.#departments() && { tipDepartment: this.draft.tipDepartment }),
+            }
+          : { changes, reason: onlyTips ? "" : reason, ...(edits.length && { tipEdits: edits }) },
         bubbles: true,
         composed: true,
       }),
@@ -636,10 +611,8 @@ export class AttendanceCorrectionDialog extends LitElement {
 
   #removeRows(indices: number[]): void {
     if (this.busy || this.blocked) return;
-    this.draft = {
-      ...this.draft,
-      rows: this.draft.rows.filter((_, index) => !indices.includes(index)),
-    };
+    const remaining = this.draft.rows.filter((_, index) => !indices.includes(index));
+    this.draft = withManagerRows(this.draft, remaining, this.managerDay?.view, this.#baseline);
     this.#scope?.changed();
   }
 
@@ -690,7 +663,7 @@ export class AttendanceCorrectionDialog extends LitElement {
     const manager = this.managerDay;
     const worker = this.#fixDay();
     const fullScreen = !!manager;
-    const all = manager || worker ? this.#changes() : null;
+    const all = manager || worker ? draftChanges(this.draft.rows, this.#zone) : null;
     // With a recovery showing, busy means reading, not sending.
     const sending = this.busy && !this.recovery;
     const blocked =
@@ -698,10 +671,11 @@ export class AttendanceCorrectionDialog extends LitElement {
       (this.blocked ||
         action.unchanged ||
         invalid ||
+        (!!this.#departments() && this.draft.tipDepartment === undefined) ||
         (!!worker && !canSendFix(this.draft.rows, this.#baseline?.rows ?? [], this.draft.reason)) ||
         (!!this.tillUseStep && !tillUseFilled(this.draft.rows, this.tillUseStep)) ||
         (!!worker && !!this.rotaShift && !rotaShiftFilled(this.draft.rows)) ||
-        (!!manager && all !== null && !managerDayEdits(manager, all).length));
+        (!!manager && !errors.onlyTips && all !== null && !managerDayEdits(manager, all).length));
     const shiftDate = (row: TimeDraft) =>
       this.draft.rows.find(({ shift, kind }) => shift === row.shift && kind === "in")?.date ||
       manager?.view.date ||
@@ -729,7 +703,8 @@ export class AttendanceCorrectionDialog extends LitElement {
         counted.includes(this.draft.rows[index]!) && (date || time || offset),
     );
     const unpairedRotaTime =
-      this.rotaShift && [...this.#shifts().values()].some((indices) => indices.length === 1);
+      this.rotaShift &&
+      [...shiftIndices(this.draft.rows).values()].some((indices) => indices.length === 1);
     const workerMinutes =
       worker && all?.length && !timesInvalid && !unpairedRotaTime
         ? previewDayMinutes(worker, dayEditorRows(worker, all))
@@ -800,10 +775,16 @@ export class AttendanceCorrectionDialog extends LitElement {
         ${row.kind === "break_end" && !row.original.at && !row.optional ? html`<div class="shift-remove"><wt-button class="shift-action remove" variant="ghost" .disabled=${this.busy || this.blocked} @click=${() => this.#removeRows([index - 1, index])}>${this.#t("hours.remove_break")}</wt-button></div>` : nothing}
       </div>`;
     });
-    const shifts = this.#shifts();
+    const shifts = shiftIndices(this.draft.rows);
     const fixFields: FixFieldsContext | undefined = worker && {
       rows: this.draft.rows,
       workDate: worker.date,
+      departments: this.#departments(),
+      selected: this.draft.tipDepartment,
+      choose: (tipDepartment) => {
+        this.draft = { ...this.draft, tipDepartment };
+        this.#scope?.changed();
+      },
       locale: this.locale,
       errors: errors.rows,
       attempted: this.#feedback.attempted,
@@ -834,7 +815,8 @@ export class AttendanceCorrectionDialog extends LitElement {
               press: (button) => this.#rota(button),
             },
           )}${fixMyHoursFields(fixFields!)}`
-      : html` ${
+      : html`
+          ${
             manager
               ? html`
                   ${[...shifts].map(
@@ -849,6 +831,19 @@ export class AttendanceCorrectionDialog extends LitElement {
                           </div>
                         </legend>
                         ${indices.map((index) => timeRows[index])}
+                        ${departmentFields(
+                          manager,
+                          this.#baseline,
+                          this.#feedback.attempted,
+                          this.draft,
+                          this.draft.rows[indices[0]!]!,
+                          this.locale,
+                          this.busy || this.blocked,
+                          (tips) => {
+                            this.draft = { ...this.draft, tips };
+                            this.#scope?.changed();
+                          },
+                        )}
                         <wt-button
                           class="shift-action"
                           variant="ghost"
@@ -870,19 +865,24 @@ export class AttendanceCorrectionDialog extends LitElement {
           }
           ${lastNote === -1 && worked !== nothing ? html`<p>${worked}</p>` : nothing}
           ${manager ? html`<span class="spoken-total" aria-live="polite">${managerSentence ?? ""}</span>` : nothing}
-          <div class=${manager ? "manager-reason" : nothing}>
-            ${manager ? html`<span class="clock-label" aria-hidden="true">${this.#t("hours.why")} <strong>*</strong></span>` : nothing}
-            <wt-textarea
-              .hideLabel=${!!manager}
-              name="attendanceReason"
-              required
-              .label=${this.#t(manager ? "hours.why" : "attendance.reason")}
-              .value=${live(this.draft.reason)}
-              .disabled=${this.busy || this.blocked}
-              error=${this.#feedback.attempted && errors.reason ? errors.reason : reasonRefusal}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(event, null, "reason")}
-            ></wt-textarea>
-          </div>`;
+          ${
+            errors.onlyTips
+              ? nothing
+              : html`<div class=${manager ? "manager-reason" : nothing}>
+                  ${manager ? html`<span class="clock-label" aria-hidden="true">${this.#t("hours.why")} <strong>*</strong></span>` : nothing}
+                  <wt-textarea
+                    .hideLabel=${!!manager}
+                    name="attendanceReason"
+                    required
+                    .label=${this.#t(manager ? "hours.why" : "attendance.reason")}
+                    .value=${live(this.draft.reason)}
+                    .disabled=${this.busy || this.blocked}
+                    error=${this.#feedback.attempted && errors.reason ? errors.reason : reasonRefusal}
+                    @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(event, null, "reason")}
+                  ></wt-textarea>
+                </div>`
+          }
+        `;
     const retry =
       this.recovery === "retry"
         ? html`<wt-button
@@ -900,7 +900,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       .loading=${sending}
       .disabled=${blocked}
       @click=${(event: Event) => void this.#save(event)}
-      >${manager ? this.#t("hours.save_to_worker", { name: manager.name }) : this.#t(worker ? "hours.send_for_approval" : "attendance.save")}</wt-button
+      >${manager && !errors.onlyTips ? this.#t("hours.save_to_worker", { name: manager.name }) : this.#t(worker ? "hours.send_for_approval" : "attendance.save")}</wt-button
     >`;
     const receiptFailed = this.recovery === "uncertain" && this.receiptReadError;
     const receiptNotice = receiptFailed

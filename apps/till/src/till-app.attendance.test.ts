@@ -1385,6 +1385,21 @@ describe("till correction editors", () => {
 
   it("My hours' Fix my hours opens the whole day, offering a shift to fill on a day with no times", async () => {
     const f = await clockApp({ state: clockState("working", "in") });
+    dayOf(f, []);
+    const readDay = f.api.getAttendanceDay.getMockImplementation()!;
+    f.api.getAttendanceDay.mockImplementation(async (...args) => ({
+      ...(await readDay(...args)),
+      tipChoices: [
+        {
+          start: Date.parse("2026-01-05T05:00Z"),
+          end: Date.parse("2026-01-06T05:00Z"),
+          departments: [
+            { id: "bar", name: "Bar" },
+            { id: "deli", name: "Deli" },
+          ],
+        },
+      ],
+    }));
     await signIn(f.el);
     await working(f.el);
     const day = await openHoursDay(f.el);
@@ -1404,10 +1419,12 @@ describe("till correction editors", () => {
     await fillCorrection(f.el, "attendanceTime0", "09:00");
     await fillCorrection(f.el, "attendanceTime1", "13:00");
     await fillCorrection(f.el, "attendanceReason", "Forgot the clock");
+    await userEvent.click(editor.shadowRoot!.querySelectorAll("wt-choice-tile")[2]!);
     await saveCorrection(f.el);
     await vi.waitFor(() => expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1));
     expect(f.api.sendAttendanceCommand.mock.calls[0]![0]).toMatchObject({
       action: "request",
+      tipDepartment: null,
       questionId: null,
       date: "2026-01-05",
       changes: [

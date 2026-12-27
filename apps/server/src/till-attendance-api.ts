@@ -263,7 +263,7 @@ export function mountTillAttendanceApi(app: Hono, deps: TillAttendanceApiDeps, l
           const scope = parseAttendanceDayQuery(new URL(c.req.url).searchParams, "manager");
           return readAttendanceDay(
             tx,
-            { ...scope, personId: scope.personId! },
+            { ...scope, personId: scope.personId!, manager: true },
             (await deps.exporter?.paidBreakPolicy?.(tx)) ?? null,
           );
         }),

@@ -1,0 +1,288 @@
+import { localTimeOccurrences, offsetMinutes } from "@waitron/venue-service/hours-occurrences";
+import { nextDate } from "../record-dates.js";
+import { html, nothing } from "lit";
+import { originalEntry } from "../effective-entries.js";
+import type { AttendanceDayView, AttendanceChange } from "../attendance-contract.js";
+import { countedRows, type FixRow } from "./fix-my-hours-rows.js";
+import { dayOffsetSuffix, managerDayRows, type ManagerDay } from "./hours-day-editor.js";
+import { offsetChoices, timeDraft, wallTime } from "./time.js";
+import { hoursText } from "./strings.js";
+import "@waitron/ui/src/components/wt-combobox.js";
+
+export interface TimeDraft extends FixRow {
+  inferDate?: boolean;
+}
+export interface Draft {
+  tips?: AttendanceDayView["tipShifts"];
+  tipDepartment?: string | null;
+  rows: TimeDraft[];
+  reason: string;
+}
+
+function selection(key: string, value: unknown) {
+  return key === "departments" && Array.isArray(value) ? [...(value as string[])].sort() : value;
+}
+const compared = (changes?: Shift["changes"]) => JSON.stringify(changes, selection);
+
+export const equalDrafts = (a: Draft, b: Draft) => {
+  const values = (draft: Draft) =>
+    JSON.stringify(draft, (key, value: unknown) =>
+      key === "inferDate"
+        ? undefined
+        : key === "rows"
+          ? (value as TimeDraft[]).filter(({ added, time }) => !added || time !== "")
+          : selection(key, value),
+    );
+  return values(a) === values(b);
+};
+export function managerRows(day: ManagerDay) {
+  return managerDayRows(day).map(({ change, kind, shift, optional }, _, rows) => ({
+    ...timeDraft(
+      change,
+      optional && wallTime(rows.find((row) => row.shift === shift)!.change).slice(0, 10),
+    ),
+    kind,
+    shift,
+    ...(optional && { optional }),
+  }));
+}
+export function draftChanges(rows: TimeDraft[], zone: string): AttendanceChange[] | null {
+  const result: AttendanceChange[] = [];
+  for (const row of countedRows(rows)) {
+    const choice = offsetChoices(row, zone).find((choice) => String(choice.offset) === row.offset);
+    if (!choice) return null;
+    result.push({
+      target: structuredClone(row.target),
+      at: choice.at,
+      offsetMinutes: choice.offset,
+    });
+  }
+  return result;
+}
+export function tipEdits(draft: Draft, baseline: Draft | undefined, zone: string) {
+  return (draft.tips ?? []).flatMap<{ entryId: string | number; changes: Shift["changes"] }>(
+    ({ entryId, changes }, i) => {
+      if (compared(changes) === compared(baseline?.tips?.[i]?.changes)) return [];
+      if (!entryId.startsWith("added-")) return [{ entryId, changes }];
+      const row = draft.rows.find((r) => r.kind === "in" && addedId(r) === entryId);
+      const start = row && draftChanges([row], zone)?.[0];
+      return start ? [{ entryId: Date.parse(start.at), changes }] : [];
+    },
+  );
+}
+
+const addedId = (row: TimeDraft) => "added-" + row.shift;
+function shiftId(view: AttendanceDayView, target: AttendanceChange["target"]) {
+  const entries = new Map(view.record.entries.map(({ entry }) => [entry.entryId, entry]));
+  const entry = "entryId" in target && entries.get(target.entryId);
+  return entry && originalEntry(entry, entries).entryId;
+}
+
+function proposedShift(view: AttendanceDayView, draft: Draft, shift: Shift) {
+  const start = draft.rows.find(
+    (row) => row.kind === "in" && (shiftId(view, row.target) || addedId(row)) === shift.entryId,
+  );
+  const end = start && draft.rows.find((row) => row.shift === start.shift && row.kind === "out");
+  const times = start && draftChanges(end?.time ? [start, end] : [start], view.timeZone);
+  return times?.[0]
+    ? {
+        ...shift,
+        start: Date.parse(times[0].at),
+        end: times[1] ? Date.parse(times[1].at) : shift.end,
+      }
+    : shift;
+}
+
+export function departmentFields(
+  { view, item }: ManagerDay,
+  baseline: Draft | undefined,
+  attempted: boolean,
+  draft: Draft,
+  row: TimeDraft,
+  locale: string,
+  disabled: boolean,
+  update: (tips: Draft["tips"]) => void,
+) {
+  if (!draft.tips || !view.tipDepartments || row.kind !== "in") return nothing;
+  const id = "entryId" in row.target ? shiftId(view, row.target) : addedId(row);
+  if (!id) return nothing;
+  if ("missingKind" in row.target && !row.time) return nothing;
+  const saved = draft.tips.find((s) => s.entryId === id);
+  const showErrors =
+    attempted &&
+    saved &&
+    compared(saved.changes) !== compared(baseline?.tips?.[draft.tips.indexOf(saved)]?.changes);
+  if (!saved && "entryId" in row.target) return nothing;
+  const shift = proposedShift(
+    view,
+    draft,
+    saved ?? { entryId: id, start: Date.parse(view.date), end: Infinity, changes: [] },
+  );
+  const departments =
+    view.beforeCutover && shift.start < view.beforeCutover.end
+      ? view.beforeCutover.departments
+      : view.tipDepartments;
+  if (departments.length < 2) return nothing;
+  if (!saved) {
+    const defaults = view.tipDefaults?.find((d) => d.start <= shift.start && shift.start < d.end);
+    const choice = row.original.at && item?.tipDepartment;
+    const arrivals = draft.rows.filter(
+      (r) => "missingKind" in r.target && r.kind === "in" && r.original.at,
+    );
+    const proposed = item?.proposedTips?.[arrivals.indexOf(row)];
+    shift.changes =
+      choice && departments.some((d) => d.id === choice)
+        ? [{ at: 0, departments: [choice] }]
+        : (defaults?.changes.filter((c) => c.at < shift.end) ?? [{ at: 0, departments: [] }]);
+    if (
+      proposed?.length &&
+      proposed.every(
+        (c) =>
+          c.departments.length && c.departments.every((id) => departments.some((d) => d.id === id)),
+      )
+    )
+      shift.changes = proposed;
+  }
+
+  const options = departments.map(({ id, name }) => ({ value: id, label: name }));
+  const zone = view.timeZone;
+  const edit = (change: (rows: Shift["changes"]) => void) => {
+    const tips = structuredClone(draft.tips!);
+    if (!saved) tips.push(structuredClone(shift));
+    change(tips.find((s) => s.entryId === id)!.changes);
+    update(tips);
+  };
+  const select = (index: number) =>
+    html`<div>
+      <span class="clock-label" aria-hidden="true">${hoursText(locale, "hours.department")}</span>
+      <wt-combobox
+        multiple
+        hide-label
+        .disabled=${disabled}
+        .label=${hoursText(locale, "hours.department")}
+        .options=${options}
+        .values=${shift.changes[index]!.departments}
+        .error=${showErrors && !shift.changes[index]!.departments.length ? hoursText(locale, "hours.choose_department") : ""}
+        @wt-change=${(e: CustomEvent<{ values: string[] }>) => edit((rows) => (rows[index]!.departments = e.detail.values))}
+      ></wt-combobox>
+    </div>`;
+  const date = local(shift.start, zone).slice(0, 10);
+  return html`${select(0)}
+    ${shift.changes.map(({ at }, i) => {
+      if (!i) return nothing;
+      const suffix = at ? dayOffsetSuffix(local(at, zone).slice(0, 10), date) : "";
+      const error = !at
+        ? "attendance.time_required"
+        : i === 1
+          ? "hours.change_outside"
+          : "hours.change_order";
+      return html` <div class="time-row break-pair">
+          <div>
+            <span class="clock-label" aria-hidden="true"
+              >${hoursText(locale, "hours.changes_at")} <strong>*</strong></span
+            >
+            <div class="time-field">
+              <wt-input
+                type="time"
+                required
+                variant="outlined"
+                .disabled=${disabled}
+                name=${"change-time-" + (saved ? draft.tips!.indexOf(saved) : draft.tips!.length) + "-" + i}
+                .label=${hoursText(locale, "hours.changes_at") + suffix}
+                .value=${at ? local(at, zone).slice(11, 16) : ""}
+                .error=${showErrors && !ordered(shift, i) ? hoursText(locale, error) : ""}
+                @wt-change=${(e: CustomEvent<{ value: string }>) =>
+                  edit((rows) => {
+                    const time = e.detail.value;
+                    rows[i]!.at = time
+                      ? ([date, nextDate(date)]
+                          .flatMap((day) => localTimeOccurrences(day, time, zone))
+                          .map((d) => d.getTime())
+                          .find((t) => t >= shift.start) ?? 0)
+                      : 0;
+                  })}
+              ></wt-input
+              >${suffix ? html`<span class="day-offset" aria-hidden="true">${suffix.trim()}</span>` : nothing}
+            </div>
+          </div>
+          ${select(i)}
+        </div>
+        <div class="shift-remove">
+          <wt-button
+            class="shift-action remove"
+            variant="ghost"
+            .disabled=${disabled}
+            @click=${() => edit((rows) => rows.splice(i, 1))}
+            >${hoursText(locale, "hours.remove_change")}</wt-button
+          >
+        </div>`;
+    })}
+    <wt-button
+      class="shift-action"
+      variant="ghost"
+      .disabled=${disabled}
+      @click=${() => edit((rows) => rows.push({ at: 0, departments: [] }))}
+      >${hoursText(locale, "hours.add_change")}</wt-button
+    >`;
+}
+
+type Shift = NonNullable<Draft["tips"]>[number];
+function local(at: number, zone: string) {
+  return new Date(at + offsetMinutes(at, zone) * 60000).toISOString();
+}
+function ordered(shift: Shift, i: number) {
+  const at = shift.changes[i]!.at;
+  return at > shift.start && at < shift.end && at > shift.changes[i - 1]!.at;
+}
+export function invalidTips(draft: Draft, baseline: Draft | undefined, view: AttendanceDayView) {
+  return (
+    draft.tips?.some(
+      (shift, i) =>
+        compared(shift.changes) !== compared(baseline?.tips?.[i]?.changes) &&
+        shift.changes.some(
+          (row, j) =>
+            !row.departments.length || (j > 0 && !ordered(proposedShift(view, draft, shift), j)),
+        ),
+    ) ?? false
+  );
+}
+
+export function workerDepartments(
+  choices: AttendanceDayView["tipChoices"],
+  rows: TimeDraft[],
+  zone: string,
+  rota: boolean,
+) {
+  if (!choices) return;
+  const row = rows.find((r) => "missingKind" in r.target && r.target.missingKind === "in");
+  if (!row) return;
+  const time = offsetChoices(row, zone).find((c) => String(c.offset) === row.offset);
+  if (!time) return rota ? undefined : choices.at(-1)?.departments;
+  const at = Date.parse(time.at);
+  return choices.find((c) => c.start <= at && at < c.end)?.departments;
+}
+
+export function withManagerRows(
+  draft: Draft,
+  rows: TimeDraft[],
+  view?: AttendanceDayView,
+  baseline?: Draft,
+): Draft {
+  const next = { ...draft, rows };
+  if (!view || !draft.tips) return next;
+  const cut = view.beforeCutover?.end;
+  next.tips = draft.tips.flatMap((shift, i) => {
+    if (
+      shift.entryId.startsWith("added-") &&
+      !rows.some((r) => r.kind === "in" && addedId(r) === shift.entryId)
+    )
+      return [];
+    if (
+      cut &&
+      proposedShift(view, draft, shift).start < cut !== proposedShift(view, next, shift).start < cut
+    )
+      return baseline?.tips?.[i] ?? [];
+    return shift;
+  });
+  return next;
+}

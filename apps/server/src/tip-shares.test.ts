@@ -949,3 +949,98 @@ it("keeps the departments and their hours distinct after one closes", async () =
     [day, day, "Ana", "Restaurant", "By hours", { number: "2.00" }, { number: "5.00" }],
   ]);
 });
+
+it("recomputes the accountant's two euros after a late shift and department correction", async () => {
+  const { db } = suite;
+  const venue = await seedVenueWithSeries(db);
+  registerModulePermissions(workforce.WORKFORCE_PERMISSIONS);
+  const [manager, worker] = await seedPersons(db, [
+    { displayName: "Manager", role: "manager" },
+    { displayName: "Sofia" },
+  ]);
+  const personId = worker!.id;
+  await shift(venue.nodeId, personId, "2026-08-03", "12:00");
+  const day = "2026-08-04";
+  const at = day + "T11:00:00.000Z";
+  const clock = {
+    businessDay: day,
+    timeZone: "Europe/Madrid",
+    dayCutover: "05:00",
+    cutoverChanges: [],
+  };
+  for (const id of ["Deli", "Bar"]) {
+    await db.insert(departments).values({ id, name: id, tradingName: id });
+    await withTransaction(db, (tx) =>
+      saveTipChoice(tx, id, day, { method: "hours", from: day, personIds: [personId] }),
+    );
+  }
+  const { orderId } = await seedOpenOrder(db, venue, 1);
+  await seedSale(db, venue, {
+    invoiceNumber: 1,
+    issuedAt: at,
+    workingOrderId: orderId,
+    receipt: {
+      receiptDepartmentId: "Deli",
+      receiptTradingName: "Deli",
+      receiptPrintsTradingName: false,
+    },
+    total: "10.00",
+    lines: [{ vatRate: "10.00", lineTotal: "10.00" }],
+  });
+  await seedBillPayment(
+    db,
+    { workingOrderId: orderId, deviceId: venue.deviceId },
+    { method: "card", applied: "10.00", tip: "2.00", state: "received", at },
+  );
+  const read = async () => (await accountantTips(db, clock, day, undefined, "en"))!.rows[1];
+  const view = () =>
+    withTransaction(db, (tx) =>
+      workforce.readAttendanceDay(tx, { personId, date: day, manager: true }),
+    );
+  const send = async (actor: string, payload: workforce.AttendanceCommandPayload) => {
+    const expectedRevision = (await view()).revision;
+    return withTransaction(db, (tx) =>
+      workforce.executeAttendanceCommand(tx, {
+        nodeId: venue.nodeId,
+        requestedByPersonId: actor,
+        authorizedByPersonId: actor,
+        origin: jobOrigin("dashboard"),
+        now: new Date("2026-08-06T09:00:00Z"),
+        command: { ...payload, commandId: crypto.randomUUID(), expectedRevision },
+      }),
+    );
+  };
+  const proposal = await send(manager!.id, {
+    action: "propose",
+    personId,
+    date: day,
+    reason: "Missed shift",
+    changes: [
+      { target: { missingKind: "in" }, at: day + "T10:00:00Z", offsetMinutes: 120 },
+      { target: { missingKind: "out" }, at: day + "T12:00:00Z", offsetMinutes: 120 },
+    ],
+  });
+  const unshared = [day, day, "Not shared out", "Deli", null, null, { number: "2.00" }];
+  expect(await read()).toEqual(unshared);
+  await send(personId, { action: "accept", itemId: proposal.commandId });
+  expect(await read()).toEqual([
+    day,
+    day,
+    "Sofia",
+    "Deli",
+    "By hours",
+    { number: "2.00" },
+    { number: "2.00" },
+  ]);
+  const [added] = (await view()).tipShifts!;
+  expect(added!.changes).toEqual([{ at: 0, departments: expect.arrayContaining(["Bar", "Deli"]) }]);
+  await send(manager!.id, {
+    action: "propose",
+    personId,
+    date: day,
+    reason: "",
+    changes: [],
+    tipEdits: [{ entryId: added!.entryId, changes: [{ at: 0, departments: ["Bar"] }] }],
+  });
+  expect(await read()).toEqual(unshared);
+});

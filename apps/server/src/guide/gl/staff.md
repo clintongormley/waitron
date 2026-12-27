@@ -226,6 +226,8 @@ Se ao fichar a entrada Waitron che pregunta onde traballas, escolle o teu depart
 **Ambos** ou **Todos** se traballas en todos os da lista. Se cambias de departamento durante a quenda,
 abre **Ti** e escolle **Departamento**. O cambio conta para a repartición das propinas desde ese minuto.
 
+Se engades unha quenda esquecida, escolle onde traballaches cando Waitron cho pregunte.
+
 Se Waitron ten preguntas sobre as túas horas, aparece **Comproba as túas horas** ao escoller **Ficha a entrada**. Escolle **Así é** se a saída que engadiu Waitron é correcta ou **Corrixe as miñas horas** para cambiar ou engadir unha hora.
 
 Se Waitron pregunta por un uso do punto de venda fóra da xornada rexistrada ou por unha quenda prevista sen entrada nin saída e non traballabas, escolle **Non estaba a traballar**. A pregunta péchase e as horas quedan como estaban. Se traballabas cando usaches o punto de venda, **Corrixe as miñas horas** mantén esa hora arriba e ofrece só os cambios compatibles con ela. Podes cambiar a entrada ou a saída dunha quenda, rexistrar outra quenda por separado ou engadir unha nun día sen quendas.
@@ -251,6 +253,12 @@ Abre **Previsto e real** en **Equipo**. Usa as frechas para avanzar ou retrocede
 No punto de venda, abre **Máis** e escolle **Horas por aprobar** ou **Por aprobar**. O número indica cantas solicitudes, desacordos e xornadas rematadas podes atender desde o punto de venda. En **En desacordo**, compara o cambio do responsable coa resposta da persoa traballadora. Para cambiar as horas, escolle **Edita** nunha solicitude ou nun desacordo ou abre unha fila en **Xornadas rematadas**.
 
 Usa **Engade un descanso** dentro da quenda ou **Engade unha quenda** baixo a lista. Se un descanso non ten fin antes da saída da quenda, enche **Fin do descanso**. Unha hora con **(+1)** pertence ao día seguinte. Podes cambiar a data na mesma fila. Revisa o total novo, escribe o **Motivo** e escolle **Garda e envía a** seguido do nome da persoa.
+
+Se o local ten varios departamentos, ao revisar unha quenda rematada podes cambiar **Departamento** para toda a quenda ou escoller
+**Engade un cambio de departamento** e indicar a hora do cambio. Podes escoller varios departamentos.
+Se só cambias os departamentos, **Garda** conserva as fichaxes e non envía nada á persoa. Se tamén cambias as horas,
+os departamentos actualízanse no momento e a persoa recibe as horas propostas.
+Volve descargar o ficheiro para a asesoría se a corrección afecta un mes que xa enviaches.
 
 No panel, abre **Equipo** e escolle **Por aprobar**. Verás as mesmas listas que no punto de venda. En **Cambios solicitados**, escolle **Aproba** ou **Rexeita** na solicitude. En **En desacordo**, compara as horas propostas coa resposta da persoa e escolle o botón co seu nome, por exemplo **Acepta a hora de Ana**, cando estea dispoñible.
 

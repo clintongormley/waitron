@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup } from "@waitron/ui/src/test-helpers.js";
 import { formatBusinessDate, formatDuration } from "@waitron/shared";
-import { fixDay } from "../../test/fix-my-hours-fixtures.js";
+import { fixDay, rotaShift } from "../../test/fix-my-hours-fixtures.js";
 import {
   fill,
   mountDialog,
@@ -501,4 +501,64 @@ describe("Fix my hours window", () => {
       breaksSideBySide: true,
     });
   });
+});
+
+it("requires a department for a forgotten shift only outside the rota", async () => {
+  const workerDay = fixDay([]);
+  workerDay.tipChoices = [
+    {
+      start: Date.parse("2026-11-26T09:00Z"),
+      end: Date.parse("2026-11-26T14:00Z"),
+      departments: [
+        { id: "bar", name: "Bar" },
+        { id: "deli", name: "Deli" },
+      ],
+    },
+  ];
+  const el = await mount({ workerDay });
+  const seen = watch(el);
+  expect(root(el).querySelectorAll("wt-choice-tile")).toHaveLength(3);
+  await fill(el, "attendanceTime0", "10:00");
+  await fill(el, "attendanceTime1", "18:00");
+  await fill(el, "attendanceReason", "Missed my shift.");
+  expect(send(el).disabled).toBe(true);
+  const choices = () => [...root(el).querySelectorAll("wt-choice-tile")];
+  expect(choices().map((c) => [c.label, c.selected])).toEqual([
+    ["Bar", false],
+    ["Deli", false],
+    ["Both", false],
+  ]);
+  await userEvent.click(choices()[1]!);
+  await userEvent.click(send(el));
+  expect(seen[0]!.detail.tipDepartment).toBe("deli");
+  await userEvent.click(choices()[2]!);
+  await userEvent.click(send(el));
+  expect(seen[1]!.detail.tipDepartment).toBeNull();
+  await fill(el, "attendanceTime0", "15:00");
+  expect(choices()).toHaveLength(0);
+  await userEvent.click(send(el));
+  expect(seen[2]!.detail).not.toHaveProperty("tipDepartment");
+});
+
+it("waits for the clock-in before asking about departments on a rota day", async () => {
+  const workerDay = fixDay([]);
+  workerDay.rotaShifts = [rotaShift("2026-11-26T10:00", "2026-11-26T16:00")];
+  workerDay.tipChoices = [
+    {
+      start: Date.parse("2026-11-26T15:00Z"),
+      end: Date.parse("2026-11-27T05:00Z"),
+      departments: [
+        { id: "bar", name: "Bar" },
+        { id: "deli", name: "Deli" },
+      ],
+    },
+  ];
+  const el = await mount({ workerDay });
+  const asks = () =>
+    [...root(el).querySelectorAll("wt-choice-tile")].some((tile) => tile.label === "Deli");
+  expect(asks()).toBe(false);
+  await fill(el, "attendanceTime0", "10:00");
+  expect(asks()).toBe(false);
+  await fill(el, "attendanceTime0", "16:00");
+  expect(asks()).toBe(true);
 });

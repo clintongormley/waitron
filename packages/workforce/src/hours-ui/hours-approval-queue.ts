@@ -129,6 +129,7 @@ function shownFacts(item: CorrectionItem): string {
     item.status,
     item.requestedByPersonId,
     item.reason,
+    { tipDepartment: item.tipDepartment },
     item.changes.map((change) => {
       const recorded = recordedEntry(item, change);
       return [
@@ -176,7 +177,11 @@ export function settleCommand(
 export function proposalCommand(
   view: AttendanceDayView,
   item: CorrectionItem | undefined,
-  { changes, reason }: { changes: AttendanceChange[]; reason: string },
+  {
+    changes,
+    reason,
+    tipEdits,
+  }: Pick<Extract<AttendanceCommand, { action: "propose" }>, "changes" | "reason" | "tipEdits">,
 ): AttendanceCommand {
   return {
     action: "propose",
@@ -184,7 +189,8 @@ export function proposalCommand(
     expectedRevision: view.revision,
     personId: view.personId,
     date: view.date,
-    ...(item && { replaces: item.id }),
+    ...(tipEdits && { tipEdits }),
+    ...(item && changes.length > 0 && { replaces: item.id }),
     changes,
     reason,
   };
@@ -537,8 +543,9 @@ export class HoursApprovalQueue extends LitElement {
       this.#timeText({ at: recorded.eventAt, offsetMinutes: recorded.offsetMinutes }, date);
     const disputed = item.status === "disputed";
     const times = `${before ? `${before} → ` : ""}${this.#timeText(change, date)}`;
+    const names = "missingKind" in target && kind === "in" ? item.tipDepartmentNames : undefined;
     return html`${disputed ? label.toLocaleLowerCase(this.locale) : label}
-    ${disputed ? html`<span>${times}</span>` : html`<strong>${times}</strong>`}
+    ${disputed ? html`<span>${times}</span>` : html`<strong>${times}</strong>`}${names?.length ? " · " + names.join(", ") : nothing}
     ${
       before && recorded?.extension?.authorKind === "automatic"
         ? html`<span>${this.#t("hours.time_added_by_waitron", { time: before })}</span>`

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { beforeEach, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
-import { withTransaction, withFoldedPersonChanges } from "@waitron/db";
+import { departments, withTransaction, withFoldedPersonChanges } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
@@ -237,6 +237,21 @@ it("provides minimal lookups, own viewer eligibility, a finished day in the queu
     revision: (await inbox()).revision,
   });
 });
+it("reopens a manager's department edit without a time proposal", async () => {
+  await suite.db.insert(departments).values([
+    { id: "bar", name: "Bar", tradingName: "Bar" },
+    { id: "deli", name: "Deli", tradingName: "Deli" },
+  ]);
+  const entryId = (await suite.db.select().from(timeEntries)).find((e) => e.entryKind === "in")!.id;
+  const tipEdits = [{ entryId, changes: [{ at: 0, departments: ["bar"] }] }];
+  const body = { ...(await proposal()), changes: [], reason: "", tipEdits };
+  expect((await request("commands", body, staffCookie)).status).toBe(403);
+  expect((await request("commands", body)).status).toBe(200);
+  const day = await (await request(route("day"))).json();
+  expect(day.tipShifts).toMatchObject(tipEdits);
+  expect(day.items).toEqual([]);
+});
+
 it("proposes with the authenticated manager, then the worker accepts with original history and replay retained", async () => {
   const body = await proposal();
   const response = await request("commands", body);

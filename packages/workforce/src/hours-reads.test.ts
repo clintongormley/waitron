@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 import {
   departments,
   kitchenStations,
+  readVenueClock,
   staffRoles,
   type Transaction,
   newId,
@@ -14,11 +15,12 @@ import {
 } from "@waitron/db";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import { persons } from "@waitron/identity";
-import { type BusinessDayClock } from "@waitron/shared";
+import { businessDayBounds, type BusinessDayClock } from "@waitron/shared";
 import { attendanceFixture } from "../test/attendance-fixture.js";
 import { shifts } from "./schema/shifts.js";
 import { insertRosterVersion, seedAttendanceDay } from "../test/fixtures.js";
 import * as api from "./index.js";
+import { savedTipAssignments } from "./tip-assignments.js";
 import * as attendanceReads from "./attendance-reads.js";
 import * as recordReads from "./record-reads.js";
 import * as closureReads from "./pay-period-reads.js";
@@ -1120,12 +1122,12 @@ it("uses the paid policy for worker and manager hours while retaining raw pauses
   );
 });
 
-async function listWorker() {
+async function listWorker(from = "2026-01-05", id = "deli", name = "Deli") {
   await f.run(async (tx) => {
-    await tx.insert(departments).values({ id: "deli", name: "Deli", tradingName: "Deli" });
-    await api.saveTipChoice(tx, "deli", "2026-01-05", {
+    await tx.insert(departments).values({ id, name, tradingName: name });
+    await api.saveTipChoice(tx, id, from, {
       method: "hours",
-      from: "2026-01-05",
+      from,
       personIds: [f.personId],
     });
   });
@@ -1188,7 +1190,7 @@ it("never projects an unfinished shift into department tip minutes", async () =>
 async function assign(
   tx: Transaction,
   entryId: string,
-  rows: { at: number; departments: string[] }[],
+  rows: { at: number; departments: string[]; chosen?: boolean }[],
 ) {
   const changes = rows.map((row) => ({ ...row, by: f.personId, recordedAt: now.toISOString() }));
   await tx
@@ -1349,6 +1351,11 @@ it.each(["legacy", "published", "later"])("prep and late work, rota: %s", async 
       },
     ]);
     if (saved) {
+      const own = await api.readAttendanceDay(tx, { personId: f.personId, date: "2026-01-06" });
+      const choices = (at: string) =>
+        own.tipChoices?.find(({ start, end }) => start <= Date.parse(at) && Date.parse(at) < end);
+      expect(choices("2026-01-06T00:30Z")).toBeUndefined();
+      expect(choices("2026-01-06T02:30Z")?.departments.map((d) => d.id)).toEqual(["bar", "deli"]);
       await f.backend.clockIn(tx, { ...f.event("2026-01-05T22:00:00Z"), clock });
       await tx.delete(shifts).where(eq(shifts.rosterVersionId, rosterVersionId));
       await f.backend.clockOut(tx, f.event("2026-01-06T03:00:00Z"));
@@ -1384,4 +1391,441 @@ it.each(["legacy", "published", "later"])("prep and late work, rota: %s", async 
     await assign(tx, start, [{ at: 0, departments: ["deli"] }]);
     expect(await count("deli")).toBe(300);
   });
+});
+
+it.each([0, 1, 2])(
+  "offers both trading days for proposed starts with %i recorded shifts",
+  async (count) => {
+    const date = "2026-01-05";
+    if (count === 2) {
+      await event("clockIn", date + "T00:01:00Z");
+      await event("clockOut", date + "T01:00:00Z");
+    }
+    await shift(count ? date : "2026-01-03");
+    await listWorker();
+    await f.run(async (tx) => {
+      await tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" });
+      await tx.insert(api.tipOpenings).values({ businessDay: "2026-01-04", departmentId: "deli" });
+    });
+    const day = await f.run((tx) =>
+      api.readAttendanceDay(tx, { personId: f.personId, date, manager: true }),
+    );
+    expect(day.tipShifts).toHaveLength(count);
+    expect(day.beforeCutover?.departments.map((d) => d.id)).toEqual(["deli"]);
+    expect(day.tipDepartments?.map((d) => d.id)).toContain("bar");
+  },
+);
+
+it("offers and accepts only departments from the saved trading day", async () => {
+  const { start } = await shift();
+  await listWorker();
+  const date = "2026-01-05";
+  await f.run(async (tx) => {
+    await tx.insert(departments).values([
+      { id: "bar", name: "Bar", tradingName: "Bar", active: false },
+      { id: "new", name: "New", tradingName: "New" },
+    ]);
+    await tx
+      .insert(api.tipOpenings)
+      .values(["bar", "deli"].map((departmentId) => ({ businessDay: date, departmentId })));
+  });
+  const scope = { personId: f.personId, date };
+  const day = await f.run((tx) => api.readAttendanceDay(tx, { ...scope, manager: true }));
+  expect.soft(day.tipDepartments?.map((d) => d.id)).toEqual(["bar", "deli"]);
+  const move = (id: string) =>
+    send(
+      {
+        ...scope,
+        action: "propose",
+        changes: [],
+        reason: "",
+        tipEdits: [{ entryId: start, changes: [{ at: 0, departments: [id] }] }],
+      },
+      f.manager,
+    );
+  await expect(move("new")).rejects.toMatchObject({ code: "correction.invalid" });
+  expect((await move("bar")).entryIds).toEqual([start]);
+});
+
+it("a manager splits departments without changing clock records or asking the worker", async () => {
+  const { start } = await shift();
+  await listWorker();
+  await f.run((tx) =>
+    tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" }),
+  );
+  const choice = { at: 0, departments: ["bar"], chosen: true };
+  await f.run((tx) => assign(tx, start, [choice]));
+  const before = await f.entries();
+  const split = (at: number) => ({
+    action: "propose" as const,
+    date: "2026-01-05",
+    personId: f.personId,
+    changes: [],
+    reason: "",
+    tipEdits: [
+      {
+        entryId: start,
+        changes: [
+          { at: 0, departments: ["bar"] },
+          { at, departments: ["bar", "deli"] },
+          { at: Date.parse("2026-01-05T14:00Z"), departments: ["deli"] },
+        ],
+      },
+    ],
+  });
+  const noon = Date.parse("2026-01-05T12:00Z");
+  await expect(send(split(noon))).rejects.toMatchObject({ code: "correction.not_permitted" });
+  for (const hour of ["09", "14", "15", "17"])
+    await expect(
+      send(split(Date.parse(`2026-01-05T${hour}:00Z`)), f.manager),
+    ).rejects.toMatchObject({ code: "correction.invalid", params: { reason: "departments" } });
+  const repeated = split(noon);
+  repeated.tipEdits[0]!.changes[1]!.departments = ["bar", "bar"];
+  for (const invalid of [
+    repeated,
+    { ...split(noon), date: "2026-01-06" },
+    { ...split(noon), replaces: newId() },
+  ])
+    await expect(send(invalid, f.manager)).rejects.toMatchObject({
+      code: "correction.invalid",
+      params: { reason: "departments" },
+    });
+  expect((await send(split(noon), f.manager)).entryIds).toEqual([start]);
+  const [assignment] = await f.run((tx) =>
+    tx.select().from(api.tipAssignments).where(eq(api.tipAssignments.entryId, start)),
+  );
+  expect(assignment?.changes[0]).toEqual({
+    ...choice,
+    by: f.personId,
+    recordedAt: now.toISOString(),
+  });
+  expect(assignment?.changes[1]?.by).toBe(f.manager);
+  const scope = { personId: f.personId, date: "2026-01-05" };
+  const day = await f.run((tx) => api.readAttendanceDay(tx, { ...scope, manager: true }));
+  expect(day.tipShifts).toEqual([
+    {
+      ...split(noon).tipEdits[0],
+      start: Date.parse("2026-01-05T09:00Z"),
+      end: Date.parse("2026-01-05T17:00Z"),
+    },
+  ]);
+  expect(day.tipDepartments).toEqual(
+    expect.arrayContaining([
+      { id: "bar", name: "Bar" },
+      { id: "deli", name: "Deli" },
+    ]),
+  );
+  const own = await f.run((tx) => api.readAttendanceDay(tx, scope));
+  expect(own.tipShifts).toBeUndefined();
+  expect(own.tipDepartments).toBeUndefined();
+  expect(await f.entries()).toEqual(before);
+  expect((await read()).pending.items).toEqual([]);
+  const minutes = await f.run((tx) =>
+    minutesForDepartment(tx, { start: "2026-01-05", end: "2026-01-06" }, clock, null),
+  );
+  expect(minutes.get("2026-01-05")?.get(f.personId)).toBe(300);
+});
+
+it.each(["approval", "adjustment", "split", "earlier", "dispute"])(
+  "keeps the department on %s",
+  async (decision) => {
+    await shift("2026-01-04");
+    await listWorker(decision === "earlier" ? "2026-01-04" : "2026-01-05");
+    await listWorker("2026-01-05", "bar", "Bar");
+    const own = await f.run((tx) =>
+      api.readAttendanceDay(tx, { personId: f.personId, date: "2026-01-05" }),
+    );
+    const bounds = businessDayBounds(await f.run(readVenueClock), "2026-01-05");
+    expect(own.tipChoices).toEqual([
+      {
+        start: Date.parse(bounds.startAt),
+        end: Date.parse(bounds.endAt),
+        departments: [
+          { id: "bar", name: "Bar" },
+          { id: "deli", name: "Deli" },
+        ],
+      },
+    ]);
+    const forgotten = {
+      action: "request" as const,
+      date: "2026-01-05",
+      questionId: null,
+      changes: [
+        { target: { missingKind: "in" as const }, at: "2026-01-05T09:00:00Z", offsetMinutes: 0 },
+        { target: { missingKind: "out" as const }, at: "2026-01-05T17:00:00Z", offsetMinutes: 0 },
+      ],
+      reason: "I forgot both clocks",
+    };
+    await expect(send(forgotten)).rejects.toMatchObject({ code: "attendance.state_changed" });
+    await expect(send({ ...forgotten, tipDepartment: "other" })).rejects.toMatchObject({
+      code: "attendance.state_changed",
+    });
+    const sent = await send({ ...forgotten, tipDepartment: "bar" });
+    expect((await read()).pending.items).toMatchObject([
+      { id: sent.commandId, tipDepartment: "bar" },
+    ]);
+    expect((await f.run((tx) => api.readAttendanceManagerQueue(tx))).items).toMatchObject([
+      { id: sent.commandId, tipDepartmentNames: ["Bar"] },
+    ]);
+    if (decision === "earlier") {
+      const opening = { businessDay: "2026-01-04", departmentId: "deli" };
+      await f.run((tx) => tx.insert(api.tipOpenings).values(opening));
+      forgotten.changes[0]!.at = "2026-01-05T02:00:00Z";
+    }
+    if (decision !== "approval") {
+      const proposal = await send(
+        {
+          action: "propose",
+          personId: f.personId,
+          date: forgotten.date,
+          replaces: sent.commandId,
+          changes: [
+            forgotten.changes[0]!,
+            { ...forgotten.changes[1]!, at: "2026-01-05T16:55:00Z" },
+          ],
+          reason: "Left five minutes earlier",
+          ...(decision === "split" && {
+            tipEdits: [
+              {
+                entryId: Date.parse(forgotten.changes[0]!.at),
+                changes: [
+                  { at: 0, departments: ["bar"] },
+                  { at: Date.parse("2026-01-05T12:00Z"), departments: ["deli"] },
+                ],
+              },
+            ],
+          }),
+        },
+        f.manager,
+      );
+      if (decision === "dispute") {
+        await send({ action: "disagree", itemId: proposal.commandId, reason: "I stayed" });
+        const queue = await f.run((tx) => api.readAttendanceManagerQueue(tx));
+        const day = await f.run((tx) =>
+          api.readAttendanceDay(tx, { personId: f.personId, date: forgotten.date, manager: true }),
+        );
+        expect(day.items.find((i) => i.id === proposal.commandId)?.proposedTips).toEqual([
+          [{ at: 0, departments: ["bar"] }],
+        ]);
+        return expect(queue.items[0]).toMatchObject({
+          proposedTips: [[{ at: 0, departments: ["bar"] }]],
+        });
+      }
+      const accepted = await send({ action: "accept", itemId: proposal.commandId });
+      if (decision === "split") {
+        const saved = await f.run((tx) => savedTipAssignments(tx, accepted.entryIds));
+        expect(saved.get(accepted.entryIds[0]!)?.[0]?.by).toBe(f.personId);
+      }
+      if (decision === "earlier") {
+        const day = await f.run((tx) =>
+          api.readAttendanceDay(tx, { personId: f.personId, date: forgotten.date, manager: true }),
+        );
+        expect(day.tipShifts?.[0]?.changes[0]?.departments).toEqual(["deli"]);
+        return;
+      }
+    } else await send({ action: "approve", itemId: sent.commandId }, f.manager);
+    const count = async (departmentId: string) =>
+      (
+        await f.run((tx) =>
+          minutesForDepartment(tx, { start: "2026-01-05", end: "2026-01-06" }, clock, null, {
+            departmentId,
+            openings: new Map(),
+          }),
+        )
+      )
+        .get("2026-01-05")
+        ?.get(f.personId) ?? 0;
+    expect(await count("bar")).toBe(
+      decision === "approval" ? 480 : decision === "split" ? 180 : 475,
+    );
+    expect(await count("deli")).toBe(decision === "split" ? 295 : 0);
+  },
+);
+
+it("saves departments immediately, waits for time approval and preserves later edits on retry", async () => {
+  const { start, end } = await shift();
+  await listWorker();
+  await f.run((tx) =>
+    tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" }),
+  );
+  const proposal = (id: string) => ({
+    action: "propose" as const,
+    date: "2026-01-05",
+    personId: f.personId,
+    tipEdits: [{ entryId: start, changes: [{ at: 0, departments: [id] }] }],
+  });
+  const expectedRevision = await f.run((tx) => readAttendanceRevision(tx, f.personId));
+  const commandId = newId();
+  const submit = (id: string) =>
+    f.run((tx) =>
+      api.executeAttendanceCommand(tx, {
+        nodeId: f.nodeId,
+        requestedByPersonId: f.manager,
+        authorizedByPersonId: f.manager,
+        origin: f.event("").origin,
+        now,
+        command: {
+          ...proposal(id),
+          expectedRevision,
+          commandId,
+          reason: "Stayed late",
+          changes: [{ target: { entryId: end }, at: "2026-01-05T18:00:00Z", offsetMinutes: 0 }],
+        },
+      }),
+    );
+  const minutes = async () =>
+    (
+      await f.run((tx) =>
+        minutesForDepartment(tx, { start: "2026-01-05", end: "2026-01-06" }, clock, null),
+      )
+    )
+      .get("2026-01-05")
+      ?.get(f.personId) ?? 0;
+  expect(await minutes()).toBe(480);
+  const sent = await submit("bar");
+  expect(await minutes()).toBe(0);
+  expect((await read()).workedMinutes).toBe(480);
+  await send({ ...proposal("deli"), changes: [], reason: "" }, f.manager);
+  await expect(submit("deli")).rejects.toMatchObject({ params: { reason: "command_reused" } });
+  expect(await submit("bar")).toEqual({ ...sent, replayed: true });
+  expect(await minutes()).toBe(480);
+  await send({ action: "accept", itemId: sent.commandId });
+  expect(await minutes()).toBe(540);
+});
+
+it.each([false, true])(
+  "keeps the published department when the rota changes before acceptance (added again: %s)",
+  async (again) => {
+    await shift("2026-01-04");
+    await listWorker();
+    const date = "2026-01-05";
+    const start = date + "T09:00:00Z";
+    const end = date + "T17:00:00Z";
+    await listWorker(date, "bar", "Bar");
+    const rosterVersionId = await f.run(async (tx) => {
+      await tx.insert(staffRoles).values({ id: "cook", name: "Cook" });
+      const id = await insertRosterVersion(tx, {});
+      await tx.run(
+        sql`update roster_versions set status='published', published_at='2026-01-01T00:00:00Z' where id=${id}`,
+      );
+      await tx.insert(shifts).values({
+        rosterVersionId: id,
+        personId: f.personId,
+        staffRoleId: "cook",
+        departmentId: "bar",
+        startsAt: start,
+        endsAt: end,
+        startsOffsetMinutes: 60,
+        endsOffsetMinutes: 60,
+      });
+      return id;
+    });
+    const editor = await f.run((tx) =>
+      api.readAttendanceDay(tx, { personId: f.personId, date, manager: true }),
+    );
+    expect(
+      editor.tipDefaults?.find((d) => d.start <= Date.parse(start) && Date.parse(start) < d.end)
+        ?.changes,
+    ).toEqual([{ at: 0, departments: ["bar"] }]);
+    const added = {
+      action: "propose",
+      personId: f.personId,
+      date,
+      reason: "Forgotten shift",
+      changes: [
+        { target: { missingKind: "in" }, at: start, offsetMinutes: 60 },
+        { target: { missingKind: "out" }, at: end, offsetMinutes: 60 },
+      ],
+    } as const;
+    let replaces: string | undefined;
+    if (again) {
+      const first = await send(
+        {
+          ...added,
+          changes: [...added.changes],
+          tipEdits: [{ entryId: Date.parse(start), changes: [{ at: 0, departments: ["deli"] }] }],
+        },
+        f.manager,
+      );
+      await send({ action: "disagree", itemId: first.commandId, reason: "Wrong time" });
+      replaces = first.commandId;
+    }
+    const proposal = await send(
+      { ...added, changes: [...added.changes], ...(replaces && { replaces }) },
+      f.manager,
+    );
+    await f.run((tx) => tx.delete(shifts).where(eq(shifts.rosterVersionId, rosterVersionId)));
+    await send({ action: "accept", itemId: proposal.commandId });
+    const day = await f.run((tx) =>
+      api.readAttendanceDay(tx, { personId: f.personId, date, manager: true }),
+    );
+    expect(day.tipShifts?.[0]?.changes).toEqual([{ at: 0, departments: ["bar"] }]);
+  },
+);
+
+it.each(["accept", "disagree"] as const)(
+  "counts a split in extra time only inside accepted hours (%s)",
+  async (action) => {
+    const { start, end } = await shift();
+    await listWorker();
+    await f.run((tx) =>
+      tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" }),
+    );
+    const date = "2026-01-05";
+    const proposal = await send(
+      {
+        action: "propose",
+        personId: f.personId,
+        date,
+        reason: "Stayed late",
+        changes: [{ target: { entryId: end }, at: "2026-01-05T19:00:00Z", offsetMinutes: 0 }],
+        tipEdits: [
+          {
+            entryId: start,
+            changes: [
+              { at: 0, departments: ["bar"] },
+              { at: Date.parse("2026-01-05T17:30Z"), departments: ["deli"] },
+            ],
+          },
+        ],
+      },
+      f.manager,
+    );
+    const itemId = proposal.commandId;
+    await send(
+      action === "accept" ? { action, itemId } : { action, itemId, reason: "Left at five" },
+    );
+    const minutes = await f.run((tx) =>
+      minutesForDepartment(tx, { start: date, end: "2026-01-06" }, clock, null),
+    );
+    expect(minutes.get(date)?.get(f.personId) ?? 0).toBe(action === "accept" ? 90 : 0);
+  },
+);
+
+it("opens a shortened shift in the department active at its corrected start", async () => {
+  const { start } = await shift();
+  await listWorker();
+  await f.run(async (tx) => {
+    await tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" });
+    await assign(tx, start, [
+      { at: 0, departments: ["bar"] },
+      { at: Date.parse("2026-01-05T12:00Z"), departments: ["deli"] },
+    ]);
+  });
+  const date = "2026-01-05";
+  const proposal = await send(
+    {
+      action: "propose",
+      personId: f.personId,
+      date,
+      reason: "Started later",
+      changes: [{ target: { entryId: start }, at: "2026-01-05T13:00:00Z", offsetMinutes: 0 }],
+    },
+    f.manager,
+  );
+  await send({ action: "accept", itemId: proposal.commandId });
+  const day = await f.run((tx) =>
+    api.readAttendanceDay(tx, { personId: f.personId, date, manager: true }),
+  );
+  expect(day.tipShifts?.[0]?.changes).toEqual([{ at: 0, departments: ["deli"] }]);
 });

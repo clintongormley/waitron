@@ -204,34 +204,6 @@ The add-reader route answers `reader.reference_unknown` when Stripe's library th
 `reader-add.sandbox.test.ts` shows test-mode Stripe answers that way for an unknown and a malformed
 id. Whether it does for a real reader that belongs to another Stripe account is unchecked: it needs a second test-mode account holding a simulated reader.
 
-## A793 — tips: who a tip belongs to, how it is shared out, and what payroll gets
-
-On 25 December the owner asked for the first report “on tips to the accountant” and said
-“that payment bit can come later”. On 26 December at 13:42 the owner said “yes build it” to
-lane P’s second design. See the [four changes](../superpowers/plans/2026-12-26-a793-tip-shares.md).
-
-In Payments you choose who takes part in each department and from which trading day.
-Each waiter keeps their own tips or the list shares by hours or equally. You can include
-kitchen and back-room staff. Until someone clocks in, Sales & takings shows totals only.
-
-Sales & takings shows each person’s share. Individual tips follow who served the bill.
-If nobody on the list served it, the listed people who served in that department that
-day share by hours (owner, 13:43, “Those who served”).
-
-The accountant’s workbook includes each person’s monthly share and any tips left unshared.
-Corrected hours can change the split in a new download. A written daily report keeps its total.
-
-Still to do: count hours by department. For time shared across departments, count only the time
-each is open, including special days (owner, 13:42, “While it's open”). Count all hours
-where no opening hours are set or the person works in just one department.
-
-Tips belong to staff and stay off the invoice and out of VAT and fiscal records. Cash tips
-stay in the jar (owner, 4 December, “Cash: tip jar too”). Include overpayments kept as tips
-(20 December). Payslips and pay rates come later. The [October proposal](../superpowers/specs/2026-10-18-a793-tips-design.md)
-and [research](../compliance/research/2026-10-18-a793-tips.md) are background. The
-[adviser questions](../compliance/asesor-laboral-questions.md#l6-card-collected-tips--booked-income-and-retención-on-the-nómina)
-remain open.
-
 ## Loose ends left by W102 (NFC and equipment labels)
 
 - [Check NFC pick-up on the box's address](#check-nfc-pick-up-on-the-boxs-address).
@@ -275,6 +247,35 @@ Remaining Stripe qualification and maintenance.
   [A796 design §6](../superpowers/specs/2026-10-19-a796-handheld-payments-design.md#6-tap-to-pay)).
 
 ## Decisions and deliberate limits
+
+### A793 — tips: who a tip belongs to, how it is shared out, and what payroll gets
+
+On 25 December the owner asked for the first report “on tips to the accountant” and said
+“that payment bit can come later”. On 26 December at 13:42 the owner said “yes build it” to
+lane P’s second design. See the [four changes](../superpowers/plans/2026-12-26-a793-tip-shares.md).
+
+In Payments you choose who takes part in each department and from which trading day.
+Each waiter keeps their own tips or the list shares by hours or equally. You can include
+kitchen and back-room staff. Until someone clocks in, Sales & takings shows totals only.
+
+Sales & takings shows each person’s share. Individual tips follow who served the bill.
+If nobody on the list served it, the listed people who served in that department that
+day share by hours (owner, 13:43, “Those who served”).
+
+The accountant’s workbook includes each person’s monthly share and any tips left unshared.
+Corrected hours can change the split in a new download. A written daily report keeps its total.
+
+Managers can correct departments for a whole shift or part of it.
+For time shared across departments, count only the time
+each is open, including special days (owner, 13:42, “While it's open”). Count all hours
+where no opening hours are set or the person works in just one department.
+
+Tips belong to staff and stay off the invoice and out of VAT and fiscal records. Cash tips
+stay in the jar (owner, 4 December, “Cash: tip jar too”). Include overpayments kept as tips
+(20 December). Payslips and pay rates come later. The [October proposal](../superpowers/specs/2026-10-18-a793-tips-design.md)
+and [research](../compliance/research/2026-10-18-a793-tips.md) are background. The
+[adviser questions](../compliance/asesor-laboral-questions.md#l6-card-collected-tips--booked-income-and-retención-on-the-nómina)
+remain open.
 
 - **A1576. Choose profiles when adding equipment** (owner, 2026-11-25 and 26). Ask for both readers
   and printers. A new reader starts with eligible profiles ticked. The printer picker and the re-added reader

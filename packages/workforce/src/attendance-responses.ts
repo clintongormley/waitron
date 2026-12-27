@@ -165,6 +165,8 @@ export function projectCorrectionItems(
       (input && commandDate(input)) || (workDate !== entryDate(first) ? workDate : undefined);
     return {
       id: group.id,
+      ...(input?.action === "request" &&
+        input.tipDepartment !== undefined && { tipDepartment: input.tipDepartment }),
       requestEntryIds: group.requests.map((r) => r.entryId),
       personId: first.personId,
       direction: first.extension!.direction!,
