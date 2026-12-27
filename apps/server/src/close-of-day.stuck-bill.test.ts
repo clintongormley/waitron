@@ -4,7 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { outgoingMail, readVenueClock, saveSettings, settings, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { AppError, businessDayAt, businessDayBounds, type BusinessDayClock } from "@waitron/shared";
+import { captureAttempting, failAttempting, insertAttempting } from "@waitron/payments";
+import {
+  AppError,
+  centsToDecimal,
+  workingOrderId,
+  businessDayAt,
+  businessDayBounds,
+  type BusinessDayClock,
+} from "@waitron/shared";
 import { dailyReportMail } from "./daily-report-mail.js";
 import { regionalWarnings } from "./testing/i18n/report-mail-expected-words.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
@@ -31,6 +39,7 @@ import {
   reopenInPlace,
   serve,
 } from "./testing/split-after-print-fixture.js";
+import { takeOver } from "./testing/taken-over.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
@@ -538,4 +547,52 @@ describe("a new bill that waits for money moving on the reopened bill its dish c
     expect(await box.named(minutesInto(1, 120))).toEqual([control]);
     expect(await box.named(minutesInto(1, 121))).toEqual([source, waiting, control]);
   });
+});
+
+it("names switched cards after an hour of day-end checks without delaying reports or closing copied bills", async () => {
+  async function waiting() {
+    const { tabId } = await seatedWith(venue, "Octopus");
+    const id = await strandedPending(venue, tabId, 1000);
+    const key = { provider: "sumup", paymentRef: randomUUID() };
+    await inTx(venue, (tx) =>
+      insertAttempting(tx, {
+        ...key,
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        workingOrderId: workingOrderId(tabId),
+        billPaymentId: id,
+        amount: centsToDecimal(1000),
+      }),
+    );
+    return { tabId, key };
+  }
+  const restored = await waiting();
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  const before = startedBox();
+  expect(await before.named(minutesInto(1, 1))).toEqual([]);
+  expect(await before.named(minutesInto(1, 61))).toEqual([]);
+  await venue.db.delete(outgoingMail).where(eq(outgoingMail.kind, "daily_report"));
+  const switched = await waiting();
+  await takeOver(venue, { scenario: "emergency" });
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
+  const box = startedBox();
+  expect(await box.named(minutesInto(1, 1))).toEqual([]);
+  expect(await reportedDays()).toEqual([name(0)]);
+  expect(await box.named(minutesInto(1, 60))).toEqual([]);
+  for (const at of [minutesInto(1, 61), minutesInto(2, 1)]) {
+    expect(await box.named(at)).toEqual([restored.tabId, switched.tabId]);
+  }
+  expect(await reportedDays()).toEqual([name(0), name(1)]);
+  await inTx(venue, (tx) => failAttempting(tx, restored.key));
+  expect(await box.named(minutesInto(2, 2))).toEqual([switched.tabId]);
+  await inTx(venue, (tx) =>
+    captureAttempting(tx, {
+      ...switched.key,
+      settledAt: minutesInto(2, 3),
+      externalRef: randomUUID(),
+    }),
+  );
+  expect(await box.named(minutesInto(2, 3))).toEqual([]);
+  for (const { tabId } of [restored, switched])
+    expect(billOf(tabId)).toEqual({ status: "open", sales: 0 });
 });
