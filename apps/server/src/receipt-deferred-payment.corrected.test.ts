@@ -107,7 +107,8 @@ it.each([
   const { tabId: billId } = await deferredTen();
   expect((await newest(billId)).lines).toContain("Pendiente 10,00 €");
   await takenOff(billId, off);
-  await onAdvance.close(billId);
+  // Any other amount off leaves nothing over, which closes the bill by itself.
+  if (off === "14.00") ok(await onAdvance.close(billId));
   const receipt = await newest(billId);
   expect({ total: receipt.total, owed: receipt.owed }).toEqual({ total, owed });
   expect(receipt.lines.filter((line) => line.startsWith("Pendiente"))).toEqual(
@@ -135,6 +136,13 @@ it("prints the whole 10.00 again once 14.00 came off, 4.00 went back and a 10.00
   const { total, owed, lines } = await newest(billId);
   expect({ total, owed }).toEqual({ total: 2600, owed: "10.00" });
   expect(lines).toContain("Pendiente 10,00 €");
+});
+
+it("asks for no more than was deferred once cash went back with no correction", async () => {
+  const { tabId: billId } = await deferredTen();
+  const cash = (await onAdvance.balance(billId)).payments.find(({ method }) => method === "cash")!;
+  ok(await settled.refund(billId, cash.id, "5.00"));
+  expect(await newest(billId)).toMatchObject({ total: 3000, owed: "10.00" });
 });
 
 it("answers what was deferred for a receipt whose bill this box does not hold", async () => {
