@@ -1,6 +1,11 @@
 import { render } from "lit";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
-import { alsoBooked, paymentLines, type BookingPaymentFacts } from "./booking-payment-line.js";
+import {
+  waitingForDrawer,
+  alsoBooked,
+  paymentLines,
+  type BookingPaymentFacts,
+} from "./booking-payment-line.js";
 import { bookingPaymentWords } from "./i18n/booking-payment-strings.js";
 
 const deposit: BookingPaymentFacts = {
@@ -10,6 +15,7 @@ const deposit: BookingPaymentFacts = {
   total: "40.00",
   issuedOn: "2026-12-07",
   outcome: null,
+  place: "outside_waitron" as const,
   usedOn: null,
 };
 const drawn = document.createElement("div");
@@ -26,7 +32,9 @@ const lines = (
 };
 
 it("words a booking's payment, with no link", () => {
-  expect(lines(deposit, "en-GB")).toEqual(["Deposit: Receipt S/4 · €40.00 · 7 Dec 2026"]);
+  expect(lines(deposit, "en-GB")).toEqual([
+    "Deposit: Receipt S/4 · €40.00 · outside Waitron · 7 Dec 2026",
+  ]);
   expect(drawn.querySelector("a")).toBeNull();
 });
 
@@ -70,7 +78,7 @@ it.each<[Partial<BookingPaymentFacts>, string]>([
   ],
 ])("says what became of the payment: %o", (patch, state) => {
   expect(lines({ ...deposit, ...patch, kind: "full", purpose: "advance" }, "en-GB")).toEqual([
-    "Advance payment: Full invoice S/4 · €40.00 · 7 Dec 2026",
+    "Advance payment: Full invoice S/4 · €40.00 · outside Waitron · 7 Dec 2026",
     state,
   ]);
 });
@@ -119,3 +127,20 @@ it("keeps the refund date together", () => {
   const refund = drawn.querySelectorAll('[part="booking-payment-line"]')[1]!;
   expect(refund.querySelector('[part="booking-payment-word"]')?.textContent).toBe("14 Dec 2026");
 });
+
+it.each(["waiting", "unknown", "done", "failed"] as const)(
+  "tracks a %s payment drawer separately from the refund",
+  (opening) => {
+    const payment: BookingPaymentFacts = {
+      ...deposit,
+      place: { id: "p", name: "Bar", opening },
+      outcome: { kind: "given_back", on: "2026-12-14", place: "outside_waitron" },
+    };
+    expect(waitingForDrawer(payment)).toBe(opening === "waiting");
+    expect(lines(payment, "en-GB")).toEqual([
+      "Deposit: Receipt S/4 · €40.00 · Bar drawer · 7 Dec 2026",
+      "Refunded outside Waitron · 14 Dec 2026",
+    ]);
+    expect(drawn.textContent!.includes("Drawer didn’t open")).toBe(opening === "failed");
+  },
+);

@@ -3508,9 +3508,10 @@ refunded, in its own words for the locale. `href(payment)` returns the document'
 its number a link; leave it out for plain text, as the till does. Include `paymentLineStyles` in a
 shadow root that draws the lines itself; inside `wt-data-table`, style the parts
 `booking-payment-line` and `booking-payment-word`. `paymentLine` and `paymentState` give the two
-texts alone. For a refund, set `outcome.place` to `"outside_waitron"` or `{ name, opening }` for a
-drawer. `opening` is `"waiting"`, `"failed"`, `"unknown"` or `"done"`. Leave out `place` when it is unknown. If you draw the two lines yourself, add
-`drawerWarning(payment, locale)` below them for a failed opening.
+texts alone. Set the payment’s `place` to `"outside_waitron"` or `{ id, name, opening }` for a drawer.
+For a refund, set `outcome.place` to `"outside_waitron"` or `{ name, opening }` for a
+drawer. `opening` is `"waiting"`, `"failed"`, `"unknown"` or `"done"`. Leave out `outcome.place` when the refund has no recorded source. If you draw the two lines yourself, add
+`drawerWarning(payment, locale)` below them even while the payment is waiting. It appears only for a failed opening. Use `waitingForDrawer(payment)` to check whether either opening still needs a refresh.
 
 ### Dashboard editor parent link
 

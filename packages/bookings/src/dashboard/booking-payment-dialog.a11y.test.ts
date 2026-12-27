@@ -34,6 +34,7 @@ const ACME: Booking = {
       purpose: "deposit" as const,
       outcome: null,
       correctiveGoes: "none" as const,
+      place: "outside_waitron" as const,
       usedOn: null,
     },
   ],

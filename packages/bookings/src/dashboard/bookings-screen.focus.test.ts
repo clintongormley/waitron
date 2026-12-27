@@ -19,6 +19,7 @@ const S4: BookingPayment = {
   purpose: "deposit",
   outcome: null,
   correctiveGoes: "none",
+  place: "outside_waitron" as const,
   usedOn: null,
 };
 

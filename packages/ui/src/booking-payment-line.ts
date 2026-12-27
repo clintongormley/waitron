@@ -9,6 +9,9 @@ import { bookingPaymentWords, type BookingPaymentWords } from "./i18n/booking-pa
 
 /** What a booking's payment line reads of the payment. */
 export interface BookingPaymentFacts {
+  place:
+    | "outside_waitron"
+    | { id: string; name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   kind: "ticket" | "full";
   purpose: "deposit" | "advance";
   invoiceNumber: string;
@@ -103,6 +106,7 @@ export function paymentLine(
   href?: string,
 ): TemplateResult {
   const said = words(locale);
+  const printer = typeof payment.place === "object" ? payment.place.name : "";
   const parts: Record<string, string | TemplateResult> = {
     purpose: said[`payment.purpose_${payment.purpose}`],
     kind: said[payment.kind === "full" ? "payment.full_invoice" : "payment.receipt"],
@@ -110,13 +114,19 @@ export function paymentLine(
       ? html`<a href=${href} part="table-text-link">${payment.invoiceNumber}</a>`
       : payment.invoiceNumber,
     amount: formatMoney(payment.total, locale),
+    place:
+      payment.place === "outside_waitron"
+        ? said["payment.place_outside"]
+        : billMoneyWords(locale)
+            ["give_back.drawer"].replace(/^./, (c) => c.toLocaleLowerCase(locale))
+            .replace("{printer}", () => printer),
     date: formatAbsoluteDate(payment.issuedOn, locale),
   };
   const pieces = said["payment.line"].split(/(\{\w+\})/);
   return html`${pieces.map((piece) => {
     const name = /^\{(\w+)\}$/.exec(piece)?.[1];
     if (name === undefined) return piece;
-    if (name === "purpose") return parts[name];
+    if (name === "purpose" || name === "place") return parts[name];
     return html`<span part="booking-payment-word">${parts[name]}</span>`;
   })}`;
 }
@@ -158,14 +168,18 @@ export function paymentState(
     >${after}`;
 }
 
+function hasOpening(payment: BookingPaymentFacts, opening: "waiting" | "failed") {
+  return [payment.place, payment.outcome?.place].some(
+    (place) => typeof place === "object" && place.opening === opening,
+  );
+}
+
 export function waitingForDrawer(payment: BookingPaymentFacts) {
-  const place = payment.outcome?.place;
-  return typeof place === "object" && place.opening === "waiting";
+  return hasOpening(payment, "waiting");
 }
 
 export function drawerWarning(payment: BookingPaymentFacts, locale: string) {
-  const place = payment.outcome?.place;
-  return typeof place === "object" && place.opening === "failed"
+  return hasOpening(payment, "failed")
     ? html`<span part="booking-drawer-failed"
         >${billMoneyWords(locale)["bill_pay.drawer_failed"]}</span
       >`

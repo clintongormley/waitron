@@ -36,8 +36,7 @@ function paymentStateLine(payment: BookingPayment): TemplateResult | typeof noth
   const state = paymentState(payment, currentLocale());
   return state === null
     ? nothing
-    : html`<span class="payment-line" data-test="payment-state">${state}</span
-        >${drawerWarning(payment, currentLocale())}`;
+    : html`<span class="payment-line" data-test="payment-state">${state}</span>`;
 }
 
 /** The ⋮'s items for each of the booking's payments: Refund… on one still waiting, then Email. */
@@ -72,7 +71,7 @@ export function paymentPanel(
           <span class="payment-text">
             <span class="payment-line" data-test="payment-line"
               >${paymentLine(payment, currentLocale(), hrefFrom(invoicePreviewHref)(payment))}</span
-            >${paymentStateLine(payment)}
+            >${paymentStateLine(payment)}${drawerWarning(payment, currentLocale())}
           </span>
           <span class="payment-actions">
             ${

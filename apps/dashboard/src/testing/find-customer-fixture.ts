@@ -47,6 +47,7 @@ const DEPOSIT: DashboardBookingPayment = {
   purpose: "deposit",
   outcome: null,
   correctiveGoes: "email",
+  place: "outside_waitron" as const,
   usedOn: null,
 };
 /** A row showing the person it is for. */

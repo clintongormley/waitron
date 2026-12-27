@@ -131,7 +131,7 @@ it("shows a booking's facts and payments, with no link and no line for a missing
     "Notes Birthday",
   ]);
   expect(words(el.shadowRoot!.querySelector('[part="booking-payment-line"]'))).toBe(
-    "Deposit: Receipt S/4 · €40.00 · 7 Dec 2026",
+    "Deposit: Receipt S/4 · €40.00 · outside Waitron · 7 Dec 2026",
   );
   expect(el.shadowRoot!.querySelector("a")).toBeNull();
   cleanupWidgets();

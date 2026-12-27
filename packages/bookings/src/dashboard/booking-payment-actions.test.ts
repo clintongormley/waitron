@@ -30,6 +30,7 @@ const S4: BookingPayment = {
   purpose: "deposit" as const,
   outcome: null,
   correctiveGoes: "none" as const,
+  place: "outside_waitron" as const,
   usedOn: null,
 };
 
@@ -495,6 +496,7 @@ describe("sending a choice", () => {
     purpose: "deposit" as const,
     outcome: null,
     correctiveGoes: "none" as const,
+    place: "outside_waitron" as const,
     usedOn: null,
   };
   const S5_NAMED = { saleId: "sale-s5", amount: "60.00", invoiceNumber: "S/5" };
