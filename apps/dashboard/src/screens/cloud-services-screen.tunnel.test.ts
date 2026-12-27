@@ -297,7 +297,7 @@ it.each([
     expect(
       el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent?.trim(),
     ).toBe(expected);
-    expect(el.shadowRoot!.querySelector("dl")?.textContent).not.toContain("Working");
+    expect(el.shadowRoot!.querySelector(".page")!.textContent).not.toContain("Working");
   },
 );
 for (const [isPrimary, state] of [
@@ -319,7 +319,7 @@ for (const [isPrimary, state] of [
       api,
     });
     await expect
-      .poll(() => el.shadowRoot!.querySelector(state === "revoked" ? "#connect-again" : "dl"))
+      .poll(() => el.shadowRoot!.querySelector(state === "revoked" ? "#connect-again" : ".first"))
       .not.toBeNull();
     expect(el.shadowRoot!.querySelector("#remote-access")).toBeNull();
     expect(el.shadowRoot!.querySelector("#remote-access-heading") === null).toBe(
@@ -417,8 +417,18 @@ it.each([
   await expect.poll(() => root.querySelector("#refresh")).not.toBeNull();
   const probe = document.createElement("div");
   probe.style.width = "var(--wt-space-3)";
-  root.querySelector("wt-card")!.append(probe);
+  const first = root.querySelector(".first")!.closest(".card");
+  expect(first?.contains(root.querySelector("#refresh"))).toBe(true);
+  expect(first!.querySelector("wt-menu-row")?.getAttribute("label")).toBe(t("cloud.last_contact"));
+  expect(first!.textContent).toContain(t("cloud.never_contacted"));
+  const switches = root.querySelector("#remote-access")!.closest(".card");
+  expect(switches).not.toBeNull();
+  expect(switches).not.toBe(first);
+  expect(switches!.querySelector('wt-menu-row[href="/backup"]')).toBeNull();
+  first!.append(probe);
   const space = probe.getBoundingClientRect().width;
+  probe.style.width = "var(--wt-space-5)";
+  const cardGap = probe.getBoundingClientRect().width;
   probe.remove();
   expect(space).toBeGreaterThan(0);
   const [remote, refresh, stop] = ["#remote-access", "#refresh", "#stop-access"].map((id) =>
@@ -430,7 +440,7 @@ it.each([
     .getBoundingClientRect();
   expect(backup.top - remote!.bottom).toBeGreaterThanOrEqual(space - 0.5);
   expect(remote!.top - refresh!.bottom).toBeGreaterThanOrEqual(space - 0.5);
-  expect(stop!.top - backup.bottom).toBeCloseTo(space, 0);
+  expect(stop!.top - backup.bottom).toBeCloseTo(cardGap, 0);
   expect(root.querySelector("#refresh")!.getAttribute("variant")).toBe("ghost");
 });
 
@@ -472,7 +482,7 @@ it.each([
     const remote = box("[aria-labelledby=remote-access-heading]");
     expect(root.querySelector("#refresh") !== null).toBe(isPrimary);
     expect(box("#stop-access").top).toBeGreaterThan(remote.bottom);
-    if (!isPrimary) expect(box("#stop-access").left).toBeCloseTo(remote.left, 0);
+    if (!isPrimary) expect(box("#stop-access").left).toBeCloseTo(box(".switches").left, 0);
     root.querySelector<HTMLElement>("#stop-access")!.click();
     await expect.poll(() => root.querySelector("#confirm-stop")).not.toBeNull();
     const question = root

@@ -1,9 +1,29 @@
 import { css, html, nothing } from "lit";
 import type { CloudConnectionStatus } from "../api/cloud-api.js";
 import { codeMessage } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { formatRecentMinute } from "@waitron/shared";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 export const serviceRowStyles = css`
+  .page .first {
+    margin-block-start: 0;
+  }
+  .switches {
+    padding: 0;
+  }
+  .switches .rows {
+    margin: 0;
+  }
+  .switches .rows > .entry:first-child::before {
+    display: none;
+  }
+  .again {
+    padding: var(--wt-space-1) var(--wt-space-4);
+  }
+  .again wt-button {
+    --wt-action-text: var(--wt-color-primary-text);
+    margin-inline-start: calc(-1 * var(--wt-space-4));
+  }
   .service-switch {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -41,6 +61,35 @@ export const serviceRowStyles = css`
     border-color: var(--wt-color-primary-text);
   }
 `;
+
+export function connectionCard(
+  s: CloudConnectionStatus,
+  installation: Exclude<CloudConnectionStatus["installation"], { state: "revoked" }>,
+  refresh: unknown,
+) {
+  const state = installation?.state ?? "pending";
+  const tone = state === "active" ? "success" : state === "unavailable" ? "warning" : "muted";
+  const date = (value: string | null | undefined) =>
+    value
+      ? html`<time datetime=${value}>${formatRecentMinute(value, currentLocale())}</time>`
+      : t("cloud.never_contacted");
+  return html`<section class="card">
+    <p class="first" role="status">
+      <dashboard-status-dot tone=${tone}></dashboard-status-dot
+      ><span>${t(`cloud.access_${state}`)}</span>
+    </p>
+    ${!s.isPrimary ? html`<p>${t("cloud.not_primary")}</p>` : nothing}
+    ${s.skippedMenus?.map((menu) => html`<p><wt-notice duration="0">${fill("cloud.skipped_menu", { menu })}</wt-notice></p>`)}
+    <div class="rows">
+      <div class="entry">
+        <wt-menu-row label=${t("cloud.last_contact")}
+          ><span>${date(installation?.lastContactAt)}</span></wt-menu-row
+        >
+      </div>
+      ${refresh}
+    </div>
+  </section>`;
+}
 
 export function planRefusal(accountUrl?: string) {
   const message = codeMessage("cloud.tunnel_plan_required");
