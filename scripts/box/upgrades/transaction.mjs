@@ -104,7 +104,7 @@ export function offeredUpgradeOutcome(marker) {
   return marker.restored === true ? "rolled-back" : "deferred-at-stop";
 }
 
-/** Waitron did not close cleanly, so an offered version counts as one that went back. */
+/** Closing failed or could not be confirmed, so an offered version counts as one that went back. */
 export class FailedShutdown extends Error {}
 
 async function saveOfferedResult(directory, marker, resultPath) {

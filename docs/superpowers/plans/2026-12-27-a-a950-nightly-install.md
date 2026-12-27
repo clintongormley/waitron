@@ -48,7 +48,7 @@
 - **c. The half-hour timer.** systemd holds the timer back until a run ends, so no tick happens during one (**Ran**). Later ticks try again.
 - **d. Hand-installed boxes: the timer is switched on at the box's first upgrade** (`systemctl enable --now`, one line), which it needs anyway before it can take numbered releases; the first install places no upgrade units. Otherwise their screen shows a switch that does nothing. `build.sh` names the timer too, instead of relying on Debian's first start.
 - **e. A failed version.** If the box's result file says that the offered version "went back", it defers with `version-returned`. A missing or unreadable file means no failed version; the worst case is one more attempt.
-  - **Counts:** a failed shutdown (a Docker error once the stop is requested included), copy or check, or a cut, once Waitron began to close. A failed shutdown writes nothing today (**Ran**) and would repeat at every tick, so the two "app shutdown" errors now record "went back". A power cut counts because the box cannot tell it from a version that hangs.
+  - **Counts:** a failed shutdown (a Docker error once the stop is requested included), copy or check, or a cut from the first record on. A failed shutdown writes nothing today (**Ran**) and would repeat at every tick, so the two "app shutdown" errors now record "went back". A power cut counts because the box cannot tell it from a version that hangs.
   - **Does not count:** paused, window over, not quiet or already stopped (also when noticed while closing), no space, download failed, or a failed trial of the database changes. None of these writes "went back" (Read).
   - **Tried again:** a newer version, or a manual install, which never reads the file. It holds one result, so an older failed version offered again gets one more try. `reset` keeps it.
 - **A leftover folder without its record** stops a machine start today: with only `attempt.json.tmp` or `candidate-compose.json` in it, recovery fails (**Ran**). So `attempt.json` is deleted last, and a folder with only `attempt.json.tmp` counts as empty.
@@ -86,6 +86,7 @@ files:
 - docs/backlog/box.md
 - docs/backlog.md
 - docs/superpowers/plans/*a950*
+- docs/superpowers/plans/2026-11-11-a993-identity-change.md
 ```
 
 **Not proven:** the whole path on a real box, with a signed offer (piece 6). Whether Docker keeps the finished parts of a download that was cut off; if not, a slower line never finishes, and PR 2 says so after 14 days. A new version that passes but does not open is started again every half hour (piece 3). A cut in the instant before the first record can leave Docker's own restarts off until the next attempt or start.

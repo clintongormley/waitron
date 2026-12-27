@@ -605,8 +605,8 @@ sudo bash /opt/waitron-host/waitron.sh check-upgrade-offer
 
 The check leaves the app running and installs nothing. It prints one JSON line and exits zero for
 an offer or for `{"status":"none"}`. A deferred check includes a reason and exits with status 75, or
-with 1 when the upgrade tool gave no answer. If a manual upgrade is held, resolve it before checking
-again.
+with 1 when the upgrade tool downloads the offer but then gives no answer about it. If a manual upgrade
+is held, resolve it before checking again.
 
 Once the installed image supports the Cloud check, a connected box asks Waitron Cloud about
 the exact version before offering a numbered upgrade and again before installing it. A paused
