@@ -1006,6 +1006,19 @@ it("owes the guest a cancelled order's money, unsent, when SumUp gives no answer
   });
 });
 
+it("shows the lower dish price while the card refund is pending", async () => {
+  const { id, box, giveFive, client } = await paidThroughSumUp();
+  const [line] = await suite.db.select().from(saleLines);
+  const from = box();
+  const press = await giveFive(from, line!.id);
+  client.scriptNextSendRefund({ made: "REFUNDED", throws: true });
+  await press();
+  expect(await view(id)).toMatchObject({
+    history: { total: "20.00", payments: [{ refunds: [{ state: "pending" }] }] },
+    dishes: [{ price: "20.00" }],
+  });
+});
+
 it("does not describe a reduction on a named dish as goodwill", async () => {
   const { id, box, giveFive } = await paidThroughSumUp();
   const [line] = await suite.db.select().from(saleLines);
@@ -1013,7 +1026,8 @@ it("does not describe a reduction on a named dish as goodwill", async () => {
   const press = await giveFive(from, line!.id);
   expect((await press()).status).toBe(200);
   expect(await from.corrections()).toEqual([{ total: -500 }]);
-  const { history } = await view(id);
+  const { history, dishes } = await view(id);
+  expect(dishes).toMatchObject([{ price: "20.00" }]);
   expect(history).toMatchObject({ total: "20.00" });
   expect(history).not.toHaveProperty("reduction");
 });

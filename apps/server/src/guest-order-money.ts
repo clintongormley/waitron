@@ -1,11 +1,18 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   billPayments,
+  correctivesOf,
+  saleLines,
+  sales,
   invoiceCorrections,
   refunds as refundRows,
   type Transaction,
 } from "@waitron/db";
 import { decimal, centsToDecimal, decimalToCents } from "@waitron/shared";
+import { shareByMenuPrice } from "@waitron/core";
+import { correctionTargetLines } from "./cancelled-lines.js";
+import { alias } from "drizzle-orm/sqlite-core";
+import { readBillFiling, pairFiling, filedFamilyOf } from "./cancellation-refund-value.js";
 import type { BillBalance } from "./bill-balance.js";
 
 export async function guestHistory(
@@ -103,6 +110,8 @@ export async function guestHistory(
   const corrections = balance.saleId
     ? await tx
         .select({
+          allocation: invoiceCorrections.allocation,
+          filedId: invoiceCorrections.correctiveSaleId,
           gross: invoiceCorrections.gross,
           state: invoiceCorrections.state,
           lines: invoiceCorrections.lineIds,
@@ -123,11 +132,68 @@ export async function guestHistory(
     if (row.state === "open") total -= row.gross;
     if (!row.lines && row.source !== "customer") reduction += row.gross;
   }
+  const named = corrections.flatMap((row) => (row.lines && row.filedId ? [row.filedId] : []));
+  const credits = new Map<string, number>();
+  const open = corrections.find((row) => row.state === "open" && row.lines?.length);
+  if (balance.saleId && (named.length || open)) {
+    const original = alias(saleLines, "original");
+    const rows = !named.length
+      ? []
+      : await tx
+          .select({ lineNo: original.lineNo, gross: saleLines.lineGross })
+          .from(saleLines)
+          .innerJoin(sales, eq(sales.id, saleLines.saleId))
+          .innerJoin(original, eq(original.id, saleLines.correctsLineId))
+          .where(
+            and(inArray(sales.id, named), correctivesOf(sql`${sales}`, sql`${balance.saleId}`)),
+          );
+    const filing = await readBillFiling(tx, balance.workingOrderId, balance.saleId);
+    const pairs = pairFiling(filing);
+    // Reissued invoices keep the line number. Several portions can share one filed row.
+    const left = new Map<string, number>();
+    for (const row of rows) {
+      const id = filing.filed.find((line) => line.lineNo === row.lineNo)?.id;
+      if (id) left.set(id, (left.get(id) ?? 0) - (row.gross ?? 0));
+    }
+    if (open) {
+      const { toLine } = await correctionTargetLines(tx, balance.saleId);
+      const picked = filing.filed.flatMap((line) => {
+        const target = toLine(line.id);
+        if (!target || !open.lines?.includes(target)) return [];
+        const gross = line.lineGross ?? 0;
+        return [
+          {
+            id: line.id,
+            target,
+            gross: centsToDecimal(gross - (left.get(line.id) ?? 0)),
+            menu: centsToDecimal(line.listGross ?? gross),
+          },
+        ];
+      });
+      const shares = open.allocation ? [] : shareByMenuPrice(centsToDecimal(open.gross), picked);
+      for (const [i, line] of picked.entries()) {
+        const amount = open.allocation?.[line.target]?.cents ?? decimalToCents(shares[i] ?? zero);
+        left.set(line.id, (left.get(line.id) ?? 0) + amount);
+      }
+    }
+    for (const id of pairs.familyOf.keys()) {
+      for (const { rowId, sold } of filedFamilyOf(filing, pairs, id) ?? []) {
+        const available = left.get(rowId) ?? 0;
+        const take = Math.min(available, sold);
+        if (take <= 0) continue;
+        left.set(rowId, available - take);
+        credits.set(id, (credits.get(id) ?? 0) + take);
+      }
+    }
+  }
   return {
-    timeZone: balance.timeZone,
-    tips: centsToDecimal(tips),
-    payments,
-    ...(corrections.length && { total: centsToDecimal(total) }),
-    ...(reduction && { reduction: centsToDecimal(reduction) }),
+    credits,
+    history: {
+      timeZone: balance.timeZone,
+      tips: centsToDecimal(tips),
+      payments,
+      ...(corrections.length && { total: centsToDecimal(total) }),
+      ...(reduction && { reduction: centsToDecimal(reduction) }),
+    },
   };
 }

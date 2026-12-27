@@ -195,6 +195,7 @@ export async function guestBillBalance(
   const balance = await readBillBalance(tx, billId, { now, showTimeZone: true });
   const { total, received, reserved, outstanding, payments, status, saleId, cancelled } = balance;
 
+  const { history, credits } = await guestHistory(tx, balance, { phoneId });
   const details = await guestCourses(
     tx,
     billId,
@@ -210,6 +211,7 @@ export async function guestBillBalance(
       ),
     language,
     phoneId,
+    credits,
   );
   if (phoneId) {
     const pending = await tx
@@ -244,7 +246,7 @@ export async function guestBillBalance(
     ...(printed &&
       !cancelled &&
       (await canPayPrintedBill(tx, billId)) && { payPrinted: true as const }),
-    history: await guestHistory(tx, balance, { phoneId }),
+    history,
     paid: received,
     waiting: reserved,
     ...(payments.some((p) => p.state === "pending" && p.entry !== "online") && {
@@ -275,6 +277,7 @@ async function guestCourses(
   changesAllowed: boolean,
   language?: string,
   phoneId?: string,
+  credits?: ReadonlyMap<string, number>,
 ) {
   const guest = await readGuestLanguage(tx, language);
   const { locale, languages, fallback } = guest;
@@ -329,7 +332,8 @@ async function guestCourses(
     .map((line) => {
       const children = extras.get(line.lineNo) ?? [];
       const breakdown = { dish: price(line), extras: children.map(price) };
-      const amount = sumDecimals([breakdown.dish, ...breakdown.extras]);
+      const gross = sumDecimals([breakdown.dish, ...breakdown.extras]);
+      const amount = centsToDecimal(decimalToCents(gross) - (credits?.get(line.id) ?? 0));
       const setMenu = setFor.get(line.id) ?? null;
       const free = decimalToCents(amount) === 0;
       if (setMenu && !free) chargedSets.add(setMenu);

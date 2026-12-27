@@ -112,6 +112,13 @@ export async function collectionOrderView<Payment>(
   const { doc } = await readVenueSettings(tx);
   const guest = await readGuestLanguage(tx, language);
   const cancelledDishes = await guestCancelledDishes(tx, orderId, guest);
+  const money = received.length
+    ? await guestHistory(
+        tx,
+        await readBillBalance(tx, orderId, { now, showTimeZone: true }),
+        "collection",
+      )
+    : undefined;
   return {
     version: 1,
     at: now.toISOString(),
@@ -127,7 +134,7 @@ export async function collectionOrderView<Payment>(
         }
       : {}),
     ...(cancelledDishes.length ? { cancelledDishes } : {}),
-    dishes: (await readDishes(tx, orderId, guest)).map(
+    dishes: (await readDishes(tx, orderId, guest, money?.credits)).map(
       ({ name, choices, quantity, cents, unit }) => ({
         name,
         choices: choices.map(choiceText),
@@ -140,13 +147,7 @@ export async function collectionOrderView<Payment>(
       }),
     ),
     total,
-    ...(received.length && {
-      history: await guestHistory(
-        tx,
-        await readBillBalance(tx, orderId, { now, showTimeZone: true }),
-        "collection",
-      ),
-    }),
+    ...(money && { history: money.history }),
     paid: order.paidOnOldBox
       ? total
       : centsToDecimal(received.reduce((sum, { applied }) => sum + applied, 0)),
@@ -308,7 +309,12 @@ export async function guestCancelledDishes(tx: Transaction, orderId: string, gue
   });
 }
 
-async function readDishes(tx: Transaction, orderId: string, reader: "staff" | GuestLanguage) {
+async function readDishes(
+  tx: Transaction,
+  orderId: string,
+  reader: "staff" | GuestLanguage,
+  credits?: ReadonlyMap<string, number>,
+) {
   const lines = await tx
     .select()
     .from(workingOrderLines)
@@ -331,7 +337,9 @@ async function readDishes(tx: Transaction, orderId: string, reader: "staff" | Gu
       ],
       quantity: quantity / 1000,
       unit: pricedDishUnit(line),
-      cents: extras.reduce((sum, extra) => sum + extra.lineTotal, line.lineTotal),
+      cents:
+        extras.reduce((sum, extra) => sum + extra.lineTotal, line.lineTotal) -
+        (credits?.get(id) ?? 0),
     };
     for (const part of lines) {
       if (part.setMenuLineId !== id) continue;
