@@ -163,6 +163,7 @@ Abre **Cola de impresión** para ver por qué espera un trabajo. Filtra por impr
 USB o Bluetooth, comprueba la conexión de la impresora y su agente de impresión. El mensaje de
 conexión puede aparecer junto al último error de impresión comunicado. Si falla el envío, el trabajo muestra el motivo y los intentos fallidos que se hayan registrado. La vista previa muestra
 el mismo motivo.
+Una vez impreso el trabajo, la cola y la vista previa dejan de mostrar el error anterior.
 
 Si la impresora tarda varios segundos en empezar a imprimir por Bluetooth, apágala y vuelve a encenderla.
 

@@ -133,6 +133,29 @@ async function expectSlidAwayAsItWas(
   expect(controls(el, 0)).toBeNull();
 }
 
+it("a sold-out unsent dish shows why and can only be reduced or removed", async () => {
+  const { el, draft } = await open();
+  draft.setLineQuantity(1, "2");
+  draft.setBlocked([undefined, "unavailable"]);
+  await settled(el);
+  await tapRow(el, 1);
+  const facts = controls(el, 1)!.querySelector<WtDishFacts>("wt-dish-facts")!;
+  expect
+    .soft(facts.renderRoot.querySelector('[part="subtitle"]')!.textContent)
+    .toContain("Sold out");
+  expect(step(el, 1, 1).disabled).toBe(true);
+  await userEvent.click(step(el, 1, -1));
+  await settled(el);
+  expect(draft.lines[1]!.quantity).toBe("1");
+  expect(step(el, 1, 1).disabled).toBe(true);
+  await userEvent.click(step(el, 1, -1));
+  await settled(el);
+  await userEvent.click(
+    controls(el, 1)!.querySelector<HTMLElement>("[data-draft-remove-confirm]")!,
+  );
+  expect(draft.lines.map((line) => line.product.id)).toEqual(["beer"]);
+});
+
 it("opens a draft dish in a sheet when staff tap the row", async () => {
   const { el } = await open();
   await tapRow(el, 0);

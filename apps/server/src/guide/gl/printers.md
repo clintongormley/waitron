@@ -174,6 +174,7 @@ xuntos os seus traballos. Para engadir ou retirar un ordenador que imprime, cons
 ou Bluetooth, comproba a conexión da impresora e o seu axente. Pode aparecer unha mensaxe
 de conexión xunto ao último erro de impresión comunicado. Se falla un envío, o traballo
 amosa o motivo e os intentos fallidos. A vista previa amosa o mesmo motivo.
+Unha vez impreso o traballo, a cola e a vista previa deixan de amosar o erro anterior.
 
 Se a impresión por Bluetooth tarda varios segundos en comezar, apaga a impresora e volve acendela.
 

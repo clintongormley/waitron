@@ -218,7 +218,9 @@ export class OpenDraftRow implements ReactiveController {
     const slot = ifDefined(group === undefined ? `opened-${index}` : undefined);
     // A weighed dish's amount and a set-menu dish's count are changed in its details.
     const stepped = !portion && soldByTheUnit(line.product) && line.setMenuId === undefined;
+    const soldOut = line.blocked === "unavailable";
     const addable =
+      !soldOut &&
       store.canSelectProduct?.(line.product) !== false &&
       !line.notOfferedExtras?.some((extra) => extra.listId !== null && extra.productId !== null);
     // As the row button: open only while nothing blocks it, so these are drawn enabled.
@@ -307,7 +309,7 @@ export class OpenDraftRow implements ReactiveController {
       : dishUnitPrice(price, unitName(line.product));
     const members = (group?.lines ?? [line]).map((member) => prices?.get(member));
     const included = members.every((member): member is CoursePrice => member?.covered === true);
-    const subtitle = `${included ? coursePriceText(together(members)) : unitPrice} · ${t("floor.job_not_sent")}`;
+    const subtitle = `${included ? coursePriceText(together(members)) : unitPrice} · ${t("floor.job_not_sent")}${soldOut ? ` · ${t("basket.blocked.unavailable")}` : ""}`;
     return html`<div slot=${slot} data-draft-open=${index}>
       ${
         this.sheet

@@ -1031,6 +1031,7 @@ grams si el plat té el preu per quilogram i mil·lilitres si el té per litre, 
 **1250** per a 1,25 kg o **250** per a 250 ml.
 
 En una taula o en el taulell pots afegir fins a 99 porcions d’un mateix plat cada vegada.
+Si un plat s’esgota abans d’enviar-lo, en pots reduir la quantitat o llevar-lo. No en pots afegir més.
 
 En una taula, toca un plat nou per a obrir-ne el full. Toca la fila d’icones per a llegir els noms
 dels al·lèrgens i de les etiquetes de dieta. Utilitza **−** i **+** per a canviar la quantitat, o

@@ -9726,7 +9726,7 @@ it("distinguishes job statuses with coloured dots and words the failed send", as
     ...jobs[0]!,
     id: status,
     status,
-    lastError: status === "failed" ? "print_job.could_not_connect" : null,
+    lastError: status === "failed" || status === "done" ? "print_job.could_not_connect" : null,
   }));
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
     api: stubApi({ listRecentJobs: vi.fn().mockResolvedValue(allJobs) }),
@@ -9735,10 +9735,13 @@ it("distinguishes job statuses with coloured dots and words the failed send", as
   const colors = allJobs.map((job) => {
     const status = q(el, `[data-test=job-status-${job.id}]`)!;
     expect(status.textContent).toBe(
-      job.lastError === null ? jobStatusName(job.status) : codeMessage(job.lastError),
+      job.status === "failed"
+        ? codeMessage("print_job.could_not_connect")
+        : jobStatusName(job.status),
     );
     return getComputedStyle(status.querySelector("dashboard-status-dot")!).backgroundColor;
   });
+  expect(q(el, "[data-test=job-error-done]")).toBeNull();
   expect(new Set(colors).size).toBe(4);
   expect(colors).not.toContain("rgba(0, 0, 0, 0)");
   expect(text(el, "[data-test=job-send-attempts-failed]")).toBe(

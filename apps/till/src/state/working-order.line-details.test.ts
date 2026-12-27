@@ -83,6 +83,16 @@ it("A738 an expired offer refuses an increase without saving its note but permit
   expect(refusals).toHaveLength(1);
   expect(changes).toEqual([structuredClone(store.lines)]);
 });
+it("a sold-out line refuses more portions even through details, but accepts fewer", () => {
+  const store = saved();
+  store.setBlocked(["unavailable"]);
+  store.setLineQuantity(0, "4");
+  expect.soft(store.lines[0]!.quantity).toBe("2");
+  expect(store.setLineDetails(0, change)).toBe(false);
+  expect(store.setLineDetails(0, { ...change, quantity: "1" })).toBe(true);
+  expect(store.lines[0]!.quantity).toBe("1");
+});
+
 const starter: TillCourse = {
   id: "starter",
   name: "Starter",

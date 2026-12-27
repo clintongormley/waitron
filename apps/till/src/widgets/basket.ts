@@ -846,6 +846,7 @@ export class TillBasket extends LitElement {
                 this.modifierLine && this.#extraOwnNutrition(this.modifierLine, pick)?.addAllergens}
               .disabled=${this.store.sending || this.store.editsLocked || this.orderInFlight}
               .quantity=${this.modifierLine.quantity}
+              .soldOut=${this.modifierLine.blocked === "unavailable"}
               .quantityReadOnly=${this.#modifierGroup !== undefined}
               .retainedExtras=${this.#lineReadOnly(this.modifierLine) ? this.modifierLine.notOfferedExtras : extrasKeptForWithdrawnChoice(this.modifierLine)}
               .initialSelections=${this.#modifierSelection}

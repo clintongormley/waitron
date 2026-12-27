@@ -156,6 +156,7 @@ export class TillModifierPicker extends LitElement {
   @property({ attribute: false }) orderSheetInsets?: OrderSheetInsets;
   /** With {@link lineDetails}, the line's quantity is neither drawn nor sent, so no size it does
    * not carry over to ({@link amountCarriesOver}) is offered but the line's own. */
+  @property({ type: Boolean }) soldOut = false;
   @property({ type: Boolean }) quantityReadOnly = false;
   /** With {@link lineDetails}, the lowest quantity Save accepts; below it the field shows
    * {@link minQuantityMessage} and the `min-quantity-action` slot. */
@@ -790,7 +791,7 @@ export class TillModifierPicker extends LitElement {
             label: productName(this.product),
             ...(adding || this.#otherUnit
               ? {}
-              : { max: Math.max(PORTIONS_AT_ONCE, Number(this.quantity)) }),
+              : { max: Math.max(this.soldOut ? 0 : PORTIONS_AT_ONCE, Number(this.quantity)) }),
             disabled: this.disabled,
             onChange: (value) => {
               if (!this.isConnected || !this.active || this.disabled) return;

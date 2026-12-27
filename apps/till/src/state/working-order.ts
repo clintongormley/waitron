@@ -469,8 +469,8 @@ export class WorkingOrderStore {
         line.custom = { ...line.custom, takeawayRateBp };
     if (rates.size > 0) this.emit("changed");
   }
-
   #refusesRaise(line: OrderLine, product: TillProduct, setMenuId?: string): boolean {
+    if (line.blocked === "unavailable" && product === line.product) return true;
     return line.custom === undefined
       ? this.#refusesSelection(product, setMenuId)
       : this.canAddCustomItem?.() === false;

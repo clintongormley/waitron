@@ -90,7 +90,7 @@ export function jobWaitMessage(job: PrintJobRow): string | undefined {
 }
 
 export function jobErrorMessage(job: PrintJobRow): string | undefined {
-  if (job.lastError === null) return undefined;
+  if (job.status === "done" || job.lastError === null) return undefined;
   if (job.lastError === "switched") return t("printers.job_switched_to_receipt");
   if (job.kind === "a4") return pageFailureReason(job.lastError) ?? jobReason(job.lastError);
   return jobReason(job.lastError);

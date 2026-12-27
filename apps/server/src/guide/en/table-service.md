@@ -993,6 +993,7 @@ per kilogram, and millilitres for one priced per litre, without a decimal point:
 1.25 kg, or **250** for 250 ml.
 
 At a table or at the counter you can add up to 99 portions of one dish at a time.
+If a dish sells out before you send it, you can reduce the quantity or remove it. You can’t add more.
 
 At a table, tap a new dish to open its sheet. Tap the row of icons to read the allergen and diet
 names. Use **−** and **+** to change the quantity, or **Options** for a weighed dish or a dish in

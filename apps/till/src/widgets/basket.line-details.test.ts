@@ -944,6 +944,19 @@ describe("editing a row through the dish options panel", () => {
     });
   });
 
+  it("the options for a sold-out dish allow fewer portions but no more", async () => {
+    const { basket, store } = await editing(steak, "2");
+    store.setBlocked(["unavailable"]);
+    const picker = await opened(basket);
+    const stepper = picker.shadowRoot!.querySelector<WtStepper>(".dish-options-foot wt-stepper")!;
+    expect(stepper.max).toBe(2);
+    quantityButton(stepper, -1).click();
+    await picker.updateComplete;
+    save(picker)!.click();
+    await basket.updateComplete;
+    expect(store.lines[0]!.quantity).toBe("1");
+  });
+
   it("a whole-portion row gets the foot's stepper, never below its own count, and saves its count", async () => {
     const { basket, store } = await editing(steak, "120");
     const picker = await opened(basket);

@@ -1031,6 +1031,7 @@ gramos si el plato tiene el precio por kilogramo y mililitros si lo tiene por li
 decimal: **1250** para 1,25 kg o **250** para 250 ml.
 
 En una mesa o en el mostrador puedes añadir hasta 99 porciones de un mismo plato cada vez.
+Si un plato se agota antes de enviarlo, puedes reducir la cantidad o quitarlo. No puedes añadir más.
 
 En una mesa, toca un plato nuevo para abrir su hoja. Toca la fila de iconos para leer los nombres
 de los alérgenos y las etiquetas dietéticas. Usa **−** y **+** para cambiar la cantidad, u **Opciones**
