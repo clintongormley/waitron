@@ -109,8 +109,11 @@ export const catalanCloudAndEmail = {
   "cloud.outside_enable": "Vols activar el tauler des de fora?",
   "cloud.outside_who":
     "Les persones amb accés al tauler i una aplicació d’autenticació podran iniciar sessió des de qualsevol connexió a internet.",
-  "cloud.outside_missing":
-    "Encara no poden iniciar sessió des de fora, perquè no tenen aplicació d’autenticació:",
+  "cloud.outside_address_unavailable":
+    "L’adreça per iniciar la sessió des de fora no està disponible.",
+  "cloud.outside_admin":
+    "Només un administrador ho pot canviar. Si inicies la sessió com a administrador, primer es tancarà la teva sessió aquí.",
+  "cloud.outside_missing": "Encara sense aplicació d’autenticació:",
   "cloud.outside_no_app": "La teva aplicació d’autenticació no està configurada.",
   "cloud.outside_unavailable": "L’accés remot està desactivat.",
   "cloud.outside_disable": "Vols desactivar el tauler des de fora?",
@@ -350,6 +353,12 @@ export const valencianCloudAndEmail = {
   "cloud.remote_on": "Activat",
   "cloud.remote_off": "Desactivat",
   "cloud.remote_off_question": "Vols desactivar l’accés remot?",
+  "cloud.outside_address_unavailable":
+    "L’adreça per a iniciar la sessió des de fora no està disponible.",
+  "cloud.outside_admin":
+    "Només un administrador ho pot canviar. Si inicies la sessió com a administrador, primer es tancarà la teua sessió ací.",
+  "cloud.stop_question": "Vols parar l’accés a Cloud?",
+  "cloud.stop": "Para l’accés a Cloud",
   "cloud.outside_no_app": "La teua aplicació d’autenticació no està configurada.",
   "cloud.outside_close": "Ara estàs usant esta adreça. El tauler es tancarà ací.",
   "cloud.remote_help": "Esta pàgina perdrà la connexió.",

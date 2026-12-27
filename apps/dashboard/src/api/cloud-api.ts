@@ -34,6 +34,7 @@ export interface CloudConnectionStatus {
   isRemote?: boolean;
   remoteAccessEnabled?: boolean;
   outsideDashboardEnabled?: boolean;
+  outsideDashboardAddressAssigned?: boolean;
   outsideDashboardHostname?: string;
   remoteAccessPlanRequired?: true;
   /** The last press ends the preparation box's connection. */

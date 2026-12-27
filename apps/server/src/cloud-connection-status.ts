@@ -15,6 +15,7 @@ export function projectCloudConnection(
   const remoteAccessEnabled = remoteAccessEnabledFor(state);
   const outsideDashboardEnabled =
     remoteAccessEnabled && state.outsideDashboardNode === options.nodeId;
+  const hostname = remoteCertificateHostnameFrom(state);
   const planRequired =
     remoteAccessEnabled &&
     installation?.state === "active" &&
@@ -43,8 +44,9 @@ export function projectCloudConnection(
           remoteAccessEnabled,
           ...(options.nodeId && {
             outsideDashboardEnabled,
+            outsideDashboardAddressAssigned: !!hostname,
             ...(outsideDashboardEnabled && {
-              outsideDashboardHostname: remoteCertificateHostnameFrom(state),
+              outsideDashboardHostname: hostname,
             }),
           }),
           ...(planRequired ? { remoteAccessPlanRequired: true } : {}),

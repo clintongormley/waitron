@@ -64,7 +64,13 @@ it.each([
 async function outside(
   enabled: boolean,
   remoteAccessEnabled: boolean,
-  { isRemote = false, hasAuthenticator = true, admin = true, failSave = false } = {},
+  {
+    isRemote = false,
+    hasAuthenticator = true,
+    admin = true,
+    failSave = false,
+    assigned = true,
+  } = {},
 ) {
   const previous = currentLocale();
   onTestFinished(() => setLocale(previous));
@@ -79,7 +85,8 @@ async function outside(
         isRemote,
         remoteAccessEnabled,
         outsideDashboardEnabled: enabled,
-        outsideDashboardHostname: enabled ? "staff.example.test" : undefined,
+        outsideDashboardAddressAssigned: assigned,
+        outsideDashboardHostname: enabled && assigned ? "staff.example.test" : undefined,
         installation: { state: "active", revision: 1, services: [] },
       });
     if (url.endsWith("/outside-dashboard/people"))
@@ -120,9 +127,25 @@ async function outside(
   const root = el.shadowRoot!;
   await expect.poll(() => root.getElementById("remote-access")).not.toBeNull();
   const button = root.querySelector<HTMLElementTagNameMap["wt-button"]>("#outside-dashboard");
-  expect(button).not.toBeNull();
+  if (assigned || enabled) expect(button).not.toBeNull();
   return { root, button: button!, writes, el };
 }
+
+const unavailable = "The address for logging in from outside is not available.";
+
+it.each([false, true])(
+  "without an address only offers to turn access off (enabled %s)",
+  async (enabled) => {
+    const { root, button, writes } = await outside(enabled, true, { assigned: false });
+    expect(root.textContent).toContain(unavailable);
+    if (!enabled) expect(button).toBeNull();
+    else {
+      button.click();
+      await expect.poll(() => writes).toEqual([false]);
+      await expect.poll(() => root.getElementById("outside-dashboard")).toBeNull();
+    }
+  },
+);
 
 it("explains the unavailable Dashboard switch only when pressed", async () => {
   const { root, button, writes, el } = await outside(false, false);
@@ -139,8 +162,8 @@ it("shows people without an app before enabling, links the address and turns off
   button.click();
   await expect.poll(() => root.querySelector("#outside-confirm")).not.toBeNull();
   const confirm = root.getElementById("outside-confirm")!;
-  expect(confirm.closest("wt-modal")!.textContent).toContain("Alex");
-  expect(confirm.closest("wt-modal")!.textContent).toContain("Sam");
+  expect(confirm.closest("wt-modal")!.textContent).toContain("No authenticator app yet:");
+  expect(confirm.closest("wt-modal")!.textContent).toContain("Alex, Sam");
   expect(writes).toEqual([]);
   confirm.click();
   const link = () => root.querySelector<HTMLAnchorElement>('a[href="https://staff.example.test"]');
@@ -149,6 +172,16 @@ it("shows people without an app before enabling, links the address and turns off
   button.click();
   await expect.poll(() => writes).toEqual([true, false]);
   await expect.poll(link).toBeNull();
+});
+
+it("starts on Cancel and returns focus to the outside switch", async () => {
+  const { root, button } = await outside(false, true);
+  button.focus();
+  button.click();
+  const cancel = () => root.querySelector<HTMLElement>("#outside-question [slot=cancel]");
+  await expect.poll(() => cancel()?.matches(":focus-within")).toBe(true);
+  cancel()!.click();
+  await expect.poll(() => button.matches(":focus-within")).toBe(true);
 });
 
 it("asks before closing the Dashboard used from outside", async () => {
@@ -171,6 +204,11 @@ it("requests administrator sign-in here before revealing names", async () => {
     asked = true;
   });
   button.click();
+  const signIn = () => root.getElementById("outside-sign-in");
+  await expect.poll(() => signIn() || asked).toBeTruthy();
+  expect(asked).toBe(false);
+  expect(root.textContent).toContain("Signing in as an administrator signs you out here first.");
+  signIn()!.click();
   await expect.poll(() => asked).toBe(true);
   expect(root.textContent).not.toContain("Alex");
   expect(writes).toEqual([]);
@@ -187,6 +225,7 @@ it("returns from authenticator setup on cancel and after recovery codes without 
     setup()!.click();
     const code = () => account()?.querySelector("wt-input[name=setupCode]");
     await expect.poll(code).toBeTruthy();
+    expect(root.getElementById("outside-dashboard")).toBe(button);
     if (save) {
       code()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "123456" } }));
       await root.querySelector("dashboard-profile-screen")!.updateComplete;
@@ -210,7 +249,5 @@ it.each([true, false])("shows the switch error (closing %s)", async (closing) =>
   confirm()!.click();
   const error = () =>
     root.getElementById("outside-question")?.querySelector("wt-form-actions")?.error;
-  await expect
-    .poll(error)
-    .toBe(closing ? "The connection has closed." : codeMessage("cloud.tunnel_unavailable"));
+  await expect.poll(error).toBe(closing ? "The connection has closed." : unavailable);
 });

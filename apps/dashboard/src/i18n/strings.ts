@@ -967,8 +967,10 @@ export const en = {
   "cloud.outside_enable": "Turn on Dashboard from outside?",
   "cloud.outside_who":
     "People with a Dashboard login and an authenticator app can then log in from any internet connection.",
-  "cloud.outside_missing":
-    "Cannot log in from outside yet, because they have no authenticator app:",
+  "cloud.outside_address_unavailable": "The address for logging in from outside is not available.",
+  "cloud.outside_admin":
+    "Only an administrator can change this. Signing in as an administrator signs you out here first.",
+  "cloud.outside_missing": "No authenticator app yet:",
   "cloud.outside_no_app": "Your authenticator app is not set up.",
   "cloud.outside_unavailable": "Remote access is off.",
   "cloud.outside_disable": "Turn off Dashboard from outside?",
@@ -6527,8 +6529,11 @@ export const es: Record<StringKey, string> = {
   "cloud.outside_enable": "¿Activar el panel desde fuera?",
   "cloud.outside_who":
     "Las personas con acceso al panel y una aplicación de autenticación podrán iniciar sesión desde cualquier conexión a internet.",
-  "cloud.outside_missing":
-    "Todavía no pueden iniciar sesión desde fuera, porque no tienen aplicación de autenticación:",
+  "cloud.outside_address_unavailable":
+    "La dirección para iniciar sesión desde fuera no está disponible.",
+  "cloud.outside_admin":
+    "Solo un administrador puede cambiar esto. Al iniciar sesión como administrador, primero se cerrará tu sesión aquí.",
+  "cloud.outside_missing": "Aún sin aplicación de autenticación:",
   "cloud.outside_no_app": "Tu aplicación de autenticación no está configurada.",
   "cloud.outside_unavailable": "El acceso remoto está desactivado.",
   "cloud.outside_disable": "¿Desactivar el panel desde fuera?",

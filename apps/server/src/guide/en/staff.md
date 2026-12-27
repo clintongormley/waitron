@@ -90,7 +90,7 @@ access role also needs this confirmation. Names, telephone numbers and PIN reset
 this confirmation. You also confirm before you change backups or the backup key, download a backup or recovery files, or export
 configuration or another staff member's data. The same window
 covers connecting or disconnecting payment providers, changing the mail server or Cloud
-connection, turning on remote access, preparing a replacement box, installing a tax certificate,
+connection, turning on remote access or the Dashboard outside the restaurant, preparing a replacement box, installing a tax certificate,
 changing the legal name, registered address or bank account and removing a box. Use your password or passkey, plus an
 authenticator or recovery code if your account uses one. The
 confirmation covers these actions in this browser for 15 minutes, or until your session ends.

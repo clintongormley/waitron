@@ -497,7 +497,7 @@ y usa la misma cuenta de Cloud para terminar de registrar el local.
 
 ## Activar o desactivar el acceso remoto del personal {#remote-access}
 
-Para abrir el panel desde fuera, inicia sesión como administrador en el servidor principal. En **Sistema → Servicios Cloud**, activa **Acceso remoto** y después **Panel fuera del restaurante**. Configura tu aplicación de autenticación si se te pide. Revisa quién sigue sin aplicación y confirma. Abre la dirección que aparece bajo el interruptor para iniciar sesión.
+Para abrir el panel desde fuera, inicia sesión como administrador en el servidor principal. En **Sistema → Servicios Cloud**, activa **Acceso remoto** y después **Panel fuera del restaurante**. Configura tu aplicación de autenticación si se te pide. Revisa quién sigue sin aplicación y elige **Activar**. Abre la dirección que aparece bajo el interruptor para iniciar sesión.
 
 Si desactivas **Panel fuera del restaurante**, se cierran las sesiones externas y la carta en línea sigue disponible. Si desactivas **Acceso remoto**, se desactivan ambos. Cuando vuelvas a activar el acceso remoto, activa el panel por separado.
 
@@ -510,7 +510,7 @@ la solicitud anterior sigue activa, espera a que caduque antes de volver a inten
 Si Waitron te pide que revises los datos de conexión, abre **Ajustes del local**.
 Revisa el nombre y la dirección en **Local** y los datos fiscales en **Negocio**. Después vuelve a intentarlo.
 
-Inicia la prueba gratuita del local en **Facturación** para abrir la dirección del personal que se te asigna. **Servicios Cloud** te
+Inicia la prueba gratuita del local en **Facturación** para usar el acceso remoto. **Servicios Cloud** te
 avisa si necesitas iniciar la prueba. Después de iniciarla, elige **Actualizar estado** para
 volver a comprobar la conexión.
 
@@ -536,7 +536,7 @@ Si Cloud indica que otro servidor tomó el control y este no pudo confirmarlo, c
 
 Mantén **Acceso remoto** activado si tus clientes usan la carta en línea. Si lo desactivas,
 dejarán de poder hacer pedidos desde la carta y los códigos QR impresos ya no la abrirán.
-Si usas la dirección del personal, el panel se cerrará aquí también. Ten a mano la dirección
+Si has abierto el panel desde fuera, también se cerrará aquí. Ten a mano la dirección
 local del servidor.
 
 En el servidor principal, abre **Sistema → Servicios Cloud**, desactiva **Acceso remoto**

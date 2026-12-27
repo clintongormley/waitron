@@ -211,7 +211,7 @@ Se a túa sesión en Cloud caduca ou a pechas antes de que se rexistre o local, 
 
 ## Activa ou desactiva o acceso remoto do persoal {#remote-access}
 
-Para abrir o panel desde fóra, inicia sesión como administrador no servidor principal. En **Sistema → Servizos na nube**, activa **Acceso remoto** e despois **Panel fóra do restaurante**. Configura a túa aplicación de autenticación se cha pide. Revisa quen segue sen aplicación e confirma. Abre o enderezo que aparece baixo o interruptor para iniciar sesión.
+Para abrir o panel desde fóra, inicia sesión como administrador no servidor principal. En **Sistema → Servizos na nube**, activa **Acceso remoto** e despois **Panel fóra do restaurante**. Configura a túa aplicación de autenticación se cha pide. Revisa quen segue sen aplicación e escolle **Activa**. Abre o enderezo que aparece baixo o interruptor para iniciar sesión.
 
 Se desactivas **Panel fóra do restaurante**, péchanse as sesións externas e a carta en liña segue dispoñible. Se desactivas **Acceso remoto**, desactívanse ambos. Cando volvas activar o acceso remoto, activa o panel por separado.
 
@@ -219,7 +219,7 @@ Nun servidor en modo Preparación, abre **Sistema → Servizos na nube** e escol
 
 Se Waitron che pide que comprobes os datos da conexión, abre **Axustes do local**. Revisa o nome e o enderezo gardados en **Local** e os datos fiscais en **Negocio**. Despois volve intentalo.
 
-Inicia a proba gratuíta do local en **Facturación** para abrir o enderezo que se lle asignou ao persoal. **Servizos na nube** avisa cando o acceso remoto precisa a proba. Despois de iniciala, escolle **Actualiza o estado** para volver comprobar a conexión.
+Inicia a proba gratuíta do local en **Facturación** para usar o acceso remoto. **Servizos na nube** avisa cando o acceso remoto precisa a proba. Despois de iniciala, escolle **Actualiza o estado** para volver comprobar a conexión.
 
 Se se che pide ao activar o acceso remoto, [confirma a túa identidade](staff.md#account-access). Podes desactivalo sen volver confirmar a identidade.
 
@@ -235,7 +235,7 @@ Se Cloud indica que outro servidor se fixo cargo do local e este non puido confi
 
 Mantén **Acceso remoto** activado se a clientela usa a carta en liña. Se o desactivas,
 xa non se poderán facer pedidos a través da carta e os códigos QR impresos deixarán de abrila.
-Se usas o enderezo do persoal, o panel pecharase aquí tamén. Ten á man o enderezo local do servidor.
+Se abriches o panel desde fóra, tamén se pechará aquí. Ten á man o enderezo local do servidor.
 
 No servidor principal, abre **Sistema → Servizos na nube**, desactiva **Acceso remoto**
 e confirma con **Desactiva**. Escolle **Cancela** para mantelo activado.

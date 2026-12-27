@@ -15,6 +15,7 @@ export class OutsideDashboard {
   #setup: ProfileScreen["authenticatorOnly"];
   #people?: Awaited<ReturnType<DashboardApi["getOutsideDashboardPeople"]>>;
   #askingOff = false;
+  #needsAdmin = false;
   #error = "";
   #working = false;
   #generation = 0;
@@ -30,7 +31,8 @@ export class OutsideDashboard {
   statusChanged(current?: CloudConnectionStatus, previous?: CloudConnectionStatus) {
     if (
       !this.#working &&
-      (current?.remoteAccessEnabled !== previous?.remoteAccessEnabled ||
+      (current?.outsideDashboardAddressAssigned !== previous?.outsideDashboardAddressAssigned ||
+        current?.remoteAccessEnabled !== previous?.remoteAccessEnabled ||
         current?.outsideDashboardEnabled !== previous?.outsideDashboardEnabled ||
         !current?.isPrimary ||
         current.state !== "complete")
@@ -42,6 +44,7 @@ export class OutsideDashboard {
     this.#generation++;
     this.#setup = undefined;
     this.#askingOff = false;
+    this.#needsAdmin = false;
     this.#people = undefined;
     this.#error = "";
     this.#working = false;
@@ -58,16 +61,18 @@ export class OutsideDashboard {
       if (generation !== this.#generation) return;
       if (refusedPermission(error) === "admin") {
         this.reset();
+        this.#needsAdmin = true;
+        this.#error = t("cloud.outside_admin");
         this.busy(false);
-        this.host.dispatchEvent(
-          new CustomEvent("admin-sign-in", { bubbles: true, composed: true }),
-        );
         return;
       }
+      const code = codeOf(error);
       this.#error =
-        closing && (isUnreachableReadError(error) || error instanceof TypeError)
-          ? t("cloud.connection_closed")
-          : codeMessage(codeOf(error));
+        this.#people && (code === "cloud.tunnel_unavailable" || code === "cloud.not_configured")
+          ? t("cloud.outside_address_unavailable")
+          : closing && (isUnreachableReadError(error) || error instanceof TypeError)
+            ? t("cloud.connection_closed")
+            : codeMessage(code);
     } finally {
       if (generation === this.#generation) {
         this.#working = false;
@@ -96,11 +101,8 @@ export class OutsideDashboard {
     if (!s.isPrimary || enabled === undefined) return nothing;
     const address = enabled && s.outsideDashboardHostname;
     const people = this.#people;
-    if (this.#setup)
-      return html`<dashboard-profile-screen
-        .api=${this.host.api}
-        .authenticatorOnly=${this.#setup}
-      ></dashboard-profile-screen>`;
+    const noAddress = s.remoteAccessEnabled && !enabled && !s.outsideDashboardAddressAssigned;
+    const unavailable = t("cloud.outside_address_unavailable");
     const setup = () => {
       const generation = this.#generation;
       void this.#run(async () => {
@@ -119,13 +121,14 @@ export class OutsideDashboard {
         };
       });
     };
-    const open = !!people || this.#askingOff;
+    const open = !this.#setup && (!!people || this.#askingOff);
     const cancel = () => {
       this.reset();
       this.host.requestUpdate();
     };
     const toggle = () => {
       if (busy) return;
+      this.#needsAdmin = false;
       if (!s.remoteAccessEnabled) this.#error = t("cloud.outside_unavailable");
       else if (enabled) {
         if (!s.isRemote) return this.#save(s, false);
@@ -136,57 +139,83 @@ export class OutsideDashboard {
         const generation = this.#generation;
         void this.#run(async () => {
           const answer = await this.host.api.getOutsideDashboardPeople();
-          if (generation === this.#generation) this.#people = answer;
+          if (generation !== this.#generation) return;
+          this.#people = answer;
+        }).then(() => {
+          if (generation === this.#generation && this.#people)
+            return focusCancel(this.host, "#outside-question");
         });
       }
       this.host.requestUpdate();
     };
     return html`${switchRow({
-      id: "outside-dashboard",
-      heading: "outside-heading",
-      name: t("cloud.outside_heading"),
-      state: t(enabled ? "cloud.remote_on" : "cloud.remote_off"),
-      enabled,
-      label: t(enabled ? "cloud.outside_off" : "cloud.outside_on"),
-      confirms: !enabled || s.isRemote,
-      busy,
-      loading: this.#working && !open,
-      unavailable: !s.remoteAccessEnabled,
-      toggle,
-    })}
-    ${address ? html`<a class="outside-address" target="_blank" rel="noopener noreferrer" href=${"https://" + address}>${address}</a>` : nothing}
-    ${!open && this.#error ? formMessage(this.#error) : nothing}
-    ${
-      open
-        ? html`<wt-modal
-            id="outside-question"
-            open
-            size="compact"
-            heading=${t(people ? "cloud.outside_enable" : "cloud.outside_disable")}
-            description=${t(people ? "cloud.outside_who" : "cloud.outside_close")}
-            .dismissible=${!busy}
-            @wt-close=${(event: Event) => {
-              event.stopPropagation();
-              cancel();
-            }}
-          >
-            ${
-              people?.withoutAuthenticator.length
-                ? html`<p>${t("cloud.outside_missing")}</p>
-                    <ul>
-                      ${people.withoutAuthenticator.map((name) => html`<li>${name}</li>`)}
-                    </ul>`
-                : nothing
-            }
-            ${people && !people.hasAuthenticator ? html`<p>${t("cloud.outside_no_app")}</p>` : nothing}
-            <wt-form-actions slot="footer" .error=${this.#error}>
-              <wt-button slot="cancel" .disabled=${busy} @click=${cancel}
-                >${t("action.cancel")}</wt-button
-              >
-              ${!people || people.hasAuthenticator ? html`<wt-button id="outside-confirm" variant=${people ? "primary" : "danger"} .loading=${this.#working} @click=${() => this.#save(s, !!people)}>${t(people ? "cloud.turn_on" : "cloud.turn_off")}</wt-button>` : html`<wt-button id="outside-setup" variant="primary" .loading=${this.#working} @click=${setup}>${t("profile.setup_authenticator")}</wt-button>`}
-            </wt-form-actions></wt-modal
-          >`
-        : nothing
-    }`;
+        id: "outside-dashboard",
+        heading: "outside-heading",
+        name: t("cloud.outside_heading"),
+        state: noAddress ? unavailable : t(enabled ? "cloud.remote_on" : "cloud.remote_off"),
+        enabled,
+        label: t(enabled ? "cloud.outside_off" : "cloud.outside_on"),
+        confirms: !enabled || s.isRemote,
+        busy,
+        loading: this.#working && !open,
+        unavailable: !s.remoteAccessEnabled,
+        toggle: noAddress ? undefined : toggle,
+      })}
+      ${address ? html`<a class="outside-address" target="_blank" rel="noopener noreferrer" href=${"https://" + address}>${address}</a>` : nothing}
+      ${enabled && !address ? html`<p class="outside-unavailable">${unavailable}</p>` : nothing}
+      ${
+        this.#needsAdmin
+          ? html`${formMessage(this.#error)}
+              <div class="refusal-action">
+                <wt-button
+                  id="outside-sign-in"
+                  variant="secondary"
+                  @click=${() => this.host.dispatchEvent(new CustomEvent("admin-sign-in", { bubbles: true, composed: true }))}
+                  >${t("cloud.emergency_sign_in")}</wt-button
+                >
+              </div>`
+          : nothing
+      }
+      ${!open && !this.#needsAdmin && this.#error ? formMessage(this.#error) : nothing}
+      <wt-modal
+        id="outside-question"
+        .open=${open}
+        .opener=${this.host.renderRoot.querySelector("#outside-dashboard")}
+        size="compact"
+        heading=${t(people ? "cloud.outside_enable" : "cloud.outside_disable")}
+        description=${t(people ? "cloud.outside_who" : "cloud.outside_close")}
+        .dismissible=${!busy}
+        @wt-close=${(event: Event) => {
+          event.stopPropagation();
+          if (open) cancel();
+        }}
+      >
+        ${
+          people?.withoutAuthenticator.length
+            ? html`<p>
+                ${t("cloud.outside_missing")}<br />${people.withoutAuthenticator.join(", ")}
+              </p>`
+            : nothing
+        }
+        ${people && !people.hasAuthenticator ? html`<p>${t("cloud.outside_no_app")}</p>` : nothing}
+        ${
+          open
+            ? html`<wt-form-actions slot="footer" .error=${this.#error}>
+                <wt-button slot="cancel" .disabled=${busy} @click=${cancel}
+                  >${t("action.cancel")}</wt-button
+                >
+                ${!people || people.hasAuthenticator ? html`<wt-button id="outside-confirm" variant="primary" .loading=${this.#working} @click=${() => this.#save(s, !!people)}>${t(people ? "cloud.turn_on" : "cloud.turn_off")}</wt-button>` : html`<wt-button id="outside-setup" variant="primary" .loading=${this.#working} @click=${setup}>${t("profile.setup_authenticator")}</wt-button>`}
+              </wt-form-actions>`
+            : nothing
+        }</wt-modal
+      >
+      ${
+        this.#setup
+          ? html`<dashboard-profile-screen
+              .api=${this.host.api}
+              .authenticatorOnly=${this.#setup}
+            ></dashboard-profile-screen>`
+          : nothing
+      }`;
   }
 }

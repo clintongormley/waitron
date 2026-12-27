@@ -107,6 +107,7 @@ it("keeps outside Dashboard access on only for the same box and clears it with R
     await client.refresh();
     await client.setRemoteAccess(true, allow);
     expect((await client.status()).outsideDashboardEnabled).toBe(false);
+    expect((await client.status()).outsideDashboardAddressAssigned).toBe(true);
     expect((await client.status()).outsideDashboardHostname).toBeUndefined();
     await expect(
       client.setOutsideDashboard(true, async () => {
@@ -127,6 +128,7 @@ it("keeps outside Dashboard access on only for the same box and clears it with R
         expect(await restarted.outsideHostname()).toBeUndefined();
       });
     await whileBusy(() => restarted.setRemoteAccess(false, allow));
+    expect((await restarted.status()).outsideDashboardAddressAssigned).toBe(false);
     await expect(restarted.setOutsideDashboard(true, allow)).rejects.toMatchObject({
       code: "cloud.not_configured",
     });

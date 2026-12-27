@@ -52,8 +52,12 @@ it.each(["en", "es-ES", "ca-ES-valencia"])(
     await expect.poll(() => root.activeElement?.id).toBe("cancel-stop");
     expect(find("#stop-access").checkVisibility()).toBe(true);
     const dialog = find("wt-modal#stop-dialog[open][size=compact]");
-    if (locale === "ca-ES-valencia")
-      expect(dialog.getAttribute("heading")).toBe(catalogues["ca-ES"]!["cloud.stop_question"]);
+    if (locale === "ca-ES-valencia") {
+      const words = catalogues[locale]!;
+      expect(dialog.getAttribute("heading")).toBe(words["cloud.stop_question"]);
+      expect(dialog.getAttribute("heading")).not.toBe(catalogues["ca-ES"]!["cloud.stop_question"]);
+      expect(find("#confirm-stop").textContent?.trim()).toBe(words["cloud.stop"]);
+    }
     expect(dialog.getAttribute("heading")).toBe(
       locale === "en" ? "Stop Cloud access?" : t("cloud.stop_question"),
     );

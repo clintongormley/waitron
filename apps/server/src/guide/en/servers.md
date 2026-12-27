@@ -447,7 +447,7 @@ same Cloud account to finish registering the venue.
 
 ## Turn remote staff access on or off {#remote-access}
 
-To open the Dashboard from outside, sign in as an administrator on the main box. In **System → Cloud services**, turn on **Remote access**, then **Dashboard outside the restaurant**. Set up your authenticator app if asked. Check who still needs an app and confirm. Open the address under the switch to sign in.
+To open the Dashboard from outside, sign in as an administrator on the main box. In **System → Cloud services**, turn on **Remote access**, then **Dashboard outside the restaurant**. Set up your authenticator app if asked. Check who still needs an app and choose **Turn on**. Open the address under the switch to sign in.
 
 Turning off **Dashboard outside the restaurant** ends outside sessions but leaves the online menu available. Turning off **Remote access** turns off both. When you turn remote access back on, turn the Dashboard on separately.
 
@@ -459,7 +459,7 @@ still active, wait for that request to expire before trying again.
 
 If Waitron asks you to check the connection details, open **Venue settings**. Review the saved name and address under **Venue**, and the tax details under **Business**, then try again.
 
-Start the venue’s free trial in **Billing** to open your assigned staff address. **Cloud services** shows when remote access needs the trial. After
+Start the venue’s free trial in **Billing** to use remote access. **Cloud services** shows when remote access needs the trial. After
 starting it, choose **Refresh status** to check the connection again.
 
 If asked when you turn remote access on, [confirm your sign-in](staff.md#account-access).
@@ -483,8 +483,7 @@ If **Cloud services** says **Cloud demo expired**, you can still use the Demo on
 If Cloud says another box took over and this box could not confirm it, check which box is serving before reconnecting.
 
 Keep **Remote access** on if guests use your online menu. Turning it off stops orders through
-the menu and the printed QR codes no longer open it. If you’re using the staff address,
-the Dashboard will close here too. Keep the box’s local address handy.
+the menu and the printed QR codes no longer open it. If you opened the Dashboard from outside, it will close here too. Keep the box’s local address handy.
 
 On the main box, open **System → Cloud services**, switch off **Remote access** and confirm
 with **Turn off**. Choose **Cancel** to keep it on. Your other Cloud services stay connected.

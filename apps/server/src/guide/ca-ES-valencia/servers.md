@@ -485,7 +485,7 @@ compte per acabar el registre.
 
 ## Activa o desactiva l’accés remot del personal {#remote-access}
 
-Per obrir el tauler des de fora, inicia la sessió com a administrador al servidor principal. A **Sistema → Serveis al núvol**, activa **Accés remot** i després **Tauler fora del restaurant**. Configura l’aplicació d’autenticació si t’ho demana. Revisa qui encara no té aplicació i confirma. Obri l’adreça que apareix sota l’interruptor per iniciar la sessió.
+Per obrir el tauler des de fora, inicia la sessió com a administrador al servidor principal. A **Sistema → Serveis al núvol**, activa **Accés remot** i després **Tauler fora del restaurant**. Configura l’aplicació d’autenticació si t’ho demana. Revisa qui encara no té aplicació i tria **Activa**. Obri l’adreça que apareix sota l’interruptor per iniciar la sessió.
 
 Si desactives **Tauler fora del restaurant**, es tanquen les sessions externes i la carta en línia continua disponible. Si desactives **Accés remot**, es desactiven tots dos. Quan tornes a activar l’accés remot, activa el tauler per separat.
 
@@ -498,7 +498,7 @@ que la sol·licitud anterior encara és activa, espera que caduque abans de torn
 Si Waitron et demana revisar les dades de connexió, obri la configuració del local. Comprova el
 nom i l’adreça desats a **Local** i les dades fiscals a **Empresa**. Torna-ho a provar.
 
-Inicia la prova gratuïta del local a **Facturació** per obrir l’adreça assignada al personal. **Serveis al núvol** indica quan cal
+Inicia la prova gratuïta del local a **Facturació** per a usar l’accés remot. **Serveis al núvol** indica quan cal
 la prova per accedir-hi a distància. Una vegada iniciada, actualitza l’estat per comprovar
 la connexió.
 
@@ -539,7 +539,7 @@ comprova quin gestiona el local abans de tornar a connectar-t’hi.
 
 Mantín **Accés remot** activat si els clients fan servir la carta en línia. Si el desactives,
 ja no hi podran fer comandes i els codis QR impresos ja no obriran la carta.
-Si fas servir l’adreça del personal, el tauler es tancarà ací també. Tingues a mà l’adreça
+Si has obert el tauler des de fora, també es tancarà ací. Tingues a mà l’adreça
 local del servidor.
 
 Al servidor principal, obri **Sistema → Serveis al núvol**, desactiva **Accés remot**
