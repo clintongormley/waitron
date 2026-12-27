@@ -89,7 +89,7 @@ function checkPartition(value, table) {
 }
 
 /** @param {unknown} value */
-function checkDisk(value) {
+export function checkDisk(value) {
   if (
     !exactRecord(value, ["diskId", "attachment", "table", "partitions", "whole", "nameTag"]) ||
     typeof value.diskId !== "string" ||
@@ -131,14 +131,14 @@ function validHeaders(signature) {
 }
 
 /** @param {SignatureObservation} signature */
-function hasWaitronSubsystem(signature) {
+export function hasWaitronSubsystem(signature) {
   return validHeaders(signature).some((header) =>
     WAITRON_LAYOUTS.some((layout) => layout.subsystem === header.subsystem),
   );
 }
 
 /** @param {PartitionObservation} partition */
-function hasMarker(partition) {
+export function hasMarker(partition) {
   return (
     WAITRON_LAYOUTS.some(
       (layout) => layout.typeGuid === partition.typeGuid || layout.partitionName === partition.name,
@@ -166,7 +166,7 @@ function completeLayout(disk) {
 }
 
 /** @param {DiskObservation} disk */
-function classifyOne(disk) {
+export function classifyOne(disk) {
   const unknown = { kind: "unknown", layoutVersion: null, recognised: null };
   const signatures = [disk.whole, ...disk.partitions];
   if (disk.table === "unreadable" || signatures.some((s) => s.content === "unreadable"))
