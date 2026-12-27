@@ -8,6 +8,7 @@ import type { ServerType } from "@hono/node-server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Hono } from "hono";
 import { isAppError } from "@waitron/shared";
+import { createStaffApp } from "./cloud-remote.js";
 import type { Logger } from "./logger.js";
 import { assertBuiltApp, mountBuiltApps, mountSpa, safeResolve } from "./spa-api.js";
 
@@ -26,7 +27,7 @@ describe("mountSpa", () => {
 
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), "waitron-spa-"));
-    writeFileSync(join(root, "index.html"), "<!doctype html><div id=app></div>");
+    writeFileSync(join(root, "index.html"), "<!doctype html><html><div id=app></div></html>");
     mkdirSync(join(root, "assets"));
     writeFileSync(join(root, "assets", "app-abc123.js"), "console.log(1)");
     writeFileSync(join(root, "favicon.svg"), "<svg/>");
@@ -163,6 +164,32 @@ describe("mountSpa", () => {
     const res = await app.request("/assets");
     expect(res.status).toBe(404);
     expect(lines.some((l) => l.event === "spa.read_failed")).toBe(true);
+  });
+
+  it("marks Dashboard pages only for the box's own browser", async () => {
+    const app = new Hono();
+    mountBuiltApps(app, { dashboardAppDir: root!, tillAppDir: root! }, noopLog);
+    const origin = "https://staff.example.test";
+    const staff = createStaffApp(app, async () => origin, { root: root! });
+    const html = { headers: { Accept: "text/html" } };
+    const from = (remoteAddress: string) => ({ incoming: { socket: { remoteAddress } } });
+    const local = from("127.0.0.1");
+    for (const route of ["/", "/settings/servers", "/index.html"]) {
+      const res = await app.request(route, html, local);
+      expect(await res.text()).toContain("<html data-box-guides>");
+      expect(res.headers.get("cache-control")).toBe("no-cache");
+      expect(res.headers.get("content-security-policy")).toBe("frame-ancestors 'self'");
+    }
+    for (const res of [
+      await app.request("/", html),
+      await app.request("/", html, from("192.168.1.12")),
+      await app.request("/app/", html, local),
+      await staff.request(origin + "/settings/servers", html, local),
+    ]) {
+      expect(await res.text()).toContain("<html><div id=app>");
+    }
+    const asset = await app.request("/assets/app-abc123.js", html, local);
+    expect(await asset.text()).toBe("console.log(1)");
   });
 
   it("lets only the dashboard's own origin frame its pages", async () => {

@@ -2394,6 +2394,12 @@ so the app can show the guide its own way, as `till-shell` does
 (`packages/ui/src/components/wt-help-tooltip.guide-event.test.ts`). For a row action, set
 `guide-href` and `guide-label` on `wt-menu-row`.
 
+**A guide over the current screen.** Import `@waitron/ui/src/guide-sheet.js`. Set
+`waitron-guide-sheet`’s `href` to a local guide address and `locale` to the staff language.
+Set `heading` to replace the guide title. On `guide-close`, clear the address or remove the
+sheet and focus the opener. Dashboard handles local guide links centrally on the box.
+The till uses `till-guide-sheet` to track the open dialog and follow language changes.
+
 **A tab.** Set `help` on a `wt-tabs` item with `text` and `label`. To link to the guide, also set
 `guideHref` and `guideLabel`. The badge sits after the label and any warning triangle. Its reserved space
 keeps it clear of the next tab. The underline keeps the usual padding on both sides of its label.

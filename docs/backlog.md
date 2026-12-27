@@ -440,9 +440,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **KDS corrections deferred from #191** — owner, 2026-09-01.
   [Detail](backlog/kitchen.md#kds-corrections-deferred-from-191)
 
-- **Mark a new dish as urgent** — owner, 2026-09-27.
-  [Detail](backlog/kitchen.md#mark-a-new-dish-as-urgent)
-
 ### The till, devices and table service
 
 - **A Counter order sent to a table becomes that table's bill (owner, 2026-12-10).** Paid

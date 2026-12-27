@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { guidePageHref } from "./guide-page-href.js";
+import { guidePageHref, localGuideHref } from "./guide-page-href.js";
 
 it.each([
   ["es", "/help/es/products#course"],
@@ -14,4 +14,19 @@ it.each([
 
 it("links to the whole guide when the destination has no section", () => {
   expect(guidePageHref({ page: "backups" }, "en-GB")).toBe("/help/en/backups");
+});
+
+it("recognises local guide pages and preserves the search and section", () => {
+  const page = "/help/ca-ES-valencia/box-status?q=wifi#network";
+  expect(localGuideHref(page)).toBe(page);
+  expect(localGuideHref(location.origin + page)).toBe(page);
+  for (const other of [
+    "https://example.com/help/en/backups",
+    "/helper/en/backups",
+    "/help/xx/backups",
+    "/help/en/",
+    "/help/en/backups/more",
+    "http://[",
+  ])
+    expect(localGuideHref(other)).toBeUndefined();
 });

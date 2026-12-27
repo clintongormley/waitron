@@ -474,7 +474,12 @@ Use `helpBadge(key, part, { guide })` from `apps/till/src/widgets/help-badge.ts`
 the till. It uses `apps/till/src/help-guide.ts` to choose the section in the till's language
 and fills in `guide-href` and the words for “Read more in the guide”.
 
-On the dashboard a guide link opens a new tab. A till opens it in a sheet over the till instead,
+On the box, Dashboard opens local guide links in the same sheet as the till. The server marks
+Dashboard's index with `data-box-guides` when `requestProvenFromBox` recognises the loopback
+connection. The separate remote staff site stays unmarked. Without the marker each link keeps
+its usual target. See `apps/server/src/spa-api.test.ts` and `apps/dashboard/src/dashboard-app.help.test.ts`.
+
+A till opens a guide in a sheet over the till,
 because a till runs full screen and has no tab bar to come back by (the design,
 [2026-10-18-a582-help-mode-design.md](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/specs/2026-10-18-a582-help-mode-design.md), §3.2). How:
 

@@ -24,20 +24,25 @@
 - [ ] Dashboard captures clicks via `composedPath()` and cancels navigation without stopping propagation. Skip help bubbles on click and cancel their `wt-guide-open` instead. Capture middle `auxclick` on all guides, including bubbles. Test one sheet and no new tab for that case. Test Email, Box status, Backups’ `wt-menu-row` and Profile help. Expect one frame even on modified clicks, unchanged URL and draft. Over Remove mail server, Close and frame Escape each contain `wt-close`, clear the frame and refocus the opener in the still usable dialog. Off-box preserve same-tab and new-tab defaults.
 - [ ] Watch each new check fail then pass, serially with `--maxWorkers=2`. Rerun `guide-sheet.test.ts`, `guide-sheet.fragment.test.ts`, `guide-sheet.a11y.test.ts`, `till-shell.about.test.ts`, `guide-links.test.ts`, `guide-content.test.ts` and `staff-catalogues.test.ts`. Document both callers in the developer guides below. Get lane P’s picture pass before requesting landing. Ask the watcher before exceeding 220 product lines including the move.
 
+Watcher clearance, 27 December 02:18 in Lane F questions.md, allows 290 product lines including the move. Setup and the replaced-box page follow separately. The watcher’s 26 December 22:50 instruction removes the dropped A2470 from the backlog in this PR.
+
 Land-check:
-product: 175-220
+product: 175-290
 tests: 140-240
 files:
 - apps/server/src/spa-api.ts
 - apps/server/src/spa-api.test.ts
 - apps/dashboard/src/dashboard-app.ts
 - apps/dashboard/src/dashboard-app.help.test.ts
+- apps/till/src/widgets/guide-sheet.test.ts
 - apps/till/src/widgets/guide-sheet.ts
 - apps/till/src/i18n/help-strings.ts
 - packages/ui/src/i18n/guide-strings.ts
 - packages/ui/src/guide-sheet.ts
 - packages/ui/src/guide-page-href.ts
 - packages/ui/src/guide-page-href.test.ts
+- docs/backlog.md
+- docs/backlog/kitchen.md
 - docs/developers/shared-pieces.md
 - docs/developers/design-system.md
 - docs/developers/conventions-ui.md
