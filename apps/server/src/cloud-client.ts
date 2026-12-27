@@ -789,7 +789,11 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         }
       }, true);
     },
-    /** `authorize`: a person asked, so a tunnel key Cloud refused may be replaced while it passes. */
+    /**
+     * `signal`: the background refresh, which waits its turn; without one, a busy connection refuses
+     * with `cloud.busy`. `authorize`: a person asked, so a tunnel key Cloud refused may be replaced
+     * while it passes.
+     */
     async refresh(
       signal?: AbortSignal,
       onTunnelError?: (error: unknown) => void,

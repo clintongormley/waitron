@@ -542,7 +542,7 @@ neither a saved mail server nor Cloud email, creating a person still succeeds an
 invitation was not sent. A password-reset request that passes the main-box and rate-limit checks is
 refused the same way for every address when the box has no usable email setup; when a saved mail
 server is only unreachable, it is still accepted.
-Once SMTP is restored, request another reset or resend the invitation from Users.
+Once the box can send email again, request another reset or resend the invitation from Users.
 
 `WAITRON_MANAGEMENT_ORIGIN` determines the link host. It must use HTTPS unless it is a loopback
 development origin; the server refuses an insecure LAN or public origin at boot.

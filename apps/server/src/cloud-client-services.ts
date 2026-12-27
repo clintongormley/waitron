@@ -45,8 +45,8 @@ export function createCloudClientServices({
   save: (state: SavedCloudState) => Promise<void>;
   registrationOf: (state: SavedCloudState | undefined) => string | undefined;
 }) {
-  // Holds the shared lock only to renew the lease, never across a translation exchange, so a
-  // refresh or report is not refused `cloud.busy` while one waits on Cloud.
+  // Holds the shared lock only to renew the lease, never across a translation exchange, so no
+  // refresh or report waits, or is refused `cloud.busy`, while one waits on Cloud.
   async function leaseState(signal?: AbortSignal): Promise<SavedCloudState> {
     const current = await read();
     if (current && hasLiveLease(current)) return current;

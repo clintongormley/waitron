@@ -153,8 +153,8 @@ Amb **Gestiona els servidors** (els administradors tenen aquest permís per defe
 la configuració. Si treus el servidor de correu, també s’esborren les dades d’accés desades.
 Si el tornes a configurar, introdueix-les de nou.
 
-Per fer-ne servir un altre, tria **Canvia el servidor de correu**. Si el treus i el servidor està
-connectat a Cloud, Cloud envia [els teus correus](email.md#cloud-account-email), excepte
+Per fer-ne servir un altre, tria **Canvia el servidor de correu**. Si treus el teu servidor de
+correu i el servidor està connectat a Cloud, Cloud envia [els teus correus](email.md#cloud-account-email), excepte
 [alguns avisos sobre el servidor](box-status.md#emails). Un servidor de producció o de prova sense
 connexió amb Cloud deixa d’enviar correus, inclosos els tiquets, les factures, les invitacions i els
 missatges per restablir la contrasenya.

@@ -154,7 +154,8 @@ Con **Gestionar servidores** (Admin de forma predeterminada), elige **Quitar ser
 **Cancelar** conserva los ajustes. Al quitar el servidor también se borran sus datos de acceso; introdúcelos de nuevo
 si lo configuras más adelante.
 
-Para usar otro, elige **Cambiar servidor de correo**. Si lo quitas y el servidor está conectado a Cloud,
+Para usar otro, elige **Cambiar servidor de correo**. Si quitas tu servidor de correo
+y el servidor está conectado a Cloud,
 Cloud envía [tus correos](email.md#cloud-account-email), salvo
 [algunos avisos sobre el servidor](box-status.md#emails). Un servidor de producción o de pruebas sin
 conexión con Cloud deja de enviar correos, incluidos los recibos, las facturas, las invitaciones y los

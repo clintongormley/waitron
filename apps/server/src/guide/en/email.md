@@ -137,8 +137,8 @@ Continue becomes available after the mail server accepts a test of those setting
 With **Manage boxes** (Admin by default), choose **Remove mail server**, read the confirmation and choose **Remove**. **Cancel** keeps the settings.
 Removing the mail server clears its saved login details too; enter them again if you set it up later.
 
-To use a different mail server, choose **Change mail server**. If you remove it and the box is connected
-to Cloud, Cloud sends your [emails](email.md#cloud-account-email), except
+To use a different mail server, choose **Change mail server**. If you remove your mail server
+and the box is connected to Cloud, Cloud sends your [emails](email.md#cloud-account-email), except
 [some warnings about the box](box-status.md#emails). A live or test box that is not connected stops
 sending emails, including receipts, invoices, invitations and password resets. Sales continue. On a development box without
 a Cloud connection, check the test inbox. If the settings fail to reload after removal, retry loading

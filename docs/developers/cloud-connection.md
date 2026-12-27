@@ -339,7 +339,7 @@ Translation calls take the connection's lock only to renew the access lease, or 
 Cloud refused the installation as revoked, which on a `test` box includes the follow-up above, or
 its proof as invalid (`leaseState` and
 `recordRefusal` in `apps/server/src/cloud-client-services.ts`). They never hold it for the translation
-exchange itself, so a refresh or a report is not refused with `cloud.busy` while a status or
+exchange itself, so no refresh or report waits, or is refused with `cloud.busy`, while a status or
 collect call waits on Cloud. While a translation call holds the lock for one of those two things,
 the box's own regular refresh waits for it; a report, or a refresh a person asks for, is still
 refused.

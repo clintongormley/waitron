@@ -329,7 +329,7 @@ continue. Cloud's published interface is #1254 at
 joint test. In Prepare, a setup signed in to Cloud can leave the venue's mail server blank, with
 nothing to approve (D779). Cloud then also sends old-address,
 security and role-change notices, for a live box too. The box now supplies facts for selected box alerts and, on a
-live box or one configured for test filings, certificate expiry reminders. Both need the compatible test
+live box or one configured for test filings, certificate expiry reminders. Both need the compatible
 Cloud release. The box alerts also have a joint inbox check pending. The full-disk alert uses
 direct mail, and the unusable-clock alert
 uses the box's own mail route. Setup finishes whatever Cloud answers, and its last page says whether Cloud sends.

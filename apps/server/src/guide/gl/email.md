@@ -162,8 +162,8 @@ Con **Xestiona servidores** (o rol Administrador teno por defecto), escolle
 os axustes. Ao retirar o servidor tamén borras os datos de acceso gardados. Se volves
 configuralo, introdúceos de novo.
 
-Para usar outro, escolle **Cambia o servidor de correo**. Se o retiras e o servidor está conectado a
-Cloud, Cloud envía [os teus correos](email.md#cloud-account-email), agás
+Para usar outro, escolle **Cambia o servidor de correo**. Se retiras o teu servidor de correo
+e o servidor está conectado a Cloud, Cloud envía [os teus correos](email.md#cloud-account-email), agás
 [algúns avisos sobre o servidor](box-status.md#emails). Un servidor de produción ou de proba sen
 conexión con Cloud deixa de enviar correos, incluídos os tíckets, as facturas, as invitacións e as
 mensaxes para restablecer o contrasinal. As vendas continúan.
