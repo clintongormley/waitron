@@ -4044,6 +4044,14 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
   await page.getByRole("tab", { name: "Our order" }).click();
   const button = (name: string | RegExp) => page.getByRole("button", { name });
   await expect.element(button("Change Roast pepper"), { timeout: 1500 }).toBeVisible();
+  const target = button("Change Roast pepper").element();
+  const row = document
+    .querySelector("customer-menu-page")!
+    .shadowRoot!.querySelector(".order-line")!;
+  expect(row.querySelector('wt-icon[name="pencil"]')).toBeTruthy();
+  expect(target.getBoundingClientRect().width).toBeGreaterThanOrEqual(row.clientWidth);
+  expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  if (!weighed) expect(row.textContent).toContain(`Roast pepper\u00a0×\u00a0${line.quantity}`);
   const push = vi.spyOn(history, "pushState");
   await button("Change Roast pepper").click();
   if (weighed) {
@@ -4127,8 +4135,11 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
   }
   expect(page.getByText("When to bring it").query()).toBeNull();
   if (single) {
-    await expect.element(button("Cancel dish")).toBeVisible();
-    expect(button("Decrease Roast pepper").query()).toBeNull();
+    await button("Decrease Roast pepper").click({ timeout: 1000 });
+    await expect.element(button("Decrease Roast pepper")).toBeDisabled();
+    await expect.element(button("Remove dish")).toBeEnabled();
+    expect(writes).toHaveLength(0);
+    await button("Increase Roast pepper").click();
     await button("Save €" + owed).click();
     if (owed === "7.05") {
       history.back();
@@ -4152,7 +4163,7 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
               ? "This dish has changed."
               : "Online orders are closed",
       );
-    await expect.element(button("Cancel dish")).toBeDisabled();
+    await expect.element(button("Decrease Roast pepper")).toBeDisabled();
     await expect.element(button("Save €" + owed)).toBeDisabled();
     return;
   }
@@ -4160,17 +4171,19 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
     .element(button(extras.length ? /Save.*15.00/ : /Save.*13.00/), { timeout: 1000 })
     .toBeVisible();
   await button("Decrease Roast pepper").click();
-  await expect.element(button("Cancel 2 dishes"), { timeout: 500 }).toBeVisible();
+  await expect.element(button("Decrease Roast pepper"), { timeout: 500 }).toBeEnabled();
   const bar = document
     .querySelector("customer-menu-page")!
     .shadowRoot!.querySelector(".detail wt-foot-button-bar")!;
-  expect(bar.textContent).toContain("Cancel 2 dishes");
+  expect(bar.textContent).not.toContain("Cancel");
   expect(bar.textContent).toContain("Save");
   expect(bar.textContent).toContain(extras.length ? "€7.50" : "€6.50");
   expect(push).toHaveBeenCalledOnce();
   await expect.element(button("Our order")).toBeVisible();
   if (owed !== line.price) {
-    await expect.element(button("Cancel 2 dishes")).toBeDisabled();
+    await button("Decrease Roast pepper").click();
+    await expect.element(button("Remove dish")).toBeDisabled();
+    await button("Increase Roast pepper").click();
     if (owed === "6.49") {
       await expect.element(button(/Save.*6.50/), { timeout: 1500 }).toBeDisabled();
       return;
@@ -4228,9 +4241,13 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
     },
   });
   if (owed !== "13.00") return;
+  await button("Decrease Roast pepper").click();
+  await expect.element(button("Remove dish")).toBeEnabled();
+  expect(bar.textContent).not.toContain("€");
+  expect(bar.closest(".detail")!.querySelector(".set-price")!.textContent).toBe("€8.00");
   if (sold) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
-    (button("Cancel 2 dishes").element() as HTMLElement).click();
+    (button("Remove dish").element() as HTMLElement).click();
     if (sold) {
       await vi.advanceTimersByTimeAsync(9999);
       expect(button("Try again").query()).toBeNull();

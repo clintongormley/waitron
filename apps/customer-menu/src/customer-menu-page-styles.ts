@@ -720,12 +720,17 @@ export const customerMenuPageStyles = [
       inset-block-end: var(--wt-keyboard-inset, 0px);
       padding-block-start: var(--wt-space-4);
     }
-    [slot="order"] .order-line wt-button {
-      display: block;
-      width: fit-content;
+    .order-line:has(.edit-dish) {
+      position: relative;
+      min-height: var(--wt-tap-min);
     }
-    [slot="order"] .order-line > div wt-button {
-      margin-block-start: var(--wt-space-2);
+    button.edit-dish {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: transparent;
     }
     .order-bar .order-summary {
       align-items: center;

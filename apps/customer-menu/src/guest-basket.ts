@@ -32,7 +32,7 @@ import { TableParty } from "./guest-table-party.js";
 import type { GuestTable } from "./guest-table.js";
 import * as checks from "./customer-menu-page-basket.js";
 import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
-import { countedName, courseLabel, choiceRadio, choiceControls } from "./customer-menu-dish.js";
+import * as display from "./customer-menu-dish.js";
 import { choiceCaution, extraCaution } from "./customer-menu-filters.js";
 import { defaults, availability, jump, type Picks } from "./guest-modifiers.js";
 import {
@@ -52,6 +52,8 @@ import "@waitron/ui/src/components/wt-stepper.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { html, nothing } from "lit";
+
+const { choiceRadio, choiceControls, countedName, courseLabel, editDishRow } = display;
 type Dish = Extract<GuestMember, { kind: "product" }>;
 
 export class GuestBasket {
@@ -695,7 +697,9 @@ export class GuestBasket {
         edit.send({ lineId, billId, change: { ...change, saved: { quantity, options, extras } } });
       };
       const missingVariant = dish.variants.length > 0 && !picks.variant;
-      const blocked = line.excess !== undefined || (!line.missing && draft.count > remaining);
+      const removing = !!edit && !count;
+      const blocked =
+        !removing && (line.excess !== undefined || (!line.missing && draft.count > remaining));
       const prompt =
         measured?.prompt ??
         dishPrompt(text, line, missingVariant, draft.count, remaining, menu.ordering!.maxQuantity);
@@ -705,12 +709,12 @@ export class GuestBasket {
       };
       const counter = measured
         ? undefined
-        : stepper(line.id, dish.name, draft.count, setCount, 1, remaining, pending);
+        : stepper(line.id, dish.name, draft.count, setCount, edit ? 0 : 1, remaining, pending);
       return {
         field: measured?.field,
         warning: edit && table && editWarning(edit, table, dish.name, text, this.refresh),
         courses: courseChoices(edit, radio, text, language),
-        editTotal: price && editTotal,
+        editTotal: measured && price && editTotal,
         missingVariant,
         missing: line.missing,
         variant: (item: Dish["variants"][number]) =>
@@ -742,11 +746,11 @@ export class GuestBasket {
                 }
                 <wt-button
                   variant="primary"
-                  aria-label=${edit && !prompt ? text.save + " " + money(line.amount) : nothing}
-                  ?loading=${edit?.progress?.busy && edit.progress.request.change.kind === "edit"}
+                  ?loading=${edit?.progress?.busy && (removing || edit.progress.request.change.kind === "edit")}
                   ?disabled=${measured?.invalid || blocked || pending || decimalToCents(line.amount) < (edit?.minimumCents ?? 0)}
                   @click=${(event: MouseEvent) => {
                     if (blocked) return;
+                    if (removing) return submit({ kind: "cancel" });
                     if (measured && !measured.value) return measured.focus(event);
                     if (missingVariant || line.missing) {
                       jump(event);
@@ -775,7 +779,7 @@ export class GuestBasket {
                     this.#draft = undefined;
                     close();
                   }}
-                  >${prompt ?? (edit ? text.save : html`<span class="order-summary"><span>${draft.id ? text.save : text.add}</span> <span>${money(line.amount)}</span></span>`)}</wt-button
+                  >${removing ? text.removeDishAtZero : (prompt ?? html`<span class="order-summary"><span>${edit || draft.id ? text.save : text.add}</span> <span>${money(line.amount)}</span></span>`)}</wt-button
                 >
               </wt-foot-button-bar>`,
       };
@@ -920,14 +924,9 @@ export class GuestBasket {
         (line: SavedDish) => {
           const dish = findGuestDish(menu.members, (item) => item.menuItemId === line.menuItemId);
           if (!dish || !orderable(dish)) return;
-          return html`<wt-button
-            lang=${language}
-            ?disabled=${progress?.locked}
-            ?loading=${progress?.busy && progress.request.lineId === line.lineId}
-            aria-label=${text.changeDish!.replace("{dish}", () => dish.name)}
-            @click=${(event: MouseEvent) => open(dish, event, line)}
-            >${text.change}</wt-button
-          >`;
+          const busy = progress?.busy && progress.request.lineId === line.lineId;
+          const show = (event: MouseEvent) => open(dish, event, line);
+          return editDishRow(words, dish.name, show, progress?.locked, busy);
         },
       detail,
       setDetail,

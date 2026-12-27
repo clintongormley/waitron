@@ -520,7 +520,7 @@ export function orderDishes(
       (dish) =>
         html`<li class="order-line">
           <div>
-            <span>${dishText(dish, language)}</span>
+            <span>${dishText(dish, language, true)}</span>
             ${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
           </div>
           ${
@@ -583,10 +583,9 @@ export function billRows(
             const options = dish.choices.slice(0, dish.choices.length - extras.length);
             return html`<li class="order-line">
               <div>
-                <span>${dishText(dish, language)}</span
+                <span>${dishText(dish, language, true)}${change}</span
                 >${options.length ? html`<span class="description">${options.join(", ")}</span>` : nothing}
                 ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
-                ${extras.length ? nothing : change}
               </div>
               <div class="dish-state">
                 ${dish.setMenu === null || price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(price)}</span>` : nothing}
@@ -594,7 +593,6 @@ export function billRows(
                 ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge lang=${language} wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
               </div>
               ${extras.map((extra) => html`<span class="description extra-name">${dishText(extra, language)}</span><span class="extra-price">${dish.setMenu !== null && extra.price === "0.00" ? nothing : money(extra.price)}</span>`)}
-              ${extras.length ? change : nothing}
             </li>`;
           })}
         </ul>
