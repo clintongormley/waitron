@@ -74,8 +74,8 @@ artigos. Comproba o importe **Por pagar** e responde ás preguntas sobre o tíck
 para poñer en marcha o lector conectado ou **Efectivo** para introducir canto che entregou o
 cliente. Comproba **Pagado** e **Por pagar** debaixo do pedido antes do seguinte cobramento. O total
 inclúe todo o que engadas. Se o cliente pagou de máis, **Cobra** volve aparecer cando quede algo por
-pagar. Se modificaches o pedido e queres devolver o exceso ou gardalo como propina, toca a icona da
-casa ou preme **Atrás** para gardar os cambios e volve abrir o pedido.
+pagar. Se modificaches o pedido e queres devolver o exceso ou gardalo como propina, toca a frecha ao
+lado do título do pedido para gardar os cambios e volve abrir o pedido.
 
 Para finalizar un menú pechado de Mostrador de 0,00 €, [pecha a súa conta](table-service.md#close-paid-bill).
 

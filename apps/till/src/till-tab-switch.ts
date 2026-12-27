@@ -1,3 +1,4 @@
+import type { TillTableDraft } from "./state/till-table-draft.js";
 import type { ItemCancellation } from "./screens/item-cancellation.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { LitElement } from "lit";
@@ -304,6 +305,20 @@ export function basketBack(
       return "kept";
     },
   };
+}
+
+// Pay waits for the same draft save before its window opens.
+export async function saveBeforeRoom(host: HTMLElement, draft: TillTableDraft) {
+  let paying = false;
+  const pay = () => {
+    paying = true;
+  };
+  host.addEventListener("bill-pay", pay);
+  try {
+    return (await draft.flushForFloor()) && !paying;
+  } finally {
+    host.removeEventListener("bill-pay", pay);
+  }
 }
 
 export function showRoom(host: LitElement, navigation: TillNavigation, zone: string): void {

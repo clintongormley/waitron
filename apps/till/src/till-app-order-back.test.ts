@@ -1396,7 +1396,7 @@ describe("till-app: every window over a phone's order takes one history step", (
     expect([earlierOnPage!.open, laterOnPage!.open]).toEqual([false, true]);
   });
 
-  it.each(["Back", "Arrow"])("after moving guests, %s leaves the new table", async (exit) => {
+  it.each(["Back", "Arrow"])("after moving guests, %s skips the old table", async (exit) => {
     let moved = false;
     const across = exit === "Arrow";
     const destination = () => ({
@@ -1769,4 +1769,21 @@ it("Send during the room arrow's save keeps the order open and sends once", asyn
   save.release();
   await expect.poll(() => server.submitDraft.mock.calls.length).toBe(1);
   expect(tableOrder(el)).toBe(order);
+});
+
+it("Pay during the room arrow's save of a removed dish opens the bill", async () => {
+  const { el, order } = await orderOnPhone();
+  await expect.poll(() => server.saveDraft.mock.settledResults.at(-1)?.type).toBe("fulfilled");
+  const save = holdNext(server.saveDraft);
+  draft(el).removeLine(0);
+  await flush(el);
+  await pressRoomArrow(order);
+  await save.asked;
+  pastEarlyPress();
+  const paying = vi.fn();
+  order.addEventListener("bill-pay", paying);
+  await userEvent.click(order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!);
+  expect(paying).toHaveBeenCalledOnce();
+  save.release();
+  await expect.poll(() => payDialog(el)).not.toBeNull();
 });

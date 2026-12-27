@@ -6418,7 +6418,7 @@ export class TillApp extends TillStartup {
         @order-to-room=${({ detail }: CustomEvent<{ zone?: string; blocked(): boolean }>) =>
           this.#requestLeave(async () => {
             const visit = this.#orderVisit;
-            const saved = await this.#tableDraftFlow.flushForFloor();
+            const saved = await tabs.saveBeforeRoom(this, this.#tableDraftFlow);
             if (!saved || visit !== this.#orderVisit || detail.blocked()) return;
             this.billsMode = false;
             this.#leaveTable(detail.zone);
