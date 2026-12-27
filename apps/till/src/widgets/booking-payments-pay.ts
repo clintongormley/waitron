@@ -1,4 +1,4 @@
-import { css, html, nothing, type ReactiveControllerHost, type TemplateResult } from "lit";
+import { css, html, nothing, type LitElement, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -18,7 +18,7 @@ import { mayHaveSaved, refusalOf } from "../state/bill-payment.js";
 import { BookingDifferenceRefund } from "./booking-difference-refund.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
 import { quietPay } from "./quiet-pay.js";
-import { cashPayoutRefusal } from "./refund-payout.js";
+import { cashPayoutRefusal, type DrawerRead } from "./refund-payout.js";
 import "./supervisor-override-dialog.js";
 import {
   approverRefusal,
@@ -31,8 +31,10 @@ import type { StaffMember } from "../api/device-session-api.js";
 export type TakeOff = (advanceSaleId: string, keep?: BookingKeep) => Promise<void>;
 
 /** What keeping or refunding the difference needs from the app: who may sign in for a right,
- * whether a saved round keeps the bill open after it, and a fresh read of the bill's balance. */
+ * whether a saved round keeps the bill open after it, a fresh read of the bill's balance, and the
+ * drawers cash may come from. */
 export interface KeepContext {
+  drawerApi?: DrawerRead;
   approvers: (right: "sale.rectify" | "sale.refund") => Promise<StaffMember[]>;
   unsentRound: boolean;
   reread: () => Promise<BillBalance | undefined>;
@@ -102,7 +104,7 @@ export class BookingTakeOff {
   #pinError: ApproverRefusal | null = null;
   readonly #refund: BookingDifferenceRefund;
 
-  constructor(private readonly host: ReactiveControllerHost) {
+  constructor(private readonly host: LitElement) {
     this.#refund = new BookingDifferenceRefund(host, () => (this.#refusal = null));
   }
 
@@ -167,6 +169,7 @@ export class BookingTakeOff {
     } catch (error) {
       const unknown = mayHaveSaved(error, this.#sentFrom !== null);
       this.#sentFrom = unknown ? balance : null;
+      this.#refund.drawerLocked = unknown && keep?.drawer !== undefined;
       const refusal = unknown && keep?.refundDifference ? { code: "network" } : refusalOf(error);
       const override = keep?.override;
       if (
@@ -189,6 +192,7 @@ export class BookingTakeOff {
         }
       } else {
         this.#approvers = null;
+        if (refusal.code === "drawer.assignment_changed") return this.#refund.readDrawers(true);
         this.#refusal = refusal;
         if (ALREADY_DONE.has(refusal.code)) this.#settling = null;
       }
@@ -241,7 +245,7 @@ export class BookingTakeOff {
     const ways = refund ? this.#refund.render(difference, view.takesCash, this.#sending) : nothing;
     const keep: BookingKeep = {
       expectedKept: difference,
-      ...(refund && { refundDifference: this.#refund.way }),
+      ...(refund && this.#refund.ask),
     };
     const press = () => void this.#take(view, keep);
     return html`${quietPay({
@@ -276,7 +280,7 @@ export class BookingTakeOff {
   }
 
   #differenceRefusal(refund: boolean): string {
-    if (this.#refusal === null) return "";
+    if (this.#refusal === null) return refund ? this.#refund.error : "";
     if (refund && this.#refusal.code === "network") return t("bill_refund.unconfirmed");
     const cash = refund ? cashPayoutRefusal(this.#refusal.code) : undefined;
     return cash ?? refusalText(this.#refusal);
@@ -370,7 +374,7 @@ export class BookingTakeOff {
                   variant="secondary"
                   data-take-off-refund
                   @click=${() => {
-                    this.#refund.open(view.takesCash);
+                    this.#refund.open(view.takesCash, view.keep?.drawerApi);
                     this.#settle("refund");
                   }}
                   >${t("bill_pay.refund_difference")}</wt-button

@@ -868,6 +868,8 @@ export function mountBillPaymentsApi(
         (keepDifference || (refundDifference !== "cash" && refundDifference !== OUTSIDE_WAITRON))
       )
         throw invalid("refundDifference");
+      const { drawer } = body;
+      if (drawer !== undefined && typeof drawer !== "string") throw invalid("drawer");
       if (refundDifference === "cash") assertTakesTender(session.device, "cash");
       const permission = keepDifference
         ? "sale.rectify"
@@ -898,6 +900,10 @@ export function mountBillPaymentsApi(
                   submissionId,
                   keepDifference,
                   ...(refundDifference === undefined ? {} : { refundDifference }),
+                  ...(drawer === undefined ? {} : { drawer }),
+                  requireDrawer:
+                    refundDifference === "cash" &&
+                    profileAllows(session.device, "open-cash-drawer"),
                   ...(expectedKept === undefined ? {} : { expectedKept: decimal(expectedKept) }),
                   override: withCheck(override, checked),
                 },

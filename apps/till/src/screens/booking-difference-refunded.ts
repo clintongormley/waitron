@@ -1,3 +1,4 @@
+import { rememberRefundDrawer } from "@waitron/ui";
 import type { BillBalance, BookingKeep } from "../api/payments-api.js";
 import type { BillPaying } from "../state/table-pay-quote.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
@@ -9,8 +10,9 @@ export async function bookingDifferenceRefunded(
   at: Pick<RefundActions, "activeTabId" | "orderVisit">,
   open: BillPaying,
   balance: BillBalance,
-  { refundDifference: way, expectedKept: amount }: BookingKeep,
+  { refundDifference: way, expectedKept: amount, drawer }: BookingKeep,
 ): Promise<void> {
+  if (drawer) rememberRefundDrawer(drawer);
   const { billId, visit } = open;
   const counter = open.surface === "counter";
   const settled = balance.status === "settled";

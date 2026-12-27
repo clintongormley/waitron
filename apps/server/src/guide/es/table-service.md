@@ -2433,7 +2433,9 @@ no necesita. Elige **Fuera de Waitron** si envías tú el dinero, o **Efectivo**
 devoluciones en efectivo**; si no lo tienes, elige a alguien que lo tenga y pídele que introduzca su
 PIN. Waitron corrige el ticket o la factura del pago, emite la factura de la cuenta y cierra la
 cuenta. Una cuenta que aún tiene platos sin enviar a cocina sigue abierta. Si devuelves en efectivo,
-entrega el dinero cuando se abra el cajón. Lo que pagaron los propios comensales no se devuelve.
+entrega el dinero cuando se abra el cajón.
+Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero.
+Lo que pagaron los propios comensales no se devuelve.
 Puedes hacerlo aunque otra cuenta del mismo grupo esté abierta.
 
 ## Aplazar el pago {#deferred-payment}

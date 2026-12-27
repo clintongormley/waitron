@@ -2489,7 +2489,9 @@ necessita. Tria **Fora de Waitron** si envies tu els diners, o **Efectiu**. Nece
 devolucions en efectiu**; si no el tens, tria algú que el tinga i demana-li que introduïsca el seu
 PIN. Waitron corregix el rebut o la factura del pagament, emet la factura del compte i tanca el
 compte. Un compte que encara té plats que no s’han enviat a la cuina continua obert. Si tornes en
-efectiu, dona els diners quan s’òbriga el calaix. El que han pagat els mateixos comensals no es
+efectiu, dona els diners quan s’òbriga el calaix.
+Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners.
+El que han pagat els mateixos comensals no es
 torna. Ho pots fer encara que hi haja un altre compte del mateix grup obert.
 
 ## Ajorna el pagament {#deferred-payment}

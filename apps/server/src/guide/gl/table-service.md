@@ -2519,7 +2519,9 @@ precisa. Escolle **Fóra de Waitron** se envías ti os cartos, ou **Efectivo**. 
 **Fai devolucións en efectivo**. Se non o tes, escolle alguén que o teña e pídelle que introduza o
 PIN. Waitron corrixe o tícket ou a factura do pagamento, emite a factura da conta e pecha a conta.
 Se na conta aínda hai pratos sen enviar á cociña, segue aberta. Se devolves en efectivo, entrega os
-cartos cando se abra o caixón. O que pagaron os propios comensais non se devolve. Podes facelo aínda
+cartos cando se abra o caixón.
+Se aparece **Orixe do efectivo**, escolle o caixón do que sacarás os cartos.
+O que pagaron os propios comensais non se devolve. Podes facelo aínda
 que haxa outra conta aberta do mesmo grupo.
 
 ## Adiar o pagamento {#deferred-payment}

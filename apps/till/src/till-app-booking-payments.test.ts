@@ -3,6 +3,7 @@ import { allergyView } from "../test/allergy-app-fixture.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { readRefundDrawer } from "@waitron/ui";
 import { TillApp } from "./till-app.js";
 import { setLocale } from "./i18n/t.js";
 import type { BillPaymentView, WaitingBookingPayment } from "./api/payments-api.js";
@@ -544,7 +545,12 @@ const orderSays = (el: TillApp) =>
   text(tableOrder(el).shadowRoot!.querySelector("[data-refund-outcome]"));
 
 /** Refund the difference open on a bill of 500.00, `lost` when its first answer never arrives. */
-async function openRefundDifference(way: string, status: "settled" | "open", lost: boolean) {
+async function openRefundDifference(
+  way: string,
+  status: "settled" | "open",
+  lost: boolean,
+  drawer?: string,
+) {
   let owed = balanceOf({ total: "500.00", outstanding: "500.00", bookingPaymentsWaiting: [acme] });
   const nothing = { total: "500.00", received: "500.00", outstanding: "0.00", status };
   const takeOffBookingPayment = vi
@@ -562,6 +568,7 @@ async function openRefundDifference(way: string, status: "settled" | "open", los
     getPartyBills: vi.fn().mockResolvedValue([billOf({ bookingPaymentWaiting: true })]),
     getBillBalance: vi.fn(async () => owed),
     takeOffBookingPayment,
+    refundDrawers: async () => (drawer ? [{ id: drawer, name: "Bar" }] : null),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await openTable(el);
@@ -573,18 +580,24 @@ async function openRefundDifference(way: string, status: "settled" | "open", los
   };
   for (const next of ["booking-payment", "take-off-confirm", "take-off-refund", `way="${way}"`])
     await choose(next);
+  if (drawer) {
+    await vi.waitFor(() => expect(inDialog(el, "[name=drawer]")).not.toBeNull());
+    emit(inDialog(el, "[name=drawer]")!, "wt-change", { value: drawer });
+  }
   const ids = () => takeOffBookingPayment.mock.calls.slice(1).map((call: unknown[]) => call[1]);
   return { el, choose, press: () => choose("take-off-refund"), printReceipt, ids };
 }
 
 it.each([
-  ["cash", "settled", undefined, `Refunded ${money("500.00")} in cash.`],
-  ["outside_waitron", "open", "cash", `Refunded ${money("500.00")} outside Waitron.`],
-  ["cash", "settled", "cash", `Refunded ${money("500.00")} in cash.`],
+  ["cash", "settled", undefined, undefined, `Refunded ${money("500.00")} in cash.`],
+  ["outside_waitron", "open", "cash", undefined, `Refunded ${money("500.00")} outside Waitron.`],
+  ["cash", "settled", "cash", undefined, `Refunded ${money("500.00")} in cash.`],
+  ["cash", "settled", "cash", "bar", `Refunded ${money("500.00")} in cash.`],
 ] as const)(
-  "Refund the difference by %s with the bill then %s, after no answer to %s, closes Pay, says so under Paid and prints a closed bill's receipt",
-  async (way, status, lost, message) => {
-    const opened = await openRefundDifference(lost ?? way, status, lost !== undefined);
+  "Refund the difference by %s with the bill then %s, after no answer to %s, from the drawer %s, closes Pay, says so under Paid and prints a closed bill's receipt",
+  async (way, status, lost, drawer, message) => {
+    localStorage.clear();
+    const opened = await openRefundDifference(lost ?? way, status, lost !== undefined, drawer);
     const { el, choose, press, printReceipt, ids } = opened;
     await press();
     if (lost) {
@@ -599,6 +612,7 @@ it.each([
     }
 
     await vi.waitFor(() => expect(orderSays(el)).toBe(message));
+    expect(readRefundDrawer([{ id: "bar", name: "Bar" }])).toBe(drawer ?? null);
     expect(el.shadowRoot!.querySelector("[data-nfc-notice]")).toHaveProperty("open", false);
     expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
     expect(printReceipt).toHaveBeenCalledTimes(status === "settled" ? 1 : 0);

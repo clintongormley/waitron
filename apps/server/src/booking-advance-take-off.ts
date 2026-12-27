@@ -45,6 +45,9 @@ export interface TakeOffBookingAdvanceRequest {
   /** Or give that difference back this way, under `sale.refund`: the whole payment is taken off and
    * its own document corrected to what the bill still owed, in the same step. */
   refundDifference?: "cash" | typeof OUTSIDE_WAITRON;
+  /** For cash: where it comes from, and whether this till must have or name a drawer. */
+  drawer?: string;
+  requireDrawer?: boolean;
   /** With either: the difference the till showed. */
   expectedKept?: Decimal;
   override?: Override;
@@ -85,9 +88,10 @@ async function refuseOtherOpenBill(
 
 function fingerprintOf(req: TakeOffBookingAdvanceRequest): string {
   const settling = req.keepDifference === true ? "keep" : req.refundDifference;
+  const from = req.drawer === undefined ? "" : `:${req.drawer}`;
   return settling === undefined
     ? `booking_advance:${req.advanceSaleId}:take`
-    : `booking_advance:${req.advanceSaleId}:${settling}:${money(req.expectedKept ?? ZERO)}`;
+    : `booking_advance:${req.advanceSaleId}:${settling}:${money(req.expectedKept ?? ZERO)}${from}`;
 }
 
 /**
@@ -231,6 +235,8 @@ export async function takeOffBookingAdvance(
       {
         submissionId,
         amount: difference,
+        ...(req.drawer === undefined ? {} : { drawer: req.drawer }),
+        ...(req.requireDrawer && { requireDrawer: true }),
         ...(req.refundDifference === OUTSIDE_WAITRON ? { outside: true as const } : {}),
       },
       {

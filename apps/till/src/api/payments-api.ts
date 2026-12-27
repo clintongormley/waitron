@@ -529,6 +529,8 @@ export interface BookingKeep {
   override?: { personId: string; pin: string };
   expectedKept: string;
   refundDifference?: "cash" | "outside_waitron";
+  /** The drawer the cash comes from, or "none", on a till without its own. */
+  drawer?: string;
 }
 
 /** A booking's payment Pay lists while no bill has taken it off. */

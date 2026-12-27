@@ -280,11 +280,11 @@ export class TillPayViews {
           if (this.options.billPaying?.id === open.id)
             this.options.billPaying = { ...this.options.billPaying, guestHandedBack: true };
         }}
-        .keep=${{ approvers: (right: "sale.rectify" | "sale.refund") => this.options.app.api.listApprovers(right), unsentRound: this.options.unsentOnScreen(open.billId), reread: () => results.rereadBillPaying(open.id, open.billId) }}
+        .keep=${{ drawerApi: this.options.app.api, approvers: (right: "sale.rectify" | "sale.refund") => this.options.app.api.listApprovers(right), unsentRound: this.options.unsentOnScreen(open.billId), reread: () => results.rereadBillPaying(open.id, open.billId) }}
         .takeOff=${async (saleId: string, keep?: BookingKeep) => {
           const { id, billId } = open;
           const { app, refunds, bill, placement } = this.options;
-          const key = `${[id, billId, saleId, keep?.refundDifference, keep?.expectedKept]}`;
+          const key = `${[id, billId, saleId, keep?.refundDifference, keep?.expectedKept, keep?.drawer]}`;
           if (this.#takeOffSent?.key !== key) this.#takeOffSent = { key, id: crypto.randomUUID() };
           const sent = this.#takeOffSent.id;
           const session = placement.operatorSession();

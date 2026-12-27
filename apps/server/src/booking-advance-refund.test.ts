@@ -17,6 +17,7 @@ import { splitPartyBill } from "./testing/serve-line.js";
 import { sessionCookieForTest } from "./testing/session-device.js";
 import { personHolding } from "./testing/session-holding.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
+import { tillWithout } from "./testing/till-without.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
@@ -209,6 +210,7 @@ describe("Refund the difference on a booking's payment", () => {
         { refundDifference: undefined, keepDifference: true },
         { refundDifference: way === "cash" ? "outside_waitron" : "cash" },
         { expectedKept: "3.00" },
+        { drawer: "none" },
       ])
         expect(await send(other)).toEqual({
           status: 409,
@@ -354,10 +356,73 @@ describe("Refund the difference on a booking's payment", () => {
       });
   });
 
+  const drawer = "chosen";
+  const changed = [409, "drawer.assignment_changed"];
+  it.each([
+    { till: "with its own drawer", ask: { drawer: "none" }, says: changed },
+    { till: "without a drawer", ask: {}, says: changed },
+    { till: "without a drawer", ask: { drawer: randomUUID() }, says: changed },
+    { till: "without a drawer", ask: { drawer }, says: [200, -400] },
+    { till: "without a drawer", ask: { drawer: "none" }, says: [200] },
+    { till: "without a drawer", ask: { outside: true }, says: [200] },
+    { till: "without a drawer", ask: { outside: true, drawer }, says: changed },
+    { till: "that may not open one", ask: {}, says: [400, "drawer.no_printer"] },
+    { till: "that may not open one", ask: { drawer }, says: changed },
+  ])(
+    "a till $till asked $ask answers $says, as the bill's own Refund does",
+    async ({ till, ask, says }) => {
+      const b = await booked();
+      const own = await booked("full", ["Side", "Snack"]);
+      expect((await press(own, {})).json).toMatchObject({ status: "settled" });
+      expect((await reopenInPlace(venue(), own.billId)).status).toBe(200);
+      expect((await steps.billDiscount(own.billId, "4.00")).status).toBe(200);
+      const { db, deviceId, device2Id } = venue();
+      const { printer } = db.get<{ printer: string }>(
+        sql`select cash_drawer_printer_id as printer from devices where id = ${deviceId}`,
+      )!;
+      db.run(sql`update devices set cash_drawer_printer_id = ${printer} where id = ${device2Id}`);
+      const chosen = "drawer" in ask && { drawer: ask.drawer === drawer ? printer : ask.drawer };
+      const outside = "outside" in ask;
+      const paid = db.get<{ id: string }>(
+        sql`select id from bill_payments where working_order_id = ${own.billId}`,
+      )!.id;
+      const refunds = {
+        step: () => refund(b, outside ? "outside_waitron" : "cash", "4.00", { ...chosen }),
+        own: () =>
+          steps.refund(own.billId, paid, "4.00", {
+            ...{ overpaid: true, ...chosen, ...(outside && { outside }) },
+          }),
+      };
+
+      const check = async () => {
+        if (till === "that may not open one")
+          db.run(sql`update device_profiles set capabilities = (select json_group_array(value)
+            from json_each(capabilities) where value <> 'open-cash-drawer')
+            where id = (select device_profile_id from devices where id = ${deviceId})`);
+        for (const [name, press] of Object.entries(refunds)) {
+          const entries = db.get<{ n: number }>(sql`select count(*) as n from drawer_entries`)!;
+          const before = [stored(), drawerJobs()] as const;
+          const { status, json } = await press();
+          const added = db.all(sql`select printer_id as printer, amount from drawer_entries
+            order by sequence limit -1 offset ${entries.n}`);
+          const code = status === 200 ? [] : [json.code];
+          const amounts = added.map((entry) => (entry as { amount: number }).amount);
+          expect([status, ...code, ...amounts], `${name} ${JSON.stringify(json)}`).toEqual(says);
+          expect(added).toEqual(amounts.map((amount) => ({ printer, amount })));
+          expect(drawerJobs() - before[1]).toBe(added.length);
+          if (status !== 200) expect(stored()).toEqual(before[0]);
+        }
+      };
+      if (till === "with its own drawer") await check();
+      else await tillWithout(venue(), "drawer", check);
+    },
+  );
+
   it.each([
     [{ refundDifference: "cash", expectedKept: "4.00", keepDifference: true }, "refundDifference"],
     [{ refundDifference: "card", expectedKept: "4.00" }, "refundDifference"],
     [{ refundDifference: "cash" }, "expectedKept"],
+    [{ refundDifference: "cash", expectedKept: "4.00", drawer: 5 }, "drawer"],
   ])("refuses %j as malformed, writing nothing", async (body, field) => {
     const b = await booked();
     const before = stored();

@@ -2315,7 +2315,9 @@ not need. Choose **Outside Waitron** if you send the money yourself, or **Cash**
 cash refunds**; if you do not have it, choose someone who does and ask them to enter their PIN.
 Waitron corrects the payment's own receipt or invoice, issues the bill's invoice and closes the
 bill. A bill that still holds dishes not yet sent to the kitchen stays open. If you refund in cash,
-hand the money over when the drawer opens. What the guests paid themselves is not refunded. You can
+hand the money over when the drawer opens.
+When you see **Cash from**, choose the drawer you’ll take the money from.
+What the guests paid themselves is not refunded. You can
 do this while another bill of the same party is open.
 
 ## Defer payment {#deferred-payment}

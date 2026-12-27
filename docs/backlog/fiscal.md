@@ -236,8 +236,9 @@ moves no money). A take-off is final, but until that bill is paid, or once it is
 the payment can go back, in cash or outside Waitron: the payment's own document is corrected to what is left of it, and
 the bill takes off that amount
 ([A2395 plan](../superpowers/plans/2026-12-25-c-a2395-booking-refund.md)). When
-the meal comes to less, a `sale.rectify` holder can keep the difference: the bill's invoice comes to
-€0.00 and the difference stays declared on the payment's own invoice. No-show and Cancel on a
+the meal comes to less, the bill's invoice comes to €0.00, and either a `sale.rectify` holder keeps the
+difference, which stays declared on the payment's own invoice, or a `sale.refund` holder refunds it in
+the same step, in cash or outside Waitron, and that invoice is corrected to what the bill came to. No-show and Cancel on a
 booking whose payment is still waiting, and Refund… on that payment, file the corrective that takes it to zero, recorded in
 `advance_outcomes` as kept or given back. Staff choose to print or email Record a payment's receipt or full invoice
 (`apps/server/src/booking-payment-delivery.ts`); with no printer and no email the payment is recorded and its receipt
@@ -246,7 +247,7 @@ payment whose receipt or invoice was not emailed prints on the venue's receipt o
 printer chosen on the Printers page (`apps/server/src/venue-print.ts`); with none chosen nothing
 prints and it is recorded as not delivered (owner, 2026-12-20: "Main printer, automatic. but we should have a setting
 for a receipt printer and an invoice printer for the venue"). Still to build in A2395: giving
-the difference back in the step that takes the payment off, and giving back later a difference that was kept. Recording the VAT given back waits for the adviser's Q9 and the owner; D4's tip choice is
+back later a difference that was kept. Recording the VAT given back waits for the adviser's Q9 and the owner; D4's tip choice is
 held until the adviser answers Q8. Where the company can pay afterwards instead, the dinner can
 be closed as a deferred payment (`POST /api/working-orders/:id/close-deferred`,
 `apps/server/src/deferred-close-api.ts`), which issues the invoice on the night, so no advance

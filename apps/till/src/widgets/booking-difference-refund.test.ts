@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import "./bill-pay-dialog.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
+import type { TillApi } from "../api/client.js";
 import type { BillBalance, WaitingBookingPayment } from "../api/payments-api.js";
 
 afterEach(cleanupWidgets);
@@ -34,13 +35,17 @@ const billAt = (outstanding: string) =>
 const exceeds = { code: "advance.exceeds_bill", status: 409, advances: "10.00", mealTotal: "6.00" };
 
 /** Opens Refund the difference on Acme's 10.00, more than the 6.00 the bill owes. */
-async function openStep({ takesCash = true, unsentRound = false } = {}) {
+async function openStep({
+  takesCash = true,
+  unsentRound = false,
+  refundDrawers = vi.fn<TillApi["refundDrawers"]>(async () => null),
+} = {}) {
   const takeOff = vi.fn().mockRejectedValueOnce(exceeds).mockResolvedValue(undefined);
   const approvers = vi.fn().mockResolvedValue([{ personId: "boss", displayName: "Marta" }]);
   const reread = vi.fn(async () => (el.balance = billAt("5.00")));
   const { el } = await mountWidget<TillBillPayDialog>("till-bill-pay-dialog", {
     ...{ balance: billAt("6.00"), quiet: true, way: "whole", billName: "Bill 1", takesCash },
-    ...{ takeOff, keep: { approvers, unsentRound, reread } },
+    ...{ takeOff, keep: { approvers, unsentRound, reread, drawerApi: { refundDrawers } } },
   });
   const find = <T extends HTMLElement>(selector: string) =>
     el.shadowRoot!.querySelector<T>(selector);
@@ -127,6 +132,51 @@ describe("Refund the difference", () => {
       ["sale-f3", asked],
       ["sale-f3", { ...asked, override }],
     ]);
+  });
+
+  it("on a till without a drawer asks under Cash where the money comes from, as the Refund window does", async () => {
+    const refundDrawers = vi
+      .fn<TillApi["refundDrawers"]>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue([{ id: "bar", name: "Bar" }]);
+    const { takeOff, find, said, press } = await openStep({ refundDrawers });
+    takeOff
+      .mockReset()
+      .mockRejectedValueOnce({ code: "drawer.assignment_changed", status: 409 })
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue(undefined);
+    const from = () => find<HTMLElementTagNameMap["wt-combobox"]>("[name=drawer]");
+    const asks = (error: string) =>
+      vi.waitFor(() => expect(from()).toMatchObject({ value: "", error, disabled: false }));
+    const choose = (value: string) =>
+      from()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+    const refund = "[data-take-off-refund]";
+
+    expect(said("[data-take-off-refusal]")).toBe("");
+    await press('[data-way="cash"]');
+    expect(said("[data-take-off-refusal]")).toBe(t("first_read.failed"));
+    await press(refund);
+    await vi.waitFor(() => expect(from()?.label).toBe("Cash from"));
+    expect(said("[data-take-off-refusal]")).toBe("");
+    await press('[data-way="outside_waitron"]');
+    expect(from()).toBeNull();
+    await press('[data-way="cash"]');
+    await press(refund);
+    await asks("Choose where the cash comes from.");
+    expect(find(refund)).toHaveProperty("disabled", true);
+    expect(takeOff).not.toHaveBeenCalled();
+    choose("bar");
+    await press(refund);
+    await asks("That drawer is unavailable.");
+    expect(said("[data-take-off-refusal]")).toBe("");
+    choose("bar");
+    await press(refund);
+    await vi.waitFor(() => expect(from()).toMatchObject({ value: "bar", disabled: true }));
+    expect(find(refund)).toHaveProperty("disabled", false);
+    await press(refund);
+    await vi.waitFor(() => expect(find("[data-take-off]")).toBeNull());
+    const asked = { expectedKept: "4.00", refundDifference: "cash", drawer: "bar" };
+    expect(takeOff.mock.calls).toEqual([0, 1, 2].map(() => ["sale-f3", asked]));
   });
 
   it("keeps the amounts it sent while no answer came, whatever the bill says since", async () => {
