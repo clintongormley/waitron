@@ -14,7 +14,8 @@ Housekeeping's 10-minute wait (`housekeeping.ts:168`, a bare number today); `ste
 | `job-runner.ts`, `housekeeping.ts` | the 10 minutes become one exported constant, used by both waits | 3–5 |
 | `backup-stopped-email.ts` | new required `quiet()`; `check()` returns when it is true, after working out `places`, unless a waiting email must be cancelled | 3–5 |
 | `box-alert-email.ts` | the same `quiet()` holds the emails of answer 2 | 5–10 |
-| `boot.ts` | `quiet` is true until 10 steady minutes after the start | 3–6 |
+| `box-alert-email.ts` | unless told otherwise, `quiet` is true until 10 steady minutes after the start | 1–3 |
+| `replacement-hold.ts` | a replaced box, which only waits, holds no email | 1 |
 
 - **The look at the backups goes on each minute,** so the one-hour count and good backups seen meanwhile are kept.
 - **Restart within the 10 minutes:** the wait begins again. Only what was in memory is lost: "working again" waits for the next good backup, and a first failure is emailed up to one backup interval late. Today's gap is the same, but 60 seconds long.
@@ -80,7 +81,8 @@ files:
 - apps/server/src/box-alert-email.duty.test.ts
 - apps/server/src/job-runner.ts
 - apps/server/src/housekeeping.ts
-- apps/server/src/boot.ts
+- apps/server/src/replacement-hold.ts
+- apps/server/src/testing/box-email-duty.ts
 - apps/server/src/boot.box-emails.test.ts
 - apps/server/src/upgrade-go-back.test.ts
 - .claude/rules/data.md

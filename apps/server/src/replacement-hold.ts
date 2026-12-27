@@ -99,6 +99,7 @@ export async function mountReplacementHold(deps: {
       }),
     send: createTextEmailSender(),
     isPrimary: () => true,
+    quiet: () => false,
   });
   await withTransaction(db, (tx) => abandonMailClaims(tx, owners, now())).catch((error: unknown) =>
     log("warn", "server.replacement_mail_recovery_failed", { errorCode: codeOf(error) }),

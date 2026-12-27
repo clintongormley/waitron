@@ -413,7 +413,7 @@ import {
   leafHostnamesFor,
   labelContactUrl,
 } from "./box-name.js";
-import { createJobRunner, quietStart } from "./job-runner.js";
+import { createJobRunner } from "./job-runner.js";
 import { menuActivationJob } from "./menu-activation.js";
 import { owedReceiptJob } from "./owed-receipts.js";
 import { dailyReportMail } from "./daily-report-mail.js";
@@ -3465,7 +3465,6 @@ async function bootServer(
     paidCloudRelayEnabled: () => paidMail.paidRelayAllowed(db),
     send: createTextEmailSender(),
     isPrimary: () => holders.singletonRole.current === "primary",
-    quiet: quietStart(),
     log,
   });
   if (acceptingSales && unexpectedStop !== null)

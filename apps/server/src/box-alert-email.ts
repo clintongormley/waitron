@@ -51,7 +51,7 @@ import {
 } from "./manager-email-recipients.js";
 import type { StaffNoticesRead } from "./staff-notices.js";
 import type { TextEmailOutcome, TextEmailSender } from "./text-email.js";
-import type { JobDefinition } from "./job-runner.js";
+import { quietStart, type JobDefinition } from "./job-runner.js";
 
 /** The codes the duty reads from the stop and the warning. */
 export const STORAGE_EMAIL_CODES = ["storage.space_low", "storage.disk_full"] as const;
@@ -179,7 +179,7 @@ export function createBoxEmailDuty(deps: {
   isPrimary: () => boolean;
   /** While true, `storage.space_low` and the filing warning wait, and so do `backup.overdue` and
    * `backup.resumed` unless a waiting one must be cancelled. The rest never do: `clock.unusable`
-   * says that no sale can be recorded. */
+   * says that no sale can be recorded. By default true just after a start. */
   quiet?: () => boolean;
   log: Logger;
 }): { check(): Promise<void>; halt(): void; remember: (incident: EmailedIncident) => void } {
@@ -194,7 +194,7 @@ export function createBoxEmailDuty(deps: {
       if (codeOf(error) !== "cloud.state_invalid") throw error;
       return false;
     })) ?? false;
-  const quiet = deps.quiet ?? (() => false);
+  const quiet = deps.quiet ?? quietStart();
   const checkBackups =
     deps.backupReads &&
     createBackupWatch({
