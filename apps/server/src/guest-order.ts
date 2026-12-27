@@ -115,6 +115,7 @@ export async function quoteGuestBasket(
   const courses: { courseId: string | null }[] = [];
   let dishCount = 0;
   const staffLines: (Partial<StaffUnit> & {
+    setMenuName?: string;
     name: string;
     variant: string | null;
     quantity: number;
@@ -189,6 +190,7 @@ export async function quoteGuestBasket(
         if (requested === basketLines && !collection) {
           dishCount += takesExtras(unit) ? quantity : 1;
           staffLines.push({
+            ...(copy && { setMenuName: copy.name }),
             ...(!takesExtras(unit) && unitCode(unit.hardwareUnit)),
             name: offer.name,
             variant: variant?.name ?? null,

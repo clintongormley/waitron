@@ -183,6 +183,7 @@ export const guestTableOrders = table(
         allergies: string[] | null;
         lines: {
           name: string;
+          setMenuName?: string;
           variant: string | null;
           unitName?: Record<string, string>;
           hardwareUnit?: import("@waitron/shared").HardwareUnit;

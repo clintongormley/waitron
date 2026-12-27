@@ -88,7 +88,7 @@ export async function tableOrderTarget(
   at: Date,
   billId: string | undefined,
   send: boolean,
-  options: TableOptions & { paying?: boolean; newRound?: boolean } = {},
+  options: TableOptions & { paying?: boolean | "staff"; newRound?: boolean } = {},
   knownSeated = false,
   named = false,
 ) {
@@ -110,9 +110,9 @@ export async function tableOrderTarget(
     },
     options.booking,
   );
-  if (options.paying && header.ordering.state === "outside_hours")
-    refuse(409, "order.changed", refused("time_closed"));
-  if (header.ordering.state !== "open") refuse(409, "table.not_open", header.ordering);
+  if (options.paying && header.ordering.state === "outside_hours") {
+    if (options.paying !== "staff") refuse(409, "order.changed", refused("time_closed"));
+  } else if (header.ordering.state !== "open") refuse(409, "table.not_open", header.ordering);
   if (header.payFirst && !(await options.payFirstAvailable?.(tx)))
     refuse(409, "ordering.not_open", { state: "off", opensAt: null });
   if (!billId) {
@@ -600,7 +600,7 @@ export function payGuestOrder(
           at,
           undefined,
           false,
-          { ...deps, paying: true },
+          { ...deps, paying: "staff" },
           true,
         );
         if (
@@ -613,40 +613,53 @@ export function payGuestOrder(
         const zone = target.header.place;
         const offers = await VENUE_SERVICE.listZoneOffers(tx, zone, { at });
         const menu = offers.menus.find((m) => m.id === target.menu);
-        if (!menu) refuse(409, "order.changed", refused("time_closed"));
         const { body, details } = row.pending;
+        const menuVersionId = menu?.versionId ?? body.menuVersionId;
         const basket = guestBasket({
           dishes: body.dishes,
           expectedTotal: body.expectedTotal,
-          menuVersionId: menu.versionId,
+          menuVersionId,
         });
-        const { quote } = await quoteGuestBasket(
-          tx,
-          deps.cfg,
-          zone,
-          basket,
-          menu.id,
-          offers,
-          routingOnce(tx, at),
-          {},
-        );
+        const quote = !menu
+          ? refused("time_closed")
+          : (
+              await quoteGuestBasket(
+                tx,
+                deps.cfg,
+                zone,
+                basket,
+                menu.id,
+                offers,
+                routingOnce(tx, at),
+                {},
+              )
+            ).quote;
         const removed = new Set(
           quote.differences.filter((d) => d.what !== "price").map((d) => d.key),
         );
-        if (removed.has(null)) refuse(409, "order.changed", quote);
+        if (
+          quote.differences.some(
+            (d) => d.key === null && d.what !== "time_closed" && d.what !== "price",
+          )
+        )
+          refuse(409, "order.changed", quote);
         let index = 0;
         const dishes = (body.dishes as unknown[]).filter((_, i) => {
           const line = basket.lines[i]!;
-          const entries = details.lines.slice(index, index + line.picks.length);
+          const { setMenuName, name, variant, quantity, unitName, hardwareUnit } =
+            details.lines[index]!;
           index += line.picks.length;
           if (quote.total !== "0.00" && !removed.has(line.key)) return true;
-          for (const { name, variant, quantity, unitName, hardwareUnit } of entries)
-            unavailable.push({
-              name: staffPresentationName({ name, variantName: variant }),
-              quantity,
-              unitName,
-              hardwareUnit,
-            });
+          unavailable.push(
+            setMenuName
+              ? { name: setMenuName, quantity: 1 }
+              : {
+                  name: staffPresentationName({ name, variantName: variant }),
+                  quantity,
+                  unitName,
+                  hardwareUnit,
+                },
+          );
           return false;
         });
         if (!dishes.length) {
@@ -656,11 +669,11 @@ export function payGuestOrder(
         }
         if (
           removed.size ||
-          (body.menuVersionId !== menu.versionId && body.expectedTotal === quote.total)
+          (body.menuVersionId !== menuVersionId && body.expectedTotal === quote.total)
         ) {
           const pending = {
             ...row.pending,
-            body: { ...body, dishes, menuVersionId: menu.versionId, expectedTotal: quote.total },
+            body: { ...body, dishes, menuVersionId, expectedTotal: quote.total },
           };
           await tx.update(guestTableOrders).set({ pending }).where(key);
         }

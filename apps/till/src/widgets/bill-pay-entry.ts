@@ -40,6 +40,7 @@ import { billPayForm, payMethodChoices } from "./bill-pay-form.js";
 import { payInput, payRadio, type PayAmountName } from "./bill-pay-input.js";
 import { payNotice, payRefusal, type SheetView } from "./pay-equipment.js";
 import {
+  remainingDishes,
   payCaptureWarning,
   cardInProgress,
   countedPaid,
@@ -489,7 +490,8 @@ export class BillPayEntry {
         sharePay && base !== null && this.pay.balance !== null
           ? shareList(this.opts.run(), stillToPay, base, this.pay.balance.outstanding)
           : undefined,
-      body: html`${this.opts.notices(this.pay.checkPending && cardInProgress(this.pay.balance) ? (separateRow(this.pay) ?? nothing) : this.opts.held(), !this.opts.rowOpen())}
+      body: html`${this.opts.chosenWay() === "whole" && !this.opts.quietEntry() && !this.pay.taken && !this.pay.balance?.payments.length && this.pay.unavailableDishes ? remainingDishes(this.pay) : nothing}
+      ${this.opts.notices(this.pay.checkPending && cardInProgress(this.pay.balance) ? (separateRow(this.pay) ?? nothing) : this.opts.held(), !this.opts.rowOpen())}
       ${
         this.opts.quietTip()
           ? partItems

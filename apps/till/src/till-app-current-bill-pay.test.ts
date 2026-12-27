@@ -1,3 +1,4 @@
+import { TillTableReads } from "./state/till-table-reads.js";
 import { page } from "vitest/browser";
 import { deferred } from "../test/clock-app.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -907,57 +908,87 @@ it("aligns the waiting heading with the wide order pane", async () => {
   );
 });
 
-it.each(["wo-9", null])("shows the sold-out dishes on staff Pay with bill %s", async (billId) => {
-  const guest = { workingOrderId: "wo-9", total: "8.00", outstanding: "8.00" };
-  const orders = await waitingApi().readCurrentOrders("party");
-  let checked = false;
-  const api = waitingApi({
-    previewBillPayment: async () => ({
-      kind: "allocated",
-      applied: guest.total,
-      charged: guest.total,
-      tip: "0.00",
-      change: null,
-    }),
-    readCurrentOrders: async () => (checked ? { ...orders, waitingForPayment: [] } : orders),
-    getTill: async () => readerTill,
-    payGuestOrder: async () => {
-      checked = true;
-      return {
-        billId,
-        unavailable: billId
-          ? [{ name: "Octopus (Large)", quantity: 2 }]
-          : [{ name: "Hake", quantity: 0.2, hardwareUnit: "kg" }],
-      };
-    },
-    getPartyBills: async () =>
-      checked && billId ? [billOf(), billOf({ ...guest, billNumber: 2 })] : [billOf()],
-    getBillBalance: async (id: string) => (id === billId ? balanceOf(guest) : balanceOf()),
-    getTabLines: async (id: string) => ({
-      revision: 0,
-      lines:
-        id === billId ? [line({ lineNo: 1, name: "Soup", unitPriceGross: guest.total })] : bill120,
-    }),
-  });
-  const { el } = await mountWidget<TillApp>("till-app", { api });
-  const screen = await openTable(el);
-  screen.shadowRoot!.querySelector<HTMLElement>("[data-waiting-order] wt-button")!.click();
-  await flush(el, 12);
-  await skipGuestBill(el);
-  const notice = (dialog(el) ?? tableOrder(el)).shadowRoot!.textContent;
-  expect(notice).toContain("No longer available");
-  expect(notice).toContain(billId ? "Octopus (Large)\u00a0×\u00a02" : "Hake\u00a0200\u00a0g");
-  if (!billId) {
-    expect(dialog(el)).toBeNull();
-    expect(screen.orderId).toBe("wo-4");
-    expect(screen.shadowRoot!.querySelector("[data-waiting-order]")).toBeNull();
-    return;
-  }
-  expect(screen.lines.map((item) => item.name)).toEqual(["Soup"]);
-  expect(notice).toContain("Items to pay for");
-  expect(notice).toContain("Soup");
-  expect(text(inDialog(el, "[data-quiet-pay-card]"))).toBe(`Charge ${money("8.00")}`);
-  await closeBillPay(el);
-  await openDialog(el, "rest");
-  expect(dialog(el)!.shadowRoot!.textContent).not.toContain("No longer available");
-});
+it.each(["wo-9", null, "empty"])(
+  "shows the sold-out dishes on staff Pay with bill %s",
+  async (scenario) => {
+    const billId = scenario === "empty" ? null : scenario;
+    const reads = vi.spyOn(TillTableReads.prototype, "loadPartyBills");
+    onTestFinished(() => {
+      reads.mockRestore();
+    });
+    const getPartyBills = vi.fn(async () =>
+      checked && scenario === "empty"
+        ? []
+        : checked && billId
+          ? [billOf(), billOf({ ...guest, billNumber: 2 })]
+          : [billOf()],
+    );
+    const guest = { workingOrderId: "wo-9", total: "8.00", outstanding: "8.00" };
+    const orders = await waitingApi().readCurrentOrders("party");
+    let checked = false;
+    const api = waitingApi({
+      previewBillPayment: async () => ({
+        kind: "allocated",
+        applied: guest.total,
+        charged: guest.total,
+        tip: "0.00",
+        change: null,
+      }),
+      readCurrentOrders: async () => (checked ? { ...orders, waitingForPayment: [] } : orders),
+      getTill: async () => readerTill,
+      payGuestOrder: async () => {
+        checked = true;
+        return {
+          billId,
+          unavailable: billId
+            ? [{ name: "Octopus (Large)", quantity: 2 }]
+            : [{ name: "Hake", quantity: 0.2, hardwareUnit: "kg" }],
+        };
+      },
+      getPartyBills,
+      getBillBalance: async (id: string) => (id === billId ? balanceOf(guest) : balanceOf()),
+      getTabLines: async (id: string) => ({
+        revision: 0,
+        lines:
+          id === billId
+            ? [1, 2].map((lineNo) =>
+                line({ lineNo, name: "Soup", portion: true, unitPriceGross: "4.00" }),
+              )
+            : bill120,
+      }),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    const screen = await openTable(el);
+    screen.shadowRoot!.querySelector<HTMLElement>("[data-waiting-order] wt-button")!.click();
+    await flush(el, 12);
+    await skipGuestBill(el);
+    const notice = (dialog(el) ?? tableOrder(el)).shadowRoot!.textContent;
+    expect(notice).toContain("No longer available");
+    expect(notice).toContain(billId ? "Octopus (Large)\u00a0×\u00a02" : "Hake\u00a0200\u00a0g");
+    if (!billId) {
+      expect(dialog(el)).toBeNull();
+      expect.soft(notice).toContain("Order not sent");
+      if (scenario === "empty") {
+        getPartyBills.mockClear();
+        await (reads.mock.contexts.at(-1) as TillTableReads).loadPartyBills();
+        await flush(el);
+        expect(tableOrder(el).orderId).toBeUndefined();
+        expect(getPartyBills).toHaveBeenCalled();
+        expect(tableOrder(el).shadowRoot!.textContent).toContain("Hake");
+      } else expect(screen.orderId).toBe("wo-4");
+      expect(screen.shadowRoot!.querySelector("[data-waiting-order]")).toBeNull();
+      return;
+    }
+    expect(screen.lines.map((item) => item.name)).toEqual(["Soup", "Soup"]);
+    expect(notice).toContain("Items to pay for");
+    expect.soft(notice).toContain("Soup\u00a0×\u00a02");
+    expect(text(inDialog(el, "[data-quiet-pay-card]"))).toBe(`Charge ${money("8.00")}`);
+    inDialog(el, '[data-quiet-pay-way="items"]')!.click();
+    await flush(el);
+    expect(inDialog(el, "[data-items-continue]")).not.toBeNull();
+    expect(dialog(el)!.shadowRoot!.textContent).not.toContain("No longer available");
+    await closeBillPay(el);
+    await openDialog(el, "rest");
+    expect(dialog(el)!.shadowRoot!.textContent).not.toContain("No longer available");
+  },
+);

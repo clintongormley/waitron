@@ -69,7 +69,6 @@ import {
   paymentResult,
   payCaptureWarning,
   payCreditNotice,
-  remainingDishes,
   cardInProgress,
   pendingRows,
   separateRow,
@@ -1400,7 +1399,6 @@ export class TillBillPayDialog extends LitElement {
     notice = true,
   ): (TemplateResult | typeof nothing)[] {
     return [
-      this.unavailableDishes ? remainingDishes(this) : nothing,
       payCreditNotice(this.credited),
       payRefundNotice(this),
       ...between,

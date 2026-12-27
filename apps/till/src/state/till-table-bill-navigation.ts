@@ -167,7 +167,7 @@ export class TableBillNavigation {
         .api()
         .payGuestOrder(order.tableId, order.submissionId);
       if (!live()) return;
-      await this.host.loadPartyBills(undefined, false);
+      await this.host.loadPartyBills(undefined, billId === null);
       if (!live()) return;
       const notice = unavailable && { kind: "unavailable" as const, dishes: unavailable };
       if (billId === null) {

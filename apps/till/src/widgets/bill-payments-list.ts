@@ -1,4 +1,4 @@
-import { dishQuantityText } from "./dish-format.js";
+import { pickedDishNames, pickableUnits } from "./items-pay.js";
 import type { BillPayEntry } from "./bill-pay-entry.js";
 import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
 import type { TillApi } from "../api/client.js";
@@ -82,9 +82,9 @@ function unreadPayConfirmation(
 }
 
 export function remainingDishes(pay: TillBillPayDialog): TemplateResult {
-  const names = pay.lines.map((line) => dishQuantityText(line.name, line.quantity, line));
+  const all = new Map(pay.lines.map((line) => [line.lineNo, pickableUnits(line)]));
   return html`<div class="credited remaining-dishes" role="status">
-    <p><strong>${t("bill_pay.items")}</strong><br />${names.join(", ")}</p>
+    <p><strong>${t("bill_pay.items")}</strong><br />${pickedDishNames(pay.lines, all)}</p>
     <p>${pay.unavailableDishes}</p>
   </div>`;
 }

@@ -3483,3 +3483,21 @@ it("keeps the unit of fish sold out before staff Pay", async () => {
     unavailable: [{ quantity: 0.2, hardwareUnit: "kg" }],
   });
 });
+
+it.each(["sold out", "period ended"])("staff Pay withdraws Lunch by name (%s)", async (why) => {
+  const { deps, id, visit, table, v } = await approvedCheckout(false, "chosen");
+  if (why === "sold out")
+    await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
+  else {
+    await db
+      .update(openingHours)
+      .set({ startsAt: "12:00", endsAt: "13:05" })
+      .where(eq(openingHours.kind, "period"));
+    deps.now = () => new Date(at.getTime() + 360000);
+  }
+  expect(await payGuestOrder(deps, table.id, id, async () => {})).toEqual({
+    billId: null,
+    unavailable: [{ name: "Lunch", quantity: 1 }],
+  });
+  expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({ state: "withdrawn" });
+});

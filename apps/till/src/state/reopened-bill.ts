@@ -151,6 +151,7 @@ export function latestCorrectiveOf(
 /** `notice` worded in the language shown now. */
 export function billNoticeText(
   notice: BillNotice | null | undefined,
+  closed = true,
 ): string | TemplateResult | null {
   if (notice === null || notice === undefined) return null;
   if (notice.kind === "unavailable") {
@@ -161,7 +162,8 @@ export function billNoticeText(
       (dishes[0]!.unitName || dishes[0]!.hardwareUnit || dishes[0]!.quantity === 1)
         ? text.unavailableOne
         : text.unavailableMany;
-    return html`<strong>${heading}</strong
+    return html`${closed ? html`<strong>${text.unsentTitle}</strong>` : null}<strong
+        >${heading}</strong
       ><br />${dishes.map((dish) => dishQuantityText(dish.name, String(dish.quantity), dish)).join(", ")}`;
   }
   const shown = billLabel(notice.shown);

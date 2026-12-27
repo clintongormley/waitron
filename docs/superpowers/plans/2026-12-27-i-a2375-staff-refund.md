@@ -46,19 +46,26 @@ files:
 
 ## Staff Pay
 
+**27 December, watcher 16:43.** Staff Pay is a separate pull request. Follow lane P’s six corrections from the 16:26 read. Keep the name of a set menu with the pending order. When hours end, withdraw the order. On the first Pay screen use pickedDishNames for portions. After the last bill disappears, keep “Order not sent” and the list visible.
+
 Keep rooms closed until both changes land. Reuse the dish check when staff open Pay. Show unavailable staff names, remaining dishes and the revised amount in bill-payments-list.ts, or only the list if empty. Test the changed order in guest-payment.test.ts and the list and reopening in till-app-current-bill-pay.test.ts.
 
 ```
 Land-check:
-product: 60-120
-tests: 80-140
+product: 60-200
+tests: 80-220
 files:
 - apps/server/src/guest-*.ts
-- apps/server/src/till-table-routes.ts
-- apps/till/src/api/payments-api.ts
+- packages/db/src/schema/parties.ts
+- apps/till/src/api/orders-api.ts
+- apps/till/src/screens/table-order-screen-styles.ts
+- apps/till/src/screens/till-table-order-screen.ts
+- apps/till/src/state/reopened-bill.ts
+- apps/till/src/state/table-pay-quote.ts
+- apps/till/src/state/till-table-bill-navigation.ts
+- apps/till/src/till-app.ts
+- apps/till/src/till-pay-views.ts
 - apps/till/src/widgets/bill-pay*.ts
-- apps/till/src/i18n/strings*.ts
 - apps/till/src/till-app-current-bill-pay.test.ts
-- packages/shared/src/i18n/guest-menu.ts
 - docs/superpowers/plans/2026-12-27-i-a2375-staff-refund.md
 ```
