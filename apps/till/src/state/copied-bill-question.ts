@@ -180,10 +180,11 @@ function refusedOn(bill: CopiedBill, error: unknown): CopiedBill {
 export async function askCopiedBill(
   host: HTMLElement,
   api: TillApi,
-  { billId, revision, expectedEdit, order: _order, ...bill }: CopiedBillTarget,
+  { billId, revision, expectedEdit, ...bill }: CopiedBillTarget,
   signal?: AbortSignal,
   readInsets?: () => OrderSheetInsets | undefined,
 ): Promise<CopiedBillOutcome> {
+  delete bill.order;
   let shown: CopiedBill = bill;
   for (;;) {
     const reply = await askIfPaid(host, shown, signal, readInsets);
