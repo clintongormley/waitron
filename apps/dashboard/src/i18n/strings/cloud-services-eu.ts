@@ -71,9 +71,7 @@ export const basqueCloudServices = {
   "cloud.codes_lost": "Dagoeneko inprimatutako QR kodeek ez dute lokal berriaren karta irekiko.",
   "cloud.connect_new_venue": "Lokal berri gisa konektatu nahi duzu berriro?",
   "cloud.connect_again": "Konektatu berriro",
-  "cloud.snapshots": "Eguneroko segurtasun-kopiak",
   "cloud.translation": "Itzuli dena",
-  "cloud.continuous": "Etengabeko segurtasun-kopiak",
   "cloud.access_pending": "Waitron zerbitzariaren zain",
   "cloud.access_active": "Waitron Cloudera konektatuta",
   "cloud.access_unavailable": "Ezin da Waitron Cloudekin konektatu",
@@ -89,12 +87,8 @@ export const basqueCloudServices = {
     "Waitron zerbitzari honen oraingo Cloud konexioa amaituko da, urruneko sarbidea eta segurtasun-kopia berriak barne. Lokalak martxan jarraituko du. Gordetako kopiak eta harpidetzak Waitron Cloudeko lokal honetan geratuko dira. Fakturazioak jarraituko du. Berriro konektatuz gero, lokal berri gisa gehituko da Waitron Clouden.",
   "cloud.stop_help_live":
     "Waitron zerbitzari honen oraingo Cloud konexioa amaituko da, urruneko sarbidea eta segurtasun-kopia berriak barne. Inprimatutako QR kodeek ez dute karta irekiko. Lokalak martxan jarraituko du. Gordetako kopiak eta harpidetzak Waitron Cloudeko lokal honetan geratuko dira. Fakturazioak jarraituko du. Zerbitzaria berriro konektatuz gero, lokal bera erabiliko du Waitron Clouden.",
-  "cloud.state_unconfigured": "Konfiguratu gabe",
   "cloud.state_provisioning": "Konfiguratzen",
-  "cloud.state_ready": "Konfiguratuta",
   "cloud.state_failed": "Konfigurazioak huts egin du",
-  "cloud.health_unknown": "Egoera ezezaguna",
-  "cloud.health_healthy": "Martxan",
   "cloud.health_degraded": "Arreta behar du",
   "cloud.health_failed": "Zerbitzuz kanpo",
   "cloud.remote": "Urruneko sarbidea",
@@ -108,9 +102,8 @@ export const basqueCloudServices = {
   "cloud.error_reports_off": "Txostenen bidalketa desaktibatuta",
   "cloud.error_reports_turn_on": "Aktibatu errore-txostenak",
   "cloud.error_reports_turn_off": "Desaktibatu errore-txostenak",
-  "cloud.remote_on": "Aktibo «Hodeiko zerbitzuak» atalean · konexioa hemen egiaztatu gabe",
-  "cloud.remote_off":
-    "Desaktibatuta «Hodeiko zerbitzuak» atalean · deskonexioa hemen egiaztatu gabe",
+  "cloud.remote_on": "Aktibatuta",
+  "cloud.remote_off": "Desaktibatuta",
   "cloud.remote_help":
     "Desaktibatzean, langileek urruneko sarbidea galduko dute, baita zuk ere langileen helbidea erabiltzen baduzu. Gorde helbide lokala berriro aktibatzeko. Erabilera lokalak eta Cloudeko gainerako zerbitzuek jarraituko dute. Karta publikoak partekatzen badituzu, mantendu urruneko sarbidea aktibo.",
   "cloud.remote_menu_help":

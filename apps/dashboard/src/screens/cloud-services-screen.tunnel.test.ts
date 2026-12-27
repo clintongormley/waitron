@@ -9,18 +9,8 @@ import { CloudServicesScreen } from "./cloud-services-screen.js";
 afterEach(cleanupWidgets);
 
 for (const [locale, on, off, theme] of [
-  [
-    "en",
-    "On in Cloud services · connection not checked here",
-    "Off in Cloud services · disconnection not checked here",
-    "light",
-  ],
-  [
-    "es",
-    "Activado en Servicios Cloud · conexión sin comprobar aquí",
-    "Desactivado en Servicios Cloud · desconexión sin comprobar aquí",
-    "dark",
-  ],
+  ["en", "On", "Off", "light"],
+  ["es", "Activado", "Desactivado", "dark"],
 ] as const)
   it(`${locale} toggles remote access without stopping Cloud and keeps a refused action retryable`, async () => {
     const previous = currentLocale();
@@ -242,34 +232,50 @@ for (const enabled of [false, true])
       .toContain(t(enabled ? "cloud.remote_on" : "cloud.remote_off"));
   });
 
-it("shows remote access off instead of a recent healthy Cloud observation", async () => {
-  const api = new DashboardApi("", async () =>
-    Response.json({
-      state: "complete",
-      configured: true,
-      isPrimary: true,
-      code: "",
-      remoteAccessEnabled: false,
-      installation: {
-        state: "active",
-        revision: 1,
-        services: [
-          {
-            service: "remote_access",
-            state: "ready",
-            health: "healthy",
-            failure: null,
-            observedAt: new Date().toISOString(),
-          },
-        ],
-      },
-    }),
-  );
-  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
-  await expect.poll(() => el.shadowRoot!.querySelector("#remote-access")).not.toBeNull();
-  expect(el.shadowRoot!.querySelector("dl")?.textContent).toContain(t("cloud.remote_off"));
-  expect(el.shadowRoot!.querySelector("dl")?.textContent).not.toContain(t("cloud.health_healthy"));
-});
+it.each([
+  ["active", false, "ready", "healthy", "Off"],
+  ["active", false, "failed", "failed", "Off"],
+  ["unavailable", true, "ready", "failed", "On"],
+  ["active", true, "ready", "healthy", "On"],
+  ["active", true, "ready", "failed", "On · Not working"],
+  ["active", true, "failed", "failed", "On · Setup failed"],
+  ["active", true, "provisioning", "unknown", "On · Setting up"],
+] as const)(
+  "shows %s remote access enabled=%s with %s and %s",
+  async (state, remoteAccessEnabled, setup, health, expected) => {
+    setLocale("en");
+    const api = new DashboardApi("", async () =>
+      Response.json({
+        state: "complete",
+        configured: true,
+        isPrimary: true,
+        code: "",
+        remoteAccessEnabled,
+        installation: {
+          state,
+          revision: 1,
+          services: [
+            {
+              service: "remote_access",
+              state: setup,
+              health,
+              failure: null,
+              observedAt: new Date().toISOString(),
+            },
+          ],
+        },
+      }),
+    );
+    const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+    });
+    await expect.poll(() => el.shadowRoot!.querySelector("#remote-access")).not.toBeNull();
+    expect(
+      el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent?.trim(),
+    ).toBe(expected);
+    expect(el.shadowRoot!.querySelector("dl")?.textContent).not.toContain("Working");
+  },
+);
 for (const [isPrimary, state] of [
   [false, "active"],
   [true, "revoked"],
@@ -393,7 +399,12 @@ it.each([
   const [remote, refresh, stop] = ["#remote-access", "#refresh", "#stop-access"].map((id) =>
     root.querySelector(id)!.getBoundingClientRect(),
   );
-  expect(refresh!.top - remote!.bottom).toBeGreaterThanOrEqual(space - 0.5);
+  const backup = root
+    .querySelector('wt-menu-row[href="/backup"]')!
+    .closest(".card")!
+    .getBoundingClientRect();
+  expect(backup.top - remote!.bottom).toBeGreaterThanOrEqual(space - 0.5);
+  expect(refresh!.top - backup.bottom).toBeGreaterThanOrEqual(space - 0.5);
   const gap =
     stop!.top > refresh!.top + 1 ? stop!.top - refresh!.bottom : stop!.left - refresh!.right;
   expect(Math.abs(gap - space)).toBeLessThanOrEqual(0.5);

@@ -73,9 +73,7 @@ export const catalanCloudAndEmail = {
   "cloud.codes_lost": "Els codis QR ja impresos no obriran la carta del local nou.",
   "cloud.connect_new_venue": "Vols tornar a connectar com a local nou?",
   "cloud.connect_again": "Torna a connectar",
-  "cloud.snapshots": "Còpies de seguretat diàries",
   "cloud.translation": "Tradueix-ho tot",
-  "cloud.continuous": "Còpies de seguretat contínues",
   "cloud.access_pending": "Esperant el servidor",
   "cloud.access_active": "Connectat a Waitron Cloud",
   "cloud.access_unavailable": "No es pot connectar amb Waitron Cloud",
@@ -91,12 +89,8 @@ export const catalanCloudAndEmail = {
     "S’acaba la connexió actual d’aquest servidor a Cloud, inclosos l’accés remot i les còpies noves. Les vendes locals continuen. Les còpies desades i les subscripcions es mantenen al local de Waitron Cloud i la facturació continua. Si tornes a connectar el servidor, s’afegirà a Waitron Cloud com a local nou.",
   "cloud.stop_help_live":
     "S’acaba la connexió actual d’aquest servidor a Cloud, inclosos l’accés remot i les còpies noves. Els codis QR impresos no obriran la carta. Les vendes locals continuen. Les còpies desades i les subscripcions es mantenen al local de Waitron Cloud i la facturació continua. Si tornes a connectar el servidor, farà servir el mateix local de Waitron Cloud.",
-  "cloud.state_unconfigured": "Sense configurar",
   "cloud.state_provisioning": "En configuració",
-  "cloud.state_ready": "Configurat",
   "cloud.state_failed": "Ha fallat la configuració",
-  "cloud.health_unknown": "Estat desconegut",
-  "cloud.health_healthy": "Funciona",
   "cloud.health_degraded": "Cal atenció",
   "cloud.health_failed": "No funciona",
   "cloud.remote": "Accés remot",
@@ -111,8 +105,8 @@ export const catalanCloudAndEmail = {
   "cloud.error_reports_off": "Enviament d’informes desactivat",
   "cloud.error_reports_turn_on": "Activa els informes d’errors",
   "cloud.error_reports_turn_off": "Desactiva els informes d’errors",
-  "cloud.remote_on": "Activat a Serveis al núvol · connexió sense comprovar aquí",
-  "cloud.remote_off": "Desactivat a Serveis al núvol · desconnexió sense comprovar aquí",
+  "cloud.remote_on": "Activat",
+  "cloud.remote_off": "Desactivat",
   "cloud.remote_help":
     "Si ho desactives, es desconnectarà el personal que hi accedeix a distància, inclosa la teva sessió si fas servir l’adreça del personal. Tingues a mà l’adreça local per tornar-ho a activar. L’ús local i els altres serveis de Cloud continuen. Mantén l’accés remot activat si comparteixes cartes públiques.",
   "cloud.remote_menu_help":
@@ -367,8 +361,8 @@ export const valencianCloudAndEmail = {
   "cloud.error_reports_help":
     "Ajuda a millorar Waitron enviant els codis d’error, els orígens, la versió de Waitron, les hores i els recomptes. Els informes es vinculen al registre d’este servidor a Cloud.",
   "cloud.error_reports_no_example": "No hi ha cap informe d’exemple per a esta versió de Waitron.",
-  "cloud.remote_on": "Activat a Serveis al núvol · connexió sense comprovar ací",
-  "cloud.remote_off": "Desactivat a Serveis al núvol · desconnexió sense comprovar ací",
+  "cloud.remote_on": "Activat",
+  "cloud.remote_off": "Desactivat",
   "cloud.remote_help":
     "Si ho desactives, es desconnectarà el personal que hi accedix a distància, inclosa la teua sessió si uses l’adreça del personal. Tingues a mà l’adreça local per tornar-ho a activar. L’ús local i els altres serveis de Cloud continuen. Mantín l’accés remot activat si compartixes cartes públiques.",
   "cloud.remote_off_menu_help":

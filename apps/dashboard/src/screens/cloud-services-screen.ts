@@ -33,6 +33,8 @@ import { cloudEnded } from "./cloud-ended.js";
 import { priceDisplay } from "./cloud-price-display.js";
 import { cloudRefusalAction } from "./cloud-refusal-action.js";
 import "../widgets/status-dot.js";
+import { copyRowStyles } from "./backup-copy-rows.js";
+import { serviceRows } from "./cloud-service-rows.js";
 import { backupFrontStyles } from "./backup-front-styles.js";
 import { cloudStopQuestion } from "./cloud-stop-question.js";
 import { cloudRequestAction, cloudVenueRefused } from "./cloud-venue-refused.js";
@@ -63,6 +65,7 @@ export class CloudServicesScreen extends LitElement {
     pageTitleStyles,
     cloudEndingMenusStyles,
     backupFrontStyles,
+    copyRowStyles,
     css`
       :host {
         display: block;
@@ -893,20 +896,7 @@ export class CloudServicesScreen extends LitElement {
       value
         ? html`<time datetime=${value}>${formatRecentMinute(value, currentLocale())}</time>`
         : t("cloud.never_contacted");
-    const names = {
-      remote_access: "cloud.remote",
-      continuous_backup: "cloud.continuous",
-      retained_snapshots: "cloud.snapshots",
-      content_translation: "cloud.translation",
-    } as const;
-    const services = installation?.services.length
-      ? installation.services
-      : (["remote_access", "continuous_backup", "retained_snapshots"] as const).map((service) => ({
-          service,
-          state: "unconfigured" as const,
-          health: "unknown" as const,
-          observedAt: null,
-        }));
+    const { remoteStatus, links } = serviceRows(s);
     const remoteHelp = t(
       s.environment !== "production"
         ? "cloud.remote_help"
@@ -921,28 +911,16 @@ export class CloudServicesScreen extends LitElement {
       <dl>
         <dt>${t("cloud.last_contact")}</dt>
         <dd>${date(installation?.lastContactAt)}</dd>
-        ${services.map(
-          (service) =>
-            html`<dt>${t(names[service.service])}</dt>
-              <dd>
-                ${
-                  service.service === "remote_access" && s.remoteAccessEnabled === false
-                    ? t("cloud.remote_off")
-                    : html`${t(`cloud.state_${service.state}`)} ·
-                      ${t(`cloud.health_${!service.observedAt || Date.parse(service.observedAt) <= Date.now() - 300000 ? "unknown" : service.health}`)}`
-                }
-              </dd>`,
-        )}
       </dl>
       ${
         typeof s.remoteAccessEnabled === "boolean"
-          ? html`<section aria-labelledby="remote-access-heading">
+          ? html`<section class="act" aria-labelledby="remote-access-heading">
               <h2 id="remote-access-heading">${t("cloud.remote_local")}</h2>
               <p data-test="remote-access-status" role="status">
                 ${
                   s.remoteAccessPlanRequired && this.error !== "cloud.tunnel_plan_required"
                     ? codeMessage("cloud.tunnel_plan_required")
-                    : t(s.remoteAccessEnabled ? "cloud.remote_on" : "cloud.remote_off")
+                    : remoteStatus
                 }
               </p>
               <p>${remoteHelp}</p>
@@ -997,6 +975,7 @@ export class CloudServicesScreen extends LitElement {
             </section>`
           : nothing
       }
+      <div class="card">${links}</div>
       <div class="actions" id="connection-actions">
         ${
           s.isPrimary

@@ -615,8 +615,10 @@ it("offers explicit start, check and final confirmation; uses the offered busine
     { url: "/management-api/cloud/billing", body: null },
   ]);
   expect(el.shadowRoot!.textContent).toContain(t("cloud.access_pending"));
-  expect(el.shadowRoot!.textContent).toContain("Remote access");
-  expect(el.shadowRoot!.textContent).toContain("Not configured");
+  expect(el.shadowRoot!.querySelector('wt-menu-row[href="/backup"]')?.getAttribute("label")).toBe(
+    t("nav.backup"),
+  );
+  expect(el.shadowRoot!.textContent).not.toContain("Not configured");
   await expectNoA11yViolations(host);
 });
 it("shows Spanish refusal and permits an explicit retry without automatic writes", async () => {
@@ -772,7 +774,7 @@ it.each([
 );
 
 for (const locale of ["en", "es"] as const)
-  it(`${locale} shows independent service health and explicitly confirms stopping Cloud access`, async () => {
+  it(`${locale} links to Backups without repeating its status and explicitly confirms stopping Cloud access`, async () => {
     setLocale(locale);
     const calls: string[] = [];
     let lost = true;
@@ -836,8 +838,10 @@ for (const locale of ["en", "es"] as const)
         ? "The switch to live sales did not put Lunch online."
         : "no puso Lunch en línea.",
     );
-    expect(el.shadowRoot!.textContent).toContain(locale === "en" ? "Working" : "Funcionando");
-    expect(el.shadowRoot!.textContent).toContain(
+    const backup = el.shadowRoot!.querySelector('wt-menu-row[href="/backup"]');
+    expect(backup?.shadowRoot?.querySelector("a")?.textContent).toContain(t("nav.backup"));
+    expect(el.shadowRoot!.textContent).not.toContain(t("cloud.health_failed"));
+    expect(el.shadowRoot!.textContent).not.toContain(
       locale === "en" ? "Not configured" : "Sin configurar",
     );
     click(el, "stop-access");
@@ -876,6 +880,7 @@ it("ages a displayed observation without extending the login or reading the stat
     calls.push(String(url));
     return Response.json({
       state: "complete",
+      remoteAccessEnabled: true,
       configured: true,
       isPrimary: true,
       code: "",
@@ -888,7 +893,14 @@ it("ages a displayed observation without extending the login or reading the stat
           {
             service: "remote_access",
             state: "ready",
-            health: "healthy",
+            health: "degraded",
+            failure: null,
+            observedAt: new Date(Date.now() - 299500).toISOString(),
+          },
+          {
+            service: "content_translation",
+            state: "ready",
+            health: "failed",
             failure: null,
             observedAt: new Date(Date.now() - 299500).toISOString(),
           },
@@ -898,9 +910,13 @@ it("ages a displayed observation without extending the login or reading the stat
   });
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
   await flush(el);
-  expect(el.shadowRoot!.textContent).toContain("Working");
-  await expect.poll(() => el.shadowRoot!.textContent, { timeout: 2000 }).not.toContain("Working");
-  expect(el.shadowRoot!.textContent).toContain("Health unknown");
+  const label = () =>
+    el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent?.trim();
+  const translation = () => el.shadowRoot!.querySelector('wt-menu-row[label="Translate all"]');
+  expect(translation()?.getAttribute("value")).toBe("Not working");
+  expect(label()).toBe("On · Needs attention");
+  await expect.poll(label, { timeout: 2000 }).toBe("On");
+  expect(translation()).toBeNull();
   // The plan's one opening read (A1185) is the only request besides the status.
   expect(calls).toEqual(["/management-api/cloud/status", "/management-api/cloud/billing"]);
 });
@@ -1799,16 +1815,16 @@ for (const [locale, label] of [
   ["en", "Translate all"],
   ["es", "Traducir todo"],
 ] as const)
-  it(`${locale} names the Translate all service`, async () => {
+  it(`${locale} names the Translate all service when it fails`, async () => {
     const before = currentLocale();
     setLocale(locale);
     try {
       const service = (name: string) => ({
         service: name,
         state: name === "content_translation" ? "ready" : "unconfigured",
-        health: "unknown",
+        health: name === "content_translation" ? "failed" : "unknown",
         failure: null,
-        observedAt: null,
+        observedAt: new Date().toISOString(),
       });
       const api = new DashboardApi("", async () =>
         Response.json({
@@ -1836,7 +1852,9 @@ for (const [locale, label] of [
       });
       await flush(el);
       expect(
-        [...el.shadowRoot!.querySelectorAll("dt")].map((dt) => dt.textContent!.trim()),
+        [...el.shadowRoot!.querySelectorAll("wt-menu-row")].map((row) =>
+          row.shadowRoot?.querySelector(".label")?.textContent?.trim(),
+        ),
       ).toContain(label);
     } finally {
       setLocale(before);

@@ -926,9 +926,7 @@ export const en = {
   "cloud.codes_lost": "QR codes already printed will not open the new venue’s menu.",
   "cloud.connect_new_venue": "Connect again as a new venue?",
   "cloud.connect_again": "Connect again",
-  "cloud.snapshots": "Daily backups",
   "cloud.translation": "Translate all",
-  "cloud.continuous": "Continuous backups",
   "cloud.access_pending": "Waiting for the box",
   "cloud.access_active": "Connected to Waitron Cloud",
   "cloud.access_unavailable": "Can't reach Waitron Cloud",
@@ -944,12 +942,8 @@ export const en = {
     "This ends this box’s current Cloud connection, including remote access and new backups. Local trading continues. Stored backups and subscriptions stay with this venue in Waitron Cloud; this does not cancel billing. Connect again later adds the box to Waitron Cloud as a new venue.",
   "cloud.stop_help_live":
     "This ends this box’s current Cloud connection, including remote access and new backups. Printed QR codes will not open the menu. Local trading continues. Stored backups and subscriptions stay with this venue in Waitron Cloud; this does not cancel billing. Connecting again later uses the same venue in Waitron Cloud.",
-  "cloud.state_unconfigured": "Not configured",
   "cloud.state_provisioning": "Setting up",
-  "cloud.state_ready": "Configured",
   "cloud.state_failed": "Setup failed",
-  "cloud.health_unknown": "Health unknown",
-  "cloud.health_healthy": "Working",
   "cloud.health_degraded": "Needs attention",
   "cloud.health_failed": "Not working",
 
@@ -964,8 +958,8 @@ export const en = {
   "cloud.error_reports_off": "Reporting is off",
   "cloud.error_reports_turn_on": "Turn on error reports",
   "cloud.error_reports_turn_off": "Turn off error reports",
-  "cloud.remote_on": "On in Cloud services · connection not checked here",
-  "cloud.remote_off": "Off in Cloud services · disconnection not checked here",
+  "cloud.remote_on": "On",
+  "cloud.remote_off": "Off",
   "cloud.remote_help":
     "Turning this off disconnects remote staff, including you if you use the staff address. Keep the local address available to turn it on again. Local use and your other Cloud services continue. Keep remote access on if you share public customer menus.",
   "cloud.remote_menu_help":
@@ -6525,9 +6519,7 @@ export const es: Record<StringKey, string> = {
   "cloud.codes_lost": "Los códigos QR ya impresos no abrirán la carta del local nuevo.",
   "cloud.connect_new_venue": "¿Volver a conectar como un local nuevo?",
   "cloud.connect_again": "Volver a conectar",
-  "cloud.snapshots": "Copias diarias",
   "cloud.translation": "Traducir todo",
-  "cloud.continuous": "Copias continuas",
   "cloud.access_pending": "Esperando al servidor",
   "cloud.access_active": "Conectado a Waitron Cloud",
   "cloud.access_unavailable": "No se puede conectar con Waitron Cloud",
@@ -6543,12 +6535,8 @@ export const es: Record<StringKey, string> = {
     "Esto termina la conexión actual de este servidor con Cloud, incluido el acceso remoto y las nuevas copias. La venta local continúa. Las copias guardadas y las suscripciones se quedan con este local en Waitron Cloud; no se cancela la facturación. Si vuelves a conectar más tarde, el servidor se añade a Waitron Cloud como un local nuevo.",
   "cloud.stop_help_live":
     "Esto termina la conexión actual de este servidor con Cloud, incluido el acceso remoto y las nuevas copias. Los códigos QR impresos no abrirán la carta. La venta local continúa. Las copias guardadas y las suscripciones se quedan con este local en Waitron Cloud; no se cancela la facturación. Si vuelves a conectar más tarde, el servidor usará el mismo local en Waitron Cloud.",
-  "cloud.state_unconfigured": "Sin configurar",
   "cloud.state_provisioning": "Configurando",
-  "cloud.state_ready": "Configurado",
   "cloud.state_failed": "Error de configuración",
-  "cloud.health_unknown": "Estado desconocido",
-  "cloud.health_healthy": "Funcionando",
   "cloud.health_degraded": "Necesita atención",
   "cloud.health_failed": "No funciona",
 
@@ -6564,8 +6552,8 @@ export const es: Record<StringKey, string> = {
   "cloud.error_reports_off": "Envío desactivado",
   "cloud.error_reports_turn_on": "Activar los informes de errores",
   "cloud.error_reports_turn_off": "Desactivar los informes de errores",
-  "cloud.remote_on": "Activado en Servicios Cloud · conexión sin comprobar aquí",
-  "cloud.remote_off": "Desactivado en Servicios Cloud · desconexión sin comprobar aquí",
+  "cloud.remote_on": "Activado",
+  "cloud.remote_off": "Desactivado",
   "cloud.remote_help":
     "Desactivarlo desconecta al personal remoto, incluido tú si usas la dirección del personal. Ten a mano la dirección local para volver a activarlo. El uso local y los demás servicios de Cloud continúan. Mantén el acceso remoto activado si compartes cartas públicas.",
   "cloud.remote_menu_help":

@@ -71,9 +71,7 @@ export const galicianCloudServices = {
   "cloud.codes_lost": "Os códigos QR xa impresos non abrirán a carta do local novo.",
   "cloud.connect_new_venue": "Queres volver conectar como un local novo?",
   "cloud.connect_again": "Volve conectar",
-  "cloud.snapshots": "Copias de seguridade diarias",
   "cloud.translation": "Traduce todo",
-  "cloud.continuous": "Copias de seguridade continuas",
   "cloud.access_pending": "Agardando polo servidor",
   "cloud.access_active": "Conectado a Waitron Cloud",
   "cloud.access_unavailable": "Non se pode conectar con Waitron Cloud",
@@ -89,12 +87,8 @@ export const galicianCloudServices = {
     "Isto pon fin á conexión actual deste servidor con Cloud, incluído o acceso remoto e as novas copias de seguridade. O local segue funcionando. As copias gardadas e as subscricións quedan neste local de Waitron Cloud. A facturación continúa. Se o conectas de novo, engadirase a Waitron Cloud como un local novo.",
   "cloud.stop_help_live":
     "Isto pon fin á conexión actual deste servidor con Cloud, incluído o acceso remoto e as novas copias de seguridade. Os códigos QR impresos non abrirán a carta. O local segue funcionando. As copias gardadas e as subscricións quedan neste local de Waitron Cloud. A facturación continúa. Se volves conectar o servidor, usará o mesmo local en Waitron Cloud.",
-  "cloud.state_unconfigured": "Sen configurar",
   "cloud.state_provisioning": "Configurando",
-  "cloud.state_ready": "Configurado",
   "cloud.state_failed": "Fallou a configuración",
-  "cloud.health_unknown": "Estado descoñecido",
-  "cloud.health_healthy": "En funcionamento",
   "cloud.health_degraded": "Necesita atención",
   "cloud.health_failed": "Fóra de servizo",
   "cloud.remote": "Acceso remoto",
@@ -108,8 +102,8 @@ export const galicianCloudServices = {
   "cloud.error_reports_off": "Envío de informes desactivado",
   "cloud.error_reports_turn_on": "Activa os informes de erros",
   "cloud.error_reports_turn_off": "Desactiva os informes de erros",
-  "cloud.remote_on": "Activo en «Servizos na nube» · conexión sen comprobar aquí",
-  "cloud.remote_off": "Desactivado en «Servizos na nube» · desconexión sen comprobar aquí",
+  "cloud.remote_on": "Activo",
+  "cloud.remote_off": "Desactivado",
   "cloud.remote_help":
     "Ao desactivalo, o persoal perderá o acceso remoto, ti tamén se usas o enderezo do persoal. Conserva o enderezo local para activalo de novo. O uso local e os demais servizos de Cloud continúan. Mantén activo o acceso remoto se compartes cartas públicas.",
   "cloud.remote_menu_help":
