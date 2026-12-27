@@ -1,3 +1,4 @@
+import { readVisibleOrder } from "./orders-detail.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -968,6 +969,8 @@ describe("what a bill reopened after a refund owes", () => {
       const { tabId, partyId } = await reopened();
 
       const kept = 3000 - given;
+      const order = await inTx(venue(), (tx) => readVisibleOrder(tx, tabId, "all"));
+      expect(order.total).toBe(money(kept));
       expect(await moneyOf(tabId)).toEqual({ due: kept, kept, owed: 0 });
       expect(await balanceOf(tabId)).toMatchObject({
         alreadyRefunded: money(given),

@@ -3468,7 +3468,7 @@ describe("a product row's availability and Edit product", () => {
   const badge = (el: MenuStructureTable, key: string) =>
     row(el, key)!.querySelector('[part~="structure-unavailable"]');
 
-  it("shows the Unavailable badge by the product's own flag and counts unavailable dishes in closed sections", async () => {
+  it("shows the Sold out badge by the product's own flag and counts unavailable dishes in closed sections", async () => {
     const el = await mount({ products: flagged });
     expect(notesOf(el, "m-drinks")).toEqual(["2 products · 1 sold out"]);
     await toggle(el, "m-drinks");
@@ -3477,7 +3477,7 @@ describe("a product row's availability and Edit product", () => {
       expect(badge(el, key), key).toBeNull();
   });
 
-  it("draws the Unavailable badge with a danger-coloured outline", async () => {
+  it("draws the Sold out badge with a danger-coloured outline", async () => {
     const el = await mount({ products: flagged });
     el.style.setProperty("--wt-color-danger", "rgb(91, 30, 30)");
     await toggle(el, "m-drinks");
@@ -3487,7 +3487,7 @@ describe("a product row's availability and Edit product", () => {
     expect(style.borderTopWidth).toBe("1px");
   });
 
-  it("shows Unavailable and only Edit product for an included menu's unavailable dish", async () => {
+  it("shows Sold out and only Edit product for an included menu's unavailable dish", async () => {
     const el = await mount({
       nodes: [...lunchNodes(), wines()],
       reordering: true,

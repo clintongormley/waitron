@@ -266,6 +266,12 @@ describe("Find a bill's Bills tab after Give money back, with and without a depo
     const corrections = detail.invoices.filter((invoice) => invoice.kind === "corrective");
     expect(corrections.length).toBeGreaterThan(0);
     for (const invoice of corrections) expect(invoice.givenBack).toBe(true);
+    expect(page.rows[0]!.credited).toBe("in_part");
+    const invoiceSum = [original, ...corrections].reduce(
+      (sum, invoice) => sum + Math.round(Number(invoice.orderAmount ?? invoice.total) * 100),
+      0,
+    );
+    expect(invoiceSum).toBe(Math.round(Number(page.rows[0]!.total) * 100));
     expect(original.orderAmount ?? original.total).toBe(figures[0]);
     expect([page.rows[0]!.total, balance.total]).toEqual([figures[1], figures[1]]);
   });

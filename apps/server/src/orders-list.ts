@@ -1,5 +1,5 @@
 import { listedWithoutOrder } from "./sale-originals.js";
-import { deductedBySql } from "./closed-bill-money.js";
+import { deductedBySql, handedBackCentsSql } from "./closed-bill-money.js";
 import type { BusinessDayClock } from "@waitron/shared";
 import { and, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
@@ -150,7 +150,8 @@ const BILL_STATUS = sql`case
 
 const CORRECTIONS = sql`cast(coalesce((select sum(c.total) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}), 0) as text)`;
 // An advance reduces the final receipt, not the order. A correction can reverse that deduction.
-const ORDER_TOTAL = sql`case when r.sale_id is null or r.status = 'open' then cast(r.lines_total as integer)
+const ORDER_TOTAL = sql`case when r.sale_id is null then cast(r.lines_total as integer)
+    when r.status = 'open' then cast(r.lines_total as integer) - ${handedBackCentsSql(sql`r.sale_id`)}
     else cast(r.sale_total as integer) + ${deductedBySql(sql`r.sale_id`)}
       + coalesce((select sum(c.total + ${deductedBySql(sql`c.id`)}) from sales c
           where ${correctivesOf(sql`c`, sql`r.sale_id`)}), 0) end`;
@@ -556,6 +557,7 @@ async function hydrateOrderRows(tx: Transaction, raw: RawRow[]): Promise<OrderRo
             ? issued.get(row.id)!.amountDue
             : outstandingOf(total, received.get(row.id));
     }
+    const displayed = row.order_total === undefined ? undefined : centsToDecimal(row.order_total);
     const currentPlace = row.kind === "bill" && live(row);
     return {
       kind: row.kind,
@@ -582,8 +584,12 @@ async function hydrateOrderRows(tx: Transaction, raw: RawRow[]): Promise<OrderRo
       correctives: row.sale_id === null ? [] : (correctives.get(row.sale_id) ?? []),
       status: row.status,
       credited:
-        row.credited === 1 ? (compareDecimal(net, ZERO) === 0 ? "in_full" : "in_part") : null,
-      total: row.order_total === undefined ? total : centsToDecimal(row.order_total),
+        row.credited === 1
+          ? compareDecimal(displayed ?? net, ZERO) === 0
+            ? "in_full"
+            : "in_part"
+          : null,
+      total: displayed ?? total,
       stillOwed: owed !== null && compareDecimal(owed, ZERO) > 0 ? owed : null,
       staff:
         row.kind === "sale"

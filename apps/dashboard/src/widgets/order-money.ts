@@ -312,7 +312,9 @@ export function corrections(detail: OrderDetailDto, balance: OrderMoney | null) 
   const locale = currentLocale();
   const before = original.orderAmount ?? original.total;
   const changes = credits.map((credit) => decimal(credit.orderAmount ?? credit.total));
-  const total = changes.reduce((sum, change) => addDecimal(sum, change), decimal(before));
+  const issued = changes.reduce((sum, change) => addDecimal(sum, change), decimal(before));
+  const total = detail.row.status === "open" ? decimal(detail.row.total) : issued;
+  const difference = subtractDecimal(total, issued);
   return html`<dl class="balance">
     <div>${ui.billTotalPair(t("orders.detail.designation_original"), before, locale)}</div>
     ${changes.map((change, index) => {
@@ -325,6 +327,7 @@ export function corrections(detail: OrderDetailDto, balance: OrderMoney | null) 
             : "hours.total_difference";
       return html`<div>${ui.billTotalPair(t(key), change, locale)}</div>`;
     })}
+    ${compareDecimal(total, issued) === 0 ? nothing : html`<div>${ui.billTotalPair(t("hours.total_difference"), difference, locale)}</div>`}
     ${balance ? nothing : html`<div>${ui.billTotalPair(t("orders.col.total"), total, locale)}</div>`}
   </dl>`;
 }

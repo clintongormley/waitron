@@ -1783,6 +1783,24 @@ async function shownGuest(shown: Partial<OrderDetailDto>, theme?: Theme) {
   return { root, host, dialog: root.querySelector("wt-dialog")! };
 }
 
+it("shows a refund once and includes live changes on a reopened order", async () => {
+  setLocale("en-GB");
+  const order = {
+    ...detail,
+    row: { ...detail.row, status: "open", total: "20.00" },
+    invoices: [detail.invoices[0]!, { ...detail.invoices[1]!, givenBack: true }],
+  };
+  const api = { getOrder: async () => order, liveData: new LiveData() } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+  });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector(".payments")).toBeTruthy();
+  const amounts = root.querySelector(".payments")!.textContent!.replace(/\s/g, "");
+  expect(amounts).toBe("Original€30.00Refund−\u2060€15.00Difference€5.00Total€20.00");
+});
+
 it("shows the original and the refund above the corrected total", async () => {
   const { root } = await shownGuest({
     invoices: [

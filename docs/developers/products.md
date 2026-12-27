@@ -1077,7 +1077,7 @@ Delete sets `active: false` and keeps the row. Product management lists and conf
 exports leave those rows out. The product and variant writers refuse reactivation with
 `product.deleted`. Translation fixes and internal category-key moves can still reach retained rows.
 
-**Available / Unavailable** is "sold out for now": a save sends `available` only when the editor's
+**Available / Sold out** is "sold out for now": a save sends `available` only when the editor's
 Available switch changed. Omission preserves an existing row; a new row defaults to available. This
 also applies to listed variants and a variant's own-page save. Complete reads and drafts retain booleans.
 To change only availability, send one or more dish or variant IDs to

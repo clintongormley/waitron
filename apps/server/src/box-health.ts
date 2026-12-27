@@ -101,7 +101,7 @@ export async function displayNameOf(tx: Transaction, personId: string): Promise<
 export async function lastSaleAt(db: Database, includeCorrections = true) {
   const [last] = await db
     .select({ issuedAt: sql<string>`${sales.issuedAt}` })
-    .from(sql`${sales} indexed by sales_issued_idx`)
+    .from(includeCorrections ? sales : sql`${sales} indexed by sales_issued_idx`)
     .where(includeCorrections ? undefined : originalSale(sql`${sales}`))
     .orderBy(desc(sales.issuedAt))
     .limit(1);
