@@ -19,6 +19,7 @@ import { ZERO } from "./bill-allocation.js";
 import { excessOnIssuedSale, excessPayments } from "./bill-overpaid.js";
 import { linkCardBillPayments, readHeld, receivedHoldsMoney } from "./bill-payment-rows.js";
 import { partPaymentTenders, readyToIssue } from "./bill-payment-settlement.js";
+import type { TakenOffDish } from "./closed-by-box.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
 import type { CloseOfDayRule } from "./close-of-day.js";
 import { cancelHeldDishes } from "./day-close-held.js";
@@ -44,20 +45,19 @@ export async function refuseMoneyMoving(tx: Transaction, billId: string): Promis
  * {@link refuseMoneyMoving} does; then takes its dishes never sent off ({@link cancelHeldDishes}) and
  * discards its unsent basket. After an emergency switch the old box may have filed the same
  * correction; a planned handover, a restore and a change of producer are refused too, though not all
- * carry that risk. Answers the names of the dishes it took off. */
+ * carry that risk. Answers the dishes it took off. */
 export async function readyForDayClose(
   tx: Transaction,
   cfg: SaleOriginConfig,
   billId: string,
-): Promise<string[]> {
+): Promise<TakenOffDish[]> {
   if (
     await tx.$count(sales, and(eq(sales.workingOrderId, billId), not(thisInstallation(cfg.nodeId))))
   )
     throw new AppError("bill.reopened", { workingOrderId: billId });
   await refuseMoneyMoving(tx, billId);
   const takenOff = await cancelHeldDishes(tx, cfg, billId);
-  await discardDayCloseDraft(tx, billId);
-  return takenOff;
+  return [...takenOff, ...(await discardDayCloseDraft(tx, billId))];
 }
 
 /** Leaves out an online order wanted on this business day or a later one. Compares the times as text:
@@ -100,21 +100,20 @@ export function dayStartAt(venueClock: BusinessDayClock, at: Date): Date {
  * {@link readyForDayClose} for a reopened bill closed only because a bill the day close is issuing
  * holds one of its dishes. One the day close would leave open by itself, reopened since the business
  * day began or an online order for a later day, is refused `bill.dish_not_made` while it holds a dish
- * the kitchen is not making; for it, with no such dish, the answer is undefined.
+ * the kitchen is not making; with no such dish, `due` is false.
  */
 export async function readySourceForDayClose(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "clock">,
   cfg: SaleOriginConfig,
   billId: string,
-): Promise<string[] | undefined> {
+): Promise<{ due: boolean; takenOff: TakenOffDish[] }> {
   const venueClock = await readVenueClock(tx);
   const rule = { dayStartedAt: dayStartAt(venueClock, deps.clock.now().instant), venueClock };
   const due = (await dueReopenings(tx, rule, billId)).length > 0;
   if (!due && (await ordersWithUnfiredDish(tx, [billId])).has(billId))
     throw new AppError("bill.dish_not_made", { workingOrderId: billId });
-  const takenOff = await readyForDayClose(tx, cfg, billId);
-  return due ? takenOff : undefined;
+  return { due, takenOff: await readyForDayClose(tx, cfg, billId) };
 }
 
 /** Whoever opened the bill's table, else took its last payment, of a query joining `parties`. */

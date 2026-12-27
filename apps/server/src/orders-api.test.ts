@@ -5,8 +5,10 @@ import { describe, expect, it, vi } from "vitest";
 import { hashPin, deactivatePerson, loginWithPin } from "@waitron/identity";
 import {
   invoiceSeries,
+  orderEvents,
   printJobs,
   readLiveSeriesIdTx,
+  readVenueClock,
   sales,
   taxpayer,
   withTransaction,
@@ -15,7 +17,7 @@ import {
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { recordCorrection, recordSale } from "@waitron/core";
 import { and, eq } from "drizzle-orm";
-import { seriesId as brandSeriesId } from "@waitron/shared";
+import { addDay, businessDayAt, seriesId as brandSeriesId } from "@waitron/shared";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode } from "@waitron/db/testing/seed.js";
@@ -215,6 +217,7 @@ describe("Orders routes", () => {
     ["anyDate=true&from=2026-03-01&to=2026-03-01", "anyDate"],
     ["anyDate=yes", "anyDate"],
     ["credited=1", "credited"],
+    ["closedByBox=1", "closedByBox"],
     ["staff=nobody", "staff"],
     [`table=${"x".repeat(101)}`, "table"],
     [`q=${"x".repeat(101)}`, "q"],
@@ -230,6 +233,33 @@ describe("Orders routes", () => {
     expect(await get(venue.supervisorDashboard, `?${query}`)).toMatchObject({
       status: 400,
       json: { code: "management.request_invalid", params: { field } },
+    });
+  });
+
+  it("lists the bills the box closed, from the last night that ended when no dates are given", async () => {
+    const bill = await placedIssuedBill(venue, "Small beer");
+    const now = new Date();
+    for (const [minutes, name] of [
+      [1, "Torte"],
+      [0, "Hake"],
+    ] as const)
+      await venue.db.insert(orderEvents).values({
+        kind: "bill.closed",
+        at: new Date(now.getTime() - minutes).toISOString(),
+        fromOrderId: bill,
+        detail: { source: "business_day_close", takenOff: [{ name }] },
+      });
+    const today = businessDayAt(await inTx(venue, readVenueClock), now);
+    const night = addDay(today, -1);
+    const of = async (query: string) => (await get(venue.supervisorDashboard, query)).json;
+
+    expect(await of("?closedByBox=true")).toMatchObject({
+      ...{ from: night, to: night, total: 1, rows: [{ id: bill }] },
+    });
+    expect(await of(`?closedByBox=true&from=${today}&to=${today}`)).toMatchObject({ total: 0 });
+    expect(await of("")).toMatchObject({ from: today, to: today });
+    expect(await of(`/${bill}`)).toMatchObject({
+      takenOffByBox: [{ dishes: [{ name: "Torte" }, { name: "Hake" }] }],
     });
   });
 

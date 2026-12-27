@@ -6,7 +6,7 @@ import { visibleOrderPerson } from "./orders-api-visibility.js";
 import type { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { and, asc, eq } from "drizzle-orm";
-import { AppError, calendarDateKey, isUuid, isValidEmail } from "@waitron/shared";
+import { addDay, AppError, calendarDateKey, isUuid, isValidEmail } from "@waitron/shared";
 import {
   isReceiptPrinter,
   printers,
@@ -133,6 +133,7 @@ export function parseOrdersQuery(query: (name: string) => string | undefined): {
     filter: {
       status,
       credited: queryFlag(query("credited"), "credited"),
+      closedByBox: queryFlag(query("closedByBox"), "closedByBox"),
       staffId: staff?.toLowerCase(),
       table: optionalText(query("table"), "table"),
       search,
@@ -215,7 +216,9 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
         let window: OrderListFilter["dates"] = "any";
         if (dates !== "any") {
           const today = currentBusinessDay(clock);
-          range = dates ?? { from: today, to: today };
+          // Tonight's close is still to come.
+          const day = filter.closedByBox ? addDay(today, -1) : today;
+          range = dates ?? { from: day, to: day };
           window = { ...range, ...clock };
         }
         const page = await listOrdersTablePage(tx, { ...filter, dates: window, scope }, paging);

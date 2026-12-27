@@ -668,6 +668,20 @@ async function savedDishes(tx: Transaction, billId: string): Promise<CloseDish[]
   if (open === undefined) return [];
   const draft = await readDraftRound(tx, open.partyId, billId);
   const lines = (draft?.lines ?? []).map(({ pricing }) => pricing);
+  return (await nameDraftDishes(tx, lines)).map(({ variantName, ...dish }) => ({
+    lineId: null,
+    ...dish,
+    name: staffPresentationName({ name: dish.name, variantName }),
+    amount: null,
+    chargeKept: false,
+  }));
+}
+
+/** What each unsent line is called, with its amount; working out no price, it refuses none. */
+export async function nameDraftDishes(
+  tx: Transaction,
+  lines: readonly { menuItemId: string; variantId?: string | null; quantity: string }[],
+) {
   if (lines.length === 0) return [];
   const draftDishUnit = await draftDishUnits(tx);
   const offers = new Map(
@@ -692,15 +706,10 @@ async function savedDishes(tx: Transaction, billId: string): Promise<CloseDish[]
         ).map((row) => [row.id, row]),
   );
   return lines.map((line) => ({
-    lineId: null,
-    name: staffPresentationName({
-      name: offers.get(line.menuItemId)!.name,
-      variantName: line.variantId === undefined ? null : variants.get(line.variantId)!.name,
-    }),
+    name: offers.get(line.menuItemId)!.name,
+    variantName: variants.get(line.variantId ?? "")?.name ?? null,
     ...draftDishUnit(offers.get(line.menuItemId)!.unit),
     quantity: thousandthsToDecimal(decimalToThousandths(decimal(line.quantity))),
-    amount: null,
-    chargeKept: false,
   }));
 }
 

@@ -49,6 +49,7 @@ import {
 import { readOrderInvoice, wholeCreditOf } from "./cancel-credit.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { readEmailNow, readShownCorrectiveDelivery } from "./corrective-delivery.js";
+import { recordClosedByBox } from "./day-close-alert.js";
 import { leaveOwing } from "./day-close-finish.js";
 import {
   openedOrPaidBy,
@@ -734,7 +735,8 @@ async function fileCorrection(
  * so no dish is charged on two live receipts once `billId` issues, delivering each correction as {@link closeAndDeliverReopenedBill} does. Bills in
  * `closing` are being closed further up the same call and are left to it. The day close first makes
  * each ready ({@link readySourceForDayClose}), closes it naming nobody, writing a discount that no
- * longer holds as it stands, and marks one whose day has ended left unpaid if it owes ({@link leaveOwing}). Refuses `bill.reopened` for such a bill when `cfg` is neither a
+ * longer holds as it stands, records that the box closed it, and marks one whose day has ended left unpaid if it owes
+ * ({@link leaveOwing}). Refuses `bill.reopened` for such a bill when `cfg` is neither a
  * device's nor the day close's, or when the day close may not close it.
  */
 export async function closeReopenedSourcesFirst(
@@ -754,7 +756,7 @@ export async function closeReopenedSourcesFirst(
     if (origin.source !== "device" && origin.source !== "business_day_close")
       throw new AppError("bill.reopened", { workingOrderId: source });
     const closer = { ...cfg, origin };
-    const takenOff = dayClose ? await readySourceForDayClose(tx, deps, closer, source) : undefined;
+    const ready = dayClose ? await readySourceForDayClose(tx, deps, closer, source) : undefined;
     // Either closes `source`'s own sources first, through this function.
     if (how.unsent)
       await closeReopenedBill(tx, deps, closer, source, "split", { personId }, excluded, how);
@@ -769,7 +771,8 @@ export async function closeReopenedSourcesFirst(
         excluded,
         how,
       );
-    if (takenOff !== undefined) await leaveOwing(tx, deps, closer, source, takenOff);
+    if (ready !== undefined)
+      await (ready.due ? leaveOwing : recordClosedByBox)(tx, deps, closer, source, ready.takenOff);
   }
 }
 
