@@ -59,7 +59,7 @@ import { writeTradingEnv } from "./trading-config.js";
 import "./errors.js";
 
 /** An existing `trading.env`'s variables, or `null` with no file. */
-async function keptTradingEnv(stateDir: string): Promise<Record<string, string> | null> {
+export async function keptTradingEnv(stateDir: string): Promise<Record<string, string> | null> {
   let text: string;
   try {
     text = await readFile(join(stateDir, TRADING_ENV_FILE), "utf8");

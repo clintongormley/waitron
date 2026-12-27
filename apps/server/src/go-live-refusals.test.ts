@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import * as fs from "node:fs/promises";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -80,6 +81,8 @@ async function preparationBox({ role = true, list = true } = {}) {
   deps = {
     practice: { venue: suite.db, node: suite.node },
     practiceNodeId: nodeId,
+    // An empty value is unset.
+    baseEnv: { WAITRON_NODE_ID: "" },
     config: { stateDir: root, venueDir, devMode: false, onboardingIntent: "prepare" },
     timeServiceSynchronised: async () => true,
     cloud: connection({}),
@@ -119,7 +122,15 @@ it("a box whose second box was removed properly may go live", async () => {
   expect(await answer()).toBe("may go live");
 });
 
+const twoDisks = {
+  ...fs,
+  rename: async (from: string, to: string) => {
+    if (from.startsWith(join(root, "venue"))) throw Object.assign(new Error(), { code: "EXDEV" });
+    await fs.rename(from, to);
+  },
+};
 const unreleased = { release: { bundled: true, version: null } } as const;
+const fixed = { WAITRON_ENV: "preproduction" };
 const full = { statfs: freeSpace(START_FREE_SPACE_FLOOR + 1499) };
 const unsynchronised = { timeServiceSynchronised: async () => false };
 const paired = { state: "complete" } as const;
@@ -129,6 +140,7 @@ it.each<[string, string, () => Partial<GoLiveRefusalDeps>]>([
   ["a live box", "not_preparation", () => configured({ onboardingIntent: "live" })],
   ["a development box", "not_preparation", () => configured({ devMode: true })],
   ["a build without a release number", "server.unreleased_build", () => unreleased],
+  ["a host that sets the environment", "environment_fixed", () => ({ baseEnv: fixed })],
   ["a time service not synchronised", "time_not_synchronised", () => unsynchronised],
   ["a Cloud connection", "cloud_connected", () => ({ cloud: connection(paired) })],
   [
@@ -137,6 +149,7 @@ it.each<[string, string, () => Partial<GoLiveRefusalDeps>]>([
     () => ({ cloud: connection({ ...paired, installation }) }),
   ],
   ["one byte short of room", "space_low", () => full],
+  ["the venue folder on another disk", "venue_folder", () => ({ moveIo: twoDisks })],
 ])("%s: %s", async (_, expected, over) => {
   await preparationBox();
   expect(await answer(over())).toBe(expected);

@@ -34,6 +34,7 @@ const REPLACES: readonly string[] = [
   "packages/provisioning/src/environment-recovery-move.ts",
   "packages/provisioning/src/first-setup-start-again-deletion.ts",
   "packages/provisioning/src/first-setup-start-again-set-aside.ts",
+  "packages/provisioning/src/go-live-swap.ts",
 ];
 
 /** Files that name venue.db beside a removal or copy without touching the live database. */
@@ -49,6 +50,8 @@ const CO_NAMERS: Readonly<Record<string, string>> = {
     "reads the live database; removes only the pending-adoption marker",
   "apps/server/src/first-setup-database-holdings.ts":
     "reads the live database; removes only its scratch folder",
+  "apps/server/src/go-live-swap-start.ts":
+    "reads the box's venue.db; removes only what is under the go-live folder and old disk keys",
   "apps/server/src/handover-capture.ts":
     "removes only its own unsigned final copy under the state folder's handover folder",
   "apps/server/src/handover-copy-from-backup.ts":
@@ -63,6 +66,8 @@ const CO_NAMERS: Readonly<Record<string, string>> = {
   "apps/server/src/reset-request.ts":
     "checks venue.db exists; removes its own marker and state files",
   "apps/server/src/restore-flow.ts": "removes only restore attachments under flows/restore",
+  "apps/server/src/restore-handover.ts":
+    "copies a database into a scratch folder to read it, and removes that folder",
   "apps/server/src/restore-stream.ts": "restores into a scratch folder it removes",
   "apps/server/src/spare-copy.ts": "removes only its own pair-copy folder",
   "apps/server/src/spare-follow.ts": "removes only its own scratch follower folder",

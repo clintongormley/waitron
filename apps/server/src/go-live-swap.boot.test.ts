@@ -1,0 +1,173 @@
+// Go live on the real server, there and back. The tax agency is `testing/go-live-agency.ts`, and no
+// connection may leave this machine.
+import { execFile } from "node:child_process";
+import { cpSync, existsSync } from "node:fs";
+import { readdir, rm } from "node:fs/promises";
+import { Socket } from "node:net";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { openVenueDatabase } from "@waitron/db";
+import { chainPlaceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { incomingPieces, readGoLiveSwap, writeGoLiveSwap } from "@waitron/provisioning";
+import { startServer } from "./boot.js";
+import { loadBoxEnv } from "./box-env.js";
+import type { BuiltLive } from "./go-live-build.js";
+import { runEntry } from "./node-entry.js";
+import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
+import { expectChildKilled } from "./testing/child-process-death.js";
+import * as box from "./testing/go-live-box.js";
+import { sell } from "./testing/go-live.js";
+import { rowsIn } from "./testing/missing-ids.js";
+import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
+import { checkUpgradeSale } from "./upgrade-sale.js";
+
+vi.mock("@waitron/composition", async (original) =>
+  (await import("./testing/go-live-agency.js")).withAgency(await original()),
+);
+vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
+  readHourRelease: () => ({ instantMs: Date.parse("2026-10-15T00:00:00Z") }),
+}));
+const outside: string[] = [];
+const { connect } = Socket.prototype;
+Socket.prototype.connect = function (this: Socket, ...asked: unknown[]) {
+  const [to, name] = asked.flat() as [{ host?: string } | number, unknown];
+  const host = String((typeof to === "object" ? to.host : name) ?? "localhost");
+  if (["127.0.0.1", "localhost", "::1"].includes(host)) return Reflect.apply(connect, this, asked);
+  outside.push(host);
+  throw new Error(`a connection to ${host}`);
+};
+
+const run = promisify(execFile);
+const LONG = { timeout: 120_000 };
+const [NEW, ASIDE] = ["go-live/live", "go-live/practice"];
+/** Of both restaurants, or of the program that runs. */
+const SHARED =
+  /^(go-live|scratch|logs|tls|disk-root|secrets\.env|recovery\.|stop-mark|venue\/(venue|migrations)\.(lock|holder))/;
+/** What Go live makes for itself, and the swap leaves behind. */
+const LEFT = /^(flows|fiscal-readiness-db-)/;
+const at = (path: string) => join(box.stateDir, path);
+const roots = () => ({ stateDir: box.stateDir, venueDir: at("venue") });
+const sale = async () =>
+  checkUpgradeSale(await box.config(), await box.boxEnv(), { socketPath: box.socketPath });
+let built: BuiltLive;
+let slots: string[];
+
+const files = (folder = "") => box.fileHashes((name) => !SHARED.test(name), at(folder));
+const liveFiles = (folder: string) =>
+  box.fileHashes((name) => !SHARED.test(name) && !LEFT.test(name), at(folder));
+const diskKeys = async () => (await readdir(at("disk-root"))).sort();
+
+/** Saves the live restaurant in a process that is killed after so many renames. */
+function killedAfter(renames: number) {
+  const script = fileURLToPath(new URL("./testing/go-live-kill-child.ts", import.meta.url));
+  const node = ["--import", import.meta.resolve("tsx"), script];
+  return run(process.execPath, [...node, box.stateDir, JSON.stringify(built), `${renames}`]);
+}
+
+/** Starts the real server through the box's own entry. `files` is read once the moves are done and
+ * before the server opens a database. */
+async function start() {
+  let found!: { files: Record<string, string>; planned?: boolean };
+  await runEntry({
+    ...{ args: [], baseEnv: box.env, ...roots(), spareBytes: 0, log: () => {} },
+    ...{ loadBoxEnv, readRecoveryState, writeRecoveryState, scheduleStayedUp: () => {} },
+    ...{ migrationsRoot: join(box.root, "migrations"), installShutdownHandlers: () => {} },
+    serveStartClockWaiting: () => Promise.reject(new Error("no restore waits here")),
+    serveRecovery: () => Promise.reject(new Error("the failed-start page")),
+    startServer: async (merged, base, stop) => {
+      found = { files: await files(), planned: stop?.previousStop.restart };
+      const server = await startServer(merged, base, { boxHost: synchronisedBoxHost(), ...stop });
+      expect(await box.ask().finally(() => server.close())).toBe(200);
+      return server;
+    },
+  });
+  return found;
+}
+
+/** The invoice name of the restaurant in `folder`, and its records in the order of their chain. */
+async function records(folder = "") {
+  const { venue, close } = await openVenueDatabase(at(join(folder, "venue")));
+  const { code } = rowsIn(venue, "invoice_series").find((row) => row.purpose === "standard")!;
+  const chain = rowsIn(venue, "verifactu_records")
+    .map((row) => ({ box: row.node_id, ...chainPlaceOf(venue, String(row.sale_id)) }))
+    .sort((a, b) => a.sequence - b.sequence);
+  await close();
+  return { code: String(code), chain };
+}
+/** What each record of a whole chain must hold: its box, place and number, and the one before it. */
+const whole = (nodeId: string, { code, chain }: Awaited<ReturnType<typeof records>>) =>
+  chain.map((_, n) => {
+    const { number, hash } = chain[n - 1] ?? {};
+    const previous = n === 0 ? null : { number, hash };
+    return { box: nodeId, sequence: n + 1, number: `${code}/${n + 1}`, previous };
+  });
+
+async function boxAs(kept: "ready" | "saved") {
+  await rm(box.stateDir, { recursive: true, force: true });
+  cpSync(join(box.root, kept), box.stateDir, { recursive: true });
+}
+
+beforeAll(async () => {
+  cpSync(join(box.root, "practice"), box.stateDir, { recursive: true });
+  const practice = await box.openBox();
+  await sell(practice.venue, "preproduction");
+  await practice.close();
+  ({ slots } = await box.goLive([box.slot], undefined, async (keep, live) => {
+    built = live;
+    // Reading `venue.lock` in this process would let go of the lock it holds there.
+    await run("cp", ["-R", box.stateDir, join(box.root, "ready")]);
+    await keep.save(live);
+  }));
+  cpSync(box.stateDir, join(box.root, "saved"), { recursive: true });
+}, LONG.timeout);
+afterAll(() => {
+  Socket.prototype.connect = connect;
+  expect(outside).toEqual([]);
+});
+
+it("sells as live, as practice again and goes live again", LONG, async () => {
+  await boxAs("saved");
+  const [practice, live] = [await files(), await liveFiles(NEW)];
+  const kept = await records();
+  expect(await start()).toEqual({ files: live, planned: true });
+  expect(existsSync(at("stop-mark.json"))).toBe(false);
+  expect(await diskKeys()).toEqual(slots.map((held) => held.split("/")[1]).sort());
+  expect(await sale()).toMatchObject({ fiscalRecords: 1 });
+  expect((await start()).planned).toBe(false);
+  const first = await records();
+  expect(first.chain).toMatchObject(whole(built.nodeId, first));
+  expect(await files(ASIDE)).toEqual(practice);
+
+  const swap = (await readGoLiveSwap(box.stateDir))!;
+  const incoming = await incomingPieces(box.stateDir, "practice");
+  await writeGoLiveSwap(box.stateDir, { ...swap, to: "practice", incoming });
+  expect((await start()).files).toEqual(practice);
+  expect(existsSync(at("go-live"))).toBe(false);
+  expect(await diskKeys()).toEqual([box.slot.split("/")[1]]);
+  expect(await sale()).toMatchObject({ fiscalRecords: 2 });
+  const after = await records();
+  expect(after.chain[0]).toEqual(kept.chain[0]);
+  expect(after.chain).toMatchObject(whole(built.practiceNodeId, after));
+
+  const again = await box.goLive(slots);
+  expect(again.slots).toEqual([box.slot, expect.stringContaining(again.live!.nodeId)]);
+  const second = await records(NEW);
+  expect(new Set([after.code, first.code, second.code]).size).toBe(3);
+});
+
+it.each([
+  { renames: 0, stand: [true, false, true] },
+  { renames: 8, stand: [true, true, true] },
+  { renames: 12, stand: [false, true, false] },
+])("starts live after a kill once $renames pieces had moved", LONG, async ({ renames, stand }) => {
+  await boxAs("ready");
+  const [practice, live] = [await files(), await liveFiles("scratch/go-live")];
+  await expectChildKilled(killedAfter(renames), { signal: "SIGKILL" });
+  // One of practice's last pieces to go out, then each restaurant's database in its folder.
+  const pieces = ["backup.env", `${ASIDE}/venue/venue.db`, `${NEW}/venue/venue.db`];
+  expect(pieces.map((piece) => existsSync(at(piece)))).toEqual(stand);
+  expect((await start()).files).toEqual(live);
+  expect(await files(ASIDE)).toEqual(practice);
+});

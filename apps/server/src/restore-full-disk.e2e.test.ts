@@ -9,6 +9,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { probeEnvironmentMove } from "@waitron/provisioning";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { encryptArtifact } from "./artifact-cipher.js";
 import { backupArchiveKey } from "./backup-keys.js";
@@ -194,6 +195,14 @@ it("a disk with room for the secrets but not the database puts the identity back
   });
   await expectOldBox(box);
 }, 120_000);
+
+it("the rename check Go live asks refuses a venue folder on another disk", async (ctx) => {
+  const box = await oldBox(needDisk(ctx), "two-disks");
+  await expect(
+    probeEnvironmentMove({ stateDir: realpathSync(stagingDir!), venueDir: box.venueDir }),
+  ).rejects.toMatchObject({ reason: "rename crosses filesystems" });
+  await expectOldBox(box);
+});
 
 for (const kind of ["buffer", "file"]) {
   it(`refuses a full ${kind} staging disk as capacity, cleans scratch and keeps the old box`, async (ctx) => {

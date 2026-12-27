@@ -108,7 +108,8 @@ async function practiceBox() {
   const at = { wait: nothing, look: nothing, making: nothing, save: nothing, clear: nothing };
   const goLive = createGoLive({
     ...{ practice: { venue: source.db, node: source.node }, practiceNodeId: nodeId, ring, config },
-    ...{ environment: {}, build: "test", release: { bundled: true, version: "1.2.3" }, turns, log },
+    ...{ environment: {}, baseEnv: {}, build: "test", turns, log },
+    release: { bundled: true, version: "1.2.3" },
     ...{ nameWait: createNameWait(clock.monotonic), testClock: clock, shutdown },
     now: () => new Date(clock.wall()),
     cloud: { status: async () => ({ state: "not_connected", code: "" }) as CloudConnectionStatus },

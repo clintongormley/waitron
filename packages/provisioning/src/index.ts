@@ -250,6 +250,13 @@ export {
   environmentMovePiecePath,
   type EnvironmentMovePiece,
 } from "./environment-recovery-move.js";
+export {
+  incomingPieces,
+  moveGoLivePieces,
+  readGoLiveSwap,
+  writeGoLiveSwap,
+  type GoLiveSwap,
+} from "./go-live-swap.js";
 
 export { readRestoreFlowPhase, type RestoreFlowPhase } from "./restore-flow-phase.js";
 

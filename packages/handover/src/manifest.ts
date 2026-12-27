@@ -211,6 +211,12 @@ export const NODE_LOCAL_MANIFEST: readonly NodeLocalManifestRow[] = [
       "Not carried: each box retains its own setup, restore and TLS-repair operation records and attachments",
   },
   {
+    item: "go-live/",
+    where: "state",
+    class: "destination-owned",
+    treatment: "Not carried: each box finishes its own swap between practice and live",
+  },
+  {
     item: "environment-recovery-move.json",
     where: "state",
     class: "destination-owned",

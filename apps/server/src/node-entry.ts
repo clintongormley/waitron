@@ -1,4 +1,4 @@
-import { endFinishedSetup } from "@waitron/provisioning";
+import { endFinishedSetup, readGoLiveSwap } from "@waitron/provisioning";
 import { endFinishedTlsRepair } from "./box-tls-repair.js";
 import { LOGS_DIR, venueDirOf } from "@waitron/store";
 import {
@@ -80,7 +80,6 @@ import { FULL_DISK_BYTES, startFailureCode } from "./boot-failure.js";
 import { SPARE_SPACE_BYTES, releaseSpare, topUpSpare } from "./spare-space.js";
 import { errnoOf } from "./errno.js";
 import { START_FREE_SPACE_FLOOR, freeSpaceAtStart, lowestFreeBytes } from "./start-space.js";
-import { resumeEnvironmentRecovery } from "./recovery-environment.js";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { deleteOldBackupsAtStart } from "./start-backup-room.js";
 import { finishReplacedReset, readReplacedResetMarker, ArchiveFailure } from "./replaced-reset.js";
@@ -88,6 +87,7 @@ import { maskPersonalData } from "./log-personal-data.js";
 import { redactSecrets } from "./redact-secrets.js";
 import "./errors.js";
 import type { EntryDeps, StartedEntryServer } from "./node-entry-deps.js";
+import { resumeBoxMove } from "./node-entry-moves.js";
 import {
   type CountCheck,
   countWritable,
@@ -203,7 +203,8 @@ async function releaseSpareToStart(deps: EntryDeps): Promise<void> {
  *    read-only; the recovery level still precedes ordinary database opens.
  * 2. The failure counter is written before ordinary boot's first step, never only in a failure handler:
  *    a boot that hangs never throws, and would restart-loop without ever reaching the page.
- * 3. It clears only from the stayed-up callback — `startServer` resolved, the server's
+ * 3. Apart from a finished environment move or way back to practice, it clears only from the
+ *    stayed-up callback — `startServer` resolved, the server's
  *    `fullyStarted` (present on a box that answered while it waited for its peers) settled, and the
  *    process then survived `STAYED_UP_MS`. Clearing on "started" alone would let a module throwing
  *    seconds in reset the counter on every attempt. A restart this start's own server asks for
@@ -252,29 +253,8 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
 
   // A wiping reset finishes its own Move without clearing recovery.json.
   const wiping = (await readReplacedResetMarker(deps.stateDir))?.phase === "wiping";
-  let environmentMoveError: AppError | undefined;
-  if (!wiping)
-    try {
-      const resumed = await resumeEnvironmentRecovery(deps);
-      if (resumed !== null)
-        deps = {
-          ...deps,
-          ...resumed,
-          baseEnv: {
-            ...deps.baseEnv,
-            WAITRON_STATE_DIR: resumed.stateDir,
-            WAITRON_VENUE_DIR: resumed.venueDir,
-          },
-        };
-    } catch (error) {
-      environmentMoveError = new AppError(
-        "setup.environment_move_unfinished",
-        {},
-        {
-          reason: isAppError(error) ? error.code : (errnoOf(error) ?? "move_failed"),
-        },
-      );
-    }
+  let moveError: AppError | undefined;
+  if (!wiping) ({ deps, moveError } = await resumeBoxMove(deps));
   const now = deps.now ?? (() => new Date());
   const floor = deps.freeSpaceFloor ?? START_FREE_SPACE_FLOOR;
   const cleanUp = {
@@ -335,7 +315,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
       if (!(error instanceof ArchiveFailure)) throw error;
       archiveFailure = error;
     }
-  else if (environmentMoveError === undefined)
+  else if (moveError === undefined)
     try {
       await runRemovedSpareReset(deps);
     } catch (error) {
@@ -348,13 +328,13 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
 
   const admission =
     (archiveFailure ? { kind: "full" as const, roots: deps } : undefined) ??
-    (environmentMoveError === undefined
+    (moveError === undefined
       ? undefined
       : {
           kind: "refused" as const,
-          code: "setup.environment_move_unfinished" as const,
+          code: moveError.code,
           roots: { stateDir: deps.stateDir, venueDir: deps.venueDir },
-          error: environmentMoveError,
+          error: moveError,
           survey: undefined,
           explained: undefined,
         }) ??
@@ -382,6 +362,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
     deps.log("warn", "config.unknown_variables", { unknown });
   }
   const transportPort = httpPortFrom(transportEnv);
+  const swapUnfinished = moveError?.code === "go_live.swap_unfinished";
   const transport: RecoveryServeOptions = {
     stateDir: admission.roots.stateDir,
     freeSpace: () =>
@@ -398,8 +379,13 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
     operatorTls:
       !isUnset(readVariable(transportEnv, "WAITRON_TLS_CERT_FILE")) ||
       !isUnset(readVariable(transportEnv, "WAITRON_TLS_KEY_FILE")),
-    notSetUp: isUnset(readVariable(transportEnv, "WAITRON_NODE_ID")),
+    // Either restaurant is set up, even while its files are out.
+    notSetUp: !swapUnfinished && isUnset(readVariable(transportEnv, "WAITRON_NODE_ID")),
   };
+  // A page must not replace or delete the files of an unfinished swap.
+  const onFinished = async () => (deps.exit ?? DEFAULT_EXIT)(0);
+  const restore =
+    swapUnfinished || archiveFailure ? {} : { restore: { roots: admission.roots, onFinished } };
   if (
     !(await stagedResetEmptiesTls(transport.stateDir)) &&
     (await needsConnectionBootstrap(transport, transportEnv))
@@ -435,14 +421,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
     const reason = short ? "reset.space" : "reset.archive_failed";
     await deps.serveRecovery(
       recoveryApp({
-        restore: archiveFailure
-          ? undefined
-          : {
-              roots: { stateDir: rooted.stateDir, venueDir: rooted.venueDir },
-              onFinished: async () => {
-                exit(0);
-              },
-            },
+        ...restore,
         state: reset
           ? { ...withFailureCode(current, reason, now()), level: "recovery" }
           : fullDiskAtStart(current, now()),
@@ -498,12 +477,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
     });
     await deps.serveRecovery(
       recoveryApp({
-        restore: {
-          roots: { stateDir: rooted.stateDir, venueDir: rooted.venueDir },
-          onFinished: async () => {
-            exit(0);
-          },
-        },
+        ...restore,
         state: refusedAtStart(await deps.readRecoveryState(rooted.stateDir), admission.code, now()),
         refusedAtStart: true,
         logDir,
@@ -849,6 +823,11 @@ async function runAdmittedEntry(
       await (deps.clearRestoreSecretFiles ?? clearRestoreSecretFiles)(deps.stateDir, deps.log);
 
       env = await deps.loadBoxEnv(deps.baseEnv, deps.stateDir);
+      // A server this start was run beside may have saved a swap since the first look.
+      const swap = await readGoLiveSwap(deps.stateDir);
+      const swapped = swap?.to === "live" ? swap.liveNodeId : swap?.practiceNodeId;
+      if (swap !== null && readVariable(env, "WAITRON_NODE_ID") !== swapped)
+        throw new AppError("go_live.swap_unfinished", {});
       await refuseUnactivatedEmergencyCopy(
         deps.venueDir,
         isUnset(readVariable(env, "WAITRON_NODE_ID"))

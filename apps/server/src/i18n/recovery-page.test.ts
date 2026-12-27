@@ -115,6 +115,17 @@ describe("recovery page wording", () => {
     });
   });
 
+  it.each([
+    ["en-GB", "The change between Preparation and Live did not finish."],
+    ["es-ES", "El cambio entre Preparación y En vivo no ha terminado."],
+    ["ca-ES", "El canvi entre Preparació i En servei no ha acabat."],
+    ["ca-ES-valencia", "El canvi entre Preparació i En servei no ha acabat."],
+    ["gl-ES", "O cambio entre Preparación e En servizo non rematou."],
+    ["eu-ES", "«Prestaketa» eta «Zerbitzuan» moduen arteko aldaketa ez da amaitu."],
+  ] as const)("says in %s which change did not finish", (locale, title) => {
+    expect(OPERATOR_WORDS["go_live.swap_unfinished"]?.[locale].title).toBe(title);
+  });
+
   it("keys the unfinished-start wording by its recorded code", () => {
     expect(BOOT_INCOMPLETE).toBe("server.boot_incomplete");
     expect(Object.hasOwn(OPERATOR_WORDS, "server.boot_incomplete")).toBe(true);

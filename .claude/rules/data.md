@@ -93,10 +93,12 @@ are relative to this file.
   message carry a secret. The page's
   password forms, for `setup.start_again_files_found`, `deployment.environment_mismatch` and the failed-start Bookings-Off action, take
   the administrator password over HTTPS only; their Move choices are the exceptions to never
-  suggesting removal (A1098, A1501). The
+  suggesting removal (A1098, A1501). After `go_live.swap_unfinished`, a
+  swap between practice and live that the start could not finish, it offers only **Try again**. The
   tail's span and the cost of taking that password without HTTPS:
   [conventions-ui.md](../../docs/developers/conventions-ui.md#root-receipts-moved-on-2026-11-06). Guard:
   the never-delete cases in `apps/server/src/recovery-surface.test.ts`, weaker than their name;
+  after an unfinished swap, `apps/server/src/go-live-swap-start.test.ts`;
   for the inventory mask, `apps/server/src/recovery-secrets.test.ts` and the wiring cases that read
   each entry's page (in `apps/server/src/node-entry.test.ts`,
   `apps/server/src/node-entry.full-disk.test.ts` and
@@ -265,14 +267,18 @@ are relative to this file.
   rule: one venue, watched for a few seconds. Why:
   [plan](../../docs/superpowers/plans/2026-12-27-a-a950-go-back.md).
 - **Backup/restore staging, stream/entry restore working folders, setup-holdings copies and node
-  snapshots use `<state>/scratch/`, made only while the process holds the venue folder; every start
+  snapshots use `<state>/scratch/`, made only while the process holds the venue folder (except the
+  copy a Go live swap's check reads, A2370); every start
   empties `scratch/` once it holds the venue folder (`emptyScratch`).** Nothing guards the first half; `scripts/no-tmpdir-scratch.test.ts`
   guards production calls of `tmpdir`, weaker than its name: reads text. Cloud snapshots keep
   their own staging until the one backup service lands (fl2's explicit exception). A spare's first copy,
   an admitted mirror's selected handover backup and a spare's followed copy taken for an emergency
   switch wait in `<state>/pair-copy/` across the restart that places them (A947 3b-6a, A1188 part 0
-  and A947 4b's exceptions).
-  [Detail](../../docs/developers/conventions-data.md#one-process-per-venue-folder).
+  and A947 4b's exceptions). A finished live restaurant waits in `<state>/go-live/live/`, its
+  databases not yet in use, until the next start moves it in; a start deletes it when
+  there is no `go-live/swap.json` and nothing of practice is set aside (A2370).
+  [Detail](../../docs/developers/conventions-data.md#one-process-per-venue-folder),
+  [swap](../../docs/developers/conventions-data.md#one-file-says-whether-the-box-is-practice-or-live-2026-12-27-a2370).
 - **An open `FileHandle` ends the process when it is collected, so one a route streams also closes
   on `c.req.raw.signal`'s abort: nothing reads or cancels the body of a connection already gone.**
   A test that reads only an `app.request()` status leaks the same way. Guard: "every file the copy

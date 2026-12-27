@@ -3,6 +3,7 @@ import {
   assertNoStartAgainDeletion,
   assertVenueFirstSetupAllowed,
   inspectFirstSetupMarker,
+  readGoLiveSwap,
   readRestoreFlowPhase,
 } from "@waitron/provisioning";
 import type { VenueLock } from "@waitron/db";
@@ -452,6 +453,9 @@ async function resolveRestoreTarget(
     return 1;
   }
   try {
+    // Asked under the lock, which a server that is still saving a swap holds.
+    if ((await readGoLiveSwap(stateDir)) !== null)
+      throw new AppError("go_live.swap_unfinished", {});
     if (await cloudReturnPaused(venueDir, deps.out, deps.readBoot)) {
       hold.release();
       deps.out(`restore failed: ${CLOUD_RETURN_PAUSED}`);

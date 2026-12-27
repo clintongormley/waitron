@@ -111,6 +111,14 @@ it("waitron.sh's plain reset keeps exactly the layout's kept entries", () => {
   );
 });
 
+it("backs up neither a live restaurant in the making nor the practice one set aside", () => {
+  expect(STATE_LAYOUT.find(({ name }) => name === "go-live")).toMatchObject({
+    kind: "folder",
+    reset: "deleted",
+    backup: { exclude: expect.any(String) },
+  });
+});
+
 it("does not back up or keep a box's replacement marker on reset", () => {
   expect(STATE_LAYOUT.find(({ name }) => name === "replaced.json")).toMatchObject({
     reset: "deleted",

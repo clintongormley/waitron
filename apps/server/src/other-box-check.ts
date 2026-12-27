@@ -9,6 +9,7 @@ import {
 import { readRestoreFlowPhase } from "@waitron/provisioning";
 import {
   ENVIRONMENT_RECOVERY_MOVE_FILE,
+  GO_LIVE_SWAP_FILE,
   PENDING_ADOPTION_FILE,
   REPLACED_RESET_FILE,
   RESET_REQUEST_FILE,
@@ -25,6 +26,7 @@ export async function replacedOrHandedOver(stateDir: string, nodeId: string): Pr
 export async function changeUnfinished(stateDir: string): Promise<boolean> {
   for (const name of [
     ENVIRONMENT_RECOVERY_MOVE_FILE,
+    GO_LIVE_SWAP_FILE,
     RESET_REQUEST_FILE,
     PENDING_ADOPTION_FILE,
     REPLACED_RESET_FILE,
