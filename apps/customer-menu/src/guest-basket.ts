@@ -53,7 +53,7 @@ import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { html, nothing } from "lit";
 
-const { choiceRadio, choiceControls, countedName, courseLabel, editDishRow } = display;
+const { choiceRadio, choiceControls, countedName, courseLabel, editDishRow, dishText } = display;
 type Dish = Extract<GuestMember, { kind: "product" }>;
 
 export class GuestBasket {
@@ -482,16 +482,15 @@ export class GuestBasket {
         >${count ?? nothing}</wt-button
       >`;
     };
-    const editRow = ({ id, dish }: BasketLine) =>
-      editDishRow(words, dish.name, (event) => {
-        const entry = this.#counts.get(id)!;
-        this.returnRow = id;
-        if (dish.kind === "set_menu" && entry instanceof SetSelection)
-          this.#selection = new SetSelection(dish, entry.picks, id);
-        else if (dish.kind === "product" && !(entry instanceof SetSelection))
-          this.#draft = basketDraft(dish, entry, language, id);
-        openDish(dish, event);
-      });
+    const openRow = ({ id, dish }: BasketLine, event: MouseEvent) => {
+      const entry = this.#counts.get(id)!;
+      this.returnRow = id;
+      if (dish.kind === "set_menu" && entry instanceof SetSelection)
+        this.#selection = new SetSelection(dish, entry.picks, id);
+      else if (dish.kind === "product" && !(entry instanceof SetSelection))
+        this.#draft = basketDraft(dish, entry, language, id);
+      openDish(dish, event);
+    };
     const remove = (close: () => void) => (id: string) => {
       if (this.#counts.size === 1) this.returnRow = undefined;
       this.#set(id, 0);
@@ -923,7 +922,7 @@ export class GuestBasket {
           if (!dish || !orderable(dish)) return;
           const busy = progress?.busy && progress.request.lineId === line.lineId;
           const show = (event: MouseEvent) => open(dish, event, line);
-          return editDishRow(words, dish.name, show, progress?.locked, busy);
+          return editDishRow(words, dish.name, show, { disabled: progress?.locked, busy });
         },
       detail,
       setDetail,
@@ -951,13 +950,15 @@ export class GuestBasket {
           ${lines.map((line, i) => {
             const { id, dish, description } = line;
             const missing = unavailableLines.get(id);
+            const name =
+              line.cut ?? dishText({ name: dish.name, quantity: line.count }, language, true);
             return html`<div
               class="order-line basket-line"
               ?data-return=${id === this.returnRow}
               ?data-sold-out=${!!missing}
             >
               <span
-                >${line.cut ?? display.dishText({ ...dish, quantity: line.count }, language, true)}${this.sending ? nothing : editRow(line)}${description ? html`<span class="description">${description}</span>` : nothing}
+                >${name}${this.sending ? nothing : editDishRow(words, dish.name, (event) => openRow(line, event), { description: [name, description].filter(Boolean).join(", ") })}${description ? html`<span class="description">${description}</span>` : nothing}
                 ${missing?.length ? html`<span class="description">${[...new Set(missing)].join(", ")}: ${text.soldOut}</span>` : nothing}</span
               >${missing ? html`<strong class="line-price" lang=${language}>${text.soldOut}</strong>` : html`<span class="line-price">${money(price(line))}</span>`}
               ${missing && result?.key === String(i) ? html`<span class="order-announcement" role="status">${dish.name}: ${text.soldOut}</span>` : nothing}

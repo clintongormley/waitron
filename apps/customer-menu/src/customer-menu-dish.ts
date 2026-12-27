@@ -62,8 +62,7 @@ export function editDishRow(
   { language, text }: Words,
   name: string,
   open: (event: MouseEvent) => void,
-  disabled = false,
-  busy = false,
+  { disabled, busy, description }: { disabled?: boolean; busy?: boolean; description?: string },
 ) {
   const label = text.changeDish!.replace("{dish}", () => name);
   return html`<span aria-hidden="true"
@@ -74,6 +73,7 @@ export function editDishRow(
       lang=${language}
       ?disabled=${disabled}
       aria-label=${label}
+      aria-description=${description ?? nothing}
       @click=${open}
     ></button>`;
 }

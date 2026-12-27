@@ -597,13 +597,17 @@ it("starts from the till defaults, bounds picks and keeps distinct choices on th
     .element(customer.shadowRoot!.querySelector<HTMLElement>(".guest-order strong")!)
     .toMatchTextContent("€12.00");
   await edit.last().click();
+  for (let i = 1; i < 5; i++) await button("Increase Soup").click();
   await radio("Small").click();
   await radio("Hot").click();
   await tick("Salt").click();
   await button("Decrease Bread").click();
   await button("Decrease Bread").click();
   await tick("Herbs").click();
+  await expect.element(button("Maximum 5")).toBeDisabled();
+  for (let i = 5; i > 1; i--) await button("Decrease Soup").click();
   await button("Save €4.50").click();
+  expect(edit.element()).toHaveAccessibleDescription("Soup\u00a0×\u00a02, Small, Hot, Herbs");
   expect(edit.elements()).toHaveLength(1);
   expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toMatch(
     /Soup\s×\s2.*€9.00/s,
