@@ -152,6 +152,7 @@ export class FirstSetupSession {
   #needsRefresh = false;
   #keyRefused = false;
   #mayHaveSales?: boolean;
+  unsentRecords?: number;
   moveUnavailable = false;
   diskFull = false;
   #releases = new Set<() => void>();
@@ -414,6 +415,7 @@ export class FirstSetupSession {
             return undefined;
           });
         current();
+        this.unsentRecords = result?.unsentRecords;
         this.diskFull = result?.diskFull === true;
         this.moveUnavailable = result?.moveUnavailable === true;
         this.#mayHaveSales =
@@ -433,6 +435,7 @@ export class FirstSetupSession {
       }
       const result = await this.#api.firstSetupStatus();
       current();
+      this.unsentRecords = result.unsentRecords;
       this.diskFull = result.diskFull === true;
       this.moveUnavailable = result.moveUnavailable === true;
       this.#mayHaveSales = result.resolution === true ? result.mayHaveSales !== false : undefined;

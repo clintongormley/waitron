@@ -1,3 +1,4 @@
+import { formatDecimalNumber } from "@waitron/shared";
 import type { SetupApi, SetupStatus } from "../api/client.js";
 import type { FirstSetupResolutionSnapshot, FirstSetupStatus } from "../api/first-setup-types.js";
 import { unreadableSetupReply } from "../first-setup-reply-words.js";
@@ -76,6 +77,7 @@ export class SetupRecovery {
     api: SetupApi,
     inspection: FirstSetupResolutionSnapshot,
     sales: boolean,
+    unsent: number | undefined,
     arrive: (screen: "role" | "mode" | "connection" | "retry", status?: SetupStatus) => void,
   ) {
     const words = initialOwnerWords(currentLocale());
@@ -159,6 +161,7 @@ export class SetupRecovery {
             : full
               ? html`<p>${t("shell.configuration.disk_full")}</p>`
               : html` <p>${sales ? words.salesWarning : words.cannotContinue}</p>
+                  ${sales && unsent && unsent > 0 ? html`<p>${unsent === 1 ? words.unsentOne : words.unsentMany.replace("{count}", formatDecimalNumber(unsent, currentLocale(), 0))}</p>` : nothing}
                   <p>${sales ? words.withoutBackup : words.startOptions}</p>
                   ${oldBoxQuestion({
                     successorNodeId: this.successor,

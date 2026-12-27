@@ -2964,23 +2964,30 @@ export class SetupApp extends LitElement {
     }
     const inspectionAtStop = this.firstInspection;
     if (sales !== undefined && inspectionAtStop)
-      return this.#recovery.render(this, this.api, inspectionAtStop, sales, (screen, box) => {
-        if (screen === "retry") {
-          this.#recovery = new SetupRecovery("failed");
-          void this.#reconnectFirstSetup();
-          return;
-        }
-        if (box) this.#applyStatus(box);
-        if (screen === "connection")
-          this.connectionFailure = {
-            message: () => initialOwnerWords(currentLocale()).secureSetup,
-            canRetry: true,
-          };
-        void this.#firstSession?.dispose();
-        this.#firstSession = this.firstInspection = undefined;
-        this.#recovery = new SetupRecovery();
-        this.screen = screen;
-      });
+      return this.#recovery.render(
+        this,
+        this.api,
+        inspectionAtStop,
+        sales,
+        this.#firstSession?.unsentRecords,
+        (screen, box) => {
+          if (screen === "retry") {
+            this.#recovery = new SetupRecovery("failed");
+            void this.#reconnectFirstSetup();
+            return;
+          }
+          if (box) this.#applyStatus(box);
+          if (screen === "connection")
+            this.connectionFailure = {
+              message: () => initialOwnerWords(currentLocale()).secureSetup,
+              canRetry: true,
+            };
+          void this.#firstSession?.dispose();
+          this.#firstSession = this.firstInspection = undefined;
+          this.#recovery = new SetupRecovery();
+          this.screen = screen;
+        },
+      );
     const restarting = this.firstStopped;
     const state = this.#firstSession?.state;
     const missing = this.firstInspection?.database === "missing";

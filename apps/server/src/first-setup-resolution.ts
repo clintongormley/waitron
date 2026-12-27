@@ -4,12 +4,17 @@ import {
   TRADING_ENV_FILE,
   VENUE_FILE,
   VENUE_WAL_FILE,
+  venuePageRisk,
   parseEnvFile,
 } from "@waitron/store";
 import { discardHeldSetupAdmin } from "./cloud-client.js";
 import { AppError, readVariable } from "@waitron/shared";
 import { inspectSetupMove, moveSetupFiles } from "./restore-handover.js";
-import { clearMove } from "./recovery-environment.js";
+import { readDeploymentEnvironment } from "@waitron/db";
+import { enabledModules, fiscalSlot } from "@waitron/module";
+import { ALL_MODULES } from "@waitron/composition";
+import { readModuleConfig } from "./module-config.js";
+import { clearMove, readRecoveryDatabase } from "./recovery-environment.js";
 import { createProblemReportStore } from "./problem-report-store.js";
 import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -439,6 +444,7 @@ export function createFirstSetupResolutionActions(
       case "consumption-intent":
       case "activation-started":
         return false;
+      case "abandoned":
       case "committed":
       case "publication":
       case "uncertain": {
@@ -463,7 +469,7 @@ export function createFirstSetupResolutionActions(
             .catch(() => "");
           const source = saved && frozen && saved !== frozen ? "" : saved || frozen || "";
           try {
-            await moveSetupFiles(roots, source, confirmed, async () => {
+            const moved = await moveSetupFiles(roots, source, confirmed, async () => {
               const reports = createProblemReportStore(
                 roots.stateDir,
                 () => true,
@@ -478,6 +484,7 @@ export function createFirstSetupResolutionActions(
                 })
                 .catch(() => options.log?.("warn", "setup.report_failed", {}));
             });
+            options.log?.("info", "setup.files_set_aside", moved.setAside);
             await clearMove(roots.stateDir);
           } catch (error) {
             // Once Move is recorded, only startup can finish the interrupted renames.
@@ -495,7 +502,18 @@ export function createFirstSetupResolutionActions(
           try {
             // The source only selects the name in the confirmation question.
             await inspectSetupMove(roots, "");
-            return { mayHaveSales: sales };
+            const unsentRecords =
+              sales && !venuePageRisk(join(roots.venueDir, VENUE_FILE))
+                ? await readRecoveryDatabase(roots, async (db) => {
+                    if ((await readDeploymentEnvironment(db)) !== "production") return;
+                    const { outbox } = fiscalSlot(
+                      enabledModules(ALL_MODULES, await readModuleConfig(db)),
+                      null,
+                    );
+                    return outbox?.countUnsent(db);
+                  }).catch(() => undefined)
+                : undefined;
+            return { mayHaveSales: sales, unsentRecords };
           } catch (error) {
             const failure = error instanceof SetupDatabaseReadFailed ? error.failure : error;
             return {

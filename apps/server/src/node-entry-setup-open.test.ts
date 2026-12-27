@@ -14,7 +14,7 @@ import { copyFileSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { expect, it, vi } from "vitest";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
-import { runEntry } from "./node-entry.js";
+import { runEntry, startServerOrFirstSetupResolution } from "./node-entry.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 
 it.each([
@@ -239,11 +239,11 @@ it.each(["empty", "one byte", "missing", "journal", "missing journal"])(
       const exit = vi.fn();
       const startServer = vi.fn();
       const serveRecovery = vi.fn(async (app: import("hono").Hono) => {
-        const reply = await app.request("/recovery-api/status");
+        const reply = await app.request("/setup-api/first-setup/status");
         expect(reply.status).toBe(200);
         expect(await reply.json()).toMatchObject({
-          level: "recovery",
-          lastErrorCode: "provisioning.database_unreachable",
+          resolution: true,
+          mayHaveSales: true,
         });
       });
       await runEntry({
@@ -346,8 +346,57 @@ it.each(["empty", "missing", "invalid", "pages", "log", "short"])(
       await db.close();
       expect((await readFile(file)).length).toBeGreaterThan(0);
     } else {
-      expect(entry).toMatchObject({ kind: "refused", code: "provisioning.database_unreachable" });
+      expect(entry.kind).toBe("resolution");
       unchanged();
     }
   },
 );
+
+it.each(["short venue", "damaged node", "damaged node without setup"])(
+  "direct entry serves recovery choices for %s",
+  async (kind) => {
+    const f = await heldSetup({ status: "complete", invoices: 2 });
+    const { stateDir, venueDir } = f.roots;
+    if (kind === "short venue") {
+      await writeFile(venueDb(f), "x");
+      foreignWal(venueDb(f) + "-wal", "page-1");
+    } else {
+      await writeFile(join(venueDir, "node.db"), Buffer.alloc(512, 42));
+      if (kind.includes("without")) await rm(join(stateDir, FIRST_SETUP_FILE));
+    }
+    const before = await readFile(venueDb(f));
+    const unchanged = unchangedVenue(venueDb(f));
+    const startServer = vi.fn(async () => ({ close: async () => {} }));
+    const serveResolution = vi.fn(async (app: import("hono").Hono) => {
+      const reply = await app.request("/setup-api/first-setup/status");
+      expect(reply.status).toBe(200);
+      expect(await reply.json()).toEqual({
+        claimed: true,
+        resolution: true,
+        mayHaveSales: true,
+        ...(kind !== "short venue" && { unsentRecords: 2 }),
+      });
+      return { close: async () => {} };
+    });
+    const handle = await startServerOrFirstSetupResolution(
+      { WAITRON_STATE_DIR: stateDir, WAITRON_VENUE_DIR: venueDir },
+      {},
+      { startServer, serveResolution },
+    );
+    await handle.close();
+    expect(startServer).not.toHaveBeenCalled();
+    expect(serveResolution).toHaveBeenCalledOnce();
+    if (kind === "short venue") unchanged();
+    else {
+      expect((await readFile(venueDb(f))).equals(before)).toBe(true);
+      expect(await readFile(venueDb(f) + "-wal")).toHaveLength(0);
+    }
+  },
+);
+
+it("checking a healthy node before startup leaves no new logs", async () => {
+  const f = await heldSetup({ status: "complete" });
+  const unchanged = unchangedVenue(join(f.roots.venueDir, "node.db"));
+  expect((await resolveFirstSetupEntry(f.roots, {})).kind).toBe("normal");
+  unchanged();
+});

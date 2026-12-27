@@ -205,3 +205,15 @@ it("the owner's tab is refused after another page stopped the setup", async () =
     }),
   ).rejects.toMatchObject({ code: "setup.attempt_conflict" });
 });
+
+it.each([true, false])(
+  "Stop on an empty setup offers Start again after reconnect (bare claim %s)",
+  async (claimed) => {
+    const s = await ordinaryServer({ claimed });
+    expect((await s.stop(await s.ids())).status).toBe(200);
+    await vi.waitFor(() => expect(s.requestRestart).toHaveBeenCalledOnce());
+    const app = await repairEntry(s);
+    const reply = await app.request("/setup-api/first-setup/status");
+    expect(await reply.json()).toMatchObject({ resolution: true, mayHaveSales: false });
+  },
+);

@@ -718,11 +718,6 @@ journals, a retained box row or missing files with uncertain settings. When sale
 it offers Recover from backup and Set up again. Neither choice recovers sales made after a
 backup by itself._
 
-Two cases still need a way out if the fault persists.
-
-- A short database beside a write-ahead log can stop startup before the setup page opens
-  (`apps/server/src/first-setup-entry.ts`, `resolveFirstSetupEntry`). Retrying startup leaves
-  the same files in place.
 - An open outgoing handover can block both choices. With a damaged database and a journal
   or write-ahead log, the box may be unable to check what the database holds
   (`apps/server/src/restore-handover.ts`, `moveSetupFiles`). Keep the files in place.

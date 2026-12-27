@@ -3,7 +3,15 @@ import { listBoxIpv4 } from "./box-reach.js";
 import { requestProvenFromBox } from "./request-from-box.js";
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
-import { venuePageRisk, JOURNAL_SUFFIX, VENUE_FILE } from "@waitron/store";
+import { damageOf } from "./first-setup-database-holdings.js";
+import { venueFile } from "./recovery-environment.js";
+import {
+  SQLITE_HEADER_BYTES,
+  NODE_FILE,
+  venuePageRisk,
+  JOURNAL_SUFFIX,
+  VENUE_FILE,
+} from "@waitron/store";
 import { errorReportExampleField } from "./cloud-error-reports.js";
 import { mountSetupSpa } from "./setup-spa.js";
 import { isUnset } from "./env-value.js";
@@ -12,6 +20,8 @@ import { Hono } from "hono";
 import { deploymentEnvironmentFor, lockVenueDatabase } from "@waitron/db";
 import { ALL_MODULES } from "@waitron/composition";
 import {
+  openImmutableWhenWalEmpty,
+  openWalInPlace,
   assertStartAgainNotKept,
   canonicalFirstSetupDirectory,
   classifyStartAgainRefusal,
@@ -77,6 +87,24 @@ async function needsResolution(
   return { claimed: true, unresolved, retry: false };
 }
 
+async function damagedNode(roots: FirstSetupRoots) {
+  try {
+    const info = await venueFile(roots, NODE_FILE);
+    if (!info?.isFile()) return false;
+    if (info.size < SQLITE_HEADER_BYTES) return true;
+    const file = join(roots.venueDir, NODE_FILE);
+    const first = await openImmutableWhenWalEmpty(file);
+    if (first.kind === "failed") throw first.error;
+    const opened = first.kind === "wal" ? await openWalInPlace(file) : first;
+    if (opened.kind !== "open") return false;
+    using db = opened.connection;
+    db.exec("SELECT 1 FROM sqlite_schema LIMIT 1");
+    return false;
+  } catch (error) {
+    return !!damageOf(error);
+  }
+}
+
 export async function resolveFirstSetupEntry(
   roots: FirstSetupRoots,
   environment: Readonly<Record<string, string | undefined>>,
@@ -87,16 +115,22 @@ export async function resolveFirstSetupEntry(
   const refused = await refusedAtStart(roots, environment);
   if (refused !== undefined) return refused;
   const risk = venuePageRisk(join(roots.venueDir, VENUE_FILE));
-  if (risk) {
+  if (risk || (await damagedNode(roots))) {
     const phase = await readRestoreFlowPhase(roots.stateDir);
     if (phase === "staged" || phase === "placing")
       return resolveLegacyFirstSetupEntry(roots, environment, requestRestart, log, spare);
-    if (risk === "missing-journal-only") {
-      const host = createFirstSetupModuleHost({ ...roots, environment, modules: ALL_MODULES });
-      const pair = await host.store.readResumable().catch(() => null);
-      if (pair && !pair.publicationComplete)
-        return resolveLegacyFirstSetupEntry(roots, environment, requestRestart, log, spare);
-    }
+    if (
+      await lstat(roots.venueDir).then(
+        (info) => info.isDirectory(),
+        () => false,
+      )
+    )
+      return {
+        kind: "resolution" as const,
+        retry: undefined,
+        roots,
+        ...(await resolutionApp(roots, environment, requestRestart, log, spare)),
+      };
     const code = "provisioning.database_unreachable";
     const error = new AppError(code, { attempts: 0 });
     const refusal: StartRefused = { kind: "refused", code, roots, error };

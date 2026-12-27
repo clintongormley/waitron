@@ -345,8 +345,7 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   [Audit](backlog/self-service-refusals.md#setup-state).
 
 - **A1159: some setup databases the box cannot read still refuse Start again.**
-  A short database beside a log can stop startup before the recovery page opens. An unfinished
-  handover can also block both choices when the box cannot check the database. Retire the old
+  An unfinished handover can block both choices when the box cannot check the database. Retire the old
   deletion routes in [A1159 part 3d](superpowers/plans/2026-12-27-k-a1159-recovery.md#retire-the-wipe-routes-3d).
   [Audit](backlog/self-service-refusals.md#a1159-some-setup-databases-the-box-cannot-read-still-refuse-start-again).
 

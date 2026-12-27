@@ -96,11 +96,28 @@ it("clears the destination on refusal and leaves the reason for the page", async
   expect(sessionStorage.getItem(destination)).toBeNull();
 });
 
-async function stopped(mayHaveSales: boolean, refusal?: string, unavailable = () => false) {
+async function stopped(
+  mayHaveSales: boolean,
+  refusal?: string,
+  unavailable = () => false,
+  unsentRecords?: number,
+) {
+  let changed = false;
   let restarted = false;
   const { api, requests } = wizardApi({
     claimed: true,
     intercept(path) {
+      if (changed && path.endsWith("/resolution"))
+        return Response.json({
+          version: 2,
+          inspectionId: "b".repeat(64),
+          pair: "valid",
+          database: "occupied",
+          revision: 2,
+          ownerGeneration: 1,
+          emptyDatabase: false,
+          artifacts: [],
+        });
       if (path.endsWith("/resolution") && refusal === "inspection")
         return Response.json({ error: { code: "storage.disk_full" } }, { status: 507 });
       if (restarted && path === "/setup-api/status")
@@ -118,6 +135,7 @@ async function stopped(mayHaveSales: boolean, refusal?: string, unavailable = ()
                 claimed: true,
                 resolution: true,
                 mayHaveSales,
+                unsentRecords,
                 moveUnavailable: unavailable(),
                 diskFull: refusal === "full",
               },
@@ -125,6 +143,7 @@ async function stopped(mayHaveSales: boolean, refusal?: string, unavailable = ()
       if (path.endsWith("/recover")) {
         if (refusal) {
           if (refusal === "lost") throw new TypeError("lost");
+          changed = refusal === "setup.attempt_conflict";
           const code = refusal;
           refusal = undefined;
           return Response.json(
@@ -163,6 +182,7 @@ it.each([false, true])(
     await click(el, sales ? "recover-backup" : "start-again");
     await expect.poll(() => q(el, sales ? "screen-role" : "screen-mode")).not.toBeNull();
     expect(sessionStorage.getItem(destination)).toBeNull();
+    if (!sales) expect(q(el, "screen-mode")).toHaveProperty("environment", "preproduction");
     if (sales) {
       const role = q<LitElement>(el, "screen-role")!;
       await role.updateComplete;
@@ -274,4 +294,28 @@ it("offers a fresh choice if a lost request never reached the box", async () => 
   await expect.poll(() => q(el, "recover-backup"), { timeout: 4000 }).not.toBeNull();
   expect(shown(el)).toContain("Request unsuccessful, please try again.");
   expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
+});
+
+it("uses the new inspection after a changed setup", async () => {
+  const { el, requests } = await stopped(true, "setup.attempt_conflict");
+  await click(el, "start-again");
+  await expect.poll(() => requests.filter((r) => r.path.endsWith("/resolution"))).toHaveLength(2);
+  await expect.poll(() => q(el, "start-again")).not.toBeNull();
+  await click(el, "start-again");
+  await expect.poll(() => q(el, "screen-mode")).not.toBeNull();
+  expect(requests.filter((r) => r.path.endsWith("/recover")).at(-1)?.body).toMatchObject({
+    inspectionId: "b".repeat(64),
+    revision: 2,
+  });
+});
+
+it.each([
+  [1, "1 invoice record on this box has"],
+  [1250, "1,250 invoice records on this box have"],
+] as const)("shows %i unsent records through confirmation", async (count, phrase) => {
+  const { el } = await stopped(true, "restore.successor_unconfirmed", undefined, count);
+  expect(shown(el)).toContain(phrase);
+  await click(el, "start-again");
+  await expect.poll(() => q(el, "successor-heading")).not.toBeNull();
+  expect(shown(el)).toContain(phrase);
 });

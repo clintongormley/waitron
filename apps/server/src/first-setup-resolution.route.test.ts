@@ -511,7 +511,8 @@ it.each([
       const restart = vi.fn();
       const statfs = async () => ({ bavail: scenario === "full" ? 0 : 1_000_000_000, frsize: 1 });
       const space = { ...f, logDir: join(f.stateDir, "logs"), statfs };
-      const entry = await resolveFirstSetupEntry(f, {}, restart, undefined, space);
+      const log = vi.fn();
+      const entry = await resolveFirstSetupEntry(f, {}, restart, log, space);
       if (entry.kind !== "resolution") throw new Error(entry.kind);
       const url = "https://box.test/setup-api/first-setup/resolution";
       const { inspectionId, revision, ownerGeneration } = await (
@@ -604,6 +605,11 @@ it.each([
         expect(await resumeEnvironmentRecovery(f)).not.toBeNull();
       }
       const [folder] = await readdir(join(f.stateDir, START_AGAIN_SET_ASIDE_DIR));
+      expect(log).toHaveBeenCalledWith(
+        "info",
+        "setup.files_set_aside",
+        setAsideDestinations(folder!),
+      );
       expect(
         await readFile(
           join(f.stateDir, setAsideDestinations(folder!).state, "flows/setup/record.json"),
