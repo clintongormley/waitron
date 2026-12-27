@@ -68,8 +68,7 @@ function dueNow({ waitForRetry }: { waitForRetry: boolean }) {
     claimedAt,
     retryAhead,
     due: sql`(
-        (j.status = 'queued' and (j.printout_kind is not 'collection_ticket'
-          or j.next_attempt_at is null or j.next_attempt_at <= ${claimedAt}
+        (j.status = 'queued' and (j.next_attempt_at is null or j.next_attempt_at <= ${claimedAt}
           or j.next_attempt_at > ${retryAhead}))
         or (j.kind = 'document' and j.status = 'failed' and j.attempts < ${MAX_DELIVERY_ATTEMPTS}
             ${
@@ -211,16 +210,26 @@ export async function reportPrintJob(
   const retryTimes = PRINT_RETRY_WAITS_MS.map(
     (wait, attempt) => sql`when ${attempt} then ${new Date(Date.parse(now) + wait).toISOString()}`,
   );
+  const retryKitchen =
+    outcome.status === "failed" &&
+    (outcome.error === "print_job.could_not_connect" ||
+      outcome.error === "print_job.connection_refused")
+      ? sql`print_jobs.kind = 'document' and (print_jobs.printout_kind = 'kitchen_notice'
+          or json_extract(print_jobs.reprint_document, '$.builder') in ('kitchen_ticket', 'correction_slip'))`
+      : sql`false`;
   const setClause =
     outcome.status === "done"
       ? sql`status = 'done', delivered_at = ${now}, next_attempt_at = null`
-      : sql`status = 'failed', last_error = ${outcome.error}, attempts = print_jobs.attempts + 1,
+      : sql`status = case when ${retryKitchen} then 'queued' else 'failed' end,
+        last_error = ${outcome.error}, attempts = print_jobs.attempts + 1,
         last_delivery_failure = case when print_jobs.kind = 'document' then
           ${isPrintSendFailureCode(outcome.error) ? outcome.error : "print_job.delivery_failed"}
         end,
         last_delivery_failure_at = case when print_jobs.kind = 'document' then ${now} end,
         next_attempt_at = case when print_jobs.kind = 'document' then
-          case print_jobs.attempts ${sql.join(retryTimes, sql` `)} end
+          case print_jobs.attempts ${sql.join(retryTimes, sql` `)}
+            else case when ${retryKitchen} then ${new Date(Date.parse(now) + PRINT_RETRY_MAX_WAIT_MS).toISOString()} end
+          end
         end`;
   const result = await tx.execute<{ id: string }>(sql`
     update print_jobs set ${setClause}

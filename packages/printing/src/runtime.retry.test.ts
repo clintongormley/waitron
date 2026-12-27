@@ -187,3 +187,44 @@ it("holds a kitchen ticket queued during a fresh round only while the round retr
   await failRemainingAttempts(round);
   expect(await claim()).toEqual([kitchen]);
 });
+
+it.each([
+  ["kitchen_ticket", "print_job.could_not_connect", true],
+  ["correction_slip", "print_job.connection_refused", true],
+  ["kitchen_notice", "print_job.could_not_connect", true],
+  ["kitchen_ticket", "print_job.stopped_answering", false],
+  ["kitchen_ticket", "print_job.delivery_failed", false],
+  ["sample_receipt", "print_job.connection_refused", false],
+] as const)("retries %s after %s with the right limit", async (paper, error, keepsWaiting) => {
+  const kind = paper === "kitchen_notice" || paper === "sample_receipt" ? paper : null;
+  const { jobId } = await withTransaction(suite.db, (tx) =>
+    enqueuePrintJob(tx, printerId, new Uint8Array([1]), kind, {
+      reprintDocument: kind === null ? { builder: paper } : null,
+    }),
+  );
+  for (const [index, wait] of [5_000, 15_000, 30_000, 60_000, 60_000, 60_000].entries()) {
+    expect(await claim()).toEqual([jobId]);
+    await withTransaction(suite.db, (tx) =>
+      reportPrintJob(tx, { agentId, jobId, outcome: { status: "failed", error } }),
+    );
+    if (!keepsWaiting && index === 4) {
+      expect(state(jobId)).toEqual({ status: "failed", attempts: 5, next_attempt_at: null });
+      vi.advanceTimersByTime(60_000);
+      expect(await claim()).toEqual([]);
+      return;
+    }
+    if (keepsWaiting) {
+      expect(state(jobId)).toEqual({
+        status: "queued",
+        attempts: index + 1,
+        next_attempt_at: new Date(Date.now() + wait).toISOString(),
+      });
+    }
+    vi.advanceTimersByTime(wait - 1);
+    expect(await claim()).toEqual([]);
+    vi.advanceTimersByTime(1);
+  }
+  expect(await claim()).toEqual([jobId]);
+  await report(jobId, "done");
+  expect(state(jobId)).toEqual({ status: "done", attempts: 6, next_attempt_at: null });
+});
