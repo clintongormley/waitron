@@ -68,8 +68,7 @@ their full text.
   Check regional Cloud templates and delivery with the provider. For Catalan, Valencian and Galician preferences, account emails, security and role notices and certificate reminders request Spanish from Cloud at Spanish-language venues and English elsewhere.
   For Catalan, Valencian, Galician and Basque invoices, the box requests a Spanish email from Cloud and keeps the PDF in the invoice language. Once Cloud accepts each code and has its template, request that language instead. Check delivery with the provider.
   Regional role-change templates need to distinguish a built-in role from a venue role with the same name. The box sends Cloud only the built-in key for that role.
-  For Galician recipients, local attendance, monthly hours and box alert emails still use Spanish at Spanish-language venues and English elsewhere. Cloud uses that venue fallback for those messages and daily reports in all three regional languages.
-  Full invoice emails in Galician still show the data protection notice in Spanish when included.
+  For attendance, monthly hours, box alerts and daily reports in Catalan, Valencian and Galician, Cloud still uses Spanish at Spanish-language venues and English elsewhere.
   Check the built-in role notice in Access roles and both administrator-role refusals.
   Ask a Basque reader to check “Integratua” beside a same-name custom role and the distinction between “Gainbegiralea” and “Arduraduna” in the role picker.
 
