@@ -47,7 +47,8 @@ const suite = useVenueDb({
 const FIVE = ["Octopus", "Octopus", "Octopus", "Octopus", "Octopus"];
 const origin = "https://guest.example";
 const start = (people: unknown, tip: unknown = null) => ({ kind: "start", people, tip });
-const change = (people: unknown) => ({ kind: "change", people });
+const change = (people: unknown, tip: unknown = null, paid = 0) =>
+  Object.assign(start(people, tip), { kind: "change", paid });
 const ONE = { kind: "share", people: 1 };
 const TWO = { kind: "share", people: 2 };
 const EMAIL = { kind: "email", email: "guest@example.org", language: "en" };
@@ -164,8 +165,11 @@ it("starts a split once, and offers each person's share and tip in turn", async 
   const id = randomUUID();
   const split = {
     left: 3,
+    paid: 0,
     shares: ["33.34", "33.33", "33.33"],
     tips: ["3.33", "3.33", "3.33"],
+    tip: { percent: 10 },
+    tipsPaid: "0.00",
   };
   expect(await set(start(3, { percent: 10 }), id)).toMatchObject({
     status: 200,
@@ -193,8 +197,11 @@ it("divides a typed tip, less the tips paid since on this bill and with chosen d
   await share(1, "33.34", { tip: "6.00" });
   expect((await read()).split).toEqual({
     left: 2,
+    paid: 1,
     shares: ["33.33", "33.33"],
     tips: ["2.00", "2.00"],
+    tip: { amount: "10.00" },
+    tipsPaid: "6.00",
   });
   const [dish] = await db
     .select({ id: workingOrderLines.id })
@@ -207,11 +214,14 @@ it("divides a typed tip, less the tips paid since on this bill and with chosen d
   });
   expect((await read()).split).toEqual({
     left: 2,
+    paid: 1,
     shares: ["23.33", "23.33"],
     tips: ["1.50", "1.50"],
+    tip: { amount: "10.00" },
+    tipsPaid: "7.00",
   });
   await setTipsForTest(db, false);
-  expect((await read()).split).toMatchObject({ left: 2, tips: ["0.00", "0.00"] });
+  expect((await read()).split).toMatchObject({ left: 2, tips: ["0.00", "0.00"], tip: null });
 });
 
 it("holds people with their money, and gives both back only when the payment stops", async () => {
@@ -286,24 +296,72 @@ it("gives back the person and tip of a till card payment staff chose to replace"
   });
 });
 
-it("changes who is left, keeping the tip, even after the clock goes back", async () => {
+it("changes who is left, with the tip sent again, even after the clock goes back", async () => {
   const { set, read, rows, share } = await table(...FIVE);
   expect(await set(change(2))).toEqual(refusal("split.none"));
   await set(start(4, { amount: "10.00" }));
   await share(1, "25.00", { tip: "1.00" });
   vi.useFakeTimers({ toFake: ["Date"], now: Date.now() - 60_000 });
   onTestFinished(() => void vi.useRealTimers());
-  expect(await set(change(2))).toMatchObject({
+  const id = randomUUID();
+  expect(await set(change(3, { amount: "10.00" }), id)).toMatchObject({
     status: 200,
     json: { table: { bill: { split: { left: 2, shares: ["37.50", "37.50"] } } } },
   });
+  expect(await set(change(3, { amount: "10.00" }), id)).toMatchObject({ status: 200 });
   expect((await read()).split).toMatchObject({ left: 2, tips: ["4.50", "4.50"] });
-  expect(await set(change(1))).toMatchObject({ status: 200 });
-  expect((await read()).split).toEqual({ left: 1, shares: ["75.00"], tips: ["9.00"] });
+  expect(await set(change(1, { amount: "10.00" }))).toMatchObject({ status: 200 });
+  expect((await read()).split).toEqual({
+    left: 1,
+    paid: 1,
+    shares: ["75.00"],
+    tips: ["9.00"],
+    tip: { amount: "10.00" },
+    tipsPaid: "1.00",
+  });
   const totals = (await rows()).flatMap(({ kind, result }) =>
     kind === "guest.split" ? [(result.value as { total: number }).total] : [],
   );
   expect(totals.sort()).toEqual([2, 3, 4]);
+});
+
+it("corrects a mistyped number and tip for everybody, even when two phones save them", async () => {
+  const { set, read } = await table(...FIVE);
+  await set(start(4, { amount: "1000.00" }));
+  for (let phone = 0; phone < 2; phone++)
+    expect(await set(change(5, { amount: "10.00" }))).toMatchObject({ status: 200 });
+  expect(await set(change(5, null, 2000))).toMatchObject({ status: 400 });
+  const tips = Array(5).fill("2.00");
+  expect((await read()).split).toMatchObject({ tips, tip: { amount: "10.00" } });
+});
+
+it("takes tips paid in the split, and none from before it, off a total typed later", async () => {
+  const { venue, billId, set, read, share } = await table(...FIVE);
+  await takeContribution(venue, billId, "20.00", { method: "card", tip: "2.00" });
+  await set(start(4, { percent: 10 }));
+  await share(1, "20.00", { tip: "3.00" });
+  expect((await read()).split).toMatchObject({ tip: { percent: 10 }, tipsPaid: "3.00" });
+  for (const [amount, tip] of [
+    ["12.00", "3.00"],
+    ["15.00", "4.00"],
+  ])
+    expect(await set(change(3, { amount }, 1))).toMatchObject({
+      status: 200,
+      json: { table: { bill: { split: { left: 3, tips: [tip, tip, tip], tip: { amount } } } } },
+    });
+  await set(change(3, { percent: 10 }, 1));
+  const tips = ["2.00", "2.00", "2.00"];
+  expect((await read()).split).toMatchObject({ tips, tip: { percent: 10 } });
+});
+
+it("refuses a change that chooses a tip while tips are off, writing nothing", async () => {
+  const { db, set } = await table(...FIVE);
+  await set(start(3, { percent: 10 }));
+  await setTipsForTest(db, false);
+  const before = await tableSnapshot(db);
+  expect(await set(change(2, { percent: 10 }))).toEqual(refusal("bill.tip_not_allowed"));
+  expect(await tableSnapshot(db)).toEqual(before);
+  expect(await set(change(2))).toMatchObject({ status: 200 });
 });
 
 it("ends when nobody is left or less than a cent each is owed, and can start again", async () => {
@@ -318,7 +376,9 @@ it("ends when nobody is left or less than a cent each is owed, and can start aga
   expect(await read()).toMatchObject({ owed: "0.02", split: null });
   expect(await set(start(3))).toEqual(refusal("request.invalid", { field: "set.people" }, 400));
   expect(await set(start(2))).toMatchObject({ status: 200 });
-  expect(await set(change(3))).toEqual(refusal("request.invalid", { field: "set.people" }, 400));
+  expect(await set(change(3, null, 2))).toEqual(
+    refusal("request.invalid", { field: "set.people" }, 400),
+  );
   expect((await read()).split).toMatchObject({ left: 2, shares: ["0.01", "0.01"] });
 });
 
@@ -329,6 +389,10 @@ it.each([
   [{ set: change(0) }, "set.people"],
   [{ set: change("2") }, "set.people"],
   [{ set: { kind: "start", people: 2 } }, "set.tip"],
+  [{ set: { kind: "change", people: 2 } }, "set.tip"],
+  [{ set: { kind: "change", people: 2, tip: null } }, "set.paid"],
+  [{ set: change(2, null, -1) }, "set.paid"],
+  [{ set: change(2, null, 0.5) }, "set.paid"],
   [{ set: start(2, { percent: 101 }) }, "set.tip"],
   [{ set: start(2, { percent: "10" }) }, "set.tip"],
   [{ set: start(2, { amount: "1" }) }, "set.tip"],
