@@ -1,3 +1,4 @@
+import { dishChange, type More, type MoreEdit } from "./guest-dish-more.js";
 import { cutLabel, basketDraft, removeCut, amountField, type DishDraft } from "./guest-amount.js";
 import {
   basketKey,
@@ -19,14 +20,11 @@ import {
 } from "./collection-send.js";
 import {
   courseChoices,
-  editPrice,
   editControls,
   editWarning,
   editLocked,
   type DishProgress,
-  type DishEdit,
   type SavedDish,
-  type DishRequest,
 } from "./guest-dish.js";
 import { TableParty } from "./guest-table-party.js";
 import type { GuestTable } from "./guest-table.js";
@@ -262,6 +260,10 @@ export class GuestBasket {
     this.refresh(this.isEmpty());
   }
 
+  seed(id: string, entry: DishEntry) {
+    this.#counts.clear();
+    this.#counts.set(id, entry);
+  }
   #party = new TableParty();
   #scheduled?: ReturnType<typeof setTimeout>;
   #request?: string;
@@ -283,6 +285,7 @@ export class GuestBasket {
     target?: ReturnType<typeof import("./guest-first-order.js").orderBill>,
     table?: GuestTable,
     refusalCode?: string,
+    more?: More,
   ) {
     if (pass && table) this.#party.resume(pass);
     const { text, language } = words;
@@ -423,7 +426,11 @@ export class GuestBasket {
           ? text.choiceChanged
           : undefined
         : refusalCode && text[refusalCode];
-    const message = refusal ?? checks.basketMessage(result, sameBasket, total, !!target, text);
+    const combined = more && money(sumDecimals([more.amount, expectedTotal]));
+    const message =
+      more && unavailableLines.size
+        ? text.choiceChanged
+        : (refusal ?? checks.basketMessage(result, sameBasket, combined ?? total, !!target, text));
     const quantity = availableLines.reduce((n, line) => n + line.count, 0);
     const stepper = (
       id: string,
@@ -632,7 +639,7 @@ export class GuestBasket {
       dish: Dish | undefined,
       excluded: readonly string[],
       close: () => void,
-      edit?: DishEdit,
+      edit?: MoreEdit,
     ) => {
       if (!dish || !orderable(dish) || (!edit && !this.#draft?.id && dishSoldOut(dish))) {
         this.#draft = undefined;
@@ -659,27 +666,15 @@ export class GuestBasket {
       const measured = amountField(draft, language, text, this.refresh, edit?.quantity, pending);
       const count = measured?.value ?? draft.count;
       const line = lineFor(dish, picks, count);
-      const price =
-        edit &&
-        editPrice(
-          edit,
-          line.selection,
-          count,
-          decimalToCents(line.amount) -
-            decimalToCents(lineFor(dish, savedPicks(edit), count).amount),
-        );
+      const visit = closed || measured ? undefined : pass;
+      const price = edit && dishChange(edit, draft, count, this.refresh, menu, table, visit);
       if (price) line.amount = price.amount;
       const revised = !!price?.revised && !measured?.prompt;
       const editTotal = measured?.prompt ? "\u00a0" : money(line.amount);
       const current = draft.id === line.id ? 0 : (this.#counts.get(line.id)?.count ?? 0);
-      const remaining = edit?.quantity ?? menu.ordering!.maxQuantity - current;
-      const submit = (change: DishRequest["change"]) => {
-        if (!edit || pending) return;
-        edit.result = "pending";
-        this.refresh();
-        const { lineId, billId, quantity, options, extras } = edit;
-        edit.send({ lineId, billId, change: { ...change, saved: { quantity, options, extras } } });
-      };
+      const remaining = edit
+        ? edit.quantity + (price?.allow ? menu.ordering!.maxQuantity : 0)
+        : menu.ordering!.maxQuantity - current;
       const missingVariant = dish.variants.length > 0 && !picks.variant;
       const removing = !!(edit || draft.id) && !count;
       const exceeds = line.excess !== undefined || (!line.missing && draft.count > remaining);
@@ -696,6 +691,13 @@ export class GuestBasket {
       const counter = measured
         ? undefined
         : stepper(line.id, dish.name, draft.count, setCount, min, max, pending);
+      const disabled = pending || decimalToCents(line.amount) < (edit?.minimumCents ?? 0);
+      const controlsForEdit =
+        edit && editControls(edit, text, counter, editTotal, revised, () => price!.submit(true));
+      const extra =
+        edit && price?.allow && count > edit.quantity && !line.missing && !exceeds
+          ? price.extra(words, controlsForEdit!, disabled, close)
+          : undefined;
       return {
         field: measured?.field,
         warning: edit && table && editWarning(edit, table, dish.name, text, this.refresh),
@@ -717,12 +719,11 @@ export class GuestBasket {
         foot:
           edit?.result === "retry"
             ? edit.progress?.notice(text)
-            : html`<wt-foot-button-bar class="order-bar" layout="row" lang=${language}>
+            : (extra ??
+              html`<wt-foot-button-bar class="order-bar" layout="row" lang=${language}>
                 ${
                   edit
-                    ? editControls(edit, text, counter, editTotal, revised, () =>
-                        submit({ kind: "cancel" }),
-                      )
+                    ? controlsForEdit
                     : measured
                       ? removeCut(draft, text, remove(close))
                       : counter
@@ -730,25 +731,16 @@ export class GuestBasket {
                 <wt-button
                   variant="primary"
                   ?loading=${edit?.progress?.busy && (removing || edit.progress.request.change.kind === "edit")}
-                  ?disabled=${measured?.invalid || blocked || pending || decimalToCents(line.amount) < (edit?.minimumCents ?? 0)}
+                  ?disabled=${measured?.invalid || blocked || disabled}
                   @click=${(event: MouseEvent) => {
                     if (blocked) return;
-                    if (removing)
-                      return draft.id ? remove(close)(draft.id) : submit({ kind: "cancel" });
+                    if (removing) return draft.id ? remove(close)(draft.id) : price!.submit(true);
                     if (measured && !measured.value) return measured.focus(event);
                     if (missingVariant || line.missing) {
                       jump(event);
                       return;
                     }
-                    if (edit)
-                      return submit({
-                        kind: "edit",
-                        quantity: count,
-                        options: line.selection.options,
-                        extras: line.selection.extras,
-                        expectedPrice: line.amount,
-                        courseId: edit?.selectedCourse ?? null,
-                      });
+                    if (edit) return price!.submit();
                     if (draft.id) this.#rejected.delete(draft.id);
                     if (measured) {
                       this.#counts.set(draft.id ?? crypto.randomUUID(), {
@@ -774,7 +766,7 @@ export class GuestBasket {
                   }}
                   >${removing ? text.removeDishAtZero : (prompt ?? html`<span class="order-summary"><span>${edit || draft.id ? text.save : text.add}</span> <span>${money(line.amount)}</span></span>`)}</wt-button
                 >
-              </wt-foot-button-bar>`,
+              </wt-foot-button-bar>`),
       };
     };
     const missing = this.#removed
@@ -791,7 +783,7 @@ export class GuestBasket {
       <wt-button
         variant="primary"
         ?loading=${!ask && result?.what === "checking"}
-        ?disabled=${target ? !request || (!ask && (needsCheck || incomplete)) : pay && this.#validate && !!invalid}
+        ?disabled=${more?.disabled || (target ? !request || (!ask && (needsCheck || incomplete)) : pay && this.#validate && !!invalid)}
         @click=${(event: MouseEvent) => {
           if (ask || (warned && !warning)) {
             this.#party.sheet = ask ? "questions" : "warning";
@@ -824,7 +816,8 @@ export class GuestBasket {
                   rows,
                   total: expectedTotal,
                   needsWaiter: table?.payFirst ? result?.needsWaiter !== false : undefined,
-                  draftKey: this.storageKey,
+                  draftKey: this.storageKey ?? basketKey(this.edition),
+                  more: !!more,
                 }),
               )
             ) {
@@ -874,14 +867,38 @@ export class GuestBasket {
           if (shown && shown.length && basket.table)
             Object.assign(basket.table, { warnings: shown });
           const body = pay ? { ...basket, collection } : basket;
-          void this.#verify(pass, ids, body, pay, target ? menu.language : undefined, !!target);
+          const send = () =>
+            void this.#verify(pass, ids, body, pay, target ? menu.language : undefined, !!target);
+          if (more) more.send(send);
+          else send();
         }}
-        >${pay || (table?.payFirst && this.#needsWaiter === false) ? text.payTotal!.replace("{price}", total) : table?.payFirst ? text.sendOrder : target ? text.sendKitchen : text.checkOrder}</wt-button
+        >${combined && !sheet ? html`<span class="order-summary"><span>${text.save}</span> <span>${combined}</span></span>` : pay || (table?.payFirst && this.#needsWaiter === false) ? text.payTotal!.replace("{price}", total) : table?.payFirst ? text.sendOrder : target ? text.sendKitchen : text.checkOrder}</wt-button
       >
     `;
     const hasFoot =
       !!(pass || pay) && !closed && availableLines.length > 0 && result?.what !== "noBill";
+    const layout = more ? "row" : nothing;
+    const foot =
+      hasFoot || more
+        ? sheet
+          ? this.#party.renderSheet(
+              sheet,
+              text,
+              warning ? undefined : this.#party.questions(sheet, text, this.refresh, stepper),
+              button,
+              message ?? "",
+              this.refresh,
+              lines,
+              result?.warnings ?? this.#party.remaining,
+              more?.remove ?? ((id) => this.#set(id, 0)),
+            )
+          : html`<wt-foot-button-bar class="order-bar" layout=${layout} lang=${language}>
+              ${!target && !pay && sameBasket && result?.what === "checked" ? html`<wt-notice slot="message" duration="0">${text.orderChecked}</wt-notice>` : formMessage(message ?? "", "message")}
+              ${more?.counter}${button}
+            </wt-foot-button-bar>`
+        : nothing;
     return {
+      foot,
       hasFoot,
       refusal,
       again:
@@ -973,26 +990,7 @@ export class GuestBasket {
           }
           ${!pay && !pass && !refusal && message ? formMessage(message) : nothing}
         </section>
-        ${
-          hasFoot
-            ? sheet
-              ? this.#party.renderSheet(
-                  sheet,
-                  text,
-                  warning ? undefined : this.#party.questions(sheet, text, this.refresh, stepper),
-                  button,
-                  message ?? "",
-                  this.refresh,
-                  lines,
-                  result?.warnings ?? this.#party.remaining,
-                  (id) => this.#set(id, 0),
-                )
-              : html`<wt-foot-button-bar class="order-bar" lang=${language}>
-                  ${!target && !pay && sameBasket && result?.what === "checked" ? html`<wt-notice slot="message" duration="0">${text.orderChecked}</wt-notice>` : formMessage(message ?? "", "message")}
-                  ${button}
-                </wt-foot-button-bar>`
-            : nothing
-        }`,
+        ${foot}`,
     };
   }
 }

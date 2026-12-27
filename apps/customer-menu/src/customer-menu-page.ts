@@ -1,3 +1,4 @@
+import { resumeMore } from "./guest-dish-more.js";
 import { retryPhoto } from "./guest-photo-retry.js";
 import { watchKeyboardInsets } from "@waitron/ui/src/keyboard-inset.js";
 import { billSheet } from "./guest-bill-choice.js";
@@ -315,8 +316,9 @@ export class CustomerMenuPage extends LitElement {
       this.edit.moveTo = this.edit.moveTo.filter((c) => c.courseId !== request?.change.courseId);
       delete this.edit.selectedCourse;
     }
-    if (result === "saved" && this.detail) this.#returnToMenu(this.detail);
-    else this.edit = { ...this.edit, result, progress: this.progress };
+    if (result === "saved" && this.detail) {
+      if (!resumeMore(this.edit)) this.#returnToMenu(this.detail);
+    } else this.edit = { ...this.edit, result, progress: this.progress };
   }
   @state() private query = "";
   @state() private excluded: string[] = [];

@@ -747,6 +747,7 @@ function showMenu(
           pending ? pending.summary : JSON.parse(collectionValue("collection-contact") ?? "{}")
         ) as {
           draftKey: string;
+          more?: boolean;
           name: string;
           email: string;
           until: number;
@@ -783,7 +784,8 @@ function showMenu(
               (accepted) => {
                 if (pendingTableOrder()?.waiting) return showMenu(doc, main, snapshot);
                 if (!accepted) return unansweredOrder();
-                sessionStorage.removeItem(saved.draftKey);
+                if (saved.more) liveMenu.moveOrderDraft(page, saved.draftKey);
+                else sessionStorage.removeItem(saved.draftKey);
                 showMenu(doc, main, snapshot, false, undefined, undefined, true);
               },
               async (error: unknown) => {
@@ -791,7 +793,8 @@ function showMenu(
                   error instanceof Response
                     ? new Response(await error.text(), { status: error.status })
                     : undefined;
-                const showOrder = (await tableRefusal(refusal?.clone())) === "showTableOrder";
+                const reason = await tableRefusal(refusal?.clone());
+                const showOrder = saved.more || reason === "showTableOrder";
                 showMenu(
                   doc,
                   main,
@@ -800,7 +803,8 @@ function showMenu(
                   showOrder ? undefined : refusal,
                   undefined,
                   showOrder,
-                  pending.body,
+                  saved.more ? undefined : pending.body,
+                  saved.more && reason !== "showTableOrder" ? "orderRejected" : undefined,
                 );
               },
             );
@@ -836,6 +840,10 @@ function showMenu(
             page.awaitingPayment = false;
             page.waitingOrder = undefined;
             page.withdrawAction = undefined;
+            if (saved.more && reason) {
+              message = reason === "order.changed" ? "choiceChanged" : reason;
+              reason = undefined;
+            }
             page.waitingRefusal = reason;
             page.orderOutcome = message;
             if (page.orderAnnouncement)
@@ -847,7 +855,7 @@ function showMenu(
               return;
             }
             liveMenu.moveOrderDraft(page, saved.draftKey);
-            if (reason || message === "orderNotSent") page.showOrder = false;
+            if (!saved.more && (reason || message === "orderNotSent")) page.showOrder = false;
             refreshOrder?.(reason);
             liveMenu.focusMenuTitle(page, message);
           };
@@ -882,7 +890,7 @@ function showMenu(
                 return;
               }
               current()?.checkout?.recordChanges(decision);
-              if (completed) sessionStorage.removeItem(saved.draftKey);
+              if (completed && !saved.more) sessionStorage.removeItem(saved.draftKey);
               const message =
                 decision.state === "sent"
                   ? "dish.sent"
