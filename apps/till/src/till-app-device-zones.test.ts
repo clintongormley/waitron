@@ -7814,13 +7814,7 @@ describe("a handheld's zones", () => {
         const returnedBar = floorBar(el)!;
         const box = returnedBar.getBoundingClientRect();
         const centre = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-        const more = returnedBar.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-          'wt-row-actions[data-test="more-menu"]',
-        )!;
-        await more.updateComplete;
-        await userEvent.click(more.shadowRoot!.querySelector("button")!);
-        await slidIn(actionSheetPart(more.shadowRoot!));
-        await page.getByRole("button", { name: t("find_bill.open"), exact: true }).click();
+        await navigate(el, "Bills");
         const drill = shell(el).shadowRoot!.querySelector<HTMLElement>(".drill")!;
         await vi.waitFor(() => {
           expect(el.shadowRoot!.querySelector("till-find-bill-screen")).not.toBeNull();

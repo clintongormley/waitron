@@ -599,13 +599,13 @@ describe("A737 Find a bill page", () => {
     expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
     expect(appText(el)).not.toContain(t("held.stale"));
   });
-  it("opens only from More as a page and Back preserves the counter basket", async () => {
+  it("opens without a duplicate in More and Back preserves the counter basket", async () => {
     const { el, counter, view } = await open();
     counter.store.addProduct(coffee, "2");
     await flush(el);
     const sh = shell(el)!;
     expect(sh.shadowRoot!.querySelector(".session > .find-bill")).toBeNull();
-    expect(sh.shadowRoot!.querySelector("[data-test=more-menu] .find-bill")).not.toBeNull();
+    expect(sh.shadowRoot!.querySelector("[data-test=more-menu] .find-bill")).toBeNull();
     expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
     expect(location.pathname).toContain("/view/find-bill");
     emit(view, "find-bill-back");

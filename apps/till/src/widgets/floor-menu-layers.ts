@@ -285,7 +285,6 @@ export function floorMoreLayers(options: {
   operator: TemplateResult;
   managerPin?: FloorMenuLayer;
   layout?: FloorMenuLayer;
-  findBill: Row;
   cash: Row;
   transfer: Row;
   counters?: TemplateResult;
@@ -350,7 +349,7 @@ export function floorMoreLayers(options: {
           : nothing
       }
       ${options.approvals === undefined ? html`<div data-floor-waiting>${approval}</div>` : nothing}
-      ${options.findBill} ${options.cash === nothing ? nothing : link(cash)}
+      ${options.cash === nothing ? nothing : link(cash)}
       ${options.incoming > 0 ? nothing : options.transfer}
       ${options.layout ? link(options.layout) : nothing}
       ${options.managerPin ? link(options.managerPin) : nothing} ${link(phone)}

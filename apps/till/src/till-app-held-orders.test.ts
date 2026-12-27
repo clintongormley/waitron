@@ -80,7 +80,7 @@ import {
   parkedList,
   openCounterFloor,
   openParkedMove,
-  openFindBillFromMore,
+  openBillsFromBar,
   selectDebt,
   answerCounterMoveIfAsked,
   counterMovePreview,
@@ -4553,7 +4553,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
         takeBillPayment: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
         getDeviceEquipment,
       });
-      await openFindBillFromMore(el);
+      await openBillsFromBar(el);
       await el.updateComplete;
       const finder = await selectDebt(el, "wo-sent");
       await collectFindBillCashExact(finder);
@@ -4600,7 +4600,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
     });
     await vi.waitFor(() => expect(getDeviceEquipment).toHaveBeenCalled());
     await flush(el);
-    await openFindBillFromMore(el);
+    await openBillsFromBar(el);
     await el.updateComplete;
     const view = el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen")!;
 
@@ -4678,7 +4678,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
 
         const loadsBefore = retrievePlacedOrder.mock.calls.length;
         if (route === "Find a bill") {
-          await openFindBillFromMore(el);
+          await openBillsFromBar(el);
           await el.updateComplete;
           const view = el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen")!;
           emit(view, "find-bill-open", { row: billRow({ workingOrderId: "wo-sent" }) });
@@ -4731,7 +4731,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
         getDeviceEquipment.mockResolvedValue({ roles: [], notices: [clockWaiting] });
         vi.advanceTimersByTime(15_000);
         await flush(el);
-        await openFindBillFromMore(el);
+        await openBillsFromBar(el);
         await el.updateComplete;
         const view = el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen")!;
 

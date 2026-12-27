@@ -206,7 +206,6 @@ it("A738 More choices keep their navigation and session events", async () => {
     affordances: ["find-bill", "schedule"],
   });
   const cases = [
-    ["find-bill", "find-bill", undefined],
     ["schedule", "show-schedule", "you"],
     ["profile", "open-profile", "phone"],
     ["equipment", "open-equipment", "phone"],
@@ -221,7 +220,7 @@ it("A738 More choices keep their navigation and session events", async () => {
     );
     expect(menuOpen(more)).toBe(false);
   }
-  expect(fired).toEqual(["find-bill", "show-schedule", "open-profile", "open-equipment", "logout"]);
+  expect(fired).toEqual(["show-schedule", "open-profile", "open-equipment", "logout"]);
 });
 
 it.each([390, 1024])(
