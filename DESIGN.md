@@ -1550,8 +1550,8 @@ file alone is in `docs/superpowers/specs/`.
 - **Owner decision:** when to ask, the statement and question, and Discard in teal, 20 Dec 2026 20:08 (A1950). The heading, the visible cancelling button and building it without a drawing are the watcher's, 21 Dec 2026 07:40, not the owner's; built in #6685.
 - **Which side a phone opens:** a bill with no dishes opens on Menu; one with dishes, sent or not, opens on Order.
 - **Owner decision:** A1981; Finish table in the paid foot, the order screen spec of 9 Dec 2026 §2, its place alone on a wide till the watcher's, 10 Dec 2026 ([receipts](docs/developers/design-decisions.md#button-row-and-pinned-footer)).
-- **A table finished or freed on another device (till):** an order left on screen goes to Tables by itself, on a phone and on a wide till, with no message, and stays there; opening the table again shows what is on it now. It also goes to Tables when somebody else moves the guests to another table. It waits while Pay, the Finish table sheet, Close without paying, a refund window or Split a table is open on this device, while "Receipt could not print." shows after Close without paying, while this device's own move, join, split or merge is being saved, and while the order holds a dish not sent or not saved, which never vanishes. When Pay closes it goes at once; after any other wait it goes the next time the till reads the tables. It opens the table's new bill instead only when that bill was reopened from the one on screen.
-- **Decision:** the watcher, 27 Dec 2026 08:24, 08:50 and 09:18 (A2500, #7486); the waits for this device's own windows, lane P's reads 1 and 2. Not owner decisions.
+- **A table finished or freed on another device (till):** an order left on screen goes to Tables by itself, on a phone and on a wide till, with no message, and stays there; opening the table again shows what is on it now. It also goes to Tables when somebody else moves the guests to another table. It waits while Pay, the Finish table sheet, Close without paying, a refund window or Split a table is open on this device, while "Receipt could not print." shows after Close without paying, while this device's own move, join, split or merge is being saved, and while the order holds a dish not sent or not saved, which never vanishes. When Pay, a refund window or that print warning closes, the till checks the last floor answer at once; after any other wait it goes the next time the till reads the tables. It opens the table's new bill instead only when that bill was reopened from the one on screen.
+- **Decision:** the watcher, 27 Dec 2026 08:24, 08:50, 09:18 and 09:36 (A2500, #7486 and #7492); the waits for this device's own windows, lane P's reads 1 and 2. Not owner decisions.
 - **Closing a bill with nothing left to pay (till):** a payment, a refund or Keep as tip closes a
   bill by itself. When an open bill with dishes owes nothing and no dish is in the basket (a
   pay-first counter does not wait: Counter entry), "Print receipt" («Imprimir ticket») takes
@@ -2972,6 +2972,20 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   owed or change shows; and at 1024×768, when two dishes on the paid card take three lines each,
   the first owed dish sits partly under the foot until scrolled (the watcher, 9 Dec). Set aside: the slip link in the foot in `till/` `k` 4 and
   `bc` 2, and the paid-foot drawings' `A-*` frames and `today/`.
+  - **Still on Bill after Pay for items:** at a table and at the Counter, the rows add up to the
+    amount left. Each dish or set menu has its own discount under it. After the dishes come the
+    booking payment and other payments, each at the amount still applied after any refund; a payment
+    returned in full is not listed. On a reopened bill, money already given back is one Discount row
+    after the payments, as in View payments. Whole-bill discounts come last, under Discounts.
+    Payments and money given back are grey and in regular weight, and every deduction has the minus
+    sign. A card still waiting reads "Card" with "No answer yet" («Sin respuesta aún») in amber
+    under it. A card staff chose to replace is not listed; the Paid screen after a part payment
+    leaves it out of its sum too, but keeps its row with Check again. Amounts end on one line, and
+    there is no ×. When the rows do not add up to the amount left, the list is not shown: "The
+    balance for D2 could not be loaded." (at the Counter, "The balance for No. 7 could not be
+    loaded.") stands with Try again, and the only other button in the foot is Back to the table or
+    order. (The watcher, 27 Dec 2026 08:24, 09:24, 09:36 and 09:58; the look and the
+    replaced card's row, lane P's reads 1 and 2; A2500, #7492. Not owner decisions.)
   - **The main button at a table:** after Pay for items, with dishes left on the bill, it is Next
     guest. Otherwise it is **Pay** with the next bill's name while another bill still has an amount
     to pay. When no bill at the table is left to pay, it is **New sale** («Nueva venta») on a till
