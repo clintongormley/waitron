@@ -1065,10 +1065,15 @@ describe("A737 Find a bill page", () => {
       expect(findPath).toBe("/app/tabs/floor/view/find-bill");
       emit(view, "find-transaction-open", { row: transactionRow() });
       await expect.poll(() => ticket(el)).not.toBeNull();
+      const current = () =>
+        shell(el)!.shadowRoot!.querySelector('[data-floor-bar] > [aria-current="page"]');
+      expect(view.hidden).toBe(true);
+      expect(current()).toBeNull();
       history.back();
       await expect.poll(() => ticket(el)).toBeNull();
       expect(location.pathname).toBe(findPath);
       expect(pageOf(el)).toBe(view);
+      expect(current()?.textContent?.trim()).toBe(t("floor.bills"));
       expect(view.hidden).toBe(false);
     } finally {
       await resetPage();

@@ -267,7 +267,8 @@ export function navigationBar(
   emit: (type: string, detail: unknown) => void,
   bills?: boolean,
 ) {
-  const searching = shell.querySelector(':scope > till-find-bill-screen[slot="drill"]') !== null;
+  const searching =
+    shell.querySelector(':scope > till-find-bill-screen[slot="drill"]:not([hidden])') !== null;
   const floor = (bills: boolean) => emit("screen-select", { screen: "floor", bills });
   return html`<footer
     role="presentation"
