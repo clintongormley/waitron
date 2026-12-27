@@ -247,3 +247,42 @@ it("starts live again after a crash, with a new master key and a second box, and
   expect(await files()).toEqual(before);
   expect(await Promise.all(left.map((path) => fs.readFile(at(path))))).toEqual(contents);
 });
+
+const FILES = ["venue/venue.db", "venue/node.db"];
+const noIndex = (wal: string) => fs.rm(wal.replace(/wal$/, "shm"));
+const cutShort = (wal: string) => fs.truncate(wal, 32);
+const zeroed = async (wal: string) => fs.writeFile(wal, Buffer.alloc((await fs.stat(wal)).size));
+it.each([
+  { found: "no shared-memory file", harm: noIndex },
+  { found: "a side file cut short", harm: cutShort },
+  { found: "a side file full of zeros", harm: zeroed },
+])("starts live after a power cut left $found, and still refuses the other's", async ({ harm }) => {
+  const { start, at, write } = await box();
+  /** What a power cut leaves of a database in use. */
+  const cut = async (from: string, to: string) => {
+    const kept = await fs.readFile(at(from));
+    using db = new DatabaseSync(at(from));
+    db.exec("pragma journal_mode = wal; vacuum");
+    const parts = ["", "-wal", "-shm"];
+    const used = await Promise.all(parts.map((part) => fs.readFile(at(from + part))));
+    db.close();
+    await fs.writeFile(at(from), kept);
+    await Promise.all(parts.map((part, n) => fs.writeFile(at(to + part), used[n]!)));
+    await harm(at(`${to}-wal`));
+  };
+  await write("live");
+  await start();
+  for (const file of FILES) await cut(file, file);
+  const left = FILES.flatMap((file) => [file, `${file}-wal`]);
+  const read = () => Promise.all(left.map((path) => fs.readFile(at(path))));
+  const before = await read();
+
+  expect((await start()).started).toEqual(["live"]);
+  expect(await read()).toEqual(before);
+
+  // `node.db` first: the check reads it last.
+  for (const file of [...FILES].reverse()) {
+    await cut(`${ASIDE}/${file}`, file);
+    expect((await start()).html).toContain(`wrong ${file}`);
+  }
+});

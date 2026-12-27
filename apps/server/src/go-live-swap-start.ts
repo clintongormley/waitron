@@ -30,6 +30,7 @@ import type { EntryDeps } from "./node-entry-deps.js";
 import { changeState } from "./node-entry-recovery-state.js";
 import { readRecoveryDatabase } from "./recovery-environment.js";
 import { cleared } from "./recovery-state.js";
+import { readOnCopy } from "./restore-handover.js";
 import "./errors.js";
 
 const unfinished = (reason: string) => new AppError("go_live.swap_unfinished", {}, { reason });
@@ -78,14 +79,25 @@ async function checkSwapped(roots: EntryDeps, swap: GoLiveSwap): Promise<void> {
     const named = deploymentEnvironmentFor(readVariable(trading, "WAITRON_ENV"));
     return named === environment && readVariable(trading, "WAITRON_NODE_ID") === nodeId;
   });
+  const checkFile = (
+    file: typeof VENUE_FILE | typeof NODE_FILE,
+    holds: (db: Database) => Promise<boolean>,
+  ) =>
+    check(`venue/${file}`, () =>
+      readRecoveryDatabase(roots, holds, file).catch(async (error: unknown) => {
+        // A power cut can leave side files that SQLite repairs, which only a copy may be.
+        if (codeOf(error) !== "setup.not_ready") throw error;
+        return (await readOnCopy(roots, holds, file)) ?? false;
+      }),
+    );
   const inVenue = async (db: Database) => {
     const boxes = await db.select({ id: nodes.id }).from(nodes).where(eq(nodes.id, nodeId));
     return boxes.length > 0 && (await readDeploymentEnvironment(db)) === environment;
   };
-  await check(`venue/${VENUE_FILE}`, () => readRecoveryDatabase(roots, inVenue));
+  await checkFile(VENUE_FILE, inVenue);
   const inNode = async (db: Database) =>
     (await db.select({ id: box.nodeId }).from(box).where(eq(box.nodeId, nodeId))).length > 0;
-  await check(`venue/${NODE_FILE}`, () => readRecoveryDatabase(roots, inNode, NODE_FILE));
+  await checkFile(NODE_FILE, inNode);
 }
 
 /** Any stop in here is finished by the next start, for as long as the swap file is there. */
