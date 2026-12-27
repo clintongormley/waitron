@@ -1,3 +1,6 @@
+import { guideStrings } from "@waitron/ui/src/i18n/guide-strings.js";
+import { guideHref } from "./help-guide.js";
+import "./screens/email-settings-panel.js";
 import { withStaffPages } from "./testing/staff-page-fixture.js";
 import { currentHelpMode, setHelpMode, type WtHelpTooltip, type WtRowActions } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
@@ -162,6 +165,7 @@ beforeEach(() => {
     .mockResolvedValue(undefined);
 });
 afterEach(() => {
+  document.documentElement.removeAttribute("data-box-guides");
   setHelpMode(false);
   cleanupWidgets();
   signalAll.mockRestore();
@@ -687,4 +691,185 @@ it("the account menu's language choices have no accessibility violations, in bot
     await expectNoA11yViolations(q(el, "[data-test=brand-banner]")!);
     cleanupWidgets();
   }
+});
+
+function onBox() {
+  document.documentElement.setAttribute("data-box-guides", "");
+}
+
+function guideClick(link: HTMLAnchorElement, button = 0, ctrlKey = false) {
+  const type = button === 0 ? "click" : "auxclick";
+  let cancelled = false;
+  link.addEventListener(
+    type,
+    (event) => {
+      cancelled = event.defaultPrevented;
+      event.preventDefault();
+    },
+    { once: true },
+  );
+  link.dispatchEvent(
+    new MouseEvent(type, { button, ctrlKey, bubbles: true, cancelable: true, composed: true }),
+  );
+  return cancelled;
+}
+
+const sheetOf = (el: DashboardApp) => el.shadowRoot!.querySelector("waitron-guide-sheet")!;
+const frameOf = (el: DashboardApp) => sheetOf(el)?.shadowRoot?.querySelector("iframe");
+
+it.each([true, false])(
+  "keeps Email and Box status guide navigation inside Dashboard only on the box (%s)",
+  async (local) => {
+    if (local) onBox();
+    const api = stubApi({ getMe: () => new Promise(() => undefined) });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request: stubRequest });
+    const draft = document.createElement("input");
+    draft.value = "draft";
+    const link = document.createElement("a");
+    el.shadowRoot!.prepend(draft, link);
+    const url = location.href;
+    link.href = "https://example.test/help/en/products";
+    expect(guideClick(link)).toBe(false);
+    for (const [key, target] of [
+      ["email.set-up", "_self"],
+      ["box-status.network", "_blank"],
+    ] as const) {
+      link.href = guideHref(key);
+      link.target = target;
+      expect(guideClick(link, 2)).toBe(false);
+      for (const [button, ctrl] of [
+        [0, false],
+        [0, true],
+        [1, false],
+      ] as const) {
+        expect(guideClick(link, button, ctrl)).toBe(local);
+        await flush(el);
+        if (local) expect(frameOf(el)?.src).toBe(link.href);
+        else expect(frameOf(el)).toBeFalsy();
+        expect(draft.isConnected).toBe(true);
+        expect(draft.value).toBe("draft");
+        expect(location.href).toBe(url);
+      }
+    }
+  },
+);
+
+it("opens the Backups menu row and Profile help in one sheet, including middle clicks", async () => {
+  onBox();
+  const { el } = await signedIn();
+  await turnHelpOn(el);
+  const row = document.createElement("wt-menu-row");
+  row.href = guideHref("backups.overview");
+  const badge = document.createElement("wt-help-tooltip");
+  badge.guideHref = guideHref("staff.own-data");
+  badge.guideLabel = t("profile.data_copy_help_guide");
+  badge.textContent = t("profile.data_copy_holds");
+  el.shadowRoot!.prepend(row, badge);
+  await row.updateComplete;
+  await badge.updateComplete;
+  expect(guideClick(row.shadowRoot!.querySelector("a")!)).toBe(true);
+  await flush(el);
+  expect(frameOf(el)?.getAttribute("src")).toBe(row.href);
+  sheetOf(el).shadowRoot!.querySelector("wt-button")!.click();
+  await vi.waitFor(() => expect(frameOf(el)).toBeFalsy());
+  const link = badge.shadowRoot!.querySelector("a")!;
+  setLocale("es-ES");
+  const popup = badge.shadowRoot!.querySelector("[popover]")!;
+  for (const press of ["click", "Enter", "middle", "Ctrl"]) {
+    await userEvent.click(badgeButton(badge));
+    expect(popup.matches(":popover-open")).toBe(true);
+    if (press === "Enter") {
+      let cancelled = false;
+      link.addEventListener(
+        "click",
+        (event) => {
+          cancelled = event.defaultPrevented;
+        },
+        { once: true },
+      );
+      link.focus();
+      await userEvent.keyboard("{Enter}");
+      expect(cancelled).toBe(true);
+    } else expect(guideClick(link, press === "middle" ? 1 : 0, press === "Ctrl")).toBe(true);
+    await flush(el);
+    expect(frameOf(el)?.getAttribute("src")).toBe(badge.guideHref);
+    expect(frameOf(el)?.title).toBe(guideStrings["es-ES"]["help.guide_title"]);
+    expect(popup.matches(":popover-open")).toBe(false);
+    expect(el.shadowRoot!.querySelectorAll("waitron-guide-sheet")).toHaveLength(1);
+    expect(sheetOf(el).shadowRoot!.querySelectorAll("iframe")).toHaveLength(1);
+    sheetOf(el).shadowRoot!.querySelector("wt-button")!.click();
+    await vi.waitFor(() => expect(frameOf(el)).toBeFalsy());
+    expect(deepActiveElement()).toBe(badgeButton(badge));
+  }
+});
+
+it.each(["Close", "Escape"])(
+  "%s returns to Remove mail server without closing it",
+  async (action) => {
+    onBox();
+    const { el, api } = await signedIn({
+      getEmailSettings: async () => ({
+        mode: "smtp",
+        editable: true,
+        settings: {
+          server: "smtp.example.test",
+          port: 465,
+          encryption: "tls",
+          from: "invoices@example.test",
+          hasAuthentication: true,
+        },
+      }),
+    });
+    const panel = document.createElement("dashboard-email-settings-panel");
+    panel.api = api;
+    el.shadowRoot!.prepend(panel);
+    const remove = () => panel.shadowRoot!.querySelector<HTMLElement>("[data-test=remove]");
+    await vi.waitFor(() => expect(remove()).toBeTruthy());
+    remove()!.click();
+    await panel.updateComplete;
+    const dialog = panel.shadowRoot!.querySelector("wt-delete-dialog")!;
+    await dialog.updateComplete;
+    const link = dialog.shadowRoot!.querySelector("a")!;
+    await vi.waitFor(() => expect(link.checkVisibility()).toBe(true));
+    link.focus();
+    expect(deepActiveElement()).toBe(link);
+    expect(guideClick(link)).toBe(true);
+    await flush(el);
+    const frame = frameOf(el)!;
+    expect(frame.src).toBe(link.href);
+    const leaked = vi.fn();
+    el.addEventListener("wt-close", leaked);
+    if (action === "Escape") {
+      const loaded = new Promise((resolve) =>
+        frame.addEventListener("load", resolve, { once: true }),
+      );
+      frame.srcdoc = "<p>Guide</p>";
+      await loaded;
+      frame.contentDocument!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    } else sheetOf(el).shadowRoot!.querySelector("wt-button")!.click();
+    await vi.waitFor(() => expect(frameOf(el)).toBeFalsy());
+    expect(leaked).not.toHaveBeenCalled();
+    expect(dialog.open).toBe(true);
+    expect(link.isConnected).toBe(true);
+    expect(deepActiveElement()).toBe(link);
+    dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-cancel]")!.click();
+    await vi.waitFor(() => expect(dialog.open).toBe(false));
+  },
+);
+
+it("uncovers sign-in when a session expires during a guide", async () => {
+  onBox();
+  const { el } = await signedIn();
+  const link = document.createElement("a");
+  link.href = guideHref("email.set-up");
+  el.shadowRoot!.prepend(link);
+  expect(guideClick(link)).toBe(true);
+  await flush(el);
+  expect(frameOf(el)?.src).toBe(link.href);
+  window.dispatchEvent(
+    new CustomEvent("waitron-session-invalid", { detail: { code: "management_session.expired" } }),
+  );
+  await el.updateComplete;
+  expect(login(el)).not.toBeNull();
+  expect(frameOf(el)).toBeFalsy();
 });

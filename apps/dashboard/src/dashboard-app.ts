@@ -1,3 +1,5 @@
+import "@waitron/ui/src/guide-sheet.js";
+import { localGuideHref } from "@waitron/ui/src/guide-page-href.js";
 import "./widgets/recovery-pack-dialog.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./widgets/dashboard-read-notice.js";
 import "./widgets/fresh-sign-in-dialog.js";
@@ -775,6 +777,7 @@ export class DashboardApp extends LitElement {
   /** Defaults to `login`, so a cold load never flashes a logged-in face before the probe confirms a
    * session. */
   @state() private screen: ScreenId = "login";
+  @state() private guideUrl = "";
   @state() private aboutOpen = false;
   @state() private about: LegalAbout | null = null;
 
@@ -1157,6 +1160,32 @@ export class DashboardApp extends LitElement {
     new LocaleChangeController(this, applyLocale);
   }
 
+  #guideOpener?: HTMLElement;
+
+  readonly #openGuide = (event: Event): void => {
+    if (event instanceof MouseEvent && event.type === "auxclick" && event.button !== 1) return;
+    const path = event.composedPath();
+    const badge = path.find(
+      (node) => node instanceof HTMLElement && node.localName === "wt-help-tooltip",
+    );
+    const link = path.find((node) => node instanceof HTMLAnchorElement);
+    if (!link) return;
+    const guide = localGuideHref(link.href);
+    if (!guide) return;
+    event.preventDefault();
+    this.#guideOpener =
+      badge instanceof HTMLElement
+        ? (badge.shadowRoot?.querySelector("button") ?? undefined)
+        : link;
+    this.guideUrl = guide;
+  };
+
+  #closeGuide(): void {
+    this.guideUrl = "";
+    this.#guideOpener?.focus();
+    this.#guideOpener = undefined;
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     // matchMedia fires `change` only on a transition, so read the initial match first.
@@ -1164,6 +1193,9 @@ export class DashboardApp extends LitElement {
     this.narrow = this.#breakpoint.matches;
     this.sidebarFolded = readStoredFold() ?? window.matchMedia(FOLDED_BY_DEFAULT).matches;
     this.#breakpoint.addEventListener("change", this.#onBreakpointChange);
+    if (document.documentElement.hasAttribute("data-box-guides")) {
+      for (const type of ["click", "auxclick"]) this.addEventListener(type, this.#openGuide, true);
+    }
     this.#releaseAppLinks = captureAppLinks(this, isDashboardPath);
     window.addEventListener("waitron-session-invalid", this.#onSessionInvalid);
     window.addEventListener("waitron-session-active", this.#onSessionActive);
@@ -1186,6 +1218,7 @@ export class DashboardApp extends LitElement {
     this.liveUpdates?.stop();
     this.#breakpoint?.removeEventListener("change", this.#onBreakpointChange);
     this.#breakpoint = undefined;
+    for (const type of ["click", "auxclick"]) this.removeEventListener(type, this.#openGuide, true);
     this.#releaseAppLinks?.();
     this.#releaseAppLinks = undefined;
     window.removeEventListener("waitron-session-invalid", this.#onSessionInvalid);
@@ -1660,6 +1693,8 @@ export class DashboardApp extends LitElement {
   }
 
   #suspendIdentity(): void {
+    this.guideUrl = "";
+    this.#guideOpener = undefined;
     this.renderRoot.querySelector("dashboard-recovery-pack-dialog")?.dismiss();
     this.#closeSettingSearch();
     this.#moduleContexts.clear();
@@ -2021,7 +2056,16 @@ export class DashboardApp extends LitElement {
         .about=${this.about}
         @about-close=${() => (this.aboutOpen = false)}
       ></dashboard-about-dialog>
-      ${this.#renderPage()}`;
+      ${this.#renderPage()}
+      ${
+        this.guideUrl
+          ? html`<waitron-guide-sheet
+              .href=${this.guideUrl}
+              .locale=${currentLocale()}
+              @guide-close=${this.#closeGuide}
+            ></waitron-guide-sheet>`
+          : nothing
+      }`;
   }
 
   async #readAbout(): Promise<void> {

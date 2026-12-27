@@ -5,6 +5,7 @@ import { AppError, isDashboardPath } from "@waitron/shared";
 import type { Context, Hono } from "hono";
 import { getMimeType } from "hono/utils/mime";
 import type { Logger } from "./logger.js";
+import { requestProvenFromBox } from "./request-from-box.js";
 import "./errors.js";
 
 /**
@@ -19,6 +20,7 @@ export interface SpaDeps {
   navigationPath?: string | ((path: string) => boolean);
   /** A page on a sibling name of the same site must not frame the app and steer a tap. */
   frameSelfOnly?: boolean;
+  boxGuides?: boolean;
 }
 
 /** A content-addressed asset name (`app-<hash>.js`) changes only when its bytes change, so its URL is
@@ -75,7 +77,7 @@ export function mountSpa(app: Hono, deps: SpaDeps, log: Logger): void {
       !firstSegment.includes(".") &&
       (c.req.header("Accept") ?? "").includes("text/html");
     if (relPath === "/" || isNavigation) {
-      return sendFile(c, indexFile, REVALIDATE_CACHE_CONTROL, log, deps.frameSelfOnly);
+      return sendFile(c, indexFile, REVALIDATE_CACHE_CONTROL, log, deps, indexFile);
     }
     const abs = safeResolve(root, relPath);
     // The adapter collapses dot segments on the way in, so what reaches this in practice is a path
@@ -86,7 +88,7 @@ export function mountSpa(app: Hono, deps: SpaDeps, log: Logger): void {
     const cache = relPath.startsWith("/assets/")
       ? IMMUTABLE_CACHE_CONTROL
       : REVALIDATE_CACHE_CONTROL;
-    return sendFile(c, abs, cache, log, deps.frameSelfOnly);
+    return sendFile(c, abs, cache, log, deps, indexFile);
   };
 
   if (deps.basePath === "" || deps.basePath === "/") {
@@ -114,6 +116,7 @@ export function mountBuiltApps(
         basePath: "",
         navigationPath: isDashboardPath,
         frameSelfOnly: true,
+        boxGuides: true,
       },
       log,
     );
@@ -128,15 +131,20 @@ async function sendFile(
   absolutePath: string,
   cacheControl: string,
   log: Logger,
-  frameSelfOnly = false,
+  deps: SpaDeps,
+  indexFile: string,
 ): Promise<Response> {
   try {
     // `c.body` wants `Uint8Array<ArrayBuffer>`, narrower than the `Buffer` `readFile` returns.
     const bytes: Uint8Array<ArrayBuffer> = new Uint8Array(await readFile(absolutePath));
-    return c.body(bytes, 200, {
+    const body =
+      deps.boxGuides && absolutePath === indexFile && requestProvenFromBox(c)
+        ? new TextDecoder().decode(bytes).replace("<html>", "<html data-box-guides>")
+        : bytes;
+    return c.body(body, 200, {
       "Content-Type": getMimeType(absolutePath) ?? "application/octet-stream",
       "Cache-Control": cacheControl,
-      ...(frameSelfOnly ? { "Content-Security-Policy": "frame-ancestors 'self'" } : {}),
+      ...(deps.frameSelfOnly ? { "Content-Security-Policy": "frame-ancestors 'self'" } : {}),
     });
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
