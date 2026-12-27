@@ -135,9 +135,17 @@ export const dashboardAppStyles = css`
     gap: 0;
   }
 
-  .nav-pinned {
-    padding-block-end: var(--wt-space-3);
-    border-block-end: 1px solid var(--wt-color-border);
+  .nav-pinned + .nav-group {
+    margin-block-start: 0;
+  }
+
+  .nav-divider {
+    margin-block: var(--wt-space-3);
+    border-block-start: 1px solid var(--wt-color-border);
+  }
+
+  .nav-divider + .nav-group {
+    margin-block-start: 0;
   }
 
   .nav-pinned .nav-item {

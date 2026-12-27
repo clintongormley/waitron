@@ -3523,6 +3523,7 @@ export class DashboardApp extends LitElement {
                   </button>`,
               )}
             </div>
+            ${group.id === "reports" && !searching ? html`<div class="nav-divider"></div>` : nothing}
           `;
         })}
         ${repeat(

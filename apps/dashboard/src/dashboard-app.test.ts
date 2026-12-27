@@ -10992,12 +10992,16 @@ describe("dashboard-app: remaining faces and shell controls", () => {
       "nav-group-purchasing",
       "nav-group-configuration",
     ]);
-    expect(items("overview")).toEqual(["nav-overview", "nav-bookings", "nav-find"]);
+    expect(items("overview")).toEqual([
+      "nav-overview",
+      "nav-bookings",
+      "nav-opening-hours",
+      "nav-find",
+    ]);
     expect(items("operations")).toEqual([
       "nav-venue-operations",
-      "nav-opening-hours",
-      "nav-periods",
       "nav-prep-stations",
+      "nav-periods",
       "nav-floor-plans",
       "nav-appearance",
       "nav-venue-settings",

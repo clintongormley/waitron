@@ -145,7 +145,7 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
         id: "prep-stations",
         navLabelKey: "nav.prep_stations",
         group: "operations",
-        order: 60,
+        order: 25,
         requiresPermission: "venue.configure",
       },
       create(ctx) {
@@ -188,8 +188,9 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
       screen: {
         id: "opening-hours",
         navLabelKey: "nav.calendar",
-        group: "operations",
-        order: 30,
+        group: "overview",
+        order: 25,
+        icon: "clock",
         requiresPermission: "venue.configure",
         readPermission: "venue.view",
       },
