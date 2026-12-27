@@ -466,9 +466,9 @@ alert. If the printer is switched off, the receipt waits in the queue. The alert
 switch the printer back on.
 
 To find an older bill, use the **Opened** date control. Choose **Any date** or set a range.
-Open **Filters** to narrow the results by **Status**, **Only credited**, **Staff** or **Table**.
-Remove a filter with the × beside it. With several filters in use, choose **Clear all** to remove
-them together and keep your dates and search.
+Open **Filters** to narrow the results by **Status**, **Only credited**,
+**Closed by the box**, **Staff** or **Table**. Remove a filter with the × beside it. With several
+filters in use, choose **Clear all** to remove them together and keep your dates and search.
 
 Search covers every matching bill, including other pages. Use **Previous page** and **Next page**
 to move through 50 bills at a time. Click the **Opened**, **Invoice** or **Total** column heading to
@@ -1396,8 +1396,9 @@ What happens next depends on the bill:
 - **The guests have paid more than it now comes to:** the extra is in **Find a bill**, under **Overpaid**.
 - **No dishes are left on it:** it closes without a receipt. If its receipt was already issued, Waitron corrects it to €0.00.
 
-**Alerts** shows a row for each bill that lost a dish this way or was left unpaid. The row names the
-dishes taken off, the amount still owed and, at a table, any dishes not marked as served.
+**Alerts** says how many bills the box closed that night. Choose **See the bills** there to list them in
+**Orders**. To list them on another day, turn on **Closed by the box** under **Filters** in **Orders** and
+choose the business day that ended. In a bill, **View details** names the dishes taken off.
 
 Waitron also cancels any dishes left in a bill's basket. An online order for a later day stays open.
 So does a bill with a payment or refund under way, until it finishes.

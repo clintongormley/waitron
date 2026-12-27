@@ -9956,7 +9956,6 @@ describe("alerts in the shell", () => {
     ["bills", "bill.collection_refunded_elsewhere"],
     ["bills", "bill.returned_refund_uncorrected"],
     ["bills", "bill.returned_payment_conflict"],
-    ["bills", "bill.closed_at_day_end"],
   ])("opens a filtered-out order from both %s alert surfaces", async (area, code) => {
     history.replaceState(null, "", "/orders/status/open");
     const orderId = "e518d75c-cecf-41c3-9919-48e1dc522d0d";
@@ -10042,6 +10041,53 @@ describe("alerts in the shell", () => {
       expect(orderDialog()?.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true),
     );
     expect(location.pathname).toBe(`/orders/order/${orderId}`);
+  });
+
+  it("opens the bills the box closed that night, and no others, from their alert", async () => {
+    const night = "/orders/closed/box/from/2026-12-25/to/2026-12-25";
+    const orderId = "e518d75c-cecf-41c3-9919-48e1dc522d0d";
+    history.replaceState(null, "", `/orders/order/${orderId}/status/open/table/Terrace`);
+    const listOrdersPage = vi.fn(() => new Promise(() => undefined));
+    const api = alertsApi({
+      getMe: vi.fn().mockResolvedValue(venueViewer(["report.view"])),
+      getOrder: vi.fn(() => new Promise(() => undefined)),
+      listOrdersPage,
+      listAlerts: vi.fn().mockResolvedValue({
+        visible: true,
+        alerts: [
+          {
+            key: "incident:9",
+            kind: "event",
+            code: "bill.closed_at_day_end",
+            params: { businessDay: "2026-12-25", count: 4 },
+            severity: "warning",
+            since: "2026-12-26T04:00:00.000Z",
+            area: "bills",
+            screen: "orders",
+          },
+        ],
+      }),
+    });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request: stubRequest });
+    await flush(el);
+    const see = firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-go-to]")!;
+    expect(see.textContent).toBe("Ver las cuentas");
+    expect(see.hasAttribute("data-keep-open")).toBe(true);
+    const link = see.shadowRoot!.querySelector("a")!;
+    expect(link.getAttribute("href")).toBe(night);
+    link.click();
+    await vi.waitFor(() => expect(location.pathname).toBe(night));
+    await vi.waitFor(() =>
+      expect(listOrdersPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          closedByBox: true,
+          from: "2026-12-25",
+          to: "2026-12-25",
+          status: "all",
+          table: undefined,
+        }),
+      ),
+    );
   });
 
   it("offers Go to Box status on a low-disk alert to a session that manages the system, and opens the page", async () => {
@@ -12996,6 +13042,7 @@ it.each([
         timeZone: "UTC",
         guest: {},
         discounts: [],
+        takenOffByBox: [],
         invoices: [
           {
             kind: "invoice",

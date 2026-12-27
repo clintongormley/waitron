@@ -270,6 +270,7 @@ export const dashboardPath: UrlPathConfig = {
     orders: {
       order: "order",
       status: "status",
+      closed: "closed",
       from: "from",
       to: "to",
       dates: "dates",

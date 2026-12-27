@@ -197,6 +197,7 @@ describe("DashboardApi routes", () => {
       to: "2026-09-02",
       anyDate: false,
       credited: true,
+      closedByBox: true,
       staff: "person-1",
       table: "Table 5",
       q: "A/12",
@@ -208,7 +209,7 @@ describe("DashboardApi routes", () => {
 
     expect(callsOf(fetchImpl)).toEqual([
       [
-        "/management-api/orders?status=unpaid&from=2026-09-01&to=2026-09-02&credited=true&staff=person-1&table=Table+5&q=A%2F12&counterLabel=" +
+        "/management-api/orders?status=unpaid&from=2026-09-01&to=2026-09-02&credited=true&closedByBox=true&staff=person-1&table=Table+5&q=A%2F12&counterLabel=" +
           encodeURIComponent(t("orders.counter")) +
           "&page=2&sortKey=invoice&sortDirection=ascending",
         "GET",

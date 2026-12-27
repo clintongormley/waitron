@@ -13,9 +13,10 @@ export type IncidentSeverity = "warning" | "error";
  * Incidents: problems recorded as they happen, shown as alerts on the management dashboard to anyone
  * holding the permission for their area, who can mark them handled there.
  *
- * An incident is a record of what happened and is not rewritten. Marking it handled, with an
- * optional note, and adding a note once to a handled incident that has none are the only permitted
- * changes. **Nothing in the database enforces that.** This engine has no roles and no grants, and
+ * An incident is a record of what happened and is not rewritten, but for the number of bills in an
+ * open `bill.closed_at_day_end`, which later closes of that night raise. Marking it handled, with an
+ * optional note, and adding a note once to a handled incident that has none are the only other
+ * permitted changes. **Nothing in the database enforces that.** This engine has no roles and no grants, and
  * no trigger on this table guards it (its only triggers are the change feed's,
  * `packages/db/src/change-feed.ts`), so the rule is the code's to keep.
  *
@@ -31,7 +32,8 @@ export const incidents = table(
     source: incidentSourceColumn("source").notNull(),
     deviceId: id("device_id").references(() => devices.id, { onDelete: "restrict" }),
     saleId: id("sale_id").references(() => sales.id),
-    /** The bill the alert is about, where it has no sale. */
+    /** The bill the alert is about, where it has no sale; of the bills in a `bill.closed_at_day_end`,
+     * the one whose close raised it. */
     workingOrderId: id("working_order_id").references(() => workingOrders.id),
     code: label("code").notNull(),
     params: json<Record<string, unknown>>("params").notNull().default({}),

@@ -111,6 +111,8 @@ They are in `close-of-day.test.ts`, "a dish the kitchen was never given".
 
 ## 5. The alert and the send refusal (not built)
 
+**Replaced on 27 December 2026 (the owner):** one alert a night, linked to the filter **Closed by the box** in Orders, instead of one for each bill.
+
 **One Alerts row per bill,** with **Mark handled**. No new screen, so no drawing; lane P reads the words. New code `bill.closed_at_day_end`, in its own file because `errors.ts` is one line from its limit. It is one sentence plus the parts that apply, using the "append" variants Alerts already has (*read*):
 
 | | en | es | ca and ca-ES-valencia | gl |

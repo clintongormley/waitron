@@ -61,6 +61,7 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
       timeZone: "UTC",
       guest: {},
       discounts: [],
+      takenOffByBox: [],
       invoices: [],
       tenders: [],
       payments: [],
@@ -86,6 +87,7 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
         timeZone: "UTC",
         guest: {},
         discounts: [],
+        takenOffByBox: [],
         invoices: [],
         tenders: [],
         payments: [],
@@ -105,6 +107,7 @@ function fullDetail(row: OrderRowDto) {
     timeZone: "UTC",
     guest: {},
     discounts: [],
+    takenOffByBox: [],
     invoices: [],
     tenders: [],
     payments: [],
@@ -344,6 +347,62 @@ describe("dashboard Orders", () => {
         credited: true,
         staff: undefined,
       });
+  });
+
+  it("finds the bills the box closed, on the last night until somebody chooses dates", async () => {
+    const api = stubApi();
+    const read = vi.mocked(api.background.listOrdersPage);
+    let answer = () => {};
+    const waits = new Promise<void>((resolve) => (answer = resolve));
+    read.mockImplementation(async ({ from, to }) => {
+      await waits;
+      return { ...PAGE, from: from ?? "2026-09-29", to: to ?? "2026-09-29" };
+    });
+    const { el } = await loaded(api);
+    await expect.element(page.getByText("30 Sep 2026", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Filters", exact: true }).click();
+    const box = page.getByRole("switch", { name: "Closed by the box" });
+    await box.click();
+    await expect
+      .element(page.getByRole("button", { name: "Closed: Previous business day" }))
+      .toBeVisible();
+    // Today's date is not shown as the last night's while the list loads.
+    expect(dateFilter(el).textContent).not.toContain("30 Sep 2026");
+    answer();
+    await expect.element(page.getByText("29 Sep 2026", { exact: true })).toBeVisible();
+    const place = (name: string) =>
+      el.shadowRoot!.querySelector(`wt-switch[name=${name}]`)!.getBoundingClientRect();
+    expect(place("closedByBox").top).toBeGreaterThanOrEqual(place("credited").bottom);
+    expect(location.pathname).toBe("/orders/closed/box");
+    expect(read.mock.lastCall?.[0]).toMatchObject({ closedByBox: true, anyDate: false });
+    expect(read.mock.lastCall?.[0].from).toBeUndefined();
+    await expect
+      .element(page.getByText("Status: Closed by the box", { exact: true }))
+      .toBeVisible();
+
+    await openCustomDates(el);
+    expect(dateFilterField(el, "from")).toMatchObject({ label: "From", value: "2026-09-29" });
+    expect(dateFilterField(el, "to").label).toBe("To");
+    dateFilterField(el, "from").dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "2026-09-01" } }),
+    );
+    expect(location.pathname).toBe("/orders/closed/box/from/2026-09-01/to/2026-09-29");
+    await page.getByRole("button", { name: "Clear all" }).click();
+    expect(location.pathname).toBe("/orders/from/2026-09-01/to/2026-09-29");
+    await expect.element(box).not.toBeChecked();
+  });
+
+  it("keeps Any date when the box's bills are chosen, and when they no longer are", async () => {
+    history.replaceState(null, "", "/orders/dates/any");
+    await loaded();
+    await page.getByRole("button", { name: "Filters", exact: true }).click();
+    await page.getByRole("switch", { name: "Closed by the box" }).click();
+    await expect.element(page.getByRole("button", { name: "Closed: Any date" })).toBeVisible();
+    expect(location.pathname).toBe("/orders/closed/box/dates/any");
+    await page.getByRole("button", { name: "Close filters" }).click();
+    await page.getByRole("button", { name: /Status: Closed by the box/ }).click();
+    await expect.element(page.getByRole("button", { name: "Opened: Any date" })).toBeVisible();
+    expect(location.pathname).toBe("/orders/dates/any");
   });
 
   it("shows a counter bill by its label when it has no order number or table", async () => {
@@ -1432,6 +1491,7 @@ describe("dashboard Orders", () => {
       timeZone: "UTC",
       guest: {},
       discounts: [],
+      takenOffByBox: [],
       invoices: [],
       tenders: [],
       payments: [],
@@ -1646,6 +1706,7 @@ describe("dashboard Orders", () => {
               timeZone: "UTC",
               guest: {},
               discounts: [],
+              takenOffByBox: [],
               invoices: [],
               tenders: [],
               payments: [],

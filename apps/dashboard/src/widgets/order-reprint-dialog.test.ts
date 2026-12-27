@@ -872,6 +872,7 @@ describe("printing a full invoice", () => {
     timeZone: "UTC",
     guest: {},
     discounts: [],
+    takenOffByBox: [],
     reissue: null,
     deliveries: {
       current: null,

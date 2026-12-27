@@ -2694,7 +2694,9 @@ export class DashboardApp extends LitElement {
 
   #onAlertGoTo(event: CustomEvent<AlertDestination>): void {
     event.stopPropagation();
-    const { screen, orderId: order, reportDay } = event.detail;
+    const { screen, orderId: order, reportDay, path } = event.detail;
+    if (path && this.#permittedScreen(screen as ScreenId) === screen)
+      return void this.#writeNavigationPath(path, this.#departingViewQuery(screen));
     if (screen === "orders" && order && this.#permittedScreen(screen) === screen)
       void this.#url.write({ dashboard: screen, order }, false, this.#departingViewQuery(screen));
     else if (screen === "sales" && reportDay && this.#permittedScreen(screen) === screen) {

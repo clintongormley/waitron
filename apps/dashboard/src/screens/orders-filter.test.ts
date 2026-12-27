@@ -17,6 +17,7 @@ describe("orders filter in the address", () => {
       to: "2026-09-30",
       anyDate: false,
       credited: true,
+      closedByBox: true,
       staff: "1b4e28ba-2fa1-41d2-883f-0016d3cca427",
       table: "Table 5",
       q: "A/12",

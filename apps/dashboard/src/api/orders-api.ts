@@ -57,6 +57,8 @@ export interface OrdersQuery {
   to?: string;
   anyDate: boolean;
   credited: boolean;
+  /** Its dates are then the nights the box closed the bills. */
+  closedByBox?: true;
   staff?: string;
   table?: string;
   q?: string;
@@ -194,6 +196,14 @@ export interface OrderDetailDto {
   }[];
   /** An open bill's pending discounts, which its lines' totals do not yet take off. */
   discounts: PendingDiscountView[];
+  /** What the day close took off, a night at a time; a dish with no `total` shows no price. */
+  takenOffByBox: {
+    at: string;
+    dishes: (Pick<
+      OrderDetailDto["lines"][number],
+      "name" | "variantName" | "quantity" | "unitName" | "hardwareUnit"
+    > & { total: string | null })[];
+  }[];
   invoices: (OrderInvoiceReferenceDto & {
     kind: "invoice" | "corrective" | "replacement";
     cancellation?: true;
@@ -322,6 +332,7 @@ export class OrdersApi extends ReportingApi {
       params.set("to", query.to);
     }
     if (query.credited) params.set("credited", "true");
+    if (query.closedByBox) params.set("closedByBox", "true");
     if (query.staff !== undefined) params.set("staff", query.staff);
     if (query.table !== undefined) params.set("table", query.table);
     if (query.q !== undefined) {

@@ -183,11 +183,12 @@ export async function issueBillAtClose(
     await setAside(tx, await excessPayments(tx, billId, paid, overpaidBy(owed)!));
   }
   if (lines === 0) {
-    await discardDayCloseDraft(tx, billId);
+    takenOff.push(...(await discardDayCloseDraft(tx, billId)));
     if (holdsNothing) await abandonBill(tx, billId);
     else await settleEmptyBill(tx, billId, settledAt.toISOString(), false, deps.log);
     if (!holdsNothing || bill.partyId !== null) await finishPaidBill(tx, cfg, billId, bill);
-    await leaveOwing(tx, deps, cfg, billId, takenOff);
+    const counts = !holdsNothing || everOrdered(tx, billId);
+    await leaveOwing(tx, deps, cfg, billId, takenOff, counts);
     const kind = holdsNothing ? "empty_ended" : "closed_empty";
     deps.log?.("info", "close_of_day.ended", { workingOrderId: billId, kind });
     return { kind };
@@ -216,7 +217,7 @@ export async function issueBillAtClose(
   // close: nobody is there to hand it to.
   const { saleId } = await issueUnpaidInvoice(tx, deps, cfg, invoice, bill.openedBy);
   if (bill.status === "open") await markOrderPlaced(tx, deps.clock, cfg, billId, bill.openedBy);
-  await discardDayCloseDraft(tx, billId);
+  takenOff.push(...(await discardDayCloseDraft(tx, billId)));
   if (paidInFull) {
     const tenders = partPaymentTenders(await readHeld(tx, [billId]));
     const atLastPayment = bill.partyId === null && standing === "nothing_owed";
@@ -279,6 +280,17 @@ async function finishPaidBill(
     .where(eq(parties.id, bill.partyId));
   if (party!.state === "closed") await handOverFinishedBills(tx, bill.partyId, undefined, nowIso());
   await bumpPartyRevision(tx, bill.partyId);
+}
+
+/** Whether anybody ordered or typed a dish on the bill, though none is left on it. */
+function everOrdered(tx: Transaction, billId: string): boolean {
+  return (
+    tx.get<{ ordered: number }>(sql`select
+    exists (select 1 from order_events where from_order_id = ${billId})
+    or exists (select 1 from order_amendments where working_order_id = ${billId})
+    or exists (select 1 from working_orders w join order_drafts d on d.party_id = w.party_id
+      where w.id = ${billId} and d.bill_id = w.id) as ordered`)!.ordered === 1
+  );
 }
 
 async function abandonBill(tx: Transaction, billId: string): Promise<void> {

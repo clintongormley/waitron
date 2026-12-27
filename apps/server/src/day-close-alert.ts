@@ -1,64 +1,82 @@
-import { sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { recordIncidentOnce } from "@waitron/core";
-import type { Transaction } from "@waitron/db";
-import { AppError, centsToDecimal, saleId } from "@waitron/shared";
-import { dishesWithAmounts } from "./day-close-held.js";
+import { incidents, orderEvents, readVenueClock, type Transaction } from "@waitron/db";
+import { addDay, addDecimal, AppError, businessDayAt, decimal } from "@waitron/shared";
+import { BY_DAY_CLOSE } from "./by-day-close.js";
+import { BILL_CLOSED, billsClosedByBox, type TakenOffDish } from "./closed-by-box.js";
 import { isAlertRefused } from "./dish-not-sent-alert.js";
-import { unservedDishes } from "./meal-end.js";
 import type { SaleOriginConfig } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 
 declare module "@waitron/shared" {
   interface ErrorParams {
-    /** Each flag chooses the sentence its part is worded in. */
-    "bill.closed_at_day_end": {
-      orderId: string;
-      orderNumber: number;
-      takenOff?: string;
-      dishesTakenOff?: true;
-      notServed?: string;
-      dishesNotServed?: true;
-      owed?: string;
-      leftUnpaid?: true;
-    };
+    /** `businessDay` is the day that ended; `count`, the bills the box closed at its end. */
+    "bill.closed_at_day_end": { businessDay: string; count: number };
   }
 }
 
-/**
- * Records one alert on the bill `billId` the day close closed, when it took the dishes `takenOff`
- * off it or left `owed` cents unpaid; a table's alert then also names its dishes not marked served.
- * Keyed by the bill's newest receipt or correction, else by the bill. One the database refuses is logged.
- */
-export async function raiseClosedAtDayEnd(
+const ZERO = decimal("0.00");
+const CODE = "bill.closed_at_day_end";
+
+/** Writes in the bill's history that the day close closed it, with the dishes it took off, and
+ * brings the night's alert up to date. */
+export async function recordClosedByBox(
   tx: Transaction,
   { clock, log }: Pick<TillSaleDeps, "clock" | "log">,
   { origin }: SaleOriginConfig,
   billId: string,
-  takenOff: readonly string[],
-  owed?: number,
+  takenOff: readonly TakenOffDish[],
 ): Promise<void> {
-  if (takenOff.length === 0 && owed === undefined) return;
-  const bill = tx.get<{ orderNumber: number; partyId: string | null; sale: string | null }>(sql`
-    select order_number as orderNumber, party_id as partyId, (select id from sales
-      where working_order_id = ${billId} or corrects_sale_id in
-        (select id from sales where working_order_id = ${billId})
-      order by +rowid desc limit 1) as sale from working_orders where id = ${billId}`)!;
-  const unserved = bill.partyId === null ? [] : await unservedDishes(tx, billId);
-  const off = takenOff.join(", ");
-  const notServed = dishesWithAmounts(unserved).join(", ");
-  const error = new AppError("bill.closed_at_day_end", {
-    orderId: billId,
-    orderNumber: bill.orderNumber,
-    ...(off !== "" ? { takenOff: off, dishesTakenOff: true } : {}),
-    ...(notServed !== "" ? { notServed, dishesNotServed: true } : {}),
-    ...(owed !== undefined ? { owed: centsToDecimal(owed), leftUnpaid: true } : {}),
-  });
-  const about = bill.sale === null ? { workingOrderId: billId } : { saleId: saleId(bill.sale) };
   const detectedAt = clock.now().instant;
+  await tx.insert(orderEvents).values({
+    kind: BILL_CLOSED,
+    at: detectedAt.toISOString(),
+    fromOrderId: billId,
+    detail: { ...BY_DAY_CLOSE, takenOff: foldAlike(takenOff) },
+  });
+  const venueClock = await readVenueClock(tx);
+  const businessDay = addDay(businessDayAt(venueClock, detectedAt), -1);
+  const night = { from: businessDay, to: businessDay, ...venueClock };
+  const { count } = tx.get<{ count: number }>(
+    sql`select count(distinct from_order_id) as count from (${billsClosedByBox(night)})`,
+  )!;
+  const error = new AppError(CODE, { businessDay, count });
   try {
-    await recordIncidentOnce(tx, { origin, ...about, error, severity: "warning", detectedAt });
+    const open = await tx
+      .update(incidents)
+      .set({ params: error.params })
+      .where(
+        and(
+          eq(incidents.code, CODE),
+          isNull(incidents.acknowledgedAt),
+          sql`${incidents.params} ->> 'businessDay' = ${businessDay}`,
+        ),
+      )
+      .returning({ id: incidents.id });
+    if (open.length === 0)
+      await recordIncidentOnce(tx, {
+        origin,
+        workingOrderId: billId,
+        error,
+        severity: "warning",
+        detectedAt,
+      });
   } catch (refused) {
     if (!isAlertRefused(refused)) throw refused;
-    log?.("error", error.code, { workingOrderId: billId, error: String(refused) });
+    log?.("error", CODE, { workingOrderId: billId, error: String(refused) });
   }
+}
+
+function foldAlike(dishes: readonly TakenOffDish[]): TakenOffDish[] {
+  const alike = new Map<string, TakenOffDish>();
+  for (const { quantity, total, ...shown } of dishes) {
+    const key = JSON.stringify([shown, total && [quantity, total]]);
+    const same = alike.get(key);
+    alike.set(key, {
+      ...shown,
+      quantity: addDecimal(same?.quantity ?? ZERO, quantity),
+      total: total && addDecimal(same?.total ?? ZERO, total),
+    });
+  }
+  return [...alike.values()];
 }

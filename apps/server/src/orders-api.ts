@@ -3,10 +3,11 @@ import "./errors.js";
 import { mountCustomerFindApi, type CustomerFindDeps } from "./customer-find-api.js";
 import { mountOrderMoneyApi } from "./order-money-api.js";
 import { visibleOrderPerson } from "./orders-api-visibility.js";
+import { keptClosedByBox } from "./closed-by-box.js";
 import type { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { and, asc, eq } from "drizzle-orm";
-import { AppError, calendarDateKey, isUuid, isValidEmail } from "@waitron/shared";
+import { addDay, AppError, calendarDateKey, isUuid, isValidEmail } from "@waitron/shared";
 import {
   isReceiptPrinter,
   printers,
@@ -96,6 +97,7 @@ export function parseOrdersQuery(query: (name: string) => string | undefined): {
   dates: "any" | { from: string; to: string } | undefined;
   // `scope` comes from the session, never from the request.
   filter: Omit<OrderListFilter, "dates" | "scope">;
+  closedByBox: boolean;
   paging: OrderTableRequest;
 } {
   const status = requireEnum(query("status") ?? "all", "status", ORDER_STATUS_FILTERS);
@@ -129,6 +131,7 @@ export function parseOrdersQuery(query: (name: string) => string | undefined): {
   const search = optionalSearch(query("q"));
   return {
     dates,
+    closedByBox: queryFlag(query("closedByBox"), "closedByBox"),
     paging: { page, sortKey, sortDirection },
     filter: {
       status,
@@ -209,16 +212,19 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
   app.get("/management-api/orders", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const { dates, filter, paging } = parseOrdersQuery((name) => c.req.query(name));
+      const { dates, filter, closedByBox, paging } = parseOrdersQuery((name) => c.req.query(name));
       const answer = await scoped(sessionId, async (tx, scope, clock) => {
         let range: { from: string; to: string } | null = null;
         let window: OrderListFilter["dates"] = "any";
         if (dates !== "any") {
           const today = currentBusinessDay(clock);
-          range = dates ?? { from: today, to: today };
+          // Tonight's close is still to come.
+          const day = closedByBox ? addDay(today, -1) : today;
+          range = dates ?? { from: day, to: day };
           window = { ...range, ...clock };
         }
-        const page = await listOrdersTablePage(tx, { ...filter, dates: window, scope }, paging);
+        const kept = closedByBox ? keptClosedByBox(window) : { dates: window };
+        const page = await listOrdersTablePage(tx, { ...filter, ...kept, scope }, paging);
         return { ...page, range };
       });
       return c.json({

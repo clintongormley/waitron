@@ -486,9 +486,9 @@ aviso de entrega. Si la impresora está desactivada, el ticket queda en cola. El
 cuando vuelves a activar la impresora.
 
 Para buscar una cuenta anterior, usa el selector de fechas **Apertura**. Elige **Cualquier fecha** o
-indica un intervalo. Abre **Filtros** para buscar por **Estado**, **Solo con abono**, **Personal** o
-**Mesa**. Quita un filtro con la × que tiene al lado. Si has aplicado varios filtros, pulsa
-**Borrar todo** para quitarlos juntos y conservar las fechas y la búsqueda.
+indica un intervalo. Abre **Filtros** para buscar por **Estado**, **Solo con abono**,
+**Cerradas por el servidor**, **Personal** o **Mesa**. Quita un filtro con la × que tiene al
+lado. Si has aplicado varios filtros, pulsa **Borrar todo** para quitarlos juntos y conservar las fechas y la búsqueda.
 
 La búsqueda abarca todas las cuentas que coincidan, incluidas las de otras páginas. Usa **Página anterior**
 y **Página siguiente** para avanzar de 50 en 50. Pulsa el encabezado **Apertura**, **Factura** o
@@ -1457,8 +1457,9 @@ Lo que pasa después depende de la cuenta:
   **Pagado de más**.
 - **No queda ningún plato:** se cierra sin ticket. Si el ticket ya se había emitido, Waitron lo corrige a 0,00 €.
 
-**Avisos** muestra una fila por cada cuenta que perdió algún plato así o quedó sin pagar. La fila indica los
-platos quitados, el importe que falta y, en una mesa, los platos sin marcar como servidos.
+**Avisos** dice cuántas cuentas cerró el servidor esa noche. Elige **Ver las cuentas** ahí para verlas en
+**Pedidos**. Para verlas otro día, activa **Cerradas por el servidor** en **Filtros**, en **Pedidos**, y
+elige la jornada que terminó. En una cuenta, **Ver detalle** indica los platos quitados.
 
 Waitron también cancela los platos que quedan en la cesta de una cuenta. Un pedido en línea para otro día sigue
 abierto. También sigue abierta una cuenta con un cobro o una devolución en curso, hasta que termine.

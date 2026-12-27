@@ -138,19 +138,30 @@ export function alertButtons(alert: AlertView, canOpen: (screen: string) => bool
   };
 }
 
-export type AlertDestination = { screen: string; orderId?: string; reportDay?: string };
+/** `path` is an address to open in place of the screen's own. */
+export type AlertDestination = {
+  screen: string;
+  orderId?: string;
+  reportDay?: string;
+  path?: string;
+};
 
 export function alertDestination(alert: AlertView, screen: string): AlertDestination {
-  const day = alert.code === "drawer.close_overdue" && alert.params.businessDay;
-  if (screen === "sales" && typeof day === "string" && isCalendarDate(day))
+  const { orderId, businessDay: day } = alert.params;
+  if (
+    alert.code === "drawer.close_overdue" &&
+    screen === "sales" &&
+    typeof day === "string" &&
+    isCalendarDate(day)
+  )
     return { screen, reportDay: day };
-  const orderId = alert.params.orderId;
+  if (alert.code === "bill.closed_at_day_end" && screen === "orders" && typeof day === "string")
+    return { screen, path: `/orders/closed/box/from/${day}/to/${day}` };
   return screen === "orders" &&
     (alert.area === "invoice_delivery" ||
       alert.code === "bill.excess_refund" ||
       alert.code === "bill.day_close_stuck" ||
       alert.code === "bill.corrected_twice" ||
-      alert.code === "bill.closed_at_day_end" ||
       alert.code === "bill.collection_refund_owed" ||
       alert.code === "bill.collection_refunded_elsewhere" ||
       alert.code === "bill.returned_payment_conflict" ||
@@ -179,7 +190,7 @@ export function alertButtonTemplates(
     ? `/orders/order/${encodePathSegment(destination.orderId)}`
     : destination?.reportDay
       ? `/sales/daily-report/${destination.reportDay}`
-      : undefined;
+      : destination?.path;
   return html`${
     incidentId === null
       ? nothing
@@ -209,7 +220,7 @@ export function alertButtonTemplates(
             }
             emitFrom(e, "wt-alert-go-to", destination);
           }}
-          >${goToLabel(destination.screen)}</wt-button
+          >${destination.path ? t("alerts.see_bills") : goToLabel(destination.screen)}</wt-button
         >`
   }${
     diagnostics

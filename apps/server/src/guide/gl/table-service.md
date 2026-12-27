@@ -527,7 +527,7 @@ desaparece cando volves activala.
 
 Para buscar unha conta anterior, escolle **Calquera data** ou un intervalo no selector de data
 **Apertura**. Abre **Filtros** para limitar os resultados por **Estado**, **Só con abono**,
-**Persoal** ou **Mesa**. Co × a carón dun filtro podes quitalo. Se usas varios, escolle
+**Pechadas polo servidor**, **Persoal** ou **Mesa**. Co × a carón dun filtro podes quitalo. Se usas varios, escolle
 **Borra todo** para quitalos todos e conservar as datas e a busca.
 
 A busca abrangue todas as contas que coinciden, mesmo as doutras páxinas. Usa **Páxina anterior**
@@ -1516,8 +1516,9 @@ O que pasa despois depende da conta:
   **Pago de máis**.
 - **Non queda ningún prato:** péchase sen tícket. Se o tícket xa se emitira, Waitron corríxeo a 0,00 €.
 
-**Avisos** amosa unha fila por cada conta que perdeu algún prato así ou quedou sen pagar. A fila indica os
-pratos retirados, o importe que falta e, nunha mesa, os pratos sen marcar como servidos.
+**Avisos** di cantas contas pechou o servidor esa noite. Escolle alí **Ve as contas** para velas en
+**Pedidos**. Para velas outro día, activa **Pechadas polo servidor** en **Filtros**, en **Pedidos**, e
+escolle a xornada que rematou. Nunha conta, **Amosa os detalles** indica os pratos retirados.
 
 Waitron tamén cancela os pratos que quedan na cesta dunha conta. Un pedido en liña para outro día segue
 aberto. Tamén segue aberta unha conta cun cobro ou unha devolución en curso, ata que remate.

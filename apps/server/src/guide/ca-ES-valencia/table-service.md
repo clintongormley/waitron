@@ -463,7 +463,8 @@ d’entrega. Si la impressora està desactivada, el tiquet queda en cua. L’av�
 a activar la impressora.
 
 Per a trobar un compte anterior, usa el selector de dates **Obertura**. Tria **Qualsevol data** o indica un interval.
-Obri **Filtres** per a limitar els resultats per **Estat**, **Només amb abonament**, **Personal** o **Taula**.
+Obri **Filtres** per a limitar els resultats per **Estat**, **Només amb abonament**,
+**Tancats pel servidor**, **Personal** o **Taula**.
 Lleva un filtre amb la × del costat. Amb diversos filtres aplicats, tria **Esborra-ho tot** per a llevar-los
 tots alhora i conservar les dates i la busca.
 
@@ -1466,8 +1467,9 @@ El que passa després depén del compte:
 - **Els clients han pagat més del que ara suma:** l’import sobrant està en **Busca un compte**, en **Pagat de més**.
 - **No hi queda cap plat:** es tanca sense tiquet. Si el tiquet ja s’havia emés, Waitron el corregix a 0,00 €.
 
-**Avisos** mostra una fila per cada compte que ha perdut algun plat d’esta manera o ha quedat sense pagar. La fila indica
-els plats llevats, l’import que falta i, en una taula, els plats sense marcar com a servits.
+**Avisos** diu quants comptes ha tancat el servidor aquella nit. Tria-hi **Mostra els comptes** per a vore’ls en
+**Comandes**. Per a vore’ls un altre dia, activa **Tancats pel servidor** en **Filtres**, en **Comandes**, i
+tria la jornada que va acabar. En un compte, **Mostra els detalls** indica els plats llevats.
 
 Waitron també cancel·la els plats que queden a la cistella d’un compte. Una comanda en línia per a un altre dia continua
 oberta. També continua obert un compte amb un cobrament o una devolució en curs, fins que s’acaba.

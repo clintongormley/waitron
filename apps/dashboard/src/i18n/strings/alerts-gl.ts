@@ -8,6 +8,7 @@ export const galicianAlerts = {
   "alerts.none": "Nada require atención.",
   "alerts.see_all": "Ve todos os avisos",
   "alerts.mark_handled": "Marca como atendido",
+  "alerts.see_bills": "Ve as contas",
   "alerts.tab_open": "Abertos",
   "alerts.tab_handled": "Atendidos",
   "alerts.col_alert": "Aviso",

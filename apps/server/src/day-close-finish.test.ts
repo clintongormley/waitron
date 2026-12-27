@@ -283,7 +283,7 @@ it("leaves unpaid what a paid bill owes for a dish added while it was reopened",
   });
 });
 
-it("names the held dish and what is owed in one alert on a source bill it closes first", async () => {
+it("names the held dish on a source bill it closes first, and leaves what it owes unpaid", async () => {
   const { tabId: from, partyId } = await seatedWith(venue(), "Octopus", "Croquettes", "Croquettes");
   const to = await moveToNewBill(from, 3);
   for (const id of [from, to])
@@ -297,10 +297,9 @@ it("names the held dish and what is owed in one alert on a source bill it closes
 
   expect(await standing(from)).toMatchObject({ filed: [3000, -1000], left: LEFT(2000) });
   expect(await standing(to)).toMatchObject({ filed: [1000, 1000], left: LEFT(2000) });
-  const alerts = venue().db.all(sql`select json_extract(params, '$.takenOff') as takenOff,
-    json_extract(params, '$.owed') as owed from incidents where code = 'bill.closed_at_day_end'
-    and json_extract(params, '$.orderId') = ${from} order by rowid`);
-  expect(alerts).toEqual([{ takenOff: TORTE, owed: "20.00" }]);
+  const closes = venue().db.all(sql`select json_extract(detail, '$.takenOff[0].name') as takenOff
+    from order_events where kind = 'bill.closed' and from_order_id = ${from}`);
+  expect(closes).toEqual([{ takenOff: TORTE }]);
 });
 
 it("leaves unpaid a paid source bill that owes for a dish added since, in a finished table", async () => {

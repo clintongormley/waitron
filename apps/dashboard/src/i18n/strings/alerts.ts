@@ -9,6 +9,7 @@ export const catalanAlerts = {
   "alerts.none": "No hi ha res que requereixi atenció.",
   "alerts.see_all": "Mostra tots els avisos",
   "alerts.mark_handled": "Marca com a resolt",
+  "alerts.see_bills": "Mostra els comptes",
   "alerts.tab_open": "Oberts",
   "alerts.tab_handled": "Resolts",
   "alerts.col_alert": "Avís",

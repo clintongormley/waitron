@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4391762e-36c4-4701-810f-00ddc3f06b57",
+  "id": "b1aecc73-5276-4b96-aa68-c7c569ac8a76",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -2441,6 +2441,15 @@
             "from_order_id"
           ],
           "isUnique": false
+        },
+        "order_events_bill_closed_idx": {
+          "name": "order_events_bill_closed_idx",
+          "columns": [
+            "at",
+            "from_order_id"
+          ],
+          "isUnique": false,
+          "where": "\"order_events\".\"kind\" = 'bill.closed'"
         }
       },
       "foreignKeys": {
@@ -2541,7 +2550,7 @@
       "checkConstraints": {
         "order_events_kind_ck": {
           "name": "order_events_kind_ck",
-          "value": "\"order_events\".\"kind\" in ('dish.moved', 'dish.cancelled', 'group.submitted', 'group.joined', 'group.fired', 'group.reordered', 'group.lines_moved', 'group.removed', 'draft.created', 'draft.taken_over', 'draft.submitted', 'draft.discarded')"
+          "value": "\"order_events\".\"kind\" in ('dish.moved', 'dish.cancelled', 'group.submitted', 'group.joined', 'group.fired', 'group.reordered', 'group.lines_moved', 'group.removed', 'draft.created', 'draft.taken_over', 'draft.submitted', 'draft.discarded', 'bill.closed')"
         },
         "order_events_dish_ck": {
           "name": "order_events_dish_ck",
@@ -2550,6 +2559,10 @@
         "order_events_group_ck": {
           "name": "order_events_group_ck",
           "value": "\"order_events\".\"kind\" not like 'group.%' or\n        (\"order_events\".\"party_id\" is not null and case\n          when json_extract(\"order_events\".\"detail\", '$.source') is 'customer' then\n            \"order_events\".\"kind\" in ('group.submitted', 'group.joined', 'group.removed')\n            and \"order_events\".\"actor_id\" is null and \"order_events\".\"actor_device_id\" is null\n          when json_extract(\"order_events\".\"detail\", '$.source') is 'business_day_close' then\n            \"order_events\".\"kind\" = 'group.removed'\n            and \"order_events\".\"actor_id\" is null and \"order_events\".\"actor_device_id\" is null\n          else (\"order_events\".\"actor_id\" is null) <> (\"order_events\".\"actor_device_id\" is null)\n        end)"
+        },
+        "order_events_bill_ck": {
+          "name": "order_events_bill_ck",
+          "value": "\"order_events\".\"kind\" not like 'bill.%' or\n        (\"order_events\".\"from_order_id\" is not null and \"order_events\".\"actor_id\" is null and \"order_events\".\"actor_device_id\" is null\n          and \"order_events\".\"from_person\" is null and \"order_events\".\"to_person\" is null\n          and json_extract(\"order_events\".\"detail\", '$.source') is 'business_day_close')"
         },
         "order_events_draft_ck": {
           "name": "order_events_draft_ck",

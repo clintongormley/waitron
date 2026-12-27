@@ -1,32 +1,42 @@
 import { sql } from "drizzle-orm";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { listOpenIncidents, markIncidentHandled } from "@waitron/core";
+import { readVenueClock } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { addDay, businessDayAt, businessDayBounds } from "@waitron/shared";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { readOrderDetail } from "./orders-detail.js";
+import { keptClosedByBox } from "./closed-by-box.js";
+import { listOrdersTablePage, type OrderListFilter } from "./orders-list.js";
 import { addDish, seatedWithOneHeld } from "./testing/added-dish.js";
+import { lineIdOf } from "./testing/adjustment-venue.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
+import { cancelItemForTest } from "./testing/cancel-line.js";
+import {
+  inTx,
+  placedCounterBillMovedTo,
+  seatedHeldWith,
+  seatedWith,
+  takeContribution,
+} from "./testing/bill-venue.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
-import { inTx, seatedHeldWith, seatedWith, takeContribution } from "./testing/bill-venue.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
-import {
-  filedOf,
-  heldCounterOrder,
-  sentCounterOrder,
-  storeCash,
-} from "./testing/exactly-paid-fixture.js";
-import { printBill, serve } from "./testing/split-after-print-fixture.js";
+import { storeCash } from "./testing/exactly-paid-fixture.js";
+import { addFixtureExtra } from "./testing/portion-bill.js";
+import { serveSent } from "./testing/serve-line.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { printBill, reopenInPlace, serve } from "./testing/split-after-print-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import "./errors.js";
 
-describe("the alert on a bill the day close closed", () => {
+describe("the bills the day close closed", () => {
   let advanceVenue: AdvanceVenue;
-  let counterZone: string;
+  let nights = 0;
 
   useVenueDb({
     resetPerTest: false,
@@ -34,242 +44,339 @@ describe("the alert on a bill the day close closed", () => {
     timeoutMs: 60_000,
     setup: async (db) => {
       advanceVenue = await provisionDayCloseVenue(db);
-      counterZone = (
-        await inTx(advanceVenue.venue, (tx) =>
-          offerProducts(tx, { zone: "counter", orderStart: "counter" }),
-        )
-      ).zoneId;
     },
   });
 
   const venue = () => advanceVenue.venue;
   const steps = dayCloseReopenedSteps(() => advanceVenue);
-  const { settled, ok, reopen } = steps;
+  const { settled, ok, reopen, receipts } = steps;
 
+  // Each test closes nights no other test does.
+  beforeEach(() => void (nights += 3));
   // The day close passes over a bill a restore marked, so no test's bill reaches the next test's pass.
   afterEach(() => inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore")));
 
-  /** Runs the day close three times, an hour into the business day after today's. */
-  async function closeDay() {
-    const { at } = await steps.nextDayClose();
-    const job = newDayCloseJob(venue(), { at });
-    expect(await job.pass()).toBeNull();
-    expect(await job.pass()).toBeNull();
+  const clock = () => inTx(venue(), readVenueClock);
+
+  /** Runs the day close `minutes` after the end of this test's night, or of one `later`; the night. */
+  async function closeDay({ later = 0, minutes = 1 } = {}) {
+    const venueClock = await clock();
+    const night = addDay(businessDayAt(venueClock, new Date()), nights + later);
+    const { endAt } = businessDayBounds(venueClock, night);
+    const at = new Date(Date.parse(endAt) + minutes * 60_000);
     expect(await newDayCloseJob(venue(), { at }).pass()).toBeNull();
-    return job.logged;
+    return { night, at };
   }
 
-  const alertsOn = (billId: string) =>
-    venue()
-      .db.all<{ params: string; severity: string; source: string; sale: string; bill: string }>(
-        sql`select params, severity, source, sale_id as sale, working_order_id as bill from incidents
-          where code = 'bill.closed_at_day_end'
-            and json_extract(params, '$.orderId') = ${billId} order by rowid`,
-      )
-      .map(({ params, ...row }) => ({ ...row, params: JSON.parse(params) as object }));
+  /** The unhandled alerts on the bills closed at the end of `night`. */
+  const alertsFor = async (night: string) =>
+    (await inTx(venue(), listOpenIncidents)).filter(
+      ({ code, params }) =>
+        code === "bill.closed_at_day_end" &&
+        (params as { businessDay: string }).businessDay === night,
+    );
+  const numbersFor = async (night: string) => (await alertsFor(night)).map(({ params }) => params);
 
-  const orderNumberOf = (billId: string) =>
-    venue().db.get<{ n: number }>(
-      sql`select order_number as n from working_orders where id = ${billId}`,
-    )!.n;
+  const listed = async (night: string | "any", also: Partial<OrderListFilter> = {}) => {
+    const dates = night === "any" ? night : { from: night, to: night, ...(await clock()) };
+    const { rows, total } = await inTx(venue(), (tx) =>
+      listOrdersTablePage(
+        tx,
+        {
+          ...{ status: "all", credited: false, limit: 50, scope: "all" },
+          ...{ ...keptClosedByBox(dates), ...also },
+        },
+        { page: 0, sortKey: "", sortDirection: "descending" },
+      ),
+    );
+    expect(total).toBe(rows.length);
+    return rows;
+  };
+  const idsFor = async (night: string) => (await listed(night)).map(({ id }) => id).sort();
 
-  /** The alert's own words: what came off, what was not marked served, what was left owing. */
-  const told = (billId: string) =>
-    alertsOn(billId).map(({ params }) => {
-      const { orderId, orderNumber, ...parts } = params as Record<string, unknown>;
-      expect([orderId, orderNumber]).toEqual([billId, orderNumberOf(billId)]);
-      return parts;
-    });
+  const takenOff = async (billId: string) =>
+    (await inTx(venue(), (tx) => readOrderDetail(tx, billId, "all", false))).takenOffByBox;
 
-  /** A table's Torte (18.00), sent, and Croquettes (10.00) on hold. */
-  async function heldCroquettes({ served = false, cash = "" } = {}) {
-    const party = await seatedWithOneHeld(venue(), [TORTE], "Croquettes");
-    if (served) ok(await serve(venue(), party, party.tabId, TORTE));
-    if (cash !== "") await storeCash(venue(), party.tabId, cash);
+  const linesOf = (billId: string) =>
+    venue().db.all(
+      sql`select at from order_events where kind = 'bill.closed' and from_order_id = ${billId}`,
+    );
+
+  const off = (name: string, quantity: string, total: string | null) => ({
+    ...{ name, variantName: null, quantity: `${quantity}.000`, total },
+  });
+
+  const GRAMS = { unitName: { en: "g" }, hardwareUnit: "g" };
+
+  const counterZone = async () =>
+    (await inTx(venue(), (tx) => offerProducts(tx, { zone: "counter", orderStart: "counter" })))
+      .zoneId;
+
+  /** Types a dish in the bill's basket; the bill. */
+  async function typed({ partyId, tabId }: { partyId: string; tabId: string }) {
+    await receipts.draft(partyId, tabId, venue().offerFor(TORTE));
+    return tabId;
+  }
+
+  /** Reopens `party`'s bill of two dishes, moves its Croquettes to a new bill and types a dish; paying
+   * the new bill closes the first again, its basket kept. */
+  async function closedWithBasket<P extends { partyId: string; tabId: string }>(party: P) {
+    await reopen(party.tabId);
+    const moved = await steps.moveToNewBill(party.tabId);
+    await typed(party);
+    await takeContribution(venue(), moved, "10.00");
     return party;
   }
 
   async function sentTorte({ served = false, cash = "" } = {}) {
-    const { partyId, tabId } = await seatedWith(venue(), TORTE);
-    if (served) ok(await serve(venue(), { partyId }, tabId));
-    if (cash !== "") await storeCash(venue(), tabId, cash);
-    return tabId;
+    const party = await seatedWith(venue(), TORTE);
+    if (served) ok(await serve(venue(), party, party.tabId));
+    if (cash !== "") await storeCash(venue(), party.tabId, cash);
+    return party;
   }
 
-  const OFF = { takenOff: "Croquettes", dishesTakenOff: true };
-  const UNSERVED = { notServed: TORTE, dishesNotServed: true };
-  const OWING = (owed: string) => ({ owed, leftUnpaid: true });
-
-  it.each<[string, () => Promise<string>, object]>([
-    ["it was left unpaid", () => sentTorte({ served: true }), OWING("18.00")],
+  it.each<[string, () => Promise<string>, string, object[]]>([
+    ["paid in full", async () => (await sentTorte({ cash: "18.00" })).tabId, "paid", []],
     [
-      "all three",
-      async () => (await heldCroquettes({ cash: "5.00" })).tabId,
-      { ...OFF, ...UNSERVED, ...OWING("13.00") },
+      "printed, with a basket alone to take off",
+      async () => (await closedWithBasket(await steps.printedUnpaid())).tabId,
+      "left_without_paying",
+      [off(TORTE, "1", null)],
     ],
     [
-      "its every dish came off, each named once with how many",
-      async () => (await seatedHeldWith(venue(), "Croquettes", TORTE, "Croquettes")).tabId,
-      { takenOff: "Croquettes\u00a0×\u00a02, Torte", dishesTakenOff: true },
-    ],
-    [
-      "two of a dish were not marked served, and one more came off",
+      "cancelled, its like dishes in one line, one with an extra discounted, then the whole bill",
       async () => {
-        const party = await seatedWith(venue(), TORTE, TORTE);
-        await addDish(venue(), party, venue().offerFor(TORTE), "hold");
-        ok(await printBill(venue(), party, party.tabId, true));
-        return party.tabId;
+        const { tabId } = await seatedHeldWith(venue(), "Croquettes", TORTE, "Croquettes");
+        const torte = await lineIdOf(venue(), tabId, 2);
+        const extra = venue().offerFor("Octopus");
+        await inTx(venue(), (tx) => addFixtureExtra(tx, venue().cfg, tabId, torte, extra));
+        ok(await settled.discountDish(tabId, TORTE, "4.00"));
+        ok(await settled.billDiscount(tabId, "3.00"));
+        return tabId;
       },
-      {
-        ...{ takenOff: TORTE, dishesTakenOff: true },
-        ...{ notServed: "Torte\u00a0×\u00a02", dishesNotServed: true },
-        ...OWING("36.00"),
-      },
+      "cancelled",
+      [off("Croquettes", "2", "20.00"), off(TORTE, "1", "34.00")],
     ],
     [
-      "a dish came off its reopened bill",
+      "cancelled, a size sold by weight",
       async () => {
-        const party = await heldCroquettes({ served: true });
+        const { tabId } = await seatedHeldWith(venue(), "Croquettes");
+        venue().db
+          .run(sql`update working_order_lines set variant_name = 'Half', hardware_unit = 'g',
+          unit_name = '{"en":"g"}', count_as_portions = 0, sold_in_each = 0, quantity = 300000
+          where working_order_id = ${tabId}`);
+        return tabId;
+      },
+      "cancelled",
+      [{ ...off("Croquettes", "300", "10.00"), variantName: "Half", ...GRAMS }],
+    ],
+    [
+      "cancelled, with only a basket",
+      async () => typed(await seatedWith(venue())),
+      "cancelled",
+      [off(TORTE, "1", null)],
+    ],
+    [
+      "cancelled only as its table is freed, with only a basket",
+      async () => {
+        const { tabId: sold } = await settled.settledCardBill();
+        const billId = await typed(await seatedWith(venue()));
+        venue().db.run(sql`insert into returned_sale_bills (sale_id, working_order_id)
+          select id, ${billId} from sales where working_order_id = ${sold}`);
+        return billId;
+      },
+      "cancelled",
+      [off(TORTE, "1", null)],
+    ],
+    [
+      "cancelled, its one dish already taken off by staff",
+      async () => {
+        const { tabId } = await seatedHeldWith(venue(), TORTE);
+        await inTx(venue(), (tx) => cancelItemForTest(tx, venue().cfg, tabId, 1));
+        return tabId;
+      },
+      "cancelled",
+      [],
+    ],
+    [
+      "reopened, printed and unpaid, with a basket",
+      async () => {
+        const party = await seatedWithOneHeld(venue(), [TORTE], "Croquettes");
+        ok(await serve(venue(), party, party.tabId, TORTE));
         ok(await printBill(venue(), party, party.tabId, true));
         await reopen(party.tabId);
-        return party.tabId;
+        return typed(party);
       },
-      { ...OFF, ...OWING("18.00") },
+      "left_without_paying",
+      [off("Croquettes", "1", "10.00"), off(TORTE, "1", null)],
     ],
     [
-      "it was paid, then a refund left it owing",
+      "cancelled by staff while it held money",
       async () => {
-        const bill = await settled.settledCardBill();
-        ok(await settled.refund(bill.tabId, bill.cardId, "10.00"));
-        return bill.tabId;
-      },
-      expect.objectContaining(OWING("10.00")) as object,
-    ],
-    [
-      "a dish came off a Counter order",
-      async () => {
-        const id = await heldCounterOrder(venue(), counterZone, ["Croquettes"]);
-        await storeCash(venue(), id, "10.00");
-        return id;
-      },
-      OFF,
-    ],
-    [
-      "a Counter order was left unpaid, its dishes not named",
-      async () => {
-        const id = await sentCounterOrder(venue(), counterZone, [TORTE, "Octopus"]);
-        await storeCash(venue(), id, "20.00");
-        return id;
-      },
-      OWING("18.00"),
-    ],
-  ])("is one row, saying so, when %s", async (_, setUp, parts) => {
-    const billId = await setUp();
-
-    await closeDay();
-
-    expect(told(billId)).toEqual([parts]);
-    expect(alertsOn(billId)).toMatchObject([{ severity: "warning", source: "business_day_close" }]);
-  });
-
-  it.each<[string, () => Promise<string>]>([
-    ["a paid table whose dish was not marked served", () => sentTorte({ cash: "18.00" })],
-    ["a table nobody ordered at", async () => (await seatedWith(venue())).tabId],
-    [
-      "a bill staff closed, whose table alone was still taken",
-      async () => (await settled.settledCardBill()).tabId,
-    ],
-    [
-      "a bill staff cancelled while it held money",
-      async () => {
-        const party = await heldCroquettes();
+        const party = await sentTorte();
         ok(await printBill(venue(), party, party.tabId, true));
-        await takeContribution(venue(), party.tabId, "5.00", { method: "cash", tip: "0.00" });
+        await takeContribution(venue(), party.tabId, "5.00");
         ok(await cancelBillOnTill(venue(), party.tabId, { override: settled.ADMIN_PIN() }));
         return party.tabId;
       },
+      "cancelled",
+      [],
     ],
-  ])("is not raised for %s", async (_, setUp) => {
+    ...[false, true].map((basket): [string, () => Promise<string>, string, object[]] => [
+      `paid, then owing after a refund, when its table is freed${basket ? ", with a basket" : ""}`,
+      async () => {
+        const bill = await settled.settledCardBill();
+        if (basket) await closedWithBasket(bill);
+        ok(await settled.refund(bill.tabId, bill.cardId, "15.00"));
+        return bill.tabId;
+      },
+      "paid",
+      basket ? [off(TORTE, "1", null)] : [],
+    ]),
+    [
+      "cancelled, sent at the Counter and then moved to a table",
+      async () => placedCounterBillMovedTo(venue(), await counterZone(), await seatedWith(venue())),
+      "cancelled",
+      [],
+    ],
+  ])("are listed and counted: %s", async (_, setUp, status, dishes) => {
     const billId = await setUp();
 
-    await closeDay();
+    const { night, at } = await closeDay();
+
+    expect(linesOf(billId)).toEqual([{ at: at.toISOString() }]);
+    expect(await listed(night)).toMatchObject([{ id: billId, status }]);
+    expect(await numbersFor(night)).toEqual([{ businessDay: night, count: 1 }]);
+    expect(await takenOff(billId)).toEqual(dishes.length ? [{ at: at.toISOString(), dishes }] : []);
+  });
+
+  it.each<[string, () => Promise<string>]>([
+    ["nobody ordered at", async () => (await seatedWith(venue())).tabId],
+    ["whose bill staff closed", async () => (await settled.settledCardBill()).tabId],
+  ])("leave out a table %s, which is only freed", async (_, setUp) => {
+    const billId = await setUp();
+
+    const { night } = await closeDay();
 
     expect(["settled", "abandoned"]).toContain(steps.billOf(billId).status);
-    expect(alertsOn(billId)).toEqual([]);
+    expect(linesOf(billId)).toEqual([]);
+    expect(await listed(night)).toEqual([]);
+    expect(await numbersFor(night)).toEqual([]);
   });
 
-  it("is a row for each of two bills left with no dish, which have no receipt", async () => {
-    const bills = [
-      (await seatedHeldWith(venue(), "Croquettes")).tabId,
-      (await seatedHeldWith(venue(), "Croquettes")).tabId,
-    ];
-
-    await closeDay();
-
-    for (const bill of bills) {
-      expect(filedOf(venue(), bill)).toEqual([]);
-      expect(alertsOn(bill)).toMatchObject([{ sale: null, bill, params: OFF }]);
+  it.each(["paid", "unpaid"])("leave out one staff left %s, its basket dropped", async (end) => {
+    const party = await closedWithBasket(await settled.settledCardBill());
+    if (end === "unpaid") {
+      ok(await settled.refund(party.tabId, party.cardId, "15.00"));
+      ok(await settled.leaveUnpaid(party.partyId, party.tabId));
     }
+    const detail = () => inTx(venue(), (tx) => readOrderDetail(tx, party.tabId, "all", false));
+    const before = await detail();
+
+    const { night } = await closeDay();
+
+    expect(
+      venue().db.all(sql`select state from order_drafts where bill_id = ${party.tabId}`),
+    ).toEqual([{ state: "discarded" }]);
+    const { party: table, ...bill } = await detail();
+    expect({ ...bill, party: before.party }).toEqual(before);
+    expect(table).toMatchObject({ closedBy: null, closedAtDayClose: true });
+    expect(await listed(night)).toEqual([]);
+    expect(await numbersFor(night)).toEqual([]);
   });
 
-  it("names a dish as its line saved it, with its size", async () => {
-    const { tabId } = await seatedHeldWith(venue(), "Croquettes");
-    venue().db.run(sql`update working_order_lines set variant_name = 'Half'
-      where working_order_id = ${tabId}`);
-
+  it("show a dish moved onto another bill without its share of its old bill's discount", async () => {
+    const { tabId } = await seatedHeldWith(venue(), "Croquettes", TORTE, "Octopus");
+    const other = await steps.moveToNewBill(tabId);
+    ok(await settled.billDiscount(tabId, "3.00"));
+    await steps.moveDish(tabId, other, 3);
     await closeDay();
-
-    expect(told(tabId)).toEqual([{ ...OFF, takenOff: "Croquettes (Half)" }]);
+    const dishes = [{ total: "18.00" }, { name: "Octopus", total: "20.00" }];
+    expect(await takenOff(other)).toMatchObject([{ dishes }]);
   });
 
-  it("gives no amount for a dish sold by weight", async () => {
-    const { tabId } = await seatedHeldWith(venue(), "Croquettes", "Croquettes");
-    venue().db.run(sql`update working_order_lines set unit_name = '{"en":"g"}', hardware_unit = 'g',
-      count_as_portions = 0, sold_in_each = 0, quantity = 300000 where working_order_id = ${tabId}`);
+  it("have one alert for the night, whose number a later close raises, and a new one once that is handled", async () => {
+    const first = [await sentTorte({ served: true }), await sentTorte({ cash: "18.00" })];
+    const { night } = await closeDay();
+    expect(await numbersFor(night)).toEqual([{ businessDay: night, count: 2 }]);
+    const [alert] = await alertsFor(night);
+    expect(alert).toMatchObject({ severity: "warning", source: "business_day_close" });
 
-    await closeDay();
-
-    expect(told(tabId)).toEqual([OFF]);
-  });
-
-  it("names an order the Dashboard opens, also one left with no dish, payment or receipt", async () => {
-    const { tabId } = await seatedHeldWith(venue(), "Croquettes");
-    await closeDay();
-
-    expect(alertsOn(tabId)).toMatchObject([{ params: { orderId: tabId } }]);
-    const detail = await inTx(venue(), (tx) => readOrderDetail(tx, tabId, "all", false));
-    expect(detail).toMatchObject({
-      row: { id: tabId, status: "cancelled", total: "0.00", saleId: null },
-      ...{ lines: [], payments: [] },
-    });
-  });
-
-  it("is a new row when a later day close corrects the bill again, the first still open", async () => {
-    const { tabId } = await heldCroquettes({ cash: "28.00" });
-    await closeDay();
-    await reopen(tabId);
-    venue().db.run(sql`update working_order_lines set unit_price_gross = 3000, line_total = 3000
-      where working_order_id = ${tabId} and name = 'Torte'`);
-
-    await closeDay();
-
-    expect(told(tabId)).toEqual([
-      { ...OFF, ...UNSERVED },
-      { ...UNSERVED, ...OWING("2.00") },
+    // A bill closed twice in one night is still one bill.
+    venue().db.run(sql`insert into order_events (id, kind, at, from_order_id, detail)
+      select 'again', kind, at, from_order_id, detail from order_events
+      where kind = 'bill.closed' and from_order_id = ${first[0]!.tabId}`);
+    const late = await sentTorte({ served: true });
+    await closeDay({ minutes: 420 });
+    expect(await alertsFor(night)).toEqual([
+      { ...alert, params: { businessDay: night, count: 3 } },
     ]);
-    const [first, second] = alertsOn(tabId);
-    expect(second!.sale).not.toBe(first!.sale);
+
+    const handled = { id: alert!.id, personId: null, handledAt: new Date() };
+    await inTx(venue(), (tx) => markIncidentHandled(tx, handled));
+    const last = await sentTorte({ served: true });
+    await closeDay({ minutes: 480 });
+    expect(await numbersFor(night)).toEqual([{ businessDay: night, count: 4 }]);
+    expect(await idsFor(night)).toEqual([...first, late, last].map(({ tabId }) => tabId).sort());
   });
 
-  it("is no row for a bill closed only for another one that took a dish of its, when neither a dish came off it nor it owes", async () => {
-    const { from, to } = await steps.dishMovedBetweenPaidBills();
+  it("have an alert for each night, and a bill closed on two is found on both", async () => {
+    const party = await seatedWithOneHeld(venue(), [TORTE], "Croquettes");
+    await storeCash(venue(), party.tabId, "18.00");
+    const other = await sentTorte({ served: true });
+    const first = await closeDay();
+    await reopen(party.tabId);
+    venue().db.run(sql`update parties set state = 'open', closed_at = null
+      where id = ${party.partyId}`);
+    await addDish(venue(), party, venue().offerFor("Octopus"), "hold");
+    const last = await sentTorte({ served: true });
+    const second = await closeDay({ later: 1 });
+
+    expect(await numbersFor(first.night)).toEqual([{ businessDay: first.night, count: 2 }]);
+    expect(await numbersFor(second.night)).toEqual([{ businessDay: second.night, count: 2 }]);
+    expect(await idsFor(first.night)).toEqual([other.tabId, party.tabId].sort());
+    expect(await idsFor(second.night)).toEqual([last.tabId, party.tabId].sort());
+    expect((await listed("any")).filter(({ id }) => id === party.tabId)).toHaveLength(1);
+    expect(await listed(second.night, { status: "cancelled" })).toEqual([]);
+    expect(await takenOff(party.tabId)).toEqual([
+      { at: first.at.toISOString(), dishes: [off("Croquettes", "1", "10.00")] },
+      { at: second.at.toISOString(), dishes: [off("Octopus", "1", "20.00")] },
+    ]);
+  });
+
+  it("include one reopened today that a late close shuts on the way to an older bill", async () => {
+    const party = await seatedWith(venue(), "Octopus", "Croquettes");
+    ok(await printBill(venue(), party, party.tabId, true));
+    const venueClock = await clock();
+    const night = addDay(businessDayAt(venueClock, new Date()), nights);
+    const today = businessDayBounds(venueClock, night).endAt;
+    const { clock: till, appAt } = venue();
+    const app = appAt({ ...till, now: () => ({ ...till.now(), instant: new Date(today) }) });
+    ok(await reopenInPlace(venue(), party.tabId, { app, approver: settled.ADMIN_PIN() }));
+    const older = await steps.moveToNewBill(party.tabId);
+    serveSent(venue(), older);
+    venue().db.run(
+      sql`update working_orders set trusted_opened_at = ${today} where id = ${party.tabId}`,
+    );
 
     await closeDay();
 
-    for (const bill of [from, to]) expect(steps.billOf(bill).status).toBe("settled");
-    expect(alertsOn(from)).toEqual([]);
-    expect(told(to)).toEqual([
-      { notServed: "Croquettes\u00a0×\u00a02", dishesNotServed: true, ...OWING("10.00") },
-    ]);
+    expect(linesOf(party.tabId)).toHaveLength(1);
+    expect(await idsFor(night)).toEqual([older, party.tabId].sort());
+    expect(await numbersFor(night)).toEqual([{ businessDay: night, count: 2 }]);
+  });
+
+  it("leave no line when the close fails", async () => {
+    const { tabId } = await sentTorte({ served: true });
+    venue().db.run(sql`create trigger refuse_departure before insert on unpaid_departures
+      begin select raise(abort, 'departure refused'); end`);
+    try {
+      await expect(closeDay()).rejects.toThrow("departure refused");
+    } finally {
+      venue().db.run(sql`drop trigger refuse_departure`);
+    }
+
+    expect(steps.billOf(tabId).status).toBe("open");
+    expect(linesOf(tabId)).toEqual([]);
   });
 });

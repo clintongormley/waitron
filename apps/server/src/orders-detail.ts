@@ -44,6 +44,7 @@ import {
   readInvoiceDeliveries,
   type PrinterOffer,
 } from "./invoice-delivery-status.js";
+import { readTakenOffByBox, type TakenOffByBox } from "./closed-by-box.js";
 import { deductedBySql, givenBackSql, refundsOfPayments } from "./closed-bill-money.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { storedRecipientIdentifier } from "./invoice-selection.js";
@@ -198,6 +199,7 @@ export interface OrderDetail {
   payments: OrderBillPayment[];
   party: OrderParty | null;
   departure: OrderDeparture | null;
+  takenOffByBox: TakenOffByBox[];
   reprints: OrderReprint[];
   /** Null unless the bill's invoice is a full invoice. */
   deliveries: OrderDeliveries | null;
@@ -250,6 +252,7 @@ export async function readOrderDetail(
     payments: row.kind === "bill" ? await readBillPayments(tx, id, row.saleId) : [],
     party: row.partyId === null ? null : await readParty(tx, row.partyId, row.tables),
     departure: row.kind === "bill" ? await readDeparture(tx, id) : null,
+    takenOffByBox: row.kind === "bill" ? await readTakenOffByBox(tx, id) : [],
     reprints: row.saleId === null ? [] : await readReprints(tx, row.saleId),
     deliveries:
       row.saleId === null
