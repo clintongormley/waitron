@@ -3464,7 +3464,7 @@ export class DashboardApp extends LitElement {
                 @keydown=${(e: KeyboardEvent) => this.#onNavSearchKeydown(e)}
               ></wt-input>`
         }
-        ${sections.map(({ group, current, pages }) => {
+        ${sections.map(({ group, current, pages }, index) => {
           if (pages === undefined) return nothing;
           // A search shows its matches open without touching `collapsedGroups`, and its headers
           // are plain labels rather than toggles.
@@ -3523,7 +3523,7 @@ export class DashboardApp extends LitElement {
                   </button>`,
               )}
             </div>
-            ${group.id === "reports" && !searching ? html`<div class="nav-divider"></div>` : nothing}
+            ${group.id === "reports" && !searching && sections.slice(index + 1).some((section) => section.pages?.length) ? html`<div class="nav-divider"></div>` : nothing}
           `;
         })}
         ${repeat(

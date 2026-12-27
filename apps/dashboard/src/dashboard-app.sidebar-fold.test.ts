@@ -92,7 +92,7 @@ async function mountApp(me: Record<string, unknown> = {}, theme?: Theme) {
   await expect
     .poll(() =>
       mounted.el.shadowRoot!.querySelector(
-        "aside.sidebar :is([data-test=nav-overview], [data-test=nav-orders], [data-test^=strip-])",
+        "aside.sidebar :is([data-test=nav-overview], [data-test=nav-orders], [data-test=nav-invoices], [data-test^=strip-])",
       ),
     )
     .not.toBeNull();
@@ -202,6 +202,19 @@ it("keeps the current top-level page bolder than idle pages in forced colours", 
     } finally {
       await commands.emulateForcedColors(null);
     }
+  });
+});
+
+it("omits the divider when an invoice inspector has no sections below Sales and tax", async () => {
+  await atSize(1280, 800, async () => {
+    const { el } = await mountApp({
+      roleIds: ["tax-inspector"],
+      permissions: ["invoice.inspect"],
+      modules: [],
+    });
+    const root = el.shadowRoot!;
+    expect(root.querySelector("[data-test=nav-group-reports]")).toBeVisible();
+    expect(root.querySelector(".nav-divider")).toBeNull();
   });
 });
 
