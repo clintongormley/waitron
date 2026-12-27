@@ -230,7 +230,7 @@ Mentres se edita calquera das dúas semanas, **O meu horario** avisa baixo a dat
 
 En **Aprobacións**, comproba que quendas terás que cubrir antes de aprobar unha ausencia. Ao aprobala, quítanse as quendas futuras do borrador e do cadro publicado. As que xa comezaron mantéñense. Non podes aprobar un cambio que lle asigne a alguén unha quenda que comece nun día de ausencia aprobado.
 
-Se alguén se ofreceu a cubrir unha quenda e queres que o faga, aproba primeiro o cambio. Ao aprobar a ausencia retíranse os cambios pendentes das quendas que se quitan.
+Ao aprobar unha ausencia, tamén se retiran os cambios abertos das quendas que se quitan. Se alguén xa aceptou un, decide primeiro sobre ese cambio.
 
 ## Horas e descansos {#hours}
 

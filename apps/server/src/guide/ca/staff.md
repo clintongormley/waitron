@@ -395,7 +395,7 @@ persones. Això també retira les ofertes que esperen la decisió d’un respons
 
 A **Aprovacions**, comprova quins torns hauràs de cobrir abans d’aprovar una absència. Quan l’aproves, es treuen els torns futurs de l’esborrany i del quadrant publicat. Els que ja han començat es mantenen. No pots aprovar un canvi que assigni a algú un torn que comenci en un dia d’absència aprovat.
 
-Si algú s’ha ofert a cobrir un torn i vols que ho faci, aprova primer el canvi. Quan aproves l’absència, es retiren els canvis pendents dels torns que es treuen.
+En aprovar una absència, també es retiren els canvis oberts dels torns que es treuen. Si algú ja n’ha acceptat un, decideix primer sobre aquell canvi.
 
 ## Hores i descansos {#hours}
 

@@ -385,7 +385,7 @@ also withdraws offers waiting for a manager’s decision.
 
 In **Approvals**, check which shifts you’ll need to cover before you approve time off. Approval removes future shifts from the draft and published rota. Shifts that have started stay. You can’t approve a swap that gives someone a shift starting on an approved day off.
 
-To keep cover someone has offered, approve the swap first. Approving leave withdraws open swaps for the shifts it removes.
+Approving time off also withdraws open swaps for the shifts it removes. If a colleague has already accepted one, decide that swap first.
 
 ## Hours and breaks {#hours}
 

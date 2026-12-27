@@ -409,7 +409,7 @@ solicitudes pendientes de aprobación.
 
 En **Aprobaciones**, comprueba qué turnos tendrás que cubrir antes de aprobar una ausencia. Al aprobarla, se quitan los turnos futuros del borrador y del cuadrante publicado. Los que ya han empezado se mantienen. No puedes aprobar un cambio que asigne a alguien un turno que empiece en un día de ausencia aprobado.
 
-Si alguien se ha ofrecido a cubrir un turno y quieres que lo haga, aprueba primero el cambio. Al aprobar la ausencia se retiran los cambios pendientes de los turnos que se quitan.
+Al aprobar una ausencia, también se retiran los cambios abiertos de los turnos que se quitan. Si alguien ya ha aceptado uno, decide primero sobre ese cambio.
 
 ## Horas y descansos {#hours}
 

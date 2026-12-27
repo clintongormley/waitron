@@ -299,7 +299,8 @@ describe("completed attendance day", () => {
     ]);
   });
   it("keeps one reminder after a colleague takes leave", async () => {
-    using _clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-01-06T04:00:00Z"));
+    using clock = vi.spyOn(Date, "now");
+    clock.mockReturnValue(Date.parse("2026-01-06T04:00:00Z"));
     await f.rotaShift("2026-01-05T09:00:00Z", "2026-01-05T17:00:00Z");
     const planned = () => f.run((tx) => readPlannedAttendanceShifts(tx, f.day()));
     const { rosterVersionId } = (await planned())[0]!;
