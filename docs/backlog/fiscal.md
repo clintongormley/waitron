@@ -1303,14 +1303,20 @@ names those. Limits:
   nothing is filed and the bill stays open. A cure files two corrections. Also refused, though one correction
   would do: the old box made the full invoice while the bill was open here. One it made while the bill was
   closed here closes once reopened, because its dishes come back (A2443), unless they were too many to send.
+  With a dish still on it, closing such a bill unchanged files nothing and the agency keeps 32.00; with any
+  other change the close is refused and the bill stays open. **Print** with nothing changed is refused there
+  too (`invoice_delivery.receipt_invalid`); the unchanged close that sends nothing works. A cure that files a
+  further change right was tried and adds about 40 lines.
 - The money the guests paid cannot be carried to the new bill: staff give it back or keep it as a tip, and
   take payment again.
 - What the old box sold on the bill after its last copy goes too: it is on the receipt, but not among the
   dishes the bill shows here.
 - When the agency refused the old box's correction, the close counts it all the same, so the agency holds
-  that amount, 10.00 in the example, until somebody issues the refused one again, as on a bill only one box
-  corrected. If both boxes had taken all 42.00 off, the close files +42.00: the agency held 0.00 before it and
-  holds 42.00 until then.
+  that amount, 10.00 in the example, as on a bill only one box corrected. If both boxes had taken all 42.00
+  off, the close files +42.00: the agency held 0.00 before it and holds 42.00 after it. Sending the refused one
+  again from **Fiscal filing** brings it to 0.00, but that works only for a refusal over a date in the future
+  (`1112`). For any other refusal the alert stays and nobody can put it right today
+  (`packages/fiscal-verifactu/src/refused-correction.ts`, `repeatRemedy`).
 - A record that comes back after the close moves the receipt from 0.00 again. Reopening the bill in place and
   closing it puts it right, but no till button does that yet for a bill with no dish left (A1950 PR 3-i-a). Until then a bill
   below zero offers too much: 42.00 paid and the receipt at -10.00 offers 52.00 back. 52.00 is refused and 42.00
