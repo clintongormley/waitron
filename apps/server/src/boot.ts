@@ -591,7 +591,9 @@ export const MAX_UPLOAD_BYTES = DEFAULT_MAX_UPLOAD_BYTES;
 export interface StartServerSeams {
   guestOrder?: Parameters<typeof createPublicMenuView>[2];
   timings?: Parameters<typeof resolveDutyTimings>[0];
-  stream?: Pick<StreamHostDeps, "walLimitBytes" | "spawn" | "store" | "mainCheckIntervalMs">;
+  stream?: Pick<StreamHostDeps, "walLimitBytes" | "spawn" | "store" | "mainCheckIntervalMs"> & {
+    cloud?: true;
+  };
   appendOnlyWatch?: { intervalMs?: number };
   /** The spare file's size; defaults to SPARE_SPACE_BYTES. */
   spareBytes?: number;
@@ -880,10 +882,7 @@ async function bootServer(
   }
   // Before either placement and any open of venue.db, which would switch a file not in WAL mode.
   await refuseUnactivatedEmergencyCopy(config.venueDir, config.node?.nodeId);
-  // Both placements run here and not in entry so that `startServer`-based starts and the dev entry
-  // place too. It follows entry's ahead check, whose close drains the old file's -wal before placing
-  // removes it (pinned in `boot.place-copy.test.ts`). A box with no identity has no node id to read
-  // an operation by, and nothing is placed.
+  // Place here so starts outside the installed entry point also place a waiting copy.
   if (config.node !== undefined)
     await placeFirstCopy({
       stateDir: config.stateDir,
@@ -900,13 +899,17 @@ async function bootServer(
           nodeId: config.node.nodeId,
           log,
         });
-  // Before ANY write, including migrations: a host pointed at another environment's database must
-  // stop here. A short-lived open, closed before `applyMigrations` opens the directory itself.
+  // The Cloud rehearsal holds the log across migrations so the writer can resume.
   const stampProbe = await openVenueDatabase(config.venueDir);
+  const closeProbe = () => stampProbe.close();
+  const releaseProbe = async () => {
+    undoOnFailure.splice(undoOnFailure.indexOf(closeProbe), 1);
+    await closeProbe();
+  };
+  undoOnFailure.push(closeProbe);
   let migrationModules: readonly WaitronModule[] = availableModules;
   let letGoOfCheckedAddresses: () => Promise<void>;
-  try {
-    // The first moment this start holds a node handle.
+  {
     if (placement?.kind === "copy_placed_owed") {
       await recordCopyPlaced({
         node: stampProbe.node,
@@ -923,8 +926,7 @@ async function bootServer(
         log,
       });
     }
-    // Only once this process holds the venue folder: a second process must not delete a running
-    // process's restore working folders or its note of a restore under way.
+    // Hold the venue folder first so we cannot erase another process's restore in progress.
     await emptyScratch(config.stateDir, log);
     if (config.node === undefined)
       try {
@@ -943,18 +945,15 @@ async function bootServer(
     // still running while it closes then stays in memory, never written into a folder not held.
     beforeClose.push(letGoOfCheckedAddresses);
     await reconcileFirstSetupBeforeMode(config, firstSetupHost.store);
+    // Stop before any write to another environment's venue database, including migrations.
     await assertDeploymentMatches(
       stampProbe.venue,
       config.environment,
       availableModules.flatMap((module) => (module.fiscal === undefined ? [] : [module.fiscal])),
     );
-  } finally {
-    await stampProbe.close();
   }
 
-  // `applyMigrations` opens and closes its own store, so running it BEFORE the long-lived open below
-  // keeps the two from overlapping and leaves nothing open behind a failed migration. Setup mode
-  // migrates the full schema; trading also keeps installed optional sets current while Off.
+  if (!seams.stream?.cloud) await releaseProbe();
   const firstPass = migrationOptionsFor(
     config.node === undefined
       ? []
@@ -1000,10 +999,9 @@ async function bootServer(
   await withDevMigrationHint(log, config.devMode, () =>
     applyMigrations(config.venueDir, migrationOptions),
   );
-  // The long-lived open. On a primary with a backup configured, the backup supervisor opens its own
-  // beside it.
   const store = await openVenueDatabase(config.venueDir);
   undoOnFailure.push(() => store.close());
+  if (seams.stream?.cloud) await releaseProbe();
   // Again, because undoing runs newest first: saving stops before the store gives up the venue folder.
   undoOnFailure.push(letGoOfCheckedAddresses);
   const released = () => spareReleased(config.stateDir, log);
@@ -3256,11 +3254,9 @@ async function bootServer(
     log,
     status: sealedStateStatus,
   });
-  // Reached by every boot past setup and adoption, standby and mirror included: each node writes its
-  // own row by design (one row per node; owner, 2026-09-24).
+  // Each node seals its own row, including a mirror or spare.
   await sealedState.refresh();
-  // The live copy of venue.db to the owner's bucket, primary only. `start()` returns without
-  // waiting for the bucket, so a bucket that never answers cannot hold boot or a sale.
+  // Backup storage that never answers must never delay startup or a sale.
   const streamHost = new StreamHost({
     bus: liveEvents,
     db,
@@ -3283,12 +3279,16 @@ async function bootServer(
     },
     refreshSealedState: () => sealedState.refresh(),
     ...(storeLookup === undefined ? {} : { storeLookup }),
+    ...(seams.stream?.cloud &&
+      cloudConnection && { configureCloud: cloudConnection.configureStream }),
     ...seams.stream,
   });
   let shutdownStep = "shutdown_preparation";
   let streamStopping = false;
+  let keepVenueWal = false;
   let streamStopTimer: Timer | undefined;
   const stopStream = () => {
+    keepVenueWal ||= !!seams.stream?.cloud && streamHost.keepVenueLog();
     streamStopping = true;
     streamStopTimer?.cancel();
     return streamHost.stop();
@@ -4548,7 +4548,7 @@ async function bootServer(
         ]);
       },
       settleRequests: settleManagementRequests,
-      closePools: () => store.close(),
+      closePools: () => store.close({ keepVenueWal }),
     },
     {
       stop: async () => {

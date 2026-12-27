@@ -44,3 +44,7 @@ export const BACKUP_SETTINGS = defineSettingsDocument<BackupDocument>({
     return { ok: true, doc: doc as unknown as BackupDocument };
   },
 });
+
+export function cloudBackupEnabled(doc: BackupDocument): boolean {
+  return doc.archive?.enabled === true && doc.archive.cloud === true;
+}

@@ -68,6 +68,7 @@ export interface VenueDatabase {
   node: NodeDatabase;
   /** Closes both files. */
   close(): Promise<void>;
+  close(options: { keepVenueWal: boolean }): Promise<void>;
 }
 
 /**

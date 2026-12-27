@@ -53,6 +53,7 @@ import {
   writeStreamSettings,
   type StreamHostDeps,
 } from "./stream-host.js";
+import { writeArchiveSettings } from "./archive-settings.js";
 import { BACKUP_SETTINGS } from "./backup-settings-document.js";
 import { LiveEvents } from "./live-api.js";
 import {
@@ -756,6 +757,169 @@ describe("the live copy's wiring", () => {
             signerPrivateKey: keys.privateKey,
           }),
         );
+      });
+
+      async function enableCloud() {
+        await withTransaction(db, (tx) =>
+          writeArchiveSettings(
+            tx,
+            RING,
+            {
+              enabled: true,
+              cloud: true,
+              destinations: [],
+              schedule: { kind: "wall-clock", days: "daily", at: "auto" },
+              retention: { count: 7, days: 30 },
+              destinationTimeoutMs: 900_000,
+            },
+            null,
+          ),
+        );
+      }
+
+      async function cloudOnly() {
+        await enableCloud();
+        await withTransaction(db, (tx) => deleteStreamSettings(tx, null));
+      }
+
+      it("tries again a minute after Cloud was offline at startup", async () => {
+        await cloudOnly();
+        let release!: () => void;
+        const configureCloud = vi.fn(async () => {
+          if (release)
+            await new Promise<void>((done) => {
+              release = done;
+            });
+          throw new Error("offline");
+        });
+        const rt = runtime({ configureCloud });
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        try {
+          await rt.start();
+          expect(rt.status()).toMatchObject({ reason: "start_failed" });
+          const failure = rt.status();
+          release = () => {};
+          await vi.advanceTimersByTimeAsync(59999);
+          expect(configureCloud).toHaveBeenCalledTimes(1);
+          await vi.advanceTimersByTimeAsync(1);
+          await vi.waitFor(() => expect(configureCloud).toHaveBeenCalledTimes(2));
+          expect(rt.status()).toEqual(failure);
+          release();
+          await vi.advanceTimersByTimeAsync(0);
+          expect(rt.status()).toEqual(failure);
+          await rt.suspend();
+          await vi.advanceTimersByTimeAsync(60000);
+          expect(configureCloud).toHaveBeenCalledTimes(2);
+        } finally {
+          vi.useRealTimers();
+          await rt.stop();
+        }
+      });
+
+      it("does not ask Cloud for access when the chart includes a spare", async () => {
+        await cloudOnly();
+        await writeNodeMembership(
+          db,
+          buildNextMembershipDocument({
+            heldDocument: await readNodeMembership(db),
+            nodes: [
+              { nodeId: NODE_ID, contactUrl: "https://a", standing: "serving-primary" },
+              { nodeId: "node-b", contactUrl: "https://b", standing: "serving-secondary" },
+            ],
+            signerNodeId: NODE_ID,
+            signerPrivateKey: keys.privateKey,
+          }),
+        );
+        const configureCloud = vi.fn();
+        const rt = runtime({ configureCloud });
+        try {
+          await rt.start();
+          expect(configureCloud).not.toHaveBeenCalled();
+        } finally {
+          await rt.stop();
+        }
+      });
+
+      it.each(["suspend", "step down"])("ignores late Cloud access after %s", async (action) => {
+        await cloudOnly();
+        let release!: () => void;
+        const gate = new Promise<void>((done) => {
+          release = done;
+        });
+        let primary = true;
+        const configureCloud = vi.fn(async () => {
+          await gate;
+          return { streamId: "cloud-venue", bucket: SETTINGS };
+        });
+        const rt = runtime({
+          configureCloud,
+          isPrimary: () => primary,
+          store: new SwitchableStore(() => new Date()),
+          spawn: new FakeLitestream().spawn,
+        });
+        try {
+          await rt.start();
+          expect(configureCloud).toHaveBeenCalledOnce();
+          if (action === "suspend") await rt.suspend();
+          else primary = false;
+          release();
+          await configureCloud.mock.results[0]!.value;
+          expect(rt.status()).toEqual({ state: "off" });
+        } finally {
+          await rt.stop();
+        }
+      });
+
+      it("uses Cloud only after personal storage is removed and signs for the Cloud venue", async () => {
+        await enableCloud();
+        const store = new SwitchableStore(() => new Date());
+        const litestream = new FakeLitestream();
+        let now = Date.now();
+        const streamId = "cloud-venue";
+        const configureCloud = vi.fn(async () => ({
+          streamId,
+          bucket: { ...SETTINGS, bucket: "cloud-backups" },
+        }));
+        const rt = runtime({
+          spawn: litestream.spawn,
+          store,
+          configureCloud,
+          now: () => new Date(now),
+        });
+        try {
+          await rt.start();
+          await vi.waitFor(() => expect(litestream.running()).toBeDefined(), { timeout: 10000 });
+          expect(await readFile(litestream.running()!.args[2]!, "utf8")).toContain(
+            "s3://venue-copies/",
+          );
+          expect(rt.copyingToCloud()).toBe(false);
+          expect(configureCloud).not.toHaveBeenCalled();
+          now += 2000;
+          await rt.reload(() => withTransaction(db, (tx) => deleteStreamSettings(tx, null)));
+          await vi.waitFor(() => expect(litestream.running()).toBeDefined(), { timeout: 10000 });
+          expect(configureCloud).toHaveBeenCalledWith({
+            sourceNodeId: NODE_ID,
+            pointerSignerPublicKey: keys.publicKey,
+          });
+          expect(await readFile(litestream.running()!.args[2]!, "utf8")).toContain(
+            "s3://cloud-backups/",
+          );
+          store.upload(generationOf(rt.status()) + "/0000/0000000000000001-0000000000000001.ltx");
+          await vi.waitFor(() => expect(rt.status().state).toBe("streaming"), { timeout: 10000 });
+          expect(rt.keepVenueLog()).toBe(true);
+          const signed = (await readPointer(store, streamId))!.pointer;
+          expect(verifyPointer(signed, keys.publicKey)).toBe(true);
+          expect(signed.body.streamId).toBe(streamId);
+          const meta = join(stateDir!, ".venue.db-litestream", "ltx", "0");
+          await mkdir(meta, { recursive: true });
+          await writeFile(join(meta, "0000000000000001-0000000000000001.ltx"), "state");
+          now += 2000;
+          await rt.reload();
+          await vi.waitFor(() => expect(litestream.running()).toBeDefined(), { timeout: 10000 });
+          expect(generationOf(rt.status())).not.toBe(signed.body.generation);
+        } finally {
+          await rt.stop();
+        }
       });
 
       // The real reseal answers no_key for an unnumbered key: such a key names no master key.

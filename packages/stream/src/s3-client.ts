@@ -14,6 +14,12 @@ export interface BucketConfig {
   prefix: string;
   accessKeyId: string;
   secretAccessKey: string;
+  credentials?: () => Promise<{
+    accessKeyId: string;
+    secretAccessKey: string;
+    sessionToken: string;
+    expiration: Date;
+  }>;
 }
 
 export interface S3ObjectStoreOptions {
@@ -65,7 +71,10 @@ export function createBucketClient(
     // Litestream's own rule, from its configuration reference: path style "is automatically enabled
     // if endpoint is set".
     forcePathStyle: config.endpoint !== undefined,
-    credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+    credentials: config.credentials ?? {
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey,
+    },
     requestHandler: options.requestHandler ?? { socketTimeout: options.idleMs ?? BUCKET_IDLE_MS },
     maxAttempts: 3,
   });

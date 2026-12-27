@@ -166,7 +166,8 @@ export interface VenueStore<
   withWriteLock: <T>(body: () => Promise<T>) => Promise<T>;
   /** Copies the VENUE file to `path`, and not the node file. */
   archiveTo: (path: string) => Promise<void>;
-  close: () => Promise<void>;
+  close(): Promise<void>;
+  close(options: { keepVenueWal: boolean }): Promise<void>;
 }
 
 /** How long a statement blocked on another connection waits, and how long the switch below retries. */
@@ -323,7 +324,7 @@ export async function openVenueStore<
     connections: Connections,
     schema: TSchema,
     file: string,
-  ): StoreHandle<TSchema> => {
+  ): StoreHandle<TSchema> & { close(options: { keepVenueWal: boolean }): Promise<void> } => {
     const writes = createWriteQueue(connections);
     const db = drizzleNodeSqlite(connections, { schema });
     // A transaction on the ordinary reader would also freeze unrelated single statements.
@@ -371,9 +372,22 @@ export async function openVenueStore<
         }),
       // Idempotent: `node:sqlite` throws "database is not open" on a second close, and a caller
       // that closed one file still has to be able to close the store.
-      close: () =>
+      close: (options?: { keepVenueWal: boolean }) =>
         (closing ??= reads.exclusive(() => {
           snapshot?.reader.close();
+          if (file === VENUE_FILE && options?.keepVenueWal) {
+            try {
+              // An idle reader does not keep SQLite from deleting the log Litestream needs to resume.
+              try {
+                connections.read.prepare("pragma schema_version").get();
+              } finally {
+                connections.write.close();
+              }
+            } finally {
+              connections.read.close();
+            }
+            return;
+          }
           try {
             connections.read.close();
           } finally {
@@ -389,9 +403,9 @@ export async function openVenueStore<
     node,
     withWriteLock: venue.withWriteLock,
     archiveTo: venue.archiveTo,
-    close: async () => {
+    close: async (options?: { keepVenueWal: boolean }) => {
       try {
-        await venue.close();
+        await venue.close({ keepVenueWal: options?.keepVenueWal ?? false });
         await node.close();
       } finally {
         lock.release();

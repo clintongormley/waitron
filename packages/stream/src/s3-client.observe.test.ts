@@ -1,3 +1,4 @@
+import { loopbackBucket } from "./testing/loopback-bucket.js";
 import { Readable } from "node:stream";
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { describe, expect, it } from "vitest";
@@ -62,6 +63,31 @@ function observed(responses: Scripted[], observe?: (o: CommandObservation) => vo
 }
 
 describe("observing a bucket client's commands", () => {
+  it("renews temporary access for the next storage write", async () => {
+    const bucket = await loopbackBucket();
+    let token = "first";
+    const client = createBucketClient({
+      ...bucket.config,
+      credentials: async () => ({
+        accessKeyId: "temporary",
+        secretAccessKey: "temporary-secret",
+        sessionToken: token,
+        expiration: new Date(Date.now() + 60_000),
+      }),
+    });
+    try {
+      for (token of ["first", "second"]) {
+        await client.send(
+          new PutObjectCommand({ Bucket: bucket.config.bucket, Key: token, Body: "x" }),
+        );
+        expect(bucket.seen.at(-1)?.headers["x-amz-security-token"]).toBe(token);
+      }
+    } finally {
+      client.destroy();
+      await bucket.close();
+    }
+  });
+
   it("reports each command once, with its name, input, output and time taken", async () => {
     const { client, seen } = observed([PUT_OK, PUT_OK]);
     const before = performance.now();

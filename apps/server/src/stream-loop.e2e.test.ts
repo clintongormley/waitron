@@ -26,6 +26,7 @@ import {
   STREAM_LOOP_PHASES,
   STREAM_LOOP_SCENARIO_MS,
   runStreamLoopScenario,
+  runCloudRestart,
   type StreamLoopEvent,
 } from "./testing/stream-loop-scenario.js";
 import { STREAM_LOOP_SPARE_MS, type StartedFollow } from "./testing/stream-loop-spare.js";
@@ -180,3 +181,25 @@ describe("the stream loop: stream, rebuild from the bucket, sell under a fresh c
     LOOP_TIMEOUT_MS,
   );
 });
+
+it.for([false, true])(
+  "resumes Cloud and restores the sale with immediate stop %s",
+  { timeout: 120000 },
+  async (immediate, ctx) => {
+    if (!litestream.ok || !versitygw.ok) {
+      if (REQUIRED) throw new Error(missing.join("; "));
+      return ctx.skip(missing.join("; "));
+    }
+    const folder = await mkdtemp(join(tmpdir(), "waitron-cloud-loop-"));
+    try {
+      const server = await startS3TestServer({ bin: versitygw.bin, root: join(folder, "s3") });
+      try {
+        await runCloudRestart(folder, litestream.bin, server, immediate);
+      } finally {
+        await server.stop();
+      }
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  },
+);

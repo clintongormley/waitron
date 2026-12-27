@@ -5,13 +5,16 @@
 // spare (`stream-loop-spare.ts`). `stream-loop.e2e.test.ts` runs it against versitygw; `aws-stream-loop.aws-rehearsal.test.ts` against Amazon S3, by opt-in only.
 import { X509Certificate } from "node:crypto";
 import { readBackupSettings } from "../backup-env-writer.js";
-import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { readdir, stat, copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { signBytes } from "@waitron/membership";
+import { VENUE_FILE } from "@waitron/store";
+import type { S3TestServer } from "./s3-test-server.js";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
 import { connect as tlsConnect } from "node:tls";
 import { eq } from "drizzle-orm";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import {
   loadKeyRing,
   masterKeyMatches,
@@ -41,6 +44,8 @@ import {
 } from "../recovery-module-operation.js";
 import { writeAllocationInput } from "./allocation-input.js";
 import {
+  SentPointers,
+  StreamSupervisor,
   createS3ObjectStore,
   probeBucket,
   readPointer,
@@ -801,4 +806,119 @@ export async function runStreamLoopScenario(fixture: StreamLoopFixture): Promise
   }
   if (failures.length === 1) throw failures[0];
   if (failures.length > 1) throw new AggregateError(failures, "stream loop failed");
+}
+
+export async function runCloudRestart(
+  folder: string,
+  litestreamBin: string,
+  server: S3TestServer,
+  immediate: boolean,
+) {
+  const dirs = await boxDirs(folder, "cloud");
+  const { nodeId, seriesId, streamId, publicKey } = await provisionStreamBox({
+    dirs,
+    advertisedOrigin: "https://127.0.0.1",
+    modulesJson: { modules: { "fiscal-none": false } },
+    venue: { request: VENUE, modules: ALL_MODULES },
+  });
+  const ring = loadKeyRing(parseEnvFile(await readFile(join(dirs.state, "secrets.env"), "utf8")));
+  const { endpoint, region, bucket, accessKeyId, secretAccessKey } = server;
+  const local = { endpoint, region, bucket, prefix: "loop/", accessKeyId, secretAccessKey };
+  let grants = 0;
+  const common = {
+    litestreamBin,
+    streamId,
+    streamKey: Buffer.alloc(32, 7).toString("base64"),
+    bucket: {
+      ...local,
+      accessKeyId: "",
+      secretAccessKey: "",
+      credentials: async () => {
+        grants++;
+        // versitygw refuses synthetic session tokens. The loopback client tests the token header.
+        return {
+          accessKeyId,
+          secretAccessKey,
+          sessionToken: "",
+          expiration: new Date(Date.now() + (immediate ? 240000 : 2000)),
+        };
+      },
+    },
+  };
+  let generation = "";
+  let saleId = "";
+  for (const restart of [false, true]) {
+    const db = await openVenueDatabase(dirs.venue);
+    try {
+      const key = await readNodeSigningKey(db.node, ring, nodeId);
+      const writer = new StreamSupervisor({
+        ...common,
+        cloud: true,
+        nodeId,
+        term: 0,
+        sign: async (message) => signBytes(message, key!),
+        recovery: { signerPublicKey: publicKey, keyNumber: 1, masterKeyId: "0123456789abcdef" },
+        venueDbPath: join(dirs.venue, VENUE_FILE),
+        configDir: join(dirs.state, "stream"),
+        store: createS3ObjectStore(local),
+        sentPointers: new SentPointers(),
+        onCommit: (listener) => db.venue.onCommit(listener),
+        foldBack: () => db.venue.checkpointTruncate(),
+        walBytes: async () => 0,
+        walLimitBytes: 1e8,
+        now: () => new Date(),
+        log: console.log,
+      });
+      try {
+        const atStart = grants;
+        await writer.start();
+        await vi.waitFor(() => expect(writer.status().state).toBe("streaming"), { timeout: 20000 });
+        if (!restart) {
+          generation = writer.status().generation!;
+          continue;
+        }
+        expect(writer.status().generation).toBe(generation);
+        const level = join(folder, "s3", "data", bucket, "loop", generation, "0000");
+        const files = async () => (await readdir(level)).filter((f) => f.endsWith(".ltx")).sort();
+        const before = await files();
+        const issued = grants;
+        await delay(2100);
+        expect(grants).toBeGreaterThan(atStart);
+        saleId = (
+          await recordFixtureSale(db.venue, {
+            nodeId,
+            seriesId,
+            description: "Coffee",
+            baseAmount: "1.50",
+            vatRate: "10.00",
+          })
+        ).saleId;
+        if (immediate) continue;
+        await vi.waitFor(
+          async () => expect((await files()).length).toBeGreaterThan(before.length),
+          { timeout: 20000 },
+        );
+        expect(grants).toBeGreaterThan(issued);
+        const size = async (file: string) => (await stat(join(level, file))).size;
+        const full = await size(before[0]!);
+        for (const file of (await files()).slice(1))
+          expect(await size(file)).toBeLessThan(full / 2);
+      } finally {
+        await writer.stop();
+      }
+    } finally {
+      await db.close({ keepVenueWal: true });
+    }
+  }
+  const outPath = join(folder, "restored.db");
+  const before = grants;
+  await restoreGeneration({ ...common, generation, outPath, ceilingMs: 30000 });
+  if (!immediate) expect(grants - before).toBeGreaterThan(2);
+  const copy = new DatabaseSync(outPath);
+  try {
+    expect(copy.prepare("pragma integrity_check").get()).toEqual({ integrity_check: "ok" });
+    expect(copy.prepare("select id from sales where id=?").get(saleId)).toEqual({ id: saleId });
+  } finally {
+    copy.close();
+  }
 }

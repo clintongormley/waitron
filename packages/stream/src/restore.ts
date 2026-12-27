@@ -3,6 +3,7 @@ import { mkdir, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { AppError } from "@waitron/shared";
 import { litestreamConfig, litestreamEnv, replicaUrl } from "./litestream.js";
+import { serveCredentials } from "./litestream-credentials.js";
 import { spawnLitestream } from "./litestream-process.js";
 import { verifyStreamKey } from "./sse-c.js";
 import type { BucketConfig } from "./s3-store.js";
@@ -62,6 +63,7 @@ export async function restoreGeneration(args: RestoreGenerationArgs): Promise<vo
   const namedPath = join(configDir, VENUE_FILE);
   const config = litestreamConfig({
     dbPath: namedPath,
+    renewable: args.bucket.credentials !== undefined,
     replicaUrl: replicaUrl(args.bucket, args.generation),
   });
   const env = litestreamEnv(args.bucket, args.streamKey);
@@ -79,6 +81,20 @@ export async function restoreGeneration(args: RestoreGenerationArgs): Promise<vo
       diskFull: (error as NodeJS.ErrnoException).code === "ENOSPC",
     });
   }
+  const provider = args.bucket.credentials && (await serveCredentials(args.bucket.credentials));
+  try {
+    await runRestore(args, configPath, namedPath, { ...env, ...provider?.env });
+  } finally {
+    provider?.close();
+  }
+}
+
+async function runRestore(
+  args: RestoreGenerationArgs,
+  configPath: string,
+  namedPath: string,
+  env: Record<string, string>,
+) {
   const child = spawnLitestream(
     args.litestreamBin,
     ["restore", "-config", configPath, "-o", args.outPath, namedPath],

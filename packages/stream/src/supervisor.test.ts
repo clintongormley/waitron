@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { generateNodeKeyPair, signBytes } from "@waitron/membership";
 import { AppError } from "@waitron/shared";
 import type { BucketOperation } from "./errors.js";
 import { claimGeneration, generationPrefix, markerKey } from "./generations.js";
@@ -34,6 +35,7 @@ import {
   type SupervisorDeps,
 } from "./supervisor.js";
 
+const writer = generateNodeKeyPair();
 const STREAM_KEY = Buffer.alloc(32, 7).toString("base64");
 const VENUE = "venue-1";
 const NODE = "node-a";
@@ -64,6 +66,7 @@ interface HarnessOptions {
   term?: number;
   streamId?: string;
   bucket?: BucketConfig;
+  cloud?: boolean;
   version?: string;
   sync?: (args: readonly string[], env: Readonly<Record<string, string>>) => FakeChild;
   versionExitCode?: number | null;
@@ -132,11 +135,13 @@ async function harness(options: HarnessOptions = {}) {
     venueDbPath,
     configDir: join(directory, "stream"),
     bucket: options.bucket ?? BUCKET,
+    cloud: options.cloud ?? false,
     streamKey: STREAM_KEY,
     streamId: options.streamId ?? VENUE,
     nodeId: NODE,
     term: options.term ?? 2,
-    sign: async (message) => `signed:${message.length}`,
+    sign: async (message) =>
+      options.cloud ? signBytes(message, writer.privateKey) : `signed:${message.length}`,
     foldBack: async () => {
       events.push("fold");
       const result = foldResults.shift() ?? true;
@@ -188,10 +193,12 @@ async function harness(options: HarnessOptions = {}) {
     supervisor,
     /** The next supervisor on the same box and bucket, as a reload builds it. */
     sentPointers,
-    successor: () => {
-      const next = new StreamSupervisor(
-        options.shareSentPointers === false ? { ...deps, sentPointers: new SentPointers() } : deps,
-      );
+    successor: (changes: Partial<SupervisorDeps> = {}) => {
+      const next = new StreamSupervisor({
+        ...deps,
+        ...(options.shareSentPointers === false ? { sentPointers: new SentPointers() } : {}),
+        ...changes,
+      });
       successors.push(next);
       return next;
     },
@@ -406,6 +413,54 @@ describe("opening a generation", () => {
     );
     expect(h.supervisor.status()).toMatchObject({ state: "refused", reason: "folder_in_use" });
     expect((await readPointer(h.store, VENUE))?.pointer).toEqual(old);
+  });
+
+  it("serves renewable storage access only to the running writer", async () => {
+    let calls = 0;
+    const h = await streaming({
+      bucket: {
+        ...BUCKET,
+        credentials: async () => {
+          if (++calls === 3) throw new Error("offline");
+          return {
+            accessKeyId: "temporary",
+            secretAccessKey: "temporary-secret",
+            sessionToken: String(calls),
+            expiration: new Date(START),
+          };
+        },
+      },
+    });
+    const { env } = h.litestream.running()!;
+    const url = env.AWS_CONTAINER_CREDENTIALS_FULL_URI!;
+    expect(url).toMatch(/^http:\/\/127\.0\.0\.1:/);
+    expect(env).not.toHaveProperty("WAITRON_STREAM_ACCESS_KEY_ID");
+    expect(await readFile(join(h.directory, "stream", "litestream.yml"), "utf8")).not.toContain(
+      "access-key",
+    );
+    expect((await fetch(url)).status).toBe(403);
+    const read = () =>
+      fetch(url, { headers: { Authorization: env.AWS_CONTAINER_AUTHORIZATION_TOKEN! } });
+    for (const Token of ["1", "2"]) {
+      expect(await (await read()).json()).toMatchObject({
+        AccessKeyId: "temporary",
+        SecretAccessKey: "temporary-secret",
+        Token,
+        Expiration: new Date(START).toISOString(),
+      });
+    }
+    expect((await read()).status).toBe(503);
+    const child = h.litestream.running()!;
+    const signal = vi.spyOn(child, "kill").mockImplementation(() => {});
+    const stopping = h.supervisor.stop();
+    try {
+      await vi.waitFor(() => expect(signal).toHaveBeenCalled());
+      expect(await (await read()).json()).toMatchObject({ Token: "4" });
+    } finally {
+      child.exit(0);
+      await stopping;
+    }
+    await expect(read()).rejects.toThrow();
   });
 
   it("gives Litestream the bucket key through its environment and nowhere else", async () => {
@@ -2582,6 +2637,111 @@ describe("freshness", () => {
       await vi.waitFor(() => expect(listingsOf(h, "0000")).toBe(tick + 1));
       expect(h.supervisor.status().lagMs).toBe(0);
     }
+  });
+
+  const recovery = {
+    signerPublicKey: writer.publicKey,
+    keyNumber: 2,
+    masterKeyId: "0123456789abcdef",
+  };
+
+  it.each([true, false])(
+    "measures stalled sales after Cloud resume with a later commit %s",
+    async (later) => {
+      const h = await streaming({ cloud: true, recovery, bucketAheadMs: 30 * MINUTE });
+      await h.supervisor.stop();
+      const before = await readPointer(h.store, VENUE);
+      const meta = join(h.directory, ".venue.db-litestream", "ltx", "0");
+      mkdirSync(meta, { recursive: true });
+      writeFileSync(join(meta, "0000000000000001-0000000000000001.ltx"), "state");
+      h.clock.advance(5 * MINUTE);
+      const next = h.successor();
+      await next.start();
+      await h.clock.until(() => h.litestream.running() !== undefined);
+      expect(next.status()).toMatchObject({ state: "streaming", generation: h.generation });
+      expect(existsSync(meta)).toBe(true);
+      expect(await readPointer(h.store, VENUE)).toEqual(before);
+      if (later) h.commit();
+      for (let i = 0; i < 16; i++) await h.clock.next();
+      await h.clock.asleep();
+      expect(next.status().lagMs).toBeGreaterThanOrEqual(15 * MINUTE);
+    },
+  );
+
+  it.each([
+    "explicit restart",
+    "missing state",
+    "empty state",
+    "new key",
+    "changed destination",
+    "new term",
+  ])("keeps the previous Cloud pointer during a fresh upload on %s", async (reason) => {
+    const h = await streaming({ cloud: true, recovery });
+    await h.supervisor.stop();
+    const meta = join(h.directory, ".venue.db-litestream", "ltx", "0");
+    if (reason !== "missing state") {
+      mkdirSync(meta, { recursive: true });
+      if (reason !== "empty state")
+        writeFileSync(join(meta, "0000000000000001-0000000000000001.ltx"), "state");
+    }
+    h.clock.advance(MINUTE);
+    const next = h.successor({
+      term: reason === "new term" ? 3 : 2,
+      freshCloud: reason === "explicit restart",
+      recovery: reason === "new key" ? { ...recovery, keyNumber: 3 } : recovery,
+      bucket: reason === "changed destination" ? { ...BUCKET, bucket: "new-bucket" } : BUCKET,
+    });
+    await next.start();
+    await h.clock.until(() => h.litestream.running() !== undefined);
+    expect(next.status().generation).not.toBe(h.generation);
+    expect((await readPointer(h.store, VENUE))?.pointer.body.generation).toBe(h.generation);
+  });
+
+  it.each(["wrong signer", "bad signature", "other box"])(
+    "refuses a Cloud pointer with %s",
+    async (problem) => {
+      const h = await streaming({ cloud: true, recovery });
+      await h.supervisor.stop();
+      if (problem === "bad signature") {
+        const current = (await readPointer(h.store, VENUE))!;
+        await writePointer(
+          h.store,
+          VENUE,
+          { ...current.pointer, signature: "invalid" },
+          current.etag,
+        );
+      }
+      const next = h.successor({
+        nodeId: problem === "other box" ? "node-b" : NODE,
+        recovery:
+          problem === "wrong signer"
+            ? { ...recovery, signerPublicKey: generateNodeKeyPair().publicKey }
+            : recovery,
+      });
+      await next.start();
+      await h.clock.until(
+        () => next.status().state === "refused" || h.litestream.running() !== undefined,
+      );
+      expect(next.status()).toMatchObject({ state: "refused", reason: "pointer_changed" });
+    },
+  );
+
+  it("checks pending Cloud writes every five minutes and retries a failed read the next minute", async () => {
+    const h = await streaming({ cloud: true, bucketAheadMs: 30 * MINUTE });
+    h.commit();
+    for (let tick = 0; tick < 6; tick++) await h.clock.next();
+    await h.clock.asleep();
+    expect(listingsOf(h, "0000")).toBe(2);
+    h.store.down = true;
+    for (let tick = 0; tick < 5; tick++) await h.clock.next();
+    await vi.waitFor(() =>
+      expect(h.logs.some((line) => line.event === "stream.freshness_unreadable")).toBe(true),
+    );
+    h.store.down = false;
+    await h.clock.next();
+    await vi.waitFor(() => expect(listingsOf(h, "0000")).toBe(3));
+    for (let tick = 0; tick < 4; tick++) await h.clock.next();
+    expect(h.supervisor.status().lagMs).toBeGreaterThan(15 * MINUTE);
   });
 
   it("reads the bucket every ten minutes while no change waits", async () => {

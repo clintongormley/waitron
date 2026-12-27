@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { assertNotAhead } from "./upgrade-schema-check.js";
+import * as migrations from "@waitron/migrations";
 import type { Hono } from "hono";
 import { BUILD_HEADER } from "@waitron/shared";
 import * as handoverGates from "./handover-gate.js";
@@ -730,6 +733,146 @@ describe("a start that fails after the venue folder is opened gives the folder b
     expect(letGo).toHaveBeenCalled();
     expect(holders[0]).toBe(process.pid);
   }, 60_000);
+
+  it.each([
+    ["streaming", false, true, true, false],
+    ["streaming", false, false, false, false],
+    ["streaming", false, false, true, true],
+    ["streaming", true, false],
+    ["off", false, false],
+    ["refused", false, false],
+  ] as const)(
+    "closes with copy %s and spare %s",
+    async (state, spare, keep, rehearsal = true, refused = false) => {
+      const dir = await seededVenueDir();
+      const server = await startServer(
+        await tradingEnv(dir, await stateDir(undefined, { leaf: true })),
+        {},
+        rehearsal ? { stream: { cloud: true } } : {},
+      );
+      const cloud = vi.spyOn(StreamHost.prototype, "copyingToCloud").mockReturnValue(true);
+      const view = vi.spyOn(StreamHost.prototype, "status").mockReturnValue({
+        state,
+        generation: "current",
+        stateSince: new Date().toISOString(),
+        reason: null,
+        bucketProblem: refused
+          ? { reason: "access_denied", since: new Date().toISOString() }
+          : null,
+        lastConfirmedUploadAt: null,
+        lagMs: 0,
+        ...(spare ? { toSpare: true as const } : {}),
+      });
+      try {
+        await server.close();
+        expect(existsSync(join(dir, "venue.db-wal"))).toBe(keep);
+      } finally {
+        cloud.mockRestore();
+        view.mockRestore();
+      }
+    },
+    60_000,
+  );
+
+  async function cloudBackupVenue(enabled: boolean, personal = false) {
+    const dir = await seededVenueDir();
+    const env = await tradingEnv(dir, await stateDir(undefined, { leaf: true }));
+    const ring = loadKeyRing(env);
+    const store = await openVenueDatabase(dir);
+    try {
+      await withTransaction(store.venue, (tx) =>
+        writeArchiveSettings(
+          tx,
+          ring,
+          {
+            enabled,
+            cloud: true,
+            destinations: [],
+            schedule: { kind: "wall-clock", days: "daily", at: "auto" },
+            retention: { count: 7, days: 30 },
+            destinationTimeoutMs: 900_000,
+          },
+          null,
+        ),
+      );
+      if (personal)
+        store.venue.run(
+          sql`update settings set doc=json_set(doc, '$.stream',json('{"endpoint":null,"bucket":"venue","region":"eu","prefix":"copy"}')) where module='backup'`,
+        );
+    } finally {
+      await store.close({ keepVenueWal: true });
+    }
+    return { dir, env };
+  }
+
+  it.each([
+    [false, "not_configured"],
+    [true, "no_membership"],
+  ] as const)(
+    "scheduled Cloud backups reach the live copy membership check only in the rehearsal (%s)",
+    async (rehearsal, detail) => {
+      const { env } = await cloudBackupVenue(true);
+      const server = await startServer(
+        { ...env, WAITRON_CLOUD_ORIGIN: "https://cloud.example.test" },
+        {},
+        rehearsal ? { stream: { cloud: true } } : {},
+      );
+      try {
+        const runner = vi.mocked(createJobRunner).mock.results.at(-1)!.value;
+        expect(runner.views().stream).toMatchObject({ state: "waiting", detail });
+      } finally {
+        await server.close();
+      }
+    },
+    60000,
+  );
+
+  it.each([true, false])(
+    "preserves the log through schema checks only with Cloud enabled (%s)",
+    async (enabled) => {
+      const { dir } = await cloudBackupVenue(enabled);
+      const log = join(dir, "venue.db-wal");
+      expect(existsSync(log)).toBe(true);
+      await assertNotAhead(dir, migrationsRoot, true);
+      expect(existsSync(log)).toBe(enabled);
+    },
+  );
+
+  it.each([true, false])("drains installed logs with personal storage %s", async (personal) => {
+    const { dir } = await cloudBackupVenue(true, personal);
+    const log = join(dir, "venue.db-wal");
+    expect(existsSync(log)).toBe(true);
+    await assertNotAhead(dir, migrationsRoot);
+    expect(existsSync(log)).toBe(false);
+  });
+
+  it.each([true, false])(
+    "holds the venue across migrations only in the Cloud rehearsal (%s)",
+    async (cloud) => {
+      const venueDir = await seededVenueDir();
+      const env = await tradingEnv(venueDir, await stateDir());
+      const migrate = migrations.applyMigrations;
+      let holder: number | undefined;
+      const failure = new Error("migration interrupted");
+      const spy = vi
+        .spyOn(migrations, "applyMigrations")
+        .mockImplementationOnce(async (...args) => {
+          await migrate(...args);
+          holder = readVenueHolder(venueDir)?.pid;
+          throw failure;
+        });
+      try {
+        await expect(startServer(env, {}, cloud ? { stream: { cloud: true } } : {})).rejects.toBe(
+          failure,
+        );
+        expect(holder).toBe(cloud ? process.pid : undefined);
+        expect(readVenueHolder(venueDir)).toBeNull();
+      } finally {
+        spy.mockRestore();
+      }
+    },
+    60_000,
+  );
 
   it("when the pending-adoption file cannot be read", async () => {
     const venueDir = await seededVenueDir();

@@ -43,7 +43,7 @@ const SINGLE_QUOTABLE = /^[\x20-\x26\x28-\x7e]*$/;
  * fold that scalar is refused here, before anything is started.
  */
 export function litestreamEnv(
-  keys: Pick<BucketConfig, "accessKeyId" | "secretAccessKey">,
+  keys: Pick<BucketConfig, "accessKeyId" | "secretAccessKey" | "credentials">,
   streamKey: string,
 ): Record<string, string> {
   for (const field of ["accessKeyId", "secretAccessKey"] as const) {
@@ -54,6 +54,7 @@ export function litestreamEnv(
   if (!/^[A-Za-z0-9+/]{43}=$/.test(streamKey) || Buffer.from(streamKey, "base64").length !== 32) {
     throw new AppError("backup.stream_config_unsafe", { field: "streamKey" });
   }
+  if (keys.credentials) return { [ENV_ENCRYPTION_KEY]: streamKey };
   return {
     [ENV_ACCESS_KEY_ID]: keys.accessKeyId,
     [ENV_SECRET_ACCESS_KEY]: keys.secretAccessKey,
@@ -88,14 +89,19 @@ export function litestreamConfig(input: {
   dbPath: string;
   replicaUrl: string;
   enableSyncSocket?: boolean;
+  renewable?: boolean;
 }): string {
   const { dbPath, replicaUrl } = input;
   for (const [field, value] of Object.entries({ dbPath, replicaUrl })) {
     if (value.includes("$")) throw new AppError("backup.stream_config_unsafe", { field });
   }
   return [
-    `access-key-id: '\${${ENV_ACCESS_KEY_ID}}'`,
-    `secret-access-key: '\${${ENV_SECRET_ACCESS_KEY}}'`,
+    ...(input.renewable
+      ? []
+      : [
+          `access-key-id: '\${${ENV_ACCESS_KEY_ID}}'`,
+          `secret-access-key: '\${${ENV_SECRET_ACCESS_KEY}}'`,
+        ]),
     "snapshot:",
     "  interval: 168h",
     "  retention: 335h",
