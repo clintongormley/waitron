@@ -78,3 +78,21 @@ export function liveKitchenDish(): SQL | undefined {
     ),
   );
 }
+
+/** For print_jobs j. A split can require copies from more than one bill. */
+export function coveredByReprint(): SQL {
+  return sql`not exists (
+        select 1 from kitchen_print_job_lines l
+        join working_order_lines on working_order_lines.id = l.working_order_line_id
+        join working_orders on working_orders.id = working_order_lines.working_order_id
+        join ticket_items on ticket_items.working_order_line_id = l.working_order_line_id
+        where l.print_job_id = coalesce(j.resend_of, j.id) and ${kitchenWork()} and not exists (
+          select 1 from kitchen_print_job_lines carried
+          join kitchen_print_jobs link on link.print_job_id = carried.print_job_id
+          join print_jobs copy on copy.id = carried.print_job_id
+          where carried.working_order_line_id = l.working_order_line_id
+            and link.station_id = ticket_items.station_id and link.reprint = 1
+            and copy.rowid > j.rowid
+        )
+      )`;
+}

@@ -386,3 +386,29 @@ it("keeps eight tickets in order across a lost claim and a connection retry", as
   }
   expect(await next()).toEqual([]);
 });
+
+it.each(["failed", "lost"])("honours Reprint during a %s connection attempt", async (result) => {
+  const { order, cfg, pull, agent, deliver } = await kitchen();
+  const bill = await order();
+  const id = (await pull())[0]!.id;
+  await asApp((tx) => reprintOrderTickets(tx, cfg, bill));
+  expect(await pull()).toEqual([]);
+  const past = "2025-01-01T00:00:00.000Z";
+  await asApp(async (tx) => {
+    if (result === "failed")
+      expect(
+        await reportPrintJob(tx, {
+          jobId: id,
+          agentId: agent,
+          outcome: { status: "failed", error: "print_job.could_not_connect" },
+        }),
+      ).toEqual({ updated: true });
+    await tx
+      .update(printJobs)
+      .set({ claimedAt: past, nextAttemptAt: past })
+      .where(eq(printJobs.id, id));
+  });
+  const [, copy] = await asApp(printJobsFor);
+  expect((await deliver()).map((job) => job.id)).toEqual([copy!.id]);
+  expect(await pull()).toEqual([]);
+});

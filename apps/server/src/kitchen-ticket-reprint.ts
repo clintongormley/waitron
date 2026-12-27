@@ -14,7 +14,7 @@ import {
 } from "./kitchen-ticket-plan.js";
 import { printerMappings } from "./kitchen-ticket-printers.js";
 import { JOBS_WAITING_MS } from "./print-job-trouble.js";
-import { kitchenWork } from "./kitchen-ticket-state.js";
+import { coveredByReprint } from "./kitchen-ticket-state.js";
 import { joinKitchenTickets } from "./kitchen-ticket.js";
 import type { TradingContext } from "./trading-context.js";
 
@@ -195,20 +195,7 @@ export async function reprintOrderTickets(
     select j.id, j.created_at as createdAt from sources s join print_jobs j on j.id = s.id or j.resend_of = s.id
     where (j.status = 'queued' or (j.status = 'failed' and j.attempts < ${MAX_DELIVERY_ATTEMPTS}))
       and j.id not in (select value from json_each(${JSON.stringify(copies)}))
-      and not exists (
-        select 1 from kitchen_print_job_lines l
-        join working_order_lines on working_order_lines.id = l.working_order_line_id
-        join working_orders on working_orders.id = working_order_lines.working_order_id
-        join ticket_items on ticket_items.working_order_line_id = l.working_order_line_id
-        where l.print_job_id = s.id and ${kitchenWork()} and not exists (
-          select 1 from kitchen_print_job_lines carried
-          join kitchen_print_jobs link on link.print_job_id = carried.print_job_id
-          join print_jobs copy on copy.id = carried.print_job_id
-          where carried.working_order_line_id = l.working_order_line_id
-            and link.station_id = ticket_items.station_id and link.reprint = 1
-            and copy.rowid > j.rowid
-        )
-      )`);
+      and ${coveredByReprint()}`);
   // Keep an existing warning until the copy prints, without raising one for fresh paper.
   for (const { id, createdAt } of covered.rows) {
     if (reprintedAt.getTime() - Date.parse(createdAt) > JOBS_WAITING_MS)
