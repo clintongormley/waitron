@@ -53,6 +53,9 @@ it("resolves only active departments to encoded Details, Tables and Transfers ad
     },
     { id: "d2", label: "Deli", path: "/venue-operations/department/d2" },
   ]);
+  expect((await resolve("lateSendNeedsManager", ctx))[0]?.path).toBe(
+    "/venue-operations/department/room%20%2F%20west",
+  );
   expect((await resolve("needsClearing", ctx))[0]?.path).toBe(
     "/venue-operations/department/room%20%2F%20west/view/tables",
   );
@@ -60,7 +63,7 @@ it("resolves only active departments to encoded Details, Tables and Transfers ad
     "/venue-operations/department/room%20%2F%20west/view/transfers",
   );
   expect(request.mock.calls).toEqual(
-    Array.from({ length: 3 }, () => [
+    Array.from({ length: 4 }, () => [
       ["/management-api/venue-service", "GET", undefined, { passive: true }],
       ["/management-api/zones", "GET", undefined, { passive: true }],
     ]).flat(),

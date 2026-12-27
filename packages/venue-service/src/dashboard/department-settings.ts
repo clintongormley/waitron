@@ -129,7 +129,7 @@ const fieldTab: Record<Field, DepartmentTab> = {
   noOrderWarnMinutes: "tables",
   quietWarnMinutes: "tables",
   needsClearing: "tables",
-  lateSendNeedsManager: "service",
+  lateSendNeedsManager: "details",
   transfers: "transfers",
   receivingProfileId: "transfers",
   destinationDepartmentIds: "transfers",
@@ -1055,6 +1055,25 @@ export class DepartmentSettings extends LitElement {
                   }}
                 ></wt-input>`
           }
+          <section aria-label=${t("venue.courses_and_kitchen")}>
+            <h3>${t("venue.courses_and_kitchen")}</h3>
+            <div>
+              <wt-switch
+                name="lateSendNeedsManager"
+                label=${t("venue.late_send_needs_manager")}
+                .description=${errors.lateSendNeedsManager ? `${errors.lateSendNeedsManager} ${t("venue.late_send_needs_manager_hint")}` : t("venue.late_send_needs_manager_hint")}
+                .checked=${draft.lateSendNeedsManager}
+                ?disabled=${disabled}
+                aria-invalid=${errors.lateSendNeedsManager ? "true" : nothing}
+                @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
+                  e.stopPropagation();
+                  this.changed("lateSendNeedsManager", e.detail.checked);
+                }}
+              ></wt-switch>
+              <p class="hint" aria-hidden="true">${t("venue.late_send_needs_manager_hint")}</p>
+              ${errors.lateSendNeedsManager ? html`<p class="error" data-field-error="lateSendNeedsManager">${errors.lateSendNeedsManager}</p>` : nothing}
+            </div>
+          </section>
         </div>
         <div class="panel" slot="service" @keydown=${this.submitOnEnter}>
           <section aria-label=${t("venue.orders_and_payment")}>
@@ -1092,25 +1111,6 @@ export class DepartmentSettings extends LitElement {
                   </p>`
                 : nothing
             }
-          </section>
-          <section aria-label=${t("venue.courses_and_kitchen")}>
-            <h3>${t("venue.courses_and_kitchen")}</h3>
-            <div>
-              <wt-switch
-                name="lateSendNeedsManager"
-                label=${t("venue.late_send_needs_manager")}
-                .description=${errors.lateSendNeedsManager ? `${errors.lateSendNeedsManager} ${t("venue.late_send_needs_manager_hint")}` : t("venue.late_send_needs_manager_hint")}
-                .checked=${draft.lateSendNeedsManager}
-                ?disabled=${disabled}
-                aria-invalid=${errors.lateSendNeedsManager ? "true" : nothing}
-                @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
-                  e.stopPropagation();
-                  this.changed("lateSendNeedsManager", e.detail.checked);
-                }}
-              ></wt-switch>
-              <p class="hint" aria-hidden="true">${t("venue.late_send_needs_manager_hint")}</p>
-              ${errors.lateSendNeedsManager ? html`<p class="error" data-field-error="lateSendNeedsManager">${errors.lateSendNeedsManager}</p>` : nothing}
-            </div>
           </section>
         </div>
         <div class="panel" slot="tables" @keydown=${this.submitOnEnter}>

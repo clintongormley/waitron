@@ -1688,9 +1688,9 @@ function lateSend(el: DepartmentSettings) {
   expect(control, "late-send switch").not.toBeNull();
   return control!;
 }
-it("shows the late-send switch under Courses and stations, after the reminder, off for a department the model does not list", async () => {
+it("shows the late-send switch on Details under Courses and stations, off for a department the model does not list", async () => {
   const { el } = await mount();
-  await selectDepartmentTab(el, "service");
+  expect(el.tab).toBe("details");
   const control = lateSend(el);
   const section = control.closest("section")!;
   expect(shownPanel(el).contains(section)).toBe(true);
@@ -1714,7 +1714,7 @@ it("shows the late-send switch on for a department the model lists", async () =>
 });
 it("switching the late-send switch on enables Save and saves it with the department", async () => {
   const { el, writes } = await mount();
-  await selectDepartmentTab(el, "service");
+  expect(el.tab).toBe("details");
   expect(save(el).disabled).toBe(true);
   lateSend(el).dispatchEvent(
     new CustomEvent("wt-change", { detail: { checked: true }, bubbles: true, composed: true }),
@@ -1729,19 +1729,19 @@ it("switching the late-send switch on enables Save and saves it with the departm
   expect(writes[0]!.body).not.toHaveProperty("needsClearing");
   await expect.poll(() => save(el).disabled).toBe(true);
 });
-it("a refusal naming the late-send switch, sent while Details shows, brings back Service and marks it", async () => {
+it("a refusal naming the late-send switch, sent while Service shows, brings back Details and marks it", async () => {
   const { el } = await mount(structuredClone(model), {
     code: "management.request_invalid",
     params: { field: "lateSendNeedsManager" },
   });
   await change(el, "name", "Revised");
-  expect(el.tab).toBe("details");
+  await selectDepartmentTab(el, "service");
   save(el).click();
-  await expect.poll(() => el.tab).toBe("service");
+  await expect.poll(() => el.tab).toBe("details");
   await strip(el).updateComplete;
   expect(strip(el).items.map((item) => item.marked)).toEqual([
-    undefined,
     "needs fixing",
+    undefined,
     undefined,
     undefined,
   ]);

@@ -488,7 +488,7 @@ bill is paid or a bill moves to a table, carries the mark without "agreed":
 next unmarked dish, and a new group or station heading also ends it.
 
 Each department sets whether sending such a dish needs a manager, or a manager's PIN, with
-**Manager's PIN to send after last orders** under **Courses and stations** on its **Service**
+**Manager's PIN to send after last orders** under **Courses and stations** on its **Details**
 tab in the dashboard. Off, anyone who can send confirms with the station. When it is on and the
 person sending is not a manager, the till asks for a manager's PIN after the agree button.
 

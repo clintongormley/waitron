@@ -242,7 +242,7 @@ describe.each(["light", "dark"] as const)("department-settings late send (%s)", 
             destinationDepartmentIds: ["d2"],
           }) as DashboardRequest);
     await el.updateComplete;
-    await selectDepartmentTab(el, "service");
+    expect(el.tab).toBe("details");
     const control = el.shadowRoot!.querySelector<HTMLElement & { checked: boolean }>(
       "wt-switch[name=lateSendNeedsManager]",
     )!;

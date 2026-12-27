@@ -532,7 +532,7 @@ nuevo encabezado de grupo o estación también lo termina.
 
 Cada departamento fija si enviar un plato así necesita un encargado, o el PIN de un encargado,
 con **PIN de encargado para enviar tras los últimos pedidos** en **Orden de platos y estaciones**, en su pestaña
-**Servicio** del panel. Desactivado, quien puede enviar lo confirma con la estación. Si está activado y
+**Datos** del panel. Desactivado, quien puede enviar lo confirma con la estación. Si está activado y
 quien envía no es encargado, la caja pide el PIN de un encargado tras el botón de aceptar.
 
 ## Pide la preparación desde la caja {#request-cooking}

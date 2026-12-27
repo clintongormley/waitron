@@ -863,7 +863,7 @@ it("changing the description dirties the form, typing it back cleans it, and Dis
 });
 it("toggling only the late-send switch dirties the form and toggling it back cleans it", async () => {
   const el = await mount();
-  await selectDepartmentTab(el, "service");
+  expect(el.tab).toBe("details");
   const control = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
     "wt-switch[name=lateSendNeedsManager]",
   )!;
