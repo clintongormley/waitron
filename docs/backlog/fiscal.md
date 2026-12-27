@@ -1222,7 +1222,8 @@ corrected twice.
 
 **A reopened bill the old box had already corrected closes only if nobody here changed its dishes or
 discounts: since the switch when it was open then, since this reopening when it was closed (A2463, the
-watcher's choice, 26 December 2026).** Closing it then files nothing. What stays open:
+watcher's choice, 26 December 2026).** Closing it then files nothing. A dish that never got a receipt row, such as a
+beer a set menu covers, counts as added when it was sent or moved since the switch. What stays open:
 
 - Changed here, by a beer sold for example, it stays refused: the 3.00 is taken, no receipt comes, the table
   stays taken and the till does not say why.

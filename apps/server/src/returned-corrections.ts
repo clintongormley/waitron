@@ -10,7 +10,9 @@ export const UNCHANGED = { lines: [], split: [], identities: [], changed: false 
  * Another box's corrections of the invoice's money come back without their lines, so what they
  * changed on the bill cannot be read. `some`: nobody ever answered for a copy of the reopened
  * `billId`, so it was closed at the switch, it has such corrections, and since it was reopened
- * nobody added, took off or moved a dish or changed a discount, even back to the same total.
+ * nobody added, took off or moved a dish or changed a discount, even back to the same total. A dish
+ * no receipt row links counts as added only if it was sent or moved since the switch: one its set
+ * menu covers changes no price, so the old box filed nothing for it.
  * `closedThere`: the box taken over last closed it after the last copy, and nobody has changed it
  * or its advances since, so what that box filed stands. A bill open at the switch goes by `closedThere` alone: matching
  * its first receipt again does not undo what that box filed. No box corrects a reopened bill's
@@ -35,7 +37,10 @@ export async function readReturnedCorrections(
         exists (select 1 from copied_bill_answers where working_order_id = ${billId}) as answered,
         exists (select 1 from working_order_lines l where l.working_order_id = ${billId}
             and l.parent_line_id is null and l.set_menu_role is not 'set_menu'
-            and not exists (select 1 from sale_line_dishes s where s.dish_line_id = l.id))
+            and not exists (select 1 from sale_line_dishes s where s.dish_line_id = l.id)
+            and max(coalesce(l.sent_at, '9'), coalesce((select max(m.at) from order_events m where m.line_id = l.id
+              and m.kind = 'dish.moved'), '')) >= (select activated_at from handover_activations
+                order by rowid desc limit 1))
           or exists (select 1 from bill_reopenings r join (
               select from_order_id as bill, at from order_events
                 where kind in ('dish.cancelled', 'dish.moved')
