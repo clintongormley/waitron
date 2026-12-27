@@ -990,12 +990,17 @@ describe("dashboard-alerts-screen", () => {
       });
       const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
       await flush(el);
-      const button = rows(el, "open-alerts-table")[0]!.querySelector<HTMLElement>(
-        "[data-test=alert-handle]",
-      )!;
+      const row = rows(el, "open-alerts-table")[0]!;
+      const button = row.querySelector<HTMLElement>("[data-test=alert-handle]")!;
       expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(
         el.getBoundingClientRect().right,
       );
+
+      el.style.inlineSize = "948px";
+      await document.fonts.ready;
+      const message = row.querySelector('[part="alert-message"]')!.getBoundingClientRect();
+      const area = row.querySelector('[part="alert-area"]')!.getBoundingClientRect();
+      expect(area.left - message.right).toBeLessThan(message.width / 4);
     } finally {
       await page.viewport(width, height);
     }
