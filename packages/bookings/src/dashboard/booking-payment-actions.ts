@@ -266,7 +266,7 @@ export class BookingPaymentActions extends LitElement {
 
   async #openRefund(active: ClosingBooking): Promise<void> {
     const read = ++this.#drawerRead;
-    if (!this.refused) this.error = "";
+    if (!this.refused && !this.#paymentsChanged) this.error = "";
     this.refunding = true;
     this.drawer = "";
     this.attempted = this.unavailable = false;
@@ -279,7 +279,13 @@ export class BookingPaymentActions extends LitElement {
       await this.updateComplete;
       this.#focusRefund();
     } catch (error) {
-      if (read === this.#drawerRead && this.#active === active && this.refunding)
+      if (
+        read === this.#drawerRead &&
+        this.#active === active &&
+        this.refunding &&
+        !this.refused &&
+        !this.#paymentsChanged
+      )
         this.error = codeMessage(codeOf(error));
     }
   }
@@ -294,7 +300,7 @@ export class BookingPaymentActions extends LitElement {
     if (!this.refunding || this.#active?.action === "refund") return this.#stop();
     this.refunding = false;
     if (this.refused === "sale.refund") this.refused = null;
-    if (!this.refused) this.error = "";
+    if (!this.refused && !this.#paymentsChanged) this.error = "";
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLElement>(".answers wt-button:last-child")?.focus();
   }

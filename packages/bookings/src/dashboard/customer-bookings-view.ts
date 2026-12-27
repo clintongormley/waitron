@@ -66,6 +66,7 @@ export function customerBookingsView(
   const seating = () => host.bookings().find(({ id }) => id === actions.seatingId);
 
   return {
+    refreshBooking: (id) => api.background.readBooking(id),
     menu: (booking) => actions.menu(booking),
     payments: (booking) => paymentLines(booking, ctx.invoicePreviewHref),
     guests: guestsText,

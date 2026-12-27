@@ -402,6 +402,7 @@ export interface CustomerBookingsHost {
 
 /** Bookings on a page that is not the module's own. */
 export interface CustomerBookingsView {
+  refreshBooking(id: string): Promise<DashboardCustomerBooking>;
   /** The booking's ⋮, or `nothing` when it has no action left. */
   menu(booking: DashboardCustomerBooking): TemplateResult | typeof nothing;
   /** A line for each payment, and what became of it. In a table its parts are

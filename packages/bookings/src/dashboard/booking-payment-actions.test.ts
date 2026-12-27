@@ -1207,20 +1207,15 @@ describe("signing in for a permission the choice was refused", () => {
   });
 
   it("keeps the selected drawer across a late list and a sign-in that replaces the screen", async () => {
-    const drawers = [
-      { id: "bar", name: "Bar" },
-      { id: "terrace", name: "Terrace" },
-    ];
+    const key = "waitron-dashboard-document-printer:drawer";
+    localStorage.removeItem(key);
+    onTestFinished(() => localStorage.removeItem(key));
+    const drawers = ["Bar", "Terrace"].map((name) => ({ id: name.toLowerCase(), name }));
     let answer!: (result: { drawers: typeof drawers }) => void;
     const slow = new Promise((resolve) => {
       answer = resolve;
     });
     const first = continuation("signed-in", () => undefined);
-    let carried: unknown;
-    first.signIn.mockImplementation(async ({ handOver }) => {
-      carried = handOver?.value;
-      return "signed-in";
-    });
     const api = stubApi([ACME], {
       readPaymentDelivery: vi.fn().mockReturnValueOnce(slow).mockResolvedValue({ drawers }),
       cancelBooking: vi.fn().mockRejectedValue(refusal),
@@ -1240,10 +1235,9 @@ describe("signing in for a permission the choice was refused", () => {
     await press(el, "Cancel and refund €40.00");
     cleanupWidgets();
     const next = stubApi([]);
-    await mount(
-      next,
-      continuation("signed-in", () => carried),
-    );
+    const carried = first.signIn.mock.calls[0]![0].handOver?.value;
+    const replacement = continuation("signed-in", () => carried);
+    await mount(next, replacement);
     await vi.waitFor(() => expect(next.cancelBooking).toHaveBeenCalledWith("bk-acme", body));
   });
 
@@ -1257,6 +1251,10 @@ describe("signing in for a permission the choice was refused", () => {
     expect(await refusalLine(el)).toBe("You don't have permission to do that.");
     expect(buttonNames(el)).toEqual(["Keep €40.00", "Refund €40.00…", "Back"]);
 
+    api.readPaymentDelivery = vi.fn().mockRejectedValue(new Error());
+    await press(el, "Refund €40.00…");
+    await press(el, "Back");
+    expect(await refusalLine(el)).toBe("You don't have permission to do that.");
     await press(el, "Keep €40.00");
     await vi.waitFor(() => expect(markNoShow).toHaveBeenCalledTimes(2));
     expect(auth.signIn).toHaveBeenCalledOnce();
