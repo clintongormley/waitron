@@ -187,7 +187,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.payment":
       "Aukeratu zenbateko bat, zati berdin bat, platerak edo falta den guztia. Mahai batean, «Banatu zati berdinetan» aukeran − eta + erabiliz ezartzen da mahaikide kopurua. Mostradorean, zenbatek ordaindu behar duten galdetzen da. Zati bat kobratu ondoren, jarraitu hurrengo mahaikidearekin.",
     "help.give_money_back":
-      "Itzuli dirua mahaikideari plater batengatik, bestelako zenbateko batengatik, eskupekoagatik edo soberan ordaindu duelako. Dena itzuli aurretik ixten baduzu, aukeratu tiketa «Bilatu kontu edo tiket bat → Irekiak» atalean. Han ez badago, ireki berriro «Itzulketa» tiketean, gailu honetan.",
+      "Itzuli dirua mahaikideari plater batengatik, bestelako zenbateko batengatik, eskupekoagatik edo soberan ordaindu duelako. Dena itzuli aurretik ixten baduzu, aukeratu tiketa «Bilatu kontu edo tiket bat» → «Irekiak» atalean. Han ez badago, ireki berriro «Itzulketa» tiketean, gailu honetan.",
     "help.floor.tables_map":
       "Sakatu mahai libre bat mahaikideak esertzeko edo okupatutako bat eskaerara itzultzeko. Eduki mahaia sakatuta eta askatu xehetasunak ikusteko, edo arrastatu gaurko lekuz aldatzeko. «Hartu eskaera» edo «Begiratu mahaia» agertzen bada, sakatu «Atzeratu 5 min» xehetasunetan geroago itzultzeko. «Begiratu mahaia» agertzen bada, sakatu «Egiaztatuta» mahaikideak ikusi ondoren.",
     "help.floor.tables_map_view":
@@ -240,7 +240,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.payment":
       "Escolle un importe, unha parte igual, uns pratos ou todo o que queda por pagar. Nunha mesa, «Divide en partes iguais» axusta o número de comensais con − e +. No Mostrador, pregunta cantas persoas quedan por pagar. Despois dun pagamento parcial, pasa ao seguinte comensal.",
     "help.give_money_back":
-      "Podes devolver diñeiro por un prato, por cortesía, por unha propina ou por un importe pagado de máis. Se pechas a xanela antes de completar a devolución, escolle o tícket en «Busca unha conta → Abertas». Se non aparece, volve abrir «Devolución» no tícket neste dispositivo.",
+      "Podes devolver diñeiro por un prato, por cortesía, por unha propina ou por un importe pagado de máis. Se pechas a xanela antes de completar a devolución, escolle o tícket en «Busca unha conta» → «Abertas». Se non aparece, volve abrir «Devolución» no tícket neste dispositivo.",
     "help.floor.tables_map":
       "Toca unha mesa libre para sentar os comensais ou unha ocupada para volver ao pedido. Mantén premida unha mesa e sóltaa para ver os detalles. Mantena premida e arrástraa para movela só por hoxe. Se aparece «Toma nota» ou «Pasa pola mesa», toca «Adía 5 min» nos detalles para volver máis tarde. En «Pasa pola mesa», toca «Revisada» cando xa viches os comensais.",
     "help.floor.tables_map_view":

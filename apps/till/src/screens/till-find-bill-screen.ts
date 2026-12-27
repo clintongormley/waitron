@@ -12,7 +12,7 @@ import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formMessageStyles, baseStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { formMessageStyles, baseStyles, TickingClock, visuallyHiddenStyles } from "@waitron/ui";
 import { formatDateRange, formatDecimalNumber } from "@waitron/shared";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
@@ -188,7 +188,11 @@ export class TillFindBillScreen extends LitElement {
   ];
   @property({ attribute: false }) capabilities: string[] = [];
   @property({ attribute: false }) snapshot?: BillSnapshot;
-  #watch?: { stop(): void };
+  readonly #clock = new TickingClock(this, 5000, undefined, {
+    startOnConnect: false,
+    onTick: () => this.#watch?.tick(),
+  });
+  #watch?: { stop(): void; tick(): void };
   #watchList() {
     this.#watch?.stop();
     if (!this.isConnected || !this.active) return;
@@ -200,7 +204,7 @@ export class TillFindBillScreen extends LitElement {
         changed = true;
       },
     });
-    const timer = setInterval(() => {
+    const tick = () => {
       if (
         (!changed && live?.up) ||
         (this.kind !== "open" && this.kind !== "any") ||
@@ -216,10 +220,12 @@ export class TillFindBillScreen extends LitElement {
       void this.#reread(true, () => {
         changed = true;
       });
-    }, 5000);
+    };
+    this.#clock.start();
     this.#watch = {
-      stop() {
-        clearInterval(timer);
+      tick,
+      stop: () => {
+        this.#clock.stop();
         watch.stop();
       },
     };
