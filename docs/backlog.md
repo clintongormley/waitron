@@ -1007,7 +1007,7 @@ Not in any track until the standalone primary is done.
   one refund, and the old box could then not return its records, because the database allows a SumUp
   refund reference once per payment (`refunds_provider_event_key`). A power cut while SumUp's list is
   read after its refusal still leaves that refund pending; an ordinary stop saves the refusal first.
-  Sale lines, reprints and real-box qualification remain open. Two boxes' corrections of one receipt
+  Correction lines, correction reprints and real-box qualification remain open. Two boxes' corrections of one receipt
   both arrive now (A2409), and Alerts says so when they are for one
   refund ([limits](backlog/fiscal.md#decisions-and-deliberate-limits)).
   Question 15 on the [19 November sheet](compliance/2026-11-19-adviser-meeting.md) asks what
@@ -1017,9 +1017,9 @@ Not in any track until the standalone primary is done.
   invoice arrives at all when one sale has too many payments for a batch. A document the old box
   made before the new box's copy but printed after it stays waiting to print in that copy (run,
   26 December 2026), so the new box can print a second original.
-  Returning sales omits the dishes, bill payments and tip history. Without the dishes the receiving
-  box cannot correct the receipt or give a plain meal refund. Even the first refund fails when
-  only the old box made the full invoice or replaced the receipt (A2443).
+  In server tests the new box can refund €5 against a full invoice or replacement issued only on
+  the old box. Oversized returns can still omit the dishes. Bill payments and tip history stay
+  behind. Top sellers and category sales can overstate sales after a refund on the old box (A2463).
   [Detail](backlog/replication-cloud.md#a1342-return-a-stopped-boxs-records-before-reset)
 
 - **A1660 piece 5: cancelling an old receipt after an emergency switch.** Not built: filing a

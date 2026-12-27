@@ -324,10 +324,9 @@ stream, which spare takes over, and how alerts and the update order (A950) work 
 
 ## A1342: return a stopped box's records before reset
 
-Returning sales does not copy the dishes, bill payments or tip history. If the receiving box
+Returning sales does not copy bill payments or tip history. If the receiving box
 lacked those payments, staff cannot see them, including money held back from the meal, or who
-kept a tip and when. Without the dishes the box cannot correct the receipt and refuses a plain
-meal refund. The tip total can be wrong if the bill history is missing.
+kept a tip and when. The tip total can be wrong if the bill history is missing.
 
 After an emergency switch, a refund the old box recorded after settlement blocks more refunds on that payment,
 even if it failed or was already in the copy. One exception is a declined SumUp refund at collection
@@ -373,7 +372,7 @@ planning it; no matching rule has been agreed. This is the remaining replication
 by the watcher on 14 November at 00:48. Acknowledgement, responsibility and resolution stay
 unplanned.
 
-Sale lines, reprints and real-box
+Correction lines, correction reprints and real-box
 qualification remain open. A1342’s marker is now stored and returned invoices are listed. Reports show a general notice, without identifying affected invoices or periods; duplicates are not identified.
 
 Normal return preserves original identities and chains and uses the main box’s outbox.
@@ -417,11 +416,17 @@ box taken over last (`newestVersionFirst`), not from the version stored last. Tw
 
 When the old box issued a full invoice for A/1 and the new box replaced the refused receipt A/1, both documents stood for €37.00 each without an alert (lane L, #7382, 26 December 2026).
 
-**A2443. Refunds on invoices only the old box issued.** The records come back without the dish
-lines. When only the old box made a full invoice or replaced a refused receipt, the new box refused
-even the first 5.00 refund (`sale.correction_history_unusable`). The same refund worked when only
-the new box issued the full invoice. When the old box also refunded 5.00 on its own full invoice,
-the new box refused both a reprint of that correction and a further refund
+Use matching versions on both boxes. A confirmed return does not send missing dishes again after
+an upgrade. In [A2443](../superpowers/plans/2026-12-26-i-a2443-return-lines.md) server tests,
+the new box used the old box’s invoice lines to refund €5 against a €25 full invoice or replacement.
+If the sale and its required records cannot fit with the dishes in a fresh 256 KiB batch, the
+old box leaves out all the dishes for that sale. In the 300-dish example the invoice arrived,
+but the new box refused the refund because the items were missing.
+
+**A2463. Returned corrections still lack their lines.** In Lane L’s trial the old box sold and
+fully refunded a €25 steak after the copy. With only the sale lines returned, Top sellers and
+category sales counted two steaks (€45.46 net), up from one (€22.73 net). Return correction
+lines together with `invoice_corrections`. Recheck correction reprints and further refunds
 ([A2420 checks, 26 December](../superpowers/plans/2026-12-26-i-a2420-return-invoices.md)).
 
 From any other box a late restatement is refused at every retry if the stored one is by differences or restates the
@@ -444,14 +449,14 @@ main box's **Wipe and remove** orders the old box to reset: once the return is c
 accepting the loss, while it is awaited or after Will not return. The
 old box asks for that order every 30 seconds while it is restricted (every 5 minutes after a
 refusal), and resets at its next start.
-The reset deletes the old box's venue data, including the sale lines and local backups that this
+The reset deletes the old box's venue data, including any omitted lines and local backups that this
 return does not carry, unless the order accepted the loss or the main box lacks invoice records
 or working-time entries the old box holds: then it sets its databases and other venue state aside in `records/` instead, and still removes
 its local backups (A1558 PR 10). A box that never reaches the main
 box is reset with `waitron.sh reset --force-production`. Correction
 is an internal authenticated API; it appends a corrective record on the main box’s own chain.
 The correction refuses a returned sale whose invoice lines did not travel (the whole-credit probe reported `sale.correction_lines_mismatch` on main at `febf58a351` after the probe supplied the department by hand, and on the A1308 os8 candidate).
-Sale lines, reprints and real-box qualification remain outside this cut. Reset-to-clean-setup is qualified; completed current-contract rejoin remains
+Real-box qualification remains open. Reset-to-clean-setup is qualified. Completed current-contract rejoin remains
 with A947 3b-6. The return compares stored row shapes without negotiating software versions.
 Complete it before upgrading either box to a different table layout, and never upgrade only the old box: since A2409
 its sales carry a `paper` field, which a main box on an earlier version refuses (run, 26 December 2026).
