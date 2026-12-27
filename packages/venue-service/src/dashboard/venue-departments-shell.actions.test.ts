@@ -406,7 +406,6 @@ it.each(["department", "zone"] as const)(
     const { shell, request } = await mount(
       kind === "zone" ? "/venue-operations/department/d1" : "/venue-operations",
     );
-    const { list } = await listTable(shell);
     const { table } = await listTable(kind === "zone" ? await departmentForm(shell) : shell);
     table
       .shadowRoot!.querySelector<HTMLElement>(
@@ -422,6 +421,7 @@ it.each(["department", "zone"] as const)(
     }
     shell.model = next;
     await expect.poll(() => shell.shadowRoot!.querySelector(`${kind}-edit-dialog`)).toBeNull();
+    const { list } = await listTable(shell);
     await expect
       .poll(() => list.shadowRoot!.activeElement)
       .toBe(list.shadowRoot!.querySelector("[data-test=add-department]"));
@@ -476,7 +476,6 @@ it("removing a zone's department closes its editor and returns to Add", async ()
 });
 it("closing a zone editor never focuses a row menu reused for another identity", async () => {
   const { shell } = await mount("/venue-operations/department/d1");
-  const { list } = await listTable(shell);
   const { table } = await listTable(await departmentForm(shell));
   table.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-zone-z1]")!.click();
   await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")).not.toBeNull();
@@ -485,6 +484,7 @@ it("closing a zone editor never focuses a row menu reused for another identity",
   next.floorZones = next.floorZones.filter((row) => row.id !== "z1");
   shell.model = next;
   await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")).toBeNull();
+  const { list } = await listTable(shell);
   await expect
     .poll(() => list.shadowRoot!.activeElement)
     .toBe(list.shadowRoot!.querySelector("[data-test=add-department]"));
@@ -509,9 +509,6 @@ it.each(["success", "failure"] as const)(
       view(),
       write,
     );
-    emit(shell.shadowRoot!.querySelector("departments-list")!, "open-department", {
-      departmentId: "d1",
-    });
     const el = await departmentForm(shell);
     await saveDepartmentName(el, "Submitted");
     await expect.poll(() => request.mock.calls.filter((call) => call[1] === "PUT").length).toBe(1);
@@ -574,9 +571,6 @@ it("a retained dialog cannot write again while its successful write is refreshin
     write,
     read,
   );
-  emit(shell.shadowRoot!.querySelector("departments-list")!, "open-department", {
-    departmentId: "d1",
-  });
   const el = await departmentForm(shell);
   await saveDepartmentName(el, "Submitted");
   await expect.poll(() => request.mock.calls.filter((call) => call[1] === "PUT").length).toBe(1);

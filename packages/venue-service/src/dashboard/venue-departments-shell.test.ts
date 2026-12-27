@@ -99,7 +99,7 @@ it("Open pushes the selected department page and keeps unrelated query values", 
   expect(page!.shadowRoot!.querySelector("wt-modal")!.heading).toBe(
     "Edit department: Department d2",
   );
-  expect(shell.shadowRoot!.querySelector("departments-list")).not.toBeNull();
+  expect(shell.shadowRoot!.querySelector("departments-list")).toBeNull();
   expect(location.pathname).toBe("/venue-operations/department/d2");
   expect(location.search).toBe("?dev=1&source=saved");
   expect(push).toHaveBeenCalledTimes(1);
@@ -113,12 +113,17 @@ it("a direct department address selects Settings without replacing history", asy
 it("a zone row opens its exact editor and a department row removes the zone path", async () => {
   const shell = await mount("/venue-operations/department/d1");
   const push = vi.spyOn(history, "pushState");
-  const list = shell.shadowRoot!.querySelector("departments-list")!;
-  emit(list, "edit-zone", { zoneId: "z2" });
+  const editor = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  await editor.updateComplete;
+  const settings = editor.shadowRoot!.querySelector("department-settings")!;
+  await settings.updateComplete;
+  emit(settings.shadowRoot!.querySelector("departments-list")!, "edit-zone", { zoneId: "z2" });
   await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")?.zoneId).toBe("z2");
   expect(location.pathname).toBe("/venue-operations/department/d1/view/zones/zone/z2");
   expect(push).toHaveBeenCalledTimes(1);
-  emit(list, "open-department", { departmentId: "d1" });
+  emit(shell.shadowRoot!.querySelector("departments-list")!, "open-department", {
+    departmentId: "d1",
+  });
   await expect
     .poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")?.departmentId)
     .toBe("d1");

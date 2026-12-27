@@ -55,10 +55,11 @@ it.each([
   "/department/d1/view/zones/zone/z1",
   "/department/d1/view/receipt",
   "/department/gone",
-])("list remains visible under the deep link %s without department pages", async (suffix) => {
+])("the deep link %s shows the list only outside a department page", async (suffix) => {
   const shell = await mount(`/venue-operations${suffix}`);
-  expect(shell.shadowRoot!.querySelector("departments-list")).not.toBeNull();
-  expect(shell.shadowRoot!.querySelector("department-page")).toBeNull();
+  const list = shell.shadowRoot!.querySelector("departments-list");
+  if (suffix === "/department/d1" || suffix.endsWith("receipt")) expect(list).toBeNull();
+  else expect(list).not.toBeNull();
   expect(shell.shadowRoot!.querySelector("department-zones")).toBeNull();
   if (suffix.endsWith("receipt"))
     expect(

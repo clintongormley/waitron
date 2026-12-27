@@ -38,6 +38,13 @@ function setupIssue(content: unknown) {
   return html`<span part="setup-issue"><span>${content}</span></span>`;
 }
 
+function periodsIssue() {
+  return setupIssue(
+    html`${t("venue.readiness.department_no_periods")}
+      <a part="link setup-link" href=${periodsPath}>${t("venue.set_up_periods")}</a>`,
+  );
+}
+
 function sharedDateIssue(issue: Extract<VenueReadinessIssue, { code: "special_day.date_shared" }>) {
   const parts = {
     "{otherLink}": html`<a href=${specialDayPainterPath({ specialDayId: issue.otherSpecialDayId })}
@@ -108,6 +115,10 @@ export class DepartmentsList extends LitElement {
       wt-data-table::part(row-menu) {
         margin-block: calc(-1 * var(--wt-space-3)) calc(-1 * var(--wt-space-2));
       }
+      [part~="setup-issue"] {
+        margin-block-end: var(--wt-space-3);
+      }
+      [part~="setup-issue"],
       wt-data-table::part(setup-issue) {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr);
@@ -120,10 +131,12 @@ export class DepartmentsList extends LitElement {
         overflow-wrap: anywhere;
       }
       /* Its own line when it does not fit beside the note, wrapping only when wider than that line. */
+      [part~="setup-link"],
       wt-data-table::part(setup-link) {
         display: inline-block;
         max-inline-size: 100%;
       }
+      [part~="setup-issue"]::before,
       wt-data-table::part(setup-issue)::before {
         content: "";
         --note-dot-size: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
@@ -228,10 +241,7 @@ export class DepartmentsList extends LitElement {
               >`,
         );
       if (issue.code === "department.no_periods" && issue.departmentId === row.id)
-        return setupIssue(
-          html`${t("venue.readiness.department_no_periods")}
-            <a part="link setup-link" href=${periodsPath}>${t("venue.set_up_periods")}</a>`,
-        );
+        return periodsIssue();
     } else {
       if (issue.code === "zone.menu_unpublished" && issue.zoneId === row.id)
         return setupIssue(
@@ -400,6 +410,7 @@ export class DepartmentsList extends LitElement {
             >${t("venue.add_department_zone")}</wt-button
           >
         </div>
+        ${model.readiness.some((issue) => issue.code === "department.no_periods" && issue.departmentId === this.zonesFor) ? periodsIssue() : nothing}
         ${rows.length ? table : nothing}`;
     const unassigned = model.readiness
       .filter((issue) => issue.code === "zone.department_missing")

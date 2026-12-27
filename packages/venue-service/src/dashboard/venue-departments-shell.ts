@@ -5,6 +5,7 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { currentLocale, readFailure, type DashboardPanelRenderer } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { cache } from "lit/directives/cache.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
   baseStyles,
@@ -617,63 +618,69 @@ export class VenueDepartmentsShell extends LitElement {
     if (!this.model) return nothing;
     const department = this.#openDepartment();
     const zone = this.#openZoneModel();
-    return html`<departments-list
-        .api=${this.api}
-        .model=${this.model}
-        .receiptAvailable=${(row: { id: string; name: string }) => offersReceiptEditor(this.renderPanel?.("department-receipt", row))}
-        @open-department=${this.#open}
-        @edit-description=${this.#openDescription}
-      >
-        ${venueReadPanel(this.loadError ?? this.readFailure, this.retry)}
-        ${this.#listRefusals.render(
-          this.missing
-            ? t(
-                this.missing === "department"
-                  ? "venue.department_link_unavailable"
-                  : "venue.zone_not_found",
-              )
-            : null,
-          t("venue.close_notice"),
-          "row-refusal",
-        )}
-      </departments-list>
-      ${
-        department
-          ? this.view === "zones"
-            ? zone
-              ? keyed(
-                  zone.id,
-                  html`<zone-edit-dialog
-                    .api=${this.api}
-                    .model=${this.model}
-                    .zoneId=${zone.id}
-                    .refreshing=${this.busy}
-                    @closed=${this.#editorClosed}
-                    @gone=${this.#editorClosed}
-                    @saved=${this.#editorSaved}
-                    @written=${this.#written}
-                  ></zone-edit-dialog>`,
+    const notice = venueReadPanel(this.loadError ?? this.readFailure, this.retry);
+    const onPage = department && this.view !== "zones";
+    // Detach the list while editing, retaining the sorted rows and their focus targets.
+    const list = onPage
+      ? nothing
+      : html`<departments-list
+          .api=${this.api}
+          .model=${this.model}
+          .receiptAvailable=${(row: { id: string; name: string }) => offersReceiptEditor(this.renderPanel?.("department-receipt", row))}
+          @open-department=${this.#open}
+          @edit-description=${this.#openDescription}
+        >
+          ${notice}
+          ${this.#listRefusals.render(
+            this.missing
+              ? t(
+                  this.missing === "department"
+                    ? "venue.department_link_unavailable"
+                    : "venue.zone_not_found",
                 )
-              : nothing
-            : keyed(
-                department.id,
-                html`<department-edit-dialog
+              : null,
+            t("venue.close_notice"),
+            "row-refusal",
+          )}
+        </departments-list>`;
+    return html` ${cache(list)}${onPage ? notice : nothing}
+    ${
+      department
+        ? this.view === "zones"
+          ? zone
+            ? keyed(
+                zone.id,
+                html`<zone-edit-dialog
                   .api=${this.api}
-                  .publishSaved=${this.#publishSaved}
                   .model=${this.model}
-                  .departmentId=${department.id}
+                  .zoneId=${zone.id}
                   .refreshing=${this.busy}
-                  .tab=${tabOf(this.view) ?? "details"}
-                  .receiptEditor=${this.#offer?.receiptEditor}
-                  @department-tab-change=${this.#tabChange}
                   @closed=${this.#editorClosed}
                   @gone=${this.#editorClosed}
                   @saved=${this.#editorSaved}
                   @written=${this.#written}
-                ></department-edit-dialog>`,
+                ></zone-edit-dialog>`,
               )
-          : nothing
-      }`;
+            : nothing
+          : keyed(
+              department.id,
+              html`<department-edit-dialog
+                .api=${this.api}
+                .publishSaved=${this.#publishSaved}
+                .model=${this.model}
+                .departmentId=${department.id}
+                .refreshing=${this.busy}
+                .tab=${tabOf(this.view) ?? "details"}
+                .receiptEditor=${this.#offer?.receiptEditor}
+                @department-tab-change=${this.#tabChange}
+                @closed=${this.#editorClosed}
+                @gone=${this.#editorClosed}
+                @saved=${this.#editorSaved}
+                @written=${this.#written}
+              ></department-edit-dialog>`,
+            )
+        : nothing
+    }`;
   }
   override render() {
     return html`<div
