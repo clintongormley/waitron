@@ -152,8 +152,9 @@ s’ha imprès també es torna a provar automàticament cada 10 minuts aproximad
 després de la venda; per imprimir-lo ara, obri’n la venda i prem **Torna a provar d’imprimir
 l’original** en lloc d’imprimir-ne una còpia.
 
-Si Waitron no es pot connectar a una impressora de cuina, ho continua intentant fins al tancament
-del dia. Quan es recupera la connexió, els tiquets pendents s’imprimixen sols, del més antic al més recent.
+Si Waitron no es pot connectar a una impressora de cuina, ho continua intentant. Si el compte
+continua obert al tancament del dia, el tiquet pendent es queda a la cua.
+Quan es recupera la connexió, els tiquets pendents s’imprimixen sols, del més antic al més recent.
 
 Si ets en una comanda de taula o en la seua carta, **El tiquet de cuina no s’ha imprès** ocupa el
 lloc de l’avís d’esta impressora. [Reimprimix el tiquet de

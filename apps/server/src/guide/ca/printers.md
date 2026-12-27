@@ -183,6 +183,7 @@ Pots veure un missatge de connexió al costat de l’últim error d’impressió
 Si falla l’enviament, el treball indica el motiu i els intents fallits.
 La vista prèvia mostra el mateix motiu.
 Abans de tornar a imprimir, comprova l’estat. **Fet** indica que el treball s’ha enviat sense que es detectés cap error, encara que un intent anterior hagi fallat.
+Un tiquet de cuina pot continuar a la cua després de diversos intents fallits. Waitron ho continua intentant si no es pot connectar a la impressora.
 
 Si les impressions per Bluetooth triguen uns segons a començar, apaga la impressora
 i torna-la a encendre.

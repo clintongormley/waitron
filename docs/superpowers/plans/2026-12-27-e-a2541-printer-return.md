@@ -12,15 +12,41 @@
 
 - [ ] **Retry connection failures.** Apply the same rule to kitchen tickets (`kitchen_ticket`), corrections (`correction_slip`), notices (`kitchen_notice`) and their copies. Only a failure to connect (`could_not_connect` or `connection_refused`), including an absent USB or Bluetooth printer, has no attempt limit. Wait 5, 15 and 30 seconds, then 60 seconds after each further failure. Keep the job `queued` with its own `next_attempt_at`, bytes, ticket time, count and error. Keep the five-attempt limit when paper may have printed (`stopped_answering` or `delivery_failed`). A lost report can still duplicate paper. Never retry the cash drawer.
 - [ ] **Print oldest first.** Hand out one kitchen job per printer at a time, ordered by creation time then rowid. Only later kitchen paper on that printer waits behind it. Preserve receipt recovery. Honour saved deadlines and clock rollback on immediate and waiting pulls. Resume deadlines and expired claims after restart. Keep “Kitchen ticket not printed” and **Reprint** available after two minutes while the ticket waits.
-- [ ] **Replace once.** When **Reprint** or **Print on another printer** queues copies that together cover every dish still to be made on a waiting original, end that original in the same transaction. Check lines and stations across splits. Keep a partly covered original in full, even if a dish appears twice. Each copy waits under the same retry rules. The original stays ended even if the copy fails. No outcome tracking or exclusion list. Respect active claims. Allow single and bulk moves even for a visible printer after five failures.
-- [ ] **Skip finished work and stop at close.** Before handing out paper, reuse A2513’s correction rules and skip originals with no `kitchenWork()` left (served, cancelled, collected or abandoned). At day close give up all remaining kitchen paper for that day, including copies, even if a dish is still outstanding. Those retries must neither delay the overnight update nor print the next morning.
+- [ ] **Replace once.** **Print on another printer** replaces the selected waiting job. **Reprint** ends waiting paper per station printer when copies together cover every dish still to be made for that printer, or its station no longer uses it and another printer covers the work. Check lines and stations across splits. Keep a partly covered original in full, even if a dish appears twice. Each copy waits under the same retry rules. The original stays ended even if the copy fails. No outcome tracking or exclusion list. Respect active claims. Allow single and bulk moves even for a visible printer after five failures.
+- [ ] **Skip finished work and stop at close.** Before handing out paper, reuse A2513’s correction rules and skip originals with no `kitchenWork()` left (served, cancelled, collected or abandoned). At day close end old paper, including copies, when all linked bills have closed. Keep paper for open bills. Use the paper date alone when there is no bill. Accept a live report without another retry.
 
-**Fail first, then pass** singly with `--maxWorkers=2`. In `rfcomm` and `transport` distinguish an absent printer from an uncertain send. In `runtime.retry` check the three short waits, 59,999/60,000 ms beyond five attempts, the five-try limit for uncertain sends, drawer once and shared receipts. In `kitchen-print.claim` use two agents to recover eight tickets after ten minutes and a restart, checking IDs, bytes, cancellations and allergy order. Check a sleeping pull in `print-api`. In `print-problems` and `print-job-reprint` check that only fully covered originals stop immediately and stay stopped if a copy fails. Check copy retries and single and bulk moves including visible USB. In `close-of-day-job` check that no waiting kitchen paper from the closed day prints next morning. Update both guides in five languages and run `guide-content`.
+**Fail first, then pass** singly with `--maxWorkers=2`. In `rfcomm` and `transport` distinguish an absent printer from an uncertain send. In `runtime.retry` check the three short waits, 59,999/60,000 ms beyond five attempts, the five-try limit for uncertain sends, drawer once and shared receipts. In `kitchen-print.claim` use two agents to recover eight tickets after ten minutes and a restart, checking IDs, bytes, cancellations and allergy order. Check a sleeping pull in `print-api`. In `print-problems` and `print-job-reprint` check that only fully covered originals stop immediately and stay stopped if a copy fails. Check copy retries and single and bulk moves including visible USB. In `close-of-day-job` check that a closed bill’s old paper stops and an open bill’s paper survives. Update both guides in five languages and run `guide-content`.
+
+## Review decisions (watcher, 27 December)
+
+- 21:59. A ticket follows its bill at close. An open bill keeps its paper. A live print can finish. After an offline restart yesterday’s paper can print before the clock is confirmed.
+- 22:05. Check coverage per station printer, and check again after a live claim. Skip a waiting replacement after service, preserving deliberate resends of printed tickets. The upgrade rollback check stays unchanged.
+- 22:37. Remember a lost or uncertain send on the saved ticket so a later refusal cannot hide a needed cancellation.
+- 22:54. Keep the exact Galician check with the new wording.
+
+## Dashboard follow-up (watcher, 27 December 22:05)
+
+- **Current design.** No separate print queue frame found in DESIGN.md. Keep the queue on main, including its phone rows and the saved printer name (Formats, Device, box and printer names, 8 December). Keep the queued status and show the existing attempt sentence once. A replacement can use the same printer.
+- **Pieces used.** Searching for `jobHasFailedSend` and `print_job.moved` found the existing badge and details in `apps/dashboard/src/screens/printer-queue-view.ts`, the status helper in `widgets/printer-job-status.ts` and the reason in `i18n/codes.ts`. Reuse those and the existing printer screen tests for both widths.
 
 Land-check:
-product: 100-220
-tests: 150-320
+product: 100-320
+tests: 150-520
 files:
+- apps/dashboard/src/screens/printer-queue-view.ts
+- apps/dashboard/src/screens/printers-screen.test.ts
+- scripts/staff-catalogues.test.ts
+- apps/server/src/guide/*/printers.md
+- apps/dashboard/src/i18n/codes.ts
+- apps/print-agent/src/linux-devices*.ts
+- apps/server/src/kitchen-ticket-state.ts
+- apps/server/src/kitchen-language.boundaries.test.ts
+- apps/server/src/kitchen-print.allergy.test.ts
+- apps/server/src/order-kitchen-note.corrections.test.ts
+- packages/printing/src/index.ts
+- packages/print-agent/src/index.ts
+- docs/backlog.md
+- docs/backlog/printers.md
 - apps/print-agent/src/rfcomm.ts
 - apps/print-agent/src/rfcomm-send.py
 - apps/print-agent/src/rfcomm.test.ts

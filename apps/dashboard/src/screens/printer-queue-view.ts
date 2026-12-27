@@ -259,9 +259,14 @@ function queueJobBadge(job: PrintJobRow, phone = false) {
 }
 
 function queueJobDetails(job: PrintJobRow, phone = false) {
-  const waiting = queueWaitMessage(job);
+  const retrying =
+    job.status === "queued" &&
+    job.attempts > 0 &&
+    (job.lastError === "print_job.could_not_connect" ||
+      job.lastError === "print_job.connection_refused");
+  const waiting = retrying && job.waitReason === job.lastError ? undefined : queueWaitMessage(job);
   const error = jobErrorMessage(job);
-  const failedSend = jobHasFailedSend(job);
+  const failedSend = retrying || jobHasFailedSend(job);
   const details =
     connectionDetails(job.lastError, job.printerName) ??
     fill("printers.job_failed_details", { printer: job.printerName });

@@ -354,9 +354,9 @@ it("names Card readers the same way in Galician Device profiles and navigation",
   expect(dashboardText("device_profiles.readers_empty_link", "gl-ES")).toContain(`«${label}»`);
 });
 
-it("describes a moved Galician print job as queued on the other printer", () => {
+it("describes a replacement in Galician without assuming which printer received it", () => {
   expect(dashboardCodeMessage("print_job.moved", "gl-ES")).toBe(
-    "O documento púxose en cola noutra impresora. Este traballo non se repetirá.",
+    "Púxose en cola unha copia. Este traballo non se repetirá.",
   );
 });
 

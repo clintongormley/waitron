@@ -927,11 +927,11 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Eliminouse a impresora e non se volverá tentar imprimir este traballo.",
   },
   "print_job.moved": {
-    "eu-ES": "Beste inprimagailu batean inprimatu da berriro. Lan hau ez da berriro bidaliko.",
-    en: "Reprinted on another printer, so this job will not be retried.",
-    es: "Se reimprimió en otra impresora, así que este trabajo no se volverá a intentar.",
-    "ca-ES": "S’ha tornat a imprimir en una altra impressora. El treball no es tornarà a enviar.",
-    "gl-ES": "O documento púxose en cola noutra impresora. Este traballo non se repetirá.",
+    "eu-ES": "Kopia bat ilaran jarri da. Lan hau ez da berriro bidaliko.",
+    en: "A copy was queued. This job won’t be retried.",
+    es: "Se puso una copia en cola. Este trabajo no se volverá a intentar.",
+    "ca-ES": "S’ha posat una còpia a la cua. Aquest treball no es tornarà a enviar.",
+    "gl-ES": "Púxose en cola unha copia. Este traballo non se repetirá.",
   },
   "receipt.out_of_date": {
     "eu-ES":

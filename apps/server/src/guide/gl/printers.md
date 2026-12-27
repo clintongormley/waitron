@@ -175,6 +175,7 @@ ou Bluetooth, comproba a conexión da impresora e o seu axente. Pode aparecer un
 de conexión xunto ao último erro de impresión comunicado. Se falla un envío, o traballo
 amosa o motivo e os intentos fallidos. A vista previa amosa o mesmo motivo.
 Antes de volver imprimir, comproba o estado. **Feito** indica que o traballo se enviou sen que se detectase ningún erro, aínda que fallase un intento anterior.
+Un tícket de cociña pode seguir en cola tras varios intentos fallidos. Waitron segue intentándoo se non se pode conectar á impresora.
 
 Se a impresión por Bluetooth tarda varios segundos en comezar, apaga a impresora e volve acendela.
 

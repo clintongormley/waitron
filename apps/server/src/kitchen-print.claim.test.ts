@@ -511,3 +511,24 @@ it.each(["could_not_connect", "stopped_answering", "lost"])(
     expect(await pull()).toEqual([]);
   },
 );
+
+it.each([false, true])(
+  "Reprint replaces a resend only if it covers the remaining dishes (served %s)",
+  async (served) => {
+    const { order, cfg, deliver } = await kitchen();
+    const bill = await order("2");
+    const [original] = await asApp(printJobsFor);
+    const resend = await asApp(async (tx) => {
+      await endMovedPrintJob(tx, original!.id);
+      const copy = await resendPrintJob(tx, original!.id);
+      const { billId } = await splitPartyBill(tx, cfg, bill, [{ lineNo: 2 }]);
+      if (served) await serveLine(tx, cfg, bill, 1);
+      await reprintOrderTickets(tx, cfg, billId);
+      return copy.jobId;
+    });
+    const jobs = await asApp(printJobsFor);
+    expect(jobs).toHaveLength(4);
+    const paper = [...(await deliver()), ...(await deliver()), ...(await deliver())];
+    expect(paper.map((j) => j.id)).toEqual([...(served ? [] : [resend]), jobs[2]!.id, jobs[3]!.id]);
+  },
+);

@@ -14902,6 +14902,14 @@ describe("Bluetooth calibration transport outcomes", () => {
             const { el } = await mountWith(
               {
                 listRecentJobs: vi.fn().mockResolvedValue([
+                  job({
+                    id: "retry",
+                    printout: { kind: "kitchen_ticket" },
+                    attempts: 6,
+                    stuck: true,
+                    lastError: "print_job.connection_refused",
+                    waitReason: "print_job.connection_refused",
+                  }),
                   job({ id: "expired", status: "failed", lastError: "print_job.drawer_expired" }),
                   job({
                     id: "unknown",
@@ -14922,6 +14930,11 @@ describe("Bluetooth calibration transport outcomes", () => {
             await selectTab(el, "queue");
             const table = q(el, "[data-test=jobs-table]")!;
             await expect.poll(() => table.hasAttribute("phone-rows")).toBe(width === 390);
+            expect(text(el, "[data-test=job-status-retry]")).toBe(jobStatusName("queued"));
+            expect(text(el, "[data-test=job-send-attempts-retry]")).toBe(
+              `${fill("printers.job_connection_refused_details", { printer: "Bar Bluetooth" })} ${fill("printers.job_tries", { count: "6" })}`,
+            );
+            expect(q(el, "[data-test=job-wait-retry]")).toBeNull();
             expect(text(el, "[data-test=job-error-expired]")).toBe(
               locale === "en"
                 ? "The drawer command expired before it was sent."

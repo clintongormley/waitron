@@ -143,8 +143,9 @@ imprima una reimpresión (una comanda desde la mesa, un ticket desde su venta) o
 10 minutos aproximadamente durante un día después de la venta, así que para imprimirlo ya, abre su
 venta y pulsa **Reintentar original** en lugar de imprimir una copia.
 
-Si Waitron no puede conectarse a una impresora de cocina, sigue intentándolo hasta el cierre
-del día. Al recuperar la conexión, las comandas pendientes se imprimen solas, de la más antigua a la más reciente.
+Si Waitron no puede conectarse a una impresora de cocina, sigue intentándolo. Si la cuenta sigue
+abierta al cierre del día, la comanda pendiente se queda en cola.
+Al recuperar la conexión, las comandas pendientes se imprimen solas, de la más antigua a la más reciente.
 
 Si tienes abierto el pedido de una mesa o su carta, **Comanda de cocina sin imprimir** sustituye
 al aviso de esa impresora. Desde ahí puedes [reimprimir la comanda](table-service.md#kitchen-ticket-reprint).

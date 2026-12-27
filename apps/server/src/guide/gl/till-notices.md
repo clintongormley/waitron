@@ -142,8 +142,9 @@ desde **Impresoras**. Se non se imprimiu o tícket de venda orixinal, durante un
 o servidor volve tentalo cada dez minutos aproximadamente. Para imprimilo agora, abre a venda e
 preme **Volve tentar imprimir o orixinal** en vez de imprimir unha copia.
 
-Se Waitron non se pode conectar a unha impresora de cociña, segue intentándoo ata o peche
-do día. Cando se recupera a conexión, os tíckets pendentes imprímense sós, do máis antigo ao máis recente.
+Se Waitron non se pode conectar a unha impresora de cociña, segue intentándoo. Se a conta segue
+aberta ao peche do día, o tícket pendente queda na cola.
+Cando se recupera a conexión, os tíckets pendentes imprímense sós, do máis antigo ao máis recente.
 
 No pedido dunha mesa ou na súa carta, **Tícket de cociña sen imprimir** substitúe o aviso
 desa impresora. [Volve imprimir o tícket de cociña](table-service.md#kitchen-ticket-reprint) desde aí.

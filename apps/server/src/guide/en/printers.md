@@ -152,6 +152,7 @@ Open **Print queue** to see why a job is waiting. Filter by printer to see its j
 printer, check the printer connection and its print agent. A connection message can appear
 alongside the last reported printing error. If a send fails, the job shows the reason and any failed attempts. The preview shows the same reason.
 Before you reprint, check the status. **Done** means the job was sent without a reported error, even if an earlier attempt failed.
+A kitchen ticket can still be queued after several failed attempts. Waitron keeps trying if it can’t connect to the printer.
 
 If prints take several seconds to start over Bluetooth, switch the printer off and on again.
 
