@@ -26,7 +26,8 @@ export const codeSquareStyles = css`
   .code {
     display: grid;
     place-items: center;
-    inline-size: min(272px, 100%, max(96px, 100dvh - 224px));
+    inline-size: min(100%, max(var(--wt-space-6) * 3, 100dvh - var(--wt-space-6) * 7));
+    max-inline-size: calc(var(--wt-space-6) * 8.5);
     aspect-ratio: 1;
     border-radius: var(--wt-radius-md);
     overflow: hidden;
