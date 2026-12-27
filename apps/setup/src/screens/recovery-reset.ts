@@ -53,8 +53,14 @@ export class RecoveryReset extends LitElement {
       const answer = await response.json();
       if (response.status === 202 && answer.ok === true) {
         this.restart = "wait";
-        await waitForSetup(this.lifetime.signal, "/");
-        this.restart = "timeout";
+        const obsolete = ".box-languages, form, p:has(~ setup-recovery-reset), p:has(a)";
+        this.closest("main")
+          ?.querySelectorAll(obsolete)
+          .forEach((item) => item.remove());
+        const slow = () => {
+          this.restart = "timeout";
+        };
+        await waitForSetup(this.lifetime.signal, "/", slow, true);
         return;
       }
       const reasons: Record<string, string> = {
@@ -79,11 +85,8 @@ export class RecoveryReset extends LitElement {
   override render() {
     const words = RESET_BOX[this.language];
     const title = words["servers.self_reset"];
-    if (this.restart === "wait")
-      return html`<p role="status">${words["servers.self_reset_wait"]}</p>`;
     if (this.restart)
-      return html`<p>${words["servers.self_reset_timeout"]}</p>
-        <a href="/">${words["servers.self_reset_open"]}</a>`;
+      return html`<p role="status">${words[`servers.self_reset_${this.restart}`]}</p>`;
     if (this.word === null)
       return html`<wt-button variant="danger" @click=${() => this.show("")}>${title}</wt-button>`;
     return html`<h2>${title}</h2>

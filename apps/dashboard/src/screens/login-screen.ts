@@ -1,3 +1,4 @@
+import { isBoxBrowser } from "@waitron/ui/src/box-browser.js";
 import { isValidEmail } from "@waitron/shared";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -393,8 +394,8 @@ export class LoginScreen extends LitElement {
         this.outside = outside === true;
         this.#configurationReady = true;
         if (!this.outside) this.dispatchEvent(new Event("local-login"));
-        this.googleConfigured = configured;
-        if (!configured && this.step === "google") this.#showPasswordStep();
+        this.googleConfigured = configured && !isBoxBrowser();
+        if (!this.googleConfigured && this.step === "google") this.#showPasswordStep();
         this.privacyNoticeUrl = privacyNoticeUrl ?? "";
       },
       (error: unknown) => {

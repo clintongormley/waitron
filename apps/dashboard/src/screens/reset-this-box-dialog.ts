@@ -1,3 +1,4 @@
+import { isBoxBrowser } from "@waitron/ui/src/box-browser.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, draftScopeFor, type DraftScope, type LeaveReason } from "@waitron/ui";
@@ -95,8 +96,11 @@ export class ResetThisBoxDialog extends LitElement {
       this.#draft?.commit(this.word);
       this.setupUrl = setupUrl;
       this.waiting = true;
-      await waitForSetup(signal, setupUrl);
-      this.waiting = false;
+      await waitForSetup(signal, this.setupUrl, () => {
+        this.waiting = false;
+        if (!isBoxBrowser()) this.busy = false;
+      });
+      this.busy = true;
     } catch (error) {
       if (signal.aborted) return;
       const code = codeOf(error);
@@ -104,7 +108,6 @@ export class ResetThisBoxDialog extends LitElement {
         code === "membership.self_reset_unavailable"
           ? resetThisBoxRefusal((error as { params?: { reason?: unknown } }).params?.reason)
           : codeMessage(code);
-    } finally {
       this.busy = false;
     }
   }
@@ -122,7 +125,15 @@ export class ResetThisBoxDialog extends LitElement {
           ? html`<p role="status">
                 ${t(this.waiting ? "servers.self_reset_wait" : "servers.self_reset_timeout")}
               </p>
-              ${this.waiting ? nothing : html`<a href=${this.setupUrl}>${t("servers.self_reset_open")}</a>`}`
+              ${
+                this.busy
+                  ? nothing
+                  : html`<wt-form-actions slot="footer">
+                      <wt-button slot="cancel" variant="secondary" @click=${() => this.#close()}
+                        >${t("action.close")}</wt-button
+                      >
+                    </wt-form-actions>`
+              }`
           : resetConfirmation({
               t,
               word: this.word,

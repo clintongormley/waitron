@@ -125,12 +125,12 @@ describe("the question before a box is reset", () => {
 });
 
 describe("waiting for Setup after a reset", () => {
-  const SETUP = "#setup-opened";
+  const SETUP = new URL("#setup-opened", location.href).href;
   let opened: string[];
   // Cancelled, so the test page's address and history stay as they were.
   const catchNavigation = (event: NavigateEvent) => {
     event.preventDefault();
-    opened.push(new URL(event.destination.url).hash);
+    opened.push(event.destination.url);
   };
   const question = vi.fn<typeof fetch>();
   // Not a real Response: the paused clock runs ahead of reading its body, and the minute-long
@@ -181,16 +181,21 @@ describe("waiting for Setup after a reset", () => {
     );
   });
 
-  it("gives up after a minute without opening Setup", async () => {
+  it("reports a slow restart after a minute and keeps asking until Setup is ready", async () => {
     question.mockImplementation(async () => answer({ provisioned: true }));
-    let done = false;
-    const waiting = waitForSetup(new AbortController().signal, SETUP).then(() => (done = true));
+    const slow = vi.fn();
+    const waiting = waitForSetup(new AbortController().signal, SETUP, slow);
     await vi.advanceTimersByTimeAsync(59_999);
-    expect(done).toBe(false);
-    await vi.advanceTimersByTimeAsync(1);
-    await waiting;
+    expect(slow).not.toHaveBeenCalled();
     expect(question).toHaveBeenCalledTimes(60);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(slow).toHaveBeenCalledOnce();
     expect(opened).toEqual([]);
+    question.mockResolvedValueOnce(answer({ provisioned: false }));
+    await vi.advanceTimersByTimeAsync(1000);
+    await waiting;
+    expect(opened).toEqual([SETUP]);
+    expect(slow).toHaveBeenCalledOnce();
   });
 
   it("asks nothing more once the person has left", async () => {
@@ -240,5 +245,19 @@ describe("waiting for Setup after a reset", () => {
     await vi.advanceTimersByTimeAsync(1000);
     await waiting;
     expect(opened).toEqual([SETUP]);
+  });
+
+  const ordinary = "https://management.example/";
+  it.each([
+    ["WaitronBox", "https://waitron.local", ordinary, "/box-screen"],
+    ["WaitronBox", "https://waitron.local", "/", "/box-screen"],
+    ["WaitronBox", "https://box-b.waitron.local", ordinary, ordinary],
+    ["Chrome", "https://waitron.local", ordinary, ordinary],
+  ])("returns %s on %s after resetting to %s", async (agent, origin, supplied, expected) => {
+    vi.spyOn(Navigator.prototype, "userAgent", "get").mockReturnValue(agent);
+    vi.stubGlobal("origin", origin);
+    question.mockResolvedValueOnce(answer({ provisioned: false }));
+    await waitForSetup(new AbortController().signal, supplied);
+    expect(opened).toEqual([new URL(expected, location.href).href]);
   });
 });

@@ -2,11 +2,30 @@
 set -eu
 umask 077
 
+if [ "${1-}" = idle ]; then
+  reply=$(curl -q --noproxy '*' -fsS --max-time 10 --resolve waitron.local:443:127.0.0.1 \
+    --cacert "$HOME/box-ca.pem" -w '\n%{http_code}' https://waitron.local/public/availability)
+  if printf '%s\n' "$reply" | jq -se 'length == 2 and .[1] == 200 and .[0].available == true' >/dev/null; then
+    exec labwc --exit
+  fi
+  exit
+fi
+
 if [ "${1-}" = browser ]; then
   # The service restarts the entire session, including after a browser crash.
   trap 'labwc --exit' EXIT
+  set --
+  if [ -z "${SCREEN_URL:-}" ]; then
+    profile=$(mktemp -d "${TMPDIR:-/tmp}/screen.XXXXXXXX")
+    set -- "--user-data-dir=$profile" --disk-cache-size=33554432 --user-agent=WaitronBox
+    # A new timer expires even on an untouched screen. Only a resume marks this profile used.
+    used="$profile/used" swayidle timeout 1 true resume 'touch "$used"' \
+      timeout 600 '[ -f "$used" ] && '"$0 idle" &
+    # Let the short timer arm before Chromium can accept input.
+    sleep 1
+  fi
   chromium --ozone-platform=wayland --kiosk --hide-crash-restore-bubble \
-    --no-first-run --no-default-browser-check --no-proxy-server \
+    --no-first-run --no-default-browser-check --no-proxy-server "$@" \
     '--host-resolver-rules=MAP waitron.local 127.0.0.1' "${SCREEN_URL:-https://waitron.local/box-screen}"
   exit
 fi

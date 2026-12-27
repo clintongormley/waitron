@@ -18,6 +18,15 @@ beforeEach(() => {
   stub(
     "curl",
     `case "$*" in
+    *https://waitron.local/public/availability)
+      case "$FAIL" in
+        offline) exit 60 ;;
+        setup) echo '{"available":false}' ;;
+        malformed) echo '{}' ;;
+        redirect) echo '{"available":true}'; echo 302; exit 0 ;;
+        *) echo '{"available":true}' ;;
+      esac
+      echo 200 ;;
     *http://127.0.0.1/ca.crt) [ "$FAIL" != fetch ] || exit 22; echo "$CERT" ;;
     *https://waitron.local/box-screen)
       [ "$FAIL" != verify ] || exit 60
@@ -44,15 +53,25 @@ beforeEach(() => {
     *) exit 99 ;;
   esac`,
   );
+  writeFileSync(
+    join(home, "swayidle"),
+    `#!/bin/sh
+echo "$@" > "$HOME/idle"
+if [ "$FAIL" = touched ]; then sh -c "$5"; fi
+case "$FAIL" in touched|untouched) sh -c "$8" ;; esac`,
+    { mode: 0o755 },
+  );
+  stub("sleep", "exit 0");
   stub("labwc", 'case "$1" in -s) sh -c "$2" ;; --exit) exit 0 ;; *) exit 99 ;; esac');
   stub("chromium", 'cat "$HOME/.pki/nssdb/cert9.db"; [ "$FAIL" != crash ]');
 });
 afterEach(() => rmSync(home, { recursive: true }));
 
-function launch(fail = "", certificate = "current", address = "") {
-  const result = spawnSync("sh", ["deploy/box/waitron-screen.sh"], {
+function launch(fail = "", certificate = "current", address = "", action = "") {
+  const result = spawnSync("sh", ["deploy/box/waitron-screen.sh", action], {
     env: {
       HOME: home,
+      TMPDIR: home,
       SCREEN_URL: address,
       PATH: home + ":/usr/bin:/bin",
       FAIL: fail,
@@ -74,6 +93,7 @@ it("starts the sandboxed kiosk only after verifying the local server with the do
   expect(calls[1]).toContain("--cacert ");
   expect(calls[1]).toContain("https://waitron.local/box-screen");
   expect(calls[1]).toContain("Accept: text/html");
+  expect(calls.at(-3)).toContain("sleep 1");
   expect(calls.at(-2)).toContain("chromium --ozone-platform=wayland --kiosk");
   expect(calls.at(-2)).toContain("--hide-crash-restore-bubble");
   expect(calls.at(-2)).toContain(
@@ -81,6 +101,42 @@ it("starts the sandboxed kiosk only after verifying the local server with the do
   );
   expect(result.events).not.toMatch(/--no-sandbox|--ignore-certificate-errors|--insecure/);
 });
+
+it("starts a private profile and checks availability only after ten idle minutes", () => {
+  const { events } = launch();
+  expect(events).not.toContain("/public/availability");
+  const profile = events.match(/--user-data-dir=(\S+)/)?.[1];
+  expect(profile).toBeDefined();
+  expect(statSync(profile).mode & 0o777).toBe(0o700);
+  expect(events).toContain("--disk-cache-size=33554432");
+  expect(events).toContain("--user-agent=WaitronBox");
+  expect(launch().events.slice(events.length)).not.toContain(profile);
+  expect(readFileSync(join(home, "idle"), "utf8").trim()).toBe(
+    'timeout 1 true resume touch "$used" timeout 600 [ -f "$used" ] && deploy/box/waitron-screen.sh idle',
+  );
+});
+
+it("checks only a session that received input, forgetting it at the next start", () => {
+  const first = launch("untouched");
+  expect(first.events).not.toContain("/public/availability");
+  const used = launch("touched");
+  expect(used.events.slice(first.events.length)).toContain("/public/availability");
+  expect(launch("untouched").events.slice(used.events.length)).not.toContain(
+    "/public/availability",
+  );
+});
+
+it.each(["", "setup", "offline", "malformed", "redirect"])(
+  "checks the idle session (%s)",
+  (fail) => {
+    launch(fail, "current", "", "idle");
+    const calls = readFileSync(join(home, "events"), "utf8");
+    expect(calls).toContain("--resolve waitron.local:443:127.0.0.1");
+    expect(calls).toContain("--cacert " + home + "/box-ca.pem");
+    expect(calls).toContain("https://waitron.local/public/availability");
+    expect(calls.includes("labwc --exit")).toBe(fail === "");
+  },
+);
 
 it("opens the restore clock page when verified HTTPS answers 503", () => {
   const result = launch("waiting");
@@ -132,6 +188,7 @@ it("restarts the unprivileged screen on a normal close as well as a crash", () =
       "Environment=XKB_DEFAULT_LAYOUT=es",
       "ExecStartPre=+/usr/local/lib/waitron/waitron-screen-policy.sh /usr/local/lib/waitron/waitron-screen.json /etc/chromium/policies/managed/waitron-screen.json /opt/waitron/.env",
       "ExecStart=/usr/local/lib/waitron/waitron-screen.sh",
+      "TemporaryFileSystem=/tmp:mode=1777,size=256M",
       "Restart=always",
       "RestartSec=3s",
       "StartLimitIntervalSec=0",
@@ -192,7 +249,7 @@ it("blocks browser printing, downloads and file pickers on the box", () => {
 
 it("starts the installer at its local address without fetching the box certificate", () => {
   const result = launch("", "", "http://127.0.0.1:8080/");
-  expect(result.events).not.toMatch(/\/(curl|certutil) /);
+  expect(result.events).not.toMatch(/--user-data-dir|--user-agent|\/(curl|certutil) /);
   expect(result.events).toMatch(/chromium .*--kiosk .* http:\/\/127\.0\.0\.1:8080\/\n/);
 });
 
@@ -211,7 +268,7 @@ function policy(template, ...args) {
 it("allows peer boxes and replaces the exact Cloud destination on restart", () => {
   const template = "deploy/box/waitron-screen.json";
   const env = join(home, ".env");
-  const allowed = ["https://waitron.local:443", "https://.accounts.google.com:443"];
+  const allowed = ["https://waitron.local:443"];
   expect(policy(template, env).URLAllowlist).toEqual(allowed);
   writeFileSync(env, "WAITRON_CLOUD_ORIGIN=https://cloud.example:8443\n");
   expect(policy(template, env).URLAllowlist).toEqual([...allowed, "https://.cloud.example:8443"]);
@@ -219,8 +276,12 @@ it("allows peer boxes and replaces the exact Cloud destination on restart", () =
   expect(policy(template, env).URLAllowlist).toEqual([...allowed, "https://.login.example:443"]);
   writeFileSync(env, "export WAITRON_CLOUD_ORIGIN=https://cloud.example\n");
   expect(policy(template, env).URLAllowlist).toEqual([...allowed, "https://.cloud.example:443"]);
+  const desk = 'WAITRON_MANAGEMENT_ORIGIN="https://desk.example:9443"';
+  writeFileSync(env, `WAITRON_CLOUD_ORIGIN=https://cloud.example\n${desk}\n`);
+  const both = [...allowed, "https://.cloud.example:443", "https://.desk.example:9443"];
+  expect(policy(template, env).URLAllowlist).toEqual(both);
   for (const value of ["", "https://*", "http://example.org", "https://host@other.example"]) {
-    writeFileSync(env, "WAITRON_CLOUD_ORIGIN=" + value + "\n");
+    writeFileSync(env, `WAITRON_CLOUD_ORIGIN=${value}\nWAITRON_MANAGEMENT_ORIGIN=${value}\n`);
     expect(policy(template, env).URLAllowlist).toEqual(allowed);
   }
 });

@@ -64,7 +64,22 @@ it("leaves a refused reset in the dialog with the reason and lets the operator t
   });
 });
 
-it("offers a manual setup link when the restarted box still has not opened setup", async () => {
+it.each(["Chrome", "WaitronBox"])("keeps Close hidden when Setup opens on %s", async (agent) => {
+  vi.spyOn(Navigator.prototype, "userAgent", "get").mockReturnValue(agent);
+  const { el, root, field, confirm, sendsReset } = await mount();
+  sendsReset.mockResolvedValue({ setupUrl: "#setup" });
+  vi.spyOn(window, "fetch").mockResolvedValue(Response.json({ provisioned: false }));
+  await page.elementLocator(field.shadowRoot!.querySelector("input")!).fill("reset");
+  const open = vi.fn((event: NavigateEvent) => event.preventDefault());
+  navigation.addEventListener("navigate", open, { once: true });
+  confirm.click();
+  await vi.waitFor(() => expect(open).toHaveBeenCalledOnce());
+  await el.updateComplete;
+  expect(root.querySelector("wt-button")).toBeNull();
+});
+
+it.each(["Chrome", "WaitronBox"])("waits through a slow reset on %s", async (agent) => {
+  vi.spyOn(Navigator.prototype, "userAgent", "get").mockReturnValue(agent);
   const setupUrl = "/setup";
   const send = vi.fn<DashboardApi["resetThisBox"]>().mockResolvedValue({ setupUrl });
   const { el, root, field, confirm } = await mount(send);
@@ -79,6 +94,9 @@ it("offers a manual setup link when the restarted box still has not opened setup
   expect(root.querySelector("[role=status]")?.textContent).toContain("restarting");
   expect(root.querySelector("a")).toBeNull();
 
+  const dialog = root.querySelector("wt-dialog")!;
+  expect(dialog.dismissible).toBe(false);
+  expect(root.querySelector("wt-button")).toBeNull();
   await vi.advanceTimersByTimeAsync(60_000);
   await el.updateComplete;
   expect(statusRead.mock.calls.length).toBeGreaterThan(1);
@@ -86,9 +104,23 @@ it("offers a manual setup link when the restarted box still has not opened setup
     "/setup-api/status",
     expect.objectContaining({ cache: "no-store" }),
   );
-  expect(root.querySelector("a")?.getAttribute("href")).toBe(setupUrl);
+  expect(root.querySelector("[role=status]")?.textContent?.trim()).toBe(
+    "The box is taking longer than expected.",
+  );
+  expect(root.querySelector("a")).toBeNull();
   expect(root.querySelector("wt-input")).toBeNull();
   expect(send).toHaveBeenCalledTimes(1);
+  expect(dialog.dismissible).toBe(agent !== "WaitronBox");
+  const close = root.querySelector("wt-button");
+  if (agent === "WaitronBox") {
+    expect(close).toBeNull();
+    return;
+  }
+  expect(close?.textContent?.trim()).toBe("Close");
+  const closed = new Promise((resolve) => el.addEventListener("wt-close", resolve, { once: true }));
+  vi.useRealTimers();
+  await userEvent.click(close!);
+  await closed;
 });
 
 it.each([
@@ -108,7 +140,9 @@ it.each([
 
 it("shows the approved certificate warning and stops on Enter", async () => {
   const { root, field, el } = await mount();
-  expect(root.textContent).toContain("The box keeps its certificate. It restarts and opens Setup.");
+  expect(root.textContent).toContain(
+    "The box keeps its certificate. It restarts, ready to be set up again.",
+  );
   await page.elementLocator(field.shadowRoot!.querySelector("input")!).fill("reset");
   const closed = vi.fn();
   el.addEventListener("wt-close", closed);

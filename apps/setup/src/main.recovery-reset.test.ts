@@ -3,10 +3,12 @@ import { page } from "vitest/browser";
 import { RESET_BOX } from "@waitron/shared";
 import { t } from "./i18n/t.js";
 
-it("boots the recovery control, allows retry after a lost reply and offers setup after a slow restart", async () => {
+it("boots the recovery control, allows retry after a lost reply and keeps waiting during a slow restart", async () => {
   const host = document.createElement("setup-recovery-reset");
   host.lang = "en-GB";
-  document.body.append(host);
+  const main = document.body.appendChild(document.createElement("main"));
+  main.innerHTML = "<p>Failed</p><form><button>Retry</button></form>";
+  main.append(host);
   const listeners = new AbortController();
   const add = window.addEventListener.bind(window);
   vi.spyOn(window, "addEventListener").mockImplementation((type, listener, options) => {
@@ -30,17 +32,30 @@ it("boots the recovery control, allows retry after a lost reply and offers setup
 
     post.mockResolvedValueOnce(Response.json({ ok: true }, { status: 202 }));
     vi.useFakeTimers({ toFake: ["performance", "setTimeout", "clearTimeout"] });
+    let started = 0;
+    post.mockImplementationOnce(async () => {
+      started = performance.now();
+      throw new TypeError("Disconnected");
+    });
     await reset.click();
     await expect.element(page.getByRole("status")).toBeVisible();
     expect(host.querySelector("[role=status]")?.textContent).toContain(
       RESET_BOX.en["servers.self_reset_wait"],
     );
     expect(host.querySelector("a")).toBeNull();
-    await vi.advanceTimersByTimeAsync(60_000);
+    expect(main.querySelector(":scope > p, form")).toBeNull();
+    // The visibility assertion can advance the clock after the first setup poll.
+    await vi.advanceTimersByTimeAsync(59_999 - (performance.now() - started));
+    expect(post.mock.calls.flat()).not.toContain("/recovery-api/status");
+    const open = vi.fn((event: NavigateEvent) => event.preventDefault());
+    navigation.addEventListener("navigate", open, { signal: listeners.signal });
+    post.mockImplementation(async () => Response.json({ failures: 3 }));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(open).toHaveBeenCalledOnce();
     expect(host.textContent).toContain(RESET_BOX.en["servers.self_reset_timeout"]);
-    expect(host.querySelector("a")?.getAttribute("href")).toBe("/");
+    expect(host.querySelector("a")).toBeNull();
   } finally {
-    host.remove();
+    main.remove();
     listeners.abort();
     vi.useRealTimers();
     vi.restoreAllMocks();

@@ -975,6 +975,10 @@ lane F’s questions). This replaces the earlier directions to open the wizard o
 restart. The watcher cleared labwc in place of Cage at 00:55 and the file restrictions at 01:01.
 P50 lists the sources for Cage.
 
+**27 December 2026, A2481, Dashboard only.** See the [fresh browser plan](../plans/2026-12-27-f-a2481-fresh-start.md)
+for the empty start, the ten-minute idle check and Google sign-in on personal devices.
+The [box backlog](../../backlog/box.md) records why the till needs to keep its pairing.
+
 Every box carries Chromium under labwc. When you plug in a screen, you see Waitron full screen.
 
 1. **Before setup** you see the address and a code to scan with your phone. The code opens

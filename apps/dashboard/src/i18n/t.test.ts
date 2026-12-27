@@ -327,7 +327,7 @@ it.each([
   ["permission.fiscal.remedy", "Corregix els enviaments fiscals"],
   [
     "servers.self_reset_keeps",
-    "El servidor conserva el certificat. Es reinicia i obri la configuració inicial.",
+    "El servidor conserva el certificat. Es reinicia, a punt per a tornar-lo a configurar.",
   ],
   [
     "servers.self_reset_environment",

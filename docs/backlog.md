@@ -894,7 +894,7 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   answers, 2026-10-21), and, later, Fully Kiosk resale for dedicated tablets.
   [Detail](backlog/box.md#box-image-constraints-b3)
 
-- **The box the customer buys probably doubles as a till, so the image ships a screen and a browser** — owner, 2026-09-29; B3 calls for Chromium under labwc on every box. The screen service still needs packaging, a fresh browser session after ten idle minutes on a used screen and the choice of Dashboard or till ([B3 design §9](superpowers/specs/2026-10-21-b3-usb-installer-design.md)). [Detail](backlog/box.md#the-box-the-customer-buys-probably-doubles-as-a-till-so-the-image-ships-a-screen-and-a-browser)
+- **The box the customer buys probably doubles as a till, so the image ships a screen and a browser** — owner, 2026-09-29; B3 calls for Chromium under labwc on every box. The screen service still needs packaging and the choice of Dashboard or till ([B3 design §9](superpowers/specs/2026-10-21-b3-usb-installer-design.md)). [Detail](backlog/box.md#the-box-the-customer-buys-probably-doubles-as-a-till-so-the-image-ships-a-screen-and-a-browser)
 
 - **a local maintenance account on each box** — belongs with B3; a discussion record, not an approved spec. Its remote-support half is tracked in Cloud and not approved. [Detail](backlog/box.md#a-local-maintenance-account-on-each-box)
 
