@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { networkBus, networkDevices } from "./network-manager.mjs";
+import { networkBus, networkDevices, networkRadio } from "./network-manager.mjs";
 
 const exec = promisify(execFile);
 async function command(cmd, args) {
@@ -31,25 +31,35 @@ async function reachable(run, name) {
   }
 }
 
+async function priority(run, name, metric) {
+  try {
+    await run("nmcli", [
+      "device",
+      "modify",
+      name,
+      "ipv4.route-metric",
+      metric,
+      "ipv6.route-metric",
+      metric,
+    ]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function probe({ run = command, bus = networkBus(run) } = {}) {
-  const ports = (await networkDevices(bus))
-    .filter(({ type, state }) => state === 100 && (type === 1 || type === 2))
-    .sort((a, b) => a.type - b.type);
+  const ports = [];
+  for (const device of await networkDevices(bus)) {
+    if (device.state !== 100) continue;
+    if (device.type === 1 || (device.type === 2 && (await networkRadio(bus, [device]))?.active))
+      ports.push(device);
+  }
+  ports.sort((a, b) => a.type - b.type);
   for (const { name } of ports) {
-    if (!(await reachable(run, name))) continue;
-    // A previous winner may still have the lowest metric after losing internet.
-    for (const port of ports) {
-      const metric = port.name === name ? "1" : "600";
-      await run("nmcli", [
-        "device",
-        "modify",
-        port.name,
-        "ipv4.route-metric",
-        metric,
-        "ipv6.route-metric",
-        metric,
-      ]);
-    }
+    if (!(await reachable(run, name)) || !(await priority(run, name, "1"))) continue;
+    // A former winner may still have priority, or may have been unplugged during the probe.
+    for (const port of ports) if (port.name !== name) await priority(run, port.name, "600");
     return name;
   }
   return null;

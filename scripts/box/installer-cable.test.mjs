@@ -50,3 +50,50 @@ it.each([
 it("leaves a login page and a dead cable offline", async () => {
   expect(await network({ eth0: null, wifi: "200 https://github.com/" }).check()).toBeNull();
 });
+
+it("keeps working Wi-Fi when the dead cable is unplugged during the check", async () => {
+  const bus = {
+    call: async () => ["eth0", "wifi"],
+    get: async (name) => [name === "wifi" ? 2 : 1, 100, name],
+  };
+  const changed = [];
+  const result = await probe({
+    bus,
+    run: async (cmd, args) => {
+      if (cmd === "curl") return args.includes("if!wifi") ? ok : "";
+      if (args.includes("eth0")) throw new Error("disconnected");
+      changed.push(args[2]);
+    },
+  });
+  expect(result).toBe("wifi");
+  expect(changed).toEqual(["wifi"]);
+});
+it("skips inactive cables and the installer's own hotspot", async () => {
+  const bus = {
+    call: async () => ["eth0", "wifi"],
+    get: async (name, iface) =>
+      iface.endsWith(".Wireless") ? [3, "/"] : name === "wifi" ? [2, 100, name] : [1, 30, name],
+  };
+  const calls = [];
+  expect(
+    await probe({
+      bus,
+      run: async (cmd) => {
+        calls.push(cmd);
+        return ok;
+      },
+    }),
+  ).toBeNull();
+  expect(calls).toEqual([]);
+});
+it("tries another port if the winner disappears before it can be preferred", async () => {
+  const bus = { call: async () => ["eth0", "eth1"], get: async (name) => [1, 100, name] };
+  const result = await probe({
+    bus,
+    run: async (cmd, args) => {
+      if (cmd === "curl") return ok;
+      if (args.includes("eth0")) throw new Error("disconnected");
+    },
+  });
+  expect(result).toBe("eth1");
+});

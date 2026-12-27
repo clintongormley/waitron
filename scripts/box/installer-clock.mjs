@@ -1,8 +1,11 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { existsSync, statSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { setTimeout as delay } from "node:timers/promises";
 import { networkCommand } from "./network-manager.mjs";
 
+const exec = promisify(execFile);
 export function clockFloorMs(stat = statSync) {
   return Math.floor(stat("/usr/lib/clock-epoch").mtimeMs);
 }
@@ -14,7 +17,7 @@ export async function setClock(
     utc = Date.now,
     sleep = delay,
     exists = existsSync,
-    run = networkCommand({ budget: 60000 }),
+    run = networkCommand({ budget: 60000, exec: async (...args) => (await exec(...args)).stdout }),
   } = {},
 ) {
   const deadline = now() + 60000;

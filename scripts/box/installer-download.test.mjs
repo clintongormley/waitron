@@ -1,4 +1,4 @@
-import { it, expect } from "vitest";
+import { it, expect, vi } from "vitest";
 import { download } from "./installer-download.mjs";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,3 +19,15 @@ it.each(["current.pem", "spare.pem"])(
     }
   },
 );
+it("reports an interrupted latest request as unavailable", async () => {
+  const bin = mkdtempSync(join(tmpdir(), "latest-"));
+  try {
+    vi.stubEnv("PATH", bin);
+    writeFileSync(join(bin, "curl"), "#!/bin/sh\nexit 22\n", { mode: 0o700 });
+    const { event } = await download(7, { keys: () => [] });
+    expect(event.outcome).toBe("unavailable");
+  } finally {
+    vi.unstubAllEnvs();
+    rmSync(bin, { recursive: true });
+  }
+});

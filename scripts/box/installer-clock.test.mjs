@@ -36,3 +36,24 @@ it.each([true, false])(
     });
   },
 );
+
+import { vi } from "vitest";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { setImmediate as tick } from "node:timers/promises";
+
+it("keeps serving events while the time service starts", async () => {
+  const bin = mkdtempSync(join(tmpdir(), "clock-"));
+  try {
+    writeFileSync(join(bin, "systemctl"), "#!/bin/sh\n/bin/sleep 0.1\nexit 1\n", { mode: 0o700 });
+    vi.stubEnv("PATH", bin);
+    const result = setClock(1);
+    const first = await Promise.race([result, tick("responsive")]);
+    expect((await result).ok).toBe(false);
+    expect(first).toBe("responsive");
+  } finally {
+    vi.unstubAllEnvs();
+    rmSync(bin, { recursive: true });
+  }
+});
