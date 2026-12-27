@@ -332,7 +332,7 @@ Se aparece **Envía a factura** xunto aos datos do cliente, escolle aí como env
 En canto se emite a factura, o orixinal imprímese en A4 ou envíase por correo automaticamente.
 Cunha impresora de tíckets, a factura imprímese ao escoller **Imprime a conta** ou, se non o fas,
 ao pechar a xanela despois de cobrar. Se a pantalla indica que non podes enviala por correo,
-abre **Departamentos e zonas** no panel de control e engade un enderezo electrónico de contacto
+abre **Departamentos** no panel de control e engade un enderezo electrónico de contacto
 na lapela **Tíckets** do departamento.
 
 ## Configurar os datos da empresa para as facturas {#business-details}
@@ -1789,12 +1789,12 @@ Toca a fila para abrir a mesa.
 ## Configurar as prazas da barra e a recollida {#bar-seating}
 
 Se na barra serves comensais sentados e tamén entregas pedidos para recoller, crea dúas zonas
-en **Departamentos e zonas**. Escolle **Servizo de mesa** para os asentos e **Servizo de mostrador**
+en **Departamentos**. Escolle **Servizo de mesa** para os asentos e **Servizo de mostrador**
 para a recollida. Debuxa os asentos en **Planos de sala**. No punto de venda, escolle a zona dos
 asentos en **Mesas** para atender a quen está sentado e a de recollida en **Mostrador** para
 entregar os pedidos.
 
-En **Departamentos e zonas**, preme nunha fila para editala. Para abrila noutra lapela e manter
+En **Departamentos**, preme nunha fila para editala. Para abrila noutra lapela e manter
 a lista na actual, mantén premida Ctrl (Comando no Mac) mentres premes na fila ou en **Edita**
 no seu menú **⋮**. Arrastra a zona pola asa para cambiar a orde no punto de venda.
 

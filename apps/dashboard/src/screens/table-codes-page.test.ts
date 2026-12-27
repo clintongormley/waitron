@@ -397,11 +397,11 @@ it("keeps the zones under a failed refresh", async () => {
   expect(text(".heading wt-button")).toBe("Print codes…");
 });
 
-it("says there are no zones yet, and offers Departments and zones", async () => {
+it("says there are no zones yet, and offers Departments", async () => {
   const { root, table } = await openPage(view([]));
   expect(words(table.shadowRoot!.querySelector(".empty")!)).toBe("No zones yet.");
   const button = root.querySelector("wt-data-table wt-button")!;
-  expect(words(button)).toBe("Departments and zones");
+  expect(words(button)).toBe("Departments");
   expect(button.shadowRoot!.querySelector("a")!.getAttribute("href")).toBe("/venue-operations");
 });
 

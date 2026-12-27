@@ -223,7 +223,7 @@ it("says so when there is no department", async () => {
       () =>
         screen.shadowRoot!.querySelector("[data-test=no-departments] [role=status]")?.textContent,
     )
-    .toBe("No departments yet. Add one in Departments and zones.");
+    .toBe("No departments yet. Add one in Departments.");
 });
 
 it("shows placeholders during the first read", async () => {

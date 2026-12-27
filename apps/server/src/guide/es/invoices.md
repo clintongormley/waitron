@@ -81,7 +81,7 @@ sin IVA menos el margen estimado del departamento, y queda en blanco si el depar
 La hoja **Tipos de IVA erróneos** recoge las ventas para llevar cobradas con un tipo que después
 [se registró como erróneo](products.md#vat), con el IVA que falta o que se pagó de más en cada una.
 
-Pon el margen de un departamento en **Departamentos y zonas**: abre el departamento y rellena
+Pon el margen de un departamento en **Departamentos**: abre el departamento y rellena
 **Margen estimado** en su pestaña **Datos**. Lo que queda del precio sin IVA tras descontar los
 ingredientes y la preparación, incluido el tiempo del personal. Sirve para valorar lo que das gratis.
 El libro usa los márgenes guardados cuando lo descargas, así que cambiar uno también cambia las

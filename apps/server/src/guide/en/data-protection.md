@@ -109,7 +109,7 @@ the customer after staff have taken the details, so show the notice where they t
 example on a sign beside the till.
 
 If you also want it on paper, you can type a short version into the receipt's **Footer message**. In
-**Departments and zones**, open the department and choose its **Receipts** tab. What you type there
+**Departments**, open the department and choose its **Receipts** tab. What you type there
 prints at the bottom of the receipts the till prints for that department, simplified receipts and
 full invoices alike. It also appears on the A4 copy of a full invoice, printed or as a PDF, the PDF
 you email included. Three limits apply. You set it for each department separately. You write it once

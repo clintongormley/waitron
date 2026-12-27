@@ -309,7 +309,7 @@ it.each([true, false])(
   },
 );
 
-it("a link with no way back still ends on Departments and zones", async () => {
+it("a link with no way back still ends on Departments", async () => {
   const shell = await mount(linkedZone.split("?")[0], undefined, true);
   emit(zoneEditor(shell)!, "closed", { zoneId: "z1" });
   await expect.poll(() => location.pathname).toBe("/venue-operations");

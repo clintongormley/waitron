@@ -165,9 +165,7 @@ it("shows the departments heading above first-read shapes until the list arrives
   document.body.append(loader);
   try {
     await loader.updateComplete;
-    expect(loader.shadowRoot!.querySelector("h2")?.textContent?.trim()).toBe(
-      "Departments and zones",
-    );
+    expect(loader.shadowRoot!.querySelector("h2")?.textContent?.trim()).toBe("Departments");
     await expect
       .poll(() => loader.shadowRoot!.querySelector("h2 ~ .first-content-read wt-placeholder"))
       .toBeTruthy();

@@ -292,7 +292,7 @@ Si aparece **Enviar la factura** junto a los datos del cliente, elige ahí cómo
 Una impresora A4 o un correo envía el original por sí solo al emitirse la factura. Con una impresora
 de tickets, la factura se imprime al elegir **Imprimir la cuenta**; si no, se imprime al cerrar
 la ventana posterior al cobro. Si la pantalla dice que no se ofrece el correo, añade un correo de contacto en la
-pestaña **Recibos** del departamento en **Departamentos y zonas**, en el panel.
+pestaña **Recibos** del departamento en **Departamentos**, en el panel.
 
 Introduce el NIF, NIE o CIF del cliente en el primer campo y mantén **NIF español**. Para un
 pasaporte u otro documento aceptado, elige su **Tipo de identificador** y **País emisor**.
@@ -1739,11 +1739,11 @@ Toca la fila para abrir la mesa.
 ## Configurar las mesas del bar y la recogida {#bar-seating}
 
 Si atiendes a clientes sentados en el bar y también entregas pedidos para recoger, crea dos
-zonas en **Departamentos y zonas**. Elige **Servicio de mesa** para las mesas y **Servicio en
+zonas en **Departamentos**. Elige **Servicio de mesa** para las mesas y **Servicio en
 mostrador** para la recogida. Dibuja las mesas en **Planos de sala**. En la caja, elige la zona
 de mesas en **Mesas** cuando atiendas a clientes sentados y la zona de recogida en
 **Mostrador** cuando entregues pedidos.
-En **Departamentos y zonas**, haz clic en una fila para editarla. Mantén pulsada la tecla Ctrl
+En **Departamentos**, haz clic en una fila para editarla. Mantén pulsada la tecla Ctrl
 (Comando en Mac) al hacer clic en la fila o en **Editar** en su menú **⋮** para abrirla en otra pestaña y conservar la lista en la actual.
 Arrastra una zona por su asa para cambiar el orden en la caja.
 

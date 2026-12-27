@@ -118,7 +118,7 @@ el correo no lleva aviso. El correo llega al cliente después de que el personal
 datos, así que muestra el aviso también donde los toma, por ejemplo en un cartel junto a la caja.
 
 Si también lo quieres en papel, puedes escribir una versión breve en el **Mensaje de pie** del
-recibo. En **Departamentos y zonas**, abre el departamento y elige su pestaña **Recibos**. Lo que
+recibo. En **Departamentos**, abre el departamento y elige su pestaña **Recibos**. Lo que
 escribas ahí se imprime al final de los recibos que la caja imprime para ese departamento, tanto las
 facturas simplificadas como las completas. También aparece en la copia A4 de una factura completa,
 impresa o en PDF, también en el PDF que envías por correo. Hay tres límites. Lo configuras en cada

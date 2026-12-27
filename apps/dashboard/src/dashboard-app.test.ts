@@ -11006,7 +11006,7 @@ describe("dashboard-app: remaining faces and shell controls", () => {
       "nav-appearance",
       "nav-venue-settings",
     ]);
-    expect(navItem(el, "venue-operations")!.textContent!.trim()).toBe("Departamentos y zonas");
+    expect(navItem(el, "venue-operations")!.textContent!.trim()).toBe("Departamentos");
     expect(items("configuration")).not.toContain("nav-venue-settings");
   });
 

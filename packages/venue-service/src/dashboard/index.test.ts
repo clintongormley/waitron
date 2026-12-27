@@ -24,7 +24,7 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
     expect(VENUE_SERVICE_DASHBOARD.settingsPanels ?? []).toEqual([]);
   });
 
-  it("places Departments and zones after Venue settings", () => {
+  it("places Departments after Venue settings", () => {
     expect(VENUE_SERVICE_DASHBOARD.module).toBe("venue-service");
     expect(VENUE_SERVICE_DASHBOARD.screen).toEqual({
       id: "venue-operations",
@@ -33,12 +33,8 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
       order: 20,
       requiresPermission: "venue.configure",
     });
-    expect(VENUE_SERVICE_DASHBOARD.strings.en["nav.departments_zones"]).toBe(
-      "Departments and zones",
-    );
-    expect(VENUE_SERVICE_DASHBOARD.strings.es["nav.departments_zones"]).toBe(
-      "Departamentos y zonas",
-    );
+    expect(VENUE_SERVICE_DASHBOARD.strings.en["nav.departments_zones"]).toBe("Departments");
+    expect(VENUE_SERVICE_DASHBOARD.strings.es["nav.departments_zones"]).toBe("Departamentos");
   });
 
   it("create() renders the screen on the context's request and live data", async () => {

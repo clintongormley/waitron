@@ -111,7 +111,7 @@ frase condicional sobre els suggeriments d’adreces. Si no has indicat ni el co
 missatge no inclou cap avís. Com que arriba després de recollir les dades, mostra també l’avís on
 les reculls, per exemple en un cartell al costat de la caixa.
 
-Per imprimir-ne una versió breu, escriu-la a **Missatge al peu**. A **Departaments i zones**, obri
+Per imprimir-ne una versió breu, escriu-la a **Missatge al peu**. A **Departaments**, obri
 el departament i tria la pestanya **Rebuts**. El text ix al peu dels tiquets simplificats i les
 factures completes que imprimix la caixa per a este departament. També ix a la còpia A4 de la
 factura completa, impresa o en PDF, inclòs el PDF que envies per correu. Configura’l per separat a

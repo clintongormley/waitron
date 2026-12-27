@@ -1206,7 +1206,7 @@ it("with no departments, a failed periods read replaces the empty sentence with 
   const sentence = () => table(el)?.shadowRoot?.querySelector(".empty-read-message") ?? null;
   await expect
     .poll(() => sentence()?.textContent)
-    .toBe("No departments yet. Add one in Departments and zones.");
+    .toBe("No departments yet. Add one in Departments.");
   expect(failedWords(el)).toEqual([]);
   const grid = table(el)!;
   const toolbar = grid.shadowRoot!.querySelector("[part=toolbar]")!;

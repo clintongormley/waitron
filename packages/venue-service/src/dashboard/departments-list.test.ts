@@ -658,7 +658,7 @@ describe("department list", () => {
     expect(el.shadowRoot!.textContent).not.toContain("Good Friday");
   });
   it.each([
-    ["en", "Departments and zones"],
+    ["en", "Departments"],
     ["es", VENUE_SERVICE_STRINGS.es["nav.departments_zones"]],
   ])("titles the page and its table as the menu does (%s)", async (locale, title) => {
     setLocale(locale);

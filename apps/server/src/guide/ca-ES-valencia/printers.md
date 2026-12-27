@@ -160,7 +160,7 @@ tiquets o una A4. Tria una impressora a cada una, o **Cap** per no imprimir-hi r
 **Guarda**. Et cal **Gestiona els dispositius i les impressores**. Si elimines una impressora
 del local, esta tria es treu.
 
-Un departament pot tindre la seua pròpia impressora de tiquets. En **Departaments i zones**, obri el departament,
+Un departament pot tindre la seua pròpia impressora de tiquets. En **Departaments**, obri el departament,
 tria la pestanya **Tiquets** i ompli **Impressora de tiquets**. Si no en té cap de pròpia, usa la del local.
 Waitron hi imprimix els tiquets del departament quan emet un compte al final de la jornada, o quan
 tries **Tanca sense cobrar** o **Dona per pagat** en un dispositiu que no pot imprimir tiquets. **Ajorna el pagament** no usa

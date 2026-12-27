@@ -84,7 +84,7 @@ El full **Tipus d’IVA erronis** arreplega les vendes per a emportar cobrades a
 [es va registrar com a erroni](products.md#vat) i indica quant IVA es va pagar de menys o de més
 en cada venda.
 
-Per a indicar el marge, obri el departament en **Departaments i zones** i ompli **Marge estimat** en
+Per a indicar el marge, obri el departament en **Departaments** i ompli **Marge estimat** en
 la pestanya **Detalls**. És el que queda del preu sense IVA després de descomptar els ingredients
 i la preparació, inclòs el temps del personal. Servix per a valorar el que oferixes debades.
 El llibre utilitza els marges guardats quan el descarregues. Si en canvies un, també canvien
