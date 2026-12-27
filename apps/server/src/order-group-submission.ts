@@ -200,6 +200,7 @@ export async function placeGuestGroups(
   phoneId: string,
   groups: SubmitGroupsInput["groups"],
   intent?: "pay-and-send",
+  onPortions?: (ids: readonly (readonly string[])[]) => void,
 ) {
   await requireBillOfParty(tx, partyId, tabId);
   await refusePaymentInFlight(tx, [tabId], "fixed-online-allowed");
@@ -216,6 +217,7 @@ export async function placeGuestGroups(
     routingOnce(tx, new Date()),
     undefined,
     async (portions) => {
+      onPortions?.(portions);
       ids = portions.flat();
     },
   );

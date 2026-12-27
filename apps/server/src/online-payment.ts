@@ -1,3 +1,4 @@
+import { approvedCheckout } from "./guest-approved-checkout.js";
 import { tablePaymentOffered, tableReceiptEmailAvailable } from "./table-payment.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { earlierItemsBill } from "./pay-for-items.js";
@@ -23,7 +24,6 @@ import {
   releaseCheckout,
   leaveCollection,
   matchingPayment,
-  approvedCheckout,
   linkApprovedPayment,
   stopTime,
   onlinePaymentDue,

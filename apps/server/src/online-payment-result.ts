@@ -1,3 +1,4 @@
+import { approvedCheckout } from "./guest-approved-checkout.js";
 import { endedGuestVisit } from "./guest-visit.js";
 import { perDatabase, claimLive } from "./live-in-process.js";
 import type { BillPaymentsLoopDeps } from "./bill-payments-loop.js";
@@ -214,12 +215,6 @@ export async function linkApprovedPayment(tx: Transaction, orderId: string, paym
     .set({ pending: sql`json_set(${guestTableOrders.pending}, '$.billPaymentId', ${paymentId})` })
     .where(eq(guestTableOrders.submissionId, orderId));
 }
-
-export const approvedCheckout = sql`(select ${guestTableOrders.pending}
-  from ${guestTableOrders} where ${guestTableOrders.acceptedBillId} = ${billPayments.workingOrderId}
-  and ${guestTableOrders.pending} ->> '$.billPaymentId' = ${billPayments.id})`.mapWith(
-  guestTableOrders.pending,
-);
 
 export function stopTime({
   createdAt,

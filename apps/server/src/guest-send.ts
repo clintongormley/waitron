@@ -546,18 +546,27 @@ async function placeQuoted(
   );
   placeDraftLines(context, new Map(), lines);
 
-  return placeGuestGroups(
+  const placed = sendAllGroups(lines, groups, () => true);
+  const portions: (readonly string[])[] = [];
+  const ids = await placeGuestGroups(
     tx,
     deps.cfg,
     partyId,
     billId,
     phoneId,
-    sendAllGroups(lines, groups, () => true).map(({ indexes, ...group }) => ({
+    placed.map(({ indexes, ...group }) => ({
       ...group,
       lines: indexes.map((i) => requested[i]!),
     })),
     header.payFirst ? "pay-and-send" : undefined,
+    (rows) =>
+      placed
+        .flatMap((g) => g.indexes)
+        .forEach((index, i) => {
+          portions[index] = rows[i]!;
+        }),
   );
+  return { ids, portions };
 }
 
 export function payGuestOrder(
@@ -628,8 +637,9 @@ export async function reserveApprovedOrder(
     true,
   );
   if (!order.header.payFirst) refuse(409, "table.not_open", order.header.ordering);
-  await placeQuoted(tx, deps, order, partyId, billId);
-  await tx.update(guestTableOrders).set({ acceptedBillId: billId }).where(key);
+  const { portions } = await placeQuoted(tx, deps, order, partyId, billId);
+  const pending = { ...row.pending, portions };
+  await tx.update(guestTableOrders).set({ acceptedBillId: billId, pending }).where(key);
   return billId;
 }
 
@@ -650,7 +660,7 @@ async function sendQuoted(
       partyId,
     ));
   if (order.billName) await VENUE_SERVICE.setBillName(tx, billId, order.billName);
-  const lineIds = await placeQuoted(tx, deps, order, partyId, billId);
+  const { ids: lineIds } = await placeQuoted(tx, deps, order, partyId, billId);
   const result = await tableSummary(deps.ring, deps)(tx, pass, at, billId, language);
   if ("error" in result) refuse(409, "bill.closed", { billId });
   return { table: result.table, lineIds };

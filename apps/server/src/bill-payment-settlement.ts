@@ -1,5 +1,9 @@
 import { reconcileOldReceipt } from "./copied-bill-return.js";
-import { completePaidGuestOrder } from "./guest-pay-first-settlement.js";
+import {
+  completePaidGuestOrder,
+  unavailableCheckout,
+  holdGuestCharge,
+} from "./guest-pay-first-settlement.js";
 import { settleEmptyBill } from "./settle-empty-bill.js";
 import {
   completeCustomerPayment,
@@ -736,6 +740,7 @@ export async function completeBillPayment(
   const [pending] = await tx
     .select({
       applied: billPayments.applied,
+      tip: billPayments.tip,
       workingOrderId: billPayments.workingOrderId,
       method: billPayments.method,
     })
@@ -791,12 +796,13 @@ export async function completeBillPayment(
       ),
     );
   }
-  const [payment] = await tx
+  const change = await unavailableCheckout(tx, cfg, billPaymentId, deps.clock.now().instant);
+  let [payment] = await tx
     .update(billPayments)
     .set({
       remainingAfter,
-      applied,
-      tip: actual === undefined ? undefined : actual - applied!,
+      applied: change?.empty ? (actual ?? pending!.applied + pending!.tip) : applied,
+      tip: change?.empty ? 0 : actual === undefined ? undefined : actual - applied!,
       state: "received",
       receivedAt: await reportedAt(tx, movedAt, deps.clock.now().instant),
       receivedAfterRow: sql<number>`(select max(rowid) from ${billPayments})`,
@@ -806,6 +812,8 @@ export async function completeBillPayment(
     .returning();
   if (await reconcileOldReceipt(tx, cfg, payment!, deps.log))
     return { payment: payment!, invoice: null };
+  if (change) payment = await holdGuestCharge(tx, payment!, change, deps.log);
+  if (change?.empty) return { payment: payment!, invoice: null };
   if (payment!.source === "customer") {
     const result = await completeCustomerPayment(cfg, payment!, (customer) =>
       issueOrSettleWhenFullyPaid(tx, deps, customer, payment!.workingOrderId, undefined, {
@@ -848,12 +856,7 @@ export async function completeBillPayment(
   if (items !== null) await issueHeldSource(tx, deps, takenAt, payment!, items.sourceId);
   return { payment: payment!, invoice: issued.invoice, meal: issued.figures?.meal };
 }
-/**
- * The bill Pay for items moved `payment`'s items from, when `payment` is the one it took: the
- * earliest payment of a bill that names a source, as Pay for items inserts it in the transaction
- * that makes the bill. `alone` when no other payment there is pending or received, so no other
- * money sits on the bill. `null` otherwise.
- */
+// Pay for items creates the bill and its first payment together. Later payments cannot undo the move.
 async function itemsPaymentSource(
   tx: Transaction,
   payment: PaymentRow,

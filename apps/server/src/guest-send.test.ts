@@ -1890,11 +1890,21 @@ it("requires review when two phones together exceed the limit before either star
   ).toHaveProperty("state", "waiting");
 });
 
-async function approvedCheckout(expired = false) {
+async function approvedCheckout(expired = false, mixed = false) {
   vi.useFakeTimers({ toFake: ["Date"], now: at });
   onTestFinished(() => void vi.useRealTimers());
   await FakeFiscalBackend.install(db);
-  const { deps, id, visit, table, v } = await waitingFirstOrder(true);
+  const { deps, id, visit, table, v } = await waitingFirstOrder(
+    true,
+    orderFixture().then((fixture) => {
+      const { body, v } = fixture;
+      if (mixed) {
+        body.dishes.push({ ...body.dishes[0]!, key: "b", menuItemId: v.offer("cold") });
+        body.expectedTotal = "30.00";
+      }
+      return fixture;
+    }),
+  );
   await accept(deps, table.id, id);
   await db
     .insert(invoiceSeries)
@@ -1943,7 +1953,7 @@ async function approvedCheckout(expired = false) {
         table: {
           orderId: id,
           what: { kind: "everything" },
-          toBill: "22.00",
+          toBill: mixed ? "30.00" : "22.00",
           tip: "1.00",
           receipt: { kind: "email", email: "guest@example.org", language: "en" },
         },
@@ -2229,6 +2239,48 @@ it("starts one checkout with the tip when the phone repeats Pay", async () => {
   });
   expect(await pay(visit.pass)).toEqual(first);
   expect(initiate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ amount: "23.00" }));
+});
+
+it("sends the surviving dish at the agreed price after a menu republication", async () => {
+  const { visit, v, pay, recover } = await approvedCheckout(false, true);
+  await pay(visit.pass);
+  const order = (await db.select().from(guestTableOrders).get())!;
+  await inTx(async (tx) => {
+    await updateProduct(tx, v.productId.steak, { available: false });
+    await tx
+      .update(menuItems)
+      .set({ grossPrice: 950 })
+      .where(eq(menuItems.id, v.offer("cold")));
+    await publishWorkingMenu(tx, (await VENUE_SERVICE.resolveZoneMainMenu(tx, v.zoneId, at))!);
+  });
+  expect(await recover()).toMatchObject({ received: 1, errors: [] });
+  expect(await db.select().from(billPayments)).toMatchObject([
+    { state: "received", applied: 800, tip: 100, held: 2200 },
+  ]);
+  expect(await db.select().from(sales)).toMatchObject([{ total: 800 }]);
+  expect(await db.select().from(invoiceDeliveries)).toMatchObject([
+    { medium: "email", status: "queued" },
+  ]);
+  const [dish] = await db
+    .select()
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, order.acceptedBillId!));
+  expect(dish?.productId).toBe(v.productId.cold);
+  expect(await firedTicketLineIds(order.pending!.partyId!)).toEqual([dish!.id]);
+});
+
+it("holds the entire phone charge including the tip when the only dish sells out", async () => {
+  const { visit, v, pay, recover } = await approvedCheckout();
+  await pay(visit.pass);
+  const order = (await db.select().from(guestTableOrders).get())!;
+  await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
+  expect(await recover()).toMatchObject({ received: 1, errors: [] });
+  expect(await recover()).toMatchObject({ received: 0, errors: [] });
+  expect(await db.select().from(billPayments)).toMatchObject([
+    { state: "received", applied: 0, tip: 0, held: 2300 },
+  ]);
+  expect(await ticketsOf(order.pending!.partyId!)).toEqual([]);
+  expect(await db.select().from(sales)).toEqual([]);
 });
 
 it.each(["sold_out", "time_closed"])("withdraws before charging (%s)", async (what) => {
