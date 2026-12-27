@@ -6,10 +6,23 @@ beforeEach(() => pageSignIn.clear());
 
 // These fixtures sign in to Tables and choose an order from there.
 beforeEach(() => {
-  for (const id of ["device", "till-dev", "d1", "h1", "till-1", "clock-device"]) {
+  if (!customElements.get("till-app")) return;
+  const tables = (id: string, origin = location.origin) =>
     localStorage.setItem(
-      "waitron.orderStart." + JSON.stringify([location.origin, id]),
+      "waitron.orderStart." + JSON.stringify([origin, id]),
       JSON.stringify({ start: "floor" }),
     );
+  for (const id of [
+    "device",
+    "till-dev",
+    "d1",
+    "h1",
+    "till-1",
+    "clock-device",
+    "phone",
+    "nfc-till",
+  ]) {
+    tables(id);
   }
+  tables("till-dev", "https://box.deli.test");
 });
