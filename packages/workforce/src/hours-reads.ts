@@ -428,7 +428,9 @@ export async function readAttendanceDay(
     departments: await correctionDepartments(tx, previous),
   };
   if (tipDepartments.length < 2 && beforeCutover.departments.length < 2) return view;
-  const result = { ...view, tipDepartments, beforeCutover, tipShifts: shifts };
+  const tipDefaults: NonNullable<AttendanceDayView["tipDefaults"]> = [];
+  await forgottenShiftChoices(tx, scope.personId, scope.date, tipDefaults);
+  const result = { ...view, tipDepartments, beforeCutover, tipShifts: shifts, tipDefaults };
   if (!shifts.length) return result;
   const resolve = await tipResolver(
     tx,

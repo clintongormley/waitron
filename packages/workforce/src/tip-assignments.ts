@@ -43,13 +43,18 @@ async function tradingDayShifts(
   return shifts.filter((s) => businessDayAt(clock, new Date(s.startsAt)) === from);
 }
 
-export async function forgottenShiftChoices(tx: Transaction, personId: string, date: string) {
+export async function forgottenShiftChoices(
+  tx: Transaction,
+  personId: string,
+  date: string,
+  defaults?: NonNullable<import("./attendance-contract.js").AttendanceDayView["tipDefaults"]>,
+) {
   const choices = [];
   let clock: BusinessDayClock | undefined;
   // A start before the venue's cutover belongs to the previous trading day.
   for (const day of [addDay(date, -1), date]) {
     const departments = await listedDepartments(tx, personId, day);
-    if (departments.length < 2) continue;
+    if (!defaults && departments.length < 2) continue;
     clock ??= await readVenueClock(tx);
     const bounds = businessDayBounds(clock, day);
     const shifts = await tradingDayShifts(tx, personId, day, clock);
@@ -61,8 +66,13 @@ export async function forgottenShiftChoices(tx: Transaction, personId: string, d
     ]);
     const times = [...starts].sort((a, b) => a - b);
     for (const [i, start] of times.entries()) {
-      if (rotaAssignments(shifts, start)[0]?.at !== 0)
-        choices.push({ start, end: times[i + 1] ?? end, departments });
+      const rota = rotaAssignments(shifts, start);
+      if (defaults) {
+        const listed = departments.map((d) => d.id);
+        const changes = rota.map((row) => ({ at: row.at, departments: row.departments ?? listed }));
+        if (changes[0]?.at !== 0) changes.unshift({ at: 0, departments: listed });
+        defaults.push({ start, end: times[i + 1] ?? end, changes });
+      } else if (rota[0]?.at !== 0) choices.push({ start, end: times[i + 1] ?? end, departments });
     }
   }
   return choices;

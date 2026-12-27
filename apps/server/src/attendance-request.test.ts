@@ -449,6 +449,8 @@ it("only a manager changing departments alone can omit the reason for a proposal
   invalid({ ...proposal, changes: [change] }, "manager");
   const mixed = { ...proposal, changes: [change], reason: "Late start" };
   expect(parse(mixed, "manager")).toEqual(mixed);
+  const added = { ...mixed, tipEdits: [{ ...edit, entryId: Date.parse("2026-01-05T09:00Z") }] };
+  expect(parse(added, "manager")).toEqual(added);
   for (const tipEdits of [
     [],
     [null],

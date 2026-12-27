@@ -97,6 +97,8 @@ import {
   invalidTips,
   tipEdits,
   departmentFields,
+  workerDepartments,
+  withManagerRows,
 } from "./correction-draft.js";
 
 @customElement("workforce-attendance-correction-dialog")
@@ -229,19 +231,12 @@ export class AttendanceCorrectionDialog extends LitElement {
   }
 
   #departments() {
-    const choices = this.#fixDay()?.tipChoices;
-    if (!choices) return;
-    const row = this.draft.rows.find(
-      (r) => "missingKind" in r.target && r.target.missingKind === "in",
+    return workerDepartments(
+      this.#fixDay()?.tipChoices,
+      this.draft.rows,
+      this.#zone,
+      !!(this.rotaShift || this.workerDay?.rotaShifts?.length),
     );
-    if (!row) return;
-    const time = offsetChoices(row, this.#zone).find((c) => String(c.offset) === row.offset);
-    if (!time)
-      return this.rotaShift || this.workerDay?.rotaShifts?.length
-        ? undefined
-        : choices.at(-1)?.departments;
-    const at = Date.parse(time.at);
-    return choices.find((c) => c.start <= at && at < c.end)?.departments;
   }
   #fixDay(): AttendanceDayView | undefined {
     const source = this.reasonOnly ? undefined : this.workerDay;
@@ -418,7 +413,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       rows[1]!.time = this.#t("attendance.time_order");
     }
     const reason = this.draft.reason.trim();
-    const edits = tipEdits(this.draft, this.#baseline);
+    const edits = tipEdits(this.draft, this.#baseline, this.#zone);
     const onlyTips = !!(
       edits.length &&
       this.managerDay &&
@@ -496,7 +491,7 @@ export class AttendanceCorrectionDialog extends LitElement {
         } else selectOffset(this.#zone, row, this.managerDay ? this.draft.rows[index] : undefined);
       }
       const before = this.#departments();
-      this.draft = { ...this.draft, rows };
+      this.draft = withManagerRows(this.draft, rows, this.managerDay?.view, this.#baseline);
       if (before !== this.#departments()) delete this.draft.tipDepartment;
     }
     this.#scope?.changed();
@@ -616,10 +611,8 @@ export class AttendanceCorrectionDialog extends LitElement {
 
   #removeRows(indices: number[]): void {
     if (this.busy || this.blocked) return;
-    this.draft = {
-      ...this.draft,
-      rows: this.draft.rows.filter((_, index) => !indices.includes(index)),
-    };
+    const remaining = this.draft.rows.filter((_, index) => !indices.includes(index));
+    this.draft = withManagerRows(this.draft, remaining, this.managerDay?.view, this.#baseline);
     this.#scope?.changed();
   }
 
@@ -839,10 +832,10 @@ export class AttendanceCorrectionDialog extends LitElement {
                         </legend>
                         ${indices.map((index) => timeRows[index])}
                         ${departmentFields(
-                          manager.view,
+                          manager,
                           this.#feedback.attempted,
                           this.draft,
-                          this.draft.rows[indices[0]!]!.target,
+                          this.draft.rows[indices[0]!]!,
                           this.locale,
                           this.busy || this.blocked,
                           (tips) => {

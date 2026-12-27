@@ -105,7 +105,6 @@ export function projectCorrectionItems(
   const groups: { id: string; requests: TimeEntryRecord[]; fullDay?: boolean }[] = [];
   for (const command of commands) {
     const fullDay = commandDate(command.input) !== undefined;
-    if (command.input.action === "propose" && !command.input.changes.length) continue;
     if (
       (command.action !== "request" && command.action !== "propose") ||
       (!fullDay && command.entryIds.length !== 2) ||

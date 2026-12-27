@@ -1173,3 +1173,73 @@ it("marks a change on the following day visually and in its spoken label", async
   expect.soft(change.label).toBe("Changes at (+1)");
   expect(change.parentElement!.querySelector(".day-offset")?.textContent).toBe("(+1)");
 });
+
+it("splits a manager-added shift starting with the rota department", async () => {
+  const view = dayWithShifts();
+  view.tipDepartments = [
+    { id: "bar", name: "Bar" },
+    { id: "deli", name: "Deli" },
+  ];
+  view.tipShifts = [];
+  const start = Date.parse("2026-01-05T20:00Z");
+  view.tipDefaults = [{ start, end: start + 7200000, changes: [{ at: 0, departments: ["bar"] }] }];
+  const { el } = await mount({ managerDay: { name: "Javier", view } });
+  const sent = watch(el);
+  await page.getByRole("button", { name: "Add a shift" }).click();
+  await fill(el, "attendanceTime4", "21:00");
+  await fill(el, "attendanceTime5", "23:00");
+  expect(el.shadowRoot!.querySelector("wt-combobox")?.values).toEqual(["bar"]);
+  await page.getByRole("button", { name: "Add a change of department" }).click();
+  await fill(el, "change-time-0-1", "22:00");
+  await userEvent.click(el.shadowRoot!.querySelectorAll("wt-combobox")[1]!);
+  await page.getByRole("option", { name: "Deli" }).click();
+  await userEvent.keyboard("{Escape}");
+  await fill(el, "attendanceReason", "Covered closing");
+  await userEvent.click(save(el));
+  expect(sent[0]?.detail).toMatchObject({
+    tipEdits: [
+      {
+        entryId: start,
+        changes: [
+          { at: 0, departments: ["bar"] },
+          { at: start + 3600000, departments: ["deli"] },
+        ],
+      },
+    ],
+  });
+});
+
+it("opens a requested shift with the worker's department on the earlier trading day", async () => {
+  const view = dayWithShifts();
+  view.record.sessions = [];
+  view.record.entries = [];
+  view.tipShifts = [];
+  view.tipDepartments = [];
+  view.beforeCutover = {
+    end: Date.parse("2026-01-05T05:00Z"),
+    departments: [
+      { id: "bar", name: "Bar" },
+      { id: "deli", name: "Deli" },
+    ],
+  };
+  const item = dayRequest({
+    direction: "worker_request",
+    tipDepartment: "deli",
+    changes: [
+      { target: { missingKind: "in" }, at: "2026-01-05T02:00:00.000Z", offsetMinutes: 60 },
+      { target: { missingKind: "out" }, at: "2026-01-05T08:00:00.000Z", offsetMinutes: 60 },
+    ],
+  });
+  const { el } = await mount({ managerDay: { name: "Javier", view, item } });
+  expect(el.shadowRoot!.querySelector("wt-combobox")?.values).toEqual(["deli"]);
+  const sent = watch(el);
+  await userEvent.click(el.shadowRoot!.querySelector("wt-combobox")!);
+  await page.getByRole("option", { name: "Bar" }).click();
+  await userEvent.keyboard("{Escape}");
+  await fill(el, "attendanceTime0", "07:00");
+  expect(el.shadowRoot!.querySelector("wt-combobox")).toBeNull();
+  await fill(el, "attendanceReason", "Later start");
+  await userEvent.click(save(el));
+  expect(sent).toHaveLength(1);
+  expect(sent[0]!.detail).not.toHaveProperty("tipEdits");
+});

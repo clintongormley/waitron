@@ -59,12 +59,19 @@ export function draftChanges(rows: TimeDraft[], zone: string): AttendanceChange[
   }
   return result;
 }
-export function tipEdits(draft: Draft, baseline?: Draft) {
-  return (draft.tips ?? []).flatMap(({ entryId, changes }, i) =>
-    compared(changes) === compared(baseline?.tips?.[i]?.changes) ? [] : [{ entryId, changes }],
+export function tipEdits(draft: Draft, baseline: Draft | undefined, zone: string) {
+  return (draft.tips ?? []).flatMap<{ entryId: string | number; changes: Shift["changes"] }>(
+    ({ entryId, changes }, i) => {
+      if (compared(changes) === compared(baseline?.tips?.[i]?.changes)) return [];
+      if (!entryId.startsWith("added-")) return [{ entryId, changes }];
+      const row = draft.rows.find((r) => r.kind === "in" && addedId(r) === entryId);
+      const start = row && draftChanges([row], zone)?.[0];
+      return start ? [{ entryId: Date.parse(start.at), changes }] : [];
+    },
   );
 }
 
+const addedId = (row: TimeDraft) => "added-" + row.shift;
 function shiftId(view: AttendanceDayView, target: AttendanceChange["target"]) {
   const entries = new Map(view.record.entries.map(({ entry }) => [entry.entryId, entry]));
   const entry = "entryId" in target && entries.get(target.entryId);
@@ -73,7 +80,7 @@ function shiftId(view: AttendanceDayView, target: AttendanceChange["target"]) {
 
 function proposedShift(view: AttendanceDayView, draft: Draft, shift: Shift) {
   const start = draft.rows.find(
-    (row) => row.kind === "in" && shiftId(view, row.target) === shift.entryId,
+    (row) => row.kind === "in" && (shiftId(view, row.target) || addedId(row)) === shift.entryId,
   );
   const end = start && draft.rows.find((row) => row.shift === start.shift && row.kind === "out");
   const times = start && end && draftChanges([start, end], view.timeZone);
@@ -83,19 +90,31 @@ function proposedShift(view: AttendanceDayView, draft: Draft, shift: Shift) {
 }
 
 export function departmentFields(
-  view: AttendanceDayView,
+  { view, item }: ManagerDay,
   attempted: boolean,
   draft: Draft,
-  target: AttendanceChange["target"],
+  row: TimeDraft,
   locale: string,
   disabled: boolean,
   update: (tips: Draft["tips"]) => void,
 ) {
-  if (!draft.tips || !view.tipDepartments || !("entryId" in target)) return nothing;
-  const id = shiftId(view, target);
+  if (!draft.tips || !view.tipDepartments || row.kind !== "in") return nothing;
+  const id = "entryId" in row.target ? shiftId(view, row.target) : addedId(row);
+  if (!id) return nothing;
   const saved = draft.tips.find((s) => s.entryId === id);
-  if (!saved) return nothing;
-  const shift = proposedShift(view, draft, saved);
+  if (!saved && "entryId" in row.target) return nothing;
+  const shift = proposedShift(
+    view,
+    draft,
+    saved ?? { entryId: id, start: Date.parse(view.date), end: Infinity, changes: [] },
+  );
+  if (!saved) {
+    const defaults = view.tipDefaults?.find((d) => d.start <= shift.start && shift.start < d.end);
+    const choice = row.original.at && item?.tipDepartment;
+    shift.changes = choice
+      ? [{ at: 0, departments: [choice] }]
+      : (defaults?.changes.filter((c) => c.at < shift.end) ?? [{ at: 0, departments: [] }]);
+  }
   const departments =
     view.beforeCutover && shift.start < view.beforeCutover.end
       ? view.beforeCutover.departments
@@ -105,6 +124,7 @@ export function departmentFields(
   const zone = view.timeZone;
   const edit = (change: (rows: Shift["changes"]) => void) => {
     const tips = structuredClone(draft.tips!);
+    if (!saved) tips.push(structuredClone(shift));
     change(tips.find((s) => s.entryId === id)!.changes);
     update(tips);
   };
@@ -143,7 +163,7 @@ export function departmentFields(
                 required
                 variant="outlined"
                 .disabled=${disabled}
-                name=${"change-time-" + draft.tips!.indexOf(saved) + "-" + i}
+                name=${"change-time-" + (saved ? draft.tips!.indexOf(saved) : draft.tips!.length) + "-" + i}
                 .label=${hoursText(locale, "hours.changes_at") + suffix}
                 .value=${at ? local(at, zone).slice(11, 16) : ""}
                 .error=${attempted && !ordered(shift, i) ? hoursText(locale, error) : ""}
@@ -201,4 +221,44 @@ export function invalidTips(draft: Draft, baseline: Draft | undefined, view: Att
         ),
     ) ?? false
   );
+}
+
+export function workerDepartments(
+  choices: AttendanceDayView["tipChoices"],
+  rows: TimeDraft[],
+  zone: string,
+  rota: boolean,
+) {
+  if (!choices) return;
+  const row = rows.find((r) => "missingKind" in r.target && r.target.missingKind === "in");
+  if (!row) return;
+  const time = offsetChoices(row, zone).find((c) => String(c.offset) === row.offset);
+  if (!time) return rota ? undefined : choices.at(-1)?.departments;
+  const at = Date.parse(time.at);
+  return choices.find((c) => c.start <= at && at < c.end)?.departments;
+}
+
+export function withManagerRows(
+  draft: Draft,
+  rows: TimeDraft[],
+  view?: AttendanceDayView,
+  baseline?: Draft,
+): Draft {
+  const next = { ...draft, rows };
+  if (!view || !draft.tips) return next;
+  const cut = view.beforeCutover?.end;
+  next.tips = draft.tips.flatMap((shift, i) => {
+    if (
+      shift.entryId.startsWith("added-") &&
+      !rows.some((r) => r.kind === "in" && addedId(r) === shift.entryId)
+    )
+      return [];
+    if (
+      cut &&
+      proposedShift(view, draft, shift).start < cut !== proposedShift(view, next, shift).start < cut
+    )
+      return baseline?.tips?.[i] ?? [];
+    return shift;
+  });
+  return next;
 }

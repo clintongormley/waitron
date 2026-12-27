@@ -1525,7 +1525,7 @@ it("a manager splits departments without changing clock records or asking the wo
   expect(minutes.get("2026-01-05")?.get(f.personId)).toBe(300);
 });
 
-it.each(["approval", "adjustment"])("keeps the department on %s", async (decision) => {
+it.each(["approval", "adjustment", "split"])("keeps the department on %s", async (decision) => {
   await shift("2026-01-04");
   await listWorker();
   await f.run(async (tx) => {
@@ -1571,7 +1571,7 @@ it.each(["approval", "adjustment"])("keeps the department on %s", async (decisio
   expect((await f.run((tx) => api.readAttendanceManagerQueue(tx))).items).toMatchObject([
     { id: sent.commandId, tipDepartmentNames: ["Bar"] },
   ]);
-  if (decision === "adjustment") {
+  if (decision !== "approval") {
     const proposal = await send(
       {
         action: "propose",
@@ -1580,6 +1580,17 @@ it.each(["approval", "adjustment"])("keeps the department on %s", async (decisio
         replaces: sent.commandId,
         changes: [forgotten.changes[0]!, { ...forgotten.changes[1]!, at: "2026-01-05T16:55:00Z" }],
         reason: "Left five minutes earlier",
+        ...(decision === "split" && {
+          tipEdits: [
+            {
+              entryId: Date.parse(forgotten.changes[0]!.at),
+              changes: [
+                { at: 0, departments: ["bar"] },
+                { at: Date.parse("2026-01-05T12:00Z"), departments: ["deli"] },
+              ],
+            },
+          ],
+        }),
       },
       f.manager,
     );
@@ -1596,8 +1607,8 @@ it.each(["approval", "adjustment"])("keeps the department on %s", async (decisio
     )
       .get("2026-01-05")
       ?.get(f.personId) ?? 0;
-  expect(await count("bar")).toBe(decision === "approval" ? 480 : 475);
-  expect(await count("deli")).toBe(0);
+  expect(await count("bar")).toBe(decision === "approval" ? 480 : decision === "split" ? 180 : 475);
+  expect(await count("deli")).toBe(decision === "split" ? 295 : 0);
 });
 
 it("saves departments immediately, waits for time approval and preserves later edits on retry", async () => {
@@ -1681,6 +1692,13 @@ it("keeps the published department when a manager adds a shift and the rota chan
     });
     return id;
   });
+  const editor = await f.run((tx) =>
+    api.readAttendanceDay(tx, { personId: f.personId, date, manager: true }),
+  );
+  expect(
+    editor.tipDefaults?.find((d) => d.start <= Date.parse(start) && Date.parse(start) < d.end)
+      ?.changes,
+  ).toEqual([{ at: 0, departments: ["bar"] }]);
   const proposal = await send(
     {
       action: "propose",

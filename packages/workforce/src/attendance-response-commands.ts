@@ -283,6 +283,7 @@ export async function executeAttendanceCommand(
       invalid("target_scope");
   }
   let reviewedEntries: string[] | undefined;
+  const addedTips = new Map<number, (typeof tipAssignments.$inferInsert)["changes"]>();
   let replacementSource: CorrectionItem | undefined;
   let dayAfter: string | undefined;
   if (date !== undefined) {
@@ -291,7 +292,7 @@ export async function executeAttendanceCommand(
     dayAfter = end;
     const recorded = await readRecordedEntries(tx, { personId });
     if (payload.action === "propose" && payload.tipEdits) {
-      const shifts = new Map<string, { start: number; end: number }>();
+      const shifts = new Map<string | number, { start: number; end: number }>();
       const times = new Map(
         payload.changes.flatMap((change) =>
           "entryId" in change.target ? [[change.target.entryId, change] as const] : [],
@@ -308,10 +309,17 @@ export async function executeAttendanceCommand(
             end: Date.parse(session.endedAt),
           });
       });
+      for (const [i, change] of payload.changes.entries()) {
+        if (targetOf(change) !== "in") continue;
+        const out = payload.changes.slice(i + 1).find((c) => ["in", "out"].includes(targetOf(c)));
+        if (!out || targetOf(out) !== "out") continue;
+        const start = Date.parse(change.at);
+        shifts.set(start, { start, end: Date.parse(out.at) });
+      }
       const clock = await readVenueClock(tx);
       const existing = await savedTipAssignments(
         tx,
-        payload.tipEdits.map((edit) => edit.entryId),
+        payload.tipEdits.flatMap(({ entryId }) => (typeof entryId === "string" ? [entryId] : [])),
       );
       for (const { entryId, changes } of payload.tipEdits) {
         const shift = shifts.get(entryId);
@@ -331,7 +339,8 @@ export async function executeAttendanceCommand(
           if (index) previous = at;
         }
         const savedChanges = changes.map(({ at, departments }) => {
-          const prior = existing.get(entryId)?.find((row) => row.at === at);
+          const prior =
+            typeof entryId === "string" && existing.get(entryId)?.find((row) => row.at === at);
           if (
             prior &&
             prior.departments?.length === departments.length &&
@@ -340,6 +349,10 @@ export async function executeAttendanceCommand(
             return prior;
           return { at, departments, by: authorizer, recordedAt: input.now.toISOString() };
         });
+        if (typeof entryId === "number") {
+          addedTips.set(entryId, savedChanges);
+          continue;
+        }
         await tx
           .insert(tipAssignments)
           .values({ entryId, changes: savedChanges })
@@ -388,7 +401,9 @@ export async function executeAttendanceCommand(
       }),
     ];
   } else if (payload.action === "propose" && payload.tipEdits && !payload.changes.length) {
-    entryIds = payload.tipEdits.map(({ entryId }) => entryId);
+    entryIds = payload.tipEdits.flatMap(({ entryId }) =>
+      typeof entryId === "string" ? [entryId] : [],
+    );
   } else if (payload.action === "request" || payload.action === "propose") {
     let missingKinds = question?.missingKinds;
     let pendingTime: TimeEntryRecord | undefined;
@@ -488,7 +503,8 @@ export async function executeAttendanceCommand(
       for (const [index, change] of payload.changes.entries()) {
         if (!("missingKind" in change.target) || change.target.missingKind !== "in") continue;
         const source = arrivals.shift();
-        const changes = source && savedAssignments.get(source);
+        const changes =
+          addedTips.get(Date.parse(change.at)) ?? (source && savedAssignments.get(source));
         if (changes) {
           // Keep the original assignment for the worker's version if they disagree.
           await tx.insert(tipAssignments).values({ entryId: entryIds[index]!, changes });

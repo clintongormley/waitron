@@ -88,7 +88,10 @@ function tipEdits(value: unknown) {
     const edit = object(raw, "tipEdits");
     keys(edit, ["entryId", "changes"], "tipEdits");
     return {
-      entryId: uuid(edit.entryId, "entryId"),
+      entryId:
+        typeof edit.entryId === "number" && Number.isSafeInteger(edit.entryId)
+          ? edit.entryId
+          : uuid(edit.entryId, "entryId"),
       changes: rows(edit.changes).map((part) => {
         const row = object(part, "tipEdits");
         keys(row, ["at", "departments"], "tipEdits");
