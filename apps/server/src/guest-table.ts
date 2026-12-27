@@ -459,8 +459,15 @@ async function guestCourses(
         ...(children.length > 0 && {
           breakdown: {
             dish: line.breakdown.dish,
-            extras: names.extras.map((name, i) => ({
-              name: formatNameWithQuantity(String(picks[i]!.quantity * shownQuantity), name),
+            extras: children.map((child, i) => ({
+              name: names.extras[i]!,
+              quantity:
+                (picks[i]!.quantity * shownQuantity * stringToThousandths(child.priceQuantity)) /
+                1000,
+              ...(child.unitName && {
+                unit: resolveSnapshotText(child.unitName, locale, fallback),
+              }),
+              ...unitCode(child.hardwareUnit),
               price: line.breakdown.extras[i]!,
             })),
           },

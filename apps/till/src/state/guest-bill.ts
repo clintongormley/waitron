@@ -207,7 +207,7 @@ export function guestBillView(source: GuestBillSource): GuestBillView {
           inSetMenu &&
           !above(dish.price) &&
           first.listUnitPriceGross === undefined &&
-          discounts.length === 0
+          !discounts.some((discount) => lineDiscountShare(discount, [first.id]))
             ? null
             : dish.price,
         extras,

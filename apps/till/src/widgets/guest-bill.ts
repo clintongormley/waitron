@@ -138,7 +138,7 @@ export class TillGuestBill extends LitElement {
         background: var(--wt-color-surface);
         font-variant-numeric: tabular-nums;
       }
-      .row > :last-child,
+      .row > :last-child:not(:first-child),
       .discount > :last-child {
         padding-inline-start: var(--wt-space-2);
       }

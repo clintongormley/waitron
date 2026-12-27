@@ -317,6 +317,8 @@ describe("till-guest-bill", () => {
       const rows = [...root(el).querySelectorAll("[data-guest-row]")].map((row) =>
         [...row.children].map((cell) => cell.textContent!.trim()).join(" "),
       );
+      const names = [...root(el).querySelectorAll("[data-guest-name]")];
+      expect(names[1]!.getBoundingClientRect().left).toBe(names[0]!.getBoundingClientRect().left);
       expect(rows).toEqual(["Daily menu €14.00", covered ? "Beef burger" : "Beef burger +€2.00"]);
       expect(cells(el, "[data-guest-extra]")).toBe("Bread €1.50");
     },

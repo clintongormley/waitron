@@ -715,6 +715,8 @@ export const customerMenuPageStyles = [
     [slot="order"] .order-line wt-button {
       display: block;
       width: fit-content;
+    }
+    [slot="order"] .order-line > div wt-button {
       margin-block-start: var(--wt-space-2);
     }
     .order-bar .order-summary {

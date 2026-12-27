@@ -8808,6 +8808,9 @@ describe("the banner's email inbox link", () => {
       link.getAttribute("href"),
     );
     expect(links.indexOf("/demo-printer")).toBe(links.indexOf("/email") + 1);
+    navStaff(el)!.click();
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("dashboard-staff-screen")!.demo).toBe(true);
   });
 
   it("keeps practice card decisions on the till rather than linking another screen", async () => {
