@@ -1,7 +1,8 @@
 import "./errors.js";
 import { codeOf } from "@waitron/server-kit";
-import { AppError } from "@waitron/shared";
+import { AppError, isAppError } from "@waitron/shared";
 import type { AdminShutdown, GoLiveStop } from "./admin-shutdown.js";
+import { errnoOf } from "./errno.js";
 import {
   prepareLive,
   type BuiltLive,
@@ -69,7 +70,10 @@ export function createGoLive(deps: GoLiveDeps) {
       return built;
     } catch (error) {
       await undo(prepared, stop).catch((failure: unknown) =>
-        log("warn", "go_live.undo_failed", { errorCode: codeOf(failure) }),
+        log("warn", "go_live.undo_failed", {
+          errorCode: errnoOf(failure) ?? codeOf(failure),
+          logReason: isAppError(failure) ? failure.reason : undefined,
+        }),
       );
       throw error;
     }

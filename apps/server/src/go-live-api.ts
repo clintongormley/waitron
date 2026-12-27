@@ -7,6 +7,7 @@ import {
   resolveManagementSession,
 } from "@waitron/identity";
 import { createErrorBoundary, requireManagementSession } from "@waitron/server-kit";
+import { GO_LIVE_PACK_RECEIVED_PATH } from "./admin-shutdown.js";
 import { parseEmailSettings } from "./email-settings-api.js";
 import type { ServerGoLive } from "./go-live-boot.js";
 import type { GoLiveRequest } from "./go-live-build.js";
@@ -28,12 +29,12 @@ const run = createErrorBoundary(
     "authorization.not_permitted": 403,
     "node.operation_page_required": 403,
     "go_live.refused": 409,
+    "box.shutdown_in_progress": 409,
   },
   "go_live.failed",
 );
 
-/** What setup's form checks of the same details. A certificate or a mail server left out is the one
- * practice has saved. */
+/** A certificate or a mail server left out is the one practice has saved. */
 async function parseDetails(raw: unknown): Promise<Omit<GoLiveRequest, "personId" | "sessionId">> {
   const { venue: typed, aeatCert, email } = asObject(raw, "body");
   const venue = parseVenueDetails(typed);
@@ -48,7 +49,7 @@ async function parseDetails(raw: unknown): Promise<Omit<GoLiveRequest, "personId
 
 export function mountGoLiveApi(
   app: Hono,
-  { db, goLive }: { db: Database; goLive: Pick<ServerGoLive, "start" | "view" | "handOutPack"> },
+  { db, goLive }: { db: Database; goLive: Omit<ServerGoLive, "close"> },
   log: Logger,
 ): void {
   async function authorize(c: Context): Promise<string> {
@@ -79,13 +80,19 @@ export function mountGoLiveApi(
     }),
   );
 
+  const sessionIdOf = async (c: Context) => {
+    const token = await authorize(c);
+    return (await resolveManagementSession(db, token, { touch: false })).sessionRowId;
+  };
+
   app.get(`${GO_LIVE_PATH}/pack`, (c) =>
+    run(c, log, async () => c.json(goLive.pack(await sessionIdOf(c)))),
+  );
+
+  app.post(GO_LIVE_PACK_RECEIVED_PATH, (c) =>
     run(c, log, async () => {
-      const token = await authorize(c);
-      // Hono answers HEAD here too, and nobody would have the pack.
-      if (c.req.raw.method === "HEAD") return c.body(null, 405, { Allow: "GET" });
-      const { sessionRowId } = await resolveManagementSession(db, token, { touch: false });
-      return c.json(goLive.handOutPack(sessionRowId, outgoingOf(c)));
+      await goLive.packReceived(await sessionIdOf(c), outgoingOf(c));
+      return c.body(null, 204);
     }),
   );
 }

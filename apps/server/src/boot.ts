@@ -3611,7 +3611,6 @@ async function bootServer(
   });
   shutdownGate = shutdown.middleware;
   health.adminPaused = () => shutdown.status().phase !== "idle";
-  undoOnFailure.push(shutdown.close);
   const goLive = createServerGoLive({
     practice: { venue: db, node: store.node },
     practiceNodeId: node.nodeId,
@@ -3625,7 +3624,8 @@ async function bootServer(
     testClock: seams.testClock,
     ...{ ring, config, build, timeServiceSynchronised, shutdown, restart, now, log },
   });
-  undoOnFailure.push(goLive.close);
+  // The shutdown closes first: a run cut short then leaves the stop as it is.
+  undoOnFailure.push(goLive.close, shutdown.close);
   mountGoLiveApi(app, { db, goLive }, log);
   mountBoxStatusApi(
     app,
