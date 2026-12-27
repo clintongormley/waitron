@@ -587,7 +587,7 @@ confirmed payment evidence.
 
 ### Setup readiness refusal
 
-_2026-12-26, A1159. Normal setup supplies Reset, backup location preview and restore, and restart (apps/server/src/boot-setup.ts:275,304–305,405). The omitted Reset callback in the test server does not establish a missing service on a box. Cloud recovery depends on the configured origin (lines 120–128). A setup.not_ready reply alone does not identify which check failed._
+_2026-12-26, A1159. Normal setup supplies Reset, backup location preview and restore, and restart (apps/server/src/boot-setup.ts:275,304–305,405). The omitted Reset callback in the test server does not establish a missing service on a box. Cloud recovery depends on the configured origin (lines 120–128)._
 
 Message: `shell.not_ready`. Fix: [setup-readiness](#setup-readiness).
 

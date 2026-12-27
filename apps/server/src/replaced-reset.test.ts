@@ -190,6 +190,22 @@ const files = (snapshot: Record<string, string>) =>
     .filter((path) => !path.endsWith("/"))
     .sort();
 
+it.each([false, true])(
+  "preserves interrupted restores on reset with setAside=%s",
+  async (setAside) => {
+    const { root, deps } = await box(true, setAside);
+    const previous = ".venue.db-replaced-Ab12Cd";
+    await mkdir(join(deps.venueDir, previous));
+    const files = [previous + "/venue.db", "venue.db.incoming", "node.db.incoming"];
+    for (const file of files) await writeFile(join(deps.venueDir, file), file);
+    await expect(finishReplacedReset(deps)).resolves.toBe(true);
+    const saved = setAside
+      ? join(deps.stateDir, "records/set-aside", (await newSetAside(root))[0]!, "venue")
+      : deps.venueDir;
+    for (const file of files) expect(await readFile(join(saved, file), "utf8")).toBe(file);
+  },
+);
+
 describe("finishReplacedReset without set-aside", () => {
   it("removes exactly the shared list, each database's -journal included, and the marker", async () => {
     const { root, deps } = await box(true);
@@ -227,16 +243,6 @@ describe("finishReplacedReset without set-aside", () => {
     await expect(finishReplacedReset({ ...deps, tunnelDir })).resolves.toBe(true);
 
     expect(await readdir(tunnelDir)).toEqual(["customer-menu.sock", "rotate-key", "staff.sock"]);
-  });
-
-  it("leaves interrupted restore files out of the deletion list", async () => {
-    const { deps } = await box(true);
-    const previous = ".venue.db-replaced-Ab12Cd";
-    await mkdir(join(deps.venueDir, previous));
-    const files = [previous + "/venue.db", "venue.db.incoming", "node.db.incoming"];
-    for (const file of files) await writeFile(join(deps.venueDir, file), file);
-    await expect(finishReplacedReset(deps)).resolves.toBe(true);
-    for (const file of files) expect(await readFile(join(deps.venueDir, file), "utf8")).toBe(file);
   });
 
   it("removes the marker last", async () => {

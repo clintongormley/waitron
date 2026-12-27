@@ -98,6 +98,8 @@ it("sets aside registered venue state, keeps unrelated files and preserves first
   await put(join(roots.stateDir, "backup-room-note.json"));
   const hold = await lockVenueDatabase(roots.venueDir);
   hold.release();
+  const unrelated = join(roots.venueDir, "node.db.incoming", "notes");
+  await put(unrelated, "operator");
   const lockBytes = await fs.readFile(join(roots.venueDir, "venue.lock"));
   const result = await beginEnvironmentMove(roots);
   for (const name of stateNames) {
@@ -118,6 +120,7 @@ it("sets aside registered venue state, keeps unrelated files and preserves first
     "replaced-reset.json",
   ])
     expect(await fs.readFile(join(roots.stateDir, name), "utf8")).toBe(join(roots.stateDir, name));
+  expect(await fs.readFile(unrelated, "utf8")).toBe("operator");
   expect(await fs.readFile(join(roots.venueDir, "venue.lock"))).toEqual(lockBytes);
   await expect(fs.lstat(join(roots.stateDir, "backup-room-note.json"))).rejects.toMatchObject({
     code: "ENOENT",
