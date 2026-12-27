@@ -1,0 +1,7 @@
+[Unit]
+Description=Recover a Waitron upgrade that was cut off
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/opt/waitron-host/service.env
+ExecStart=/usr/local/lib/waitron/upgrade-restart.sh interrupted

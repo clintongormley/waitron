@@ -1236,6 +1236,22 @@ describe("the host modules a box carries", () => {
   });
 });
 
+it("the nightly service installs, counts 75 as normal, and names a recovery unit that both installers place", () => {
+  const unit = "waitron-upgrade-interrupted.service";
+  const service = read("deploy/box/waitron-upgrade.service");
+  expect(service).toMatch(/^Requisite=waitron-app\.service$/m);
+  expect(service).toMatch(/^TimeoutStartSec=60min$/m);
+  expect(service).toMatch(/^SuccessExitStatus=75$/m);
+  expect(service).toMatch(/^ExecCondition=\S+\/waitron\.sh check-upgrade-window$/m);
+  expect(service).toMatch(/^ExecStart=\S+\/waitron\.sh install-offered-upgrade$/m);
+  expect(service).toContain(`\nOnFailure=${unit}\n`);
+  expect(read(`deploy/box/${unit}`)).toMatch(/^ExecStart=\S+\/upgrade-restart\.sh interrupted$/m);
+  const build = read("deploy/box/build.sh");
+  expect(only(build, /^for unit in (waitron-app.*); do$/m, "unit list")).toContain(unit);
+  expect(build).toMatch(/^systemctl --root="\$root" enable .* waitron-upgrade\.timer$/m);
+  expect(WAITRON_SH).toMatch(/for file in .*-interrupted\.service .*; do\n.*as_root install/);
+});
+
 it("stores image-library bytes in the database without a separate image volume", () => {
   expect(IMAGE_ENV).not.toHaveProperty("WAITRON_MEDIA_DIR");
   expect(DOCKERFILE).not.toContain("/var/lib/waitron/media");

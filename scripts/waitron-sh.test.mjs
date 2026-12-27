@@ -330,6 +330,7 @@ case "$url" in
     if [[ "$url" == */bootstrap.sh ]]; then cp "$WT_BOOTSTRAP" "$out"; else printf 'source:%s\\n' "$url" > "$out"; fi
     exit 0 ;;
   */scripts/box/*.mjs) printf 'source:%s\\n' "$url" > "$out"; exit 0 ;;
+  */deploy/box/waitron-upgrade.service) cp "\${WT_UPGRADE_SERVICE:-${HERE}/../deploy/box/waitron-upgrade.service}" "$out"; exit 0 ;;
   */deploy/compose.yml)
     if [ "\${WT_COMPOSE_FETCH_FAIL}" = 1 ]; then printf 'partial' > "$out"; exit 22; fi ;;
 esac
@@ -1081,22 +1082,22 @@ describe("waitron.sh manual upgrade invocation", () => {
     },
   );
 
-  it("fetches and installs the upgrade units without switching the timer on", () => {
+  it("fetches and installs the upgrade units and switches the timer on", () => {
     const sb = sandbox({ systemd: true });
     installedBox(sb);
     const result = run(sb, ["install", "my-branch"], { WAITRON_SH_REFRESHED: "1" });
     expect(result.status, result.stderr).toBe(0);
     const calls = loggedCalls(sb);
-    for (const unit of ["waitron-upgrade.service", "waitron-upgrade.timer"]) {
+    for (const name of [".service", "-interrupted.service", ".timer"]) {
+      const unit = `waitron-upgrade${name}`;
       expect(
         calls.some((line) => line.includes(`/deploy/box/${unit}`)),
         unit,
       ).toBe(true);
       expect(existsSync(join(sb.root, "etc/systemd/system", unit))).toBe(true);
-      expect(calls.filter((line) => line.startsWith("systemctl ") && line.includes(unit))).toEqual(
-        [],
-      );
     }
+    const enabled = calls.indexOf("systemctl enable --now waitron-upgrade.timer");
+    expect(enabled).toBeGreaterThan(calls.indexOf("systemctl daemon-reload"));
   });
 
   it("installs libatomic1 before the host's Node is fetched when the box has none", () => {
@@ -1816,20 +1817,27 @@ describe("waitron.sh install of a release", () => {
     expect(result.stdout).toBe('{"status":"upgraded"}\n');
   });
 
-  it("installs a signed release whose driver predates the upgrade timer", () => {
+  it.each([
+    ["driver predates the upgrade timer", true, "/deploy/box/waitron-upgrade."],
+    ["service names no recovery unit", false, "/deploy/box/waitron-upgrade-interrupted."],
+  ])("installs a signed release whose %s", (_name, older, missing) => {
     const sb = sandbox({ systemd: true });
     installedBox(sb);
     const release = signedRelease(sb);
     const olderDriver = join(sb.root, "older-driver.sh");
     const source = readFileSync(SCRIPT, "utf8");
     writeFileSync(olderDriver, source.replace(/^ {4}check-upgrade-window\).*\n/m, ""));
+    const service = join(sb.root, "older.service");
+    writeFileSync(service, "[Service]\nExecStart=/bin/true\n");
     const result = run(sb, ["install", "v1.2.3"], {
       ...release,
       WT_INSTALLED_RELEASE_REF: "v1.2.2",
-      WT_SELF_SCRIPT: olderDriver,
-      WT_DRIVER_MISSING: "/deploy/box/waitron-upgrade.",
+      WT_SELF_SCRIPT: older ? olderDriver : SCRIPT,
+      WT_DRIVER_MISSING: missing,
+      WT_UPGRADE_SERVICE: service,
     });
     expect(result.status, result.stderr).toBe(0);
+    expect(loggedCalls(sb).includes("systemctl enable --now waitron-upgrade.timer")).toBe(!older);
     expect(loggedCalls(sb).some((line) => /cli\.mjs apply /.test(line))).toBe(true);
   });
 
@@ -4836,7 +4844,7 @@ ${check}
       '{"status":"offered","version":"1.2.3"}',
       0,
     ],
-    ["retained deferral", "v1.2.2", "1.2.2", '{"status":"deferred","reason":"fixture"}', 1],
+    ["retained deferral", "v1.2.2", "1.2.2", '{"status":"deferred","reason":"fixture"}', 75],
     ["missing CLI output", "v1.2.2", "1.2.2", "", 75],
   ])(
     "passes the installed version to the retained CLI for %s",

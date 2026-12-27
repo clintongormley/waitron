@@ -1126,6 +1126,10 @@ fetch_upgrade_driver() {
     for file in waitron-upgrade.service waitron-upgrade.timer; do
       fetch "$RAW_BASE/$sha/deploy/box/$file" "$stage/$file" || return 1
     done
+    file=waitron-upgrade-interrupted.service
+    if grep -q "^OnFailure=$file" "$stage/waitron-upgrade.service"; then
+      fetch "$RAW_BASE/$sha/deploy/box/$file" "$stage/$file" || return 1
+    fi
   fi
 }
 
@@ -1171,8 +1175,8 @@ install_upgrade_driver() {
     as_root install -m 0644 "$stage/$file" "$BOX_UNIT_DIR/$file"
   done
   if [ -f "$stage/waitron-upgrade.timer" ]; then
-    for file in waitron-upgrade.service waitron-upgrade.timer; do
-      as_root install -m 0644 "$stage/$file" "$BOX_UNIT_DIR/$file"
+    for file in waitron-upgrade.service waitron-upgrade-interrupted.service waitron-upgrade.timer; do
+      [ ! -f "$stage/$file" ] || as_root install -m 0644 "$stage/$file" "$BOX_UNIT_DIR/$file"
     done
   fi
   printf 'WAITRON_DIR="%s"\nWAITRON_HOST_DIR="%s"\n' "$WAITRON_DIR" "$WAITRON_HOST_DIR" > "$WAITRON_HOST_DIR/service.env"
@@ -1185,6 +1189,7 @@ install_upgrade_driver() {
   done
   as_root systemctl daemon-reload
   as_root systemctl enable waitron-upgrade-recovery.service waitron-app.service
+  [ ! -f "$stage/waitron-upgrade.timer" ] || as_root systemctl enable --now waitron-upgrade.timer
 }
 
 # Node's own Linux build loads libatomic.so.1, which a minimal Debian install does not have.

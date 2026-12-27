@@ -1,11 +1,14 @@
 [Unit]
-Description=Check the signed Waitron upgrade offer
+Description=Install the signed Waitron upgrade offer overnight
 Requisite=waitron-app.service
 After=waitron-app.service
+OnFailure=waitron-upgrade-interrupted.service
 
 [Service]
 Type=oneshot
-TimeoutStartSec=90s
+TimeoutStartSec=60min
+# waitron.sh leaves with 75 when it installs nothing this time.
+SuccessExitStatus=75
 EnvironmentFile=-/opt/waitron-host/service.env
 ExecCondition=/opt/waitron-host/waitron.sh check-upgrade-window
-ExecStart=/opt/waitron-host/waitron.sh check-upgrade-offer
+ExecStart=/opt/waitron-host/waitron.sh install-offered-upgrade

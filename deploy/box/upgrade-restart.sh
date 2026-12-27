@@ -7,8 +7,15 @@ refuse() { echo "Waitron start held: $1" >&2; exit "$2"; }
 pending() {
   [ -d "${box}.upgrades" ] && [ -n "$(find "${box}.upgrades" -mindepth 1 -maxdepth 1 -print -quit)" ]
 }
-[ "${1:-}" = offline ] || [ "${1:-}" = run ] || refuse 'expected offline or run' 78
+case "${1:-}" in offline | run | interrupted) ;; *) refuse 'expected offline, run or interrupted' 78 ;; esac
 exec 9>"${box}.upgrade.lock"
+if [ "$1" = interrupted ]; then
+  flock -n 9 || exit 0
+  grep -qs '"mode":"automatic"' "${box}.upgrades"/*/attempt.json || exit 0
+  # The restarted service takes this lock itself.
+  exec 9>&-
+  exec systemctl restart waitron-app.service
+fi
 flock -n 9 || refuse 'another host operation is running' 75
 if pending; then
   [ -x "$node" ] || refuse 'retained runtime unavailable; retain the copy and runtime' 78
