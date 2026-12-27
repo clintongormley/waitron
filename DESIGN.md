@@ -4690,9 +4690,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   When the table cannot take orders, the reason shows under the card, the page returns to its top
   and the bill stays. That includes a zone switched Off while guests are eating. A phone with a bill
   open keeps, until its visit ends, the table card with the party's list of bills, **Our order**,
-  **Call waiter** when it is normally offered, and **Pay** or **Ask for the bill** while something
-  is owed, except on a printed or reopened bill, where "Paying a table's bill by phone" below says
-  what shows. A bill moved on its own keeps its card without a list, as with ordering on. A phone with
+  **Call waiter** when it is normally offered, **Share QR code** while the bill is unpaid (not in a
+  zone switched Off), and **Pay** or **Ask for the bill** while something is owed, except on a
+  printed or reopened bill, where "Paying a table's bill by phone" below says what shows.
+  A bill moved on its own keeps its card without a list, as with ordering on. A phone with
   no bill open sees the menu only. That covers a phone that scans while the zone is Off, one whose
   emptied bill staff have closed, and one whose guest has started their own bill but not sent an
   order (A2417; lane P's reads and the watcher, 26 Dec 2026 01:52 and 02:48; not an owner decision).
@@ -4726,15 +4727,16 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   way, "Order not accepted." shows without Send until the next press; Send then starts a new bill.
   Not drawn, and not owner decisions: the list opening under the card, the card and the ticked row
   with the guest's name, the paid cases, the empty-name message and the wide layout.
-  **Calling a waiter and asking for the bill:** `mockups/2026-12-22-online-ordering/` `s1` 2, `s2` 1,
-  `s4` 1, 2 and 4, `s6` 3. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built
-  page approved 24 Dec 2026 (#7019). No guest can use it yet. **Call waiter** («Llamar al camarero») is
-  at the right of the table card, or full width under it once a bill is open, because that card is
-  itself a button. At a table not yet seated or booked soon it is the main button in the bar at the
-  foot. It is not on a dish's page (the watcher, 24 Dec 2026 01:05), except in the allergy sheet when a
-  dish is changed. After a press the card's second line says "Calling a waiter" («Llamando a un
-  camarero»), then "A waiter is on the way" («Un camarero va de camino») for two minutes, and then
-  the button returns. The reply is read out without moving the focus (the watcher, 24 Dec 2026
+  **Calling a waiter and asking for the bill:** `mockups/2026-12-22-online-ordering/` `s1` 2, `s2`
+  1, `s4` 1, 2 and 4, `s6` 3. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the
+  built page approved 24 Dec 2026 (#7019). No guest can use it yet. **Call waiter** («Llamar al
+  camarero») is at the right of the table card, or under it once a bill is open, because that card
+  is itself a button: beside **Share QR code** ("Sharing the bill" below), or full width when that
+  is not offered. At a table not yet seated or booked soon it is the main button in the bar at the
+  foot. It is not on a dish's page (the watcher, 24 Dec 2026 01:05), except in the allergy sheet
+  when a dish is changed. After a press the card's second line says "Calling a waiter" («Llamando a
+  un camarero»), then "A waiter is on the way" («Un camarero va de camino») for two minutes, and
+  then the button returns. The reply is read out without moving the focus (the watcher, 24 Dec 2026
   01:18). It is offered where the area is open, and after menu hours to a seated party in an open
   area (the watcher, 23 Dec 2026 23:52). **Ask for the bill** («Pedir la cuenta») is the main button
   in the bar at the foot of **Our order**, where guests cannot pay by phone, while something is
@@ -4743,6 +4745,34 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   **Pay** takes its place, as in "Paying a table's bill by phone" below. A failure is the red line:
   under the table card or above Call waiter for a call, above the button in the foot bar. Not shown
   to the owner, and not owner decisions: the calling state, the failures and the wide layout.
+  **Sharing the bill:** lane P's A2457 frames 1–5. Approved by the owner 26 Dec 2026 13:56, "Yes,
+  build it (Recommended)"; built in #7400. No guest can use it yet. **Share QR code** («Compartir
+  QR») is an outlined button under the table card, on **Menu** and **Our order**, while the phone
+  has an unpaid bill open. It stands beside **Call waiter**, 12 px apart. The two are equally wide
+  where each one's words fit half the line, and go one under the other when both do not fit on it;
+  one alone takes the whole line. On a bill moved on its own, **Call waiter** stays in the card and
+  **Share QR code** has the line under it. It stays while the list of bills is open, and shares the
+  ticked bill. It is not offered on a dish's page, in **Your order**, on the paying pages, after the
+  table codes were replaced, or while table ordering is Off in the area where the bill now is
+  (owner, 26 Dec 2026 22:59, "show qr code shouldn't be available if order-from-table is disabled").
+  An area that is only closed for now still offers it. It opens a `wt-step-sheet` with the same
+  title, the table and the bill's name or number in bold, the code, and one main button: **Send
+  link** («Enviar enlace»), which opens the phone's own list of apps, or **Copy link** («Copiar
+  enlace») where there is none, which shows a tick and "Copied" («Copiado») for two seconds. The
+  code stands on a white rounded square of 272 px, on a dark menu too, with a white border four of
+  its squares wide; it is smaller only when the window is under 496 px tall, as on a phone held
+  sideways, and never under 96 px. Failures are the red line above the button: "Could not copy."
+  («No se ha podido copiar.»), or "Request unsuccessful, please try again.", with **Try again** when
+  the code could not be drawn. The link stops opening when the bill is paid, when it is cancelled
+  and its money given back, the table is finished, the table codes are replaced, or twelve hours
+  have passed since the first phone scanned. It does not open while table ordering is Off in the
+  bill's area either (lane N's reading of the owner's words, not an owner decision). A link that
+  does not open shows the menu with "This link is no longer valid." («Este enlace ya no es válido.»)
+  as the red line under the restaurant's name, until the next press. The second guest lands on the
+  shared bill and can also open the table's other bills that the first guest can, as anybody who
+  scans the table's code can (the watcher, 26 Dec 2026 17:53; not an owner decision). Not drawn, and
+  not owner decisions: the button while the list of bills is open, the loading and failed states,
+  the dead link's page and the sideways size.
   **Sending an order from a table:** `mockups/2026-12-22-online-ordering/` `s1` 2–4 and `s6` 1–2.
   Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built pages 24 Dec 2026
   10:00 (#7099, #7130, #7141), as the watcher records. No guest can use it yet. **Send to the
@@ -5136,27 +5166,35 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `pack-both-en` and `pack-setup-en`: "Yes, build it (Recommended)". The built paper: owner, 24 Dec
   2026 13:26, "Yes, land it (Recommended)". The sizes, the slashes and the exact words of the
   sentences for places that cannot be printed: lane P's reads, not an owner decision (A2309).
-- **Backups:** `~/waitron-campaign-o/receipts/a2372/round-3/drawings/`, without the
-  `continuous-page-*`, `pack-page-*` and `keys-page-*` pictures, which are not built yet. One card
-  says in one line whether the backups are all right, or the worst fault: red before amber. Under
-  it, at most one filled button, the one that mends the fault, then Back up now and Download. Each
-  copy is a row with its last time; a faulty one has a badge and its reason, whatever the first line
-  says. A place both overdue and failed has one badge, Overdue, with the failure's reason. A paused,
-  late, refused or starting copy, a full disk, a backup stopped because the box's own files are
-  missing, and copies only on this box have no filled button; a full disk has an outlined Go to Box
-  status, and an alert with no row an outlined Go to Alerts. With scheduled backups off, a copy
-  still starting is an amber line that says so, never "No backup yet". Download is left out when the
-  box has no key it can use. The first line then names the key, with an outlined Keys and backup
-  check: amber while the copies still run on the key loaded at the start, red and before every other
-  fault once the missing key has stopped them. Recovery pack is its own row; when the pack is out of
-  date, the row says why. Keys, the configuration export and the guide are under **More**. Each
-  row's › opens its page; the Continuous copy, Recovery pack, and Keys and backup check pages keep
-  their earlier look until A2372's part 4. Opening a page puts the keyboard on its title, and
-  returning puts it on the row that was pressed. The layout: owner, 25 Dec 2026 11:15, "Layout 1
-  (Recommended)". Every state: owner, 25 Dec 2026 19:24, "Yes, build it (Recommended)". The warning
-  for copies only on this box, on this page alone: owner, 24 Dec 2026 21:13, "Yes, warn on page
-  (Recommended)". The exact words, and the states not drawn: lane P's reads, not an owner decision
-  (A2372, #7241).
+- **Backups:** `~/waitron-campaign-p/designs/a2450/`, without the `cloud-*` pictures; where
+  `round-2/pictures/dash-*` draws the same state, it wins for the row's name. The continuous copy
+  has its own block, first; the backups' block is under it, then the recovery pack, then **More**
+  with the keys, the configuration export and the guide. The first two blocks each open with one
+  line: all right, or that block's worst fault, red before amber. At most one button on the page is
+  filled, the one for the worst fault: red before amber, then the copy, the backups, the pack. While
+  a fault is red, an amber one's button stays outlined. Go to Alerts, Go to Box status, and Keys and
+  backup check are never filled. The copy's row is "Last confirmed copy" with a time, otherwise
+  "Continuous copy"; it has its reason but no badge. A copy that is not configured is grey, with Set
+  up and no row. A starting copy is grey, or amber while backups are off. The backups' row is "Last
+  backup" when it shows a time and nothing has the Failed badge, otherwise "Scheduled backup"; a
+  faulty place has its badge and reason. A place both overdue and failed has one badge, Overdue,
+  with the failure's reason. "Backups off" is grey beside a continuous copy, and amber when there is
+  none, it is off, or it waits for a restore's first start. When the copy stopped for want of a
+  backup key, its block says so in red, and the backups say "Backups off" in red if the key stopped
+  them too. Otherwise the backups' block names the key: amber while they still run, red once it has
+  stopped them. Download is left out when the box has no key it can use. An old or missing pack, or
+  no master key, is an amber badge in the pack's block, with Print or Make a new master key there.
+  Demo, and a box that is not the main one, have no block for the copy; in Demo its faults are said
+  in the backups' block. A refusal shows in the block whose button was pressed. Each row's › opens
+  its page; a spare box's row opens nothing. The Continuous copy, Recovery pack, and Keys and backup
+  check pages keep their earlier look until A2372's part 4. Opening a page puts the keyboard on its
+  title; returning puts it on that page's row, or, with no such row, on the button that opens the
+  page, or on the title. The copy in its own block: owner, 26 Dec 2026 10:08, "continuous copy
+  should be in a block above backups"; the drawings: owner, 26 Dec 2026 13:22, "Yes, build it
+  (Recommended)". The rest of the layout: owner, 25 Dec 2026 11:15, "Layout 1 (Recommended)". The
+  warning for copies only on this box, on this page alone: owner, 24 Dec 2026 21:13, "Yes, warn on
+  page (Recommended)". "Last backup": the watcher, 26 Dec 2026 13:29. The exact words, and the
+  states not drawn: lane P's reads, not an owner decision (A2372, #7241; A2450, #7416).
 - **Backups: the Scheduled backup page:** `~/waitron-campaign-o/receipts/a2372/round-3/drawings/`,
   `scheduled-page-*`; the states not drawn, `~/waitron-campaign-o/receipts/a2372/built-part3/`. The
   top card has one row for each place that holds backups, off-box storage first, then Waitron Cloud,
