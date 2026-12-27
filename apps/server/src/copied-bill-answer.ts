@@ -1,5 +1,5 @@
 import { completePaidGuestOrder } from "./guest-pay-first-settlement.js";
-import { unsentDishLines } from "./working-order-kitchen-fire.js";
+import { unfiredDishes } from "./working-order-serving.js";
 import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
 import type { Logger } from "./logger.js";
 import { eq, sql } from "drizzle-orm";
@@ -8,7 +8,6 @@ import { AppError, OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import { copiedCollection } from "./copied-bill-mark.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
-import { oldBoxPaid } from "./old-box-paid-sql.js";
 import { readHeld, receivedHoldsMoney } from "./bill-payment-rows.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import type { BillEditExpected } from "./order-drafts.js";
@@ -169,7 +168,7 @@ export async function endCopiedBillAsPaid(
   }
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
   await completePaidGuestOrder(tx, billId, null);
-  const dishes = await unsentDishLines(tx, billId);
+  const dishes = await unfiredDishes(tx, [billId]);
   if (dishes.length)
     await raiseDishesNotSent(
       tx,
@@ -239,5 +238,6 @@ export function oldPayments(tx: Transaction, billId?: string) {
     and not exists (select 1 from bill_reopenings br where br.working_order_id=w.id and br.closed_at is null)
     and (s.working_order_id=w.id or exists (select 1 from returned_sale_bills r
       where r.sale_id=s.id and r.working_order_id=w.id))
-    and s.corrects_sale_id is null and s.credits_sale_id is null and ${oldBoxPaid(sql`s.id`)}`);
+    and s.corrects_sale_id is null and s.credits_sale_id is null
+    and exists (select 1 from sale_settlements st where st.sale_id=s.id)`);
 }

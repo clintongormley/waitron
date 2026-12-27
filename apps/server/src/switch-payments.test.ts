@@ -18,6 +18,8 @@ import {
   cashPayment,
   inTx,
   seatedWith,
+  seatedHeldWith,
+  send,
   strandedPending,
   takeCashContribution,
 } from "./testing/bill-venue.js";
@@ -26,6 +28,8 @@ import { comesBack, provisionOldBox, takeOverOnCopy } from "./testing/taken-over
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { createOpenOrder, parkOrder } from "./working-order-open.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
+import { ask, giveBackBody, saleOf, tenderOf } from "./testing/full-invoice-give-back.js";
+import { GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import "./errors.js";
 
 const main = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -211,24 +215,28 @@ it("keeps a different payment of the same amount held on the copy", async () => 
   ]);
 });
 
-it.each([false, true])(
-  "closes when the last card fails (first closure refused: %s)",
-  async (refused) => {
+it.each(["cash only", "another card", "closure refused"])(
+  "closes when the last card fails (%s)",
+  async (kind) => {
+    const refused = kind === "closure refused";
+    const cashOnly = kind === "cash only";
     const old = await provisionOldBox(main.db);
     const { venue } = old;
     const { tabId } = await seatedWith(venue, "Octopus");
-    await charge(old, tabId, 1000, 0);
-    const second = await strandedPending(venue, tabId, 1000);
+    if (!cashOnly) await charge(old, tabId, 1000, 0);
+    const second = await strandedPending(venue, tabId, cashOnly ? 2000 : 1000);
     const fail = (box: AdvanceVenue) =>
       inTx(box.venue, (tx) =>
         failBillPayment(tx, deps(box), box.venue.cfg, second, box.venue.clock.now().instant),
       );
     const copy = await takeOverOnCopy(old);
     await fail(old);
-    await confirm(old);
-    expect((await cashPayment(venue, venue.cookie, tabId, "10.00")).status).toBe(200);
+    if (!cashOnly) await confirm(old);
+    expect(
+      (await cashPayment(venue, venue.cookie, tabId, cashOnly ? "20.00" : "10.00")).status,
+    ).toBe(200);
     await back(old, copy);
-    await confirm(copy);
+    if (!cashOnly) await confirm(copy);
     const answers = () => copy.venue.db.all(sql`select answer from copied_bill_answers`);
     expect(answers()).toEqual([]);
     const { db } = copy.venue;
@@ -249,17 +257,17 @@ it.each([false, true])(
   },
 );
 
-it.each(["Counter", "later collection"])(
+it.each(["Counter", "later collection", "held dish"])(
   "warns about unsent dishes without sending them for %s",
   async (kind) => {
     const old = await provisionOldBox(main.db);
     const { venue } = old;
     const lines = [{ menuItemId: venue.offerFor("Octopus"), quantity: "1" }];
-    const id = randomUUID();
+    const id = kind === "held dish" ? (await seatedHeldWith(venue, "Octopus")).tabId : randomUUID();
     if (kind === "Counter") {
       const { zoneId, operatorId, cfg } = venue;
       await parkOrder(deps(old), cfg, { id, lines, zoneId, operatorId });
-    } else {
+    } else if (kind === "later collection") {
       const now = venue.clock.now().instant;
       const later = new Date(now.getTime() + 3600000).toISOString();
       const origin = { source: "customer", deviceId: null } as const;
@@ -282,7 +290,9 @@ it.each(["Counter", "later collection"])(
     await confirm(old);
     await back(old, copy);
     await confirm(copy);
-    expect(await db.select().from(ticketItems)).toEqual([]);
+    const items = await db.select().from(ticketItems);
+    if (kind === "held dish") expect(items).toMatchObject([{ state: "queued", firedAt: null }]);
+    else expect(items).toEqual([]);
     expect(await db.select().from(incidents)).toMatchObject([
       {
         code: "route.dish_not_sent",
@@ -301,4 +311,59 @@ it("reports no payment difference when a bill was reopened before the switch", a
   const copy = await takeOverOnCopy(old);
   await back(old, copy);
   expect(await readPaymentDifferences(copy.venue.db)).toEqual([]);
+});
+
+it("lets staff answer Paid on the old box after a full refund there", async () => {
+  const old = await provisionOldBox(main.db);
+  const { venue } = old;
+  const { tabId } = await seatedWith(venue, "Octopus");
+  await charge(old, tabId, 2000, 200);
+  const copy = await takeOverOnCopy(old);
+  await confirm(old);
+  const saleId = await saleOf(venue, tabId);
+  const reason = await inTx(venue, (tx) => reasonIdOf(tx, GIVE_AWAY_REASON));
+  const request = ask("goodwill", "20.00", {
+    way: tenderOf(venue, saleId, "card"),
+    cashInstead: true,
+  });
+  const body = await giveBackBody(venue, venue.cookie, saleId, request, reason);
+  const result = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/transactions/${saleId}/give-back`,
+    {
+      ...body,
+      override: { personId: venue.adminId, pin: "1234" },
+    },
+  );
+  expect(result.status).toBe(200);
+  await back(old, copy);
+  await confirm(copy);
+  const { db, cfg, operatorId } = copy.venue;
+  expect(await readPaymentDifferences(db)).toHaveLength(1);
+  const expectedRevision = await billRevisionOf(copy.venue, tabId);
+  await inTx(copy.venue, async (tx) => {
+    const expectedEdit = await readBillEditState(tx, tabId);
+    await answerCopiedBill(
+      tx,
+      deps(copy),
+      cfg,
+      tabId,
+      {
+        expectedEdit,
+        expectedRevision,
+        answer: "paid_on_old_box",
+        oldInvoiceNumber: null,
+      },
+      operatorId,
+    );
+  });
+  expect(db.all(sql`select answer from copied_bill_answers`)).toEqual([
+    { answer: "paid_on_old_box" },
+  ]);
+  expect(db.all(sql`select total from sales order by total`)).toEqual([
+    { total: -2000 },
+    { total: 2000 },
+  ]);
 });

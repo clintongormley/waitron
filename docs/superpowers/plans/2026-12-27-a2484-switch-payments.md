@@ -20,12 +20,12 @@ Lane L reviewed the plan at 03:38 on 27 Dec. The watcher cleared these changes a
 2. **Pay first.** In guest-send.test.ts check €22 plus €1 tip, the party link, closed copy, Paid and no repeat payment, ticket or email. Keep expiry and restore withdrawal. For this order’s dishes only, replace the prep station failure with “Order 42 was paid on the old box. This box cannot tell whether the kitchen got: Octopus.” Check the missed dish and the wording with lane P.
 3. **SumUp offline** in `close-of-day.stuck-bill.test.ts`. Feed switched open or placed bills with an unresolved provider payment to the stuck list only, independent of fingerprint. Keep them out of automatic closing and report blocking. Reuse the hour of repeated observations after day end from `waitForMoney`, separating its timing from its unfinished list. Assert silence before then and for restore alone, one Problem after repeated checks and a day offline, none on the next check after success or confirmed failure even if still open. Flag the exception for lane P in the PR.
 
-Lane I overlap includes settlement and guest-send. Keep matching in copied-bill-return and extract a helper if needed for the settlement file limit. Lane L reads before owner landing. Rooms stay off. The watcher split step 3 into PR 2 on 27 Dec at 04:59 and allowed 210 product and 390 test lines for PR 1 including review fixes.
+Lane I overlap includes settlement and guest-send. Keep matching in copied-bill-return and extract a helper if needed for the settlement file limit. Lane L reads before owner landing. Rooms stay off. The watcher split step 3 into PR 2 on 27 Dec at 04:59 and allowed 210 product and 390 test lines for PR 1 including review fixes. At 06:35 the watcher raised the test limit to 460 for Lane L’s three cases. Check for an old cash sale even when the only card fails, warn about held dishes and match a settled payment even after a full refund. Keep the positive balance check for automatic closure.
 
 ```
 Land-check:
 product: 100-210
-tests: 220-390
+tests: 220-460
 files:
 - docs/superpowers/plans/2026-12-27-a2484-switch-payments.md
 - apps/server/src/dish-not-sent-alert.ts

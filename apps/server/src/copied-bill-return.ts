@@ -229,7 +229,7 @@ export async function reconcileOldReceipt(
 ) {
   const id = payment.workingOrderId;
   const filed = oldPayments(tx, id);
-  if (!filed.some((p) => payment.state === "failed" || p.id === payment.id)) return false;
+  if (payment.state !== "failed" && !filed.some((p) => p.id === payment.id)) return false;
   const origin = { ...cfg, origin: jobOrigin("payment_check") };
   if (payment.state === "failed") {
     await closeBillsSoldOnOldBox(tx, origin, [id], log);
