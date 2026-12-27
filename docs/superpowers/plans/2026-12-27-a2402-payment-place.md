@@ -2,7 +2,7 @@
 
 ## Reuse search
 
-`rg 'cashFrom|readRefundDrawers|advanceOutcomes|cash_payment'` in apps/server/src and packages. Reuse [PR 1](2026-12-27-a2402-booking-money.md)’s drawers and `appendDrawerEntry`. Extend `cashFrom` and `refund-drawers.ts`’s opening check. Preserve `other`. Exclude `record-sale.ts`, `settle-sale.ts`, till and Orders.
+`rg 'cashFrom|readRefundDrawers|advanceOutcomes|cash_payment'` in apps/server/src and packages. Reuse [PR 1](2026-12-27-a2402-booking-money.md)’s drawers and `appendDrawerEntry`. Extend `cashFrom` and `refund-drawers.ts`’s opening check. Keep the invoice tender `other`. Leave `record-sale.ts`, `settle-sale.ts` and A2456’s till and Orders controls alone. Core reports must work with Bookings off, so store the place alongside `advance_outcomes` in core.
 
 ## Current design
 
@@ -12,20 +12,26 @@
 
 `booking-payment-dialog.ts` adds **Where the money went** between Amount and Received on. Use `cash-from.ts`’s required combobox, initially blank, Outside Waitron last, plain text when alone. Keep `booking-payment-actions.ts`’s buttons and sign-in and `booking-payment-line.ts`’s links, money and dates.
 
-## Fail first, then pass
+## Checks before implementation
 
 - `routes.test.ts`, `bookings.test.ts` **“Retry matches drawer ID or outside_waitron before checking availability”**. Manage bookings suffices to receive money. Refunds also require `sale.refund` and `sale.rectify`.
-- `booking-advance.test.ts` **“Bar €100 becomes €150 once”**. After `recordSale`, `booking-advance.ts` writes one immutable `advance_places` row per tender in the same transaction (printer ID for cash, null for Outside, no row for unknown). New `booking-drawer.ts` adds cash now unless an earlier receipt falls on or before that drawer’s last finished business day (`businessDayAt`, 01:30 before cutover covers yesterday, lunch covers that day). Link `cash_payment` to either a bill payment or a unique advance tender. Only cash received today at the venue queues an audited `cash_sale` opening by printer and sale without a device. Outside leaves drawers untouched.
-- `cash-up.test.ts`, `accountant-export.booking-payments.test.ts` **“Monday receipt, Tuesday entry, Wednesday refund”**. Takings include Cash or Outside once on the settlement business day, even after a closed count. Deduct once by refund method at completion. Workbook retains Monday’s supply period, Tuesday’s issue date and Wednesday’s correction without new columns. `booking-advance-take-off.test.ts` **“Applying changes neither cash nor takings”**.
-- `booking-payment-actions.refund.test.ts` **“Mixed sources start blank”**. Default to the payment’s source or Cancel/No-show’s common waiting source. Remembered drawer only if all unknown. One place per whole refund. `booking-payment-dialog.delivery.test.ts` **“Lost drawer clears with inline error”**. `bookings-screen.payments.test.ts`, `customer-bookings-view.test.ts` **“Show source before refund”** check unchanged unknowns and amber only on confirmed failure.
+- `booking-advance.test.ts` **“Bar €100 becomes €150 once”**. After `recordSale`, `booking-advance.ts` writes one immutable core `advance_places` row per advance sale in that transaction (printer ID for cash, null for Outside). Link `cash_payment` to exactly one bill payment or one unique place row. New `booking-drawer.ts` adds cash once. For earlier receipts skip it if the drawer already counted, recounted or finished on or after that business day (`businessDayAt`, 01:30 before cutover covers yesterday). Test Monday counted, Tuesday recorded, then Finish with no extra €50. Disclose at landing that lunch covers even evening cash entered next day because only a date is known. Only cash received today at the venue queues an audited `cash_sale` opening by printer and sale without a device. Outside leaves drawers untouched.
+- `cash-up.test.ts`, `accountant-export.booking-payments.test.ts` **“Monday receipt, Tuesday entry, Wednesday refund”**. First see Other instead of Cash. Takings include Cash or Outside once on the settlement business day, even after a closed count. Deduct once by refund method at completion. Regression only, the workbook shows no place and retains Monday’s supply period, Tuesday’s issue date and Wednesday’s correction without new columns. `booking-advance-take-off.test.ts` **“Applying drawer money changes neither drawer entries nor takings”**.
+- `booking-payment-actions.refund.test.ts` **“Mixed sources start blank”**. Default to the payment’s source or Cancel/No-show’s common waiting source. Propose dropping the unknown fallback after reset since every new payment needs a place. A missing drawer clears the choice. One place per whole refund. `booking-payment-dialog.delivery.test.ts` **“Lost drawer clears with inline error”**. Share delivery’s placeholder and retry. Automatic Outside leaves the form unchanged. `bookings-screen.payments.test.ts`, `customer-bookings-view.test.ts` and till `found-booking-dialog.test.ts` **“Show source before refund”** check amber only on confirmed failure.
 
-Request core rebuild after A2549. Run [schema checks](../../../.claude/rules/data.md). Flag reset, whole refunds and design rule change. Lane P reviews before owner landing. Estimates include generated files.
+Request core rebuild after A2549. Run [schema checks](../../../.claude/rules/data.md). Flag reset, whole refunds and design rule change. Update all five guides. Lane P reviews Dashboard and till Find a customer before owner landing. Estimates include generated files.
 
 ```
 Land-check:
 product: 400-650
 tests: 320-520
 files:
+- apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts
+- scripts/schema-constraints.test.ts
+- scripts/write-path-tables.json
+- scripts/write-path-tables.test.ts
+- packages/db/src/schema/advance-places.test.ts
+- apps/till/src/widgets/found-booking-dialog.test.ts
 - packages/db/src/schema/advance-places.ts
 - packages/db/src/schema/drawer-entries.ts
 - packages/db/src/schema/drawer-entries.test.ts
