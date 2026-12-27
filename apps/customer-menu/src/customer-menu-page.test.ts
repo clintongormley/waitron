@@ -1372,3 +1372,53 @@ describe("Customer menu page", () => {
     },
   );
 });
+
+it.each(["list", "detail"])(
+  "retries the same %s photo with spaced waits and stops after four attempts",
+  async (use) => {
+    const { customer } = await openMenu(published().menu, "light", true);
+    if (use === "detail")
+      await page.getByRole("button", { name: "Roast pepper", exact: true }).click();
+    const image = customer.shadowRoot!.querySelector<HTMLImageElement>(
+      use === "detail" ? ".detail-lead img" : ".dish-photo img",
+    )!;
+    await image.decode();
+    const changes = new MutationObserver(() => {});
+    changes.observe(image, { attributeFilter: ["src"] });
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      for (const wait of [1000, 2000, 4000, 8000]) {
+        image.dispatchEvent(new Event("error"));
+        vi.advanceTimersByTime(wait - 1);
+        expect(changes.takeRecords()).toHaveLength(0);
+        vi.advanceTimersByTime(1001);
+        expect(changes.takeRecords()).toHaveLength(1);
+        expect(image.getAttribute("src")).toBe(photo);
+      }
+      image.dispatchEvent(new Event("error"));
+      vi.runAllTimers();
+      expect(changes.takeRecords()).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+      changes.disconnect();
+    }
+  },
+);
+
+it.each(["removed", "replaced"])("does not retry a %s dish photo", async (reason) => {
+  const { customer } = await openMenu(published().menu, "light", true);
+  const image = customer.shadowRoot!.querySelector<HTMLImageElement>(".dish-photo img")!;
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  const changes = new MutationObserver(() => {});
+  try {
+    image.dispatchEvent(new Event("error"));
+    if (reason === "removed") image.remove();
+    else image.src = photo + "#other";
+    changes.observe(image, { attributeFilter: ["src"] });
+    vi.runAllTimers();
+    expect(changes.takeRecords()).toHaveLength(0);
+  } finally {
+    vi.useRealTimers();
+    changes.disconnect();
+  }
+});

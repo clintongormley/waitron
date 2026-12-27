@@ -3,7 +3,7 @@ import { html, nothing } from "lit";
 
 export interface OrderView {
   language: string;
-  progress?: "received" | "preparing" | "ready";
+  progress?: "received" | "preparing" | "ready" | "collected";
   state: string;
   at: string;
   cancelUntil: string | null;
@@ -41,17 +41,20 @@ export function receivedOrder(
   );
   const steps = ["received", "preparing", "ready"];
   const current = order.progress ?? "received";
+  const completed = current === "collected" ? steps.length : steps.indexOf(current);
   const address = order.venue.address;
   const title =
-    current === "ready"
-      ? text.orderReady!
-      : text.readyAt!.replace("{time}", formatClockTime(order.readyAt, zone, language));
+    current === "collected"
+      ? text.orderCollected!
+      : current === "ready"
+        ? text.orderReady!
+        : text.readyAt!.replace("{time}", formatClockTime(order.readyAt, zone, language));
   return html`${orderHeading(title, text.yourNumber!, order.number)}
     <span class="collection-progress" role="status"
       >${current === "preparing" ? text.preparing : ""}</span
     >
     <ol>
-      ${steps.map((step, index) => html`<li ?data-complete=${index < steps.indexOf(current)} aria-current=${step === current ? "step" : nothing}>${text[step]}</li>`)}
+      ${steps.map((step, index) => html`<li ?data-complete=${index < completed} aria-current=${step === current ? "step" : nothing}>${text[step]}</li>`)}
     </ol>
     ${address ? html`<div>${address}<a href=${"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(address)} rel="noreferrer" target="_blank">${text.map}</a></div>` : ""}
     <div>

@@ -2219,6 +2219,13 @@ it("shows the paid order in venue time when payment clears after returning", asy
   expect.soft(main.querySelectorAll("li[data-complete]")).toHaveLength(2);
   expect(ready.textContent).toContain("Your order is ready");
   expect(ready).toHaveAttribute("aria-live", "polite");
+  progress = "collected";
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(ready.textContent).toContain("Your order has been collected");
+  expect(main.querySelectorAll("ol li")).toHaveLength(3);
+  expect(main.querySelectorAll("li[data-complete]")).toHaveLength(3);
+  expect(main.querySelector('[aria-current="step"]')).toBeNull();
+  expect(document.activeElement).toBe(map);
   read.mockRejectedValueOnce(new TypeError("offline"));
   await vi.advanceTimersByTimeAsync(10000);
   expect(main.querySelector("strong")).toBe(number);

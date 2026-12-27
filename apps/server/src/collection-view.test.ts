@@ -1346,7 +1346,7 @@ it.each([
   [null, at("12:41").toISOString(), false],
   [null, at("12:41").toISOString(), true],
 ])(
-  "marks a no-preparation collection (%s) ready at %s or on early handover (%s)",
+  "marks a no-preparation collection (%s) ready at %s or collected on early handover (%s)",
   async (requested, promised, earlyHandover) => {
     const row = { kind: "product", productId: await productOf("Steak") } as const;
     await withTransaction(suite.db, (tx) =>
@@ -1368,7 +1368,10 @@ it.each([
         .set({ collectedAt: new Date().toISOString() })
         .where(eq(workingOrders.id, id));
     else vi.setSystemTime(new Date(promised));
-    expect(await view(id)).toMatchObject({ progress: "ready" });
+    expect(await view(id)).toMatchObject({
+      state: "received",
+      progress: earlyHandover ? "collected" : "ready",
+    });
   },
 );
 
@@ -1397,7 +1400,7 @@ it("tracks the kitchen from Start until the last dish is ready and through hando
     .where(eq(ticketItems.workingOrderLineId, lines[1]!.id));
   expect(await view(id)).toMatchObject({ progress: "ready" });
   await db.update(workingOrders).set({ collectedAt: one }).where(eq(workingOrders.id, id));
-  expect(await view(id)).toMatchObject({ progress: "ready" });
+  expect(await view(id)).toMatchObject({ state: "received", progress: "collected" });
 });
 
 it("lists dishes and set menus with their choices, adding up to the total", async () => {

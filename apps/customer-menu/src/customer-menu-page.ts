@@ -1,3 +1,4 @@
+import { retryPhoto } from "./guest-photo-retry.js";
 import { watchKeyboardInsets } from "@waitron/ui/src/keyboard-inset.js";
 import { billSheet } from "./guest-bill-choice.js";
 import { orderBill } from "./guest-first-order.js";
@@ -837,6 +838,7 @@ export class CustomerMenuPage extends LitElement {
                     : html`<span class="dish-photo"
                         ><img
                           src=${image}
+                          @error=${this.standalone ? retryPhoto : nothing}
                           alt=""
                           loading=${eager ? nothing : "lazy"}
                           fetchpriority=${eager ? "high" : nothing}
@@ -960,7 +962,7 @@ export class CustomerMenuPage extends LitElement {
                       : nothing
                   }
                 </div>
-                ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
+                ${detailImage ? html`<img @error=${this.standalone ? retryPhoto : nothing} src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
               ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${this.orderState === "closed" ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, dishWarning(words, detailSoldOut, basket && detail.member.kind === "product" && detail.member.counted === false && !detail.member.measure), setChoices)}${this.#reportLink(words, detail.member)}`}
