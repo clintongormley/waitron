@@ -190,7 +190,19 @@ export function createCloudClientServices({
     requireSamePairing(await staffEmailPairing(), pairing);
     return result;
   }
+  // Authorised shutdowns deny admission while a Cloud exchange holds the write lock.
+  let stopping = 0;
+  async function runSwitch<T>(enabled: boolean, work: () => Promise<T>) {
+    if (!enabled) stopping++;
+    try {
+      return await run(work, true);
+    } finally {
+      if (!enabled) stopping--;
+    }
+  }
+
   return {
+    runSwitch,
     leaseState,
     recordRefusal,
     addressLookup: registeredAddressLookup({ read, registrationOf, leaseState, recordRefusal }),
@@ -366,12 +378,13 @@ export function createCloudClientServices({
     async outsideHostname(availability = false) {
       const state = await read();
       if (availability) return staffHostnameFrom(state);
+      if (stopping) return;
       return options.nodeId && state?.outsideDashboardNode === options.nodeId
         ? remoteCertificateHostnameFrom(state)
         : undefined;
     },
     setOutsideDashboard(enabled: boolean, authorize: () => Promise<void>) {
-      return run(async () => {
+      return runSwitch(enabled, async () => {
         const state = await read();
         const hostname = remoteCertificateHostnameFrom(state);
         if (!options.nodeId || !state?.view?.registration || (enabled && !hostname))
@@ -381,7 +394,7 @@ export function createCloudClientServices({
         else delete state.outsideDashboardNode;
         await save(state);
         return enabled ? hostname : undefined;
-      }, true);
+      });
     },
     async staffAdmitted(): Promise<boolean> {
       return staffHostnameFrom(await read()) !== undefined;

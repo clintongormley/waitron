@@ -54,7 +54,7 @@ import { mountCloudApi } from "./cloud-api.js";
 import { outsideCookie, setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import type { ReplacementView } from "./cloud-replacement.js";
 import { cloudFixture } from "../test/cloud-fixture.js";
-import { installationFixture } from "../test/cloud-installation-fixture.js";
+import { whileCloudBusy, installationFixture } from "../test/cloud-installation-fixture.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -922,7 +922,15 @@ it("requires an administrator for both outside Dashboard changes and fresh proof
     try {
       for (const reader of [remote, local])
         expect(new TextDecoder().decode((await reader.read()).value)).toContain("event: ready");
-      expect(await (await send(false, outside, current)).json()).toMatchObject({
+      const off = await whileCloudBusy(
+        connection,
+        async () => send(false, outside, current),
+        async () => {
+          await expect.poll(() => connection.outsideHostname()).toBeUndefined();
+          await expect.poll(() => bus.subscriberCount).toBe(1);
+        },
+      );
+      expect(await off.json()).toMatchObject({
         outsideDashboardEnabled: false,
         isRemote: true,
       });

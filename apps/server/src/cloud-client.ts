@@ -661,7 +661,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
       throw new AppError("cloud.unavailable", {});
     },
     async setRemoteAccess(enabled: boolean, authorize: () => Promise<void>) {
-      return run(async () => {
+      return services.runSwitch(enabled, async () => {
         const state = await read();
         if (
           !state?.view?.registration ||
@@ -682,7 +682,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
           throw error;
         }
         return project(state);
-      }, true);
+      });
     },
     ownerRecoveryRead: services.ownerRecoveryRead,
     ownerRecoveryDecide: services.ownerRecoveryDecide,
@@ -861,7 +861,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
       return run(work, signal !== undefined, signal);
     },
     async revoke(authorize: () => Promise<void>, signal?: AbortSignal) {
-      return run(async () => {
+      return services.runSwitch(false, async () => {
         const state = await read();
         if (!state?.view?.registration) throw new AppError("cloud.binding_conflict", {});
         let localFailure: unknown;
@@ -880,7 +880,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
         await save(state);
         if (localFailure) throw localFailure;
         return project(state);
-      }, true);
+      });
     },
     async report(services: CloudObservation[], observedAt = Date.now(), signal?: AbortSignal) {
       return run(async () => {

@@ -6,7 +6,11 @@ import * as fs from "node:fs/promises";
 import { syncsAndRenames, writtenDurably } from "./testing/durable-writes.js";
 import { expect, it, vi } from "vitest";
 import { cloudFixture as fixture } from "../test/cloud-fixture.js";
-import { installationFixture, type ServiceState } from "../test/cloud-installation-fixture.js";
+import {
+  whileCloudBusy,
+  installationFixture,
+  type ServiceState,
+} from "../test/cloud-installation-fixture.js";
 import { createCloudConnection, loadCloudOrigin, loadCloudSignInCallback } from "./cloud-client.js";
 import { createCloudArchiveTarget } from "./cloud-archive-target.js";
 vi.mock("node:fs/promises", { spy: true });
@@ -118,7 +122,11 @@ it("keeps outside Dashboard access on only for the same box and clears it with R
     const replacement = createCloudConnection({ ...options, nodeId: randomUUID() });
     expect((await replacement.status()).outsideDashboardHostname).toBeUndefined();
     expect(await replacement.outsideHostname()).toBeUndefined();
-    await restarted.setRemoteAccess(false, allow);
+    const whileBusy = (stop: () => Promise<unknown>) =>
+      whileCloudBusy(restarted, stop, async () => {
+        expect(await restarted.outsideHostname()).toBeUndefined();
+      });
+    await whileBusy(() => restarted.setRemoteAccess(false, allow));
     await expect(restarted.setOutsideDashboard(true, allow)).rejects.toMatchObject({
       code: "cloud.not_configured",
     });
@@ -128,7 +136,7 @@ it("keeps outside Dashboard access on only for the same box and clears it with R
     await restarted.setOutsideDashboard(false, allow);
     expect(await restarted.outsideHostname()).toBeUndefined();
     await restarted.setOutsideDashboard(true, allow);
-    await restarted.revoke(allow);
+    await whileBusy(() => restarted.revoke(allow));
     expect(await restarted.outsideHostname()).toBeUndefined();
   } finally {
     await f.close();

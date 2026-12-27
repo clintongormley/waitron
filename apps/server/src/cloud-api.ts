@@ -425,6 +425,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
       const client = connection();
       const check = deps.checkOutsideDashboard;
       if (enabled && !check) throw new AppError("cloud.not_configured", {});
+      if (!enabled) deps.closeOutsideStreams?.();
       const hostname = await client.setOutsideDashboard(enabled, () =>
         withTransaction(deps.db, async (tx) => {
           const id = await administrator(tx, c);
@@ -458,6 +459,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
       const enabled = await readSwitch(c);
       const client = connection();
       if (enabled) await requireConfirmation(c);
+      else deps.closeOutsideStreams?.();
       const status = await client.setRemoteAccess(enabled, async () => {
         await authorize(c, true);
         primary();
@@ -509,6 +511,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
         if (action !== "check" && action !== "revoke") primary();
         if (action === "start" || action === "complete" || action === "revoke")
           await requireConfirmation(c);
+        if (action === "revoke") deps.closeOutsideStreams?.();
         const result =
           action === "refresh"
             ? await client.refresh(undefined, undefined, async () => {

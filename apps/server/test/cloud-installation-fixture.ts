@@ -1,7 +1,7 @@
 import { generateKeyPairSync, randomUUID, sign, createHash } from "node:crypto";
 import { expect } from "vitest";
 import { cloudFixture, type MachineHandler } from "./cloud-fixture.js";
-import { createCloudConnection } from "../src/cloud-client.js";
+import { createCloudConnection, type CloudConnection } from "../src/cloud-client.js";
 export type ServiceState = "unconfigured" | "provisioning" | "ready" | "failed";
 export async function installationFixture(
   capture?: MachineHandler,
@@ -302,4 +302,28 @@ export async function installationFixture(
       failureStatus = status;
     },
   };
+}
+
+export async function whileCloudBusy<T>(
+  client: CloudConnection,
+  stop: () => Promise<T>,
+  check: () => Promise<void>,
+) {
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => (release = resolve));
+  let turn!: Promise<unknown>;
+  await new Promise<void>((locked) => {
+    turn = client.setRemoteAccess(true, () => {
+      locked();
+      return hold;
+    });
+  });
+  const result = stop();
+  try {
+    await check();
+  } finally {
+    release();
+    await Promise.all([turn, result]);
+  }
+  return result;
 }
