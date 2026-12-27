@@ -273,6 +273,19 @@ describe("purchase addresses", () => {
     expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
   });
 
+  it("explains a refused purchase read without offering a retry", async () => {
+    setLocale("en-GB");
+    const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {
+      api: stubApi({
+        listPurchaseInvoices: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
+      }),
+      canManage: false,
+    });
+    await expect.poll(() => readMessage(el)).toBeTruthy();
+    expect.soft(readMessage(el)).toBe("You don’t have permission to see purchase invoices.");
+    expect(retryRead(el)).toBeNull();
+  });
+
   it("keeps a copied address through a refused list read and opens it after retry", async () => {
     history.replaceState(null, "", address);
     const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {

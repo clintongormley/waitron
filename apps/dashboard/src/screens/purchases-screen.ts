@@ -24,7 +24,9 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
-import { fill, t } from "../i18n/t.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import "../widgets/purchase-list.js";
 import type { EditPurchaseDetail } from "../widgets/purchase-list.js";
@@ -398,7 +400,20 @@ export class PurchasesScreen extends LitElement {
       ${
         readFailed && this.listRefusalKey === null
           ? html`<div class="load-error" data-test="load-error">
-              ${dashboardReadNotice(this.readError, () => this.#retry(), t("purchase.load_error"))}
+              ${
+                codeOf(this.readError) === "authorization.not_permitted"
+                  ? firstReadNotice(
+                      { failed: t("purchase.forbidden") },
+                      readStateCopy(currentLocale()),
+                      undefined,
+                      true,
+                    )
+                  : dashboardReadNotice(
+                      this.readError,
+                      () => this.#retry(),
+                      t("purchase.load_error"),
+                    )
+              }
             </div>`
           : nothing
       }
