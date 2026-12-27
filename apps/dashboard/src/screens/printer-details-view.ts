@@ -190,13 +190,12 @@ function renderSummary(row: PrinterTableRow, details: PrinterDetails): TemplateR
               ${failure} ${latest}
               ${
                 pending > 0
-                  ? html`${fill(pending === 1 ? "printers.summary_waiting_one" : "printers.summary_waiting", { count: String(pending) })}
-                      <wt-button
-                        variant="link"
-                        data-test="see-waiting-print-jobs"
-                        @click=${details.seeJobs}
-                        >${t("printers.summary_see_jobs")}</wt-button
-                      >`
+                  ? html`<wt-button
+                      variant="link"
+                      data-test="see-waiting-print-jobs"
+                      @click=${details.seeJobs}
+                      >${fill(pending === 1 ? "printers.summary_waiting_one" : "printers.summary_waiting", { count: String(pending) })}</wt-button
+                    >`
                   : nothing
               }
             </p>`

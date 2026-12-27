@@ -35,6 +35,26 @@ export function quietPayFit(host: LitElement): PanelKeysFit {
 }
 
 const quietPanelStyles = css`
+  wt-dialog[full-screen]:has(> [data-server-notice])::part(body) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  wt-dialog > [data-server-notice] {
+    flex: none;
+    margin-block-end: var(--wt-space-3);
+  }
+
+  wt-dialog[full-screen]:not(:has(> .body)) > [data-server-notice] {
+    margin-inline: var(--wt-space-3);
+    margin-block-start: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+  }
+
+  wt-dialog[full-screen] > [data-server-notice] + * {
+    flex: 1;
+    min-block-size: 0;
+  }
+
   wt-top-bar[data-wrap-back]::part(back-label) {
     overflow-wrap: anywhere;
     text-wrap: wrap;
@@ -375,6 +395,7 @@ export function secondCardPay(
   pay: {
     billName: string;
     busy: boolean;
+    boxOffline: boolean;
     takesCash: boolean;
     openingBack: string;
     tableName: string;
@@ -396,12 +417,13 @@ export function secondCardPay(
     amount: charged ? formatMoney(charged, currentLocale()) : undefined,
     body: html`${payments}`,
     actions: html`${footLine(t("deferred_close.payment_unconfirmed"))} ${question}
-    ${pay.takesCash ? quietTenderActions("", pay.busy, false, { cash: { run: cash } }) : nothing}`,
+    ${pay.takesCash ? quietTenderActions("", pay.busy, false, { offline: pay.boxOffline, cash: { run: cash } }) : nothing}`,
   });
 }
 
 export function quietZeroPay(
   view: {
+    boxOffline: boolean;
     counterZoneName: string;
     busy: boolean;
     refusal: PayRefusal | null;
@@ -430,7 +452,7 @@ export function quietZeroPay(
       <wt-button
         variant="primary"
         .loading=${busy}
-        .disabled=${busy}
+        .disabled=${busy || view.boxOffline}
         @click=${() => void confirm()}
         ${ignoreEarlyPress()}
         >${t("action.confirm_payment")}</wt-button
@@ -452,12 +474,14 @@ export function quietTenderActions(
   busy: boolean,
   row: boolean,
   {
+    offline,
     card,
     cash,
     manual,
     defer,
     message,
   }: {
+    offline?: boolean;
     /** `checkAgain`: the card already sent has no known outcome. */
     card?: QuietTenderAction & { retry: boolean; checkAgain?: boolean };
     cash?: QuietTenderAction;
@@ -476,7 +500,7 @@ export function quietTenderActions(
           slot=${manual.primary ? nothing : "link"}
           variant=${manual.primary ? "primary" : "ghost"}
           .loading=${busy && manual.primary === true}
-          .disabled=${busy || manual.disabled === true}
+          .disabled=${busy || offline || manual.disabled === true}
           .unavailable=${manual.unavailable !== undefined}
           aria-description=${manual.unavailable ?? nothing}
           @click=${manual.run}
@@ -494,7 +518,7 @@ export function quietTenderActions(
             variant="primary"
             ${ignoreEarlyPress()}
             .loading=${busy}
-            .disabled=${busy || card.disabled === true}
+            .disabled=${busy || (offline && !card.checkAgain) || card.disabled === true}
             .unavailable=${card.unavailable !== undefined}
             aria-description=${card.unavailable ?? nothing}
             @click=${card.run}
@@ -514,7 +538,7 @@ export function quietTenderActions(
       : html`<wt-button
           data-quiet-pay-cash
           variant=${cash.primary ? "primary" : "secondary"}
-          .disabled=${busy || cash.disabled === true}
+          .disabled=${busy || offline || cash.disabled === true}
           .unavailable=${cash.unavailable !== undefined}
           aria-description=${cash.unavailable ?? nothing}
           @click=${cash.run}

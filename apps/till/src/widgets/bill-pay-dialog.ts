@@ -180,6 +180,8 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) partyBills: readonly PartyBill[] = [];
   @property({ type: Boolean }) handheld = false;
   @property({ attribute: false }) itemCapture: BillBalance["captureWarning"] | null = null;
+  @property({ type: Boolean }) boxOffline = false;
+  @property({ attribute: false }) boxNotice: TemplateResult | typeof nothing = nothing;
   @property({ attribute: false }) notice: PayNotice | null = null;
   @property({ type: Boolean }) takesReaderCard = false;
   @property({ type: Boolean }) takesManualCard = false;
@@ -270,8 +272,7 @@ export class TillBillPayDialog extends LitElement {
   #run = new ShareRun();
   @property({ attribute: false }) tableTip = new TableTip();
   readonly #guests = new ShareGuests(() => this.tableTip);
-  /** The bill this Pay last showed: one the box has since replaced it with may already hold the
-   * table's tip while this still shows the bill replaced. */
+  // A replacement bill may already hold the tip while Pay still shows the old bill.
   #shownBill: string | undefined;
   #guestUp = false;
   #shownPaying = -1;
@@ -281,7 +282,6 @@ export class TillBillPayDialog extends LitElement {
   #paidStep = false;
   #receiptPrinterForTaken?: PayPrinter;
   #invoiceForTaken?: PayInvoice;
-
   #leave?: LeaveCoordinator;
   #entry?: DraftScope<PaymentDraft>;
   #entryBaseline?: PaymentDraft;
@@ -726,6 +726,10 @@ export class TillBillPayDialog extends LitElement {
     if (changed.has("balance") || changed.has("taken"))
       this.#run.recorded(this.balance?.payments ?? []);
     if (changed.has("balance") && shareGivenBack(this.balance, this.#run)) this.#shareLost();
+    if (changed.has("balance") && this.#payEntry.offerReplacement) {
+      this.chosenWay = "whole";
+      this.#entry?.commit((this.#entryBaseline = this.#draft()));
+    }
     if (changed.has("balance") && !this.#owing()) this.nextOffered = false;
     const wanted =
       this.quiet && (!this.#opening || this.#cashScreen || this.#beforeManual)
@@ -745,9 +749,8 @@ export class TillBillPayDialog extends LitElement {
       this.#charge.sent !== null
     )
       this.#charge.sent.at = Date.now();
-    if (changed.has("busy") && this.busy) {
-      if (this.#entryBaseline) this.#entry?.commit(this.#entryBaseline);
-    }
+    if (changed.has("busy") && this.busy && this.#entryBaseline)
+      this.#entry?.commit(this.#entryBaseline);
     const before = changed as Map<PropertyKey, unknown>;
     if (before.get("ownReceipt") === true && !this.ownReceipt)
       this.#emit("pay-own-receipt-cleared");
@@ -782,9 +785,7 @@ export class TillBillPayDialog extends LitElement {
     this.#shareLost();
   }
 
-  /** A guest the run counted has not paid after all, so the run ends, and the count it lowered
-   * goes only while no count field is on screen: under the next-guest sheet, on Split equally, or
-   * on the share's Pay, which then opens Split equally to choose the guests again. */
+  // Keep the count if the waiter is editing it.
   #shareLost(): void {
     const onSharePay = this.#onSharePay;
     if ((this.nextOffered || this.splitShown !== null || onSharePay) && this.#dropLoweredCount()) {
@@ -837,8 +838,7 @@ export class TillBillPayDialog extends LitElement {
     );
   }
 
-  /** A completed refund, or a card the run counted that was declined or failed, leaves a share
-   * owing again, so the count the run lowered no longer holds. */
+  // A share is owing again, so the previous count no longer holds.
   #endRun(): void {
     this.#dropLoweredCount();
     this.#run.end();
@@ -977,6 +977,7 @@ export class TillBillPayDialog extends LitElement {
       .beforeClose=${this.#entry ? this.#beforeClose : undefined}
       @wt-close=${(event: Event) => this.#close(event)}
     >
+      ${guest ? nothing : this.#payEntry.boxNotice(this.splitShown !== null)}
       ${
         panel ??
         (view === undefined
@@ -1247,8 +1248,7 @@ export class TillBillPayDialog extends LitElement {
     return this.#cashScreen ? "cash" : this.#beforeManual ? "other-card" : undefined;
   }
 
-  /** Cash typed or chosen is forgotten on Back without asking: nothing is taken until "Took" is
-   * pressed. It still counts when the whole sheet is left. */
+  // Back drops the tendered cash, but leaving the whole sheet still checks it.
   #childDraft(phase: PayChild) {
     if (phase === "amount") return this.#entry;
     return phase === "other-card" ? this.#manual : undefined;

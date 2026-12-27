@@ -71,8 +71,8 @@ Mac) para abrir los detalles en otra pestaña.
 Para abrir el editor en otra pestaña, haz Ctrl-clic (Cmd-clic en Mac) en **Editar…** en el menú de la fila o en **Editar** en los detalles.
 Si es una impresora de recibos, también puedes hacer Ctrl-clic en **Calibrar impresora** en los detalles.
 
-El estado indica cuándo imprimió por última vez y el fallo comunicado. Si hay trabajos
-en espera, elige **Ver los trabajos** para abrir la **Cola de impresión** de esa impresora.
+El estado indica cuándo se envió el último trabajo y el fallo comunicado. Si hay trabajos
+en espera, elige el número de tickets en espera para abrir la **Cola de impresión** de esa impresora.
 En **Imprime**, busca el tipo de documento. Abre el enlace de un perfil, departamento o
 estación para consultar su asignación. En **Conexión**, consulta **Conectada por** para ver la
 dirección o el identificador guardado de la impresora de recibos.
@@ -192,8 +192,8 @@ cualquier impresora de tickets o A4 activa. Si la impresión falló o la cola in
 impreso**, revisa la impresora y usa **Pedidos** para volver a enviar la factura.
 
 Si un trabajo en A4 está **En espera** porque falta papel, añade papel y deja que termine.
-En la tabla de la pestaña **Impresoras** en una pantalla ancha, consulta **Última impresión** para
-ver cuándo terminó el último trabajo. Abre **Personalizar columnas** y añade **Trabajos pendientes**.
+En la tabla de la pestaña **Impresoras** en una pantalla ancha, consulta **Último envío** para
+ver cuándo se envió el último trabajo. Abre **Personalizar columnas** y añade **Trabajos pendientes**.
 En un móvil, abre los detalles de la impresora para ver cuántos trabajos hay en espera.
 
 Las órdenes del cajón no se pueden reenviar. Si la caja muestra **El cajón no se abrió**, comprueba

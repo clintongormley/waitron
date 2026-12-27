@@ -102,7 +102,8 @@ export function paymentResult(
       way === "items" && pay.balance?.beingPaidOn !== undefined,
     );
   const balance = pay.balance === null ? entry.balanceLoading() : billPayBalance(pay.balance);
-  const body = html`${balance} ${taken} ${payRefundNotice(pay)} ${entry.payments()}
+  const body = html`${pay.cashUnanswered ? nothing : balance} ${taken} ${payRefundNotice(pay)}
+  ${entry.payments()}
   ${next || pay.cashUnanswered ? nothing : unreadPayConfirmation(pay.confirmationLocked, pay.refusal)}${step.body}`;
   return { body, actions: step.actions };
 }

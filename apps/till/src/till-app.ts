@@ -6482,7 +6482,7 @@ export class TillApp extends TillStartup {
         ${this.#deviceSettings.renderProfile()} ${this.#opening.collectionWindow()}
         ${this.#counterListRefresh.renderRefreshNotices(noBoxAnswering && shellFormFactor !== undefined)}
         ${
-          shellFormFactor === undefined
+          shellFormFactor === undefined || (!mainServerStrip && this.#payViews.showsNotice)
             ? nothing
             : renderShellServerNotice(this.router, mainServerStrip, {
                 floorSaysUnreachable:

@@ -76,8 +76,8 @@ la tecla Ctrl (Cmd al Mac) mentre fas clic a l’enllaç. Fes el mateix amb **Ed
 al menú de la fila o amb **Edita** als detalls per obrir l’editor en una altra pestanya.
 Si és una impressora de tiquets, també ho pots fer amb **Calibra la impressora** als detalls.
 
-A dalt veuràs quan ha imprès per última vegada i si s’ha detectat cap error.
-Si hi ha treballs pendents, tria **Mostra els treballs** per obrir la **Cua d’impressió**
+A dalt veuràs quan s’ha enviat l’últim treball i si s’ha detectat cap error.
+Si hi ha treballs pendents, tria el nombre de tiquets en espera per obrir la **Cua d’impressió**
 d’aquesta impressora. A **Imprimeix**, busca el tipus de document que necessites.
 Obre l’enllaç del perfil, departament o estació per comprovar-ne l’assignació.
 A **Connexió**, consulta **Connectada per** per veure l’adreça o l’identificador
@@ -214,8 +214,8 @@ ha fallat o hi diu **Pot haver-se imprès**, comprova la impressora i torna a en
 la factura des de **Comandes**.
 
 Si un treball A4 està **En espera** perquè falta paper, posa-n’hi i deixa que acabi.
-A la taula ampla de la pestanya **Impressores**, consulta **Última impressió** per
-saber quan s’ha acabat l’últim treball. Obre **Personalitza les columnes** per afegir
+A la taula ampla de la pestanya **Impressores**, consulta **Últim enviament** per
+saber quan s’ha enviat l’últim treball. Obre **Personalitza les columnes** per afegir
 **Treballs pendents**. Al mòbil, obre els detalls per veure quants treballs esperen.
 
 Les ordres del calaix no es poden reenviar. Si a la caixa hi diu **El calaix no s’ha obert**,

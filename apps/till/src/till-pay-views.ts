@@ -1,3 +1,4 @@
+import { payConnectionNotice } from "./widgets/main-server-notice.js";
 import { payWholeAfterAnswer } from "./state/payment-allergy.js";
 import { payFullRecipient } from "./state/pay-invoice-printer.js";
 import { tablesTitle } from "./state/floor-today.js";
@@ -151,6 +152,13 @@ export class TillPayViews {
         }
       }
     };
+  }
+
+  get showsNotice() {
+    const open = this.options.billPaying;
+    return (
+      (open !== null && !open.openingRefund) || this.options.wholePay().presentedNow() !== null
+    );
   }
 
   renderBillPaying(): unknown {
@@ -365,6 +373,8 @@ export class TillPayViews {
         .takesCash=${this.options.takesCash()}
         .receiptGuests=${open.surface === "table" ? defaultReceiptGuestCount(this.options.bill.orderParty) : null}
         .handheld=${this.options.handheldMode()}
+        .boxOffline=${this.options.app.router?.waiting === true && this.options.app.router.noBoxAnswering}
+        .boxNotice=${payConnectionNotice(this.options.app.router, this.options.paymentChecks().billPayLocked(open) || open.taken?.pending !== undefined)}
         .notice=${this.options.nfcNotice()}
         .nfcPermission=${this.options.nfcPermission()}
         .nfcUnavailable=${this.options.equipmentFlow().nfcUnavailable}
@@ -517,6 +527,8 @@ export class TillPayViews {
       .recordedLater=${this.options.unknownCardOutcome().get(open.billId)?.recordedLater === true}
       .capabilities=${this.options.bill.capabilities}
       .equipment=${this.options.bill.deviceEquipment}
+      .boxOffline=${this.options.app.router?.waiting === true && this.options.app.router.noBoxAnswering}
+      .boxNotice=${payConnectionNotice(this.options.app.router, this.options.found.unanswered.has(open.billId))}
       .notice=${this.options.nfcNotice()}
       .nfcPermission=${this.options.nfcPermission()}
       .nfcUnavailable=${this.options.equipmentFlow().nfcUnavailable}

@@ -480,14 +480,14 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
       )!;
       expect.soft(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
       const paragraph = summary.querySelector("p")!;
-      const content = [...paragraph.childNodes].find(
-        (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.includes("espera"),
-      )!;
+      const count = q(el, "[data-test=see-waiting-print-jobs]")!;
+      expect(count.textContent?.trim()).toBe(fill("printers.summary_waiting", { count: "3" }));
       const line = document.createRange();
-      line.selectNodeContents(content);
+      line.selectNodeContents(paragraph);
+      line.setEndBefore(count);
       const lastLine = [...line.getClientRects()].filter((rect) => rect.width > 0).at(-1)!;
       const linkText = document.createRange();
-      linkText.selectNodeContents(q(el, "[data-test=see-waiting-print-jobs]")!);
+      linkText.selectNodeContents(count);
       expect.soft(linkText.getBoundingClientRect().top - lastLine.top).toBeLessThan(24);
       const tickets = q(el, "[data-test=printer-used-by-stations]")!;
       const noTills = q(el, "[data-test=printer-prints-receipt]")!;

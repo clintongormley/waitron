@@ -36,9 +36,9 @@ interface ServerNoticeControls {
   floorReadAt?: number;
 }
 
-async function tryNow(router: ServerRouter | undefined, retryLists: () => Promise<void>) {
+async function tryNow(router: ServerRouter | undefined, retryLists?: () => Promise<void>) {
   await router?.checkNow();
-  if (router?.noBoxAnswering === false) await retryLists();
+  if (router?.noBoxAnswering === false) await retryLists?.();
 }
 
 export function renderShellServerNotice(
@@ -71,12 +71,27 @@ export function renderShellServerNotice(
     (controls.floorSaysUnreachable && (router.noBoxAnswering || controls.floorReadAt === undefined))
   )
     return nothing;
+  return connectionNotice(router, controls.retryLists, controls.floorReadAt);
+}
+
+export function payConnectionNotice(router: ServerRouter | undefined, unconfirmed: boolean) {
+  return unconfirmed && router?.waiting
+    ? serverConnectionNotice(router.noBoxAnswering, router.waitingFor)
+    : connectionNotice(router);
+}
+
+function connectionNotice(
+  router: ServerRouter | undefined,
+  retryLists?: () => Promise<void>,
+  floorReadAt?: number,
+) {
+  if (!router?.waiting) return nothing;
   return serverConnectionNotice(router.noBoxAnswering, router.waitingFor, {
     label: "server.try_again",
-    run: () => void tryNow(router, controls.retryLists),
+    run: () => void tryNow(router, retryLists),
     detail:
-      controls.floorReadAt === undefined
+      floorReadAt === undefined
         ? undefined
-        : fill(t("floor.last_read"), { time: clockTime(controls.floorReadAt) }),
+        : fill(t("floor.last_read"), { time: clockTime(floorReadAt) }),
   });
 }
