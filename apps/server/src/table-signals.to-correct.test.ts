@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { billReopenings, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { splitBill } from "./testing/bill-action-fixture.js";
 import { inTx, seatedWith } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { createTable } from "./testing/live-table.js";
@@ -98,6 +99,26 @@ describe("a table's receipt to correct", () => {
     await fixture.makeFullInvoice(venue.app, adminCookie, await fixture.saleOf(venue, party.tabId));
     const { tabId, tableId } = await reopened(party);
     expect(await marksOn(tableId)).toEqual([markOf(tabId, "invoice")]);
+  });
+
+  it("lists a table's reopened bills oldest reopening first", async () => {
+    const first = await seatedWith(venue, TORTE, "Steak");
+    const { billId: secondId } = await inTx(venue, (tx) =>
+      splitBill(tx, venue.cfg, first.tabId, [{ lineNo: 2 }], {
+        expectedPartyRevision: revisionOf(venue, first.partyId),
+        operatorId: venue.operatorId,
+      }),
+    );
+    const second = { ...first, tabId: secondId };
+    await paid(first);
+    await printed(venue, second);
+    await payInCash(venue, secondId, "25.00");
+    await reopened(second);
+    await reopened(first);
+    expect(await marksOn(first.tableId)).toEqual([
+      markOf(secondId, "receipt"),
+      markOf(first.tabId, "receipt"),
+    ]);
   });
 
   it("shows on every table the party has joined", async () => {

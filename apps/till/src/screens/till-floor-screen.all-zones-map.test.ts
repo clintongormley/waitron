@@ -5,6 +5,7 @@ import { userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { WtFloorMap } from "@waitron/ui";
 import { seated, table, zone } from "../../test/party-app-fixture.js";
+import { toCorrect } from "../../test/table-warning.js";
 import type { TableState } from "../api/floor-api.js";
 import {
   cleanupWidgets,
@@ -573,6 +574,21 @@ it("times a late unpaid bill from sending even when parked earlier", async () =>
   expect(row?.querySelector(".lateness")?.textContent?.trim()).toBe("Late 3 min");
   expect(row?.querySelector(".unpaid")?.textContent).toBe("not paid");
   expect(row?.querySelector(".amount-due")?.textContent?.trim()).toBe("€1.00 to pay");
+});
+
+it("marks a receipt to correct in amber on its table's card in Bills", async () => {
+  const tables = [seated({ id: "t4", zoneId: "z1", signals: [toCorrect()] })];
+  const el = await mount({ bills: true, wideFloor: true, tables }, 1024);
+  const card = root(el).querySelector('[data-floor-table="t4"]')!;
+  const mark = card.querySelector('[data-mark="to-correct"]')!;
+  expect(mark.textContent).toBe("Receipt to correct");
+  const probe = card.appendChild(document.createElement("span"));
+  probe.style.color = "var(--wt-color-warning)";
+  const amber = getComputedStyle(probe).color;
+  probe.style.color = "var(--wt-color-on-warning)";
+  expect(getComputedStyle(card).borderLeftColor).toBe(amber);
+  expect(getComputedStyle(mark).backgroundColor).toBe(amber);
+  expect(getComputedStyle(mark).color).toBe(getComputedStyle(probe).color);
 });
 
 it.each([390, 1024])(

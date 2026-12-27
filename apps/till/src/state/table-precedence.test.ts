@@ -282,6 +282,7 @@ it("shows a reopened bill at once to whoever reopened it, and a minute later to 
     ...table({ signals }),
     floorPerson: person,
   });
+  expect(tableStates(table({ signals: [recent] }), now)).toEqual(["to-correct"]);
   expect(tableStates(state("p-alex"), now)).toEqual(["to-correct"]);
   expect(tableStates(state("p-sam"), now + 59_999)).toEqual(["nothing-needed"]);
   expect(tableStates(state("p-sam"), now + 60_000)).toEqual(["to-correct"]);
