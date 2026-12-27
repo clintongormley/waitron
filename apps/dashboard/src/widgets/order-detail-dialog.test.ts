@@ -1783,12 +1783,27 @@ async function shownGuest(shown: Partial<OrderDetailDto>, theme?: Theme) {
   return { root, host, dialog: root.querySelector("wt-dialog")! };
 }
 
-it("shows a refund once and includes live changes on a reopened order", async () => {
+it.each([
+  {
+    name: "shows a refund once and includes live changes on a reopened order",
+    credited: "in_part" as const,
+    change: { givenBack: true, total: "-15.00" },
+    total: "20.00",
+    expected: "Original€30.00Refund−\u2060€15.00Increase€5.00Total€20.00",
+  },
+  {
+    name: "shows an increase on an open order without a credit mark",
+    credited: null,
+    change: { total: "20.00" },
+    total: "50.00",
+    expected: "Original€30.00Increase€20.00Total€50.00",
+  },
+])("$name", async ({ credited, change, total, expected }) => {
   setLocale("en-GB");
   const order = {
     ...detail,
-    row: { ...detail.row, status: "open", total: "20.00" },
-    invoices: [detail.invoices[0]!, { ...detail.invoices[1]!, givenBack: true }],
+    row: { ...detail.row, status: "open", credited, total },
+    invoices: [detail.invoices[0]!, { ...detail.invoices[1]!, ...change }],
   };
   const api = { getOrder: async () => order, liveData: new LiveData() } as unknown as DashboardApi;
   const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
@@ -1798,7 +1813,7 @@ it("shows a refund once and includes live changes on a reopened order", async ()
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelector(".payments")).toBeTruthy();
   const amounts = root.querySelector(".payments")!.textContent!.replace(/\s/g, "");
-  expect(amounts).toBe("Original€30.00Refund−\u2060€15.00Increase€5.00Total€20.00");
+  expect(amounts).toBe(expected);
 });
 
 it("shows the original and the refund above the corrected total", async () => {

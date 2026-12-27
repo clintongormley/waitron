@@ -634,6 +634,8 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   tables to staff, including handover and how assignments appear on the floor dashboard. The current
   workflow discussion assumes no assignments; they are not a prerequisite for the dashboard.
 
+- **Live kitchen screens (A2489).** Before the first restaurant opens, compare sale times on a real box with 20 tills and 6 kitchen screens, with and without live kitchen updates.
+
 - **The three displays walked end to end** — [ui-review.md](ui-review.md)'s areas, at the real box,
   as part of walking the box with the printers; with the owner present, after 2 November (owner,
   2026-10-17).
