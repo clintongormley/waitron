@@ -151,7 +151,7 @@ it("keeps the recorded offset in Galician stop notices", () => {
     lastRunningAt: "2026-12-27T23:15:00Z",
     lastRunningOffsetMinutes: 60,
   });
-  expect(message.subject).toBe("Bistro: o servidor parou sen previo aviso");
+  expect(message.subject).toBe("Bistro: o servidor detívose sen aviso");
   expect(message.text).toContain("28/12/2026 00:15");
 });
 
@@ -195,5 +195,17 @@ it("distinguishes the failed upgrade from the version running again", () => {
 it("names the person who downloaded a backup", () => {
   expect(boxEmailMessage("backup.downloaded", "en", "Bar", { editorName: "Ann" }).text).toContain(
     "Ann downloaded a backup",
+  );
+});
+
+it.each([
+  ["storage.disk_full", "es", "su botón Liberar"],
+  ["venue.bank_account_changed", "gl-ES", "Axustes do local → Negocio"],
+  ["start.shutdown_upload_stalled", "gl-ES", "enviar a última copia"],
+  ["start.selling_unconfirmed", "gl-ES", "localización das copias de seguridade"],
+  ["clock.corrected", "gl-ES", "coa hora dun punto de venda, confirmada por Ana"],
+] as const)("uses the dashboard wording for %s in %s", (code, language, phrase) => {
+  expect(boxEmailMessage(code, language, "Bar", { source: "staff", person: "Ana" }).text).toContain(
+    phrase,
   );
 });

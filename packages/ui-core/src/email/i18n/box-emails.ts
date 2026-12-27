@@ -95,11 +95,11 @@ export const BOX_EMAIL_WORDS = {
     },
     "gl-ES": {
       subject: "{venue}: o disco do servidor está cheo e non se pode gardar nada",
-      text: "O disco do servidor de {venue} está cheo. Non se poden gardar pedidos, pagamentos nin fichaxes. En Sistema → Estado do servidor, o botón Libera elimina só os ficheiros que o servidor xa non precisa. Se non abonda, Waitron non pode liberar máis espazo por si só. O resto do disco contén os datos do local, as copias de seguridade gardadas neste servidor e ficheiros alleos a Waitron.",
+      text: "O disco do servidor de {venue} está cheo. Non se poden gardar pedidos, pagamentos nin fichaxes. No panel, en Sistema → Estado do servidor, o botón Libera elimina só os ficheiros que o servidor xa non precisa. Se non abonda, Waitron non pode liberar máis espazo por si só. O resto do disco contén os datos do local, as copias de seguridade gardadas neste servidor e ficheiros alleos a Waitron.",
     },
     es: {
       subject: "{venue}: el servidor no tiene espacio en disco y no puede guardar nada",
-      text: "El servidor de {venue} no tiene espacio en disco, así que no se puede guardar nada: ni pedidos, ni cobros, ni fichajes. Libera espacio en Estado del servidor (en el panel de gestión, Sistema → Estado del servidor): su botón Libera borra solo archivos que el servidor ya no necesita. Si no basta, Waitron no puede liberar más espacio por sí solo: el resto del disco guarda los datos del local, las copias de seguridad que se guardan en este servidor y archivos que no son de Waitron.",
+      text: "El servidor de {venue} no tiene espacio en disco, así que no se puede guardar nada: ni pedidos, ni cobros, ni fichajes. Libera espacio en Estado del servidor (en el panel de gestión, Sistema → Estado del servidor): su botón Liberar borra solo archivos que el servidor ya no necesita. Si no basta, Waitron no puede liberar más espacio por sí solo: el resto del disco guarda los datos del local, las copias de seguridad que se guardan en este servidor y archivos que no son de Waitron.",
     },
   },
   "clock.unusable": {
@@ -116,7 +116,7 @@ export const BOX_EMAIL_WORDS = {
     },
     "gl-ES": {
       subject: "{venue}: non se poden rexistrar vendas porque a hora do servidor é incorrecta",
-      text: "O reloxo do servidor de {venue} marca unha data anterior ao 28 de outubro de 2024. Non se pode rexistrar ningunha venda para a Axencia Tributaria ata que a hora sexa correcta. Se o servizo de hora funciona, pon o reloxo en hora por si só en canto contacta cun servidor de hora por internet. Mentres tanto, ou se o servizo non funciona, unha persoa administradora normalmente pode poñelo en hora desde o seu móbil ou ordenador en Sistema → Estado do servidor. Se o servidor arrancou coa hora incorrecta, calquera persoa do persoal pode facelo desde un punto de venda con «Comproba a hora».",
+      text: "O reloxo do servidor de {venue} marca unha data anterior ao 28 de outubro de 2024. Non se pode rexistrar ningunha venda para a Axencia Tributaria ata que a hora sexa correcta. Se o servizo de hora funciona, pon o reloxo en hora por si só en canto contacta cun servidor de hora por internet. Mentres tanto, ou se o servizo non funciona, unha persoa administradora normalmente pode poñelo en hora desde o seu móbil ou ordenador, no panel, en Sistema → Estado do servidor. Se o servidor arrancou coa hora incorrecta, calquera membro do persoal pode facelo desde un punto de venda con «Comproba a hora».",
     },
     es: {
       subject: "{venue}: no se pueden registrar ventas porque la hora del servidor es incorrecta",
@@ -157,8 +157,8 @@ export const SHUTDOWN_UPLOAD_STALLED_EMAIL_WORDS = {
     text: "S’ha esgotat el temps per a enviar l’última còpia de seguretat de {venue} i el servidor ha posat l’apagada en pausa. Si continua en pausa, amb els permisos Gestiona el sistema i Gestiona els servidors pots decidir què fer a Estat del servidor.",
   },
   "gl-ES": {
-    subject: "{venue}: detívose a subida da última copia de seguridade",
-    text: "Esgotouse o tempo para subir a última copia de seguridade de {venue} e o servidor puxo en pausa o apagado. Se segue en pausa, unha conta con «Xestiona o sistema» e «Xestiona servidores» pode decidir que facer en Estado do servidor.",
+    subject: "{venue}: detívose o envío da última copia de seguridade",
+    text: "Esgotouse o tempo para enviar a última copia de seguridade de {venue} e o servidor puxo en pausa o apagado. Se segue en pausa, unha conta con «Xestiona o sistema» e «Xestiona servidores» pode decidir que facer en Estado do servidor.",
   },
   es: {
     subject: "{venue}: se detuvo el envío de la última copia de seguridad",
@@ -176,8 +176,8 @@ export const UNPLANNED_STOP_EMAIL_WORDS = {
     text: "L’última vegada que el servidor funcionava era el {lastRunningAt}. La causa pot ser un tall de corrent, una avaria o una aturada forçada.",
   },
   "gl-ES": {
-    subject: "{venue}: o servidor parou sen previo aviso",
-    text: "O servidor estaba en funcionamento por última vez o {lastRunningAt}. Pode deberse a un corte de luz, a un fallo ou a unha parada forzada.",
+    subject: "{venue}: o servidor detívose sen aviso",
+    text: "A última vez que o servidor estivo en marcha foi o {lastRunningAt}. Pode deberse a un corte de luz, a un fallo ou a unha parada forzada.",
   },
   es: {
     subject: "{venue}: el servidor se detuvo sin aviso",
@@ -245,15 +245,15 @@ export const CLOCK_CORRECTED_EMAIL_WORDS = {
       "Axustouse o reloxo do servidor coa hora do dispositivo que amosaba a páxina de configuración ou restauración{person}. O reloxo {step}, de {before} a {after}.",
     setupPerson: ", por {name}",
     staff:
-      "Axustouse o reloxo do servidor coa hora de {till}, confirmada por {person}, do persoal. O reloxo {step}, de {before} a {after}.",
+      "Axustouse o reloxo do servidor coa hora {till}, confirmada por {person}, membro do persoal. O reloxo {step}, de {before} a {after}.",
     unverifiedSubject: "{venue}: o servidor non puido confirmar o axuste do reloxo",
     unverified:
       "O servidor tentou axustar o reloxo pero non puido confirmar o cambio. Antes marcaba {before} e despois {after} ({step}).",
     forward: "adiantouse {duration}",
     back: "atrasouse {duration}",
     moved: "cambiou {duration}",
-    namedTill: "«{device}»",
-    unnamedTill: "un punto de venda",
+    namedTill: "do punto de venda {device}",
+    unnamedTill: "dun punto de venda",
   },
   es: {
     subject: "{venue}: se puso la hora del servidor",
@@ -342,7 +342,7 @@ export const SELLING_UNCONFIRMED_EMAIL_WORDS = {
   },
   "gl-ES": {
     subject: "{venue}: o servidor arrancou sen confirmación da copia de seguridade",
-    text: "Ao arrancar, o servidor non puido confirmar na localización da copia de seguridade que seguía a ser o servidor principal. Arrancou tras agardar un minuto e seguirá comprobándoo. Se trasladaches o servizo a outro servidor, usa ese servidor e deixa este apagado.",
+    text: "Ao arrancar, o servidor non puido confirmar na localización das copias de seguridade que seguía a ser o servidor principal. Arrancou tras agardar un minuto e seguirá comprobándoo. Se trasladaches o servizo a outro servidor, usa ese servidor e deixa este apagado.",
   },
   es: {
     subject: "{venue}: el servidor arrancó sin confirmación de la copia",
@@ -361,7 +361,7 @@ export const UPGRADE_ROLLBACK_EMAIL_WORDS = {
   },
   "gl-ES": {
     subject: "{venue}: o servidor volveu á versión anterior",
-    text: "Non se completou a actualización á versión {toVersion}. O servidor volveu á versión {fromVersion}. Podes consultar o resultado en Sistema → Estado do servidor.",
+    text: "Non se completou a actualización á versión {toVersion}. O servidor volveu á versión {fromVersion}. Podes consultar o resultado no panel, en Sistema → Estado do servidor.",
   },
   es: {
     subject: "{venue}: el servidor ha revertido una actualización",
@@ -409,7 +409,7 @@ export const BANK_ACCOUNT_CHANGED_EMAIL_WORDS = {
     current: "Agora: {newAccount}",
     none: "ningunha",
     check:
-      "Se non recoñeces este cambio, compróbao en Configuración do local → Negocio antes de emitir máis facturas.",
+      "Se non recoñeces este cambio, compróbao en Axustes do local → Negocio antes de emitir máis facturas.",
   },
   es: {
     subject: "{venue}: se ha cambiado la cuenta bancaria",

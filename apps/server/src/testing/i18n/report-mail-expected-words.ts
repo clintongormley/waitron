@@ -64,7 +64,7 @@ export const galicianAttendance = {
 };
 
 export const galicianBackups = {
-  link: "Abrir Copias de seguridade",
+  link: "Abre Copias de seguridade",
   place: "Almacenamento fóra do servidor",
   "backup.overdue": "unha copia de seguridade deixou de funcionar",
   "backup.resumed": "unha copia de seguridade volve funcionar",

@@ -52,13 +52,13 @@ export const BACKUP_STOPPED_EMAIL_WORDS = {
     working: ["Volve funcionar: {places}.", "Volven funcionar: {places}."],
     failing: ["Segue fallando: {places}.", "Seguen fallando: {places}."],
     places: {
-      folder: "Cartafol de copias",
+      folder: "Cartafol das copias de seguridade",
       off_box: "Almacenamento fóra do servidor",
       cloud: "Waitron Cloud",
       spare: "Copia no servidor de reserva",
       stream: "Copia continua",
     },
-    link: "Abrir Copias de seguridade:",
+    link: "Abre Copias de seguridade:",
   },
   es: {
     overdueSubject: "{venue}: una copia de seguridad ha dejado de funcionar",
