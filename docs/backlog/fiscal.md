@@ -2284,7 +2284,8 @@ activation writes the spare's dormant setup first.
   bill takes its payment off and none of its other payments is still waiting
   (`packages/bookings/src/payments-seat.ts`, `usedOnBill`); no Complete button was built for it.
   A payment still waiting, whatever the booking's status, has Refund…, which gives the whole of
-  what is left back in cash and files its corrective.
+  what is left back and files its corrective. On the Dashboard, choose the drawer you took the money
+  from or Outside Waitron if no drawer paid it out.
   [Piece 5 plan, "Piece 5a-ii as cleared"](../superpowers/plans/2026-12-05-adviser-advances-piece5.md#piece-5a-ii-as-cleared-21-december-2026)
 - **`packages/fiscal-verifactu` restates rules the validator owns** — Exporting the patterns from the library instead was DEFERRED on purpose (owner, 2026-09-12).
   Revisit when something else needs those patterns.
