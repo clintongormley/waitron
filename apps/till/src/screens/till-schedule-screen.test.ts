@@ -1,5 +1,5 @@
 import { stalledRead } from "../../test/stalled-read.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { WtButton, WtCombobox } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -133,6 +133,10 @@ function setInput(el: TillScheduleScreen, selector: string, value: string): void
     );
 }
 
+beforeEach(() => {
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-05-01T10:00:00Z"));
+  return () => clock.mockRestore();
+});
 afterEach(cleanupWidgets);
 
 describe("till-schedule-screen", () => {
@@ -301,7 +305,13 @@ describe("till-schedule-screen", () => {
   });
 
   it("picks the shift, the colleague and the kind of absence from the shared dropdowns", async () => {
-    const api = stubApi();
+    const started = {
+      ...shifts[0]!,
+      id: "started",
+      startsAt: "2026-05-01T10:00:00Z",
+      endsAt: "2026-05-01T17:00:00Z",
+    };
+    const api = stubApi({ listMyShifts: vi.fn().mockResolvedValue([started, ...shifts]) });
     const { el } = await mount(api);
     const dropdown = (name: string) =>
       root(el).querySelector<WtCombobox>(`wt-combobox[name="${name}"]`);

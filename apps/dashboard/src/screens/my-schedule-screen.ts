@@ -578,7 +578,8 @@ export class MyScheduleScreen extends LitElement {
   }
 
   #coverSection(): TemplateResult {
-    const shifts = this.shifts ?? [];
+    const now = Date.now();
+    const shifts = (this.shifts ?? []).filter((shift) => Date.parse(shift.startsAt) > now);
     const colleagues = this.#colleagues();
     const submit = saveActionState(this.#coverScope);
     const checks = this.#coverChecks();

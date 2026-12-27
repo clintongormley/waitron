@@ -18,6 +18,8 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
       "swap.not_permitted",
       "swap.return_shift_not_owned",
       "swap.shift_unavailable",
+      "swap.started",
+      "swap.changed",
       "swap.not_acceptable",
       "swap.not_found",
       "shift.not_found",
@@ -220,7 +222,7 @@ it("offers Try again beside it, in English and Spanish", () => {
 it.each(["constructor", "toString", "__proto__"])(
   "falls back to the English refusal message for inherited locale key %s",
   (locale) => {
-    expect(codeMessage("swap.not_found", locale)).toBe("That swap could not be found");
+    expect(codeMessage("swap.not_found", locale)).toBe("This swap is no longer available.");
   },
 );
 
@@ -257,9 +259,9 @@ it("degrades a code colliding with an Object.prototype member to the generic sen
 });
 
 it("defaults to the module locale when none is passed (shipped default en-GB)", () => {
-  expect(codeMessage("swap.not_found")).toBe("That swap could not be found");
+  expect(codeMessage("swap.not_found")).toBe("This swap is no longer available.");
   setLocale("es-ES");
-  expect(codeMessage("swap.not_found")).toBe("No se ha encontrado ese cambio de turno");
+  expect(codeMessage("swap.not_found")).toBe("Este cambio de turno ya no está disponible.");
 });
 
 it("resolves a shut pairing window to its own actionable copy, in both locales", () => {

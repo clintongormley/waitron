@@ -3,7 +3,7 @@ import { fixturePinHash, fixturePasswordHash } from "./testing/known-secret-hash
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { generateSync } from "otplib";
 import {
   CORE_MIGRATIONS,
@@ -715,6 +715,13 @@ describe("mountMeApi — shifts", () => {
 });
 
 describe("mountMeApi — swaps", () => {
+  beforeEach(() => {
+    vi.setSystemTime(new Date("2026-01-01T10:00:00Z"));
+    return () => {
+      vi.useRealTimers();
+    };
+  });
+
   it("GET /management-api/me/schedule/swaps returns swaps the person is party to, tagged by direction", async () => {
     const myShift = await insertShift(me, "2026-05-05T09:00:00Z", "2026-05-05T17:00:00Z");
     const theirShift = await insertShift(colleague, "2026-05-06T09:00:00Z", "2026-05-06T17:00:00Z");

@@ -678,7 +678,8 @@ export class TillScheduleScreen extends LitElement {
   }
 
   #coverSection() {
-    const shifts = this.shifts ?? [];
+    const now = Date.now();
+    const shifts = (this.shifts ?? []).filter((shift) => Date.parse(shift.startsAt) > now);
     const colleagues = this.#colleagues();
     const save = saveActionState(this.#coverScope);
     const feedback = this.#coverFeedback;

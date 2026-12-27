@@ -53,6 +53,7 @@ export async function requestSwap(tx: Transaction, input: RequestSwapInput): Pro
   if (!fromShift.available || (input.toShiftId !== null && !toShift?.available)) {
     throw new AppError("swap.shift_unavailable", {});
   }
+  assertFuture(fromShift, toShift);
   // `id` and `created_at` by hand: their defaults are drizzle `$defaultFn`s, which raw SQL skips.
   const { rows } = await tx.execute<{ id: string }>(sql`
     insert into shift_swaps (
@@ -80,13 +81,26 @@ export async function acceptSwap(tx: Transaction, input: AcceptSwapInput): Promi
   if (row.swap.status !== "requested") {
     throw new AppError("swap.not_acceptable", { swapId: input.swapId });
   }
+  assertSwappable(row);
+  await tx.update(shiftSwaps).set({ status: "accepted" }).where(eq(shiftSwaps.id, input.swapId));
+}
+
+function assertFuture(from: { startsAt: string }, to?: { startsAt: string } | null) {
+  const now = Date.now();
+  if (Date.parse(from.startsAt) <= now || (to && Date.parse(to.startsAt) <= now)) {
+    throw new AppError("swap.started", {});
+  }
+}
+
+function assertSwappable(row: Awaited<ReturnType<typeof selectSwapShifts>>[number]) {
+  if (swapIsPaused(row)) throw new AppError("swap.shift_unavailable", {});
   if (
     row.fromAvailability !== "available" ||
     (row.swap.toShiftId !== null && row.toAvailability !== "available")
   ) {
-    throw new AppError("swap.shift_unavailable", {});
+    throw new AppError("swap.changed", {});
   }
-  await tx.update(shiftSwaps).set({ status: "accepted" }).where(eq(shiftSwaps.id, input.swapId));
+  assertFuture(row.fromShift, row.toShift);
 }
 
 export interface DecideSwapInput {
@@ -105,7 +119,8 @@ export async function decideSwap(tx: Transaction, input: DecideSwapInput): Promi
   if (row.swap.status !== "accepted") {
     throw new AppError("swap.not_decidable", { swapId: input.swapId });
   }
-  if (swapIsPaused(row)) {
+  if (input.decision === "approved") assertSwappable(row);
+  else if (swapIsPaused(row)) {
     throw new AppError("swap.shift_unavailable", {});
   }
   await tx
@@ -116,6 +131,17 @@ export async function decideSwap(tx: Transaction, input: DecideSwapInput): Promi
       decidedAt: nowIso(),
     })
     .where(eq(shiftSwaps.id, input.swapId));
+  if (input.decision === "approved") {
+    const { fromShiftId, toShiftId, requestedByPersonId, toPersonId } = row.swap;
+    await tx.update(shifts).set({ personId: toPersonId }).where(eq(shifts.id, fromShiftId));
+    if (toShiftId !== null) {
+      await tx
+        .update(shifts)
+        .set({ personId: requestedByPersonId })
+        .where(eq(shifts.id, toShiftId));
+    }
+    await withdrawOpenSwaps(tx, sql`select ${fromShiftId} union all select ${toShiftId}`);
+  }
 }
 
 export type ShiftTiming = Pick<
@@ -255,6 +281,7 @@ function swapShiftAvailability(roster: RosterColumns, owned: SQL) {
 async function shiftForSwap(tx: Transaction, shiftId: string) {
   const [row] = await tx
     .select({
+      startsAt: shifts.startsAt,
       personId: shifts.personId,
       available: sql<boolean>`${rosterVersions.status} = 'published'
         and not ${hasDraftRoster(rosterVersions)}`.mapWith(Boolean),

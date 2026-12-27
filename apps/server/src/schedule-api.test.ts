@@ -2,7 +2,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import type { Transaction } from "@waitron/db";
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
@@ -261,6 +261,13 @@ describe("mountScheduleApi — shifts", () => {
 });
 
 describe("mountScheduleApi — swaps", () => {
+  beforeEach(() => {
+    vi.setSystemTime(new Date("2026-01-01T10:00:00Z"));
+    return () => {
+      vi.useRealTimers();
+    };
+  });
+
   it("GET /api/schedule/swaps returns swaps the person is party to, tagged by direction", async () => {
     const myShift = await insertShift(me, "2026-05-05T09:00:00Z", "2026-05-05T17:00:00Z");
     const theirShift = await insertShift(colleague, "2026-05-06T09:00:00Z", "2026-05-06T17:00:00Z");

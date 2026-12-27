@@ -1,6 +1,6 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helpers.js";
 import { MyScheduleScreen, scheduleWindow } from "./my-schedule-screen.js";
@@ -104,6 +104,10 @@ function mount(api: DashboardApi): Promise<{ el: MyScheduleScreen }> {
   return mountWidget<MyScheduleScreen>("dashboard-my-schedule-screen", { api, myPersonId: "me" });
 }
 
+beforeEach(() => {
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-05-01T10:00:00Z"));
+  return () => clock.mockRestore();
+});
 afterEach(cleanupWidgets);
 
 describe("scheduleWindow", () => {
@@ -579,7 +583,13 @@ describe("my-schedule-screen fields", () => {
     el.shadowRoot!.querySelector(`wt-combobox[name=${name}]`) as Combobox | null;
 
   it("picks the shift to offer and the colleague from labelled dropdowns, a dash while none is chosen", async () => {
-    const api = stubApi();
+    const started = {
+      ...shifts[0]!,
+      id: "started",
+      startsAt: "2026-05-01T10:00:00Z",
+      endsAt: "2026-05-01T17:00:00Z",
+    };
+    const api = stubApi({ listMyShifts: vi.fn().mockResolvedValue([started, ...shifts]) });
     const { el } = await mount(api);
     await flush(el);
 

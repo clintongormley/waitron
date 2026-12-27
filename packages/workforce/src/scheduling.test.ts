@@ -5,7 +5,7 @@ import { seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { AppError } from "@waitron/shared";
 import { getTableColumns, sql } from "drizzle-orm";
 import { SQL_VARIABLE_LIMIT } from "@waitron/store";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listShiftsForPerson } from "./schedule-reads.js";
 import { acceptSwap, decideSwap } from "./shift-swaps.js";
 import { WorkforceBackend } from "./clocking.js";
@@ -941,7 +941,13 @@ describe("copyPublishedToDraft", () => {
     expect(await countRows(sql`select count(*) as n from roster_versions `)).toBe(2);
   });
 
-  it("moves both ends of requested and accepted swaps, pauses acceptance until publication, and preserves manager decisions", async () => {
+  it("moves both ends of requested and accepted swaps, pauses acceptance until publication, and preserves manager decisions", async ({
+    onTestFinished,
+  }) => {
+    vi.setSystemTime(new Date("2025-12-01T10:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const { versionId, shiftId } = await publishedWeek();
     const other = await seedPerson(suite.db, "Return shift worker");
     const otherShift = await insertDraftShift(suite.db, {
@@ -1016,7 +1022,13 @@ describe("copyPublishedToDraft", () => {
     ).toEqual([{ status: "approved" }]);
   });
 
-  it("keeps an approved exchange when both draft copies of its shifts are deleted", async () => {
+  it("keeps an approved exchange when both draft copies of its shifts are deleted", async ({
+    onTestFinished,
+  }) => {
+    vi.setSystemTime(new Date("2025-12-01T10:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const { versionId, shiftId } = await publishedWeek();
     const other = await seedPerson(suite.db, "Approved exchange worker");
     const returnShiftId = await insertDraftShift(suite.db, {
