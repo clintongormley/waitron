@@ -8,7 +8,7 @@ Tingues a mà:
 
 - Un servidor buit. Si només en tens un, el pots [restablir](servers.md#reset-this-box) després de descarregar l’exportació. Aleshores se n’esborren les dades de pràctica i les seves caixes deixen de funcionar fins que les tornis a vincular.
 - El fitxer del certificat per a l’AEAT i la seva contrasenya. Consulta [Tria un certificat que puguis fer servir durant la configuració](aeat-certificate.md).
-- El nom, l’usuari i la contrasenya del teu servidor de correu. L’exportació no els inclou. Consulta [Configura un servidor de correu](email.md#set-up).
+- Si fas servir el teu propi servidor de correu, tingues a mà el nom, l’usuari i la contrasenya. L’exportació no els inclou. Consulta [Configura un servidor de correu](email.md#set-up).
 
 Abans de continuar, desa en un altre lloc una còpia de seguretat completa del servidor de preparació i el seu [paquet de recuperació](backups.md#recovery-pack). Amb tots dos pots [restaurar la còpia](backup-recovery.md#source) en un servidor buit i tornar a començar.
 
@@ -34,7 +34,7 @@ A la pàgina del certificat del servidor nou pot aparèixer l’avís «Si el lo
 
 Tria **Inicia un restaurant nou**. Si la configuració ha trobat el servidor de preparació, ofereix primer **Uneix-te com a servidor de reserva**: no triïs aquesta opció. **Inicia un restaurant nou** és a sota, a **Altres opcions**. Activa **Entenc que no es pot desfer** i confirma-ho. Des d’aquell moment, aquest servidor envia totes les vendes a l’AEAT.
 
-A **Importa una configuració**, tria el fitxer, introdueix-ne la contrasenya i tria **Revisa la configuració**. Tria **Mateix NIF** si ha d’emetre les factures la mateixa empresa, o **NIF nou** si les ha d’emetre una altra. Després omple les dades del teu compte, comprova les dades del local, afegeix el certificat, introdueix el servidor de correu i tria **Envia un missatge de prova**. Revisa el resum, tria **Activa aquest servidor** i mantén la pàgina oberta fins que acabi. Si et pregunta si l’hora és correcta, comprova-la i respon.
+A **Importa una configuració**, tria el fitxer, introdueix-ne la contrasenya i tria **Revisa la configuració**. Tria **Mateix NIF** si ha d’emetre les factures la mateixa empresa, o **NIF nou** si les ha d’emetre una altra. Després omple les dades del teu compte, comprova les dades del local i afegeix el certificat. Si fas servir el teu propi servidor de correu, introdueix-ne les dades i tria **Envia un missatge de prova**. Revisa el resum, tria **Activa aquest servidor** i mantén la pàgina oberta fins que acabi. Si et pregunta si l’hora és correcta, comprova-la i respon.
 
 Desa el [paquet de recuperació](backups.md#recovery-pack) nou. El del servidor de preparació no obre les còpies del nou.
 

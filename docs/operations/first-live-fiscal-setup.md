@@ -18,7 +18,8 @@ enter the venue details. Check the tax ID and legal name the certificate supplie
 the legal name if needed. If you imported a prepared configuration, review whether it belongs
 to this same taxpayer before continuing.
 
-Test your email settings. On **Review and provision**, check the business details, the time zone
+Leave the mail server blank or enter your settings and send a test message.
+On **Review and provision**, check the business details, the time zone
 and the certificate. Choose **Provision this box** and keep the page open.
 
 If the box’s internet time service is out of sync, **Check the time** opens over Review.

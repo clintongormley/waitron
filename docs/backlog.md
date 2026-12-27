@@ -935,8 +935,7 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 
 - **A venue preparing to go live sends real email through SMTP (A987) — BUILD.**
   Left: qualify invitations, resets and email-change codes against the live test Cloud
-  (BOX-EMAIL-RELAY). A live box also sends through Cloud when connected, but its setup and going live still
-  ask for a mail server, because neither can ask Cloud (D779).
+  (BOX-EMAIL-RELAY).
   [Detail](backlog/box.md#a-venue-preparing-to-go-live-sends-real-email-through-smtp-owner-2026-10-03--open)
 
 - **A1679. Qualify paid venue email with the matching Cloud release and finish the remaining alerts.**

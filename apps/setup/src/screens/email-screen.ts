@@ -164,7 +164,7 @@ export class SetupEmailScreen extends LitElement {
   #canSkipMailServer(): boolean {
     const { server, from, user, password } = this.values;
     return (
-      this.cloudStaffEmailCheck === "available" &&
+      (this.mode === "live" || this.cloudStaffEmailCheck === "available") &&
       !server.trim() &&
       !from.trim() &&
       !user &&

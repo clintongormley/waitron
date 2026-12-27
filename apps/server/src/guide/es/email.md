@@ -19,11 +19,10 @@ Los mensajes enviados por tu servidor guardado y la prueba de esta página muest
 local junto a la dirección del remitente. Si la página indica que la dirección guardada no es válida,
 elige **Cambiar servidor de correo** y corrige **Dirección del remitente** antes de repetir la prueba.
 
-Durante la configuración con **Prepara tu restaurante** o **Empezar un restaurante nuevo**, introduce los ajustes del servidor de correo
-y envía una prueba a la dirección del administrador. La configuración solo prueba un servidor de
+Si añades tu propio servidor de correo, introduce sus datos y envía una prueba a la dirección del administrador. La configuración solo prueba un servidor de
 correo que ofrezca inicio de sesión con nombre de usuario y contraseña. Si el tuyo acepta correo sin
 iniciar sesión, usa durante la configuración uno que lo ofrezca y cámbialo después por el tuyo en **Sistema → Correo**, donde **Usar
-autenticación** puede quedar desactivado. Puedes omitir el servidor en desarrollo o si
+autenticación** puede quedar desactivado. Puedes omitir el servidor en **Empezar un restaurante nuevo**, en desarrollo o si
 has iniciado sesión en Waitron Cloud en **Prepara tu restaurante**. Un servidor conectado a
 Cloud envía sus correos a través de Cloud mientras no tenga un servidor de correo propio.
 Si usas tu propio servidor, al guardarlo las invitaciones y los códigos para restablecer

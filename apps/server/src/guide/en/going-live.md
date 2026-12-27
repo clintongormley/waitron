@@ -8,7 +8,7 @@ Have these ready:
 
 - An empty box. If you have only one box, you can [reset it](servers.md#reset-this-box) after you download the export. Its practice data is then gone, and its tills stop until you pair them again.
 - The tax agency certificate file and its passphrase. See [Choose a certificate that setup can use](aeat-certificate.md).
-- Your mail server’s name, username and password. The export does not carry them. See [Set up a mail server](email.md#set-up).
+- If you use your own mail server, have its name, username and password ready. The export does not carry them. See [Set up a mail server](email.md#set-up).
 
 Before you go on, keep a full backup of the Preparation box and its [recovery pack](backups.md#recovery-pack) somewhere else. With both, you can [restore the backup](backup-recovery.md#source) on an empty box and start again.
 
@@ -34,7 +34,7 @@ The new box’s certificate page may say “If this venue already uses Waitron f
 
 Choose **Start a new restaurant**. If setup has found the Preparation box, it offers **Join it as a spare** first: do not choose that. **Start a new restaurant** is below it, under **Other choices**. Switch on **I understand this cannot be undone** and confirm. From then on, this box sends every sale to the tax agency.
 
-Under **Import a configuration**, choose the file, enter its passphrase and choose **Review configuration**. Choose **Same tax ID** if the same business will issue the invoices, or **New tax ID** if another business will. Then fill in your account, check the venue details, add the certificate, enter your mail server and choose **Send test message**. Check the summary, choose **Provision this box** and keep the page open until it finishes. If it asks whether the time is correct, check it and answer.
+Under **Import a configuration**, choose the file, enter its passphrase and choose **Review configuration**. Choose **Same tax ID** if the same business will issue the invoices, or **New tax ID** if another business will. Then fill in your account, check the venue details and add the certificate. If you use your own mail server, enter its settings and choose **Send test message**. Check the summary, choose **Provision this box** and keep the page open until it finishes. If it asks whether the time is correct, check it and answer.
 
 Save the new [recovery pack](backups.md#recovery-pack). The Preparation box’s pack does not open the new box’s backups.
 

@@ -8,7 +8,7 @@ Ten a mano:
 
 - Un servidor vacío. Si solo tienes uno, puedes [restablecerlo](servers.md#reset-this-box) después de descargar la exportación. Se borran entonces sus datos de práctica y sus cajas dejan de funcionar hasta que las vincules de nuevo.
 - El archivo del certificado para la AEAT y su contraseña. Consulta [Elige un certificado que la configuración pueda usar](aeat-certificate.md).
-- El nombre, el usuario y la contraseña de tu servidor de correo. La exportación no los incluye. Consulta [Configura un servidor de correo](email.md#set-up).
+- Si usas tu propio servidor de correo, ten a mano el nombre, el usuario y la contraseña. La exportación no los incluye. Consulta [Configura un servidor de correo](email.md#set-up).
 
 Antes de seguir, guarda en otro sitio una copia de seguridad completa del servidor de preparación y su [paquete de recuperación](backups.md#recovery-pack). Con los dos puedes [restaurar la copia](backup-recovery.md#source) en un servidor vacío y volver a empezar.
 
@@ -34,7 +34,7 @@ En la página del certificado del servidor nuevo puede aparecer el aviso «Si el
 
 Elige **Empezar un restaurante nuevo**. Si la configuración ha encontrado el servidor de preparación, ofrece primero **Unirse como reserva**: no elijas esa opción. **Empezar un restaurante nuevo** está debajo, en **Otras opciones**. Activa **Entiendo que no se puede deshacer** y confirma. Desde ese momento, este servidor envía todas las ventas a la AEAT.
 
-En **Importar una configuración**, elige el archivo, introduce su contraseña y elige **Revisar la configuración**. Elige **Mismo NIF** si va a emitir las facturas la misma empresa, o **NIF nuevo** si va a emitirlas otra. Después rellena los datos de tu cuenta, comprueba los datos del local, añade el certificado, introduce tu servidor de correo y elige **Enviar mensaje de prueba**. Revisa el resumen, elige **Configurar este servidor** y mantén la página abierta hasta que termine. Si te pregunta si la hora es correcta, compruébala y responde.
+En **Importar una configuración**, elige el archivo, introduce su contraseña y elige **Revisar la configuración**. Elige **Mismo NIF** si va a emitir las facturas la misma empresa, o **NIF nuevo** si va a emitirlas otra. Después rellena los datos de tu cuenta, comprueba los datos del local y añade el certificado. Si usas tu propio servidor de correo, introduce sus datos y elige **Enviar mensaje de prueba**. Revisa el resumen, elige **Configurar este servidor** y mantén la página abierta hasta que termine. Si te pregunta si la hora es correcta, compruébala y responde.
 
 Guarda el [paquete de recuperación](backups.md#recovery-pack) nuevo. El del servidor de preparación no abre las copias del nuevo.
 

@@ -65,6 +65,25 @@ describe("wizard Email step", () => {
     await change(el, "server", "other.example.com");
     expect(button(el, "next").disabled).toBe(true);
   });
+  it("lets Live continue blank without promising Cloud delivery, but requires a test after any entry", async () => {
+    const { el } = await mountWidget<SetupEmailScreen>("setup-email-screen", {
+      mode: "live",
+      adminEmail: "admin@example.com",
+    });
+    expect(
+      [...el.shadowRoot!.querySelectorAll(".intro")].map((line) => line.textContent!.trim()),
+    ).toEqual([
+      "To add your own mail server, enter its settings and send a test message to admin@example.com.",
+    ]);
+    expect(button(el, "test").disabled).toBe(true);
+    expect(button(el, "next").disabled).toBe(false);
+    for (const field of ["server", "user", "password", "from"]) {
+      await change(el, field, "x");
+      expect(button(el, "next").disabled).toBe(true);
+      await change(el, field, "");
+      expect(button(el, "next").disabled).toBe(false);
+    }
+  });
   it("lets a setup signed in to Cloud continue with no mail server and nothing to tick", async () => {
     const runEmailTest = vi.fn();
     const { el, host } = await mountWidget<SetupEmailScreen>("setup-email-screen", {

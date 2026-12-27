@@ -1763,7 +1763,7 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
     expect(provisionRequests).toEqual([]);
   });
 
-  it("asks a live setup for a mail server though a practice sign-in to Cloud is still open", async () => {
+  it("provisions Live without mail and ignores an open practice Cloud sign-in", async () => {
     const { deps, provisionRequests } = makeDeps({ devMode: false });
     const publish = vi.fn(async () => true);
     const { send } = cloudSetup(deps, publish);
@@ -1771,11 +1771,8 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
     const live = { ...liveBody(), aeatCert: CERT, email: undefined, prepareCloudSignIn: true };
     const result = await send(live);
 
-    expect(result.status).toBe(400);
-    expect(await result.json()).toEqual({
-      error: { code: "setup.email_required", params: { field: "email" } },
-    });
-    expect(provisionRequests).toEqual([]);
+    expect(result.status).toBe(200);
+    expect(provisionRequests).toHaveLength(1);
     expect(publish).not.toHaveBeenCalled();
   });
 

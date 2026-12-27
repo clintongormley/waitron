@@ -297,7 +297,18 @@ describe("setup provision email credential", () => {
       ).toBe(false);
     },
   );
-  it.each(["live", "prepare"] as const)(
+  it("provisions Live with just the certificate when mail is blank", async () => {
+    const made = mount();
+    const response = await post(made.app, body("live"));
+    expect(response.status).toBe(200);
+    expect((await suite.db.select().from(venueCredentials)).map((row) => row.purpose)).toEqual([
+      "fiscal.aeat",
+    ]);
+    expect((await suite.db.select().from(documents)).some((row) => row.module === "mail")).toBe(
+      false,
+    );
+  });
+  it.each(["prepare"] as const)(
     "refuses a %s provision without email settings before any writes",
     async (mode) => {
       const made = mount();

@@ -6425,7 +6425,7 @@ describe("Prepare and Live email setup journey", () => {
           .mockRejectedValue({ code: "setup.email_required", params: { field: "email" } }),
       }),
     );
-    patch(el, { mode: "live" });
+    patch(el, { mode: "prepare" });
     goto(el, "review");
     await flush(el);
     provisionRequest(el);
