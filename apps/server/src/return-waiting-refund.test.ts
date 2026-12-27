@@ -471,10 +471,8 @@ it.each(["paid", "reopened", "reopened without refund", "split refund"])(
       const result = await pass();
       const received = filedBy(spare, old.cfg.nodeId);
       const waiting = !paidHere && n === 0;
-      expect({ result, count: received.length }).toEqual({
-        result: waiting ? "clash" : "confirmed",
-        count: 26,
-      });
+      expect(result).toBe(waiting ? "clash" : "confirmed");
+      expect(received).toHaveLength(26);
       expect(received).toEqual(invoices);
       expect(await inTx(spare, (tx) => refusedInvoices(tx, stops))).toBe(false);
       const invoice = await openedFrom(old, { params: { orderId: billId } });

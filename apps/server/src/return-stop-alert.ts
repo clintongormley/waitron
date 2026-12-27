@@ -60,10 +60,10 @@ export async function watchReturn(
     // A later invoice can arrive before an earlier payment fits. Only a fresh pass clears that gap.
     const missed = !others && body.index !== 0 && stops.get(key)?.missed;
     done = last && accounted && !missed;
-    // A payment can still be waiting after every invoice arrived.
     if (last && !others && !stops.has(`${source} others`)) stops.refusedInvoices?.delete(source);
-    if (done) stops.delete(key);
-    else if (!accounted) {
+    if (done) {
+      stops.delete(key);
+    } else if (!accounted) {
       refused(others ? undefined : "differs");
       if (!others) stops.get(key)!.missed = true;
     } else if (body.index === 0 && stops.has(key)) stops.get(key)!.missed = false;

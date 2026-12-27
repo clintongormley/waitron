@@ -2362,6 +2362,9 @@ it("keeps a refused invoice warning through clock waits and later batches until 
       () => ["one", "two"],
     );
     expect(seen).toEqual([true, true, true]);
+    receive.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    expect(await send(fetch)).toBe("clash");
+    expect(await warning()).toBe(false);
     expect(await send(fetch)).toBe("confirmed");
     expect(await warning()).toBe(false);
   } finally {
