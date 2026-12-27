@@ -1763,6 +1763,22 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
     expect(provisionRequests).toEqual([]);
   });
 
+  it("asks a live setup for a mail server though a practice sign-in to Cloud is still open", async () => {
+    const { deps, provisionRequests } = makeDeps({ devMode: false });
+    const publish = vi.fn(async () => true);
+    const { send } = cloudSetup(deps, publish);
+
+    const live = { ...liveBody(), aeatCert: CERT, email: undefined, prepareCloudSignIn: true };
+    const result = await send(live);
+
+    expect(result.status).toBe(400);
+    expect(await result.json()).toEqual({
+      error: { code: "setup.email_required", params: { field: "email" } },
+    });
+    expect(provisionRequests).toEqual([]);
+    expect(publish).not.toHaveBeenCalled();
+  });
+
   it("finishes a practice setup whose Cloud sign-in ended after the venue was written", async () => {
     const stateDir = mkdtempSync(join(tmpdir(), "waitron-setup-resume-"));
     try {
