@@ -260,6 +260,7 @@ export class FloorTableDialogs {
       details.restoreFocus();
     };
     const jobs = host.orderJobs;
+    const waiting = jobs?.orders.find((row) => "alert" in row && row.tableId === table.id);
     const declined = jobs?.orders.find(
       (row) =>
         !("alert" in row) &&
@@ -268,6 +269,13 @@ export class FloorTableDialogs {
           members?.some((member) => member.id === row.tableId)),
     );
     return floorDetailsSheet({
+      reviewOrder:
+        jobs && waiting && host.offlineAt === undefined && jobs.busy !== waiting.submissionId
+          ? () => {
+              close();
+              jobs.choose(waiting);
+            }
+          : undefined,
       allowOrders:
         jobs && declined && host.offlineAt === undefined && jobs.busy !== declined.submissionId
           ? () => {

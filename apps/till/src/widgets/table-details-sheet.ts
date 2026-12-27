@@ -133,6 +133,7 @@ export class TillTableDetailsSheet extends LitElement {
   @property({ attribute: false }) savedName: string | null = null;
   @property({ attribute: false }) now?: number;
   @property({ attribute: false }) moveBooking?: () => void;
+  @property({ attribute: false }) reviewOrder?: () => void;
   @property({ attribute: false }) allowOrders?: () => void;
   @property({ type: Boolean }) actions = false;
 
@@ -318,6 +319,13 @@ export class TillTableDetailsSheet extends LitElement {
         this.canAnswerWarnings,
         this.answeringWarnings,
       )}
+      ${
+        this.reviewOrder
+          ? html`<button type="button" data-row-choice @click=${this.reviewOrder}>
+              <wt-menu-row label=${t("table.review_after_take_over")} chevron></wt-menu-row>
+            </button>`
+          : nothing
+      }
       ${floorTableMenuPrimary(this.primary, () => this.#emit("details-close"))}
       ${
         this.allowOrders

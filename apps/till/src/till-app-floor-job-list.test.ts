@@ -764,18 +764,30 @@ it("leaves collection rows openable on a profile that cannot hand over orders", 
   expect(collect().query()).toBeNull();
 });
 
+const mappedToday = {
+  placement: { x: 2, y: 3, width: 2, height: 2, shape: "round", rotation: 0 },
+  seats: 4,
+  fixed: false,
+  takenOff: false,
+  joinId: null,
+  joinSeats: null,
+  zoneRevision: 0,
+} as const;
+
+async function mappedTable(el: Awaited<ReturnType<typeof phone>>) {
+  return vi.waitFor(() => {
+    const button = floor(el)
+      ?.shadowRoot?.querySelector("wt-floor-map")
+      ?.shadowRoot?.querySelector<HTMLElement>('[data-table-id="t4"]');
+    expect(button).toBeVisible();
+    return button!;
+  });
+}
+
 it("opens the due booking picker from a seated table on a mapped phone floor", async () => {
   const source = seated({
     nextReservation: { time: "13:45", due: true },
-    today: {
-      placement: { x: 2, y: 3, width: 2, height: 2, shape: "round", rotation: 0 },
-      seats: 4,
-      fixed: false,
-      takenOff: false,
-      joinId: null,
-      joinSeats: null,
-      zoneRevision: 0,
-    },
+    today: mappedToday,
   });
   const getMoveBooking = vi.fn(async () => ({
     booking: { id: "booking-4", time: "13:45", name: "Garcia", partySize: 4 },
@@ -786,12 +798,7 @@ it("opens the due booking picker from a seated table on a mapped phone floor", a
     getTablesState: vi.fn(async () => [source, table9]),
     getMoveBooking,
   });
-  const mapped = () =>
-    floor(el)
-      ?.shadowRoot?.querySelector("wt-floor-map")
-      ?.shadowRoot?.querySelector('[data-table-id="t4"]');
-  await vi.waitFor(() => expect(mapped()).toBeInstanceOf(Element));
-  mapped()!.dispatchEvent(
+  (await mappedTable(el)).dispatchEvent(
     new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
   );
   await expect
@@ -1184,6 +1191,38 @@ describe("phone orders", () => {
     arrivedAt: new Date(Date.now() - 125000).toISOString(),
     cents: 1200,
     dishes: 1,
+  });
+
+  async function waitingTable() {
+    const el = await phone({
+      listZones: async () => [{ ...zone, hasPlan: true }],
+      getTablesState: async () => [
+        { ...table9, id: "t4", label: "4", shortName: "4", today: mappedToday },
+      ],
+      getGuestOrders: async () => [{ ...phoneOrder(), arrivedAt: new Date().toISOString() }],
+    });
+    await vi.waitFor(() =>
+      expect(mapLook(floor(el)!.tables, Date.now()).kinds).toContain("phone-order"),
+    );
+    return mappedTable(el);
+  }
+
+  it("keeps seating on tap while a first phone order waits", async () => {
+    await userEvent.click(await waitingTable());
+    await expect.element(page.getByRole("dialog", { name: "Seat at 4" })).toBeVisible();
+  });
+
+  it("offers Review first in table details before a phone order alerts", async () => {
+    (await waitingTable()).dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
+    );
+    const review = page.getByRole("button", { name: "Review", exact: true });
+    await expect.element(review, { timeout: 1500 }).toBeVisible();
+    expect(
+      review.element().parentElement!.querySelector(".table-menu-primary, [data-row-choice]"),
+    ).toBe(review.element());
+    await review.click();
+    await expect.element(page.getByRole("button", { name: "Decline" })).toBeVisible();
   });
 
   it("marks the room and map while a free table waits for its first order", async () => {
