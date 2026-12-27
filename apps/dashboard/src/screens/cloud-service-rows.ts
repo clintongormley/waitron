@@ -154,7 +154,7 @@ export function detailRow(
 
 export function serviceRows(
   { installation, remoteAccessEnabled }: CloudConnectionStatus,
-  details: unknown,
+  details: unknown[],
 ) {
   const cutoff = Date.now() - 300_000;
   const recent =
@@ -173,17 +173,21 @@ export function serviceRows(
   const translationFailed = recent.some(
     ({ service, health }) => service === "content_translation" && health === "failed",
   );
+  const backup = html`<wt-menu-row href="/backup" label=${t("nav.backup")} chevron></wt-menu-row>`;
   return {
     remoteStatus: remoteAccessEnabled
       ? [t("cloud.remote_on"), trouble].filter(Boolean).join(" · ")
       : t("cloud.remote_off"),
-    links: html`<div class="rows">
-      <div class="entry">
-        <wt-menu-row href="/backup" label=${t("nav.backup")} chevron></wt-menu-row>
-      </div>
-      ${details}
-      ${translationFailed ? html`<div class="entry"><wt-menu-row label=${t("cloud.translation")} value=${t("cloud.health_failed")}></wt-menu-row></div>` : nothing}
-    </div>`,
+    links:
+      !translationFailed && !details.length
+        ? html`<div class="card lone">${backup}</div>`
+        : html`<div class="card switches">
+            <div class="rows">
+              <div class="entry">${backup}</div>
+              ${details}
+              ${translationFailed ? html`<div class="entry"><wt-menu-row label=${t("cloud.translation")} value=${t("cloud.health_failed")}></wt-menu-row></div>` : nothing}
+            </div>
+          </div>`,
   };
 }
 

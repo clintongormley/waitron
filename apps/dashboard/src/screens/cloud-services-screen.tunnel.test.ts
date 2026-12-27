@@ -106,6 +106,7 @@ for (const [locale, on, off, theme] of [
       await expect
         .poll(() => el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent)
         .toContain(off);
+      expect(el.shadowRoot!.activeElement).toBe(button());
       expect(button()!.textContent?.trim()).toBe(locale === "en" ? "Turn on" : "Activar");
       expect(button()!.shadowRoot!.querySelector("button")?.ariaLabel).toBe(
         t("cloud.remote_turn_on"),

@@ -293,7 +293,9 @@ it.each(["refresh", "error-reports-toggle", "remote-access"])(
       expect(control(name).loading, name).toBe(name === id);
       if (name !== id) expect(control(name).disabled, name).toBe(true);
     }
+    if (id === "error-reports-toggle") more.open = false;
     respond(refusal("cloud.unavailable"));
+    await expect.poll(() => more.open).toBe(true);
     await expect.poll(f.pageError).toBe(codeMessage("cloud.unavailable"));
     const line = f.find("[data-test=cloud-error]")!;
     expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
@@ -304,3 +306,40 @@ it.each(["refresh", "error-reports-toggle", "remote-access"])(
     expect(control(id).disabled).toBe(false);
   },
 );
+
+it("closes What is sent when connection moves reports under More", async () => {
+  const f = await fixture({ errorReportsEnabled: true });
+  await userEvent.click(f.find("#what-is-sent")!);
+  await expect
+    .poll(() => f.find("#report-dialog")?.shadowRoot?.querySelector("dialog")?.open)
+    .toBe(true);
+  f.show(connected);
+  await showsOnlyConnected(f);
+  expect(f.find("#report-dialog")!.hasAttribute("open")).toBe(false);
+});
+
+it("clears the remote question when the saved choice becomes off", async () => {
+  const f = await fixture();
+  f.show({ ...connected, remoteAccessEnabled: true });
+  await expect.poll(() => f.find("#remote-access")).toBeTruthy();
+  await userEvent.click(f.find("#remote-access")!);
+  await expect.poll(() => f.find("#remote-off-dialog[open]")).toBeTruthy();
+  f.show({ remoteAccessEnabled: false });
+  await expect
+    .poll(() => f.find("[data-test=remote-access-status]")?.textContent)
+    .toBe(t("cloud.remote_off"));
+  expect(f.find("#remote-off-dialog[open]")).toBeNull();
+});
+it("does not reopen Stop under closed More when the venue reconnects", async () => {
+  const f = await fixture();
+  f.show(connected);
+  await showsOnlyConnected(f);
+  await openDisclosure(f.el.shadowRoot!.querySelector("wt-disclosure")!);
+  await userEvent.click(f.find("#stop-access")!.shadowRoot!.querySelector("button")!);
+  await expect.poll(() => f.find("#stop-dialog")).toBeTruthy();
+  f.show({ state: "not_connected" });
+  await expect.poll(() => f.find("#connect")).toBeTruthy();
+  f.show(connected);
+  await showsOnlyConnected(f);
+  expect(f.find("#stop-dialog")).toBeNull();
+});

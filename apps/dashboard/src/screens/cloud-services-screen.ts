@@ -59,6 +59,8 @@ import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-
 /** Billing is read only where the server answers it: a live connection, on the primary. */
 const readsBilling = (s: CloudConnectionStatus | undefined) =>
   s?.state === "complete" && s.isPrimary && s.installation?.state !== "revoked";
+const connectedPage = (s?: CloudConnectionStatus) =>
+  s?.configured && s.state === "complete" && s.installation?.state !== "revoked";
 @customElement("dashboard-cloud-services-screen")
 export class CloudServicesScreen extends LitElement {
   constructor() {
@@ -499,7 +501,11 @@ export class CloudServicesScreen extends LitElement {
     } as const;
     const offline = Object.values(reads).filter(
       (entry) =>
-        entry !== reads.recovery && entry[0] && dashboardReadError(entry[0].error).unreachable,
+        entry !== reads.recovery &&
+        !(this.showingBilling && entry === reads.billing) &&
+        !(this.showingEmergency && (entry === reads.emergency || entry === reads.people)) &&
+        entry[0] &&
+        dashboardReadError(entry[0].error).unreachable,
     );
     const read = name ? reads[name] : offline[0];
     if (!read || (name && offline.includes(read))) return nothing;
@@ -596,7 +602,6 @@ export class CloudServicesScreen extends LitElement {
             this.readError = null;
             if (this.busy || actionResults !== this.#actionResults) return;
             this.status = status;
-            if (status.installation?.state === "revoked") this.confirmingStop = false;
           },
         )
         // Only the opening read takes focus: a background read fails again on every retry.
@@ -616,7 +621,18 @@ export class CloudServicesScreen extends LitElement {
     this.#stopEmergency();
     super.disconnectedCallback();
   }
-  protected override willUpdate() {
+  protected override willUpdate(changed: Map<PropertyKey, unknown>) {
+    if (
+      changed.has("status") &&
+      connectedPage(changed.get("status") as CloudConnectionStatus | undefined) !==
+        connectedPage(this.status)
+    )
+      this.showingReport = false;
+    if (!connectedPage(this.status)) this.confirmingStop = false;
+    if (!connectedPage(this.status) || !this.status?.remoteAccessEnabled)
+      this.confirmingRemoteOff = false;
+    if (this.billing === null) this.showingBilling = false;
+    if (this.emergency === null) this.showingEmergency = false;
     const { state, requestId } = this.status ?? {};
     if (state === "complete" && requestId && requestId === this.#connecting)
       this.error = this.actionFailure = undefined;
@@ -667,7 +683,6 @@ export class CloudServicesScreen extends LitElement {
       errorReportExample: this.status?.errorReportExample,
       ...result,
     };
-    if (result.installation?.state === "revoked") this.confirmingStop = false;
   }
   async #run(
     request: () => Promise<CloudConnectionStatus>,
@@ -707,6 +722,10 @@ export class CloudServicesScreen extends LitElement {
       if (generation === this.#generation) {
         this.busy = false;
         if (this.error) await this.#focusError(generation);
+        else if (action === "remote-access") {
+          await this.updateComplete;
+          this.shadowRoot?.querySelector<HTMLElement>("#remote-access")?.focus();
+        }
       }
     }
   }
@@ -845,98 +864,100 @@ export class CloudServicesScreen extends LitElement {
     s: CloudConnectionStatus,
     installation: Exclude<CloudConnectionStatus["installation"], { state: "revoked" }>,
   ) {
+    const details = readsBilling(s) ? [this.#billing(), this.#emergency()] : [];
     const { remoteStatus, links } = serviceRows(
       s,
-      readsBilling(s) ? html`${this.#billing()}${this.#emergency()}` : nothing,
+      details.filter((row) => row !== nothing),
     );
     return html`${connectionCard(
-        s,
-        installation,
-        s.isPrimary
-          ? html`<div class="entry again">
-              <wt-button
-                id="refresh"
-                variant="ghost"
-                .disabled=${this.busy}
-                .loading=${this.busy && this.#action === "refresh"}
-                @click=${() => void this.#run(() => this.api.refreshCloudConnection(), { action: "refresh" })}
-                >${t("cloud.refresh")}</wt-button
-              >
-              ${this.#action === "refresh" ? this.#errorLine(this.error) : nothing}
-            </div>`
-          : nothing,
-      )}
-      ${
-        typeof s.remoteAccessEnabled === "boolean"
-          ? html`<section class="card switches">
-              <div class="rows">
-                ${switchRow({
-                  id: "remote-access",
-                  heading: "remote-access-heading",
-                  name: t("cloud.remote"),
-                  state: remoteStatus,
-                  enabled: s.remoteAccessEnabled,
-                  label: t(
-                    s.remoteAccessEnabled ? "cloud.remote_turn_off" : "cloud.remote_turn_on",
-                  ),
-                  confirms: s.remoteAccessEnabled,
-                  busy: this.busy,
-                  loading: this.busy && this.#action === "remote-access",
-                  toggle: s.isPrimary
-                    ? () => {
-                        if (this.busy) return;
-                        if (s.remoteAccessEnabled) this.confirmingRemoteOff = true;
-                        else
-                          void this.#run(() => this.api.setCloudRemoteAccess(true), {
-                            action: "remote-access",
-                          });
-                      }
-                    : undefined,
-                })}
-                ${s.remoteAccessPlanRequired && this.error !== "cloud.tunnel_plan_required" ? formMessage(planRefusal(s.accountUrl)) : nothing}
-                ${this.#action === "remote-access" ? this.#errorLine(this.error) : nothing}
-                <wt-modal
-                  id="remote-off-dialog"
-                  size="compact"
-                  .open=${this.confirmingRemoteOff}
-                  heading=${t("cloud.remote_off_question")}
-                  @wt-close=${(event: Event) => {
-                    event.stopPropagation();
-                    this.confirmingRemoteOff = false;
-                  }}
-                >
-                  <p>
-                    ${t("cloud.remote_menu_help")}${s.isRemote ? " " + t("cloud.remote_help") : nothing}
-                  </p>
-                  <wt-form-actions slot="footer">
-                    <wt-button
-                      slot="cancel"
-                      id="remote-off-cancel"
-                      @click=${() => (this.confirmingRemoteOff = false)}
-                      >${t("action.cancel")}</wt-button
-                    >
-                    <wt-button
-                      id="remote-off-confirm"
-                      variant="primary"
-                      @click=${() => {
-                        this.confirmingRemoteOff = false;
-                        void this.#run(() => this.api.setCloudRemoteAccess(false), {
+      s,
+      installation,
+      s.isPrimary
+        ? html`<div class="entry again">
+            <wt-button
+              id="refresh"
+              variant="ghost"
+              .disabled=${this.busy}
+              .loading=${this.busy && this.#action === "refresh"}
+              @click=${() => void this.#run(() => this.api.refreshCloudConnection(), { action: "refresh" })}
+              >${t("cloud.refresh")}</wt-button
+            >
+            ${this.#action === "refresh" ? this.#errorLine(this.error) : nothing}
+          </div>`
+        : nothing,
+    )}
+    ${
+      typeof s.remoteAccessEnabled === "boolean"
+        ? html`<section class="card switches">
+            <div class="rows">
+              ${switchRow({
+                id: "remote-access",
+                heading: "remote-access-heading",
+                name: t("cloud.remote"),
+                state: remoteStatus,
+                enabled: s.remoteAccessEnabled,
+                label: t(s.remoteAccessEnabled ? "cloud.remote_turn_off" : "cloud.remote_turn_on"),
+                confirms: s.remoteAccessEnabled,
+                busy: this.busy,
+                loading: this.busy && this.#action === "remote-access",
+                toggle: s.isPrimary
+                  ? () => {
+                      if (this.busy) return;
+                      if (s.remoteAccessEnabled) this.confirmingRemoteOff = true;
+                      else
+                        void this.#run(() => this.api.setCloudRemoteAccess(true), {
                           action: "remote-access",
                         });
-                      }}
-                      >${t("cloud.turn_off")}</wt-button
-                    >
-                  </wt-form-actions>
-                </wt-modal>
-              </div>
-            </section>`
-          : nothing
-      }
-      <div class="card switches">${links}</div> `;
+                    }
+                  : undefined,
+              })}
+              ${s.remoteAccessPlanRequired && this.error !== "cloud.tunnel_plan_required" ? formMessage(planRefusal(s.accountUrl)) : nothing}
+              ${this.#action === "remote-access" ? this.#errorLine(this.error) : nothing}
+              <wt-modal
+                id="remote-off-dialog"
+                size="compact"
+                .open=${this.confirmingRemoteOff}
+                heading=${t("cloud.remote_off_question")}
+                @wt-close=${(event: Event) => {
+                  event.stopPropagation();
+                  this.confirmingRemoteOff = false;
+                }}
+              >
+                <p>
+                  ${t("cloud.remote_menu_help")}${s.isRemote ? " " + t("cloud.remote_help") : nothing}
+                </p>
+                <wt-form-actions slot="footer">
+                  <wt-button
+                    slot="cancel"
+                    id="remote-off-cancel"
+                    @click=${() => (this.confirmingRemoteOff = false)}
+                    >${t("action.cancel")}</wt-button
+                  >
+                  <wt-button
+                    id="remote-off-confirm"
+                    variant="primary"
+                    @click=${() => {
+                      this.confirmingRemoteOff = false;
+                      void this.#run(() => this.api.setCloudRemoteAccess(false), {
+                        action: "remote-access",
+                      });
+                    }}
+                    >${t("cloud.turn_off")}</wt-button
+                  >
+                </wt-form-actions>
+              </wt-modal>
+            </div>
+          </section>`
+        : nothing
+    }
+    ${links}`;
   }
   #more(s: CloudConnectionStatus, reports: unknown) {
     return html`<section class="card more">
-      <wt-disclosure heading=${t("backup.front.more")}>
+      <wt-disclosure
+        heading=${t("backup.front.more")}
+        ?has-error=${this.#action === "error-reports-toggle" && !!this.error}
+      >
         <div class="rows">
           ${reports}
           ${
@@ -1138,7 +1159,7 @@ export class CloudServicesScreen extends LitElement {
     };
     const reconnect = () => this.api.reconnectCloudConnection();
     const installation = s.installation;
-    const connected = s.configured && s.state === "complete" && installation?.state !== "revoked";
+    const connected = connectedPage(s);
     const underRow =
       (this.#action === "stop" && this.confirmingStop) ||
       (this.#action === "error-reports-toggle" && s.errorReportsEnabled !== undefined) ||
@@ -1149,7 +1170,7 @@ export class CloudServicesScreen extends LitElement {
       ? null
       : this.error || (s.state === "not_connected" ? s.replacementError : null);
     const checking = s.configured && (s.state === "awaiting_cloud" || s.state === "awaiting_local");
-    if (connected)
+    if (connected && installation?.state !== "revoked")
       return html`<div class="page">
         ${this.#detailNotice("status")} ${this.#errorLine(error)}
         ${this.#installation(s, installation)} ${this.#more(s, reports)}

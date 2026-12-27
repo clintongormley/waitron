@@ -486,3 +486,19 @@ it.each([
     .poll(() => section(el)?.textContent)
     .toContain("Your plan's details could not be loaded.");
 });
+
+it("offers retry inside the open plan when the box goes offline", async () => {
+  let offline = false;
+  const { api } = screenApi(Response.json(connected()), () => {
+    if (offline) throw new TypeError("offline");
+    return Response.json(answer());
+  });
+  const { el } = await open(api);
+  await expect.poll(() => rows(el).length).toBe(6);
+  planRow(el)!.shadowRoot!.querySelector("button")!.click();
+  await expect.poll(() => section(el)!.closest("wt-modal")!.open).toBe(true);
+  offline = true;
+  api.liveData.refresh();
+  await expect.poll(() => rows(el).length).toBe(0);
+  expect(section(el)!.querySelector("[data-first-read-retry]")?.checkVisibility()).toBe(true);
+});

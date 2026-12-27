@@ -447,8 +447,16 @@ it.each(["billing", "emergency"])(
     expect(cards(el)).toEqual(other);
     await read(service, offered);
     await expect.poll(() => cards(el)).toEqual(["billing", "emergency"]);
+    const dialog = () =>
+      el.shadowRoot!.querySelector(`[data-test=cloud-${service}]`)!.closest("wt-modal")!;
+    el.shadowRoot!.querySelector("#" + service + "-row")!
+      .shadowRoot!.querySelector("button")!
+      .click();
+    await expect.poll(() => dialog().open).toBe(true);
     await read(service, () => Response.json(null));
     await expect.poll(() => cards(el)).toEqual(other);
+    await read(service, offered);
+    expect(dialog().open).toBe(false);
   },
 );
 
@@ -465,6 +473,10 @@ it("keeps one Open Cloud account link in More while details load, fail and retur
   await expect.poll(() => release).toBeDefined();
   expect(links()).toEqual(["More"]);
   release(Response.json(null));
+  await read("emergency", () => Response.json(null));
+  expect(
+    el.shadowRoot!.querySelector('wt-menu-row[href="/backup"]')!.getBoundingClientRect().height,
+  ).toBeGreaterThan(56);
   await expectNoA11yViolations(host);
   await read("emergency", down);
   expect(links()).toEqual(["More"]);
