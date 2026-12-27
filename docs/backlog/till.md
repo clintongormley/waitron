@@ -19,7 +19,11 @@ the rest right before we embark on this change", so it waits for A2084 and the t
 
 ## Overpaid open bills (OVERPAID-BILLS, lane F)
 
-A2235. When you return sales alone to the other box, it gets the meal but cannot show the extra money set aside at day close, whether you kept it as a tip or refunded it.
+Known limit (A2235). When only sales return after an emergency switch, the other box cannot tell
+whether the old box refunded the extra money set aside at day close or kept it as a tip.
+In lane L’s two-box test, the copy already held the closed sale for 40.00 paid with 50.00,
+so both boxes let staff refund the same 10.00 (A2468, lane I).
+Receipt: `~/waitron-campaign-l/receipts/a2235/two-box-money.test.ts.txt`, 27 December 2026, 06:45, main `113625b125`.
 
 A cash refund of a card payment needs Give cash refunds. The till asks a
 holder's PIN only when the person lacks it. The till offers the cash choice for a card in both
