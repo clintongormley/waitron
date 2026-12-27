@@ -2,6 +2,7 @@ import { appRefusal } from "../test/order-refusal.js";
 import { allZones, navigate } from "../test/floor-navigation.js";
 import { deferred } from "../test/clock-app.js";
 import { fakeSessionActivity, lock } from "../test/till-app-fixture.js";
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import { navigationGuardFor } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -10,6 +11,7 @@ import {
   mountWidget,
   pageAt,
   resetPage,
+  showCounterMenu,
   startCounterBasket,
 } from "./widgets/test-helpers.js";
 import * as payApp from "../test/bill-pay-app.js";
@@ -1081,3 +1083,23 @@ it.each([false, true])(
     expect(store.lines).toHaveLength(replayed ? 1 : 0);
   },
 );
+
+it("the Menu arrow skips the empty basket and Back reaches the preceding floor", async () => {
+  const { el, before } = await onPhone("counter");
+  const here = await settled();
+  await startCounterBasket(el);
+  const screen = counter(el)!;
+  await showCounterMenu(screen);
+  await slidIn(screen.shadowRoot!.querySelector("[data-menu-sheet]")!);
+  await settledAt(here.index + 2, here.pathname + "/pane/menu");
+  await userEvent.click(
+    screen
+      .shadowRoot!.querySelector("till-menu-switcher")!
+      .shadowRoot!.querySelector('wt-icon-button[label="Back to zone-counter"]')!,
+  );
+  await settledAt(here.index, here.pathname);
+  expect(screen.shadowRoot!.querySelector("till-counter-floor")).toBeTruthy();
+  await pressBack(el);
+  await settledAt(before.index, before.pathname);
+  expect(floor(el)).toBeTruthy();
+});

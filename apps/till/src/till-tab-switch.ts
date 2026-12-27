@@ -214,11 +214,12 @@ export function returnFromCounter(
   const leave = () =>
     leaveCounterBasket(
       counter,
-      () => {
-        counter.returnToOverview();
-        if (placed) list();
-        else all();
-      },
+      placed
+        ? () => {
+            counter.returnToOverview();
+            list();
+          }
+        : all,
       placed ? "counter" : "floor",
     );
   if (menu) {

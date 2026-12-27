@@ -403,6 +403,22 @@ describe("A803 no tab panel", () => {
     expect(q(el, ".drawer-handle, .badge, [data-drawer]")).toBeNull();
   });
 
+  it("disables the room arrow during payment and Send", async () => {
+    const { el } = await mountFooter(twoBills);
+    const arrow = () =>
+      el
+        .shadowRoot!.querySelector("wt-top-bar[data-order-top-bar]")!
+        .shadowRoot!.querySelector("wt-button")!;
+    expect(arrow().disabled).toBe(false);
+    el.sendingTender = "pay";
+    await el.updateComplete;
+    expect(arrow().disabled).toBe(true);
+    el.sendingTender = null;
+    el.sendPending = true;
+    await el.updateComplete;
+    expect(arrow().disabled).toBe(true);
+  });
+
   it("keeps the table balance with the order footer above Pay", async () => {
     const { el } = await mountFooter(twoBills);
     await resized(el);

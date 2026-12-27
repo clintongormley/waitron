@@ -1718,3 +1718,15 @@ it.each(["leave", "add"])("empty phone Menu at a table can %s", async (action) =
     expect(top()).toBe(before);
   }
 });
+
+it("returns from a direct bill link to the room without a preceding floor visit", async () => {
+  await pageAt(1180, 844);
+  onTestFinished(resetPage);
+  history.replaceState(null, "", "/app/tabs/floor/table/t4/bill/wo-4");
+  const { el } = await mountApp();
+  await signIn(el);
+  await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-4");
+  await pressRoomArrow(tableOrder(el)!);
+  await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/z1");
+  await expect.poll(() => floor(el)?.selectedZoneId).toBe("z1");
+});
