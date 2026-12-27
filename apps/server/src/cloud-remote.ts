@@ -8,6 +8,8 @@ import { mountSpa } from "./spa-api.js";
 import { Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createAdaptorServer, serve } from "@hono/node-server";
+import type { Socket } from "node:net";
+import type { IncomingMessage } from "node:http";
 import { Server as HttpsServer } from "node:https";
 import {
   buildServeOptions,
@@ -395,6 +397,7 @@ export function startCloudTlsListener(
             log("info", "server.listening", { listener: name, port: info.port }),
           );
     if (!(server instanceof HttpsServer)) throw new Error("Cloud listener requires HTTPS");
+    if (name === "staff") limitStaffReceiveTime(server);
     server.on("error", failure);
     if ("socketPath" in listener) {
       const { socketPath } = listener;
@@ -430,4 +433,37 @@ export function startCloudTlsListener(
     failure(error);
     return undefined;
   }
+}
+
+// Socket inactivity limits restart on each byte. These deadlines cover the whole exchange.
+function limitStaffReceiveTime(server: HttpsServer) {
+  const handshakes = new WeakMap<Socket, NodeJS.Timeout>();
+  server.on("connection", (socket) => {
+    const timer = setTimeout(() => socket.destroy(), 10_000);
+    handshakes.set(socket, timer);
+    socket.once("close", () => clearTimeout(timer));
+  });
+  type Turn = { request?: IncomingMessage; timer: NodeJS.Timeout };
+  const turns = new WeakMap<Socket, Turn>();
+  server.on("secureConnection", (socket) => {
+    // Node wraps the accepted socket in a different TLSSocket, even on a Unix socket.
+    const raw = (socket as typeof socket & { _parent: Socket })._parent;
+    clearTimeout(handshakes.get(raw));
+    const turn: Turn = {
+      timer: setTimeout(() => {
+        if (!turn.request?.complete) socket.destroy();
+      }, 15_000),
+    };
+    turns.set(socket, turn);
+    socket.once("close", () => clearTimeout(turn.timer));
+  });
+  server.on("request", (request, response) => {
+    const turn = turns.get(request.socket)!;
+    turn.request = request;
+    response.once("finish", () => {
+      if (turn.request !== request) return;
+      delete turn.request;
+      turn.timer.refresh();
+    });
+  });
 }
