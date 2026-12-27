@@ -1,3 +1,4 @@
+import { createTable } from "./testing/live-table.js";
 import { requestCheckoutCancellation } from "./online-payment-result.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { placeTableOrder, tableOrderStatus } from "./guest-send.js";
@@ -28,6 +29,8 @@ import { expect, it, vi } from "vitest";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { eq } from "drizzle-orm";
 import {
+  parties,
+  partyTables,
   ticketItems,
   kitchenStations,
   sales,
@@ -150,6 +153,26 @@ it("shows the approved dishes in Current orders only until the bill has them", a
   const billed = await current(partyId);
   expect(billed).not.toHaveProperty("waitingForPayment");
   expect(billed).toMatchObject({ groups: [], ungrouped: [{ name: "Octopus", released: false }] });
+});
+
+it("shows payment instead of asking for the order at either joined table", async () => {
+  const { db, venue, partyId, tableId, write, pass, press, origin } = await readyToPay();
+  const other = await inTx(venue, (tx) => createTable(tx, { label: "Door", zoneId: venue.zoneId }));
+  await db.insert(partyTables).values({ partyId, tableId: other.id });
+  const control = await seatedWith(venue);
+  await db.update(parties).set({ openedAt: new Date(Date.now() - 600_000).toISOString() });
+  const warning = expect.objectContaining({ kind: "no_order_yet" });
+  for (const guestPayment of ["waiting", "online"]) {
+    if (guestPayment === "online") await write(pass, press, origin);
+    const reply = await send(venue.app, venue.cookie, "GET", "/api/tables/state");
+    if (!Array.isArray(reply.json)) throw new Error("Expected tables");
+    const rows = new Map(reply.json.map((row) => [row.id, row]));
+    expect(rows.get(control.tableId).signals).toContainEqual(warning);
+    for (const id of [tableId, other.id]) {
+      expect(rows.get(id).signals).not.toContainEqual(warning);
+      expect(rows.get(id).guestPayment).toBe(guestPayment);
+    }
+  }
 });
 
 it.each(["till", "phone"])(

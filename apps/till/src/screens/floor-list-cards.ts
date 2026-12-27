@@ -168,7 +168,6 @@ export function floorListCard(table: TableState, options: CardOptions): Template
     <span class="card-head">${cardName(table)} ${seats(table)}</span>
     ${partyName(table, options.tables)} ${occupancy(table)}
     <span class="badges">
-      ${table.guestPayment ? html`<span class="calm-line">${guestPaymentWords(table)}</span>` : nothing}
       ${
         alert
           ? zoneMark(alert)
@@ -178,6 +177,7 @@ export function floorListCard(table: TableState, options: CardOptions): Template
               >`
             : nothing
       }
+      ${table.guestPayment ? html`<span class="calm-line">${guestPaymentWords(table)}</span>` : nothing}
       ${
         table.nextReservation === null
           ? nothing

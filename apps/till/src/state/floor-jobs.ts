@@ -280,21 +280,29 @@ export function floorJobs(tables: readonly TableState[], now: number, jobs?: Ord
     nextJobMinute(other, now),
     ...stations.map((rows) => nextJobMinute(rows, now)),
   );
-  for (const table of tables) {
-    if (!table.guestPayment) continue;
+  const payments = groupTables(
+    tables,
+    (table) =>
+      table.guestPayment ? { key: table.party?.id ?? table.id, value: table.guestPayment } : null,
+    FLOOR_JOIN_SEPARATOR,
+  );
+  for (const { table, name } of payments) {
     const key = "table:" + (table.party?.id ?? table.id);
     const row = other.find((job) => job.key === key);
     const payment: FloorOtherJob = {
       key,
       table,
-      name: shownName(table),
+      name:
+        table.party?.tableIds.length === 1 && table.today?.joinId == null ? shownName(table) : name,
       kind: "nothing-needed",
       since: now,
       text: guestPaymentWords(table),
       marks: [],
     };
-    if (row) (row.guestJobs ??= []).push(payment);
-    else other.push(payment);
+    if (row) {
+      row.name = payment.name;
+      (row.guestJobs ??= []).push(payment);
+    } else other.push(payment);
   }
   return { orders, stations, other, calm, free, nextChange };
 }

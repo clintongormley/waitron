@@ -1275,7 +1275,8 @@ describe("phone orders", () => {
 it("shows a quiet payment row and keeps a call alongside online payment", async () => {
   const el = await phone({
     getTablesState: async () => [
-      seated({ guestPayment: "waiting", tabLineCount: 0 }),
+      seated({ guestPayment: "waiting", tabLineCount: 0 }, { tableIds: ["t4", "t5"] }),
+      seated({ id: "t5", label: "5", guestPayment: "waiting" }, { tableIds: ["t4", "t5"] }),
       seated(
         {
           id: "t8",
@@ -1287,9 +1288,14 @@ it("shows a quiet payment row and keeps a call alongside online payment", async 
       ),
       {
         ...table7,
+        party: { ...table7.party!, tableIds: ["t7", "t9"] },
         guestPayment: "online",
         signals: [{ kind: "calling", dueAt: new Date().toISOString() }],
       },
+      seated(
+        { id: "t9", label: "9", guestPayment: "online" },
+        { id: "v7", tableIds: ["t7", "t9"] },
+      ),
     ],
   });
   const list = floor(el)!.shadowRoot!;
@@ -1297,12 +1303,14 @@ it("shows a quiet payment row and keeps a call alongside online payment", async 
   expect(list.querySelectorAll("[data-job-table]")).toHaveLength(3);
   const waiting = list.querySelector('[data-job-table="t4"]')!;
   expect(waiting.getAttribute("data-job")).toBe("nothing-needed");
+  expect(waiting.textContent).toContain("4 and 5");
   const style = getComputedStyle(waiting);
   expect(style.getPropertyValue("--job-color").trim()).toBe(
     style.getPropertyValue("--wt-color-text-muted").trim(),
   );
   expect(waiting.querySelectorAll("button")).toHaveLength(1);
   expect(list.querySelector('[data-job="calling"]')?.textContent).toContain("Being paid online");
+  expect(list.querySelector('[data-job="calling"]')?.textContent).toContain("7 and 9");
   expect(list.querySelector('[data-job="reserved"]')?.textContent).toContain("Being paid online");
   expect(list.querySelector(".floor-job-tables")).toBeNull();
 });
@@ -1316,10 +1324,22 @@ it("replaces the idle tick and empty item count on a wide payment card", async (
       tablesAnswered: true,
       bills: true,
       wideFloor: true,
-      tables: [seated({ guestPayment: "waiting", tabLineCount: 0 }, { outstanding: "0.00" })],
+      tables: [
+        seated({ guestPayment: "waiting", tabLineCount: 0 }, { outstanding: "0.00" }),
+        {
+          ...table7,
+          guestPayment: "online",
+          signals: [{ kind: "calling", dueAt: new Date().toISOString() }],
+        },
+      ],
     },
   );
   const card = el.shadowRoot!.querySelector('[data-table="t4"]')!;
   expect(card.textContent).toContain("Waiting for payment");
+  const badges = el.shadowRoot!.querySelector('[data-table="t7"] .badges')!;
+  expect(badges.textContent).toMatch(/Calling[\s\S]*Being paid online/);
+  expect(badges.querySelector(".calm-line")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    badges.querySelector('[data-mark="calling"]')!.getBoundingClientRect().bottom,
+  );
   expect(card.querySelector(".lines, [data-nothing-needed]")).toBeNull();
 });

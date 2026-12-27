@@ -95,13 +95,13 @@ export async function floorGuestPayments(
   const states = new Map<string, "waiting" | "online">();
   for (const row of rows) {
     if (!row.pending?.approved || row.pending.partyId !== seated.get(row.tableId)) continue;
-    if (row.phone) states.set(row.tableId, "online");
+    if (row.phone) states.set(row.pending.partyId, "online");
     else if (
       !row.acceptedBillId &&
-      !states.has(row.tableId) &&
+      !states.has(row.pending.partyId) &&
       !(await endedGuestVisit(tx, row.pending.visit, now))
     )
-      states.set(row.tableId, "waiting");
+      states.set(row.pending.partyId, "waiting");
   }
   return states;
 }

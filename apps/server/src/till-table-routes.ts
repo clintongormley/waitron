@@ -186,9 +186,16 @@ export function mountTillTableRoutes(
         );
         if (!seated.size) return tables;
         const payments = await floorGuestPayments(tx, seated, now.getTime());
-        return tables.map((table) =>
-          payments.has(table.id) ? { ...table, guestPayment: payments.get(table.id) } : table,
-        );
+        return tables.map((table) => {
+          const guestPayment = table.party && payments.get(table.party.id);
+          return guestPayment
+            ? {
+                ...table,
+                guestPayment,
+                signals: table.signals.filter((s) => s.kind !== "no_order_yet"),
+              }
+            : table;
+        });
       };
       const current = await deps.db.withWriteLock(async () => {
         if (await todayReconciliationDue(deps.db, deps.clock.now().instant)) return null;
