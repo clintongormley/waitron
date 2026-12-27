@@ -80,7 +80,7 @@ Date B3 §§1, 5 including 5.6, 7.3, 7.5, 7.7, 8, 13, 15 and 16 with the 27 Dec 
 
 Land-check:
 product: 160-320
-tests: 200-420
+tests: 200-520
 files:
 - scripts/box/installer-policy*.mjs
 - scripts/box/installer-memory*.mjs
