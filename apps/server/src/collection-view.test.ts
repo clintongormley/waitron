@@ -57,6 +57,7 @@ import {
   floorZones,
   products,
   sales,
+  saleLines,
   saleVoids,
   tenders,
   saveSettings,
@@ -370,6 +371,7 @@ it.each(["email", "disabled", "refused", "no printer"])(
     expect(result).toMatchObject({ order: { state: "cancelled", refunded: null, paid: "25.00" } });
     const history = (state: string) => ({
       history: {
+        total: "0.00",
         payments: [
           { method: "card", applied: "25.00", refunds: [{ state, appliedAmount: "25.00" }] },
         ],
@@ -791,15 +793,20 @@ async function paidThroughSumUp() {
       url,
       body,
     );
-  /** Previews a goodwill refund of 5.00 to the card on `from`; each call of the answer sends the same
+  /** Previews a refund of 5.00 to the card on `from`; each call of the answer sends the same
    * press. */
-  const goodwill = async (from: ReturnType<typeof box>) => {
+  const giveFive = async (from: ReturnType<typeof box>, lineId?: string) => {
     const { venue } = lunch;
     const provider = vi.spyOn(venue.pool, "get").mockResolvedValue(from.sumup);
     onTestFinished(() => provider.mockRestore());
     const [tender] = await db.select().from(tenders);
     const url = `/api/transactions/${tender!.saleId}/give-back`;
-    const request = { purpose: "goodwill", amount: "5.00", extra: "0.00", way: tender!.id };
+    const request = {
+      ...(lineId ? { purpose: "dishes", lineIds: [lineId] } : { purpose: "goodwill" }),
+      amount: "5.00",
+      extra: "0.00",
+      way: tender!.id,
+    };
     const preview = await ask("POST", `${url}/preview`, request);
     const [reason] = db.all<{ id: string }>(sql`select id from adjustment_reasons limit 1`);
     const body = {
@@ -822,7 +829,7 @@ async function paidThroughSumUp() {
       return answer;
     };
   };
-  return { id, key, client, box, outside, give, ask, goodwill };
+  return { id, key, client, box, outside, give, ask, giveFive };
 }
 
 it("says the money is back when the guest presses again on the box that took over", async () => {
@@ -999,10 +1006,38 @@ it("owes the guest a cancelled order's money, unsent, when SumUp gives no answer
   });
 });
 
+it("does not describe a reduction on a named dish as goodwill", async () => {
+  const { id, box, giveFive } = await paidThroughSumUp();
+  const [line] = await suite.db.select().from(saleLines);
+  const from = box();
+  const press = await giveFive(from, line!.id);
+  expect((await press()).status).toBe(200);
+  expect(await from.corrections()).toEqual([{ total: -500 }]);
+  const { history } = await view(id);
+  expect(history).toMatchObject({ total: "20.00" });
+  expect(history).not.toHaveProperty("reduction");
+});
+
+it("keeps a goodwill reduction separate from the price of a paid dish", async () => {
+  const { id, box, giveFive } = await paidThroughSumUp();
+  const from = box();
+  const press = await giveFive(from);
+  expect((await press()).status).toBe(200);
+  expect(await from.corrections()).toEqual([{ total: -500 }]);
+  expect(await view(id)).toMatchObject({
+    dishes: [{ price: "25.00" }],
+    history: {
+      reduction: "5.00",
+      total: "20.00",
+      payments: [{ applied: "25.00", refunds: [{ state: "completed", appliedAmount: "5.00" }] }],
+    },
+  });
+});
+
 it("says nothing was returned after only an ordinary failure", async () => {
-  const { client, box, ask, goodwill } = await paidThroughSumUp();
+  const { client, box, ask, giveFive } = await paidThroughSumUp();
   client.scriptNextSendRefund({ httpStatus: 409 });
-  const pressed = await goodwill(box());
+  const pressed = await giveFive(box());
   expect((await pressed()).json).toMatchObject({ refusal: { code: "give_back.refund_failed" } });
   client.scriptNextSendRefund({ httpStatus: 409 });
   await box().cancel();
@@ -1135,10 +1170,10 @@ it("raises one alert for the return, which a person marks handled without changi
 
 it("alerts when the order is cancelled after its payment was seen returned", async () => {
   const { venue } = lunch;
-  const { id, client, box, outside, goodwill } = await paidThroughSumUp();
+  const { id, client, box, outside, giveFive } = await paidThroughSumUp();
   outside("25.00");
   const cancelling = box();
-  const press = await goodwill(cancelling);
+  const press = await giveFive(cancelling);
   const said = {
     status: 200,
     json: {

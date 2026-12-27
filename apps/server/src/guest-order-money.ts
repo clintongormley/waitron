@@ -1,5 +1,10 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { billPayments, refunds as refundRows, type Transaction } from "@waitron/db";
+import {
+  billPayments,
+  invoiceCorrections,
+  refunds as refundRows,
+  type Transaction,
+} from "@waitron/db";
 import { decimal, centsToDecimal, decimalToCents } from "@waitron/shared";
 import type { BillBalance } from "./bill-balance.js";
 
@@ -95,5 +100,34 @@ export async function guestHistory(
       },
     ];
   });
-  return { timeZone: balance.timeZone, tips: centsToDecimal(tips), payments };
+  const corrections = balance.saleId
+    ? await tx
+        .select({
+          gross: invoiceCorrections.gross,
+          state: invoiceCorrections.state,
+          lines: invoiceCorrections.lineIds,
+          source: invoiceCorrections.source,
+        })
+        .from(invoiceCorrections)
+        .where(
+          and(
+            eq(invoiceCorrections.originalSaleId, balance.saleId),
+            inArray(invoiceCorrections.state, ["open", "filed"]),
+          ),
+        )
+    : [];
+  // The issued bill already includes filed corrections.
+  let total = decimalToCents(balance.total);
+  let reduction = 0;
+  for (const row of corrections) {
+    if (row.state === "open") total -= row.gross;
+    if (!row.lines && row.source !== "customer") reduction += row.gross;
+  }
+  return {
+    timeZone: balance.timeZone,
+    tips: centsToDecimal(tips),
+    payments,
+    ...(corrections.length && { total: centsToDecimal(total) }),
+    ...(reduction && { reduction: centsToDecimal(reduction) }),
+  };
 }
