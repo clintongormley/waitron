@@ -55,7 +55,7 @@ export const TAX_OFFICE_EXPORT_WORDS = {
       [
         `Invoices issued${args.venue === null ? "" : ` by ${args.venue}`} in ${args.month}, by the venue's calendar (${args.timeZone}).`,
         "",
-        "invoices.csv: one row for each VAT rate of each invoice. An invoice's other columns, its total included, repeat on each of its rows. Amounts are in euros. Amounts and VAT rates use a decimal point. The operation date is shown only where it differs from the issue date.",
+        "invoices.csv: one row for each VAT rate of each invoice. An invoice's other columns, its total included, repeat on each of its rows. Amounts are in euros. Amounts and VAT rates use a decimal point. The operation date is shown only where it differs from the issue date. An invoice reissued for a change of customer repeats the amount, so use the workbook for totals.",
         "",
         "invoices/: a duplicate copy of each invoice, named by its number. A simplified invoice (ticket) is laid out as its receipt printer prints it, or on A4 when it does not fit on one page; any other invoice is on A4.",
         "",
@@ -88,7 +88,7 @@ export const TAX_OFFICE_EXPORT_WORDS = {
       [
         `Facturas expedidas${args.venue === null ? "" : ` por ${args.venue}`} en ${args.month}, según el calendario del local (${args.timeZone}).`,
         "",
-        "invoices.csv: una fila por cada tipo de IVA de cada factura. Las demás columnas de una factura, su total incluido, se repiten en cada una de sus filas. Los importes están en euros. Los importes y los tipos de IVA llevan coma decimal. La fecha de operación solo aparece cuando es distinta de la de expedición.",
+        "invoices.csv: una fila por cada tipo de IVA de cada factura. Las demás columnas de una factura, su total incluido, se repiten en cada una de sus filas. Los importes están en euros. Los importes y los tipos de IVA llevan coma decimal. La fecha de operación solo aparece cuando es distinta de la de expedición. Una factura emitida de nuevo por un cambio de cliente repite el importe, así que usa la hoja de cálculo para sumar los importes.",
         "",
         "invoices/: un duplicado de cada factura, con su número como nombre. Una factura simplificada (ticket) aparece como la imprime su impresora de tickets, o en A4 cuando no cabe en una página; las demás, en A4.",
         "",
@@ -121,7 +121,7 @@ export const TAX_OFFICE_EXPORT_WORDS = {
       [
         `Facturas emitidas${args.venue === null ? "" : ` por ${args.venue}`} en ${args.month}, segundo o calendario do local (${args.timeZone}).`,
         "",
-        "invoices.csv: unha fila por cada tipo de IVE de cada factura. As demais columnas da factura, incluído o total, repítense en cada unha das súas filas. Os importes están en euros. Os importes e os tipos de IVE levan coma decimal. A data da operación só aparece cando é distinta da de expedición.",
+        "invoices.csv: unha fila por cada tipo de IVE de cada factura. As demais columnas da factura, incluído o total, repítense en cada unha das súas filas. Os importes están en euros. Os importes e os tipos de IVE levan coma decimal. A data da operación só aparece cando é distinta da de expedición. Unha factura emitida de novo por un cambio de cliente repite o importe, así que usa a folla de cálculo para sumar os importes.",
         "",
         "invoices/: un duplicado de cada factura, co seu número como nome. Unha factura simplificada (tícket) aparece como a imprime a impresora de tíckets ou en A4 se non cabe nunha páxina. As demais aparecen en A4.",
         "",
@@ -136,7 +136,7 @@ export const TAX_OFFICE_EXPORT_WORDS = {
   "ca-ES": {
     columns: catalanColumns,
     readme: catalanReadme([
-      "invoices.csv: una fila per cada tipus d’IVA de cada factura. Les altres columnes d’una factura, inclòs el total, es repeteixen a cadascuna de les seves files. Els imports són en euros. Els imports i els tipus d’IVA porten coma decimal. La data de l’operació només hi apareix quan és diferent de la d’emissió.",
+      "invoices.csv: una fila per cada tipus d’IVA de cada factura. Les altres columnes d’una factura, inclòs el total, es repeteixen a cadascuna de les seves files. Els imports són en euros. Els imports i els tipus d’IVA porten coma decimal. La data de l’operació només hi apareix quan és diferent de la d’emissió. Una factura emesa de nou per un canvi de client repeteix l’import, així que fes servir el full de càlcul per sumar els imports.",
       "invoices/: un duplicat de cada factura, amb el número com a nom. Una factura simplificada (tiquet) apareix tal com la imprimeix la seva impressora de tiquets, o en A4 quan no cap en una pàgina; les altres, en A4.",
       "failed.txt, si existeix: les factures de les quals no s’ha pogut fer la còpia. Les seves files són a invoices.csv.",
     ]),
@@ -146,7 +146,7 @@ export const TAX_OFFICE_EXPORT_WORDS = {
   "ca-ES-valencia": {
     columns: { ...catalanColumns, corrects: "Rectifica o substituïx" },
     readme: catalanReadme([
-      "invoices.csv: una fila per cada tipus d’IVA de cada factura. Les altres columnes d’una factura, inclòs el total, es repetixen en cadascuna de les seues files. Els imports són en euros. Els imports i els tipus d’IVA porten coma decimal. La data de l’operació només hi apareix quan és diferent de la d’emissió.",
+      "invoices.csv: una fila per cada tipus d’IVA de cada factura. Les altres columnes d’una factura, inclòs el total, es repetixen en cadascuna de les seues files. Els imports són en euros. Els imports i els tipus d’IVA porten coma decimal. La data de l’operació només hi apareix quan és diferent de la d’emissió. Una factura emesa de nou per un canvi de client repetix l’import, així que usa el full de càlcul per a sumar els imports.",
       "invoices/: un duplicat de cada factura, amb el número com a nom. Una factura simplificada (tiquet) apareix tal com la imprimix la seua impressora de tiquets, o en A4 quan no cap en una pàgina; les altres, en A4.",
       "failed.txt, si existix: les factures de les quals no s’ha pogut fer la còpia. Les seues files estan en invoices.csv.",
     ]),

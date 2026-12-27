@@ -1330,6 +1330,20 @@ describe("the month's CSV and README", () => {
     expect(TAX_OFFICE_EXPORT_WORDS.en.readme(args)).toMatch(/^Invoices issued in 2026-01,/);
   });
 
+  it.each([
+    ["en", /reissued.*customer.*repeats the amount.*workbook/],
+    ["es", /cambio de cliente.*repite el importe.*hoja de cálculo/],
+    ["ca-ES", /canvi de client.*repeteix l’import.*full de càlcul/],
+    ["ca-ES-valencia", /canvi de client.*repetix l’import.*full de càlcul/],
+    ["gl-ES", /cambio de cliente.*repite o importe.*folla de cálculo/],
+  ] as const)(
+    "explains in the %s README how to avoid counting a reissue twice",
+    (language, note) => {
+      const args = { venue: null, month: "2026-01", timeZone: "Europe/Madrid", date: "2026-02-01" };
+      expect(TAX_OFFICE_EXPORT_WORDS[language].readme(args)).toMatch(note);
+    },
+  );
+
   it("says in the README on which day the file was prepared", () => {
     const args = { venue: null, month: "2026-01", timeZone: "Europe/Madrid", date: "2026-02-01" };
     expect(TAX_OFFICE_EXPORT_WORDS.en.readme(args)).toContain("\r\nPrepared on 2026-02-01.\r\n");
