@@ -34,6 +34,7 @@ export interface CloudConnectionStatus {
   isRemote?: boolean;
   remoteAccessEnabled?: boolean;
   outsideDashboardEnabled?: boolean;
+  outsideDashboardHostname?: string;
   remoteAccessPlanRequired?: true;
   /** The last press ends the preparation box's connection. */
   replacesPreparation?: true;
@@ -235,6 +236,25 @@ export class CloudApi extends OrdersApi {
   }
   setCloudErrorReports(enabled: boolean): Promise<{ enabled: boolean }> {
     return this.#request("/management-api/cloud/error-reports", "POST", { enabled });
+  }
+  getOutsideDashboardPeople(): Promise<{
+    hasAuthenticator: boolean;
+    withoutAuthenticator: string[];
+  }> {
+    return this.#request("/management-api/cloud/outside-dashboard/people", "GET", undefined, {
+      passive: true,
+    });
+  }
+  setOutsideDashboard(
+    enabled: boolean,
+    outside = false,
+  ): Promise<{ outsideDashboardEnabled: boolean; isRemote: boolean }> {
+    return this.#request(
+      "/management-api/cloud/outside-dashboard",
+      "POST",
+      { enabled },
+      outside && !enabled ? { refusals: "envelope" } : undefined,
+    );
   }
   setCloudRemoteAccess(enabled: boolean, outside = false): Promise<CloudConnectionStatus> {
     return this.#request(

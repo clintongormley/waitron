@@ -3076,6 +3076,39 @@ it.each(["bookings", "payments", "workforce-es"])(
   },
 );
 
+it("retries only the outside Dashboard switch after fresh sign-in and distinguishes a lost Off reply", async () => {
+  const fetchImpl = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse({ hasAuthenticator: true, withoutAuthenticator: ["Sam"] }))
+    .mockResolvedValueOnce(refusal("management_session.proof_required", 400))
+    .mockResolvedValueOnce(jsonResponse({ outsideDashboardEnabled: true, isRemote: false }))
+    .mockResolvedValueOnce(new Response("Bad gateway", { status: 502 }));
+  const prompt = vi.fn(async () => true);
+  const freshSignIn = createFreshSignInGate({ sessionGeneration: () => 0, prompt });
+  const api = new DashboardApi("", fetchImpl, undefined, undefined, false, { freshSignIn });
+  await expect(api.getOutsideDashboardPeople()).resolves.toEqual({
+    hasAuthenticator: true,
+    withoutAuthenticator: ["Sam"],
+  });
+  await expect(api.setOutsideDashboard(true)).resolves.toMatchObject({
+    outsideDashboardEnabled: true,
+  });
+  await expect(api.setOutsideDashboard(false, true)).rejects.toMatchObject({
+    code: "connection.failed",
+  });
+  expect(prompt).toHaveBeenCalledTimes(1);
+  expect(
+    new Headers((fetchImpl.mock.calls[0]![1] as RequestInit).headers).get("x-waitron-live"),
+  ).toBe("1");
+  const route = "/management-api/cloud/outside-dashboard";
+  expect(callsOf(fetchImpl)).toEqual([
+    [route + "/people", "GET", undefined],
+    [route, "POST", { enabled: true }],
+    [route, "POST", { enabled: true }],
+    [route, "POST", { enabled: false }],
+  ]);
+});
+
 it("sends recovery discovery and both decisions as explicit POSTs with only their selected request", async () => {
   const calls: { url: string; method: string | undefined; body: unknown }[] = [];
   const prompt = vi.fn(async () => true);
