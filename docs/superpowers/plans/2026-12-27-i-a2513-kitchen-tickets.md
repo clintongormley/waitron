@@ -19,6 +19,8 @@ Owner 11:24 “Yes, skip those (Recommended)” (queue A2513). Watcher 12:45 req
 
 **Watcher, 27 December 13:11.** Include dish changes with the same handout evidence and no live dish. Keep uncertain and order-wide notices. Name remaining lone notices in all five kitchen guides.
 
+**Watcher, 27 December 19:13.** For a shared printer, each dish needs a match at its current station. Count all tickets for those dishes on that printer when checking handout, including earlier stations and resends. Undo Served still needs Reprint after a skip. A late success report after a skip stays refused.
+
 **A2515, same PR.** Owner, 27 December 16:11, “Yes, as drawn (Recommended)”. Use lane P’s A2515 drawing and builder notes. Reuse the kitchen ticket writer, its clock and wrapping. Put table, order, party and station beside the time. Keep station names over sections on shared printers. Combine the two places or names when they fit. Keep dish, extra, note and allergy lines and the final feed. Check the paper at both widths and keep the kitchen byte checks. Watcher 16:50 combined the limits of 280 product and 360 test additions for A2513 with 110 and 500 for A2515.
 
 Land-check:

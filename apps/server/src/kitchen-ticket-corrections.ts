@@ -827,7 +827,10 @@ async function printCorrectionSlips(
             line: lines.workingOrderLineId,
           })
           .from(lines)
-          .innerJoin(printJobs, eq(printJobs.id, lines.printJobId))
+          .innerJoin(
+            printJobs,
+            or(eq(printJobs.id, lines.printJobId), eq(printJobs.resendOf, lines.printJobId)),
+          )
           .innerJoin(kitchenPrintJobs, eq(kitchenPrintJobs.printJobId, lines.printJobId))
           .where(inIds(lines.workingOrderLineId, lineIds))
       : [];
