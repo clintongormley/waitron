@@ -104,6 +104,7 @@ case "$name" in
   for ((i=1; i<=$#; i++)); do
    if [ "\${!i}" = --key-file ]; then ((i+=1)); [ -f "\${!i}" ] && [ ! -s "\${!i}" ] || exit 95; fi
   done
+  if [ "$1" = open ]; then exit "\${OPEN_EXIT:-0}"; fi
   if [[ "$*" == *luksFormat* ]]; then exit "\${FORMAT_EXIT:-0}"; fi ;;
  mkfs.btrfs) echo "btrfs $*" >> "$WRITES"; exit "\${BTRFS_EXIT:-44}" ;;
  btrfs) : ;;
@@ -688,10 +689,19 @@ describe("the startup-image unlock", () => {
   it.each([
     { chipExit: 0, extendExit: 0, status: 0, markerText: "chip\n", fallback: 0, reboots: 0 },
     { chipExit: 1, extendExit: 0, status: 0, markerText: "bootstrap\n", fallback: 1, reboots: 0 },
+    {
+      chipExit: 1,
+      extendExit: 0,
+      openExit: 1,
+      status: 0,
+      markerText: "master\n",
+      fallback: 1,
+      reboots: 0,
+    },
     { chipExit: 0, extendExit: 1, status: 1, markerText: "failed\n", fallback: 0, reboots: 1 },
   ])(
     "records the opening and stops after an extension failure (%j)",
-    ({ chipExit, extendExit, status, markerText, fallback, reboots }) => {
+    ({ chipExit, extendExit, openExit = 0, status, markerText, fallback, reboots }) => {
       const folder = mkdtempSync(join(scratch, "unlock-"));
       mkdirSync(join(folder, "devices"));
       writeFileSync(join(folder, "devices", "test-luks"), "");
@@ -701,10 +711,19 @@ describe("the startup-image unlock", () => {
         script,
         readFileSync(resolve("deploy/box/dracut/95waitron/unlock.sh"), "utf8")
           .replaceAll("/run/waitron-", `${folder}/waitron-`)
+          .replaceAll("/dev/tty1", `${folder}/console`)
           .replaceAll("/dev/disk/by-uuid/", `${folder}/devices/`),
       );
       const bashEnv = join(folder, "env");
-      writeFileSync(bashEnv, 'getarg() { echo "test-luks"; }\n');
+      writeFileSync(join(folder, "console"), "");
+      writeFileSync(
+        bashEnv,
+        `getarg() { echo "test-luks"; }
+setsid() {
+  [ "$1 $2 $3 $4" = "--ctty --wait sh -c" ] || return 1
+  echo "console $7" >> "$WRITES"
+}`,
+      );
       const writes = join(folder, "writes");
       writeFileSync(writes, "");
       const result = spawnSync("bash", ["-ec", '. "$1"; . "$1"', "hook", script], {
@@ -713,6 +732,7 @@ describe("the startup-image unlock", () => {
           PATH: `${scratch}:${process.env.PATH}`,
           BASH_ENV: bashEnv,
           WRITES: writes,
+          OPEN_EXIT: String(openExit),
           CHIP_EXIT: String(chipExit),
           EXTEND_EXIT: String(extendExit),
           B3_OPEN_MARKER: marker,
@@ -726,6 +746,9 @@ describe("the startup-image unlock", () => {
       expect(calls.filter((line) => line.startsWith("extend:"))).toHaveLength(1);
       expect(calls.filter((line) => line.startsWith("cryptsetup open"))).toHaveLength(fallback);
       expect(calls.filter((line) => line === "reboot")).toHaveLength(reboots);
+      expect(calls.filter((line) => line.startsWith("console "))).toEqual(
+        openExit ? [`console ${folder}/devices/test-luks`] : [],
+      );
       expect(readFileSync(marker, "utf8")).toBe(markerText);
     },
   );

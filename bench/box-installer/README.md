@@ -220,3 +220,17 @@ docker rm waitron-b3-rehearsal
 docker image rm waitron-b3-tools:rehearsal "$app" waitron-b3-agent:rehearsal
 rm -rf "$inputs"
 ```
+
+## Enter a master key on the box
+
+Run the installed-setup command with `--case preboot-local` and a fresh run directory.
+The rehearsal adds the public test key from `scripts/box/disk-start.test.mjs` to the
+virtual disk, then starts it with a different virtual security chip.
+
+Connect to `keyboard-monitor.sock` in the run directory with a Unix socket client.
+Use QEMU’s `screendump` to check the Spanish and English prompt. Send each character
+with `sendkey`, using lowercase letters, `spc` between groups and `ret` to submit.
+Try a typo and the wrong key from the test. Check that each leaves the same refusal
+and an empty field. Enter the test’s grouped master key. Check `keyboard.json` for
+a ready disk opened by the master key and inspect the serial log for any typed text.
+Use only these public fixtures. The monitor can echo its commands.

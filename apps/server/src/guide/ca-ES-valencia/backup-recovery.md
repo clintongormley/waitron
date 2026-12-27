@@ -20,8 +20,8 @@ els toca.
 
 ## Desbloqueja el servidor principal {#disk-unlock}
 
-Si a la pantalla del servidor hi diu **Disk locked**, escriu la clau mestra del paquet de recuperació amb el teclat
-connectat al servidor. Pots separar els grups amb espais. Els caràcters es veuen a mesura que els escrius.
+Si a la pantalla del servidor hi diu **Waitron necesita la clave maestra para arrancar**, escriu la clau mestra del paquet de recuperació amb el teclat
+connectat al servidor. Pots separar els grups amb espais. Els caràcters es veuen a mesura que els escrius. Si la clau és incorrecta, pots tornar-ho a provar de seguida.
 
 Si falla la creació d’una clau nova mentre Waitron prepara el disc, conserva les dues claus.
 

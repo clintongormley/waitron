@@ -3,50 +3,58 @@ waitron_master_unlock() (
   export LC_ALL=C
   device="$1"
   decoder="$2"
-  slots=$(cryptsetup luksDump --dump-json-metadata "$device" | jq -r '
+  clear_console() {
+    printf '\033[2J\033[3J\033[H'
+  }
+  disk_failure() {
+    clear_console
+    printf 'Waitron\nWaitron no puede abrir el disco. / Waitron cannot open the disk.\n'
+    sleep infinity
+    exit 1
+  }
+  slots=$(cryptsetup luksDump --dump-json-metadata "$device" 2>/dev/null | jq -r '
+    select(all(.tokens[]; .type != "waitron-disk-not-locked")) |
     . as $header | .tokens[] | select(.type == "waitron-master-key") |
     select(.boxId | strings | test("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")) |
     (.keyslots[0] // .slot) as $slot |
     select($slot | strings | test("^([0-9]|[12][0-9]|3[01])$")) |
     select($header.keyslots | has($slot)) | "\($slot):\(.boxId)"
-  ') || exit 1
-  [ -n "$slots" ] || exit 1
-  tries=3
-  while [ "$tries" -gt 0 ]; do
-    typed=$(systemd-ask-password --timeout=0 --emoji=no --echo=yes 'Disk locked. Type the master key:
-Disco bloqueado. Escribe la clave maestra:') || exit 1
+  ' 2>/dev/null) || disk_failure
+  [ -n "$slots" ] || disk_failure
+  clear_console
+  printf '%s\n' 'Waitron' 'Waitron necesita la clave maestra para arrancar.' \
+    'Waitron needs the master key to start.' 'Está en tu paquete de recuperación.' \
+    'It is in your recovery pack.'
+  while :; do
+    typed=$(systemd-ask-password --timeout=0 --emoji=no --echo=yes 'Clave maestra / Master key:') || disk_failure
+    clear_console
     if ! master=$(printf '%s\n' "$typed" | awk -f "$decoder"); then
-      printf '\nCode mistyped. Tries left: %s.\nComprueba la clave. Intentos restantes: %s.\n\n' "$tries" "$tries"
+      unset typed master
+      printf 'Clave maestra incorrecta. / Wrong master key.\n'
       continue
     fi
     root=$(printf '%s\n' "$master" |
-      openssl pkeyutl -kdf HKDF -kdflen 32 -pkeyopt digest:SHA256 -pkeyopt_passin hexkey:stdin \
+      openssl pkeyutl -kdf HKDF -kdflen 32 -pkeyopt digest:SHA256 -pkeyopt_passin hexkey:stdin 2>/dev/null \
         -pkeyopt salt:waitron.master-key.v1 -pkeyopt info:disk-root | od -An -tx1 -v | tr -d ' \n')
     unset typed master
-    [ "${#root}" -eq 64 ] || exit 1
+    [ "${#root}" -eq 64 ] || disk_failure
     for slot in $slots; do
       disk_key=$(printf '%s\n' "$root" |
-        openssl pkeyutl -kdf HKDF -kdflen 32 -pkeyopt digest:SHA256 -pkeyopt_passin hexkey:stdin \
+        openssl pkeyutl -kdf HKDF -kdflen 32 -pkeyopt digest:SHA256 -pkeyopt_passin hexkey:stdin 2>/dev/null \
           -pkeyopt "info:disk.${slot#*:}" | od -An -tx1 -v | tr -d ' \n' |
         tr '0123456789abcdef' 'cbdefghijklnrtuv' | fold -w 8 | paste -s -d - -)
-      [ "${#disk_key}" -eq 71 ] || exit 1
+      [ "${#disk_key}" -eq 71 ] || disk_failure
       result=0
       printf '%s' "$disk_key" | cryptsetup open --type luks --key-slot "${slot%%:*}" \
-        --key-file - "$device" waitron-data || result=$?
+        --key-file - "$device" waitron-data 2>/dev/null || result=$?
       unset disk_key
       case "$result" in
         0) exit 0 ;;
         2) ;;
-        *) exit 1 ;;
+        *) disk_failure ;;
       esac
     done
     unset root
-    tries=$((tries - 1))
-    if [ "$tries" -gt 0 ]; then
-      printf '\nWrong key. Tries left: %s.\nClave incorrecta. Intentos restantes: %s.\n\n' "$tries" "$tries"
-    fi
+    printf 'Clave maestra incorrecta. / Wrong master key.\n'
   done
-  printf '\nDisk still locked. The box will restart.\nEl disco sigue bloqueado. El servidor se reiniciará.\n'
-  sleep 4
-  exit 1
 )

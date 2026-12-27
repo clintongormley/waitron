@@ -12,7 +12,7 @@ Podes compartir un cartafol de copias programadas entre servidores. Cada servido
 
 ## Desbloquea o teu servidor principal {#disk-unlock}
 
-Se na pantalla do servidor aparece **Disco bloqueado**, escribe a chave mestra do paquete de recuperación co teclado conectado. Podes separar os grupos con espazos. A pantalla amosa os caracteres mentres escribes.
+Se na pantalla do servidor aparece **Waitron necesita la clave maestra para arrancar**, escribe a chave mestra do paquete de recuperación co teclado conectado. Podes separar os grupos con espazos. A pantalla amosa os caracteres mentres escribes. Se a chave é incorrecta, podes volver intentalo decontado.
 
 Se falla a creación dunha chave nova mentres Waitron prepara o disco, conserva as dúas chaves.
 

@@ -16,7 +16,7 @@ On the usual system, you can retry the master key immediately, even after three 
 
 - [ ] In scripts/box/disk-start.test.mjs around masterConsole, first fail on the old restart. Check the two languages, identical retries for typos and rejected keys, grouped input succeeding after three rejections, exact slot and bytes, and no prompt on missing or unreadable slot details. Exercise the fallback in installed-start.test.mjs. Run both with pnpm exec vitest run --maxWorkers=2. Name changed checks in the PR.
 - [ ] Run preboot-local in headless QEMU using the installed disk, a test key, a replacement virtual chip and the existing monitor. Send keyboard input, inspect screen captures including accents, check serial output and verify startup. No real disks or Lenovo. Get lane P’s read. Correct the five guides and add a dated note to B3.
-- [ ] Rebase the second branch to land. Lane A’s A2511 at b25cb137c9 also changes unlock.sh, disk-start.mjs, both suites and the emulator. Pending watcher decision on a marked disk whose automatic opening fails. Its startup check refuses a master opening.
+- [ ] Rebase the second branch to land. Lane A’s A2511 at b25cb137c9 also changes unlock.sh, disk-start.mjs, both suites and the emulator. The watcher confirmed on 27 December at 16:18 that if a disk marked “not locked” fails to open automatically, show the disk failure without a key field. You recover from a backup. Whichever branch lands second keeps this check.
 
 ```
 Land-check:

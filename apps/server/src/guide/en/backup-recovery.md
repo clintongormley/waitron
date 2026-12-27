@@ -12,7 +12,7 @@ You can share an archive folder between boxes: each box removes only its own bac
 
 ## Unlock your main box {#disk-unlock}
 
-If the box's own screen says **Disk locked**, type the master key from your recovery pack on the attached keyboard. You can type the groups with spaces. The screen shows the characters as you type.
+If the box's own screen says **Waitron needs the master key to start**, type the master key from your recovery pack on the attached keyboard. You can type the groups with spaces. The screen shows the characters as you type. If the key is wrong, you can try again straight away.
 
 If making a new key fails while Waitron prepares the disk, keep both keys.
 
