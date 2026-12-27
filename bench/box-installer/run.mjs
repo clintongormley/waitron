@@ -1018,6 +1018,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
           await page.screenshot({ path: join(runDir, `${name}-prepare.png`) });
           if (caseName === "existing-stick" && name === "again") {
             const prepared = await context.request.post("https://127.0.0.1/setup-api/provision", {
+              timeout: 600_000,
               data: {
                 mode: "prepare",
                 venue: {
