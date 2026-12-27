@@ -1,8 +1,19 @@
 import { html, nothing, render } from "lit";
 import { applyTokens } from "@waitron/ui";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { billOf, line, money, tarta, vino } from "../../test/bill-pay-app.js";
-import { paidDishes } from "../state/items-paid.js";
+import {
+  balanceOf,
+  billOf,
+  cardPaymentOf,
+  line,
+  money,
+  paymentOf,
+  tarta,
+  vino,
+} from "../../test/bill-pay-app.js";
+import { TillApi } from "../api/client.js";
+import { heldMenu } from "../till-app-discounts.test-helpers.js";
+import { paidDishes, readItemsSource } from "../state/items-paid.js";
 import { counterItemsPaid, itemsPaid, itemsPaidStyles } from "./items-paid.js";
 
 it("groups matching paid and remaining portions, with the combined price of those left", () => {
@@ -365,3 +376,106 @@ it("A2065: draws a set menu still owed as Items does, its dishes under it, cover
   expect(menu!.hasAttribute("data-set-menu")).toBe(true);
   expect(getComputedStyle(inner(beer!)).backgroundColor).not.toBe(token.backgroundColor);
 });
+
+it.each([false, true])(
+  "Still on Bill adds up after discounts, payments and a waiting card (Counter %s)",
+  async (counter) => {
+    const api = new TillApi();
+    const lines = [
+      line({ id: "a", name: "Lunch", lineNo: 1, unitPriceGross: "22.00" }),
+      line({ id: "b", name: "Salad", lineNo: 2, unitPriceGross: "15.00" }),
+    ];
+    const dish = {
+      ...heldMenu,
+      id: "d1",
+      holds: "yes" as const,
+      percentBp: 500,
+      takes: "1.10",
+      target: { kind: "line" as const, lineId: "a" },
+      lines: [{ lineId: "a", takes: "1.10" }],
+    };
+    const discounts = [
+      dish,
+      {
+        ...dish,
+        id: "d2",
+        target: { kind: "bill" as const },
+        action: "discount_amount" as const,
+        lines: [],
+        percentBp: null,
+        amount: "0.90",
+        takes: "0.90",
+      },
+    ];
+    const balance = balanceOf({
+      total: "35.00",
+      received: "8.00",
+      reserved: "4.00",
+      outstanding: "23.00",
+      payments: [
+        paymentOf({ id: "p1", method: "booking_advance", applied: "5.00", tendered: null }),
+        cardPaymentOf({ id: "p2", applied: "3.00", tip: "1.00" }),
+        cardPaymentOf({ id: "p3", state: "pending", applied: "4.00", receivedAt: null }),
+        cardPaymentOf({ id: "p4", state: "declined", applied: "9.00", receivedAt: null }),
+      ],
+    });
+    vi.spyOn(api, "getBillBalance").mockResolvedValue(balance);
+    vi.spyOn(api, "getTabLines").mockResolvedValue({
+      lines,
+      revision: 0,
+      receiptTradingName: null,
+    });
+    vi.spyOn(api, "retrievePlacedOrder").mockResolvedValue({ revision: 0, discounts } as Awaited<
+      ReturnType<TillApi["retrievePlacedOrder"]>
+    >);
+    const remaining = await readItemsSource(api, "wo-4", counter);
+    const items = {
+      amount: "6.50",
+      tip: "0.00",
+      dishes: [{ name: "Potatoes", quantity: "1", lineNo: 3 }],
+    };
+    const host = document.createElement("div");
+    document.body.append(host);
+    onTestFinished(() => host.remove());
+    render(
+      counter
+        ? counterItemsPaid({
+            items,
+            remaining,
+            number: 8,
+            sourceNumber: 7,
+            retry: vi.fn(),
+            collected: false,
+            waitingForHandOver: false,
+          })
+        : itemsPaid({ ...items, source: billOf({ discounts }), remaining: remaining! }, "Bill 2")
+            .content,
+      host,
+    );
+    const discountsShown = [...host.querySelectorAll("till-bill-discount-row")];
+    await Promise.all(discountsShown.map((row) => row.updateComplete));
+    const rows = [...host.querySelectorAll("wt-dish-pick-row, till-bill-discount-row")];
+    const shown = rows.map((row) =>
+      row.matches("wt-dish-pick-row")
+        ? (row as HTMLElementTagNameMap["wt-dish-pick-row"]).amount
+        : row.shadowRoot?.querySelector("[data-discount-amount]")?.textContent?.trim(),
+    );
+    expect(shown).toEqual(
+      ["22.00", "-1.10", "15.00", "-0.90", "-5.00", "-3.00", "-4.00"].map(money),
+    );
+    const cents = shown.reduce(
+      (sum, value) => sum + (value!.includes("−") ? -1 : 1) * Number(value!.replace(/\D/g, "")),
+      0,
+    );
+    expect(cents).toBe(Number(balance.outstanding) * 100);
+    expect([...host.querySelectorAll("wt-dish-pick-row")].map((row) => row.label)).toEqual([
+      "Lunch",
+      "Salad",
+      "Booking payment",
+      "Card",
+      "Card · No answer yet",
+    ]);
+    for (const row of discountsShown)
+      expect(row.shadowRoot?.querySelector("[data-discount-remove]")).toBeNull();
+  },
+);

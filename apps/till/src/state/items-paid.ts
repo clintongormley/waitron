@@ -3,7 +3,7 @@ import type { TillApi } from "../api/client.js";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import type { PayLine, PayRequest, PayTaken } from "../widgets/bill-pay-dialog.js";
 import type { PendingBillPayment } from "./till-app-types.js";
-import { moneyPlus } from "./bill-payment.js";
+import { leftOf, moneyPlus } from "./bill-payment.js";
 import { portionGroups } from "./portion-groups.js";
 
 export type PaidDishes = Pick<
@@ -77,10 +77,20 @@ export async function readItemsSource(api: TillApi, source: string, counter = fa
       counter ? api.retrievePlacedOrder(source).catch(() => undefined) : undefined,
     ]);
     if (listed.settled) return { due: null, lines: [] };
+    const payments = balance.payments.flatMap((payment) => {
+      if (payment.state !== "received" && payment.state !== "pending") return [];
+      const applied = payment.state === "pending" ? payment.applied : leftOf(payment).applied;
+      return compareDecimal(decimal(applied), decimal("0")) > 0
+        ? [{ method: payment.method, applied, waiting: payment.state === "pending" }]
+        : [];
+    });
     return {
       due: balance.outstanding,
+      ...(payments.length ? { payments } : {}),
       lines: listed.lines,
-      ...(order?.revision === listed.revision ? { setMenus: order.setMenus } : {}),
+      ...(order?.revision === listed.revision
+        ? { setMenus: order.setMenus, discounts: order.discounts }
+        : {}),
     };
   } catch {
     return null;
