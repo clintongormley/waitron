@@ -36,6 +36,7 @@ import {
   lastPaidDishes,
   readShareHolders,
 } from "./cancellation-refund-value.js";
+import { regroupTogether, type MenuRegroup } from "./working-order-removal.js";
 import { cancelItem, type CancelItemCommand } from "./line-cancel.js";
 import { reopenBill } from "./bill-reopen.js";
 import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
@@ -237,7 +238,11 @@ async function finish(
     );
   }
 
-  const cancel = async (dish: UnservedDish, outcome: "keep_charge" | "remove_charge") => {
+  const cancel = async (
+    dish: UnservedDish,
+    outcome: "keep_charge" | "remove_charge",
+    menuRegroup?: MenuRegroup,
+  ) => {
     const item = byLine.get(dish.lineId)!;
     const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, dish.billId));
     await cancelItem(
@@ -262,7 +267,7 @@ async function finish(
       },
       args.operatorId,
       attendance,
-      { fallbackLocale },
+      { fallbackLocale, menuRegroup },
     );
   };
   for (const dish of dishes)
@@ -287,7 +292,17 @@ async function finish(
         const rank = new Map(requested.map(({ lineId }, i) => [lineId, i]));
         ticked.sort((a, b) => rank.get(a.lineId)! - rank.get(b.lineId)!);
       }
-      for (const dish of ticked) await cancel(dish, "remove_charge");
+      const together = await regroupTogether(
+        tx,
+        billId,
+        ticked.map((d) => d.lineId),
+      );
+      for (const dish of ticked)
+        await cancel(
+          dish,
+          "remove_charge",
+          together ? (dish === ticked.at(-1) ? "last" : "defer") : undefined,
+        );
       const { overpaid, waits } = await readFinishMoney(tx, deps, deviceCfg, billId);
       if (waits || (overpaid > 0 && (await offersOutside(tx, billId))))
         waiting.set(billId, centsToDecimal(overpaid));

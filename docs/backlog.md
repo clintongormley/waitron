@@ -156,17 +156,13 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   At the Counter, an order list asked for before a save and arriving after it can briefly show the older amount
   on Pay, or the closing buttons, on a part-paid order (small).
   [Plan](superpowers/plans/2026-12-24-n-a2369-close-button.md)
-- **A2361. Finish table can still give back the wrong amount on some discounted set menus** (fiscal,
-  the owner lands it). With 75% off a menu of a €6.00 Soup and a €10.00 main, both sent to the
-  kitchen, neither can be refunded at Finish table, because taking either off alone would leave money
-  owing. Both together are worth €3.50, which **Reopen bill** then **Cancel** gives back. A sent dish
-  can also be grey until another dish is chosen. Staff who answer it first keep it charged, and the
-  refund differs unless they go back to it: €15.00 or €1.00 on one €22.00 bill, and €5.50, €10.00 or
-  €6.25 on another. With 75% off the menu on a €6.75 bill, a Sirloin listed before the Soup opens
-  grey, and staff who do not go back to it give back €0.00, not €4.75. The window can also open with a
-  dish never sent still charged that could come off: one €14.00 bill opens at €1.00, and gives back
-  €7.00 only if staff tap a Soup. Such a dish stays grey if the till's second question fails for any
-  bill on the table, or still asks for a dish given free whose paid dish was left out.
+- **A2361. Finish table still greys out dishes that staff can take off together** (fiscal,
+  the owner lands it). The box prices the whole choice, but the till still shows amounts per dish.
+  With 75% off a €14 menu, taking off either Soup or Hake alone leaves money owing, so the till
+  blocks both. Together they would give €3.50 back. Let staff choose in either order and see one
+  amount per bill. When taking everything off leaves money owing, let them keep a held dish charged.
+  Cover the €22, €6.75 and €14 bills and the guide example in the
+  [till plan](superpowers/plans/2026-12-26-f-a2361-finish-table.md#till-pr--owner-lands).
 
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
   it). In **Find a bill**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers. Left open by A2011

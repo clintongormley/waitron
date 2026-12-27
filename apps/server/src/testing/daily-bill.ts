@@ -1,3 +1,4 @@
+import { TORTE } from "./venue-dessert.js";
 import { bookings } from "@waitron/bookings";
 import { issueBookingPayment, venueToday } from "./booked-party.js";
 import { takeOffBookingAdvance } from "../booking-advance-take-off.js";
@@ -36,6 +37,9 @@ export interface DailyOptions {
   starterOnly?: boolean;
   /** The Daily's Hake in place of its Sirloin, sent but not served; the Water is served. */
   missingHake?: boolean;
+  hakePrice?: string;
+  tart?: boolean;
+  holdSoupAndSirloin?: boolean;
   /** A Special of the Soup and a Sea bass in place of the Daily, with a Red wine bottle for the Water. */
   oneSpecial?: boolean;
   /** Serves nothing. */
@@ -76,6 +80,9 @@ export async function dailyBill(
     bread = false,
     starterOnly = false,
     missingHake = false,
+    hakePrice,
+    tart = false,
+    holdSoupAndSirloin = false,
     oneSpecial = false,
     allMissing = false,
     onlyServed,
@@ -85,11 +92,11 @@ export async function dailyBill(
     wine = false,
   }: DailyOptions = {},
 ) {
-  const spec = await setupSetMenuSpecVenue(db);
+  const spec = await setupSetMenuSpecVenue(db, hakePrice);
   const { venue } = spec;
   const { app, cookie, personId } = await specTillApp(spec);
   const ordinary = await addSpecDishesToFullMenu(spec);
-  const drink = daily === "comp" || oneSpecial ? "Red wine bottle" : "Water";
+  const drink = daily === "comp" || (oneSpecial && !tart) ? "Red wine bottle" : "Water";
   const tableId = await venue.table(randomUUID());
   const table = await seatWithNoAllergies(venue, tableId);
   const { partyId, tabId } = table;
@@ -116,14 +123,23 @@ export async function dailyBill(
           ...(starterOnly ? [] : [ordinary[main]]),
         ]
     )
-      .concat(venue.item(drink), wine ? [venue.item("Red wine bottle")] : [])
+      .concat(
+        venue.item(drink),
+        tart ? [venue.item(TORTE)] : [],
+        wine ? [venue.item("Red wine bottle")] : [],
+      )
       .map((menuItemId) => ({
         ...(bread && menuItemId === ordinary.Soup ? { extras: [spec.bread] } : {}),
         menuItemId,
         quantity: waters === "group" && menuItemId === venue.item(drink) ? "2" : "1",
       })),
   );
-  await sendSpecDraft(spec, partyId, draft.id, "fire");
+  await sendSpecDraft(
+    spec,
+    partyId,
+    draft.id,
+    holdSoupAndSirloin ? [ordinary["Sea bass"], venue.item(drink)] : "fire",
+  );
   const rows = await specRows(spec, tabId);
   const water = rows.find((row) => row.productId === venue.productId(drink))!;
   if (waters === "2" && !twoSpecials) await makeSpecRowOfTwo(spec, water.id, 400);
@@ -166,16 +182,22 @@ export async function dailyBill(
         venue.cfg,
         partyId,
         (twoSpecials
-          ? rows.filter((r) => r.productId).filter((_r, i) => twoSpecials.served.includes(i))
+          ? holdSoupAndSirloin
+            ? rows.filter(
+                (row) => row.id === water.id || row.productId === spec.productIds["Sea bass"],
+              )
+            : rows.filter((r) => r.productId).filter((_r, i) => twoSpecials.served.includes(i))
           : rows.filter((row) =>
-              onlyServed
-                ? onlyServed === "Soup"
-                  ? row.productId === spec.productIds.Soup
-                  : row.id === water.id
-                : row.productId &&
-                  (waters === "2" ||
-                    row.productId !== (missingHake ? spec.productIds.Hake : water.productId)) &&
-                  row.parentLineId === null,
+              tart
+                ? row.id === water.id || row.productId === spec.productIds["Sea bass"]
+                : onlyServed
+                  ? onlyServed === "Soup"
+                    ? row.productId === spec.productIds.Soup
+                    : row.id === water.id
+                  : row.productId &&
+                    (waters === "2" ||
+                      row.productId !== (missingHake ? spec.productIds.Hake : water.productId)) &&
+                    row.parentLineId === null,
             )
         ).map((row) => ({ lineId: row.id, quantity: "1" })),
         { ...command, submissionId: randomUUID() },
@@ -264,7 +286,7 @@ export async function dailyBill(
 /** {@link dailyBill}, reopened as the till's Reopen does; `post` sends to the bill's own routes. */
 export async function reopenedDaily(
   db: Database,
-  daily: number,
+  daily: number | string,
   bill: string | number,
   paid: string | null,
   options: DailyOptions = {},

@@ -16,7 +16,7 @@ import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import type { TradingContext } from "./trading-context.js";
 import { withWriteUndone } from "./undone-write.js";
-import { removeFromLine } from "./working-order-removal.js";
+import { regroupTogether, type MenuRegroup, removeFromLine } from "./working-order-removal.js";
 
 export async function previewFinish(
   tx: Transaction,
@@ -63,7 +63,10 @@ export async function previewFinish(
     await holdReceiptDiscountsAgain(tx, billId);
     const prices: Record<string, string | null> = {};
     let total = 0;
-    const takeOff = async ({ line, quantity }: (typeof dishes)[number]) => {
+    const takeOff = async (
+      { line, quantity }: (typeof dishes)[number],
+      menuRegroup?: MenuRegroup,
+    ) => {
       const row = (await readRows(tx, billId)).find((r) => r.id === line.id)!;
       await removeFromLine(
         tx,
@@ -75,7 +78,7 @@ export async function previewFinish(
         undefined,
         false,
         "VOID",
-        { allowBelowAdvances: true, kitchenTold: true },
+        { allowBelowAdvances: true, kitchenTold: true, menuRegroup },
       );
     };
     const remove = async (dish: (typeof dishes)[number]) => {
@@ -103,12 +106,27 @@ export async function previewFinish(
     const priceTogether = (chosen: typeof dishes) =>
       withWriteUndone(tx, async () => {
         const backs: number[] = [];
-        for (const dish of chosen) {
-          await takeOff(dish);
-          backs.push(-(await reopenedBillMoney(tx, [billId])).get(billId)!.owed);
+        const together = await regroupTogether(
+          tx,
+          billId,
+          chosen.map((d) => d.line.id),
+        );
+        const cardPrices = async () => {
+          for (const dish of chosen.slice(0, -1)) {
+            await takeOff(dish);
+            backs.push(-(await reopenedBillMoney(tx, [billId])).get(billId)!.owed);
+          }
+        };
+        if (together) {
+          await withWriteUndone(tx, cardPrices);
+          for (const dish of chosen) await takeOff(dish, dish === chosen.at(-1) ? "last" : "defer");
+        } else {
+          await cardPrices();
+          if (chosen.length) await takeOff(chosen.at(-1)!);
         }
         const all = (await readFinishMoney(tx, deps, cfg, billId)).overpaid;
         if (all < 0) return false;
+        backs.push(all);
         total = 0;
         for (const dish of selected) prices[dish.line.id] = null;
         for (const [i, dish] of chosen.entries()) {
@@ -142,7 +160,7 @@ export async function previewFinish(
       });
     if (!(await priceTogether(selected))) {
       const { first, all } = await takeOffInTurn();
-      // Finish takes them off in the order chosen, which may leave money owing where this did not.
+      // A subset found one dish at a time can cost more when the menu is rebuilt just once.
       if (!(await priceTogether(all))) await priceTogether(first);
     }
     return { overpaid: centsToDecimal(total), prices };

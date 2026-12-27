@@ -68,6 +68,7 @@ import type { Carve, Change } from "./adjustment-reprice.js";
 import {
   quantityOfLine,
   regroupDropOfRemoval,
+  type MenuRegroup,
   removeFromLine,
   removePortions,
   type VoidTarget,
@@ -139,6 +140,7 @@ export interface AdjustmentArgs extends AdjustmentAsk {
   /** Finish table queues the kitchen's slips and notices for its cancels together, and checks the
    * bill's payments on account once all its dishes are off. */
   atFinish?: true;
+  menuRegroup?: MenuRegroup;
   paymentMode?: "fixed-online-allowed";
   /** Someone the plan's approval admits ({@link approves}). */
   approver?: CheckedApprover;
@@ -747,7 +749,8 @@ async function previewDiscountedTotal(
 function cancelPlanned(
   tx: Transaction,
   cfg: TradingContext,
-  args: AdjustmentAsk & Pick<AdjustmentArgs, "preparationStarted" | "atFinish" | "paymentMode">,
+  args: AdjustmentAsk &
+    Pick<AdjustmentArgs, "preparationStarted" | "atFinish" | "paymentMode" | "menuRegroup">,
   plan: Plan,
   activity?: Parameters<typeof removeFromLine>[6],
 ): Promise<number> {
@@ -755,6 +758,7 @@ function cancelPlanned(
   const atFinish = args.atFinish === true;
   const options = {
     kitchenTold: atFinish,
+    menuRegroup: args.menuRegroup,
     allowBelowAdvances: atFinish,
     paymentMode: args.paymentMode,
   };

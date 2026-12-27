@@ -94,7 +94,7 @@ const DISHES: { name: SpecDish; course: "Starter" | "Main"; price: string }[] = 
  * line. Soup offers a paid extra, Bread at €1.50, which `specBill` does not order. The till has a
  * receipt printer, so Print the bill runs.
  */
-export async function setupSetMenuSpecVenue(db: Database): Promise<SpecVenue> {
+export async function setupSetMenuSpecVenue(db: Database, hakePrice?: string): Promise<SpecVenue> {
   const venue = await setupPartyVenue(db);
   return inTx(venue, async (tx) => {
     const [printer] = await tx
@@ -120,7 +120,7 @@ export async function setupSetMenuSpecVenue(db: Database): Promise<SpecVenue> {
         categoryId: category.id,
         name: dish.name,
         pricingUnit: "each",
-        unitPrice: dish.price,
+        unitPrice: dish.name === "Hake" && hakePrice ? hakePrice : dish.price,
       });
       await tx
         .update(products)
@@ -493,12 +493,12 @@ export function saveSpecDishes(
   );
 }
 
-/** Sends the party's saved draft `draftId` as it stands now, every line in one group, held unless told. */
+/** Sends the party's saved draft `draftId` as it stands now, held unless told. */
 export async function sendSpecDraft(
   spec: SpecVenue,
   partyId: string,
   draftId: string,
-  release: "hold" | "fire" = "hold",
+  release: "hold" | "fire" | string[] = "hold",
 ) {
   const { venue } = spec;
   const command = await commandFor(venue, partyId);
@@ -509,7 +509,14 @@ export async function sendSpecDraft(
       submissionId: crypto.randomUUID(),
       expectedEdit: await expectedDraftEditForTest(tx, draft),
       draftRevision: draft.revision,
-      groups: [{ lineIds: draft.lines.map(({ id }) => id), release }],
+      groups: Array.isArray(release)
+        ? (["hold", "fire"] as const).map((mode) => ({
+            release: mode,
+            lineIds: draft.lines
+              .filter((line) => release.includes(line.menuItemId) === (mode === "fire"))
+              .map((line) => line.id),
+          }))
+        : [{ lineIds: draft.lines.map(({ id }) => id), release }],
     });
   });
 }
