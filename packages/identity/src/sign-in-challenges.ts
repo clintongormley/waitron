@@ -55,10 +55,15 @@ export async function insertSignInChallenge(
       .orderBy(sql`rowid`);
     if (connectionKey) owners.set(inserted!.id, connectionKey);
     owners = new Map(pending.map(({ id }) => [id, owners.get(id) ?? Symbol()]));
-    const groups = Map.groupBy(pending, ({ id }) => owners.get(id)!);
+    const groups = new Map<symbol, string[]>();
+    for (const [challenge, owner] of owners) {
+      const group = groups.get(owner) ?? [];
+      group.push(challenge);
+      groups.set(owner, group);
+    }
     const [largest] = [...groups.values()].sort((a, b) => b.length - a.length);
     if (largest && (largest.length > 4 || pending.length > 300))
-      await tx.delete(signInChallenges).where(eq(id, largest[0]!.id));
+      await tx.delete(signInChallenges).where(eq(id, largest[0]!));
   }
   return inserted!.id;
 }
