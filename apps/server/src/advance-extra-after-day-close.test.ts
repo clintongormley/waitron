@@ -568,7 +568,12 @@ it("opens a closed bill at all it is overpaid, offering only what its advance do
     total: "16.00",
     overpaid: "12.00",
     overpaidInAdvances: "4.00",
-    refundDestinations: { overpaid: [{ method: "cash", maximum: "8.00" }] },
+    refundDestinations: {
+      overpaid: [
+        { method: "cash", maximum: "8.00" },
+        { method: "outside_waitron", maximum: "8.00" },
+      ],
+    },
   });
   const giveBack = `/api/transactions/${await receipts.ownSale(bill)}/give-back`;
   const { billExtra } = (await send(app, cookie, "GET", giveBack)).json;
