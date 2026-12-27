@@ -479,9 +479,8 @@ if [ "\${WT_REAL_FLOCK:-0}" = 1 ] && [ "$1" = "-n" ]; then
 fi
 [ "$*" = "-n 9" ] && [ -n "\${WT_TRUST_AT_LOCK:-}" ] && ln -sfn "$WT_TRUST_AT_LOCK" "$WAITRON_HOST_DIR/release-trust"
 [ "\${WT_RECOVERY_UNIT}" = "1" ] && [ "$*" = "-n 9" ] && : > "\${WT_LOG}.locked"
-[ "$#" -gt 2 ] || { : >&"$2"; exit; } 2>/dev/null
-[ "\${WT_OPENS_NOW:-0}" != 1 ] || rm -r "\${WAITRON_DIR}.upgrades"/*/copies
-shift 2; exec "$@"`,
+{ : >&"$2"; } 2>/dev/null || exit 1
+[ "\${WT_OPENS_NOW:-0}" != 1 ] || rm -r "\${WAITRON_DIR}.upgrades"/*/copies`,
 );
 
 const HOST_NODE_STUB = join(STUB_BIN, "host-node");

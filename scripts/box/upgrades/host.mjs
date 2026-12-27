@@ -88,14 +88,14 @@ const stopEverything = (compose, run) =>
     "10",
   ]);
 
-/** The parts Docker does not call healthy, and "stopped" if the server does not run. */
+/** The parts Docker does not call healthy; only "stopped" if the server does not run. */
 async function notHealthy(compose, run) {
   const parts = [];
   for (const service of ["app", "print-agent"]) {
     const id = (await run("docker", [...compose, "ps", "-a", "-q", service])).stdout.trim();
     const state = id && JSON.parse((await run("docker", ["inspect", id])).stdout)[0].State;
+    if (service === "app" && !state?.Running) return ["stopped"];
     if (!state?.Running || state.Health?.Status !== "healthy") parts.push(service);
-    if (service === "app" && !state?.Running) parts.push("stopped");
   }
   return parts;
 }

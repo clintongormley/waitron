@@ -2593,6 +2593,8 @@ describe("a chosen version that does not open", () => {
       box.sql("create table if not exists extra (id)");
     };
     box.docker.stopping = () => (starts = box.docker.app.starts);
+    box.docker.down = ([verb, id]) =>
+      verb === "inspect" && id === "print-agent-id" && !box.docker.app.running;
     expect(await box.apply()).toMatchObject({
       status: "rolled-back",
       reason: expect.stringContaining("did not open"),
@@ -2693,16 +2695,16 @@ describe("a chosen version that does not open", () => {
   });
 
   it.each([
-    ["app", "hangs", hangs, "not-opened"],
-    ["app", "stopped", crashes, "rolled-back"],
-    ["print-agent", "hangs", hangs, "rolled-back"],
-    ["print-agent", "opens", () => {}, "not-opened"],
-  ])("%s already unhealthy does not count (server %s)", async (part, _, opening, status) => {
+    ["app", "hangs", hangs, "not-opened", "not healthy before the upgrade: app"],
+    ["app", "stopped", crashes, "rolled-back", "did not open (stopped)"],
+    ["print-agent", "hangs", hangs, "rolled-back", "did not open (app, print-agent)"],
+    ["print-agent", "opens", () => {}, "not-opened", "not healthy before the upgrade: print-agent"],
+  ])("%s already unhealthy does not count (server %s)", async (part, _, opening, status, why) => {
     const box = await night();
     box.docker[part].health = "unhealthy";
     box.docker.opening = opening;
     if (part === "print-agent") box.docker.agentOpening = hangs;
-    expect((await box.apply()).status).toBe(status);
+    expect(await box.apply()).toEqual({ status, reason: expect.stringContaining(why) });
   });
 
   it("gives a part that is unhealthy early the rest of the three minutes", async () => {

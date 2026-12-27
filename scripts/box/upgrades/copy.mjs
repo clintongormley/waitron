@@ -24,13 +24,13 @@ async function flush(path) {
   }
 }
 
-async function flushTree(path) {
+async function flushTree(path, heldLocks = []) {
   // Closing a lock file drops the lock that this process holds on it.
-  if (path.endsWith(".lock")) return;
+  if (heldLocks.includes(path)) return;
   const stat = await fs.lstat(path);
   if (stat.isSymbolicLink()) return;
   if (stat.isDirectory()) {
-    for (const child of await fs.readdir(path)) await flushTree(join(path, child));
+    for (const child of await fs.readdir(path)) await flushTree(join(path, child), heldLocks);
   }
   await flush(path);
 }
@@ -120,7 +120,10 @@ export async function restoreStoppedTree(snapshot, destination, preserve = []) {
     await fs.rm(target, { force: true });
     await run("cp", ["-a", "--", source, target]);
   }
-  await flushTree(target);
+  await flushTree(
+    target,
+    preserve.map((path) => join(target, path)),
+  );
   await flush(parent);
 }
 
@@ -192,9 +195,9 @@ function changedTable(db, file) {
 const holds = async (directory, name) => (await fs.readdir(directory)).includes(name);
 
 /**
- * The first table, column or file that differs from the copy beyond the lists above, or `null`. It
- * compares only `venue.db`, `node.db` and `replaced.json`. The live databases may be in use. Throws
- * when a database is missing or unreadable: the caller must take that as a change.
+ * The first table or column in `venue.db` or `node.db` that differs from the copy beyond the lists
+ * above, `replaced.json` if only the live folder has it, or `null`. The databases may be in use.
+ * Throws when a database is missing or unreadable: the caller must take that as a change.
  */
 export async function changeSinceCopy(stateDirectory, copyDirectory) {
   const replaced = "replaced.json";

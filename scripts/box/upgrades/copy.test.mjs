@@ -91,6 +91,10 @@ it("flushes copied files before their directories and the destination's parent",
     flushed.indexOf(await inode(destination)),
   );
   expect(flushed.at(-1)).toBe(await inode(root));
+  await fs.mkdir(join(destination, "nested.lock"));
+  await fs.writeFile(join(destination, "nested.lock", "other.lock"), "");
+  await restoreStoppedTree(destination, source, ["venue.lock"]);
+  expect(flushed).toContain(await inode(join(source, "nested.lock", "other.lock")));
 });
 
 it("copies a stopped configuration file and surfaces a refused flush", async () => {

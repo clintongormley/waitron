@@ -140,7 +140,7 @@ async function openOrGoBack(directory, host, marker, resultPath) {
     let notOpened =
       opened.includes("stopped") || opened.some((part) => !marker.unhealthyBefore.includes(part))
         ? await written()
-        : "the box was not healthy before the upgrade either";
+        : `already not healthy before the upgrade: ${opened.join(", ")}`;
     if (notOpened === null) {
       await host.halt();
       notOpened = await written();
@@ -196,7 +196,8 @@ async function restore(directory, host, marker, resultPath) {
  * before pulling and returns exact old/candidate IDs; stop verifies every writer drained.
  * installCandidate/checkCandidate stay contained; resume uses ordinary boot's fiscal guards
  * and tolerates repetition after an interrupted cleanup. An automatic attempt also uses open
- * (one start, answering what Docker says of it), halt (stop and lock) and start (without waiting).
+ * (one start, answering the parts that are not healthy), halt (stop and lock) and start
+ * (without waiting).
  * The host owns the fixed volume/config inventory and its free-space check before this call.
  * It supplies a fresh attempt directory and the default state-volume layout.
  */

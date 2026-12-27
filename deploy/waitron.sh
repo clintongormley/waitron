@@ -1033,14 +1033,15 @@ upgrade_pending() {
 
 # An upgrade by hand deletes its copies once its version has opened. While another process holds the
 # upgrade lock, the version may still be opening.
-say_not_opened() {
+say_not_opened() (
+  compgen -G "${WAITRON_DIR}.upgrades/*/copies" >/dev/null || return 1
+  { flock -n 9 || { exec 9>"${WAITRON_DIR}.upgrade.lock" && flock -n 9; }; } 2>/dev/null || return 1
   local attempt
   attempt="$(cat "${WAITRON_DIR}.upgrades"/*/copies/../attempt.json 2>/dev/null)" || return 1
   [[ "$attempt" == *'"mode":"manual"'* && "$attempt" == *'"phase":"committed"'* \
     && "$attempt" == *'"target":"candidate"'* ]] || return 1
-  { flock -n 9 || flock -n "${WAITRON_DIR}.upgrade.lock" ls "${WAITRON_DIR}.upgrades"/*/copies; } &>/dev/null || return 1
   echo "The new version is installed but did not open. The old version cannot be put back."
-}
+)
 
 refuse_pending_upgrade() {
   if say_not_opened >&2; then die "nothing was refreshed or reset"; fi
