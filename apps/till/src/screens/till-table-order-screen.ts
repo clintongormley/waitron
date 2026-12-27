@@ -395,7 +395,7 @@ export class TillTableOrderScreen extends LitElement {
   /** This device may print receipts; `false` hides what would need one. */
   @property({ type: Boolean }) canPrintReceipt = true;
   @property({ type: Boolean }) takesCash = true;
-  /** Mounted inside a card host, which supplies the header. */
+  @property({ type: Boolean }) canPayGuestOrder = false;
   @property({ type: Boolean }) embedded = false;
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) canAnswerWarnings = false;

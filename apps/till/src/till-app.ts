@@ -3569,7 +3569,6 @@ export class TillApp extends TillStartup {
   #dropCounterChoice(billId: string): void {
     if (this.invoiceChoice?.orderId === billId) this.invoiceChoice = undefined;
   }
-
   async #payAfterReopen(billId: string, way: ReopenedPaymentWay): Promise<void> {
     if (this.activeTabId !== billId) return;
     this.#tableTip.reopened(billId, way.agreed);
@@ -6401,6 +6400,7 @@ export class TillApp extends TillStartup {
         @split-after-print-bill=${(event: Event) => this.#cancelCredit.open(event)}
         @request-bill=${(event: Event) => void this.#tableChecks.onRequestBill(event)}
         @take-payment=${(event: Event) => void this.#billNavigation.onSwitchBill(event)}
+        @pay-guest-order=${(event: CustomEvent<{ tableId: string; submissionId: string }>) => void this.#billNavigation.payGuestOrder(event.detail, this.#paymentChecks)}
         @switch-bill=${(event: Event) => void this.#billNavigation.onSwitchBill(event)}
         @new-bill=${(event: CustomEvent<{ menu?: boolean; pick?: MenuPick }>) => void this.#billNavigation.onNewBill(event.detail?.menu, event.detail?.pick)}
         @reprint-bill=${(event: Event) => void this.#onReprintBill(event)}

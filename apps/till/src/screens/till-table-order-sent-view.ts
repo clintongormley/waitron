@@ -74,6 +74,16 @@ export class TableOrderSentView {
           html`<section class="guest-review" data-waiting-order=${order.submissionId}>
             <strong>${t("table.awaiting_payment")}</strong>
             ${guestDishes(order.lines)}
+            ${
+              host.canPayGuestOrder
+                ? html`<wt-button
+                    variant="primary"
+                    ?disabled=${host.busy || host.newBillBusy || host.currentOrdersUnread}
+                    @click=${() => this.options.dispatch("pay-guest-order", order)}
+                    >${t("action.pay")}</wt-button
+                  >`
+                : nothing
+            }
           </section>`,
       )}
       <till-sent-orders

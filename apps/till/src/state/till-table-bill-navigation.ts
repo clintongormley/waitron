@@ -1,3 +1,4 @@
+import type { BillPaymentChecks } from "./bill-payment-checks.js";
 import type { FloorTable } from "./table-precedence.js";
 import { afterLeaving, type LeftBill } from "./foot-amounts.js";
 import { barBillToOpen, localBill, type LocalBill } from "./bar-tables.js";
@@ -143,6 +144,33 @@ export class TableBillNavigation {
 
   /** The bill chosen last in the switcher while the draft's save before showing it is out. */
   #switchTo: { workingOrderId: string; menu: boolean; keepOrder: boolean } | undefined;
+
+  async payGuestOrder(
+    order: { tableId: string; submissionId: string },
+    checks: BillPaymentChecks,
+  ): Promise<void> {
+    const party = this.host.orderParty();
+    if (!party || this.host.newBillsOut().has(party.id)) return;
+    const session = this.host.operatorSession();
+    const visit = this.host.orderVisit();
+    const live = () => this.host.operatorSession() === session && this.host.orderVisit() === visit;
+    this.host.setNewBillsOut(new Set([...this.host.newBillsOut(), party.id]));
+    try {
+      if (!(await this.#flushBeforeSwitch()) || !live()) return;
+      const { billId } = await this.host.api().payGuestOrder(order.tableId, order.submissionId);
+      if (!live()) return;
+      await this.host.loadPartyBills(undefined, false);
+      if (!live() || !(await this.switchToBill(billId))) return;
+      if ((await this.host.loadTabLines()) && live() && this.host.activeTabId() === billId)
+        await checks.openBillPaying("whole", checks.payLinesOnScreen());
+    } catch (error) {
+      if (live()) await this.host.onTableRefusal(error, live);
+    } finally {
+      this.host.setNewBillsOut(
+        new Set([...this.host.newBillsOut()].filter((id) => id !== party.id)),
+      );
+    }
+  }
 
   async onSwitchBill(event: Event): Promise<void> {
     const { workingOrderId, menu, pick, keepOrder } = (event as CustomEvent<SwitchBillDetail>)

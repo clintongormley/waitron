@@ -620,6 +620,11 @@ export class FloorApi extends InvoiceDeliveryApi {
   async markTableCleared(tableId: string): Promise<void> {
     await this.#request<void>(`/api/tables/${tableId}/cleared`, "POST");
   }
+  payGuestOrder(tableId: string, submissionId: string): Promise<{ billId: string }> {
+    return this.#request(`/api/tables/${encodeURIComponent(tableId)}/guest-job/pay`, "POST", {
+      submissionId,
+    });
+  }
   answerGuestJob(
     tableId: string,
     job:

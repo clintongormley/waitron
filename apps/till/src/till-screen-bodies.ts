@@ -380,6 +380,7 @@ export class TillScreenBodies {
       .canMarkServed=${this.options.bill.capabilities.includes("hand-over-orders")}
       .canPrintReceipt=${this.options.bill.mayPrintReceipt}
       .takesPayment=${this.options.bill.permissions.includes("payment.take")}
+      .canPayGuestOrder=${this.options.canPayFromFloor()}
       .canSettle=${this.options.bill.permissions.includes("payment.take")}
       .nameRefusal=${this.options.nameRefusal()}
       .billNameRefusal=${this.options.billNameRefusal()}
@@ -518,6 +519,7 @@ export class TillScreenBodies {
           .canMarkServed=${this.options.bill.capabilities.includes("hand-over-orders")}
           .canPrintReceipt=${this.options.bill.mayPrintReceipt}
           .takesPayment=${this.options.bill.permissions.includes("payment.take")}
+          .canPayGuestOrder=${this.options.canPayFromFloor()}
           .canSettle=${this.options.bill.permissions.includes("payment.take")}
           .nameRefusal=${this.options.nameRefusal()}
           .billNameRefusal=${this.options.billNameRefusal()}

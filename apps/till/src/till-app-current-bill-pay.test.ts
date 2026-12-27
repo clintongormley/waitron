@@ -6,6 +6,8 @@ import { liveReadFixture } from "../test/live-connection.js";
 import type { TillApi } from "./api/client.js";
 import {
   balanceOf,
+  bill120,
+  cardPaymentOf,
   billOf,
   dialog,
   flush,
@@ -707,4 +709,89 @@ it("shows approved phone dishes only until Current orders replaces them with bil
   screen.currentOrders = { ...screen.currentOrders!, waitingForPayment: [] };
   await screen.updateComplete;
   expect(waiting()).toBeNull();
+});
+
+it("opens only the waiting phone bill and keeps cash blocked until cancellation", async () => {
+  const guest = { workingOrderId: "wo-9", total: "34.50", outstanding: "34.50" };
+  const payGuestOrder = vi.fn().mockResolvedValue({ billId: guest.workingOrderId });
+  const cancelBillReaderPayment = vi.fn().mockResolvedValue({ outcome: "requested" });
+  const held = balanceOf({
+    ...guest,
+    reserved: guest.total,
+    outstanding: "0.00",
+    payments: [
+      cardPaymentOf({
+        state: "pending",
+        applied: guest.total,
+        entry: "online",
+        submissionId: "checkout",
+      }),
+    ],
+  });
+  const getBillBalance = vi.fn(async (id: string) => (id === "wo-9" ? held : balanceOf()));
+  const api = stubApi({
+    payGuestOrder,
+    cancelBillReaderPayment,
+    getBillBalance,
+    getTabLines: async (id: string) => ({
+      revision: 0,
+      lines:
+        id === "wo-9"
+          ? [line({ lineNo: 1, name: "Octopus", unitPriceGross: guest.total })]
+          : bill120,
+    }),
+    getPartyBills: async () =>
+      payGuestOrder.mock.calls.length
+        ? [billOf(), billOf({ ...guest, billNumber: 2 })]
+        : [billOf()],
+    readCurrentOrders: async () => ({
+      revision: 3,
+      hasGroups: false,
+      nextDisplayNumber: 1,
+      retainedCourses: [],
+      reminder: null,
+      groups: [],
+      ungrouped: [],
+      waitingForPayment: payGuestOrder.mock.calls.length
+        ? []
+        : [{ tableId: "t4", submissionId: "phone1", lines: [] }],
+    }),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const screen = await openTable(el);
+  expect(screen.orderId).toBe("wo-4");
+  const pay = screen.shadowRoot!.querySelector<HTMLElement>("[data-waiting-order] wt-button");
+  expect(pay?.textContent?.trim()).toBe("Pay");
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  pay!.click();
+  await flush(el, 12);
+  expect(payGuestOrder).toHaveBeenCalledWith("t4", "phone1");
+  expect(screen.orderId).toBe("wo-9");
+  expect(screen.lines.map((item) => item.name)).toEqual(["Octopus"]);
+  expect(dialog(el)?.balance).toEqual(held);
+  expect(cancelBillReaderPayment).not.toHaveBeenCalled();
+  inDialog(el, "[data-quiet-pay-cash]")!.click();
+  await flush(el);
+  expect(dialog(el)?.shadowRoot?.querySelector("wt-form-actions")?.error).toContain(
+    "This bill is being paid online.",
+  );
+  inDialog(el, "[data-cancel-online]")!.click();
+  await flush(el);
+  expect(cancelBillReaderPayment).toHaveBeenCalledWith(
+    "wo-9",
+    "checkout",
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  );
+  const cash = () =>
+    dialog(el)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "[data-quiet-pay-cash]",
+    );
+  expect(cash()?.unavailable).toBe(true);
+  expect(dialog(el)?.balance?.reserved).toBe("34.50");
+  getBillBalance.mockResolvedValue(balanceOf(guest));
+  await vi.advanceTimersByTimeAsync(10_000);
+  await flush(el);
+  expect(dialog(el)?.balance?.outstanding).toBe("34.50");
+  expect(cash()?.unavailable).toBe(false);
+  expect(inDialog(el, "[data-cancel-online]")).toBeNull();
 });
