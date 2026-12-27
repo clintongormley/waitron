@@ -12,6 +12,8 @@
     <keybind key="C-o"><action name="Execute" command="/usr/bin/true"/></keybind>
     <keybind key="C-s"><action name="Execute" command="/usr/bin/true"/></keybind>
     <keybind key="S-Escape"><action name="Execute" command="/usr/bin/true"/></keybind>
+    <keybind key="S-Return"><action name="Execute" command="/usr/bin/true"/></keybind>
+    <keybind key="S-KP_Enter"><action name="Execute" command="/usr/bin/true"/></keybind>
     <keybind key="F11"><action name="Execute" command="/usr/bin/true"/></keybind>
   </keyboard>
 </labwc_config>

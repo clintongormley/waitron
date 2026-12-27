@@ -23,14 +23,19 @@ beforeEach(() => {
         for opt do
           case "$opt" in -[a-zA-Z]*f*|-f*|--fail) exit 22 ;; esac
         done
-      fi ;;
+      fi
+      case "$*" in *"-w %{http_code}"*) ;; *) exit 99 ;; esac
+      case "$FAIL" in waiting) echo 503 ;; error) echo 500 ;; *) echo 200 ;; esac ;;
     *) exit 99 ;;
   esac`,
   );
   stub(
     "certutil",
     `case "$1" in
-    -N) test ! -f "$HOME/.pki/nssdb/cert9.db" && touch "$HOME/.pki/nssdb/cert9.db" ;;
+    -N) for file in cert9.db key4.db pkcs11.txt; do
+          [ ! -f "$HOME/.pki/nssdb/$file" ] || exit 255
+        done
+        touch "$HOME/.pki/nssdb/cert9.db" ;;
     -A) [ "$FAIL" != import ] || exit 1
         [ "$(cat "$HOME/.pki/nssdb/cert9.db")" != damaged ] || exit 255
         cat > "$HOME/.pki/nssdb/cert9.db" ;;
@@ -80,6 +85,12 @@ it("opens the restore clock page when verified HTTPS answers 503", () => {
   expect(result.events).toContain("chromium --ozone-platform=wayland --kiosk");
 });
 
+it("keeps the startup display on a server error instead of opening a stuck page", () => {
+  const result = launch("error");
+  expect(result.status).toBe(22);
+  expect(result.events).not.toContain("labwc");
+});
+
 it.each(["fetch", "verify", "import"])("leaves the display alone on %s failure", (failure) => {
   const result = launch(failure);
   expect(result.status).toBe({ fetch: 22, verify: 60, import: 1 }[failure]);
@@ -100,7 +111,9 @@ it("removes the old authority before trusting the replacement on restart", () =>
 
 it("starts with a fresh certificate store after damage", () => {
   expect(launch().status).toBe(0);
-  writeFileSync(join(home, ".pki/nssdb/cert9.db"), "damaged");
+  for (const file of ["cert9.db", "key4.db", "pkcs11.txt"]) {
+    writeFileSync(join(home, ".pki/nssdb", file), "damaged");
+  }
   const next = launch("", "replacement");
   expect(next.status, next.stderr).toBe(0);
   expect(next.stdout.trim()).toBe("replacement");
@@ -129,7 +142,18 @@ it("blocks the browser shortcuts in labwc", () => {
   expect(bindings).toMatch(
     /<context name="Frame">\s*<mousebind button="S-Left" action="Press">\s*<action name="Execute" command="\/usr\/bin\/true"\/>/,
   );
-  for (const key of ["C-n", "C-t", "C-S-n", "C-S-t", "C-o", "C-s", "S-Escape", "F11"]) {
+  for (const key of [
+    "C-n",
+    "C-t",
+    "C-S-n",
+    "C-S-t",
+    "C-o",
+    "C-s",
+    "S-Escape",
+    "S-Return",
+    "S-KP_Enter",
+    "F11",
+  ]) {
     expect(bindings).toContain(
       `<keybind key="${key}"><action name="Execute" command="/usr/bin/true"/></keybind>`,
     );

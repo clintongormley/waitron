@@ -19,8 +19,10 @@ fi
 # Leave the startup display in place until the box answers over verified HTTPS.
 ca="$HOME/box-ca.pem"
 curl -q --noproxy '*' -fsS --max-time 10 http://127.0.0.1/ca.crt > "$ca"
-curl -q --noproxy '*' -sS --max-time 10 --resolve waitron.local:443:127.0.0.1 \
-  --cacert "$ca" https://waitron.local/ > /dev/null
+code=$(curl -q --noproxy '*' -sS --max-time 10 --resolve waitron.local:443:127.0.0.1 \
+  --cacert "$ca" -o /dev/null -w '%{http_code}' https://waitron.local/)
+# A restored box serves its clock confirmation page with HTTP 503.
+case "$code" in 2??|3??|503) ;; *) exit 22 ;; esac
 
 db="$HOME/.pki/nssdb"
 mkdir -p "$db"
