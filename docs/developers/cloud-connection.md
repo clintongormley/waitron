@@ -675,9 +675,10 @@ Cloud, once a minute or **Refresh status**, sends the stop again. A stop pressed
 reconnection** is running may be refused as busy; if it is, press it again once the check
 finishes.
 
-If the hour for reconnection has passed, choose **Connect to Cloud** (or **Sign in to Waitron
-Cloud**) and select the existing restaurant. This option stays available while you wait for
-approval. Keep the previous server out of service throughout.
+You have one hour from the Cloud owner’s approval of the restore to finish reconnection.
+If that hour has passed, choose **Connect to Cloud** (or **Sign in to Waitron Cloud**) and
+select the existing restaurant. You can also use this option while waiting for approval or
+if the box cannot read the saved request. Keep the previous server out of service throughout.
 
 If the screen says the saved reconnection request cannot be read, choose **Get a fresh
 reconnection request**. The server keeps the unreadable `cloud/replacement.json` under a second

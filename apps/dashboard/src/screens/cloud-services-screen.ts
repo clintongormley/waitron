@@ -1130,7 +1130,7 @@ export class CloudServicesScreen extends LitElement {
               `
             : nothing
         }
-        ${s.sameTabSignIn && this.signInResult ? html`<p role="status">${t(this.signInResult === "cancelled" ? "cloud.sign_in_cancelled" : "cloud.sign_in_retry")}</p>` : nothing}
+        ${!approved && s.sameTabSignIn && this.signInResult ? html`<p role="status">${t(this.signInResult === "cancelled" ? "cloud.sign_in_cancelled" : "cloud.sign_in_retry")}</p>` : nothing}
         ${approved ? nothing : cloudEndingMenus(s)}
         ${restored && s.isPrimary ? html`<div class="actions reconnection-actions">${action()}${connect}</div>` : connect}
         ${!restored && s.signupUrl ? html`<a id="cloud-signup" href=${s.signupUrl} target="_blank" rel="noopener noreferrer">${t("cloud.signup")}</a>` : nothing}

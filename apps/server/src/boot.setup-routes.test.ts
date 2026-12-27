@@ -1446,6 +1446,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
 
   it.each([
     ["", "copy"],
+    ["production", "production"],
     ["preproduction", "preproduction"],
   ])("records the Cloud restore mode with WAITRON_ENV set to '%s'", async (setting, expected) => {
     beforeServerStarts();
@@ -1469,6 +1470,8 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
         venue.directory,
         {
           WAITRON_ENV: setting,
+          WAITRON_MANAGEMENT_RP_ID: "dashboard.example.com",
+          WAITRON_MANAGEMENT_ORIGIN: "https://dashboard.example.com",
           WAITRON_CLOUD_ORIGIN: "https://cloud.example.test",
         },
         async ({ post, stateDir }) => {

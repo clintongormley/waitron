@@ -270,6 +270,7 @@ it("offers restored server reconnection and a synchronous busy guard", async () 
       isPrimary: true,
       replacementEligible: true,
       replacement: null,
+      endingMenus: [{ menu: "Lunch", address: "lunch" }],
     });
   });
   const { el, host } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
@@ -277,6 +278,11 @@ it("offers restored server reconnection and a synchronous busy guard", async () 
   });
   await flush(el);
   expect(el.shadowRoot!.querySelector("#connect")?.textContent).toContain(t("cloud.connect"));
+  const warning = el.shadowRoot!.querySelector("wt-banner")!;
+  expect(warning.textContent).toContain("/lunch");
+  expect(warning.getBoundingClientRect().bottom).toBeLessThan(
+    el.shadowRoot!.querySelector("#connect")!.getBoundingClientRect().top,
+  );
   click(el, "request-reconnection");
   click(el, "request-reconnection");
   expect(calls.filter((url) => url.endsWith("/replacement/prepare"))).toHaveLength(1);
@@ -397,12 +403,16 @@ it.each([
 
 it("shows owner approval when registration import is still pending", async () => {
   setLocale("en");
+  const key = "waitron-cloud-sign-in-result";
+  onTestFinished(() => sessionStorage.removeItem(key));
+  sessionStorage.setItem(key, "cancelled");
   const api = new DashboardApi("", async () =>
     Response.json({
       state: "not_connected",
       code: "",
       configured: true,
       isPrimary: true,
+      sameTabSignIn: true,
       replacementEligible: true,
       replacementPending: true,
       replacement: {
@@ -415,6 +425,7 @@ it("shows owner approval when registration import is still pending", async () =>
   );
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
   await expect.poll(() => el.shadowRoot!.textContent).toContain("Cloud owner approved");
+  expect(el.shadowRoot!.textContent).not.toContain(t("cloud.sign_in_cancelled"));
   expect(el.shadowRoot!.textContent).not.toContain("Waiting for the Cloud owner");
   expect(el.shadowRoot!.querySelector("#check-reconnection")).not.toBeNull();
 });
