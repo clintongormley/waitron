@@ -2,6 +2,8 @@ import { installerObserved, inspectReinstall } from "./installer-reinstall.mjs";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createNetworkState, nextNetworkStep } from "./installer-network.mjs";
+import { installerScreen } from "./installer-screen.mjs";
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import { MICROSOFT_RESERVED_TYPE, WAITRON_LAYOUTS } from "./disk-state.mjs";
@@ -2297,6 +2299,13 @@ describe("the public status", () => {
       hardware: "no-tpm",
       releaseVersion: null,
     });
+    expect(installerScreen(state)).toMatchObject({
+      stage: "refused",
+      stopReason: "disk-multiple",
+      hardware: "no-tpm",
+      returnNotice: null,
+      removal: null,
+    });
   });
 
   it('a Waitron disk with tpm "disabled" during its 15 seconds → hardware no-tpm, no stop reason', () => {
@@ -2317,6 +2326,12 @@ describe("the public status", () => {
       stopReason: "installer-too-old",
       hardware: null,
       releaseVersion: "1.4.0",
+    });
+    expect(installerScreen(state)).toMatchObject({
+      stage: "refused",
+      stopReason: "installer-too-old",
+      releaseVersion: "1.4.0",
+      removal: null,
     });
   });
 
@@ -2976,5 +2991,134 @@ describe("installer inventory", () => {
     } finally {
       rmSync(dir, { recursive: true });
     }
+  });
+});
+
+describe("the local installer screen", () => {
+  const screen = (events, local) => installerScreen(last(play(events)).state, null, local);
+  it("keeps the local Live warning and blocked reinstall reason during a return pause", () => {
+    const tag = { name: "Bar <West>", live: true };
+    const events = [waitronSeen(tag, { secureBoot: "setup-mode" })];
+    const found = last(play(events)).state;
+    expect(installerStatus(found).stage).toBe("waitron-found");
+    expect(installerScreen(found)).toEqual({
+      stage: "waitron-found",
+      disk: null,
+      keyboardConnected: false,
+      usbPresent: true,
+      stopReason: null,
+      hardware: "secure-boot-off",
+      releaseVersion: null,
+      removal: null,
+      remainingMs: 15000,
+      network: null,
+      returnNotice: { tag, reinstallBlockedBy: "secure-boot-off" },
+    });
+    const paused = [...events, key(2000)];
+    expect(screen([...paused, tick(3000)])).toMatchObject({
+      stage: "reinstall-screen",
+      remainingMs: 119000,
+      returnNotice: { tag, reinstallBlockedBy: "secure-boot-off" },
+    });
+    expect(screen([...paused, tick(122000)])).toMatchObject({
+      stage: "booting",
+      returnNotice: null,
+      remainingMs: null,
+    });
+    expect(installerStatus(found)).not.toHaveProperty("returnNotice");
+  });
+
+  it("distinguishes an unreadable tag from an ordinary non-Live venue", () => {
+    for (const tag of [null, { name: "West", live: false }])
+      expect(screen([waitronSeen(tag)]).returnNotice).toEqual({
+        tag,
+        reinstallBlockedBy: null,
+      });
+  });
+
+  it("distinguishes internal stops before, during and after writing", () => {
+    const writing = [...TO_VERIFIED, tick(61000)];
+    for (const [events, writingStarted] of [
+      [TO_VERIFIED, false],
+      [writing, true],
+      [[...writing, writeFinished(true, 62000)], true],
+    ]) {
+      expect(screen([...events, online(63000)])).toMatchObject({
+        stopReason: "sequence-invalid",
+        writingStarted,
+      });
+    }
+  });
+
+  it("only offers removal while the stick is present, and requires it after writing", () => {
+    const loading = observed(survey([blankDisk()]));
+    expect(screen([loading])).toMatchObject({ stage: "loading", removal: null });
+    expect(screen([loading, usbRemoved(AT)])).toMatchObject({
+      stopReason: "usb-removed-early",
+      usbPresent: false,
+      removal: null,
+    });
+    const countdown = [observed(survey([blankDisk()]), null, 0), ...TO_VERIFIED.slice(1)];
+    expect(screen(countdown)).toMatchObject({
+      stage: "erase-countdown",
+      remainingMs: 60000,
+      removal: "allowed",
+    });
+    const removed = [...countdown, usbRemoved(2000)];
+    expect(screen(removed).removal).toBeNull();
+    const waiting = [...removed, tick(61000), usbInserted(62000), writeFinished(true, 63000)];
+    expect(screen(waiting)).toMatchObject({ stage: "remove-usb", removal: "required" });
+    expect(screen([...waiting, usbRemoved(64000)])).toMatchObject({
+      stage: "booting",
+      removal: null,
+    });
+  });
+  it("drops a failed Wi-Fi attempt as soon as the installer moves on", () => {
+    let network = createNetworkState({ atMs: 0 });
+    for (const event of [
+      { kind: "tick" },
+      { kind: "join-requested", ssidHex: "56656e7565" },
+      { kind: "join-result", joinId: 1, ok: false },
+    ])
+      network = nextNetworkStep(network, { atMs: 60000, ...event }).state;
+    const events = [observed(survey([blankDisk()])), ramReady(AT)];
+    const finding = last(play(events)).state;
+    expect(installerScreen(finding, network).network).toEqual({
+      stage: "hotspot",
+      failure: "join-failed",
+    });
+    expect(installerScreen(last(play([...events, online(AT)])).state, network)).toMatchObject({
+      stage: "clock",
+      network: null,
+    });
+  });
+
+  it("distinguishes Windows disks with a keyboard from a blank disk without one", () => {
+    for (const disk of [windowsDisk(), bitlockerDisk()])
+      expect(screen([observed(survey([disk]))], { keyboardConnected: true })).toMatchObject({
+        disk: "windows",
+        keyboardConnected: true,
+      });
+    expect(screen([observed(survey([blankDisk()])), ramReady(AT)])).toMatchObject({
+      disk: "blank",
+      keyboardConnected: false,
+    });
+  });
+
+  it("reports a failed return only after boot was attempted and tracks the stick", () => {
+    const failed = (...events) => screen([waitronSeen(), ...events], { bootFailed: true });
+    expect(failed(tick(16000)).removal).toBeNull();
+    expect(failed().stopReason).toBeNull();
+    expect(failed(ramReady(AT), tick(16000))).toMatchObject({
+      stage: "refused",
+      stopReason: "boot-failed",
+      removal: "allowed",
+      usbPresent: true,
+    });
+    expect(failed(ramReady(AT), usbRemoved(2000), tick(16000))).toMatchObject({
+      stopReason: "boot-failed",
+      removal: null,
+      usbPresent: false,
+    });
   });
 });
