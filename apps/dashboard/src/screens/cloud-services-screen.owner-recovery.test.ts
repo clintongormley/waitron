@@ -419,6 +419,7 @@ it("says when no recovery request is waiting with the shared empty sentence", as
   await expect
     .poll(() => f.el.shadowRoot!.querySelector(".empty-read-message")?.textContent?.trim())
     .toBe("There are no pending recovery requests for this box.");
+  expect(f.panel().textContent).not.toContain(t("cloud.recovery_help"));
 });
 
 it("closes and removes a request Cloud says is no longer available", async () => {

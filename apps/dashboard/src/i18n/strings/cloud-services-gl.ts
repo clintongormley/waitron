@@ -98,7 +98,7 @@ export const galicianCloudServices = {
   "cloud.turn_off": "Desactiva",
   "cloud.error_reports_turn_on": "Activa os informes de erros",
   "cloud.error_reports_turn_off": "Desactiva os informes de erros",
-  "cloud.remote_on": "Activo",
+  "cloud.remote_on": "Activado",
   "cloud.remote_off": "Desactivado",
   "cloud.remote_off_question": "Desactivar o acceso remoto?",
   "cloud.remote_help": "Estás a usar este enderezo. O panel pecharase aquí.",
@@ -122,7 +122,7 @@ export const galicianCloudServices = {
   "cloud.billing_level_hosted": "Aloxado",
   "cloud.billing_state_trial": "Proba gratuíta",
   "cloud.billing_state_active": "Activo",
-  "cloud.billing_state_payment_failing": "Con problemas de pagamento",
+  "cloud.billing_state_payment_failing": "Pagamento fallido",
   "cloud.billing_state_lapsed": "Caducado",
   "cloud.billing_unavailable":
     "Os datos do teu plan non están dispoñibles agora. A páxina volverá tentar cargalos automaticamente.",

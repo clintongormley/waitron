@@ -368,7 +368,7 @@ Si el local fa servir Waitron Cloud, torna a connectar el servidor recuperat a *
 - Si el servidor mostra un codi, tria **Obre Cloud** i demana al propietari de Cloud que hi
   aprovi la sol·licitud. De tornada al servidor, tria **Comprova la connexió** i després **Connecta
   aquest local**.
-- Si l’accés remot està desactivat, tria **Activa l’accés remot**.
+- Si l’accés remot està desactivat, tria **Activa** al costat d’**Accés remot**.
 
 ## Conflicte de facturació en un servidor en funcionament {#invoice-conflict}
 

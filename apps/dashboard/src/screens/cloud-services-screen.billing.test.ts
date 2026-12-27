@@ -1,3 +1,4 @@
+import indexHtml from "../../index.html?raw";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -323,12 +324,17 @@ it("offers to create a Cloud account when the venue is not connected", async () 
     Response.json(answer()),
   );
   const { el } = await open(api);
-  await expect.poll(() => el.shadowRoot!.querySelector("a#cloud-signup")).not.toBeNull();
-  const link = el.shadowRoot!.querySelector<HTMLAnchorElement>("a#cloud-signup")!;
-  expect(link.textContent!.trim()).toBe("Create a Cloud account");
+  const button = () => el.shadowRoot!.querySelector("wt-button#cloud-signup");
+  await expect.poll(button).not.toBeNull();
+  const link = button()!.shadowRoot!.querySelector("a")!;
+  expect(button()!.textContent!.trim()).toBe("Create a Cloud account");
   expect(link.getAttribute("href")).toBe(`${ORIGIN}/signup`);
   expect(link.target).toBe("_blank");
-  expect(link.rel).toBe("noopener noreferrer");
+  expect(link.rel).toBe("noopener");
+  const documentHead = new DOMParser().parseFromString(indexHtml, "text/html").head;
+  expect(documentHead.querySelector("meta[name=referrer]")?.getAttribute("content")).toBe(
+    "no-referrer",
+  );
   const root = el.shadowRoot!;
   const reports = root.querySelector("#error-reports-toggle")!;
   const connect = root.querySelector("#connect")!;

@@ -524,7 +524,7 @@ Si la pàgina indica llavors que el local pertany a una empresa diferent de la t
 de Cloud pot tornar a obrir la mateixa sol·licitud i triar l’empresa correcta. En canvi,
 **Torna a connectar** afig el local a Waitron Cloud com a local nou, i els codis QR ja impresos no
 obriran la seua carta. Si el codi ha caducat, tria abans **Torna a començar**. Si l’accés
-remot està desactivat, tria **Activa l’accés remot**. En un servidor de demostració o de preparació,
+remot està desactivat, tria **Activa** al costat d’**Accés remot**. En un servidor de demostració o de preparació,
 **Torna a connectar** afegirà el local a Waitron Cloud com a local nou. Si després
 apareix **Inicia sessió a Waitron Cloud**, tria esta opció per acabar.
 
@@ -542,7 +542,7 @@ Al servidor principal, obri **Sistema → Serveis al núvol**, desactiva **Accé
 i confirma amb **Desactiva**. Tria **Cancel·la** per mantenir-lo activat.
 Els altres serveis de Cloud continuen connectats.
 
-L’estat al costat de l’interruptor indica la tria desada. Obri l’adreça del personal per comprovar la
+L’estat sota **Accés remot** indica la tria desada. Obri l’adreça del personal per comprovar la
 connexió. La pàgina no la comprova. Si falla un canvi, revisa la tria desada i actualitza
 l’estat per tornar a provar la connexió. A **Més**, si pares l’accés a Cloud, pares tots
 els serveis de Cloud.

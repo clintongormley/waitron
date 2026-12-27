@@ -67,6 +67,7 @@ it("shows Cloud loading shapes before the connection status answers", async () =
   expect(getComputedStyle(root.querySelector(".read-list-shapes")!).borderTopStyle).toBe("solid");
   answer(Response.json({ state: "not_connected", configured: false, isPrimary: true }));
   await expect.poll(() => root.textContent).toContain(t("cloud.not_configured"));
+  expect(root.querySelector(".first dashboard-status-dot")?.getAttribute("tone")).toBe("muted");
   expect(root.querySelector("wt-placeholder")).toBeNull();
 });
 
@@ -891,8 +892,8 @@ for (const locale of ["en", "es"] as const)
     click(el, "stop-access");
     await flush(el);
     expect(calls.filter((v) => v.endsWith("/revoke"))).toHaveLength(0);
-    expect(el.shadowRoot!.textContent).toContain(
-      locale === "en" ? "Connect again later" : "Si vuelves a conectar más tarde",
+    expect(el.shadowRoot!.querySelector("#stop-dialog")?.getAttribute("description")).toContain(
+      locale === "en" ? "Connecting again later" : "Si vuelves a conectar más tarde",
     );
     click(el, "cancel-stop");
     await flush(el);
@@ -1574,7 +1575,11 @@ it("says Cloud access has ended and connects again from the start on the primary
 });
 it.each([
   ["production", "Your subscription is not cancelled.", "as a new venue"],
-  ["test", "Connect again later adds the box to Waitron Cloud as a new venue.", "the same venue"],
+  [
+    "test",
+    "Connecting again later adds the box to Waitron Cloud as a new venue.",
+    "the same venue",
+  ],
 ] as const)(
   "explains the effects of stopping Cloud access on a %s box",
   async (environment, shown, absent) => {
@@ -1597,7 +1602,9 @@ it.each([
     await expect.poll(() => el.shadowRoot!.querySelector("#stop-access")).not.toBeNull();
     click(el, "stop-access");
     await flush(el);
-    const warning = el.shadowRoot!.querySelector("#stop-dialog p");
+    const warning = el
+      .shadowRoot!.querySelector("#stop-dialog")!
+      .shadowRoot!.querySelector(".description");
     expect(warning?.textContent).toContain(shown);
     expect(warning?.textContent).not.toContain(absent);
     expect(
@@ -1670,8 +1677,10 @@ it("warns that stopping a Cloud Demo permanently ends its Cloud access", async (
   click(el, "stop-access");
   await flush(el);
   const confirmation = el.shadowRoot!.querySelector('#stop-dialog[heading="Stop Cloud access?"]');
-  expect(confirmation?.textContent).toContain("This permanently ends Cloud access for this demo.");
-  expect(confirmation?.textContent).not.toContain("Connect again");
+  expect(confirmation?.getAttribute("description")).toContain(
+    "This permanently ends Cloud access for this demo.",
+  );
+  expect(confirmation?.getAttribute("description")).not.toContain("Connect again");
 });
 it.each([
   ["en", true, "Cloud demo expired."],

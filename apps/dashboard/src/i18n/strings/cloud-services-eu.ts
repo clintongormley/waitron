@@ -81,9 +81,9 @@ export const basqueCloudServices = {
     "Erakustaldi honen Clouderako sarbidea behin betiko amaituko da. Erakustaldia Waitron zerbitzarian erabiltzen jarrai dezakezu.",
   "cloud.stop_question": "Eten Clouderako sarbidea?",
   "cloud.stop_help":
-    "Urruneko sarbideak, lineako kartak, inprimatutako QR kodeek eta Cloudeko babeskopia berriek ez dute funtzionatuko. Salmentek jarraituko dute. Clouden dauden babeskopiak bertan geratuko dira. Harpidetza ez da bertan behera utziko. Berriro konektatuz gero, lokal berri gisa gehituko da Waitron Clouden.",
+    "Urruneko sarbideak, lineako kartak, inprimatutako QR kodeek eta Cloudeko segurtasun-kopia berriek ez dute funtzionatuko. Salmentek jarraituko dute. Clouden dauden segurtasun-kopiak bertan geratuko dira. Harpidetza ez da bertan behera utziko. Berriro konektatuz gero, lokal berri gisa gehituko da Waitron Clouden.",
   "cloud.stop_help_live":
-    "Urruneko sarbideak, lineako kartak, inprimatutako QR kodeek eta Cloudeko babeskopia berriek ez dute funtzionatuko. Salmentek jarraituko dute. Clouden dauden babeskopiak bertan geratuko dira. Harpidetza ez da bertan behera utziko.",
+    "Urruneko sarbideak, lineako kartak, inprimatutako QR kodeek eta Cloudeko segurtasun-kopia berriek ez dute funtzionatuko. Salmentek jarraituko dute. Clouden dauden segurtasun-kopiak bertan geratuko dira. Harpidetza ez da bertan behera utziko.",
   "cloud.state_provisioning": "Konfiguratzen",
   "cloud.state_failed": "Konfigurazioak huts egin du",
   "cloud.health_degraded": "Arreta behar du",
@@ -92,7 +92,7 @@ export const basqueCloudServices = {
   "cloud.error_reports": "Errore-txosten automatikoak",
   "cloud.what_is_sent": "Zer bidaltzen den",
   "cloud.error_reports_help":
-    "Errore-kodeak, non gertatu diren, Waitronen bertsioa, orduak eta kopuruak, zerbitzari honek Clouden duen erregistroarekin batera.",
+    "Errore-kodeak, non gertatu diren, Waitronen bertsioa, orduak eta kopuruak, Waitron zerbitzari honek Clouden duen erregistroarekin batera.",
   "cloud.error_reports_example": "Txosten-adibidea",
   "cloud.turn_on": "Aktibatu",
   "cloud.turn_off": "Desaktibatu",

@@ -22,41 +22,39 @@ export function cloudStopQuestion(
     if (open) button?.focus();
     else button?.shadowRoot?.querySelector("button")?.focus();
   };
-  if (!asking)
-    return html`<wt-menu-row
-      action
-      chevron
-      label=${t("cloud.stop")}
-      id="stop-access"
-      .disabled=${busy}
-      @click=${(e: Event) => show(e, true)}
-    ></wt-menu-row>`;
-  return html`<wt-modal
-    id="stop-dialog"
-    open
-    size="compact"
-    heading=${t("cloud.stop_question")}
-    .dismissible=${!busy}
-    @wt-close=${(event: Event) => {
-      event.stopPropagation();
-      void show(event, false);
-    }}
-  >
-    <p>
-      ${t(s.demo ? "cloud.demo_stop_help" : s.environment === "production" ? "cloud.stop_help_live" : "cloud.stop_help")}${s.isRemote ? " " + t("cloud.remote_help") : ""}
-    </p>
-    <wt-form-actions slot="footer">
-      <wt-button
-        id="cancel-stop"
-        slot="cancel"
-        .disabled=${busy}
-        @click=${(e: Event) => show(e, false)}
-        >${t("action.cancel")}</wt-button
-      >
-      <wt-button id="confirm-stop" variant="danger" .loading=${busy} @click=${confirmed}
-        >${t("cloud.stop")}</wt-button
-      >
-      ${error ? html`<div slot="above">${error}</div>` : nothing}
-    </wt-form-actions>
-  </wt-modal>`;
+  const row = html`<wt-menu-row
+    action
+    chevron
+    label=${t("cloud.stop")}
+    id="stop-access"
+    .disabled=${busy}
+    @click=${(e: Event) => show(e, true)}
+  ></wt-menu-row>`;
+  if (!asking) return row;
+  return html`${row}<wt-modal
+      id="stop-dialog"
+      open
+      size="compact"
+      heading=${t("cloud.stop_question")}
+      description="${t(s.demo ? "cloud.demo_stop_help" : s.environment === "production" ? "cloud.stop_help_live" : "cloud.stop_help")}${s.isRemote ? " " + t("cloud.remote_help") : ""}"
+      .dismissible=${!busy}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        void show(event, false);
+      }}
+    >
+      <wt-form-actions slot="footer">
+        <wt-button
+          id="cancel-stop"
+          slot="cancel"
+          .disabled=${busy}
+          @click=${(e: Event) => show(e, false)}
+          >${t("action.cancel")}</wt-button
+        >
+        <wt-button id="confirm-stop" variant="danger" .loading=${busy} @click=${confirmed}
+          >${t("cloud.stop")}</wt-button
+        >
+        ${error ? html`<div slot="above">${error}</div>` : nothing}
+      </wt-form-actions>
+    </wt-modal>`;
 }

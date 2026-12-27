@@ -936,7 +936,7 @@ export const en = {
     "This permanently ends Cloud access for this demo. You can still use the demo on the box.",
   "cloud.stop_question": "Stop Cloud access?",
   "cloud.stop_help":
-    "Remote access, the online menu, printed QR codes and new Cloud backups stop working. Sales go on. Backups already in Cloud stay there. Your subscription is not cancelled. Connect again later adds the box to Waitron Cloud as a new venue.",
+    "Remote access, the online menu, printed QR codes and new Cloud backups stop working. Sales go on. Backups already in Cloud stay there. Your subscription is not cancelled. Connecting again later adds the box to Waitron Cloud as a new venue.",
   "cloud.stop_help_live":
     "Remote access, the online menu, printed QR codes and new Cloud backups stop working. Sales go on. Backups already in Cloud stay there. Your subscription is not cancelled.",
   "cloud.state_provisioning": "Setting up",

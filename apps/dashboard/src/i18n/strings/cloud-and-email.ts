@@ -111,7 +111,7 @@ export const catalanCloudAndEmail = {
   "cloud.expires": "El codi caduca",
   "cloud.retry_start": "Torna a enviar la sol·licitud",
   "cloud.restart": "Torna a començar",
-  "cloud.not_configured": "Aquest servidor no està connectat a Waitron Cloud.",
+  "cloud.not_configured": "Aquest servidor no està connectat a Waitron Cloud",
   "cloud.not_primary": "Aquest servidor no és el servidor principal actiu del local.",
   "cloud.status_load_error": "No s’ha pogut carregar l’estat de Cloud.",
   "cloud.billing": "Pla i preus",
@@ -357,7 +357,7 @@ export const valencianCloudAndEmail = {
   "cloud.remote_off": "Desactivat",
   "cloud.remote_off_question": "Vols desactivar l’accés remot?",
   "cloud.remote_help": "Ara uses esta adreça. El tauler es tancarà ací.",
-  "cloud.not_configured": "Este servidor no està connectat a Waitron Cloud.",
+  "cloud.not_configured": "Este servidor no està connectat a Waitron Cloud",
   "cloud.not_primary": "Este servidor no és el servidor principal actiu del local.",
   "cloud.emergency_needs_authenticator":
     "Estos usuaris tenen permís, però encara han de configurar l’autorització de dos factors:",

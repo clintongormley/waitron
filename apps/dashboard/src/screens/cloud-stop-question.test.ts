@@ -49,12 +49,13 @@ it.each(["en", "es-ES"])(
 
     find("#stop-access").shadowRoot!.querySelector("button")!.click();
     await expect.poll(() => root.activeElement?.id).toBe("cancel-stop");
+    expect(find("#stop-access").checkVisibility()).toBe(true);
     const dialog = find("wt-modal#stop-dialog[open][size=compact]");
     expect(dialog.getAttribute("heading")).toBe(
       locale === "en" ? "Stop Cloud access?" : t("cloud.stop_question"),
     );
-    expect(dialog.textContent?.includes(t("cloud.remote_help"))).toBe(locale === "en");
-    const question = find("#stop-dialog p");
+    const question = dialog.shadowRoot!.querySelector(".description")!;
+    expect(question.textContent?.includes(t("cloud.remote_help"))).toBe(locale === "en");
     const codes = /[^.]*QR[^.]*\./.exec(t("cloud.stop_help_live"))![0].trim();
     if (locale === "en")
       expect(codes).toBe(
@@ -71,7 +72,7 @@ it.each(["en", "es-ES"])(
     const { left, top, bottom, width } = question.getBoundingClientRect();
     expect(top).toBeGreaterThanOrEqual(0);
     for (const y of [top + 1, bottom - 1, ...lines.map((line) => (line.top + line.bottom) / 2)])
-      expect(root.elementFromPoint(left + width / 2, y)).toBe(question);
+      expect(dialog.shadowRoot!.elementFromPoint(left + width / 2, y)).toBe(question);
     for (const id of ["#cancel-stop", "#confirm-stop"]) {
       const button = find(id).getBoundingClientRect();
       expect(button.top).toBeGreaterThanOrEqual(bottom);

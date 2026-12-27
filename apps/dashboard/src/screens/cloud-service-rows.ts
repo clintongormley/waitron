@@ -17,6 +17,7 @@ export const serviceRowStyles = css`
   .switches .rows > :is(.form-message, .refusal-action, [data-test="cloud-error"]) {
     margin-inline: var(--wt-space-4);
     width: auto;
+    --wt-form-message-margin: var(--wt-space-1) 0 var(--wt-space-3);
   }
   .switches .rows {
     margin: 0;
@@ -60,6 +61,12 @@ export const serviceRowStyles = css`
   .more .reports {
     padding-inline: var(--wt-space-4);
   }
+  .more .reports .rows {
+    margin-block-end: calc(-1 * var(--wt-space-3));
+  }
+  wt-card > * + .reports {
+    margin-block-start: var(--wt-space-4);
+  }
   .more #cloud-account {
     display: block;
     color: inherit;
@@ -68,19 +75,13 @@ export const serviceRowStyles = css`
   wt-card > .reports:has(+ *) {
     margin-block-end: var(--wt-space-4);
   }
-  #cloud-signup {
-    justify-content: center;
-    padding: var(--wt-space-2) var(--wt-space-4);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    color: var(--wt-color-text);
-    font-weight: var(--wt-font-weight-bold);
-    text-decoration: none;
-  }
-  #cloud-signup:hover {
-    border-color: var(--wt-color-primary-text);
-  }
 `;
+
+export const stateLine = (label: string) =>
+  html`<p class="first">
+    <dashboard-status-dot tone="muted"></dashboard-status-dot>
+    <span>${label}</span>
+  </p>`;
 
 export function connectionCard(
   s: CloudConnectionStatus,

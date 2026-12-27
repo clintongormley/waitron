@@ -74,15 +74,14 @@ for (const [locale, on, off, theme] of [
       expect(dialog.getAttribute("heading")).toBe(
         locale === "en" ? "Turn off remote access?" : "¿Desactivar el acceso remoto?",
       );
-      expect(dialog.textContent).toContain(
-        locale === "en" ? "printed QR codes" : "códigos QR impresos",
-      );
-      expect(dialog.textContent).toContain(
+      const warning = dialog.shadowRoot!.querySelector(".description")!.textContent;
+      expect(warning).toContain(locale === "en" ? "printed QR codes" : "códigos QR impresos");
+      expect(warning).toContain(
         locale === "en"
           ? "can no longer open the menu on their phones or place orders through it"
           : "ya no podrán abrir la carta desde el móvil ni hacer pedidos a través de ella",
       );
-      expect(dialog.textContent).not.toContain(t("cloud.remote_help"));
+      expect(warning).not.toContain(t("cloud.remote_help"));
       expect(dialog.querySelector("#remote-off-confirm")?.textContent?.trim()).toBe(
         t("cloud.turn_off"),
       );
@@ -364,11 +363,12 @@ it("asks before turning remote access off, and Cancel keeps it on, while turning
   el.shadowRoot!.querySelector<HTMLElement>("#remote-access")!.click();
   await expect.poll(() => dialog()?.open).toBe(true);
   expect(writes).toEqual([]);
-  expect(dialog()!.textContent).toContain(t("cloud.remote_menu_help"));
-  expect(dialog()!.textContent).toContain(t("cloud.remote_help"));
+  expect(dialog()!.getAttribute("description")).toContain(t("cloud.remote_menu_help"));
+  expect(dialog()!.getAttribute("description")).toContain(t("cloud.remote_help"));
   expect(dialog()!.getAttribute("size")).toBe("compact");
   const cancel = dialog()!.querySelector("wt-form-actions[slot=footer] > [slot=cancel]");
   expect(cancel?.id).toBe("remote-off-cancel");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(cancel);
   expect(cancel?.textContent).toBe(t("action.cancel"));
   await expectNoA11yViolations(host);
   const stopped = new Promise((resolve) =>
@@ -425,6 +425,7 @@ it.each([
   probe.style.width = "var(--wt-space-3)";
   const first = root.querySelector(".first")!.closest(".card");
   expect(first?.contains(root.querySelector("#refresh"))).toBe(true);
+  if (width === 1280) expect(first!.getBoundingClientRect().width).toBe(704);
   expect(first!.querySelector("wt-menu-row")?.getAttribute("label")).toBe(t("cloud.last_contact"));
   expect(first!.textContent).toContain(t("cloud.never_contacted"));
   const contact = first!.querySelector("wt-menu-row span")!;
@@ -450,6 +451,9 @@ it.each([
     .getBoundingClientRect();
   expect(backup.top - remote!.bottom).toBeGreaterThanOrEqual(space - 0.5);
   expect(remote!.top - refresh!.bottom).toBeGreaterThanOrEqual(space - 0.5);
+  expect(
+    first!.getBoundingClientRect().top - root.querySelector("h1")!.getBoundingClientRect().bottom,
+  ).toBeCloseTo(cardGap, 0);
   expect(stop!.top - backup.bottom).toBeCloseTo(cardGap, 0);
   expect(root.querySelector("#refresh")!.getAttribute("variant")).toBe("ghost");
 });
