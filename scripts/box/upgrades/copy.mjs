@@ -229,3 +229,30 @@ export async function changeSinceCopy(stateDirectory, copyDirectory) {
     await fs.rm(links, { recursive: true, force: true });
   }
 }
+
+/**
+ * Throws when a set-up box's copy lacks `trading.env` or a readable `venue.db` or `node.db`. Nothing
+ * else lost is noticed. Without `trading.env` in either folder, no database is checked.
+ */
+export async function assertCopyHoldsVenue(stateDirectory, copyDirectory) {
+  const settings = "trading.env";
+  if (!(await holds(stateDirectory, settings)) && !(await holds(copyDirectory, settings))) return;
+  for (const name of [settings, "venue/venue.db", "venue/node.db"]) {
+    const path = join(copyDirectory, name);
+    try {
+      // SQLite opens an empty file as an empty database.
+      if ((await fs.stat(path)).size === 0) throw new Error("it is empty");
+      if (name === settings) continue;
+      const db = new DatabaseSync(path, { readOnly: true });
+      try {
+        db.prepare("select 1 from sqlite_master").get();
+      } finally {
+        db.close();
+      }
+    } catch (error) {
+      throw new Error(`The saved copy cannot be put back: ${name} (${error.message})`, {
+        cause: error,
+      });
+    }
+  }
+}

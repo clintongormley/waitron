@@ -347,7 +347,9 @@ to start the candidate despite the failed checks. Keep refuses an upgrade to a n
 that has a change of software producer to make, and still uses the ordinary boot guards.
 Restore puts back the copied data, Compose configuration and old images; the host clock
 service, the host's USB drive module, AppArmor policy and retained upgrade runtime stay updated. An interrupted restore
-starts again from its intact copy. If the checks of an upgrade by hand pass but the new version does
+starts again from its copy. On a box that has been set up, Restore first checks that the copy still holds
+`trading.env`, `venue.db` and `node.db`. If one is missing, empty or does not open, Restore names it, removes
+nothing and does not start Waitron. If the checks of an upgrade by hand pass but the new version does
 not open, the command and `status` say "The new version is installed but did not open. The old version
 cannot be put back." Restore
 and Keep then only try to open the new version again. Install and reset refuse while
@@ -683,8 +685,10 @@ The installer checks the signed offer and requires ten minutes without trading a
 An open order or unresolved payment or refund puts off the attempt. The installer checks the
 offer again after the migration trial. If trading resumes during shutdown, the old version
 reopens before Waitron copies any data. If the candidate fails its checks, Waitron restores the
-old version automatically. It does the same when the candidate passes its checks but does not open: the
-server stops, or after three minutes Docker does not call the server and the print agent healthy. The box
+old version automatically. If the saved copy then fails [Restore's check](#checked-manual-upgrades), Waitron
+stays closed. Waitron also restores the old version when the candidate passes its checks but does not open: the
+server stops, or after three minutes Docker does not call the server and the print agent healthy. If the saved
+copy then fails Restore's check, nothing is put back, and each start tries the new version again. The box
 stays on the new version if a record changed since the copy, if it cannot compare the databases, or if the
 server is running and only parts that were already not healthy before the upgrade are not healthy now.
 When devices were last seen, their battery readings and the sealed copy of the settings do not count as
