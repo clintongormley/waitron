@@ -108,8 +108,8 @@ it("shows the redacted gateway and opens a quiet credential editor", async () =>
   ).toBe(true);
 });
 it.each([
-  ["en-GB", "Invoices cannot be emailed until you set up a mail server."],
-  ["es-ES", "No se pueden enviar facturas por correo hasta que configures un servidor de correo."],
+  ["en-GB", "Invoices cannot be emailed."],
+  ["es-ES", "No se pueden enviar facturas por correo."],
 ])("explains missing live invoice email in %s and offers setup", async (locale, message) => {
   setLocale(locale);
   const { el } = await mount({
@@ -118,21 +118,18 @@ it.each([
     settings: null,
     paidCloudEmail: false,
   });
-  expect(q(el, "[data-test=summary]")!.textContent).toContain(message);
+  expect(q(el, "[data-test=summary]")!.textContent!.trim()).toBe(message);
   expect(q(el, "[data-test=change]")).not.toBeNull();
 });
-it.each([
-  ["en-GB", "Waitron Cloud is configured to send invoices."],
-  ["es-ES", "Waitron Cloud está configurado para enviar facturas."],
-])("shows paid Cloud invoice email in %s", async (locale, message) => {
-  setLocale(locale);
+it("leaves the line about Cloud to the page above when Cloud sends", async () => {
   const { el } = await mount({
     mode: "unconfigured",
     editable: true,
     settings: null,
     paidCloudEmail: true,
   });
-  expect(q(el, "[data-test=summary]")!.textContent?.trim()).toBe(message);
+  expect(q(el, "[data-test=summary]")!.textContent!.trim()).toBe("");
+  expect(q(el, "[data-test=change]")).not.toBeNull();
 });
 it.each(["local_capture", "smtp"] as const)(
   "offers no editor for a non-live %s venue",
@@ -384,16 +381,16 @@ async function askToRemove(el: Panel) {
 }
 
 it.each([
-  ["prepare", "smtp", "cannot be sent"],
-  ["live", "smtp", "cannot be sent"],
-  ["live", "local_capture", "test inbox"],
-] as const)("explains removal in %s with %s delivery", async (intent, mode, consequence) => {
+  ["prepare", "smtp"],
+  ["live", "smtp"],
+  ["live", "local_capture"],
+] as const)("explains removal in %s with %s delivery", async (intent, mode) => {
   const { el } = await mount({ ...stored, mode });
   el.intent = intent;
   await el.updateComplete;
   const dialog = await askToRemove(el);
   const text = dialog.shadowRoot!.textContent!;
-  expect(text).toContain(consequence);
+  expect(text).toContain("Waitron will no longer send email through this mail server.");
   expect(text).not.toContain("Stop");
   expect(dialog.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Remove the mail server?");
   expect(dialog.shadowRoot!.querySelector("[data-irreversible]")!.textContent).toBe(

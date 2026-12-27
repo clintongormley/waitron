@@ -89,15 +89,11 @@ export const basqueEmail = {
   "email.settings.remove_confirm": "Kendu",
   "email.settings.prepare_save":
     "Posta-zerbitzari bat gordetzean, gonbidapenak eta pasahitza berrezartzeko mezuak hartzaileen sarrera-ontzietara bidaliko dira.",
-  "email.settings.remove_capture":
-    "Posta berriro gordeko da Waitron zerbitzari honetako probako sarrera-ontzian.",
-  "email.settings.remove_live":
-    "Ezin izango da kontuen mezurik edo fakturarik bidali beste posta-zerbitzari bat konfiguratu arte. Lokalak martxan jarraituko du.",
+  "email.settings.remove_effect":
+    "Waitronek ez du aurrerantzean mezurik bidaliko posta-zerbitzari honen bidez.",
   "email.settings.change": "Aldatu posta-zerbitzaria",
   "email.settings.set_up": "Konfiguratu posta-zerbitzaria",
-  "email.settings.cloud_invoices": "Waitron Cloud fakturak bidaltzeko konfiguratuta dago.",
-  "email.settings.unavailable":
-    "Ezin da fakturarik posta elektronikoz bidali posta-zerbitzaririk konfiguratu gabe.",
+  "email.settings.unavailable": "Ezin da fakturarik posta elektronikoz bidali.",
   "email.settings.invalid_sender":
     "Fakturetarako gordetako bidaltzailearen helbidea ez da baliozkoa.",
   "email.settings.captured":

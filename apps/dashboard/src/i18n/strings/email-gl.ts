@@ -88,15 +88,10 @@ export const galicianEmail = {
   "email.settings.remove_confirm": "Retira",
   "email.settings.prepare_save":
     "Ao gardar un servidor de correo, as invitacións e os correos para restablecer contrasinais enviaranse ás caixas de entrada dos destinatarios.",
-  "email.settings.remove_capture":
-    "O correo volverá quedar gardado na caixa de entrada de probas deste servidor.",
-  "email.settings.remove_live":
-    "Non se poderán enviar correos das contas nin facturas ata que configures outro servidor de correo. O local seguirá funcionando.",
+  "email.settings.remove_effect": "Waitron deixará de enviar correos con este servidor de correo.",
   "email.settings.change": "Cambia o servidor de correo",
   "email.settings.set_up": "Configura o servidor de correo",
-  "email.settings.cloud_invoices": "Waitron Cloud está configurado para enviar facturas.",
-  "email.settings.unavailable":
-    "Non se poden enviar facturas por correo mentres non haxa un servidor de correo configurado.",
+  "email.settings.unavailable": "Non se poden enviar facturas por correo.",
   "email.settings.invalid_sender": "O enderezo de remitente gardado para as facturas non é válido.",
   "email.settings.captured":
     "Os correos das facturas quedan gardados neste servidor. Non se envían fóra del.",

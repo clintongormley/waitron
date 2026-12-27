@@ -2040,13 +2040,10 @@ export const en = {
   "email.settings.remove_confirm": "Remove",
   "email.settings.prepare_save":
     "Saving a mail server sends invitations and password reset emails to real inboxes.",
-  "email.settings.remove_capture": "Email will be kept in this box's test inbox again.",
-  "email.settings.remove_live":
-    "Account email cannot be sent and invoices cannot be emailed until you set up another mail server. Trading continues.",
+  "email.settings.remove_effect": "Waitron will no longer send email through this mail server.",
   "email.settings.change": "Change mail server",
   "email.settings.set_up": "Set up mail server",
-  "email.settings.cloud_invoices": "Waitron Cloud is configured to send invoices.",
-  "email.settings.unavailable": "Invoices cannot be emailed until you set up a mail server.",
+  "email.settings.unavailable": "Invoices cannot be emailed.",
   "email.settings.invalid_sender":
     "The saved sender address for invoices is not valid. Change it below.",
   "email.settings.captured":
@@ -7644,15 +7641,10 @@ export const es: Record<StringKey, string> = {
   "email.settings.remove_confirm": "Quitar",
   "email.settings.prepare_save":
     "Al guardar un servidor de correo, las invitaciones y los correos para restablecer contraseñas llegan a buzones reales.",
-  "email.settings.remove_capture":
-    "El correo volverá a quedarse en el buzón de prueba de este servidor.",
-  "email.settings.remove_live":
-    "No se pueden enviar correos de cuentas ni facturas hasta que configures otro servidor de correo. Las ventas continúan.",
+  "email.settings.remove_effect": "Waitron dejará de enviar correos con este servidor de correo.",
   "email.settings.change": "Cambiar servidor de correo",
   "email.settings.set_up": "Configurar servidor de correo",
-  "email.settings.cloud_invoices": "Waitron Cloud está configurado para enviar facturas.",
-  "email.settings.unavailable":
-    "No se pueden enviar facturas por correo hasta que configures un servidor de correo.",
+  "email.settings.unavailable": "No se pueden enviar facturas por correo.",
   "email.settings.invalid_sender":
     "La dirección del remitente guardada para las facturas no es válida. Cámbiala abajo.",
   "email.settings.captured":

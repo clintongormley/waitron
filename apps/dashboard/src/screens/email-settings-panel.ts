@@ -194,14 +194,14 @@ export class EmailSettingsPanel extends LitElement {
           : view?.settings
             ? "email.settings.invalid_sender"
             : view?.paidCloudEmail
-              ? "email.settings.cloud_invoices"
+              ? undefined
               : "email.settings.unavailable";
     return html`<section class="card" aria-labelledby="email-settings-heading">
       <h2 id="email-settings-heading">${t("email.settings.heading")}</h2>
       ${
         view
           ? html`<div class="summary" data-test="summary">
-              ${this.modeKnown ? html`<p>${t(emailSummary)}</p>` : nothing}
+              ${this.modeKnown && emailSummary ? html`<p>${t(emailSummary)}</p>` : nothing}
               ${this.intent === "prepare" && view.editable && !view.settings ? html`<p>${t("email.settings.prepare_save")}</p>` : nothing}
               ${
                 view.settings
@@ -296,11 +296,7 @@ export class EmailSettingsPanel extends LitElement {
         .copy=${{
           heading: t("email.settings.remove_question"),
           summary: () => ({
-            sentence: t(
-              this.view?.mode === "local_capture"
-                ? "email.settings.remove_capture"
-                : "email.settings.remove_live",
-            ),
+            sentence: t("email.settings.remove_effect"),
             paragraphs: [
               html`<a href=${guideHref("email.remove")}>${t("email.settings.remove_help")}</a>`,
             ],

@@ -266,15 +266,10 @@ export const catalanCloudAndEmail = {
   "email.settings.remove_confirm": "Treu",
   "email.settings.prepare_save":
     "Quan desis un servidor de correu, les invitacions i els correus per restablir la contrasenya s’enviaran a bústies reals.",
-  "email.settings.remove_capture":
-    "El correu es tornarà a desar a la safata de proves d’aquest servidor.",
-  "email.settings.remove_live":
-    "No es podran enviar correus dels comptes ni factures per correu fins que configuris un altre servidor de correu. Les vendes continuen.",
+  "email.settings.remove_effect": "Waitron deixarà d’enviar correus amb aquest servidor de correu.",
   "email.settings.change": "Canvia el servidor de correu",
   "email.settings.set_up": "Configura el servidor de correu",
-  "email.settings.cloud_invoices": "Waitron Cloud està configurat per enviar factures.",
-  "email.settings.unavailable":
-    "No es poden enviar factures per correu sense un servidor de correu configurat.",
+  "email.settings.unavailable": "No es poden enviar factures per correu.",
   "email.settings.invalid_sender": "L’adreça del remitent desada per a les factures no és vàlida.",
   "email.settings.captured":
     "Els correus amb factures es desen en aquest servidor i no s’envien a l’exterior.",
@@ -401,10 +396,7 @@ export const valencianCloudAndEmail = {
   "email.settings.remove_confirm": "Trau",
   "email.settings.prepare_save":
     "Quan guardes un servidor de correu, les invitacions i els correus per restablir la contrasenya s’enviaran a bústies reals.",
-  "email.settings.remove_capture":
-    "El correu es tornarà a guardar a la safata de proves d’este servidor.",
-  "email.settings.remove_live":
-    "No es podran enviar correus dels comptes ni factures per correu fins que configures un altre servidor de correu. Les vendes continuen.",
+  "email.settings.remove_effect": "Waitron deixarà d’enviar correus amb este servidor de correu.",
   "email.settings.invalid_sender":
     "L’adreça del remitent guardada per a les factures no és vàlida.",
   "email.settings.captured":
