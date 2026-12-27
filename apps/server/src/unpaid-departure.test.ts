@@ -62,6 +62,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
+import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import { dishesOf, reopenInPlace, serve } from "./testing/split-after-print-fixture.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
@@ -768,7 +769,11 @@ describe("a bill reopened in place", () => {
     expect(revisionOf(party.partyId)).toBeGreaterThan(revision);
   });
 
-  it("closes the reopened bill by its button once every dish moves off it, so the bill they went to leaves unpaid", async () => {
+  it.each([
+    ["Record unpaid departure, its button pressed", true, "departure"],
+    ["Record unpaid departure, its button not pressed", false, "departure"],
+    ["Close without paying, its button not pressed", false, "close"],
+  ])("with every dish moved off it: %s, frees the table", async (_, pressed, way) => {
     const party = await seatedWith(venue, "Small beer");
     await printOrderForTest(
       { ...venue, admission: testTradingAdmission() },
@@ -787,9 +792,8 @@ describe("a bill reopened in place", () => {
       toBillId: null,
       expectedPartyRevision: revisionOf(party.partyId),
     });
-    const moved = await changeThenPress(venue, party.tabId, () =>
-      send(venue.app, venue.cookie, "POST", path, body),
-    );
+    const move = () => send(venue.app, venue.cookie, "POST", path, body);
+    const moved = await (pressed ? changeThenPress(venue, party.tabId, move) : move());
     expect(moved.status, JSON.stringify(moved.json)).toBe(200);
     const billId = moved.json.billId as string;
     const served = await serve(venue, party, billId);
@@ -798,14 +802,18 @@ describe("a bill reopened in place", () => {
       venue.db.all(
         sql`select closed_how as how from bill_reopenings where working_order_id = ${party.tabId}`,
       ),
-    ).toEqual([{ how: "printed" }]);
+    ).toEqual([{ how: pressed ? "printed" : null }]);
+    const closeWithoutPaying = async () => {
+      const closing = closeWithoutPayingPath(billId);
+      const view = await send(venue.app, supervisorCookie, "GET", closing);
+      const request = await cancelBillRequest(venue.db, billId, view.json.shown);
+      return send(venue.app, supervisorCookie, "POST", closing, { ...request, ending: "unpaid" });
+    };
     const revision = revisionOf(party.partyId);
 
-    const answer = await depart(party.partyId, {
-      billId,
-      expectedPartyRevision: revision,
-      reason: REASON,
-    });
+    const answer = await (way === "close"
+      ? closeWithoutPaying()
+      : depart(party.partyId, { billId, expectedPartyRevision: revision, reason: REASON }));
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(answer.json).toMatchObject({
@@ -823,7 +831,9 @@ describe("a bill reopened in place", () => {
     expect(await departuresOf(billId)).toHaveLength(1);
     expect(fiscalRecordCount(venue, billId)).toBe(1);
     expect(await statusOf(venue, party.tabId)).toBe("settled");
+    expect(await statusOf(venue, billId)).toBe("placed");
     expect((await partyState(party.partyId)).state).toBe("closed");
+    expect(await tableHeldBy(party.tableId)).toBeNull();
   });
 
   it("closes by itself, filing its correction once, when the two bills its dishes went to leave unpaid with no press", async () => {
