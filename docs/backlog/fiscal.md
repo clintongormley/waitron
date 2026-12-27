@@ -1316,7 +1316,7 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
   the owner, 27 December, 00:52). A bill's details list the dishes taken off, on a cancelled bill too, and the filter
   **Closed by the box** finds the bills on any date (the watcher, 27 December, 00:52).
   No alert names the dishes charged but not marked served. This replaces an alert for each bill, of 25 December.
-- When one bill is the first closed on two nights and neither alert is handled, the second night has no alert.
+- A night has no alert when every bill closed that night is the one named by an unhandled alert of an earlier night.
   The filter still finds its bills.
 - A bill from an earlier day takes no more dishes: the table's Send, a held dish, the Counter's send and the guest's phone
   answer `bill.reopened_away`. An online order counts on the day it is wanted. While the box's time is not confirmed the

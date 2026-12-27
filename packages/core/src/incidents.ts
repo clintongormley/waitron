@@ -88,7 +88,8 @@ export interface RecordIncidentInput {
   /** The device the problem arose on, or the job that found it. */
   origin: IncidentOrigin;
   saleId?: SaleId;
-  /** The bill, where it has no sale: each such bill keeps an open incident of its own. */
+  /** The bill, where it has no sale: each such bill keeps an open incident of its own, but a night's
+   * `bill.closed_at_day_end` names only the bill whose close raised it. */
   workingOrderId?: string;
   /** `code` and `params` are taken from it, never re-derived. */
   error: AppError;

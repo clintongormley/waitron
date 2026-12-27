@@ -466,9 +466,9 @@ alert. If the printer is switched off, the receipt waits in the queue. The alert
 switch the printer back on.
 
 To find an older bill, use the **Opened** date control. Choose **Any date** or set a range.
-Open **Filters** to narrow the results by **Status**, **Only credited**, **Staff** or **Table**.
-Remove a filter with the × beside it. With several filters in use, choose **Clear all** to remove
-them together and keep your dates and search.
+Open **Filters** to narrow the results by **Status**, **Only credited**,
+**Closed by the box**, **Staff** or **Table**. Remove a filter with the × beside it. With several
+filters in use, choose **Clear all** to remove them together and keep your dates and search.
 
 Search covers every matching bill, including other pages. Use **Previous page** and **Next page**
 to move through 50 bills at a time. Click the **Opened**, **Invoice** or **Total** column heading to

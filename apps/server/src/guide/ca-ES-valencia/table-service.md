@@ -463,7 +463,8 @@ d’entrega. Si la impressora està desactivada, el tiquet queda en cua. L’av�
 a activar la impressora.
 
 Per a trobar un compte anterior, usa el selector de dates **Obertura**. Tria **Qualsevol data** o indica un interval.
-Obri **Filtres** per a limitar els resultats per **Estat**, **Només amb abonament**, **Personal** o **Taula**.
+Obri **Filtres** per a limitar els resultats per **Estat**, **Només amb abonament**,
+**Tancats pel servidor**, **Personal** o **Taula**.
 Lleva un filtre amb la × del costat. Amb diversos filtres aplicats, tria **Esborra-ho tot** per a llevar-los
 tots alhora i conservar les dates i la busca.
 

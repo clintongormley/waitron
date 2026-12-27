@@ -527,7 +527,7 @@ desaparece cando volves activala.
 
 Para buscar unha conta anterior, escolle **Calquera data** ou un intervalo no selector de data
 **Apertura**. Abre **Filtros** para limitar os resultados por **Estado**, **Só con abono**,
-**Persoal** ou **Mesa**. Co × a carón dun filtro podes quitalo. Se usas varios, escolle
+**Pechadas polo servidor**, **Persoal** ou **Mesa**. Co × a carón dun filtro podes quitalo. Se usas varios, escolle
 **Borra todo** para quitalos todos e conservar as datas e a busca.
 
 A busca abrangue todas as contas que coinciden, mesmo as doutras páxinas. Usa **Páxina anterior**

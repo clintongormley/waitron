@@ -461,7 +461,8 @@ avís de lliurament. Si la impressora està desactivada, el tiquet queda a la cu
 quan tornes a activar la impressora.
 
 Per trobar un compte més antic, fes servir el filtre de data **Obertura**. Tria **Qualsevol data** o indica un interval.
-Obre **Filtres** per limitar els resultats per **Estat**, **Només amb abonament**, **Personal** o **Taula**.
+Obre **Filtres** per limitar els resultats per **Estat**, **Només amb abonament**,
+**Tancats pel servidor**, **Personal** o **Taula**.
 Treu un filtre amb la × del costat. Si fas servir diversos filtres, tria **Esborra-ho tot** per treure’ls
 tots alhora i conservar les dates i la cerca.
 

@@ -32,7 +32,8 @@ export const incidents = table(
     source: incidentSourceColumn("source").notNull(),
     deviceId: id("device_id").references(() => devices.id, { onDelete: "restrict" }),
     saleId: id("sale_id").references(() => sales.id),
-    /** The bill the alert is about, where it has no sale. */
+    /** The bill the alert is about, where it has no sale; of the bills in a `bill.closed_at_day_end`,
+     * the one whose close raised it. */
     workingOrderId: id("working_order_id").references(() => workingOrders.id),
     code: label("code").notNull(),
     params: json<Record<string, unknown>>("params").notNull().default({}),

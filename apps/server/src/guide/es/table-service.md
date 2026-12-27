@@ -486,9 +486,9 @@ aviso de entrega. Si la impresora está desactivada, el ticket queda en cola. El
 cuando vuelves a activar la impresora.
 
 Para buscar una cuenta anterior, usa el selector de fechas **Apertura**. Elige **Cualquier fecha** o
-indica un intervalo. Abre **Filtros** para buscar por **Estado**, **Solo con abono**, **Personal** o
-**Mesa**. Quita un filtro con la × que tiene al lado. Si has aplicado varios filtros, pulsa
-**Borrar todo** para quitarlos juntos y conservar las fechas y la búsqueda.
+indica un intervalo. Abre **Filtros** para buscar por **Estado**, **Solo con abono**,
+**Cerradas por el servidor**, **Personal** o **Mesa**. Quita un filtro con la × que tiene al
+lado. Si has aplicado varios filtros, pulsa **Borrar todo** para quitarlos juntos y conservar las fechas y la búsqueda.
 
 La búsqueda abarca todas las cuentas que coincidan, incluidas las de otras páginas. Usa **Página anterior**
 y **Página siguiente** para avanzar de 50 en 50. Pulsa el encabezado **Apertura**, **Factura** o
