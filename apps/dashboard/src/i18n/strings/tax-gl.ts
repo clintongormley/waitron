@@ -88,7 +88,6 @@ export const galicianTax = {
   "purchase.actions": "Accións da factura",
   "purchase.add": "Engade unha factura",
   "purchase.empty": "Aínda non hai facturas recibidas.",
-  "purchase.forbidden": "Non tes permiso para ver as facturas recibidas.",
   "purchase.load_error": "Non se puideron cargar as facturas recibidas.",
   "purchase.delete_question": "Queres eliminar a factura {number}?",
   "purchase.delete_text": "De {supplier}.",

@@ -405,7 +405,14 @@ const NAV_GROUPS: NavGroup[] = [
     id: "purchasing",
     headerKey: "nav.group.purchasing",
     icon: "section-purchasing",
-    items: [{ screen: "purchases", labelKey: "nav.purchases", order: 10 }],
+    items: [
+      {
+        screen: "purchases",
+        labelKey: "nav.purchases",
+        order: 10,
+        requiresPermission: "purchase.manage",
+      },
+    ],
   },
   {
     id: "configuration",
@@ -3756,10 +3763,7 @@ export class DashboardApp extends LitElement {
           .api=${this.api}
         ></dashboard-planned-actual-screen>`;
       case "purchases":
-        return html`<dashboard-purchases-screen
-          .api=${this.api}
-          .canManage=${this.#sessionPermissions.includes("purchase.manage")}
-        ></dashboard-purchases-screen>`;
+        return html`<dashboard-purchases-screen .api=${this.api}></dashboard-purchases-screen>`;
       case "devices":
         return html`<dashboard-devices-screen
           .api=${this.api}

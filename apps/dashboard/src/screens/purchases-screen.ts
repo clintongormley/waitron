@@ -24,9 +24,7 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
-import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
-import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import "../widgets/purchase-list.js";
 import type { EditPurchaseDetail } from "../widgets/purchase-list.js";
@@ -64,7 +62,6 @@ export class PurchasesScreen extends LitElement {
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
-  @property({ attribute: false }) canManage = true;
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -382,16 +379,9 @@ export class PurchasesScreen extends LitElement {
       ${phoneRowLayoutProbe}
       <div class="heading">
         <h1 tabindex="-1">${t("purchase.title")}</h1>
-        ${
-          this.canManage
-            ? html`<wt-button
-                variant="primary"
-                data-test="add-purchase"
-                @click=${() => this.#openForm()}
-                >${t("purchase.add")}</wt-button
-              >`
-            : nothing
-        }
+        <wt-button variant="primary" data-test="add-purchase" @click=${() => this.#openForm()}
+          >${t("purchase.add")}</wt-button
+        >
       </div>
       ${this.#listRefusal.render(
         this.listRefusalKey === null ? null : codeMessage(this.listRefusalKey),
@@ -400,20 +390,7 @@ export class PurchasesScreen extends LitElement {
       ${
         readFailed && this.listRefusalKey === null
           ? html`<div class="load-error" data-test="load-error">
-              ${
-                codeOf(this.readError) === "authorization.not_permitted"
-                  ? firstReadNotice(
-                      { failed: t("purchase.forbidden") },
-                      readStateCopy(currentLocale()),
-                      undefined,
-                      true,
-                    )
-                  : dashboardReadNotice(
-                      this.readError,
-                      () => this.#retry(),
-                      t("purchase.load_error"),
-                    )
-              }
+              ${dashboardReadNotice(this.readError, () => this.#retry(), t("purchase.load_error"))}
             </div>`
           : nothing
       }
@@ -438,7 +415,7 @@ export class PurchasesScreen extends LitElement {
       ${this.#renderDeleteDialog()}
 
       <dashboard-purchase-form
-        .open=${this.canManage && this.formOpen}
+        .open=${this.formOpen}
         .opener=${this.#formOpener}
         .invoice=${this.editingInvoice}
         .invoices=${invoices ?? []}

@@ -56,6 +56,7 @@ function stubApi(me: Record<string, unknown> = {}): DashboardApi {
       onboardingIntent: "prepare",
       permissions: [
         "booking.manage",
+        "purchase.manage",
         "venue.view",
         "menu.manage",
         "hardware.manage",

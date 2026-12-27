@@ -89,7 +89,6 @@ export const basqueTax = {
   "purchase.actions": "Fakturaren ekintzak",
   "purchase.add": "Gehitu faktura",
   "purchase.empty": "Oraindik ez dago jasotako fakturarik.",
-  "purchase.forbidden": "Ez duzu jasotako fakturak ikusteko baimenik.",
   "purchase.load_error": "Ezin izan dira jasotako fakturak kargatu.",
   "purchase.delete_question": "{number} faktura ezabatu nahi duzu?",
   "purchase.delete_text": "Hornitzailea: {supplier}.",

@@ -158,6 +158,7 @@ const meResponse = {
   onboardingIntent: "prepare",
   permissions: [
     "booking.manage",
+    "purchase.manage",
     "venue.view",
     "menu.manage",
     "hardware.manage",
@@ -1204,7 +1205,6 @@ describe("dashboard-app", () => {
         "staff",
         "approvals",
         "planned-actual",
-        "purchases",
         "appearance",
         "devices",
         "printers",
@@ -1213,6 +1213,7 @@ describe("dashboard-app", () => {
         "find",
       ],
     ],
+    ["purchase.manage", ["purchase.manage"], ["purchases", "orders", "find"]],
     ["nothing", [], ["orders", "find"]],
     [
       "menu.manage",
@@ -2774,22 +2775,14 @@ describe("dashboard-app", () => {
     expect(countH1(el)).toBe(1);
   });
 
-  it.each([false, true])("offers Add invoice with purchase.manage = %s", async (allowed) => {
-    history.replaceState(null, "", "/purchases");
-    const api = stubApi({
-      getMe: vi.fn().mockResolvedValue(venueViewer(allowed ? ["purchase.manage"] : [])),
-    });
+  it("opens Overview for a copied invoice link without Manage purchases", async () => {
+    history.replaceState(null, "", "/purchases/purchase/pi-1");
+    const api = stubApi({ getMe: vi.fn().mockResolvedValue(venueViewer([])) });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
-    await expect
-      .poll(() => purchases(el)?.shadowRoot?.querySelector("[data-test=no-invoices]"))
-      .toBeTruthy();
-    const root = purchases(el)!.shadowRoot!;
-    const add = root.querySelector<HTMLElement>("[data-test=add-purchase]");
-    expect(Boolean(add)).toBe(allowed);
-    if (allowed) {
-      add!.click();
-      await expect.poll(() => root.querySelector("dashboard-purchase-form")?.open).toBe(true);
-    }
+    await flush(el);
+    expect(location.pathname).toBe("/overview");
+    expect(overview(el)).not.toBeNull();
+    expect(api.listPurchaseInvoices).not.toHaveBeenCalled();
   });
 
   it("navigates to the purchases screen", async () => {
