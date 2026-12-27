@@ -9,6 +9,8 @@ Land-check:
 product: 2-20
 tests: 15-70
 files:
+- apps/server/src/invoice-delivery-status.ts
+- docs/backlog/fiscal.md
 - apps/server/src/receipt-print.ts
 - apps/server/src/bill-reopen-close.ts
 - apps/server/src/reopened-bill-money.test.ts

@@ -835,7 +835,8 @@ export async function refreshWaitingOriginals(
   }
 }
 
-/** An existing original returns "exists" unless explicitly retried. No printer or layout returns "not_queued". */
+/** An existing original returns "exists" unless a full invoice retry supplies personId.
+ * No printer or layout returns "not_queued". */
 export async function enqueueOriginalReceipt(
   tx: Transaction,
   cfg: OriginConfig,
