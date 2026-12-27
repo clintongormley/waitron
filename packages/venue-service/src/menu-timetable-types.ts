@@ -83,8 +83,8 @@ export interface OpeningHoursModel extends BusinessDayScheduleStatus {
     id: string;
     name: string;
     active: boolean;
-    /** Null for an unscheduled first sale. Omitted when live or the scheduled day cannot be read. */
-    firstSaleDay?: string | null;
+    /** Null for an unscheduled first sale. Omitted when live or the venue clock cannot be read. */
+    firstSale?: { at: string; timeZone: string } | null;
     includes: readonly string[];
   }[];
   /** Ordered by `startsOn`. */

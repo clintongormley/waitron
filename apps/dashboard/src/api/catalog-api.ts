@@ -139,11 +139,11 @@ export class CatalogApi extends MenuApi {
     return this.#request(`/management-api/folders/summary?${query}`, "GET");
   }
   /** How many Active menus the products are on, each menu counted once. */
-  async countProductMenus(productIds: string[]): Promise<number> {
+  async countProductMenus(productIds: string[], purpose?: "delete"): Promise<number> {
     const { menus } = await this.#request<{ menus: number }>(
       "/management-api/products/menus",
       "POST",
-      { productIds },
+      { productIds, checkDelete: purpose === "delete" || undefined },
       { timeLimitMs: 30_000, activity: "none" },
     );
     return menus;

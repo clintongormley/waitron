@@ -1561,8 +1561,8 @@ it("warns under each unpublished menu without preventing a seasonal save", async
     dialog.departmentId = dialog.collectionDepartmentId = "shop";
     dialog.menus = [
       menus[0]!,
-      { ...menus[1]!, firstSaleDay: null },
-      { ...menus[2]!, firstSaleDay: "2027-06-01" },
+      { ...menus[1]!, firstSale: null },
+      { ...menus[2]!, firstSale: { at: "2027-05-31T22:30:00.000Z", timeZone: "Europe/Madrid" } },
     ];
   });
   const warnings = () =>
@@ -1573,7 +1573,7 @@ it("warns under each unpublished menu without preventing a seasonal save", async
   await change(el, "menuId", { value: "deli" });
   await change(el, "onlineMenu", { value: "drinks" });
   expect(warnings()).toEqual([
-    "Deli is not on sale until 1 Jun 2027. Until then nothing can be ordered from this menu.",
+    "Deli is not on sale until 1\u00a0Jun\u00a02027\u00a000:30. Until then nothing can be ordered from this menu.",
     "Drinks is not published. Nothing can be ordered from this menu until it is.",
   ]);
   expect(save(el).disabled).toBe(false);

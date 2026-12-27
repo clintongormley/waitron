@@ -1236,17 +1236,21 @@ describe("product deletion route boundaries", () => {
     ).toEqual([{ active: 0 }]);
   });
 
-  it.each(["editor", "folders"] as const)(
+  it.each(["editor", "folders", "preview"] as const)(
     "answers a %s deletion on a published menu with 409 and its menu name",
     async (route) => {
       const app = mountApp();
       const { productId, name, menuId, menuName } = await publishedProduct(app);
       const response =
-        route === "editor"
-          ? await saveEditorFixture(app, productId, { active: false })
-          : await send(app, "POST", "/management-api/folders/delete", {
-              body: { productIds: [productId], categoryIds: [], contents: "delete" },
-            });
+        route === "preview"
+          ? await send(app, "POST", "/management-api/products/menus", {
+              body: { productIds: [productId], checkDelete: true },
+            })
+          : route === "editor"
+            ? await saveEditorFixture(app, productId, { active: false })
+            : await send(app, "POST", "/management-api/folders/delete", {
+                body: { productIds: [productId], categoryIds: [], contents: "delete" },
+              });
       expect(response.status).toBe(409);
       expect(await response.json()).toEqual({
         error: {

@@ -1071,7 +1071,7 @@ const es: Record<keyof typeof en, string> = {
   "period.not_yet":
     "{name} no estará a la venta hasta el {date}. Hasta entonces no se podrá pedir nada de esta carta.",
   "period.unpublished":
-    "{name} no está publicada. No se podrá pedir nada de esta carta hasta que se publique.",
+    "{name} está sin publicar. No se podrá pedir nada de esta carta hasta que se publique.",
   "table_codes.ordering_active": "En esta zona los clientes pueden pedir desde el móvil.",
   "calendar.selection": "Días seleccionados",
   "calendar.selection_count": "{count} días seleccionados",
@@ -2161,9 +2161,9 @@ const es: Record<keyof typeof en, string> = {
 
 const ca = {
   "period.not_yet":
-    "{name} no estarà a la venda fins al {date}. Fins aleshores no es podrà demanar res d’aquesta carta.",
+    "{name} no estarà a la venda fins al dia {date}. Fins aleshores no es podrà demanar res d’aquesta carta.",
   "period.unpublished":
-    "{name} no està publicada. No es podrà demanar res d’aquesta carta fins que es publiqui.",
+    "{name} està sense publicar. No es podrà demanar res d’aquesta carta fins que es publiqui.",
   "table_codes.ordering_active": "En aquesta zona els clients poden demanar des del mòbil.",
   "floor_plans.default_period_name": "«{period}»",
   "venue.delete_zone_heading": "Vols eliminar {name}?",
@@ -3244,9 +3244,9 @@ const ca = {
 
 const valencian = {
   "period.not_yet":
-    "{name} no estarà a la venda fins al {date}. Fins aleshores no es podrà demanar res d’esta carta.",
+    "{name} no estarà a la venda fins al dia {date}. Fins aleshores no es podrà demanar res d’esta carta.",
   "period.unpublished":
-    "{name} no està publicada. No es podrà demanar res d’esta carta fins que es publique.",
+    "{name} està sense publicar. No es podrà demanar res d’esta carta fins que es publique.",
   "table_codes.ordering_active": "En esta zona els clients poden demanar des del mòbil.",
   "venue.readiness.date_shared": "{otherLink} i {nameLink} coincidixen el {date}. S’aplica {name}.",
   "venue.delete_counter_empty":
@@ -3595,7 +3595,7 @@ const gl = {
   "period.not_yet":
     "{name} non estará á venda ata o {date}. Ata entón non se poderá pedir nada desta carta.",
   "period.unpublished":
-    "{name} non está publicada. Non se poderá pedir nada desta carta ata que se publique.",
+    "{name} está sen publicar. Non se poderá pedir nada desta carta ata que se publique.",
   "table_codes.ordering_active": "Nesta zona os clientes poden pedir desde o móbil.",
   "opening.title": "Horario de apertura",
   "opening.all_departments": "Todos os departamentos",

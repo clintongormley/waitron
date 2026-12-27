@@ -1,7 +1,6 @@
 import { asc, eq, inArray } from "drizzle-orm";
 import { menus, menuReleases, type Transaction } from "@waitron/db";
 import { directIncludedMenus, loadSectionGraph } from "@waitron/menu";
-import { calendarDateKey } from "@waitron/shared";
 
 export async function periodMenus(tx: Transaction, at: Date, timeZone: string | null) {
   const menuRows = await tx
@@ -17,14 +16,14 @@ export async function periodMenus(tx: Transaction, at: Date, timeZone: string | 
     .where(inArray(menuReleases.state, ["live", "queued"]))
     .orderBy(asc(menuReleases.activatesAt));
   const withoutWarning = new Set<string>();
-  const first = new Map<string, string>();
+  const first = new Map<string, { at: string; timeZone: string }>();
   for (const { id, state, start } of releases) {
     if (state === "live" || start <= at || timeZone === null) withoutWarning.add(id);
-    else if (!first.has(id)) first.set(id, calendarDateKey(start, timeZone));
+    else if (!first.has(id)) first.set(id, { at: start.toISOString(), timeZone });
   }
   return menuRows.map((menu) => ({
     ...menu,
-    ...(withoutWarning.has(menu.id) ? {} : { firstSaleDay: first.get(menu.id) ?? null }),
+    ...(withoutWarning.has(menu.id) ? {} : { firstSale: first.get(menu.id) ?? null }),
     includes: directIncludedMenus(graph, menu.id).map((id) => menuNames.get(id)!),
   }));
 }

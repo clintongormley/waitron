@@ -5,6 +5,7 @@ import type { Context, Hono } from "hono";
 import { AppError, FALLBACK_LOCALE } from "@waitron/shared";
 import { withTransaction, type Transaction } from "@waitron/db";
 import {
+  checkProductDeletion,
   menusHolding,
   readMenuSettings,
   readVenueVatRates,
@@ -262,7 +263,7 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
   app.post("/management-api/products/menus", (c) =>
     run(c, log, async () => {
       const managementSessionId = requireManagementSession(c);
-      const body = await readJsonBody<{ productIds?: unknown }>(c);
+      const body = await readJsonBody<{ productIds?: unknown; checkDelete?: unknown }>(c);
       const ids = idList(body.productIds, "productIds", "ProductId");
       return withTransaction(deps.db, async (tx) => {
         await authorizeManager(tx, {
@@ -270,6 +271,7 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
           permission: MENU_WRITE_PERMISSION,
           touch: false,
         });
+        if (body.checkDelete === true) await checkProductDeletion(tx, ids);
         const menus = await menusHolding(tx, ids);
         c.header("x-waitron-menu-revision", JSON.stringify({ epoch, sequence }));
         return c.json({ menus });

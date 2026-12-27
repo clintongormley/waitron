@@ -101,7 +101,7 @@ Select a block to change its role or headcount. Drag its top or bottom edge to c
 
 Open **Periods** under **Venue setup**, beside **Calendar**. Choose a row to edit it, or **Add period** to create one. To keep the list open while you edit on a computer, right-click the row or **Edit** in its **⋮** menu and open the link in a new tab. Use the row’s **⋮** menu to edit or delete it. In a standard week or special day, choose the pencil beside a period to edit its details. Open the pencil link in a new tab to edit the period on **Periods**.
 
-You can save a period before its menu goes on sale. Check the warning under the menu before you use the period.
+You can save a period before its menu goes on sale. Until then nothing can be ordered from that menu, and a warning under it says so.
 
 In **Ways to order**, open **Collection**. The box uses **Preparation time** to work out the first collection after opening or a break. If you open at 12:00 and set 20 minutes for preparation and 15 minutes between collections, customers can choose 12:20, 12:30, 12:45 and so on. If the next period starts at 16:00 without a break, customers can collect at 16:00.
 

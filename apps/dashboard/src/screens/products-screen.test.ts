@@ -1183,7 +1183,7 @@ describe("menu-screen", () => {
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
     emit(list(el), "delete-product", { productId: "p1" });
-    await el.updateComplete;
+    await flush(el);
     expect(
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-delete-dialog"]>(
         "wt-delete-dialog[data-test=delete-dialog]",
@@ -1305,7 +1305,7 @@ describe("menu-screen", () => {
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
     emit(list(el), "delete-product", { productId: "p1" });
-    await el.updateComplete;
+    await flush(el);
     deleteConfirm(el).click();
     await flush(el);
     const dialog = deleteDialog(el)!;
@@ -1403,7 +1403,7 @@ describe("menu-screen", () => {
     it("says how many menus it comes off when the product is on two", async () => {
       const api = stubApi({ countProductMenus: vi.fn().mockResolvedValue(2) });
       const el = await openDeleteConfirmation(api);
-      expect(api.countProductMenus).toHaveBeenCalledWith(["p1"]);
+      expect(api.countProductMenus).toHaveBeenCalledWith(["p1"], "delete");
       expect(bodyOf(el)).toBe(`${warning} It comes off the 2 menus it is on.`);
     });
 
@@ -1432,16 +1432,40 @@ describe("menu-screen", () => {
       );
     });
 
-    it("says every menu while the count is still loading, and Archive works meanwhile", async () => {
-      const api = stubApi({ countProductMenus: vi.fn().mockReturnValue(new Promise(() => {})) });
+    it("withholds the effects and Delete until the menu check answers", async () => {
+      const check = deferred<number>();
+      const api = stubApi({ countProductMenus: vi.fn().mockReturnValue(check.promise) });
       const el = await openDeleteConfirmation(api);
-      expect(bodyOf(el)).toBe(`${warning} It comes off every menu it is on.`);
+      expect(bodyOf(el)).toBe("");
+      expect(deleteConfirm(el)).toHaveProperty("disabled", true);
+      expect(deleteRoot(el).querySelector("[data-irreversible]")).toBeNull();
+      check.resolve(1);
+      await flush(el);
+      expect(bodyOf(el)).toContain("It comes off the one menu it is on.");
       deleteConfirm(el).click();
       await flush(el);
-      expect(api.updateProductEditor).toHaveBeenCalledWith("p1", {
-        ...value,
-        active: false,
+      expect(api.updateProductEditor).toHaveBeenCalledWith("p1", { ...value, active: false });
+    });
+
+    it("opens with only the live menu refusal before confirmation", async () => {
+      const api = stubApi({
+        countProductMenus: vi.fn().mockRejectedValue({
+          code: "product.on_live_menu",
+          params: { menus: [{ id: "d", name: "Dinner" }] },
+        }),
       });
+      const el = await openDeleteConfirmation(api);
+      const message = await formMessageOf(deleteRoot(el).querySelector("wt-form-actions")!);
+      expect(message?.textContent?.trim()).toBe(
+        "It is on a live or scheduled menu. Menus: Dinner.",
+      );
+      expect(bodyOf(el)).toBe("");
+      expect(deleteRoot(el).querySelector("[data-irreversible]")).toBeNull();
+      expect(deleteConfirm(el)).toHaveProperty("disabled", true);
+      deleteRoot(el).querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
+      await flush(el);
+      expect(deleteDialog(el)!.open).toBe(false);
+      expect(api.updateProductEditor).not.toHaveBeenCalled();
     });
 
     it("says every menu when the count cannot be read, and Archive still works", async () => {
@@ -1494,8 +1518,8 @@ describe("menu-screen", () => {
       await flush(el);
       emit(list(el), "delete-product", { productId: "p2" });
       await flush(el);
-      expect(api.countProductMenus).toHaveBeenLastCalledWith(["p2"]);
-      expect(bodyOf(el)).toBe(`${warning} It comes off every menu it is on.`);
+      expect(api.countProductMenus).toHaveBeenLastCalledWith(["p2"], "delete");
+      expect(bodyOf(el)).toBe("");
     });
   });
 
@@ -4750,7 +4774,7 @@ describe("menu-screen", () => {
       await flush(el);
       emit(list(el), "delete-product", { productId: "v1" });
       await flush(el);
-      expect(api.countProductMenus).toHaveBeenCalledWith(["v1"]);
+      expect(api.countProductMenus).toHaveBeenCalledWith(["v1"], "delete");
       expect(deleteBody(el)).toBe(
         "The till stops offering the variant. Its past sales are kept. It comes off the 2 menus it is on.",
       );

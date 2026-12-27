@@ -103,8 +103,8 @@ export class ProductsScreen extends LitElement {
   @state() private deletingProduct: { id: string; name: string; isVariant: boolean } | null = null;
   @state() private deleteErrorKey: string | null = null;
   @state() private deleteErrorParams: unknown = null;
-  /** Null while the Delete dialog's menu count is unread or unreadable. */
-  @state() private deletingMenus: number | null = null;
+  /** Undefined while checking, null if the count could not be read. */
+  @state() private deletingMenus: number | null | undefined;
   #deletingRead = 0;
   /** The product just created, while the Add to menus step that follows its create is open. */
   @state() private placing: { id: string; name: string } | null = null;
@@ -483,17 +483,21 @@ export class ProductsScreen extends LitElement {
 
   async #readDeletingMenus(productId: string): Promise<void> {
     const read = ++this.#deletingRead;
-    this.deletingMenus = null;
+    this.deletingMenus = undefined;
     let menus: number | null = null;
     try {
-      menus = await (this.api.background ?? this.api).countProductMenus([productId]);
-    } catch {
-      // An unread count uses the unknown-count sentence.
+      menus = await (this.api.background ?? this.api).countProductMenus([productId], "delete");
+    } catch (error) {
+      if (read === this.#deletingRead && codeOf(error) === "product.on_live_menu") {
+        this.deleteErrorKey = "product.on_live_menu";
+        this.deleteErrorParams = (error as { params?: unknown }).params;
+      }
     }
     if (read === this.#deletingRead) this.deletingMenus = menus;
   }
 
   #closeDelete(): void {
+    ++this.#deletingRead;
     this.deleteOpen = false;
     this.deleteErrorKey = null;
     this.deleteErrorParams = null;
@@ -527,10 +531,12 @@ export class ProductsScreen extends LitElement {
   #renderDelete() {
     const target = this.deletingProduct;
     if (!target) return nothing;
+    const loading = this.deletingMenus === undefined;
     return html`<wt-delete-dialog
       data-test="delete-dialog"
       .open=${this.deleteOpen}
-      .impact=${{ target, refusals: [], ends: [], removes: [] }}
+      .loading=${loading}
+      .impact=${loading ? null : { target, refusals: [], ends: [], removes: [] }}
       .copy=${{
         heading: fill(target.isVariant ? "product.delete_variant_named" : "product.delete_named", {
           name: target.name,
@@ -544,7 +550,7 @@ export class ProductsScreen extends LitElement {
                 ? "product.delete_keeps_sales"
                 : "product.delete_keeps_sales_and_name",
             ),
-            offMenusSentence("product.off_menus", this.deletingMenus),
+            offMenusSentence("product.off_menus", this.deletingMenus ?? null),
           ].filter((line) => line && !this.#liveMenuBlocksDelete),
           irreversible: this.#liveMenuBlocksDelete
             ? undefined
@@ -555,7 +561,7 @@ export class ProductsScreen extends LitElement {
         cancel: t("action.cancel"),
         confirm: t("action.delete"),
         retry: "",
-        loading: "",
+        loading: t("menus.status_loading"),
         refusal: () => "",
       }}
       .submitting=${this.busy}
@@ -566,7 +572,7 @@ export class ProductsScreen extends LitElement {
         event.stopPropagation();
         if (!this.busy) this.#closeDelete();
       }}
-      >${this.#liveMenuBlocksDelete ? nothing : deleteExtraListWarning(this.products, [target.id], this.extraLists)}</wt-delete-dialog
+      >${loading || this.#liveMenuBlocksDelete ? nothing : deleteExtraListWarning(this.products, [target.id], this.extraLists)}</wt-delete-dialog
     >`;
   }
 
