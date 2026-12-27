@@ -833,6 +833,7 @@ export class AttendanceCorrectionDialog extends LitElement {
                         ${indices.map((index) => timeRows[index])}
                         ${departmentFields(
                           manager,
+                          this.#baseline,
                           this.#feedback.attempted,
                           this.draft,
                           this.draft.rows[indices[0]!]!,

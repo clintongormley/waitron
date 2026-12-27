@@ -95,6 +95,7 @@ function proposedShift(view: AttendanceDayView, draft: Draft, shift: Shift) {
 
 export function departmentFields(
   { view, item }: ManagerDay,
+  baseline: Draft | undefined,
   attempted: boolean,
   draft: Draft,
   row: TimeDraft,
@@ -107,6 +108,10 @@ export function departmentFields(
   if (!id) return nothing;
   if ("missingKind" in row.target && !row.time) return nothing;
   const saved = draft.tips.find((s) => s.entryId === id);
+  const showErrors =
+    attempted &&
+    saved &&
+    compared(saved.changes) !== compared(baseline?.tips?.[draft.tips.indexOf(saved)]?.changes);
   if (!saved && "entryId" in row.target) return nothing;
   const shift = proposedShift(
     view,
@@ -121,11 +126,24 @@ export function departmentFields(
   if (!saved) {
     const defaults = view.tipDefaults?.find((d) => d.start <= shift.start && shift.start < d.end);
     const choice = row.original.at && item?.tipDepartment;
+    const arrivals = draft.rows.filter(
+      (r) => "missingKind" in r.target && r.kind === "in" && r.original.at,
+    );
+    const proposed = item?.proposedTips?.[arrivals.indexOf(row)];
     shift.changes =
       choice && departments.some((d) => d.id === choice)
         ? [{ at: 0, departments: [choice] }]
         : (defaults?.changes.filter((c) => c.at < shift.end) ?? [{ at: 0, departments: [] }]);
+    if (
+      proposed?.length &&
+      proposed.every(
+        (c) =>
+          c.departments.length && c.departments.every((id) => departments.some((d) => d.id === id)),
+      )
+    )
+      shift.changes = proposed;
   }
+
   const options = departments.map(({ id, name }) => ({ value: id, label: name }));
   const zone = view.timeZone;
   const edit = (change: (rows: Shift["changes"]) => void) => {
@@ -144,7 +162,7 @@ export function departmentFields(
         .label=${hoursText(locale, "hours.department")}
         .options=${options}
         .values=${shift.changes[index]!.departments}
-        .error=${attempted && !shift.changes[index]!.departments.length ? hoursText(locale, "hours.choose_department") : ""}
+        .error=${showErrors && !shift.changes[index]!.departments.length ? hoursText(locale, "hours.choose_department") : ""}
         @wt-change=${(e: CustomEvent<{ values: string[] }>) => edit((rows) => (rows[index]!.departments = e.detail.values))}
       ></wt-combobox>
     </div>`;
@@ -172,7 +190,7 @@ export function departmentFields(
                 name=${"change-time-" + (saved ? draft.tips!.indexOf(saved) : draft.tips!.length) + "-" + i}
                 .label=${hoursText(locale, "hours.changes_at") + suffix}
                 .value=${at ? local(at, zone).slice(11, 16) : ""}
-                .error=${attempted && !ordered(shift, i) ? hoursText(locale, error) : ""}
+                .error=${showErrors && !ordered(shift, i) ? hoursText(locale, error) : ""}
                 @wt-change=${(e: CustomEvent<{ value: string }>) =>
                   edit((rows) => {
                     const time = e.detail.value;

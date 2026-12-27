@@ -58,6 +58,7 @@ export interface AttendanceResponseReceipt {
   createdAt: string;
 }
 export interface CorrectionItem {
+  proposedTips?: TipEdit["changes"][];
   tipDepartmentNames?: string[];
   tipDepartment?: string | null;
   id: string;

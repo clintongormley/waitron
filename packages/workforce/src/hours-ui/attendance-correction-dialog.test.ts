@@ -1053,7 +1053,7 @@ const tipDepartments = [
   { id: "bar", name: "Bar" },
   { id: "deli", name: "Deli" },
 ];
-async function departmentDialog(early = false, selected = ["bar"]) {
+async function departmentDialog(early = false, selected = ["bar"], second = selected) {
   const view = dayWithShifts();
   view.tipDepartments = tipDepartments;
   if (early)
@@ -1065,7 +1065,7 @@ async function departmentDialog(early = false, selected = ["bar"]) {
     entryId: "time-" + i,
     start: Date.parse(view.record.entries[i]!.entry.eventAt),
     end: Date.parse(view.record.entries[i + 1]!.entry.eventAt),
-    changes: [{ at: 0, departments: selected }],
+    changes: [{ at: 0, departments: i ? second : selected }],
   }));
   const { el } = await mount({ managerDay: { name: "Javier", view } });
   return { el, sent: watch(el) };
@@ -1096,12 +1096,13 @@ it("saves just the second shift's departments without asking the worker or requi
 });
 
 it("keeps department changes ordered within the shift and asks for a reason when hours also change", async () => {
-  const { el, sent } = await departmentDialog();
+  const { el, sent } = await departmentDialog(false, ["bar"], []);
   const add = page.getByRole("button", { name: "Add a change of department" }).first();
   expect(add.elements()).toHaveLength(1);
   await add.click();
   await userEvent.click(save(el));
   expect(sent).toEqual([]);
+  expect(el.shadowRoot!.querySelectorAll("wt-combobox")[2]!.error).toBe("");
   const name = "change-time-0-1";
   const change = field(el, name) as HTMLElementTagNameMap["wt-input"];
   expect.soft(change.error).toBe("Enter a valid time.");
@@ -1226,6 +1227,15 @@ it("opens a requested shift with the worker's department on the earlier trading 
       { target: { missingKind: "out" }, at: "2026-01-05T08:00:00.000Z", offsetMinutes: 60 },
     ],
   });
+  const dispute = dayRequest({
+    direction: "manager_proposal",
+    status: "disputed",
+    workerVersion: { changes: item.changes },
+    proposedTips: [[{ at: 0, departments: ["bar"] }]],
+  });
+  const reopened = await mount({ managerDay: { name: "Javier", view, item: dispute } });
+  expect(reopened.el.shadowRoot!.querySelector("wt-combobox")?.values).toEqual(["bar"]);
+  reopened.el.remove();
   const { el } = await mount({ managerDay: { name: "Javier", view, item } });
   expect(el.shadowRoot!.querySelector("wt-combobox")?.values).toEqual(["deli"]);
   const sent = watch(el);

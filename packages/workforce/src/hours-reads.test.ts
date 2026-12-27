@@ -1122,10 +1122,10 @@ it("uses the paid policy for worker and manager hours while retaining raw pauses
   );
 });
 
-async function listWorker(from = "2026-01-05") {
+async function listWorker(from = "2026-01-05", id = "deli", name = "Deli") {
   await f.run(async (tx) => {
-    await tx.insert(departments).values({ id: "deli", name: "Deli", tradingName: "Deli" });
-    await api.saveTipChoice(tx, "deli", from, {
+    await tx.insert(departments).values({ id, name, tradingName: name });
+    await api.saveTipChoice(tx, id, from, {
       method: "hours",
       from,
       personIds: [f.personId],
@@ -1526,19 +1526,12 @@ it("a manager splits departments without changing clock records or asking the wo
   expect(minutes.get("2026-01-05")?.get(f.personId)).toBe(300);
 });
 
-it.each(["approval", "adjustment", "split", "earlier"])(
+it.each(["approval", "adjustment", "split", "earlier", "dispute"])(
   "keeps the department on %s",
   async (decision) => {
     await shift("2026-01-04");
     await listWorker(decision === "earlier" ? "2026-01-04" : "2026-01-05");
-    await f.run(async (tx) => {
-      await tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" });
-      await api.saveTipChoice(tx, "bar", "2026-01-05", {
-        method: "hours",
-        from: "2026-01-05",
-        personIds: [f.personId],
-      });
-    });
+    await listWorker("2026-01-05", "bar", "Bar");
     const own = await f.run((tx) =>
       api.readAttendanceDay(tx, { personId: f.personId, date: "2026-01-05" }),
     );
@@ -1605,6 +1598,13 @@ it.each(["approval", "adjustment", "split", "earlier"])(
         },
         f.manager,
       );
+      if (decision === "dispute") {
+        await send({ action: "disagree", itemId: proposal.commandId, reason: "I stayed" });
+        const queue = await f.run((tx) => api.readAttendanceManagerQueue(tx));
+        return expect(queue.items[0]).toMatchObject({
+          proposedTips: [[{ at: 0, departments: ["bar"] }]],
+        });
+      }
       const accepted = await send({ action: "accept", itemId: proposal.commandId });
       if (decision === "split") {
         const saved = await f.run((tx) => savedTipAssignments(tx, accepted.entryIds));
@@ -1693,13 +1693,8 @@ it("keeps the published department when a manager adds a shift and the rota chan
   const date = "2026-01-05";
   const start = date + "T09:00:00Z";
   const end = date + "T17:00:00Z";
+  await listWorker(date, "bar", "Bar");
   const rosterVersionId = await f.run(async (tx) => {
-    await tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" });
-    await api.saveTipChoice(tx, "bar", date, {
-      method: "hours",
-      from: date,
-      personIds: [f.personId],
-    });
     await tx.insert(staffRoles).values({ id: "cook", name: "Cook" });
     const id = await insertRosterVersion(tx, {});
     await tx.run(

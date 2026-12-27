@@ -58,7 +58,9 @@ export async function readAttendanceManagerQueue(
   totalsOptions?: { paidBreakPolicy: PaidBreakPolicy | null },
 ): Promise<AttendanceManagerQueue> {
   const { items, days, entriesByPerson } = await readManagerQueue(tx);
-  const requests = items.filter((item) => item.tipDepartment !== undefined);
+  const requests = items.filter(
+    (item) => item.tipDepartment !== undefined || item.status === "disputed",
+  );
   if (requests.length) {
     const saved = await savedTipAssignments(
       tx,
@@ -70,6 +72,19 @@ export async function readAttendanceManagerQueue(
       ),
     );
     for (const item of requests) {
+      if (item.status === "disputed") {
+        item.proposedTips = item.requestEntryIds.flatMap((id, i) => {
+          const { target } = item.changes[i]!;
+          if (!("missingKind" in target) || target.missingKind !== "in") return [];
+          return [
+            (saved.get(id) ?? []).map(({ at, departments }) => ({
+              at,
+              departments: departments ?? [],
+            })),
+          ];
+        });
+        continue;
+      }
       item.tipDepartmentNames = item.requestEntryIds.flatMap(
         (id) => saved.get(id)?.[0]?.departments?.map((dept) => names.get(dept) ?? dept) ?? [],
       );
