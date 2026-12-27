@@ -1680,8 +1680,7 @@ In a plain table, put `rowActivate({ label, onClick })` from `packages/ui/src/ro
 for a named link. Use `pinnedRowLink` to keep the address available in a sticky actions cell.
 
 `wt-button` has no `type` property (see Forms). `wt-button loading` ignores presses and marks itself
-`aria-disabled` but stays focusable. The label stays, with a small spinner before it
-([Buttons](../../DESIGN.md#buttons)). A button switched off with `?disabled=${busy}` is not `loading`. `wt-button unavailable`
+`aria-disabled` but stays focusable ([how it looks](../../DESIGN.md#buttons)). A button switched off with `?disabled=${busy}` is not `loading`. `wt-button unavailable`
 is for an action that cannot go ahead now but whose tap should say why: it paints as `disabled`
 does in every variant, except that a `loading` button keeps its loading look, and is marked
 `aria-disabled`, but stays focusable and passes its click on, so the screen's handler starts nothing and shows the reason. `disabled` takes the button
@@ -1760,7 +1759,8 @@ the literal `key: "actions"` (a variable, a shorthand, a computed name, an `as c
 know which objects are table columns, so every object with that literal key is held to the rule and a
 data column must take another key.
 
-**Long dashboard tables keep their controls and column headings while their rows scroll.** The
+What stays in view while a table scrolls is in
+[Tables and their filters](../../DESIGN.md#tables-and-their-filters). The
 dashboard's main column supplies `--wt-table-max`. The table card and toolbar share the same inline
 edges. `wt-dialog` resets `--wt-table-max` so the dialog body owns its scrolling. Outside the
 dashboard a table grows unless its caller caps it. Guards: the capped-table cases in
@@ -1861,10 +1861,10 @@ the button's name ("Filters 1"). A filtered heading draws the teal line under it
 includes the filtered state in its accessible name. Supply `filteredColumnLabel`,
 `filtersClearAllLabel` and `filtersCloseLabel` to translate those names and controls.
 
-While the table is at least 768px wide (`SIDE_FILTERS_WIDTH`), the panel opens in the flow at the
-rows' leading side; narrower, it opens as a full-screen popover, with Tab kept inside. The
-breakpoint is fixed: [Filters sizing decision and test](../backlog/menu.md#filters-keeps-a-fixed-breakpoint).
-A press outside does not close it: its Close button, Escape inside it, or the Filters button do, and
+Where the panel opens is in [Tables and their filters](../../DESIGN.md#tables-and-their-filters). Its
+breakpoint, `SIDE_FILTERS_WIDTH`, is fixed: [Filters sizing decision and test](../backlog/menu.md#filters-keeps-a-fixed-breakpoint).
+Beside the rows it is in the flow; over the full screen it is a popover, with Tab kept inside.
+Its Close button, Escape inside it, or the Filters button close it, and
 the first two return focus to the button.
 Put the `wt-date-range-filter` that filters this table in `toolbar-date`. The date chip leads the
 toolbar, followed by Filters, `toolbar-start`, Expand all, `toolbar-end`, Search and Customise.
@@ -2472,8 +2472,6 @@ How a form, its fields and its buttons look, and what they say, is in DESIGN.md:
 [Pop-ups, sheets and dialogs](../../DESIGN.md#pop-ups-sheets-and-dialogs). DESIGN.md wins where they
 disagree.
 
-A locked field always shows why it cannot be changed on a visible line under the field (owner, 2026-11-16).
-
 When you change a form for another reason, move it onto `FormFeedback` in the same change.
 
 On a fieldset or a labelled group, use `${groupError(errorId)}` from `@waitron/ui`.
@@ -2718,45 +2716,37 @@ left of the keypad, both at the top, and the screen's other words and figures in
 them. Add it after the screen's own rules for the field and keypad, whose field rule it overrides
 only by coming later. Cash moves its field under its figures below 370 px tall.
 
-A form says nothing about errors until the operator first presses its primary action (owner rule,
-2026-09-28). A dashboard number field also shows its own error when someone edits it and leaves
-it with an invalid value (A1807). Give `FormFeedback` the field's edit and focus-out events. Use its
+When a form shows its errors, and where, is in [Inputs / Fields](../../DESIGN.md#inputs--fields). For
+a dashboard number field's own early error (A1807), give `FormFeedback` the field's edit and
+focus-out events. Use its
 filtered validation messages both beside fields and to hold Save until the edited number is valid.
 The screen supplies its existing validator and resets the visited fields when the editor resets.
-There is no error summary at the top of a form: it makes the page jump when it clears.
+An error summary at the top of a form makes the page jump when it clears.
 Besides an unchanged draft, a save already in progress or a nested window open (below), only the
-form's own checks disable the action; an error that comes back from a request never does (owner rule, 2026-09-29).
+form's own checks disable the action.
 
 - mark every required field with `required`; `wt-input` renders the visible asterisk and forwards
   the native constraint. A field with `hide-label` draws no asterisk, so where one sits in a table
   column with a visible heading, that heading carries the `*` while any row's field is required;
-- the primary action works until the first submission (for a form that saves, once its draft has
-  changed — below). If that
-  submission is invalid, pass a plain-language sentence to each invalid field's `error` property.
-  The field’s own message may say what to enter there (owner, 2026-12-06).
+- if a submission is invalid, pass a plain-language sentence to each invalid field's `error` property.
   Move focus to the first invalid field with `focusFirstInvalid(form)`, passing the
   shadow root when it holds only the form, and the form or dialog element when the shadow root
   holds more (a table, other panels), so focus cannot land on a marked control elsewhere on the
   page, and keep the entered values;
 - from then on the form re-checks itself on every change: a fixed field loses its message, a field
-  broken again gets it back, and the primary action stays disabled while any field still fails the
-  form's own checks. When the last one is fixed, the action works again and the bottom message goes;
+  broken again gets it back. When the last one is fixed, the action works again and the bottom message goes;
 - an error that comes back from a request — the server refused, a conflict, the server could not be
   reached — never disables the action by itself. When handling it empties or reveals a required
-  field, that field's own check holds the action until the field is filled. A refusal whose code or
-  params name a field the form shows puts its sentence under that field, and stays there until the
+  field, that field's own check holds the action until the field is filled. A refusal names a field
+  through its code or params; its sentence stays under that field until the
   operator changes that field or submits again. In a short form, use `focusFirstInvalid` when a
   box refusal marks a field so its explanation is read. A sign-in's refusal marks no field
   ("A login's refusal never says whether the account exists" in
-  [conventions-ui.md](conventions-ui.md)). In the setup wizard the sentence under the field
-  speaks about that field alone (owner, 2026-09-29, C62). A refusal that names no field the form shows (a
+  [conventions-ui.md](conventions-ui.md)). A refusal that names no field the form shows (a
   network failure, a conflict, a field in a language the form does not show) goes in the bottom
   message instead, until the operator submits again;
-- short forms show invalid-field errors beside the fields. Long forms also show a localized line
-  above the buttons saying what failed, such as “1 field is not valid.” The owner chose “Short:
-  none; long: say what” on 2026-12-06. For an in-page form, check at 390 px whether a field can be
-  out of view of its submit button (watcher, 2026-12-06, A1888). Staff details is long, as the owner
-  named it. Bring a refusal that names no displayed field to `wt-form-actions` so
+- which forms are long, with the 390 px check, and the line a long form adds are in
+  [Inputs / Fields](../../DESIGN.md#inputs--fields), "Error". Bring a refusal that names no displayed field to `wt-form-actions` so
   its own sentence is visible and announced. In a long form it can sit alongside the field count.
   The `scripts/dashboard-form-refusal-wording.test.ts` guard is weaker
   than its name. It looks for known instructions in source strings. Check the rendered form for
@@ -2767,16 +2757,11 @@ form's own checks disable the action; an error that comes back from a request ne
   action quiet and disabled until something changes (enabled at once if it opens already savable),
   and any other form has it enabled unless it waits for a choice, a selection or a load (below).
 
-A form's submit button says Save whether the form creates or edits. "Add …" belongs to the dialog's
-title and to the button that opens a create dialog. Exceptions: the Add passkey dialog says Add
-(owner, A403); the owner kept Add on a discovered printer's Add, the home shortcut picker and the
-till's Add bill (owner, 2026-10-12, A546); the period dialog opened from a painter's Add period says
-"Add and paint with it". Nothing guards it across screens.
+What a form's submit button says is in [Buttons](../../DESIGN.md#buttons), "Words". Nothing guards
+it across screens.
 
-A form that saves opens with its primary action (Save, Add…) disabled and drawn
-`secondary`. As soon as its draft differs from what was opened, the action is enabled and drawn
-`primary`; undoing the change back to the opened values makes it quiet and disabled again (owner
-decision, 2026-10-07, A331). "Changed" is the draft scope's `isDirty()`, never a second comparison
+How the primary action of a form that saves looks and works until something changes is in
+[Buttons](../../DESIGN.md#buttons), "Waiting for a change" (A331). "Changed" is the draft scope's `isDirty()`, never a second comparison
 written per screen (three stated exceptions: the till's profile dialog, the staffing grid's block
 editor and Fix my hours, below):
 
@@ -2807,11 +2792,9 @@ editor and Fix my hours, below):
   `loading` without `disabled`, which keeps focus on it, as Fix my hours' Send and the managers' Save
   there do. A refused save leaves the draft changed, so the
   action stays enabled;
-- the setup wizard's step navigation is not a save, and neither is a sign-in;
-- a button that is not a save is drawn `secondary` while it waits for a choice, a selection or a
-  load, and its own variant once it can act, keeping its own variant while its own action is being
-  sent (owner, 2026-10-08, A416). The same holds for a button disabled because its row's own state
-  rules the action out (owner, 2026-10-08, A427); which conditions disable it is unchanged.
+- a button that is not a save, waiting for a choice, a selection or a load or ruled out by its row's
+  state, follows the same entry in Buttons (A416, A427); set its `variant` from the conditions that
+  already disable it.
   **Exception: quiet Pay with unsent dishes** (A803 slice 3, owner amendment 5; greyed out, A1976):
   the till's Pay buttons are drawn `unavailable`, painted as `disabled` but still tappable, and the
   tap explains (`bill_pay.unsent`). On the order screen, Pay and Pay the rest are `secondary`, since
@@ -3031,9 +3014,8 @@ The box carries data attributes its primitive sets, and `fieldStyles` draws each
 - **Compact** (`data-compact`, whenever no label is drawn: `hide-label`, `variant="outlined"`, or no `label` at all): the
   box's least height is `--wt-tap-min` instead of `--wt-field-height`.
 
-A short explanation of a field is its hint (below); `wt-help-tooltip` is for an explanation too
-long for a hint, a field that starts filled in, or a control with no text box (owner, 2026-10-03 and
-2026-11-03). Give its question-mark button a localized `aria-label`. Place it in the
+When a field takes a `wt-help-tooltip` rather than a hint (below) is in
+[Help bubble](../../DESIGN.md#help-bubble). Give its question-mark button a localized `aria-label`. Place it in the
 `help` slot of a `wt-input`, `wt-textarea`, `wt-combobox`, `wt-price-input`, `wt-number-stepper` or
 `wt-file-input`, which puts it beside the field box, outside the box, so it never sits in the
 control's own click area. Hardware puts its Scan button in the `wt-combobox` `help` slot so
@@ -3137,7 +3119,8 @@ the name.
 
 #### Hints
 
-A field's hint is its placeholder, not a line under it (owner, 2026-09-30). The `hint` of
+What a hint is for and where it goes is in [Inputs / Fields](../../DESIGN.md#inputs--fields), "Hints".
+The `hint` of
 `wt-input`, `wt-textarea`, `wt-price-input` and `wt-number-stepper` shows inside the empty field as
 its placeholder, and `wt-combobox`'s as the trigger's text while nothing is chosen; in a single-line
 field a hint too long for the field is cut with an ellipsis. Chromium draws
@@ -3168,8 +3151,8 @@ language names as the receipt editor. Keep the full receipt locale as the field 
 
 #### Addresses
 
-Use `wt-address-lookup` for the street field. The same field accepts manual entry and offers
-suggestions as you type when it has a provider. Choose a suggestion to fill the editable fields,
+Use `wt-address-lookup` for the street field ([Inputs / Fields](../../DESIGN.md#inputs--fields),
+"Address"). It offers suggestions when it has a provider. Choose a suggestion to fill the editable fields,
 then check them and press Save or Next. Google Maps appears in the suggestions and below the filled
 street. The credit stays if the provider becomes unavailable and clears when you edit, reset or
 save the address. A suggestion in another country leaves the typed address in place and shows the
@@ -3178,34 +3161,34 @@ survives toggling the switch.
 
 ### Fold a long form into collapsible sections with summaries
 
-Keep the frequently-edited fields always visible and put the optional detail inside a
+What stays visible, what folds and what a closed section says are in
+[Expand and collapse](../../DESIGN.md#expand-and-collapse). In code, a part that folds is a
 `wt-disclosure`.
 
-**Every collapsed section carries a summary of what is set inside it**, passed as `summary`, as
-named values in `summaryFields`, or as rows of named values in `summaryRows`. A value that needs
-someone's attention is marked `warning`; a value the section takes from elsewhere is marked
+Pass what is set inside the section as `summary`, as
+named values in `summaryFields`, or as rows of named values in `summaryRows`. Mark a value that needs
+someone's attention `warning`, and a value the section takes from elsewhere
 `placeholder`.
 
-**A section holding a validation error opens itself and cannot be closed again while the error
-stands.** That is `has-error`: setting it forces `open` true and makes the header inert. Clearing
-`has-error` does not re-collapse the section. A folded section may hold folded sections, each with
+For a section holding a validation error, set `has-error`: it forces `open` true and makes the header
+inert. Clearing `has-error` does not re-collapse the section. A folded section may hold folded sections, each with
 its own closed line; an invalid field opens every fold around it, and a warning opens none.
 
-**Open/closed state is not remembered across openings.** Closing a section does not discard its
+Closing a section does not discard its
 draft. `wt-disclosure` emits `wt-toggle` with `{ open }`, and reflects `open` and `has-error` as
 attributes, so a host can style or query the state from outside. Reduced motion opens and closes at
 once. The body is a plain default slot, so every rule under "Forms" above still applies inside it.
 
 ### Lay out a long form in a dialog as cards
 
-A long form in a dialog sets `--wt-dialog-surface: var(--wt-color-bg)` on its `wt-dialog` (or the
-`wt-modal` around one), so the whole window, footer included, is the page's grey, and puts each part
+How it looks is in [Cards / Containers](../../DESIGN.md#cards--containers). In code, set
+`--wt-dialog-surface: var(--wt-color-bg)` on the `wt-dialog` (or the
+`wt-modal` around one), which colours the footer too, and put each part
 of the form in a `wt-card raised`. A part that folds is a `wt-disclosure card`, which draws with
 `wt-card`'s own frame and raised styles (`cardFrameStyles` and `cardRaisedStyles`, exported from
 `packages/ui-core/src/components/wt-card.ts`), so the folding card and the fixed ones match. Within
-a card, a group of fields sits under a `.group-label` heading. The owner wants the pattern reused
-across the dashboard (`docs/superpowers/specs/2026-11-23-product-editor-quieter-design.md`,
-decisions 11-13).
+a card, a group of fields sits under a `.group-label` heading. The owner's decisions are 11-13 of
+`docs/superpowers/specs/2026-11-23-product-editor-quieter-design.md`.
 
 `wt-price-input` is the money field a priced form wants: an amount joined to a trailing unit
 button. The button's visible text is its accessible name, so a unit button's `unit` must never be
@@ -3346,24 +3329,15 @@ actions) is in [DESIGN.md](../../DESIGN.md) → Typography, Layout and Component
 - `cardFrameStyles` from `@waitron/ui` holds the card frame's declarations. Interpolate it inside a
   selector when a screen needs that frame with its own phone override; it is a declaration fragment,
   not a complete stylesheet for a Lit styles array.
-- `apps/dashboard/src/widgets/settings-card.ts` (`settingsCard`, `settingsRows`): a row puts its
-  label beside its value, with a `--wt-settings-label-width` label column on wide screens and a
-  stacked label and value on a phone.
+- `apps/dashboard/src/widgets/settings-card.ts` (`settingsCard`, `settingsRows`) draws each fact and
+  its label ([Hierarchy](../../DESIGN.md#hierarchy)); on wide screens the label column is
+  `--wt-settings-label-width` wide.
 
 ### One action per row or card — matching what it actually opens
 
-Never give a row a generic "edit this" affordance when the action opens something bigger than that
-one field, and never give a card a single action when each row inside it does something different:
-
-- **A card edited as one form:** one "Edit" action, in a footer below the last row — or, when the
-  card's content is already inside its own outer modal, in that modal's `wt-form-actions` footer.
-- **A field whose value can't be shown** (a password, a PIN): no fake masked value; the label and
-  its one action ("Change") share a row.
-- **A repeatable list:** each item is its own row with its own action ("Remove"); "Add" sits where
-  the single-form case puts "Edit".
-- **A purely informational card:** just the sentence, muted, with no action.
-
-Every one of these actions opens a `wt-modal`, not an inline mode-swap that replaces the page.
+Which action a card or a row gets, and where it stands, is in
+[Cards / Containers](../../DESIGN.md#cards--containers), "Editing from a card". Each one opens a
+`wt-modal`. A card already inside a modal puts its Edit in that modal's `wt-form-actions` footer.
 
 **A screen that isn't itself a navigable destination is the whole page in a modal**
 (`dashboard-profile-screen`, opened through `profileOpen` in `dashboard-app.ts`). In Account settings,
@@ -3425,12 +3399,8 @@ roles don't cover.
 
 ### Wording
 
-- **Keep text as short as its meaning allows** (owner, 2026-10-09). Leave out what the reader can
-  infer.
-- **An action label starts with a verb** (owner, 2026-10-09): Add, Delete, Move, Remove, Save. A
-  button or menu item that creates something — other than a form's submit (Forms, above) — reads
-  "Add …" / "Añadir …", never "New …" / "Nuevo …". A create action never says "Create" / "Crear",
-  and the dialog it opens is headed "Add …" to match it.
+What a button or menu item says, and how short text is, are in
+[Buttons](../../DESIGN.md#buttons), "Words".
 
 ## Event discipline
 
@@ -3602,17 +3572,10 @@ detached helpers and class-only CSS during review. Rich alerts panels and forms 
 
 ### Switching off versus deleting
 
-Something switched off but kept is switched off with **Disable**, and where a screen has an action
-that brings it back, that action is **Enable**. Its status reads **Active** or **Disabled**; there
-is no "Enabled" status. **Delete** permanently removes a record from current use, and **Remove**
-takes a row out of a list or a link off a record. "Restore", "Add again", "Deactivate",
-"Reactivate" and "Inactive" are not used for a record that is kept. In Spanish the action is
-**Deshabilitar** and **Habilitar**, and the status agrees with the noun the screen uses: **Activo**
-or **Deshabilitado** for a usuario; **Activa** or **Deshabilitada** for a lista. A printer that is
-switched off has one status word, **switched off** / **desactivada**, which a printer line's muted
-text (`printerDetail`) reads
+Which word goes with which action, and the status each leaves, are in
+[Row action menus](../../DESIGN.md#row-action-menus), "Disable, Delete and Remove". A printer line's
+muted text (`printerDetail`) uses a switched-off printer's one status word
 ([one of each, Round 11](../superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-11--delete-questions-date-filters-a-field-per-language-printer-choosers-a1812)).
-A setting turned off (backups, a toggle) is not a record and keeps its own words.
 
 **Resetting a box.** Use [`resetConfirmation`](../../packages/ui/src/components/wt-reset-confirmation.ts) inside a host with `baseStyles`. Pass `t` for the reset labels, `word` for the current text, `busy` while waiting and `error` for a refusal above the actions. Update the word in `change`. Enter in the field calls `stop`. Check the exact word again in `reset`. The template keeps the footer directly inside `wt-dialog`. Dashboard adds its export link in `beforeInput`. Set `boxPage` on the recovery page to put the label above the field and group both buttons at the start of the row. Pass the ordinary Setup address to `waitForSetup` and supply a callback to show the slow restart message after one minute. The check continues until Setup is ready or the caller cancels it. On the failed-start page, pass `true` as the fourth argument to check for recovery after that minute. If recovery answers, the browser reloads the page once. The installed browser at `https://waitron.local` returns to the address display. Other browsers and peer pages keep the supplied address.
 
@@ -3634,12 +3597,11 @@ Cancel while the panel offers another read. Set `confirmDescription` to the visi
 an unfinished choice holds Delete disabled, then clear it once the choice is complete.
 The dialog draws `irreversible` in bold, so give it only the "can't be undone" sentence; any other
 closing line, such as what is kept or what happens on Save, goes in `note`, drawn in normal weight
-just before it. The bold sentence reads exactly "This can't be undone." ("Esta acción no se puede
-deshacer.", "Aquesta acció no es pot desfer.", Valencian "Esta acció no es pot desfer.").
-A Delete window for a named record titles itself with the question naming it, "Delete <name>?" ("¿Eliminar
-<name>?", "Vols eliminar <name>?"); a `DeleteDialogCopy` that does so sets `nameInHeading`, which
+just before it. The words of the title and of the bold sentence are in
+[Pop-ups, sheets and dialogs](../../DESIGN.md#pop-ups-sheets-and-dialogs), "A Delete window's words".
+A `DeleteDialogCopy` whose title names the record sets `nameInHeading`, which
 stops the dialog drawing the name again under the title (a summary copy never draws that line). The
-image library's photo question, "Delete this photo?" with its thumbnail and usage line, is the one
+image library's photo question, with its thumbnail and usage line, is the one
 plain copy that keeps the name line.
 
 In Cloud, import `@waitron-io/ui-core/components/wt-delete-dialog`, and the `DeleteImpact` type from
