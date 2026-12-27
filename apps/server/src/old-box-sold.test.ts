@@ -15,6 +15,7 @@ import {
   takeContribution,
 } from "./testing/bill-venue.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { dishesOf, printed } from "./testing/split-after-print-fixture.js";
 import * as boxes from "./testing/taken-over-box.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -166,7 +167,7 @@ it.each<[string, number, Step, Step, string[], string, string]>([
     expect(await listed(now)).toEqual(nothing ? [] : [Number(offered) * 100]);
   };
   await offers();
-  // With nothing to give back, taking the last dish off closes the bill.
+  // With nothing to give back, taking the last dish off closes a reopened bill.
   expect(isOpen(now)).toBe(!nothing);
   if (isOpen(now)) expect((await on(now).onAdvance.close(id)).status).toBe(200);
   await offers();
@@ -249,6 +250,7 @@ it("offers back a second payment here, where the old box had taken cash beside a
   await rest(old, id);
   await answerNotPaid(now, id);
   await on(now).onAdvance.cancel(id, "Octopus");
+  expect((await pressClose(now.venue, now.venue.cookie, id)).status).toBe(200);
   await returnedTo(now, old);
   await on(now).reopen(id);
   await add(now, id, "Octopus");
