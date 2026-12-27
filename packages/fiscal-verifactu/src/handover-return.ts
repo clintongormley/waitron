@@ -268,20 +268,20 @@ function kept(tx: Transaction, table: string, id: ReturnRow[string]) {
   return held(tx, table, id) ? id! : null;
 }
 
-function repeatedCash(tx: Transaction, row: ReturnRow) {
+function repeatedOffCard(tx: Transaction, row: ReturnRow) {
   // A second card request can have its own provider key and pay out again.
   return (
-    row.method === "cash" &&
+    row.method !== "card" &&
     row.state === "completed" &&
     tx.all<ReturnRow>(sql`select * from refunds where sale_id = ${row.sale_id}
       and submission_id = ${row.submission_id} and fingerprint = ${row.fingerprint}
-      and method = 'cash' and state = 'completed'`)[0]
+      and method = ${row.method} and state = 'completed'`)[0]
   );
 }
 
 function matchesReturn(tx: Transaction, table: string, row: ReturnRow) {
   const own = held(tx, table, row.id);
-  if (!own) return table === "refunds" && Boolean(repeatedCash(tx, row));
+  if (!own) return table === "refunds" && Boolean(repeatedOffCard(tx, row));
   const pending = table === "refunds" && row.state === "pending";
   return (
     canonicalize(normalized(table, own, pending)) === canonicalize(normalized(table, row, pending))
@@ -538,7 +538,7 @@ async function storeBatch(
           comparison?.senderSale &&
           conflict &&
           conflict.sale_id === sale.id &&
-          (comparison.eligible || (!existing && repeatedCash(paymentTx, refund)))
+          (comparison.eligible || (!existing && repeatedOffCard(paymentTx, refund)))
         ) {
           const bothDrawers =
             !existing &&
@@ -547,7 +547,7 @@ async function storeBatch(
             conflict.node_id !== refund.node_id;
           if (bothDrawers || !matchesReturn(paymentTx, "refunds", refund))
             disputedRefunds.push([refund, conflict]);
-        } else if (!existing && !repeatedCash(paymentTx, refund)) {
+        } else if (!existing && !repeatedOffCard(paymentTx, refund)) {
           for (const id of refundStaffIds(refund))
             await restoreStaff(paymentTx, returned.staff, id, now.toISOString());
           await insertRow(paymentTx, "refunds", refund);

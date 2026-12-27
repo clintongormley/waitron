@@ -3154,40 +3154,50 @@ it("accounts for a rejected payment on the first return of its invoice", async (
   );
 });
 
-it("reports a repeated cash refund only when both boxes requested a drawer opening", async () => {
+async function repeatedRefund(method: "cash" | "outside_waitron") {
   const current = await seedNode(suite.db, "Receiver");
   const { source, refund, read, send } = await keptReturn(1000, "cash");
-  await suite.db.insert(refunds).values(refund);
+  await suite.db.insert(refunds).values({ ...refund, method });
   const batch = await read();
   expect(await send({ ...batch, refunds: [] })).toEqual({ complete: true });
   await seedRefundActors(receiver.db);
   const later = "2026-07-20T17:25:02.000Z";
   await receiver.db.insert(refunds).values({
     ...refund,
+    method,
     id: "retry",
     nodeId: current.nodeId,
     deviceId: current.deviceId,
     createdAt: later,
     completedAt: later,
   });
+  const resend = async () => {
+    const differences: unknown[] = [];
+    expect(
+      await withTransaction(receiver.db, (tx) =>
+        receiveReturnedOriginals(tx, source.nodeId, batch, new Date(later), {
+          own: {
+            recordDifference: async (row) => {
+              differences.push(row);
+            },
+          },
+        }),
+      ),
+    ).toEqual({ complete: true });
+    return differences;
+  };
+  if (method === "outside_waitron") {
+    expect(await resend()).toEqual([]);
+    batch.refunds[0]!.method = "cash";
+    expect(await resend()).toMatchObject([{ differenceKey: "refund:kept" }]);
+    return;
+  }
   const figure = { method: "cash", amount: 0, tip: 1000, outcome: "completed" };
   for (const local of [false, true]) {
     if (local) receiver.db.run(sql`update refunds set drawer_opened_at = ${later}`);
     for (const remote of [false, true]) {
       batch.refunds[0]!.drawer_opened_at = remote ? refund.createdAt : null;
-      const differences: unknown[] = [];
-      expect(
-        await withTransaction(receiver.db, (tx) =>
-          receiveReturnedOriginals(tx, source.nodeId, batch, new Date(later), {
-            own: {
-              recordDifference: async (row) => {
-                differences.push(row);
-              },
-            },
-          }),
-        ),
-      ).toEqual({ complete: true });
-      expect(differences).toEqual(
+      expect(await resend()).toEqual(
         local && remote
           ? [
               {
@@ -3245,20 +3255,13 @@ it("reports a repeated cash refund only when both boxes requested a drawer openi
     completedAt: null,
     failedAt: later,
   });
-  const differences: unknown[] = [];
-  expect(
-    await withTransaction(receiver.db, (tx) =>
-      receiveReturnedOriginals(tx, source.nodeId, batch, new Date(later), {
-        own: {
-          recordDifference: async (row) => {
-            differences.push(row);
-          },
-        },
-      }),
-    ),
-  ).toEqual({ complete: true });
-  expect(differences).toMatchObject([{ differenceKey: "refund:kept" }]);
-});
+  expect(await resend()).toMatchObject([{ differenceKey: "refund:kept" }]);
+}
+
+it.each(["cash", "outside_waitron"] as const)(
+  "reports a repeated %s refund only when both boxes opened a drawer or gave it back differently",
+  repeatedRefund,
+);
 
 it.each(["failed", "completed"] as const)(
   "reports only the disputed refund alongside a separate return and keeps the %s copy",
