@@ -74,6 +74,17 @@ function keptOver(payment: WaitingBookingPayment, balance: BillBalance | null): 
   return toScale(compareDecimal(over, decimal("0")) > 0 ? over : decimal("0"), MONEY_SCALE);
 }
 
+/** What the bill's own invoice will come to: the money received on it, less the payments that have
+ * their own documents, which that invoice takes off. */
+function billComesTo(balance: BillBalance | null): string {
+  return (balance?.payments ?? [])
+    .filter(({ hasTicket, state }) => hasTicket && state === "received")
+    .reduce(
+      (sum, { left, applied }) => subtractDecimal(sum, decimal(left ?? applied)),
+      decimal(balance?.received ?? "0.00"),
+    );
+}
+
 function fact(label: string, amount: string): TemplateResult {
   return html`<div>
     <dt>${label}</dt>
@@ -239,6 +250,7 @@ export class BookingTakeOff {
     const staying = refund
       ? subtractDecimal(decimal(leftOf(payment, view.balance)), decimal(difference))
       : difference;
+    const comesTo = billComesTo(view.balance);
     const unsent = view.keep?.unsentRound ? "_unsent" : "";
     const stays =
       payment.kind === "full" ? "bill_pay.keep_stays_full" : "bill_pay.keep_stays_ticket";
@@ -257,14 +269,14 @@ export class BookingTakeOff {
       body: html`<div class="take-off" data-take-off>
         <p class="take-off-question" data-keep-question>
           ${fill(t(`bill_pay.${refund ? "refund" : "keep"}_question${unsent}`), {
-            zero: money("0.00"),
+            zero: money(comesTo),
             left: money(staying),
             difference: money(difference),
             number: payment.invoiceNumber,
           })}
         </p>
         <dl class="take-off-facts" data-take-off-facts>
-          ${fact(t("bill_pay.keep_comes_to"), "0.00")}
+          ${fact(t("bill_pay.keep_comes_to"), comesTo)}
           ${fact(fill(t(stays), { number: payment.invoiceNumber }), staying)}
         </dl>
         ${ways}

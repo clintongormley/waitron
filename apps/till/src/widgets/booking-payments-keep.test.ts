@@ -9,6 +9,7 @@ import "./bill-pay-dialog.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { BillBalance, WaitingBookingPayment } from "../api/payments-api.js";
 import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
+import { paymentOf } from "../../test/bill-pay-app.js";
 
 afterEach(cleanupWidgets);
 beforeEach(() => setLocale("en"));
@@ -122,6 +123,27 @@ describe("Keep the difference", () => {
     expect(takeOff).toHaveBeenLastCalledWith("sale-f3", { expectedKept: "200.00" });
   });
 
+  const guest = paymentOf({ applied: "2.00" });
+  const booked = (left: string) => ({
+    ...paymentOf({ id: "booked", applied: "100.00" }),
+    ...({ method: "booking_advance", hasTicket: true, left } as const),
+  });
+  it.each([
+    ["the guests' 2.00", "2.00", "202.00", [guest]],
+    ["the guests' 2.00, not another booking's 90.00", "92.00", "292.00", [guest, booked("90.00")]],
+  ])("names %s as what the bill comes to", async (_, received, stays, payments) => {
+    const outstanding = (800 - Number(received)).toFixed(2);
+    const el = await mount({
+      balance: { ...balance, received, outstanding, payments },
+      takeOff: vi.fn().mockRejectedValue(exceeds),
+    });
+    await askKeep(el);
+    expect(text(root(el).querySelector("[data-keep-question]"))).toContain(
+      `This bill will come to €2.00 and close now; €${stays} stays on F/3.`,
+    );
+    expect(facts(el)).toEqual(["This bill comes to €2.00", `Stays on Full invoice F/3 €${stays}`]);
+  });
+
   it("refused as changed after another payment, it reads the bill again and asks once more with what stays now", async () => {
     const takeOff = vi
       .fn()
@@ -156,7 +178,7 @@ describe("Keep the difference", () => {
     expect(takeOff).toHaveBeenNthCalledWith(2, "sale-f3", { expectedKept: "200.00" });
     expect(heading(el)).toBe("Keep the difference");
     expect(facts(el)).toEqual([
-      `This bill comes to ${money("0.00")}`,
+      `This bill comes to ${money("300.00")}`,
       `Stays on Full invoice F/3 ${money("500.00")}`,
     ]);
 
@@ -409,7 +431,7 @@ describe("Take off after cash, refused as more than the bill still owes", () => 
     await userEvent.click(button(el, "keep")!);
     await el.updateComplete;
     expect(facts(el)).toEqual([
-      `This bill comes to ${money("0.00")}`,
+      `This bill comes to ${money("300.00")}`,
       `Stays on Full invoice F/3 ${money("500.00")}`,
     ]);
     await userEvent.click(button(el, "keep")!);

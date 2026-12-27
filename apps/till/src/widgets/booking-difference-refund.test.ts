@@ -5,6 +5,7 @@ import "./bill-pay-dialog.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { TillApi } from "../api/client.js";
 import type { BillBalance, WaitingBookingPayment } from "../api/payments-api.js";
+import { paymentOf } from "../../test/bill-pay-app.js";
 
 afterEach(cleanupWidgets);
 beforeEach(() => setLocale("en"));
@@ -38,13 +39,14 @@ const exceeds = { code: "advance.exceeds_bill", status: 409, advances: "10.00", 
 async function openStep({
   takesCash = true,
   unsentRound = false,
+  balance = billAt("6.00") as BillBalance,
   refundDrawers = vi.fn<TillApi["refundDrawers"]>(async () => null),
 } = {}) {
   const takeOff = vi.fn().mockRejectedValueOnce(exceeds).mockResolvedValue(undefined);
   const approvers = vi.fn().mockResolvedValue([{ personId: "boss", displayName: "Marta" }]);
   const reread = vi.fn(async () => (el.balance = billAt("5.00")));
   const { el } = await mountWidget<TillBillPayDialog>("till-bill-pay-dialog", {
-    ...{ balance: billAt("6.00"), quiet: true, way: "whole", billName: "Bill 1", takesCash },
+    ...{ balance, quiet: true, way: "whole", billName: "Bill 1", takesCash },
     ...{ takeOff, keep: { approvers, unsentRound, reread, drawerApi: { refundDrawers } } },
   });
   const find = <T extends HTMLElement>(selector: string) =>
@@ -91,6 +93,18 @@ describe("Refund the difference", () => {
       expect(sent()).toEqual([["sale-f3", { expectedKept: "4.00", refundDifference: way }]]);
     },
   );
+
+  it("names the 2.00 the guests have paid as what the bill comes to", async () => {
+    const guest = paymentOf({ applied: "2.00" });
+    const balance = { ...billAt("4.00"), received: "2.00", payments: [guest] };
+    const { said } = await openStep({ balance });
+    expect(said("[data-keep-question]")).toBe(
+      "€6.00 is refunded and F/3 is corrected to €4.00. This bill will come to €2.00 and close now.",
+    );
+    expect(said("[data-take-off-facts]")).toBe(
+      "This bill comes to €2.00 Stays on Full invoice F/3 €4.00",
+    );
+  });
 
   it("says why cash is refused, shows the new amount when the bill changed, then asks for a PIN with Give cash refunds", async () => {
     const { takeOff, approvers, find, said, press, sent } = await openStep();
