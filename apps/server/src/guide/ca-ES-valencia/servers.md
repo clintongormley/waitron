@@ -421,7 +421,7 @@ cada 15 segons. Quan l’altre respon, arrenca normalment o t’avisa que l’al
 
 ## Comprovació del servidor principal {#waiting-for-bucket}
 
-Després d’un tall de llum o una fallada, el servidor principal pot mostrar **Comprovació del servidor principal** durant un minut. Consulta la ubicació de la còpia de seguretat i, si és un restaurant real connectat, també Waitron Cloud per saber si un altre servidor l’ha substituït. Si alguna resposta ho confirma, el servidor es manté aturat i ho indica. Si falta alguna resposta vàlida, arranca passat el minut i avisa els responsables per correu. Si ja has traslladat el servici, fes servir el servidor nou i deixa apagat l’anterior.
+Després d’un tall de llum o una fallada, el servidor principal pot mostrar **Comprovació del servidor principal** durant un minut com a màxim. Consulta la ubicació de la còpia de seguretat i, si és un restaurant real connectat, també Waitron Cloud per saber si un altre servidor l’ha substituït. Si alguna resposta ho confirma, el servidor es manté aturat i ho indica. Si falta alguna resposta vàlida, arranca passat el minut i avisa els responsables per correu. Si ja has traslladat el servici, fes servir el servidor nou i deixa apagat l’anterior.
 
 ## Continua com a servidor principal {#carry-on}
 

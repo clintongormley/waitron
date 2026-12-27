@@ -389,7 +389,7 @@ other box has taken over, says so.
 
 ## Checking the main box {#waiting-for-bucket}
 
-After a power cut or crash, the main box can show **Checking the main box** for up to a minute. It asks your backup location and, for a real restaurant connected to it, Waitron Cloud whether another box has replaced it. If either shows that it has been replaced, the box stays stopped and says so. If one of them gives no usable answer, the box starts after that minute and emails managers. If you have moved service, use the new box and leave the old one switched off.
+After a power cut or crash, the main box can show **Checking the main box** for up to a minute. It asks your backup location whether another box has replaced it. In a real restaurant, the box also asks Waitron Cloud if it is connected. If either shows that it has been replaced, the box stays stopped and says so. If one of them gives no usable answer, the box starts after that minute and emails managers. If you have moved service, use the new box and leave the old one switched off.
 
 ## Carry on as the main box {#carry-on}
 

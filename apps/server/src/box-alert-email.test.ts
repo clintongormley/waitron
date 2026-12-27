@@ -113,6 +113,7 @@ it.each([
   (language, subject, text) => {
     const message = boxEmailMessage("start.selling_unconfirmed", language, "Corner Bistro");
     expect(message.text).toContain("Waitron Cloud");
+    expect(message.text).toContain(language === "en" ? "if connected" : "si está conectado");
     expect(message.subject).toBe(subject);
     expect(message.text).toContain(text);
   },

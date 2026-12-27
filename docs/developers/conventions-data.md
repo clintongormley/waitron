@@ -4025,7 +4025,9 @@ upload.
 On a Live box, a revoked reply to renewal, configuration, reporting or revocation can carry a
 signed list from a confirmed Cloud restore. Check the registration and key again, require
 a signature made with this box’s key, a higher term and a local list with no other box except evicted ones.
-A pending restore’s first start withholds the list and skips the Cloud stop.
+Until the first start succeeds, the restored box withholds the list and skips the Cloud stop.
+It also omits a list over 32,768 bytes. A later status check sends no list, so it cannot make up
+for a replacement confirmed without one.
 Do not install the returned list. The startup renewal runs alongside the backup check within the
 same minute. Either source can stop the box. A planned restart skips the wait and the regular Cloud
 worker checks while serving. A box that has already saved a revocation stops asking.

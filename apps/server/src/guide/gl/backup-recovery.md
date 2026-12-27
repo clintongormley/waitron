@@ -22,7 +22,7 @@ Se falla a creación dunha chave nova mentres Waitron prepara o disco, conserva 
 
 O servidor de substitución é agora o principal do teu local. Deixa este servidor apagado.
 
-Deixa apagado o servidor anterior mesmo despois de confirmar a substitución en Waitron Cloud. Os dous poden aceptar vendas ata que o anterior saiba que o substituíron e se deteña. Pode que nunca se deteña só se segue sen conexión, ten un servidor de reserva, o desvinculas, vinculas o novo cun código ou algún usa unha versión anterior. Se restauras a mesma copia en dous servidores, o primeiro pode seguir aceptando vendas mesmo despois de que confirmes a segunda substitución.
+Deixa apagado o servidor anterior mesmo despois de confirmar a substitución en Waitron Cloud. Os dous poden aceptar vendas ata que o anterior saiba que o substituíron e se deteña. Pode que nunca se deteña por si só se segue sen conexión, ten un servidor de reserva, o desvinculas, vinculas o novo cun código ou algún usa unha versión anterior. Se restauras a mesma copia en dous servidores, o primeiro pode seguir aceptando vendas mesmo despois de que confirmes a segunda substitución.
 
 Revisa os pagamentos antes de volver cobrar. Un cliente pode ter pagado co móbil sen que a venda figure no servidor anterior. O datáfono pode ter cobrado sen que se imprima o recibo. Os cobramentos en efectivo posteriores á copia, as facturas sen enviar e as comandas sen imprimir poden estar só no servidor anterior.
 

@@ -1147,7 +1147,9 @@ offline, disconnected, paired by code or on older versions. A phone payment may 
 a reader payment may have no printed receipt, and cash taken since the copy, unsent invoices and
 unprinted kitchen tickets may be on the old box alone. Restoring the same copy twice can give both
 boxes the same term, so the first replacement may keep selling. Removing a spare after taking the
-copy can also raise the old box’s term to match the restored one.
+copy can also raise the old box’s term to match the restored one. Confirming a replacement
+before its first start succeeds or with a list over 32,768 bytes leaves Cloud without the proof.
+Checking the result later does not send the list.
 
 **A2550 (owner, 2026-12-28).** A replaced box stays stopped without a Carry on button. Restore the live backup to return service to it.
 
