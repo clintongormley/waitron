@@ -22,12 +22,12 @@ Approved page: `~/waitron-campaign/a2412-plan.md`; its tests: `a2412-evidence.md
 | The box's host service: `waitron-box.sh`, `scripts/box/host-protocol.mjs` | **Extended** by three requests, sent on to a module as the USB drive requests are (`waitron-box.sh:369-383`) |
 | Server: `box-host-client.ts`, `askHost` in `box-host-api.ts`, `box-health.ts` | **Extended.** Same route pattern, permission and error codes; one more optional member in `GET /api/box/health`, as `lastOfferedUpgrade` is |
 | Dashboard: Box status's rows, Restart the box's window, its "restarting" and "Can't reach the box." sentences | **Used.** PR C lists them by file |
-| Automatic upgrades' window | **Not used.** It holds only the hours |
+| Automatic upgrades' window | **Not used** here. It holds the hours and the switch, which the night update will use |
 
 ## Read this first
 
 1. **No restaurant can use it when it lands, because no box can be installed from the USB stick yet.** The installer refuses every machine except our emulator (Read: `install-dev.sh:5`). The installer for real machines (B3-REAL), now with lane K, must lift that.
-2. **A tested date reaches a box only inside a Waitron release, and today a box from the stick cannot take a new release.** Nobody can log in to it, and the nightly service only checks for offers (Read: `waitron-upgrade.service` runs `check-upgrade-offer`). Automatic installation (A950) must be switched on first. See Questions.
+2. **A tested date reaches a box only inside a Waitron release, and no release is published yet.** Nobody can log in to a box from the stick, but it installs a signed offer by itself at night (A950, #7431; Read: `waitron-upgrade.service` runs `install-offered-upgrade`). `docs/backlog/box.md` says what must be rehearsed before the first version is published.
 3. **The stick for the first restaurant must contain PR B2.** An older box has no `apt`, and its `unlock.sh` knows no trial. No Waitron upgrade renews that script, so such a box must be installed again.
 4. **A button on Box status starts the update, not a login at the box** (watcher, 2026-12-26 19:05). A manager or an administrator may press it, as with Restart the box: both hold `system.manage` (Read: `permissions.ts:23`).
 5. **One mechanism differs from the approved page. What it does for the owner does not.** The page has the box tell the *machine* "start the copy, once". Instead, Debian's own signed start program keeps that note in a small file on our disk. It works on machines that ignore their start order (P48), and the box always knows whether it is on trial (E17). On the Lenovo, Debian's own menu has since kept and wiped such a note ("What the Lenovo showed").
@@ -123,7 +123,7 @@ Prepare update runs steps 1 to 6, and Update and restart runs step 7, each in a 
 
 - **Going back later, by hand.** No person was found who needs it (lane P). The old system stays on the disk until the next Prepare update. Without this, a system that is weeks old starts only when the menu falls back, because `usual.env` or the usual system's start files are damaged. The approved page asks us to prove that such a system runs today's Waitron, so the rehearsal still proves it (B2.5, case 5), without product code.
 - **A command in `waitron.sh`.** Nobody can reach one.
-- **Docker** stays at its version: its package source is set aside in the copy. See Questions.
+- **Docker** stays at its version: its package source is set aside in the copy. See the backlog.
 - **New start-up scripts.** The copy keeps the running system's own (`95waitron`), and no Waitron upgrade renews them either (Read: `deploy/waitron.sh:1158-1194`). The first release that must change them on a box in use adds one copy step here.
 - **A Wi-Fi change made in the ten minutes of a trial that then fails** is lost with the copy.
 - The start program does not change. No watchdog setting: the Lenovo's timer did not restart it. No Debian 14: this stays on 13 until 14 exists and Docker supports it.
@@ -137,7 +137,7 @@ Prepare update runs steps 1 to 6, and Update and restart runs step 7, each in a 
 - **The owner's approval:** `pnpm release prepare` prints `Box system: Debian fixes up to 25 December 2026` above "Type yes to sign" (`waitron-release.mjs:96-97`), so that yes covers it.
 - **How a box knows a newer one exists:** the running system's own date is in `/etc/waitron-system`. The stick's recipe writes the day *before* it was built; step 5 writes the new one. A later tested date means an update. No network check. Waitron is upgraded first, then the system.
 - **The signed file with the date and a list of versions, on the approved page, is not needed.** The release's file, signer and checks stay as they are. Debian signs its own lists and packages, and the date fixes the versions.
-- **A serious hole:** change the date, rehearse, publish a release with the owner's yes. Once automatic installation is on, boxes take it the next night, and then somebody must press the button. Until the night update exists, nobody is told, so "within days" depends on a person opening Box status.
+- **A serious hole:** change the date, rehearse, publish a release with the owner's yes. Boxes with automatic installation on take it the next night. Then managers and administrators get an alert, and somebody must press the button.
 
 The box writes two package sources into the copy: Debian's ordinary servers, and `https://snapshot.debian.org/archive/debian/<date>T235959Z` with its security part, `Check-Valid-Until: no`. The ordinary servers have priority -1, so `apt` *chooses* only versions of that date but *downloads* a file from whichever server has it.
 
@@ -216,7 +216,7 @@ Nobody can use it until B3's installer accepts real machines. Then a stick-insta
   - As built, after the second review: `the menu runs the same commands however a system comes to start, so its disk key fits`. Its stand-ins for GRUB's commands follow what the signed GRUB did in the emulator.
   - As built, after review: `build.sh` asks `apt` for amd64 packages with package lists of its own, so it also works on an ARM machine, and adds the versions of Debian's signed start files to `packages.txt`.
 - [x] **A3. The emulator.** `bench/box-installer/run.mjs`, `scripts/box/recipe-setup.mjs`, `recipe-setup.test.mjs`. Switch to the firmware with Microsoft's keys and Secure Boot on (`OVMF_CODE_4M.secboot.fd`, `OVMF_VARS_4M.ms.fd`, both in the `ovmf` package already used); new paths at `run.mjs:492` and `:586`; six areas; one or two chip keys.
-- [ ] **A3, the runs.** Run on 27 December 2026 in the emulated PC, on an image built from this branch at `39d3556639`. `installed-setup`, `installed-refusals`, `existing-stick`, `installed-usb-drive` and `upgrade-manual` passed. `upgrade-power-cut` has not passed. A cut while copying, the held upgrade and going back by hand all went right. After a second cut, while the old data was being put back, `waitron-upgrade-recovery.service` refused with "paired upgrades are not available" and Docker did not start. The disk layout is not the cause; the cure is a pull request of its own, `fix/a-a950-restore-after-power-cut`.
+- [ ] **A3, the runs.** Run on 27 December 2026 in the emulated PC, on an image built from this branch at `39d3556639`. `installed-setup`, `installed-refusals`, `existing-stick`, `installed-usb-drive` and `upgrade-manual` passed. `upgrade-power-cut` has not passed. A cut while copying, the held upgrade and going back by hand all went right. After a second cut, while the old data was being put back, `waitron-upgrade-recovery.service` refused with "paired upgrades are not available" and Docker did not start. The refusal comes from the upgrade's own check for a second box (`scripts/box/upgrades/host.mjs`), which this pull request does not change; the cure is a pull request of its own, `fix/a-a950-restore-after-power-cut`.
   - As built: the rig waits longer, because an emulated PC is slow. Inside it only, the rig also lengthens the box's limits for one network read (3 s), for a network request (12 s) and for a whole host request (14 s).
 - [x] **A4. Docs.** Dated pointers in the B3 design (§6, §7.4, §8, §15), `bench/box-installer/README.md`, `docs/backlog/box.md`.
 
@@ -259,9 +259,9 @@ After it, a manager or administrator can prepare and start an update on a box in
 
 - [ ] **C1. The three requests.** `host-protocol.mjs`, new `scripts/box/system/system-host.mjs`, `waitron-box.sh`, and the file lists in `waitron.sh` and `build.sh`. `only a person may prepare or restart`; `a prepare request answers before the copy is made`; `a preparation whose service is gone reads as available`; `a box without two systems answers unsupported`. One emulator case: case 1 again, started through the box's socket.
 - [ ] **C2. The date and the release.** `tested-date.mjs`, `waitron-release.mjs`, `docs/operations/release.md`. `prepare shows the box system's date before it asks for yes`; `the tested date is a real day`.
-- [ ] **C3. The server.** New `box-system.ts` with the routes, the date rules and the wiring; `box-host-client.ts`, `box-host-api.ts`, `box-health.ts`, `boot.ts`, `errors.ts`, `box-scripts.d.ts`. `offers an update only when the release's date is later than the system's`; `a ready copy of an older date reads as available`; `updated ends with the next venue day`; `a failed trial's reason stays until the next prepare or a newer date`; `a spare has no system member`; `a manager and an administrator may prepare and restart, a waiter may not`; `a waiting Waitron upgrade refuses the restart`.
+- [ ] **C3. The server.** New `box-system.ts` with the routes, the date rules and the wiring; `box-host-client.ts`, `box-host-api.ts`, `box-health.ts`, `boot.ts`, `errors.ts`, `box-scripts.d.ts`. `offers an update only when the release's date is later than the system's`; `a ready copy of an older date reads as available`; `updated ends with the next venue day`; `a failed trial's reason stays until the next prepare or a newer date`; `a spare has no system member`; `a manager and an administrator may prepare and restart, a waiter may not`; `a waiting Waitron upgrade refuses the restart`. Two alerts in `upgrade-alert.ts`, for `system.manage`: `upgrade.system_available` when an update becomes available, and `upgrade.system_waiting` after 14 days. Until the night update exists they are sent whatever **Allow automatic installation** says (watcher, 26 December 23:14). They go when the update is installed.
 - [ ] **C4. The row and its window.** New `box-system-row.ts` and test; `box-status-rows.ts`, `box-status-screen.ts` (1,338 lines, cap 1,500), `servers-api.ts`, `client.ts`. One test for each of the nine frames, and `the page that pressed shows Updating before the next read`; `Restart the box and Shut down this box are greyed while the box checks itself`; `a refusal stays in the window`; `focus goes to the row's name when the button goes`; an accessibility case. Compare pictures with the frames, both themes, at 390 and 1280.
-- [ ] **C5. The words.** About 26 sentences in all six staff languages: English and Spanish from `builder-notes.md`, the other four from words Box status already uses (`strings.ts`, `strings/box-status.ts`, `-gl.ts`, `-eu.ts`, `codes.ts`).
+- [ ] **C5. The words.** About 26 sentences, and the two alerts, in all six staff languages: English and Spanish from `builder-notes.md`, the other four from words Box status already uses (`strings.ts`, `strings/box-status.ts`, `-gl.ts`, `-eu.ts`, `codes.ts`).
 - [ ] **C6. The guide and docs.** One section, `{#box-system}`, in the five guide languages (there is no Basque guide), saying "Managers and Admins" as Restart the box does, and its line in `guide-content.test.ts`; `deploy/README.md`, `docs/backlog/box.md`, `docs/backlog.md`. The PR carries lane P's `Design rule change:` line.
 
 **Guards to run:** `host-protocol`, `host-entry` in `scripts/box/`; in `scripts/`, `waitron-box-sh`, `waitron-sh`, `deploy-image-env`, `staff-catalogues`, `english-only`, `shared-refusal-lines`, `product-file-size`, `guide-links` and `release/waitron-release`; in `apps/server/src/`, `read-only-exemptions`, `boot.management-origin`, `boot.mirror-surface`, `guide-content` and `guide-box-word`; in the Dashboard, `i18n/box-word`.
@@ -277,8 +277,9 @@ After it, a manager or administrator can prepare and start an update on a box in
 | **Ran** | With the present menu: start once and return, either system as the usual one, every bad note above, a disk that refuses writes, a missing kernel. With Debian's real files, in an emulated PC |
 | **Ran**, with the first menu | A real power cut during a trial; the key worked out for a system that then really started; two keys on one disk. Not run again with the present menu |
 | **Ran** | Packages of a chosen date; the store over https, at the start and the end of a day |
-| **Ran** | The whole Lenovo evening from its USB stick, twice: both passes each time, a working timer, and with an emulated chip and Secure Boot on, a start exactly as worked out |
-| **Read only** | Everything about our own scripts, the host service, the server and the Dashboard. Line numbers are from this branch at `39d3556639`; those in PR A's tasks, from `origin/main` at `598c579f1e` |
+| **Ran** | In an emulated PC, the whole Lenovo evening from its USB stick, twice: both passes each time, a working emulated timer, and with an emulated chip and Secure Boot on, a start exactly as worked out |
+| **Ran** | 27 December, in an emulated PC: whole Waitron boxes installed and started with the new layout (PR A, "A3, the runs") |
+| **Read only** | The rest of our own scripts, the host service, the server and the Dashboard. Line numbers are from this branch at `39d3556639`; those in PR A's tasks, from `origin/main` at `598c579f1e` |
 | **Assumed** | The requests, the state file, the settle service and the repair of a half-done key change: designed here, not tried |
 | **Not proven** | Our own menu and disk layout on a real machine, and a disk that loses its last writes at a real power cut (killing the emulator does not). A whole Waitron box through this update. An old system running a newer Waitron (B2.5, case 5). How long steps 3 to 5 take while a restaurant sells. That 6 GB is enough |
 
@@ -296,12 +297,12 @@ After PR C, one update on a real box installed from the stick, with the plug pul
 
 ### PR A: Room for two systems on the disk
 
-Tests are 200-400, not the 70-190 first planned, because the disk start's refusals for two chip keys each have a case, and so does each bad note the start menu can meet.
+Tests are 200-440, not the 70-190 first planned, because the disk start's refusals for two chip keys each have a case, and so does each bad note the start menu can meet. The rehearsal's own repairs (27 December) added two more.
 
 ```
 Land-check:
 product: 80-190
-tests: 200-400
+tests: 200-440
 files:
 - scripts/box/disk-start.mjs
 - scripts/box/disk-start.test.mjs
@@ -395,6 +396,9 @@ files:
 - apps/server/src/errors.ts
 - apps/server/src/guide-content.test.ts
 - apps/server/src/guide/*/box-status.md
+- apps/server/src/upgrade-alert*.ts
+- apps/dashboard/src/i18n/alert-messages.ts
+- scripts/ongoing-alert-codes.test.ts
 - apps/dashboard/src/api/*
 - apps/dashboard/src/i18n/*.ts
 - apps/dashboard/src/i18n/strings/box-status*.ts
@@ -415,8 +419,8 @@ files:
 
 **For the watcher**
 
-4. **May B1, B2 and C wait only for K1 and then pieces 2 and 3 of B3-REAL,** which change the same installer, and not for all of B3-REAL? Recommended: yes. A restaurant still needs all of it.
-5. **How does a new release reach a box from the stick?** Recommended: automatic installation (A950) is switched on before the first restaurant; without it this update never has a newer date to offer.
-6. **Who updates Docker itself?** Its version came with the signed file this plan no longer needs. Recommended: a backlog line under A2412, "before the first restaurant", to test a Docker version with each date.
+4. **May B1, B2 and C wait only for K1 and then pieces 2 and 3 of B3-REAL,** which change the same installer, and not for all of B3-REAL? Yes (watcher, 26 December 22:27). A restaurant still needs all of it.
+5. **How does a new release reach a box from the stick?** By automatic installation, now on main (#7431); it must work before the first restaurant.
+6. **Who updates Docker itself?** A backlog line, "before the first restaurant" (`docs/backlog/box.md`, A2412).
 
 A spare box is already a backlog line, "before the first restaurant with two boxes" (`docs/backlog/box.md`, A2412).

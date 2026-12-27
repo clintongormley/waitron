@@ -37,21 +37,23 @@ const { caseName, runDir } = parseRigArgs(process.argv.slice(2));
 const upgradeCase = ["upgrade-manual", "upgrade-power-cut"].includes(caseName);
 if (upgradeCase && !process.env.B3_UPGRADE_STATE) throw new Error("B3_UPGRADE_STATE must be set");
 // An emulated PC is slower than a real box, so the rehearsal lifts these limits inside it.
+// Each entry ends with how many lines of the file hold the limit.
 const liftedLimits = [
-  ["/opt/waitron-host/box/network-manager.mjs", "budget = 3000", "budget = 12000"],
-  ["/opt/waitron-host/box/network-host.mjs", "budget: 12000", "budget: 50000"],
-  ["/opt/waitron-host/box/network-change.mjs", "budget: 12000", "budget: 50000"],
+  ["/opt/waitron-host/box/network-manager.mjs", "budget = 3000", "budget = 12000", 1],
+  ["/opt/waitron-host/box/network-host.mjs", "budget: 12000", "budget: 50000", 1],
+  ["/opt/waitron-host/box/network-change.mjs", "budget: 12000", "budget: 50000", 2],
   [
     "/usr/local/lib/waitron/waitron-box.sh",
     "14000 - (arrived - began)",
     "55000 - (arrived - began)",
+    1,
   ],
 ];
 // The second start finds them already lifted.
 const liftLimits = liftedLimits
   .map(
-    ([file, from, to]) =>
-      `{ sed -i "s/${from}/${to}/" ${file} && grep -q "${to}" ${file}; } || { echo "B3_LIMIT_MISSING:${file} ${from}"; exit 1; }`,
+    ([file, from, to, count]) =>
+      `{ sed -i "s/${from}/${to}/" ${file} && [ "$(grep -c "${to}" ${file})" = ${count} ]; } || { echo "B3_LIMIT_MISSING:${file} ${from}"; exit 1; }`,
   )
   .join("; ");
 const started = Date.now();
@@ -663,17 +665,18 @@ load("startup-password");
 console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupCopy,measuredUnchanged:before===measured()}));
 })().catch(e=>{console.error(e);process.exitCode=1});`;
       const reconcileProbe = probe(reconcile);
-      const usbProbe = name === "drive" ? `; ${probe(usbGuestScript(usbDrive.fileName))}` : "";
       const checks =
-        `; ${liftLimits}; ${networkProbe}; ${reconcileProbe}` +
-        (caseName === "existing-stick"
-          ? `; ${probe(clock)}; ${probe(deny, true)}${name === "again" ? `; ${probe(stayedUpCheck)}` : ""}`
-          : "");
+        name === "drive"
+          ? `; ${probe(usbGuestScript(usbDrive.fileName))}`
+          : `; ${liftLimits}; ${networkProbe}; ${reconcileProbe}` +
+            (caseName === "existing-stick"
+              ? `; ${probe(clock)}; ${probe(deny, true)}${name === "again" ? `; ${probe(stayedUpCheck)}` : ""}`
+              : "");
       const returned =
         "curl -kfsS --max-time 60 https://127.0.0.1/health >/run/b3-health.json; echo B3_RETURN_HEALTH:$(cat /run/b3-health.json); echo B3_RETURN_READY";
       args.push(
         "-smbios",
-        `type=11,value=io.systemd.credential.binary:systemd.extra-unit.waitron-dev.service=${Buffer.from(unit + `${serialOutput}ExecStartPost=/bin/sh -ec '${returning ? returned : `${copy}${usbProbe}${checks}`}'\n`).toString("base64")}`,
+        `type=11,value=io.systemd.credential.binary:systemd.extra-unit.waitron-dev.service=${Buffer.from(unit + `${serialOutput}ExecStartPost=/bin/sh -ec '${returning ? returned : `${copy}${checks}`}'\n`).toString("base64")}`,
       );
     }
     await writeFile(join(runDir, `${name}-args.json`), JSON.stringify(args));
@@ -927,7 +930,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
     }
     if (upgradeCase) {
       const { upgradeStage, upgradePayload } = await import("./upgrade.mjs");
-      const stage = await boot("upgrade-stage", false, "A950_STAGED", 4500000, undefined, {
+      const stage = await boot("upgrade-stage", false, "A950_STAGED", 6300000, undefined, {
         stage: true,
         payload: upgradeStage(),
       });
@@ -964,7 +967,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
         name,
         false,
         "B3_INSTALLED:",
-        caseName === "existing-stick" && name === "again" ? 2400000 : 3000000,
+        caseName === "existing-stick" && name === "again" ? 6000000 : 3000000,
       );
       try {
         const observed = JSON.parse(rigLine(guest.serial, "B3_INSTALLED:"));

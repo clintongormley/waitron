@@ -301,6 +301,30 @@ it("keeps the optional inbox service and volume in the staged Compose configurat
     const config = JSON.parse(readFileSync(configPath, "utf8"));
     expect(config.services.mailpit).toBeDefined();
     expect(config.volumes.mailpit).toBeDefined();
+
+    // An image left unpinned is looked up in the public registry, which does not have it.
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "docker"), '#!/bin/sh\necho "pinned:$3"\n', { mode: 0o700 });
+    writeFileSync(join(root, "fixture-env.json"), "{}");
+    const pin = upgradeStage()
+      .split("\n")
+      .find((line) => line.includes("execFileSync"));
+    const pinned = spawnSync(
+      "bash",
+      [
+        "-ec",
+        pin
+          .replaceAll("/opt/waitron-host/node/bin/node", process.execPath)
+          .replaceAll("/run/a950-compose.json", configPath)
+          .replaceAll("/opt/waitron/", `${root}/`),
+      ],
+      { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: "utf8" },
+    );
+    expect(pinned.status, pinned.stderr).toBe(0);
+    const staged = JSON.parse(readFileSync(join(root, "compose.yml"), "utf8"));
+    expect(staged.services.tunnel.image).toBe(`pinned:${config.services.tunnel.image}`);
+    for (const service of Object.values(staged.services)) expect(service.image).toMatch(/^pinned:/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

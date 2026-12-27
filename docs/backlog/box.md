@@ -127,7 +127,9 @@ virtual box. A signed numbered release-to-release upgrade and physical-box quali
 written since ([plan](../superpowers/plans/2026-12-27-a-a950-go-back.md);
 [when it stays](../../deploy/README.md#rehearsing-an-offered-install)). Still open: the rehearsal
 `upgrade-goes-back` in the emulator, before which no version is published, and the whole path on a real box
-with a signed offer.
+with a signed offer. After a power cut while Restore puts the old data back, the box can refuse with "paired
+upgrades are not available", and Docker does not start (seen in the emulator, `upgrade-power-cut`). Being
+fixed before any version is published.
 
 **Historical design summary, 2026-10-29; retained receipts, superseded delivery requirements.**
 The approved design (27 October 2026, replaced on 9 November) follows the
@@ -494,7 +496,9 @@ This remains a disposable development image, with no theft-protection or release
 claim. **2026-12-26 (A2412):** the disk now has room for two systems, and starts through
 Debian's signed files; the command that updates the second system is open ([A2412](#a2412-security-fixes-for-the-boxs-own-system)).
 Secure Boot on physical machines, parent experiments (b) and (i), failure/recovery screens, key sheets,
-update resealing and real stick/box/Android checks remain release gates. B3 remains 0/6 parent slices
+update resealing and real stick/box/Android checks remain release gates. On the physical box, also check that
+a network read, a Wi-Fi join and a forget finish inside the shipped limits (3, 12 and 14 seconds); the emulator
+lengthens them (A2412). B3 remains 0/6 parent slices
 complete. A950 cuts 4+ can reassess their startup dependency once this cut lands;
 other prerequisites still apply. [Startup plan](https://github.com/clintongormley/waitron/blob/eca67e9dcd4b89ccc3aecb0bdb946eda5f8a4aba/docs/superpowers/plans/2026-11-10-b3-15-retained-key-startup.md).
 

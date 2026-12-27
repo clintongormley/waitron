@@ -456,6 +456,9 @@ it("waits for a complete serial record before parsing its JSON", async () => {
   expect(rigLine('\u001b[?25hB3_INSTALLED:{"uuid":"root"}\r\n', "B3_INSTALLED:")).toBe(
     '{"uuid":"root"}',
   );
+  expect(rigLine('localhost login: B3_INSTALLED:{"uuid":"root"}\r\n', "B3_INSTALLED:")).toBe(
+    '{"uuid":"root"}',
+  );
 });
 
 it.each([
