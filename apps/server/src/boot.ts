@@ -783,12 +783,9 @@ async function bootServer(
     () => stdoutLog("warn", "log.file_unavailable"),
   );
   const reader = createLogReader({ dir: config.logDir, maxFiles: LOG_MAX_FILES });
-  // The two halves are deliberately NOT filtered alike. The FILE half masks URL credentials, because
-  // the recovery page serves that file's tail to anyone on the venue's LAN with no login. The STDOUT
-  // half is left whole: it is the installer's channel, reachable only with a shell on the box, and
-  // masking it would erase the difference between a wrong password and none at all. Pinned by
-  // `recovery-surface.test.ts` → "the caught error's own words on the page". That is `redactSecrets`
-  // alone: the personal-data mask runs in `createLogger`, before the split, so it applies to both.
+  // The recovery page shows the end of the log without a login, so only the file sink applies
+  // redactSecrets. Installers need stdout to distinguish a wrong password from a missing one.
+  // createLogger masks personal data before the split.
   const log = createLogger(tee(stdoutSink, fileSink), now, () => verbosity.current());
   const hostClient = seams.boxHost ?? boxHostClient({ log });
   const localHost = localBoxHost(config, seams.boxHostRequests);
