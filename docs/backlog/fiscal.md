@@ -1220,12 +1220,16 @@ It is wrong in one case: a person on the old box recorded the shared refund as f
 made it, and sent another. Two refunds were then given back and each corrected once, but the alert says one was
 corrected twice.
 
-**A reopened bill the old box had already corrected closes only if nobody here changed it, or, when it was
-closed at the switch, if its dishes match its papers (A2463, the watcher's choice, 26 December 2026).**
-Closing it then files nothing. What stays open:
+**A reopened bill the old box had already corrected closes only if nobody here changed its dishes or
+discounts: since the switch when it was open then, since this reopening when it was closed (A2463, the
+watcher's choice, 26 December 2026).** Closing it then files nothing. What stays open:
 
 - Changed here, by a beer sold for example, it stays refused: the 3.00 is taken, no receipt comes, the table
   stays taken and the till does not say why.
+- A change that was then undone, such as a beer ordered by mistake and taken off again, leaves it refused too.
+- A set menu taken off and ordered again here before the old box's records are back closes the bill with
+  nothing filed. If the old box had taken that menu off, for 14.00, the agency then holds 14.00 too little with
+  no alert; reopened after that, the bill is refused.
 - A 3.00 beer the old box had filed on a 30.00 bill, taken off here once its records are back: refused, and the
   tax agency keeps 33.00 where 30.00 is right. A second dish taken off then is refused too (A2483).
 - Money the old box took after its last copy is not on the main box: the closed bill says it is owed, and

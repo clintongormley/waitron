@@ -11,11 +11,18 @@ import {
   listOpenIncidents,
   markIncidentHandled,
 } from "@waitron/core";
-import { invoiceSeries, openVenueDatabase, stampDeployment, taxpayer } from "@waitron/db";
+import {
+  invoiceSeries,
+  kitchenCourses,
+  openVenueDatabase,
+  stampDeployment,
+  taxpayer,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import * as returns from "@waitron/fiscal-verifactu/src/handover-return.js";
 import * as records from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { addSetMenuDishes } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { recordFailedRefund } from "@waitron/payments";
 import { computeVatReturn } from "@waitron/reporting";
@@ -26,6 +33,7 @@ import { readBillAdvances } from "./bill-advances.js";
 import { currentDocuments } from "./booking-advance-left.js";
 import { copiedRowSources } from "./copied-row-dishes.js";
 import { listDeferredPaymentInvoices } from "./deferred-payment-export.js";
+import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { deferredCloseVenue } from "./testing/deferred-close-fixture.js";
 import { readFindBills } from "./find-bill-bills.js";
 import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
@@ -61,8 +69,11 @@ import * as sale from "./testing/full-invoice-give-back.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
 import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
+import { priceSetMenuDish, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import {
   billRevisionOf,
+  dishesOf,
   finishTable,
   payByCard,
   printed,
@@ -2203,6 +2214,85 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
         await comesBack(bill.venue, spare);
         ok(await reopenInPlace(spare, bill.billId));
         await order(spare, bill.billId, dish);
+        await refusedFilingNothing(spare, bill.billId);
+      },
+    );
+
+    /** 10.00 croquettes and a 12.00 salad: with `menu`, in a 14.00 set menu that covers a beer too. */
+    async function saladBill(menu: boolean, discount: boolean) {
+      const { venue } = await sold("receipt");
+      if (menu)
+        await inTx(venue, async (tx) => {
+          const [salad, beer] = ["House salad", "Small beer"].map(
+            (dish) =>
+              tx.all<{ menu: string; id: string }>(sql`select menu_id as menu, product_id as id
+                from menu_items where id = ${venue.offerFor(dish)}`)[0]!,
+          );
+          const copy = await setMenuOnFullMenu(tx, salad!.menu, salad!.id);
+          const course = { name: "Drinks", displayOrder: 5 };
+          const [{ id: courseId }] = await tx.insert(kitchenCourses).values(course).returning();
+          tx.run(sql`update products set course_id = ${courseId} where id = ${beer!.id}`);
+          await addSetMenuDishes(tx, copy.menuId, [
+            { productId: beer!.id, excludedVariantIds: [] },
+          ]);
+          await priceSetMenuDish(tx, copy, { aLaCarte: 2000 });
+        });
+      const billId = await tabWith(venue, "House salad", "Croquettes");
+      if (discount) ok(await settledBillSteps(() => venue).billDiscount(billId, "2.00"));
+      const reader = menu ? "24.00" : discount ? "20.00" : "22.00";
+      const paid = (await sale.payPart(venue, billId, { reader }))!;
+      return { venue, billId, paid, saleId: await sale.saleOf(venue, billId) };
+    }
+    async function removeDiscount(box: BillVenue, billId: string) {
+      const [held] = box.db.all<{ id: string }>(sql`select id from bill_discounts`);
+      const url = `/api/working-orders/${billId}/discounts/${held!.id}`;
+      const expectedEdit = await inTx(box, (tx) => readBillEditState(tx, billId));
+      const expectedRevision = await billRevisionOf(box, billId);
+      const body = { submissionId: randomUUID(), expectedRevision, expectedEdit };
+      ok(await send(box.app, box.cookie, "DELETE", url, { ...body, approver: manager(box) }));
+    }
+    const HERE: Record<string, (box: BillVenue, billId: string) => Promise<unknown>> = {
+      "takes its set menu off and orders it again": async (box, billId) => {
+        await cancelLine(box, billId, 1);
+        await order(box, billId, "House salad");
+      },
+      "orders a beer its set menu covers": (box, billId) => order(box, billId, "Small beer"),
+      "orders a beer, then takes it off, its other dishes in no set menu": async (box, billId) => {
+        await order(box, billId, "Small beer");
+        await cancelLine(box, billId, 3);
+      },
+      "takes its discount off and gives it again": async (box, billId) => {
+        await removeDiscount(box, billId);
+        ok(await settledBillSteps(() => box).billDiscount(billId, "2.00"));
+      },
+      "moves a dish to another bill and back": async (box, billId) => {
+        const steps = dayCloseReopenedSteps(() => ({ venue: box, offerFor: box.offerFor }));
+        const other = await steps.moveToNewBill(billId, 2);
+        await steps.moveDish(other, billId, (await dishesOf(box, other))[0]!.lineNo);
+      },
+    };
+    const EARLIER = "changes nothing: a discount given and a dish taken off before the copy";
+    it.each([...Object.keys(HERE), "changes nothing", EARLIER])(
+      "stays open and files nothing if staff here change it and its total comes to the same, closes if not: %s",
+      async (what) => {
+        const menu = !/discount|moves|no set menu/.test(what);
+        const bill = await saladBill(menu, what.includes("discount"));
+        if (what === EARLIER) {
+          await takeOff(bill.venue, bill.billId, 1);
+          await giveBack(bill);
+          await printIfOpen(bill.venue, bill.billId);
+        }
+        const spare = await switched(bill, async () => {
+          if (!menu) return goodwill(bill);
+          await takeOff(bill.venue, bill.billId, 1);
+          await printIfOpen(bill.venue, bill.billId);
+        });
+        await comesBack(bill.venue, spare);
+        ok(await reopenInPlace(spare, bill.billId));
+        if (what === EARLIER) return closesFilingNothing(spare, bill, ["-12.00", "-5.00"], 3);
+        if (what === "changes nothing") return closesFilingNothing(spare, bill, ["-14.00"], 10);
+        await HERE[what]!(spare, bill.billId);
+        expect(corrections(spare)).toEqual([menu ? "old -14.00" : "old -5.00"]);
         await refusedFilingNothing(spare, bill.billId);
       },
     );
