@@ -1929,6 +1929,28 @@ prints on its department's receipt printer when that is on, else the issuing til
 at the department's. One whose receipt never went to a receipt printer is emailed where it can be,
 else prints on the department's._
 
+### A2494: a damaged write-ahead log can lose invoices without a word (watcher, 2026-12-27)
+
+**A damaged write-ahead log can lose invoices without a word (A2494, watcher, 27 December 2026).** The
+newest sales are in `venue.db-wal` until SQLite copies them into `venue.db`. If a damaged disk cuts that
+file short or spoils its start, SQLite keeps the part it can still read. The start, SQLite's
+`integrity_check` and our chain check then report nothing. Example: of A-0CNQW/1, /2 and /3 only /1 is left,
+and the next sale is A-0CNQW/2 again.
+
+- If the lost invoices had reached AEAT, one of two guards stops the box until an administrator changes
+  the installation name. The check of what AEAT holds, soon after each start and then daily, finds /2 and /3
+  and the next sale is refused. If a sale is filed first, AEAT refuses its repeated number as a duplicate
+  with a different fingerprint, an alert is raised and the sale after it is refused; that one customer already
+  holds a repeated number.
+- If they had not reached AEAT, nothing notices. AEAT accepts the new A-0CNQW/2, two customers hold that
+  number, and the first /2 and the /3 are never declared.
+
+Tested on 27 December 2026 by damaging the file, with a pretend AEAT. Not built, because it needs a damaged
+disk and unsent invoices at the same moment: SQLite is set to force the log to disk at each sale
+(`journal_mode` WAL, `synchronous` FULL), so an ordinary power cut is not expected to do this; no power cut
+was tried. Comparing the log with its index file, `venue.db-shm`, would rest on something SQLite does not
+promise.
+
 ### A1425 part 1: after a takeover (owner, 2026-11-08)
 
 A box the held membership chart does not name `serving-primary` refuses a sale before any money moves.
