@@ -11,19 +11,20 @@ type Entry = Payment & Awaited<ReturnType<typeof readReceiptOrder>> & { refunded
 
 export async function returnMoney(tx: Transaction): Promise<Record<string, CanonicalValue>> {
   const events = tx.all<Payment & { refunded: number }>(sql`
-    with unfinished as (
+    with unreturned as (
       select b.* from bill_payments b join working_orders w on w.id = b.working_order_id
-      where w.status in ('open','placed') and b.state = 'received' and b.method in ('cash','card')
+      where b.state = 'received' and b.method in ('cash','card')
         and not exists (select 1 from tenders t where t.bill_payment_id = b.id
-          and not exists (select 1 from bill_advances a where a.bill_payment_id = b.id))
+          and (w.status not in ('open','placed') or
+            not exists (select 1 from bill_advances a where a.bill_payment_id = b.id)))
     )
     select b.id, b.working_order_id as orderId, b.applied + b.held + b.tip as cents,
-      b.method, b.received_at as at, 0 as refunded from unfinished b
+      b.method, b.received_at as at, 0 as refunded from unreturned b
     union all
     select r.id, b.working_order_id, r.applied_amount + r.tip_amount, r.method, r.completed_at, 1
       from refunds r left join tenders t on t.id = r.tender_id
       left join bill_advances a on a.advance_sale_id = r.sale_id
-      join unfinished b on b.id = coalesce(r.bill_payment_id, t.bill_payment_id, a.bill_payment_id)
+      join unreturned b on b.id = coalesce(r.bill_payment_id, t.bill_payment_id, a.bill_payment_id)
       where r.state = 'completed' and r.method in ('cash','card')
     order by at desc, refunded, id`);
   if (!events.length) return {};

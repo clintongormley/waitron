@@ -39,6 +39,7 @@ import {
   tabWith,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import * as cancel from "./testing/cancel-line.js";
 import * as sale from "./testing/full-invoice-give-back.js";
 import { pinMainBoxKey } from "./testing/pinned-main-box.js";
@@ -738,7 +739,11 @@ it.each(["controlled", "emergency"] as const)(
     const old = await oldBox();
     const id = await tabWith(old, "Steak");
     await sale.payPart(old, id, { cash: "1.00" });
+    const ended = await tabWith(old, "Steak");
+    const paid = await sale.payPart(old, ended, { cash: "13.00" });
     const spare = await takeOver(old, scenario);
+    ok(await refundAsManager(old, ended, paid!, "13.00"));
+    ok(await cancelBillOnTill(old, ended, { override: manager(old) }));
     const other = await tabWith(old, "Octopus");
     await sale.payPart(old, other, { cash: "3.00" });
     const held = await sale.payPart(old, id, { cash: "5.00" });
@@ -750,7 +755,8 @@ it.each(["controlled", "emergency"] as const)(
     if (scenario === "controlled") expect(rows).toEqual([]);
     else {
       const lines = rows[0]?.params.lines as { cents: number }[];
-      expect(lines?.map((l) => l.cents).sort((a, b) => a - b)).toEqual([300, 500]);
+      expect(lines?.map((l) => l.cents).sort((a, b) => a - b)).toEqual([300, 500, 1300]);
+      expect(lines).toContainEqual(expect.objectContaining({ orderId: ended, refunded: true }));
     }
   },
 );
