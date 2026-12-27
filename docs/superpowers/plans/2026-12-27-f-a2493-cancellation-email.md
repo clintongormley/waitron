@@ -6,18 +6,24 @@
 
 **Current design.** Lane F’s reproduction for `queue.md` A2493 at `57d41555fb` used `startServer`, `guestOrderHost` and guest HTTPS. Order 1 returned 200 on cancellation. After a simulated completed SumUp refund of 1,550 cents, local SMTP delivered “Factura rectificativa R/1” and “Total −15,50 €” alone (`receipts/a2493/1.eml`). English was unavailable for Spanish receipts, so `createCollectionOrder` found no match and `saleLanguageFor` used this venue’s Spanish. The correction inherits that language (`record-correction.ts:572`). Keep it.
 
-**Pieces used.** [Emails](../../../DESIGN.md#emails), [Money](../../../DESIGN.md#money), `invoiceMail`, `composeInvoiceEmail` and `renderEmail`.
+**Pieces used.** [Emails](../../../DESIGN.md#emails), [Money](../../../DESIGN.md#money), `composeInvoiceEmail` and `renderEmail`. Lane P owns the design rule and words. Start with `orderCancelled` and `cardReturn` in `guest-menu.ts`, adding the number and covering Basque too.
 
-1. In the existing mail read, follow `delivery.saleId` → `invoiceCorrections.correctiveSaleId` → original customer sale → working order and cancelled collection. Match the guest address. Follow that correction’s `invoiceCorrectionRefunds.tenderRefundId` to the original sale’s refunds. Identify the cancellation by the refund reserved at `cancelledAt` (`closed-bill-money.ts:448`). Require completed SumUp card refunds whose applied cents equal the magnitude of the negative receipt total. Omit the opening for cash or mixed repayments. Pass only the order number.
-2. Add an optional opening after the sender in plain text and HTML. Lane P supplies the title “Your order 42 was cancelled.” and sentence “€15.50 goes back to your card.” in every language. Format the positive magnitude of `receiptFacts.total` in its locale. Keep the subject, receipt heading, negative total, PDF and single delivery. Cloud renders separate invoice facts (`cloud-email.ts:438`). Flag the missing cancellation field to the watcher. This change covers the venue’s own mail server.
+1. Extend the read behind `correctsCancelledCollection` in `partial-corrective.ts`. Preserve its delivery decision. For `invoiceMail`, match the original customer order and guest address. Read the filed correction’s own `readCorrectionLegs` because `confirmedRefunds` includes earlier repayments. Require a refund reserved at cancellation (even a failed attempt, `closed-bill-money.ts:448`) to exclude earlier corrections sent late. Count completed SumUp card returns on that correction, including later retries. Require their applied cents to cover exactly the negative receipt total. Omit cash, mixed and pending repayments.
+2. Pass one optional value (order number and amount going back) defined in shared code. After the sender, show “Your order 42 was cancelled.” and “€15.50 goes back to your card.” above the receipt in text and HTML, using the existing money formatter. Keep the subject, negative total, PDF and single delivery.
+3. Per the watcher (27 December 04:54), leave Cloud facts unchanged. Record in the PR and `docs/backlog/till.md` before switch-on that Cloud venues await D784 with lane E.
 
-**Checks.** Run one file at a time with `--maxWorkers=2`, first failing then passing. `collection-view.test.ts` “explains only the cancellation’s completed card refund” covers replay, earlier partial correction, pending, declined then cash, and another recipient. `invoice-email.test.ts` “puts the positive refund above the unchanged correction” checks both formats and Spanish for the demo. Repeat the server capture for P’s picture check and owner viewing before collection is enabled.
+**Checks.** Fail then pass with `--maxWorkers=2`. Exercise the mail read beside its existing refund fixtures in `collection-view.test.ts` (guest, replay, delayed partial, pending, failed then card, cash or mixed, different recipient) and `give-back.test.ts` (staff cancellation). In `invoice-email.test.ts` check both formats, Spanish and the unchanged receipt. Repeat the capture for Lane P and owner viewing before switch-on.
 
 ```
 Land-check:
 product: 45-110
 tests: 40-110
 files:
+- apps/server/src/partial-corrective.ts
+- apps/server/src/give-back.test.ts
+- packages/shared/src/guest-email.ts
+- packages/shared/src/index.ts
+- docs/backlog/till.md
 - apps/server/src/invoice-mail.ts
 - apps/server/src/invoice-email.ts
 - apps/server/src/i18n/invoice-email-message.ts
