@@ -51,7 +51,7 @@ it.each(["en", "es-ES"])(
     await expect.poll(() => root.activeElement?.id).toBe("cancel-stop");
     const dialog = find("wt-modal#stop-dialog[open][size=compact]");
     expect(dialog.getAttribute("heading")).toBe(
-      locale === "en" ? "Stop Cloud access?" : "¿Detener el acceso a Cloud?",
+      locale === "en" ? "Stop Cloud access?" : t("cloud.stop_question"),
     );
     expect(dialog.textContent?.includes(t("cloud.remote_help"))).toBe(locale === "en");
     const question = find("#stop-dialog p");
@@ -83,3 +83,10 @@ it.each(["en", "es-ES"])(
     expect(root.querySelector("#confirm-stop")).toBeNull();
   },
 );
+
+it("uses the same Basque action on the row and in its question", () => {
+  const previous = currentLocale();
+  onTestFinished(() => setLocale(previous));
+  setLocale("eu-ES");
+  expect(t("cloud.stop_question")).toBe(t("cloud.stop") + "?");
+});

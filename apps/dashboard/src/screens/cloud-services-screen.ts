@@ -1091,7 +1091,7 @@ export class CloudServicesScreen extends LitElement {
       };
       return html`
         <p class="first">
-          <dashboard-status-dot tone="neutral"></dashboard-status-dot>
+          <dashboard-status-dot tone="muted"></dashboard-status-dot>
           <span>${t("cloud.access_disconnected")}</span>
         </p>
         ${reports}

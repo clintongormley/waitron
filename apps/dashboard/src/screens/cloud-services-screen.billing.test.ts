@@ -332,9 +332,13 @@ it("offers to create a Cloud account when the venue is not connected", async () 
   const root = el.shadowRoot!;
   const reports = root.querySelector("#error-reports-toggle")!;
   const connect = root.querySelector("#connect")!;
+  const example = root.querySelector("#what-is-sent")!.getBoundingClientRect();
   expect(root.querySelector("#error-reports-heading")!.getBoundingClientRect().left).toBe(
-    root.querySelector("#what-is-sent")!.getBoundingClientRect().left,
+    example.left,
   );
+  expect(connect.getBoundingClientRect().top - example.bottom).toBe(16);
+  expect(root.querySelector("dashboard-status-dot")!.getAttribute("tone")).toBe("muted");
+  expect(getComputedStyle(root.querySelector(".first")!).marginTop).toBe("0px");
   expect(reports.getBoundingClientRect().bottom).toBeLessThan(connect.getBoundingClientRect().top);
   expect(connect.getAttribute("variant")).toBe("primary");
   el.style.width = "366px";

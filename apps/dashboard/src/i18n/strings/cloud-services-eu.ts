@@ -79,7 +79,7 @@ export const basqueCloudServices = {
   "cloud.stop": "Eten Clouderako sarbidea",
   "cloud.demo_stop_help":
     "Erakustaldi honen Clouderako sarbidea behin betiko amaituko da. Erakustaldia Waitron zerbitzarian erabiltzen jarrai dezakezu.",
-  "cloud.stop_question": "Clouderako sarbidea gelditu?",
+  "cloud.stop_question": "Eten Clouderako sarbidea?",
   "cloud.stop_help":
     "Urruneko sarbideak, lineako kartak, inprimatutako QR kodeek eta Cloudeko babeskopia berriek ez dute funtzionatuko. Salmentek jarraituko dute. Clouden dauden babeskopiak bertan geratuko dira. Harpidetza ez da bertan behera utziko. Berriro konektatuz gero, lokal berri gisa gehituko da Waitron Clouden.",
   "cloud.stop_help_live":

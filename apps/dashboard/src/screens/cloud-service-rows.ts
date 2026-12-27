@@ -7,7 +7,8 @@ import { formatRecentMinute } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 
 export const serviceRowStyles = css`
-  .page .first {
+  .page .first,
+  wt-card > .first:first-child {
     margin-block-start: 0;
   }
   .switches {
@@ -63,7 +64,7 @@ export const serviceRowStyles = css`
     color: inherit;
     text-decoration: none;
   }
-  .card > .reports:has(+ *) {
+  wt-card > .reports:has(+ *) {
     margin-block-end: var(--wt-space-4);
   }
   #cloud-signup {
