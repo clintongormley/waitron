@@ -1039,6 +1039,21 @@ describe("folding and unfolding", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it("takes no focus after coming back to the page for an action focused before it left", async () => {
+    const el = await openAt(900, "");
+    const pane = el.parentElement!;
+    part(el, action("move")).focus();
+    el.label = "3 selected";
+    while (el.isUpdatePending) await Promise.resolve();
+    el.remove();
+    await frames(2);
+    change(el, "move", { disabled: true });
+    pane.append(el);
+    await el.updateComplete;
+    await frames(2);
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("leaves focus where a person or a page has put it as the focused action is disabled", async () => {
     const el = await openAt(900, "");
     const outside = document.createElement("button");

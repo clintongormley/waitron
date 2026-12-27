@@ -518,6 +518,7 @@ export class WtSelectingHeader extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#held = null;
     this.#watch([]);
     super.disconnectedCallback();
   }
