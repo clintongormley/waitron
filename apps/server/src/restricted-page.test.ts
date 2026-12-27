@@ -343,6 +343,28 @@ describe("the restricted box's own page", () => {
     },
   );
 
+  it("carries the guide sheet choice from the main box's Progress link", async () => {
+    const successor = await seedSuccessor("Counter box");
+    await handOver(successor);
+    await holdChart(successor, "https://new-box.example", "serving-secondary");
+    const app = new Hono();
+    restrictedPageRoute({
+      venue: suite.db,
+      node: suite.node,
+      nodeId: NODE,
+      returnState: () => "waiting",
+      log: () => {},
+    })(app);
+    const response = await app.request(
+      "/",
+      { headers: { "Accept-Language": "en-GB" } },
+      { incoming: { socket: { remoteAddress: "127.0.0.1" } } },
+    );
+    expect(await response.text()).toContain(
+      `href="https://new-box.example/handover/${OP}#box-guides"`,
+    );
+  });
+
   it.each(["waiting", "sending", "needs-attention", "clock", "record-clash"] as const)(
     "keeps Progress while %s says nothing of the new main box having started",
     async (state) => {

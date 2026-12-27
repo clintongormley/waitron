@@ -11,6 +11,7 @@ import {
 } from "@waitron/node-db";
 import { codeOf } from "@waitron/server-kit";
 import { FALLBACK_LOCALE, isDashboardPath, type SupportedLocale } from "@waitron/shared";
+import { requestProvenFromBox } from "./request-from-box.js";
 import { handoverPageOf } from "./handover-status-api.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import type { Logger } from "./logger.js";
@@ -516,6 +517,7 @@ export async function restrictedPageAnswer(
   c.header("Vary", "Accept-Language");
   try {
     const view = await readView(deps, c.get("requestId"), download);
+    if (view.handoverPage && requestProvenFromBox(c)) view.handoverPage += "#box-guides";
     const secure = isSecure(c);
     const passkey = drawsDownloadForm(view, secure);
     return boxPageAnswer(c, renderRestrictedPage(view, locale, secure), status, "no-store", {

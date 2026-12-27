@@ -131,6 +131,22 @@ it("hands over to the selected spare without embedded credentials", async () => 
   await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
   expect(navigate.mock.calls[0]![0].detail.url).toBe("https://new.example/handover/move");
 });
+it("keeps guides in the sheet when the main box opens the spare's page", async () => {
+  const { el, host } = await mount();
+  const navigate = vi.fn();
+  host.addEventListener("handover-open", navigate);
+  document.documentElement.setAttribute("data-box-guides", "");
+  try {
+    await open(el);
+    q(el, "[data-test=confirm-handover]").click();
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(navigate.mock.calls[0]![0].detail.url).toBe(
+      "https://new.example/handover/move#box-guides",
+    );
+  } finally {
+    document.documentElement.removeAttribute("data-box-guides");
+  }
+});
 it("recovers a lost start answer through the public status with the original operation id", async () => {
   const { el, host, start, status } = await mount({ lost: true });
   const navigate = vi.fn();

@@ -437,7 +437,7 @@ The page's own words (the "Waitron guide" trail, each guide's short name, the mi
 
 ### Which boots serve it
 
-`mountGuidePages` is called in `bootServer` (`apps/server/src/boot.ts:1408`), beside
+`mountGuidePages` is called in `bootServer` (`apps/server/src/boot.ts:1156`), beside
 `mountDiscovery` and before the first branch on the box's mode, so setup mode, the adoption-pending
 boot and every trading boot (primary, read-only mirror, fenced) serve it, ahead of the built apps'
 catch-alls. The cases that fetch a guide are in `apps/server/src/boot.test.ts` (a setup box, a
@@ -478,8 +478,9 @@ and fills in `guide-href` and the words for “Read more in the guide”.
 In a browser running on the box itself, Dashboard, Setup and handover open local guide links in the same sheet as the till.
 Links to a guide inside the sheet replace the page in the frame so Back can still close the dialog underneath. The server marks
 the entry pages for Dashboard, normal Setup and handover with `data-box-guides` when `requestProvenFromBox` recognises the loopback
-connection. The separate remote staff site and the initial setup resolution page stay unmarked. Without the marker each link keeps
-its usual target. See `apps/server/src/spa-api.test.ts` and `apps/dashboard/src/dashboard-app.help.test.ts`.
+connection. The separate remote staff site and the page that resumes an interrupted setup stay unmarked. When Dashboard or the Progress link on the main box opens the spare’s handover page,
+the address carries `#box-guides` so the guide still opens in the sheet. This fragment only changes how the browser opens guides.
+Without either marker each link keeps its usual target. See `apps/server/src/spa-api.test.ts` and `apps/dashboard/src/dashboard-app.help.test.ts`.
 
 A till opens a guide in a sheet over the till,
 because a till runs full screen and has no tab bar to come back by (the design,
@@ -488,7 +489,7 @@ because a till runs full screen and has no tab bar to come back by (the design,
 - `wt-help-tooltip` dispatches `wt-guide-open` (`detail: { href }`, bubbling, composed and
   cancelable) when its link is clicked, stops the click there, and closes its box. If a listener
   cancels the event, the browser skips the link’s default action. Otherwise the link opens a new
-  tab unless Dashboard already cancelled the click in a browser running on the box itself
+  tab unless the page already cancelled the click in a browser running on the box itself
   (`packages/ui/src/components/wt-help-tooltip.ts`, `onGuideClick`).
 - `till-shell` listens for it, cancels it, and sets the sheet's address
   (`apps/till/src/widgets/till-shell.ts`, `#onGuideOpen`). A badge outside `till-shell` reaches no

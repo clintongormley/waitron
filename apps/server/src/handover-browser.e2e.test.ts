@@ -165,7 +165,13 @@ it("opens the built handover page and its relative assets, including after a rel
     }),
   );
   mountHandoverPage(app, { root: join(root!, "setup"), node: store.node, nodeId: NODE }, () => {});
-  const listener = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
+  let fromMainBox = false;
+  const listener = serve({
+    fetch: (req, env) =>
+      app.fetch(req, fromMainBox ? { incoming: { socket: { remoteAddress: "192.0.2.45" } } } : env),
+    hostname: "127.0.0.1",
+    port: 0,
+  });
   const page = await browser!.newPage({ locale: "en-GB" });
   page.setDefaultTimeout(5000);
   try {
@@ -206,6 +212,14 @@ it("opens the built handover page and its relative assets, including after a rel
     await page.keyboard.press("Escape");
     await sheet.waitFor({ state: "detached" });
     expect(await page.locator("h1").evaluate((h) => h.matches(":focus"))).toBe(true);
+    waitingReason = "handover.copy_check_failed";
+    await page.goto("about:blank");
+    fromMainBox = true;
+    await page.goto(`${origin}/handover/${OP}#box-guides`);
+    expect(await page.locator("html").getAttribute("data-box-guides")).toBeNull();
+    await link.click();
+    await guide.locator("#emergency").waitFor();
+    expect(page.url()).toBe(`${origin}/handover/${OP}#box-guides`);
     expect(unexpected).toEqual([]);
   } finally {
     await page.close();

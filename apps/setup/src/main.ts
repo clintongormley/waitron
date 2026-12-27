@@ -45,7 +45,11 @@ startWithPopover(
       );
       return;
     }
-    if (document.documentElement.hasAttribute("data-box-guides")) {
+    const operation = /^\/handover\/([^/]+)$/.exec(location.pathname);
+    if (
+      document.documentElement.hasAttribute("data-box-guides") ||
+      (operation && location.hash === "#box-guides")
+    ) {
       const openGuide = (event: Event) => {
         const guide = captureGuideLink(event);
         if (!guide || document.querySelector("waitron-guide-sheet")) return;
@@ -62,7 +66,6 @@ startWithPopover(
       for (const type of ["click", "auxclick"]) app.addEventListener(type, openGuide, true);
     }
     const emergency = location.pathname === "/handover/emergency";
-    const operation = /^\/handover\/([^/]+)$/.exec(location.pathname);
     if (emergency || operation) {
       setLocale(matchBrowserLocale(navigator.languages));
       render(
