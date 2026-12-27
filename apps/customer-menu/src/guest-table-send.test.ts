@@ -331,3 +331,16 @@ it.each(["pay", "expired"])(
     sessionStorage.removeItem(key);
   },
 );
+
+it("uses the first answer while another check of the same order is still in flight", async () => {
+  const key = "guest-send:" + location.pathname;
+  const submissionId = "first";
+  sessionStorage.setItem(key, JSON.stringify({ waiting: submissionId }));
+  vi.spyOn(window, "fetch")
+    .mockResolvedValueOnce(Response.json({ submissionId, state: "pay" }))
+    .mockResolvedValueOnce(Response.json({ submissionId, state: "withdrawn" }));
+  const first = orders.tableDecision();
+  const next = orders.tableDecision();
+  await expect(first).resolves.toMatchObject({ state: "pay" });
+  await expect(next).resolves.toMatchObject({ state: "withdrawn" });
+});

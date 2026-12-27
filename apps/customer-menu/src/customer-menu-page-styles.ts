@@ -464,6 +464,9 @@ export const customerMenuPageStyles = [
       grid-auto-rows: auto;
       align-items: baseline;
     }
+    .order-waiting + .paid-list {
+      margin-block: var(--wt-space-1);
+    }
     .order-waiting {
       font-size: var(--wt-text-control-font-size);
     }

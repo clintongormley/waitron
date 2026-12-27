@@ -874,7 +874,7 @@ function showMenu(
                 if (payable && summary?.needsWaiter === false) pay();
                 page.awaitingPayment = pending.payable = payable;
                 if (page.orderAnnouncement)
-                  page.orderAnnouncement.textContent = orderAnnouncement(pending, text);
+                  page.orderAnnouncement.textContent = orderAnnouncement(pending, text, language);
                 display();
                 return;
               }
@@ -978,7 +978,7 @@ function showMenu(
     line.lang = language;
     line.textContent =
       pending && pending.waiting
-        ? orderAnnouncement(pending, text)
+        ? orderAnnouncement(pending, text, language)
         : outcome === "dish.sent" || outcome === "orderNotSent"
           ? text[outcome]!
           : "";

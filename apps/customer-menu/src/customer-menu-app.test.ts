@@ -4981,9 +4981,12 @@ it("closes direct Pay while staff review again and keeps the remaining dish thro
   document.dispatchEvent(new Event("visibilitychange"));
   const article = page.getByRole("article");
   await expect.element(article.getByText("Then you pay."), { timeout: 1500 }).toBeVisible();
+  await expect.element(article.getByText("No longer available"), { timeout: 800 }).toBeVisible();
+  expect(article.element().querySelector(".paid-list")).toMatchTextContent("Roast pepper");
+  await expect.element(article.getByText("The total has changed to €15.00.")).toBeVisible();
   expect(page.getByRole("textbox").query()).toBeNull();
   expect(page.getByRole("button", { name: /^Pay/ }).query()).toBeNull();
-  await expect.element(article.getByText("€15.00")).toBeVisible();
+  await expect.element(article.getByText("€15.00", { exact: true })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Change order" })).toBeVisible();
   order.state = "pay";
   document.dispatchEvent(new Event("visibilitychange"));
@@ -4994,6 +4997,8 @@ it("closes direct Pay while staff review again and keeps the remaining dish thro
   await expect.element(article.getByText("Then you pay.")).toBeVisible();
   reloadBasket();
   await expect.element(article.getByText("Then you pay.")).toBeVisible();
+  expect(article.element().querySelector(".paid-list")).toMatchTextContent("Roast pepper, Bread");
+  await expect.element(article.getByText("The total has changed to €8.00.")).toBeVisible();
   const dishes = article.element().querySelectorAll(".waiting-dish");
   expect(dishes).toHaveLength(1);
   expect(dishes[0]).toMatchTextContent("Soup");
@@ -5001,6 +5006,9 @@ it("closes direct Pay while staff review again and keeps the remaining dish thro
   order.state = "pay";
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.element(article.getByText("Order accepted.")).toBeVisible();
+  expect(document.querySelector('#customer-menu > [role="status"]')).toMatchTextContent(
+    "No longer available Roast pepper, Bread",
+  );
   await page.getByRole("button", { name: "Pay €8.00" }).click();
   await expect.element(page.getByRole("textbox")).toBeVisible();
   document.dispatchEvent(new Event("visibilitychange"));
@@ -5020,7 +5028,7 @@ it("replaces an open payment form for a new price accepted between polls", async
     .toBeVisible();
   expect(page.getByRole("textbox").query()).toBeNull();
   expect(document.querySelector('#customer-menu > [role="status"]')).toHaveTextContent(
-    "Order accepted. Pay to send it to the kitchen.",
+    "Order accepted. Pay to send it to the kitchen. The total has changed to €8.00.",
   );
 });
 
@@ -8370,3 +8378,29 @@ it.each([...moreCases, ...moreReplies, "declined", "changed", "closed", "gone", 
     await expect.element(button(/View order \(2\)/)).toBeVisible();
   },
 );
+
+it("leaves a refused payment form when staff already accepted a new amount", async () => {
+  const { key, read, respond, show, order } = await payFirstBasket();
+  let decline!: (response: Response) => void;
+  read.mockImplementation(async (url, init) => {
+    if (url === "/_order/api/payments")
+      return new Promise<Response>((resolve) => {
+        decline = resolve;
+      });
+    return respond(url, init);
+  });
+  await show(false);
+  const pay = page.getByRole("button", { name: "Pay €7.00" });
+  await pay.click();
+  await page.getByRole("textbox").fill("a@example.org");
+  await pay.click();
+  await expect.poll(() => decline).toBeDefined();
+  Object.assign(order, { revision: { total: "8.00", lines: [{ key: "0", price: "8.00" }] } });
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => JSON.parse(sessionStorage.getItem(key)!).summary.total).toBe("8.00");
+  decline(Response.json({ error: { code: "payment.amount_changed" } }, { status: 409 }));
+  await expect
+    .element(page.getByRole("button", { name: "Pay €8.00" }), { timeout: 1500 })
+    .toBeVisible();
+  expect(page.getByRole("textbox").query()).toBeNull();
+});
