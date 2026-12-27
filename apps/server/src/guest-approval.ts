@@ -169,7 +169,7 @@ export async function endGuestOrders(tx: Transaction, scope: SQL | undefined, ch
       .update(orders)
       .set({ pending: null, reason: "visit.ended" })
       .where(eq(orders.submissionId, id));
-    if (pending.approved) await abandonUnusedSeat(tx, pending);
+    await abandonUnusedSeat(tx, pending);
   }
 }
 
@@ -229,10 +229,12 @@ export async function tableGuestOrders(tx: Transaction, at: Date, deviceId?: str
       ? {
           ...row,
           ...pending.details,
+          arrivedAt: pending.details.reviewedAt ?? pending.details.arrivedAt,
           alert:
             selected.includes(row.zoneId) &&
             (orderDeviceId === deviceId ||
-              at.getTime() - Date.parse(pending.details.arrivedAt) >= 90000),
+              at.getTime() - Date.parse(pending.details.reviewedAt ?? pending.details.arrivedAt) >=
+                90000),
         }
       : {
           tableId: row.tableId,

@@ -40,7 +40,7 @@ import {
   pressPayDish,
   takenOf,
 } from "../test/bill-pay-app.js";
-import { usePressClock } from "./widgets/early-press.test-helpers.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 
 usePressClock();
 
@@ -791,7 +791,7 @@ it("shows approved phone dishes only until Current orders replaces them with bil
   expect(waiting()).toBeNull();
 });
 
-it("opens only the waiting phone bill and keeps cash blocked until cancellation", async () => {
+it.each(["same", "less", "none"])("cancels the phone hold (%s)", async (food) => {
   const guest = { workingOrderId: "wo-9", total: "34.50", outstanding: "34.50" };
   const withdrawn = deferred<never>();
   const payGuestOrder = vi
@@ -813,6 +813,7 @@ it("opens only the waiting phone bill and keeps cash blocked until cancellation"
     ],
   });
   const getBillBalance = vi.fn(async (id: string) => (id === "wo-9" ? held : balanceOf()));
+  let removed = false;
   const api = stubApi({
     payGuestOrder,
     cancelBillReaderPayment,
@@ -821,7 +822,10 @@ it("opens only the waiting phone bill and keeps cash blocked until cancellation"
       revision: 0,
       lines:
         id === "wo-9"
-          ? [line({ lineNo: 1, name: "Octopus", unitPriceGross: guest.total })]
+          ? [
+              line({ lineNo: 1, name: "Octopus", quantity: "2.000", unitPriceGross: "12.25" }),
+              line({ lineNo: 2, name: "Bread", unitPriceGross: "10.00" }),
+            ].slice(removed ? 1 : 0)
           : bill120,
     }),
     getPartyBills: async () =>
@@ -863,7 +867,7 @@ it("opens only the waiting phone bill and keeps cash blocked until cancellation"
   await flush(el, 12);
   expect(payGuestOrder).toHaveBeenCalledWith("t4", "phone1");
   expect(screen.orderId).toBe("wo-9");
-  expect(screen.lines.map((item) => item.name)).toEqual(["Octopus"]);
+  expect(screen.lines.map((item) => item.name)).toEqual(["Octopus", "Bread"]);
   expect(dialog(el)?.balance).toEqual(held);
   expect(cancelBillReaderPayment).not.toHaveBeenCalled();
   inDialog(el, "[data-quiet-pay-cash]")!.click();
@@ -884,12 +888,31 @@ it("opens only the waiting phone bill and keeps cash blocked until cancellation"
     );
   expect(cash()?.unavailable).toBe(true);
   expect(dialog(el)?.balance?.reserved).toBe("34.50");
-  getBillBalance.mockResolvedValue(balanceOf(guest));
+  removed = food !== "same";
+  const total = food === "less" ? "10.00" : food === "none" ? "0.00" : "34.50";
+  getBillBalance.mockResolvedValue(
+    balanceOf({
+      ...guest,
+      total,
+      outstanding: total,
+      status: food === "none" ? "abandoned" : "open",
+    }),
+  );
   await vi.advanceTimersByTimeAsync(10_000);
   await flush(el);
-  expect(dialog(el)?.balance?.outstanding).toBe("34.50");
+  if (food === "none") {
+    expect(dialog(el)).toBeNull();
+    expect(screen.shadowRoot!.textContent).toContain("No longer available");
+    return;
+  }
+  expect(dialog(el)?.balance?.outstanding).toBe(total);
   expect(cash()?.unavailable).toBe(false);
   expect(inDialog(el, "[data-cancel-online]")).toBeNull();
+  const notice = dialog(el)?.shadowRoot?.querySelector("[data-pay-credited]")?.textContent;
+  if (food === "same") return expect(notice).toBeUndefined();
+  expect(notice).toContain("No longer available");
+  expect(notice).toContain("Octopus\u00a0×\u00a02");
+  expect(notice).not.toContain("Bread");
 });
 
 it("aligns the waiting heading with the wide order pane", async () => {
@@ -906,7 +929,7 @@ it("aligns the waiting heading with the wide order pane", async () => {
   );
 });
 
-it.each(["review", "closed", "empty"])(
+it.each(["review", "closed", "empty", "allergy", "price"])(
   "shows unavailable dishes after staff Pay (%s)",
   async (scenario) => {
     const reads = vi.spyOn(TillTableReads.prototype, "loadPartyBills");
@@ -915,12 +938,14 @@ it.each(["review", "closed", "empty"])(
     });
     const getPartyBills = vi.fn(async () => (checked && scenario === "empty" ? [] : [billOf()]));
     const orders = await waitingApi().readCurrentOrders("party");
+    if (scenario === "price")
+      Object.assign(orders.waitingForPayment![0]!.lines[0]!, { quantity: 0.2, hardwareUnit: "kg" });
     let checked = false;
     const unavailable = [{ name: "Hake", quantity: 0.2, hardwareUnit: "kg" }];
     const api = waitingApi({
       readCurrentOrders: async () => (checked ? { ...orders, waitingForPayment: [] } : orders),
       getGuestOrders: async () =>
-        checked && scenario === "review"
+        checked && (scenario === "review" || scenario === "price")
           ? [
               {
                 ...orders.waitingForPayment![0],
@@ -928,24 +953,47 @@ it.each(["review", "closed", "empty"])(
                 room: "Garden",
                 table: "4",
                 reasons: [],
-                unavailable,
+                unavailable: scenario === "price" ? [] : unavailable,
+                priceChanged: scenario === "price",
               },
             ]
           : [],
+      answerGuestJob: async () => {
+        checked = false;
+      },
       payGuestOrder: async () => {
         checked = true;
-        return { billId: null, review: scenario === "review", unavailable };
+        if (scenario === "allergy")
+          return {
+            billId: null,
+            allergy: [{ name: "Steak", codes: ["milk"], allergens: { milk: {} } }],
+          };
+        return { billId: null, review: scenario === "review" || scenario === "price", unavailable };
       },
       getPartyBills,
     });
     const { el } = await mountWidget<TillApp>("till-app", { api });
     const screen = await openTable(el);
+    if (scenario === "price") expect.soft(screen.shadowRoot!.textContent).toContain("200\u00a0g");
     screen.shadowRoot!.querySelector<HTMLElement>("[data-waiting-order] wt-button")!.click();
     await flush(el, 12);
     expect(dialog(el)).toBeNull();
     const review = el.shadowRoot!.querySelector(".guest-review");
     const notice =
       scenario === "review" ? review?.textContent : tableOrder(el).shadowRoot!.textContent;
+    if (scenario === "price") {
+      expect
+        .soft(review!.querySelector("strong")?.textContent)
+        .toContain("The total has changed to " + money("34.50"));
+      expect(review!.textContent).toContain("200 g");
+      return;
+    }
+    if (scenario === "allergy") {
+      expect(notice).toContain("Steak");
+      expect(notice).toContain("Contains: milk");
+      expect(notice).toContain("Order not sent");
+      return;
+    }
     expect(notice).toContain("No longer available");
     expect(notice).toContain("Hake\u00a0200\u00a0g");
     if (scenario === "review") {
@@ -953,6 +1001,12 @@ it.each(["review", "closed", "empty"])(
       expect(notice).toContain(money("34.50"));
       expect(review!.querySelector('[data-answer="accept"]')).not.toBeNull();
       expect(review!.querySelector('[data-answer="decline"]')).not.toBeNull();
+      expect(screen.shadowRoot!.querySelector("[data-waiting-order]")).toBeNull();
+      pastEarlyPress();
+      pastEarlyPress();
+      review!.querySelector<HTMLElement>('[data-answer="accept"]')!.click();
+      await flush(el, 12);
+      expect(screen.shadowRoot!.querySelector("[data-waiting-order] wt-button")).not.toBeNull();
       return;
     }
     expect(notice).toContain("Order not sent");

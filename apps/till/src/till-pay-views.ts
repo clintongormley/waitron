@@ -266,6 +266,7 @@ export class TillPayViews {
                     this.options.billPaying = {
                       ...now,
                       busy: stop.status === "sending",
+                      cancellingOnline: open.lines,
                       refusal:
                         stop.refusal ??
                         (stop.status === "unknown"
@@ -368,7 +369,7 @@ export class TillPayViews {
         .itemsBarred=${this.#itemsBarredFor(open)}
         .sentWithoutReceipt=${open.surface === "counter" && open.printed !== true}
         .counter=${open.surface === "counter"}
-        .credited=${billNoticeText(open.credited)}
+        .credited=${open.removed ? billNoticeText(open.removed, false) : billNoticeText(open.credited)}
         .cardReader=${this.options.cardReader()}
         .takesCash=${this.options.takesCash()}
         .receiptGuests=${open.surface === "table" ? defaultReceiptGuestCount(this.options.bill.orderParty) : null}

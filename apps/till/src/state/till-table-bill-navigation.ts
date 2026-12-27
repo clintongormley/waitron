@@ -164,7 +164,7 @@ export class TableBillNavigation {
     this.host.setNewBillsOut(new Set([...this.host.newBillsOut(), party.id]));
     try {
       if (!(await this.#flushBeforeSwitch()) || !live()) return;
-      const { billId, unavailable, review } = await this.host
+      const { billId, unavailable, review, allergy } = await this.host
         .api()
         .payGuestOrder(order.tableId, order.submissionId);
       if (!live()) return;
@@ -177,7 +177,8 @@ export class TableBillNavigation {
         if (review) {
           const orders = await this.host.api().getGuestOrders();
           if (live()) this.host.reviewGuestOrder(orders, order.submissionId);
-        } else if (notice) this.host.setBillGone(notice);
+        } else if (allergy) this.host.setBillGone({ kind: "allergy", dishes: allergy });
+        else if (notice) this.host.setBillGone(notice);
         return;
       }
       if (!(await this.switchToBill(billId))) return;

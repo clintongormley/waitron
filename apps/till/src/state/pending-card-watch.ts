@@ -1,3 +1,4 @@
+import { payPortionGroups } from "./items-paid.js";
 import type { BillPaying } from "./table-pay-quote.js";
 import type { TillApi } from "../api/client.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
@@ -211,4 +212,26 @@ export function followEarlierCards(host: ReactiveControllerHost & { earlierCards
     hostDisconnected: close,
   });
   return state;
+}
+
+export async function removedDishes(
+  api: TillApi,
+  balance: BillBalance,
+  before: BillPaying["lines"],
+) {
+  const tab =
+    balance.status === "abandoned"
+      ? { lines: [] }
+      : await api.getTabLines(balance.workingOrderId).catch(() => undefined);
+  if (!tab) return [];
+  const gone = before.filter((line) => !tab.lines.some((row) => row.id === line.lineId));
+  return payPortionGroups(gone).map((group) => {
+    const { name, quantity, unitName, hardwareUnit } = group[0]!;
+    return {
+      name,
+      quantity: group.length > 1 ? group.length : Number(quantity),
+      unitName,
+      hardwareUnit,
+    };
+  });
 }

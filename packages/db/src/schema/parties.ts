@@ -177,6 +177,8 @@ export const guestTableOrders = table(
       approved?: true;
       details: {
         arrivedAt: string;
+        reviewedAt?: string;
+        priceChanged?: boolean;
         reasons: string[];
         unavailable?: {
           name: string;

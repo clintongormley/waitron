@@ -1450,7 +1450,7 @@ export class TillApp extends TillStartup {
   }
   @state() private pinClockNotice?: StaffNotice;
   private readonly guestOrderFlow = new GuestOrders(this, {
-    api: () => this.api,
+    table: this.#openingHost,
     answered: () => this.#equipmentFlow.orderAnswered(),
     setError: (error) => (this.errorKey = error),
     message: (error) => errorText(error, this.tableMenus, this.tables),

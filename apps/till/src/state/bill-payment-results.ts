@@ -245,6 +245,28 @@ export class BillPaymentResults {
       }
       this.#shownBalanceAt = Math.max(this.#shownBalanceAt, sentAt);
     }
+    if (
+      now?.cancellingOnline &&
+      !balance.payments.some((p) => p.entry === "online" && p.state === "pending")
+    ) {
+      const current = this.app.billPayingNow(id);
+      if (current) this.app.billPaying = { ...current, cancellingOnline: undefined };
+      if (current && !balance.payments.some((p) => p.state === "received")) {
+        const closed = balance.status === "abandoned";
+        const dishes = await pending.removedDishes(this.app.api(), balance, now.cancellingOnline);
+        const open = this.app.billPayingNow(id);
+        if (open && dishes.length) {
+          const removed = { kind: "unavailable" as const, dishes };
+          if (closed) {
+            this.app.closeBillPaying();
+            this.app.setBillGone(removed);
+          } else {
+            this.app.billPaying = { ...open, removed };
+            await this.app.rereadPayingOrder(open, balance);
+          }
+        }
+      }
+    }
     const freed =
       sentAt > (this.#sendEndedAt.get(billId) ?? 0) &&
       (await this.#freeShownPayment(billId, balance));

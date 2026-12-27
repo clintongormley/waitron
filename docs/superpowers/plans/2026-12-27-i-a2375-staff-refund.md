@@ -46,18 +46,22 @@ files:
 
 ## Staff Pay
 
-**27 December, watcher 16:43.** Staff Pay is a separate pull request. Follow lane P’s six corrections from the 16:26 read. Keep the name of a set menu with the pending order. When hours end, withdraw the order. On the first Pay screen use pickedDishNames for portions. After the last bill disappears, keep “Order not sent” and the list visible. Hide Pay there (watcher, 17:00).
+**27 December, watcher 16:43.** Staff Pay is a separate pull request. Follow lane P’s six corrections from the 16:26 read. Keep the name of a set menu with the pending order. When hours end, withdraw the order. After the last bill disappears, keep “Order not sent” and the list visible. Hide Pay there (watcher, 17:00).
 
 **27 December, watcher 20:32 and 20:38.** This replaces automatic removal at staff Pay and the saved price comparisons. Use the existing guest order review (guest-orders.ts and guest-approval.ts) for a changed order. Keep the remaining dishes, the new total and the names of unavailable dishes. Staff must accept again or decline. Close an order with nothing chargeable left. Keep rooms closed.
 
 When staff cancel a phone checkout before taking money, check availability on the reserved bill. Ignore lines staff already removed when a phone retries by order ID. Once a payment has been received, cancellation leaves the dishes and balance alone. Staff can still use Cancel themselves.
 
+**27 December, watcher 21:10–21:27.** Restart the review clock while keeping the original time for the ten-minute limit. A new name or an allergen that touches nobody does not require another acceptance. Withdraw an order with a new allergy warning and name the dish and allergen on the till. Show the new total in bold when only the price changes. Keep units on weighed dishes. After Accept, refresh the open table. Release an unused seat when review ends without acceptance.
+
+Use the open Pay window’s lines and the refreshed bill to name the dishes removed after cancellation. Reuse the bill notice and portion grouping. The guest phone’s review and allergy screens follow in their own pull request before rooms open.
+
 Check regrouping into a €25 Lunch, the €8 starter, price changes, unchanged and empty orders, manual removal and both partly paid bills in guest-send.test.ts and guest-payment.test.ts. Check the review and closed order in till-app-current-bill-pay.test.ts. Lane P reads the revised pictures.
 
 ```
 Land-check:
-product: 60-310
-tests: 80-380
+product: 60-350
+tests: 80-620
 files:
 - apps/server/src/bill-payments-loop.ts
 - apps/server/src/guest-*.ts
@@ -66,6 +70,11 @@ files:
 - apps/till/src/screens/table-order-screen-styles.ts
 - apps/till/src/screens/till-table-order-screen.ts
 - apps/till/src/screens/till-table-order-pay-summary.ts
+- apps/till/src/screens/till-table-order-sent-view.ts
+- apps/till/src/state/bill-payment-results.ts
+- apps/till/src/state/pending-card-watch.ts
+- apps/till/src/state/table-pay-quote.ts
+- apps/till/src/till-pay-views.ts
 - apps/till/src/state/reopened-bill.ts
 - apps/till/src/state/till-table-bill-navigation.ts
 - apps/till/src/till-app.ts

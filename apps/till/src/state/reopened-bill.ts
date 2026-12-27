@@ -4,6 +4,7 @@ import type { BillBalance, BillPaymentResult } from "../api/payments-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { ItemsInvoice } from "../api/item-payment-types.js";
 import { guestMenuWords } from "@waitron/shared";
+import { containsList } from "../widgets/party-allergy-steps.js";
 import { dishQuantityText } from "../widgets/dish-format.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { billLabel } from "./bill-state.js";
@@ -104,6 +105,7 @@ type BillRef = Pick<PartyBill, "billNumber" | "billName">;
  * ended as paid on the old box, or Pay for items credited a printed bill's receipt, or its invoice
  * to `customer`. */
 export type BillNotice =
+  | { kind: "allergy"; dishes: import("../api/orders-api.js").AllergyDishNotice[] }
   | { kind: "unavailable"; dishes: import("../api/orders-api.js").UnavailableDish[] }
   | { kind: GoneKind; gone: BillRef | null; shown: BillRef }
   | { kind: "credited"; shown: BillRef; customer?: string };
@@ -154,6 +156,9 @@ export function billNoticeText(
   closed = true,
 ): string | TemplateResult | null {
   if (notice === null || notice === undefined) return null;
+  if (notice.kind === "allergy")
+    return html`<strong>${guestMenuWords(currentLocale(), "en").text.unsentTitle}</strong
+      >${notice.dishes.map((d) => html`${d.name}<strong data-allergy>${containsList(d.allergens, d.codes)}</strong>`)}`;
   if (notice.kind === "unavailable") {
     const { text } = guestMenuWords(currentLocale(), "en");
     const dishes = notice.dishes;

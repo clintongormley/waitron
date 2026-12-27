@@ -303,6 +303,11 @@ export interface ReopenAnswer {
   invoice?: TillSaleResult;
 }
 
+export type AllergyDishNotice = {
+  name: string;
+  allergens: import("@waitron/shared").AllergenMap;
+  codes: string[];
+};
 export type UnavailableDish = Pick<OrderPreviewItem, "name" | "unitName" | "hardwareUnit"> & {
   quantity: number;
 };
@@ -316,7 +321,12 @@ export class OrdersApi extends FloorApi {
   payGuestOrder(
     tableId: string,
     submissionId: string,
-  ): Promise<{ billId: string | null; review?: boolean; unavailable?: UnavailableDish[] }> {
+  ): Promise<{
+    billId: string | null;
+    review?: boolean;
+    allergy?: AllergyDishNotice[];
+    unavailable?: UnavailableDish[];
+  }> {
     return this.#request(`/api/tables/${encodeURIComponent(tableId)}/guest-job/pay`, "POST", {
       submissionId,
     });

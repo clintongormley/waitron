@@ -404,6 +404,7 @@ export type GuestOrder = {
       cents: number;
       arrivedAt: string;
       reasons: string[];
+      priceChanged?: boolean;
       unavailable?: import("./orders-api.js").UnavailableDish[];
       previous: { dishes: number; cents: number };
       guests: number | null;
@@ -411,6 +412,8 @@ export type GuestOrder = {
       lines: {
         name: string;
         variant: string | null;
+        unitName?: Record<string, string>;
+        hardwareUnit?: import("@waitron/shared").HardwareUnit;
         quantity: number;
         price: string | null;
         options: string[];
