@@ -1,5 +1,11 @@
 import { numberFormat } from "./number-format.js";
 
+export function moneySpacing(value: string, locale: string): string {
+  return /^gl(?:-|$)/i.test(locale)
+    ? value.replace(/[\u{a0}\u{202f}](?=€)/gu, " ")
+    : value.replace(/[\u{a0}\u{202f}]/gu, " ");
+}
+
 function euroFormatter(locale: string, whole = false) {
   return numberFormat(locale, {
     style: "currency",

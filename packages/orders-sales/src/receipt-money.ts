@@ -1,12 +1,8 @@
-import { formatPercent, numberFormat } from "@waitron/shared";
+import { formatPercent, moneySpacing, numberFormat } from "@waitron/shared";
 
 export type MoneyPaper = "roll" | "a4";
 
-export function moneySpacing(value: string, locale: string): string {
-  return /^gl(?:-|$)/i.test(locale)
-    ? value.replace(/[\u{a0}\u{202f}](?=€)/gu, " ")
-    : value.replace(/[\u{a0}\u{202f}]/gu, " ");
-}
+export { moneySpacing };
 
 function paperText(value: string, locale: string, paper: MoneyPaper): string {
   // The roll's glyph table cannot draw U+2212.

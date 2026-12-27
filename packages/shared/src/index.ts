@@ -63,6 +63,7 @@ export { centsToDecimal, decimalToCents, rawCentsToDecimal, stringToCents } from
 export {
   currencySymbol,
   formatMoney,
+  moneySpacing,
   formatWholeEuros,
   type CurrencySymbol,
 } from "./money-format.js";

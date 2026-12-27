@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { WAITRON_DEFAULTS } from "./theme/waitron.js";
-import { renderEmail, renderNotice } from "./email.js";
+import { dailyReportEmail, renderEmail, renderNotice } from "./email.js";
 
 const facts = {
   language: "en-GB",
@@ -167,4 +167,28 @@ it("shows a notice heading without the sender and keeps the action address in pl
     /<h3[^>]*>Backups stopped<\/h3>.*Backups stopped\..*Last backup<\/th>.*Monday<\/td>.*>Open Backups<\/a>/s,
   );
   expect(text).toBe("Last backup on Monday.\n\nOpen Backups: https://example.org/backup");
+});
+
+it("puts missing orders and the remaining count between the daily total and rows", () => {
+  const { subject, text, html } = dailyReportEmail(WAITRON_DEFAULTS, {
+    sender: "Main room",
+    locale: "en-GB",
+    businessDay: "2026-10-12",
+    salesUrl: "https://box.test/report",
+    totals: {
+      billsClosed: { count: 1, total: "12.00" },
+      gross: "12.00",
+      received: "10.00",
+      tips: "1.00",
+      deferredPayments: "2.00",
+    },
+    stuckOrders: { numbers: [1, 4, 12, 42], more: 3 },
+  });
+  expect(subject).toBe("Sales & takings · 12 Oct 2026");
+  expect(html).toContain('lang="en-GB"');
+  for (const body of [text, html]) {
+    expect(body).toMatch(
+      /€12\.00.*close orders 1, 4, 12, 42 and 3 more.*Bills closed.*1 · €12\.00/s,
+    );
+  }
 });

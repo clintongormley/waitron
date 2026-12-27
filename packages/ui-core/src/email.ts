@@ -1,3 +1,7 @@
+import { formatAbsoluteDate } from "@waitron/shared/src/date-time.js";
+import { conjunctionList } from "@waitron/shared/src/list.js";
+import { formatMoney, moneySpacing } from "@waitron/shared/src/money-format.js";
+import { REPORT_MAIL_WORDS } from "./email/i18n/daily-report.js";
 import { shownRoleName } from "@waitron/shared/src/i18n/person-list-labels.js";
 import { ACCOUNT_EMAIL_WORDS } from "./email/i18n/account-email.js";
 import { mailTime } from "./email/mail-time.js";
@@ -257,3 +261,65 @@ export { backupEmailWords, type BackupState, type BackupEmailFacts } from "./ema
 export { BACKUP_STOPPED_EMAIL_WORDS } from "./email/i18n/backup.js";
 export * from "./email/box-alert.js";
 export * from "./email/i18n/box-emails.js";
+
+export { REPORT_MAIL_WORDS };
+
+export function dailyReportEmail(
+  defaults: WaitronDefaults,
+  {
+    sender,
+    locale,
+    businessDay,
+    totals,
+    salesUrl,
+    logo,
+    stuckOrders,
+  }: {
+    sender: string;
+    locale: string;
+    businessDay: string;
+    totals: {
+      billsClosed: { count: number; total: string };
+      received: string;
+      deferredPayments: string;
+      gross: string;
+      tips: string;
+    };
+    salesUrl: string;
+    logo?: Email["logo"];
+    stuckOrders?: { numbers: readonly number[]; more: number };
+  },
+) {
+  const localLanguage = mailLanguage(locale);
+  const copy = REPORT_MAIL_WORDS[localLanguage];
+  const { numbers, more } = stuckOrders ?? { numbers: [], more: 0 };
+  const names = numbers.map(String);
+  if (more) names.push(copy.more(more));
+  const money = (amount: string) => moneySpacing(formatMoney(amount, localLanguage), localLanguage);
+  const day = formatAbsoluteDate(businessDay, localLanguage);
+
+  return {
+    subject: `${copy.mailTitle} · ${day}`,
+    ...renderEmail(defaults, {
+      sender,
+      language: locale,
+      title: copy.mailTitle,
+      subtitle: day,
+      ...(logo && { logo }),
+      highlight: { label: copy.gross, value: money(totals.gross) },
+      body:
+        names.length > 1
+          ? copy.stuckOrders(
+              conjunctionList(names, localLanguage === "en" ? "en-GB" : localLanguage),
+            )
+          : numbers.map(copy.stuckOrder).join(""),
+      rows: [
+        [copy.billsClosed, `${totals.billsClosed.count} · ${money(totals.billsClosed.total)}`],
+        [copy.received, money(totals.received)],
+        [copy.tips, money(totals.tips)],
+        [copy.deferred, money(totals.deferredPayments)],
+      ],
+      action: { label: copy.fullReport, url: salesUrl },
+    }),
+  };
+}
