@@ -728,7 +728,13 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
   }
 
   /** What failed, and whether the look ended before trying every bill. */
-  async function issueDue(rule: CloseOfDayRule, holds: number, signal: AbortSignal, at: number) {
+  async function issueDue(
+    rule: CloseOfDayRule,
+    holds: number,
+    signal: AbortSignal,
+    at: number,
+    cardsOnly: boolean,
+  ) {
     let due: { billId: string; finish: typeof issueBillAtClose }[];
     let copied: { billId: string; id: string }[];
     try {
@@ -738,13 +744,14 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
         join payments p on p.bill_payment_id = b.id
         join working_orders w on w.id = b.working_order_id
         left join bill_reopenings r on r.working_order_id = w.id and r.closed_at is null
-        where b.state = 'pending' and p.state in ('attempting','initiated')
+        where b.state = 'pending' and (p.state in ('attempting','initiated')
+            or (p.state='failed' and p.resolution_outcome is null))
           and w.before_restore = 1 and w.status in ('open','placed')
           and coalesce(r.reopened_at, w.trusted_opened_at) < ${rule.dayStartedAt.toISOString()}
           and exists (select 1 from handover_activations a
             where a.scenario = 'emergency' and a.source_node_id = p.node_id)
         order by w.rowid`);
-      due = await withTransaction(deps.db, async (tx) => [
+      const readDue = async (tx: Transaction) => [
         ...(await dueReopenings(tx, rule)).map((billId) => ({
           billId,
           finish: closeReopenedAtClose,
@@ -754,9 +761,10 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
           billId,
           finish: endEmptyBillAtClose,
         })),
-      ]);
+      ];
+      due = cardsOnly ? [] : await withTransaction(deps.db, readDue);
     } catch (error) {
-      queryAgain = true;
+      if (!cardsOnly) queryAgain = true;
       throw error;
     }
     const failures: unknown[] = [];
@@ -901,19 +909,20 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
       }
       const venueClock = await readVenueClock(deps.db);
       const dayStartedAt = dayStartAt(venueClock, reading);
-      if (!queryAgain && movingSince.size === 0 && dayStartedAt.getTime() <= queriedDayStart)
-        return { nextDueAt: null };
+      // Watching a switched card must not issue a bill staff have since returned to service.
+      const cardsOnly = !queryAgain && dayStartedAt.getTime() <= queriedDayStart;
+      if (cardsOnly && movingSince.size === 0) return { nextDueAt: null };
       queryAgain = false;
       queriedDayStart = dayStartedAt.getTime();
       const rule = { dayStartedAt, venueClock };
       const at = reading.getTime();
-      const { failures, cutShort, unfinished } = await issueDue(rule, holds, signal, at);
+      const { failures, cutShort, unfinished } = await issueDue(rule, holds, signal, at, cardsOnly);
       const late = at - queriedDayStart >= STUCK_AFTER_MS;
       const end = () => {
         if (failures.length > 0) throw failures[0];
         return { nextDueAt: null };
       };
-      if (cutShort || (queryAgain && !late)) return end();
+      if (cardsOnly || cutShort || (queryAgain && !late)) return end();
       try {
         const { doc } = await readSettings(deps.db, DAILY_REPORT_MAIL_SETTINGS);
         const businessDay = businessDayAt(venueClock, new Date(queriedDayStart - 1));

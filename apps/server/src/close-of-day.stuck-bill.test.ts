@@ -1,3 +1,4 @@
+import { answerNotPaid } from "./testing/taken-over-box.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -573,7 +574,8 @@ it("names switched cards after an hour of day-end checks without delaying report
   expect(await before.named(minutesInto(1, 61))).toEqual([]);
   await venue.db.delete(outgoingMail).where(eq(outgoingMail.kind, "daily_report"));
   const switched = await waiting();
-  await takeOver(venue, { scenario: "emergency" });
+  const other = await seatedWith(venue, "Octopus");
+  await takeOver(venue, { scenario: "emergency", series: "N", standard: true });
   await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
   const box = startedBox();
   expect(await box.named(minutesInto(1, 1))).toEqual([]);
@@ -584,6 +586,10 @@ it("names switched cards after an hour of day-end checks without delaying report
   }
   expect(await reportedDays()).toEqual([name(0), name(1)]);
   await inTx(venue, (tx) => failAttempting(tx, restored.key));
+  await answerNotPaid({ venue, offerFor: venue.offerFor }, other.tabId);
+  expect.soft(await box.named(minutesInto(2, 2))).toEqual([restored.tabId, switched.tabId]);
+  expect.soft(billOf(other.tabId)).toEqual({ status: "open", sales: 0 });
+  endMoney(restored.tabId);
   expect(await box.named(minutesInto(2, 2))).toEqual([switched.tabId]);
   await inTx(venue, (tx) =>
     captureAttempting(tx, {
