@@ -9,7 +9,7 @@ import type { BillBalance, BillPaymentView, TillSaleResult } from "../api/paymen
 import type { ReadBills } from "../till-app-helpers.js";
 import { billLabel, finishBlocker, shownBills, stillToPay } from "./bill-state.js";
 import type { CounterError } from "./counter-error.js";
-import type { readItemsSource } from "./items-paid.js";
+import { discountsMatch, type readItemsSource } from "./items-paid.js";
 import { nextPaidBill, owesPayment, paidPayment } from "./paid-payment.js";
 import { moneyPlus } from "./bill-payment.js";
 import { billAfterDocument } from "./reopened-bill.js";
@@ -134,7 +134,11 @@ export interface PaidTable {
 export function settlementFlow(host: LitElement, actions: SettlementActions) {
   let billsStatus: BillsStatus = "loading";
   let itemsRead:
-    | { document: SettlementDocument; remaining: Awaited<ReturnType<typeof readItemsSource>> }
+    | {
+        document: SettlementDocument;
+        bill?: PartyBill;
+        remaining: Awaited<ReturnType<typeof readItemsSource>>;
+      }
     | undefined;
 
   function setBillsStatus(status: BillsStatus): void {
@@ -156,7 +160,10 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
     ]);
     if (document !== actions.shown()) return;
     if (source !== undefined && document !== null && visit === actions.visit()) {
-      itemsRead = { document, remaining: remaining ?? null };
+      const bill = bills?.find((b) => b.workingOrderId === source);
+      const mismatch =
+        remaining?.due != null && (!bill || !discountsMatch(remaining.expected, bill.discounts));
+      itemsRead = { document, bill, remaining: mismatch ? null : (remaining ?? null) };
       host.requestUpdate();
     }
     if (setAside && billsStatus === "loading") setBillsStatus("failed");
@@ -284,7 +291,7 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
           : {
               items: {
                 ...items,
-                source: bills.find((bill) => bill.workingOrderId === document?.returnTo),
+                source: itemsRead?.document === document ? itemsRead?.bill : undefined,
                 remaining: remaining ?? undefined,
               },
             }),

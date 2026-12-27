@@ -2573,7 +2573,7 @@ export class TillApp extends TillStartup {
   });
 
   override updated(changed: PropertyValues): void {
-    if (changed.has("billPaying") && !this.billPaying) void this.#tableReads.followFloor();
+    this.#tableReads.afterWindowChange(changed);
     const floorChanged = changed.has("floorAllZones") || changed.has("activeTabKey");
     if (floorChanged && this.activeTabKey === "floor") tabs.rememberAllZones(this.floorAllZones);
     this.#navigation.settlePay(

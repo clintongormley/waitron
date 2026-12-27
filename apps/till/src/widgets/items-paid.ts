@@ -1,7 +1,13 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { decimal, formatMoney, sumDecimals, type BillSetMenuState } from "@waitron/shared";
+import {
+  decimal,
+  formatMoney,
+  negateDecimal,
+  sumDecimals,
+  type BillSetMenuState,
+} from "@waitron/shared";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
-import { formMessage } from "@waitron/ui";
+import { formMessage, PAYMENT_METHODS } from "@waitron/ui";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { billLabel } from "../state/bill-state.js";
@@ -22,6 +28,12 @@ import {
   underSetMenus,
   type SetMenuPayEntry,
 } from "./set-menu-pay-rows.js";
+import {
+  billDiscountsViews,
+  discountFoot,
+  discountsUnder,
+  setMenuDiscountsUnder,
+} from "./bill-discount-row.js";
 import type { PaidTable } from "../state/paid-settlement.js";
 
 export const itemsPaidStyles = css`
@@ -98,11 +110,21 @@ export const itemsPaidStyles = css`
       calc(var(--wt-space-2) - var(--wt-space-1) / 2);
     font-size: var(--wt-font-size-md);
   }
+  .items-paid-remaining {
+    --till-discount-end: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+  }
   .items-paid-remaining wt-dish-pick-row::part(row) {
     grid-template-columns: minmax(0, 1fr) auto;
   }
   .items-paid-remaining wt-dish-pick-row::part(mark) {
     display: none;
+  }
+  .items-paid-deduction {
+    color: var(--wt-color-text-muted);
+    --wt-font-weight-bold: var(--wt-font-weight-normal);
+  }
+  .items-paid-deduction::part(description) {
+    color: var(--wt-color-warning);
   }
   [data-counter-paid] .items-paid-remaining wt-dish-pick-row::part(row) {
     font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
@@ -140,6 +162,10 @@ export function remainingDishes(
   lines: readonly TabLine[],
   setMenus: BillSetMenuState | undefined,
   addedLines?: ReadonlySet<string>,
+  deductions?: Pick<
+    Extract<CounterPaidView["remaining"], { due: string }>,
+    "discounts" | "payments"
+  >,
 ) {
   const sent = label === undefined;
   const tagged = setMenuPayLines(lines, (line) => line.name ?? "", setMenus);
@@ -157,6 +183,14 @@ export function remainingDishes(
     group.length > 1 ? String(group.length) : group[0]!.quantity;
   const added = (group: readonly { lineId: string }[]) =>
     group.some(({ lineId }) => addedLines?.has(lineId) === true);
+  const view = { ...billDiscountsViews()(deductions?.discounts, lines, null), readOnly: true };
+  const under = (group: PayLine[]) => {
+    const ids = group.map((item) => item.lineId);
+    const extras = lines
+      .filter((line) => group.some((item) => item.lineNo === line.parentLineNo))
+      .map((line) => line.id);
+    return discountsUnder(view, [...ids, ...extras], true, extras);
+  };
   const row = (group: PayLine[]) => {
     const { name, description = [], setMenu } = group[0]!;
     const total =
@@ -177,17 +211,17 @@ export function remainingDishes(
         </div>
       </div>`;
     return html`<wt-dish-pick-row
-      ?data-set-menu-dish=${setMenu !== undefined}
-      .displayOnly=${true}
-      ?highlighted=${added(group)}
-      .label=${dishQuantityText(name, groupQuantity(group), group[0]!)}
-      .amount=${amount}
-      >${
-        description.length === 0
-          ? nothing
-          : html`<span slot="details">${dotParts(description)}</span>`
-      }</wt-dish-pick-row
-    >`;
+        ?data-set-menu-dish=${setMenu !== undefined}
+        .displayOnly=${true}
+        ?highlighted=${added(group)}
+        .label=${dishQuantityText(name, groupQuantity(group), group[0]!)}
+        .amount=${amount}
+        >${
+          description.length === 0
+            ? nothing
+            : html`<span slot="details">${dotParts(description)}</span>`
+        }</wt-dish-pick-row
+      >${under(group)}`;
   };
   if (sent)
     return html`<div class="sent-list">
@@ -208,8 +242,21 @@ export function remainingDishes(
     ${entries.map((entry) =>
       entry.kind === "line"
         ? row(entry.group)
-        : html`${setMenuHeadingRow(entry.menu, added([entry.menu]))} ${entry.dishes.map(row)}`,
+        : html`${setMenuHeadingRow(entry.menu, added([entry.menu]))}
+          ${setMenuDiscountsUnder(view, entry.menu.lineId, entry.menu.name)}
+          ${entry.dishes.map(row)}`,
     )}
+    ${deductions?.payments?.map(
+      ({ method, applied, waiting }) =>
+        html` <wt-dish-pick-row
+          .displayOnly=${true}
+          class="items-paid-deduction"
+          .label=${t(method === null ? "bill_discount.on_dish" : PAYMENT_METHODS[method])}
+          .description=${waiting ? t("bill_pay.state_pending") : ""}
+          .amount=${money(negateDecimal(decimal(applied)))}
+        ></wt-dish-pick-row>`,
+    )}
+    ${discountFoot(view, [...menuIds])}
   </section>`;
 }
 
@@ -257,6 +304,7 @@ export function counterItemsPaid(counter: CounterPaidView) {
             remaining.lines,
             remaining.setMenus,
             counter.addedLines,
+            remaining,
           )
     }
   `;
@@ -273,12 +321,14 @@ export function itemsPaid(items: NonNullable<PaidTable["items"]>, bill: string) 
     content: html`
       ${paidCard(bill === "" ? t("paid.title") : fill(t("paid.items_paid_bill"), { bill }), items)}
       ${
-        due === null || remaining === undefined
+        remaining?.due == null
           ? nothing
           : remainingDishes(
               fill(t("paid.items_still_on"), labels),
               remaining.lines,
               source?.setMenus,
+              undefined,
+              { discounts: source?.discounts, payments: remaining.payments },
             )
       }
     `,

@@ -313,6 +313,16 @@ export class TillTableReads {
     await Promise.all([floor, lines]);
   }
 
+  afterWindowChange(changed: ReadonlyMap<PropertyKey, unknown>): void {
+    const error = changed.get("errorKey");
+    if (
+      (changed.has("billPaying") && !this.host.billPaying()) ||
+      (changed.has("billRefunding") && !this.host.billRefunding()) ||
+      (error !== null && typeof error === "object" && "unprintedReceipt" in error)
+    )
+      void this.followFloor();
+  }
+
   async followFloor(): Promise<void> {
     const partyId = this.nav.orderParty()?.id;
     if (partyId === undefined) return;

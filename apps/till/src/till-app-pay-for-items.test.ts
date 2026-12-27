@@ -1,3 +1,4 @@
+import { heldMenu } from "./till-app-discounts.test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { appRefusal } from "../test/order-refusal.js";
 import { page, userEvent } from "vitest/browser";
@@ -561,6 +562,80 @@ describe("till-app: Pay for items on a bill of their own", () => {
     await reviewItems(el);
     expect(text(reviewedDish()?.querySelector(".more"))).toBe("Medium · Cheese × 2");
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("14.00"));
+  });
+
+  it("Still on Bill uses one set of figures after paying for dishes", async () => {
+    let paid = false;
+    let stale = true;
+    const { el } = await mountApp({
+      previewItemPayment: vi.fn().mockResolvedValue(itemsPreview()),
+      payForItems: vi.fn(async () => {
+        paid = true;
+        return paidOnWo9();
+      }),
+      getPartyBills: vi.fn(async () => {
+        if (!paid) return [billOf()];
+        const discount = {
+          ...heldMenu,
+          holds: "yes" as const,
+          target: { kind: "bill" as const },
+          takes: stale ? "12.00" : "1.10",
+        };
+        return [
+          billOf({ total: "35.90", outstanding: "30.90", discounts: [discount] }),
+          billOf({
+            workingOrderId: "wo-9",
+            billNumber: 3,
+            status: "settled",
+            outstanding: "0.00",
+            hasPayments: true,
+          }),
+        ];
+      }),
+      getBillBalance: vi.fn(async () =>
+        paid
+          ? balanceOf({
+              total: "35.90",
+              received: "5.00",
+              outstanding: "30.90",
+              payments: [paymentOf({ method: "booking_advance", applied: "5.00", tendered: null })],
+            })
+          : balanceOf(),
+      ),
+      getTabLines: vi.fn(async () => ({
+        lines: paid ? [line({ unitPriceGross: "37.00" })] : bill120,
+        revision: 1,
+      })),
+    });
+    await chooseItems(el, [4, 5]);
+    await type(el, "tendered", "50");
+    await press(el, "[data-pay-continue]");
+    const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+    await expect.poll(() => ticket.paidTable?.retry).toBeTypeOf("function");
+    expect(ticket.paidTable?.items?.remaining).toBeUndefined();
+    vi.mocked(api.getPartyBills).mockRejectedValueOnce(new Error());
+    await ticket.paidTable!.retry!();
+    await flush(el);
+    expect(ticket.paidTable?.items?.remaining).toBeUndefined();
+    stale = false;
+    await ticket.paidTable!.retry!();
+    await expect
+      .poll(() => ticket.shadowRoot!.querySelector("till-paid-screen")?.subtitle)
+      .toContain(money("30.90"));
+    const rows = "wt-dish-pick-row, till-bill-discount-row";
+    const amount = "#dish-amount, [data-discount-amount]";
+    const amounts = () =>
+      [...ticket.shadowRoot!.querySelectorAll(rows)].map((row) =>
+        row.shadowRoot?.querySelector(amount)?.textContent?.trim(),
+      );
+    const expected = ["37.00", "-5.00", "-1.10"].map(money);
+    await expect.poll(amounts).toEqual(expected);
+    stale = true;
+    const calls = vi.mocked(api.getPartyBills).mock.calls.length;
+    window.dispatchEvent(new Event("focus"));
+    await expect.poll(() => vi.mocked(api.getPartyBills).mock.calls.length).toBeGreaterThan(calls);
+    await flush(el);
+    expect(amounts()).toEqual(expected);
   });
 
   it("pays for two dishes in cash on a bill of their own, shows its receipt, then the table's bill", async () => {
