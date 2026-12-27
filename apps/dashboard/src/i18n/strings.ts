@@ -934,14 +934,13 @@ export const en = {
   "cloud.last_contact": "Last contact",
   "cloud.never_contacted": "Not yet contacted",
   "cloud.stop": "Stop Cloud access",
-  "cloud.confirm_stop": "Confirm stop",
-  "cloud.cancel_stop": "Keep Cloud access",
   "cloud.demo_stop_help":
     "This permanently ends Cloud access for this demo. You can still use the demo on the box.",
+  "cloud.stop_question": "Stop Cloud access?",
   "cloud.stop_help":
-    "This ends this box’s current Cloud connection, including remote access and new backups. Local trading continues. Stored backups and subscriptions stay with this venue in Waitron Cloud; this does not cancel billing. Connect again later adds the box to Waitron Cloud as a new venue.",
+    "Remote access, the online menu, printed QR codes and new Cloud backups stop working. Sales go on. Backups already in Cloud stay there. Your subscription is not cancelled. Connect again later adds the box to Waitron Cloud as a new venue.",
   "cloud.stop_help_live":
-    "This ends this box’s current Cloud connection, including remote access and new backups. Printed QR codes will not open the menu. Local trading continues. Stored backups and subscriptions stay with this venue in Waitron Cloud; this does not cancel billing. Connecting again later uses the same venue in Waitron Cloud.",
+    "Remote access, the online menu, printed QR codes and new Cloud backups stop working. Sales go on. Backups already in Cloud stay there. Your subscription is not cancelled.",
   "cloud.state_provisioning": "Setting up",
   "cloud.state_failed": "Setup failed",
   "cloud.health_degraded": "Needs attention",
@@ -6524,14 +6523,13 @@ export const es: Record<StringKey, string> = {
   "cloud.last_contact": "Último contacto",
   "cloud.never_contacted": "Sin contacto todavía",
   "cloud.stop": "Detener el acceso a Cloud",
-  "cloud.confirm_stop": "Confirmar detención",
-  "cloud.cancel_stop": "Mantener el acceso a Cloud",
   "cloud.demo_stop_help":
     "Esto termina definitivamente el acceso a Cloud de esta demo. Puedes seguir usando la demo en el servidor.",
+  "cloud.stop_question": "¿Detener el acceso a Cloud?",
   "cloud.stop_help":
-    "Esto termina la conexión actual de este servidor con Cloud, incluido el acceso remoto y las nuevas copias. La venta local continúa. Las copias guardadas y las suscripciones se quedan con este local en Waitron Cloud; no se cancela la facturación. Si vuelves a conectar más tarde, el servidor se añade a Waitron Cloud como un local nuevo.",
+    "Dejan de funcionar el acceso remoto, la carta en línea, los códigos QR impresos y las nuevas copias en Cloud. Las ventas siguen. Las copias que ya están en Cloud se conservan. Tu suscripción no se cancela. Si vuelves a conectar más tarde, el servidor se añade a Waitron Cloud como un local nuevo.",
   "cloud.stop_help_live":
-    "Esto termina la conexión actual de este servidor con Cloud, incluido el acceso remoto y las nuevas copias. Los códigos QR impresos no abrirán la carta. La venta local continúa. Las copias guardadas y las suscripciones se quedan con este local en Waitron Cloud; no se cancela la facturación. Si vuelves a conectar más tarde, el servidor usará el mismo local en Waitron Cloud.",
+    "Dejan de funcionar el acceso remoto, la carta en línea, los códigos QR impresos y las nuevas copias en Cloud. Las ventas siguen. Las copias que ya están en Cloud se conservan. Tu suscripción no se cancela.",
   "cloud.state_provisioning": "Configurando",
   "cloud.state_failed": "Error de configuración",
   "cloud.health_degraded": "Necesita atención",

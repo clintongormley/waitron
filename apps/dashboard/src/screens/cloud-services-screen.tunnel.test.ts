@@ -440,7 +440,7 @@ it.each([
   [false, 390],
   [false, 1280],
 ] as const)(
-  "asks about stopping Cloud access on lines of its own (primary %s, %i px)",
+  "centres the Stop Cloud access window (primary %s, %i px)",
   async (isPrimary, width) => {
     const previous = [window.innerWidth, window.innerHeight] as const;
     const previousLocale = currentLocale();
@@ -475,9 +475,13 @@ it.each([
     if (!isPrimary) expect(box("#stop-access").left).toBeCloseTo(remote.left, 0);
     root.querySelector<HTMLElement>("#stop-access")!.click();
     await expect.poll(() => root.querySelector("#confirm-stop")).not.toBeNull();
-    const question = box("[role=group]");
-    expect(question.left).toBeCloseTo(remote.left, 0);
-    expect(question.width).toBeCloseTo(remote.width, 0);
-    if (isPrimary) expect(question.top).toBeGreaterThan(box("#refresh").bottom);
+    const question = root
+      .querySelector("#stop-dialog")!
+      .shadowRoot!.querySelector("dialog")!
+      .getBoundingClientRect();
+    expect(question.left + question.width / 2).toBeCloseTo(window.innerWidth / 2, 0);
+    expect(question.width).toBeLessThan(window.innerWidth);
+    expect(question.top).toBeGreaterThan(0);
+    expect(question.bottom).toBeLessThan(window.innerHeight);
   },
 );

@@ -896,6 +896,10 @@ for (const locale of ["en", "es"] as const)
     await flush(el);
     expect(calls.filter((v) => v.endsWith("/revoke"))).toHaveLength(1);
     expect(el.shadowRoot!.querySelector("#confirm-stop")).not.toBeNull();
+    expect(
+      el.shadowRoot!.querySelector("#stop-dialog [data-test=cloud-error]")!.getBoundingClientRect()
+        .height,
+    ).toBeGreaterThan(0);
     click(el, "confirm-stop");
     await flush(el);
     expect(el.shadowRoot!.textContent).toContain(
@@ -1560,10 +1564,10 @@ it("says Cloud access has ended and connects again from the start on the primary
   expect(el.shadowRoot!.textContent).not.toContain("has ended");
 });
 it.each([
-  ["production", "Connecting again later uses the same venue in Waitron Cloud.", "as a new venue"],
+  ["production", "Your subscription is not cancelled.", "as a new venue"],
   ["test", "Connect again later adds the box to Waitron Cloud as a new venue.", "the same venue"],
 ] as const)(
-  "warns before stopping Cloud access what connecting again does on a %s box",
+  "explains the effects of stopping Cloud access on a %s box",
   async (environment, shown, absent) => {
     const previous = currentLocale();
     onTestFinished(() => setLocale(previous));
@@ -1584,12 +1588,14 @@ it.each([
     await expect.poll(() => el.shadowRoot!.querySelector("#stop-access")).not.toBeNull();
     click(el, "stop-access");
     await flush(el);
-    const warning = el.shadowRoot!.querySelector("#connection-actions [role=group] p");
+    const warning = el.shadowRoot!.querySelector("#stop-dialog p");
     expect(warning?.textContent).toContain(shown);
     expect(warning?.textContent).not.toContain(absent);
     expect(
-      warning?.textContent?.includes("new backups. Printed QR codes will not open the menu. Local"),
-    ).toBe(environment === "production");
+      warning?.textContent?.includes(
+        "printed QR codes and new Cloud backups stop working. Sales go on. Backups already in Cloud stay there.",
+      ),
+    ).toBe(true);
     const [own, other] =
       environment === "production"
         ? (["cloud.stop_help_live", "cloud.stop_help"] as const)
@@ -1654,9 +1660,7 @@ it("warns that stopping a Cloud Demo permanently ends its Cloud access", async (
   await expect.poll(() => el.shadowRoot!.querySelector("#stop-access")).not.toBeNull();
   click(el, "stop-access");
   await flush(el);
-  const confirmation = el.shadowRoot!.querySelector(
-    '[role="group"][aria-label="Stop Cloud access"]',
-  );
+  const confirmation = el.shadowRoot!.querySelector('#stop-dialog[heading="Stop Cloud access?"]');
   expect(confirmation?.textContent).toContain("This permanently ends Cloud access for this demo.");
   expect(confirmation?.textContent).not.toContain("Connect again");
 });

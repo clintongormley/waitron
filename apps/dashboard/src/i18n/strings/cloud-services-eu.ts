@@ -79,14 +79,13 @@ export const basqueCloudServices = {
   "cloud.last_contact": "Azken kontaktua",
   "cloud.never_contacted": "Oraindik kontakturik gabe",
   "cloud.stop": "Eten Clouderako sarbidea",
-  "cloud.confirm_stop": "Berretsi etetea",
-  "cloud.cancel_stop": "Mantendu Clouderako sarbidea",
   "cloud.demo_stop_help":
     "Erakustaldi honen Clouderako sarbidea behin betiko amaituko da. Erakustaldia Waitron zerbitzarian erabiltzen jarrai dezakezu.",
+  "cloud.stop_question": "Clouderako sarbidea gelditu?",
   "cloud.stop_help":
-    "Waitron zerbitzari honen oraingo Cloud konexioa amaituko da, urruneko sarbidea eta segurtasun-kopia berriak barne. Lokalak martxan jarraituko du. Gordetako kopiak eta harpidetzak Waitron Cloudeko lokal honetan geratuko dira. Fakturazioak jarraituko du. Berriro konektatuz gero, lokal berri gisa gehituko da Waitron Clouden.",
+    "Urruneko sarbideak, lineako kartak, inprimatutako QR kodeek eta Cloudeko babeskopia berriek ez dute funtzionatuko. Salmentek jarraituko dute. Clouden dauden babeskopiak bertan geratuko dira. Harpidetza ez da bertan behera utziko. Berriro konektatuz gero, lokal berri gisa gehituko da Waitron Clouden.",
   "cloud.stop_help_live":
-    "Waitron zerbitzari honen oraingo Cloud konexioa amaituko da, urruneko sarbidea eta segurtasun-kopia berriak barne. Inprimatutako QR kodeek ez dute karta irekiko. Lokalak martxan jarraituko du. Gordetako kopiak eta harpidetzak Waitron Cloudeko lokal honetan geratuko dira. Fakturazioak jarraituko du. Zerbitzaria berriro konektatuz gero, lokal bera erabiliko du Waitron Clouden.",
+    "Urruneko sarbideak, lineako kartak, inprimatutako QR kodeek eta Cloudeko babeskopia berriek ez dute funtzionatuko. Salmentek jarraituko dute. Clouden dauden babeskopiak bertan geratuko dira. Harpidetza ez da bertan behera utziko.",
   "cloud.state_provisioning": "Konfiguratzen",
   "cloud.state_failed": "Konfigurazioak huts egin du",
   "cloud.health_degraded": "Arreta behar du",

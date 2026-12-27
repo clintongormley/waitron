@@ -81,14 +81,13 @@ export const catalanCloudAndEmail = {
   "cloud.last_contact": "Últim contacte",
   "cloud.never_contacted": "Encara sense contacte",
   "cloud.stop": "Atura l’accés a Cloud",
-  "cloud.confirm_stop": "Confirma l’aturada",
-  "cloud.cancel_stop": "Mantén l’accés a Cloud",
   "cloud.demo_stop_help":
     "Això posa fi definitivament a l’accés a Cloud d’aquesta demostració. Pots continuar fent servir la demostració al servidor.",
+  "cloud.stop_question": "Vols aturar l’accés a Cloud?",
   "cloud.stop_help":
-    "S’acaba la connexió actual d’aquest servidor a Cloud, inclosos l’accés remot i les còpies noves. Les vendes locals continuen. Les còpies desades i les subscripcions es mantenen al local de Waitron Cloud i la facturació continua. Si tornes a connectar el servidor, s’afegirà a Waitron Cloud com a local nou.",
+    "Deixen de funcionar l’accés remot, la carta en línia, els codis QR impresos i les còpies noves a Cloud. Les vendes continuen. Les còpies que ja són a Cloud es conserven. No es cancel·la la subscripció. Si tornes a connectar el servidor, s’afegirà a Waitron Cloud com a local nou.",
   "cloud.stop_help_live":
-    "S’acaba la connexió actual d’aquest servidor a Cloud, inclosos l’accés remot i les còpies noves. Els codis QR impresos no obriran la carta. Les vendes locals continuen. Les còpies desades i les subscripcions es mantenen al local de Waitron Cloud i la facturació continua. Si tornes a connectar el servidor, farà servir el mateix local de Waitron Cloud.",
+    "Deixen de funcionar l’accés remot, la carta en línia, els codis QR impresos i les còpies noves a Cloud. Les vendes continuen. Les còpies que ja són a Cloud es conserven. No es cancel·la la subscripció.",
   "cloud.state_provisioning": "En configuració",
   "cloud.state_failed": "Ha fallat la configuració",
   "cloud.health_degraded": "Cal atenció",
@@ -334,7 +333,6 @@ export const valencianCloudAndEmail = {
   "cloud.code": "Si Cloud et demana un codi, introduïx este.",
   "cloud.confirm": "Connecta este local",
   "cloud.confirm_help": "Comprova l’organització i l’empresa abans de connectar este local.",
-  "cloud.cancel_stop": "Mantín l’accés a Cloud",
   "cloud.demo_ended": "S’ha acabat l’accés a Cloud d’esta demostració.",
   "cloud.went_live":
     "Este restaurant ja ven en un altre servidor. S’ha acabat l’accés a Cloud d’este servidor.",
@@ -349,10 +347,11 @@ export const valencianCloudAndEmail = {
   "cloud.translation": "Traduïx-ho tot",
   "cloud.demo_stop_help":
     "Això posa fi definitivament a l’accés a Cloud d’esta demostració. Pots continuar usant la demostració al servidor.",
+  "cloud.stop_question": "Vols parar l’accés a Cloud?",
   "cloud.stop_help":
-    "S’acaba la connexió actual d’este servidor a Cloud, inclosos l’accés remot i les còpies noves. Les vendes locals continuen. Les còpies guardades i les subscripcions es mantenen al local de Waitron Cloud i la facturació continua. Si tornes a connectar el servidor, s’afegirà a Waitron Cloud com a local nou.",
+    "Deixen de funcionar l’accés remot, la carta en línia, els codis QR impresos i les còpies noves a Cloud. Les vendes continuen. Les còpies que ja estan en Cloud es conserven. No es cancel·la la subscripció. Si tornes a connectar el servidor, s’afegirà a Waitron Cloud com a local nou.",
   "cloud.stop_help_live":
-    "S’acaba la connexió actual d’este servidor a Cloud, inclosos l’accés remot i les còpies noves. Els codis QR impresos no obriran la carta. Les vendes locals continuen. Les còpies guardades i les subscripcions es mantenen al local de Waitron Cloud i la facturació continua. Si tornes a connectar el servidor, usarà el mateix local de Waitron Cloud.",
+    "Deixen de funcionar l’accés remot, la carta en línia, els codis QR impresos i les còpies noves a Cloud. Les vendes continuen. Les còpies que ja estan en Cloud es conserven. No es cancel·la la subscripció.",
   "cloud.what_is_sent": "Què s’envia",
   "cloud.error_reports_help":
     "Codis d’error, on s’han produït, la versió de Waitron, hores i recomptes, amb el registre d’este servidor a Cloud.",

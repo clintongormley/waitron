@@ -148,9 +148,6 @@ export class CloudServicesScreen extends LitElement {
       #connection-actions {
         margin-block-start: var(--wt-space-3);
       }
-      #connection-actions > [role="group"] {
-        flex-basis: 100%;
-      }
       a {
         color: var(--wt-color-primary-text);
         display: inline-flex;
@@ -992,8 +989,12 @@ export class CloudServicesScreen extends LitElement {
           s,
           this.confirmingStop,
           this.busy,
-          (asking) => (this.confirmingStop = asking),
-          () => void this.#run(() => this.api.revokeCloudConnection()),
+          (asking) => {
+            this.confirmingStop = asking;
+            if (!asking && this.#action === "stop") this.error = undefined;
+          },
+          () => void this.#run(() => this.api.revokeCloudConnection(), { action: "stop" }),
+          this.#action === "stop" && this.error ? this.#errorLine(this.error) : null,
         )}
         ${
           // Only once both cards are known to be absent, so no first answer moves the link into a card.
@@ -1176,6 +1177,7 @@ export class CloudServicesScreen extends LitElement {
     const reconnect = () => this.api.reconnectCloudConnection();
     const connected = s.configured && s.state === "complete" && s.installation?.state !== "revoked";
     const underRow =
+      (this.#action === "stop" && this.confirmingStop) ||
       (this.#action === "error-reports-toggle" && s.errorReportsEnabled !== undefined) ||
       (connected &&
         ((this.#action === "refresh" && s.isPrimary) ||

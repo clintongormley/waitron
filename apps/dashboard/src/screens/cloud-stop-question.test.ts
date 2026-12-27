@@ -26,6 +26,7 @@ it.each(["en", "es-ES"])(
             configured: true,
             isPrimary: true,
             environment: "production",
+            isRemote: locale === "en",
             remoteAccessEnabled: true,
             installation: { state: "active", revision: 1, services: [] },
           })
@@ -45,9 +46,17 @@ it.each(["en", "es-ES"])(
 
     find("#stop-access").click();
     await expect.poll(() => root.activeElement?.id).toBe("cancel-stop");
-    const question = find("#connection-actions [role=group] p");
+    const dialog = find("wt-modal#stop-dialog[open][size=compact]");
+    expect(dialog.getAttribute("heading")).toBe(
+      locale === "en" ? "Stop Cloud access?" : "¿Detener el acceso a Cloud?",
+    );
+    expect(dialog.textContent?.includes(t("cloud.remote_help"))).toBe(locale === "en");
+    const question = find("#stop-dialog p");
     const codes = /[^.]*QR[^.]*\./.exec(t("cloud.stop_help_live"))![0].trim();
-    if (locale === "en") expect(codes).toBe("Printed QR codes will not open the menu.");
+    if (locale === "en")
+      expect(codes).toBe(
+        "Remote access, the online menu, printed QR codes and new Cloud backups stop working.",
+      );
     const text = document.createTreeWalker(question, NodeFilter.SHOW_TEXT);
     let start = -1;
     while (start < 0 && text.nextNode()) start = text.currentNode.textContent!.indexOf(codes);

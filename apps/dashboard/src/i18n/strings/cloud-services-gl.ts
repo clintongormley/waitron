@@ -79,14 +79,13 @@ export const galicianCloudServices = {
   "cloud.last_contact": "Último contacto",
   "cloud.never_contacted": "Aínda sen contacto",
   "cloud.stop": "Detén o acceso a Cloud",
-  "cloud.confirm_stop": "Confirma a detención",
-  "cloud.cancel_stop": "Mantén o acceso a Cloud",
   "cloud.demo_stop_help":
     "Isto remata de forma permanente o acceso a Cloud desta demostración. Podes seguir usando a demostración no servidor.",
+  "cloud.stop_question": "Deter o acceso a Cloud?",
   "cloud.stop_help":
-    "Isto pon fin á conexión actual deste servidor con Cloud, incluído o acceso remoto e as novas copias de seguridade. O local segue funcionando. As copias gardadas e as subscricións quedan neste local de Waitron Cloud. A facturación continúa. Se o conectas de novo, engadirase a Waitron Cloud como un local novo.",
+    "Deixan de funcionar o acceso remoto, a carta en liña, os códigos QR impresos e as novas copias en Cloud. As vendas continúan. Consérvanse as copias que xa están en Cloud. Non se cancela a túa subscrición. Se o conectas de novo, engadirase a Waitron Cloud como un local novo.",
   "cloud.stop_help_live":
-    "Isto pon fin á conexión actual deste servidor con Cloud, incluído o acceso remoto e as novas copias de seguridade. Os códigos QR impresos non abrirán a carta. O local segue funcionando. As copias gardadas e as subscricións quedan neste local de Waitron Cloud. A facturación continúa. Se volves conectar o servidor, usará o mesmo local en Waitron Cloud.",
+    "Deixan de funcionar o acceso remoto, a carta en liña, os códigos QR impresos e as novas copias en Cloud. As vendas continúan. Consérvanse as copias que xa están en Cloud. Non se cancela a túa subscrición.",
   "cloud.state_provisioning": "Configurando",
   "cloud.state_failed": "Fallou a configuración",
   "cloud.health_degraded": "Necesita atención",
