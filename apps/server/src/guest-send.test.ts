@@ -1965,7 +1965,11 @@ async function approvedCheckout(
           await addSetMenuDishes(
             tx,
             menuId,
-            [v.productId.cold, v.productId.steak].map((productId) => ({
+            [
+              v.productId.cold,
+              v.productId.steak,
+              ...(mixed === "third" ? [v.productId.fish] : []),
+            ].map((productId) => ({
               productId,
               excludedVariantIds: [],
             })),
@@ -3524,15 +3528,29 @@ it.each(["sold out", "period ended"])("staff Pay withdraws Lunch by name (%s)", 
   expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({ state: "withdrawn" });
 });
 
-it("charges the remaining starter alone after an automatic set breaks up at staff Pay", async () => {
-  const { deps, id, table, v } = await approvedCheckout(false, "automatic");
-  await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
-  const result = await payGuestOrder(deps, table.id, id, async () => {});
-  if (!("billId" in result) || !result.billId) throw new Error(JSON.stringify(result));
-  expect(await inTx((tx) => storedOrderTotal(tx, result.billId!))).toBe("8.00");
-});
+it.each(["automatic", "third"] as const)(
+  "requires fresh acceptance when steak sells out (%s)",
+  async (kind) => {
+    const { deps, id, table, v } = await approvedCheckout(false, kind);
+    await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
+    const pay = () => payGuestOrder(deps, table.id, id, async () => {});
+    expect(await pay()).toMatchObject({ billId: null, review: true });
+    const total = kind === "automatic" ? "8.00" : "25.00";
+    expect(await inTx((tx) => tableGuestOrders(tx, at))).toMatchObject([
+      {
+        submissionId: id,
+        cents: kind === "automatic" ? 800 : 2500,
+        dishes: kind === "automatic" ? 1 : 2,
+      },
+    ]);
+    expect(await accept(deps, table.id, id)).toEqual({ state: "pay", submissionId: id });
+    const result = await pay();
+    if (!("billId" in result) || !result.billId) throw new Error(JSON.stringify(result));
+    expect(await inTx((tx) => storedOrderTotal(tx, result.billId!))).toBe(total);
+  },
+);
 
-it("refuses a repriced automatic set when an unrelated dish sells out", async () => {
+it("returns to review for a repriced automatic set when an unrelated dish sells out", async () => {
   const { deps, id, table, v } = await approvedCheckout(false, "third");
   await inTx(async (tx) => {
     await updateProduct(tx, v.productId.fish, { available: false });
@@ -3542,6 +3560,7 @@ it("refuses a repriced automatic set when an unrelated dish sells out", async ()
     await publishWorkingMenu(tx, (await VENUE_SERVICE.resolveZoneMainMenu(tx, v.zoneId, at))!);
   });
   expect(await payGuestOrder(deps, table.id, id, async () => {})).toMatchObject({
-    error: { code: "order.changed" },
+    billId: null,
+    review: true,
   });
 });

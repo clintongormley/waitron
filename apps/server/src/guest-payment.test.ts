@@ -1,10 +1,11 @@
+import { readBillBalance } from "./bill-balance.js";
 import { insertPartyBill } from "./parties.js";
 import { oneBill, observedRelocationSender } from "./testing/table-action-fixture.js";
-import { recentTableOrders } from "./guest-approval.js";
+import { recentTableOrders, tableGuestOrders } from "./guest-approval.js";
 import { createTable } from "./testing/live-table.js";
 import { requestCheckoutCancellation } from "./online-payment-result.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { placeTableOrder, tableOrderStatus } from "./guest-send.js";
+import { acceptTableOrder, placeTableOrder, tableOrderStatus } from "./guest-send.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { requirePartyClosingEdits } from "./party-close.js";
@@ -14,7 +15,7 @@ import { addExtras } from "./testing/split-extras-venue.js";
 import { advanceBills } from "./testing/advance-bills.js";
 import { openedCorrection } from "./testing/invoice-correction.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
-import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
+import { cancelLine, COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { setPhonePaymentForTest, setTipsForTest } from "./testing/payment-settings.js";
 import { readBillEditState } from "./bill-editing.js";
 import { guestBillBalance } from "./guest-table.js";
@@ -199,34 +200,50 @@ it("clears the floor label when the scanned table splits off", async () => {
   }
 });
 
-it.each([true, false])("refuses a price rise at staff Pay (another dish gone %s)", async (gone) => {
-  const { venue, deps, orderId, tableId } = await readyToPay(true);
-  await inTx(venue, async (tx) => {
-    if (gone)
-      await tx.update(products).set({ available: false }).where(eq(products.name, "Octopus"));
-    await tx
-      .update(menuItems)
-      .set({ grossPrice: 1200 })
-      .where(eq(menuItems.id, venue.offerFor("Croquettes")));
-    await republishMenus(tx);
-  });
-  const result = await send(
-    venue.appWith({ guestRing: deps.ring }),
-    venue.cookie,
-    "POST",
-    `/api/tables/${tableId}/guest-job/pay`,
-    { submissionId: orderId },
-  );
-  expect(result).toMatchObject({ status: 409, json: { code: "order.changed" } });
-});
-
 it.each([true, false])(
-  "rechecks the bill after staff cancel an open phone payment (food left %s)",
-  async (other) => {
-    const { db, venue, deps, billId, orderId, pass, write, provider, origin, press } =
-      await readyToPay(other);
-    await write(pass, press, origin);
-    await db.update(products).set({ available: false }).where(eq(products.name, "Octopus"));
+  "requires review for a price rise at staff Pay (another dish gone %s)",
+  async (gone) => {
+    const { venue, deps, orderId, tableId } = await readyToPay(true);
+    await inTx(venue, async (tx) => {
+      if (gone)
+        await tx.update(products).set({ available: false }).where(eq(products.name, "Octopus"));
+      await tx
+        .update(menuItems)
+        .set({ grossPrice: 1200 })
+        .where(eq(menuItems.id, venue.offerFor("Croquettes")));
+      await republishMenus(tx);
+    });
+    const result = await send(
+      venue.appWith({ guestRing: deps.ring }),
+      venue.cookie,
+      "POST",
+      `/api/tables/${tableId}/guest-job/pay`,
+      { submissionId: orderId },
+    );
+    expect(result).toMatchObject({ status: 200, json: { billId: null, review: true } });
+    expect(await inTx(venue, (tx) => tableGuestOrders(tx, deps.now()))).toMatchObject([
+      {
+        cents: gone ? 1200 : 3200,
+        lines: expect.arrayContaining([
+          expect.objectContaining({ name: "Croquettes", price: "12.00" }),
+        ]),
+      },
+    ]);
+  },
+);
+
+async function cancellableCheckout(other: boolean) {
+  const first = await readyToPay(other);
+  const { db, venue, deps, billId, pass, origin } = first;
+  const cancel = async (
+    { write, press, provider }: Pick<typeof first, "write" | "press" | "provider">,
+    soldOut = false,
+  ) => {
+    expect(await write(pass, press, origin)).toMatchObject({
+      payment: { payUrl: expect.any(String) },
+    });
+    if (soldOut)
+      await db.update(products).set({ available: false }).where(eq(products.name, "Octopus"));
     const stop = await venue.app.request(
       `/api/working-orders/${billId}/payments/${press.submissionId}/cancel`,
       { method: "POST", headers: { cookie: venue.cookie } },
@@ -235,6 +252,45 @@ it.each([true, false])(
     expect(
       await settlePendingBillPayments({ ...deps, onlineProvider: async () => provider }),
     ).toMatchObject({ failed: 1, errors: [] });
+  };
+  return { ...first, cancel };
+}
+
+it("can cancel a retry by order ID after staff remove croquettes and octopus sells out", async () => {
+  const first = await cancellableCheckout(true);
+  const { db, venue, deps, orderId, billId, cancel } = first;
+  await cancel(first);
+  await inTx(venue, (tx) => cancelLine(tx, venue.cfg, billId, 2));
+  expect(await dishesOf(venue, billId)).toHaveLength(1);
+  await db.update(products).set({ available: false }).where(eq(products.name, "Octopus"));
+  await cancel(phoneCheckout(venue, deps.ring, { orderId }, "20.00", "0.00"));
+  expect(await dishesOf(venue, billId)).toEqual([]);
+});
+
+it.each([true, false])(
+  "keeps the unpaid balance after cash and a second cancellation (other dish %s)",
+  async (other) => {
+    const first = await cancellableCheckout(other);
+    const { db, venue, deps, orderId, billId, cancel } = first;
+    await cancel(first);
+    await takeCashContribution(venue, billId, "10.00");
+    const outstanding = other ? "20.00" : "10.00";
+    const before = await dishesOf(venue, billId);
+    await db.update(products).set({ available: false }).where(eq(products.name, "Octopus"));
+    await cancel(phoneCheckout(venue, deps.ring, { orderId }, outstanding, "0.00"));
+    expect(
+      await inTx(venue, (tx) => readBillBalance(tx, billId, { now: new Date() })),
+    ).toMatchObject({ received: "10.00", outstanding, reserved: "0.00" });
+    expect(await dishesOf(venue, billId)).toEqual(before);
+  },
+);
+
+it.each([true, false])(
+  "rechecks the bill after staff cancel an open phone payment (food left %s)",
+  async (other) => {
+    const first = await cancellableCheckout(other);
+    const { db, venue, deps, orderId, billId, pass } = first;
+    await first.cancel(first, true);
     if (!other) {
       expect(
         await db.select().from(workingOrders).where(eq(workingOrders.id, billId)),
@@ -243,18 +299,7 @@ it.each([true, false])(
       expect(await db.select().from(ticketItems)).toEqual([]);
       return;
     }
-    const retry = phoneCheckout(venue, deps.ring, { orderId }, "10.00", "0.00");
-    expect(await retry.write(pass, retry.press, origin)).toMatchObject({
-      payment: { payUrl: expect.any(String) },
-    });
-    const again = await venue.app.request(
-      `/api/working-orders/${billId}/payments/${retry.press.submissionId}/cancel`,
-      { method: "POST", headers: { cookie: venue.cookie } },
-    );
-    expect(await again.json()).toEqual({ outcome: "requested" });
-    expect(
-      await settlePendingBillPayments({ ...deps, onlineProvider: async () => retry.provider }),
-    ).toMatchObject({ failed: 1, errors: [] });
+    await first.cancel(phoneCheckout(venue, deps.ring, { orderId }, "10.00", "0.00"));
     expect(await cashPayment(venue, venue.cookie, billId, "10.00")).toMatchObject({ status: 200 });
     expect(await db.select().from(sales)).toMatchObject([{ total: 1000 }]);
     expect(await db.select().from(ticketItems)).toHaveLength(1);
@@ -312,7 +357,7 @@ it("withdraws the whole waiting order when only free food remains at staff Pay",
 });
 
 it.each([true, false])(
-  "staff Pay removes sold-out food before charging (other dish %s)",
+  "staff Pay returns changed food for review or closes (other dish %s)",
   async (other) => {
     const { db, venue, deps, orderId, billId, pass, tableId } = await readyToPay(other);
     await db.update(products).set({ available: false }).where(eq(products.name, "Octopus"));
@@ -324,15 +369,26 @@ it.each([true, false])(
     const result = await pay();
     expect(result).toEqual({
       status: 200,
-      json: { billId: other ? billId : null, unavailable: [{ name: "Octopus", quantity: 1 }] },
+      json: {
+        billId: null,
+        ...(other && { review: true }),
+        unavailable: [{ name: "Octopus", quantity: 1 }],
+      },
     });
     expect(await tableOrderStatus(deps, pass, orderId)).toMatchObject({
-      state: other ? "bill" : "withdrawn",
+      state: other ? "waiting" : "withdrawn",
     });
     expect(await db.select().from(billPayments)).toEqual([]);
     expect(await db.select().from(ticketItems)).toEqual([]);
     if (other) {
-      expect(await pay()).toEqual(result);
+      expect(await inTx(venue, (tx) => tableGuestOrders(tx, deps.now()))).toMatchObject([
+        { unavailable: [{ name: "Octopus", quantity: 1 }] },
+      ]);
+      expect(await pay()).toMatchObject({ status: 409, json: { code: "order.not_waiting" } });
+      expect(await acceptTableOrder(deps, tableId, orderId, async () => {})).toMatchObject({
+        state: "pay",
+      });
+      expect(await pay()).toEqual({ status: 200, json: { billId } });
       expect(await cashPayment(venue, venue.cookie, billId, "10.00")).toMatchObject({
         status: 200,
       });

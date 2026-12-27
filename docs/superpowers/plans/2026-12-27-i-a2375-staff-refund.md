@@ -48,18 +48,17 @@ files:
 
 **27 December, watcher 16:43.** Staff Pay is a separate pull request. Follow lane P’s six corrections from the 16:26 read. Keep the name of a set menu with the pending order. When hours end, withdraw the order. On the first Pay screen use pickedDishNames for portions. After the last bill disappears, keep “Order not sent” and the list visible. Hide Pay there (watcher, 17:00).
 
-The watcher cleared these fixes on 27 December at 18:47 and 18:53. Refuse a changed dish price even when another dish has gone. Compare prices before automatic grouping so a broken set can still leave a starter. Repeat the missing names when staff reopen the waiting bill. Check the empty bill closes and recheck availability when phone cancellation completes.
+**27 December, watcher 20:32 and 20:38.** This replaces automatic removal at staff Pay and the saved price comparisons. Use the existing guest order review (guest-orders.ts and guest-approval.ts) for a changed order. Keep the remaining dishes, the new total and the names of unavailable dishes. Staff must accept again or decline. Close an order with nothing chargeable left. Keep rooms closed.
 
-On 27 December at 19:50 the watcher cleared comparing the price of each surviving automatic set and removing deleted dishes and portions from the saved order on cancellation.
+When staff cancel a phone checkout before taking money, check availability on the reserved bill. Ignore lines staff already removed when a phone retries by order ID. Once a payment has been received, cancellation leaves the dishes and balance alone. Staff can still use Cancel themselves.
 
-Keep rooms closed until both changes land. Reuse the dish check when staff open Pay. Show unavailable staff names, remaining dishes and the revised amount in bill-payments-list.ts, or only the list if empty. Test the changed order in guest-payment.test.ts and the list and reopening in till-app-current-bill-pay.test.ts.
+Check regrouping into a €25 Lunch, the €8 starter, price changes, unchanged and empty orders, manual removal and both partly paid bills in guest-send.test.ts and guest-payment.test.ts. Check the review and closed order in till-app-current-bill-pay.test.ts. Lane P reads the revised pictures.
 
 ```
 Land-check:
 product: 60-310
-tests: 80-340
+tests: 80-380
 files:
-- apps/server/src/collection-grouping.ts
 - apps/server/src/bill-payments-loop.ts
 - apps/server/src/guest-*.ts
 - packages/db/src/schema/parties.ts
@@ -68,11 +67,11 @@ files:
 - apps/till/src/screens/till-table-order-screen.ts
 - apps/till/src/screens/till-table-order-pay-summary.ts
 - apps/till/src/state/reopened-bill.ts
-- apps/till/src/state/table-pay-quote.ts
 - apps/till/src/state/till-table-bill-navigation.ts
 - apps/till/src/till-app.ts
-- apps/till/src/till-pay-views.ts
-- apps/till/src/widgets/bill-pay*.ts
+- apps/till/src/api/floor-api.ts
+- apps/till/src/guest-orders.ts
+- apps/till/src/widgets/guest-approval.ts
 - apps/till/src/till-app-current-bill-pay.test.ts
 - docs/superpowers/plans/2026-12-27-i-a2375-staff-refund.md
 ```

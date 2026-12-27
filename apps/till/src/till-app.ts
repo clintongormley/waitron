@@ -1201,7 +1201,6 @@ export class TillApp extends TillStartup {
     this.#partylessDining = null;
     this.#syncPartylessDraft();
   }
-
   readonly #openingHost: TableBillNavigationHost = {
     api: () => this.api,
     updated: () => this.updateComplete,
@@ -1294,6 +1293,7 @@ export class TillApp extends TillStartup {
     requestLeave: (proceed) => this.#requestLeave(proceed),
     orderScreen: () => this.renderRoot.querySelector("till-table-order-screen"),
     partyBills: () => this.partyBills,
+    reviewGuestOrder: (orders, id) => this.guestOrderFlow.review(orders, id),
     setBillGone: (value) => (this.billGone = value),
     showBills: (bills) => {
       this.partyBills = bills;

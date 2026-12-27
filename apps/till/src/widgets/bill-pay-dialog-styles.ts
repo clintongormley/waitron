@@ -140,18 +140,6 @@ export const billPayDialogStyles = css`
     contain: inline-size;
   }
 
-  .remaining-dishes {
-    display: grid;
-    gap: var(--wt-space-4);
-    padding-block-end: var(--wt-space-4);
-    overflow-wrap: anywhere;
-  }
-
-  .remaining-dishes strong {
-    display: inline-block;
-    padding-block-end: var(--wt-space-1);
-  }
-
   .scope {
     font-weight: var(--wt-font-weight-bold);
     overflow-wrap: anywhere;

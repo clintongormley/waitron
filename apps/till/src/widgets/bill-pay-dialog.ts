@@ -171,7 +171,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) unpaidPark = false;
   @property({ type: Boolean }) foundBill = false;
   @property({ type: Boolean }) counter = false;
-  @property({ attribute: false }) unavailableDishes: TemplateResult | null = null;
   @property({ attribute: false }) credited: string | null = null;
   @property({ type: Boolean }) tipsEnabled = true;
   @property({ attribute: false }) tipRates: readonly string[] = DEFAULT_TIP_RATES;
@@ -1391,9 +1390,11 @@ export class TillBillPayDialog extends LitElement {
   #held() {
     return separateRow(this) ?? payHeldNotices(this, this.#afterTaken === "editing");
   }
+
   #notices(between: TemplateResult | typeof nothing = nothing, notice = true): TemplateResult {
     return html`${this.#noticeList([between], notice)}`;
   }
+
   #noticeList(
     between: (TemplateResult | typeof nothing)[],
     notice = true,
@@ -1405,6 +1406,7 @@ export class TillBillPayDialog extends LitElement {
       notice ? payNotice(this.notice) : nothing,
     ];
   }
+
   #body(): SheetView {
     const step = this.nextOffered
       ? this.#nextActions()

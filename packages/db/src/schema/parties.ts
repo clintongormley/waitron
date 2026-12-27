@@ -175,17 +175,15 @@ export const guestTableOrders = table(
     reason: label("reason"),
     pending: json<{
       approved?: true;
-      groups?: { keys: string[]; cents: number }[];
-      beforeGrouping?: [string, number][];
-      unavailable?: {
-        name: string;
-        quantity: number;
-        unitName?: Record<string, string>;
-        hardwareUnit?: import("@waitron/shared").HardwareUnit;
-      }[];
       details: {
         arrivedAt: string;
         reasons: string[];
+        unavailable?: {
+          name: string;
+          quantity: number;
+          unitName?: Record<string, string>;
+          hardwareUnit?: import("@waitron/shared").HardwareUnit;
+        }[];
         previous: { dishes: number; cents: number };
         guests: number | null;
         allergies: string[] | null;

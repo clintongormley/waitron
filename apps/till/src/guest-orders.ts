@@ -87,6 +87,11 @@ export class GuestOrders {
     }
   }
 
+  review(orders: GuestOrder[], id: string) {
+    this.#receive(orders);
+    this.#open(orders.find((row) => "alert" in row && row.submissionId === id));
+  }
+
   jobs() {
     return {
       orders: this.#orders,

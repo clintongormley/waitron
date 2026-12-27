@@ -316,7 +316,7 @@ export class OrdersApi extends FloorApi {
   payGuestOrder(
     tableId: string,
     submissionId: string,
-  ): Promise<{ billId: string | null; unavailable?: UnavailableDish[] }> {
+  ): Promise<{ billId: string | null; review?: boolean; unavailable?: UnavailableDish[] }> {
     return this.#request(`/api/tables/${encodeURIComponent(tableId)}/guest-job/pay`, "POST", {
       submissionId,
     });

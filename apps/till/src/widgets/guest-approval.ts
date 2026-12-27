@@ -1,3 +1,4 @@
+import { billNoticeText } from "../state/reopened-bill.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { allergenName, centsToDecimal, formatMoney, staffPresentationName } from "@waitron/shared";
@@ -130,6 +131,7 @@ export function guestApproval(
     @wt-close=${close}
   >
     <div class="review-summary">
+      ${order.unavailable ? (order.unavailable.length ? html`<div>${billNoticeText({ kind: "unavailable", dishes: order.unavailable }, false)}</div>` : t("station.order_changed")) : nothing}
       ${reasons.includes("first") ? html`<div><strong>${t("table.first_online")}</strong></div>` : nothing}
       ${reasons.includes("dishes") ? html`<div><strong>${previous.dishes ? fill(countText(previous.dishes, "table.more_items", "table.more_item"), { before: String(previous.dishes), now: String(order.dishes) }) : fill(countText(order.dishes, "table.this_items", "table.this_item"), { now: String(order.dishes) })}</strong></div>` : nothing}
       ${reasons.includes("cents") ? html`<div><strong>${previous.cents ? fill(t("table.more_money"), { before: money(previous.cents), now: money(order.cents) }) : fill(t("table.this_money"), { now: money(order.cents) })}</strong></div>` : nothing}

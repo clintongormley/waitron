@@ -1,3 +1,4 @@
+import { holdsPayment } from "./bill-payment-rows.js";
 import { bumpPartyRevision } from "./party-revision.js";
 import {
   workingOrders,
@@ -37,7 +38,14 @@ export async function releaseGuestReservations(
     );
   for (const row of due) {
     const staff = row.reason === "staff";
-    if (staff && (typeof cause === "string" || !(await cause.staffBillEmpty()))) continue;
+    if (
+      staff &&
+      (typeof cause === "string" ||
+        !row.acceptedBillId ||
+        (await holdsPayment(tx, row.acceptedBillId)) ||
+        !(await cause.staffBillEmpty()))
+    )
+      continue;
     if (row.acceptedBillId) {
       const bill = workingOrders;
       const ended = await tx

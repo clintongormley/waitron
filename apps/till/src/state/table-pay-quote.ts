@@ -23,7 +23,6 @@ import type { BillNotice } from "./reopened-bill.js";
 /** The order a bill payment dialog pays: the table's bill on screen, whose `visit` is the order
  * visit, or the counter's stored order in the basket, whose `visit` is the operator session. */
 export interface PayingOrder {
-  unavailable?: BillNotice;
   surface: "table" | "counter";
   billId: string;
   visit: number;

@@ -404,6 +404,7 @@ export type GuestOrder = {
       cents: number;
       arrivedAt: string;
       reasons: string[];
+      unavailable?: import("./orders-api.js").UnavailableDish[];
       previous: { dishes: number; cents: number };
       guests: number | null;
       allergies: string[] | null;

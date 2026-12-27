@@ -87,18 +87,19 @@ export async function preparePaidGuestOrder(
     return quote.differences.every((d) => d.what === "price");
   };
   if (await available(basket.lines)) return {};
+  const lines = new Map((await readTabLines(tx, checkout.bill)).map((row) => [row.id, row]));
   let index = 0;
   const rejected: string[] = [];
-  const dishes = [];
+  const dishes: { ids: string[]; set: boolean }[] = [];
   for (const line of basket.lines) {
     const ids = portions.slice(index, index + line.picks.length).flat();
     index += line.picks.length;
-    dishes.push({ ids, set: line.setMenuId !== null });
-    if (!(await available([line]))) rejected.push(...ids);
+    const present = ids.filter((id) => lines.has(id));
+    dishes.push({ ids: present, set: line.setMenuId !== null });
+    if (present.length && !(await available([line]))) rejected.push(...present);
   }
   if (!rejected.length) return {};
   const guest = await readGuestLanguage(tx, undefined);
-  const lines = new Map((await readTabLines(tx, checkout.bill)).map((row) => [row.id, row]));
   const { setMenus, setMenuCopies } = (
     await readBillsSetMenus(tx, [checkout.bill], "recorded")
   ).get(checkout.bill)!;
@@ -109,6 +110,7 @@ export async function preparePaidGuestOrder(
   const kept: DishCount[] = [],
     unavailable: DishCount[] = [];
   for (const { ids, set } of dishes) {
+    if (!ids.length) continue;
     const list = rejected.includes(ids[0]!) ? unavailable : kept;
     const parent = set && parents.get(ids[0]!);
     for (const id of parent ? [parent] : ids) {
@@ -153,17 +155,17 @@ export async function preparePaidGuestOrder(
   await remove(rejected);
   const meal = decimalToCents(await storedOrderTotal(tx, checkout.bill));
   if (!meal && kept.length) {
-    await remove(portions.flat().filter((id) => !rejected.includes(id)));
+    await remove(portions.flat().filter((id) => lines.has(id) && !rejected.includes(id)));
     unavailable.push(...kept.splice(0));
   }
   if (cancelling && meal) {
     const remaining = (body.dishes as unknown[]).filter(
-      (_, i) => !rejected.includes(dishes[i]!.ids[0]!),
+      (_, i) => dishes[i]!.ids.length && !rejected.includes(dishes[i]!.ids[0]!),
     );
     const pending = {
       ...checkout.pending,
       body: { ...body, dishes: remaining, expectedTotal: centsToDecimal(meal) },
-      portions: portions.filter((ids) => !rejected.includes(ids[0]!)),
+      portions: portions.filter((ids) => ids.some((id) => lines.has(id) && !rejected.includes(id))),
     };
     await tx
       .update(guestTableOrders)
