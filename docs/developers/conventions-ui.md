@@ -103,7 +103,8 @@ exceptions and leaves its listed product fixes open.
 ## New or changed forms use the shared UI contract in `docs/developers/design-system.md` → Forms
 
 Mark required fields visibly. On an invalid submission, explain each error beside its field
-(owner, 2026-09-30, C97) and keep the action disabled until the form's checks pass. Keep the top
+(owner, 2026-09-30, C97). The action works until the first press; after an invalid one it stays
+disabled until the form's checks pass (owner, 2026-12-13). Keep the top
 free of a validation summary (owner, 2026-09-28). On a long form, include the number of invalid
 fields in one localized line above the buttons (owner, 2026-12-06, A1888).
 Use the 390 px check in Forms for in-page forms (watcher, 2026-12-06). Staff details is long, as
@@ -142,8 +143,9 @@ under it, as in Estimated margin (A1856, 2026-12-04).
 In Venue settings' Venue card, a Help badge beside the read-only Province label explains its
 lock (owner, 2026-11-30, A1666).
 
-A control with no text box to hold a hint keeps its "?": a file picker, a tick box, a dropdown that
-starts empty (owner, 2026-11-03, on setup's three file pickers, restore tick box and province).
+A control with no text box to hold a hint keeps its "?": a file picker, a dropdown that
+starts empty (owner, 2026-11-03, on setup's three file pickers and province). A tick's reason is on
+its own line, never behind a "?" (owner, 2026-12-13).
 
 Nothing guards that hint-or-"?" rule across screens (backlog A237).
 

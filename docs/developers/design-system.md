@@ -1680,8 +1680,8 @@ In a plain table, put `rowActivate({ label, onClick })` from `packages/ui/src/ro
 for a named link. Use `pinnedRowLink` to keep the address available in a sticky actions cell.
 
 `wt-button` has no `type` property (see Forms). `wt-button loading` ignores presses and marks itself
-`aria-disabled` but stays focusable; swap the label to what is happening, which is then the one thing
-announced. A button switched off with `?disabled=${busy}` is not `loading`. `wt-button unavailable`
+`aria-disabled` but stays focusable. The label stays, with a small spinner before it
+([Buttons](../../DESIGN.md#buttons)). A button switched off with `?disabled=${busy}` is not `loading`. `wt-button unavailable`
 is for an action that cannot go ahead now but whose tap should say why: it paints as `disabled`
 does in every variant, except that a `loading` button keeps its loading look, and is marked
 `aria-disabled`, but stays focusable and passes its click on, so the screen's handler starts nothing and shows the reason. `disabled` takes the button
@@ -2467,6 +2467,11 @@ places outside a primitive's `help` slot is checked only by that screen's own te
 
 ### Forms
 
+How a form, its fields and its buttons look, and what they say, is in DESIGN.md:
+[Buttons](../../DESIGN.md#buttons), [Inputs / Fields](../../DESIGN.md#inputs--fields) and
+[Pop-ups, sheets and dialogs](../../DESIGN.md#pop-ups-sheets-and-dialogs). DESIGN.md wins where they
+disagree.
+
 A locked field always shows why it cannot be changed on a visible line under the field (owner, 2026-11-16).
 
 When you change a form for another reason, move it onto `FormFeedback` in the same change.
@@ -2987,12 +2992,9 @@ register no draft scope, never ask, and never request the unload warning (owner,
 
 #### Choose a setting's control by the question it asks
 
-A setting that turns one thing on or off is a `wt-switch` whose label names that thing, never a
-dropdown or joined buttons offering yes and no. A setting that picks one of two or three named
-ways is a `wt-segmented-control`. A `wt-combobox` is for a longer list, or one that grows with the
-venue's data (owner, 2026-11-30). The "draws yes/no settings as switches…" case in
-`station-editor.test.ts` pins the station editor alone; nothing checks other screens, and older
-forms still offer some short choices as dropdowns.
+DESIGN.md says which: [Choosing one](../../DESIGN.md#choosing-one). The "draws yes/no settings as
+switches…" case in `station-editor.test.ts` pins the station editor alone; nothing checks other
+screens.
 
 #### The field box
 

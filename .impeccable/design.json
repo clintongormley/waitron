@@ -791,7 +791,7 @@
     "dos": [
       "**Do** read every colour, space, radius and font size from a `--wt-*` token; add a token when one is missing.",
       "**Do** keep Waitron Teal for the one action, the current place and focus.",
-      "**Do** give every tappable thing at least 44 by 44 pixels, apart from the exceptions the contract lists under `--wt-tap-min`.",
+      "**Do** give every tappable thing at least 44 by 44 pixels. Smaller on purpose: a link inside a sentence, the 24 px wide − and + of a number field (owner, 3 Oct 2026), the 24 px help badge, the 32 px small button, and the Dashboard sidebar's 32 px rows with a mouse (owner, 7 Oct 2026). The few places on single screens are in the contract, under `--wt-tap-min`.",
       "**Do** check a new screen in both themes and at phone width, by looking at it.",
       "**Do** fix a look problem in the shared `wt-*` component, for every screen that uses it.",
       "**Do** let the venue's logo, brand colour and text size show through; draw brand-coloured text with the primary-text token, not the fill token."
