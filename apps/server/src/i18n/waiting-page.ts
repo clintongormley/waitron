@@ -453,4 +453,4 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
   },
 };
 
-export { REPLACED_PAGE_WORDS } from "@waitron/ui-core/email";
+export { REPLACED_PAGE_WORDS } from "@waitron/shared/src/i18n/replacement.js";

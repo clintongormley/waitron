@@ -1,3 +1,4 @@
+import { invoiceOrderLabel } from "./guest-email.js";
 import { expect, it } from "vitest";
 import { WAITRON_DEFAULTS } from "../../theme/waitron.js";
 import * as email from "../../email.js";
@@ -123,5 +124,5 @@ it("uses the fallback for Ready unless a translated message was supplied", () =>
     language: "xx",
     title: "Ready at the bar",
   });
-  expect(email.invoiceOrderLabel("eu-ES")).toBe("Ikusi eskaera");
+  expect(invoiceOrderLabel("eu-ES")).toBe("Ikusi eskaera");
 });

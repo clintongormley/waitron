@@ -106,12 +106,7 @@ export {
 export { fillTemplate } from "./email/fill-template.js";
 export { mailWords, mailLanguage, type RegionalMailLocale } from "./email/i18n/mail-words.js";
 export { attendanceEmail, monthlyHoursEmail } from "./email/hours.js";
-export { ATTENDANCE_EMAIL_WORDS } from "./email/i18n/attendance-email.js";
-export {
-  cancellationOpening,
-  invoiceOrderLabel,
-  collectionReadyEmail,
-} from "./email/i18n/guest-email.js";
+export { collectionReadyEmail } from "./email/i18n/guest-email.js";
 
 type EmailRole = {
   builtInKey: "staff" | "supervisor" | "manager" | "admin" | null;
@@ -257,7 +252,7 @@ export function renderNotice(
     html,
   };
 }
-export { backupEmailWords, type BackupState, type BackupEmailFacts } from "./email/backup.js";
+export type { BackupState, BackupEmailFacts } from "./email/backup.js";
 export { BACKUP_STOPPED_EMAIL_WORDS } from "./email/i18n/backup.js";
 export * from "./email/box-alert.js";
 export * from "./email/i18n/box-emails.js";

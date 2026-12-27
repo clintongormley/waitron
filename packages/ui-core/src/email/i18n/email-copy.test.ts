@@ -1,3 +1,6 @@
+import { cancellationOpening } from "./guest-email.js";
+import { backupEmailWords } from "../backup.js";
+import { ATTENDANCE_EMAIL_WORDS } from "./attendance-email.js";
 import { mailTime } from "../mail-time.js";
 import { WAITRON_DEFAULTS } from "../../theme/waitron.js";
 import { shownRoleName } from "@waitron/shared/src/i18n/person-list-labels.js";
@@ -40,7 +43,7 @@ describe("attendance email wording", () => {
   ] as const)(
     "keeps the %s missing-clock instructions",
     (language, clockIn, clockOut, both, subject, text) => {
-      const words = email.ATTENDANCE_EMAIL_WORDS[language];
+      const words = ATTENDANCE_EMAIL_WORDS[language];
       expect(words.missingIn).toBe(clockIn);
       expect(words.missingOut).toBe(clockOut);
       expect(words.missingBoth).toBe(both);
@@ -102,7 +105,7 @@ it.each([
   ["gl-ES", "O teu pedido 42 foi cancelado", "Devolvéronse X á túa tarxeta."],
   ["eu-ES", "Zure 42. eskaera bertan behera utzi da", "X itzuli dira zure txartelera."],
 ] as const)("names the cancelled order and the card refund in %s", (locale, title, sentence) => {
-  expect(email.cancellationOpening(locale, 42, "X")).toEqual({ title, sentence });
+  expect(cancellationOpening(locale, 42, "X")).toEqual({ title, sentence });
 });
 
 it("keeps Valencian in the Ready subject and heading", () => {
@@ -163,7 +166,7 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
 );
 
 it("shares the Galician backup failure details with Cloud", () => {
-  const message = email.backupEmailWords(
+  const message = backupEmailWords(
     {
       code: "backup.overdue",
       failing: [{ place: "folder", failingSince: "2026-12-21", refused: true }],

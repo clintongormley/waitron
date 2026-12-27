@@ -225,3 +225,9 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     }
   },
 );
+
+it("keeps waiting page links and internal helpers out of the email entry point", async () => {
+  const api = await import("./email.js");
+  for (const key of ["REPLACED_PAGE_WORDS", "backupEmailWords", "ATTENDANCE_EMAIL_WORDS"])
+    expect(api).not.toHaveProperty(key);
+});

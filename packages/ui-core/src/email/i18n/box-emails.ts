@@ -1,57 +1,12 @@
-const catalanReplaced = {
-  title: "Aquest servidor s’ha substituït",
-  body: "El servidor de substitució és ara el principal del local. Deixa aquest servidor apagat.",
-  recovery:
-    "Per tornar a fer servir aquest servidor, apaga el servidor de substitució i restaura’n la còpia de seguretat més recent en aquest servidor.",
-  guide: "Com restaurar la còpia del servidor de substitució",
-};
-
-export const REPLACED_PAGE_WORDS = {
-  "en-GB": {
-    title: "This box has been replaced",
-    body: "The replacement is now this venue’s main box. Leave this box switched off.",
-    recovery:
-      "To move service back here, shut down the replacement and restore its latest backup onto this box.",
-    guide: "Read how to restore the replacement’s backup",
-  },
-  "eu-ES": {
-    title: "Beste Waitron zerbitzari batek ordeztu du hau",
-    body: "Waitron zerbitzari berria da orain lokal honetako zerbitzari nagusia. Utzi zerbitzari hau itzalita.",
-    recovery:
-      "Zerbitzua hona itzultzeko, itzali Waitron zerbitzari berria eta leheneratu haren azken segurtasun-kopia zerbitzari honetan.",
-    guide: "Irakurri nola leheneratu Waitron zerbitzari berriaren segurtasun-kopia",
-  },
-  "gl-ES": {
-    title: "Este servidor foi substituído",
-    body: "O novo servidor é agora o servidor principal do local. Deixa este servidor apagado.",
-    recovery:
-      "Para volver prestar o servizo aquí, apaga o novo servidor e restaura neste a última copia de seguridade do novo.",
-    guide: "Como restaurar a copia de seguridade do novo servidor",
-  },
-  "es-ES": {
-    title: "Este servidor se ha sustituido",
-    body: "El servidor de sustitución es ahora el principal del local. Deja este servidor apagado.",
-    recovery:
-      "Para volver a usar este servidor, apaga el servidor de sustitución y restaura aquí su copia de seguridad más reciente.",
-    guide: "Consulta cómo restaurar la copia del servidor de sustitución",
-  },
-  "ca-ES": catalanReplaced,
-  "ca-ES-valencia": {
-    ...catalanReplaced,
-    title: "Este servidor s’ha substituït",
-    body: "El servidor de substitució és ara el principal del local. Deixa este servidor apagat.",
-    recovery:
-      "Per a tornar a fer servir este servidor, apaga el servidor de substitució i restaura’n la còpia de seguretat més recent en este servidor.",
-  },
-} as const;
+import { REPLACEMENT_WORDS } from "@waitron/shared/src/i18n/replacement.js";
 
 type Message = { subject: string; text: string };
 type MailCopy = Record<"en" | "es" | "ca-ES" | "gl-ES", Message> & {
   "ca-ES-valencia"?: Partial<Message>;
 };
 
-function replacementMail(locale: "gl-ES" | "ca-ES" | "ca-ES-valencia") {
-  const words = REPLACED_PAGE_WORDS[locale];
+function replacementMail(locale: keyof typeof REPLACEMENT_WORDS) {
+  const words = REPLACEMENT_WORDS[locale];
   return {
     subject: "{venue}: " + words.title.charAt(0).toLowerCase() + words.title.slice(1),
     text: words.body + " " + words.recovery,
@@ -188,14 +143,14 @@ export const UNPLANNED_STOP_EMAIL_WORDS = {
 export const REPLACED_EMAIL_WORDS = {
   en: {
     subject: "{venue}: this box was replaced",
-    text: "The replacement is now this venue’s main box. Leave this box switched off. To move service back here, shut down the replacement and restore its latest backup onto this box.",
+    text: replacementMail("en-GB").text,
   },
   "ca-ES": replacementMail("ca-ES"),
   "ca-ES-valencia": replacementMail("ca-ES-valencia"),
   "gl-ES": replacementMail("gl-ES"),
   es: {
     subject: "{venue}: se ha sustituido este servidor",
-    text: "El servidor de sustitución es ahora el principal del local. Deja este servidor apagado. Para volver a usar este servidor, apaga el servidor de sustitución y restaura aquí su copia de seguridad más reciente.",
+    text: replacementMail("es-ES").text,
   },
 } as const;
 
