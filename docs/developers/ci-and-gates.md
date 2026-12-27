@@ -1778,6 +1778,15 @@ table weight and its seconds in that run, because the table's older nights preda
 growth. That run printed ui's score as 89.31%, below 90; that is A2061's score gap, not this
 layout's.
 
+**UI Core, 27 December 2026 (D780).** The selection bar (`wt-selecting-header.ts`) moved to
+`packages/ui-core`. A local run of the bar and `action-choice-styles.ts` with two workers took 39
+minutes, for 4,391 recorded seconds. In
+[the nightly before the move](https://github.com/clintongormley/waitron/actions/runs/52033209443), UI
+Core's two longer `wt-dialog.ts` jobs took about 0.35 seconds for each recorded second, so the bar
+whole could pass the 25-minute limit. It has two ranges, cut before `#keepFocus`: 2,359 and 1,909 of the local
+run's recorded seconds, with no mutant crossing the cut. UI Core has 13 jobs: five ranges and eight
+groups of whole files. The first nightly checks the elapsed times.
+
 **UI and UI Core, 26 December 2026 (D780).** The confirm window and the files it uses moved to
 `packages/ui-core`. Their weights come from a local UI Core run with two workers, because fewer tests
 reach them there: `tabbable.ts` recorded 50 seconds, against 3,591 in `packages/ui`. That run took

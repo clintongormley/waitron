@@ -151,6 +151,7 @@ export default defineConfig({
         ...coverageConfigDefaults.exclude,
         "src/test-helpers.ts",
         "src/icon-button-test-helpers.ts",
+        "src/selecting-header-test-helpers.ts",
         "src/vitest-park-pointer.ts",
         "src/a11y-helpers.ts",
         "src/tokens/token-test-helpers.ts",

@@ -1,13 +1,13 @@
-import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
+import { actionChoiceStyles, actionDividerStyles } from "../action-choice-styles.js";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
+import { belongsToComposition } from "../submit-on-enter.js";
 import { tickBox, tickBoxStyles } from "../tick-box.js";
 import type { WtButton } from "./wt-button.js";
 import "./wt-button.js";
-import { actionChoiceStyles, actionDividerStyles, type WtRowActions } from "./wt-row-actions.js";
 import "./wt-spinner.js";
 
 export interface SelectingAction {
@@ -17,6 +17,12 @@ export interface SelectingAction {
   destructive?: boolean;
   disabled?: boolean;
   loading?: boolean;
+}
+
+/** What the bar asks of `wt-row-actions`, the menu behind More. This package has no such element:
+ * `packages/ui` registers it, and a bar on a page without it never folds. */
+interface MoreMenu extends LitElement {
+  hide(options?: { restoreFocus?: boolean }): void;
 }
 
 export function selectionEscape(event: KeyboardEvent, cancel: () => void): void {
@@ -415,7 +421,7 @@ export class WtSelectingHeader extends LitElement {
     return [...this.renderRoot.querySelectorAll<WtButton>(".actions > wt-button")];
   }
 
-  get #more(): WtRowActions | null {
+  get #more(): MoreMenu | null {
     return this.renderRoot.querySelector("wt-row-actions");
   }
 
@@ -571,7 +577,9 @@ export class WtSelectingHeader extends LitElement {
   private activate(event: Event, action: SelectingAction): void {
     event.stopPropagation();
     if (action.disabled || action.loading) return;
-    (event.currentTarget as HTMLElement).closest("wt-row-actions")?.hide({ restoreFocus: true });
+    (event.currentTarget as HTMLElement)
+      .closest<MoreMenu>("wt-row-actions")
+      ?.hide({ restoreFocus: true });
     this.dispatchEvent(
       new CustomEvent("wt-selecting-action", {
         detail: { action: action.id },
@@ -613,7 +621,7 @@ export class WtSelectingHeader extends LitElement {
     return html`<div class="actions" ?data-folded=${folded.length > 0}>
       ${repeat(ordered, id, button)}
       ${
-        ordered.length > 1
+        ordered.length > 1 && customElements.get("wt-row-actions")
           ? html`<wt-row-actions
               ?inert=${folded.length === 0}
               .label=${this.moreLabel}

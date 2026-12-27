@@ -18,6 +18,8 @@ import * as delete_dialog from "./components/wt-delete-dialog.js";
 import * as modal from "./components/wt-modal.js";
 import * as dialog from "./components/wt-dialog.js";
 import * as placeholder from "./components/wt-placeholder.js";
+import * as selecting_header from "./components/wt-selecting-header.js";
+import * as row_actions from "./components/wt-row-actions.js";
 
 afterEach(cleanup);
 
@@ -109,8 +111,19 @@ test.each([
   ["wt-modal", core.WtModal, legacy.WtModal, modal.WtModal],
   ["wt-dialog", core.WtDialog, legacy.WtDialog, dialog.WtDialog],
   ["wt-placeholder", core.WtPlaceholder, legacy.WtPlaceholder, placeholder.WtPlaceholder],
+  [
+    "wt-selecting-header",
+    core.WtSelectingHeader,
+    legacy.WtSelectingHeader,
+    selecting_header.WtSelectingHeader,
+  ],
 ])("%s has one implementation across entry points", (tag, shared, facade, deep) => {
   expect(shared).toBe(facade);
   expect(shared).toBe(deep);
   expect(customElements.get(tag)).toBe(shared);
+});
+
+test("a menu's choices have one set of styles across entry points", () => {
+  expect(row_actions.actionChoiceStyles).toBe(core.actionChoiceStyles);
+  expect(row_actions.actionDividerStyles).toBe(core.actionDividerStyles);
 });

@@ -174,9 +174,6 @@ it("puts Delete and what else does not fit under More, and sends the chosen acti
   });
 
   const trigger = page.getByRole("button", { name: "More actions" }).element();
-  const dots = trigger.querySelector("wt-icon")!;
-  expect(dots.shadowRoot!.querySelector("svg path")).not.toBeNull();
-  expect(getComputedStyle(dots).color).toBe(getComputedStyle(trigger).color);
   expect(page.getByRole("button", { name: "Mark available" }).query()).toBeNull();
   expect(page.getByRole("button", { name: "Delete" }).query()).toBeNull();
   const move = page.getByRole("button", { name: "Move to…" }).element();

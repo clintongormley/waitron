@@ -2931,6 +2931,8 @@ warning cases (196 px against 164 to 183). With it pinned, the file passed on ma
 shared components' checks (`wt-course-heading.test.ts`'s layout cases), loading a subset of that
 file kept inside the ui package (see
 [the next section](#a-mutation-tested-packages-tests-reach-only-files-inside-it)).
+`packages/ui-core/src/test-helpers.ts` exports the same two for the selection bar's tests, with its
+own copy of the subset.
 
 The font alone is not enough where a check has less than a pixel to spare: Linux's Chromium puts
 each glyph at a whole pixel, macOS's at fractions. On 2026-11-28 CI run 46130471883 failed "every
@@ -2951,7 +2953,8 @@ A relative path that climbs out of the package then climbs out of the copy inste
 where nothing is: the `../../../apps/server/src/assets/invoice-noto-sans.ttf` that `loadPhoneFont()`
 in `packages/ui/src/test-helpers.ts` used to name lands at `packages/ui/apps/server/…`, and the run
 fails in its first, unmutated pass. The ui tests now load
-`packages/ui/test/fonts/phone-noto-sans.ttf`, a subset of that font whose size, checksum and build
+`packages/ui/test/fonts/phone-noto-sans.ttf` (ui-core's load a copy in
+`packages/ui-core/test/fonts`), a subset of that font whose size, checksum and build
 command are in [the Noto Sans README](../../deploy/third-party/noto-sans/README.md#ui-test-phone-subset).
 
 Receipt, from the commit that moved the font: from `packages/ui`,

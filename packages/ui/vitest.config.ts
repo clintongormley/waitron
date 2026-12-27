@@ -220,7 +220,6 @@ export default defineConfig({
         "**/ui-core/**",
         "src/test-helpers.ts",
         "src/a11y-helpers.ts",
-        "src/selecting-header-test-helpers.ts",
       ],
       thresholds: { statements: 98, lines: 98, functions: 98, branches: 95 },
     },

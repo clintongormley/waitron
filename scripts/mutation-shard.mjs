@@ -46,12 +46,12 @@ export const HEAVY_FILES = {
     "src/navigation-guard.ts": 2,
     "src/popup-helpers.ts": 2,
   },
-  "ui-core": { "src/components/wt-dialog.ts": 3 },
+  "ui-core": { "src/components/wt-dialog.ts": 3, "src/components/wt-selecting-header.ts": 2 },
   shared: { "src/set-menu-grouping.ts": 3 },
 };
 
 // Match source text so each boundary follows its marker when lines above it move.
-const UI_RANGE_START_MARKERS = {
+const RANGE_START_MARKERS = {
   "src/components/wt-combobox.ts": [
     [1, "  private get filteredOptions("],
     [3, "  private renderRows("],
@@ -74,6 +74,7 @@ const UI_RANGE_START_MARKERS = {
     [0, "  private onToggle("],
     [0, "  override updated("],
   ],
+  "src/components/wt-selecting-header.ts": [[0, "  async #keepFocus("]],
   "src/components/wt-step-sheet.ts": [[0, "  #takeOver("]],
   "src/floor-map-caption.ts": [[0, "export type NameBeside ="]],
   "src/navigation-guard.ts": [[0, "  private read("]],
@@ -148,7 +149,7 @@ export function shardFiles(pkg, shard, total, root = REPO_ROOT) {
     .sort()
     .flatMap((path) => {
       const lines = readFileSync(join(packageDir, path), "utf8").split("\n");
-      const markers = pkg === "ui" ? (UI_RANGE_START_MARKERS[path] ?? []) : [];
+      const markers = RANGE_START_MARKERS[path] ?? [];
       const rangeStarts = new Map();
       for (const [range, marker] of markers)
         rangeStarts.set(range, [

@@ -75,7 +75,9 @@
     "./scroll-tab-stop": "./src/scroll-tab-stop.ts",
     "./tabbable": "./src/tabbable.ts",
     "./components/dialog-heading-back": "./src/components/dialog-heading-back.ts",
-    "./tick-box": "./src/tick-box.ts"
+    "./tick-box": "./src/tick-box.ts",
+    "./action-choice-styles": "./src/action-choice-styles.ts",
+    "./components/wt-selecting-header": "./src/components/wt-selecting-header.ts"
   },
   "peerDependencies": {
     "lit": "^3.2.0"
@@ -269,6 +271,14 @@
       "./tick-box": {
         "types": "./dist/types/tick-box.d.ts",
         "import": "./dist/tick-box.js"
+      },
+      "./action-choice-styles": {
+        "types": "./dist/types/action-choice-styles.d.ts",
+        "import": "./dist/action-choice-styles.js"
+      },
+      "./components/wt-selecting-header": {
+        "types": "./dist/types/components/wt-selecting-header.d.ts",
+        "import": "./dist/components/wt-selecting-header.js"
       }
     }
   }
