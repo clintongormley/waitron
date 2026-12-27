@@ -346,7 +346,8 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 
 - **A1159: some setup databases the box cannot read still refuse Start again.** Persistently unreadable,
   oversized and rollback-journal cases, a damaged node database, and missing databases with
-  uncertain setup evidence still refuse.
+  uncertain setup evidence still refuse. Connect the stopped setup page to the recovery action in
+  [A1159 part 3c](superpowers/plans/2026-12-27-k-a1159-recovery.md#stopped-setup-page-3c).
   [Audit](backlog/self-service-refusals.md#a1159-some-setup-databases-the-box-cannot-read-still-refuse-start-again).
 
 _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
