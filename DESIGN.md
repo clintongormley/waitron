@@ -723,7 +723,10 @@ forms before release.
 - **Owner decision:** 2 Dec 2026, one-of-each design round 3, decision 1
   (`docs/superpowers/specs/2026-12-02-one-of-each-ui-design.md`). The same design allows the full
   date and year on the clock-check screens, in setup sentences naming a deadline, clock reading or
-  saved event, and on the till's refund acknowledgment.
+  saved event, and on the till's refund acknowledgment. That acknowledgment, on the screen and on
+  the printed slip, leaves out "Original payment" for a booking's payment, because the box does not
+  know how the guest paid it (the watcher, 26 Dec 2026, 18:46; the slip: lane P's read; not an owner
+  decision; A2395, #7387).
 - **The Dashboard's "Confirm the venue time zone" page** also shows the full date and year, never
   `Today`, because the date is part of what the person checks: `15 Oct 2026 01:30` /
   `15 oct 2026 01:30` / `15 out. 2026 01:30` (Galician). Produced by `formatAbsoluteTime` in `packages/shared/src/date-time.ts`
@@ -1511,7 +1514,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### A bill's payments (till)
 
-- **Rows:** every payment, kept tip and refund is one `wt-menu-row` in its own border, oldest first, 8 px apart: what happened at 16, then in the row's small text the day and time and "by" the person. A payment the guest made without staff shows the day and time alone. The right column holds only money that moved, and always adds up to Paid: received with no sign, returned with the minus sign. Money that has not moved is in the words: "€4.00 kept as tip" («4,00 € de propina»), "Refund of €5.00 to card 4242", "Card · €7.00". Between the words and the time, "Waiting for the card provider" («Esperando al proveedor de pagos») is amber; a refund's "Did not go through" («No se completó») and a card payment's "Declined" («Rechazado») or "Failed" («Fallido») are red. A kept tip given back reads "Tip refunded in cash" or "Tip refunded to card 3721"; other money, "Refunded in cash" or "Refunded to card 3721". A tip given while paying is a line of its own, "Includes €1.00 tip". Icons: cash, card, a calendar for a booking payment, a check for a kept tip, undo for a refund, a clock while waiting. In View payments and Pay a row's own button sits under its words, 44 px tall. When staff may count an unanswered card as paid, "No answer" («Sin respuesta») stands in amber under the time, with Check again and Count as paid side by side below it, 44 px tall and 8 px in from the border at the sides and below. On the Dashboard a cash refund's row also names its drawer (A closed bill's money).
+- **Rows:** every payment, kept tip and refund is one `wt-menu-row` in its own border, oldest first, 8 px apart: what happened at 16, then in the row's small text the day and time and "by" the person. A payment the guest made without staff shows the day and time alone. The right column holds only money that moved, and always adds up to Paid: received with no sign, returned with the minus sign. Money that has not moved is in the words: "€4.00 kept as tip" («4,00 € de propina»), "Refund of €5.00 to card 4242", "Card · €7.00". Between the words and the time, "Waiting for the card provider" («Esperando al proveedor de pagos») is amber; a refund's "Did not go through" («No se completó») and a card payment's "Declined" («Rechazado») or "Failed" («Fallido») are red. A kept tip given back reads "Tip refunded in cash" or "Tip refunded to card 3721"; other money, "Refunded in cash", "Refunded to card 3721" or "Refunded outside Waitron" («Devuelto fuera de Waitron»). A tip given while paying is a line of its own, "Includes €1.00 tip". Icons: cash, card, a calendar for a booking payment, a check for a kept tip, undo for a refund, a clock while waiting. In View payments and Pay a row's own button sits under its words, 44 px tall. When staff may count an unanswered card as paid, "No answer" («Sin respuesta») stands in amber under the time, with Check again and Count as paid side by side below it, 44 px tall and 8 px in from the border at the sides and below. On the Dashboard a cash refund's row also names its drawer (A closed bill's money).
 - **Totals:** Total, Discount, Tip, Paid and, while a card payment waits, Card payment in progress, at 14; then Overpaid or Still to pay at 22 under a line, only when there is an amount. A table's **Pay** names the same amount as Still to pay; when waiting cards cover the rest, it reads "Pay" with no amount and still opens the waiting payment. "Still to pay at this table", another bill's row in the bill switcher and the next bill on the Paid screen name what that bill's Pay names: its saved unsent dishes counted, whether the table's other bills are paid or not, and waiting card payments left out. When waiting cards take all of a bill, its row says "Card payment in progress" («Pago con tarjeta en curso») in the amount's place, in the same grey as "Paid"; the words may wrap beside a long name, an amount of money never does. The row stays blank while the bill holds unsent dishes with no price yet. Such a bill does not count towards "Still to pay at this table". The Paid screen offers the first bill that still has an amount to pay; it offers one whose waiting cards take all of it only when there is no other, and then has no "Still to pay on {table}" line. The table's amount on the floor map and list still counts waiting cards (A2311, #6951; the watcher, 23 Dec 2026 10:19 and 14:24; not an owner decision). **Discount** («Descuento») shows only on a reopened bill whose earlier refunds lower what is owed: one line with their sum, "−€10.00", while each refund keeps its own row. Tip shows no name. It is left out when the bill never had a tip and on a cancelled bill, whose Overpaid already includes it, and reads €0.00 once a tip has all gone back. Paid includes a card tip, and is the same amount on the table and in every list. The Paid screen after a counted card is declined or pays less keeps its own full-width lines, all at 14.
 - **Where:** `billPayBalance` (`packages/ui/src/bill-money/balance.ts`) and `paymentHistory` (`packages/ui/src/bill-money/history.ts`) in Find a bill's Tip and Overpaid windows, under a closed receipt and in the Dashboard's View details; `paymentsList` in View payments and Pay. The table and a Counter order show the same totals. View payments shows as soon as a bill has a payment. The part-paid screen, an equal share with no other payments, and the Counter show only the unanswered card (`pendingRows`), in the same words while it waits, without the time or person.
 - **Paid from a guest's phone:** guests cannot pay a table's bill from their phones yet; the till is ready for it. While one pays, the row reads "Card · €20.00" and, in amber, "Being paid online" («Pago en línea en curso») in place of "Waiting for the card provider", in View payments, Pay and the short list. Under the words is **Cancel payment** («Cancelar cobro»), outlined, 44 px tall, with no Check again. It shows on any device that takes payments, a cash-only till too, and asks nothing first. After the press the amber line reads "Stop requested. Checking the payment…" («Cancelación solicitada. Comprobando el cobro…») on every till, and the button goes until the payment ends. Keyboard focus moves to that line, with no ring. If the request fails, the red line says "The box did not answer." or "The payment could not be cancelled."; it goes once the request shows as saved or the payment ends. While the payment holds everything still owed, Pay's ways to pay are Unavailable (Buttons) with no standing red line; a tap says "This bill is being paid online." («Esta cuenta se está pagando en línea.»). When the payment settles the bill, Pay closes with no Paid screen, because this till took no money, and View payments stays open with the payment received. The totals keep "Card payment in progress".
@@ -2030,7 +2033,7 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
   - "Full invoice instead" opens the company details in place, above "Print invoice | Email invoice" («Imprimir factura | Enviar factura») and a "Printer" list that includes A4; "Receipt instead" goes back and drops the company.
   - With neither way, one quiet line says "The receipt cannot be printed or emailed.", Full invoice instead shows only if the invoice has a way, and Record payment still records the payment and lists the receipt as not delivered.
   - A refused printer empties the list, with "That printer is unavailable." under it. Refused email is the red line above the buttons, "Receipt email is unavailable." or "Invoice email is unavailable.", with the address kept and unmarked. Record payment is pale teal, never grey, while it cannot be used.
-- **The booking's row** names each payment by its kind ("Deposit: Receipt S/4 · €40.00 · 7 Dec 2026"). Once settled, a second line says what became of it: "Kept by the restaurant", "Refunded in cash · 14 Dec 2026", "Used on Terrace 3's bill" or "Used on a bill". All that has been refunded of it follows, whichever receipt was corrected: "Used on Terrace 3's bill · €8.00 refunded" («Se usó en la cuenta de Terrace 3 · 8,00 € devueltos») (lane C's words, not an owner decision; A2395, #7242).
+- **The booking's row** names each payment by its kind ("Deposit: Receipt S/4 · €40.00 · 7 Dec 2026"). Once settled, a second line says what became of it: "Kept by the restaurant", "Refunded in cash · 14 Dec 2026", "Used on Terrace 3's bill" or "Used on a bill". All that has been refunded of it follows, whichever receipt was corrected, with how it went back: "Used on Terrace 3's bill · €3.00 refunded in cash · €5.00 refunded outside Waitron" («Se usó en la cuenta de Terrace 3 · 3,00 € devueltos en efectivo · 5,00 € devueltos fuera de Waitron») (lane C's and lane P's words, not an owner decision; A2395, #7387).
 - **No-show and Cancel** (Cancel booking in ⋮) act at once unless a payment is still waiting. Then they ask first, in a dialog titled "Mark Ana López as a no-show?" or "Cancel Ana López's booking?":
   - One sentence names the money: "Ana López paid a €40.00 deposit." or "Ana López made a €40.00 advance payment." When part of it was already corrected, the sentence also says what is left ("Ana López paid a €40.00 deposit; €25.00 of it is left." / «Ana López pagó una señal de 40,00 €; quedan 25,00 €.»), and the buttons carry the amount left.
   - Quiet lines under it say how the corrected documents reach the guest: one for each venue printer and kind of document that prints there ("The corrected receipt prints on Bar receipts."), then one for those emailed ("The corrected receipt will be emailed to the customer.", "The corrected invoice will be emailed to the customer." or "The corrected receipt and invoice will be emailed to the customer."). A corrected document that is neither printed nor emailed gets no line, and nothing mentions Find a bill. A line says "A", not "The", when the same No-show or Cancel corrects another document of that kind that the line does not cover, whether that one goes another way or gets no line ("A corrected receipt prints on Bar receipts."). An emailed line naming both kinds takes "A" or "The" for each kind by the same rule ("A corrected receipt and the corrected invoice will be emailed to the customer."). Documents of one kind going the same way share one line, in the singular.
@@ -2518,9 +2521,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   below zero (A2353, lane P's reads 2 and 3; not an owner decision). A payment with its own receipt
   or invoice, a guest's or a booking's, does not stop the refund, on any paid bill: a €7.80 dish
   that never came gives back €7.80 although the last payment was only €2.20, and a company that paid
-  €10.00 for its booking gets €8.00 back in cash when only €2.00 of dishes came (both: owner, 25 Dec
-  2026, 10:37, "Y", `desk/done/20261225-0633-c-7142-unserved-dish.md`; A2353, #7142; A2395, #7242).
-  A booking's payment after Keep the difference does not go back yet; that limit is to go (owner, 26
+  €10.00 for its booking gets €8.00 back, in cash or Outside Waitron, when only €2.00 of dishes came
+  (both: owner, 25 Dec 2026, 10:37, "Y", `desk/done/20261225-0633-c-7142-unserved-dish.md`; A2353,
+  #7142; A2395, #7242 and #7387).
+  While a booking's payment can still go back Outside Waitron, Finish table leaves the bill and the
+  table open until the extra is refunded or kept as a tip (A2395, #7387; not an owner decision). A
+  booking's payment after Keep the difference does not go back yet; that limit is to go (owner, 26
   Dec 2026, 09:58, `desk/done/20261226-0233-c-7242-booking-refund-cash.md`). While the box works the
   amounts
   out they are hidden and the button is off. After 0.3 s a grey shape stands in each one's place,
@@ -2532,7 +2538,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   ticket says only "Take it off the bill" (the watcher, 22 Dec 2026 15:19; not an owner decision).
   Where the charge must stay, the dish reads "Cancel, still charge" as text; if it was sent and its
   start is unknown, "Has the kitchen started it?" comes first, with the required star, for a free or
-  already refunded dish too (the watcher, 22 Dec 2026 14:13; not an owner decision). A dish with
+  already refunded dish too (the watcher, 22 Dec 2026 14:13; not an owner decision). A till that
+  takes no cash still offers the refund for a dish a booking's payment paid, and the Refund window
+  then has Outside Waitron alone; for a guest's cash the dish keeps "Cancel, still charge" (the
+  watcher, 26 Dec 2026, 17:14; not an owner decision; A2395, #7387). A dish with
   money already refunded shows "€5.00 already refunded" («Ya se han devuelto 5,00 €») in place of
   the choices, and the total leaves it out (the watcher, 22 Dec 2026 12:07, #6496; not an owner
   decision). A dish given free that holds a share of the price paid shows "Given free: no refund"
@@ -3339,14 +3348,20 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   **Refund method, everywhere a refund asks how:** one Cash choice, first and already chosen, then
   one choice for each card that can take money back, which only ever goes back to that card. Cash
   gives back the guests' own money first and a booking's payment last (the watcher, 25 Dec 2026,
-  13:57; not an owner decision; A2395, #7242). A
-  device that cannot give cash leaves Cash out; when Cash was the only way, the red line says "This
+  13:57; not an owner decision; A2395, #7242). On the till, for a booking's payment, Outside Waitron
+  («Fuera de Waitron») comes last: money the restaurant gives back without a till, such as from its
+  bank, with no box to tick and no drawer opened (the name, the rule and no tick: owner, 25 Dec 2026,
+  14:26 and 14:30; A2395, #7387). On the till no way has a small grey sentence under it; only the reason a way cannot be used stands there (owner, 26 Dec 2026, 12:54, for the first Refund
+  window; every other one: the watcher, the same day). Refund beside one payment taken on the separate
+  terminal still has one line below the choices, "Next, refund it on the separate card terminal it was
+  keyed on.", which also says that a PIN follows when one is needed (as built). A device that cannot give cash leaves Cash out; when Cash was the only way, the red line says "This
   device cannot refund cash." («Este dispositivo no puede devolver en efectivo.»). A card is "Card
   ending 4242" («Tarjeta acabada en 4242»). Each choice shows "up to" what it can refund, never more
   than the amount typed. A single way is text. The button that opens the choice shows the whole
-  amount overpaid or kept; the choice's own main button shows what will really be refunded. When
-  that is less, a muted 14 px line centred in the foot, under the divider, says "€3.00 left to
-  refund." («Quedan 3,00 € por devolver.»). No sentence says that a PIN is needed; it is asked for
+  amount overpaid or kept; the choice's own main button shows what will really be refunded. For
+  Outside Waitron it reads "Record €8.00 refunded" («Registrar 8,00 € devueltos»), because Waitron sends no money (lane P's
+  read, not an owner decision; A2395, #7387). When that is less, a muted 14 px
+  line centred in the foot, under the divider, says "€3.00 left to refund." («Quedan 3,00 € por devolver.»). No other sentence says that a PIN is needed; it is asked for
   after Refund. The overpaid window lists the amount, the choices with no heading above them (the
   group's name is spoken only), how the receipt goes (below), then the keypad; Cancel is at
   the left. When only part of a cash refund went through, its foot also says "Refunded €3.00 in
@@ -3366,7 +3381,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   2026", and any other with its time (lane P's reads and lane C's, not owner decisions; A2395,
   #7242; the row without Refund: no frame). From a receipt, the choice
   is its own full-screen step: the way back at the top, "Refund · €20.00" under the title, and
-  Refund across the foot's width. A refund still under way that you come back to draws the same
+  Refund across the foot's width. A closed bill's own receipt never gives back a booking's payment,
+  nor, beside one, a guest's payment with its own receipt (the watcher, 26 Dec 2026, 17:08; not an
+  owner decision; A2395, #7387). A refund still under way that you come back to draws the same
   choices, with "€17.00 refunded so far, of €20.00." above them. Its foot has Close at the left and
   Refund at the right, stacked on an upright phone with Close on top. What is left shows once: above the buttons when the
   chosen way cannot refund it all, otherwise only as the amount on Refund. A chosen card stays
@@ -3382,18 +3399,18 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   the field, moves to it and stays greyed until a choice is made. A drawer that has gone meanwhile
   empties the field, with "That drawer is unavailable." («Ese cajón no está disponible.») under it,
   and moves to it. After a cash refund that got no answer, the bill's and the overpaid window keep
-  the drawer it was sent with. Nothing stands under Cash on such a till, also while a card is chosen
-  or the drawers load. A till with its own drawer is not asked, and says "From the drawer" under
-  Cash. (Owner, 26 Dec 2026 10:04, "Land it, add Cash from (Recommended)"; a booking's payment: the
-  watcher, 26 Dec 2026 17:39; the switched-off printer: the watcher, 26 Dec 2026 15:43; the field's
+  the drawer it was sent with. A till with its own drawer is not asked. (Owner, 26 Dec
+  2026 10:04, "Land it, add Cash from (Recommended)"; a booking's payment: the watcher, 26 Dec 2026 17:39; the switched-off printer: the watcher, 26 Dec 2026 15:43; the field's
   place after Reason and the greyed Refund: lane P's reads; A2448, #7358.) A device whose profile may
   not open drawers is not asked and keeps the earlier limit (the watcher, 26 Dec 2026 11:34): when a
   card could be refunded in cash but the device has no drawer, Cash is greyed, with "This device has
   no cash drawer assigned." («Este dispositivo no tiene un cajón asignado.») under it, and the card
   is chosen. When at least part of the bill itself was paid in cash, Cash can be pressed there, "up
   to" the cash that comes before the first card payment, and the rest stays open as a refund under
-  way. A booking's payment goes back only in cash, however it was paid (not an owner decision;
-  A2395, #7242; no frame), so on such a device its red line gives the same sentence. On a refund you come back
+  way. A booking's payment goes back in cash or Outside Waitron, however it was paid,
+  never to a card. On such a device Cash can be pressed for it and the red line then gives the same sentence. Outside
+  Waitron needs no drawer, and is offered on a device that takes no cash too (the two ways: owner, 25
+  Dec 2026, 10:37 and 14:30; the rest: not an owner decision; A2395, #7387; no frame). On a refund you come back
   to, a card payment that SumUp already shows refunded is left out of the choices and of Cash's
   amount. When that covers all that is left,
   "SumUp shows €25.00 already refunded." stands in place of what is left; with no other way to
