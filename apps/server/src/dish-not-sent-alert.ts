@@ -25,6 +25,7 @@ export interface DishesNotSent {
   /** In line order; a dish may appear more than once. */
   dishes: readonly NamedDish[];
   allergyUnanswered?: true;
+  paidOnOldBox?: true;
   atDayClose?: true;
 }
 
@@ -87,6 +88,7 @@ async function recordDishesNotSent(
       orderNumber: order!.orderNumber,
       orderLabel: order!.label,
       ...(notSent.allergyUnanswered ? { allergyUnanswered: true } : {}),
+      ...(notSent.paidOnOldBox ? { paidOnOldBox: true } : {}),
       ...(notSent.atDayClose ? { atDayClose: true } : {}),
     }),
     severity: "error",

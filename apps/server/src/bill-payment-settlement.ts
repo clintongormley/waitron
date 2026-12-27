@@ -1,3 +1,4 @@
+import { reconcileOldReceipt } from "./copied-bill-return.js";
 import { completePaidGuestOrder } from "./guest-pay-first-settlement.js";
 import { settleEmptyBill } from "./settle-empty-bill.js";
 import {
@@ -715,8 +716,7 @@ export async function recordBillDrawerPayment(
     billPaymentId: payment.id,
   });
 }
-/** Receive a pending card payment, dated by `reportedAt`, then issue when fully paid.
- * A partial refund requires explicit net amounts: the gross provider charge includes returned money. */
+// A partial refund requires explicit net amounts because the provider charge includes returned money.
 export async function completeBillPayment(
   tx: Transaction,
   deps: BillPaymentDeps,
@@ -804,6 +804,8 @@ export async function completeBillPayment(
     })
     .where(eq(billPayments.id, billPaymentId))
     .returning();
+  if (await reconcileOldReceipt(tx, cfg, payment!, deps.log))
+    return { payment: payment!, invoice: null };
   if (payment!.source === "customer") {
     const result = await completeCustomerPayment(cfg, payment!, (customer) =>
       issueOrSettleWhenFullyPaid(tx, deps, customer, payment!.workingOrderId, undefined, {
@@ -887,18 +889,12 @@ export async function failBillPayment(
     .where(eq(billPayments.id, billPaymentId))
     .returning();
   await putItemsBack(tx, deps, cfg, payment!);
+  await reconcileOldReceipt(tx, cfg, payment!, deps.log);
   return payment!;
 }
-/**
- * Every line of a Pay for items bill goes back to the bill it came from when the payment Pay for
- * items took there fails ({@link itemsPaymentSource}) and no other money sits on the bill, and the
- * emptied bill is abandoned. Its own savepoint: a refusal leaves the items on their own open bill,
- * to be paid there, and the payment's failure stands. A source no longer open is the same case,
- * except a sent Counter order with no receipt, which {@link withSentOrderOpen} opens for the move
- * back.
- * Pay for items held the source's invoice back for this payment, so where the items stay, the
- * source is issued if its own payments now cover it ({@link issueHeldSource}).
- */
+// Pay for items held the source invoice back for this payment. If the dishes stay
+// on the separate bill, the source may now be paid in full. The move has its own
+// savepoint so a refusal cannot undo the failed payment.
 async function putItemsBack(
   tx: Transaction,
   deps: TillSaleDeps,

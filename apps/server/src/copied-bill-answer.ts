@@ -1,10 +1,14 @@
+import { completePaidGuestOrder } from "./guest-pay-first-settlement.js";
+import { unfiredDishes } from "./working-order-serving.js";
+import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
+import type { Logger } from "./logger.js";
 import { eq, sql } from "drizzle-orm";
 import { copiedBillAnswers, nowIso, sales, workingOrders, type Transaction } from "@waitron/db";
 import { AppError, OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import { copiedCollection } from "./copied-bill-mark.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
-import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
+import { readHeld, receivedHoldsMoney } from "./bill-payment-rows.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { bumpPartyRevision, ensureFamilyBill } from "./parties.js";
@@ -107,11 +111,20 @@ export async function answerCopiedBill(
     personId,
     answeredAt,
   });
-  return { revision: await endCopiedBillAsPaid(tx, cfg, billId, order.partyId) };
+  return {
+    revision: await endCopiedBillAsPaid(
+      tx,
+      cfg,
+      billId,
+      order.partyId,
+      sale?.id ?? oldPayments(tx, billId)[0]?.saleId ?? null,
+      deps.log,
+    ),
+  };
 }
 
 /** Refuses ending a copied bill as paid on the old box while it is reopened, a card payment on it, or a refund of
- * one of its part payments, is under way, it holds money, or a dish on it is unsent. A pending
+ * one of its part payments, is under way, it holds money unmatched on the old receipt, or a dish on it is unsent. A pending
  * refund of one of its sales is not seen here. */
 export async function refuseEndingCopiedBill(
   tx: Transaction,
@@ -121,7 +134,16 @@ export async function refuseEndingCopiedBill(
   await refuseReopenedBills(tx, [billId]);
   // A copied card payment with no reader row stays pending only while its bill is marked.
   await refuseBillPaymentInFlight(tx, billId, status);
-  await refuseBillHoldingMoney(tx, [billId]);
+  const filed = oldPayments(tx, billId);
+  const { held } = await readHeld(tx, [billId]);
+  if (
+    held.some(
+      (p) =>
+        p.row.state === "pending" ||
+        (receivedHoldsMoney(p) && !filed.some((f) => f.id === p.row.id && f.matches)),
+    )
+  )
+    throw new AppError("bill.payments_received", { workingOrderId: billId });
   await assertBillHasNoUnsent(tx, billId);
 }
 
@@ -132,6 +154,8 @@ export async function endCopiedBillAsPaid(
   cfg: OriginConfig,
   billId: string,
   partyId: string | null,
+  saleId: string | null = null,
+  log?: Logger,
 ): Promise<number> {
   const [ended] = await tx
     .update(workingOrders)
@@ -143,6 +167,18 @@ export async function endCopiedBillAsPaid(
     await bumpPartyRevision(tx, partyId);
   }
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
+  await completePaidGuestOrder(tx, billId, null);
+  const dishes = await unfiredDishes(tx, [billId]);
+  if (dishes.length)
+    await raiseDishesNotSent(
+      tx,
+      cfg,
+      saleId,
+      billId,
+      { dishes, paidOnOldBox: true },
+      new Date(),
+      log,
+    );
   return ended!.revision;
 }
 
@@ -177,4 +213,31 @@ async function billRevision(tx: Transaction, billId: string): Promise<number> {
     .from(workingOrders)
     .where(eq(workingOrders.id, billId));
   return row!.revision;
+}
+
+export function oldPayments(tx: Transaction, billId?: string) {
+  const scope =
+    billId === undefined
+      ? sql`not exists (select 1 from handover_payment_differences d
+        where d.sale_id=s.id and d.operation_id=a.operation_id and d.difference_key='payment')`
+      : sql`w.id=${billId}`;
+  return tx.all<{
+    billId: string;
+    id: string;
+    saleId: string;
+    matches: number;
+    operationId: string;
+  }>(sql`
+  select w.id as billId,bp.id,t.sale_id as saleId,a.operation_id as operationId,
+    (t.amount=bp.applied+bp.tip and t.tip_amount=bp.tip) as matches
+  from working_orders w cross join bill_payments bp on bp.working_order_id=w.id
+  cross join tenders t on t.bill_payment_id=bp.id
+  cross join sales s on s.id=t.sale_id join handover_activations a on a.source_node_id=s.node_id
+  where ${scope} and bp.state='received'
+    and w.before_restore=1 and w.status in ('open','placed')
+    and not exists (select 1 from bill_reopenings br where br.working_order_id=w.id and br.closed_at is null)
+    and (s.working_order_id=w.id or exists (select 1 from returned_sale_bills r
+      where r.sale_id=s.id and r.working_order_id=w.id))
+    and s.corrects_sale_id is null and s.credits_sale_id is null
+    and exists (select 1 from sale_settlements st where st.sale_id=s.id)`);
 }

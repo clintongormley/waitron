@@ -1507,6 +1507,19 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "No s’han pogut enviar a cap estació de preparació estos plats de la comanda pagada {orderNumber}: {dishes}. Els plats poden quedar-se sense destinació si una estació està tancada i no té substituta o si no hi ha cap estació predeterminada activa.",
     variants: {
+      paidOnOldBox: {
+        mode: "replace",
+        en: "Order {orderNumber} was paid on the old box. This box cannot tell whether the kitchen got these dishes: {dishes}.",
+        es: "El pedido {orderNumber} se pagó en el servidor anterior. Este servidor no puede saber si a la cocina le llegaron estos platos: {dishes}.",
+        "ca-ES":
+          "La comanda {orderNumber} es va pagar al servidor anterior. Aquest servidor no pot saber si a la cuina li van arribar aquests plats: {dishes}.",
+        "ca-ES-valencia":
+          "La comanda {orderNumber} es va pagar en el servidor anterior. Este servidor no pot saber si a la cuina li van arribar estos plats: {dishes}.",
+        "gl-ES":
+          "O pedido {orderNumber} pagouse no servidor anterior. Este servidor non pode saber se á cociña lle chegaron estes pratos: {dishes}.",
+        "eu-ES":
+          "{orderNumber}. eskaera aurreko zerbitzarian ordaindu zen. Zerbitzari honek ezin du jakin plater hauek sukaldera iritsi diren: {dishes}.",
+      },
       allergyUnanswered: {
         mode: "replace",
         en: "The dishes on paid order {orderNumber} were held because the table's allergy question was unanswered: {dishes}.",
