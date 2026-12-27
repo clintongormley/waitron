@@ -288,7 +288,7 @@ export function watchPage(
     }
   }
   function pressed(event: Event) {
-    if (page.orderOutcome === "dish.sent" || page.orderOutcome === "orderNotSent") {
+    if (page.orderOutcome && !["table.declined", "pay.visit.ended"].includes(page.orderOutcome)) {
       page.orderOutcome = undefined;
       if (page.orderAnnouncement) page.orderAnnouncement.textContent = "";
     }

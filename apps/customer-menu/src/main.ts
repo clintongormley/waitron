@@ -794,17 +794,18 @@ function showMenu(
                     ? new Response(await error.text(), { status: error.status })
                     : undefined;
                 const reason = await tableRefusal(refusal?.clone());
+                if (saved.more) liveMenu.moveOrderDraft(page, saved.draftKey);
                 const showOrder = saved.more || reason === "showTableOrder";
                 showMenu(
                   doc,
                   main,
                   snapshot,
                   false,
-                  showOrder ? undefined : refusal,
+                  showOrder && reason !== "visitEnded" ? undefined : refusal,
                   undefined,
                   showOrder,
                   saved.more ? undefined : pending.body,
-                  saved.more && reason !== "showTableOrder" ? "orderRejected" : undefined,
+                  saved.more && reason !== "showTableOrder" ? reason : undefined,
                 );
               },
             );
@@ -841,7 +842,7 @@ function showMenu(
             page.waitingOrder = undefined;
             page.withdrawAction = undefined;
             if (saved.more && reason) {
-              message = reason === "order.changed" ? "choiceChanged" : reason;
+              message = reason;
               reason = undefined;
             }
             page.waitingRefusal = reason;

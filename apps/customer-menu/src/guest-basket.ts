@@ -260,6 +260,10 @@ export class GuestBasket {
     this.refresh(this.isEmpty());
   }
 
+  get rejectedExtra() {
+    return this.#rejected.size ? this.#check?.what : undefined;
+  }
+
   seed(id: string, entry: DishEntry) {
     this.#counts.clear();
     this.#counts.set(id, entry);
@@ -428,9 +432,7 @@ export class GuestBasket {
         : refusalCode && text[refusalCode];
     const combined = more && money(sumDecimals([more.amount, expectedTotal]));
     const message =
-      more && unavailableLines.size
-        ? text.choiceChanged
-        : (refusal ?? checks.basketMessage(result, sameBasket, combined ?? total, !!target, text));
+      refusal ?? checks.basketMessage(result, sameBasket, combined ?? total, !!target, text);
     const quantity = availableLines.reduce((n, line) => n + line.count, 0);
     const stepper = (
       id: string,
@@ -664,10 +666,12 @@ export class GuestBasket {
       }
       const pending = editLocked(edit);
       const measured = amountField(draft, language, text, this.refresh, edit?.quantity, pending);
+      const visit = closed || measured ? undefined : pass;
+      const price =
+        edit &&
+        dishChange(edit, draft, measured?.value ?? draft.count, this.refresh, menu, table, visit);
       const count = measured?.value ?? draft.count;
       const line = lineFor(dish, picks, count);
-      const visit = closed || measured ? undefined : pass;
-      const price = edit && dishChange(edit, draft, count, this.refresh, menu, table, visit);
       if (price) line.amount = price.amount;
       const revised = !!price?.revised && !measured?.prompt;
       const editTotal = measured?.prompt ? "\u00a0" : money(line.amount);
@@ -762,6 +766,9 @@ export class GuestBasket {
                   }}
                   >${removing ? text.removeDishAtZero : (prompt ?? html`<span class="order-summary"><span>${edit || draft.id ? text.save : text.add}</span> <span>${money(line.amount)}</span></span>`)}</wt-button
                 >`,
+                price?.shortage && !edit?.result && count === edit?.quantity
+                  ? formMessage(text[price.shortage]!, "message")
+                  : nothing,
               )),
       };
     };

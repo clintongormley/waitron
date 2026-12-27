@@ -30,7 +30,7 @@ export function orderBar(
   </wt-foot-button-bar>`;
 }
 
-export type MoreEdit = DishEdit & { extra?: GuestBasket };
+export type MoreEdit = DishEdit & { extra?: GuestBasket; refused?: string };
 
 export type More = {
   amount: Decimal;
@@ -76,13 +76,18 @@ export function dishChange(
   };
   const bill = table?.payFirst === false && pass ? orderBill(table, pass) : undefined;
   const { soldOut, dishSoldOut, unavailable } = availability(menu);
+  const rejected = edit.extra?.rejectedExtra;
+  if (rejected) edit.refused = rejected === "sold_out" ? "soldOut" : "dish.choice";
+  const shortage =
+    edit.refused ??
+    (dishSoldOut(dish)
+      ? "soldOut"
+      : soldOut({ variantId: picks.variant }) || unavailable(dish.modifiers, picks).length
+        ? "dish.choice"
+        : undefined);
   const allow =
-    original.id === line.id &&
-    !edit.selectedCourse &&
-    bill?.billId === billId &&
-    !dishSoldOut(dish) &&
-    !soldOut({ variantId: picks.variant }) &&
-    !unavailable(dish.modifiers, picks).length;
+    original.id === line.id && !edit.selectedCourse && bill?.billId === billId && !shortage;
+  if (!allow && count > quantity) draft.count = quantity;
   const extra = (
     words: ReturnType<typeof guestMenuWords>,
     counter: TemplateResult,
@@ -118,9 +123,9 @@ export function dishChange(
       { amount: price.amount, counter, disabled, remove },
     ).foot;
   };
-  if (count <= quantity) {
+  if (!allow || count <= quantity) {
     edit.extra?.cancelCheck();
     delete edit.extra;
   }
-  return { ...price, submit, allow, extra };
+  return { ...price, submit, allow, extra, shortage };
 }

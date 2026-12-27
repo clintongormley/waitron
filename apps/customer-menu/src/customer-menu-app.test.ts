@@ -7993,7 +7993,9 @@ it("keeps a cancelled starter ahead of the remaining main on Our order", async (
   expect(root.textContent).toMatch(/Starters.*Soup.*Cancelled.*Mains.*Hake/s);
 });
 
-it.each(["send", "choice", "course", "price", "ask", "sold", "wait", "refused", "retry", "limit"])(
+const moreCases = ["send", "choice", "course", "price", "ask", "sold", "wait", "refused"];
+const moreReplies = ["retry", "limit", "late", "unavailable", "back", "first", "withdraw"];
+it.each([...moreCases, ...moreReplies, "declined"])(
   "orders more of a sent dish: %s",
   async (mode) => {
     const code = crypto.randomUUID();
@@ -8048,7 +8050,11 @@ it.each(["send", "choice", "course", "price", "ask", "sold", "wait", "refused", 
     const ordering = { state: "open" };
     const sends: string[] = [];
     const edits: unknown[] = [];
-    const waiting = mode === "wait" || mode === "refused";
+    const waiting = ["wait", "refused", "withdraw"].includes(mode);
+    const retry = mode === "retry" || mode === "declined";
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => (release = resolve));
+    let sold = false;
     let edition = "lunch";
     const warnings = [{ key: "0", allergens: ["milk"] }];
     read.mockImplementation(async (url, init) => {
@@ -8058,7 +8064,7 @@ it.each(["send", "choice", "course", "price", "ask", "sold", "wait", "refused", 
         return Response.json({
           menuVersionId: edition,
           ordering,
-          soldOut: { products: [], optionLabels: mode === "sold" ? ["b"] : [] },
+          soldOut: { products: sold ? ["pepper"] : [], optionLabels: mode === "sold" ? ["b"] : [] },
         });
       if (url === "/_order/api/check") {
         const { expectedTotal: price, table } = JSON.parse(body);
@@ -8074,8 +8080,15 @@ it.each(["send", "choice", "course", "price", "ask", "sold", "wait", "refused", 
       }
       if (url === "/_order/api/orders") {
         sends.push(body);
-        if (mode === "retry" && sends.length === 1)
+        if (mode === "back") await pending;
+        if (mode === "unavailable") {
+          const params = { lines: [], differences: [{ key: "0", what: "choice" }] };
+          return Response.json({ error: { code: "order.changed", params } }, { status: 409 });
+        }
+        if (retry && sends.length === 1)
           return new Response(null, { status: 429, headers: { "Retry-After": "61" } });
+        if (mode === "declined")
+          return Response.json({ error: { code: "table.waiting" } }, { status: 409 });
         if (mode === "price" && sends.length === 1) {
           const params = {
             lines: [{ key: "0", price: "9.00" }],
@@ -8090,17 +8103,23 @@ it.each(["send", "choice", "course", "price", "ask", "sold", "wait", "refused", 
       if (String(url).startsWith("/_order/api/orders/"))
         return Response.json({
           submissionId: JSON.parse(sends[0]!).submissionId,
-          state: edition === "lunch" ? "waiting" : mode === "wait" ? "sent" : "refused",
-          reason: "orderRejected",
+          state: String(url).endsWith("/withdraw")
+            ? "withdrawn"
+            : edition === "lunch"
+              ? "waiting"
+              : mode === "wait"
+                ? "sent"
+                : "refused",
+          reason: "order.changed",
         });
       return Response.json({
         table: { name: "Garden", area: "Outside" },
         ordering,
-        payFirst: false,
+        payFirst: mode === "first",
         askGuests: mode === "ask",
         guests: 4,
         call: "none",
-        bills: [bill],
+        bills: [{ ...bill, billId: "other", number: 2 }, bill],
         bill: {
           ...bill,
           ...emptyBill,
@@ -8127,7 +8146,8 @@ it.each(["send", "choice", "course", "price", "ask", "sold", "wait", "refused", 
     await our.click();
     await button("Change Roast pepper").click();
     const plus = button("Increase Roast pepper");
-    if (mode === "sold") return void (await expect.element(plus).toBeDisabled());
+    if (mode === "sold" || mode === "first")
+      return void (await expect.element(plus).toBeDisabled());
     await expect.element(plus, { timeout: 800 }).toBeEnabled();
     const mild = page.getByRole("radio", { name: "Mild" });
     const dessert = page.getByRole("radio", { name: "Dessert" });
@@ -8166,7 +8186,33 @@ it.each(["send", "choice", "course", "price", "ask", "sold", "wait", "refused", 
       return;
     }
     const save = button("Save €21.00");
+    if (mode === "late" || mode === "unavailable") {
+      if (mode === "late") {
+        sold = true;
+        document.dispatchEvent(new Event("visibilitychange"));
+      } else await save.click();
+      await expect.element(plus, { timeout: 1200 }).toBeDisabled();
+      await expect.element(button("Save €13.00"), { timeout: 500 }).toBeVisible();
+      const message = mode === "late" ? "Sold out" : "That choice is no longer available.";
+      await expect.element(page.getByRole("alert").getByText(message)).toBeVisible();
+      return;
+    }
     await save.click();
+    if (mode === "back") {
+      const root = document.querySelector("customer-menu-page")!;
+      try {
+        expect(root.shadowRoot!.querySelector(".order-bar wt-button[loading]")).toBeTruthy();
+        const popped = new Promise((resolve) =>
+          window.addEventListener("popstate", resolve, { once: true }),
+        );
+        history.back();
+        await popped;
+        await root.updateComplete;
+        expect(root.shadowRoot!.querySelector(".order-bar wt-button[loading]")).toBeTruthy();
+      } finally {
+        release();
+      }
+    }
     if (mode === "ask") {
       await page.getByRole("button", { name: "No", exact: true }).click();
       const send = button("Send to the kitchen");
@@ -8177,8 +8223,11 @@ it.each(["send", "choice", "course", "price", "ask", "sold", "wait", "refused", 
       await send.click();
     }
     if (mode === "price") await button("Save €22.00").click();
-    if (mode === "retry") {
+    if (retry) {
       await expect.element(button("Send to the kitchen")).toBeEnabled();
+      edition = "supper";
+      const data = document.querySelector("#customer-menu-data")!;
+      data.textContent = data.textContent!.replace('"edition":"lunch"', '"edition":"supper"');
       mountCustomerMenu(document);
       await button("Send to the kitchen").click();
       await expect.poll(() => sends.length).toBe(2);
@@ -8186,7 +8235,8 @@ it.each(["send", "choice", "course", "price", "ask", "sold", "wait", "refused", 
     }
     if (waiting) {
       await expect.element(button("Change order")).toBeVisible();
-      edition = "supper";
+      if (mode === "withdraw") await button("Change order").click();
+      else edition = "supper";
       document.querySelector("customer-menu-page")!.menu = {
         ...menu,
         members,
@@ -8206,7 +8256,15 @@ it.each(["send", "choice", "course", "price", "ask", "sold", "wait", "refused", 
       expect(sent.table).toMatchObject({ party: { guests: 4, allergies: [] }, warnings });
     expect(edits).toEqual([]);
     expect(sessionStorage.getItem(key(edition))).toEqual(draft);
+    const reason = {
+      withdraw: "Order not sent.",
+      refused: "The order has changed.",
+      declined: "Another order at this table is waiting for a waiter to accept it.",
+    }[mode];
+    const screen = page.elementLocator(document.querySelector("customer-menu-page")!);
+    if (reason) await expect.element(screen.getByText(reason)).toBeVisible();
     await page.getByRole("tab", { name: "Menu", exact: true }).click();
+    if (reason) expect(screen.getByText(reason).query()).toBeNull();
     await expect.element(button(/View order \(2\)/)).toBeVisible();
   },
 );
