@@ -123,11 +123,14 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
     toBusinessDay: to,
   });
   return sql`
-      select s.source as source, s.device_id as device_id, t.method as method,
+      select s.source as source, s.device_id as device_id, case when place.advance_sale_id is null then t.method
+             when place.printer_id is null then 'outside_waitron'
+             else 'cash' end as method,
         t.amount as amount, t.tip_amount as tip, s.id as sale_id, null as working_order_id,
         0 as cash_for_card, t.id as payment_id, null as refund_id, t.settled_at as paid_at, s.operator_id as taker, t.settled_at as moved_at
       from tenders t
       join sales s on s.id = t.sale_id
+      left join advance_places place on place.advance_sale_id = s.id
       where t.bill_payment_id is null
         and ${window(sql`t.settled_at`)}
         ${nodeScopeClause(input.nodeIds)}

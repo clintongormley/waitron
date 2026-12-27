@@ -346,6 +346,33 @@ describe("settled-tender refund drawer targets", () => {
       values (${randomUUID()},${row.deviceId},${row.saleId},${row.refundId},${row.billPaymentId},${row.printerId},${PERSON},${row.reason},${Date.now()})`);
       return row;
     });
+  it("credits an advance once, independently of bill payments", async () => {
+    const db = suite.db;
+    db.run(
+      sql`insert into advance_places (advance_sale_id, printer_id) values (${saleId}, ${printerId})`,
+    );
+    const credit = (sequence: number, kind = "cash_payment", bill: string | null = null) =>
+      db.run(sql`insert into drawer_entries
+        (id, printer_id, node_id, sequence, recorded_at, person_id, kind, amount, advance_sale_id, bill_payment_id)
+        select ${randomUUID()}, ${printerId}, node_id, ${sequence}, issued_at, ${PERSON}, ${kind}, 1000, id, ${bill}
+        from sales where id = ${saleId}`);
+    const refusal = (message: string) =>
+      expect.objectContaining({ cause: expect.objectContaining({ message }) });
+    const invalid = refusal("CHECK constraint failed: drawer_entries_target_ck");
+    expect(() => credit(1, "card_payment")).toThrow(invalid);
+    expect(() => credit(1, "cash_payment", billPaymentId)).toThrow(invalid);
+    credit(1);
+    expect(() => credit(2)).toThrow(
+      refusal("UNIQUE constraint failed: drawer_entries.advance_sale_id"),
+    );
+    expect(() => db.run(sql`update advance_places set printer_id = null`)).toThrow(
+      refusal("advance_places is append-only"),
+    );
+    expect(() => db.run(sql`delete from advance_places`)).toThrow(
+      refusal("advance_places is append-only"),
+    );
+  });
+
   it("accepts the original sale and settled-tender refund with their device", async () => {
     await expect(insert()).resolves.toMatchObject({
       reason: "tender_refund",
@@ -358,12 +385,13 @@ describe("settled-tender refund drawer targets", () => {
     );
     expect(rows).toEqual([{ sale_id: saleId, tender_refund_id: refundId }]);
   });
-  it.each(["bill_refund", "tender_refund"])(
+  it.each(["cash_sale", "bill_refund", "tender_refund"])(
     "accepts a dashboard %s with a named drawer only",
     async (reason) => {
       const target = {
         reason,
         deviceId: null,
+        ...(reason === "cash_sale" ? { refundId: null } : {}),
         ...(reason === "bill_refund" ? { billPaymentId, saleId: null, refundId: null } : {}),
       };
       await insert(target);
@@ -376,7 +404,7 @@ describe("settled-tender refund drawer targets", () => {
       expect(engineErrorMessage(error)).toBe("CHECK constraint failed: drawer_opens_target_ck");
     },
   );
-  it.each(["cash_sale", "manual", "bill_payment", "card_slip"])(
+  it.each(["manual", "bill_payment", "card_slip"])(
     "still requires a device for %s with a named drawer",
     async (reason) => {
       const error = await captureError(() =>

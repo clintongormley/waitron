@@ -18,6 +18,7 @@
       "bill_kept_tips",
       "bill_advances",
       "advance_outcomes",
+      "advance_places",
       "invoice_correction_refunds",
       "unpaid_departures",
       "takeaway_vat_corrections",

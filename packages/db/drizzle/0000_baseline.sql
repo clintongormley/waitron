@@ -1258,11 +1258,13 @@ CREATE TABLE `drawer_entries` (
 	`device_id` text,
 	`kind` text NOT NULL,
 	`amount` integer NOT NULL,
+	`advance_sale_id` text,
 	`bill_payment_id` text,
 	`refund_id` text,
 	`first_count_id` text,
 	`waiter_float_id` text,
 	`facts` text,
+	FOREIGN KEY (`advance_sale_id`) REFERENCES `advance_places`(`advance_sale_id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`waiter_float_id`) REFERENCES `waiter_floats`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`printer_id`) REFERENCES `printers`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`node_id`) REFERENCES `nodes`(`id`) ON UPDATE no action ON DELETE restrict,
@@ -1273,7 +1275,8 @@ CREATE TABLE `drawer_entries` (
 	FOREIGN KEY (`first_count_id`) REFERENCES `drawer_entries`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "drawer_entries_kind_ck" CHECK("drawer_entries"."kind" in ('cash_payment', 'card_payment', 'cash_refund', 'cash_in', 'cash_out', 'count', 'recount', 'finish')),
 	CONSTRAINT "drawer_entries_target_ck" CHECK(
-      ("drawer_entries"."bill_payment_id" is not null) = ("drawer_entries"."kind" in ('cash_payment', 'card_payment'))
+      ("drawer_entries"."advance_sale_id" is null or "drawer_entries"."kind" = 'cash_payment')
+      and (("drawer_entries"."bill_payment_id" is not null) + ("drawer_entries"."advance_sale_id" is not null)) = ("drawer_entries"."kind" in ('cash_payment', 'card_payment'))
       and ("drawer_entries"."refund_id" is not null) = ("drawer_entries"."kind" = 'cash_refund')
       and ("drawer_entries"."first_count_id" is not null) = ("drawer_entries"."kind" in ('recount', 'finish'))
       and ("drawer_entries"."waiter_float_id" is null or "drawer_entries"."kind" in ('cash_in', 'cash_out'))
@@ -1286,6 +1289,7 @@ CREATE TABLE `drawer_entries` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `drawer_entries_printer_sequence_key` ON `drawer_entries` (`printer_id`,`sequence`);--> statement-breakpoint
+CREATE UNIQUE INDEX `drawer_entries_advance_sale_key` ON `drawer_entries` (`advance_sale_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `drawer_entries_bill_payment_key` ON `drawer_entries` (`bill_payment_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `drawer_entries_refund_key` ON `drawer_entries` (`refund_id`);--> statement-breakpoint
 CREATE TABLE `waiter_floats` (
@@ -1333,6 +1337,7 @@ CREATE TABLE `drawer_opens` (
           or ("drawer_opens"."reason" = 'bill_payment' and "drawer_opens"."device_id" is not null and "drawer_opens"."bill_payment_id" is not null and "drawer_opens"."sale_id" is null)
           or ("drawer_opens"."reason" = 'bill_refund' and ("drawer_opens"."device_id" is not null or "drawer_opens"."printer_id" is not null) and "drawer_opens"."bill_payment_id" is not null and "drawer_opens"."sale_id" is null)
           or ("drawer_opens"."reason" in ('cash_sale', 'manual') and "drawer_opens"."device_id" is not null and "drawer_opens"."bill_payment_id" is null)
+          or ("drawer_opens"."reason" = 'cash_sale' and "drawer_opens"."printer_id" is not null and "drawer_opens"."sale_id" is not null and "drawer_opens"."bill_payment_id" is null)
           or ("drawer_opens"."reason" = 'card_slip' and "drawer_opens"."device_id" is not null and ("drawer_opens"."sale_id" is null) <> ("drawer_opens"."bill_payment_id" is null))
         )
       ) or (
@@ -1634,6 +1639,13 @@ CREATE UNIQUE INDEX `advance_outcomes_vat_given_back_key` ON `advance_outcomes` 
 CREATE INDEX `advance_outcomes_advance_sale_idx` ON `advance_outcomes` (`advance_sale_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `advance_outcomes_refund_key` ON `advance_outcomes` (`refund_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `advance_outcomes_corrective_sale_key` ON `advance_outcomes` (`corrective_sale_id`);--> statement-breakpoint
+CREATE TABLE `advance_places` (
+	`advance_sale_id` text PRIMARY KEY NOT NULL,
+	`printer_id` text,
+	FOREIGN KEY (`advance_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`printer_id`) REFERENCES `printers`(`id`) ON UPDATE no action ON DELETE restrict
+);
+--> statement-breakpoint
 CREATE TABLE `bill_reopenings` (
 	`id` text PRIMARY KEY NOT NULL,
 	`working_order_id` text NOT NULL,

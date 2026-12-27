@@ -508,6 +508,7 @@ const ADDED_TABLES = [
   "booking_advances",
   "password_reset_attempts",
   "advance_outcomes",
+  "advance_places",
   "bill_kept_tips",
 ];
 const REMOVED_TABLES_WITH_ROWS = ["location_catalogues", "locations", "service_steps"];
