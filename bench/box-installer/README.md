@@ -193,7 +193,8 @@ unit and boots its kernel directly, so it does not test Secure Boot. The startup
 menu and `start.cfg` are not signed: the disk key's registers 8 and 9 cover them.
 An emulated PC is slower than a real box, so before its network checks the rehearsal lengthens the installed box's own time limits
 for network commands and host requests, inside the emulated box only (`liftedLimits` in `run.mjs`).
-The upgrade cases and the USB drive requests keep the shipped limits.
+The USB drive requests keep the shipped limits, and so do the upgrade cases, except `upgrade-goes-back` with a
+bucket (below).
 The network checks say nothing about whether a real box meets the shipped limits.
 Use only disposable disks with no venue data. A disk with an enrolled master slot can use the
 master key on its attached console when the chip refuses. Reinstall a rehearsal disk whose
@@ -244,20 +245,24 @@ restored container restart policies. The power-cut case kills QEMU during
 the initial copy and during restore, then checks the held boot and repeated restore.
 The guest needs real internet time synchronisation.
 
-`upgrade-goes-back` takes the same inputs and installs an offered version as the box does at
-night, with throw-away signing keys. The new version is the installed app with the files that a
+`upgrade-goes-back` takes the same inputs and runs the step that applies an offered version at night
+(`apply-offered-upgrade`), with throw-away signing keys and stand-ins for the download. The timer and
+`waitron.sh` do not run. The new version is the installed app with the files that a
 release build changes, which `B3_UPGRADE_RELEASE` names. It kills the new server once that listens and
 has kept its declaration, and requires the old version, with the same sales and orders and without
-that declaration. It then offers another version, cuts the power while that opens, and requires Waitron to
-open on it by itself at the next start.
+that declaration. It then offers the same build again as 0.0.3, cuts the power while that opens, and
+requires Waitron to open on it by itself at the next start.
 
 Make those files from a throw-away copy of the source, not a git checkout, because the script adds a
 declaration that must never be committed. Pass the same producer as the state archive's `.json`:
 
 ```sh
+source_copy=$(mktemp -d)
+tar -xf "$inputs/source.tar" -C "$source_copy"
 WAITRON_PRODUCER_NAME='PRODUCER PERSON' WAITRON_PRODUCER_TAX_ID=00000000T \
   WAITRON_PRODUCER_ADDRESS='1 Example Street, 00000 Nowhere (Province), Spain' \
   bash bench/box-installer/release-files.sh "$source_copy" "$inputs"
+docker cp "$inputs/release-0.0.2.tar" waitron-b3-rehearsal:/inputs/
 export B3_UPGRADE_RELEASE=/inputs/release-0.0.2.tar # inside the tool container
 ```
 
@@ -279,8 +284,9 @@ if you need it; otherwise deleting this container also deletes the built image.
 ```sh
 docker stop waitron-b3-rehearsal
 docker rm waitron-b3-rehearsal
-docker image rm waitron-b3-tools:rehearsal "$app" waitron-b3-agent:rehearsal
-rm -rf "$inputs"
+docker image rm waitron-b3-tools:rehearsal "$app" waitron-b3-agent:rehearsal waitron-b3-tunnel:rehearsal
+docker image rm waitron-b3-release:rehearsal # only after upgrade-goes-back
+rm -rf "$inputs" "$source_copy"
 ```
 
 ## Enter a master key on the box

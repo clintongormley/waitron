@@ -151,8 +151,10 @@ virtual box. A signed numbered release-to-release upgrade and physical-box quali
 written since ([plan](../superpowers/plans/2026-12-27-a-a950-go-back.md) and
 [what a start writes by itself](../superpowers/plans/2026-12-27-a-a950-go-back-writes.md);
 [when it stays](../../deploy/README.md#rehearsing-an-offered-install)). The rehearsal `upgrade-goes-back` passed in
-the emulator that day, with a backup bucket and without one, and so did `upgrade-power-cut`. Still open: the
-whole path on a real box with a signed offer.
+the emulator that day, and so did `upgrade-power-cut`. With a backup bucket only the going back was tried, not
+the power cut while the new version opens. The runs did not include the later check of the saved copy
+([#7532](https://github.com/clintongormley/waitron/pull/7532)). Still open: the whole path on a real box with a
+signed offer.
 
 **Historical design summary, 2026-10-29; retained receipts, superseded delivery requirements.**
 The approved design (27 October 2026, replaced on 9 November) follows the

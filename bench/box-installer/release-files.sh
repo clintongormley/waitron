@@ -3,15 +3,15 @@
 # publish job does, and writes <inputs folder>/release-0.0.2.tar. WAITRON_PRODUCER_* must be set, and
 # this checkout's packages installed.
 set -euo pipefail
-source="$1" inputs="$2" version=0.0.2
+source="$(cd "$1" && pwd)" inputs="$2" version=0.0.2
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 commit="$(cat "$inputs/source-commit.txt")"
 declaration="packages/fiscal-verifactu/declarations/v$version.md"
 [ ! -e "$source/.git" ] || { echo "Use a copy of the source that is not a git checkout." >&2; exit 1; }
-[ ! -e "$repo/$declaration" ] || { echo "$declaration exists: use a version never released." >&2; exit 1; }
-trap 'rm -f "$repo/$declaration"' EXIT
-(cd "$repo" && pnpm --filter @waitron/fiscal-verifactu declaration write --version "$version" --place Nowhere --date "$(date -u +%F)")
-mv "$repo/$declaration" "$source/$declaration"
+[ ! -e "$source/$declaration" ] || { echo "$declaration exists: use a version never released." >&2; exit 1; }
+(cd "$repo/packages/fiscal-verifactu" && pnpm exec tsx --input-type=module -e 'import { nodeIo, runDeclarationCommand } from "./src/declaration/command.js";
+  process.exitCode = await runDeclarationCommand(process.argv.slice(2), { ...nodeIo(), root: process.argv[1] });' \
+  -- "$source/packages/fiscal-verifactu" write --version "$version" --place Nowhere --date "$(date -u +%F)")
 docker build --platform linux/amd64 --target runtime \
   --build-arg WAITRON_BUILD_ID="$commit" \
   --build-arg WAITRON_SOURCE_METADATA="$commit:$(git -C "$repo" show -s --format=%ct "$commit")" \
