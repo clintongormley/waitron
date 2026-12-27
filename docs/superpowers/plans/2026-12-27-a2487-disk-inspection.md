@@ -8,7 +8,7 @@
 
 ## Lane L’s fiscal review before building
 
-Confirm B3’s unit. One invoice can have several **records**. Count waiting, sending, stopped and held records across all Live chains, including corrections and cancellations. Exclude both acceptance states and rejections. “Never sent” overstates the evidence. Attempts are stamped before sending (`drain.ts:613–615`).
+Ask lane L to confirm B3 records versus invoices, corrections as sales and treatment of rejections. Count waiting, sending, stopped and held across chains on a production disk even when filing is paused. Exclude both acceptance states and rejections. An attempt can precede delivery (drain.ts:613–615), so avoid “never sent”.
 
 ## Tests first · one pull request
 
@@ -20,16 +20,19 @@ After Claude review, lane L’s read and watcher clearance, run each file alone 
 
 ## Row 12 · local inspection only
 
-Add `inspectInstallerDisk(target, masterKey)` in `installer-disk-inspection.ts`. Recheck the selected Waitron partition’s UUID through a read-only loop device. Use `decodeMasterKeyCode`, `diskKey`, `diskRecoveryKeyPassphrase` and `runDiskCommand`’s private key input. Open the matching slot with `cryptsetup open --readonly`. Mount only `@volumes` with `ro,nologreplay` ([Btrfs](https://btrfs.readthedocs.io/en/latest/ch-mount-options.html) warns “the tree log is replayed even with a read-only mount”). Refuse pending recovery, links and rollback journals.
+Bundle installer-disk-inspection.ts with scripts/bundle-node.mjs (apps/server/package.json:17). Run the built command outside the checkout in a private guest. Propose lane K packs it later. Row 11 passes the selected partition and UUID, master key on stdin, and waits for cleanup on cancellation before restart. Return one JSON result. Keep the shared recipe and rig untouched.
 
-Verify the current key inside `readRecoveryDatabase` on `waitron_state/_data/venue/venue.db`. Give lane E’s row 11 only `lastSaleAt` (latest `sales.issued_at` including corrections, null if empty) and `unsentRecords` (use the saved environment and `fiscalSlot`, null for practice or no filing). Return `unavailable` on failure. Always close, unmount, detach and clear secrets and copies. No screen, public status, erase, migration, filing or image changes.
+Recheck UUID, read slots and run cryptsetup open --readonly exclusively through a read-only loop device to prevent even header repair. Use decodeMasterKeyCode, diskKey, diskRecoveryKeyPassphrase and runDiskCommand’s private input. Distinguish no master slot from a failed unlock. Read log_root with btrfs inspect-internal dump-super before mounting @volumes ro,nologreplay. Return unavailable for nonzero or unknown log root, links, rollback journals or insufficient RAM for a private copy. In the guest simulate power loss with a pending tree log and require unavailable. Compare whole disk hashes and sectors written (/sys/block/<dev>/stat) before and after.
+
+Read both values together with `readRecoveryDatabase` on `waitron_state/_data/venue/venue.db`. Give lane E’s row 11 only `lastSaleAt` (latest `sales.issued_at` including corrections, null if empty) and `unsentRecords` (use the saved environment and `fiscalSlot`, null for practice or no filing). Return `unavailable` on failure. Always close, unmount, detach and clear secrets and copies. No screen, public status, erase, migration, filing or image changes.
 
 ```
 Land-check:
-product: 210-270
-tests: 350-410
+product: 230-300
+tests: 350-430
 files:
 - docs/superpowers/plans/2026-12-27-a2487-disk-inspection.md
+- apps/server/package.json
 - scripts/box/disk-start.mjs
 - apps/server/src/box-scripts.d.ts
 - apps/server/src/box-health.ts
