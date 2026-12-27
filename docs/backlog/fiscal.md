@@ -1272,11 +1272,14 @@ stays open:
 - Once closed, it takes no goodwill refund, full invoice or customer change on the main box.
 - On a third box, a bill still reopened when it took over, which only the first box had corrected, stays refused.
 - **A deposit's money given back here after the old box's day close (A2539), to be settled before the first
-  restaurant opens.** A 25.00 table, 22.00 of it a deposit, a 5.00 dish off: giving back the 3.00 cash and then 2.00
-  of the deposit now files the deposit's -2.00 and closes the bill at 20.00. It stays refused, the money given back
-  not corrected and the alert about it open, when staff give all 5.00 back off the deposit, when a dish changed here
-  too, when the old box sold something more after its last copy, or on a third box when only the first had corrected
-  the bill.
+  restaurant opens.** On a 25.00 table, 22.00 of it a deposit, with a 5.00 dish off, it stays refused, the money given
+  back not corrected and the alert about it open, when more than 2.00 comes back off the deposit (all 5.00, for
+  example), when a dish changed here too, or on a third box when only the first had corrected the bill: the tax agency
+  keeps 22.00 where 20.00 is right. All 5.00 off the deposit, and the other two cases, closed at 20.00 until the old
+  box's day close could close such a bill (#7392). Giving the 5.00 off the deposit needs 3.00 filed back on the bill's own receipt. It
+  is refused too when several refunds moved more than a cent between base and VAT at one rate: three of 1.05 off three
+  deposits leave the agency 33.15 where 30.00 is right, and closed right before #7392. A single cent moved at a rate is
+  not filed; before #7392 it was. When the old box sold something more after its last copy it is refused as before #7392.
 - A bill staff had answered for as a copy before the switch stays refused here if it was changed between an
   earlier emergency switch and this one, or if a restore had marked it and it was closed before the switch.
 - Of a full invoice corrected twice there, Print gives the latest correction. The earlier papers the guest

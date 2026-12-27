@@ -123,7 +123,8 @@ export interface Draft {
  * bill for issuing, and the bill as last closed: the invoice its reopening started from with every
  * correction of it but its give-backs, which stay given. Closing files exactly this, and "nothing
  * changed" is `changed` false. It is also nothing when another box's returned corrections stand
- * ({@link readReturnedCorrections}).
+ * ({@link readReturnedCorrections}), even where correcting an advance since moved a cent between
+ * base and VAT at a rate, which stays unfiled.
  *
  * It writes what `priceForIssuance` writes: the discounts the bill holds, into its lines.
  *
@@ -198,10 +199,13 @@ export async function changeSinceLastClose(
   });
   const rates = new Set(vatBreakdown.map((group) => decimalToBasisPoints(group.rate)));
   let drafts = draftsOf(slots, new Set(), billId, onBill);
-  // With the same dishes and figures, all that changed since is an advance and its own receipt.
+  // VAT included: correcting an advance can move a cent between base and VAT at a rate, left unfiled.
   const onlyAdvances =
     returned.dishesClosedThere &&
-    vatBreakdown.every(({ base, tax }) => decimalToCents(base) + decimalToCents(tax) === 0);
+    vatBreakdown.every(({ base, tax }) => {
+      const cents = decimalToCents(base);
+      return Math.abs(cents) <= 1 && cents + decimalToCents(tax) === 0;
+    });
   if (
     returned.closedThere ||
     onlyAdvances ||

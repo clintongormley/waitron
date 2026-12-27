@@ -18,12 +18,12 @@ export const UNCHANGED = { lines: [], split: [], identities: [], changed: false 
  * nothing for it. What is done here is timed by this box's own clock, so this is weaker if that is
  * set back; a dish sent on the old box carries that box's time.
  * `closedThere`: the box taken over last closed it after the last copy, and nobody has changed it
- * or its advances since, so what that box filed stands. A bill an emergency switch found open goes
- * by this alone: matching its first receipt again does not undo what that box filed. No box corrects
- * a reopened bill's money before closing it, so such a correction proves the close; one by an earlier
- * box proves nothing here, as it may predate the reopening. `dishesClosedThere`: the same, whatever
- * has been corrected of its advances since. Read before pricing writes the bill's discounts, which
- * it reads.
+ * or its advances since, so what that box filed stands. A bill an emergency switch found open never
+ * goes by `some`: matching its first receipt again does not undo what that box filed. No
+ * box corrects a reopened bill's money before closing it, so such a correction proves the close;
+ * one by an earlier box proves nothing here, as it may predate the reopening. Read before pricing
+ * writes the bill's discounts, which it reads. `dishesClosedThere`: the same, whatever has been
+ * corrected of its advances since.
  */
 export async function readReturnedCorrections(
   tx: Transaction,
@@ -63,10 +63,10 @@ export async function readReturnedCorrections(
       where ${correctivesOf(sql`c`, sql`${invoiceId}`)} and c.vat_breakdown <> '[]'
         and not exists (select 1 from sale_lines l where l.sale_id = c.id)`,
   )!;
-  const same = copied === (await billFingerprints(tx, [billId])).get(billId);
+  const same = closes > 0 && copied === (await billFingerprints(tx, [billId])).get(billId);
   return {
     some: some > 0 && !answered && !changed,
     closedThere: proofs > 0 && same,
-    dishesClosedThere: closes > 0 && same,
+    dishesClosedThere: same,
   };
 }
