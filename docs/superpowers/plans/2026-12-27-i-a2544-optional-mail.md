@@ -51,13 +51,21 @@ Watch changed behavior fail first. Rerun its suite after the change.
   checks overdue messages. Blank settings alone do not trigger that alert.
 
 Correct the listed guides in all five languages and retire the old Live requirement in the other documents.
+**27 Dec, 20:26 update** · The watcher cleared lane P’s corrections in lane I’s questions.
+Keep the optional introduction throughout Live, including after a failed test. Use the existing
+`wt-segmented-control.ts` in both forms for STARTTLS and TLS (DESIGN.md, Choosing one).
+Check both choices, the suggested port and the Live wording. Send lane P both forms and the failed test.
+The watcher allowed 40 additional product and 40 additional test lines for this correction.
+
 Estimates cover the files below. Stop and tell the watcher why before exceeding 120 product or 250 test lines.
 
 ```
 Land-check:
-product: 8-30
-tests: 90-180
+product: 8-70
+tests: 90-220
 files:
+- apps/dashboard/src/widgets/email-settings-form.ts
+- apps/dashboard/src/widgets/email-settings-form.test.ts
 - apps/setup/src/screens/email-screen.ts
 - apps/setup/src/screens/email-screen.test.ts
 - apps/setup/src/setup-app.test.ts

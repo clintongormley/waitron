@@ -12,7 +12,7 @@ import {
   type DraftScope,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-combobox.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import {
@@ -293,7 +293,7 @@ export class SetupEmailScreen extends LitElement {
     return html`<h1>${t("email.heading")}</h1>
       ${cloudCheck === "available" ? html`<p class="intro">${t("email.cloud_blank")}</p>` : nothing}
       <p class="intro">
-        ${format(skipMailServer ? "email.intro_optional" : "email.intro", {
+        ${format(this.mode === "live" || skipMailServer ? "email.intro_optional" : "email.intro", {
           recipient: this.adminEmail,
         })}
       </p>
@@ -337,7 +337,7 @@ export class SetupEmailScreen extends LitElement {
       ${this.#field("server", errors)}
       <div class="pair">
         ${this.#field("port", errors)}
-        <wt-combobox
+        <wt-segmented-control
           class="field"
           name="smtp-encryption"
           data-test="encryption"
@@ -351,7 +351,7 @@ export class SetupEmailScreen extends LitElement {
           ?invalid=${errors.has("encryption") || this.refusedField === "encryption"}
           error=${errors.has("encryption") || this.refusedField === "encryption" ? t("email.encryption.error") : ""}
           @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("encryption", event)}
-        ></wt-combobox>
+        ></wt-segmented-control>
       </div>
       <div class="pair">${this.#field("user", errors)}${this.#field("password", errors)}</div>
       ${this.#field("from", errors)}

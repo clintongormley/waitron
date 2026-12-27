@@ -344,8 +344,9 @@ it("rejects invalid encryption alongside the selection instead of sending", asyn
   button(el, "test").click();
   await el.updateComplete;
   expect(
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[data-test=encryption]")!
-      .error,
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      "[data-test=encryption]",
+    )!.error,
   ).not.toBe("");
   expect(client.testEmailSettings).not.toHaveBeenCalled();
 });
@@ -469,9 +470,11 @@ it("suggests a port for the encryption without replacing the entered port", asyn
     ["starttls", "e.g. 587"],
     ["tls", "e.g. 465"],
   ]) {
-    encryption.dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+    const option = encryption.shadowRoot!.querySelector<HTMLButtonElement>(
+      `[role=radio][value="${value}"]`,
     );
+    expect(option?.textContent?.trim()).toBe(value!.toUpperCase());
+    option!.click();
     await el.updateComplete;
     await port.updateComplete;
     expect(port.shadowRoot!.querySelector("input")!.placeholder).toBe(placeholder);
