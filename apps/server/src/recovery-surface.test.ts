@@ -46,8 +46,8 @@ describe("recovery page idle retry", () => {
   function listening(overrides: Partial<RecoveryDeps> = {}) {
     vi.useFakeTimers();
     const onRetry = vi.fn(() => Promise.resolve());
-    const knownSecrets = NO_SECRETS;
-    const app = recoveryApp({ state, logDir: tmpdir(), knownSecrets, onRetry, ...overrides });
+    const logDir = join(tmpdir(), crypto.randomUUID());
+    const app = recoveryApp({ state, logDir, knownSecrets: NO_SECRETS, onRetry, ...overrides });
     app.startRetry();
     return { app, onRetry };
   }

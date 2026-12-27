@@ -262,7 +262,7 @@ shows both clocks. Choose **Yes** if they agree and are right, or **This device*
 clock is right. When **Master key** opens, enter the selected backup's key and choose
 **Continue**. The restore then carries on by itself. If the box cannot finish starting and offers a retry, choose
 **Retry a normal boot**, or **Throw this restore away** where that page offers it and restore again.
-After three failed starts or a full disk, the box tries again on its own if nobody opens the recovery page or submits a form there for five minutes.
+After three failed starts, the box tries again on its own if nobody opens the recovery page or submits a form there for five minutes.
 
 If the page cannot find the box after the restore, it shows **Dashboard** and **Point of Sale**.
 Open one of them. Your browser may warn you about the box's certificate again, because a restore
