@@ -29,8 +29,13 @@ export class TillBillCodeSheet extends LitElement {
         block-size: 100%;
         min-block-size: 0;
         align-content: stretch;
+        text-align: start;
+      }
+      .first-content-read .first-read-notice {
+        inset-inline: var(--wt-space-3);
       }
       .foot {
+        --wt-form-message-margin: calc(var(--wt-space-4) - var(--wt-space-3)) 0 0;
         display: grid;
         gap: var(--wt-space-3);
         inline-size: 100%;
@@ -77,15 +82,17 @@ export class TillBillCodeSheet extends LitElement {
   }
 
   override render() {
+    const about = `${this.table} · ${this.bill}`;
     return html`<wt-step-sheet
       ${trackDialog()}
       open
       modal
       focus-sheet
       .heading=${t("table.show_bill_code")}
+      name-detail=${about}
     >
       ${codeSquare({
-        name: `${this.table} · ${this.bill}`,
+        name: about,
         label: fill(t("table.bill_code"), { bill: this.bill }),
         code: this.code,
         loading: html`<div class="first-content-read">

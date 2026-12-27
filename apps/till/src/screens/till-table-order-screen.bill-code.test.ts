@@ -82,6 +82,8 @@ it("draws the code for the link the box gave, under the table and the bill", asy
   expect(asked.map(({ path }) => path)).toEqual(["POST /api/parties/v1/bills/wo-2/link"]);
   expect(drawn()).toBe(drawingOf(guestLink("wo-2")));
   expect(window(el).shadowRoot!.querySelector("strong")!.textContent).toBe("4 · Bill 2");
+  const named = page.getByRole("dialog", { name: "Show QR code 4 · Bill 2", exact: true });
+  await expect.element(named).toBeVisible();
   expect(buttons(el)).toBe(0);
 });
 
