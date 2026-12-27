@@ -690,7 +690,13 @@ it("on a phone, a payment sent from Pay while its opening equipment read is out 
 
 /** S/101 read as a copy nobody has said was paid. */
 const copiedOrder = () =>
-  Promise.resolve({ orderNumber: 101, revision: 9, expectedEdit: null, fromCopy: true });
+  Promise.resolve({
+    orderNumber: 101,
+    total: "52.00",
+    revision: 9,
+    expectedEdit: null,
+    fromCopy: true,
+  });
 
 /** The box's refusal of a POST, as its error envelope. */
 const refusal =
@@ -933,6 +939,11 @@ it("asks about the Counter order when Find a bill opens Pay directly", async () 
         ?.shadowRoot?.querySelector("[data-copied-heading]")?.textContent,
     ).toBe("Has this order been paid?"),
   );
+  expect(
+    el
+      .shadowRoot!.querySelector("till-copied-bill-dialog")
+      ?.shadowRoot?.querySelector(".order-info")?.textContent,
+  ).toBe("No. 101 · Counter · €52.00");
 });
 
 it("asks about the Counter order when cash is refused in Find a bill", async () => {
@@ -952,6 +963,11 @@ it("asks about the Counter order when cash is refused in Find a bill", async () 
         ?.shadowRoot?.querySelector("[data-copied-heading]")?.textContent,
     ).toBe("Has this order been paid?"),
   );
+  expect(
+    el
+      .shadowRoot!.querySelector("till-copied-bill-dialog")
+      ?.shadowRoot?.querySelector(".order-info")?.textContent,
+  ).toBe("No. 101 · Counter · €52.00");
 });
 
 it.each([
@@ -972,6 +988,11 @@ it.each([
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("till-copied-bill-dialog")).not.toBeNull(),
     );
+    expect(
+      el
+        .shadowRoot!.querySelector("till-copied-bill-dialog")
+        ?.shadowRoot?.querySelector(".order-info")?.textContent,
+    ).toBe("No. 101 · T9 · €52.00");
     expect(ticket(el)).toBeNull();
   },
 );

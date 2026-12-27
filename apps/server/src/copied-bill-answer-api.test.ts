@@ -258,13 +258,13 @@ describe("fromCopy", () => {
       [marked, true],
       [unmarked, false],
     ] as const) {
-      const { partyId } = await bill(billId);
+      const { partyId, orderNumber } = await bill(billId);
       const read = await send(venue.app, venue.cookie, "GET", `/api/parties/${partyId}/bills`);
       expect(read.status).toBe(200);
       const found = (read.json as unknown as Record<string, unknown>[]).find(
         (row) => row.workingOrderId === billId,
       )!;
-      if (expected) expect(found.fromCopy).toBe(true);
+      if (expected) expect(found).toMatchObject({ fromCopy: true, orderNumber });
       else expect(found).not.toHaveProperty("fromCopy");
     }
   });

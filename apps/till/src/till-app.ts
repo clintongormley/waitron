@@ -5446,15 +5446,14 @@ export class TillApp extends TillStartup {
 
   #shownBill(billId: string, surface: CopiedBillSurface): ShownBill {
     const held = this.#counterBillEdit;
+    const { loadGeneration, revision, label, total } = this.#store;
     return shownBill(billId, surface, {
-      counter:
-        held?.visit === this.#store.loadGeneration
-          ? { ...held, revision: this.#store.revision, label: this.#store.label }
-          : null,
+      counter: held?.visit === loadGeneration ? { ...held, revision, label, total } : null,
+      tableTitle: () => this.#activeTableTitle(),
       waiting: this.counterWaiting,
       partyBills: this.partyBills,
       found: this.collectionBill,
-      payingCounter: this.billPaying?.found?.counter ? this.billPaying.billId : undefined,
+      paying: this.billPaying,
       knownBillEdit: (id) => this.#tableChecks.knownBillEdit(id),
     });
   }

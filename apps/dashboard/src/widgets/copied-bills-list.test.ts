@@ -215,11 +215,13 @@ it.each([
   },
 );
 
-it("wraps the answer and its time inside How it ended", async () => {
+it("wraps the ending and answer at the same width in How it ended", async () => {
+  setLocale("gl-ES");
   const el = await mount(
     stubApi({
       listCopiedBills: vi.fn().mockResolvedValue({
         rows: [
+          ROWS[1]!,
           row("long", {
             answer: { ...marta, kind: "normal", by: "Alexandra Garcia Fernandez Rodriguez" },
           }),
@@ -233,9 +235,11 @@ it("wraps the answer and its time inside How it ended", async () => {
   expect(mark.getBoundingClientRect().right).toBeLessThanOrEqual(
     table(el).getBoundingClientRect().right,
   );
+  const ending = rowOf(el, "sold").querySelector<HTMLElement>('[part~="value"]')!;
+  expect(ending.clientWidth).toBe(176);
+  expect(ending.scrollWidth).toBeLessThanOrEqual(ending.clientWidth + 1);
   el.style.width = "390px";
-  expect(mark.clientWidth).toBeGreaterThanOrEqual(120);
-  expect(mark.clientWidth).toBeLessThanOrEqual(160);
+  expect(mark.clientWidth).toBe(176);
   expect(mark.scrollWidth).toBeLessThanOrEqual(mark.clientWidth + 1);
 });
 
