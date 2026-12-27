@@ -8,6 +8,10 @@ Google's "G" on the dashboard's Sign in with Google button, and npm packages bun
 server and web apps. The print-agent image, built by the same `deploy/Dockerfile`, has its own
 `/app/third-party/` with notices for its bundled npm packages and Python packages.
 
+For the installer, disk and container operating systems, see “Keep the sources for a box
+release” in `docs/operations/release.md` and the separate written offer in
+`deploy/box/source-offer.md` in the Waitron source tree.
+
 ## Nutrition icons
 
 The web apps register the shared allergen and diet icon paths from Erudus, Pictogrammers
