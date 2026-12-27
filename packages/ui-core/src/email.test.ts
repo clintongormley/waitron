@@ -75,9 +75,12 @@ it("keeps invoice HTML unchanged without the optional lines and escapes both lin
   );
   const mail = renderEmail(WAITRON_DEFAULTS, {
     ...facts,
+    opening: { title: "A < B", sentence: "C & D" },
     subtitle: "A & B",
     deadline: "Today & tomorrow",
   });
+  expect(mail.html).toContain("A &lt; B");
+  expect(mail.html).toContain("C &amp; D");
   expect(mail.html).toContain('F1/42</h3><p style="margin:8px 0 0">A &amp; B</p>');
   expect(mail.html).toContain("19.69</strong><br>Today &amp; tomorrow</p>");
   expect(mail.text).toContain("19.69\nToday & tomorrow");

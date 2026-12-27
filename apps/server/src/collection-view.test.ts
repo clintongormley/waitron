@@ -1,3 +1,5 @@
+import { invoiceMail } from "./invoice-mail.js";
+import { collectionCancellation } from "./partial-corrective.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { openSuccessorInstallation } from "@waitron/fiscal-verifactu/test/takeover-fixture.js";
 import { SumUpCloudProvider } from "@waitron/payments-sumup";
@@ -44,6 +46,7 @@ import {
   drawerOpens,
   incidents,
   invoiceDeliveries,
+  outgoingMail,
   invoiceCorrections,
   invoiceSeries,
   invoiceCorrectionRefunds,
@@ -89,7 +92,7 @@ import { uploadImage } from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type PolledPaymentProvider } from "@waitron/payments";
-import { decimal, formatNameWithQuantity } from "@waitron/shared";
+import { decimal, formatNameWithQuantity, guestMenuWords } from "@waitron/shared";
 import {
   COLLECTION_SETTINGS,
   readBusinessDayScheduleRevision,
@@ -390,6 +393,7 @@ it.each(["email", "disabled", "refused", "no printer"])(
     const [request] = await suite.db.select().from(invoiceCorrections);
     const file = () => fileCorrectionAutomatically(deps, request!.id, null);
     expect(await file()).toBe(false);
+    expect(await suite.db.select().from(sales).where(isNotNull(sales.correctsSaleId))).toEqual([]);
     const [original] = await suite.db.select().from(sales);
     confirm();
     const [printer] = await suite.db.select().from(printers);
@@ -426,6 +430,28 @@ it.each(["email", "disabled", "refused", "no printer"])(
         })),
       },
     ]);
+    if (delivery === "email") {
+      const { backend, cfg } = lunch.venue;
+      const [row] = await suite.db
+        .select()
+        .from(invoiceDeliveries)
+        .where(eq(invoiceDeliveries.saleId, corrections[0]!.id));
+      const [mail] = await suite.db
+        .select()
+        .from(outgoingMail)
+        .where(eq(outgoingMail.subjectId, row!.id));
+      const owner = invoiceMail({
+        db: suite.db,
+        readDocument: (tx, d) => readReceiptEmailDocument(backend, tx, cfg, d.saleId),
+      });
+      const message = await owner.compose(row!, mail!);
+      const sentence =
+        guestMenuWords("ca", "es").text.cardReturn!.replace("{price}", "25,00\u00a0€") + ".";
+      expect(message.text).toContain(sentence);
+      expect(message.staffNotice).not.toHaveProperty("facts.cancellation");
+      const copy = await owner.compose({ ...row!, recipient: "copy@example.org" }, mail!);
+      expect(copy.text).not.toContain(sentence);
+    }
     const { rows } = await transactions();
     expect(rows.find((row) => row.type === "refund")).toMatchObject({
       saleId: original!.id,
@@ -563,6 +589,12 @@ it.each(["close", "card", "cash"])("lets staff finish a declined guest refund: %
       await db.select().from(sales).where(eq(sales.correctsSaleId, guest!.originalSaleId)),
     ).toMatchObject([{ total: -2500, authorizedBy: adminId }]);
     const [filed] = await db.select().from(invoiceCorrections);
+    const cancellation = await withTransaction(db, (tx) =>
+      collectionCancellation(tx, filed!.correctiveSaleId!, "sam@example.org"),
+    );
+    expect(cancellation).toEqual(
+      way === "card" ? { number: (await view(id)).number, amount: "25.00" } : undefined,
+    );
     expect(
       await db
         .select()
@@ -981,6 +1013,33 @@ it("says nothing was returned after only an ordinary failure", async () => {
     expect(read.json).not.toHaveProperty("returned");
   }
 });
+
+it.each(["partial", "mixed"])(
+  "keeps the plain receipt when staff file a %s repayment",
+  async (kind) => {
+    const { client, box, give, ask } = await paidThroughSumUp();
+    client.scriptNextSendRefund({ httpStatus: 409 });
+    await box().cancel();
+    if (kind === "mixed") expect(await give("cash", "15.00")).toMatchObject({ status: 200 });
+    expect(await give("card", "10.00")).toMatchObject({ status: 200 });
+    const [request] = await suite.db.select().from(invoiceCorrections);
+    const url = `/api/invoice-corrections/${request!.id}`;
+    const preview = await ask("GET", url);
+    expect(preview.json.fileNow).toMatchObject({ gross: kind === "mixed" ? "25.00" : "10.00" });
+    const filed = await ask("POST", url + "/file", {
+      expectedSplit: (preview.json.fileNow as { vatBreakdown: unknown }).vatBreakdown,
+      override: { personId: lunch.venue.adminId, pin: "1234" },
+    });
+    expect(filed.status, JSON.stringify(filed.json)).toBe(200);
+    const [correction] = await suite.db.select().from(invoiceCorrections);
+    expect(correction).toMatchObject({ state: "filed" });
+    expect(
+      await withTransaction(suite.db, (tx) =>
+        collectionCancellation(tx, correction!.correctiveSaleId!, "sam@example.org"),
+      ),
+    ).toBeUndefined();
+  },
+);
 
 it("counts this box's own card refund apart from what SumUp's app returned", async () => {
   const { id, client, box, outside, give } = await paidThroughSumUp();

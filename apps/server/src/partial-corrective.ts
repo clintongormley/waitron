@@ -1,5 +1,7 @@
+import { readCorrectionLegs } from "./invoice-correction-legs.js";
 import {
   recordCorrection,
+  standsAtCents,
   type CorrectionPreview,
   type RecordCorrectionInput,
 } from "@waitron/core";
@@ -7,6 +9,8 @@ import { and, desc, eq, inArray, isNotNull, isNull, ne, notExists, sql } from "d
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   collectionSchedule,
+  invoiceCorrections,
+  workingOrders,
   invoiceDeliveries,
   outgoingMail,
   readLiveSeriesIdTx,
@@ -24,6 +28,7 @@ import {
   negateDecimal,
   saleId as brandSaleId,
   seriesId as brandSeriesId,
+  type CollectionCancellation,
   type Decimal,
   type SaleId,
 } from "@waitron/shared";
@@ -193,15 +198,61 @@ export async function readCorrectionReceiptPrint(
   );
 }
 
-async function correctsCancelledCollection(tx: Transaction, saleId: SaleId) {
+async function correctedCollection(tx: Transaction, saleId: string) {
   const original = alias(sales, "original");
   const [schedule] = await tx
-    .select({ cancelledAt: collectionSchedule.cancelledAt })
+    .select({
+      cancelledAt: collectionSchedule.cancelledAt,
+      email: collectionSchedule.email,
+      number: workingOrders.orderNumber,
+      source: original.source,
+      total: sales.total,
+    })
     .from(sales)
     .innerJoin(original, eq(original.id, sales.correctsSaleId))
     .innerJoin(collectionSchedule, eq(collectionSchedule.orderId, original.workingOrderId))
+    .innerJoin(workingOrders, eq(workingOrders.id, collectionSchedule.orderId))
     .where(eq(sales.id, saleId));
-  return schedule?.cancelledAt != null;
+  return schedule;
+}
+
+export async function collectionCancellation(
+  tx: Transaction,
+  saleId: string,
+  recipient: string | null,
+): Promise<CollectionCancellation | undefined> {
+  const order = await correctedCollection(tx, saleId);
+  if (
+    !order?.cancelledAt ||
+    order.source !== "customer" ||
+    order.email !== recipient ||
+    order.total >= 0
+  )
+    return;
+  const [correction] = await tx
+    .select({
+      id: invoiceCorrections.id,
+      opened: invoiceCorrections.createdAt,
+      original: invoiceCorrections.originalSaleId,
+    })
+    .from(invoiceCorrections)
+    .where(eq(invoiceCorrections.correctiveSaleId, saleId));
+  if (!correction || correction.opened < order.cancelledAt) return;
+  // A later repayment must not change the message on an earlier correction sent late.
+  if ((await standsAtCents(tx, brandSaleId(correction.original), brandSaleId(saleId))) !== 0)
+    return;
+  const { refunds } = await readCorrectionLegs(tx, correction.id);
+  let amount = 0;
+  let tip = 0;
+  for (const refund of refunds) {
+    if (refund.state === "failed") continue;
+    if (refund.state !== "completed" || refund.provider !== "sumup" || refund.method !== "card")
+      return;
+    amount += refund.appliedAmount;
+    tip += refund.tipAmount;
+  }
+  if (amount === -order.total)
+    return { number: order.number, amount: centsToDecimal(amount + tip) };
 }
 
 /**
@@ -239,7 +290,7 @@ export async function deliverPartialCorrective(
       request.delivery ?? undefined,
     );
   } else {
-    const cancelled = await correctsCancelledCollection(tx, saleId);
+    const cancelled = (await correctedCollection(tx, saleId))?.cancelledAt != null;
     const email = async () =>
       (await optionalDocument(tx, "emailCorrectiveReceipt", saleId, () =>
         emailCorrectiveReceipt(

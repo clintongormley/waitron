@@ -1,3 +1,4 @@
+import { collectionCancellation } from "./partial-corrective.js";
 import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import { readMailLogo } from "./mail-brand.js";
 import { and, eq, min, max, ne } from "drizzle-orm";
@@ -86,13 +87,13 @@ export function invoiceMail(deps: {
       return delivery ? { recipient: delivery.recipient!, prepared: delivery } : null;
     },
     async compose(delivery, mail) {
-      const { document, privacy, timeZone, orderId, logo, receipt } = await withTransaction(
-        deps.db,
-        async (tx) => {
+      const { document, privacy, timeZone, orderId, logo, receipt, cancellation } =
+        await withTransaction(deps.db, async (tx) => {
           const document = await deps.readDocument(tx, delivery);
           const orderId = deps.collection && (await receiptOrderId(tx, delivery));
           return {
             document,
+            cancellation: await collectionCancellation(tx, delivery.saleId, delivery.recipient),
             logo: await readMailLogo(tx, document).catch(() => {
               deps.log?.("warn", "invoice.logo_unavailable");
               return null;
@@ -104,8 +105,7 @@ export function invoiceMail(deps: {
             privacy: await deps.readPrivacy?.(tx, delivery),
             timeZone: (await readVenue(tx)).timeZone,
           };
-        },
-      );
+        });
       const collection = deps.collection;
       const key =
         orderId &&
@@ -119,6 +119,7 @@ export function invoiceMail(deps: {
       const origin = key && (await deps.collection?.origin().catch(() => undefined));
       return (deps.render ?? composeInvoiceEmail)({
         document: { ...document, duplicate: delivery.designation === "duplicate" },
+        ...(cancellation && { cancellation }),
         ...(logo && { logo }),
         ...(key && receipt && { receipt }),
         ...(origin && { orderUrl: `${origin}/_order/o/${key}` }),

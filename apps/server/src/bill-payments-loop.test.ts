@@ -1,3 +1,4 @@
+import { collectionCancellation } from "./partial-corrective.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { returnedCollection } from "./testing/returned-collection.js";
 import { seedNode } from "@waitron/db/testing/seed.js";
@@ -3136,6 +3137,44 @@ it("sends the rest once when a guest cancels while staff are cancelling after a 
   expect(await order.standsAt()).toBe(0);
 });
 
+it.each(["first attempt", "retry after a decline"])(
+  "explains the staff cancellation when the card is repaid on the %s",
+  async (when) => {
+    const retry = when === "retry after a decline";
+    const order = await refundableCollection({ tip: retry ? 0 : 300 });
+    if (retry) order.sumup.scriptNextRefund({ made: "failed", answer: "made" });
+    expect(await order.cancel("25.00", retry ? "0.00" : "3.00")).toMatchObject({ status: 200 });
+    if (retry) {
+      expect(order.corrections()).toEqual([]);
+      await order.giveBack("25.00");
+    }
+    expect(order.corrections()).toEqual([-2500]);
+    const [sale] = await venue.db
+      .select()
+      .from(sales)
+      .where(eq(sales.correctsSaleId, order.saleId));
+    expect(
+      await inTx(venue, (tx) => collectionCancellation(tx, sale!.id, "customer@example.org")),
+    ).toEqual({ number: (await order.guest()).number, amount: retry ? "25.00" : "28.00" });
+  },
+);
+
+it("keeps the first correction plain when staff repay the balance before its email goes out", async () => {
+  const order = await refundableCollection();
+  order.sumup.scriptNextRefund({ made: "failed", answer: "made" });
+  expect(await order.cancel("25.00")).toMatchObject({ status: 200 });
+  await order.giveBack("10.00");
+  await order.giveBack("15.00");
+  expect(order.corrections()).toEqual([-1000, -1500]);
+  const rows = await venue.db.select().from(sales).where(eq(sales.correctsSaleId, order.saleId));
+  const read = (total: number) =>
+    inTx(venue, (tx) =>
+      collectionCancellation(tx, rows.find((r) => r.total === total)!.id, "customer@example.org"),
+    );
+  expect(await read(-1000)).toBeUndefined();
+  expect(await read(-1500)).toEqual({ number: (await order.guest()).number, amount: "15.00" });
+});
+
 it("keeps only the rest owed when a cancellation after an earlier refund is declined", async () => {
   const order = await refundableCollection({ tip: 300 });
   await order.giveBack("2.00");
@@ -3176,6 +3215,12 @@ it("cancels a wholly refunded collection once, moving no money and filing nothin
   }
 
   expect(await order.waiting()).toBeUndefined();
+  const earlier = await venue.db.select().from(sales).where(eq(sales.correctsSaleId, order.saleId));
+  expect(earlier).toHaveLength(2);
+  for (const sale of earlier)
+    expect(
+      await inTx(venue, (tx) => collectionCancellation(tx, sale.id, "customer@example.org")),
+    ).toBeUndefined();
   expect(order.sent()).toEqual(["2.00", "23.00"]);
   expect(order.corrections()).toEqual([-200, -2300]);
   expect(await order.guest()).toMatchObject({ state: "cancelled", refunded: "25.00" });

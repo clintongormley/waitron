@@ -1,3 +1,4 @@
+import { collectionCancellation } from "./partial-corrective.js";
 import { seedCashWithTip } from "./testing/bill-payment-fixture.js";
 import { expectRepeated } from "./testing/give-back-repeat.js";
 import { randomUUID } from "node:crypto";
@@ -4143,6 +4144,7 @@ describe("POST …/give-back on a card reader", () => {
       const [correction] = await correctionsOn(saleId);
       expect(correction).toMatchObject({ state: "filed", gross: 3400 });
       const id = correction!.correctiveSaleId!;
+      expect(await inTx(venue, (tx) => collectionCancellation(tx, id, recipient))).toBeUndefined();
       const attempts = venue.db.all(sql`select recipient, status from invoice_deliveries
         where sale_id=${id} and medium='email'`);
       expect(attempts).toEqual([{ recipient, status: online ? "queued" : "failed" }]);

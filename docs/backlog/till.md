@@ -108,6 +108,8 @@ redesign of the table screens.
 
 ## Before guests can order at a table or for collection (A508 and A509)
 
+Before switching on collection (A2280), add the cancellation and card refund to corrective receipt emails sent through Waitron Cloud (D784). Only the venue’s own mail server includes them today (A2493).
+
 On the test menu, guests seated by staff can review the total and send dishes to the kitchen.
 Before the first table or collection order (A2276 and A2280), verify the visit pass, limit checks
 per visitor, bound the time spent reading a slow request and retry automatically when the box is busy
