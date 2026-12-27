@@ -1,3 +1,4 @@
+import type { AlertView } from "../api/servers-api.js";
 import { turnOffActions, turnOffStyles } from "./backup-turn-off.js";
 import { BUCKET_FIELDS, missingBucketField, renderBucketField } from "./backup-bucket-fields.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
@@ -22,14 +23,15 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi } from "../api/client.js";
-import type { StreamBucketBody, StreamSettingsView, StreamStatusView } from "../api/backup-api.js";
+import type { StreamBucketBody, StreamSettingsView } from "../api/backup-api.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { copyRowStyles, faultLine } from "./backup-copy-rows.js";
-import { stoppedCopyReason } from "./backup-faults.js";
-import { canRetryStream, streamFailureAlert } from "./stream-status-guidance.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
+import { continuousDetail } from "./backup-faults.js";
+import { canRetryStream } from "./stream-status-guidance.js";
 import { goToLabel, streamAlertSuggestsDiagnostics } from "../widgets/alert-format.js";
 import {
   dashboardReadNotice,
@@ -81,19 +83,6 @@ function isField(value: unknown): value is Field {
   return typeof value === "string" && Object.hasOwn(EMPTY, value);
 }
 
-function stateKey(status: StreamStatusView): StringKey {
-  switch (status.state) {
-    case "streaming":
-      return "stream.state.streaming";
-    case "opening":
-      return "stream.state.opening";
-    case "paused":
-      return "stream.state.paused";
-    default:
-      return "stream.state.not_running";
-  }
-}
-
 /** Of a refusal's params, only a probe reason with a sentence of its own is ever shown, and then as
  * that sentence, never as the param's own text. */
 interface Failure {
@@ -117,6 +106,7 @@ export class StreamSettingsPanel extends LitElement {
 
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
     formMessageStyles,
     dashboardReadNoticeStyles,
     copyRowStyles,
@@ -176,7 +166,10 @@ export class StreamSettingsPanel extends LitElement {
         align-self: flex-end;
       }
       .turn-off-actions {
-        flex-wrap: wrap;
+        margin-block-start: var(--wt-space-2);
+      }
+      [data-test="encryption-setting"] {
+        text-wrap: pretty;
       }
       h2 {
         margin: 0;
@@ -188,6 +181,7 @@ export class StreamSettingsPanel extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) behind?: AlertView;
   @property({ attribute: false }) api!: DashboardApi;
   /** Opens the form that changes the location, once the settings have loaded. */
   @property({ type: Boolean }) openRequested = false;
@@ -245,6 +239,17 @@ export class StreamSettingsPanel extends LitElement {
     this.#leave = undefined;
   }
 
+  readonly #initial = new FirstListRead(
+    this,
+    () => this.settings === undefined && !this.readFailure,
+  );
+  async #focus(action?: string): Promise<void> {
+    await this.updateComplete;
+    this.shadowRoot!.querySelector<HTMLElement>(
+      action ? `[data-test=${action}]` : "wt-input",
+    )?.focus({ preventScroll: true });
+  }
+
   #cancel(): void {
     const proceed = () => {
       this.editing = false;
@@ -252,6 +257,7 @@ export class StreamSettingsPanel extends LitElement {
       this.#releaseForm();
       this.#resetForm();
       this.#clearMessages();
+      void this.#focus("change");
     };
     if (this.#leave) void this.#leave.request({ scopes: [this], reason: "cancel", proceed });
     else proceed();
@@ -399,7 +405,10 @@ export class StreamSettingsPanel extends LitElement {
     } catch (error) {
       if (current()) this.#fail(error);
     } finally {
-      if (current()) this.submitting = false;
+      if (current()) {
+        this.submitting = false;
+        if (this.failure) void this.#focus("test");
+      }
     }
   }
 
@@ -427,7 +436,11 @@ export class StreamSettingsPanel extends LitElement {
     } catch (error) {
       if (current()) this.#fail(error);
     } finally {
-      if (current()) this.submitting = false;
+      if (current()) {
+        this.submitting = false;
+        if (this.failure) void this.#focus("save");
+        else if (this.settings?.configured && !this.editing) void this.#focus("change");
+      }
     }
   }
 
@@ -452,7 +465,10 @@ export class StreamSettingsPanel extends LitElement {
     } catch (error) {
       if (current()) this.#fail(error);
     } finally {
-      if (current()) this.busy = false;
+      if (current()) {
+        this.busy = false;
+        void this.#focus(this.failure ? "turn-off" : undefined);
+      }
     }
   }
 
@@ -471,7 +487,10 @@ export class StreamSettingsPanel extends LitElement {
     } catch (error) {
       if (current()) this.#fail(error, true);
     } finally {
-      if (current()) this.busy = false;
+      if (current()) {
+        this.busy = false;
+        void this.#focus(this.failure ? "restart" : "change");
+      }
     }
   }
 
@@ -491,6 +510,7 @@ export class StreamSettingsPanel extends LitElement {
     this.#clearMessages();
     this.editing = true;
     this.#trackForm();
+    void this.#focus();
   }
 
   #failureText(failure: Failure): string {
@@ -515,7 +535,7 @@ export class StreamSettingsPanel extends LitElement {
               </div>`
             : nothing
         }
-        ${s === undefined ? nothing : this.#renderBody(s, refusal)}
+        ${s ? this.#renderBody(s, refusal) : failure ? nothing : this.#initial.render()}
         ${!s?.isPrimary ? formMessage(refusal) : nothing}
         ${denied ? formMessage(codeMessage("authorization.not_permitted")) : nothing}
       </section>
@@ -524,14 +544,14 @@ export class StreamSettingsPanel extends LitElement {
 
   #renderBody(s: StreamSettingsView, refusal: string): TemplateResult {
     if (!s.isPrimary) {
-      return html`<p class="hint" data-test="not-primary">${t("stream.not_primary")}</p>`;
+      return html`<div class="box"><p data-test="not-primary">${t("stream.not_primary")}</p></div>`;
     }
     const retry = s.configured && !this.editing && canRetryStream(s.status);
     return html`
       ${
         s.configured
           ? html`<div class="box">
-              ${this.#renderStatus(s.status)}
+              ${this.#renderStatus(s)}
               ${s.bucket === null ? html`<p data-test="settings-incomplete">${t("stream.settings_incomplete")}</p>` : nothing}
               ${
                 retry
@@ -541,6 +561,7 @@ export class StreamSettingsPanel extends LitElement {
                         class="end"
                         variant="primary"
                         data-test="restart"
+                        ?loading=${this.busy}
                         ?disabled=${this.busy}
                         @click=${() => void this.#restart()}
                         >${t("stream.restart")}</wt-button
@@ -584,46 +605,68 @@ export class StreamSettingsPanel extends LitElement {
     `;
   }
 
-  #renderStatus(status: StreamStatusView): TemplateResult {
-    const failure = streamFailureAlert(status);
-    const stopped =
-      failure?.code === "backup.stream_stopped" && !failure.params.numberedKeyRequired;
-    const last = "lastConfirmedUploadAt" in status ? status.lastConfirmedUploadAt : undefined;
-    const showLast = last != null || (!failure && "lagMs" in status);
-    const lag = "lagMs" in status && !stopped ? this.#renderLag(status.lagMs) : nothing;
+  #renderStatus(s: StreamSettingsView): TemplateResult {
+    const { status } = s;
+    const { failure, fault, starting } = continuousDetail(s, this.behind);
+    const last = "lastConfirmedUploadAt" in status ? status.lastConfirmedUploadAt : null;
     const problem = "bucketProblem" in status ? status.bucketProblem : null;
+    const lag =
+      "lagMs" in status && failure?.code !== "backup.stream_stopped" && !starting
+        ? this.#renderLag(status.lagMs)
+        : nothing;
+    const badge =
+      fault && t(fault.trouble === "failed" ? "backup.front.failed" : `stream.${fault.trouble}`);
+    const warning = fault
+      ? html`<div data-test="stream-state">
+          ${faultLine(html`<wt-lozenge tone="danger">${badge}</wt-lozenge>`, fault.reason ?? fault.line + ".")}
+        </div>`
+      : nothing;
     return html`
       <div data-test="stream-status">
         ${
-          showLast || lag !== nothing
+          starting
             ? html`<div class="rows">
+                <wt-menu-row
+                  class="quiet"
+                  data-test="stream-state"
+                  .label=${t("stream.status.state")}
+                  .value=${t("stream.state.opening")}
+                ></wt-menu-row>
+              </div>`
+            : html`
                 ${
-                  showLast
-                    ? html`<div class="entry">
-                        <wt-menu-row
-                          data-test="stream-last"
-                          .label=${t("stream.status.last")}
-                          .value=${last == null ? t("stream.status.never") : formatRecentMinute(last, currentLocale())}
-                        ></wt-menu-row>
+                  last || lag !== nothing
+                    ? html`<div class="rows">
+                        ${
+                          last
+                            ? html`<div class="entry">
+                                <wt-menu-row
+                                  data-test="stream-last"
+                                  .label=${t("stream.status.last")}
+                                  .value=${formatRecentMinute(last, currentLocale())}
+                                  >${fault ? html`<div slot="below" class="under">${warning}</div>` : nothing}</wt-menu-row
+                                >
+                              </div>`
+                            : nothing
+                        }
+                        ${lag}
                       </div>`
                     : nothing
                 }
-                ${lag}
-              </div>`
-            : nothing
+                ${
+                  fault
+                    ? last
+                      ? nothing
+                      : warning
+                    : html`<div
+                        class=${status.state === "streaming" ? "running" : "state"}
+                        data-test="stream-state"
+                      >
+                        ${t(status.state === "streaming" ? "stream.state.streaming" : "stream.state.not_running")}
+                      </div>`
+                }
+              `
         }
-        <div class=${status.state === "streaming" ? "running" : "state"} data-test="stream-state">
-          ${
-            stopped
-              ? faultLine(
-                  html`<wt-lozenge tone="danger">${t("stream.stopped")}</wt-lozenge>`,
-                  stoppedCopyReason(failure.params.reason, status.toSpare ? "_spare" : ""),
-                )
-              : failure
-                ? alertMessage(failure.code, failure.params, currentLocale())
-                : t(stateKey(status))
-          }
-        </div>
         ${
           problem
             ? html`<div class="state" data-test="bucket-problem">
@@ -635,7 +678,6 @@ export class StreamSettingsPanel extends LitElement {
           failure && streamAlertSuggestsDiagnostics(failure)
             ? html`<div class="state">
                 <wt-button
-                  size="sm"
                   variant="secondary"
                   data-test="go-to-diagnostics"
                   @click=${() =>

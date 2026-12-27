@@ -1,3 +1,4 @@
+import type { AlertView } from "../api/servers-api.js";
 import { turnOffActions, turnOffStyles } from "./backup-turn-off.js";
 import {
   BUCKET_FIELDS,
@@ -213,6 +214,7 @@ export class BackupScreen extends LitElement {
     backupScreenStyles,
   ];
 
+  @property({ attribute: false }) behind?: AlertView;
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canManage = false;
   @property({ type: Boolean }) canDownload = false;
@@ -910,8 +912,9 @@ export class BackupScreen extends LitElement {
   }
 
   #renderStream(): TemplateResult {
-    return html`<div class="card">
+    return html`<div class="page">
       <dashboard-stream-settings
+        .behind=${this.behind}
         .api=${this.api}
         .openRequested=${this.#asked === "continuous"}
         @stream-permission-refused=${(event: CustomEvent<{ refused: boolean }>) => (this.streamPermissionRefused = event.detail.refused)}

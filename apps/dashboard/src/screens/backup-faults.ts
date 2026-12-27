@@ -153,7 +153,7 @@ const copy = (
   action: BackupAction | null = null,
 ): StreamFault => ({ trouble, line, reason, action });
 
-export function stoppedCopyReason(reason: unknown, spare: "" | "_spare"): string {
+function stoppedCopyReason(reason: unknown, spare: "" | "_spare"): string {
   return why(`stream_stopped${spare}`, { cause: listed("bucket_copy_stop", reason) });
 }
 
@@ -207,6 +207,21 @@ const STREAM_FAULTS: Readonly<
         : why("stream_behind"),
     ),
 };
+
+export function continuousDetail(stream: StreamSettingsView, behind?: AlertView) {
+  const { status } = stream;
+  const spare = spareOf(status);
+  const failure = streamFailureAlert(status);
+  const alert =
+    failure ??
+    (status.state === "paused"
+      ? { code: "backup.stream_paused", params: {} }
+      : status.state === "streaming" && behind && spareOf(behind.params) === spare
+        ? behind
+        : undefined);
+  const fault = alert && STREAM_FAULTS[alert.code]?.(alert.params, spare, canRetryStream(status));
+  return { failure, fault, starting: continuousRow(stream, fault).word === "starting" };
+}
 
 /** Neither running nor meant to be: a stopped or refused copy is a fault, not a missing copy. */
 function noContinuousCopy({ status }: StreamSettingsView): boolean {

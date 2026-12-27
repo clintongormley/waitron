@@ -3797,6 +3797,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-cloud-services-screen>`;
       case "backup":
         return html`<dashboard-backup-screen
+          .behind=${this.alerts.find((a) => a.kind === "ongoing" && a.area === "backup" && a.code === "backup.stream_behind")}
           .canManageMenus=${this.#sessionPermissions.includes("menu.manage")}
           .api=${this.api}
           .canManage=${this.#sessionPermissions.includes("system.manage")}

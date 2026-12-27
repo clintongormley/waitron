@@ -1,3 +1,4 @@
+import { alert } from "../testing/backup-answers-fixture.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -106,7 +107,7 @@ const field = (el: StreamSettingsPanel, name: string) =>
 function text(el: StreamSettingsPanel, sel: string) {
   const node = q(el, sel);
   const reason = node?.querySelector(".fault > span");
-  if (reason) return reason.textContent?.trim();
+  if (reason && !node?.matches("wt-menu-row")) return reason.textContent?.trim();
   return node?.matches("wt-menu-row")
     ? node.shadowRoot?.querySelector(".value")?.textContent?.trim()
     : node?.textContent?.trim();
@@ -725,14 +726,17 @@ describe("stream-settings-panel: once set up", () => {
     const last = text(el, "[data-test=stream-last]");
     expect(last).toBeTruthy();
     await press(el, "change");
+    expect(focusedName(el)).toBe("bucket-endpoint");
     expect(text(el, "h2")).toBe(t("backup.destination.title"));
     type(el, "bucket-name", "new-copy");
     type(el, "bucket-secret-access-key", "example-secret");
     await press(el, "test");
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=test]"));
     expect(await bottomOf(el)).toContain(t("stream.probe.access_denied"));
     expect(text(el, "[data-test=stream-last]")).toBe(last);
     expect(field(el, "bucket-name").value).toBe("new-copy");
     await press(el, "cancel");
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=change]"));
     expect(text(el, "[data-test=location]")).toBe("venue-copy");
   });
 
@@ -747,6 +751,7 @@ describe("stream-settings-panel: once set up", () => {
     );
     await press(el, "turn-off");
     await press(el, "turn-off");
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=turn-off]"));
     const error = q(el, "[data-error][role=alert]")!.getBoundingClientRect();
     expect(error.top).toBeGreaterThan(q(el, "[data-test=change]")!.getBoundingClientRect().bottom);
     expect(error.bottom).toBeLessThan(q(el, "[data-test=turn-off]")!.getBoundingClientRect().top);
@@ -803,22 +808,46 @@ describe("stream-settings-panel: once set up", () => {
     expect(text(el, "[data-test=stream-lag]")).toBe(shown);
   });
 
-  it("says no copy has been confirmed yet", async () => {
-    const { el } = await mount(
-      stubApi({}, withStatus({ ...STREAMING, state: "opening", lastConfirmedUploadAt: null })),
-    );
+  it.each([
+    { ...STREAMING, state: "opening", lastConfirmedUploadAt: null },
+    { ...STREAMING, lastConfirmedUploadAt: null },
+    { state: "off", reason: "first_start_pending", stateSince: "x" },
+  ] as const)("says Starting without guessing the last copy ($state)", async (value) => {
+    const { el } = await mount(stubApi({}, withStatus(value)));
     expect(text(el, "[data-test=stream-state]")).toBe(t("stream.state.opening"));
-    expect(text(el, "[data-test=stream-last]")).toBe(t("stream.status.never"));
+    expect(q(el, "[data-test=stream-last], [data-test=stream-lag]")).toBeNull();
   });
 
-  it.each([
-    ["paused", "side_file_limit", "stream.state.paused"],
-    ["off", "stopped", "stream.state.not_running"],
-  ] as const)("words a supervisor that is %s for %s as %s", async (state, reason, key) => {
-    const { el } = await mount(stubApi({}, withStatus({ ...STREAMING, state, reason })));
-    expect(text(el, "[data-test=stream-state]")).toBe(t(key));
+  it("uses the current Behind alert and removes it when cleared", async () => {
+    const { el } = await mount(stubApi({}, ON), {
+      behind: alert("backup.stream_behind", { minutes: 22 }),
+    });
+    expect(text(el, "wt-lozenge")).toBe("Behind");
+    expect(text(el, "[data-test=stream-state]")).toBe(t("backup.fault.stream_behind.reason"));
+    el.behind = undefined;
+    await flush(el);
+    expect(q(el, "wt-lozenge")).toBeNull();
+  });
+
+  it("explains a paused copy under the confirmed time", async () => {
+    const { el } = await mount(
+      stubApi({}, withStatus({ ...STREAMING, state: "paused", reason: "side_file_limit" })),
+    );
+    expect(text(el, "wt-lozenge")).toBe("Paused");
+    expect(text(el, "[data-test=stream-last] [slot=below]")).toBe(
+      t("backup.fault.stream_paused.reason"),
+    );
     expect(q(el, "[data-test=stream-lag]")).not.toBeNull();
   });
+
+  it.each([["off", "stopped", "stream.state.not_running"]] as const)(
+    "words a supervisor that is %s for %s as %s",
+    async (state, reason, key) => {
+      const { el } = await mount(stubApi({}, withStatus({ ...STREAMING, state, reason })));
+      expect(text(el, "[data-test=stream-state]")).toBe(t(key));
+      expect(q(el, "[data-test=stream-lag]")).not.toBeNull();
+    },
+  );
 
   it.each([
     [
@@ -828,18 +857,17 @@ describe("stream-settings-panel: once set up", () => {
     ["pointer_newer_term", "Restarting this box will not resume it"],
   ])("gives the matching guidance after %s", async (reason, hint) => {
     const { el } = await mount(stubApi({}, withStatus({ ...STREAMING, state: "refused", reason })));
+    expect(text(el, "wt-lozenge")).toBe("Failed");
     expect(text(el, "[data-test=stream-state]")).toContain(hint);
+    if (reason === "pointer_changed") expect(text(el, "[data-test=stream-state]")).toBe(hint);
     expect(q(el, "[data-test=stream-lag]")).not.toBeNull();
   });
 
   it.each([
-    [
-      "en-GB",
-      "The continuous copy has not started because this folder in your backup location holds a copy Waitron cannot use.",
-    ],
+    ["en-GB", "The folder in your backup location holds a copy Waitron cannot use."],
     [
       "es-ES",
-      "La copia continua no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
+      "La carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
     ],
   ])("explains an occupied bucket folder in %s", async (locale, message) => {
     const previous = currentLocale();
@@ -1033,6 +1061,7 @@ describe("stream-settings-panel: once set up", () => {
 
   it("offers nothing to change on a box that is not the primary", async () => {
     const { el } = await mount(stubApi({}, { ...OFF, isPrimary: false }));
+    expect(q(el, ".box [data-test=not-primary]")).not.toBeNull();
     expect(text(el, "[data-test=not-primary]")).toBe(t("stream.not_primary"));
     expect(el.shadowRoot!.querySelector("wt-input")).toBeNull();
   });
@@ -1043,6 +1072,7 @@ describe("stream-settings-panel: once set up", () => {
     await press(el, "turn-off");
     await press(el, "turn-off");
     expect(api.turnOffStream).toHaveBeenCalled();
+    expect(focusedName(el)).toBe("bucket-endpoint");
     expect(field(el, "bucket-region")).not.toBeNull();
   });
 
@@ -1221,7 +1251,7 @@ describe("A1089 unsafe bucket settings choices", () => {
           params: { field: "prefix" },
         });
         const { el } = await mount(api);
-        const message = alertMessage("backup.stream_settings_unusable", {}, locale);
+        const message = t("backup.fault.stream_settings.reason");
         expect(text(el, "[data-test=stream-state]")).toBe(message);
         expect(message).not.toContain(text(el, "[data-test=change]"));
         await press(el, "change");
@@ -1263,7 +1293,7 @@ describe("A1089 unsafe bucket settings choices", () => {
         const refused = withStatus({ ...STREAMING, state: "refused", reason: "config_unsafe" });
         const api = stubApi({}, refused);
         const { el } = await mount(api);
-        const message = alertMessage("backup.stream_settings_unusable", {}, locale);
+        const message = t("backup.fault.stream_settings.reason");
         expect(message).not.toContain(t("stream.form.cancel"));
         await press(el, "change");
         type(el, "bucket-prefix", "reconsidered");
@@ -1500,4 +1530,45 @@ it.each([
   el.api.liveData.invalidate([{ type: "backup_status" }]);
   await flush(el);
   expect(q(el, "wt-input[name=bucket-name]")).toBeNull();
+});
+
+it("shows the shared first read while settings are pending", async () => {
+  const { el } = await mount(stubApi({ getStreamSettings: () => new Promise(() => {}) }));
+  expect(q(el, "[data-test=loading]")).not.toBeNull();
+});
+it("restores focus on a refused save and a successful save", async () => {
+  const api = stubApi();
+  vi.mocked(api.saveStreamSettings).mockRejectedValueOnce({ code: "backup.reload_in_progress" });
+  const { el } = await mount(api);
+  fillRequired(el);
+  await press(el, "save");
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=save]"));
+  await press(el, "save");
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=change]"));
+});
+it("shows a spinner and restores focus after restarting", async () => {
+  let finish!: (value: StreamSettingsView) => void;
+  const api = stubApi(
+    {
+      restartStream: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "backup.reload_in_progress" })
+        .mockImplementation(
+          () =>
+            new Promise((resolve) => {
+              finish = resolve;
+            }),
+        ),
+    },
+    withStatus({ ...STREAMING, state: "off", reason: "start_failed" }),
+  );
+  const { el } = await mount(api);
+  await press(el, "restart");
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=restart]"));
+  await press(el, "restart");
+  expect(el.shadowRoot!.querySelector("wt-button[loading]")).not.toBeNull();
+  vi.mocked(api.getStreamSettings).mockResolvedValue(ON);
+  finish(ON);
+  await flush(el);
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=change]"));
 });
