@@ -1,3 +1,4 @@
+import { streamConfigurator } from "./cloud-stream.js";
 import { cloudHandoverConnection } from "./cloud-handover-connection.js";
 import {
   readCloudSignInAttempt,
@@ -744,6 +745,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         return project(state);
       });
     },
+    configureStream: streamConfigurator(run, captureState),
     async reserveCapture(id: string, signal?: AbortSignal) {
       return run(
         async () => reserveCloudCapture(await captureState(signal), id, signal),

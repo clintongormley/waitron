@@ -1,0 +1,113 @@
+import { isDeepStrictEqual } from "node:util";
+import { randomUUID } from "node:crypto";
+import { AppError } from "@waitron/shared";
+import { readBucketConfig, type BucketConfig } from "@waitron/stream";
+import type { SavedCloudState } from "./cloud-client-types.js";
+import { postCloudInstallation, readInstallationReply } from "./cloud-installation.js";
+
+const action = "backup-stream-configure";
+function unavailable(): never {
+  throw new AppError("cloud.unavailable", {});
+}
+type Source = { sourceNodeId: string; pointerSignerPublicKey: string };
+
+function readGrant(
+  reply: Record<string, unknown>,
+  { installationId, venueId }: { installationId: string; venueId: string },
+  revision: number,
+  sourceNodeId: string,
+) {
+  if (
+    reply?.installationId !== installationId ||
+    reply.venueId !== venueId ||
+    reply.streamId !== venueId ||
+    reply.sourceNodeId !== sourceNodeId ||
+    (reply.configurationRevision !== revision && reply.configurationRevision !== revision + 1)
+  )
+    unavailable();
+  const raw = reply.bucket as Record<string, unknown>;
+  const { accessKeyId, secretAccessKey, ...location } = readBucketConfig(raw, unavailable);
+  const { sessionToken, expiresAt } = raw;
+  const expiry = typeof expiresAt === "string" ? Date.parse(expiresAt) : NaN;
+  if (
+    location.prefix !== "streams/" + venueId + "/" ||
+    !location.endpoint?.startsWith("https://") ||
+    typeof sessionToken !== "string" ||
+    !sessionToken ||
+    !(expiry > Date.now() && expiry <= Date.now() + 901000)
+  )
+    unavailable();
+  return {
+    streamId: venueId,
+    location,
+    access: { accessKeyId, secretAccessKey, sessionToken, expiration: new Date(expiry) },
+  };
+}
+
+export function streamConfigurator(
+  run: <T>(work: () => Promise<T>, wait: boolean, signal: AbortSignal) => Promise<T>,
+  refresh: (signal: AbortSignal) => Promise<SavedCloudState>,
+) {
+  return async (source: Source) => {
+    let installation: string | undefined;
+    async function issue() {
+      const signal = AbortSignal.timeout(30000);
+      return run(
+        async () => {
+          for (let attempt = 0; ; attempt++) {
+            const state = await refresh(signal);
+            const registration = state.view?.registration;
+            const revision = state.lifecycle?.view?.revision;
+            if (!registration || revision === undefined || !state.lifecycle?.lease) unavailable();
+            const { installationId } = registration;
+            installation ??= installationId;
+            if (installation !== installationId) unavailable();
+            const response = await postCloudInstallation(
+              state,
+              action,
+              {
+                action,
+                operationId: randomUUID(),
+                lease: JSON.stringify(state.lifecycle.lease),
+                body: JSON.stringify({
+                  revision,
+                  sourceNodeId: source.sourceNodeId,
+                  pointerSignerPublicKey: source.pointerSignerPublicKey,
+                }),
+              },
+              signal,
+            );
+            const reply = (await readInstallationReply(response)) as Record<string, unknown>;
+            if (attempt === 0 && response.status === 409 && reply?.error === "conflict") continue;
+            if (!response.ok) unavailable();
+            return readGrant(reply, registration, revision, source.sourceNodeId);
+          }
+        },
+        true,
+        signal,
+      ).catch(unavailable);
+    }
+    const { streamId, location, access } = await issue();
+    let current = access;
+    let pending: Promise<typeof access> | undefined;
+    const bucket: BucketConfig = {
+      ...location,
+      accessKeyId: "",
+      secretAccessKey: "",
+      async credentials() {
+        if (current.expiration.getTime() > Date.now() + 60000) return current;
+        pending ??= issue()
+          .then((next) => {
+            if (!isDeepStrictEqual(next.location, location)) unavailable();
+            current = next.access;
+            return current;
+          })
+          .finally(() => {
+            pending = undefined;
+          });
+        return pending;
+      },
+    };
+    return { streamId, bucket };
+  };
+}

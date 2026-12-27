@@ -1,0 +1,114 @@
+import { generateNodeKeyPair } from "@waitron/membership";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import { installationFixture } from "../test/cloud-installation-fixture.js";
+
+const source = {
+  sourceNodeId: randomUUID(),
+  pointerSignerPublicKey: generateNodeKeyPair().publicKey,
+};
+function grant(
+  { installationId, venueId }: { installationId: string; venueId: string },
+  configurationRevision: number,
+  bucket: string,
+  sessionToken: string,
+  expiresAt: string,
+) {
+  return {
+    installationId,
+    venueId,
+    streamId: venueId,
+    configurationRevision,
+    sourceNodeId: source.sourceNodeId,
+    bucket: {
+      endpoint: "https://storage.test",
+      region: "local",
+      bucket,
+      prefix: "streams/" + venueId + "/",
+      accessKeyId: "writer",
+      secretAccessKey: "writer-secret",
+      sessionToken,
+      expiresAt,
+    },
+  };
+}
+
+it("re-reads a conflicting revision and shares fresh access only for the original destination", async () => {
+  let attempts = 0;
+  let bucket = "venue-one";
+  let refusal = 409;
+  const f = await installationFixture(async (_v, _saved, req, res) => {
+    expect(req.url).toBe("/api/installations/backup-stream-configure");
+    attempts++;
+    if (refusal) {
+      f.patch({ revision: 7 });
+      res
+        .writeHead(refusal)
+        .end(JSON.stringify({ error: refusal === 409 ? "conflict" : "permission_denied" }));
+      refusal = 0;
+      return;
+    }
+    res.end(
+      JSON.stringify(
+        grant(f, 8, bucket, "session-" + attempts, new Date(Date.now() + 30000).toISOString()),
+      ),
+    );
+  });
+  try {
+    const target = await f.client.configureStream(source);
+    expect(target.streamId).toBe(f.venueId);
+    expect(
+      f.requests
+        .filter((v) => v[2] === "backup-stream-configure")
+        .map((v) => JSON.parse(String(v[7]))),
+    ).toEqual([
+      { revision: 0, ...source },
+      { revision: 7, ...source },
+    ]);
+    expect(target.bucket.prefix).toBe("streams/" + f.venueId + "/");
+    const credentials = target.bucket.credentials!;
+    const pair = await Promise.all([credentials(), credentials()]);
+    expect(pair.map((c) => c.sessionToken)).toEqual(["session-3", "session-3"]);
+    expect(pair[0].expiration).toBeInstanceOf(Date);
+    expect(JSON.stringify(target)).not.toContain("writer-secret");
+    expect(await readFile(join(f.stateDir, "cloud/connection.json"), "utf8")).not.toContain(
+      "session-3",
+    );
+    bucket = "another";
+    await expect(credentials()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    refusal = 403;
+    await expect(credentials()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(attempts).toBe(5);
+  } finally {
+    await f.close();
+  }
+});
+
+it("keeps a valid fifteen-minute grant in memory and rejects a different venue or stale grant", async () => {
+  let patch: Record<string, unknown> = {};
+  let expiresAt = new Date(Date.now() + 900000).toISOString();
+  const f = await installationFixture(async (_v, _saved, _req, res) => {
+    res.end(JSON.stringify({ ...grant(f, 1, "venue-one", "first", expiresAt), ...patch }));
+  });
+  try {
+    const { bucket } = await f.client.configureStream(source);
+    expect(await bucket.credentials!()).toMatchObject({
+      sessionToken: "first",
+      expiration: new Date(expiresAt),
+    });
+    expect(f.requests.filter((v) => v[2] === "backup-stream-configure")).toHaveLength(1);
+    patch = { venueId: randomUUID() };
+    await expect(f.client.configureStream(source)).rejects.toMatchObject({
+      code: "cloud.unavailable",
+    });
+    patch = {};
+    expiresAt = new Date(0).toISOString();
+    await expect(f.client.configureStream(source)).rejects.toMatchObject({
+      code: "cloud.unavailable",
+    });
+  } finally {
+    await f.close();
+  }
+});
