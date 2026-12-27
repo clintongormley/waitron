@@ -412,7 +412,8 @@ export class StreamSupervisor {
       if (generation === null) return;
       await this.#stream(generation, signal);
     } finally {
-      provider?.close();
+      // Litestream can renew access during its final upload after the stop signal.
+      if (provider) await this.#stopChild().finally(() => provider.close());
     }
   }
 

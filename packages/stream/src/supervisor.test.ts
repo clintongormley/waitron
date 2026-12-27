@@ -421,7 +421,7 @@ describe("opening a generation", () => {
       bucket: {
         ...BUCKET,
         credentials: async () => {
-          if (++calls > 2) throw new Error("offline");
+          if (++calls === 3) throw new Error("offline");
           return {
             accessKeyId: "temporary",
             secretAccessKey: "temporary-secret",
@@ -450,7 +450,16 @@ describe("opening a generation", () => {
       });
     }
     expect((await read()).status).toBe(503);
-    await h.supervisor.stop();
+    const child = h.litestream.running()!;
+    const signal = vi.spyOn(child, "kill").mockImplementation(() => {});
+    const stopping = h.supervisor.stop();
+    try {
+      await vi.waitFor(() => expect(signal).toHaveBeenCalled());
+      expect(await (await read()).json()).toMatchObject({ Token: "4" });
+    } finally {
+      child.exit(0);
+      await stopping;
+    }
     await expect(read()).rejects.toThrow();
   });
 
