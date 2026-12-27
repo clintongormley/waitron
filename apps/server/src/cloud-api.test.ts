@@ -2150,8 +2150,17 @@ it("uses the staff origin for remote Cloud controls and refuses another origin",
 });
 
 it("confirms Stop to the outside caller whose session it ends", async () => {
-  const f = await installationFixture();
+  const hostname = "staff.example.test";
+  const f = await installationFixture(undefined, {
+    environment: "production",
+    remoteAccess: () => ({ state: "ready", configuration: { staffHostname: hostname } }),
+  });
+  const connection = createCloudConnection({ ...f.options, nodeId: randomUUID() });
+  const allow = async () => {};
   try {
+    await connection.refresh();
+    await connection.setRemoteAccess(true, allow);
+    await connection.setOutsideDashboard(true, allow);
     const manager = await person("manager");
     const app = new Hono();
     const close = vi.fn();
@@ -2159,7 +2168,7 @@ it("confirms Stop to the outside caller whose session it ends", async () => {
       app,
       {
         db: suite.db,
-        connection: f.client,
+        connection,
         managementOrigin: "https://venue.test",
         isPrimary: () => true,
         closeOutsideListener: close,
@@ -2168,7 +2177,7 @@ it("confirms Stop to the outside caller whose session it ends", async () => {
     );
     const cookie = await outsideCookie(suite.db, manager.id);
     await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, cookie, true, "passkey"));
-    const origin = "https://staff.example.test";
+    const origin = "https://" + hostname;
     const staff = createStaffApp(app, async () => origin);
     const outgoing = new EventEmitter();
     const response = await staff.request(
@@ -2198,6 +2207,22 @@ it("confirms Stop to the outside caller whose session it ends", async () => {
       (await staff.request(origin + "/management-api/cloud/status", { headers: { cookie } }))
         .status,
     ).toBe(401);
+
+    f.acceptAgain();
+    await connection.start(false, allow);
+    f.approve();
+    const { requestId } = await connection.check();
+    const { organisationId, legalBusinessId } = f;
+    await connection.complete({ requestId: requestId!, organisationId, legalBusinessId }, allow);
+    await connection.refresh();
+    await connection.setRemoteAccess(true, allow);
+    expect(await connection.outsideHostname()).toBeUndefined();
+    await connection.setOutsideDashboard(true, allow);
+    expect(await connection.outsideHostname()).toBe(hostname);
+    const readStatus = (token: string) =>
+      staff.request(origin + "/management-api/cloud/status", { headers: { cookie: token } });
+    expect((await readStatus(await outsideCookie(suite.db, manager.id))).status).toBe(200);
+    expect((await readStatus(cookie)).status).toBe(401);
   } finally {
     await f.close();
   }
