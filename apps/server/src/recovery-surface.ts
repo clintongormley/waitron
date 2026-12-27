@@ -456,7 +456,9 @@ export function recoveryApp(deps: RecoveryDeps): Hono {
   app.get("/box-screen", (c) => {
     if (!requestProvenFromBox(c)) return c.notFound();
     c.header("Cache-Control", "no-store");
-    return c.req.query("refresh") === undefined ? c.redirect("/") : c.body(null, 204);
+    if (c.req.query("refresh") === undefined) return c.redirect("/");
+    c.header("X-Waitron-Recovery", "1");
+    return c.body(null, 204);
   });
   app.get("/", async (c) => {
     const locale = boxMessageLocale(c);
@@ -471,7 +473,6 @@ export function recoveryApp(deps: RecoveryDeps): Hono {
       page.body = page.body.replace("</form>\n<section>", `</form>${offer}<section>`);
     }
     if (requestProvenFromBox(c)) {
-      c.header("X-Waitron-Recovery", "1");
       page.body += leaveWhenDone("/box-screen", true);
     }
     return c.html(renderBoxMessage(locale, page, new URLSearchParams()));
