@@ -5002,9 +5002,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   running, the menu opens with "Order not sent." in red and the dishes are kept. "Phone payment is
   unavailable." stays on the paying page, above Pay. A refused card says "The payment didn't go
   through" and "Order not sent." in bold, with Pay; the refusal does not stop the payment, but Back
-  does, and so, for now, does the box after ten minutes; that limit goes before any of these rooms
-  opens (owner, 27 Dec 2026 01:01, "There wasn't supposed to be any timeout on that page. The order
-  simply isn't placed until they pay."). **Paid** adds "Sent to the kitchen" («Enviado a cocina»)
+  does, and so do Cancel payment on the till, the end of the visit and the end of the business day.
+  Waitron sets no time limit on it (owner, 27 Dec 2026 01:01, "There wasn't supposed to be any
+  timeout on that page. The order simply isn't placed until they pay."; #7466). **Paid** adds "Sent to the kitchen" («Enviado a cocina»)
   only when every dish went. Each paid order is a bill of its own. Owner, 26 Dec 2026 22:35: "yes
   but without a time limit. the order is placed when they pay (and if the period has ended and those
   dishes are no longer available then those dishes are rejected)". Not owner decisions: the new
