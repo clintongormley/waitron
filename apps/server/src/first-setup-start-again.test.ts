@@ -1192,21 +1192,17 @@ it("the recovery route is not served by ordinary setup", async () => {
       throw new Error("unused");
     },
     "production",
-    {} as Parameters<typeof mountSetupFirstFiscalApi>[5],
+    { requestRestart: vi.fn() } as Parameters<typeof mountSetupFirstFiscalApi>[5],
   );
   const before = await folderTrees(f);
+  const { inspectionId, revision, ownerGeneration } = startRequest;
+  const ids = { inspectionId, revision, ownerGeneration };
   const response = await app.request(
     "https://box.test/setup-api/first-setup/resolution/recover",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        inspectionId: startRequest.inspectionId,
-        revision: startRequest.revision,
-        ownerGeneration: startRequest.ownerGeneration,
-        mayHaveSales: false,
-        confirmed: true,
-      }),
+      body: JSON.stringify({ ...ids, mayHaveSales: false, confirmed: true }),
     },
     tls(),
   );

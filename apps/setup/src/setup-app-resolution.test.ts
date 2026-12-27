@@ -787,7 +787,7 @@ for (const [name, before] of [
     await click(app, "start-again");
     await expect.poll(() => q(app, "confirm-stop")).not.toBeNull();
     expect(q(app, "stop-asks").textContent).toContain(t.stopAsk);
-    expect(q(app, "confirm-start-again")).toBeNull();
+    expect(q(app, "successor-heading")).toBeNull();
     expect(recoveryRequests(requests)).toEqual([]);
     expect(stopRequests(requests)).toEqual([]);
     await click(app, "confirm-stop");
@@ -807,7 +807,7 @@ it("Recover from backup on the ordinary server asks to stop the setup first", as
   const { app, requests } = await mount({ resolution: false });
   await click(app, "recover-backup");
   await expect.poll(() => q(app, "confirm-stop")).not.toBeNull();
-  expect(q(app, "confirm-recover")).toBeNull();
+  expect(q(app, "successor-heading")).toBeNull();
   expect(recoveryRequests(requests)).toEqual([]);
 });
 
@@ -989,7 +989,7 @@ it("a tab holding its key past activation, on the ordinary server, takes the sto
   await expect.poll(() => q(app, "start-again")).not.toBeNull();
   await click(app, "start-again");
   await expect.poll(() => q(app, "confirm-stop")).not.toBeNull();
-  expect(q(app, "confirm-start-again")).toBeNull();
+  expect(q(app, "successor-heading")).toBeNull();
   await click(app, "confirm-stop");
   await expect.poll(() => app.shadowRoot!.textContent).toContain(t.stopped);
   expect(stopRequests(requests)).toHaveLength(1);
