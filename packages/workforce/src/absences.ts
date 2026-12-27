@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+import { withdrawOpenSwaps, type ShiftTiming } from "./shift-swaps.js";
 import { sql } from "drizzle-orm";
 import { newId, nowIso, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
@@ -16,7 +18,9 @@ export interface CreateAbsenceInput {
 
 export interface SetAbsenceStatusInput {
   absenceId: string;
-  status: AbsenceStatus;
+  status: "approved" | "rejected";
+  preview?: unknown;
+  beforeRemoval?: (id: string) => Promise<void>;
   /** Null when unattributed. */
   decidedByPersonId: string | null;
 }
@@ -54,7 +58,32 @@ export async function createAbsence(tx: Transaction, input: CreateAbsenceInput):
   return rows[0]!.id;
 }
 
-/** Sets any status, including back to `requested`; no role gate here. */
+async function affected(tx: Transaction, id: string) {
+  const { rows } = await tx.execute<
+    ShiftTiming & { id: string; version: string; status: string }
+  >(sql`
+    select s.id, r.id as version, r.status, starts_at as startsAt, ends_at as endsAt,
+      starts_offset_minutes as startsOffsetMinutes, ends_offset_minutes as endsOffsetMinutes
+    from absences a join shifts s on s.person_id=a.person_id
+    join roster_versions r on r.id=s.roster_version_id
+    where a.id=${id} and r.status in ('published','draft')
+      and date(starts_at, starts_offset_minutes || ' minutes') between a.starts_on and a.ends_on
+    order by starts_at, ends_at, starts_offset_minutes, ends_offset_minutes`);
+  const now = Date.now();
+  const future = rows.filter((r) => Date.parse(r.startsAt) > now);
+  const preview: { remove: ShiftTiming[]; keep: ShiftTiming[] } = { remove: [], keep: [] };
+  // A draft copy and its published shift describe one set of hours to cover.
+  const seen = new Set<string>();
+  for (const { startsAt, endsAt, startsOffsetMinutes, endsOffsetMinutes } of rows) {
+    const timing = { startsAt, endsAt, startsOffsetMinutes, endsOffsetMinutes };
+    const key = JSON.stringify(timing);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    (Date.parse(startsAt) > now ? preview.remove : preview.keep).push(timing);
+  }
+  return { future, preview };
+}
+
 export async function setAbsenceStatus(
   tx: Transaction,
   input: SetAbsenceStatusInput,
@@ -64,16 +93,46 @@ export async function setAbsenceStatus(
     set status = ${input.status},
         decided_by_person_id = ${input.decidedByPersonId},
         decided_at = ${nowIso()}
-    where id = ${input.absenceId}
+    where id = ${input.absenceId} and status = 'requested'
     returning id`);
   if (rows.length === 0) {
     throw new AppError("absence.not_found", {
       absenceId: input.absenceId,
     });
   }
+  if (input.status === "rejected") return;
+  const { preview, future } = await affected(tx, input.absenceId);
+  if (
+    !isDeepStrictEqual(
+      input.preview === undefined ? { remove: [], keep: [] } : input.preview,
+      preview,
+    )
+  )
+    throw new AppError("absence.shifts_changed", {});
+  const archives = new Map<string, string>();
+  for (const { id, version, status } of future) {
+    await input.beforeRemoval?.(id);
+    await withdrawOpenSwaps(tx, sql`select ${id}`);
+    if (status === "draft") {
+      await tx.execute(sql`delete from shifts where id=${id}`);
+      continue;
+    }
+    // Preserve decided swaps without replacing colleagues' published shift ids.
+    let archive = archives.get(version);
+    if (!archive) {
+      archive = newId();
+      archives.set(version, archive);
+      await tx.execute(sql`insert into roster_versions
+        (id,period_start,period_end,published_at,published_by_person_id,status,created_at)
+        select ${archive},period_start,period_end,published_at,published_by_person_id,'superseded',${nowIso()}
+        from roster_versions where id=${version}`);
+    }
+    await tx.execute(sql`update shifts set roster_version_id=${archive} where id=${id}`);
+  }
 }
 
 export interface PendingAbsenceRow {
+  preview: { remove: ShiftTiming[]; keep: ShiftTiming[] };
   id: string;
   personId: string;
   kind: AbsenceKind;
@@ -100,14 +159,17 @@ export async function listPendingAbsences(tx: Transaction): Promise<PendingAbsen
     from absences
     where status = 'requested'
     order by absences.created_at`);
-  return rows.map((r) => ({
-    id: r.id,
-    personId: r.person_id,
-    kind: r.absence_kind,
-    startsOn: r.starts_on,
-    endsOn: r.ends_on,
-    status: r.status,
-    note: r.note,
-    createdAt: r.created_at,
-  }));
+  return Promise.all(
+    rows.map(async (r) => ({
+      preview: (await affected(tx, r.id)).preview,
+      id: r.id,
+      personId: r.person_id,
+      kind: r.absence_kind,
+      startsOn: r.starts_on,
+      endsOn: r.ends_on,
+      status: r.status,
+      note: r.note,
+      createdAt: r.created_at,
+    })),
+  );
 }

@@ -1,4 +1,8 @@
-import { seedRosterWeek } from "@waitron/workforce/test/fixtures.js";
+import {
+  insertAbsence,
+  insertDraftShift,
+  seedRosterWeek,
+} from "@waitron/workforce/test/fixtures.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { WorkforceBackend } from "@waitron/workforce";
@@ -632,6 +636,37 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
     const rows = (await res.json()) as { id: string; status: string }[];
     expect(rows.map((r) => r.id)).toContain(absenceId);
     expect(rows.every((r) => r.status === "requested")).toBe(true);
+  });
+
+  it("refuses unseen shifts and a second decision in either direction", async () => {
+    const app = mountApp();
+    const id = await insertAbsence(suite.db, {
+      personId,
+      startsOn: "2099-03-03",
+      endsOn: "2099-03-03",
+    });
+    const decide = (decision: string, preview?: unknown) =>
+      send(app, "POST", `/management-api/absences/${id}/decide`, { body: { decision, preview } });
+    const read = async () => {
+      const res = await send(app, "GET", "/management-api/absences");
+      return ((await res.json()) as { id: string; preview: unknown }[]).find((r) => r.id === id)!
+        .preview;
+    };
+    const before = await read();
+    await insertDraftShift(suite.db, {
+      personId,
+      startsAt: "2099-03-03T11:00:00Z",
+      endsAt: "2099-03-03T17:00:00Z",
+    });
+    const stale = await decide("approved", before);
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ error: { code: "absence.shifts_changed" } });
+    expect((await decide("approved", await read())).status).toBe(204);
+    expect((await decide("rejected")).status).toBe(404);
+    const rejected = await seedRequestedAbsence();
+    const url = `/management-api/absences/${rejected}/decide`;
+    expect((await send(app, "POST", url, { body: { decision: "rejected" } })).status).toBe(204);
+    expect((await send(app, "POST", url, { body: { decision: "approved" } })).status).toBe(404);
   });
 
   it("POST /management-api/absences/:id/decide approves a requested absence (204)", async () => {

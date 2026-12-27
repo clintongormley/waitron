@@ -52,6 +52,7 @@ declare module "@waitron/shared" {
     /** The target entry already carries an `approved` correction. A request row stays `requested`
      * after approval (approval is a second append), so its own status cannot show this. */
     "correction.not_pending": { correctionId: string };
+    "absence.shifts_changed": Record<string, never>;
     "absence.not_found": { absenceId: string };
     /** The range overlaps another absence for the same person, inclusive on both ends. */
     "absence.overlaps": { personId: string };
