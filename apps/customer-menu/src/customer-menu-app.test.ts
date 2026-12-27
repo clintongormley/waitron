@@ -3460,6 +3460,7 @@ it("confirms collection cancellation and shows only a confirmed card return", as
   expect.soft(document.activeElement?.tagName).toBe("H2");
   expect.soft(main.querySelector("#collection-number strong")?.textContent).toBe("24");
   expect(returnsOnOrder(main)).toEqual([]);
+  expect(collectionRows(main)?.querySelector(".payments")?.getAttribute("role")).toBe("status");
   const rows = collectionRows(main);
   expect(rows?.querySelector(".order-line")?.textContent).toMatch(/Soup.*2/s);
   expect(rows?.querySelector(".dish-state")).toBeNull();
@@ -3733,6 +3734,18 @@ it("forgets a collection settled by the restaurant without claiming a card retur
   expect(sessionStorage.getItem("collection-menu-order")).toBeNull();
 });
 
+it("lists earlier collection orders in number order", async () => {
+  const { main, cancel } = collectionCancellation();
+  await expect.element(cancel).toBeVisible();
+  for (const n of [21, 19, 3, 18]) sessionStorage.setItem("collection-number:key" + n, String(n));
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  expect(
+    [...main.querySelectorAll('[slot="header-actions"]')]
+      .map((button) => button.textContent)
+      .filter((label) => label?.startsWith("Your order ")),
+  ).toEqual(["Your order 3", "Your order 18", "Your order 19", "Your order 21"]);
+});
+
 it("keeps both paid collections reachable from the menu and the earlier order", async () => {
   const { main, cancel, order } = collectionCancellation();
   const number = () => main.querySelector("#collection-number strong")?.textContent;
@@ -3749,7 +3762,7 @@ it("keeps both paid collections reachable from the menu and the earlier order", 
     expectedTotal: "23.00",
     collection: { name: "Sam", email: "sam@example.org" },
   });
-  Object.assign(order, { progress: "collected", cancelUntil: null });
+  Object.assign(order, { progress: "ready", cancelUntil: null });
   mountCustomerMenu(document);
   await expect.poll(number).toBe("25");
   expect(cancel.query()).toBeNull();
@@ -3764,7 +3777,11 @@ it("keeps both paid collections reachable from the menu and the earlier order", 
   mountCustomerMenu(document);
   await earlier.click();
   await expect.poll(number).toBe("24");
+  Object.assign(order, { progress: "collected" });
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.element(page.getByText("Your order has been collected")).toBeVisible();
   await back.click();
+  expect(earlier.query()).toBeNull();
   await latest.click();
   await expect.poll(number).toBe("25");
 });

@@ -28,8 +28,9 @@ export function orderLinks(
       openOrder();
     });
   try {
-    for (const entry of Object.keys(sessionStorage)) {
-      if (!entry.startsWith(prefix)) continue;
+    const entries = Object.keys(sessionStorage).filter((entry) => entry.startsWith(prefix));
+    const number = (entry: string) => Number(sessionStorage.getItem(entry));
+    for (const entry of entries.sort((a, b) => number(a) - number(b))) {
       const key = entry.slice(prefix.length);
       if (key === current || key === latest) continue;
       link(title + " " + sessionStorage.getItem(entry), () => openOrder(key));

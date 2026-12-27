@@ -711,7 +711,7 @@ function showMenu(
             }
             if (view.state !== "received") return unavailable();
             rememberPaidCollection(key);
-            rememberOrder(key, view.number);
+            rememberOrder(key, view.progress === "collected" ? null : view.number);
             if (!zone) {
               const live = await fetch("/_order/api/live/collect", { signal, cache: "no-store" });
               if (!live.ok) return unavailable();

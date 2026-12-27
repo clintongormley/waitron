@@ -550,7 +550,7 @@ export function orderPayments(bill: OrderMoney, language: string, toReturn: stri
   const overpaid = centsToDecimal(
     stringToCents(paidOnBill(balance)) - stringToCents(balance.total) - stringToCents(balance.tips),
   );
-  return html`<section class="payments" lang=${language}>
+  return html`<section class="payments" role="status" lang=${language}>
     ${billPayBalance({ ...balance, overpaid }, language, toReturn)}
     ${paymentHistory(balance, language, history?.timeZone)}
   </section>`;

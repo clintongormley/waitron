@@ -1,3 +1,4 @@
+import { readLineCancellations } from "./line-service-state.js";
 import { guestHistory } from "./guest-order-money.js";
 import { readBillBalance } from "./bill-balance.js";
 import type { CancelledPart } from "./order-portions.js";
@@ -119,6 +120,7 @@ export async function collectionOrderView<Payment>(
         "collection",
       )
     : undefined;
+  if (money && state === "cancelled") delete money.history.reduction;
   return {
     version: 1,
     at: now.toISOString(),
@@ -134,7 +136,7 @@ export async function collectionOrderView<Payment>(
         }
       : {}),
     ...(cancelledDishes.length ? { cancelledDishes } : {}),
-    dishes: (await readDishes(tx, orderId, guest, money?.credits)).map(
+    dishes: (await readDishes(tx, orderId, guest, money?.credits, cancelledDishes.length > 0)).map(
       ({ name, choices, quantity, cents, unit }) => ({
         name,
         choices: choices.map(choiceText),
@@ -320,12 +322,23 @@ async function readDishes(
   orderId: string,
   reader: "staff" | GuestLanguage,
   credits?: ReadonlyMap<string, number>,
+  hasRemovals = false,
 ) {
-  const lines = await tx
+  const stored = await tx
     .select()
     .from(workingOrderLines)
     .where(eq(workingOrderLines.workingOrderId, orderId))
     .orderBy(workingOrderLines.lineNo);
+  // A reopened bill keeps the filed line after its cancellation event has recorded the removal.
+  const stopped = hasRemovals
+    ? await readLineCancellations(
+        tx,
+        stored.map((line) => line.id),
+      )
+    : undefined;
+  const lines = stopped
+    ? stored.filter((line) => line.lineTotal !== 0 || stopped.get(line.id) !== line.quantity)
+    : stored;
   const namesOf = reader === "staff" ? staffLineNames : await guestNamesOf(tx, lines, reader);
   const read = (line: Line): Dish => {
     const { id, quantity } = line;

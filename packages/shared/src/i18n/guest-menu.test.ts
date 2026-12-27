@@ -95,7 +95,7 @@ it("leaves an unknown menu address out of the report link", () => {
 it.each([
   ["en", "Cancelled", "To be returned"],
   ["es", "Cancelado", "Por devolver"],
-  ["ca", "Cancel·lat", "Per retornar"],
+  ["ca", "Cancel·lat", "Per tornar"],
   ["gl", "Cancelado", "Por devolver"],
 ])("distinguishes a free cancellation from a charged one in %s", (language, cancelled, due) => {
   const { text } = guestMenuWords(language, "en");

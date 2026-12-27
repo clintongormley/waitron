@@ -37,7 +37,7 @@ discount|Discount|Descuento|Descompte|Desconto
 emptyBill|Nothing ordered yet|Aún no se ha pedido nada|Encara no s’ha demanat res|Aínda non se pediu nada
 inSet|In {set}|En {set}|Dins de {set}|En {set}
 cancelledFree|Cancelled|Cancelado|Cancel·lat|Cancelado
-toReturn|To be returned|Por devolver|Per retornar|Por devolver
+toReturn|To be returned|Por devolver|Per tornar|Por devolver
 cancelled|Cancelled, charged|Cancelado, se cobra|Cancel·lat, es cobra|Cancelado, cóbrase
 cancelledCount|{n} cancelled, charged|Cancelaciones con cargo: {n}|Cancel·lacions amb càrrec: {n}|Cancelacións con cargo: {n}
 dish.held|Later|Más tarde|Més tard|Máis tarde

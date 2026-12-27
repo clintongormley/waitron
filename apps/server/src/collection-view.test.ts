@@ -1046,6 +1046,10 @@ it("keeps a goodwill reduction separate from the price of a paid dish", async ()
       payments: [{ applied: "25.00", refunds: [{ state: "completed", appliedAmount: "5.00" }] }],
     },
   });
+  await from.cancel();
+  const cancelled = await view(id);
+  expect(cancelled).toMatchObject({ state: "cancelled", history: { total: "0.00" } });
+  expect(cancelled.history).not.toHaveProperty("reduction");
 });
 
 it("says nothing was returned after only an ordinary failure", async () => {
@@ -1625,6 +1629,23 @@ it("lists dishes and set menus with their choices, adding up to the total", asyn
   expect(await view(other)).toMatchObject({
     dishes: [{ ...dishes[0], quantity: 1, price: "28.00" }, dishes[1]],
     cancelledDishes: [{ name: customerNameOf("Steak"), choices, quantity: 1, price: "0.00" }],
+  });
+});
+
+it("counts a dish taken off a reopened collection only once", async () => {
+  const { reopenInPlace } = await import("./testing/split-after-print-fixture.js");
+  const { cancelItemForTest } = await import("./testing/cancel-line.js");
+  const id = await place(order(await publish(), [steak(2)], "50.00"));
+  await pay(id, "50.00");
+  const { venue } = lunch;
+  const reply = await reopenInPlace(venue, id);
+  expect(reply.status, JSON.stringify(reply.json)).toBe(200);
+  await withTransaction(suite.db, (tx) =>
+    cancelItemForTest(tx, venue.cfg, id, 1, undefined, venue.adminId),
+  );
+  expect(await view(id)).toMatchObject({
+    dishes: [{ quantity: 1, price: "25.00" }],
+    cancelledDishes: [{ quantity: 1, price: "0.00" }],
   });
 });
 
