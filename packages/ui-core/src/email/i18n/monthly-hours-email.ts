@@ -13,6 +13,13 @@ export const MONTHLY_HOURS_EMAIL_WORDS = {
     text: "Hay {count} {issue}. Las horas de {month} se cierran el {date}.",
     action: "Abre Horas",
   },
+  "gl-ES": {
+    subject: "Revisa as horas de {month}",
+    one: "incidencia pendente",
+    many: "incidencias pendentes",
+    text: "Hai {count} {issue}. As horas de {month} péchanse o {date}.",
+    action: "Abre Horas",
+  },
   "ca-ES": {
     subject: "Revisa les hores de {month}",
     one: "incidència pendent",

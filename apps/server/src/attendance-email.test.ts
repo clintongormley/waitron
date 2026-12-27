@@ -1,3 +1,4 @@
+import { galicianAttendance } from "./testing/i18n/report-mail-expected-words.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
@@ -460,6 +461,15 @@ describe("attendance_question queue owner", () => {
       subject: "Fitxatges pendents: 5 de gen. 2026",
       text: `A Madrid, el 5 de gen. 2026 no vas ${missing}. ${locale ? "Corregeix les hores quan tornis" : "Corregix les hores quan tornes"} a fitxar l’entrada.`,
     });
+  });
+  it("uses the worker's Galician for a missing finish in a Spanish venue", async () => {
+    await seedMissing("2026-01-05", true);
+    await suite.db
+      .update(persons)
+      .set(withFoldedPersonChanges({ locale: "gl-ES" }))
+      .where(eq(persons.id, personId));
+    await pass({ venueLocale: "es" });
+    expect(sent()[0]).toMatchObject(galicianAttendance);
   });
   it("retries only the missing finish and stops after clock-out without reconciling attendance", async () => {
     await seedMissing("2026-01-05", true);

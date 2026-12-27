@@ -74,7 +74,7 @@ import {
   startWithRetainedListeners,
   type RetainedHttpListener,
 } from "./testing/retained-http-listener.js";
-import { INVOICE_EMAIL_NOTICE_WORDS } from "./i18n/invoice-email-notice.js";
+import { INVOICE_EMAIL_NOTICE_WORDS } from "@waitron/ui-core/email";
 import { savePrivacyContact } from "@waitron/provisioning";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import * as cloudClient from "./cloud-client.js";

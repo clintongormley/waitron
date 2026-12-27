@@ -1,4 +1,7 @@
-import { monthlyReminderCases } from "./testing/i18n/report-mail-expected-words.js";
+import {
+  galicianMonthly,
+  monthlyReminderCases,
+} from "./testing/i18n/report-mail-expected-words.js";
 import { expect, it } from "vitest";
 import { CORE_MIGRATIONS, dayCutoverChanges, outgoingMail, withTransaction } from "@waitron/db";
 import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
@@ -117,6 +120,13 @@ it.each(["send", "resolved", "moved"])(
           `Hi ha ${issue}. Les hores de gener del 2026 es tanquen el 5 de febr. 2026 00:00 CET.\n\n${action} Hores\nhttps://box.test/hours`,
         );
       }
+      await suite.db.update(persons).set({ locale: "gl-ES" }).where(eq(persons.id, manager!.id));
+      const galician = await owner.claim(suite.db, mail, now);
+      if (!galician || !("prepared" in galician)) throw new Error("Missing Galician reminder");
+      expect(await owner.compose(galician.prepared, mail)).toMatchObject({
+        ...galicianMonthly,
+        html: expect.stringContaining('<html lang="gl-ES">'),
+      });
       const spanish = await owner.compose({ ...claim.prepared, language: "es" }, mail);
       expect(spanish.subject).not.toBe("Review hours for January 2026");
       expect(spanish.text).toMatch(/Hay 1 asunto pendiente.*5 feb 2026 00:00 CET/);

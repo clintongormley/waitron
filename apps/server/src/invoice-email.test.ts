@@ -2,7 +2,7 @@ import { decimal, guestMenuWords } from "@waitron/shared";
 import { textPart } from "./testing/mail-text.js";
 import sharp from "sharp";
 import { sampleImage } from "@waitron/media/testing/sample-image.js";
-import { regionalNotice } from "./testing/i18n/report-mail-expected-words.js";
+import { galicianNotice, regionalNotice } from "./testing/i18n/report-mail-expected-words.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { saveSmtpForTest } from "./testing/saved-smtp.js";
 import { createServer, type Socket, type AddressInfo } from "node:net";
@@ -22,7 +22,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer, seedVenue } from "@waitron/db/testing/seed.js";
 import { loadKeyRing, deleteCredential } from "@waitron/credentials";
 import { FULL_INVOICE_DOCUMENT_FIXTURE as fixture } from "./testing/full-invoice-fixture.js";
-import { INVOICE_EMAIL_NOTICE_WORDS } from "./i18n/invoice-email-notice.js";
+import { INVOICE_EMAIL_NOTICE_WORDS } from "@waitron/ui-core/email";
 import { receiptDateTime } from "./receipt-dates.js";
 import { resolveInvoiceEmailDelivery } from "./email-delivery.js";
 import { smtpMailOutcome } from "./mail-sender.js";
@@ -941,6 +941,18 @@ describe("invoice email privacy notice", () => {
       await rig.close();
     }
   };
+
+  it.each([true, false])(
+    "uses Galician throughout the notice with tax record %s",
+    async (taxRecord) => {
+      const message = await composeInvoiceEmail({
+        document: { ...fixture, invoiceLocale: "gl-ES" },
+        privacy: { privacyEmail: email, privacyNoticeUrl: page, taxRecord },
+      });
+      expect(message.html).toContain('<div lang="gl-ES"');
+      expect(message.text).toContain(galicianNotice(venue, taxRecord, email + ", " + page));
+    },
+  );
 
   const spanish = "La Buena\nFactura FF/1\nTotal\n19,69 €";
   const english = "La Buena\nInvoice FF/1\nTotal\n€19.69";

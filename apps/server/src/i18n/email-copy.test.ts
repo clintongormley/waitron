@@ -2,7 +2,7 @@ import { cancellationOpening } from "./invoice-email-message.js";
 import { fillTemplate } from "../fill-template.js";
 import { describe, expect, it } from "vitest";
 import { ACCOUNT_EMAIL_WORDS } from "./account-email.js";
-import { ATTENDANCE_EMAIL_WORDS } from "./attendance-email.js";
+import { ATTENDANCE_EMAIL_WORDS } from "@waitron/ui-core/email";
 import { boxEmailMessage } from "../box-alert-email.js";
 import { mailWords } from "./mail-words.js";
 

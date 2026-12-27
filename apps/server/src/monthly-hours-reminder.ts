@@ -1,13 +1,9 @@
-import { mailTime } from "./mail-time.js";
+import { monthlyHoursEmail, type RegionalMailLocale } from "@waitron/ui-core/email";
 import { noticeEmail, readNoticeLogo } from "./text-email.js";
 import type { MailLogo } from "./mail-brand.js";
-import { catalanTemplate } from "./i18n/catalan-mail.js";
-import { fillTemplate } from "./fill-template.js";
-import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import { enqueueMail, readMail, readVenue, withTransaction, type Database } from "@waitron/db";
-import { businessDayAt, businessDayBoundaryAt, formatMonthInSentence } from "@waitron/shared";
+import { businessDayAt, businessDayBoundaryAt } from "@waitron/shared";
 import { countMonthlyHoursIssues } from "@waitron/workforce";
-import { MONTHLY_HOURS_EMAIL_WORDS } from "./i18n/monthly-hours-email.js";
 import type { RetryRead } from "./paid-mail-retry.js";
 import type { MailKindOwner } from "./mail-sender.js";
 import { readStaffEmailRecipients } from "./manager-email-recipients.js";
@@ -64,7 +60,7 @@ interface PreparedReminder {
   logo: MailLogo | null;
   venue: string;
   language: "en" | "es";
-  regionalLocale?: RegionalMailLocale;
+  regionalLocale?: RegionalMailLocale | "gl-ES";
   close: MonthlyClose;
   count: number;
 }
@@ -101,7 +97,7 @@ export function monthlyHoursReminderMail(deps: {
         close,
         count,
         language: recipient.language,
-        regionalLocale: recipient.regionalLocale,
+        regionalLocale: recipient.localLanguage === "gl-ES" ? "gl-ES" : recipient.regionalLocale,
         logo: await readNoticeLogo(tx),
         venue: (await readVenue(tx)).name,
       },
@@ -118,27 +114,18 @@ export function monthlyHoursReminderMail(deps: {
     async compose({ logo, close, count, language, regionalLocale, venue }, mail) {
       const cloudLocale = language === "en" ? "en-GB" : "es-ES";
       const locale = regionalLocale ?? cloudLocale;
-      const month = formatMonthInSentence(close.period.start.slice(0, 7), locale);
-      const date = mailTime(close.scheduledCloseAt, locale, close.clock.timeZone);
-      const words = mailWords(MONTHLY_HOURS_EMAIL_WORDS, regionalLocale ?? language);
-      const render = (template: string) =>
-        fillTemplate(regionalLocale ? catalanTemplate(template, { month, date }) : template, {
-          count: String(count),
-          issue: count === 1 ? words.one : words.many,
-          month,
-          date,
-        });
-      const text = render(words.text);
-      const label = render(words.action);
+      const { subject, text, label } = monthlyHoursEmail(
+        regionalLocale ?? language,
+        close.period.start,
+        close.scheduledCloseAt,
+        close.clock.timeZone,
+        count,
+      );
       return {
-        ...(await noticeEmail(
-          venue,
-          locale,
-          { subject: render(words.subject), text },
-          logo,
-          undefined,
-          { label, url: hoursUrl },
-        )),
+        ...(await noticeEmail(venue, locale, { subject, text }, logo, undefined, {
+          label,
+          url: hoursUrl,
+        })),
         text: `${text}\n\n${label}\n${hoursUrl}`,
         staffNotice: {
           class: "monthly_hours_reminder",
