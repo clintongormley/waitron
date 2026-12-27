@@ -1,3 +1,4 @@
+import { reportEntry } from "../problem-report.js";
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { packDownloadName } from "./recovery-pack-words.js";
 import { confirmedPack } from "@waitron/dashboard-kit";
@@ -133,6 +134,8 @@ export class RecoveryPackDialog extends LitElement {
   #confirming: AbortController | null = null;
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
+
+  readonly #offerReport = reportEntry(this);
 
   constructor() {
     super();
@@ -751,17 +754,21 @@ export class RecoveryPackDialog extends LitElement {
                 }}
                 >${t("recovery_pack.make_master_key")}</wt-button
               >
-              <wt-button
-                variant="secondary"
-                @click=${() => {
-                  this.#dialog()?.closeAfter("security");
-                  this.#close();
-                  this.dispatchEvent(
-                    new CustomEvent("backup-check-report", { bubbles: true, composed: true }),
-                  );
-                }}
-                >${t("problem_report.title")}</wt-button
-              >
+              ${
+                this.#offerReport(true)
+                  ? html`<wt-button
+                      variant="secondary"
+                      @click=${() => {
+                        this.#dialog()?.closeAfter("security");
+                        this.#close();
+                        this.dispatchEvent(
+                          new CustomEvent("backup-check-report", { bubbles: true, composed: true }),
+                        );
+                      }}
+                      >${t("problem_report.title")}</wt-button
+                    >`
+                  : nothing
+              }
             `
           : this.step === "checked" || this.step === "taken"
             ? nothing

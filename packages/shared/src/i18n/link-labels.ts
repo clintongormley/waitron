@@ -24,3 +24,12 @@ export const PHONE_HEADING = {
   "gl-ES": "Abrir no teléfono",
   "eu-ES": "Ireki telefonoan",
 } as const;
+
+export const PHONE_NO_ADDRESS = {
+  es: "El servidor no tiene una dirección de red para el teléfono.",
+  en: "The box has no network address for the phone.",
+  "ca-ES": "El servidor no té cap adreça de xarxa per al telèfon.",
+  "ca-ES-valencia": "El servidor no té cap adreça de xarxa per al telèfon.",
+  "gl-ES": "O servidor non ten un enderezo de rede para o teléfono.",
+  "eu-ES": "Zerbitzariak ez du sarerako helbiderik telefonorako.",
+} as const;

@@ -51,6 +51,25 @@ function data(text: string) {
   return JSON.parse(text.split("```json\n")[1]!.split("\n```")[0]!);
 }
 
+it("offers reports on the box only while they can be saved", async ({ onTestFinished }) => {
+  document.documentElement.setAttribute("data-box-guides", "");
+  onTestFinished(() => document.documentElement.removeAttribute("data-box-guides"));
+  const { el } = await mountWidget<DashboardProblemReport>("dashboard-problem-report", {});
+  const entry = () => el.shadowRoot!.querySelector("[data-report-problem]");
+  expect(entry()).toBeNull();
+  el.api = new DashboardApi("");
+  await el.updateComplete;
+  expect(entry()).toBeTruthy();
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  window.dispatchEvent(new Event("offline"));
+  await el.updateComplete;
+  expect(entry()).toBeNull();
+  online.mockReturnValue(true);
+  window.dispatchEvent(new Event("online"));
+  await el.updateComplete;
+  expect(entry()).toBeTruthy();
+});
+
 it("hides the reporting entry when the browser has no secure context", async () => {
   vi.stubGlobal("isSecureContext", false);
   const { el } = await mountWidget<HTMLElement & { updateComplete: Promise<boolean> }>(

@@ -9,12 +9,12 @@ un responsable ou un administrador pode facelo aquí. Para ler o rexistro de act
 
 Na pantalla do servidor, o panel mostra **Abrir no teléfono** cando gardas ou escolles un ficheiro ou imprimes desde o navegador. Conecta o teléfono á mesma rede, escanea o código, inicia sesión e repite a acción no teléfono. Para abrir unha ligazón externa, abonda con escanear o código. As impresoras de Waitron seguen imprimindo coma sempre.
 
-Na pantalla do servidor podes ver a vista previa dun informe de problema novo, pero non descargalo.
+Na pantalla do servidor só podes ver e gardar un informe de problema novo se iniciaches sesión, tes conexión e podes gardar informes. Non podes descargalo alí.
 
 Para gardar un ficheiro sobre un problema no panel, preme a icona de conversa cun signo de exclamación
-na barra superior (**Informa dun problema**). Tamén podes facelo antes de iniciar sesión.
+na barra superior (**Informa dun problema**).
 Se non ves o botón, abre o panel por HTTPS.
-Coa sesión iniciada e con conexión, abre **Detalles técnicos** para revisar o ficheiro. Preme **Informa dun problema** para gardalo no servidor para os responsables e administradores. Antes de iniciar sesión, sen conexión ou con acceso só para inspeccionar facturas, podes ver a vista previa na pantalla do servidor ou descargalo noutro dispositivo. O envío a Cloud é un paso á parte despois de gardalo.
+Coa sesión iniciada e con conexión, abre **Detalles técnicos** para revisar o ficheiro. Preme **Informa dun problema** para gardalo no servidor para os responsables e administradores. Antes de iniciar sesión, sen conexión ou con acceso só para inspeccionar facturas, podes descargalo noutro dispositivo. O envío a Cloud é un paso á parte despois de gardalo.
 
 Se en **Detalles técnicos** aparece **Informe adxunto para Cloud**, revísao antes de gardar. Despois de gardar, preme **Envía a Waitron Cloud** para envialo. Inclúe os códigos de erro, a versión de Waitron e datos básicos da instalación. O servidor indica se Cloud o recibiu ou se volverá tentar envialo. Se o envías cunha descrición, a descrición queda no servidor ata que a revise un administrador. Se es administrador, envías directamente a túa propia descrición.
 

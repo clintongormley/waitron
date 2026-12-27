@@ -9,12 +9,12 @@ an alert says to. To read the box's log, use **Diagnostics** instead.
 
 On the box’s own screen, the dashboard shows **Open on your phone** when you save or choose a file or print from the browser. Connect your phone to the same network, scan the code, sign in and repeat the action on your phone. For an outside link, just scan the code. Waitron printers still print as usual.
 
-On the box’s own screen you can preview a new problem report, but you cannot download it.
+On the box’s own screen you can preview and save a new problem report only when signed in, online and able to save reports. You cannot download it there.
 
 To keep a file about a problem in the dashboard, choose the speech-bubble button with an exclamation mark
-in the top banner (**Report a problem**). You can use it before signing in too. Open the dashboard
+in the top banner (**Report a problem**). Open the dashboard
 over HTTPS if the button is missing.
-When signed in and online, open **Technical details** to check the file. Choose **Report a problem** to save it on the box for managers and administrators. Before signing in, while offline or with access only to inspect invoices, you can preview it on the box’s screen or download it on another device. Sending to Cloud is a separate step after saving.
+When signed in and online, open **Technical details** to check the file. Choose **Report a problem** to save it on the box for managers and administrators. Before signing in, while offline or with access only to inspect invoices, you can download it on another device. Sending to Cloud is a separate step after saving.
 
 If **Technical details** shows a **Cloud attachment**, check it before saving. After saving, choose **Send to Waitron Cloud** to send it. It contains error codes, the Waitron version and basic installation details. The box tells you whether Cloud received it or the box will try again. If you send it with a description, the description waits on the box for an administrator to review. As an administrator, you send your own description directly.
 

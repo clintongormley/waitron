@@ -1143,7 +1143,11 @@ export class ServersScreen extends LitElement {
     return html`<p class="explanation follows" data-test="reset-download">
         ${before}${
           webAddress(target.contactUrl)
-            ? html`<a href=${target.contactUrl} target="_blank" rel="noopener noreferrer"
+            ? html`<a
+                data-box-address
+                href=${target.contactUrl}
+                target="_blank"
+                rel="noopener noreferrer"
                 >${target.contactUrl}</a
               >`
             : target.contactUrl

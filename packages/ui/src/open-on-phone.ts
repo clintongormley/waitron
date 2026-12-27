@@ -8,6 +8,7 @@ interface PhoneWindow {
   intro?: string;
   shortAddress?: boolean;
   network: string;
+  noAddress: string;
   close: string;
   error: string;
   readHost: () => Promise<string | null>;
@@ -72,7 +73,7 @@ export function openOnPhone(options: PhoneWindow, opener: HTMLElement, url: URL)
   const own = url.origin === location.origin;
   const address = () => {
     const label = options.shortAddress ? url.origin : url.href;
-    return html` ${own ? options.network : nothing}
+    return html` ${own || opener.hasAttribute("data-box-address") ? options.network : nothing}
       <div
         role="img"
         aria-label=${actionName}
@@ -117,10 +118,10 @@ export function openOnPhone(options: PhoneWindow, opener: HTMLElement, url: URL)
   show(html`<wt-spinner label=${options.heading}></wt-spinner>`);
   void options
     .readHost()
-    .catch(() => null)
+    .catch(() => undefined)
     .then((ip) => {
       if (!host.isConnected) return;
-      if (!ip) return show(nothing, options.error);
+      if (!ip) return show(nothing, ip === null ? options.noAddress : options.error);
       url.hostname = ip;
       show(address());
     });

@@ -321,6 +321,10 @@ describe("Wipe and remove", () => {
     const link = dialog(el, "reset").querySelector<HTMLAnchorElement>(
       "[data-test=reset-download] a",
     )!;
+    expect(
+      table(el).querySelector(`[data-test="address-${OLD}"]`)?.closest("a[data-box-address]"),
+    ).toBeTruthy();
+    expect(link.hasAttribute("data-box-address")).toBe(true);
     expect(link.getAttribute("href")).toBe("https://old.venue.example");
     expect(link.target).toBe("_blank");
     expect(link.rel).toContain("noopener");

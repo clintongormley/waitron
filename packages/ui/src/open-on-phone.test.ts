@@ -20,6 +20,7 @@ it("diverts browser downloads and printing into one phone window and returns foc
     registerPhoneActions(() => ({
       heading: "Open on your phone",
       network: "Same network",
+      noAddress: "No address",
       close: "Close",
       error: "Failed",
       readHost: async () => "192.168.3.8",

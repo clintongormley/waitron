@@ -4,7 +4,11 @@ import {
   openOnPhone,
   registerPhoneActions,
 } from "@waitron/ui/src/open-on-phone.js";
-import { PHONE_HEADING, PHONE_NETWORK } from "@waitron/shared/src/i18n/link-labels.js";
+import {
+  PHONE_HEADING,
+  PHONE_NETWORK,
+  PHONE_NO_ADDRESS,
+} from "@waitron/shared/src/i18n/link-labels.js";
 import "@waitron/ui/src/guide-sheet.js";
 import { captureGuideLink } from "@waitron/ui/src/guide-page-href.js";
 import "./widgets/recovery-pack-dialog.js";
@@ -1181,6 +1185,7 @@ export class DashboardApp extends LitElement {
     return {
       heading: pickLocale(PHONE_HEADING),
       network: pickLocale(PHONE_NETWORK),
+      noAddress: pickLocale(PHONE_NO_ADDRESS),
       close: t("action.close"),
       error: codeMessage("unknown"),
       readHost: () => this.api.getPhoneHost(),

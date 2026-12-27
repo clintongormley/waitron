@@ -25,6 +25,7 @@ function addressCell(row: ServerRow, wrap = false) {
   return webAddress(row.contactUrl)
     ? html`<a
         part="table-text-link"
+        data-box-address
         href=${row.contactUrl}
         target="_blank"
         rel="noopener noreferrer"

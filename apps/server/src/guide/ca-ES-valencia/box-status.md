@@ -9,7 +9,7 @@ administrador pot reiniciar Waitron des d’ací. Per a llegir el registre, obri
 
 En la pantalla del servidor, el tauler mostra **Obri-ho en el telèfon** quan guardes o tries un fitxer o imprimixes des del navegador. Connecta el telèfon a la mateixa xarxa, escaneja el codi, inicia la sessió i repetix l’acció en el telèfon. Per a obrir un enllaç extern, només cal escanejar el codi. Les impressores de Waitron imprimixen com sempre.
 
-En la pantalla del servidor pots previsualitzar un informe de problema nou, però no el pots baixar.
+En la pantalla del servidor només pots previsualitzar i guardar un informe de problema nou si has iniciat la sessió, tens connexió i pots guardar informes. No el pots baixar des d’allí.
 
 Obri **Sistema → Estat del servidor**, just a sobre de **Diagnòstics**. Només veuràs la pàgina
 si pots gestionar el sistema. S’actualitza aproximadament cada 15 segons. La pots deixar oberta,
@@ -19,10 +19,9 @@ Si el servidor només conserva una còpia de lectura d’un altre servidor, no p
 **Allibera**. A **Espai al disc** veuràs el motiu.
 
 Si tens un problema al tauler i en vols conservar un fitxer, tria la bafarada amb el signe
-d’exclamació de la barra superior (**Informa d’un problema**). També ho pots fer abans d’iniciar
-la sessió. Si no veus el botó, obri el tauler per HTTPS.
+d’exclamació de la barra superior (**Informa d’un problema**). Si no veus el botó, obri el tauler per HTTPS.
 
-Amb la sessió iniciada i connexió, obri **Detalls tècnics** per a revisar el fitxer. Prem **Informa d’un problema** per a guardar-lo en el servidor per als responsables i administradors. Abans d’iniciar la sessió, sense connexió o amb accés només per a inspeccionar factures, el pots previsualitzar en la pantalla del servidor o descarregar-lo en un altre dispositiu. L’enviament a Cloud és un pas a banda després de guardar-lo.
+Amb la sessió iniciada i connexió, obri **Detalls tècnics** per a revisar el fitxer. Prem **Informa d’un problema** per a guardar-lo en el servidor per als responsables i administradors. Abans d’iniciar la sessió, sense connexió o amb accés només per a inspeccionar factures, el pots descarregar en un altre dispositiu. L’enviament a Cloud és un pas a banda després de guardar-lo.
 
 Si en **Detalls tècnics** hi ha **Annex per a Waitron Cloud**, revisa’l abans de guardar. Després de guardar, prem **Envia a Waitron Cloud** per a enviar-lo. Inclou els codis d’error, la versió de Waitron i dades bàsiques de la instal·lació. El servidor t’indica si Cloud l’ha rebut o si ho tornarà a provar. Si l’envies amb una descripció, la descripció queda en el servidor perquè la revise un administrador. Si ets administrador, envies directament la teua descripció.
 

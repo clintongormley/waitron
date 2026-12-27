@@ -909,6 +909,7 @@ it("keeps outside links intact and retries the serving box address after handove
   history.replaceState(null, "", "/#box-guides");
   const fetcher = vi
     .fn()
+    .mockRejectedValueOnce(new Error("offline"))
     .mockResolvedValueOnce(Response.json({ phoneHost: null }))
     .mockResolvedValueOnce(Response.json({ phoneHost: "192.168.3.8" }));
   const client = new DashboardApi("", fetcher);
@@ -933,10 +934,24 @@ it("keeps outside links intact and retries the serving box address after handove
     await close();
   }
   expect(fetcher).not.toHaveBeenCalled();
+  link.setAttribute("data-box-address", "");
+  expect(guideClick(link)).toBe(true);
+  await flush(el);
+  expect(dialog().textContent).toContain("same network");
+  expect(dialog().querySelector("p")?.textContent).toBe(link.href);
+  await close();
+  link.removeAttribute("data-box-address");
   link.href = "/venue-operations/view/zones?from=2026-12-01&recovery-pack=make#box-guides";
   expect(guideClick(link)).toBe(true);
   await flush(el);
   expect(dialog().querySelector("wt-form-actions")).toHaveProperty("error", codeMessage("unknown"));
+  await close();
+  expect(guideClick(link)).toBe(true);
+  await flush(el);
+  expect(dialog().querySelector("wt-form-actions")).toHaveProperty(
+    "error",
+    "The box has no network address for the phone.",
+  );
   await close();
   expect(guideClick(link)).toBe(true);
   await flush(el);
