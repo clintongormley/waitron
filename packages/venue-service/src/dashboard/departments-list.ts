@@ -28,7 +28,8 @@ import { zonePath } from "./zone-paths.js";
 import { periodsPath, specialDayPainterPath } from "./opening-hours-paths.js";
 
 export type DepartmentZoneRow =
-  ({ kind: "department"; zoneNames: string } & Department) | ({ kind: "zone" } & ServiceZone);
+  | ({ kind: "department"; zoneNames: string | null } & Department)
+  | ({ kind: "zone" } & ServiceZone);
 const rowHref = (row: DepartmentZoneRow) =>
   row.kind === "department"
     ? `/venue-operations/department/${encodePathSegment(row.id)}`
@@ -94,6 +95,9 @@ export class DepartmentsList extends LitElement {
       wt-data-table::part(link):focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
+      }
+      wt-data-table::part(no-zones) {
+        color: var(--wt-color-text-muted);
       }
       wt-data-table::part(row-name) {
         display: flex;
@@ -290,7 +294,8 @@ export class DepartmentsList extends LitElement {
   }
   #phoneRow(row: DepartmentZoneRow): TablePhoneRow {
     const notes = this.#notes(row);
-    const zones = row.kind === "department" ? row.zoneNames : "";
+    const zones =
+      row.kind === "department" ? (row.zoneNames ?? t("venue.no_department_zones")) : "";
     const now = this.#now(row);
     return {
       title: this.#nameLine(row),
@@ -354,9 +359,7 @@ export class DepartmentsList extends LitElement {
             return {
               ...department,
               kind: "department" as const,
-              zoneNames: zones.length
-                ? zones.map((zone) => zone.name).join(", ")
-                : t("venue.no_department_zones"),
+              zoneNames: zones.length ? zones.map((zone) => zone.name).join(", ") : null,
             };
           });
     const columns: DataTableColumn<DepartmentZoneRow>[] = [
@@ -369,7 +372,11 @@ export class DepartmentsList extends LitElement {
       {
         key: "zones",
         label: t("venue.list_zones"),
-        cell: (row) => (row.kind === "department" ? row.zoneNames : nothing),
+        cell: (row) =>
+          row.kind === "department"
+            ? (row.zoneNames ??
+              html`<span part="no-zones">${t("venue.no_department_zones")}</span>`)
+            : nothing,
       },
       {
         key: "now",

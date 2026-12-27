@@ -226,6 +226,15 @@ describe("department list", () => {
     },
   );
 
+  it.each([1280, 390])("uses muted text for a department without zones (%i px)", async (width) => {
+    await viewport(width);
+    const el = await setup();
+    const probe = document.createElement("span");
+    probe.style.color = "var(--wt-color-text-muted)";
+    el.shadowRoot!.append(probe);
+    const empty = page.getByText("No zones yet.", { exact: true }).element();
+    expect(getComputedStyle(empty).color).toBe(getComputedStyle(probe).color);
+  });
   it("shows active zone names on active department rows", async () => {
     await viewport(1280);
     const el = await setup();
