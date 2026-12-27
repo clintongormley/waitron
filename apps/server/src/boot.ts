@@ -14,7 +14,7 @@ import { mountReturnRecordsApi } from "./return-records-api.js";
 import { returnStopAlertSource, type ReturnStops } from "./return-stop-alert.js";
 import { mountResetOrderApi } from "./reset-order-api.js";
 import { CLOUD_STAFF_CERT_FILE, SERVER_PEM_FILE, TAX_OFFICE_DOWNLOADS_DIR } from "@waitron/store";
-import { boxHostClient, type BoxHostClient, type BoxHostRequests } from "./box-host-client.js";
+import { boxHostClient } from "./box-host-client.js";
 import { keepTimeServiceOn } from "./time-service-kept-on.js";
 import { timeServiceRetry } from "./time-service-retry.js";
 import { boxNameTagJob } from "./box-name-tag.js";
@@ -66,7 +66,7 @@ import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
-import type { Context, Hono } from "hono";
+import type { Hono } from "hono";
 import {
   installChangeFeed,
   subscribeToChanges,
@@ -78,7 +78,6 @@ import {
   nodes,
   readTaxpayer,
   readVenueSettings,
-  type Database,
   type Transaction,
 } from "@waitron/db";
 import {
@@ -111,7 +110,6 @@ import {
   createMainBoxAsk,
   repairAtStart,
   runStartPeerCheck,
-  type StartPeerCheckOutcome,
 } from "./start-peer-check.js";
 import { credentialProvisioned, loadKeyRing, readPairSecret } from "@waitron/credentials";
 import { registerModulePermissions, withPassiveManagementRead } from "@waitron/identity";
@@ -148,9 +146,9 @@ import {
   reconcile,
   selectTimeRecordExport,
 } from "@waitron/module";
-import type { AlertSource, ModuleOperationHost, ModuleRouteContext } from "@waitron/module";
+import type { AlertSource, ModuleRouteContext } from "@waitron/module";
 import { DEFAULT_MAX_UPLOAD_BYTES } from "@waitron/media";
-import { AppError, builtRelease, type BuiltRelease, readVariable } from "@waitron/shared";
+import { AppError, builtRelease, readVariable } from "@waitron/shared";
 import {
   ALL_MODULES,
   ALL_MODULE_PERMISSIONS,
@@ -313,7 +311,6 @@ import { attendanceReminderMail } from "./attendance-email.js";
 import { mountModulesApi } from "./modules-api.js";
 import { mountPaymentsApi } from "./payments-api.js";
 import { createCardProviderPool } from "./card-provider-pool.js";
-import type { CardProviderPool } from "./card-provider-pool.js";
 import { connectedCardProviderSweep, sweepOwners } from "./pending-card-sweep.js";
 import { mountVenueSettingsApi } from "./venue-settings-api.js";
 import { mountThemesApi } from "./themes-api.js";
@@ -339,12 +336,7 @@ import { refuseUnactivatedEmergencyCopy } from "./emergency-copy-placement.js";
 import { errnoOf } from "./errno.js";
 import { deleteBackupRoomNote } from "./backup-room-note.js";
 import { recordUnconfirmedStart, recordUnexpectedStop } from "./stop-alert.js";
-import {
-  hasReplacementMark,
-  writeReplacementMark,
-  writeRestartMark,
-  type PreviousStop,
-} from "./stop-mark.js";
+import { hasReplacementMark, writeReplacementMark, writeRestartMark } from "./stop-mark.js";
 import { mountReplacementHold } from "./replacement-hold.js";
 import { freezeImportedHours } from "./configuration-transfer.js";
 import { readStagedConfigurationImport } from "./configuration-import.js";
@@ -384,7 +376,7 @@ import { fiscalReconciliationJob } from "./fiscal-reconciliation.js";
 import { guestPaymentRoutes } from "./online-payment.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { refundProvidersOf } from "./bill-refunds.js";
-import { rememberCheckedAddressesIn, type BoxLookup } from "./mirror-bundle-fetch.js";
+import { rememberCheckedAddressesIn } from "./mirror-bundle-fetch.js";
 import { readPendingAdoption, runFinishAdoption } from "./finish-adoption.js";
 import { mountDiscovery } from "./discovery-api.js";
 import { mountBoxScreen } from "./box-screen-page.js";
@@ -402,9 +394,8 @@ import {
   watchVenueName,
   type VenueNameState,
   type MdnsResponder,
-  type MdnsSocket,
 } from "./mdns.js";
-import { countAsOwnAddresses, type MdnsQuerySocket } from "./box-lookup.js";
+import { countAsOwnAddresses } from "./box-lookup.js";
 import { ownInterfaceAddresses, requestProvenFromBox } from "./request-from-box.js";
 import {
   BOX_HOSTNAME,
@@ -469,7 +460,7 @@ import { createStagingTurn } from "./backup-staging-turn.js";
 import { readDiskUsage, type DiskUsage } from "./disk-usage.js";
 import { createSpaceFreer, surveyLeftovers, type LeftoverDeps } from "./free-space-now.js";
 import { venueDiskFullMiddleware } from "./boot-failure.js";
-import { freeBytes, type Statfs } from "./free-bytes.js";
+import { freeBytes } from "./free-bytes.js";
 import { createStaffNoticeLog, readStaffNoticesInTurns } from "./staff-notices.js";
 import { mountBoxRetireApi } from "./box-retire.js";
 import { localBoxHost } from "./disk-master-key.js";
@@ -507,7 +498,6 @@ import {
   MAIN_ASK_INTERVAL_MS,
   MAIN_SILENT_MS,
   startMainSilenceWatch,
-  type MainAskResult,
   type MainSilenceWatch,
 } from "./main-silence-watch.js";
 import { readSelectedCopy, readStagedCopy } from "./handover-copy-selection.js";
@@ -529,15 +519,16 @@ import {
   type BucketReplacement,
   StreamHost,
   streamService,
-  type StreamHostDeps,
 } from "./stream-host.js";
 import { mountStreamApi, settingsBucketProbe } from "./stream-api.js";
 import { createTurns } from "./backup-turns.js";
 import { prepareBucketEncryption } from "@waitron/stream";
 import { Server as HttpsServer } from "node:https";
+import type { StartServerSeams } from "./start-server-seams.js";
 import "./errors.js";
 
 export { startTradingListener };
+export type { StartServerSeams };
 
 export interface StartedServer {
   health: HealthState;
@@ -586,94 +577,6 @@ export const DEFAULT_STATE_ROOT = fileURLToPath(new URL("state", import.meta.url
  * buffer. A constant rather than config: it is a DoS ceiling, not an operator knob.
  */
 export const MAX_UPLOAD_BYTES = DEFAULT_MAX_UPLOAD_BYTES;
-
-/** Test seams; production leaves them unset. */
-export interface StartServerSeams {
-  guestOrder?: Parameters<typeof createPublicMenuView>[2];
-  timings?: Parameters<typeof resolveDutyTimings>[0];
-  stream?: Pick<StreamHostDeps, "walLimitBytes" | "spawn" | "store" | "mainCheckIntervalMs"> & {
-    cloud?: true;
-  };
-  appendOnlyWatch?: { intervalMs?: number };
-  /** The spare file's size; defaults to SPARE_SPACE_BYTES. */
-  spareBytes?: number;
-  /** Shares its filesystem reader with the spare-room check and request error boundary. */
-  freeSpaceWatch?: { intervalMs?: number; statfs?: Statfs };
-  testClock?: ModuleOperationHost["testClock"];
-  /** Replaces `requestFromBox`, the check for what a request from the box only withholds. */
-  requestFromBox?: (c: Context) => boolean;
-  /** Replaces `requestProvenFromBox`, the fail-closed check for what only the box may do. */
-  requestProvenFromBox?: (c: Context) => boolean;
-  /** The box's clock service; unset, the server talks to the host's socket. */
-  boxHost?: BoxHostClient;
-  /** The box's host requests; unset, the server talks to the host's socket. */
-  boxHostRequests?: BoxHostRequests;
-  /** Hands a test the main app before the request middleware and remaining routes are mounted. */
-  observeApp?: (app: Hono) => void;
-  /** Every card provider the till and the card sweeps reach, built on the server's own handle. */
-  cardPool?: (deps: { db: Database }) => CardProviderPool;
-  /** The full start's stepdown, for a test that mounts its own route behind the handover gate. */
-  stepdown?: {
-    mount(app: Hono, stepDown: (request: StepDownRequest) => Promise<StepDownResult>): void;
-  };
-  /**
-   * Stands in for the start check on a box that is not a mirror. A suite sets it, saying why at the
-   * site, when its chart lists a joined box that is not running. `superseded` takes the restricted
-   * start only with a `successorNodeId`; with `null` it takes Ruling R7's path, where only a held
-   * chart that fences this box stops it from selling.
-   */
-  peerCheck?: () => Promise<StartPeerCheckOutcome>;
-  /**
-   * How often a waiting start asks again, the total bucket wait, and whether a carry-on request
-   * counts as reaching it over HTTPS (tests serve plain HTTP).
-   */
-  waitingStart?: { intervalMs?: number; bucketWaitMs?: number; secure?: (c: Context) => boolean };
-  /** What this build's release stamp says; unset, the stamp `builtRelease()` reads. */
-  builtRelease?: BuiltRelease;
-  /** The folder holding the running release's declaration; unset, `declarationRoot()`. */
-  declarationRoot?: string;
-  /** The mDNS responder's socket; unset, the real multicast one. */
-  mdnsSocket?: () => MdnsSocket;
-  /**
-   * The socket a setup or pre-production main box's trading start asks whether another box answers
-   * `waitron.local`.
-   */
-  mdnsQuerySocket?: () => MdnsQuerySocket;
-  /** Draws the delay between those asks; unset, `Math.random`. */
-  venueNameAskRandom?: () => number;
-  /** The steady clock a pre-production main box times its give-way window on; unset, `performance.now`. */
-  venueNameClock?: () => number;
-  /**
-   * Resolves another box's name for the setup routes, adopt, the start check and the store pipe;
-   * unset, `lookupBoxName`.
-   */
-  boxLookup?: BoxLookup;
-  /**
-   * This box's addresses as a new box's join request sends them to the main box; unset, the
-   * configured box addresses or its interface addresses.
-   */
-  joinAddresses?: () => string[];
-  /**
-   * Takes every restart a start asks for, so a test running servers in its own process is not
-   * stopped: `"restart"` where production calls `restartProcess`, `"signal"` where it sends itself
-   * SIGTERM.
-   */
-  restart?: (kind: "restart" | "signal") => void;
-  /** The entry point runs the staged venue wipe before starting this server again. */
-  resetOnRestart?: true;
-  previousStop?: PreviousStop;
-  /** Awaited by the joining spare's first-copy job before each attempt. */
-  spareCopy?: { hold?: Promise<void>; membershipIntervalMs?: number };
-  spareSettings?: { checkMs?: number; retryMs?: number };
-  /** A spare's watch on its main box: how often it asks, how long until silent, and the ask. */
-  mainSilence?: {
-    intervalMs?: number;
-    silentAfterMs?: number;
-    ask?: () => Promise<MainAskResult>;
-  };
-  /** The folder the host mounts USB drives under; unset, `STORAGE_DRIVES_ROOT`. */
-  drivesRoot?: string;
-}
 
 /**
  * The one place the real implementations meet.
