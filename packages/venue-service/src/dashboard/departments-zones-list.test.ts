@@ -40,13 +40,7 @@ async function setup(request?: DashboardRequest) {
 }
 it("keeps departments expanded with active zones in name order below their owning row", async () => {
   const { table } = await setup();
-  expect(table.columns.map(({ key }) => key)).toEqual([
-    "name",
-    "orderStart",
-    "paidWhen",
-    "now",
-    "actions",
-  ]);
+  expect(table.columns.map(({ key }) => key)).toEqual(["name", "zones", "now", "actions"]);
   expect(table.columns.at(-1)).toMatchObject({ key: "actions", pinned: "end" });
   expect(
     [...table.shadowRoot!.querySelectorAll("tbody tr")].map((row) => [
@@ -64,64 +58,17 @@ it("keeps departments expanded with active zones in name order below their ownin
   expect(table.shadowRoot!.querySelectorAll(".tree-toggle")).toHaveLength(0);
   expect(table.shadowRoot!.querySelectorAll("[data-test^=zone-grip-]")).toHaveLength(0);
 });
-function policyCells(table: Element) {
-  return Object.fromEntries(
-    [...table.shadowRoot!.querySelectorAll("tbody tr")].map((row) => [
-      row.getAttribute("data-row-key"),
-      [...row.querySelectorAll("td")].slice(1, 3).map((cell) => cell.textContent!.trim()),
-    ]),
-  );
-}
-it("shows explicit equal zone choices and shows a dash for inheritance and leaves inapplicable payment blank", async () => {
-  const { table } = await wideSetup();
-  expect(policyCells(table)).toEqual({
-    "department:d1": ["Table service", "Paid before preparation"],
-    "zone:z1": ["Counter service", "—"],
-    "zone:z2": ["—", ""],
-    "zone:z3": ["Table service", ""],
-    "department:d2": ["Counter service", "Paid before preparation"],
-    "zone:z4": ["—", "—"],
-  });
-  for (const policy of table.shadowRoot!.querySelectorAll("[part~=policy]"))
-    expect(getComputedStyle(policy).fontStyle).toBe("normal");
-});
-it("shows a counter-service zone's own timing, and leaves a table-service department's blank once no zone uses counter service", async () => {
+it("shows only the active zones of each department in its Zones cell", async () => {
   const { el, table } = await wideSetup();
-  const zones = el.model!.salePolicies.zones;
-  el.model = {
-    ...el.model!,
-    salePolicies: {
-      ...el.model!.salePolicies,
-      zones: zones.map((zone) =>
-        zone.zoneId === "z1"
-          ? { ...zone, orderStart: null, effective: { ...zone.effective, orderStart: "table" } }
-          : zone,
-      ),
-    },
-  };
+  const names = () =>
+    [...table.shadowRoot!.querySelectorAll('[data-row-key^="department:"]')].map((row) =>
+      row.querySelectorAll("td")[1]!.textContent!.trim(),
+    );
+  expect(names()).toEqual(["Bar, Same, Terrace", "Other"]);
+  el.model = { ...zonesModel, floorZones: [{ id: "z3", name: "Same", active: false }] };
   await el.updateComplete;
   await table.updateComplete;
-  expect(policyCells(table)["department:d1"]).toEqual(["Table service", ""]);
-  expect(policyCells(table)["zone:z1"]).toEqual(["—", ""]);
-  el.model = {
-    ...el.model,
-    salePolicies: {
-      ...el.model.salePolicies,
-      zones: zones.map((zone) =>
-        zone.zoneId === "z1"
-          ? {
-              ...zone,
-              paidWhen: "prepay",
-              effective: { ...zone.effective, paidWhen: "prepay" },
-            }
-          : zone,
-      ),
-    },
-  };
-  await el.updateComplete;
-  await table.updateComplete;
-  expect(policyCells(table)["department:d1"]).toEqual(["Table service", "Paid before preparation"]);
-  expect(policyCells(table)["zone:z1"]).toEqual(["Counter service", "Paid before preparation"]);
+  expect(names()).toEqual(["Bar, Terrace", "Other"]);
 });
 it("each row opens its own editor and department menus offer Edit, Add a zone and Delete", async () => {
   const { el, table } = await setup();
@@ -286,8 +233,8 @@ it("orders the columns as drawn, ignoring an older table's stored order and a st
     [...table.shadowRoot!.querySelectorAll<HTMLTableCellElement>("thead th")].map((th) =>
       th.innerText.trim(),
     ),
-  ).toEqual(["Name", "Service", "Counter payment", "Now", "Actions"]);
-  expect(table.shadowRoot!.querySelectorAll('[data-row-key="department:d1"] td')).toHaveLength(5);
+  ).toEqual(["Name", "Zones", "Now", "Actions"]);
+  expect(table.shadowRoot!.querySelectorAll('[data-row-key="department:d1"] td')).toHaveLength(4);
 });
 
 it("has no Also edit column in Spanish either", async () => {
@@ -295,13 +242,9 @@ it("has no Also edit column in Spanish either", async () => {
   const { table } = await wideSetup();
   expect(table.columns.map(({ label }) => label)).toEqual([
     VENUE_SERVICE_STRINGS.es["venue.list_name"],
-    VENUE_SERVICE_STRINGS.es["venue.list_service"],
-    VENUE_SERVICE_STRINGS.es["venue.list_counter_payment"],
+    VENUE_SERVICE_STRINGS.es["venue.list_zones"],
     VENUE_SERVICE_STRINGS.es["period.now"],
     VENUE_SERVICE_STRINGS.es["venue.actions"],
   ]);
-  expect(table.columns.find(({ key }) => key === "paidWhen")?.help?.text).toBe(
-    VENUE_SERVICE_STRINGS.es["venue.list_counter_payment_help"],
-  );
   expect(table.shadowRoot!.querySelector('thead th[part="column-also"]')).toBeNull();
 });

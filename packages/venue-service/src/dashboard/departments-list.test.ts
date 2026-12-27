@@ -220,7 +220,7 @@ describe("department list", () => {
     },
   );
 
-  it("shows service columns and only active department and zone rows", async () => {
+  it("shows zone names and only active department and zone rows", async () => {
     await viewport(1280);
     const el = await setup();
     const list = table(el);
@@ -228,8 +228,7 @@ describe("department list", () => {
     expect(list.shadowRoot!.querySelector(".tree-spacer")).toBeNull();
     expect(list.columns.map(({ key, label }) => [key, label])).toEqual([
       ["name", "Name"],
-      ["orderStart", "Service"],
-      ["paidWhen", "Counter payment"],
+      ["zones", "Zones"],
       ["now", "Now"],
       ["actions", "Actions"],
     ]);
@@ -239,8 +238,8 @@ describe("department list", () => {
         [...row.querySelectorAll("td")].slice(0, 3).map((cell) => cell.textContent!.trim()),
       ),
     ).toEqual([
-      ["Restaurant and bar", "Counter service", "Paid before preparation"],
-      ["Deli", "Counter service", "Paid before preparation"],
+      ["Restaurant and bar", "Bar, Dining room", ""],
+      ["Deli", "", ""],
     ]);
   });
   it.each([1280, 390])("aligns a zone's row controls with the name (%i px)", async (width) => {
@@ -253,12 +252,8 @@ describe("department list", () => {
       return box.top + box.height / 2;
     };
     const name = middle(row.querySelector('[part~="item-name"]')!);
-    for (const control of [
-      ...(width === 390 ? [] : [row.querySelector('[part="inherited"]')!]),
-      row.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!,
-    ]) {
-      expect(Math.abs(middle(control) - name)).toBeLessThanOrEqual(3);
-    }
+    const control = row.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!;
+    expect(Math.abs(middle(control) - name)).toBeLessThanOrEqual(3);
   });
   it.each([1280, 390])(
     "keeps the department band and highlights every clickable cell on hover (%i px)",
@@ -332,7 +327,7 @@ describe("department list", () => {
     },
   );
   it.each(["en", "es"] as const)(
-    "stacks a zone's notes under its name, above its own settings, on a phone (%s)",
+    "stacks a zone's notes under its name on a phone (%s)",
     async (locale) => {
       setLocale(locale);
       await viewport(390);
@@ -375,14 +370,6 @@ describe("department list", () => {
         expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
         previousBottom = bounds.bottom;
       }
-      const service = row.querySelector('[part="policy-line"]')!;
-      expect(service.textContent).toBe(
-        locale === "en" ? "Table service" : VENUE_SERVICE_STRINGS.es["venue.table_service"],
-      );
-      const line = service.getBoundingClientRect();
-      expect(line.left).toBeCloseTo(name.left, 0);
-      expect(line.right).toBeLessThanOrEqual(menuLeft + 1);
-      expect(line.top).toBeGreaterThanOrEqual(previousBottom + 4);
     },
   );
   it.each([390, 732])("aligns the department band and zone rows (%i px)", async (width) => {
@@ -447,8 +434,7 @@ describe("department list", () => {
     expect(linkDrop(band)).toBeCloseTo(linkDrop(zone), 0);
     const lineHeight = (row: Element, part: string) =>
       getComputedStyle(row.querySelector(`[part~="${part}"]`)!).lineHeight;
-    for (const part of ["setup-issue", "policy-line"])
-      expect(lineHeight(band, part), part).toBe(lineHeight(zone, part));
+    expect(lineHeight(band, "setup-issue")).toBe(lineHeight(zone, "setup-issue"));
     expect(lineHeight(band, "department-name")).toBe("21px");
   });
   it("keeps every phone menu's keyboard outline in the card and uncovered", async () => {
@@ -525,57 +511,16 @@ describe("department list", () => {
       if (index) expect.soft(box.top).toBeGreaterThanOrEqual(menus[index - 1]!.bottom);
     }
   });
-  it("says on a phone how each department trades and what a zone sets for itself", async () => {
+  it("lists active zone names on a phone without service or payment details", async () => {
     await viewport(390);
     const el = await setup({
       ...model,
-      departments: [
-        ...model.departments,
-        { id: "d3", name: "Pizzeria", tradingName: "Pizza", active: true },
-      ],
-      zones: [
-        ...model.zones,
-        ...["z5", "z6", "z7"].map((id) => ({
-          id,
-          name: id,
-          departmentId: "d2",
-          departmentName: "Deli",
-          serviceMode: "prepay" as const,
-          active: true,
-        })),
-      ],
-      salePolicies: {
-        departments: [
-          departmentPolicy("d1", "table"),
-          departmentPolicy("d2", "counter"),
-          departmentPolicy("d3", "table"),
-        ],
-        zones: [
-          zonePolicy("z2", "counter", null),
-          zonePolicy("z5", null, "ticket_then_pay"),
-          zonePolicy("z6", "counter", "ticket_then_pay"),
-          zonePolicy("z7", "counter", "prepay"),
-        ],
-      },
+      salePolicies: { departments: [departmentPolicy("d1", "counter")], zones: [] },
     });
-    const lines = Object.fromEntries(
-      [...table(el).shadowRoot!.querySelectorAll<HTMLElement>("tbody tr[data-row-key]")].map(
-        (row) => [
-          row.dataset.rowKey,
-          row.querySelector('[part="phone-row-detail"]')?.textContent!.replace(/\s+/g, " ").trim(),
-        ],
-      ),
+    const details = rows(el).map((row) =>
+      row.querySelector('[part="phone-row-detail"]')?.textContent?.trim(),
     );
-    expect(lines).toEqual({
-      "department:d1": "Table service · Counter payment: Paid before preparation",
-      "zone:z1": undefined,
-      "zone:z2": "Counter service",
-      "department:d2": "Counter service · Paid before preparation",
-      "zone:z5": "Paid at collection",
-      "zone:z6": "Counter service · Paid at collection",
-      "zone:z7": "Counter service · Paid before preparation",
-      "department:d3": "Table service",
-    });
+    expect(details).toEqual(["Bar, Dining room", undefined]);
   });
   it.each([1280, 390])(
     "draws the tax-agency note as a link level with its dot, like its neighbours (%i px)",
@@ -836,7 +781,7 @@ describe("department list", () => {
     expect(list.rows.map((row) => (row as { id: string }).id)).not.toContain("d2");
     expect(list.shadowRoot!.querySelector('[data-test="enable-department-d2"]')).toBeNull();
   });
-  it("localizes service columns, active zones, venue issues and menu actions in Spanish", async () => {
+  it("localizes zone names, active zones, venue issues and menu actions in Spanish", async () => {
     setLocale("es");
     const el = await setup({
       ...model,
@@ -845,12 +790,11 @@ describe("department list", () => {
     });
     expect(table(el).columns.map(({ label }) => label)).toEqual([
       VENUE_SERVICE_STRINGS.es["venue.list_name"],
-      VENUE_SERVICE_STRINGS.es["venue.list_service"],
-      VENUE_SERVICE_STRINGS.es["venue.list_counter_payment"],
+      VENUE_SERVICE_STRINGS.es["venue.list_zones"],
       VENUE_SERVICE_STRINGS.es["period.now"],
       VENUE_SERVICE_STRINGS.es["venue.actions"],
     ]);
-    expect(rows(el)[1]!.textContent).toContain(VENUE_SERVICE_STRINGS.es["venue.counter_service"]);
+    expect(rows(el)[0]!.textContent).toContain("Bar, Dining room");
     expect(table(el).shadowRoot!.querySelectorAll('[data-row-key^="zone:"]')).toHaveLength(2);
     expect(find(el, '[data-test="delete-department-d2"]')!.textContent!.trim()).toBe(
       VENUE_SERVICE_STRINGS.es["venue.delete_dialog"],

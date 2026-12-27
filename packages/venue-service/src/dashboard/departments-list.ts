@@ -12,11 +12,7 @@ import {
 import { createLabelComparator, formatAbsoluteDate } from "@waitron/shared";
 import { currentLocale, tableNoMatches } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-data-table.js";
-import {
-  phoneRowJoined,
-  phoneRowLabelled,
-  type TablePhoneRow,
-} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import { type TablePhoneRow } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
 import {
@@ -33,9 +29,7 @@ import { phoneDepartmentBandStyles } from "./phone-department-band.styles.js";
 import { periodsPath, specialDayPainterPath } from "./opening-hours-paths.js";
 
 export type DepartmentZoneRow =
-  ({ kind: "department" } & Department) | ({ kind: "zone" } & ServiceZone);
-type PolicyField = "orderStart" | "paidWhen";
-
+  ({ kind: "department"; zoneNames: string } & Department) | ({ kind: "zone" } & ServiceZone);
 const rowHref = (row: DepartmentZoneRow) =>
   row.kind === "department"
     ? `/venue-operations/department/${encodePathSegment(row.id)}`
@@ -120,9 +114,6 @@ export class DepartmentsList extends LitElement {
       }
       wt-data-table::part(row-menu) {
         margin-block: calc(-1 * var(--wt-space-3)) calc(-1 * var(--wt-space-2));
-      }
-      wt-data-table::part(inherited) {
-        color: var(--wt-color-text-muted);
       }
       wt-data-table::part(setup-issue) {
         display: grid;
@@ -278,47 +269,6 @@ export class DepartmentsList extends LitElement {
       opener ? { ...detail, opener } : detail,
     );
   }
-  #zoneOverride(zoneId: string, field: PolicyField) {
-    return this.model!.salePolicies.zones.find((policy) => policy.zoneId === zoneId)?.[field];
-  }
-  #value(row: DepartmentZoneRow, field: PolicyField): string {
-    const departmentId = row.kind === "department" ? row.id : row.departmentId;
-    const department = this.model!.salePolicies.departments.find(
-      (policy) => policy.departmentId === departmentId,
-    );
-    const own = row.kind === "zone" ? this.#zoneOverride(row.id, field) : undefined;
-    const defaults = { orderStart: "counter", paidWhen: "prepay" };
-    return own ?? department?.[field] ?? defaults[field];
-  }
-  /** The setting's words, null where a zone follows its department, undefined where it does not apply. */
-  #policyText(row: DepartmentZoneRow, field: PolicyField, rows: readonly DepartmentZoneRow[]) {
-    if (field === "paidWhen" && this.#value(row, "orderStart") === "table") {
-      const counterZone =
-        row.kind === "department" &&
-        rows.some(
-          (other) =>
-            other.kind === "zone" &&
-            other.departmentId === row.id &&
-            this.#value(other, "orderStart") === "counter",
-        );
-      if (!counterZone) return undefined;
-    }
-    if (row.kind === "zone" && this.#zoneOverride(row.id, field) == null) return null;
-    const labels = {
-      table: "venue.table_service",
-      counter: "venue.counter_service",
-      prepay: "venue.paid_before_preparation",
-      ticket_then_pay: "venue.paid_at_collection",
-    } as const;
-    return t(labels[this.#value(row, field) as keyof typeof labels]);
-  }
-  #policy(row: DepartmentZoneRow, field: PolicyField, rows: readonly DepartmentZoneRow[]) {
-    const text = this.#policyText(row, field, rows);
-    if (text === undefined) return nothing;
-    return text === null
-      ? html`<span part="inherited">—</span>`
-      : html`<span part="policy">${text}</span>`;
-  }
   #nameLine(row: DepartmentZoneRow, notes: unknown = nothing) {
     const name = html`<span
       part=${row.kind === "department" ? "item-name department-name" : "item-name"}
@@ -341,26 +291,16 @@ export class DepartmentsList extends LitElement {
       ? `${period.name} ${format("calendar.until", { time: department.runningPeriodEndsAt })}`
       : nothing;
   }
-  #phoneRow(row: DepartmentZoneRow, rows: readonly DepartmentZoneRow[]): TablePhoneRow {
+  #phoneRow(row: DepartmentZoneRow): TablePhoneRow {
     const notes = this.#notes(row);
-    const service = this.#policyText(row, "orderStart", rows);
-    const payment = this.#policyText(row, "paidWhen", rows);
-    const line = phoneRowJoined(
-      [
-        this.#now(row),
-        service ?? nothing,
-        payment && this.#value(row, "orderStart") === "table"
-          ? phoneRowLabelled(t("venue.list_counter_payment"), payment)
-          : (payment ?? nothing),
-      ],
-      " · ",
-    );
+    const zones = row.kind === "department" ? row.zoneNames : "";
+    const now = this.#now(row);
     return {
       title: this.#nameLine(row),
       detail:
-        notes.length || line !== nothing
+        notes.length || zones || now !== nothing
           ? html`<span part="row-detail"
-              >${notes}${line === nothing ? nothing : html`<span part="policy-line">${line}</span>`}</span
+              >${notes}${zones || nothing}${now === nothing ? nothing : html`<span>${now}</span>`}</span
             >`
           : nothing,
     };
@@ -410,9 +350,8 @@ export class DepartmentsList extends LitElement {
     const compare = createLabelComparator(currentLocale());
     const rows: DepartmentZoneRow[] = model.departments
       .filter((row) => row.active)
-      .flatMap((department) => [
-        { ...department, kind: "department" as const },
-        ...model.zones
+      .flatMap((department) => {
+        const zones = model.zones
           .filter(
             (zone) =>
               zone.departmentId === department.id &&
@@ -420,8 +359,16 @@ export class DepartmentsList extends LitElement {
               model.floorZones.find((floor) => floor.id === zone.id)?.active !== false,
           )
           .sort((a, b) => compare(a.name, b.name))
-          .map((zone) => ({ ...zone, kind: "zone" as const })),
-      ]);
+          .map((zone) => ({ ...zone, kind: "zone" as const }));
+        return [
+          {
+            ...department,
+            kind: "department" as const,
+            zoneNames: zones.map((zone) => zone.name).join(", "),
+          },
+          ...zones,
+        ];
+      });
     const columns: DataTableColumn<DepartmentZoneRow>[] = [
       {
         key: "name",
@@ -430,18 +377,9 @@ export class DepartmentsList extends LitElement {
         cell: (row) => this.#nameLine(row, this.#notes(row)),
       },
       {
-        key: "orderStart",
-        label: t("venue.list_service"),
-        cell: (row) => this.#policy(row, "orderStart", rows),
-      },
-      {
-        key: "paidWhen",
-        label: t("venue.list_counter_payment"),
-        help: {
-          label: t("venue.list_counter_payment_help_label"),
-          text: t("venue.list_counter_payment_help"),
-        },
-        cell: (row) => this.#policy(row, "paidWhen", rows),
+        key: "zones",
+        label: t("venue.list_zones"),
+        cell: (row) => (row.kind === "department" ? row.zoneNames : nothing),
       },
       {
         key: "now",
@@ -482,7 +420,7 @@ export class DepartmentsList extends LitElement {
         aria-label=${t("nav.departments_zones")}
         .rows=${rows}
         .columns=${columns}
-        .phoneRow=${(row: DepartmentZoneRow) => this.#phoneRow(row, rows)}
+        .phoneRow=${(row: DepartmentZoneRow) => this.#phoneRow(row)}
         .rowKey=${(row: DepartmentZoneRow) => `${row.kind}:${row.id}`}
         .rowParent=${(row: DepartmentZoneRow) => (row.kind === "zone" ? `department:${row.departmentId}` : null)}
         hide-tree-spacer
