@@ -4,6 +4,8 @@ Registra la factura d’un proveïdor a **Compres** per a incloure el desglossam
 
 ## Registra una factura {#enter-invoice}
 
+Necessites **Gestiona les compres** per a vore, afegir, editar o eliminar factures.
+
 Tria **Afig una factura** i copia de la factura el NIF i el nom del proveïdor, el número de
 factura i la data d’emissió. Introduïx la data de recepció, el total i cada línia del desglossament
 de l’IVA. Fes servir fins a dos decimals per import. Corregix les xifres ressaltades abans de guardar.

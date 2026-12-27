@@ -158,6 +158,7 @@ const meResponse = {
   onboardingIntent: "prepare",
   permissions: [
     "booking.manage",
+    "purchase.manage",
     "venue.view",
     "menu.manage",
     "hardware.manage",
@@ -1204,7 +1205,6 @@ describe("dashboard-app", () => {
         "staff",
         "approvals",
         "planned-actual",
-        "purchases",
         "appearance",
         "devices",
         "printers",
@@ -1213,6 +1213,7 @@ describe("dashboard-app", () => {
         "find",
       ],
     ],
+    ["purchase.manage", ["purchase.manage"], ["purchases", "orders", "find"]],
     ["nothing", [], ["orders", "find"]],
     [
       "menu.manage",
@@ -2772,6 +2773,16 @@ describe("dashboard-app", () => {
     expect(plannedActual(el)).toBeTruthy();
     expect(mountedScreens(el)).toEqual(["dashboard-planned-actual-screen"]);
     expect(countH1(el)).toBe(1);
+  });
+
+  it("opens Overview for a copied invoice link without Manage purchases", async () => {
+    history.replaceState(null, "", "/purchases/purchase/pi-1");
+    const api = stubApi({ getMe: vi.fn().mockResolvedValue(venueViewer([])) });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+    await flush(el);
+    expect(location.pathname).toBe("/overview");
+    expect(overview(el)).not.toBeNull();
+    expect(api.listPurchaseInvoices).not.toHaveBeenCalled();
   });
 
   it("navigates to the purchases screen", async () => {

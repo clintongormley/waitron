@@ -21,7 +21,8 @@ note should become its own document type.
   basic version is built: the dashboard's Purchases screen adds, edits and deletes them, and they feed
   the deductible VAT in the modelo 303. The owner treats this as future work. Until the design, a
   deleted or changed invoice leaves no trace, though it may have fed a VAT return. A1308 leaves the
-  tables as they are and logs nothing.
+  tables as they are and logs nothing. The 27 December buying walk (A2543) found no supplier orders,
+  delivery matching or payment tracking. A dish showed its selling price only (see Recipes below).
 - **A supplier credit note cannot be entered through the dashboard** — OPEN, unqueued.
   [Detail](back-office.md#a-supplier-credit-note-cannot-be-entered-through-the-dashboard)
 

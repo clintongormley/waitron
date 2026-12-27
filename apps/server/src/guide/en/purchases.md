@@ -4,6 +4,8 @@ Enter a supplier's invoice in **Purchases** so its VAT breakdown is available fo
 
 ## Enter an invoice {#enter-invoice}
 
+You need **Manage purchases** to view, add, edit or delete invoices.
+
 Choose **Add invoice** and copy the supplier's tax ID, name, invoice number and issue date from
 their invoice. Enter the date you received it, the total and each line of its VAT breakdown.
 Use up to two decimals for each amount. Correct any highlighted numbers before you save.
