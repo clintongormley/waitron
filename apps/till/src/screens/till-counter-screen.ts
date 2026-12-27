@@ -880,7 +880,7 @@ export class TillCounterScreen extends LitElement {
           ${narrow && !menuUp && !round && !sent && !this.store.lineCount ? reason : nothing}
           ${totals}
           ${
-            (heldOverpaid || rest === undefined) && balance === null
+            (heldOverpaid || (rest === undefined && !sent)) && balance === null
               ? retryBillBalance(() => this.#emit("counter-balance-retry", {}))
               : nothing
           }
