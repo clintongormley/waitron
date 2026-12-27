@@ -1,6 +1,6 @@
 # Lane A · A2412 · Pull request 3 · Update a copy, try it, go back
 
-Approved page: `~/waitron-campaign/a2412-plan.md`; its tests: `a2412-evidence.md` (E1 to E17). The screen: `~/waitron-campaign-p/designs/a2412/design.md` and `builder-notes.md`, lane P's drawing. **The owner has not approved the drawing yet; nothing of PR B1, B2 or C is built before that.** Facts here are marked **Ran**, **Read** or **Assumed**.
+Approved page: `~/waitron-campaign/a2412-plan.md`; its tests: `a2412-evidence.md` (E1 to E17). The screen: `~/waitron-campaign-p/designs/a2412/design.md` and `builder-notes.md`, lane P's drawing. **The owner approved the drawing on 26 December 2026, 22:38, "plus the 14 day alert".** Managers may press the button too. Facts here are marked **Ran**, **Read** or **Assumed**.
 
 ## Reuse search
 
@@ -30,7 +30,7 @@ Approved page: `~/waitron-campaign/a2412-plan.md`; its tests: `a2412-evidence.md
 2. **A tested date reaches a box only inside a Waitron release, and today a box from the stick cannot take a new release.** Nobody can log in to it, and the nightly service only checks for offers (Read: `waitron-upgrade.service` runs `check-upgrade-offer`). Automatic installation (A950) must be switched on first. See Questions.
 3. **The stick for the first restaurant must contain PR B2.** An older box has no `apt`, and its `unlock.sh` knows no trial. No Waitron upgrade renews that script, so such a box must be installed again.
 4. **A button on Box status starts the update, not a login at the box** (watcher, 2026-12-26 19:05). A manager or an administrator may press it, as with Restart the box: both hold `system.manage` (Read: `permissions.ts:23`).
-5. **One mechanism differs from the approved page. What it does for the owner does not.** The page has the box tell the *machine* "start the copy, once". Instead, Debian's own signed start program keeps that note in a small file on our disk. It works on machines that ignore their start order (P48), and the box always knows whether it is on trial (E17). So building **need not wait for the Lenovo trial**.
+5. **One mechanism differs from the approved page. What it does for the owner does not.** The page has the box tell the *machine* "start the copy, once". Instead, Debian's own signed start program keeps that note in a small file on our disk. It works on machines that ignore their start order (P48), and the box always knows whether it is on trial (E17). On the Lenovo, Debian's own menu has since kept and wiped such a note ("What the Lenovo showed").
 
 ## What works when it lands
 
@@ -126,7 +126,7 @@ Prepare update runs steps 1 to 6, and Update and restart runs step 7, each in a 
 - **Docker** stays at its version: its package source is set aside in the copy. See Questions.
 - **New start-up scripts.** The copy keeps the running system's own (`95waitron`), and no Waitron upgrade renews them either (Read: `deploy/waitron.sh:1158-1194`). The first release that must change them on a box in use adds one copy step here.
 - **A Wi-Fi change made in the ten minutes of a trial that then fails** is lost with the copy.
-- The start program does not change. No watchdog setting unless the Lenovo shows a working timer. No Debian 14: this stays on 13 until 14 exists and Docker supports it.
+- The start program does not change. No watchdog setting: the Lenovo's timer did not restart it. No Debian 14: this stays on 13 until 14 exists and Docker supports it.
 
 ## The tested date
 
@@ -197,7 +197,7 @@ The chip opens the disk only if the start looks exactly as recorded. The box wor
 
 ## Tasks
 
-Four pull requests. Each leaves main working. None waits for the Lenovo trial. B1, B2 and C wait for the owner's yes to the drawing, and for lane K's changes to the same installer: K1, then pieces 2 and 3 of B3-REAL (proposed; question 4).
+Four pull requests. Each leaves main working. B2 and C also wait for lane K's changes to the same installer: K1, then pieces 2 and 3 of B3-REAL (watcher, 22:27).
 
 ### PR A: Room for two systems on the disk · `feat/a-a2412-two-systems`
 
@@ -216,7 +216,8 @@ Nobody can use it until B3's installer accepts real machines. Then a stick-insta
   - As built, after the second review: `the menu runs the same commands however a system comes to start, so its disk key fits`. Its stand-ins for GRUB's commands follow what the signed GRUB did in the emulator.
   - As built, after review: `build.sh` asks `apt` for amd64 packages with package lists of its own, so it also works on an ARM machine, and adds the versions of Debian's signed start files to `packages.txt`.
 - [x] **A3. The emulator.** `bench/box-installer/run.mjs`, `scripts/box/recipe-setup.mjs`, `recipe-setup.test.mjs`. Switch to the firmware with Microsoft's keys and Secure Boot on (`OVMF_CODE_4M.secboot.fd`, `OVMF_VARS_4M.ms.fd`, both in the `ovmf` package already used); new paths at `run.mjs:492` and `:586`; six areas; one or two chip keys.
-- [ ] **A3, the runs.** Run the existing install, power-cut and Waitron-upgrade cases, and put their results in the PR.
+- [ ] **A3, the runs.** Run on 27 December 2026 in the emulated PC, on an image built from this branch at `39d3556639`. `installed-setup`, `installed-refusals`, `existing-stick`, `installed-usb-drive` and `upgrade-manual` passed. `upgrade-power-cut` has not passed. A cut while copying, the held upgrade and going back by hand all went right. After a second cut, while the old data was being put back, `waitron-upgrade-recovery.service` refused with "paired upgrades are not available" and Docker did not start. The disk layout is not the cause; the cure is a pull request of its own, `fix/a-a950-restore-after-power-cut`.
+  - As built: the rig waits longer, because an emulated PC is slow. Inside it only, the rig also lengthens the box's limits for one network read (3 s), for a network request (12 s) and for a whole host request (14 s).
 - [x] **A4. Docs.** Dated pointers in the B3 design (§6, §7.4, §8, §15), `bench/box-installer/README.md`, `docs/backlog/box.md`.
 
 ### PR B1: The second system's disk key · `feat/a-a2412-second-disk-key` · needs PR A
@@ -252,7 +253,7 @@ After it, our emulator can update a whole box and see it return. Nobody at a res
 
 After it, a manager or administrator can prepare and start an update on a box installed from the stick.
 
-**Current design:** lane P's nine frames `1-available` to `9-refused` in `~/waitron-campaign-p/designs/a2412/pictures/`, with `design.md` and `builder-notes.md`, 26 December 2026. **Owner's approval: pending; write its date here.** Box status has no other approved drawing (DESIGN.md, "Screens with no approved drawing").
+**Current design:** lane P's nine frames `1-available` to `9-refused` in `~/waitron-campaign-p/designs/a2412/pictures/`, with `design.md` and `builder-notes.md`, 26 December 2026. **Owner's approval: 26 December 2026, 22:38**, with the two alerts of question 1 added. Box status has no other approved drawing (DESIGN.md, "Screens with no approved drawing").
 
 **Pieces used:** the row list and `PartId` in `box-status-rows.ts`; `formMessage` for the red line; `wt-dialog`, `wt-form-actions` and Stop as in `#renderRestartDialog`; `#restartAccepted`, `#restartAnswered` and `box_status.restart.done` for the restart; `wt-button` with its spinner; `formatAbsoluteDate` (`packages/shared/src/date-time.ts`) for "25 Dec 2026"; a small file of its own beside `box-shutdown-actions.ts`. **New:** none; the row and window are made of these.
 
@@ -279,11 +280,15 @@ After it, a manager or administrator can prepare and start an update on a box in
 | **Ran** | The whole Lenovo evening from its USB stick, twice: both passes each time, a working timer, and with an emulated chip and Secure Boot on, a start exactly as worked out |
 | **Read only** | Everything about our own scripts, the host service, the server and the Dashboard. Line numbers are from this branch at `39d3556639`; those in PR A's tasks, from `origin/main` at `598c579f1e` |
 | **Assumed** | The requests, the state file, the settle service and the repair of a half-done key change: designed here, not tried |
-| **Not proven** | Any real machine: its firmware, chip, restart timer, and a disk that loses its last writes at a real power cut (killing the emulator does not). A whole Waitron box through this update. An old system running a newer Waitron (B2.5, case 5). How long steps 3 to 5 take while a restaurant sells. That 6 GB is enough |
+| **Not proven** | Our own menu and disk layout on a real machine, and a disk that loses its last writes at a real power cut (killing the emulator does not). A whole Waitron box through this update. An old system running a newer Waitron (B2.5, case 5). How long steps 3 to 5 take while a restaurant sells. That 6 GB is enough |
 
-## What the Lenovo decides
+## What the Lenovo showed
 
-All pull requests can be built without it. Three facts need a real machine before the button is offered on one: that GRUB can write its note through real firmware, that a real chip's record can be replayed, and whether the restart timer works (if so, one line, `RuntimeWatchdogSec=`, joins PR B2). **Recommended:** we check all three over the network on the Debian already on the Lenovo, with a few restarts and nothing erased (Assumed possible; needs the owner's go). The erasing trial he approved belonged to the machine's own "start this once" note, which this plan no longer uses. Both are in `~/waitron-campaign/a2412-lenovo-trial.md`.
+**Ran**, 26 December 2026, on the Debian already there (ThinkCentre M710q, firmware M1AKT4DA, Secure Boot off), over the network, with two restarts and nothing erased:
+
+- **The start program can keep the note.** With Debian's own menu and its "start once" note, GRUB blanked the note through the real firmware, the other installed kernel started once, and the next restart brought back the usual one. This was GRUB's `save_env` on Debian's menu, not on ours, and without a power cut.
+- **The real chip records a start as worked out.** Registers 8 and 9 for the other kernel were written down before the restart and were equal after it. Registers 5 and 7 did not change. After the note file was put back, all four were again the same as before the first restart.
+- **Its restart timer does not work.** The timer (`iTCO_wdt`, 30 seconds) was armed and not fed for 150 seconds, and nothing happened. The machine itself was not frozen. So PR B2 gets no `RuntimeWatchdogSec=` line, and a complete freeze needs the power button.
 
 After PR C, one update on a real box installed from the stick, with the plug pulled twice, is still needed before the first restaurant.
 
@@ -312,6 +317,8 @@ files:
 - deploy/third-party/README.md
 - deploy/README.md
 - bench/box-installer/run.mjs
+- bench/box-installer/upgrade.mjs
+- scripts/box/upgrade-rehearsal.test.mjs
 - bench/box-installer/README.md
 - docs/superpowers/specs/2026-10-21-b3-usb-installer-design.md
 - docs/superpowers/plans/2026-12-26-a-a2412-one-command-update.md
@@ -402,9 +409,9 @@ files:
 
 **For the owner**
 
-1. **May the screen be built as lane P drew it?** Asked; no answer yet. It differs from the page he approved: no date that always shows, no alert after 14 days, no way back by hand. It differs from the drawing in one point: managers may press the button too, as with Restart the box, not only administrators. And until the night update exists, nobody is told about a serious security hole: somebody has to open Box status and press the button, although he asked for "within days". Recommended: yes.
+1. **May the screen be built as lane P drew it?** Yes, 26 December 22:38, with two alerts for managers and administrators: when an update becomes available, and again when it has waited 14 days. Managers may press the button, as with Restart the box. The update at night comes later; it uses the hours and the switch that Automatic upgrades already has.
 2. **After a repair or new firmware, may the box go back to starting by itself once somebody has typed the master key, if its own start files are unchanged?** Today it asks for the key at every start. The approved USB design says yes (`2026-10-21-b3-usb-installer-design.md`, "Changed-startup warning and limits"); a later note leaves it to him (`docs/backlog/box.md`, "Returning to unattended starts"). Recommended: yes, as a small piece of its own. It blocks nothing here.
-3. **The Lenovo:** the check that erases nothing, or the trial that erases it. Already with him.
+3. **The Lenovo:** he chose the check that erases nothing (22:35). Done; results above.
 
 **For the watcher**
 
