@@ -297,7 +297,12 @@ export type CloudAccountEmail = CloudEmailDetails & { recipient: string } & (
         code: string;
       }
   );
-export const cloudEmailLocale = (locale: string) => (locale.startsWith("es") ? "es-ES" : "en-GB");
+export const cloudEmailLocale = (locale: string) =>
+  locale === "ca-ES" || locale === "ca-ES-valencia" || locale === "gl-ES"
+    ? locale
+    : locale.startsWith("es")
+      ? "es-ES"
+      : "en-GB";
 
 /** Cloud refuses an empty label; pass `empty` as "" where the notice can leave the name out. */
 export function cloudNoticeLabel(value: string, empty = "?", max = 80): string {

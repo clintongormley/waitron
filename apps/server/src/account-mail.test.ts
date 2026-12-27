@@ -150,7 +150,7 @@ describe("account mail owner", () => {
   });
 
   it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
-    "requests Spanish Cloud resets for %s in Valencia",
+    "requests Cloud resets in %s in Valencia",
     async (locale) => {
       await seedVenue(suite.db, { name: "Counter", province: "Valencia" });
       await suite.db.run(sql`update persons set locale=${locale} where id=${personId}`);
@@ -171,7 +171,7 @@ describe("account mail owner", () => {
       expect(sendCloudEmail).toHaveBeenCalledExactlyOnceWith(
         expect.anything(),
         expect.anything(),
-        expect.objectContaining({ class: "password_reset", locale: "es-ES" }),
+        expect.objectContaining({ class: "password_reset", locale }),
         deps.signal,
       );
     },

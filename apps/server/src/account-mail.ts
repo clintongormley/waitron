@@ -2,7 +2,6 @@ import type { Logger } from "./logger.js";
 import { eq } from "drizzle-orm";
 import { outgoingMail, readSettings, VENUE_SETTINGS } from "@waitron/db";
 import { readThemeLogo, mailLogo, type MailLogo } from "./mail-brand.js";
-import { mailPreference } from "./manager-email-recipients.js";
 import type { KeyRing } from "@waitron/credentials";
 import {
   issueQueuedAccountAction,
@@ -101,7 +100,7 @@ export function accountActionMail(deps: {
               }),
           recipient: issued.email,
           displayName: issued.displayName,
-          locale: cloudEmailLocale(mailPreference(deps.venueLocale, issued.locale).language),
+          locale: cloudEmailLocale(issued.locale ?? deps.venueLocale),
           timeZone,
           expiresAt: issued.purpose === "email_change" ? issued.expiresAt : issued.codeExpiresAt,
           code: issued.code,

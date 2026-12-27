@@ -1,7 +1,6 @@
 import { securityChangeEmail, type SecurityChange } from "@waitron/ui-core/email";
 import { noticeEmail, readNoticeLogo } from "./text-email.js";
 import type { MailLogo } from "./mail-brand.js";
-import { mailPreference } from "./manager-email-recipients.js";
 import { persons, readVenue } from "@waitron/db";
 import { eq } from "drizzle-orm";
 import { cloudEmailLocale, cloudNoticeLabel } from "./cloud-email.js";
@@ -42,7 +41,7 @@ export function securityChangeMail(deps: {
     async compose(words, mail) {
       const timeZone = await deps.readTimeZone();
       const { change } = words.facts;
-      const locale = cloudEmailLocale(mailPreference(deps.venueLocale, words.locale).language);
+      const locale = cloudEmailLocale(words.locale);
       const notice = {
         class: "security_change" as const,
         displayName: words.venue,

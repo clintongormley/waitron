@@ -11,7 +11,6 @@ import type { MailKindOwner } from "./mail-sender.js";
 const DAY_MS = 86_400_000;
 type ReminderWords = {
   language: OutputLanguage;
-  cloudLanguage: "en" | "es";
   now: Date;
   venue: string;
   logo: MailLogo | null;
@@ -39,14 +38,13 @@ export function certificateReminderMail(deps: {
         recipient: recipient.email,
         prepared: {
           language: recipient.localLanguage,
-          cloudLanguage: recipient.language,
           now,
           venue: (await readVenue(tx)).name,
           logo: await readNoticeLogo(tx, deps.log),
         },
       };
     },
-    async compose({ language, cloudLanguage, now, venue, logo }, mail) {
+    async compose({ language, now, venue, logo }, mail) {
       const { notice, ...words } = deps.seat.reminders.word({ params: mail.params, language, now });
       return {
         ...(await noticeEmail(venue, language, words, logo, deps.log)),
@@ -54,7 +52,7 @@ export function certificateReminderMail(deps: {
         staffNotice: {
           class: "certificate_reminder",
           displayName: venue,
-          locale: cloudEmailLocale(cloudLanguage),
+          locale: cloudEmailLocale(language),
           timeZone: notice.timeZone,
           expiresAt: notice.expiresAt,
           facts: notice.facts,

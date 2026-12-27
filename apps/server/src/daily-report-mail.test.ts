@@ -110,6 +110,14 @@ it.each([
     await queueDailyReportMail(tx, businessDay, now);
   });
   const { deps, sent } = mailPass(venue.cfg.nodeId);
+  const [report] = await suite.db
+    .select()
+    .from(outgoingMail)
+    .where(eq(outgoingMail.kind, "daily_report"));
+  const owner = deps.owners[0]!;
+  const claim = await owner.claim(suite.db, report!, now);
+  if (!claim || !("prepared" in claim)) throw new Error("Missing regional report");
+  expect((await owner.compose(claim.prepared, report!)).staffNotice?.locale).toBe(locale);
   await runMailPass(deps);
   expect(sent).toEqual([
     {

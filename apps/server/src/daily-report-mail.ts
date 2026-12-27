@@ -50,7 +50,6 @@ export interface DailyReportFacts {
 
 interface PreparedReport {
   logo: MailLogo | null;
-  language: "en" | "es";
   localLanguage: OutputLanguage;
   venue: string;
   timeZone: string;
@@ -102,7 +101,6 @@ export function dailyReportMail(
         prepared: {
           logo: await readNoticeLogo(tx),
           timeZone: clock.timeZone,
-          language: recipient.language,
           localLanguage: recipient.localLanguage,
           venue: (await readVenue(tx)).name,
           stuckOrders:
@@ -126,26 +124,24 @@ export function dailyReportMail(
         },
       };
     },
-    async compose({ logo, language, localLanguage, venue, timeZone, stuckOrders, facts }, mail) {
+    async compose({ logo, localLanguage, venue, timeZone, stuckOrders, facts }, mail) {
       const orders = [...stuckOrders].sort((a, b) => a - b);
       const numbers = orders.slice(0, 4);
       const more = orders.length - numbers.length;
       const report = numbers.length ? { ...facts, stuckOrders: { numbers, more } } : facts;
       const image = await noticeImage(logo);
+      const locale = cloudEmailLocale(localLanguage);
       return {
         ...dailyReportEmail(SERVER_THEME_DEFAULTS, {
           ...report,
           sender: venue,
-          locale:
-            localLanguage === "en" || localLanguage === "es"
-              ? cloudEmailLocale(localLanguage)
-              : localLanguage,
+          locale,
           logo: image?.size,
         }),
         staffNotice: {
           class: "daily_report",
           displayName: venue,
-          locale: cloudEmailLocale(language),
+          locale,
           timeZone,
           expiresAt: mail.notAfter,
           facts: report,
