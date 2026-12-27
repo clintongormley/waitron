@@ -112,12 +112,12 @@ describe("Orders table pages", () => {
         sortDirection: "ascending",
       }),
     );
-    expect(sortedAfterCredit.rows[0]!.id).toBe(invoices[9]);
+    expect(sortedAfterCredit.rows[0]!.id).toBe(invoices[0]);
     const credited = await read(request, { ...filter, credited: true, staffId: venue.operatorId });
     expect(credited.total).toBe(1);
     expect(credited.rows[0]).toMatchObject({
       id: invoices[0],
-      total: "30.00",
+      total: "27.80",
       stillOwed: "27.80",
       credited: "in_part",
       staff: [{ id: venue.operatorId, name: "Anna" }],

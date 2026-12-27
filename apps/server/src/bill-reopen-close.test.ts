@@ -1,3 +1,4 @@
+import { readVisibleOrder } from "./orders-detail.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -407,6 +408,8 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     const receiptId = await ownSale(party.tabId);
     await reopen(party.tabId);
     await order(party, "Octopus");
+    const shown = () => inTx(venue, (tx) => readVisibleOrder(tx, party.tabId, "all"));
+    expect(await shown()).toMatchObject({ total: "48.00", stillOwed: "20.00" });
     const was = { filed: filed(), jobs: await jobs() };
 
     ok(await close(party.tabId, "print"));
@@ -419,6 +422,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     ]);
     expect(await bill(party.tabId)).toEqual(before);
     expect((await owing(party.tabId)).amountDue).toBe("48.00");
+    expect(await shown()).toMatchObject({ total: "48.00", credited: null });
     const added = (await jobs()).filter((job) => !was.jobs.some(({ id }) => id === job.id));
     expect(added).toEqual([expect.objectContaining({ receiptCopy: false })]);
   });

@@ -12,13 +12,16 @@ export function recordedTableNamesSql(partyId: SQL) {
     from party_tables pt join dining_tables d on d.id = pt.table_id where pt.party_id = ${partyId})`;
 }
 
-export function ordersWordRank(words: string) {
+export function ordersWordRank(words: string, counterLabel?: string) {
+  const counter = sql`case when r.kind = 'bill' and r.party_id is null and
+    (case when ${LIVE_ORDER_PLACE} then r.delivery_table_id is null else r.delivery_label is null end)
+    then ${counterLabel ?? null} end`;
   return sql`case when ${LIVE_ORDER_PLACE} then (
       with place as materialized (select ${livePlace} as facts)
-      select waitron_search_rank(${words}, r.bill_name, facts ->> '$.sittingWith',
+      select waitron_search_rank(${words}, r.bill_name, ${counter}, facts ->> '$.sittingWith',
         (select group_concat(value, ' ') from json_each(facts -> '$.searchNames'))) from place
     )
-    else waitron_search_rank(${words}, r.party_name, r.delivery_label,
+    else waitron_search_rank(${words}, r.party_name, r.delivery_label, ${counter},
       coalesce(
         (select group_concat(dt.label, ' ') from party_tables pt join dining_tables dt on dt.id = pt.table_id
           where pt.party_id = r.party_id),

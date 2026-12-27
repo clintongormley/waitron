@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { isReceiptPrinter, printers, sales, type Database, type Transaction } from "@waitron/db";
 import type { ShutdownView } from "./admin-shutdown.js";
 import type { TrustedClock } from "@waitron/fiscal";
@@ -21,7 +21,7 @@ import type { AuthorityClockStatus, TimeHealth } from "./time-health.js";
 import type { StartClockWaiting } from "./clock-unconfirmed-alert.js";
 import type { FiscalOutboxState } from "@waitron/fiscal";
 import { codeOf } from "@waitron/server-kit";
-import { sql } from "drizzle-orm";
+import { originalSale } from "./sale-originals.js";
 
 export interface BoxHealth {
   /** The box's clock when the read was made. */
@@ -98,10 +98,11 @@ export async function displayNameOf(tx: Transaction, personId: string): Promise<
   return row?.displayName ?? null;
 }
 
-export async function lastSaleAt(db: Database) {
+export async function lastSaleAt(db: Database, includeCorrections = true) {
   const [last] = await db
-    .select({ issuedAt: sales.issuedAt })
-    .from(sales)
+    .select({ issuedAt: sql<string>`${sales.issuedAt}` })
+    .from(includeCorrections ? sales : sql`${sales} indexed by sales_issued_idx`)
+    .where(includeCorrections ? undefined : originalSale(sql`${sales}`))
     .orderBy(desc(sales.issuedAt))
     .limit(1);
   return last?.issuedAt ?? null;
@@ -116,7 +117,7 @@ export async function collectBoxHealth(
   const at = readers.now().toISOString();
   // Not `withTransaction`: its closing change-log drain is a write, which a full disk refuses.
   const rows = await db.withWriteLock(async () => {
-    const lastAt = await lastSaleAt(db);
+    const lastAt = await lastSaleAt(db, false);
     const printerRows = await db
       .select({ id: printers.id, name: printers.name })
       .from(printers)

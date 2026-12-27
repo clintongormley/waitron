@@ -866,9 +866,10 @@ export class OrderDetailDialog extends LitElement {
                 ${
                   this.balance
                     ? html`<section class="payments">
+                        ${orderMoney.corrections(detail, this.balance)}
                         ${orderMoney.history(this.balance)} ${this.#settlement(this.balance)}
                       </section>`
-                    : nothing
+                    : orderMoney.corrections(detail, null)
                 }
                 <section>
                   <h3>${t("orders.detail.lines")}</h3>

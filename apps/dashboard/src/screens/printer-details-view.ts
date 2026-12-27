@@ -1,3 +1,4 @@
+import { printerAddress } from "./discovered-printer-agent-details.js";
 import { deviceProfileAddress } from "../navigation.js";
 import { cardFrameStyles } from "@waitron/ui";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
@@ -295,7 +296,11 @@ function renderReceiptDetails(
   const yesNo = (value: boolean) => t(value ? "printers.yes" : "printers.no");
   const network = p.transport === "network_tcp";
   const transport = network ? t("printers.connection_network_short") : transportName(p.transport);
-  const identifier = network ? p.host : p.transport === "cloud_poll" ? p.pollId : p.localKey;
+  const identifier = network
+    ? p.host && printerAddress(p.host, p.port)
+    : p.transport === "cloud_poll"
+      ? p.pollId
+      : p.localKey;
   const connection: SettingsRow[] = [
     {
       label: t("printers.connected_by"),

@@ -3,6 +3,7 @@ import { en, es, type StringKey } from "../i18n/strings.js";
 import type { DashboardApi } from "../api/client.js";
 import { css, html, nothing } from "lit";
 import {
+  addDecimal,
   stringToCents,
   compareDecimal,
   decimal,
@@ -302,6 +303,35 @@ export function settlementButtons(
         >`
       : nothing
   }`;
+}
+
+export function corrections(detail: OrderDetailDto, balance: OrderMoney | null) {
+  const original = detail.invoices.find((invoice) => invoice.kind === "invoice");
+  const credits = detail.invoices.filter((invoice) => invoice.kind === "corrective");
+  if (!original || !credits.length) return nothing;
+  const locale = currentLocale();
+  const before = original.orderAmount ?? original.total;
+  const changes = credits.map((credit) => decimal(credit.orderAmount ?? credit.total));
+  const issued = changes.reduce((sum, change) => addDecimal(sum, change), decimal(before));
+  const total = detail.row.status === "open" ? decimal(detail.row.total) : issued;
+  const difference = subtractDecimal(total, issued);
+  const rows = html`<dl class="balance">
+    <div>${ui.billTotalPair(t("orders.detail.designation_original"), before, locale)}</div>
+    ${changes.map((change, index) => {
+      const sign = compareDecimal(change, decimal("0"));
+      if (sign === 0) return nothing;
+      const key =
+        sign > 0
+          ? "menus.increase"
+          : credits[index]!.givenBack
+            ? "copied_bills.diff.refund"
+            : "hours.total_difference";
+      return html`<div>${ui.billTotalPair(t(key), change, locale)}</div>`;
+    })}
+    ${compareDecimal(total, issued) === 0 ? nothing : html`<div>${ui.billTotalPair(t(compareDecimal(total, issued) > 0 ? "menus.increase" : "hours.total_difference"), difference, locale)}</div>`}
+    ${balance ? nothing : html`<div>${ui.billTotalPair(t("orders.col.total"), total, locale)}</div>`}
+  </dl>`;
+  return balance ? rows : html`<div class="payments">${rows}</div>`;
 }
 
 export function history(balance: OrderMoney) {

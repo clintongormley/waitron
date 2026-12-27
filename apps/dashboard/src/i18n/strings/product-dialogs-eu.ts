@@ -93,7 +93,6 @@ export const basqueProductDialogs = {
   "options.new_option_hint": "Idatzi izen bat eta sakatu Sartu",
   "options.option_actions": "Aukeraren ekintzak",
   "options.reorder": "Arrastatu ordena aldatzeko",
-  "options.unavailable": "Ez dago erabilgarri",
   "units.create": "Gehitu unitatea",
   "units.edit": "Editatu unitatea",
   "units.for_guests": "Tiketetan eta kartan",

@@ -401,7 +401,7 @@ a touch screen.
 Searching or changing a filter keeps your ticks, so you can gather rows from several searches.
 The selected count says how many ticks search or filters hide. Move, the two availability
 actions and **Change takeaway VAT** include those ticks.
-Choose **Mark available** or **Mark unavailable** to change products together. Tick a category to
+Choose **Mark available** or **Mark sold out** to change products together. Tick a category to
 include its products and those in its subcategories, even if search or filters hide them. After
 marking a category, a notice shows how many products the action applied to. A drag carries only
 visible ticks and keeps the hidden ones selected. In Tree, the heading checkbox adds or removes

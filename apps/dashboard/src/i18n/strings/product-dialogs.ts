@@ -86,7 +86,6 @@ export const catalanProductDialogs = {
   "options.new_option_hint": "Escriu un nom i prem Retorn",
   "options.option_actions": "Accions de l’opció",
   "options.reorder": "Arrossega per reordenar",
-  "options.unavailable": "No disponible",
   "units.create": "Afegeix una unitat",
   "units.edit": "Edita la unitat",
   "units.for_guests": "Als tiquets i a la carta dels clients",

@@ -2437,7 +2437,7 @@ it.each(["List", "Tree"] as const)(
     expect(await rowKeys(el)).toEqual(["bread"]);
     await vi.waitFor(() => expect(count(el)).toBe("2 selected, 1 hidden"));
     const button = bulkButton(el, "unavailable");
-    expect(button?.textContent?.trim()).toBe("Mark unavailable");
+    expect(button?.textContent?.trim()).toBe("Mark sold out");
     expect(bulkButton(el, "available")?.textContent?.trim()).toBe("Mark available");
     button!.focus();
     await userEvent.keyboard(" ");
@@ -2511,7 +2511,7 @@ it("enables mixed availability ticks on a Spanish phone and skips an inactive-on
   );
   for (const [action, label] of [
     ["available", "Marcar como disponible"],
-    ["unavailable", "Marcar como no disponible"],
+    ["unavailable", "Marcar como agotado"],
   ] as const) {
     const button = bulkButton(el, action);
     expect(button?.textContent?.trim()).toBe(label);
@@ -2555,7 +2555,7 @@ it("marks products inside hidden category ticks once and announces the count aft
   expect(api.setProductsAvailability.mock.calls[0]![1]).toBe(false);
   expect(toast.open).toBe(false);
   saved.resolve();
-  await vi.waitFor(() => expect(status()).toBe("Marked 3 products unavailable."));
+  await vi.waitFor(() => expect(status()).toBe("Marked 3 products sold out."));
   expect(await firstFrame).toBe("");
   expect(toast.duration).toBe(8000);
   expect(count(el)).toBe("0 selected");
@@ -2702,7 +2702,7 @@ it.each(availabilityTicks)("keeps a new tick during a batch for %s", async (sele
   other.reject({ code: "authorization.not_permitted" });
   const rowRefusal = () => availabilityBanner(el)?.message;
   await vi.waitFor(() => expect(rowRefusal()).toContain("Burger"));
-  expect(batchRefusal(el)?.message).toBe(category ? "Marked 2 products unavailable." : "");
+  expect(batchRefusal(el)?.message).toBe(category ? "Marked 2 products sold out." : "");
   await press(el, "cancel-selection");
   expect(batchRefusal(el)?.open).toBe(false);
   expect(rowRefusal()).toContain("Burger");

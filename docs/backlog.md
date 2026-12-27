@@ -331,6 +331,8 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 
 ### The setup wizard, onboarding and the demo venue
 
+- **Demo payment history.** Give seeded orders their payments and refunds in Dashboard Orders. The demo records the receipt tender without a linked bill payment (A2504, `apps/server/scripts/demo-seed/seed-sales.ts`).
+
 - **Staff-owned Android phones.** The owner still has to decide whether staff may use their own Android phones. The Pixel Tablet trust check passed. iOS remains untested. [Phone checks](backlog/setup.md#androidios-on-device-install-and-trust-rows)
 - **Qualify year-sized Cloud backups and revisit incremental copies with venue measurements.**
   Pair the box and Cloud release candidates on a year-sized backup and near-cap publication.
@@ -578,8 +580,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   tablet in portrait. Safari is untested: there is no Apple device. [Detail](backlog/till.md#check-the-till-above-a-tablets-own-keyboard-again-left-open-by-a1563-typing-on-the-till-with-a-keyboard-3986)
 
 - **A1569. Dish information and sold-out wording on the till.** Nothing on an available dish's tile
-  shows that holding it opens the window. Staff see **Sold out** on the till and **Unavailable** on
-  the dashboard. On hold until the device screens are reviewed (owner, 2026-11-24).
+  shows that holding it opens the window. On hold until the device screens are reviewed (owner, 2026-11-24).
   [Detail](backlog/till.md#a1569-dish-information-and-sold-out-wording-on-the-till)
 
 - **A803. Bills and tables: one portion per order line, one bill switcher, one picker (owner,
@@ -632,6 +633,8 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 - **Later: staff-to-table assignments (owner, 2026-09-20).** Design assigning responsibility for
   tables to staff, including handover and how assignments appear on the floor dashboard. The current
   workflow discussion assumes no assignments; they are not a prerequisite for the dashboard.
+
+- **Live kitchen screens (A2489).** Before the first restaurant opens, compare sale times on a real box with 20 tills and 6 kitchen screens, with and without live kitchen updates.
 
 - **The three displays walked end to end** — [ui-review.md](ui-review.md)'s areas, at the real box,
   as part of walking the box with the printers; with the owner present, after 2 November (owner,

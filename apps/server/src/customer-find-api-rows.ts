@@ -223,7 +223,11 @@ export async function readFound(
 
   const waiting = new Map(found.waiting.map((booking) => [booking.id, booking]));
   const orderIds = shown.map(({ id }) => id).filter((id) => !waiting.has(id));
-  const { rows: listed } = await listOrders(tx, { ...filter, ids: orderIds });
+  const { rows: listed } = await listOrders(tx, {
+    ...filter,
+    ids: orderIds,
+    displayOrderTotal: true,
+  });
   const orders = new Map(listed.map((row) => [row.id, row]));
   const visits = await readVisitPeople(
     tx,

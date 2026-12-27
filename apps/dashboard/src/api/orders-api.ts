@@ -1,3 +1,4 @@
+import { t } from "../i18n/t.js";
 import type { BillMoneyBalance, HistoryPayment, RefundOffer } from "@waitron/ui";
 import type { RecipientIdentifierType } from "@waitron/country-packs";
 import type {
@@ -208,6 +209,8 @@ export interface OrderDetailDto {
     taxpayerDomicile?: string;
     issuedAt: string;
     total: string;
+    orderAmount?: string;
+    givenBack?: true;
     rungBy: string | null;
     closedByBox?: true;
   })[];
@@ -320,7 +323,10 @@ export class OrdersApi extends ReportingApi {
     if (query.credited) params.set("credited", "true");
     if (query.staff !== undefined) params.set("staff", query.staff);
     if (query.table !== undefined) params.set("table", query.table);
-    if (query.q !== undefined) params.set("q", query.q);
+    if (query.q !== undefined) {
+      params.set("q", query.q);
+      params.set("counterLabel", t("orders.counter"));
+    }
     params.set("page", String(query.page));
     params.set("sortKey", query.sortKey);
     params.set("sortDirection", query.sortDirection);

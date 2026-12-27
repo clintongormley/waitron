@@ -207,7 +207,7 @@ it("filters unavailable variants by their own availability and keeps their produ
     reordering: true,
     productEditHref: (id) => `/menus/menu/menu-lunch/view/structure/edit-product/${id}`,
   });
-  expect(notesOf(el, "m-burger")).toEqual(["2 variants · 1 unavailable"]);
+  expect(notesOf(el, "m-burger")).toEqual(["2 variants · 1 sold out"]);
   const availability = inTable(el, 'wt-combobox[data-filter="available"]')!;
   await chooseOption(availability, "no");
   await settle(el);
@@ -3468,16 +3468,16 @@ describe("a product row's availability and Edit product", () => {
   const badge = (el: MenuStructureTable, key: string) =>
     row(el, key)!.querySelector('[part~="structure-unavailable"]');
 
-  it("shows the Unavailable badge by the product's own flag and counts unavailable dishes in closed sections", async () => {
+  it("shows the Sold out badge by the product's own flag and counts unavailable dishes in closed sections", async () => {
     const el = await mount({ products: flagged });
-    expect(notesOf(el, "m-drinks")).toEqual(["2 products · 1 unavailable"]);
+    expect(notesOf(el, "m-drinks")).toEqual(["2 products · 1 sold out"]);
     await toggle(el, "m-drinks");
     expect(badge(el, "m-drinks/m-lemonade")?.textContent).toBe(t("product.unavailable_badge"));
     for (const key of ["m-burger", "m-drinks/m-lager", "m-drinks", "m-drinks/m-beer"])
       expect(badge(el, key), key).toBeNull();
   });
 
-  it("draws the Unavailable badge with a danger-coloured outline", async () => {
+  it("draws the Sold out badge with a danger-coloured outline", async () => {
     const el = await mount({ products: flagged });
     el.style.setProperty("--wt-color-danger", "rgb(91, 30, 30)");
     await toggle(el, "m-drinks");
@@ -3487,7 +3487,7 @@ describe("a product row's availability and Edit product", () => {
     expect(style.borderTopWidth).toBe("1px");
   });
 
-  it("shows Unavailable and only Edit product for an included menu's unavailable dish", async () => {
+  it("shows Sold out and only Edit product for an included menu's unavailable dish", async () => {
     const el = await mount({
       nodes: [...lunchNodes(), wines()],
       reordering: true,
@@ -3497,10 +3497,7 @@ describe("a product row's availability and Edit product", () => {
         item.id === "p-lager" ? { ...item, available: false } : item,
       ),
     });
-    expect(notesOf(el, "included-wine")).toEqual([
-      "Shown as a folder",
-      "2 products · 1 unavailable",
-    ]);
+    expect(notesOf(el, "included-wine")).toEqual(["Shown as a folder", "2 products · 1 sold out"]);
     await toggle(el, "included-wine");
     const key = "included-wine/wine-lager";
     expect(badge(el, key)?.textContent).toBe(t("product.unavailable_badge"));

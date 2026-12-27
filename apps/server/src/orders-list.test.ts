@@ -1,3 +1,4 @@
+import { lastSaleAt } from "./box-health.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
@@ -415,7 +416,15 @@ describe("each status, from the product's own write paths", () => {
 describe("a receipt made a full invoice", () => {
   it("lists neither its credit nor its full invoice as a sale with no bill", async () => {
     const party = await seatedWith(venue, "Small beer");
-    const swap = await seedReissuedReceipt(venue, party.tabId);
+    const at = "2030-03-14T13:00:00.000Z";
+    const clock = clockAtIso(at);
+    const later = clockAtIso("2030-03-14T13:01:00.000Z");
+    const swap = await seedReissuedReceipt(
+      { ...venue, clock: { ...clock, now: vi.fn(later.now).mockReturnValueOnce(clock.now()) } },
+      party.tabId,
+    );
+    expect(await lastSaleAt(venue.db)).toBe(later.now().instant.toISOString());
+    expect(await lastSaleAt(venue.db, false)).toBe(at);
     const found = ids((await list("status=all&anyDate=true")).rows);
     expect(found).toContain(party.tabId);
     expect(found).not.toContain(swap.credit.saleId);
@@ -435,7 +444,7 @@ describe("a receipt made a full invoice", () => {
       credit: { ...swap.credit, issuedAt: expect.any(String), replacement: null },
     });
     expect(detail.row).toMatchObject({
-      total: "9.00",
+      total: "6.00",
       credited: "in_part",
       correctives: [swap.beerRefund!.correction.number],
     });
@@ -524,6 +533,14 @@ describe("correctives and what is still owed", () => {
   });
 });
 
+it("leaves a price increase out of Only credited", async () => {
+  const id = await placedIssuedBill(venue, "Red wine bottle");
+  const row = await rowOf(id);
+  await inTx(venue, (tx) => insertCorrective(tx, row.saleId as string, { total: "2.42" }));
+  expect(ids((await list("anyDate=true&credited=true")).rows)).not.toContain(id);
+  expect(await rowOf(id)).toMatchObject({ total: "32.42", credited: null });
+});
+
 describe("a replaced invoice", () => {
   it("is not credited, keeps its total, and lists its replacement as Replaced by; a refund of the replacement credits it in part", async () => {
     const id = await placedIssuedBill(venue, "Red wine bottle");
@@ -604,6 +621,17 @@ describe("filters and search", () => {
     const found = ids((await list("status=unpaid&anyDate=true")).rows);
     expect(found).toEqual(expect.arrayContaining([waiting, debt.tabId]));
     expect(found).not.toContain(open.tabId);
+  });
+
+  it("searches live and paid counter rows by the displayed place alongside table names", async () => {
+    const open = await parked(venue, "Small beer");
+    const paid = await placedIssuedBill(venue, "Small beer");
+    expect((await collect(venue, paid, "3.00")).status).toBe(200);
+    await seatedWith(venue, "Small beer");
+    const found = await list("anyDate=true&q=counter&counterLabel=Counter");
+    expect(ids(found.rows)).toEqual(expect.arrayContaining([open, paid]));
+    expect(found.rows.every((row) => row.counter)).toBe(true);
+    expect((await list("anyDate=true&q=counter&counterLabel=Bar")).rows).toEqual([]);
   });
 
   it("finds an invoice by A/12, by its bare number, and by its corrective's number", async () => {

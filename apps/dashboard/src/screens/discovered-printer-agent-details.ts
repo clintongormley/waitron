@@ -36,6 +36,12 @@ export function discoveredPrinterLabel(device: DiscoveredPrinter): string {
   return device.localKey ?? device.host ?? "";
 }
 
+export function printerAddress(host: string, port?: number | null, distinguish = false) {
+  if (distinguish || (port != null && port !== 9100))
+    return `${host.includes(":") ? "[" + host + "]" : host}:${port ?? 9100}`;
+  return host;
+}
+
 export function printerConnection(
   device: DiscoveredPrinter,
   { office = false, distinguish = false, portable = false } = {},
@@ -53,10 +59,9 @@ export function printerConnection(
   if (transport !== "network_tcp" || !host)
     return [transportName(transport), localKey].filter(Boolean).join(" · ");
   const queue = device.office ?? device.ipp;
-  const port = device.port ?? 9100;
   let address = host;
   if (office && distinguish && queue) address = `${host}:${queue.port}${queue.resourcePath}`;
-  if (!office && (port !== 9100 || device.ipp)) address = `${host}:${port}`;
+  if (!office) address = printerAddress(host, device.port, !!device.ipp);
   return `${t("printers.purpose_network")} · ${address}`;
 }
 

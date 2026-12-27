@@ -250,6 +250,7 @@ it("shows the bill's items, invoices, payments, party, departure and copies", as
   });
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Soup"));
   const words = el.shadowRoot!.textContent!;
+  expect(words.replace(/\s/g, "")).toContain("Original€30.00Difference−\u2060€15.00Total€15.00");
   for (const value of [
     "Soup (Large)",
     "Ana",
@@ -1804,6 +1805,54 @@ async function shownGuest(shown: Partial<OrderDetailDto>, theme?: Theme) {
   await expect.poll(() => root.querySelector("wt-dialog")!.description).not.toBe("");
   return { root, host, dialog: root.querySelector("wt-dialog")! };
 }
+
+it.each([
+  {
+    name: "shows a refund once and includes live changes on a reopened order",
+    credited: "in_part" as const,
+    change: { givenBack: true, total: "-15.00" },
+    total: "20.00",
+    expected: "Original€30.00Refund−\u2060€15.00Increase€5.00Total€20.00",
+  },
+  {
+    name: "shows an increase on an open order without a credit mark",
+    credited: null,
+    change: { total: "20.00" },
+    total: "50.00",
+    expected: "Original€30.00Increase€20.00Total€50.00",
+  },
+])("$name", async ({ credited, change, total, expected }) => {
+  setLocale("en-GB");
+  const order = {
+    ...detail,
+    row: { ...detail.row, status: "open", credited, total },
+    invoices: [detail.invoices[0]!, { ...detail.invoices[1]!, ...change }],
+  };
+  const api = { getOrder: async () => order, liveData: new LiveData() } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+  });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector(".payments")).toBeTruthy();
+  const amounts = root.querySelector(".payments")!.textContent!.replace(/\s/g, "");
+  expect(amounts).toBe(expected);
+});
+
+it("shows the original and the refund above the corrected total", async () => {
+  const { root } = await shownGuest({
+    invoices: [
+      { ...detail.invoices[0]!, total: "10.00", orderAmount: "30.00" },
+      { ...detail.invoices[1]!, total: "0.00", number: "R/0" },
+      { ...detail.invoices[1]!, total: "20.00", number: "R/1" },
+      { ...detail.invoices[1]!, total: "-5.00", number: "R/3" },
+      { ...detail.invoices[1]!, givenBack: true },
+    ],
+  });
+  expect(root.querySelector(".payments")!.textContent!.replace(/\s/g, "")).toContain(
+    "Original€30.00Increase€20.00Difference−\u2060€5.00Refund−\u2060€15.00Total€30.00",
+  );
+});
 
 const guestHeadings = (root: ShadowRoot) =>
   [...root.querySelectorAll("section:has(> dl.details) > h3")].map((h) => h.textContent);

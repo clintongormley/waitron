@@ -534,6 +534,7 @@ e **Páxina seguinte** para velas de 50 en 50. Preme a cabeceira da columna **Ap
 **Factura** ou **Total** para ordenar as contas. Preme de novo a mesma cabeceira para inverter
 a orde. Se buscas por palabras, aparecen primeiro as coincidencias máis próximas. Baleira
 **Busca** para que volva ter preferencia a orde da columna.
+Busca **Mostrador** para atopar os pedidos de mostrador. O **Total** é o importe despois das devolucións e correccións.
 
 Preme unha fila para ver o pedido e usa o botón de retroceso do navegador para volver á lista.
 Se a fila non ten opción de imprimir, podes abrir o pedido coa frecha › do final. Para abrilo

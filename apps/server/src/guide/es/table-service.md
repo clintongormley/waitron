@@ -494,6 +494,7 @@ y **Página siguiente** para avanzar de 50 en 50. Pulsa el encabezado **Apertura
 **Total** para ordenar. Pulsa de nuevo el mismo encabezado para invertir el orden. La búsqueda por
 palabras muestra primero las coincidencias más cercanas. Vacía **Buscar** para ordenar solo por la
 columna.
+Busca **Mostrador** para encontrar los pedidos de mostrador. El **Total** es el importe después de las devoluciones y correcciones.
 
 Pulsa una fila para ver el pedido y usa **Atrás** en el navegador para volver a la lista.
 Si la fila no tiene una opción para imprimir, puedes abrir el pedido con la flecha › al final.

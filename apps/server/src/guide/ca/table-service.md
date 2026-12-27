@@ -468,6 +468,7 @@ La cerca inclou tots els comptes que hi coincideixen, també els d’altres pàg
 per avançar o retrocedir de 50 en 50. Fes clic a la capçalera **Obertura**, **Factura** o **Total** per
 ordenar. Torna a fer clic a la mateixa capçalera per invertir l’ordre.
 Si cerques per paraules, les coincidències més properes surten primer. Esborra **Cerca** perquè prevalgui l’ordre de la columna.
+Cerca **Taulell** per trobar les comandes de taulell. El **Total** és l’import després de les devolucions i correccions.
 
 Fes clic en una fila per veure la comanda i fes servir el botó **Enrere** del navegador per tornar a la llista.
 En una fila que no ofereix imprimir, fes clic a la fletxa › del final per obrir la comanda.

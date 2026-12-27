@@ -78,9 +78,6 @@ On hold until the device screens are reviewed (owner, 2026-11-24). The owner had
 information window in a picture and could not find it on the till. Holding an available dish's
 tile opens its information. The tile has no visible cue for that gesture.
 
-On the till, a sold-out tile and a blocked basket line both say **Sold out**. The dashboard's
-product row says **Unavailable**.
-
 ## Cash handed back for a voided cash sale is recorded nowhere
 
 A void writes no payment or refund row, so if staff give a customer cash back, the void's day shows
