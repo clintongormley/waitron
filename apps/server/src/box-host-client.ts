@@ -15,7 +15,7 @@ import { isIsoTime } from "./mirror-bundle-fetch.js";
  * line back. `boxHostClient()` sends the fixed requests (`deploy/box/waitron-box.sh`);
  * `boxHostRequests()` asks the host's other requests, writing and reading each line by the rules
  * of `scripts/box/host-protocol.mjs`. Disk status keeps the last confirmed answer
- * through a host failure so a missed read cannot hide a theft warning.
+ * through failed reads until the server restarts.
  *
  * `missing`: no connection was made (`detail` is the error's code; EACCES is a socket whose group
  * the app is not in). `lost`: the connection broke, or closed with no answer, after the request was
@@ -287,7 +287,7 @@ export function boxHostClient(
       } else if (!diskReadFailed) {
         diskReadFailed = true;
         deps.log?.("warn", "disk.status_unavailable", {
-          reason: result.ok ? "malformed" : result.reason,
+          reason: result.ok ? "malformed" : (result.refusal ?? result.reason),
         });
       }
       return diskWarning;

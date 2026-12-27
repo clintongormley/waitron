@@ -108,15 +108,16 @@ it("keeps a confirmed disk warning through failed reads and logs once until reco
     failed,
   ];
   const h = await host((line, socket) => answer(replies.shift())(line, socket));
-  const events: string[] = [];
-  const client = boxHostClient({ socketPath: h.path, log: (_, event) => events.push(event) });
+  const events: unknown[] = [];
+  const client = boxHostClient({ socketPath: h.path, log: (...args) => events.push(args) });
+  const warning = ["warn", "disk.status_unavailable", { reason: "header_unreadable" }];
   expect(await client.diskNotLocked()).toBe(true);
   expect(await client.diskNotLocked()).toBe(true);
   expect(await client.diskNotLocked()).toBe(true);
-  expect(events).toEqual(["disk.status_unavailable"]);
+  expect(events).toEqual([warning]);
   expect(await client.diskNotLocked()).toBe(false);
   expect(await client.diskNotLocked()).toBe(false);
-  expect(events).toEqual(["disk.status_unavailable", "disk.status_unavailable"]);
+  expect(events).toEqual([warning, warning]);
 });
 
 describe("boxHostClient().upgradeStatus", () => {
