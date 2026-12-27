@@ -11,7 +11,8 @@
   cp -ax /sysroot/. /run/installer-root/
   [ "$(stat -c %y /sysroot/usr/lib/clock-epoch)" = "$(stat -c %y /run/installer-root/usr/lib/clock-epoch)" ]
   umount /sysroot
-  mount --move /run/installer-root /sysroot
+  mount --bind /run/installer-root /sysroot
+  umount /run/installer-root
   printf '%s\n%s\n%s\n' "$source_root" "$uuid" "$epoch" >/run/installer-source
 )
 if [ "$?" != 0 ]; then

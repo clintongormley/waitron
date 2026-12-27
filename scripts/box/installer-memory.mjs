@@ -16,16 +16,23 @@ const now = () => Math.floor(performance.now());
 
 async function devices() {
   const { stdout } = await exec("lsblk", ["--json", "--tree", "-o", "PATH,TRAN,UUID,MOUNTPOINTS"]);
-  return JSON.parse(stdout).blockdevices.flatMap((disk) => [
+  return deviceRows(JSON.parse(stdout).blockdevices);
+}
+
+export function deviceRows(disks) {
+  return disks.flatMap((disk) => [
     disk,
-    ...(disk.children ?? []).map((part) => ({ ...part, tran: disk.tran })),
+    ...deviceRows((disk.children ?? []).map((part) => ({ ...part, tran: disk.tran }))),
   ]);
 }
 
 export async function startInstaller(options) {
   const { sourceRoot, uuid, epoch, clockFloorMs, rootType, hardware, inventory, devices } = options;
   const state = createInstallerState({ atMs: now(), clockFloorMs, eraseWord: "ERASE" });
-  const disks = await inventory(sourceRoot).catch(() => []);
+  const disks = await inventory(sourceRoot).catch((error) => {
+    console.error("installer.inventory-failed", error.message);
+    return null;
+  });
   const observed = nextInstallerStep(state, await installerObserved(now, hardware, disks));
   if (
     observed.state.phase !== "loading" ||
@@ -57,6 +64,20 @@ export async function updateStick(state, uuid, read = devices) {
     .state;
 }
 
+export function networkPoll(wifi, requestId) {
+  let discover = () => wifi.find(requestId);
+  let online;
+  return async () => {
+    if (online) return;
+    try {
+      online = await discover();
+      discover = () => wifi.tick();
+    } catch (error) {
+      console.error("installer.network-failed", error.message);
+    }
+  };
+}
+
 async function start() {
   const [sourceRoot, uuid, seconds] = (await readFile("/run/installer-source", "utf8")).split("\n");
   const decision = await startInstaller({
@@ -76,13 +97,12 @@ async function start() {
   const status = installerStatus(state);
   if (!status.safeToRemove) throw new Error(JSON.stringify(status));
   console.log("installer.ram-ready", JSON.stringify(status));
-  const wifi = createInstallerWifi({ probe });
-  let online = await wifi.find(decision.requestId);
+  const poll = networkPoll(createInstallerWifi({ probe }), decision.requestId);
   for (;;) {
     const next = await updateStick(state, uuid);
     if (state.usbPresent !== next.usbPresent) console.log("installer.usbPresent", next.usbPresent);
     state = next;
-    if (!online) online = await wifi.tick();
+    await poll();
     await delay(1000);
   }
 }

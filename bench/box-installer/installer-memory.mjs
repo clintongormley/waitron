@@ -44,7 +44,9 @@ grep 'oifname .* drop' /run/forward
 echo installer.hotspot-checked
 `;
 
-export async function rehearseMemory({ stick, runDir, common, diskHash, startTpm }) {
+export async function rehearseMemory({ stick: image, runDir, common, diskHash, startTpm }) {
+  const stick = join(runDir, "stick.img");
+  await copyFile(image, stick);
   const target = join(runDir, "blank.img");
   await writeFile(target, "");
   await truncate(target, 121_000_000_000);
@@ -69,7 +71,7 @@ TimeoutStartSec=infinity
   async function boot(early) {
     await copyFile("/usr/share/OVMF/OVMF_VARS_4M.ms.fd", vars);
     const log = join(runDir, early ? "early.log" : "ready.log");
-    const drive = `file=${stick},format=raw,if=none,id=stick,readonly=on`;
+    const drive = `file=${stick},format=raw,if=none,id=stick`;
     const usb = "usb-storage,bus=usb.0,drive=stick,serial=waitron-installer,id=source";
     const args = [
       ...common,
@@ -125,6 +127,10 @@ TimeoutStartSec=infinity
       vm.stdin.write("device_del source\n");
       if (early) {
         await wait("installer.copy-failed");
+        if (vm.exitCode === null && !vm.signalCode)
+          await once(vm, "exit", { signal: globalThis.AbortSignal.timeout(120000) });
+        if (vm.exitCode !== 0) throw new Error("Early removal did not power off cleanly");
+        serial = await readFile(log, "utf8");
         if (serial.includes("installer.ram-ready")) throw new Error("Early removal accepted");
         return;
       }

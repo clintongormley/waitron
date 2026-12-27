@@ -64,6 +64,10 @@ install -D -m 0755 "$repo/scripts/box/upgrades/bootstrap.sh" "$root/opt/waitron-
   chroot "$root" bash /opt/waitron-host/box/upgrades/bootstrap.sh /opt/waitron-host /opt/waitron
 )
 install -m 0644 "$root/opt/waitron-host/node/LICENSE" "$root/app/third-party/node-host-LICENSE"
+mkdir -p "$root/etc/systemd/system-preset"
+printf 'disable systemd-networkd.service\ndisable systemd-networkd.socket\ndisable systemd-networkd-wait-online.service\nenable NetworkManager.service\n' \
+  > "$root/etc/systemd/system-preset/00-waitron.preset"
+systemctl --root="$root" preset systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service NetworkManager.service
 if [[ "$inputs" == --installer ]]; then
   bash "$repo/deploy/box/firmware-image.sh" "$root" --installer "$output/waitron-installer.img"
   sha256sum "$output/waitron-installer.img" > "$output/SHA256SUMS"
@@ -144,10 +148,6 @@ printf '[Service]\nExecStart=\nExecStart=%s --noplugin=autopair\n' "$bluez" \
 printf 'hostonly="no"\nadd_drivers+=" virtio_pci virtio_blk ext4 btrfs dm_crypt tpm_crb tpm_tis "\nadd_dracutmodules+=" crypt waitron "\n' > "$root/etc/dracut.conf.d/waitron.conf"
 printf '{"features":{"containerd-snapshotter":true}}\n' > "$root/etc/docker/daemon.json"
 systemctl --root="$root" enable docker.service NetworkManager.service
-mkdir -p "$root/etc/systemd/system-preset"
-printf 'disable systemd-networkd.service\ndisable systemd-networkd.socket\ndisable systemd-networkd-wait-online.service\nenable NetworkManager.service\n' \
-  > "$root/etc/systemd/system-preset/00-waitron.preset"
-systemctl --root="$root" preset systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service NetworkManager.service
 kernel="$(basename "$root"/usr/lib/modules/*)"
 timeout -k 10 1800 chroot "$root" dracut --force --no-hostonly "/boot/initrd.img-$kernel" "$kernel"
 cp "$root/boot/vmlinuz-$kernel" "$output/kernel"
