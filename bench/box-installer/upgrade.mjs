@@ -170,7 +170,7 @@ sed -i 's/"--wait-timeout", "180"/"--wait-timeout", "600"/; s/performance.now() 
 test "$(grep -cF -e '"--wait-timeout", "600"' -e 'performance.now() + 600_000' /opt/waitron-host/box/upgrades/host.mjs)" = 2
 `;
 // Litestream moves its counter about a minute after it starts. The counter reads as missing until the
-// server has also saved a note about the copy, which can take ten minutes after a start.
+// server has also saved a note about the copy, which it puts off for the first ten minutes after a start.
 const bucketReads = `
 copied() { find /opt/a950-bucket/data/rehearsal -name '*.ltx' -printf '%P\\n' | cut -d/ -f1 | sort -u; }
 counter() { ${run(`import {DatabaseSync} from 'node:sqlite'; const db=new DatabaseSync('/var/lib/docker/volumes/waitron_state/_data/venue/venue.db',{readOnly:true}); try { console.log(db.prepare("select seq from _litestream_seq where exists (select 1 from settings where module='backup_watch')").get().seq); } finally {db.close()}`)}; }

@@ -254,7 +254,8 @@ that declaration. It then offers the same build again as 0.0.3, cuts the power w
 requires Waitron to open on it by itself at the next start.
 
 Make those files from a throw-away copy of the source, not a git checkout, because the script adds a
-declaration that must never be committed. Pass the same producer as the state archive's `.json`:
+declaration that must never be committed. Run `pnpm install --frozen-lockfile` in this checkout first, and
+pass the same producer as the state archive's `.json`:
 
 ```sh
 source_copy=$(mktemp -d)
