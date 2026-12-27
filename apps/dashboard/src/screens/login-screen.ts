@@ -323,6 +323,7 @@ export class LoginScreen extends LitElement {
   readonly #feedback = new FormFeedback(this);
   @state() private outside = false;
   #configuration?: Promise<void>;
+  #configurationReady = false;
   @state() private googleConfigured = false;
   @state() private privacyNoticeUrl = "";
 
@@ -390,6 +391,7 @@ export class LoginScreen extends LitElement {
           return;
         }
         this.outside = outside === true;
+        this.#configurationReady = true;
         if (!this.outside) this.dispatchEvent(new Event("local-login"));
         this.googleConfigured = configured;
         if (!configured && this.step === "google") this.#showPasswordStep();
@@ -663,7 +665,7 @@ export class LoginScreen extends LitElement {
     this.#submitting = true;
     this.busy = true;
     try {
-      await this.#readConfiguration();
+      if (!this.#configurationReady) await this.#readConfiguration();
       if (!this.#current(generation) || !this.#check()) return;
       const authentication = this.api.login({
         email: this.email,
