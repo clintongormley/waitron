@@ -1,5 +1,9 @@
 import { reconcileOldReceipt } from "./copied-bill-return.js";
-import { completePaidGuestOrder } from "./guest-pay-first-settlement.js";
+import {
+  completePaidGuestOrder,
+  preparePaidGuestOrder,
+  holdGuestCharge,
+} from "./guest-pay-first-settlement.js";
 import { settleEmptyBill } from "./settle-empty-bill.js";
 import {
   completeCustomerPayment,
@@ -167,6 +171,8 @@ async function receivedBefore(
   return (row) => row.state === "received" && (row.receivedAfterRow ?? written.get(row.id)!) < own;
 }
 type IssueOptions = {
+  // The room can stop requiring payment while the guest is at the card provider.
+  payFirstCheckout?: boolean;
   waitForReceipt?: boolean;
   moneyMoved?: boolean;
   /** A card payment taken before a switch or restore was received here, so its money has moved:
@@ -407,7 +413,7 @@ async function issueOrSettleWhenFullyPaid(
           ? deps.clock.now().instant
           : new Date(lastReceipt!);
     const context = await VENUE_SERVICE.findOrderContext(tx, workingOrderId);
-    if (context?.tablePayFirst === true) {
+    if (options.payFirstCheckout || context?.tablePayFirst === true) {
       const notSent = await releasePaidTableRound(tx, cfg, workingOrderId);
       await completePaidGuestOrder(tx, workingOrderId, notSent ? null : settledAt.toISOString());
       await storePrepayMadeHere(tx, workingOrderId, [...(cfg.madeHereSink ?? [])]);
@@ -537,7 +543,9 @@ async function issueOrSettleWhenFullyPaid(
   await linkSaleDishes(tx, saleId, stored.identities);
   await settleSale(tx, { saleId, tenders: tendersOfBill });
   await linkCardBillPayments(tx, received, saleId, advancePayments);
-  const notSent = await fireDishesAtPayment(tx, cfg, workingOrderId, order.partyId);
+  const notSent = options.payFirstCheckout
+    ? await releasePaidTableRound(tx, cfg, workingOrderId)
+    : await fireDishesAtPayment(tx, cfg, workingOrderId, order.partyId);
   await storePrepayMadeHere(tx, workingOrderId, [...(cfg.madeHereSink ?? [])]);
   const settledAt = zero ? clock.now().instant.toISOString() : lastReceipt!;
   if (phone || order.partyId !== null)
@@ -653,14 +661,6 @@ export async function issueIfFullyPaid(
 ): Promise<TillSaleResult | null> {
   return (await issueWhenFullyPaid(tx, deps, cfg, workingOrderId, operatorId, options)).invoice;
 }
-/**
- * {@link issueIfFullyPaid} for a bill whose money has already moved but whose invoice was held
- * back, issued as recovery's completion would have issued it for the bill's latest received
- * payment that paid no advance: under that payment's device and person, dated by the latest
- * acceptance. Use the caller when a guest made that payment or all payments paid advances. An order
- * left unsent on the bill makes it wait: issuing would settle the bill under it, and its send would
- * then be refused.
- */
 export async function issueHeldBill(
   tx: Transaction,
   deps: TillSaleDeps,
@@ -669,6 +669,7 @@ export async function issueHeldBill(
   operatorId: string | undefined,
   options: Pick<IssueOptions, "paymentUnderWay"> = {},
 ): Promise<TillSaleResult | null> {
+  // Issuing would settle the bill before staff could send the waiting order.
   if (await billHasUnsent(tx, workingOrderId)) return null;
   const { rows, advanced } = await readPaymentRows(tx, [workingOrderId]);
   // Rows come in creation order (createdAt, then rowid), so of two received in the same
@@ -736,6 +737,7 @@ export async function completeBillPayment(
   const [pending] = await tx
     .select({
       applied: billPayments.applied,
+      tip: billPayments.tip,
       workingOrderId: billPayments.workingOrderId,
       method: billPayments.method,
     })
@@ -791,12 +793,14 @@ export async function completeBillPayment(
       ),
     );
   }
-  const [payment] = await tx
+  const checkout = await preparePaidGuestOrder(tx, cfg, billPaymentId, deps.clock.now().instant);
+  const change = checkout?.change;
+  let [payment] = await tx
     .update(billPayments)
     .set({
       remainingAfter,
-      applied,
-      tip: actual === undefined ? undefined : actual - applied!,
+      applied: change?.empty ? (actual ?? pending!.applied + pending!.tip) : applied,
+      tip: change?.empty ? 0 : actual === undefined ? undefined : actual - applied!,
       state: "received",
       receivedAt: await reportedAt(tx, movedAt, deps.clock.now().instant),
       receivedAfterRow: sql<number>`(select max(rowid) from ${billPayments})`,
@@ -806,12 +810,15 @@ export async function completeBillPayment(
     .returning();
   if (await reconcileOldReceipt(tx, cfg, payment!, deps.log))
     return { payment: payment!, invoice: null };
+  if (change) payment = await holdGuestCharge(tx, payment!, change, deps.log);
+  if (change?.empty) return { payment: payment!, invoice: null };
   if (payment!.source === "customer") {
     const result = await completeCustomerPayment(cfg, payment!, (customer) =>
       issueOrSettleWhenFullyPaid(tx, deps, customer, payment!.workingOrderId, undefined, {
         moneyMoved: true,
         paymentUnderWay: true,
         datedByLatestAcceptance,
+        payFirstCheckout: checkout !== undefined,
         received: payment!.receivedAt!,
       }),
     );
@@ -848,12 +855,7 @@ export async function completeBillPayment(
   if (items !== null) await issueHeldSource(tx, deps, takenAt, payment!, items.sourceId);
   return { payment: payment!, invoice: issued.invoice, meal: issued.figures?.meal };
 }
-/**
- * The bill Pay for items moved `payment`'s items from, when `payment` is the one it took: the
- * earliest payment of a bill that names a source, as Pay for items inserts it in the transaction
- * that makes the bill. `alone` when no other payment there is pending or received, so no other
- * money sits on the bill. `null` otherwise.
- */
+// Pay for items creates the bill and its first payment together. Later payments cannot undo the move.
 async function itemsPaymentSource(
   tx: Transaction,
   payment: PaymentRow,
@@ -928,7 +930,6 @@ async function issueHeldSource(
   );
   if (invoice === null) await releaseWhenNothingOwed(tx, deps, payer, sourceId);
 }
-/** {@link putItemsBack}'s move, true when it moved the items. */
 async function movedItemsBack(
   tx: Transaction,
   cfg: TradingContext,

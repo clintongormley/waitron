@@ -1,4 +1,10 @@
-import { keptBillShares, openExcess, overpaidRelation, tableNames } from "./overpaid-bills.js";
+import {
+  guestHoldAt,
+  keptBillShares,
+  openExcess,
+  overpaidRelation,
+  tableNames,
+} from "./overpaid-bills.js";
 import { billStaffNames, keptTipShares } from "./kept-tip-shares.js";
 import { sql, type SQL } from "drizzle-orm";
 import {
@@ -119,8 +125,6 @@ function givenThroughTicket(refund: SQL): SQL {
     where icr.tender_refund_id = ${refund}.id)`;
 }
 
-// The day close settles every bill whose extra it sets aside (`held`), and only a reopening opens
-// one again, so a settled overpaid bill never reopened by staff was closed by it.
 export function keptTipRelation(inZones?: OrderZoneCondition, open = "[]"): SQL {
   return sql`with shares as (
     ${keptBillShares}
@@ -136,7 +140,7 @@ export function keptTipRelation(inZones?: OrderZoneCondition, open = "[]"): SQL 
       k.kept_at as issued_at, sr.code || '/' || s.invoice_number as invoice_number, k.type, null as customer_name,
       k.kept_by as operator_id, person.display_name as staff_name, k.amount_cents,
       wo.order_number, wo.bill_number, s.source,
-      (wo.status = 'settled' and not exists(select 1 from bill_reopenings r
+      (wo.status = 'settled' and ${guestHoldAt} is null and not exists(select 1 from bill_reopenings r
         where r.working_order_id = wo.id and r.reopened_by_close = 0)) as closed_at_day_close,
       z.name as zone_name, json_array(wo.id) as scope_order_ids,
       coalesce(nullif(wo.label,''),p.name,${tableNames}) as table_name,

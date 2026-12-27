@@ -4878,6 +4878,78 @@ for (const exit of ["Back", "Decline", "Reload", "offline withdrawal"]) {
   });
 }
 
+it.each(["0.00", "2.00", "3.00", "7.00"])(
+  "restores dishes sold out during payment with %s held",
+  async (held) => {
+    const { key, read, respond, show, order } = await payFirstBasket();
+    const empty = held === "7.00";
+    const sent = !empty && held !== "3.00";
+    read.mockImplementation(async (url, init) =>
+      url === "/_order/api/payments"
+        ? Response.json({ payment: { paymentId: "payment", state: "paid", emailQueued: !empty } })
+        : respond(url, init),
+    );
+    await show(false);
+    const pay = page.getByRole("button", { name: "Pay €7.00" });
+    await pay.click();
+    await page.getByRole("textbox").fill("a@example.org");
+    await pay.click();
+    await expect.poll(() => sessionStorage.getItem("guest-pay:signed")).toContain('"paid"');
+    Object.assign(order, {
+      state: sent ? "sent" : "paid",
+      billId: "first",
+      changes: {
+        kept: empty ? [] : [{ names: { en: "Soup" }, quantity: 1 }],
+        unavailable: [
+          {
+            names: { en: "Hake", es: "Fish", fr: "Fresh hake" },
+            quantity: empty ? 0.2 : 2,
+            ...(empty && { hardwareUnit: "kg" }),
+          },
+        ],
+        held,
+      },
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.poll(() => sessionStorage.getItem(key)).toBeNull();
+    for (const reload of [false, true]) {
+      if (reload) reloadBasket();
+      const result = page.getByRole("status").filter({ hasText: "No longer available" });
+      await expect.element(result, { timeout: 1500 }).toBeVisible();
+      expect(result.element().textContent!.replace(/\s+/g, " ")).toContain(
+        empty ? "Hake 200 g" : "Hake × 2",
+      );
+      expect(result.element().textContent).toContain(empty ? "Order not sent" : "Paid €7.00");
+      expect(result.element().textContent!.includes("Soup")).toBe(sent);
+      expect(result.element().textContent!.includes("Sent to the kitchen")).toBe(sent);
+      expect(result.element().textContent!.includes("a@example.org")).toBe(!empty);
+      if (held === "0.00") expect(result.element().textContent).not.toContain("will return");
+      else
+        expect(result.element().textContent).toContain("The restaurant will return €" + held + ".");
+    }
+    if (empty) {
+      const host = document.querySelector("customer-menu-page")!;
+      host.menu = { ...host.menu!, language: "es" };
+      await host.updateComplete;
+      expect(host.shadowRoot!.textContent!.replace(/\s+/g, " ")).toContain("Fish 200 g");
+      expect(host.shadowRoot!.textContent).toContain(
+        guestMenuWords("es", "en").text.unavailableOne,
+      );
+      host.menu = { ...host.menu!, language: "fr" };
+      await host.updateComplete;
+      expect(host.shadowRoot!.textContent!.replace(/\s+/g, " ")).toContain("Fresh hake 200 g");
+      host.menu = { ...host.menu!, language: "en" };
+      await host.updateComplete;
+    }
+    if (empty) {
+      await page.getByRole("button", { name: "Back to menu" }).click();
+      await expect
+        .element(page.getByRole("link", { name: "Roast pepper", exact: true }), { timeout: 1500 })
+        .toBeVisible();
+    }
+  },
+);
+
 it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", async (state) => {
   const { key, read, respond, show, order } = await payFirstBasket();
   const charges: unknown[] = [];
@@ -4893,7 +4965,9 @@ it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", 
   await pay.click();
   await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
   await pay.click();
-  await expect.element(page.getByText("Paid €7.00")).toBeVisible();
+  await expect.poll(() => sessionStorage.getItem("guest-pay:signed")).toContain('"paid"');
+  await expect.element(page.getByText("Being paid online"), { timeout: 1000 }).toBeVisible();
+  expect(page.getByText("Paid €7.00").query()).toBeNull();
   expect(charges).toEqual([
     {
       orderId: order.submissionId,

@@ -67,6 +67,10 @@ export function overpaidRelation(open: string) {
     left join bill_reopenings br on br.working_order_id = wo.id and br.closed_at is null`;
 }
 
+export const guestHoldAt = sql`(select created_at from service_commands
+  where scope_kind = 'bill' and scope_id = wo.id and submission_id = 'guest-unavailable'
+  and kind = 'guest-unavailable')`;
+
 export const tableNames = sql`coalesce((select group_concat(j.value, ', ') from json_each(p.table_names) j),
         (select group_concat(d.label, ', ') from party_tables pt join dining_tables d on d.id = pt.table_id
           where pt.party_id = wo.party_id), dt.label, wo.delivery_table_label)`;
@@ -88,6 +92,7 @@ async function reportBills(tx: Transaction, relation: ReturnType<typeof overpaid
   const { rows } = await tx.execute<{
     bill: string;
     opened: string;
+    guestHold: string | null;
     tableName: string | null;
     billName: string | null;
     billNumber: number | null;
@@ -97,13 +102,15 @@ async function reportBills(tx: Transaction, relation: ReturnType<typeof overpaid
     cents: number;
     keptBy: string | null;
   }>(sql`
-    select b.bill, wo.trusted_opened_at as opened, wo.status <> 'settled' as open, b.source, b.cents, b.keptBy,
+    select b.bill, ${guestHoldAt} as guestHold, wo.trusted_opened_at as opened, wo.status <> 'settled' as open, b.source, b.cents, b.keptBy,
       coalesce(p.name, ${tableNames}) as tableName,
       coalesce(wo.bill_name, case when wo.party_id is null then nullif(wo.label,'') end) as billName,
       wo.bill_number as billNumber, wo.order_number as orderNumber
     from (${relation}) b join working_orders wo on wo.id = b.bill
     left join parties p on p.id = wo.party_id left join dining_tables dt on dt.id = wo.delivery_table_id
-    where wo.before_restore = 0 and b.cents > 0 order by opened, b.bill`);
+    where b.cents > 0 and (wo.before_restore = 0 or
+      (wo.status = 'settled' and ${guestHoldAt} is not null))
+    order by opened, b.bill`);
   return rows;
 }
 

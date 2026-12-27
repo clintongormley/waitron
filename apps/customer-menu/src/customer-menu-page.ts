@@ -983,7 +983,7 @@ export class CustomerMenuPage extends LitElement {
           ${detail ? nothing : this.progress?.notice(words.text, () => (this.progress = undefined), money)}
         </div>
       </div>
-      ${this.checkout?.view(words, venue, this.table?.table.name, this.orderOutcome)}
+      ${this.checkout?.view(words, venue, this.table?.table.name, this.orderOutcome, menu.language)}
       ${guest.callStatus(this.table, words)} ${placeCard.collectionSheet(this, words)}
       ${billSheet(this, words)}
     </article>`;

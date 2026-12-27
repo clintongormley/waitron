@@ -412,6 +412,11 @@ export const customerMenuPageStyles = [
       overflow-wrap: anywhere;
       padding-block: var(--wt-space-4);
     }
+    .paid-list {
+      display: grid;
+      gap: var(--wt-space-1);
+      margin-block: var(--wt-space-4);
+    }
     .paid .menu-title {
       color: var(--wt-color-text);
     }

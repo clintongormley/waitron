@@ -1,3 +1,4 @@
+import { approvedCheckout } from "./guest-approved-checkout.js";
 import { guestControlsPayment } from "./guest-reservations.js";
 import type { AllergyPatch } from "@waitron/module";
 import type { ClosedZoneConfirmation } from "@waitron/module";
@@ -337,6 +338,7 @@ export async function refusePendingPartPayment(
           or(
             isNull(billPayments.phoneId),
             ne(billPayments.kind, "contribution"),
+            isNotNull(approvedCheckout),
             exists(
               tx
                 .select()

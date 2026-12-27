@@ -900,6 +900,7 @@ function showMenu(
                 current()?.resolveOrder?.(undefined, decision.reason ?? "orderRejected");
                 return;
               }
+              current()?.checkout?.recordChanges(decision);
               if (completed) sessionStorage.removeItem(saved.draftKey);
               const message =
                 decision.state === "sent"
@@ -907,9 +908,8 @@ function showMenu(
                   : decision.state !== "declined"
                     ? "orderNotSent"
                     : "table.declined";
-              current()?.resolveOrder?.(
-                completed && decision.state !== "sent" ? undefined : message,
-              );
+              const announce = !completed || decision.state === "sent";
+              current()?.resolveOrder?.(announce ? message : undefined);
             } catch (error) {
               if (error instanceof Response && (error.status === 401 || error.status === 410)) {
                 ended = true;

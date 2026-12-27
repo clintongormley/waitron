@@ -107,6 +107,7 @@ export async function quoteGuestBasket(
   offers: Awaited<ReturnType<typeof VENUE_SERVICE.listZoneOffers>>,
   routing: PricingRouting,
   order: true | AllergenMap,
+  stage: "ordering" | "paid" = "ordering",
 ) {
   const collection = order === true;
   const { menuVersionId, expectedTotal, lines } = input;
@@ -249,7 +250,8 @@ export async function quoteGuestBasket(
         undefined,
         routing,
       );
-      if (group && !collection) {
+      // Once charged, a routing failure belongs to receipt settlement and its kitchen alert.
+      if (group && !collection && stage === "ordering") {
         const makers = await makersByLine(
           await routing(),
           zoneId,
