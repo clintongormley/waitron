@@ -58,7 +58,11 @@ export function openRow(
         : "refund" in row
           ? waitingRefundLines(row.refund, timeZone)
           : {
-              label: fill(t("give_back.pending"), { amount: money(row.amount) }),
+              label: [
+                formatRecentMinute(row.issuedAt, currentLocale(), { timeZone }),
+                "#" + row.orderNumber,
+                fill(t("give_back.pending"), { amount: money(row.amount) }),
+              ].join(" · "),
               value: money(row.amount),
             };
     const open = () =>
@@ -102,6 +106,7 @@ export function openRow(
     if (
       direct &&
       b.zoneId &&
+      snapshot?.canOpen?.(b.zoneId) !== false &&
       !b.partyId &&
       !b.copiedCollection &&
       !b.collectionStatus &&

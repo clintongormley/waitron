@@ -117,7 +117,7 @@ export async function readOpenPage(
           sale?.invoiceNumber ?? "",
           sale?.tableName ?? "",
           sale?.customerName ?? "",
-          String(sale?.orderNumber ?? source?.orderNumber ?? ""),
+          String("refundBillId" in row ? row.orderNumber : (sale?.orderNumber ?? "")),
           ...(source?.tables ?? []),
         ]))
     );

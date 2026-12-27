@@ -7,9 +7,16 @@ import type { OrderZoneCondition } from "./zone-access.js";
 export async function openRefunds(tx: Transaction, inZones?: OrderZoneCondition) {
   const corrections = await listOpenInvoiceCorrections(tx, inZones);
   const waiting = await listWaitingCardRefunds(tx, inZones);
-  const { rows } = await tx.execute<{ id: string; bill: string; amount: number; at: string }>(sql`
-    select r.id, bp.working_order_id as bill, r.applied_amount + r.tip_amount as amount, r.created_at as at
+  const { rows } = await tx.execute<{
+    id: string;
+    bill: string;
+    amount: number;
+    at: string;
+    number: number;
+  }>(sql`
+    select r.id, wo.order_number as number, bp.working_order_id as bill, r.applied_amount + r.tip_amount as amount, r.created_at as at
     from refunds r join bill_payments bp on bp.id = r.bill_payment_id
+    join working_orders wo on wo.id=bp.working_order_id
     where r.state = 'pending' and r.sale_id is null and ${inZones?.(sql`bp.working_order_id`) ?? sql`1`}
     and not exists(select 1 from invoice_correction_refunds cr join invoice_corrections c on c.id = cr.invoice_correction_id
       where cr.tender_refund_id = r.id and c.state = 'open')`);
@@ -31,6 +38,7 @@ export async function openRefunds(tx: Transaction, inZones?: OrderZoneCondition)
       issuedAt: r.at,
       amount: centsToDecimal(r.amount),
       refundBillId: r.bill,
+      orderNumber: r.number,
     })),
   ];
   if (!listed.length) return [];

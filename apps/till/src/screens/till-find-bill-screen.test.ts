@@ -2436,12 +2436,15 @@ it("refreshes both pages of Open and keeps the visible row when a new order arri
   row(el, "sale-51").scrollIntoView({ block: "end" });
   const top = () => row(el, "sale-49").getBoundingClientRect().top;
   const before = top();
+  const refresh = vi.fn();
+  Object.assign(el, { snapshot: { refresh, orders: [], tables: [] } });
   row(el, "sale-49").focus({ preventScroll: true });
   rows = [pagedSale(52), ...rows];
   await vi.advanceTimersByTimeAsync(15000);
   await vi.waitFor(() => expect(shown(el)).toHaveLength(52));
   expect(top()).toBeCloseTo(before, 0);
   expect(el.shadowRoot!.activeElement).toBe(row(el, "sale-49"));
+  expect(refresh).toHaveBeenCalled();
 });
 it("keeps a search's count while Show more waits and after Show more fails", async () => {
   let release!: (response: Response) => void;
@@ -2984,6 +2987,28 @@ const departed = billRow({
   departedAt: "2026-10-15T21:30:00Z",
   collectionStatus: "left_without_paying",
 });
+it.each(["staff", "kind"])(
+  "draws the short %s sheet's rows 52 px tall with --wt-space-5 under the last one and nothing to scroll",
+  async (chip) => {
+    await pageAt(390, 844);
+    try {
+      const { el } = await mount();
+      await ready(el);
+      const menu = await openSheet(el, chip);
+      const sheet = actionSheetPart(menu.shadowRoot!, "sheet");
+      const scroller = actionSheetPart(menu.shadowRoot!, "rows");
+      const rows = [...menu.querySelectorAll<HTMLElement>("[data-choice]")];
+      for (const row of rows) expect(row.getBoundingClientRect().height).toBeCloseTo(52, 1);
+      expect(
+        sheet.getBoundingClientRect().bottom - rows.at(-1)!.getBoundingClientRect().bottom,
+      ).toBeCloseTo(24, 1);
+      expect(scroller.scrollHeight).toBeLessThanOrEqual(scroller.clientHeight);
+    } finally {
+      await resetPage();
+    }
+  },
+);
+
 it("in Spanish, the Staff and Kind chips read a short word until something is chosen, while their sheets' clearing rows keep the long words", async () => {
   const { el } = await mount();
   setLocale("es-ES");
@@ -4518,28 +4543,6 @@ it("shows a saved sale in Basque with its venue date and amount", async () => {
   expect(words(sale.querySelector("[data-time]"))).toBe(formatRelativeDay(1, "eu-ES"));
   expect(words(sale.querySelector("[data-amount]"))).toBe("43,50 €");
 });
-
-it.each(["staff", "kind"])(
-  "draws the short %s sheet's rows 52 px tall with --wt-space-5 under the last one and nothing to scroll",
-  async (chip) => {
-    await pageAt(390, 844);
-    try {
-      const { el } = await mount();
-      await ready(el);
-      const menu = await openSheet(el, chip);
-      const sheet = actionSheetPart(menu.shadowRoot!, "sheet");
-      const scroller = actionSheetPart(menu.shadowRoot!, "rows");
-      const rows = [...menu.querySelectorAll<HTMLElement>("[data-choice]")];
-      for (const row of rows) expect(row.getBoundingClientRect().height).toBeCloseTo(52, 1);
-      expect(
-        sheet.getBoundingClientRect().bottom - rows.at(-1)!.getBoundingClientRect().bottom,
-      ).toBeCloseTo(24, 1);
-      expect(scroller.scrollHeight).toBeLessThanOrEqual(scroller.clientHeight);
-    } finally {
-      await resetPage();
-    }
-  },
-);
 
 it("distinguishes unnamed orders by number", async () => {
   const rows = [41, 43].map((orderNumber) =>

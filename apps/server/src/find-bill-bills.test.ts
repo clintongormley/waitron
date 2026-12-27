@@ -1,3 +1,4 @@
+import { openRefunds } from "./find-bill-refunds.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
@@ -756,6 +757,8 @@ describe("Find Bills SQL paging", () => {
     expect((await openBills()).rows).toMatchObject([
       { bill: { workingOrderId: first.tabId, total: "21.00" } },
     ]);
+    await venue.db.run(sql`update roles set permissions = '[]' where built_in_key = 'staff'`);
+    expect((await openBills()).rows[0].bill.workingOrderId).not.toBe(first.tabId);
   });
 
   async function joinedBills() {
@@ -1099,9 +1102,10 @@ describe("Find Bills SQL paging", () => {
       });
     });
     const row = await inTx(venue, (tx) => readFindBill(tx, id));
+    expect(await inTx(venue, (tx) => openRefunds(tx, () => sql`0`))).toEqual([]);
     for (const filter of ["", "&q=" + row.orderNumber])
       expect((await openBills(filter)).rows).toContainEqual(
-        expect.objectContaining({ refundBillId: id, amount: "4.00" }),
+        expect.objectContaining({ refundBillId: id, amount: "4.00", orderNumber: row.orderNumber }),
       );
     expect(row).toMatchObject({
       total: "18.00",

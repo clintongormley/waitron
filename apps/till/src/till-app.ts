@@ -6245,7 +6245,7 @@ export class TillApp extends TillStartup {
         @device-unauthorized=${() => void this.#onDeviceUnauthorized()}
         @show-expo=${(event: Event) => this.#requestLeave(() => this.#onShowKitchen("expo", event))}
         @park-order=${(event: Event) => void this.#counterPlacement.hold(event)}
-        @open-settled-counter=${(event: CustomEvent<{ zoneId: string; id: string }>) => (this.#canOpenCounterZone(event.detail.zoneId, false, event) ? this.#replaceBasket(() => this.#selectCounterZone(event.detail.zoneId, true, false, event)) : this.#opening.onFindBillOpen(event.detail.id))}
+        @open-settled-counter=${(event: CustomEvent<{ zoneId: string }>) => this.#replaceBasket(() => this.#selectCounterZone(event.detail.zoneId, true, false, event))}
         @open-parked=${(event: CustomEvent<{ zoneId: string }>) => this.#replaceBasket(() => this.#selectCounterZone(event.detail.zoneId, false, false, event))}
         @retrieve-order=${(event: Event) => this.#replaceBasket(() => this.#loading.onRetrieveOrder(event))}
         @discard-order=${(event: Event) => void this.#loading.onDiscardOrder(event)}
@@ -6690,7 +6690,7 @@ export class TillApp extends TillStartup {
                           ${this.deviceMode ? nothing : this.#renderNoticeStrip()}
                           ${this.#transfers.renderQueue()} ${this.#renderDrawerDialog()}
                           ${this.#bodies.activeTabBody(openingScreen)}
-                          ${this.#opening.findBillBody(this.#box.live, this.counterWaiting, this.heldOrders, this.#refunds, this.#counterListRefresh.forFloor(counters))}${this.#bodies.drillBody(onReceipt ? messages : nothing)}${this.#hoursApprovalBody()}
+                          ${this.#opening.findBillBody(this.#box.live, this.counterWaiting, this.heldOrders, this.#refunds, this.#counterListRefresh.forFloor(counters), (zone) => this.#canOpenCounterZone(zone))}${this.#bodies.drillBody(onReceipt ? messages : nothing)}${this.#hoursApprovalBody()}
                         </till-shell>`,
                       )
                     : signingIn

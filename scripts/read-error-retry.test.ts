@@ -19,7 +19,6 @@ const otherRetries = new Map([
   ["apps/dashboard/src/widgets/equipment-nfc-sticker.ts", 'data-test="write-equipment-nfc"'],
   ["apps/dashboard/src/widgets/my-hours-panel.ts", "data-retry-read"],
   ["apps/dashboard/src/widgets/recovery-pack-dialog.ts", 'data-test="retry-pack"'],
-  ["apps/till/src/screens/find-bill-sheets.ts", "data-owed-retry"],
   ["apps/till/src/screens/till-clock-in-screen.ts", "data-check-clock-response"],
   ["apps/till/src/screens/till-device-settings.ts", "data-reload-empty-zones"],
   ["apps/till/src/screens/till-lock-screen.ts", "data-check-again"],

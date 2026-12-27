@@ -11,6 +11,7 @@ export interface BillSnapshot {
   tables: readonly TableState[];
   orders: (CounterWaitingOrder | HeldOrderSummary)[];
   live?: TillLiveConnection | undefined;
+  canOpen(zone: string): boolean;
   refresh(): void;
   payments(billId: string): void;
 }
@@ -37,16 +38,18 @@ export type BillSources = [
   held: HeldOrderSummary[],
   refunds: BillRefunds,
   refreshCounter: () => void,
+  canOpen: (zone: string) => boolean,
 ];
 
 export function billSnapshot(
   h: FoundBillOpeningHost,
-  [live, waiting, held, refunds, refreshCounter]: BillSources,
+  [live, waiting, held, refunds, refreshCounter, canOpen]: BillSources,
 ): BillSnapshot {
   return {
     tables: h.opening.tables(),
     orders: [...waiting, ...held],
     live,
+    canOpen,
     refresh: () => {
       void h.refreshFloor();
       refreshCounter();
@@ -74,7 +77,14 @@ export function selectBill(
 export function openReadyOrder(h: FoundBillOpeningHost, row: BillRow) {
   const view = h.renderRoot().querySelector("till-find-bill-screen");
   const order = view?.snapshot?.orders.find((o) => o.id === row.workingOrderId);
-  if (!view || !order || !row.zoneId || !readyToHandOver(order)) return false;
+  if (
+    !view ||
+    !order ||
+    !row.zoneId ||
+    !view.snapshot?.canOpen(row.zoneId) ||
+    !readyToHandOver(order)
+  )
+    return false;
   view.dispatchEvent(
     new CustomEvent("open-parked", {
       bubbles: true,

@@ -599,7 +599,7 @@ describe("the choice", () => {
     expect(badge.getAttribute("mode")).toBe("help-mode");
     expect(badge.getAttribute("aria-label")).toBe("Help: Refund");
     expect(text(badge)).toBe(
-      "Refund a guest: for a dish, as goodwill, for a tip or for an overpaid amount. If you close it before it is all refunded, tap the refunds strip at the top of Find a bill and choose the receipt; if it is not there, open Refund on the receipt again on this device.",
+      "Refund a guest: for a dish, as goodwill, for a tip or for an overpaid amount. If you close it before it is all refunded, choose the receipt under Open in Find a bill. If it is not there, open Refund on the receipt again on this device.",
     );
     expect(badge.getAttribute("guide-href")).toBe(guideHref("table-service.give-money-back"));
   });
