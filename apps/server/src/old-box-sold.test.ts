@@ -165,7 +165,11 @@ const takeOff: Step = async (box, id) => {
   await on(box).reopen(id);
   for (const dish of ["Octopus", "Croquettes"]) await on(box).onAdvance.cancel(id, dish);
 };
-const printThenZero: Step = async (box, id) => (await print(box, id), await takeOff(box, id));
+const printThenZero: Step = async (box, id) => {
+  await print(box, id);
+  await takeOff(box, id);
+  expect((await on(box).onAdvance.close(id)).status).toBe(200);
+};
 const printThenVoid: Step = async (box, id) => (await print(box, id), await voided(box, id));
 const handBack: Step = async (box, id) => {
   await takeOff(box, id);
