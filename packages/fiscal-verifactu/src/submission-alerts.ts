@@ -1,5 +1,5 @@
 import type { NodeId } from "@waitron/shared";
-import { refusedCorrectionsDue } from "./refused-correction.js";
+import { automaticCorrections } from "./refused-correction.js";
 import { and, isNotNull, isNull, count, eq, inArray, min, sql } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import type { AlertSource, OngoingAlert } from "@waitron/module";
@@ -182,6 +182,6 @@ export async function needsAttention(tx: Transaction, nodeId: NodeId): Promise<b
       ),
     );
   if (!refused.length) return false;
-  const automatic = new Set(await refusedCorrectionsDue(tx, nodeId, Number.MAX_SAFE_INTEGER));
+  const automatic = await automaticCorrections(tx, nodeId);
   return refused.some(({ id }) => !automatic.has(id));
 }

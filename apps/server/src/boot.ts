@@ -1,3 +1,4 @@
+import { filingWarning } from "./filing-warning.js";
 import { mountSetupRoutes } from "./boot-setup.js";
 import { createProblemReportStore } from "./problem-report-store.js";
 import type { MiddlewareHandler } from "hono";
@@ -284,7 +285,6 @@ import {
   readBoxEmailContext,
   readOpenEmailedIncidents,
   createBoxEmailDuty,
-  filingWarning,
   boxAlertMailJob,
   transientBoxAlertMail,
 } from "./box-alert-email.js";

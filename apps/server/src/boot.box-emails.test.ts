@@ -1693,17 +1693,10 @@ it("warns about old invoices only while a listed box has a refused return", asyn
       ],
     }),
   );
-  const since = new Date();
-  stops.set("C own", { nodeId: "C", since, why: undefined });
-  stops.set("B own", { nodeId: "B", since, why: "hours" });
-  stops.set("B others", { nodeId: "B", since, why: "clock" });
-  expect(await warning()).toBe(false);
-  stops.set("B own", { nodeId: "B", since, why: "differs" });
+  stops.refusedInvoices = new Set(["B", "C", "removed"]);
   expect(await warning()).toBe(true);
-  stops.set("B others", { nodeId: "B", since, why: undefined });
-  stops.delete("B own");
-  expect(await warning()).toBe(true);
-  stops.delete("B others");
+  expect(stops.refusedInvoices).toEqual(new Set(["B"]));
+  stops.refusedInvoices.delete("B");
   expect(await warning()).toBe(false);
 });
 

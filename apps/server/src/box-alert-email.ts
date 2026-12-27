@@ -1,6 +1,3 @@
-import type { FiscalOutboxSeat } from "@waitron/fiscal";
-import type { NodeId } from "@waitron/shared";
-import { refusedInvoices, type ReturnStops } from "./return-stop-alert.js";
 import type { MailLogo } from "./mail-brand.js";
 import { noticeEmail, readNoticeLogo, type NoticeDetails } from "./text-email.js";
 import { catalanTemplate } from "./i18n/catalan-mail.js";
@@ -381,6 +378,7 @@ export function createBoxEmailDuty(deps: {
   isPrimary: () => boolean;
   log: Logger;
 }): { check(): Promise<void>; halt(): void; remember: (incident: EmailedIncident) => void } {
+  let filingSeen = false;
   let episodes = new Map<string, Episode>();
   let cleanedUp = false;
   /** The refusal episode's `runStopped.since`; a different one is a new refusal. */
@@ -523,8 +521,9 @@ export function createBoxEmailDuty(deps: {
         deps.log("warn", "box_email.check_failed", { errorCode: codeOf(error) });
         return undefined;
       });
-      if (warn) due.push({ episode: begin(filing, filing) });
+      if (warn && filingSeen) due.push({ episode: begin(filing, filing) });
       else if (warn === false) episodes.delete(filing);
+      filingSeen = warn === true;
       const stoppedRun = deps.backupStopped();
       const refusal = stoppedRun?.code === "backup.staging_space_low" ? stoppedRun : undefined;
       if (refusal?.since !== refusedSince) episodes.delete(BACKUP_REFUSED_EMAIL_CODE);
@@ -732,21 +731,5 @@ export function boxAlertMailJob(
     async onStop() {
       duty.halt();
     },
-  };
-}
-
-export function filingWarning(
-  db: Database,
-  nodeId: NodeId,
-  filesRecords: () => boolean,
-  outbox: FiscalOutboxSeat | undefined,
-  stops: ReturnStops,
-) {
-  return async () => {
-    const read = outbox?.needsAttention;
-    if (!filesRecords() || !read) return false;
-    return db.withWriteLock(
-      async () => (await read(db, nodeId)) || (await refusedInvoices(db, stops)),
-    );
   };
 }

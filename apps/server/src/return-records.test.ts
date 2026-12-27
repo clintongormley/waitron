@@ -1,3 +1,4 @@
+import { refusedInvoices, type ReturnStops } from "./return-stop-alert.js";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as nodeDatabase from "@waitron/node-db";
@@ -393,8 +394,12 @@ it("shows a retryable clock refusal when the receiver cannot yet accept the reco
     }),
   );
   try {
-    const app = destination();
-    expect(await send(async (url, init) => app.request(String(url), init))).toBe("clock");
+    const stops: ReturnStops = new Map();
+    const { fetch } = hoursDestination([{ ...modules[0]!, fiscal: hoursFirst[1]!.fiscal! }], stops);
+    expect(await send(fetch)).toBe("clock");
+    expect(await database.withTransaction(suite.db, (tx) => refusedInvoices(tx, stops))).toBe(
+      false,
+    );
   } finally {
     receive.mockRestore();
   }
@@ -631,12 +636,12 @@ const hoursFirst: WaitronModule[] = [
     },
   },
 ];
-function hoursDestination(destinationModules = hoursFirst) {
+function hoursDestination(destinationModules = hoursFirst, returnStops: ReturnStops = new Map()) {
   const app = new Hono();
   mountReturnRecordsApi(
     app,
     {
-      returnStops: new Map(),
+      returnStops,
       db: suite.db,
       node: suite.node,
       ring,
@@ -694,7 +699,8 @@ it.each(workforceRefusals)(
   "reads hours-refused when the main box refuses working hours with $refusal after every invoice batch",
   async (refusal) => {
     hoursRefusal = refusal;
-    const { sentModules, answers, fetch } = hoursDestination();
+    const stops: ReturnStops = new Map();
+    const { sentModules, answers, fetch } = hoursDestination(hoursFirst, stops);
     expect(
       await runReturnRecordsPass({
         db: suite.db,
@@ -706,6 +712,9 @@ it.each(workforceRefusals)(
         stopped: () => false,
       }),
     ).toBe("hours-refused");
+    expect(await database.withTransaction(suite.db, (tx) => refusedInvoices(tx, stops))).toBe(
+      false,
+    );
     expect(sentModules).toEqual(["invoices", "invoices", "hours"]);
     expect(answers.map(({ status }) => status)).toEqual([200, 200, 409]);
     expect(answers[2]!.body).toEqual({
@@ -2325,4 +2334,37 @@ it("opens no write for a sold bill that still holds money here", async () => {
   expect(posts).toBe(2);
   expect(writes).toBe(posts);
   expect(await billState(billId)).toEqual({ status: "open", marked: true, answers: [] });
+});
+
+it("keeps a refused invoice warning through clock waits and later batches until the box finishes", async () => {
+  const stops: ReturnStops = new Map();
+  const { fetch } = hoursDestination([{ ...modules[0]!, fiscal: hoursFirst[1]!.fiscal! }], stops);
+  const warning = () => database.withTransaction(suite.db, (tx) => refusedInvoices(tx, stops));
+  const receive = vi
+    .spyOn(modules[0]!.handover!.returnRecords!, "receive")
+    .mockResolvedValueOnce({ refusal: "fiscal.return_record_clash" })
+    .mockResolvedValueOnce(true)
+    .mockRejectedValueOnce(
+      new AppError("fiscal.return_clock_ahead", {
+        recordAt: "2026-07-20T17:20:01.000Z",
+        clockAt: "2026-07-20T17:05:00.000Z",
+      }),
+    )
+    .mockResolvedValue(true);
+  const seen: boolean[] = [];
+  try {
+    await sendBoth(
+      async (url, init) => {
+        const response = await fetch(url, init);
+        seen.push(await warning());
+        return response;
+      },
+      () => ["one", "two"],
+    );
+    expect(seen).toEqual([true, true, true]);
+    expect(await send(fetch)).toBe("confirmed");
+    expect(await warning()).toBe(false);
+  } finally {
+    receive.mockRestore();
+  }
 });

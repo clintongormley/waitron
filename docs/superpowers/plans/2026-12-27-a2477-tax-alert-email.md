@@ -29,9 +29,15 @@ Owner, 26 December 2026, 23:09, “Yes, one email (Recommended)” (`desk/done/a
 - `box-alert-email.duty.test.ts` “one until clear” counts mail across overlap, failed read, restart and a second send after clearance. `boot.box-emails.test.ts` “old invoices only” restarts before a refused return retries and excludes hours, clock leads and non-filing boxes. `box-alert-mail.test.ts` “manager warning” checks recipients and both formats in five languages.
 
 Land-check:
-product: 100-150
-tests: 100-180
+product: 100-180
+tests: 100-260
 files:
+- apps/server/src/filing-warning.ts
+- apps/server/src/return-records.test.ts
+- apps/server/src/guide/*/box-status.md
+- docs/backlog/box.md
+- packages/fiscal-verifactu/src/receipt-and-invoice-held.ts
+- packages/fiscal-verifactu/src/refused-correction.ts
 - docs/superpowers/plans/2026-12-27-a2477-tax-alert-email.md
 - apps/server/src/boot.ts
 - apps/server/src/return-stop-alert.ts
@@ -54,3 +60,13 @@ The minute check remembers the warning in memory, like other temporary box warni
 A restart can repeat it or cancel a pending send. The five box-status guides describe
 that limit. Cloud delivery remains in docs/backlog/box.md. Lane P supplied the words
 and the watcher cleared the Open Alerts button and plain link at 03:25.
+
+The watcher’s 03:40 decision supersedes the original storage and timing steps above.
+Two consecutive minute checks must see a warning before the box queues mail.
+The email check treats a reopened bill or a pending answer for the original as
+an automatic wait. The retry still needs a closed bill and an accepted original.
+A refused invoice stays in memory across clock waits and later batches until
+the sender completes its return or leaves the membership. The Dashboard keeps
+its own stop rules. The boot check lives in `filing-warning.ts` beside
+`return-stop-alert.ts` so the two sources can be tested independently.
+Lane P passed the email at 6f79d1ae1a. The fixes leave its wording and layout unchanged.

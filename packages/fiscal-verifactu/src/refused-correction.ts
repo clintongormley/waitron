@@ -7,7 +7,7 @@ import { AppError, jobOrigin, saleId, seriesId, type NodeId } from "@waitron/sha
 import type { VerifactuBackend } from "./backend.js";
 import { FUTURE_DATE_REFUSAL } from "./drain.js";
 import { EVERY_FILING_REFUSED, REPEATABLE_CORRECTION } from "./filing-cases.js";
-import { heldByAeat } from "./receipt-and-invoice-held.js";
+import { originalVersion } from "./receipt-and-invoice-held.js";
 import { applyCorrectiveInvoice, type InvoiceRemedy } from "./record-remedy-corrective.js";
 import type { Entorno } from "./registro-row.js";
 import { openSifId } from "./registro-sif.js";
@@ -59,6 +59,7 @@ async function dueCorrections(
   nodeId: NodeId,
   upToPosition: number,
   recordId?: string,
+  includeWaiting = false,
 ) {
   const sifId = await openSifId(tx, nodeId);
   if (sifId === undefined) return [];
@@ -79,11 +80,16 @@ async function dueCorrections(
         where later.sale_id = ${r.saleId}
           and (later.corrects_registro_id = ${r.id} or later.tipo_registro = 'anulacion')
       )
-      and ${heldByAeat(sql`${sales.correctsSaleId}`)}
-      and ${reopenedBillOf(sales.correctsSaleId)} is null
+      and ${originalVersion(sql`${sales.correctsSaleId}`, includeWaiting)}
+      ${includeWaiting ? sql`` : sql`and ${reopenedBillOf(sales.correctsSaleId)} is null`}
       ${recordId === undefined ? sql`` : sql`and ${e.registroId} = ${recordId}`}
     order by ${r.secuencia}
   `);
+}
+
+export async function automaticCorrections(tx: Transaction, nodeId: NodeId) {
+  const rows = await dueCorrections(tx, nodeId, Number.MAX_SAFE_INTEGER, undefined, true);
+  return new Set(rows.map(({ id }) => id));
 }
 
 export async function refusedCorrectionsDue(

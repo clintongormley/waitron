@@ -737,6 +737,22 @@ describe("issuing a refused correction again by itself", () => {
 
   const warning = () => withTransaction(suite.db, (tx) => needsAttention(tx, node.nodeId));
 
+  it("stays quiet while a reopened bill holds back an automatic correction", async () => {
+    const { billId, first } = await refusedChange();
+    await reopenBill(suite.db, { billId, versionId: first, staffId: personId });
+    expect(await due()).toEqual([]);
+    expect(await warning()).toBe(false);
+  });
+
+  it("waits for the original answer but warns if the original is cancelled", async () => {
+    const { billed } = await refusedChange();
+    await answered(billed, { estado: "pendiente" });
+    expect(await due()).toEqual([]);
+    expect(await warning()).toBe(false);
+    await appendCancellation(suite.db, (await recordOf(billed)).id, 3);
+    expect(await warning()).toBe(true);
+  });
+
   it("keeps an automatic correction quiet but warns when its repeat is refused", async () => {
     const { recordId } = await refusedChange();
     expect(await warning()).toBe(false);

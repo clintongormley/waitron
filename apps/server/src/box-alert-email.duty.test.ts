@@ -1512,7 +1512,12 @@ it("stops a direct warning while its message is being prepared", async () => {
 
 it("queues one filing warning per manager until a successful check clears it", async () => {
   const d = duty();
+  d.filingWarning.mockResolvedValueOnce(true);
+  await d.tick();
+  await d.tick();
   d.filingWarning.mockResolvedValue(true);
+  await d.tick();
+  expect(d.sent()).toEqual([]);
   await d.tick();
   expect(d.sent()).toHaveLength(2);
   d.filingWarning.mockRejectedValueOnce(new Error("unavailable"));
@@ -1523,12 +1528,15 @@ it("queues one filing warning per manager until a successful check clears it", a
   await d.tick();
   expect(d.sent()).toHaveLength(2);
   await d.tick();
+  expect(d.sent()).toHaveLength(2);
+  await d.tick();
   expect(d.sent()).toHaveLength(4);
 });
 
 it("cancels a pending filing warning on recovery and skips Cloud-only delivery", async () => {
   const d = duty();
-  d.filingWarning.mockResolvedValueOnce(true);
+  d.filingWarning.mockResolvedValueOnce(true).mockResolvedValueOnce(true);
+  await d.check();
   await d.check();
   expect(await d.rows()).toHaveLength(2);
   await d.tick();
@@ -1536,7 +1544,8 @@ it("cancels a pending filing warning on recovery and skips Cloud-only delivery",
   d.state.delivery = { mode: "unconfigured" };
   d.state.cloudRelayEnabled = true;
   d.state.paidCloudRelayEnabled = true;
-  d.filingWarning.mockResolvedValueOnce(true);
+  d.filingWarning.mockResolvedValueOnce(true).mockResolvedValueOnce(true);
+  await d.check();
   await d.check();
   expect(await d.rows()).toHaveLength(2);
 });
