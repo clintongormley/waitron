@@ -371,7 +371,7 @@ On a special day, a date that follows its season shows the season’s staffing i
 
 When special dates have different business-day starts, use the clock scale beside each date. **Copy to…** keeps the clock times of your blocks. If a block crosses the start on a selected date, remove that date from the selection and paint it separately.
 
-Offer, accept and approve a swap before either shift starts. When you approve it, the published rota assigns the shift to the person who accepted it. If they offered a shift in return, it goes to the person who asked for the swap. Other offers for either shift disappear.
+Offer, accept and approve a swap before the shift starts. When you approve it, the published rota assigns the shift to the person who accepted it. Other offers for the shift disappear.
 
 Before you approve a shift swap, open **Team → Approvals** and check the date and hours for each
 shift in the request. A shift that ends the following day shows **(+1)** beside the end time.

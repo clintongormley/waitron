@@ -2753,7 +2753,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "El compte d’aquesta persona està desactivat.",
     "ca-ES-valencia": "El compte d’esta persona està desactivat.",
     en: "This person's account is disabled.",
-    es: "La cuenta de esta persona está desactivada.",
+    es: "La cuenta de esta persona está deshabilitada.",
     "gl-ES": "A conta desta persoa está desactivada.",
   },
   "swap.not_found": {

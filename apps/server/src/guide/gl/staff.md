@@ -222,7 +222,7 @@ Nun día especial, as datas que seguen a tempada amosan o persoal da tempada en 
 
 Se as xornadas comerciais comezan a distintas horas nas datas especiais, fíxate na escala horaria de cada data. **Copia en…** conserva as horas do reloxo dos bloques. Se un bloque atravesa o inicio da xornada comercial nunha data seleccionada, quita esa data da selección e marca os bloques por separado.
 
-Ofrece, acepta e aproba o cambio antes de que comece calquera das dúas quendas. Cando o aprobas, o cadro publicado asigna a quenda a quen a aceptou. Se ofreceu outra quenda a cambio, pasa a quen pediu o cambio. As demais ofertas para esas quendas desaparecen.
+Ofrece, acepta e aproba o cambio antes de que comece a quenda. Cando o aprobas, o cadro publicado asigna a quenda a quen a aceptou. As demais ofertas para esa quenda desaparecen.
 
 Antes de aprobar un cambio de quenda, abre **Equipo → Aprobacións** e revisa a data e as horas de cada quenda da solicitude. Se unha quenda remata ao día seguinte, verás **(+1)** a carón da hora de saída. Podes ver as mesmas horas antes de aceptar unha oferta en **O meu horario** no punto de venda ou no panel.
 
