@@ -198,6 +198,12 @@ it("shows the set price once and links its dish to that set", async () => {
     setMenu: menuLineId,
   });
   expect(english.setMenus).toMatchObject([{ name: "Lunch special" }]);
+  const another = await setMenuBill(fixture);
+  await withTransaction(suite.db, (tx) => cancelLine(tx, fixture.venue.cfg, another.billId, 2));
+  expect(await readBill(another.billId, fixture.venue.tables.zoneId, "en")).toMatchObject({
+    courses: [],
+    cancelledDishes: [{ name: "Caramel pudding", quantity: 1, price: "0.00" }],
+  });
   await saveSetMenuDraft(
     fixture.venue,
     { partyId, tabId: billId },

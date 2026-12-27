@@ -300,6 +300,13 @@ describe("recallLine", () => {
     const answer = await recall(bill, ask);
 
     expect(await dishesOf(bill.billId)).toEqual([]);
+    const { guestCancelledDishes } = await import("./collection-view.js");
+    const { readGuestLanguage } = await import("./guest-line-names.js");
+    expect(
+      await inTx(venue, async (tx) =>
+        guestCancelledDishes(tx, bill.billId, await readGuestLanguage(tx, "en")),
+      ),
+    ).toEqual([]);
     const slips = await newJobs(before.jobs);
     expect(slips).toHaveLength(1);
     expect(slips[0]![0]).toBe(`*** ${words.recalled} ***`);

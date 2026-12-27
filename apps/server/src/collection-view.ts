@@ -109,6 +109,7 @@ export async function collectionOrderView<Payment>(
   const refundDeclined = owing?.returned === null ? await collectionContact(tx, orderId) : null;
   const { doc } = await readVenueSettings(tx);
   const guest = await readGuestLanguage(tx, language);
+  const cancelledDishes = await guestCancelledDishes(tx, orderId, guest);
   return {
     version: 1,
     at: now.toISOString(),
@@ -123,6 +124,7 @@ export async function collectionOrderView<Payment>(
             : await kitchenProgress(tx, orderId, order.readyAt, now),
         }
       : {}),
+    ...(cancelledDishes.length ? { cancelledDishes } : {}),
     dishes: (await readDishes(tx, orderId, guest)).map(
       ({ name, choices, quantity, cents, unit }) => ({
         name,

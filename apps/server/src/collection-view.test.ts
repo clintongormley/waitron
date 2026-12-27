@@ -1513,6 +1513,30 @@ it("lists dishes and set menus with their choices, adding up to the total", asyn
   expect(await view(id)).toMatchObject({ dishes, total: "70.00" });
   await pay(id, "70.00");
   expect(await view(id)).toMatchObject({ state: "received", dishes, total: "70.00" });
+  const other = await place({ ...body, submissionId: randomUUID() });
+  const { cancelPortions } = await import("./order-portions.js");
+  const { deleteDishes } = await import("./working-order-removal.js");
+  await withTransaction(suite.db, async (tx) => {
+    const [first] = await tx
+      .select()
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, other))
+      .orderBy(workingOrderLines.lineNo);
+    const lineId = first!.id;
+    const { operatorId } = lunch.venue;
+    await cancelPortions(
+      tx,
+      other,
+      [lineId],
+      operatorId,
+      new Map([[lineId, { voidedQuantity: 1000 }]]),
+    );
+    await deleteDishes(tx, other, [{ id: lineId, started: false }], operatorId);
+  });
+  expect(await view(other)).toMatchObject({
+    dishes: [{ ...dishes[0], quantity: 1, price: "28.00" }, dishes[1]],
+    cancelledDishes: [{ name: customerNameOf("Steak"), choices, quantity: 1, price: "0.00" }],
+  });
 });
 
 const inEach = (text: string, en = `${text} en`) => ({ es: `${text} es`, ca: `${text} ca`, en });
