@@ -91,10 +91,6 @@ installation to keep up with security updates."
   the main box.
 - **Do that by itself at night**, the spare box first, in the hours and with the switch that automatic
   upgrades already have.
-- **Hear about Debian's fixes to the containers' base images.** Dependabot reports only new Node
-  versions. A rebuild under the same name, of the Node image or of the tunnel's
-  `debian:trixie-slim`, reaches a box with the next Waitron release, and nothing tells us it is
-  there.
 
 ## A2511. A box without a security chip
 
