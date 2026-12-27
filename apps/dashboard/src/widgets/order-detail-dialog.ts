@@ -135,9 +135,10 @@ function reissueLine(reissue: NonNullable<OrderDetailDto["reissue"]>, canInspect
     "{credit}": invoiceNumber(reissue.credit, canInspect),
     ...(replacement !== null && { "{replacement}": invoiceNumber(replacement, canInspect) }),
   };
-  return t(replacement === null ? asFiled : replaced)
+  const text = t(replacement === null ? asFiled : replaced)
     .split(/(\{\w+\})/)
     .map((part) => (Object.hasOwn(parts, part) ? parts[part] : part));
+  return html`<li data-reissue>${text}</li>`;
 }
 
 /** Newest first, as the server lists attempts. At one time an attempt comes before a download, and
@@ -909,9 +910,9 @@ export class OrderDetailDialog extends LitElement {
                     )}
                     ${
                       detail.reissue
-                        ? html`<li data-reissue>
-                            ${reissueLine(detail.reissue, this.canInspectInvoices)}
-                          </li>`
+                        ? [...(detail.otherReissues ?? []), detail.reissue].map((pair) =>
+                            reissueLine(pair, this.canInspectInvoices),
+                          )
                         : nothing
                     }
                   </ul>

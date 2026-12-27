@@ -187,6 +187,7 @@ export interface OrderDetail {
   /** An open bill's pending discounts, which its lines' totals do not yet take off. */
   discounts: PendingDiscountView[];
   invoices: OrderInvoice[];
+  otherReissues?: OrderReissue[];
   /** Null unless the bill's receipt was made a full invoice, or its full invoice was moved to
    * another customer or invoiced again with the same customer's corrected details. */
   reissue: OrderReissue | null;
@@ -233,7 +234,7 @@ export async function readOrderDetail(
     lines: row.kind === "bill" ? await readBillLines(tx, id) : await readSaleLines(tx, id),
     discounts: row.kind === "bill" ? off.discountsOf(id) : [],
     invoices: row.saleId === null ? [] : await readInvoices(tx, row.saleId),
-    reissue: row.saleId === null ? null : await readReissue(tx, row.saleId),
+    ...(row.saleId === null ? { reissue: null } : await readReissues(tx, row.saleId)),
     tenders: row.saleId === null ? [] : await readTenders(tx, row.saleId),
     payments: row.kind === "bill" ? await readBillPayments(tx, id, row.saleId) : [],
     party: row.partyId === null ? null : await readParty(tx, row.partyId, row.tables),
@@ -531,25 +532,7 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
     .innerJoin(latest, eq(latest.id, latestVersionIdSql(sql`${sales.id}`)))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .leftJoin(persons, eq(persons.id, sales.operatorId))
-    .where(
-      or(
-        eq(sales.id, saleId),
-        // The standing invoice already has its own line with its credit.
-        inArray(
-          sales.id,
-          tx
-            .select({ id: saleReissues.invoiceSaleId })
-            .from(saleReissues)
-            .where(
-              and(
-                eq(saleReissues.originalSaleId, saleId),
-                sql`${saleReissues.invoiceSaleId} <> ${standingDocumentId(sql`${saleId}`, "invoice")}`,
-              ),
-            ),
-        ),
-      ),
-    )
-    .orderBy(desc(eq(sales.id, saleId)), sales.issuedAt, sales.id);
+    .where(eq(sales.id, saleId));
   const correctives = await tx
     .select({
       id: sales.id,
@@ -623,12 +606,26 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
   ];
 }
 
-async function readReissue(tx: Transaction, saleId: string): Promise<OrderReissue | null> {
-  const [link] = await tx
+async function readReissues(tx: Transaction, saleId: string) {
+  const links = await tx
     .select({ creditId: saleReissues.creditSaleId, invoiceId: saleReissues.invoiceSaleId })
     .from(saleReissues)
-    .where(eq(saleReissues.invoiceSaleId, standingDocumentId(sql`${saleId}`, "invoice")));
-  if (link === undefined) return null;
+    .where(eq(saleReissues.originalSaleId, saleId))
+    .orderBy(
+      eq(saleReissues.invoiceSaleId, standingDocumentId(sql`${saleId}`, "invoice")),
+      saleReissues.invoiceSaleId,
+    );
+  const pairs: OrderReissue[] = [];
+  for (const link of links) pairs.push(await readPair(tx, saleId, link));
+  const reissue = pairs.pop() ?? null;
+  return pairs.length ? { reissue, otherReissues: pairs } : { reissue };
+}
+
+async function readPair(
+  tx: Transaction,
+  saleId: string,
+  link: { creditId: string; invoiceId: string },
+): Promise<OrderReissue> {
   const documents = await tx
     .select({
       id: sales.id,

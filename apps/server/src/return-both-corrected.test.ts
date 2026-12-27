@@ -669,8 +669,19 @@ it.each(["old box only", "both boxes", "both boxes before payment"])(
     spare.db.run(sql`pragma reverse_unordered_selects = on`);
     try {
       const detail = await inTx(spare, (tx) => readOrderDetail(tx, billId, "all", false));
+      expect(detail.invoices.filter((row) => row.invoiceType === "F1")).toEqual([]);
+      expect(detail.otherReissues ?? []).toMatchObject(
+        issuers === "old box only"
+          ? []
+          : [
+              {
+                invoice: { saleId: old.invoiceSaleId, customer: "Acme SL" },
+                credit: { saleId: old.creditSaleId },
+              },
+            ],
+      );
       expect([
-        ...detail.invoices.filter((row) => row.invoiceType === "F1").map((row) => row.number),
+        ...(detail.otherReissues ?? []).map((pair) => pair.invoice.number),
         detail.reissue?.invoice.number,
       ]).toEqual(issuers === "old box only" ? ["F/1"] : ["F/1", "NX/1"]);
       expect(detail.reissue).toMatchObject({
