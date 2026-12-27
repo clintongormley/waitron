@@ -54,7 +54,22 @@ from the zones chosen on the device.
 
 ### 3.1 Live updates: every POS device gets the live connection (the box passed the test)
 
-Today only tills hold the box's live connection (`LIVE_STREAM_KINDS` in `apps/till/src/layout.ts`).
+**27 December 2026 — [A2489 kitchen display trial](../plans/2026-12-27-a2489-live-kitchen.md).**
+The decision below covered POS devices. A2489 also connects kitchen displays and keeps their
+15-second checks. On a shared Mac at `d3c404fdec`, a copy of the A1761 script measured the delay
+from publishing a change until the server’s next turn. Each group had 30 seconds idle and 15
+cash sales five seconds apart. The campaign stopped the longer run before the last group.
+
+| Connections | Median delay | Maximum delay | Increase in maximum |
+| --- | ---: | ---: | ---: |
+| None | 11.75 ms | 72.42 ms | — |
+| 20 tills | 21.47 ms | 113.69 ms | 41.26 ms |
+| 20 tills and 6 kitchen displays | 18.96 ms | 237.26 ms | 123.58 ms |
+
+Both increases exceeded 20 ms. The measurement includes other server work. It leaves the cost
+of the extra displays on the box unresolved.
+
+**Original assessment, 1 December 2026.** Today only tills hold the box's live connection (`LIVE_STREAM_KINDS` in `apps/till/src/layout.ts`).
 Handhelds and kitchen displays re-read on timers. The reason is the box's capacity, not battery. On
 11 November a test with 20 open connections (A1308 jr11 "measure 6", #2786) checked four limits:
 20 MB of added memory, 1 percentage point of added processor, 20 ms of summed session-check time,
