@@ -705,13 +705,18 @@ function waitingApi(overrides: Record<string, unknown> = {}) {
   });
 }
 
-it.each(["empty", "free"])("keeps waiting Pay beside the %s bill", async (kind) => {
+const dished = ["changed", "unread"];
+it.each(["empty", "free", ...dished])("keeps waiting Pay beside the %s bill", async (kind) => {
+  const unitPriceGross = dished.includes(kind) ? "12.00" : "0.00";
   const api = waitingApi({
-    getPartyBills: async () => [billOf({ total: "0.00", outstanding: "0.00" })],
+    getPartyBills: async () => {
+      if (kind === "unread") throw new TypeError("Failed to fetch");
+      return [billOf({ total: "0.00", outstanding: "0.00" })];
+    },
     getBillBalance: async () => balanceOf({ total: "0.00", outstanding: "0.00" }),
     getTabLines: async () => ({
-      revision: 0,
-      lines: kind === "empty" ? [] : [line({ lineNo: 1, name: "Water", unitPriceGross: "0.00" })],
+      revision: dished.includes(kind) ? 1 : 0,
+      lines: kind === "empty" ? [] : [line({ lineNo: 1, name: "Water", unitPriceGross })],
     }),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
@@ -721,7 +726,9 @@ it.each(["empty", "free"])("keeps waiting Pay beside the %s bill", async (kind) 
     expect(root.querySelector("till-tender-pay")?.checkVisibility()).toBeFalsy();
     expect(root.querySelector('[data-foot="pay"]')?.textContent).toContain(money("34.50"));
   } else {
-    expect.soft(root.querySelector('[data-foot="close-print"]')).toBeTruthy();
+    const foot = dished.includes(kind) ? "pay" : "close-print";
+    expect.soft(root.querySelector(`[data-foot="${foot}"]`)).toBeTruthy();
+    expect(root.querySelector('[data-foot="pay"] .foot-amount')).toBeNull();
     expect(root.querySelector("[data-waiting-order] wt-button")?.textContent).toContain(
       money("34.50"),
     );
