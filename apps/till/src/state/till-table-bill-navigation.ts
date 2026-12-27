@@ -113,7 +113,8 @@ export class TableBillNavigation {
     const table = this.host.tables().find((row) => row.id === tableId);
     if (!table || table.zoneId !== this.host.tableZoneId()) return false;
     const party = table.party ?? this.host.newlySeated(table);
-    if (!party || party.id !== this.host.orderParty()?.id) return false;
+    if (!party || party.id !== this.host.orderParty()?.id || this.host.activeTabId() === undefined)
+      return false;
     if (this.host.activeTab() === this.host.tableOrderTabKey() && !this.host.drilling())
       return true;
     this.host.requestLeave(async () => {

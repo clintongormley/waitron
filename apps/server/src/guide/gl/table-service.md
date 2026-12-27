@@ -1397,6 +1397,7 @@ Conta 1.** Os pratos que engadiches á conta anterior e aínda non enviaches non
 agora. Aparecen en **Os teus cambios aínda non se gardaron.**, con **Descarta os cambios** e **Actualiza
 o pedido**. Se cobran a conta noutro punto de venda, segues a vela coa marca **Pagada**. Deixa a
 conta aberta para ver os pratos que lle envíen desde outro punto de venda.
+Cando alguén pecha a mesa noutro punto de venda, volves a **Mesas**.
 
 Cando todas as contas con pratos estean pagadas e pechadas e non queden pratos por enviar, escolle
 **Pecha a mesa** debaixo do pedido

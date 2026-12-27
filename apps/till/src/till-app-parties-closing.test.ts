@@ -1,3 +1,4 @@
+import { deferred } from "../test/clock-app.js";
 import { sentCurrent, sentDish, sentGroup } from "../test/sent-row-fixtures.js";
 import { bill as setMenuBill } from "../test/set-menu-widgets.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
@@ -2004,6 +2005,29 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       });
       expect(refundsSent()[0]!.request).not.toHaveProperty("override");
       expect(api.giveBack).not.toHaveBeenCalled();
+    });
+
+    it("opens the refund when the free floor arrives before Finish answers", async () => {
+      const row = named("line-1", "Salad", "1.000");
+      const reply = deferred<ReturnType<typeof closedOverpaid>>();
+      const { el } = await mountFinish({
+        finishTable: vi
+          .fn()
+          .mockRejectedValueOnce(refusal([row]))
+          .mockReturnValue(reply.promise),
+        getCancellation: vi.fn().mockResolvedValue(consent(row)),
+        getBillBalance: balances({ "wo-4": "5.50" }),
+      });
+      await openFinish(el);
+      await choose(el, true);
+      expect(api.finishTable).toHaveBeenCalledTimes(2);
+      vi.mocked(api.getTablesState).mockResolvedValue([
+        { ...table4, party: null, state: "free", condition: "free", hasOpenTab: false },
+      ]);
+      window.dispatchEvent(new Event("focus"));
+      await flush(el, 8);
+      reply.resolve(closedOverpaid(["wo-4", "5.50"]));
+      await expect.poll(() => refundWindow(el)?.suggested).toBe("5.50");
     });
 
     it("sends a free item listed first with its paid dish, in Finish table's order, and opens at the box's amount", async () => {

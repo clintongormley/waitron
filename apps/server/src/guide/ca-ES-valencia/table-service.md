@@ -1347,6 +1347,7 @@ havies enviat no passen al compte que ara es mostra: apareixen davall d’**Els 
 guardat.**, amb **Descarta els canvis** i **Actualitza la comanda**. Un compte cobrat en una altra
 caixa continua en la teua pantalla, marcat com a **Pagat**. Mantín el compte obert per a vore els
 plats que hi envia una altra caixa.
+Quan algú tanca la taula en una altra caixa, tornes a **Taules**.
 
 Quan tots els comptes amb plats estan pagats i tancats i no queden plats per enviar, tria
 **Tanca la taula** davall de la comanda

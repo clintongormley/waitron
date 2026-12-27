@@ -24,9 +24,12 @@ import {
   balanceOf,
   bill120,
   billOf,
+  dialog,
   drafts,
   emit,
+  floor,
   flush,
+  heldTable,
   invoiceOf,
   openTable,
   paymentOf,
@@ -102,6 +105,7 @@ async function openPaid({
   balance = {},
   orders = true,
   limit,
+  smallScreen = false,
   others = [],
 }: {
   bill?: Partial<PartyBill>;
@@ -114,6 +118,7 @@ async function openPaid({
   orders?: boolean;
   /** The highest total a receipt may have. */
   limit?: string;
+  smallScreen?: boolean;
   others?: PartyBill[];
 } = {}) {
   const box: Partial<PartyBill> & { revision: number } = {
@@ -157,7 +162,7 @@ async function openPaid({
     readCurrentOrders: vi.fn().mockResolvedValue(NO_ORDERS),
     ...over,
   });
-  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen });
   await openTable(el);
   await expect.poll(() => foot(el).map((button) => button.disabled)).toContain(false);
   return { el, api, box };
@@ -201,6 +206,93 @@ it.each<[string, Parameters<typeof openPaid>[0], string[]]>([
   const { el } = await openPaid(setup);
   expect(words(el)).toEqual(expected);
 });
+
+it.each([true, false])(
+  "follows a replacement party only for the reopened bill (%s)",
+  async (matches) => {
+    const stream = liveReadFixture();
+    const { el, api } = await openPaid({
+      smallScreen: true,
+      bill: { status: "placed", leftUnpaid: true, outstanding: "5.70" },
+      api: { readLiveEvents: stream.read },
+    });
+    stream.event("ready");
+    await flush(el, 6);
+    drafts.bills.add("wo-9");
+    vi.mocked(api.getTablesState).mockResolvedValue([
+      heldTable({ id: "v9", openingBillId: "wo-9" }),
+    ]);
+    vi.mocked(api.getPartyBills).mockImplementation(async (id) => [
+      id === "v9"
+        ? billOf({
+            partyId: id,
+            workingOrderId: "wo-9",
+            reopenedFrom: matches ? "wo-4" : "another",
+          })
+        : billOf({ status: "placed", leftUnpaid: true }),
+    ]);
+    stream.event("change", '[{"type":"party_tables"}]');
+    if (matches) await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-9");
+    else await expect.poll(() => floor(el)?.checkVisibility()).toBe(true);
+  },
+);
+
+const freed = {
+  ...heldTable(),
+  state: "free",
+  condition: "free",
+  hasOpenTab: false,
+  party: null,
+} as const;
+
+it.each([true, false])(
+  "returns to the free table when someone else finishes it (phone %s)",
+  async (smallScreen) => {
+    const stream = liveReadFixture();
+    const { el, api } = await openPaid({
+      smallScreen,
+      bill: { status: "settled", receiptAvailable: true },
+      api: { readLiveEvents: stream.read },
+    });
+    stream.event("ready");
+    await flush(el, 6);
+    expect(words(el)).toEqual(["Finish table"]);
+    vi.mocked(api.getTablesState).mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return [freed];
+    });
+    stream.event("change", '[{"type":"party_tables"}]');
+    await expect.poll(() => floor(el)?.checkVisibility()).toBe(true);
+    await expect.poll(() => tableOrder(el)?.checkVisibility()).toBeFalsy();
+  },
+);
+
+it.each([true, false])(
+  "leaves after payment elsewhere even when the bill arrives late (Pay open %s)",
+  async (pay) => {
+    const { el, api } = await openPaid({
+      smallScreen: true,
+      bill: { outstanding: "120.00", hasPayments: false },
+      balance: { outstanding: "120.00", received: "0.00" },
+    });
+    if (pay) {
+      tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+      await expect.poll(() => dialog(el)).toBeTruthy();
+    }
+    vi.mocked(api.getTablesState).mockResolvedValue([freed]);
+    vi.mocked(api.getPartyBills).mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return [billOf({ status: "settled", receiptAvailable: true, ...paid })];
+    });
+    window.dispatchEvent(new Event("focus"));
+    if (pay) {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(dialog(el)).toBeTruthy();
+      emit(dialog(el)!, "bill-pay-close");
+    }
+    await expect.poll(() => floor(el)?.checkVisibility()).toBe(true);
+  },
+);
 
 it("closes and prints with one press, then offers Finish table", async () => {
   const { el, api } = await openPaid();

@@ -970,6 +970,7 @@ export class TillApp extends TillStartup {
     shown: () => (this.findingBill ? this.collectionBill : null),
     closeWindow: () => this.#navigation.dismissPay("counter"),
     readFloor: () => this.#onFloorRefresh({ zones: true }),
+    refreshTables: () => this.#floorRead.refresh(),
     presentLateSend: (prompt) => this.#lateSend.presentLateSend(prompt),
     openTable: (detail) => {
       this.#onTabSelect("floor");
@@ -2572,6 +2573,7 @@ export class TillApp extends TillStartup {
   });
 
   override updated(changed: PropertyValues): void {
+    if (changed.has("billPaying") && !this.billPaying) void this.#tableReads.followFloor();
     const floorChanged = changed.has("floorAllZones") || changed.has("activeTabKey");
     if (floorChanged && this.activeTabKey === "floor") tabs.rememberAllZones(this.floorAllZones);
     this.#navigation.settlePay(
@@ -3787,7 +3789,6 @@ export class TillApp extends TillStartup {
     else void this.#floorRead.refresh();
     if (zones === true) void this.#floorRead.refreshZones();
   }
-
   readonly #floorRead = new FloorRead(FLOOR_POLL_LIMIT_MS, {
     api: () => this.api,
     operatorSession: () => this.#operatorSession,
@@ -3799,6 +3800,7 @@ export class TillApp extends TillStartup {
     setZones: (zones) => (this.zones = zones),
     keepAnsweredTables: (tables) => {
       this.#tableOpener.observeSeating(tables);
+      void this.#tableReads.followFloor();
       this.barFloor = this.tables;
       if (this.deviceId !== undefined)
         rememberFloorPlan({ origin: this.#serverOrigin(), deviceId: this.deviceId }, tables);
@@ -3807,9 +3809,9 @@ export class TillApp extends TillStartup {
     activeTableId: () => this.activeTableId,
     setOrderParty: (party) => (this.orderParty = party),
   });
-
   readonly #tableReads = new TillTableReads(this.#openingHost, {
     tableSplit: this.#tableSplit,
+    leaveTable: () => this.#leaveTable(),
     tablePrint: this.#tablePrint,
     floorRead: this.#floorRead,
     tableDraftFlow: this.#tableDraftFlow,
@@ -3817,7 +3819,8 @@ export class TillApp extends TillStartup {
     billPaying: () => this.billPaying,
     settlementDocument: () => this.settlementDocument,
     operatorName: () => this.operatorName,
-    hasError: () => this.errorKey !== undefined,
+    closing: () => !!this.finishingTable || this.#closeWithoutPaying.isOpen,
+    error: () => this.errorKey,
     requestUpdate: () => this.requestUpdate(),
     setLines: (lines) => (this.tabLines = lines),
     setRevision: (revision) => (this.tabRevision = revision),

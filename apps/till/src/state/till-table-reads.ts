@@ -23,6 +23,7 @@ import type { BillRefunding, OwnBillsHold, SettlementDocument } from "./till-app
 import type { TableBillNavigationHost } from "./till-table-bill-navigation.js";
 import type { TillTableDraft } from "./till-table-draft.js";
 import type { TillTableSplit } from "./till-table-split.js";
+import type { CounterError } from "./counter-error.js";
 
 interface ReadHost {
   tableSplit: TillTableSplit;
@@ -33,7 +34,8 @@ interface ReadHost {
   billPaying(): BillPaying | null;
   settlementDocument(): SettlementDocument | null;
   operatorName(): string;
-  hasError(): boolean;
+  closing(): boolean;
+  error(): CounterError | undefined;
   requestUpdate(): void;
   setLines(lines: TabLine[]): void;
   setRevision(revision: number): void;
@@ -48,13 +50,14 @@ interface ReadHost {
   tableAllergy: Pick<TableAllergy, "request">;
   unknownCardOutcome: Map<string, CardOutcomeMark>;
   payResults: Pick<BillPaymentResults, "pendingReread" | "nextTick" | "showBillPayingBalance">;
-  tableOpener: Pick<TillTableOpening, "writeTableAddress">;
+  tableOpener: Pick<TillTableOpening, "writeTableAddress" | "openTableFromEvent">;
   billRefunding(): BillRefunding | null;
   billPaymentHeld(id: string): boolean;
   setBillGone(value: BillNotice | null): void;
   setBillBalance(value: BillBalance | null): void;
   setFailedBillBalanceFor(value: string | null): void;
   closeBillPaying(): void;
+  leaveTable(): void;
   forgetSeenAnswer(id: string): void;
 }
 
@@ -249,7 +252,6 @@ export class TillTableReads {
     const billId = this.nav.activeTabId();
     if (
       partyId === undefined ||
-      billId === undefined ||
       !this.nav.isConnected() ||
       !(printOnly ? this.nav.orderScreenShown() : this.nav.tableMenuActive()) ||
       this.host.operatorName() === "" ||
@@ -257,6 +259,16 @@ export class TillTableReads {
       (timed && this.nav.orderScreen()?.dishActionOpen === true)
     )
       return;
+    // While trading, the bills timer already polls the floor on a change of amount.
+    // Finishing a settled table changes no amount.
+    const checkFloor =
+      !timed ||
+      billId === undefined ||
+      this.nav
+        .partyBills()
+        .some((bill) => bill.workingOrderId === billId && bill.status === "settled");
+    const floor = checkFloor && !printOnly && !waitsOnly ? this.host.floorRead.poll() : undefined;
+    if (billId === undefined) return floor;
     const visit = this.nav.orderVisit();
     const sent = this.host.sentNow();
     const current = () =>
@@ -292,7 +304,6 @@ export class TillTableReads {
       }
       return;
     }
-    const floor = timed ? undefined : this.host.floorRead.poll();
     const payment = this.host.billPaying();
     const paying = payment?.surface === "table" && payment.billId === billId;
     const lines = paying ? undefined : this.refreshTableLines(current);
@@ -300,6 +311,53 @@ export class TillTableReads {
     if (current() && groups.groups !== null && orders !== null)
       this.#applyTabGroups(read, partyId, groups, orders);
     await Promise.all([floor, lines]);
+  }
+
+  async followFloor(): Promise<void> {
+    const partyId = this.nav.orderParty()?.id;
+    if (partyId === undefined) return;
+    const printingFailed = () => {
+      const error = this.host.error();
+      return typeof error === "object" && "unprintedReceipt" in error;
+    };
+    const sent = this.host.sentNow();
+    const billId = this.nav.activeTabId();
+    const visit = this.nav.orderVisit();
+    const table = () => this.nav.tables().find((row) => row.id === this.nav.activeTableId());
+    const canLeave = () =>
+      this.nav.isConnected() &&
+      this.nav.orderVisit() === visit &&
+      !this.host.hasLeftParty(partyId, sent) &&
+      this.nav.activeTabId() === billId &&
+      this.host.floorRead.tablesAnswered &&
+      !this.host.floorRead.failed &&
+      !this.nav.tableOpening() &&
+      this.nav.orderScreenShown() &&
+      !this.host.billPaying() &&
+      !this.host.closing() &&
+      !this.host.billRefunding() &&
+      !printingFailed() &&
+      !this.host.tableSplit.panel &&
+      !this.ownBillsChanges &&
+      !this.nav.draftSync()?.ownEditWaiting &&
+      !this.nav.draftSync()?.store.lines.length;
+    const row = table();
+    if (!row || (row.party ?? this.nav.newlySeated(row))?.id === partyId || !canLeave()) return;
+    if (row.party && billId !== undefined) {
+      const replacement = await this.nav
+        .api()
+        .getPartyBills(row.party.id)
+        .catch(() => null);
+      if (!replacement || !canLeave() || table()?.party?.id !== row.party.id) return;
+      const reopened = replacement.find((bill) => bill.reopenedFrom === billId && owing(bill));
+      if (reopened)
+        return this.host.tableOpener.openTableFromEvent({
+          tableId: row.id,
+          seated: true,
+          billId: reopened.workingOrderId,
+        });
+    }
+    this.host.leaveTable();
   }
 
   /** After a command that moved the party on, or may have: the floor is read again, and its party
@@ -348,7 +406,7 @@ export class TillTableReads {
         outstanding: toScale(outstanding, MONEY_SCALE),
       });
     }
-    if ((!floorRead || bills.bills === null) && !this.host.hasError())
+    if ((!floorRead || bills.bills === null) && this.host.error() === undefined)
       this.nav.setErrorKey("table.reread_failed");
   }
 

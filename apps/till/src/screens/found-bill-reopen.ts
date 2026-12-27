@@ -87,6 +87,7 @@ export interface FoundBillReopenHost {
   closeWindow(): void;
   /** Reads the floor and its zones again. */
   readFloor(): void;
+  refreshTables(): Promise<boolean>;
   presentLateSend(prompt: LateSendPrompt): void;
   openTable(detail: OpenTableDetail): Promise<void>;
   /** The till's counter zone; "" on a till without a counter. */
@@ -219,6 +220,8 @@ export class FoundBillReopen {
         this.#asking = { ...open, busy: false };
         return;
       }
+      if ("id" in place) await this.host.refreshTables();
+      if (!current()) return;
       this.reset();
       this.element.requestUpdate();
       await this.#closeWindow();
