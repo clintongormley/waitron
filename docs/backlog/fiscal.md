@@ -546,7 +546,8 @@ public fiscal-enablement gates. W41s-10a's remaining qualification work follows.
 
 Exercise the startup/daily lookup through the real AEAT service. Retain the taxpayer, node and
 environment scope; an incomplete or failed lookup, or one holding a record Waitron could not check,
-remains unknown. Do not treat a lookup result as
+remains unknown. Find out whether AEAT ever answers `ConDatos` with no record, for example on an
+empty last page: Waitron then leaves the month not checked (A2476). Do not treat a lookup result as
 freshness, allocation authority or evidence that an old writer stopped. Signed witnesses and
 fencing belong to A1342 (landed) and A1418.
 
@@ -1849,7 +1850,10 @@ sale's month: its test service found a refund issued in December for a November 
 and not under 12 (test run 51833037698), and its reply states the sale's day (lookup run
 51851507755). A record the monthly check cannot read (A2415) or place no longer stops that month: it
 is listed as not checked, or only counted when it names no invoice; the other records AEAT returned
-are compared, and none is taken for missing in that month meanwhile. One alert lists, for
+are compared, and none is taken for missing in that month meanwhile. A page that says it holds data
+and gives no record counts as one such record. When no record in the list can be compared, for lack
+of a usable fingerprint or software block, their invoices are listed too, new ones once a day, but
+one absent from the list is sent again as usual (A2476). One alert lists, for
 each month, the first five of those invoices and how many more, and how many records name none; what
 a person marked handled is not listed again. The VAT return, modelo 303 and the corrections report do
 not change, and the accountant export still lists it under its own issue day._

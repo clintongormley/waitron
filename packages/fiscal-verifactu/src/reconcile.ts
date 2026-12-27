@@ -17,7 +17,7 @@ import { openAcceptedWithErrorsCase } from "./filing-cases.js";
 import { keepAnswerBeforeClearing } from "./history.js";
 import { imputationMonth, toAeatDate } from "./registro-row.js";
 import { retainLookupConflict } from "./reconcile-conflicts.js";
-import { refreshNotCheckedAlert } from "./reconcile-not-checked.js";
+import { openNotCheckedMonths, refreshNotCheckedAlert } from "./reconcile-not-checked.js";
 import {
   liveLookupHeader,
   lookupSystem,
@@ -33,6 +33,8 @@ export interface ReconcileDeps {
   resolveClient: () => Promise<VerifactuClient>;
   clock: TrustedClock;
   signal?: AbortSignal;
+  /** When the alert last took in each month with nothing to compare. */
+  namedAt?: Map<string, number>;
 }
 
 export interface ReconcileScope {
@@ -151,7 +153,7 @@ export async function reconcile(
       : await withTransaction(deps.db, (tx) => liveLookupHeader(tx, deps.scope!));
   deps.signal?.throwIfAborted();
   const client = await deps.resolveClient();
-  const { authority, conflicts, unknown, observed, notChecked, unplaced, unreadReasons } =
+  const { authority, conflicts, unknown, observed, notChecked, uncompared, ...unread } =
     await fetchAuthority(
       client,
       cabecera,
@@ -161,8 +163,10 @@ export async function reconcile(
       deps.signal,
     );
 
-  if (notChecked.length > 0 || unplaced > 0)
-    Object.assign(result, { notChecked, unplaced, unreadReasons });
+  // A record not read or placed may be any invoice; one not compared still says which it is.
+  const mayHoldAbsent = notChecked.length > 0 || unread.unplaced > 0;
+  if (mayHoldAbsent || uncompared.size > 0)
+    Object.assign(result, { notChecked: [...notChecked, ...uncompared], ...unread });
 
   const detectedAt = deps.clock.now().instant;
   await withTransaction(deps.db, async (tx) => {
@@ -216,8 +220,7 @@ export async function reconcile(
       if (!ACEPTADO.has(row.estado)) continue; // rechazado/detenido — neither case, skip.
 
       if (reported === null) {
-        // A record not checked may be this one, so its absence proves nothing.
-        if (result.notChecked !== undefined) {
+        if (mayHoldAbsent) {
           (result.deferred ??= []).push(row.id);
           continue;
         }
@@ -270,7 +273,14 @@ export async function reconcile(
       // `reported === "AceptadoConErrores"` on a local `aceptado_con_errores` row (see `isDrift`).
     }
     const month = `${normalizedPeriod.year}-${normalizedPeriod.month}`;
-    await refreshNotCheckedAlert(tx, month, result, detectedAt);
+    // With nothing to compare it names the whole month, and every version of it is kept.
+    const daily = uncompared.size > 0 && !mayHoldAbsent;
+    const age = Math.abs(detectedAt.getTime() - (deps.namedAt?.get(month) ?? -Infinity));
+    if (!daily || age >= 86_400_000 || !(await openNotCheckedMonths(tx)).includes(month)) {
+      await refreshNotCheckedAlert(tx, month, result, detectedAt);
+      if (daily) deps.namedAt?.set(month, detectedAt.getTime());
+      else deps.namedAt?.delete(month);
+    }
     deps.signal?.throwIfAborted();
   });
 
@@ -375,7 +385,9 @@ async function fetchAuthority(
   unknown: Set<string>;
   observed: RegistroConsultado[];
   notChecked: string[];
+  uncompared: Set<string>;
   unplaced: number;
+  unreadPages: number;
   unreadReasons: string[];
 }> {
   const expected = new Map(rows.map((row) => [row.id, row]));
@@ -384,8 +396,10 @@ async function fetchAuthority(
   const observed: RegistroConsultado[] = [];
   const unknown = new Set<string>();
   const notChecked: string[] = [];
+  const uncompared = new Set<string>();
   const unreadReasons: string[] = [];
   let unplaced = 0;
+  let unreadPages = 0;
   const records = new Map<string, RegistroConsultado[]>();
   let clave: ConsultaFiltro["ClavePaginacion"];
   do {
@@ -437,6 +451,15 @@ async function fetchAuthority(
       if (number === undefined) unplaced += 1;
       else notChecked.push(number);
       unreadReasons.push(r.motivo);
+    }
+    // Says it holds data and gives no record: a list we cannot read, not an empty one.
+    if (
+      resp.ResultadoConsulta === "ConDatos" &&
+      resp.registros.length + resp.registrosNoLeidos.length === 0
+    ) {
+      unplaced += 1;
+      unreadPages += 1;
+      unreadReasons.push("ConDatos without a record");
     }
     if (resp.IndicadorPaginacion === "S") {
       if (resp.ClavePaginacion === undefined) {
@@ -498,13 +521,11 @@ async function fetchAuthority(
             system,
           });
         } else if (
-          typeof data.Huella !== "string" ||
-          data.Huella.length === 0 ||
-          (record.EstadoRegistro !== "Anulado" && data.Huella !== row.huella) ||
-          system === null ||
-          Object.values(system).some((value) => value === null)
+          !comparable(record) ||
+          (record.EstadoRegistro !== "Anulado" && data.Huella !== row.huella)
         ) {
           unknown.add(row.id);
+          uncompared.add(row.num_serie_factura);
         } else {
           authority.set(row.id, {
             estado: record.EstadoRegistro,
@@ -514,8 +535,32 @@ async function fetchAuthority(
         }
       }
     }
+    // AEAT's schema makes the fingerprint and the software block optional, so one record without
+    // them is no fault in the list.
+    if (observed.some(comparable)) uncompared.clear();
+    if (uncompared.size > 0) unreadReasons.push("no record holds what the comparison needs");
   }
-  return { authority, conflicts, unknown, observed, notChecked, unplaced, unreadReasons };
+  return {
+    authority,
+    conflicts,
+    unknown,
+    observed,
+    notChecked,
+    uncompared,
+    unplaced,
+    unreadPages,
+    unreadReasons,
+  };
+}
+
+function comparable({ DatosRegistroFacturacion: data }: RegistroConsultado): boolean {
+  const system = lookupSystem(data.SistemaInformatico);
+  return (
+    typeof data.Huella === "string" &&
+    data.Huella.length > 0 &&
+    system !== null &&
+    Object.values(system).every((value) => value !== null)
+  );
 }
 
 function mismatchOf(row: PeriodRow, reported: EstadoRegistroConsulta | null): ReconcileMismatch {

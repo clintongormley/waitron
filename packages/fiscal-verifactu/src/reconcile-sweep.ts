@@ -32,6 +32,7 @@ export function createReconciliationSweep(
   },
 ): (now: Date, signal?: AbortSignal) => Promise<ReconciliationSweepResult> {
   const next = new Map<string, number>();
+  const namedAt = new Map<string, number>();
   const dailyMs = 86_400_000;
   let lastTick: number | undefined;
   let running: Promise<ReconciliationSweepResult> | undefined;
@@ -94,7 +95,7 @@ export function createReconciliationSweep(
       if ((next.get(key) ?? -Infinity) > now.getTime()) continue;
       const period = { year: key.slice(0, 4), month: key.slice(5, 7) };
       try {
-        const result = await reconcile({ ...deps, signal }, period);
+        const result = await reconcile({ ...deps, signal, namedAt }, period);
         const outcome =
           (result.checked > 0 || hasLiveSeries) &&
           (result.deferred?.length ?? 0) === 0 &&

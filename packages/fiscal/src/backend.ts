@@ -250,14 +250,19 @@ export interface ReconcileResult {
   incidentsRaised: number;
   /** Records not classified or corrected, omitted when there were none: still being filed, changed
    * here during the lookup, matched by a record that could not be checked, or acknowledged here but
-   * absent from a reply that was not fully compared. */
+   * absent from a reply holding a record that could not be read or placed, or a page that gave none. */
   deferred?: string[];
-  /** Invoice numbers of records in the regime's reply that could not be read or placed. While this is
-   * present, even empty, the period was not fully compared and nothing is put in `noTrace`. */
+  /** Invoice numbers of records in the regime's reply that could not be read or placed and, when no
+   * record in it could be compared, of those that were not; one not compared while another could be
+   * is only in `deferred`. While this is present, even empty, the period was not fully compared.
+   * Nothing is put in `noTrace` when a record could not be read or placed, or a page gave none. */
   notChecked?: string[];
-  /** Records in the reply that could not be read and name no invoice. Present whenever `notChecked` is. */
+  /** Records in the reply that could not be read and name no invoice, plus one for each page that says
+   * it holds data and gives no record. Present whenever `notChecked` is. */
   unplaced?: number;
-  /** Why each record that could not be read was not. Present whenever `notChecked` is. */
+  /** How many of `unplaced` are such pages. Present whenever `notChecked` is. */
+  unreadPages?: number;
+  /** Why records could not be read or compared. Present whenever `notChecked` is. */
   unreadReasons?: string[];
   /** Confirmed conflicting invoice contents retained for the administrator procedure. */
   conflicts?: ReconcileMismatch[];

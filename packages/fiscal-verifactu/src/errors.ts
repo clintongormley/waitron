@@ -9,8 +9,9 @@ export type Operacion = "Alta" | "Anulacion";
 export type NotCheckedEntry =
   /** `numbers` is what the alert shows: the first of `invoices`, with how many more. */
   | { month: string; numbers: string; invoices: string[] }
-  /** How many records name no invoice. */
-  | { month: string; left: "unplaced"; count: number };
+  /** How many records name no invoice, counting as one each page that says it holds data and gives no
+   * record; `pages` is how many of `count` are such pages, left out when none is. */
+  | { month: string; left: "unplaced"; count: number; pages?: number };
 
 /** An invoice as AEAT's `IDFactura` names it; the date is `DD-MM-YYYY`. */
 export interface FacturaParams {
@@ -316,7 +317,7 @@ declare module "@waitron/shared" {
       fechaExpedicionFactura: string;
     };
 
-    /** `./reconcile-not-checked.ts`: AEAT's list held records Waitron could not read or place. */
+    /** `./reconcile-not-checked.ts`: Waitron could not fully check a month against AEAT's list. */
     "fiscal.reconcile_not_checked": { periods: NotCheckedEntry[] };
 
     /**
