@@ -799,52 +799,49 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       onTunnelError?: (error: unknown) => void,
       authorize?: () => Promise<void>,
     ) {
-      return run(
-        async () => {
-          let state: SavedCloudState | undefined;
-          try {
-            const stored = await readState();
-            if (stored?.version === 4) {
-              const attempt = stored.attempt;
-              if (
-                attempt?.kind !== "setup" ||
-                !attempt.publishedNodeId ||
-                attempt.publishedNodeId !== options.signIn?.currentNodeId?.() ||
-                Date.parse(attempt.expiresAt) <= Date.now()
-              )
-                return await signInStatus(stored);
-              const authorize = async () => {
-                signal?.throwIfAborted();
-                if (attempt.publishedNodeId !== options.signIn?.currentNodeId?.())
-                  throw new AppError("cloud.not_primary", {});
-              };
-              await authorize();
-              await recoverSignIn(stored, attempt, authorize);
-              state = await read();
-              return await statusOf(state);
-            }
-            state = stored;
-            if (!state?.view?.registration) return await statusOf(state);
-            const client = installationClient(state, save, options, rememberPaidEmailConfiguration);
-            await client.refresh(signal);
-            await resumeGoLive(state, options, writeState, project, true);
-            if (options.tunnelDir && !state.lifecycle?.revoked && remoteAccessEnabledFor(state)) {
-              const key = await client.unplacedTunnelKey(options.tunnelDir, authorize, signal);
-              if (key === undefined) return project(state);
-              await client.provisionTunnel(key, signal).catch((error: unknown) => {
-                if (options.environment !== "production" || !onTunnelError || signal?.aborted)
-                  throw error;
-                onTunnelError(error);
-              });
-            }
-            return project(state);
-          } finally {
-            await writeTunnelConfiguration(options.tunnelDir, state);
+      const work = async () => {
+        let state: SavedCloudState | undefined;
+        try {
+          const stored = await readState();
+          if (stored?.version === 4) {
+            const attempt = stored.attempt;
+            if (
+              attempt?.kind !== "setup" ||
+              !attempt.publishedNodeId ||
+              attempt.publishedNodeId !== options.signIn?.currentNodeId?.() ||
+              Date.parse(attempt.expiresAt) <= Date.now()
+            )
+              return await signInStatus(stored);
+            const authorize = async () => {
+              signal?.throwIfAborted();
+              if (attempt.publishedNodeId !== options.signIn?.currentNodeId?.())
+                throw new AppError("cloud.not_primary", {});
+            };
+            await authorize();
+            await recoverSignIn(stored, attempt, authorize);
+            state = await read();
+            return await statusOf(state);
           }
-        },
-        signal !== undefined,
-        signal,
-      );
+          state = stored;
+          if (!state?.view?.registration) return await statusOf(state);
+          const client = installationClient(state, save, options, rememberPaidEmailConfiguration);
+          await client.refresh(signal);
+          await resumeGoLive(state, options, writeState, project, true);
+          if (options.tunnelDir && !state.lifecycle?.revoked && remoteAccessEnabledFor(state)) {
+            const key = await client.unplacedTunnelKey(options.tunnelDir, authorize, signal);
+            if (key === undefined) return project(state);
+            await client.provisionTunnel(key, signal).catch((error: unknown) => {
+              if (options.environment !== "production" || !onTunnelError || signal?.aborted)
+                throw error;
+              onTunnelError(error);
+            });
+          }
+          return project(state);
+        } finally {
+          await writeTunnelConfiguration(options.tunnelDir, state);
+        }
+      };
+      return run(work, signal !== undefined, signal);
     },
     async revoke(authorize: () => Promise<void>, signal?: AbortSignal) {
       return run(async () => {

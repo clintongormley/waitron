@@ -949,116 +949,113 @@ describe("the running server's notice and email checks", () => {
   );
 
   it.each([
-    ["test filing", "test", undefined, { fiscalTestSubmissions: true }],
-    ["live", "production", { intent: "live", development: false }, {}],
-  ] as const)(
-    "sends a certificate reminder through Cloud for a connected box (%s)",
-    async (_mode, environment, email, submissions) => {
-      const venue = await setupVenue(suite.db);
-      const { nodeId } = venue.cfg;
-      const booted: Booted = {};
-      const managementOrigin = "https://waitron.local";
-      let submitted: Record<string, unknown> | undefined;
-      const f = await installationFixture(undefined, {
-        emailConfiguration: true,
-        environment,
-        managementOrigin,
-        email: async (v, _saved, _req, res) => {
-          submitted = JSON.parse(String(v[7]));
-          res.end(
-            JSON.stringify({
-              version: 1,
-              messageId: v[4],
-              state: "accepted",
-              statusRevision: 1,
-              expiresAt: submitted!.expiresAt,
-              reason: null,
-            }),
-          );
+    ["test", undefined, { fiscalTestSubmissions: true }],
+    ["production", { intent: "live", development: false }, {}],
+  ] as const)("sends a %s box's expiry reminder via Cloud", async (environment, email, filing) => {
+    const venue = await setupVenue(suite.db);
+    const { nodeId } = venue.cfg;
+    const booted: Booted = {};
+    const managementOrigin = "https://waitron.local";
+    let submitted: Record<string, unknown> | undefined;
+    const f = await installationFixture(undefined, {
+      emailConfiguration: true,
+      environment,
+      managementOrigin,
+      email: async (v, _saved, _req, res) => {
+        submitted = JSON.parse(String(v[7]));
+        res.end(
+          JSON.stringify({
+            version: 1,
+            messageId: v[4],
+            state: "accepted",
+            statusRevision: 1,
+            expiresAt: submitted!.expiresAt,
+            reason: null,
+          }),
+        );
+      },
+    });
+    const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(f.options.origin);
+    try {
+      const now = new Date();
+      await withTransaction(suite.db, async (tx) => {
+        await saveCloudVenueId(tx, f.venueId);
+        await tx.insert(verifactuCertificates).values({
+          nodeId,
+          source: "setup",
+          kind: "representante",
+          fingerprint: "reminder-fixture",
+          installedAt: new Date("2026-01-01T00:00:00Z"),
+          validFrom: new Date("2026-01-01T00:00:00Z"),
+          validUntil: new Date("2026-07-01T00:00:00Z"),
+        });
+      });
+      f.patch({
+        emailRelay: {
+          version: 1,
+          grant: {
+            id: randomUUID(),
+            revision: 1,
+            enabled: true,
+            expiresAt: new Date(now.getTime() + 3600000).toISOString(),
+          },
         },
       });
-      const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(f.options.origin);
-      try {
-        const now = new Date();
-        await withTransaction(suite.db, async (tx) => {
-          await saveCloudVenueId(tx, f.venueId);
-          await tx.insert(verifactuCertificates).values({
-            nodeId,
-            source: "setup",
-            kind: "representante",
-            fingerprint: "reminder-fixture",
-            installedAt: new Date("2026-01-01T00:00:00Z"),
-            validFrom: new Date("2026-01-01T00:00:00Z"),
-            validUntil: new Date("2026-07-01T00:00:00Z"),
-          });
+      expect(await f.client.emailRelay()).not.toBeNull();
+      holder.pauseMail = true;
+      await bootServer(
+        booted,
+        venue,
+        email,
+        undefined,
+        {},
+        {
+          origin: f.options.origin,
+          stateDir: f.stateDir,
+          managementOrigin,
+          ...filing,
+        },
+      );
+      await holder.cloudPass;
+      const queuedAt = await vi.waitFor(async () => {
+        const [row] = await holder
+          .mail!.db.select()
+          .from(outgoingMail)
+          .where(eq(outgoingMail.kind, "certificate_reminder"));
+        expect(row).toMatchObject({ status: "pending" });
+        return new Date(row!.queuedAt);
+      });
+      await holder.certificateJobIdle;
+      const mail = { ...holder.mail!, now: () => queuedAt };
+      const stateFile = join(f.stateDir, CLOUD_CONNECTION_FILE);
+      const optedIn = await readFile(stateFile, "utf8");
+      for (const state of [
+        "{",
+        JSON.stringify({ ...JSON.parse(optedIn), emailRelayEnabled: false }),
+      ]) {
+        await writeFile(stateFile, state);
+        const inbox = await fetch(`http://127.0.0.1:${httpPort()}/management-api/email`, {
+          headers: { cookie: venue.managerCookie },
         });
-        f.patch({
-          emailRelay: {
-            version: 1,
-            grant: {
-              id: randomUUID(),
-              revision: 1,
-              enabled: true,
-              expiresAt: new Date(now.getTime() + 3600000).toISOString(),
-            },
-          },
-        });
-        expect(await f.client.emailRelay()).not.toBeNull();
-        holder.pauseMail = true;
-        await bootServer(
-          booted,
-          venue,
-          email,
-          undefined,
-          {},
-          {
-            origin: f.options.origin,
-            stateDir: f.stateDir,
-            managementOrigin,
-            ...submissions,
-          },
-        );
-        await holder.cloudPass;
-        const queuedAt = await vi.waitFor(async () => {
-          const [row] = await holder
-            .mail!.db.select()
-            .from(outgoingMail)
-            .where(eq(outgoingMail.kind, "certificate_reminder"));
-          expect(row).toMatchObject({ status: "pending" });
-          return new Date(row!.queuedAt);
-        });
-        await holder.certificateJobIdle;
-        const mail = { ...holder.mail!, now: () => queuedAt };
-        const stateFile = join(f.stateDir, CLOUD_CONNECTION_FILE);
-        const optedIn = await readFile(stateFile, "utf8");
-        for (const state of [
-          "{",
-          JSON.stringify({ ...JSON.parse(optedIn), emailRelayEnabled: false }),
-        ]) {
-          await writeFile(stateFile, state);
-          const inbox = await fetch(`http://127.0.0.1:${httpPort()}/management-api/email`, {
-            headers: { cookie: venue.managerCookie },
-          });
-          expect(inbox.status).toBe(200);
-          expect(await inbox.json()).toEqual({ mode: "unconfigured", count: 0, messages: [] });
-          expect(await runMailPass(mail)).toMatchObject({ processed: false });
-          expect(submitted).toBeUndefined();
-        }
-        await writeFile(stateFile, optedIn);
-        await runMailPass(mail);
-        expect(submitted).toMatchObject({
-          class: "certificate_reminder",
-          recipient: "owner@example.test",
-          facts: { stage: "expired", date: "2026-07-01" },
-        });
-        expect(holder.smtp).toEqual([]);
-      } finally {
-        await shutDown(booted);
-        origin.mockRestore();
-        await f.close();
+        expect(inbox.status).toBe(200);
+        expect(await inbox.json()).toEqual({ mode: "unconfigured", count: 0, messages: [] });
+        expect(await runMailPass(mail)).toMatchObject({ processed: false });
+        expect(submitted).toBeUndefined();
       }
-    },
-  );
+      await writeFile(stateFile, optedIn);
+      await runMailPass(mail);
+      expect(submitted).toMatchObject({
+        class: "certificate_reminder",
+        recipient: "owner@example.test",
+        facts: { stage: "expired", date: "2026-07-01" },
+      });
+      expect(holder.smtp).toEqual([]);
+    } finally {
+      await shutDown(booted);
+      origin.mockRestore();
+      await f.close();
+    }
+  });
 
   it("says Cloud sends the emails only while the regular refresh says that this box's emails go through it", async () => {
     const venue = await setupVenue(suite.db);

@@ -987,133 +987,134 @@ describe("invoice-choice email context at trading boot", () => {
   );
 });
 
-it.each(["prepare", "live"] as const)(
-  "sends a %s box's invoice through Cloud and rebuilds it as a duplicate when an administrator retries a bounce",
-  async (intent) => {
-    const ctx = await fixture(intent === "live" ? "production" : "preproduction");
-    ctx.env.WAITRON_ONBOARDING_INTENT = intent;
-    const managementOrigin = "https://waitron.local";
-    const [admin] = await seedPersons(suite.db, {
-      displayName: "Email administrator",
-      role: "admin",
+async function retriesCloudBounce(intent: "prepare" | "live") {
+  const ctx = await fixture(intent === "live" ? "production" : "preproduction");
+  ctx.env.WAITRON_ONBOARDING_INTENT = intent;
+  const managementOrigin = "https://waitron.local";
+  const [admin] = await seedPersons(suite.db, {
+    displayName: "Email administrator",
+    role: "admin",
+  });
+  const session = await withTransaction(suite.db, (tx) =>
+    startManagementSession(tx, { method: "password", personId: admin!.id }),
+  );
+  const recipient = "bounced-customer@example.test";
+  await withTransaction(suite.db, (tx) =>
+    reportInvoiceDelivery(tx, ctx.claim, { status: "failed", failureCode: "transport_failed" }),
+  );
+  const email = await withTransaction(suite.db, (tx) =>
+    reserveInvoiceDelivery(tx, ctx.paper.saleId, {
+      medium: "email",
+      requestKey: randomUUID(),
+      personId: admin!.id,
+      recipient,
+    }),
+  );
+  const copies: { body: { messageId: string }; attachment: unknown }[] = [];
+  const cloud = await installationFixture(undefined, {
+    environment: intent === "live" ? "production" : "test",
+    emailConfiguration: true,
+    paidMailFailures: true,
+    managementOrigin,
+    email: async (claims, _saved, _request, reply, content) => {
+      const body = JSON.parse(String(claims[7]));
+      if (body.class === "invoice") copies.push({ body, attachment: content.attachment });
+      reply.end(
+        JSON.stringify({
+          version: 1,
+          messageId: body.messageId,
+          state: "accepted",
+          statusRevision: 1,
+          expiresAt: body.expiresAt,
+          reason: null,
+        }),
+      );
+    },
+  });
+  const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(cloud.options.origin);
+  const cloudDir = join(ctx.env.WAITRON_STATE_DIR, "cloud");
+  const grant = {
+    id: randomUUID(),
+    revision: 1,
+    enabled: true,
+    paid: true,
+    expiresAt: new Date(Date.now() + 3600000).toISOString(),
+  };
+  let server: StartedServer | undefined;
+  try {
+    cloud.patch({ emailRelay: { version: 1, grant } });
+    await cloud.client.refresh();
+    await withTransaction(suite.db, (tx) => saveCloudVenueId(tx, cloud.venueId));
+    await cp(join(cloud.stateDir, "cloud"), cloudDir, { recursive: true });
+
+    server = await startServer({
+      ...ctx.env,
+      WAITRON_MANAGEMENT_RP_ID: "waitron.local",
+      WAITRON_MANAGEMENT_ORIGIN: managementOrigin,
     });
-    const session = await withTransaction(suite.db, (tx) =>
-      startManagementSession(tx, { method: "password", personId: admin!.id }),
-    );
-    const recipient = "bounced-customer@example.test";
-    await withTransaction(suite.db, (tx) =>
-      reportInvoiceDelivery(tx, ctx.claim, { status: "failed", failureCode: "transport_failed" }),
-    );
-    const email = await withTransaction(suite.db, (tx) =>
-      reserveInvoiceDelivery(tx, ctx.paper.saleId, {
-        medium: "email",
-        requestKey: randomUUID(),
-        personId: admin!.id,
-        recipient,
-      }),
-    );
-    const copies: { body: { messageId: string }; attachment: unknown }[] = [];
-    const cloud = await installationFixture(undefined, {
-      environment: intent === "live" ? "production" : "test",
-      emailConfiguration: true,
-      paidMailFailures: true,
-      managementOrigin,
-      email: async (claims, _saved, _request, reply, content) => {
-        const body = JSON.parse(String(claims[7]));
-        if (body.class === "invoice") copies.push({ body, attachment: content.attachment });
-        reply.end(
-          JSON.stringify({
-            version: 1,
-            messageId: body.messageId,
-            state: "accepted",
-            statusRevision: 1,
-            expiresAt: body.expiresAt,
-            reason: null,
-          }),
-        );
+    const original = () => readMail(suite.db, `invoice:${email.id}`);
+    await vi.waitFor(async () => expect(await original()).toMatchObject({ status: "sent" }), {
+      timeout: 10_000,
+    });
+    const { claimToken: messageId } = (await original())!;
+    cloud.patch({
+      emailRelay: {
+        version: 1,
+        grant,
+        paidFailures: {
+          entries: [
+            {
+              messageId,
+              class: "invoice",
+              reason: "hard_bounce",
+              failedAt: new Date().toISOString(),
+            },
+          ],
+          olderCount: 0,
+          typedRetry: true,
+        },
       },
     });
-    const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(cloud.options.origin);
-    const cloudDir = join(ctx.env.WAITRON_STATE_DIR, "cloud");
-    const grant = {
-      id: randomUUID(),
-      revision: 1,
-      enabled: true,
-      paid: true,
-      expiresAt: new Date(Date.now() + 3600000).toISOString(),
-    };
-    let server: StartedServer | undefined;
-    try {
-      cloud.patch({ emailRelay: { version: 1, grant } });
-      await cloud.client.refresh();
-      await withTransaction(suite.db, (tx) => saveCloudVenueId(tx, cloud.venueId));
-      await cp(join(cloud.stateDir, "cloud"), cloudDir, { recursive: true });
 
-      server = await startServer({
-        ...ctx.env,
-        WAITRON_MANAGEMENT_RP_ID: "waitron.local",
-        WAITRON_MANAGEMENT_ORIGIN: managementOrigin,
-      });
-      const original = () => readMail(suite.db, `invoice:${email.id}`);
-      await vi.waitFor(async () => expect(await original()).toMatchObject({ status: "sent" }), {
-        timeout: 10_000,
-      });
-      const { claimToken: messageId } = (await original())!;
-      cloud.patch({
-        emailRelay: {
-          version: 1,
-          grant,
-          paidFailures: {
-            entries: [
-              {
-                messageId,
-                class: "invoice",
-                reason: "hard_bounce",
-                failedAt: new Date().toISOString(),
-              },
-            ],
-            olderCount: 0,
-            typedRetry: true,
-          },
-        },
-      });
-
-      const local = `http://127.0.0.1:${httpPort()}`;
-      const response = await fetch(local + `/management-api/email/failures/${messageId}/retry`, {
-        method: "POST",
-        headers: {
-          origin: local,
-          cookie: `waitron_management_session=${session.token}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({ recipient }),
-      });
-      expect(await response.json()).toEqual({ status: "queued" });
-      expect(response.status).toBe(200);
-      expect(copies).toMatchObject([
-        {
-          body: { messageId, recipient, facts: { duplicate: false } },
-          attachment: expect.any(String),
-        },
-        {
-          body: { recipient, typedRetry: true, facts: { duplicate: true } },
-          attachment: expect.any(String),
-        },
-      ]);
-      const retryId = copies[1]!.body.messageId;
-      expect(retryId).not.toBe(messageId);
-      expect(await readMail(suite.db, `typed-retry:${messageId}`)).toMatchObject({
-        status: "sent",
-        claimToken: retryId,
-      });
-      expect(await original()).toMatchObject({ status: "sent", claimToken: messageId });
-    } finally {
-      await server?.close();
-      origin.mockRestore();
-      await cloud.close();
-      await rm(cloudDir, { recursive: true, force: true });
-    }
-  },
+    const local = `http://127.0.0.1:${httpPort()}`;
+    const response = await fetch(local + `/management-api/email/failures/${messageId}/retry`, {
+      method: "POST",
+      headers: {
+        origin: local,
+        cookie: `waitron_management_session=${session.token}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ recipient }),
+    });
+    expect(await response.json()).toEqual({ status: "queued" });
+    expect(response.status).toBe(200);
+    expect(copies).toMatchObject([
+      {
+        body: { messageId, recipient, facts: { duplicate: false } },
+        attachment: expect.any(String),
+      },
+      {
+        body: { recipient, typedRetry: true, facts: { duplicate: true } },
+        attachment: expect.any(String),
+      },
+    ]);
+    const retryId = copies[1]!.body.messageId;
+    expect(retryId).not.toBe(messageId);
+    expect(await readMail(suite.db, `typed-retry:${messageId}`)).toMatchObject({
+      status: "sent",
+      claimToken: retryId,
+    });
+    expect(await original()).toMatchObject({ status: "sent", claimToken: messageId });
+  } finally {
+    await server?.close();
+    origin.mockRestore();
+    await cloud.close();
+    await rm(cloudDir, { recursive: true, force: true });
+  }
+}
+it.each(["prepare", "live"] as const)(
+  "sends a %s box's invoice through Cloud and rebuilds it as a duplicate when an administrator retries a bounce",
+  retriesCloudBounce,
   60_000,
 );
 
