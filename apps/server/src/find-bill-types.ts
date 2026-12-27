@@ -123,7 +123,7 @@ export interface TransactionRow {
    * none, and on a kept tip or an overpaid bill. */
   guestName?: string;
   customerName: string | null;
-  methods: { method: TenderMethod; last4: string | null }[];
+  methods: { method: TenderMethod | "outside_waitron"; last4: string | null }[];
   staff: { id: string; name: string | null } | null;
   amount: string;
   /** How the search's amount matched: the row's own amount, or one payment of a sale. */

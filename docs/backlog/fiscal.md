@@ -236,8 +236,9 @@ moves no money). A take-off is final, but until that bill is paid, or once it is
 the payment can go back, in cash or outside Waitron: the payment's own document is corrected to what is left of it, and
 the bill takes off that amount
 ([A2395 plan](../superpowers/plans/2026-12-25-c-a2395-booking-refund.md)). When
-the meal comes to less, a `sale.rectify` holder can keep the difference: the bill's invoice comes to
-€0.00 and the difference stays declared on the payment's own invoice. No-show and Cancel on a
+the meal comes to less, the bill's invoice comes to €0.00, and either a `sale.rectify` holder keeps the
+difference, which stays declared on the payment's own invoice, or a `sale.refund` holder refunds it in
+the same step, in cash or outside Waitron, and that invoice is corrected to what the bill still owed. No-show and Cancel on a
 booking whose payment is still waiting, and Refund… on that payment, file the corrective that takes it to zero, recorded in
 `advance_outcomes` as kept or given back. Staff choose to print or email Record a payment's receipt or full invoice
 (`apps/server/src/booking-payment-delivery.ts`); with no printer and no email the payment is recorded and its receipt
@@ -246,7 +247,7 @@ payment whose receipt or invoice was not emailed prints on the venue's receipt o
 printer chosen on the Printers page (`apps/server/src/venue-print.ts`); with none chosen nothing
 prints and it is recorded as not delivered (owner, 2026-12-20: "Main printer, automatic. but we should have a setting
 for a receipt printer and an invoice printer for the venue"). Still to build in A2395: giving
-the difference back in the step that takes the payment off, and giving back later a difference that was kept. Recording the VAT given back waits for the adviser's Q9 and the owner; D4's tip choice is
+back later a difference that was kept. Recording the VAT given back waits for the adviser's Q9 and the owner; D4's tip choice is
 held until the adviser answers Q8. Where the company can pay afterwards instead, the dinner can
 be closed as a deferred payment (`POST /api/working-orders/:id/close-deferred`,
 `apps/server/src/deferred-close-api.ts`), which issues the invoice on the night, so no advance
@@ -255,7 +256,7 @@ arises (owner, 2026-11-18). A walkout's ticket is for the full amount, with ever
 already issued; see the note of that date under
 [Reopen bill](#adviser-split-after-print-a-printed-bill-is-split-by-a-whole-credit-note-and-copies-of-its-dishes-watcher-2026-11-20).)
 
-Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; an advance paid before the day is built (piece 4); left is the rest of piece 5: refunding a booking's payment in the step that takes it off, and giving back later a difference that was kept (both A2395), and the VAT given back. Fiscal: the owner lands it.
+Owner, 2026-11-19 (decision D1 and the 20:30 answers): a part payment during the meal is an advance, with its own invoice and VAT, only when its payer wants their own receipt, and the final ticket takes it off; the adviser is still to confirm the details. The till's advance ticket is built, and since TILL-REDESIGN-FISCAL PR 7b its ticket can be made a full invoice in Find a bill until the table's bill takes it off; an advance paid before the day is built (piece 4); left is the rest of piece 5: giving back later a difference that was kept (A2395), and the VAT given back. Fiscal: the owner lands it.
 
 ## Adviser confirmation: supplier invoice numbers by issue year
 

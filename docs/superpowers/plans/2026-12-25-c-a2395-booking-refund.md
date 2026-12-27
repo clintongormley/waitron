@@ -81,8 +81,8 @@ Finish, cancel and discount lose the red line and the forced card for a booking'
 | Booking's row | {used} · {amount} refunded outside Waitron | {used} · {amount} devueltos fuera de Waitron | {used} · {amount} retornats fora de Waitron | the same | {used} · {amount} devoltos fóra de Waitron | {used} · {amount} Waitronetik kanpo itzulita |
 | Booking's row, the cash part, also alone (replaces PR 1's words) | {used} · {amount} refunded in cash | {used} · {amount} devueltos en efectivo | {used} · {amount} retornats en efectiu | the same | {used} · {amount} devoltos en efectivo | {used} · {amount} eskudirutan itzulita |
 | Tender by device, the booking's 10.00 | Other | Otro | Altres | the same | Outro | no Basque on the Dashboard |
-| PR 3 | Refund the difference | Devolver la diferencia | Retornar la diferència | the same | Devolver a diferenza | in PR 3 |
-| PR 3 | {difference} is refunded and {number} is corrected to {left}. This bill will come to {zero} and close now. | Se devuelven {difference} y {number} se corrige a {left}. Esta cuenta quedará en {zero} y se cerrará ahora. | Es retornen {difference} i {number} es corregeix a {left}. Aquest compte quedarà en {zero} i es tancarà ara. | Este compte, not Aquest compte | Devólvense {difference} e {number} corríxese a {left}. Esta conta quedará en {zero} e pecharase agora. | in PR 3 |
+| PR 3 | Refund the difference | Devolver la diferencia | Retorna la diferència | the same | Devolve a diferenza | in PR 3 |
+| PR 3 | {difference} is refunded and {number} is corrected to {left}. This bill will come to {zero} and close now. | Se devuelven {difference} y {number} se corrige a {left}. Esta cuenta quedará en {zero} y se cerrará ahora. | Es retornen {difference} i {number} es corregeix a {left}. El compte quedarà a {zero} i es tancarà ara. | the same, with corregix | Devólvense {difference} e {number} corríxese a {left}. Esta conta quedará en {zero} e pecharase agora. | in PR 3 |
 
 **Lane P read the drawings and the words on 26 December (`receipts/a2395/impeccable-drawing-pr2-1.md`): its button, history line and booking row are in the table; its rule texts A to F go into the pull request. The owner said yes to the drawings on 26 December, 12:54, with the small grey sentences taken out; tasks 5 and 6 are free to build.**
 
@@ -300,7 +300,7 @@ Written 26 December 2026 against `505e750b71`. PR 3 changes neither the starting
 
 **Words.** The button and the sentence are in section 5, passed. With a round not sent, the same sentence ends at {zero}: without "and close now" / "y se cerrará ahora" / "i es tancarà ara" / "e pecharase agora". The rest are Keep's and PR 2's words, with no grey sentence. Basque, my draft for lane P: "Itzuli aldea"; "{difference} itzuliko da eta {number} {left}-ra zuzenduko da. Kontu hau {zero}-an geratuko da."
 
-**Pictures for lane P,** phone and wide: 1. the refusal with three buttons; 2. the step as it opens, Outside Waitron chosen; 3. Cash chosen; 4. the sentence with a round not sent; 5. picture 2 in Valencian, phone only; 6. what shows after each way; after Cash it must say to hand over €4.00.
+**Pictures for lane P,** phone and wide: 1. the refusal with three buttons; 2. the step as it opens, Outside Waitron chosen; 3. Cash chosen; 4. the sentence with a round not sent; 5. picture 2 in Valencian, phone only; 6. what shows after each way; after Cash it must say to hand over €4.00. _(27 December: on a table's order nothing is said; the refund is its row in View payments.)_
 
 **Left out:** part of the difference (Keep, then PR 4); refund to card (A2178).
 ## Landing: A2395 PR 3 difference
@@ -322,6 +322,7 @@ files:
 - DESIGN.md
 - docs/*
 ### PR 4: a kept difference can go back later
+**Added 26 December, 23:48, from PR 3:** after Keep the difference, Pay stays open at 0.00 and the bill's own invoice prints only when the box's check for unsent receipts finds it, over ten minutes later (seen on a real stack); a plain Take off looks the same (read). Make both end as Refund the difference does: Pay closes, and the bill's receipt is asked for at once.
 **It waits for lane L's A2397 PR 2,** which changes the same filing check (`record-correction.ts` conflicts: ran, reader), then for its turn on the starting database. **Its first line says the starting database changes:** one new column on `refunds`, `kept_difference_amount`, how much of a refund came from the kept part. `migration-baseline rebuild --set core`, and test venues are reset. **Lane L reads it.**
 
 **What staff see and press.** **Refund** on the payment's own receipt, from View payments or Find a bill on the till, now works after Keep. Each press corrects that receipt or invoice, in cash or outside Waitron. Rights, as for any refund from a receipt: **Give cash refunds**, and from the next day on also **Issue corrective receipts and invoices**. The bill's own Refund, on a reopened bill, gives back what the bill no longer needs. **No `apps/dashboard` file changes:** its Orders page refunds only an overpaid bill, through the same box code; the rest is A2456. Example throughout: Acme paid 10.00, the meal was 6.00, 4.00 was kept.

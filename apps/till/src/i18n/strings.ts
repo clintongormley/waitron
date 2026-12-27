@@ -2922,6 +2922,11 @@ export const en = {
   "bill_pay.keep_comes_to": "This bill comes to",
   "bill_pay.keep_stays_full": "Stays on Full invoice {number}",
   "bill_pay.keep_stays_ticket": "Stays on Receipt {number}",
+  "bill_pay.refund_difference": "Refund the difference",
+  "bill_pay.refund_question":
+    "{difference} is refunded and {number} is corrected to {left}. This bill will come to {zero} and close now.",
+  "bill_pay.refund_question_unsent":
+    "{difference} is refunded and {number} is corrected to {left}. This bill will come to {zero}.",
   "bill_pay.taken_off_on": "Taken off on {number}",
   "bill_pay.given_back": "Refunded: {amount}",
   "bill_pay.refund": "Refund",
@@ -6125,6 +6130,11 @@ export const es: Record<StringKey, string> = {
   "bill_pay.keep_comes_to": "Esta cuenta queda en",
   "bill_pay.keep_stays_full": "Queda en la factura completa {number}",
   "bill_pay.keep_stays_ticket": "Queda en el ticket {number}",
+  "bill_pay.refund_difference": "Devolver la diferencia",
+  "bill_pay.refund_question":
+    "Se devuelven {difference} y {number} se corrige a {left}. Esta cuenta quedará en {zero} y se cerrará ahora.",
+  "bill_pay.refund_question_unsent":
+    "Se devuelven {difference} y {number} se corrige a {left}. Esta cuenta quedará en {zero}.",
   "bill_pay.taken_off_on": "Descontado en {number}",
   "bill_pay.given_back": "Devuelto: {amount}",
   "bill_pay.refund": "Devolver",

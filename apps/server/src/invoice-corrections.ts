@@ -163,8 +163,8 @@ const ZERO = decimal("0.00");
  * The checks both the preview and Open run, in order, so the preview refuses what Open refuses
  * about the invoice with the same code. Answers what correcting `selection.gross` would file and
  * the money still refundable over every payment on the invoice. `reopenedAdvanceBack`, set for a
- * refund of an advance on a reopened bill, is the cents its open correction has given back, which
- * `selection.gross` counts too; 0 when it has none.
+ * refund of an advance on a reopened bill, or of one being taken off, is the cents its open
+ * correction has given back, which `selection.gross` counts too; 0 when it has none.
  */
 export async function checkCorrectionOpenable(
   tx: Transaction,

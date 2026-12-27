@@ -1,13 +1,7 @@
-import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
-import { codeMessage } from "../i18n/codes.js";
+import type { RefundDestination } from "../api/payments-api.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { centsToDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
-import {
-  refundChoices as sharedChoices,
-  refundMethodName as methodName,
-  groupError,
-  type WtDialog,
-} from "@waitron/ui";
+import { refundMethodName as methodName, groupError, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-stepper.js";
@@ -245,26 +239,6 @@ export function refundMethodName(method: RefundDestination["method"], last4?: st
 }
 
 export { refundMaximum } from "@waitron/ui";
-
-export function refundChoices(
-  offers: readonly RefundDestination[],
-  payments: readonly BillPaymentView[],
-  chosen: string,
-  busy: boolean,
-  choose: (offer: RefundDestination) => void,
-  requested?: string | null,
-  afterCash?: TemplateResult,
-) {
-  return sharedChoices(offers, payments, {
-    locale: currentLocale(),
-    chosen,
-    busy,
-    choose,
-    requested,
-    afterCash: chosen === "cash" ? afterCash : undefined,
-    reason: codeMessage,
-  });
-}
 
 export const refundCardDigits = (last4: string | null | undefined): string =>
   last4 ? `··${last4}` : "";

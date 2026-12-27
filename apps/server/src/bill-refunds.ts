@@ -74,7 +74,7 @@ import { isDeviceConfig, type TradingContext } from "./trading-context.js";
 import { fingerprint } from "./parties.js";
 import { tookLessThanPaid } from "./bill-advances.js";
 import type { BillPaymentMethod } from "./bill-payment-method.js";
-import { OVERPAID_REFUND_REASON } from "./i18n/bill-refund.js";
+import { OVERPAID_REFUND_REASON, overpaidRefundReason } from "./i18n/bill-refund.js";
 import {
   refusePaymentInFlight,
   refusePendingPartPayment,
@@ -270,7 +270,7 @@ export function refundTender({ found, provided }: RefundPayment): TenderKind | u
 
 /** The reason a refund is stored with: the request's, or the fixed one for an overpaid refund. */
 function tenderRefundReason(req: BillRefundRequest, locale: string): string {
-  return req.overpaid ? OVERPAID_REFUND_REASON[locale.startsWith("es") ? "es" : "en"] : req.reason;
+  return req.overpaid ? overpaidRefundReason(locale) : req.reason;
 }
 
 /** The bill payment a refund names (`paid`, when read already), its card's provider record, the

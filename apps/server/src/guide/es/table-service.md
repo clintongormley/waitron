@@ -748,7 +748,9 @@ el servidor puede enviar correo; si no, se imprime. Si no puede salir de ninguna
 aparece en **Avisos** del panel hasta que se imprime o se envía desde la ventana **Devolución** o **Documento para el cliente**, o desde **Buscar cuenta**. Una ventana **Devolución** muestra cada una de esas cuentas que ahora está
 pagada de más; elige una para devolver la diferencia. Si solo hay una, se abre directamente. Si parte
 de la diferencia está en un pago con su propio ticket o factura, solo puedes devolverla. La mesa sigue
-abierta hasta que lo haces; si hay varias cuentas, la lista aparece en **Cerrar mesa**. Si
+abierta hasta que lo haces; si hay varias cuentas, la lista aparece en **Cerrar mesa**.
+Si el pago de una reserva cubrió parte de la cuenta, la mesa también sigue abierta
+hasta que devuelves la diferencia o, si se ofrece, la dejas como propina. Si
 no se cierra sola después de la devolución, elige **Cerrar mesa** de nuevo.
 
 Si los clientes van a esperar y recoger la comida en el mostrador, elige **⋮ → Mover esta cuenta →
@@ -2386,7 +2388,7 @@ la cuenta por 0,00 € y la cuenta queda pagada. En los dos casos, la factura de
 platos y después descuenta el pago con su número de factura, su fecha y su importe.
 
 Si hay platos que esperan el pago para salir a cocina, Waitron te pregunta por las alergias
-antes de **Aplicar** o **Quedarse con la diferencia**, aunque el pago cubra solo una parte de la
+antes de **Aplicar**, **Quedarse con la diferencia** o **Devolver la diferencia**, aunque el pago cubra solo una parte de la
 cuenta. Los platos salen a cocina cuando la cuenta queda pagada. Si ya has respondido para este
 grupo, no vuelve a preguntarte.
 
@@ -2424,8 +2426,18 @@ tenga y pídele que introduzca su PIN. Waitron descuenta solo lo que la cuenta a
 momento la factura de la cuenta por 0,00 € y cierra la cuenta, aunque la comida no haya terminado:
 lo que se pida después va en una cuenta nueva. Una cuenta que aún tiene platos sin enviar a cocina
 no se cierra en ese momento, y lo que se pida después va en ella. La diferencia queda en la factura de la empresa, y
-Waitron no la devuelve. Se rechaza mientras otra cuenta del mismo grupo está abierta o impresa, y
+Waitron no la devuelve. No puedes quedarte con la diferencia mientras otra cuenta del mismo grupo está abierta o impresa, ni
 cuando el dinero que la cuenta ya ha recibido cubre la comida.
+
+**Devolver la diferencia.** Elige **Devolver la diferencia** si prefieres devolver lo que la cuenta
+no necesita. Elige **Fuera de Waitron** si envías tú el dinero, o **Efectivo**. Necesitas **Dar
+devoluciones en efectivo**; si no lo tienes, elige a alguien que lo tenga y pídele que introduzca su
+PIN. Waitron corrige el ticket o la factura del pago, emite la factura de la cuenta y cierra la
+cuenta. Una cuenta que aún tiene platos sin enviar a cocina sigue abierta. Si devuelves en efectivo,
+entrega el dinero.
+Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero o **No sale de un cajón**.
+Lo que pagaron los propios comensales no se devuelve.
+Puedes hacerlo aunque otra cuenta del mismo grupo esté abierta.
 
 ## Aplazar el pago {#deferred-payment}
 

@@ -523,11 +523,14 @@ export interface BillBalance {
   bookingPaymentsWaiting?: WaitingBookingPayment[];
 }
 
-/** Keep the difference on a booking's payment: `expectedKept` is what the till showed staying on
- * the payment's document, and `override` a `sale.rectify` holder's PIN. */
+/** Keep the difference on a booking's payment, under `sale.rectify`, or with `refundDifference`
+ * refund it that way, under `sale.refund`. `expectedKept` is the difference the till showed. */
 export interface BookingKeep {
   override?: { personId: string; pin: string };
   expectedKept: string;
+  refundDifference?: "cash" | "outside_waitron";
+  /** The drawer the cash comes from, or "none", on a till without its own. */
+  drawer?: string;
 }
 
 /** A booking's payment Pay lists while no bill has taken it off. */
@@ -809,7 +812,12 @@ export class PaymentsApi extends KitchenApi {
       "POST",
       keep === undefined
         ? { submissionId, advanceSaleId }
-        : { submissionId, advanceSaleId, keepDifference: true, ...keep },
+        : {
+            submissionId,
+            advanceSaleId,
+            ...(keep.refundDifference === undefined && { keepDifference: true }),
+            ...keep,
+          },
       options.signal,
     );
   }

@@ -9,6 +9,7 @@ import "./bill-pay-dialog.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { BillBalance, WaitingBookingPayment } from "../api/payments-api.js";
 import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
+import { paymentOf } from "../../test/bill-pay-app.js";
 
 afterEach(cleanupWidgets);
 beforeEach(() => setLocale("en"));
@@ -74,7 +75,7 @@ async function refused(el: TillBillPayDialog): Promise<void> {
   await userEvent.click(root(el).querySelector<HTMLElement>("[data-booking-payment]")!);
   await el.updateComplete;
   await userEvent.click(button(el, "confirm")!);
-  await vi.waitFor(() => expect(button(el, "keep")).not.toBeNull());
+  await vi.waitFor(() => expect(button(el, "confirm")).toBeNull());
 }
 
 async function askKeep(el: TillBillPayDialog): Promise<void> {
@@ -84,17 +85,16 @@ async function askKeep(el: TillBillPayDialog): Promise<void> {
 }
 
 describe("Keep the difference", () => {
-  it("the refusal offers Keep the difference and Stop", async () => {
+  it("the refusal offers Keep the difference, Refund the difference and Stop", async () => {
     const el = await mount({ takeOff: vi.fn().mockRejectedValue(exceeds) });
     await refused(el);
 
     expect(text(button(el, "keep"))).toBe("Keep the difference");
-    expect(button(el, "keep")!.variant).toBe("primary");
+    expect(text(button(el, "refund"))).toBe("Refund the difference");
     expect(text(button(el, "stop"))).toBe("Stop");
-    expect(
-      button(el, "keep")!.compareDocumentPosition(button(el, "stop")!) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    const shown = (["keep", "refund", "stop"] as const).map((name) => button(el, name)!);
+    expect(shown.map(({ variant }) => variant)).toEqual(["secondary", "secondary", "secondary"]);
+    expect([...root(el).querySelectorAll("wt-foot-button-bar wt-button")]).toEqual(shown);
     expect(button(el, "confirm")).toBeNull();
   });
 
@@ -104,6 +104,7 @@ describe("Keep the difference", () => {
     await askKeep(el);
 
     expect(heading(el)).toBe("Keep the difference");
+    expect(button(el, "keep")!.variant).toBe("primary");
     expect(text(root(el).querySelector("[data-keep-question]"))).toBe(
       `This bill will come to ${money("0.00")} and close now; ${money("200.00")} stays on F/3. Anything ordered after this goes on a new bill.`.replace(
         /\s+/g,
@@ -120,6 +121,27 @@ describe("Keep the difference", () => {
     await userEvent.click(button(el, "keep")!);
     await vi.waitFor(() => expect(root(el).querySelector("[data-take-off]")).toBeNull());
     expect(takeOff).toHaveBeenLastCalledWith("sale-f3", { expectedKept: "200.00" });
+  });
+
+  const guest = paymentOf({ applied: "2.00" });
+  const booked = (left: string) => ({
+    ...paymentOf({ id: "booked", applied: "100.00" }),
+    ...({ method: "booking_advance", hasTicket: true, left } as const),
+  });
+  it.each([
+    ["the guests' 2.00", "2.00", "202.00", [guest]],
+    ["the guests' 2.00, not another booking's 90.00", "92.00", "292.00", [guest, booked("90.00")]],
+  ])("names %s as what the bill comes to", async (_, received, stays, payments) => {
+    const outstanding = (800 - Number(received)).toFixed(2);
+    const el = await mount({
+      balance: { ...balance, received, outstanding, payments },
+      takeOff: vi.fn().mockRejectedValue(exceeds),
+    });
+    await askKeep(el);
+    expect(text(root(el).querySelector("[data-keep-question]"))).toContain(
+      `This bill will come to €2.00 and close now; €${stays} stays on F/3.`,
+    );
+    expect(facts(el)).toEqual(["This bill comes to €2.00", `Stays on Full invoice F/3 €${stays}`]);
   });
 
   it("refused as changed after another payment, it reads the bill again and asks once more with what stays now", async () => {
@@ -156,7 +178,7 @@ describe("Keep the difference", () => {
     expect(takeOff).toHaveBeenNthCalledWith(2, "sale-f3", { expectedKept: "200.00" });
     expect(heading(el)).toBe("Keep the difference");
     expect(facts(el)).toEqual([
-      `This bill comes to ${money("0.00")}`,
+      `This bill comes to ${money("300.00")}`,
       `Stays on Full invoice F/3 ${money("500.00")}`,
     ]);
 
@@ -409,12 +431,22 @@ describe("Take off after cash, refused as more than the bill still owes", () => 
     await userEvent.click(button(el, "keep")!);
     await el.updateComplete;
     expect(facts(el)).toEqual([
-      `This bill comes to ${money("0.00")}`,
+      `This bill comes to ${money("300.00")}`,
       `Stays on Full invoice F/3 ${money("500.00")}`,
     ]);
     await userEvent.click(button(el, "keep")!);
     await vi.waitFor(() => expect(root(el).querySelector("[data-take-off]")).toBeNull());
     expect(takeOff).toHaveBeenLastCalledWith("sale-f3", { expectedKept: "500.00" });
+  });
+
+  it.each([
+    [overpaid, ["stop"]],
+    [exceeds, ["keep", "refund", "stop"]],
+  ])("when this till reads nothing still to pay, refused %o, offers %j", async (refusal, left) => {
+    const paid = { ...balance, received: "800.00", outstanding: "0.00" };
+    const el = await mount({ balance: paid, takeOff: vi.fn().mockRejectedValue(refusal) });
+    await refused(el);
+    expect(["keep", "refund", "stop"].filter((name) => button(el, name))).toEqual(left);
   });
 
   it("words it in Spanish", async () => {

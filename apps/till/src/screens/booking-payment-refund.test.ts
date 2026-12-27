@@ -282,8 +282,10 @@ describe("outside Waitron", () => {
         takesCash,
         outside: two,
       });
-      if (takesCash) way(el)!.click();
-      else expect(text(way(el))).toBe("Outside Waitron");
+      if (takesCash) {
+        expect(way(el)).toHaveProperty("selected", false);
+        way(el)!.click();
+      } else expect(text(way(el))).toBe("Outside Waitron");
       await flush(el);
       await pressRefund(el);
       await expect.poll(sent).toEqual([["booking", "8.00", undefined]]);

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { inArray } from "drizzle-orm";
 import { tenders, type Transaction } from "@waitron/db";
-import type { Authorization, AuthzInput } from "@waitron/identity";
+import type { RecordCorrectionInput } from "@waitron/core";
+import type { Authorization } from "@waitron/identity";
 import {
   AppError,
   centsToDecimal,
@@ -185,7 +186,7 @@ export async function giveCorrectionCash(
   cfg: DeviceRequestConfig,
   correctionId: string,
   ask: CorrectionCashRequest,
-  actor: { personId: string; authz: AuthzInput } & (
+  actor: { personId: string; authz: RecordCorrectionInput["authz"] } & (
     | { authorization: Authorization }
     | {
         authorize: (of: RefundOf) => Promise<Authorization>;

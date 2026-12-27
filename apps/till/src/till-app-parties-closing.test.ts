@@ -2407,9 +2407,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         );
 
       it.each([
-        ['[data-way="cash"]', "in cash", ["take-cash"]],
-        ['[data-way="outside_waitron"]', "outside Waitron", []],
-      ])("starts on %s and gives 8.00 of the 10.00 back %s", async (way, said, may) => {
+        ["cash", "in cash", ["take-cash"]],
+        ["outside_waitron", "outside Waitron", []],
+      ])("starts outside Waitron and gives 8.00 back by %s", async (way, said, may) => {
         const rights = ["payment.take", "sale.refund"];
         const { el } = await finished(oneBill([booking], 800), { rights, may });
         expect(finishDialog(el)!.refunds).toEqual({ "line-1": "8.00" });
@@ -2417,7 +2417,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         await choose(el, true);
         await expect.poll(() => refundWindow(el)?.suggested).toBe("8.00");
         const root = refundWindow(el)!.shadowRoot!;
-        await expect.poll(() => root.querySelector("[data-way]")?.matches(way)).toBe(true);
+        const ways = () => [...root.querySelectorAll<HTMLOptionElement>("[data-way]")];
+        const opens = may.length > 0 ? [false, true] : [undefined];
+        await expect.poll(() => ways().map(({ selected }) => selected)).toEqual(opens);
+        root.querySelector<HTMLElement>(`[data-way="${way}"]`)!.click();
         await giveBackOverpaid(el);
         await expectClosed(el);
         expect(sent()).toEqual([["wo-4", "booking", "8.00"]]);

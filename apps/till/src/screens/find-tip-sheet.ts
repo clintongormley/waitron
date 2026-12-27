@@ -1,4 +1,5 @@
-import { refundChoices, refundFooter } from "../widgets/give-back-lines.js";
+import { refundChoices } from "../widgets/bill-refund-ways.js";
+import { refundFooter } from "../widgets/give-back-lines.js";
 import {
   RefundDrawer,
   missingRefundRight,

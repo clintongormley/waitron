@@ -730,8 +730,9 @@ rectificatiu per correu; si no, l’imprimix. Si no pot eixir de cap de les dos 
 A **Devolució**, tria un compte amb diners de més per a tornar la diferència.
 Si només n’hi ha un, la finestra de devolució s’obri directament.
 Si part de la diferència està en un pagament amb el seu propi tiquet o factura, només la pots tornar.
-La taula continua oberta fins que ho fas; si hi ha diversos comptes, la llista apareix en **Tanca la
-taula**. Si no es tanca sola després de la devolució, torna a triar
+La taula continua oberta fins que ho fas; si hi ha diversos comptes, la llista apareix en **Tanca la taula**.
+Si el pagament d’una reserva ha cobert part del compte, la taula també continua oberta
+fins que tornes la diferència o, si s’oferix, la conserves com a propina. Si no es tanca sola després de la devolució, torna a triar
 **Tanca la taula**.
 
 Quan els clients esperaran i arreplegaran el menjar en el taulell, tria **⋮ → Mou este compte → El
@@ -2443,7 +2444,7 @@ del compte, per 0,00 €, i el compte queda pagat. En tots dos casos, la factura
 plats i després el pagament descomptat, amb el seu número de factura, la data i l’import.
 
 Si hi ha plats que esperen el pagament per a anar a cuina, Waitron et pregunta per les
-al·lèrgies abans de **Descompta** o **Conserva la diferència**, encara que el pagament només
+al·lèrgies abans de **Descompta**, **Conserva la diferència** o **Retorna la diferència**, encara que el pagament només
 cobrisca una part del compte. Els plats van a cuina quan el compte queda pagat. Si ja has
 respost per a este grup, no t’ho torna a preguntar.
 
@@ -2483,6 +2484,16 @@ després va a un compte nou. Un compte que encara té plats que no s’han envia
 obert, i el que es demane després hi va. La diferència es queda en la factura pròpia de l’empresa, i
 Waitron no la retorna. No es pot conservar la diferència mentre hi ha un altre compte del mateix grup
 obert o imprés, ni quan els diners que el compte ja ha rebut cobrixen l’àpat.
+
+**Retorna la diferència.** Tria **Retorna la diferència** si preferixes tornar el que el compte no
+necessita. Tria **Fora de Waitron** si envies tu els diners, o **Efectiu**. Necessites **Fes
+devolucions en efectiu**; si no el tens, tria algú que el tinga i demana-li que introduïsca el seu
+PIN. Waitron corregix el tiquet o la factura del pagament, emet la factura del compte i tanca el
+compte. Un compte que encara té plats que no s’han enviat a la cuina continua obert. Si tornes en
+efectiu, dona els diners.
+Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners o **No ix d’un calaix**.
+El que han pagat els mateixos comensals no es
+torna. Ho pots fer encara que hi haja un altre compte del mateix grup obert.
 
 ## Ajorna el pagament {#deferred-payment}
 
