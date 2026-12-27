@@ -96,14 +96,10 @@ export const galicianCloudServices = {
   "cloud.error_reports_example": "Exemplo de informe",
   "cloud.turn_on": "Activa",
   "cloud.turn_off": "Desactiva",
-  "cloud.error_reports_turn_on": "Activa os informes de erros",
-  "cloud.error_reports_turn_off": "Desactiva os informes de erros",
   "cloud.remote_on": "Activado",
   "cloud.remote_off": "Desactivado",
   "cloud.remote_off_question": "Desactivar o acceso remoto?",
   "cloud.outside_heading": "Panel fóra do restaurante",
-  "cloud.outside_on": "Activa o panel desde fóra…",
-  "cloud.outside_off": "Desactiva o panel desde fóra",
   "cloud.outside_enable": "Activar o panel desde fóra?",
   "cloud.outside_who":
     "As persoas con acceso ao panel e unha aplicación de autenticación poderán iniciar sesión desde calquera conexión a internet.",
@@ -121,8 +117,6 @@ export const galicianCloudServices = {
   "cloud.dashboard_closes": "O panel tamén se pecha fóra do restaurante.",
   "cloud.remote_menu_help":
     "Os clientes xa non poderán abrir a carta desde o móbil nin facer pedidos a través dela, e os códigos QR impresos deixarán de funcionar.",
-  "cloud.remote_turn_on": "Activa o acceso remoto",
-  "cloud.remote_turn_off": "Desactiva o acceso remoto",
   "cloud.expires": "O código caduca",
   "cloud.retry_start": "Volve tentar a solicitude",
   "cloud.restart": "Comeza de novo",

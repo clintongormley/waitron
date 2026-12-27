@@ -154,8 +154,6 @@ export class OutsideDashboard {
         name: t("cloud.outside_heading"),
         state: noAddress ? unavailable : t(enabled ? "cloud.remote_on" : "cloud.remote_off"),
         enabled,
-        label: t(enabled ? "cloud.outside_off" : "cloud.outside_on"),
-        confirms: !enabled || s.isRemote,
         busy,
         loading: this.#working && !open,
         unavailable: !s.remoteAccessEnabled,

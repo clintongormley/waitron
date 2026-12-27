@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-switch.js";
 import { css, html, nothing } from "lit";
 import { lastIncludedDay } from "./cloud-billing-day.js";
 import { priceDisplay } from "./cloud-price-display.js";
@@ -63,9 +64,12 @@ export const serviceRowStyles = css`
     text-wrap: balance;
     font-weight: var(--wt-font-weight-bold);
   }
-  .service-switch wt-button {
+  .service-switch wt-switch {
     grid-column: 2;
     grid-row: 1 / span 2;
+  }
+  .service-switch wt-switch[aria-disabled="true"] {
+    opacity: var(--wt-opacity-disabled);
   }
   .more .reports {
     padding-inline: var(--wt-space-4);
@@ -209,29 +213,31 @@ export function switchRow(options: {
   name: string;
   state: string;
   enabled: boolean;
-  label: string;
-  confirms?: boolean;
   unavailable?: boolean;
   busy: boolean;
   loading: boolean;
   toggle?: () => void;
 }) {
-  const { id, heading, name, state, enabled, label, confirms, busy, loading, toggle } = options;
+  const { id, heading, name, state, enabled, busy, loading, toggle } = options;
   return html`<section class="entry service-switch" aria-labelledby=${heading}>
     <h2 id=${heading}>${name}</h2>
     <span role="status" data-test=${id + "-status"}>${state}</span>
     ${
       toggle
-        ? html`<wt-button
+        ? html`<wt-switch
             id=${id}
-            variant="secondary"
-            aria-label=${label}
-            .loading=${loading}
+            label=${name}
+            hide-label
+            .checked=${enabled}
             .disabled=${busy}
-            .unavailable=${options.unavailable ?? false}
-            @click=${toggle}
-            >${t(enabled ? "cloud.turn_off" : "cloud.turn_on")}${confirms ? "…" : ""}</wt-button
-          >`
+            aria-busy=${loading}
+            aria-disabled=${options.unavailable ? "true" : nothing}
+            @click=${(event: MouseEvent) => {
+              // Keep the saved value through confirmation, cancellation and refused writes.
+              event.preventDefault();
+              if (!busy) toggle();
+            }}
+          ></wt-switch>`
         : nothing
     }
   </section>`;
@@ -256,7 +262,6 @@ export function reportRow(options: {
         name: t("cloud.error_reports"),
         state: t(enabled ? "cloud.remote_on" : "cloud.remote_off"),
         enabled,
-        label: t(enabled ? "cloud.error_reports_turn_off" : "cloud.error_reports_turn_on"),
         busy,
         loading,
         toggle,

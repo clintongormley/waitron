@@ -59,20 +59,19 @@ for (const [locale, on, off, theme] of [
       const confirmationOpen = () =>
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>("#remote-off-dialog")?.open;
       await expect.poll(() => button()).not.toBeNull();
-      expect(button()!.textContent?.trim()).toBe(locale === "en" ? "Turn off…" : "Desactivar…");
-      expect(button()!.shadowRoot!.querySelector("button")?.ariaLabel).toBe(
-        t("cloud.remote_turn_off"),
-      );
-      expect(button()!.getAttribute("variant")).toBe("secondary");
+      const input = () => button()!.shadowRoot!.querySelector<HTMLInputElement>('[role="switch"]')!;
+      expect(input()?.ariaLabel).toBe(t("cloud.remote"));
+      expect(input().checked).toBe(true);
       expect(el.shadowRoot!.querySelector("#remote-access-heading")?.textContent).toBe(
         t("cloud.remote"),
       );
       expect(
         el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent,
       ).toContain(on);
-      button()!.click();
+      input().click();
       await el.updateComplete;
       expect(confirmationOpen()).toBe(true);
+      expect(input().checked).toBe(true);
       const dialog = el.shadowRoot!.querySelector("#remote-off-dialog")!;
       expect(dialog.getAttribute("heading")).toBe(
         locale === "en" ? "Turn off remote access?" : "¿Desactivar el acceso remoto?",
@@ -99,6 +98,7 @@ for (const [locale, on, off, theme] of [
         .poll(() => el.shadowRoot!.querySelector("[data-test=cloud-error]")?.textContent)
         .toContain(codeMessage("cloud.busy"));
       await expect.poll(() => button()!.disabled).toBe(false);
+      expect(input().checked).toBe(true);
       refuse = false;
       button()!.click();
       await el.updateComplete;
@@ -114,10 +114,8 @@ for (const [locale, on, off, theme] of [
         .poll(() => el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent)
         .toContain(off);
       expect(el.shadowRoot!.activeElement).toBe(button());
-      expect(button()!.textContent?.trim()).toBe(locale === "en" ? "Turn on" : "Activar");
-      expect(button()!.shadowRoot!.querySelector("button")?.ariaLabel).toBe(
-        t("cloud.remote_turn_on"),
-      );
+      expect(input().checked).toBe(false);
+      expect(input().ariaLabel).toBe(t("cloud.remote"));
       expect(
         el.shadowRoot!.querySelector("[aria-labelledby=remote-access-heading]")!.textContent,
       ).not.toContain(t("cloud.remote_menu_help"));

@@ -272,6 +272,8 @@ it.each(["refresh", "error-reports-toggle", "remote-access"])(
     const f = await fixture({ errorReportsEnabled: false });
     f.show({ state: "complete", remoteAccessEnabled: false });
     const control = (name: string) => f.find<HTMLElementTagNameMap["wt-button"]>(`#${name}`)!;
+    const loading = (name: string) =>
+      name === "refresh" ? control(name).loading : control(name).ariaBusy === "true";
     await expect.poll(() => control("refresh")).not.toBeNull();
     let respond!: (answer: Response) => void;
     f.answerService(
@@ -290,7 +292,7 @@ it.each(["refresh", "error-reports-toggle", "remote-access"])(
     await userEvent.click(control(id));
     await f.el.updateComplete;
     for (const name of ["refresh", "error-reports-toggle", "remote-access"]) {
-      expect(control(name).loading, name).toBe(name === id);
+      expect(loading(name), name).toBe(name === id);
       if (name !== id) expect(control(name).disabled, name).toBe(true);
     }
     if (id === "error-reports-toggle") more.open = false;
@@ -302,7 +304,7 @@ it.each(["refresh", "error-reports-toggle", "remote-access"])(
       control(id).getBoundingClientRect().bottom,
     );
     expect(f.el.shadowRoot!.querySelectorAll("[data-test=cloud-error]")).toHaveLength(1);
-    await expect.poll(() => control(id).loading).toBe(false);
+    await expect.poll(() => loading(id)).toBe(false);
     expect(control(id).disabled).toBe(false);
   },
 );

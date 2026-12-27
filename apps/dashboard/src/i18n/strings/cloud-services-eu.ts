@@ -96,14 +96,10 @@ export const basqueCloudServices = {
   "cloud.error_reports_example": "Txosten-adibidea",
   "cloud.turn_on": "Aktibatu",
   "cloud.turn_off": "Desaktibatu",
-  "cloud.error_reports_turn_on": "Aktibatu errore-txostenak",
-  "cloud.error_reports_turn_off": "Desaktibatu errore-txostenak",
   "cloud.remote_on": "Aktibatuta",
   "cloud.remote_off": "Desaktibatuta",
   "cloud.remote_off_question": "Urruneko sarbidea desaktibatu?",
   "cloud.outside_heading": "Kontrol-panela jatetxetik kanpo",
-  "cloud.outside_on": "Aktibatu kontrol-panela kanpotik…",
-  "cloud.outside_off": "Desaktibatu kontrol-panela kanpotik",
   "cloud.outside_enable": "Kontrol-panela kanpotik aktibatu?",
   "cloud.outside_who":
     "Kontrol-panelerako sarbidea eta autentifikazio-aplikazioa dituztenek edozein Interneteko konexiotatik hasi ahal izango dute saioa.",
@@ -120,8 +116,6 @@ export const basqueCloudServices = {
   "cloud.dashboard_closes": "Kontrol-panela jatetxetik kanpo ere itxiko da.",
   "cloud.remote_menu_help":
     "Bezeroek ezingo dute mugikorretik karta ireki edo haren bidez eskaerarik egin, eta inprimatutako QR kodeek ez dute funtzionatuko.",
-  "cloud.remote_turn_on": "Aktibatu urruneko sarbidea",
-  "cloud.remote_turn_off": "Desaktibatu urruneko sarbidea",
   "cloud.expires": "Kodea noiz iraungiko den",
   "cloud.retry_start": "Saiatu berriro eskaera egiten",
   "cloud.restart": "Hasi berriro",

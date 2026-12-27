@@ -98,14 +98,10 @@ export const catalanCloudAndEmail = {
   "cloud.error_reports_example": "Exemple d’informe",
   "cloud.turn_on": "Activa",
   "cloud.turn_off": "Desactiva",
-  "cloud.error_reports_turn_on": "Activa els informes d’errors",
-  "cloud.error_reports_turn_off": "Desactiva els informes d’errors",
   "cloud.remote_on": "Activat",
   "cloud.remote_off": "Desactivat",
   "cloud.remote_off_question": "Vols desactivar l’accés remot?",
   "cloud.outside_heading": "Tauler fora del restaurant",
-  "cloud.outside_on": "Activa el tauler des de fora…",
-  "cloud.outside_off": "Desactiva el tauler des de fora",
   "cloud.outside_enable": "Vols activar el tauler des de fora?",
   "cloud.outside_who":
     "Les persones amb accés al tauler i una aplicació d’autenticació podran iniciar sessió des de qualsevol connexió a internet.",
@@ -123,8 +119,6 @@ export const catalanCloudAndEmail = {
   "cloud.dashboard_closes": "El tauler també es tanca fora del restaurant.",
   "cloud.remote_menu_help":
     "Els clients ja no podran obrir la carta des del mòbil ni fer-hi comandes, i els codis QR impresos deixaran de funcionar.",
-  "cloud.remote_turn_on": "Activa l’accés remot",
-  "cloud.remote_turn_off": "Desactiva l’accés remot",
   "cloud.expires": "El codi caduca",
   "cloud.retry_start": "Torna a enviar la sol·licitud",
   "cloud.restart": "Torna a començar",

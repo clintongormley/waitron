@@ -50,7 +50,10 @@ it.each([
     more.open = true;
     await more.updateComplete;
   }
-  root.getElementById(row)!.shadowRoot!.querySelector("button")!.click();
+  root
+    .getElementById(row)!
+    .shadowRoot!.querySelector<HTMLElement>(row === "remote-access" ? "input" : "button")!
+    .click();
   await el.updateComplete;
   const button = root.getElementById(confirm)!;
   const warning = button.closest("wt-modal")!.getAttribute("description");
@@ -126,7 +129,7 @@ async function outside(
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
   const root = el.shadowRoot!;
   await expect.poll(() => root.getElementById("remote-access")).not.toBeNull();
-  const button = root.querySelector<HTMLElementTagNameMap["wt-button"]>("#outside-dashboard");
+  const button = root.querySelector<HTMLElementTagNameMap["wt-switch"]>("#outside-dashboard");
   if (assigned || enabled) expect(button).not.toBeNull();
   return { root, button: button!, writes, el };
 }
@@ -149,7 +152,7 @@ it.each([false, true])(
 
 it("explains the unavailable Dashboard switch only when pressed", async () => {
   const { root, button, writes, el } = await outside(false, false);
-  expect(button.unavailable).toBe(true);
+  expect(button.ariaDisabled).toBe("true");
   expect(root.textContent).not.toContain("Remote access is off.");
   button.click();
   await el.updateComplete;
@@ -159,16 +162,20 @@ it("explains the unavailable Dashboard switch only when pressed", async () => {
 
 it("shows people without an app before enabling, links the address and turns off locally without a question", async () => {
   const { root, button, writes } = await outside(false, true);
-  button.click();
+  const input = button.shadowRoot!.querySelector<HTMLInputElement>('[role="switch"]')!;
+  expect(input?.ariaLabel).toBe("Dashboard outside the restaurant");
+  input.click();
   await expect.poll(() => root.querySelector("#outside-confirm")).not.toBeNull();
   const confirm = root.getElementById("outside-confirm")!;
   expect(confirm.closest("wt-modal")!.textContent).toContain("No authenticator app yet:");
   expect(confirm.closest("wt-modal")!.textContent).toContain("Alex, Sam");
   expect(writes).toEqual([]);
+  expect(input.checked).toBe(false);
   confirm.click();
   const link = () => root.querySelector<HTMLAnchorElement>('a[href="https://staff.example.test"]');
   await expect.poll(() => link()?.target).toBe("_blank");
   expect(link()?.textContent?.trim()).toBe("staff.example.test");
+  expect(input.checked).toBe(true);
   button.click();
   await expect.poll(() => writes).toEqual([true, false]);
   await expect.poll(link).toBeNull();

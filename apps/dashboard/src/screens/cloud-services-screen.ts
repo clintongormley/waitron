@@ -933,8 +933,6 @@ export class CloudServicesScreen extends LitElement {
                 name: t("cloud.remote"),
                 state: remoteStatus,
                 enabled: s.remoteAccessEnabled,
-                label: t(s.remoteAccessEnabled ? "cloud.remote_turn_off" : "cloud.remote_turn_on"),
-                confirms: s.remoteAccessEnabled,
                 busy: this.busy,
                 loading: this.busy && this.#action === "remote-access",
                 toggle: s.isPrimary

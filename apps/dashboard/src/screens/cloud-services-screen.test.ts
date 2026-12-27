@@ -89,16 +89,17 @@ it("can turn automatic error reports on and off before Cloud is connected", asyn
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
   const button = () => el.shadowRoot!.querySelector<HTMLElement>("#error-reports-toggle");
   await expect.poll(() => button()).not.toBeNull();
-  expect(button()!.textContent?.trim()).toBe("Turn on");
-  expect(button()!.shadowRoot!.querySelector("button")?.ariaLabel).toBe("Turn on error reports");
+  const input = () => button()!.shadowRoot!.querySelector<HTMLInputElement>('[role="switch"]')!;
+  expect(input()?.ariaLabel).toBe("Automatic error reports");
+  expect(input().checked).toBe(false);
   expect(button()!.closest("section")!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
     "Off",
   );
-  button()!.click();
-  await expect.poll(() => button()?.textContent).toContain("Turn off");
-  expect(button()!.shadowRoot!.querySelector("button")?.ariaLabel).toBe("Turn off error reports");
-  button()!.click();
-  await expect.poll(() => button()?.textContent).toContain("Turn on");
+  input().click();
+  await expect.poll(() => input().checked).toBe(true);
+  expect(input().ariaLabel).toBe("Automatic error reports");
+  input().click();
+  await expect.poll(() => input().checked).toBe(false);
   expect(calls).toEqual([{ enabled: true }, { enabled: false }]);
 });
 
@@ -172,8 +173,10 @@ it("shows an example report while reporting is on or off, and keeps it after a c
   await closeReport(el);
   click(el, "error-reports-toggle");
   await expect
-    .poll(() => el.shadowRoot!.querySelector("#error-reports-toggle")?.textContent)
-    .toContain("Turn off");
+    .poll(() =>
+      el.shadowRoot!.querySelector("wt-switch#error-reports-toggle")?.hasAttribute("checked"),
+    )
+    .toBe(true);
   await openReport(el);
   expect(example()?.textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
   await closeReport(el);
