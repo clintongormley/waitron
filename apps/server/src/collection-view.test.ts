@@ -368,6 +368,14 @@ it.each(["email", "disabled", "refused", "no printer"])(
     const result = { order: await response.json() };
     expect(result).toMatchObject({ order: { dishes: (await view(id, "ca")).dishes } });
     expect(result).toMatchObject({ order: { state: "cancelled", refunded: null, paid: "25.00" } });
+    const history = (state: string) => ({
+      history: {
+        payments: [
+          { method: "card", applied: "25.00", refunds: [{ state, appliedAmount: "25.00" }] },
+        ],
+      },
+    });
+    expect(result.order).toMatchObject(history("pending"));
     await suite.db
       .update(workingOrders)
       .set({ beforeRestore: true })
@@ -410,7 +418,7 @@ it.each(["email", "disabled", "refused", "no printer"])(
         .run(sql`update outgoing_mail set status = 'rejected', failure_code = 'mail.address_refused'
       where subject_id in (select id from invoice_deliveries where sale_id = ${original!.id})`);
     await recoverTenderRefunds(deps);
-    expect(await view(id)).toMatchObject({ refunded: "25.00" });
+    expect(await view(id)).toMatchObject({ refunded: "25.00", ...history("completed") });
     expect(await suite.db.select().from(invoiceCorrections)).toMatchObject([{ state: "filed" }]);
     expect(await file()).toBe(false);
     const corrections = await suite.db
@@ -1059,6 +1067,18 @@ it("counts this box's own card refund apart from what SumUp's app returned", asy
     json: { state: "failed", returned: "15.00" },
   });
   expect(client.sendRefundCalls).toHaveLength(2);
+  expect(await view(id)).toMatchObject({
+    history: {
+      payments: [
+        {
+          refunds: [
+            { state: "completed", appliedAmount: "10.00" },
+            { state: "completed", appliedAmount: "15.00", completedAt: expect.any(String) },
+          ],
+        },
+      ],
+    },
+  });
   expect(await box().says()).toMatchObject({
     alerts: [returnedAlert(id, "15.00")],
     guest: { refunded: "25.00", refundedCash: null, refundDeclined: null },
@@ -1354,7 +1374,27 @@ it("gives each order the state it is in now, also when its send is repeated", as
   };
   const unpaid = { number: null, paid: "0.00" };
   const waiting = { state: "waiting_for_payment", ...unpaid };
-  const received = { state: "received", number: expect.any(Number), paid: "25.00", payBy: null };
+  const received = {
+    state: "received",
+    number: expect.any(Number),
+    paid: "25.00",
+    payBy: null,
+    history: {
+      timeZone: expect.any(String),
+      tips: "0.00",
+      payments: [
+        {
+          state: "received",
+          method: "card",
+          applied: "25.00",
+          tip: "0.00",
+          refunds: [],
+          createdAt: expect.any(String),
+          receivedAt: expect.any(String),
+        },
+      ],
+    },
+  };
   const expired = { state: "expired", ...unpaid, payBy: null };
   const payBy = at("12:40").toISOString();
   const states: [string, string, (id: string) => Promise<unknown>, object][] = [

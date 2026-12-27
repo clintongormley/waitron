@@ -1,3 +1,5 @@
+import { guestHistory } from "./guest-order-money.js";
+import { readBillBalance } from "./bill-balance.js";
 import type { CancelledPart } from "./order-portions.js";
 import { addressLines } from "./venue-address.js";
 import { and, eq, sql } from "drizzle-orm";
@@ -138,6 +140,13 @@ export async function collectionOrderView<Payment>(
       }),
     ),
     total,
+    ...(received.length && {
+      history: await guestHistory(
+        tx,
+        await readBillBalance(tx, orderId, { now, showTimeZone: true }),
+        "collection",
+      ),
+    }),
     paid: order.paidOnOldBox
       ? total
       : centsToDecimal(received.reduce((sum, { applied }) => sum + applied, 0)),

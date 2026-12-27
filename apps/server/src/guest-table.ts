@@ -8,6 +8,7 @@ import type { Database } from "@waitron/db";
 import { groupBy } from "./group-by.js";
 import { readPaymentsSettings } from "@waitron/payments";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
+import { guestHistory } from "./guest-order-money.js";
 import { readBillBalance } from "./bill-balance.js";
 import { readGuestSplit } from "./guest-split.js";
 import { memberTables } from "./parties.js";
@@ -191,7 +192,7 @@ export async function guestBillBalance(
   db?: Database,
   canChangeDishes = true,
 ) {
-  const balance = await readBillBalance(tx, billId, { now });
+  const balance = await readBillBalance(tx, billId, { now, showTimeZone: true });
   const { total, received, reserved, outstanding, payments, status, saleId, cancelled } = balance;
 
   const details = await guestCourses(
@@ -243,6 +244,7 @@ export async function guestBillBalance(
     ...(printed &&
       !cancelled &&
       (await canPayPrintedBill(tx, billId)) && { payPrinted: true as const }),
+    history: await guestHistory(tx, balance, { phoneId }),
     paid: received,
     waiting: reserved,
     ...(payments.some((p) => p.state === "pending" && p.entry !== "online") && {

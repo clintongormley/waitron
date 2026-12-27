@@ -96,6 +96,21 @@ it("shows only the guest balance, separating money taken from money awaiting a c
       },
     ],
     total: "20.00",
+    history: {
+      timeZone: expect.any(String),
+      tips: "0.00",
+      payments: [
+        {
+          state: "received",
+          method: "cash",
+          applied: "3.50",
+          tip: "0.00",
+          createdAt: expect.any(String),
+          receivedAt: expect.any(String),
+          refunds: [],
+        },
+      ],
+    },
     paid: "3.50",
     waiting: "0.01",
     readerPending: true,
