@@ -281,7 +281,7 @@ describe("a reopened bill with nothing owed", () => {
     ["may not print", {}, options(due()), false, "Corrected receipt to issue"],
     ["prints", invoice, options(due({ fullInvoice: true })), true, "Corrected invoice to print"],
     ["may not print", {}, options(due({ fullInvoice: true })), false, "Corrected invoice to issue"],
-    ["finds nothing to correct", {}, options({ nothingToCorrect: true }), true, "Reopened"],
+    ["finds nothing to correct", {}, options({ nothingToCorrect: true }), true, "No changes"],
     [
       "cannot read what to correct",
       invoice,

@@ -485,6 +485,7 @@ export const catalanOrderEntry = {
   "table.finish_corrected_invoice_to_print": "Factura corregida per imprimir",
   "table.finish_corrected_receipt_to_issue": "Tiquet corregit per emetre",
   "table.finish_corrected_invoice_to_issue": "Factura corregida per emetre",
+  "table.finish_no_changes": "Sense canvis",
   "table.fire_group_body": "S’envia ara a l’estació: {summary}",
   "table.fire_group_title": "Vols enviar aquest grup ara?",
   "table.flag_choices":

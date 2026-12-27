@@ -123,7 +123,7 @@ export function paidBillRows(
       : documentToPrinter(till, id);
     const words: StringKey =
       what === "unchanged"
-        ? "table.bill_reopened"
+        ? "table.finish_no_changes"
         : `table.finish_${correction ? "corrected_" : ""}${what}_to_${prints ? "print" : "issue"}`;
     return { label: billNumberLabel(bill), total: bill.total, words: t(words) };
   });

@@ -481,6 +481,7 @@ export const basqueOrderEntry = {
   "table.finish_corrected_invoice_to_print": "Inprimatzeko faktura zuzendua",
   "table.finish_corrected_receipt_to_issue": "Igortzeko tiket zuzendua",
   "table.finish_corrected_invoice_to_issue": "Igortzeko faktura zuzendua",
+  "table.finish_no_changes": "Aldaketarik gabe",
   "table.fire_group_body": "Orain sukaldeko partidara bidaliko da: {summary}",
   "table.fire_group_title": "Talde hau bidali?",
   "table.flag_choices":
