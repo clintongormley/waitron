@@ -22,7 +22,7 @@ import {
   updateRecoveryState,
   writeRecoveryState,
 } from "./recovery-state.js";
-import { formLine } from "./guide-pages.js";
+import { finishedPage, formLine } from "./guide-pages.js";
 import { withRecoveryLock } from "./recovery-lock.js";
 import {
   mountAdministratorChoice,
@@ -31,7 +31,6 @@ import {
 } from "./recovery-administrator.js";
 import { BOOKINGS_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { escapeHtml } from "./html-page.js";
-import { renderBoxFormAnswer } from "./guide-pages.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
 
@@ -101,15 +100,7 @@ export function mountBookingsRecovery(
       throttleId: "3e394bdd-919e-4d65-a2f7-a89036d80691",
       eventPrefix: "recovery.bookings",
       onFinished: deps.onFinished,
-      completedPage: (locale) =>
-        renderBoxFormAnswer(
-          locale,
-          (lang) => ({
-            title: BOOKINGS_RECOVERY_WORDS[lang].move,
-            body: `<p>${escapeHtml(BOOKINGS_RECOVERY_WORDS[lang].done)}</p>`,
-          }),
-          true,
-        ),
+      completedPage: finishedPage(BOOKINGS_RECOVERY_WORDS),
       choose: async (authorize) => {
         const hold = await lockVenueDatabase(deps.roots.venueDir);
         try {

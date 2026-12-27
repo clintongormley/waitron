@@ -17,7 +17,7 @@ export async function writePackNote(stateDir: string, folder: string): Promise<v
 
 export const removePackNote = (stateDir: string) => removeFileDurable(noteIn(stateDir));
 
-/** Whether the note stands for the current master key of `db`; one that cannot be read does. */
+/** Whether the note stands for the current master key of `db`; a damaged one always does. */
 export async function packNotReceived(
   stateDir: string,
   db: Database | Transaction,
@@ -29,5 +29,7 @@ export async function packNotReceived(
     return true;
   }
   if (note === null) return false;
-  return typeof note.masterKeyId !== "string" || note.masterKeyId === (await currentDiskKeyId(db));
+  const { masterKeyId } = note;
+  const isKeyId = typeof masterKeyId === "string" && /^[0-9a-f]{16}$/.test(masterKeyId);
+  return !isKeyId || masterKeyId === (await currentDiskKeyId(db));
 }

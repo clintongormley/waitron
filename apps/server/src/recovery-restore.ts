@@ -1,7 +1,7 @@
 import { discardRestoreSetAside } from "./restore-file-placement.js";
 import { RESTORE_DISCARD_WORDS } from "./i18n/recovery-actions.js";
 import type { Hono } from "hono";
-import { AppError, type SupportedLocale } from "@waitron/shared";
+import { AppError } from "@waitron/shared";
 import { lockVenueDatabase } from "@waitron/db";
 import { readRestoreFlowPhase } from "@waitron/provisioning";
 import {
@@ -33,7 +33,7 @@ import {
   type AdministratorView,
 } from "./recovery-administrator.js";
 import { escapeHtml } from "./html-page.js";
-import { renderBoxFormAnswer } from "./guide-pages.js";
+import { finishedPage } from "./guide-pages.js";
 import "./errors.js";
 
 export interface RestoreRecoveryDeps {
@@ -130,15 +130,7 @@ export function mountRestoreDiscard(
       throttleId: "2272eac2-2e3b-4472-a7a9-f01f0ba802ed",
       onFinished: deps.onFinished,
       eventPrefix: "recovery.restore_discard",
-      completedPage: (locale: SupportedLocale) =>
-        renderBoxFormAnswer(
-          locale,
-          (lang) => ({
-            title: RESTORE_DISCARD_WORDS[lang].move,
-            body: `<p>${escapeHtml(RESTORE_DISCARD_WORDS[lang].done)}</p>`,
-          }),
-          true,
-        ),
+      completedPage: finishedPage(RESTORE_DISCARD_WORDS),
       choose: async (authorize) => {
         const hold = await lockVenueDatabase(deps.roots.venueDir);
         try {

@@ -2220,6 +2220,8 @@ async function bootServer(
     start: { state: startClock, heads: recordHeads },
   });
   clockSetting = () => correction.unwrittenStep() === "setting";
+  // A set with the host holds from its step on (`clockCorrection`'s `steps`).
+  const clockHoldsBegun = () => startClock.waitsBegun() + correction.steps();
   const tableRemovals = enabledTableRemovals(
     ALL_MODULES.filter((module) => (appliedModuleVersions[migrationSetOf(module)] ?? 0) > 0),
   );
@@ -4072,10 +4074,14 @@ async function bootServer(
   if (await openGoLiveSwap(config.stateDir, node.nodeId))
     jobRunner.add(
       goLiveCleanupJob({
-        ...{ stateDir: config.stateDir, live: db, nodeId: node.nodeId, log },
+        stateDir: config.stateDir,
+        live: db,
+        nodeId: node.nodeId,
+        log,
         turns: backupTurns,
         writeDiskMasterSlot: localHost.writeDiskMasterSlot,
         clockUnconfirmed: startClockHolds,
+        clockHoldsBegun,
       }),
     );
 
@@ -4211,8 +4217,7 @@ async function bootServer(
         fenced: () => fenced,
       },
       clockUnconfirmed: startClockHolds,
-      // A set with the host holds from its step on (`clockCorrection`'s `steps`).
-      clockHoldsBegun: () => startClock.waitsBegun() + correction.steps(),
+      clockHoldsBegun,
       clockReleasedAt: () => clockReleasedAt,
       stuckBills,
     }),

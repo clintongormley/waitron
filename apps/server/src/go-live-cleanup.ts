@@ -22,6 +22,8 @@ export interface GoLiveCleanupDeps extends DiskSlotDeps {
   live: Database;
   nodeId: string;
   clockUnconfirmed: () => boolean;
+  /** Goes up with each hold: one can begin and end between two looks. */
+  clockHoldsBegun: () => number;
   steadyMs?: () => number;
 }
 
@@ -33,6 +35,7 @@ export function goLiveCleanupJob(deps: GoLiveCleanupDeps): JobDefinition {
   const { stateDir, live, nodeId, log, steadyMs = () => performance.now() } = deps;
   const at = (path: string) => join(stateDir, path);
   let confirmedSince: number | undefined;
+  let holdsSeen: number | undefined;
   /** An earlier start deleted practice, so a disk that refuses again no longer holds up a restore. */
   let lastTry: boolean | undefined;
 
@@ -60,8 +63,10 @@ export function goLiveCleanupJob(deps: GoLiveCleanupDeps): JobDefinition {
     maxSleepMs: RETRY_MS,
     backoff: { firstMs: RETRY_MS, maxMs: RETRY_MS },
     async pass() {
+      const holds = deps.clockHoldsBegun();
       if (deps.clockUnconfirmed()) confirmedSince = undefined;
-      else confirmedSince ??= steadyMs();
+      else if (confirmedSince === undefined || holds !== holdsSeen) confirmedSince = steadyMs();
+      holdsSeen = holds;
       if (confirmedSince === undefined || steadyMs() - confirmedSince < CONFIRMED_MS)
         return { nextDueAt: null, waitMs: LOOK_MS };
       await cleanUp().catch((error: unknown) => {

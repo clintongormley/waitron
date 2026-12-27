@@ -66,8 +66,8 @@ const startCa: StartAgainPageWords = {
     `«Torna a començar» ha acabat. Els fitxers són a ${folder}. Waitron es reinicia per a una nova configuració inicial. Torna a carregar la pàgina d’aquí a un minut.`,
 };
 /**
- * The choice's words, kept apart from `OPERATOR_WORDS` because `moveDetail` is the one sentence on
- * the recovery page allowed to say something is removed (owner-approved exception, 2026-10-25);
+ * The choice's words, kept apart from `OPERATOR_WORDS` because `moveDetail` is the one sentence
+ * here allowed to say something is removed (owner-approved exception, 2026-10-25);
  * every other string here is held by `recovery-surface.test.ts` to never suggest deleting.
  */
 export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgainPageWords>> = {

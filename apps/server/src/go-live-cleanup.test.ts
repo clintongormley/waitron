@@ -78,7 +78,8 @@ beforeEach(async () => {
   host = diskHost(`practice-box/${PRACTICE_KEY}`);
   deps = {
     ...{ stateDir, live: live.db, nodeId: "live-box", turns: createTurns(), log },
-    ...{ clockUnconfirmed: () => false, steadyMs: () => minute * 60_000 },
+    ...{ clockUnconfirmed: () => false, clockHoldsBegun: () => 0 },
+    steadyMs: () => minute * 60_000,
     writeDiskMasterSlot: host.writeDiskMasterSlot,
   };
 });
@@ -129,6 +130,17 @@ it("deletes nothing before the time has been confirmed for two minutes in a row"
   expect(host.slots).toEqual([slot]);
   expect(await keyFiles()).toEqual([keyOf(slot)]);
   expect(log).not.toHaveBeenCalled();
+});
+
+it("waits two minutes again after a hold that began and ended between two looks", async () => {
+  await newKey();
+  // The looks are at 1:00 and 1:15.
+  deps.clockHoldsBegun = () => (minute > 1.1 ? 1 : 0);
+  await runUntil(3);
+  expect(there()).toEqual([PRACTICE, NEW, SWAP]);
+  minute = 0;
+  await runUntil(3.25);
+  expect(there()).toEqual([]);
 });
 
 it("keeps a new master key that is being made meanwhile", async () => {
@@ -210,6 +222,8 @@ const alerts = () =>
 it.each<[string, (keyId: string) => string]>([
   ["names live's key", (masterKeyId) => JSON.stringify({ masterKeyId })],
   ["names no key", () => "{}"],
+  ["names an empty key", () => JSON.stringify({ masterKeyId: "" })],
+  ["names part of live's key", (keyId) => JSON.stringify({ masterKeyId: keyId.slice(0, 8) })],
   ["is damaged", () => "not json"],
 ])("leaves practice's slot, and says so, while the note of a lost pack %s", async (_, note) => {
   const slot = await newKey();

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { checkWayBack, goBackToPractice } from "@waitron/provisioning";
-import { AppError, isAppError } from "@waitron/shared";
+import { AppError, isAppError, type SupportedLocale } from "@waitron/shared";
 import {
   GO_LIVE_PACK_NOTE_FILE,
   GO_LIVE_PRACTICE_DIR,
@@ -11,7 +11,7 @@ import {
 } from "@waitron/store";
 import { soldIn } from "./go-live-check.js";
 import { readStopped } from "./go-live-swap-start.js";
-import { BOX_LANGUAGE, formLine, renderBoxFormAnswer } from "./guide-pages.js";
+import { BOX_LANGUAGE, finishedPage, formLine } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
 import {
   BOOKINGS_RECOVERY_WORDS,
@@ -35,7 +35,6 @@ const PATH = "/recovery-api/go-live/back";
 /** Asks the failed-start page to show the form in place of its others. */
 export const GO_BACK_QUERY = "go-back";
 
-// A database that is not there cannot say that nothing was sold.
 const hasSold = (roots: Roots) => async () =>
   (await readStopped(roots, async (db) => soldIn(db) !== undefined)) ?? true;
 const offered = async (roots: Roots, secure: boolean) =>
@@ -45,12 +44,20 @@ const offered = async (roots: Roots, secure: boolean) =>
     () => false,
   );
 
+/** Whether live can still give way to practice, looked up at the first call only: that opens live's
+ * database, and after a power cut copies it whole. Make a new one for each request. */
+export type WayBack = () => Promise<boolean>;
+export function wayBackOnce(roots: Roots, secure: boolean): WayBack {
+  let asked: Promise<boolean> | undefined;
+  return () => (asked ??= offered(roots, secure));
+}
+
 /** The button that opens the form, over HTTPS only, while live can still give way to practice. */
 export async function renderGoBackOpener(
-  { roots }: FailedStartDeps,
-  { locale, secure }: Pick<AdministratorView, "locale" | "secure">,
+  locale: SupportedLocale,
+  wayBack: WayBack,
 ): Promise<string> {
-  if (!(await offered(roots, secure))) return "";
+  if (!(await wayBack())) return "";
   const href = escapeHtml(`/?${BOX_LANGUAGE}=${locale}&${GO_BACK_QUERY}`);
   return `<p class="reset-offer"><a class="box-button danger" href="${href}">${escapeHtml(GO_BACK_WORDS[locale].move)}</a></p>
 `;
@@ -60,14 +67,14 @@ export async function renderGoBackOpener(
  * start failed, until the choice is made; `line` is drawn above the forms. */
 export async function renderGoBack(
   { roots }: FailedStartDeps,
-  view: AdministratorView,
+  view: AdministratorView & { wayBack: WayBack },
   cause: string,
 ): Promise<{ lead: string } | { line: string }> {
   const { locale, message } = view;
   const text = GO_BACK_WORDS[locale];
   const shared = ENVIRONMENT_RECOVERY_WORDS[locale];
   if (view.stopped) return { line: `<p>${escapeHtml(shared.stopped)}</p>` };
-  if (message?.kind !== "moved" && !(await offered(roots, view.secure))) {
+  if (message?.kind !== "moved" && !(await view.wayBack())) {
     if (message === undefined) return { line: "" };
     const said = message.kind === "notOffered" ? text.opened : bottomText(message, locale);
     return { line: formLine(said || GENERIC_WORDS[locale].action) };
@@ -103,15 +110,7 @@ export function mountGoBack(
       eventPrefix: "recovery.go_live_back",
       unexpectedFailure: "failed",
       onFinished,
-      completedPage: (locale) =>
-        renderBoxFormAnswer(
-          locale,
-          (lang) => ({
-            title: GO_BACK_WORDS[lang].move,
-            body: `<p>${escapeHtml(GO_BACK_WORDS[lang].done)}</p>`,
-          }),
-          true,
-        ),
+      completedPage: finishedPage(GO_BACK_WORDS),
       choose: async (authorize) => {
         await goBackToPractice(roots, hasSold(roots), async () =>
           authorize(await readRestoreAdminVerifiers(practice).catch(() => [])),

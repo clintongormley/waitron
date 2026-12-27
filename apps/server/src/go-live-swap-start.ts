@@ -61,7 +61,7 @@ async function readSwap(deps: EntryDeps): Promise<GoLiveSwap | null> {
   }
 }
 
-/** Reads a database of a box that is not running; null when it is not there. */
+/** Reads a database of a box that is not running. */
 export function readStopped<T>(
   roots: Pick<EntryDeps, "stateDir" | "venueDir">,
   read: (db: Database) => Promise<T>,

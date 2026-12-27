@@ -2831,8 +2831,20 @@ describe("a chosen version that does not open", () => {
       mkdirSync(dirname(swapFile(box)), { recursive: true });
       writeFileSync(swapFile(box), swap);
     };
-    const opened = (box) => beginGoLive(box, '{"opened":true}');
-    const damaged = (box) => beginGoLive(box, '{"opened":true');
+    const openedSwap = JSON.stringify({
+      version: 1,
+      to: "live",
+      practiceNodeId: "practice-box",
+      liveNodeId: "live-box",
+      incoming: [
+        { root: "venue", path: "venue.db" },
+        { root: "venue", path: "node.db" },
+        { root: "state", path: "trading.env" },
+      ],
+      opened: true,
+    });
+    const opened = (box) => beginGoLive(box, openedSwap);
+    const damaged = (box) => beginGoLive(box, openedSwap.slice(0, -1));
     const unreadable = (box) => writeFileSync(dirname(swapFile(box)), "");
     const unknown = "cannot tell whether a Go live on this box has finished";
 

@@ -476,6 +476,15 @@ export async function renderBoxFormAnswer(
   return renderBoxMessage(locale, current, alternatives, finished ? OWN_ADDRESS : "");
 }
 
+/** The answer to a finished form, naming what was asked for and that it is done. */
+export const finishedPage =
+  (words: Record<SupportedLocale, { move: string; done: string }>) => (locale: SupportedLocale) =>
+    renderBoxFormAnswer(
+      locale,
+      (lang) => ({ title: words[lang].move, body: `<p>${escapeHtml(words[lang].done)}</p>` }),
+      true,
+    );
+
 export function boxPageAnswer(
   c: Context,
   html: string,
