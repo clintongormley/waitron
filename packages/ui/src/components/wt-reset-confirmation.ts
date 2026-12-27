@@ -66,11 +66,6 @@ export function resetConfirmation({
     </wt-form-actions>`;
 }
 
-// Only this name is mapped to loopback by the launcher. After handover the tab can be on a peer.
-export function resetDestination(setupUrl: string, origin: string): string {
-  return isBoxBrowser() && origin === "https://waitron.local" ? "/box-screen" : setupUrl;
-}
-
 async function setupIsReady(signal: AbortSignal): Promise<boolean> {
   const response = await fetch("/setup-api/status", {
     cache: "no-store",
@@ -86,7 +81,10 @@ export async function waitForSetup(signal: AbortSignal, setupUrl: string, onSlow
   try {
     while (!signal.aborted) {
       if (await setupIsReady(signal).catch(() => false)) {
-        if (!signal.aborted) window.location.assign(setupUrl);
+        if (signal.aborted) return;
+        // Only this name maps to loopback. After handover the tab can be on a peer.
+        const local = isBoxBrowser() && window.origin === "https://waitron.local";
+        window.location.assign(local ? "/box-screen" : setupUrl);
         return;
       }
       await new Promise<void>((resolve) => setTimeout(resolve, 1000));

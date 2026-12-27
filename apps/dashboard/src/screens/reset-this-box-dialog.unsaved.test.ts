@@ -82,6 +82,7 @@ it.each(["Chrome", "WaitronBox"])("waits through a slow reset on %s", async (age
 
   const dialog = root.querySelector("wt-dialog")!;
   expect(dialog.dismissible).toBe(false);
+  expect(root.querySelector("wt-button")).toBeNull();
   await vi.advanceTimersByTimeAsync(60_000);
   await el.updateComplete;
   expect(statusRead.mock.calls.length).toBeGreaterThan(1);
@@ -96,6 +97,16 @@ it.each(["Chrome", "WaitronBox"])("waits through a slow reset on %s", async (age
   expect(root.querySelector("wt-input")).toBeNull();
   expect(send).toHaveBeenCalledTimes(1);
   expect(dialog.dismissible).toBe(agent !== "WaitronBox");
+  const close = root.querySelector("wt-button");
+  if (agent === "WaitronBox") {
+    expect(close).toBeNull();
+    return;
+  }
+  expect(close?.textContent?.trim()).toBe("Close");
+  const closed = new Promise((resolve) => el.addEventListener("wt-close", resolve, { once: true }));
+  vi.useRealTimers();
+  await userEvent.click(close!);
+  await closed;
 });
 
 it.each([

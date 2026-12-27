@@ -3,7 +3,6 @@ import { customElement, state } from "lit/decorators.js";
 import { RESET_BOX, RECOVERY_RESET } from "@waitron/shared";
 import {
   resetConfirmation,
-  resetDestination,
   waitForSetup,
 } from "@waitron/ui/src/components/wt-reset-confirmation.js";
 import { t } from "../i18n/t.js";
@@ -54,7 +53,7 @@ export class RecoveryReset extends LitElement {
       const answer = await response.json();
       if (response.status === 202 && answer.ok === true) {
         this.restart = "wait";
-        await waitForSetup(this.lifetime.signal, resetDestination("/", location.origin), () => {
+        await waitForSetup(this.lifetime.signal, "/", () => {
           this.restart = "timeout";
         });
         return;

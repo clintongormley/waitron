@@ -2,7 +2,7 @@ import { html, render } from "lit";
 import { RESET_BOX } from "@waitron/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, mount } from "../test-helpers.js";
-import { resetConfirmation, resetDestination, waitForSetup } from "./wt-reset-confirmation.js";
+import { resetConfirmation, waitForSetup } from "./wt-reset-confirmation.js";
 
 afterEach(cleanup);
 
@@ -125,12 +125,12 @@ describe("the question before a box is reset", () => {
 });
 
 describe("waiting for Setup after a reset", () => {
-  const SETUP = "#setup-opened";
+  const SETUP = new URL("#setup-opened", location.href).href;
   let opened: string[];
   // Cancelled, so the test page's address and history stay as they were.
   const catchNavigation = (event: NavigateEvent) => {
     event.preventDefault();
-    opened.push(new URL(event.destination.url).hash);
+    opened.push(event.destination.url);
   };
   const question = vi.fn<typeof fetch>();
   // Not a real Response: the paused clock runs ahead of reading its body, and the minute-long
@@ -246,18 +246,18 @@ describe("waiting for Setup after a reset", () => {
     await waiting;
     expect(opened).toEqual([SETUP]);
   });
-});
 
-it("returns only the installed screen on its own box to the setup address display", () => {
   const ordinary = "https://management.example/";
-  const agent = vi.spyOn(Navigator.prototype, "userAgent", "get").mockReturnValue("WaitronBox");
-  try {
-    expect(resetDestination(ordinary, "https://waitron.local")).toBe("/box-screen");
-    expect(resetDestination("/", "https://waitron.local")).toBe("/box-screen");
-    expect(resetDestination(ordinary, "https://box-b.waitron.local")).toBe(ordinary);
-    agent.mockReturnValue("Ordinary browser");
-    expect(resetDestination(ordinary, "https://waitron.local")).toBe(ordinary);
-  } finally {
-    agent.mockRestore();
-  }
+  it.each([
+    ["WaitronBox", "https://waitron.local", ordinary, "/box-screen"],
+    ["WaitronBox", "https://waitron.local", "/", "/box-screen"],
+    ["WaitronBox", "https://box-b.waitron.local", ordinary, ordinary],
+    ["Chrome", "https://waitron.local", ordinary, ordinary],
+  ])("returns %s on %s after resetting to %s", async (agent, origin, supplied, expected) => {
+    vi.spyOn(Navigator.prototype, "userAgent", "get").mockReturnValue(agent);
+    vi.stubGlobal("origin", origin);
+    question.mockResolvedValueOnce(answer({ provisioned: false }));
+    await waitForSetup(new AbortController().signal, supplied);
+    expect(opened).toEqual([new URL(expected, location.href).href]);
+  });
 });
