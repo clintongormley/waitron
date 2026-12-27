@@ -475,7 +475,7 @@ the till. It uses `apps/till/src/help-guide.ts` to choose the section in the til
 and fills in `guide-href` and the words for “Read more in the guide”.
 
 In a browser running on the box itself, Dashboard opens local guide links in the same sheet as the till.
-Links between guide sections replace the page in the frame so Back can still close the dialog underneath. The server marks
+Links to a guide inside the sheet replace the page in the frame so Back can still close the dialog underneath. The server marks
 Dashboard's index with `data-box-guides` when `requestProvenFromBox` recognises the loopback
 connection. The separate remote staff site stays unmarked. Without the marker each link keeps
 its usual target. See `apps/server/src/spa-api.test.ts` and `apps/dashboard/src/dashboard-app.help.test.ts`.
