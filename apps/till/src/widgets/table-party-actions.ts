@@ -9,6 +9,8 @@ import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
 
 registerIcons({
+  "menu-qr":
+    "M1.5 1.5h5v5h-5ZM2.7 2.7v2.6h2.6V2.7ZM9.5 1.5h5v5h-5ZM10.7 2.7v2.6h2.6V2.7ZM1.5 9.5h5v5h-5ZM2.7 10.7v2.6h2.6v-2.6ZM9.5 9.5h1.6v1.6H9.5ZM12.9 9.5h1.6v1.6h-1.6ZM11.2 11.2h1.6v1.6h-1.6ZM9.5 12.9h1.6v1.6H9.5ZM12.9 12.9h1.6v1.6h-1.6Z",
   "table-tag":
     "M1.4 1.9h6.2l7.2 7.3-6.1 6.1L1.4 8ZM2.6 3.1v4.4l6.1 6.1 4.4-4.4L7.1 3.1ZM5 4.1a.94.94 0 1 1 0 1.88.94.94 0 1 1 0-1.88Z",
   "table-join": "M1 4h6v3.4h2V4h6v8H9V8.6H7V12H1ZM2.2 5.2v5.6h3.6V5.2ZM10.2 5.2v5.6h3.6V5.2Z",
@@ -51,6 +53,7 @@ const actionIcons: Partial<Record<StringKey, string>> = {
   "table.discount_bill_dialog": "menu-discount",
   "table.discount_set_menu": "menu-discount",
   "table.new_bill_menu": "menu-add",
+  "table.show_bill_code": "menu-qr",
 };
 
 export function tableActionIcon(key: StringKey) {

@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
+import { styleMap } from "lit/directives/style-map.js";
 import { formMessage, type WtRowActions } from "@waitron/ui";
 import type { MealEndUnservedDish, PartyBill } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -14,6 +15,7 @@ import {
   printBillOffered,
   shownBills,
 } from "../state/bill-state.js";
+import "../widgets/bill-code-sheet.js";
 import { servableDishes, serveListed } from "../widgets/dish-format.js";
 import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -21,6 +23,7 @@ import type { AdjustTarget } from "../state/adjust-target.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { setMenuDiscountPicker, type SetMenuDiscountChoice } from "./table-set-menu-discount.js";
 import { billActionRow } from "./order-bill-sheet.js";
+import { orderSheetPlacement } from "./table-action-panel-placement.js";
 import { billActions, discountBillRow, isPaid } from "./table-bill-controls.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import type { ServeLinesDetail } from "./table-service-details.js";
@@ -76,11 +79,7 @@ export class TableOrderBillDocuments {
       action(name, key, () => this.options.actionWindow.chooseVerb(name));
     const { invoice, receipt, reopen } = this.items(shown);
     const live = shown.cancelled !== true;
-    const empty = emptyOpenBill(
-      shown,
-      host.lines.length,
-      this.options.draftStore?.lines.length ?? 0,
-    );
+    const empty = this.#empty(shown);
     // Closing never frees the table, so the party's only bill is not offered; the server refuses it
     // too (`bill.last_bill`, apps/server/src/bill-close.ts).
     const closable = empty && shownBills(host.bills).length > 1;
@@ -97,6 +96,9 @@ export class TableOrderBillDocuments {
         : nothing,
       invoice,
       receipt,
+      this.#showsCode(shown)
+        ? action("show-code", "table.show_bill_code", () => this.#setCodeBill(shown.workingOrderId))
+        : nothing,
       newBill,
       live && shown.status === "open" && !empty
         ? verb("move-dishes", "table.action_move_dishes")
@@ -143,6 +145,55 @@ export class TableOrderBillDocuments {
       this.options.pay.payAmount(this.options.draftStore),
       this.options.pay.balanceShown(),
     );
+  }
+
+  #empty(shown: PartyBill): boolean {
+    const drafted = this.options.draftStore?.lines.length ?? 0;
+    return emptyOpenBill(shown, this.options.host.lines.length, drafted);
+  }
+
+  /** The bill whose code is on screen. */
+  #codeBill: string | undefined;
+
+  #setCodeBill(workingOrderId?: string): void {
+    this.#codeBill = workingOrderId;
+    this.options.host.requestUpdate();
+  }
+
+  #showsCode(shown: PartyBill): boolean {
+    const { host } = this.options;
+    return (
+      host.party !== null &&
+      owing(shown) &&
+      shown.cancelled !== true &&
+      !shown.leftUnpaid &&
+      !this.#empty(shown) &&
+      host.zones.some((zone) => zone.id === host.zoneId && zone.showsBillCodes)
+    );
+  }
+
+  #codeSheet(): TemplateResult | typeof nothing {
+    const { host } = this.options;
+    const shown =
+      this.#codeBill === host.orderId
+        ? host.bills.find((bill) => bill.workingOrderId === this.#codeBill)
+        : undefined;
+    if (shown === undefined || !this.#showsCode(shown)) {
+      this.#codeBill = undefined;
+      return nothing;
+    }
+    return html`<till-bill-code-sheet
+      style=${styleMap(orderSheetPlacement(host.orderSheetInsets))}
+      .api=${host.api}
+      .partyId=${host.party!.id}
+      .billId=${shown.workingOrderId}
+      .table=${host.tableHeading}
+      .bill=${billLabel(shown)}
+      @wt-step-sheet-dismiss=${(event: Event) => {
+        event.stopPropagation();
+        this.#setCodeBill();
+      }}
+    ></till-bill-code-sheet>`;
   }
 
   /** With a dish sent, opens Close without paying; with none, takes every unsent dish off at once,
@@ -233,7 +284,11 @@ export class TableOrderBillDocuments {
     return nothing;
   }
 
-  choice() {
+  windows(): TemplateResult {
+    return html`${this.#printChoice()} ${this.#codeSheet()}`;
+  }
+
+  #printChoice() {
     const { host } = this.options;
     const shown = host.mealEnd;
     if (shown === null || "printed" in shown) return nothing;

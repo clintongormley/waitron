@@ -1380,7 +1380,7 @@ export class TillTableOrderScreen extends LitElement {
       ...this.#dock.render(draft, this.#billDocuments.finishRefusal()),
       dialogs: html`${this.#sent.dialog()} ${this.#serviceDialogs.fireGroupDialog()}
       ${this.#serviceDialogs.serveDialog()} ${this.#takeOver.dialog()} ${this.#names.nameDialog()}
-      ${this.#names.billNameDialog()} ${this.#names.guestsDialog()} ${this.#billDocuments.choice()}`,
+      ${this.#names.billNameDialog()} ${this.#names.guestsDialog()} ${this.#billDocuments.windows()}`,
     });
   }
 

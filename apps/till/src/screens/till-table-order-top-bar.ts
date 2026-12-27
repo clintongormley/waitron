@@ -51,7 +51,7 @@ export class TableOrderTopBar {
   refocusMenu(): void {
     const open =
       this.options.host.renderRoot.querySelector(
-        "till-party-name-dialog, till-bill-name-dialog, till-party-guests-dialog",
+        "till-party-name-dialog, till-bill-name-dialog, till-party-guests-dialog, till-bill-code-sheet",
       ) !== null;
     if (this.#menuWindowOpen && !open) this.focusMenuOpener();
     this.#menuWindowOpen = open;
