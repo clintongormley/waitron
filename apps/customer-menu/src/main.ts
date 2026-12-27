@@ -168,7 +168,7 @@ export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
             previous?.waitingRefusal,
             previousOrder,
             previous?.showOrder,
-            previous?.recoveredBody,
+            undefined,
             previous?.orderOutcome,
           );
         }

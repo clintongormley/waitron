@@ -8409,3 +8409,17 @@ it("leaves a refused payment form when staff already accepted a new amount", asy
     .toBeVisible();
   expect(page.getByRole("textbox").query()).toBeNull();
 });
+
+it("closes direct Pay on waiting even without a new total", async () => {
+  const { read, respond, show, order } = await payFirstBasket();
+  read.mockImplementation(async (url, init) => respond(url, init));
+  await show(false);
+  await page.getByRole("button", { name: "Pay €7.00" }).click();
+  await expect.element(page.getByRole("textbox")).toBeVisible();
+  order.state = "waiting";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect
+    .element(page.getByRole("article").getByText("Then you pay."), { timeout: 1500 })
+    .toBeVisible();
+  expect(page.getByRole("textbox").query()).toBeNull();
+});
