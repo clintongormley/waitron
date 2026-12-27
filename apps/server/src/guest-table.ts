@@ -195,7 +195,7 @@ export async function guestBillBalance(
   const balance = await readBillBalance(tx, billId, { now, showTimeZone: true });
   const { total, received, reserved, outstanding, payments, status, saleId, cancelled } = balance;
 
-  const { history, credits } = await guestHistory(tx, balance, { phoneId });
+  const { history, credits, removed } = await guestHistory(tx, balance, { phoneId });
   const details = await guestCourses(
     tx,
     billId,
@@ -212,6 +212,7 @@ export async function guestBillBalance(
     language,
     phoneId,
     credits,
+    removed,
   );
   if (phoneId) {
     const pending = await tx
@@ -278,11 +279,12 @@ async function guestCourses(
   language?: string,
   phoneId?: string,
   credits?: ReadonlyMap<string, number>,
+  removed?: Awaited<ReturnType<typeof guestHistory>>["removed"],
 ) {
   const guest = await readGuestLanguage(tx, language);
   const { locale, languages, fallback } = guest;
   const lines = await readBillLines(tx, billId, locale, phoneId, languages.defaultLanguage);
-  const cancelledDishes = await guestCancelledDishes(tx, billId, guest);
+  const cancelledDishes = await guestCancelledDishes(tx, billId, guest, removed);
   const history = cancelledDishes.length ? { cancelledDishes } : {};
   if (!lines.length) return { ...history, courses: [], setMenus: [], discount: "0.00" };
   const { setMenus: sets, setMenuCopies } = (await readBillsSetMenus(tx, [billId], "recorded")).get(
@@ -338,7 +340,8 @@ async function guestCourses(
       const free = decimalToCents(amount) === 0;
       if (setMenu && !free) chargedSets.add(setMenu);
       const cancelled = stringToThousandths(line.cancelledQuantity ?? "0");
-      const quantity = (stringToThousandths(line.quantity) - (free ? cancelled : 0)) / 1000;
+      const off = free ? cancelled : (removed?.get(line.id)?.quantity ?? 0) * 1000;
+      const quantity = (stringToThousandths(line.quantity) - off) / 1000;
       return {
         ...line,
         children,
@@ -346,7 +349,7 @@ async function guestCourses(
         amount,
         setMenu,
         shownQuantity: quantity,
-        cancelledQuantity: free ? 0 : cancelled / 1000,
+        cancelledQuantity: (cancelled - off) / 1000,
       };
     })
     .filter((line) => line.shownQuantity > 0)

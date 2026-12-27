@@ -271,7 +271,12 @@ async function guestNamesOf(
   };
 }
 
-export async function guestCancelledDishes(tx: Transaction, orderId: string, guest: GuestLanguage) {
+export async function guestCancelledDishes(
+  tx: Transaction,
+  orderId: string,
+  guest: GuestLanguage,
+  retained?: Awaited<ReturnType<typeof guestHistory>>["removed"],
+) {
   const events = await tx
     .select({ detail: orderEvents.detail })
     .from(orderEvents)
@@ -282,6 +287,7 @@ export async function guestCancelledDishes(tx: Transaction, orderId: string, gue
     const [dish, ...extras] = detail.guestDish as [CancelledPart, ...CancelledPart[]];
     return [{ dish, extras, quantity: detail.voidedQuantity / 1000 }];
   });
+  if (retained) removed.push(...retained.values());
   if (!removed.length) return [];
   const namesOf = await guestNamesOf(
     tx,

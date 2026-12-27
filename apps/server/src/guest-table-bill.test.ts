@@ -1,6 +1,14 @@
+import * as invoice from "./testing/full-invoice-give-back.js";
+import { listAdjustmentReasons } from "@waitron/adjustments";
+import type { GiveBackView } from "./give-back-read.js";
 import { republishMenus, publishWorkingMenu } from "./testing/publish-menu.js";
 import { sections, requireMenuRoot } from "@waitron/menu";
-import { cancelLine, COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
+import {
+  refundableCancel,
+  cancelLine,
+  COMP_BILL_REASON,
+  reasonIdOf,
+} from "./testing/cancel-line.js";
 import { billWith, lineIdOf, provisionAdjustmentVenue } from "./testing/adjustment-venue.js";
 import { randomUUID } from "node:crypto";
 import { currentRevision } from "./order-group-records.js";
@@ -9,6 +17,7 @@ import { splitBill } from "./testing/bill-action-fixture.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import {
   withTransaction,
+  taxpayer,
   products,
   kitchenCourses,
   kitchenStations,
@@ -23,6 +32,8 @@ import { expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  cashPayment,
+  send,
   customerNameOf,
   provisionBillVenue,
   seatedHeldWith,
@@ -398,3 +409,50 @@ it("shows only the extra as cancelled when the dish stays on the bill", async ()
     cancelledDishes: [{ name: "Marinated olives", quantity: 2, price: "0.00" }],
   });
 });
+
+it.each(["dishes", "goodwill"] as const)(
+  "shows a paid dish taken off with Refund at zero before and after giving back money for %s",
+  async (purpose) => {
+    const db = suite.db;
+    const venue = await provisionBillVenue(db);
+    const { tabId } = await seatedWith(venue, "Octopus", "Croquettes");
+    await db.update(taxpayer).set({ taxpayerDomicile: "2 Main Street, Madrid" });
+    await invoice.chooseFullInvoice(venue, tabId);
+    expect(await cashPayment(venue, venue.cookie, tabId, "30.00")).toMatchObject({ status: 200 });
+    const cancel = await refundableCancel(db, venue.cfg, tabId, 1, venue.adminId);
+    expect(await readBill(tabId, venue.zoneId)).toMatchObject({
+      history: { total: "10.00", payments: [{ applied: "30.00", refunds: [] }] },
+      courses: [{ dishes: [{ name: customerNameOf("Croquettes"), price: "10.00" }] }],
+      cancelledDishes: [{ name: customerNameOf("Octopus"), quantity: 1, price: "0.00" }],
+    });
+
+    const saleId = await invoice.saleOf(venue, tabId);
+    const cookie = await withTransaction(db, (tx) => invoice.adminTillCookie(tx, venue));
+    const url = `/api/transactions/${saleId}/give-back`;
+    const view = (await send(venue.app, cookie, "GET", url)).json as unknown as GiveBackView;
+    const line = view.lines.find((row) => row.cancelIds.includes(cancel))!;
+    const request =
+      purpose === "goodwill"
+        ? invoice.ask("goodwill", "3.00")
+        : invoice.ask("dishes", "20.00", { lineIds: [line.id], fromCancel: [cancel] });
+    const reason = await withTransaction(
+      db,
+      async (tx) => (await listAdjustmentReasons(tx))[0]!.id,
+    );
+    const body = await invoice.giveBackBody(venue, cookie, saleId, request, reason);
+    expect(await send(venue.app, cookie, "POST", url, body)).toMatchObject({ status: 200 });
+    expect(await readBill(tabId, venue.zoneId)).toMatchObject({
+      history: {
+        ...(purpose === "goodwill" ? { total: "9.00", reduction: "1.00" } : { total: "10.00" }),
+        payments: [
+          {
+            refunds: [
+              { state: "completed", appliedAmount: purpose === "goodwill" ? "3.00" : "20.00" },
+            ],
+          },
+        ],
+      },
+      cancelledDishes: [{ name: customerNameOf("Octopus"), quantity: 1, price: "0.00" }],
+    });
+  },
+);
