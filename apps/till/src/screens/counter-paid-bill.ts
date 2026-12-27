@@ -132,8 +132,8 @@ export class CounterPaidBill {
   }
 
   /** The ways to close the order on `screen`, which comes to `total` and owes `due` with every dish
-   * in the basket; undefined when Pay and Send stay. `known` is its balance as the screen reads it:
-   * undefined while it does, null where it has none. */
+   * in the basket, null when only the box can say; undefined when Pay and Send stay. `known` is its
+   * balance as the screen reads it: undefined while it does, null where it has none. */
   closes(
     screen: TillCounterScreen,
     {
@@ -141,13 +141,19 @@ export class CounterPaidBill {
       total,
       unsent,
       known,
-    }: { due: Decimal; total: Decimal; unsent: boolean; known: BillBalance | null | undefined },
+    }: {
+      due: Decimal | null;
+      total: Decimal;
+      unsent: boolean;
+      known: BillBalance | null | undefined;
+    },
   ): CounterFoot["closes"] {
     const { app } = this;
     const { store, stage } = screen;
     const { bill } = app;
     const sent = stage === "collect";
     if (
+      due === null ||
       store.lineCount === 0 ||
       (sent ? unsent || !screen.paymentWindow : unsent && screen.orderFlow !== "prepay") ||
       !(bill.permissions.includes("payment.take") || bill.capabilities.includes("take-orders")) ||

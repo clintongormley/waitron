@@ -108,7 +108,7 @@ export class TillDiningSwitch {
         if (checkingOrder && choseRates)
           await this.options.counterPlacement.readBackSaved(id, session, visit);
         else await this.options.loading.reloadCounterOrder(id, session);
-      }
+      } else if (!store.dirty) this.options.counterPlacement.rereadTotal();
     } catch (error) {
       if (!current()) return;
       const code = (error as { code?: string } | undefined)?.code ?? "";

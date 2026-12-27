@@ -72,7 +72,7 @@ interface BillOrderTotals {
   /** A sent Counter order shows its figures here but keeps refund actions inside Pay. */
   sentBalance?: BillBalance | null;
   balance: BillBalance | null;
-  /** Null while the box prices the draft. Undefined uses the saved total. */
+  /** Null while the box has not priced the draft. Undefined uses the saved total. */
   draftTotal?: string | null;
   refundOutcome?: string;
   takesPayment: boolean;

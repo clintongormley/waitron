@@ -22,6 +22,7 @@ import {
   paidInPart,
   reservedOf,
 } from "../state/bill-state.js";
+import { linesOf } from "../state/bill-lines.js";
 import { openBillTotal } from "../state/bill-total.js";
 import { billHasUnsent } from "../state/bill-unsent.js";
 import { lineKey, toDraftLineInput } from "../state/draft-lines.js";
@@ -92,11 +93,7 @@ export class TableOrderPaySummary {
       (["lines", "bills", "revision", "orderId"] as const).some((key) => changed.has(key)) ||
       this.#payStore === undefined
     ) {
-      const total = openBillTotal(
-        billGross(this.screen.lines, lineGross),
-        this.options.shownBill,
-        this.screen.revision,
-      );
+      const total = openBillTotal(billGross(this.screen.lines, lineGross), this.options.shownBill);
       // The tender starts its tip and guests again for a new store, so a bills read that leaves
       // the charge as it was keeps the one it has.
       if (
@@ -162,8 +159,13 @@ export class TableOrderPaySummary {
 
   closesBill(draft: WorkingOrderStore | null): boolean {
     const id = this.options.shownBill?.workingOrderId;
-    // Receipt instead, or a save with no answer, can show the bill's new revision before its dishes'.
-    if (id === undefined || this.#closing !== id || !this.screen.paidBill?.changing(id))
+    // Reading back this till's own save can show the dishes' new revision before the bill's.
+    if (
+      id === undefined ||
+      this.#closing !== id ||
+      this.billHasUnsent() ||
+      !this.screen.paidBill?.changing(id)
+    )
       this.#closing = this.#nothingLeft(draft) ? id : undefined;
     return id !== undefined && this.#closing === id;
   }
@@ -195,9 +197,19 @@ export class TableOrderPaySummary {
     return unsentLines(draft?.lines ?? null, this.screen.otherDrafts);
   }
 
-  /** The bill has unsent dishes and Pay is waiting for the box's price (`options.payPending`). */
+  /** Pay is waiting for the box's price: of the bill ({@link #priceBehind}), or of its unsent
+   * dishes (`options.payPending`). */
   payQuoteOut(draft: WorkingOrderStore | null): boolean {
-    return this.options.payPending && this.billDraftLines(draft).length > 0;
+    return (
+      this.#priceBehind() || (this.options.payPending && this.billDraftLines(draft).length > 0)
+    );
+  }
+
+  /** The shown bill's total was read before the dishes shown, or has not been read. */
+  #priceBehind(): boolean {
+    const { shownBill: bill } = this.options;
+    if (bill === undefined) return this.screen.linesRead !== undefined;
+    return owing(bill) && linesOf(bill, this.screen) && this.screen.revision > bill.revision;
   }
 
   /** Pay's amount, or `null` while {@link payQuoteOut} or {@link cardsTakePay}. */
@@ -497,8 +509,7 @@ export class TableOrderPaySummary {
 
   /** A retained whole payment keeps its existing confirmation. Zero-total completion uses the
    * whole-sale path rather than creating a bill payment with no money, and only while the tender
-   * would charge that zero too: its amount is the box's figure only for an open bill read at the
-   * lines' revision ({@link openBillTotal}), and the lines' sum otherwise. */
+   * would charge that zero too. */
   #paysOnSheet(shown: PartyBill | undefined): boolean {
     const zero = decimal("0");
     if (
@@ -506,7 +517,8 @@ export class TableOrderPaySummary {
       ((!this.screen.handheld &&
         !this.options.draftStore?.lines.some((line) => line.placementReview) &&
         compareDecimal(decimal(shown.total), zero) === 0 &&
-        compareDecimal(this.#payStore!.total, zero) === 0) ||
+        compareDecimal(this.#payStore!.total, zero) === 0 &&
+        !this.#priceBehind()) ||
         canCloseRefundedZeroBill(shown, this.balanceShown()))
     )
       return false;

@@ -2,18 +2,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
+import type { TabLine } from "./api/kitchen-api.js";
 import type { TillProduct } from "./api/menu-api.js";
 import {
   cleanupWidgets,
+  counterTicketMenu,
   discountSheet,
   mountWidget,
   startCounterBasket,
 } from "./widgets/test-helpers.js";
+import { heldMenu } from "./till-app-discounts.test-helpers.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-request.js";
 import {
   balanceOf,
+  closeBillPay,
   dialog,
   emit,
   flush,
@@ -29,7 +33,7 @@ import {
   OWED_PRINT,
 } from "../test/bill-pay-app.js";
 import { appRefusal } from "../test/order-refusal.js";
-import { deferred } from "../test/clock-app.js";
+import { deferred, holdNext } from "../test/clock-app.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { noPrinter, receiptPrinterEquipment } from "../test/pay-equipment-fixtures.js";
 
@@ -2000,4 +2004,295 @@ it.each<[string, Setup, string]>([
   await expect
     .poll(() => el.shadowRoot!.querySelector("till-late-send-dialog")?.check)
     .toMatchObject({ heading: word, action: word });
+});
+
+describe("a changed half-price order says no sum until the box gives it", () => {
+  type Sent = { lines: { menuItemId?: string }[] };
+  type Paid = { paid?: number; full?: boolean };
+  const meal = (id: string): TillProduct => ({
+    id,
+    menuItemId: id,
+    menuId: "cat-default",
+    name: id,
+    pricingUnit: "each",
+    unitPrice: id === "water" ? "0.00" : "30.00",
+    category: null,
+    allergens: null,
+  });
+
+  /** Order 7 holding `dishes`, €30.00 each and water free, at half price unless `full`, with `paid`
+   * received; the box sums again what a save holds. */
+  async function halfPrice(
+    dishes = ["soup"],
+    { order: over = {}, paid = 0, full = false, ...setup }: Setup & Paid = {},
+  ) {
+    const order: Record<string, unknown> = { ...over, revision: 3 };
+    const [balance, listed]: [Record<string, unknown>, { lines: TabLine[] }] = [{}, { lines: [] }];
+    const hold = (ids: (string | undefined)[]) => {
+      const sum = ids.filter((id) => id !== "water").length * (full ? 30 : 15);
+      const [total, outstanding] = [sum.toFixed(2), (sum - paid).toFixed(2)];
+      const revision = Number(order.revision) + 1;
+      const half = { ...heldMenu, target: { kind: "bill" }, holds: "yes", takes: total };
+      const lines = ids.map((id) => ({
+        workingOrderLineId: id,
+        menuItemId: id,
+        quantity: "1.000",
+        product: meal(id!),
+      }));
+      Object.assign(order, { total, revision, discounts: full ? [] : [half], lines });
+      Object.assign(balance, { total, outstanding, revision });
+      balance.overpaid = Math.max(0, paid - sum).toFixed(2);
+      const sentAt = setup.sent ? "2026-12-26T10:00:00Z" : null;
+      listed.lines = ids.map((id, at) =>
+        line({ id, lineNo: at + 1, name: id, unitPriceGross: "30.00", sentAt, firedAt: sentAt }),
+      );
+      return { id: ID, status: "placed", revision };
+    };
+    hold(dishes);
+    if (paid) {
+      balance.received = paid.toFixed(2);
+      balance.payments = [paymentOf({ applied: paid.toFixed(2) })];
+    }
+    const { el, api } = await openCounter({
+      ...setup,
+      order,
+      balance,
+      api: {
+        listWorkingOrders: vi.fn(async () => (paid ? [{ ...paidRow, ...balance }] : [])),
+        getTabLines: vi.fn(async () => ({ revision: order.revision, ...listed })),
+        switchDining: vi.fn(async () => hold(listed.lines.map(({ id }) => id))),
+        updateWorkingOrder: vi.fn(async (_: string, { lines }: Sent) =>
+          hold(lines.map(({ menuItemId }) => menuItemId)),
+        ),
+        sendCounterRound: vi.fn(async (_: string, { lines }: Sent) =>
+          hold([...dishes, ...lines.map(({ menuItemId }) => menuItemId)]),
+        ),
+      },
+    });
+    const pay = () => foot(el).find(({ dataset }) => dataset.foot === "pay");
+    return {
+      el,
+      api,
+      store: counter(el).store,
+      add: async () => {
+        counter(el).store.addProduct(meal("steak"), "1");
+        await flush(el, 6);
+      },
+      /** What Pay says, if drawn: its word alone while its sum is held back. */
+      pay: () => pay() && text(pay()!.querySelector("[data-held-label] > span") ?? pay()!),
+      /** Presses Pay, which saves the order, and closes the window once it shows `owed`. */
+      payAndLeave: async (owed: string) => {
+        pastEarlyPress();
+        pay()!.click();
+        await expect.poll(() => dialog(el)?.balance?.outstanding).toBe(owed);
+        await closeBillPay(el);
+      },
+      buttons: () => foot(el).map(({ dataset }) => dataset.foot),
+      heading: () => counterTicketMenu(counter(el)).getAttribute("sheet-heading"),
+      discount: () =>
+        text(
+          counter(el)
+            .shadowRoot!.querySelector("till-basket")!
+            .shadowRoot!.querySelector("till-bill-discount-row")!
+            .shadowRoot!.querySelector(".amount"),
+        ),
+    };
+  }
+
+  it("with a dish added, on Pay, the Discount row and the ⋮ menu's heading", async () => {
+    const { add, pay, payAndLeave, heading, discount } = await halfPrice();
+    const said = () => [pay(), discount(), heading()];
+    expect(said()).toEqual(["Pay €15.00", "−\u2060€15.00", "No. 7 · €15.00"]);
+    await add();
+    expect(said()).toEqual(["Pay", "", "No. 7"]);
+    await payAndLeave("30.00");
+    expect(said()).toEqual(["Pay €30.00", "−\u2060€30.00", "No. 7 · €30.00"]);
+  });
+
+  it("shows the box's new sum once a discounted Counter order is saved with a dish taken off", async () => {
+    const { el, store, pay, payAndLeave, heading } = await halfPrice(["soup", "steak"]);
+    expect(pay()).toBe("Pay €30.00");
+    store.removeLine(1);
+    await flush(el, 6);
+    expect(pay()).toBe("Pay");
+    await payAndLeave("15.00");
+    expect([pay(), heading()]).toEqual(["Pay €15.00", "No. 7 · €15.00"]);
+  });
+
+  it.each([
+    ["at half price", { paid: 5 }, ["Pay €10.00", "Pay", "25.00", "Pay €25.00"]],
+    ["at full price", { paid: 5, full: true }, ["Pay €25.00", "Pay €55.00", "55.00", "Pay €55.00"]],
+    ["overpaid", { paid: 20 }, [undefined, "Pay", "10.00", "Pay €10.00"]],
+  ])("on a part-paid order %s, with a dish added and saved", async (_, setup, says) => {
+    const { add, pay, payAndLeave } = await halfPrice(["soup"], setup);
+    expect(pay()).toBe(says[0]);
+    await add();
+    expect(pay()).toBe(says[1]);
+    await payAndLeave(says[2]!);
+    expect(pay()).toBe(says[3]);
+  });
+
+  it.each([true, false])(
+    "offers Pay, not the ways to close, on a paid order with a new dish (read: %s)",
+    async (read) => {
+      const { el, api, add, pay, buttons, heading } = await halfPrice(["soup"], { paid: 15 });
+      expect(buttons()).toEqual(["close-print", "close-email"]);
+      await add();
+      expect([buttons(), pay()]).toEqual([["pay"], "Pay"]);
+      const balance = vi.mocked(api.getBillBalance);
+      const answer = balance.getMockImplementation()!;
+      const held = deferred<void>();
+      balance.mockClear().mockImplementation(async (...args) => {
+        await held.promise;
+        if (!read) throw new Error("offline");
+        return answer(...args);
+      });
+      pastEarlyPress();
+      foot(el)[0]!.click();
+      await expect.poll(() => balance.mock.calls.length).toBeGreaterThan(0);
+      await flush(el, 6);
+      expect([buttons(), pay(), heading()]).toEqual([["pay"], "Pay", "No. 7"]);
+      held.resolve();
+      await flush(el, 6);
+      expect([buttons(), pay()]).toEqual([["pay"], read ? "Pay €15.00" : "Pay"]);
+    },
+  );
+
+  it.each([true, false])(
+    "says no sum on a paid full-price order with a new dish while its balance is not read (failed: %s)",
+    async (failed) => {
+      const { api, el, add, pay, buttons } = await halfPrice(["soup"], { paid: 30, full: true });
+      const held = deferred<void>();
+      vi.mocked(api.getBillBalance).mockImplementation(async () => {
+        if (!failed) await held.promise;
+        throw new Error("offline");
+      });
+      emit(counter(el), "retrieve-order", { id: ID });
+      await flush(el, 6);
+      await el["viewOptions"].counterListRefresh().refreshOrders();
+      await flush(el, 6);
+      await add();
+      expect([buttons(), pay()]).toEqual([["pay"], "Pay"]);
+      held.resolve();
+    },
+  );
+
+  it.each(["a discount is removed", "a save finds another till's change"])(
+    "drops the ways to close once %s, before the list of orders is read",
+    async (change) => {
+      const { api, el, add, pay, buttons } = await halfPrice(["soup"], { paid: 15 });
+      expect(buttons()).toEqual(["close-print", "close-email"]);
+      const after = { total: "30.00", outstanding: "15.00", revision: 9 };
+      const order = await api.retrieveWorkingOrder(ID);
+      const balance = await api.getBillBalance(ID);
+      const changed = () => {
+        vi.mocked(api.retrieveWorkingOrder).mockResolvedValue({
+          ...order,
+          ...after,
+          discounts: [],
+        });
+        vi.mocked(api.getBillBalance).mockResolvedValue({ ...balance, ...after });
+        vi.mocked(api.listWorkingOrders).mockReturnValue(new Promise(() => {}));
+      };
+      if (change === "a discount is removed") {
+        api.removeDiscount = vi.fn(async () => (changed(), { revision: 9 }) as never);
+        emit(counter(el), "remove-discount", { discountId: "d-50", counter: true });
+      } else {
+        await add();
+        vi.mocked(api.updateWorkingOrder).mockImplementation(async () => {
+          changed();
+          throw outOfDate;
+        });
+        pastEarlyPress();
+        foot(el)[0]!.click();
+      }
+      await expect.poll(pay).toBe("Pay €15.00");
+      expect(buttons()).toEqual(["pay"]);
+    },
+  );
+
+  it("keeps Pay beside Send on a sent order paid in full before its new dish", async () => {
+    const sent = { paid: 15, sent: true, sendsFirst: true };
+    const { add, pay, buttons } = await halfPrice(["soup"], sent);
+    await add();
+    expect([[...buttons()].sort(), pay()]).toEqual([["pay", "send"], "Pay"]);
+  });
+
+  it.each([
+    ["leaves less than the dish's full price", ["soup", "steak"], 5, "10.00"],
+    ["leaves what the dish's full price would cover", ["soup", "pie", "steak"], 15, "15.00"],
+    ["leaves only a free dish", ["water", "steak"], 5, "-5.00"],
+  ])("keeps Pay to press when a dish taken off a part-paid order %s", async (_, on, paid, owed) => {
+    const { el, store, pay, payAndLeave } = await halfPrice(on, { paid });
+    store.removeLine(on.length - 1);
+    await flush(el, 6);
+    expect(pay()).toBe("Pay");
+    await payAndLeave(owed);
+    expect(pay()).toBe(owed === "-5.00" ? undefined : `Pay €${owed}`);
+  });
+
+  it("and saves a dish added during a save at the next press", async () => {
+    const { api, add, store, pay, payAndLeave } = await halfPrice(["soup", "steak"]);
+    store.removeLine(1);
+    const held = holdNext(api.updateWorkingOrder);
+    const paying = payAndLeave("15.00");
+    await held.asked;
+    await add();
+    held.release();
+    await paying;
+    expect(pay()).toBe("Pay");
+    await payAndLeave("30.00");
+    expect(api.updateWorkingOrder).toHaveBeenCalledTimes(2);
+  });
+
+  it("after a switch to eat in, which leaves a new dish unsaved", async () => {
+    const { el, add, store, pay } = await halfPrice();
+    for (const [revision, says] of [
+      [5, "Pay €15.00"],
+      [6, "Pay"],
+    ] as const) {
+      emit(counter(el), "dining-change", { dining: "eat_in" });
+      await expect.poll(() => store.revision).toBe(revision);
+      await flush(el, 6);
+      expect(pay()).toBe(says);
+      if (revision === 5) await add();
+    }
+    expect(store.dirty).toBe(true);
+  });
+
+  it("on a sent order, its Total line included, until Move has saved it", async () => {
+    const { el, add, pay, discount } = await halfPrice(["soup"], { sent: true, sendsFirst: true });
+    const total = () =>
+      text(
+        counter(el)
+          .shadowRoot!.querySelector("[data-order-total]:not([hidden]) till-total")
+          ?.shadowRoot!.querySelector(".amount"),
+      );
+    await add();
+    expect([pay(), total()]).toEqual(["Pay", ""]);
+    const move = vi.fn();
+    emit(counter(el), "park-order", { move });
+    await expect.poll(() => move.mock.calls.length).toBe(1);
+    await expect.poll(pay).toBe("Pay €30.00");
+    expect([total(), discount()]).toEqual(["€30.00", "−\u2060€30.00"]);
+  });
+
+  it("where a changed order asks where it goes", async () => {
+    const { el, add } = await halfPrice(["soup"], { order: { unplaced: true } });
+    await add();
+    emit(counter(el), "place-order");
+    const sheet = () => el.shadowRoot!.querySelector("till-order-destination")?.shadowRoot;
+    await expect.poll(() => text(sheet()?.querySelector("wt-step-sheet > p"))).toBe("2 dishes");
+  });
+
+  it("in the check Pay asks before it saves a new dish", async () => {
+    const { el, add } = await halfPrice(["soup"], { order: { diningChoice: "open" } });
+    await add();
+    pastEarlyPress();
+    foot(el)
+      .find(({ dataset }) => dataset.foot === "pay")!
+      .click();
+    const check = () => el.shadowRoot!.querySelector("till-late-send-dialog")?.check;
+    await expect.poll(() => [check()?.heading, check()?.action]).toEqual(["Pay", "Pay"]);
+  });
 });

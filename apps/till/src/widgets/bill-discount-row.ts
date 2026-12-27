@@ -24,19 +24,21 @@ export interface BillDiscountsView {
   removing: string | null;
   counter: boolean;
   readOnly?: boolean;
+  /** The box has not said what the bill comes to with the dishes shown. */
+  unpriced?: boolean;
 }
 
 export const NO_DISCOUNTS: readonly PendingDiscountView[] = Object.freeze([]);
 
 /** {@link BillDiscountsView} naming lines by their stored staff names. Given `quoted`, the quote
- * whose total the surface shows, each discount it names shows the quote's figures. The view is kept
- * while its inputs are, so a widget given it is not drawn again for nothing. */
+ * whose total the surface shows, each discount it names shows the quote's figures; null makes it
+ * `unpriced`. The view is kept while its inputs are, so a widget is not drawn again for nothing. */
 export function billDiscountsViews(): (
   discounts: readonly PendingDiscountView[] | undefined,
   lines: readonly { id: string; name?: string }[] | undefined,
   removing: string | null,
   counter?: boolean,
-  quoted?: readonly QuotedDiscount[],
+  quoted?: readonly QuotedDiscount[] | null,
 ) => BillDiscountsView {
   let last: { inputs: unknown[]; view: BillDiscountsView } | undefined;
   return (discounts = NO_DISCOUNTS, lines, removing, counter = false, quoted) => {
@@ -44,7 +46,7 @@ export function billDiscountsViews(): (
     if (last?.inputs.every((input, at) => input === inputs[at])) return last.view;
     const view = {
       discounts:
-        quoted === undefined
+        quoted == null
           ? discounts
           : discounts.map((discount) => {
               const figures = quoted.find(({ id }) => id === discount.id);
@@ -55,6 +57,7 @@ export function billDiscountsViews(): (
       nameOf: (lineId: string) => lines?.find((line) => line.id === lineId)?.name,
       removing,
       counter,
+      unpriced: quoted === null,
     };
     last = { inputs, view };
     return view;
@@ -120,6 +123,7 @@ export function discountFoot(
           .removing=${view.removing}
           .counter=${view.counter}
           .readOnly=${view.readOnly === true}
+          .unpriced=${view.unpriced === true}
         ></till-bill-discount-row>`,
     )}
   </div>`;
@@ -190,6 +194,7 @@ export function discountsUnder(
       .removing=${view.removing}
       .counter=${view.counter}
       .readOnly=${view.readOnly === true}
+      .unpriced=${view.unpriced === true}
     ></till-bill-discount-row>`;
   })}`;
 }
@@ -216,6 +221,7 @@ export function setMenuDiscountsUnder(
         .removing=${view.removing}
         .counter=${view.counter}
         .readOnly=${view.readOnly === true}
+        .unpriced=${view.unpriced === true}
       ></till-bill-discount-row>`,
   )}`;
 }
@@ -315,6 +321,7 @@ export class TillBillDiscountRow extends LitElement {
   @property({ attribute: false }) removing: string | null = null;
   @property({ type: Boolean }) counter = false;
   @property({ type: Boolean }) readOnly = false;
+  @property({ type: Boolean }) unpriced = false;
 
   protected override willUpdate(): void {
     this.toggleAttribute("marked", this.discount.holds !== "yes");
@@ -343,6 +350,7 @@ export class TillBillDiscountRow extends LitElement {
 
   override render() {
     const { holds, takes } = this.discount;
+    const out = this.unpriced && (this.discount.percentBp !== null || holds !== "yes");
     const none = holds === "set_menu_gone";
     const mark =
       holds === "yes"
@@ -354,7 +362,7 @@ export class TillBillDiscountRow extends LitElement {
                 ? "bill_discount.more_than_dish"
                 : "bill_discount.more_than_bill",
           );
-    const off = money(none ? "0.00" : negateDecimal(decimal(takes)));
+    const off = out ? nothing : money(none ? "0.00" : negateDecimal(decimal(takes)));
     return html`<span class="label"
         ><span data-discount-label>${this.label}</span
         >${mark === undefined ? nothing : html`<span class="mark" data-discount-mark>${mark}</span>`}</span

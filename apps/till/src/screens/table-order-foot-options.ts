@@ -2,6 +2,7 @@ import type { TemplateResult } from "lit";
 import { centsToDecimal, compareDecimal, decimal } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrders } from "../api/kitchen-api.js";
+import { linesOf } from "../state/bill-lines.js";
 import { emptyOpenBill } from "../state/bill-state.js";
 import { newOrderItems } from "../state/new-order-count.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
@@ -77,6 +78,7 @@ export function waitingFoot(screen: TillTableOrderScreen, hasDraft: boolean) {
   const orders = screen.currentOrders?.waitingForPayment;
   if (!orders?.length || hasDraft) return;
   const bill = screen.bills.find((b) => b.workingOrderId === screen.orderId);
+  if (bill ? linesOf(bill, screen) && screen.revision > bill.revision : screen.lines.length) return;
   if (bill && compareDecimal(decimal(bill.outstanding), decimal("0")) !== 0) return;
   return { order: orders.length === 1 && screen.canPayGuestOrder ? orders[0] : undefined };
 }

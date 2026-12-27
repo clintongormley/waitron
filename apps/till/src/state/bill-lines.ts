@@ -16,7 +16,8 @@ export interface SavedSetMenuBill {
   lines: readonly TabLine[] | null;
 }
 
-function linesOf(bill: PartyBill, { linesRead }: LinesShown): boolean {
+/** Whether the lines shown are `bill`'s own, from a read that did not fail or was not tracked. */
+export function linesOf(bill: PartyBill, { linesRead }: Pick<LinesShown, "linesRead">): boolean {
   if (linesRead === undefined) return true;
   return linesRead?.billId === bill.workingOrderId && linesRead.failed !== true;
 }

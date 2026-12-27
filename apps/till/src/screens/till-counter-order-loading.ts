@@ -35,6 +35,7 @@ interface Options extends Pick<
   | "store"
   | "menuOffers"
   | "navigation"
+  | "counterBillBalance"
   | "counterRound"
   | "billDiscounts"
   | "stationChoices"
@@ -245,6 +246,8 @@ export class TillCounterOrderLoading {
           line.counterAddition = true;
     }
     if (banner !== undefined) this.options.say(banner);
+    const { id, revision } = this.options.store;
+    if (order.id === id && order.revision > revision) this.options.counterBillBalance.refresh();
     this.options.store.loadFrom(
       order.id,
       foldRetrievedPortions(

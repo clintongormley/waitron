@@ -151,9 +151,10 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   new producer's installation, over two with clocks wrong. The tax agency then refuses one restaurant's invoices. Only the guide warns.
   Asked of the owner, 2026-12-25: may new restaurants' codes get their own first letter? It would not cover two setups.
 - **A2369. A change by staff never closes a bill; a button does** (fiscal, the owner lands each). Done
-  for bills with no receipt yet. Left: Pay can briefly show the undiscounted price after a change,
-  until the till reads the bill again (small); reopened bills, which still close by themselves after a
+  for bills with no receipt yet. Left: reopened bills, which still close by themselves after a
   change; then a reopened bill's customer, whose change still files at once.
+  At the Counter, an order list asked for before a save and arriving after it can briefly show the older amount
+  on Pay, or the closing buttons, on a part-paid order (small).
   With the reopened bills: an exactly paid bill split off one still reopened stops the day close from
   finishing, so the daily report email is not sent.
   [Plan](superpowers/plans/2026-12-24-n-a2369-close-button.md)

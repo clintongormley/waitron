@@ -25,6 +25,7 @@ import {
   askCounterDeadEnds,
   counterSaleLines,
   hasCounterAdditions,
+  rereadDiscountedTotal,
   saveCounterAdditions,
   readCounterLines,
   readPlacedAfterFirstSend,
@@ -68,6 +69,7 @@ export interface CounterPlacementOptions {
   counterKitchenNote: CounterKitchenNote;
   changedDish: ChangedDishQuestion;
   counterBillBalance: CounterBillBalanceRead;
+  sentBalance: CounterBillBalanceRead;
   menuOffers: TillMenuOffers;
   billDiscounts: BillDiscountsController;
   rates: CustomItemRatesAsk;
@@ -180,6 +182,7 @@ export interface CounterPlacementOptions {
 
 export class TillCounterPlacement {
   constructor(private readonly options: CounterPlacementOptions) {}
+  readonly rereadTotal = (saved?: SaleLine[]) => void rereadDiscountedTotal(this.options, saved);
 
   askCounterDeadEnds(
     step: "pay" | "place" | "edit",
@@ -461,7 +464,9 @@ export class TillCounterPlacement {
           !risesInPlace(lineId)
         );
       });
-    return !mustReadBack || (await this.readBackSaved(id, session, visit));
+    if (mustReadBack) return this.readBackSaved(id, session, visit);
+    this.rereadTotal(lines);
+    return true;
   }
 
   /** The basket takes the order `id` as stored after its own save, so a later save names every
@@ -473,12 +478,10 @@ export class TillCounterPlacement {
     const options = this.options;
     const unlock = options.store.lockEdits();
     const offerOf = options.counterOffers(undefined, id);
+    const api = options.api();
     const [order, listed] = await Promise.all([
-      options
-        .api()
-        .retrieveWorkingOrder(id)
-        .catch(() => undefined),
-      readCounterLines(options.api(), id),
+      api.retrieveWorkingOrder(id).catch(() => undefined),
+      readCounterLines(api, id),
     ]);
     const zone =
       order === undefined
@@ -629,8 +632,7 @@ export class TillCounterPlacement {
         pending.invoice === invoice;
       if (!replay && !round) {
         this.#unconfirmedPlace = undefined;
-        if (!(await check("place"))) return;
-        if (!current()) return;
+        if (!(await check("place")) || !current()) return;
         const lines = counterSaleLines(options.store);
         const rows = [...options.store.lines];
         const label = options.store.label;

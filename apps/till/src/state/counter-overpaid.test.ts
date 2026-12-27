@@ -44,6 +44,10 @@ describe("CounterBillBalanceRead", () => {
     await vi.waitFor(() => expect(answered).toHaveBeenCalledOnce());
 
     expect(counter.balanceFor(listed)).toBeNull();
+    counter.retry();
+    expect(counter.restOf(listed)).toBe("-5.00");
+    counter.refresh();
+    expect(counter.restOf(listed)).toBeUndefined();
   });
 
   it("gives up on a read with no answer at a request's time limit, as a failed read", async () => {
