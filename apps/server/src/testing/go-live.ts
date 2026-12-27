@@ -1,17 +1,23 @@
 import { randomUUID } from "node:crypto";
+import { recordSale } from "@waitron/core";
 import {
   floorZones,
   nodes,
   openingHours,
+  readStandardSeriesId,
   seasons,
   specialDayDates,
   specialDays,
+  withTransaction,
   type Database,
 } from "@waitron/db";
 import { makeMasterKey } from "@waitron/credentials";
 import type { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { VerifactuBackend } from "@waitron/fiscal-verifactu";
+import { saleInput, steadyClock } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { planVenue } from "@waitron/provisioning";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
+import { nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
 import { diskKeyId } from "../disk-root.js";
 import { copyVenueForGoLive } from "../go-live-copy.js";
 import type { LiveBuildDeps } from "../go-live-build.js";
@@ -104,4 +110,16 @@ export async function confirmMasterKey(
     await mintMasterKey(practice, { bytes });
   });
   return `${practiceNodeId}/${diskKeyId(bytes)}`;
+}
+
+/** Records one sale on the only box `db` holds. */
+export async function sell(db: Database, deploymentEnvironment: "production" | "preproduction") {
+  const [node] = await db.select({ id: nodes.id }).from(nodes);
+  const nodeId = brandNodeId(node!.id);
+  const seriesId = brandSeriesId(await readStandardSeriesId(db, nodeId));
+  const now = { ...steadyClock, now: () => ({ ...steadyClock.now(), instant: new Date() }) };
+  const backend = new VerifactuBackend({ db, clock: now, deploymentEnvironment });
+  await withTransaction(db, (tx) =>
+    recordSale(tx, backend, saleInput({ nodeId, seriesId, clock: now })),
+  );
 }

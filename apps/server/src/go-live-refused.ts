@@ -13,7 +13,9 @@ export type GoLiveRefusal =
   | "space_low"
   | "cloud_connected"
   | "reader_test"
-  | "details_changed";
+  | "details_changed"
+  | "cancelled"
+  | "running";
 
 declare module "@waitron/shared" {
   interface ErrorParams {

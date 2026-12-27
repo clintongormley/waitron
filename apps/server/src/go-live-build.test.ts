@@ -19,7 +19,6 @@ import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { recordSale } from "@waitron/core";
 import { loadKeyRing, putCredential, tryGetCredential } from "@waitron/credentials";
 import {
   nodes,
@@ -28,7 +27,6 @@ import {
   persons,
   products,
   readDeploymentEnvironment,
-  readStandardSeriesId,
   readVenueSettings,
   sales,
   tenders,
@@ -38,18 +36,12 @@ import {
 } from "@waitron/db";
 import { seedCompletedCashRefund } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { emptyDrainResult } from "@waitron/fiscal";
-import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import { makeAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
-import {
-  recordStarts,
-  saleInput,
-  steadyClock,
-} from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { recordStarts } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createNameWait, parseEmailSettings, type VenueRequest } from "@waitron/provisioning";
-import { AppError, nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
+import { AppError } from "@waitron/shared";
 import { VENUE_HOLDER_FILE } from "@waitron/store";
 import { absences } from "@waitron/workforce";
 import { request as setupPage } from "../test/first-fiscal.js";
@@ -68,47 +60,17 @@ import { saveSmtpSettings } from "./mail-settings.js";
 import { copyMigrationsRoot, httpsVia } from "./testing/boot-harness.js";
 import { freePorts } from "./testing/free-ports.js";
 import { fullPractice, ring, SESSIONS, TILLS } from "./testing/full-practice.js";
-import { confirmMasterKey, diskHost, nightHours } from "./testing/go-live.js";
+import { agency, CERTIFICATE } from "./testing/go-live-agency.js";
+import { confirmMasterKey, diskHost, nightHours, sell } from "./testing/go-live.js";
 import { createHourTestClock, type HourTestClock } from "./testing/hour-test-clock.js";
 import { rowsIn } from "./testing/missing-ids.js";
 import { practiceRequest } from "./testing/practice-export.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { useTestProducer } from "./testing/test-producer.js";
 
-const agency = vi.hoisted(() => ({ accepts: true, saves: true, series: [] as string[] }));
-const CERTIFICATE = { pfxBase64: "c3ludGhldGlj", passphrase: "synthetic" };
-vi.mock("@waitron/composition", async (original) => {
-  const actual = await original<typeof import("@waitron/composition")>();
-  return {
-    ...actual,
-    ALL_MODULES: actual.ALL_MODULES.map((module) => {
-      if (module.name !== "fiscal-verifactu") return module;
-      const secret = module.fiscal!.provisioningSecret!;
-      return {
-        ...module,
-        fiscal: {
-          ...module.fiscal!,
-          provisioningSecret: {
-            ...secret,
-            validate: async (raw: { passphrase?: string }, subject: { taxId: string }) =>
-              raw.passphrase === "synthetic"
-                ? { ...raw, certKind: "sello" }
-                : secret.validate(raw, subject),
-            seal: async (...[held, raw]: Parameters<typeof secret.seal>) => {
-              if (agency.saves) await secret.seal(held, raw);
-            },
-          },
-          drain: async ({ db }: { db: Database }) => {
-            const series = rowsIn(db, "invoice_series");
-            agency.series.push(String(series.find((row) => row.purpose === "standard")?.code));
-            const answer = agency.accepts ? { recordsAccepted: 1 } : { recordsHalted: 1 };
-            return { ...emptyDrainResult(), ...answer };
-          },
-        },
-      };
-    }),
-  };
-});
+vi.mock("@waitron/composition", async (original) =>
+  (await import("./testing/go-live-agency.js")).withAgency(await original()),
+);
 vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
   readHourRelease: () => ({ instantMs: Date.parse("2026-10-15T00:00:00Z") }),
 }));
@@ -172,16 +134,6 @@ const asked = (personId: string, over: Partial<GoLiveRequest> = {}): GoLiveReque
 });
 const { signal } = new AbortController();
 
-async function sell(db: Database, deploymentEnvironment: "production" | "preproduction") {
-  const [node] = await db.select({ id: nodes.id }).from(nodes);
-  const nodeId = brandNodeId(node!.id);
-  const seriesId = brandSeriesId(await readStandardSeriesId(db, nodeId));
-  const now = { ...steadyClock, now: () => ({ ...steadyClock.now(), instant: new Date() }) };
-  const backend = new VerifactuBackend({ db, clock: now, deploymentEnvironment });
-  await withTransaction(db, (tx) =>
-    recordSale(tx, backend, saleInput({ nodeId, seriesId, clock: now })),
-  );
-}
 const count = async (db: Database, table: string) =>
   Number((await db.execute<{ n: number }>(sql.raw(`select count(*) n from ${table}`))).rows[0]!.n);
 
