@@ -34,6 +34,7 @@ tests: 140-240
 files:
 - apps/server/src/spa-api.ts
 - apps/server/src/spa-api.test.ts
+- apps/server/src/boot.conflict-recovery.test.ts
 - apps/dashboard/src/dashboard-app.ts
 - apps/dashboard/src/dashboard-app.help.test.ts
 - packages/ui/src/guide-sheet.test.ts

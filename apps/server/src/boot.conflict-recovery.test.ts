@@ -95,7 +95,9 @@ it("serves the cold recovery URL and authenticates its enabled module route at r
     headers: { accept: "text/html" },
   });
   expect(cold.status).toBe(200);
-  expect(await cold.text()).toBe("<html><body>recovery-dashboard-entry</body></html>");
+  expect(await cold.text()).toBe(
+    "<html data-box-guides><body>recovery-dashboard-entry</body></html>",
+  );
   await expect(
     fetch(`http://127.0.0.1:${port}/api/module-recovery/fiscal-verifactu/conflict`, {
       method: "POST",

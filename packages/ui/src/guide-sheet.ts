@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
+import { localGuideHref } from "./guide-page-href.js";
 import { baseStyles } from "./base-styles.js";
 import type { WtModal } from "./components/wt-modal.js";
 import "./components/wt-modal.js";
@@ -71,6 +72,19 @@ export class GuideSheet extends LitElement {
     if (page === null) return;
     this.#pageListeners = new AbortController();
     const { signal } = this.#pageListeners;
+    // The dialog behind the sheet uses Back to close. Frame history shares that step.
+    page.addEventListener(
+      "click",
+      (event) => {
+        const link = (event.target as Element | null)?.closest?.("a[href]");
+        if (!link || event.defaultPrevented) return;
+        const href = localGuideHref((link as HTMLAnchorElement).href);
+        if (!href) return;
+        event.preventDefault();
+        page.location.replace(href);
+      },
+      { signal },
+    );
     // Only the type is copied: no key and no position.
     const relay = (event: Event) =>
       this.dispatchEvent(new Event(event.type, { bubbles: true, composed: true }));

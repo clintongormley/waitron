@@ -474,7 +474,8 @@ Use `helpBadge(key, part, { guide })` from `apps/till/src/widgets/help-badge.ts`
 the till. It uses `apps/till/src/help-guide.ts` to choose the section in the till's language
 and fills in `guide-href` and the words for “Read more in the guide”.
 
-On the box, Dashboard opens local guide links in the same sheet as the till. The server marks
+In a browser running on the box itself, Dashboard opens local guide links in the same sheet as the till.
+Links between guide sections replace the page in the frame so Back can still close the dialog underneath. The server marks
 Dashboard's index with `data-box-guides` when `requestProvenFromBox` recognises the loopback
 connection. The separate remote staff site stays unmarked. Without the marker each link keeps
 its usual target. See `apps/server/src/spa-api.test.ts` and `apps/dashboard/src/dashboard-app.help.test.ts`.
@@ -485,10 +486,12 @@ because a till runs full screen and has no tab bar to come back by (the design,
 
 - `wt-help-tooltip` dispatches `wt-guide-open` (`detail: { href }`, bubbling, composed and
   cancelable) when its link is clicked, stops the click there, and closes its box. If a listener
-  cancels the event, the link does not open; if nobody does, it opens a new tab as before
+  cancels the event, the browser skips the link’s default action. Otherwise the link opens a new
+  tab unless Dashboard already cancelled the click in a browser running on the box itself
   (`packages/ui/src/components/wt-help-tooltip.ts`, `onGuideClick`).
 - `till-shell` listens for it, cancels it, and sets the sheet's address
-  (`apps/till/src/widgets/till-shell.ts`, `#onGuideOpen`). The till wraps the shared sheet
+  (`apps/till/src/widgets/till-shell.ts`, `#onGuideOpen`). A badge outside `till-shell` reaches no
+  sheet and opens a tab. The till wraps the shared sheet
   (`packages/ui/src/guide-sheet.ts`) in `till-guide-sheet` for dialog tracking and language changes.
   The shared sheet is a `wt-modal size="full"` holding the page in an
   `<iframe>`, headed by its `heading` property, or "Guide" when that is empty, with a Close button. The sheet draws that heading itself, above the

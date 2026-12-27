@@ -2397,7 +2397,7 @@ so the app can show the guide its own way, as `till-shell` does
 **A guide over the current screen.** Import `@waitron/ui/src/guide-sheet.js`. Set
 `waitron-guide-sheet`’s `href` to a local guide address and `locale` to the staff language.
 Set `heading` to replace the guide title. On `guide-close`, clear the address or remove the
-sheet and focus the opener. Dashboard handles local guide links centrally on the box.
+sheet and focus the opener. In a browser running on the box itself, Dashboard handles local guide links centrally.
 The till uses `till-guide-sheet` to track the open dialog and follow language changes.
 
 **A tab.** Set `help` on a `wt-tabs` item with `text` and `label`. To link to the guide, also set
