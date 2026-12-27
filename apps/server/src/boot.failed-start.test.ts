@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { assertNotAhead } from "./upgrade-schema-check.js";
+import * as migrations from "@waitron/migrations";
 import type { Hono } from "hono";
 import { BUILD_HEADER } from "@waitron/shared";
 import * as handoverGates from "./handover-gate.js";
@@ -729,6 +732,79 @@ describe("a start that fails after the venue folder is opened gives the folder b
     expect(folders).toEqual([state]);
     expect(letGo).toHaveBeenCalled();
     expect(holders[0]).toBe(process.pid);
+  }, 60_000);
+
+  it.each([
+    ["streaming", false, true],
+    ["streaming", true, false],
+    ["off", false, false],
+    ["refused", false, false],
+  ] as const)(
+    "closes with copy %s and spare %s",
+    async (state, spare, keep) => {
+      const dir = await seededVenueDir();
+      const server = await startServer(
+        await tradingEnv(dir, await stateDir(undefined, { leaf: true })),
+      );
+      const view = vi.spyOn(StreamHost.prototype, "status").mockReturnValue({
+        state,
+        generation: "current",
+        stateSince: new Date().toISOString(),
+        reason: null,
+        bucketProblem: null,
+        lastConfirmedUploadAt: null,
+        lagMs: 0,
+        ...(spare ? { toSpare: true as const } : {}),
+      });
+      try {
+        await server.close();
+        expect(existsSync(join(dir, "venue.db-wal"))).toBe(keep);
+      } finally {
+        view.mockRestore();
+      }
+    },
+    60_000,
+  );
+
+  it("keeps the active backup log across the installed schema check", async () => {
+    const dir = await seededVenueDir();
+    const store = await openVenueDatabase(dir);
+    try {
+      const doc = {
+        archive: null,
+        stream: { endpoint: null, bucket: "venue", region: "eu", prefix: "copy" },
+      };
+      await store.venue
+        .execute(sql`insert into settings (module, version, revision, doc, updated_at)
+        values ('backup', 1, 1, ${JSON.stringify(doc)}, ${new Date().toISOString()})
+        on conflict (module) do update set doc = excluded.doc`);
+    } finally {
+      await store.close({ keepVenueWal: true });
+    }
+    const log = join(dir, "venue.db-wal");
+    expect(existsSync(log)).toBe(true);
+    await assertNotAhead(dir, migrationsRoot);
+    expect(existsSync(log)).toBe(true);
+  });
+
+  it("keeps the venue held across migrations and releases it on migration failure", async () => {
+    const venueDir = await seededVenueDir();
+    const env = await tradingEnv(venueDir, await stateDir());
+    const migrate = migrations.applyMigrations;
+    let holder: number | undefined;
+    const failure = new Error("migration interrupted");
+    const spy = vi.spyOn(migrations, "applyMigrations").mockImplementationOnce(async (...args) => {
+      await migrate(...args);
+      holder = readVenueHolder(venueDir)?.pid;
+      throw failure;
+    });
+    try {
+      await expect(startServer(env)).rejects.toBe(failure);
+      expect(holder).toBe(process.pid);
+      expect(readVenueHolder(venueDir)).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
   }, 60_000);
 
   it("when the pending-adoption file cannot be read", async () => {

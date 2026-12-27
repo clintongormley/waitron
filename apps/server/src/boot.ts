@@ -903,13 +903,13 @@ async function bootServer(
           nodeId: config.node.nodeId,
           log,
         });
-  // Before ANY write, including migrations: a host pointed at another environment's database must
-  // stop here. A short-lived open, closed before `applyMigrations` opens the directory itself.
+  // Keep the venue held from the environment check until the regular store takes over.
   const stampProbe = await openVenueDatabase(config.venueDir);
+  const closeProbe = () => stampProbe.close();
+  undoOnFailure.push(closeProbe);
   let migrationModules: readonly WaitronModule[] = availableModules;
   let letGoOfCheckedAddresses: () => Promise<void>;
-  try {
-    // The first moment this start holds a node handle.
+  {
     if (placement?.kind === "copy_placed_owed") {
       await recordCopyPlaced({
         node: stampProbe.node,
@@ -951,13 +951,8 @@ async function bootServer(
       config.environment,
       availableModules.flatMap((module) => (module.fiscal === undefined ? [] : [module.fiscal])),
     );
-  } finally {
-    await stampProbe.close();
   }
 
-  // `applyMigrations` opens and closes its own store, so running it BEFORE the long-lived open below
-  // keeps the two from overlapping and leaves nothing open behind a failed migration. Setup mode
-  // migrates the full schema; trading also keeps installed optional sets current while Off.
   const firstPass = migrationOptionsFor(
     config.node === undefined
       ? []
@@ -1007,6 +1002,8 @@ async function bootServer(
   // beside it.
   const store = await openVenueDatabase(config.venueDir);
   undoOnFailure.push(() => store.close());
+  undoOnFailure.splice(undoOnFailure.indexOf(closeProbe), 1);
+  await closeProbe();
   // Again, because undoing runs newest first: saving stops before the store gives up the venue folder.
   undoOnFailure.push(letGoOfCheckedAddresses);
   const released = () => spareReleased(config.stateDir, log);
@@ -3262,8 +3259,6 @@ async function bootServer(
   // Reached by every boot past setup and adoption, standby and mirror included: each node writes its
   // own row by design (one row per node; owner, 2026-09-24).
   await sealedState.refresh();
-  // The live copy of venue.db to the owner's bucket, primary only. `start()` returns without
-  // waiting for the bucket, so a bucket that never answers cannot hold boot or a sale.
   const streamHost = new StreamHost({
     bus: liveEvents,
     db,
@@ -3290,8 +3285,11 @@ async function bootServer(
   });
   let shutdownStep = "shutdown_preparation";
   let streamStopping = false;
+  let keepVenueWal = false;
   let streamStopTimer: Timer | undefined;
   const stopStream = () => {
+    const view = streamHost.status();
+    keepVenueWal ||= view.state === "streaming" && !("toSpare" in view) && !view.bucketProblem;
     streamStopping = true;
     streamStopTimer?.cancel();
     return streamHost.stop();
@@ -4550,7 +4548,7 @@ async function bootServer(
         ]);
       },
       settleRequests: settleManagementRequests,
-      closePools: () => store.close(),
+      closePools: () => store.close({ keepVenueWal }),
     },
     {
       stop: async () => {

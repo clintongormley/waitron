@@ -918,6 +918,21 @@ describe("checkpointTruncate", () => {
 });
 
 describe("close", () => {
+  it("keeps only the streamed venue log even if the application never read from it", async () => {
+    const { directory, store } = await open();
+    store.venue.run(sql`create table sales (id integer primary key)`);
+    store.node.run(sql`create table sessions (id integer primary key)`);
+    await store.close({ keepVenueWal: true });
+    expect(readdirSync(directory)).toContain("venue.db-wal");
+    expect(readdirSync(directory)).not.toContain("node.db-wal");
+
+    const reopened = await openVenueStore({ directory, venueSchema, nodeSchema });
+    opened.push(reopened);
+    expect(tableNames(reopened.venue)).toContain("sales");
+    await reopened.close();
+    expect(readdirSync(directory)).not.toContain("venue.db-wal");
+  });
+
   it("resolves once the watchdog thread of the last held folder has ended", async () => {
     const { store } = await open();
     const watchdog = runningWatchdog();
