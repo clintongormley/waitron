@@ -150,11 +150,9 @@ virtual box. A signed numbered release-to-release upgrade and physical-box quali
 **27 December.** A box goes back by itself when a version installed at night does not open and nothing was
 written since ([plan](../superpowers/plans/2026-12-27-a-a950-go-back.md) and
 [what a start writes by itself](../superpowers/plans/2026-12-27-a-a950-go-back-writes.md);
-[when it stays](../../deploy/README.md#rehearsing-an-offered-install)). Still open: the rehearsal
-`upgrade-goes-back` in the emulator, before which no version is published, and the whole path on a real box
-with a signed offer. After a power cut while Restore puts the old data back, the box can refuse with "paired
-upgrades are not available", and Docker does not start (seen in the emulator, `upgrade-power-cut`). Being
-fixed before any version is published.
+[when it stays](../../deploy/README.md#rehearsing-an-offered-install)). The rehearsal `upgrade-goes-back` passed in
+the emulator that day, with a backup bucket and without one, and so did `upgrade-power-cut`. Still open: the
+whole path on a real box with a signed offer.
 
 **Historical design summary, 2026-10-29; retained receipts, superseded delivery requirements.**
 The approved design (27 October 2026, replaced on 9 November) follows the
