@@ -2497,16 +2497,16 @@ export class MenusScreen extends LitElement {
       layout="dashboard"
       .open=${this.structureSelecting}
       .label=${countOf("folders.selected", count)}
-      .emptySelection=${count === 0}
+      .countWidthLabel=${countOf("folders.selected", Math.max(2, count))}
       .cancelLabel=${t("action.cancel")}
       .cancelAccessibleLabel=${t("menus.cancel_selection")}
+      .moreLabel=${t("action.more_actions")}
       .cancelDisabled=${busy}
       .actions=${[
         { id: "selection-move", label: t("menus.move_selected"), disabled: count === 0 || busy },
         {
           id: "selection-remove",
           label: t("menus.remove_selected_confirm"),
-          destructive: true,
           disabled: !removable || busy,
         },
       ]}

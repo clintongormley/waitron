@@ -218,3 +218,33 @@ export function categoryDeleteChoices(
     )}
   </fieldset>`;
 }
+
+export function summariesMatch(
+  shownSummaries: readonly FolderSummary[],
+  fresh: readonly FolderSummary[],
+  scope: "contents" | "contents-and-routing",
+): boolean {
+  return fresh.every((summary, index) => {
+    const shown = shownSummaries[index];
+    return (
+      shown !== undefined &&
+      summary.folders === shown.folders &&
+      summary.activeProducts === shown.activeProducts &&
+      (scope === "contents" ||
+        (summary.routes === shown.routes && summary.ownRoutes === shown.ownRoutes))
+    );
+  });
+}
+
+export function isOneEmptyCategory(
+  selection: ProductSelection,
+  [summary]: readonly FolderSummary[],
+): boolean {
+  return (
+    selection.categoryIds.length === 1 &&
+    selection.productIds.length === 0 &&
+    summary?.folders === 0 &&
+    summary.products === 0 &&
+    summary.routes === 0
+  );
+}

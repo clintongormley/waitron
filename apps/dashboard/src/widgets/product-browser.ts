@@ -78,9 +78,13 @@ import {
   categoryDeleteChoices,
   categoryDeletePaths,
   categoryDeleteImpact,
+  isOneEmptyCategory,
   productCategoryDeleteStyles,
+  summariesMatch,
 } from "./product-category-delete.js";
 import {
+  focusSelectionExit,
+  keepSelectionFocus,
   observeProductsWidth,
   productSearchAndSelect,
   productSelectionBar,
@@ -181,7 +185,7 @@ export class ProductBrowser extends LitElement {
     keep: (keys) => (this.selected = keys),
   });
   readonly #takeawayVatActions = new ProductTakeawayVatActions(this, this.#availability, () =>
-    this.#focusSelectionExit(),
+    focusSelectionExit(this.renderRoot, this.selecting),
   );
   @state() private actionError: { message: string; announced: boolean } | null = null;
   readonly #operationOwner = {};
@@ -294,7 +298,7 @@ export class ProductBrowser extends LitElement {
       (action?.startsWith("mark-") || action === "change-takeaway-vat") &&
       !this.#availability.ids().length
     )
-      this.#focusSelectionExit();
+      focusSelectionExit(this.renderRoot, this.selecting);
     if (
       [
         "operation",
@@ -332,7 +336,7 @@ export class ProductBrowser extends LitElement {
       const notice = this.#availability.batchNotice;
       if (notice && ("error" in notice || "refusalWords" in notice)) {
         if (this.renderRoot.querySelector(".list-refusal:focus-within"))
-          queueMicrotask(() => this.#focusSelectionExit());
+          queueMicrotask(() => focusSelectionExit(this.renderRoot, this.selecting));
         this.#availability.dismissBatchNotice();
       } else if (this.#availability.refusal) {
         this.#availability.refusal = null;
@@ -649,7 +653,7 @@ export class ProductBrowser extends LitElement {
           this.operation = operation;
           const fresh = await this.#readAgain();
           if (fresh) {
-            this.operationError = this.#summaryMatches(fresh, "contents")
+            this.operationError = summariesMatch(this.summaries, fresh, "contents")
               ? t("folders.changed_unshown")
               : codeMessage("category.contents_changed");
             this.summaries = fresh;
@@ -661,6 +665,9 @@ export class ProductBrowser extends LitElement {
       this.#releaseOperation();
       this.operation = null;
       this.selected = drop ? this.selected.filter((key) => !drop.keys.includes(key)) : [];
+      void this.updateComplete.then(() =>
+        requestAnimationFrame(() => keepSelectionFocus(this.renderRoot, this.selecting)),
+      );
     } catch (error) {
       const code = codeOf(error);
       this.operation = operation;
@@ -697,26 +704,11 @@ export class ProductBrowser extends LitElement {
   async #unchanged(): Promise<boolean> {
     const fresh = await this.#readAgain();
     if (!fresh) return false;
-    const same = this.#summaryMatches(fresh, "contents-and-routing");
+    const same = summariesMatch(this.summaries, fresh, "contents-and-routing");
     this.summaries = fresh;
     if (same) return true;
     this.operationError = t("folders.summary_changed");
     return false;
-  }
-  #summaryMatches(
-    fresh: readonly FolderSummary[],
-    scope: "contents" | "contents-and-routing",
-  ): boolean {
-    return fresh.every((summary, index) => {
-      const shown = this.summaries[index];
-      return (
-        shown !== undefined &&
-        summary.folders === shown.folders &&
-        summary.activeProducts === shown.activeProducts &&
-        (scope === "contents" ||
-          (summary.routes === shown.routes && summary.ownRoutes === shown.ownRoutes))
-      );
-    });
   }
   #contentsImpact() {
     return categoryDeleteImpact(
@@ -846,13 +838,7 @@ export class ProductBrowser extends LitElement {
     const hideEffects = impact || blocked;
     const heading = deleteSelectionHeading(selection, this.categories, this.products);
     const singleProduct = selection.productIds.length === 1;
-    const [summary] = this.summaries;
-    const emptyCategory =
-      selection.categoryIds.length === 1 &&
-      selection.productIds.length === 0 &&
-      summary?.folders === 0 &&
-      summary.products === 0 &&
-      summary.routes === 0;
+    const emptyCategory = isOneEmptyCategory(selection, this.summaries);
     const deletesContents = impact !== null && this.#contentsChoice() === "delete";
     const offMenus = this.#productsToDelete.length
       ? offMenusSentence(
@@ -1016,13 +1002,10 @@ export class ProductBrowser extends LitElement {
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLElement>('[data-test="select"]')?.focus();
   }
-  #focusSelectionExit(): void {
-    if (!this.selecting || !this.renderRoot.querySelector("wt-selecting-header")?.focusCancel())
-      this.renderRoot.querySelector<HTMLElement>('[data-test="select"]')?.focus();
-  }
   readonly #dismissBatchNotice = (event: Event): void => {
     event.stopPropagation();
-    if ((event.currentTarget as HTMLElement).matches(":focus-within")) this.#focusSelectionExit();
+    if ((event.currentTarget as HTMLElement).matches(":focus-within"))
+      focusSelectionExit(this.renderRoot, this.selecting);
     this.#availability.dismissBatchNotice();
   };
 

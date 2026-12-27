@@ -546,7 +546,7 @@ export class UnitsScreen extends LitElement {
       layout="dashboard"
       .open=${this.selectingProducts}
       .label=${count === 1 ? t("units.selected_one") : t("units.selected_count").replace("{count}", String(count))}
-      .emptySelection=${count === 0}
+      .countWidthLabel=${t("units.selected_count").replace("{count}", String(Math.max(2, count)))}
       .cancelLabel=${t("action.cancel")}
       .cancelDisabled=${this.busy}
       .actions=${[{ id: "move-products", label: t("folders.move"), disabled: count === 0 || this.busy }]}

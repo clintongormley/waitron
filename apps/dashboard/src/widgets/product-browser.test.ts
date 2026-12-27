@@ -4,7 +4,12 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { registerIcons } from "@waitron/ui";
-import { chooseOption, chooseOptions } from "@waitron/ui/src/test-helpers.js";
+import {
+  chooseOption,
+  chooseOptions,
+  loadPhoneFont,
+  PHONE_FONT,
+} from "@waitron/ui/src/test-helpers.js";
 import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import {
@@ -2328,6 +2333,11 @@ function focusChain(): Element[] {
 
 const selectionHeader = (el: ProductBrowser) =>
   el.shadowRoot!.querySelector("wt-selecting-header")!;
+/** The bar's More while it holds anything. */
+const foldedMore = (el: ProductBrowser) =>
+  selectionHeader(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+    "wt-row-actions:not([inert])",
+  );
 export const selectionControl = (el: ProductBrowser, action: string) =>
   selectionHeader(el).shadowRoot!.querySelector<HTMLElement>(
     action === "cancel-selection" ? '[part="cancel"]' : `[data-test="${action}"]`,
@@ -2502,9 +2512,8 @@ it("enables mixed availability ticks on a Spanish phone and skips an inactive-on
   expect(bulkButton(el, "unavailable")?.disabled).toBe(true);
   tick("bread");
   await el.updateComplete;
-  const bar = selectionHeader(el);
-  await vi.waitFor(() => expect(bar.hasAttribute("data-compact")).toBe(true));
-  const more = bar.shadowRoot!.querySelector("wt-row-actions")!;
+  await vi.waitFor(() => expect(foldedMore(el)).not.toBeNull());
+  const more = foldedMore(el)!;
   await userEvent.click(more.shadowRoot!.querySelector('button[part="trigger"]')!);
   await vi.waitFor(() =>
     expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
@@ -2838,9 +2847,7 @@ it.each(["Close", "the next change", "Done", "leaving Products"])(
     await chooseView(el, "List");
     await selectKeys(el, ["bread", "cola"]);
     await vi.waitFor(() => expect(viewControl(el).slot).toBe("above-table"));
-    await vi.waitFor(() =>
-      expect(selectionHeader(el).shadowRoot!.querySelector("wt-row-actions")).not.toBeNull(),
-    );
+    await vi.waitFor(() => expect(foldedMore(el)).not.toBeNull());
     await clickSelectionControl(el, "mark-unavailable");
     await vi.waitFor(() => expect(availabilityBanner(el)?.role).toBe("alert"));
     const banner = availabilityBanner(el)!;
@@ -2909,7 +2916,7 @@ it("keeps the phone action bar in place while Delete reads a category", async ()
   await vi.waitFor(() => expect(viewControl(el).slot).toBe("above-table"));
   const bar = el.shadowRoot!.querySelector('[data-test="selection-bar"]')!;
   const before = bar.getBoundingClientRect().height;
-  await userEvent.click(selectionControl(el, "delete")!);
+  await clickSelectionControl(el, "delete");
   await expect
     .poll(() => deleteRoot(el)?.querySelector(".status")?.textContent)
     .toContain(t("folders.summary_loading"));
@@ -3079,6 +3086,66 @@ it("requires a move destination, excludes selected folders and descendants, and 
   await vi.waitFor(() => expect(dialog(el)).toBeNull());
   expect(count(el)).toBe("0 selected");
 });
+it.each(["move", "delete"])(
+  "puts the keyboard on the bar's Cancel after a %s that leaves nothing selected",
+  async (operation) => {
+    const el = await mountBrowser();
+    await selectKeys(el, ["folder:d", "bread"]);
+    const opener = selectionControl(el, operation)!;
+    opener.focus();
+    expect(focusChain()).toContain(opener);
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(operationConfirm(el)).not.toBeNull());
+    if (operation === "move") await destination(el, "f");
+    await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
+    operationConfirm(el)!.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(dialog(el)).toBeNull());
+    expect(count(el)).toBe("0 selected");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(focusChain()).toContain(selectionControl(el, "cancel-selection"));
+  },
+);
+it("puts the keyboard on the bar's Cancel after a dropped product has moved", async () => {
+  const el = await mountBrowser();
+  await selectKeys(el, ["folder:f"]);
+  drag(await nameCell(el, "bread"), await nameCell(el, "folder:f"));
+  await confirmDrop(el);
+  await vi.waitFor(() => expect(dialog(el)).toBeNull());
+  await vi.waitFor(() => expect(focusChain()).toContain(selectionControl(el, "cancel-selection")));
+});
+it("focuses Select after a category's own Move without scrolling back up to it", async () => {
+  const el = await mountBrowser();
+  const host = el.parentElement!;
+  host.style.cssText += ";block-size:120px;overflow:auto";
+  (await tableOf(el)).shadowRoot!.querySelector<HTMLElement>('[data-test="move-d"]')!.click();
+  await el.updateComplete;
+  await destination(el, "f");
+  host.scrollTop = 150;
+  expect(host.scrollTop).toBe(150);
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(dialog(el)).toBeNull());
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(selectHost(el)));
+  expect(host.scrollTop).toBe(150);
+});
+it("leaves the keyboard where the person put it while a Move closes", async () => {
+  const el = await mountBrowser();
+  await selectKeys(el, ["bread"]);
+  await press(el, "move");
+  await destination(el, "f");
+  const elsewhere = document.createElement("button");
+  el.parentElement!.append(elsewhere);
+  const closed = new MutationObserver(() => {
+    if (dialog(el)) return;
+    closed.disconnect();
+    elsewhere.focus();
+  });
+  closed.observe(el.shadowRoot!, { childList: true, subtree: true });
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(count(el)).toBe("0 selected"));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(document.activeElement).toBe(elsewhere);
+});
 it.each(["light", "dark"])(
   "draws Move quiet like Cancel while it waits for a destination, then blue (%s theme)",
   async (theme) => {
@@ -3183,36 +3250,7 @@ it("draws Delete quiet while its summary loads, then red", async () => {
 });
 const toolbarButton = (el: ProductBrowser, test: string) =>
   selectionControl(el, test) as HTMLElementTagNameMap["wt-button"];
-const buttonFill = (host: Element) =>
-  getComputedStyle(host.shadowRoot!.querySelector("button")!).backgroundColor;
-it.each(["light", "dark"])(
-  "draws a dimmed red Delete at zero selected and full red once a row is ticked (%s theme)",
-  async (theme) => {
-    const el = await mountBrowser();
-    el.parentElement!.setAttribute("data-theme", theme);
-    el.parentElement!.style.background = "var(--wt-color-bg)";
-    el.parentElement!.style.color = "var(--wt-color-text)";
-    await press(el, "select");
-    await selectionHeader(el).updateComplete;
-    const remove = toolbarButton(el, "delete");
-    const swatch = document.createElement("span");
-    el.parentElement!.append(swatch);
-    swatch.style.backgroundColor = "var(--wt-color-danger-disabled)";
-    expect(remove.getAttribute("disabled")).not.toBeNull();
-    expect(buttonFill(remove)).toBe(getComputedStyle(swatch).backgroundColor);
-    (await tableOf(el))
-      .shadowRoot!.querySelector<HTMLInputElement>(
-        'tr[data-row-key="bread"] input[type="checkbox"]',
-      )!
-      .click();
-    await el.updateComplete;
-    await remove.updateComplete;
-    swatch.style.backgroundColor = "var(--wt-color-danger)";
-    expect(remove.getAttribute("disabled")).toBeNull();
-    expect(buttonFill(remove)).toBe(getComputedStyle(swatch).backgroundColor);
-  },
-);
-it("draws the toolbar Delete quiet while the summary it asked for loads, then red", async () => {
+it("keeps the toolbar Delete unpressable while the summary it asked for loads", async () => {
   const el = await mountBrowser();
   let resolve!: (value: Awaited<ReturnType<DashboardApi["summariseFolders"]>>) => void;
   vi.mocked(el.api.summariseFolders).mockReturnValueOnce(new Promise((r) => (resolve = r)));
@@ -3221,12 +3259,10 @@ it("draws the toolbar Delete quiet while the summary it asked for loads, then re
   const remove = toolbarButton(el, "delete");
   await remove.updateComplete;
   expect(remove.getAttribute("disabled")).not.toBeNull();
-  expect(remove.variant).toBe("secondary");
   resolve([{ id: "d", folders: 1, products: 2, activeProducts: 2, routes: 1, ownRoutes: 1 }]);
   await vi.waitFor(() => expect(remove.getAttribute("disabled")).toBeNull());
-  expect(remove.variant).toBe("danger");
 });
-it("keeps the toolbar Delete red while the delete it started is being sent", async () => {
+it("keeps the toolbar Delete unpressable while the delete it started is being sent, and once nothing is ticked", async () => {
   const el = await mountBrowser();
   vi.mocked(el.api.summariseFolders).mockResolvedValue([
     { id: "f", folders: 0, products: 0, activeProducts: 0, routes: 0, ownRoutes: 0 },
@@ -3244,7 +3280,6 @@ it("keeps the toolbar Delete red while the delete it started is being sent", asy
   const remove = toolbarButton(el, "delete");
   await remove.updateComplete;
   expect(remove.getAttribute("disabled")).not.toBeNull();
-  expect(remove.variant).toBe("danger");
   finish();
   await vi.waitFor(() => {
     expect(count(el)).toBe("0 selected");
@@ -5402,28 +5437,35 @@ it("A462 Customise follows Filters, Select and search on one line in a Spanish l
   }
 });
 
-it("at phone width fits Select controls between Search and the rows", async () => {
+it("at phone width fits the selection bar on one line between Search and the rows, with Delete under More", async () => {
   const { page } = await import("vitest/browser");
   const width = window.innerWidth,
     height = window.innerHeight;
   await page.viewport(390, 640);
   try {
+    const font = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(font));
     const el = await mountBrowser();
+    el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
     await vi.waitFor(() => expect(viewControl(el).slot).toBe("above-table"));
     await selectKeys(el, ["bread"]);
     const table = await tableOf(el);
     const bar = el.shadowRoot!.querySelector('[data-test="selection-bar"]')!;
-    const more = () => selectionHeader(el).shadowRoot!.querySelector("wt-row-actions");
-    await vi.waitFor(() => expect(more()).not.toBeNull());
-    const controls = ["move", "delete", "cancel-selection"].map((id) => selectionControl(el, id)!);
-    const count = selectionHeader(el)
-      .shadowRoot!.querySelector('[part="count"]')!
-      .getBoundingClientRect();
-    const done = selectionControl(el, "cancel-selection")!.getBoundingClientRect();
-    const move = selectionControl(el, "move")!.getBoundingClientRect();
-    expect((count.top + count.bottom) / 2).toBeCloseTo((done.top + done.bottom) / 2, 0);
-    expect(done.right).toBeLessThan(bar.getBoundingClientRect().right);
-    expect(move.top).toBeGreaterThanOrEqual(done.bottom);
+    await vi.waitFor(() => expect(foldedMore(el)).not.toBeNull());
+    expect(selectionControl(el, "delete")!.closest("wt-row-actions")).toBe(foldedMore(el));
+    const controls = [
+      selectionControl(el, "cancel-selection")!,
+      selectionHeader(el).shadowRoot!.querySelector('[part="count"]')!,
+      selectionControl(el, "move")!,
+      foldedMore(el)!,
+    ];
+    const line = controls.map((control) => control.getBoundingClientRect());
+    for (let index = 1; index < line.length; index++) {
+      const { left, top, bottom } = line[index]!;
+      expect(left).toBeGreaterThanOrEqual(line[index - 1]!.right);
+      expect((top + bottom) / 2).toBeCloseTo((line[0]!.top + line[0]!.bottom) / 2, 0);
+    }
+    expect(line.at(-1)!.right).toBeLessThan(bar.getBoundingClientRect().right);
     const toolbar = table.shadowRoot!.querySelector(".table-toolbar")!.getBoundingClientRect();
     const firstRow = table
       .shadowRoot!.querySelector("tbody tr[data-row-key]")!
@@ -7025,7 +7067,7 @@ it.each([1280, 390])("restores takeaway VAT focus at %s px", async (width) => {
     );
   await selectKeys(el, ["bread"]);
   if (width === 390) {
-    await vi.waitFor(() => expect(selectionHeader(el).hasAttribute("data-compact")).toBe(true));
+    await vi.waitFor(() => expect(foldedMore(el)).not.toBeNull());
     await clickSelectionControl(el, "change-takeaway-vat");
   } else {
     takeawayVatButton(el)!.focus();

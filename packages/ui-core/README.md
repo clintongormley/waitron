@@ -5,7 +5,7 @@ The email functions return content for your application to send.
 It includes the button, icon button, input, textarea, card, icon, spinner, status dot,
 status badge (`wt-lozenge`), banner, disclosure, form actions, error summary, dialogs
 and placeholder.
-You can also use its theme tokens, field and danger panel styles and keyboard helpers.
+You can also use its theme tokens, tick box drawing, field and danger panel styles and keyboard helpers.
 Keep authentication and validation in your application.
 
 Use `wt-delete-dialog` to ask before something is deleted. Set `copy` for every word it shows and

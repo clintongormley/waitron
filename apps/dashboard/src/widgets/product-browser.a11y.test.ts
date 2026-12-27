@@ -422,15 +422,10 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
       )!;
       expect(button.disabled).toBe(false);
       if (state !== "button") {
-        const action = () => root.querySelector<HTMLElement>('[data-test="change-takeaway-vat"]')!;
         await vi.waitFor(() =>
-          expect(root.querySelector("wt-row-actions") !== null).toBe(el.clientWidth <= 640),
+          expect(root.querySelector("wt-row-actions:not([inert])")).toBeNull(),
         );
-        const menu = action().closest("wt-row-actions");
-        if (menu) {
-          await page.getByRole("button", { name: "More actions", exact: true }).click();
-          await page.getByRole("menuitem", { name: "Change takeaway VAT", exact: true }).click();
-        } else await userEvent.click(action());
+        await userEvent.click(button);
         const dialog = el.shadowRoot!.querySelector("dashboard-takeaway-vat-change-dialog")!;
         await vi.waitFor(() => expect(dialog.open).toBe(true));
         await dialog.updateComplete;

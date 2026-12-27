@@ -12,7 +12,11 @@ export const CLOSE_ICON_PATH =
 
 export const CHEVRON_DOWN_PATH = "M2 4L8 10L14 4L14 6.8L8 12.8L2 6.8Z";
 
+/*! check: Material Symbols, Copyright Google, Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0). */
+export const CHECK_ICON_PATH = "M6.37 12L2.57 8.2L3.52 7.25L6.37 10.1L12.48 3.98L13.43 4.93Z";
+
 const registry = new Map<string, string>([
+  ["check", CHECK_ICON_PATH],
   /*! account-person and menu-retry adapted from Google Material Symbols, Copyright Google, Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0).
    * menu-retry source: google/material-design-icons@10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7. */
   [

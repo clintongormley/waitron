@@ -5006,6 +5006,13 @@ describe("the Structure tree", () => {
         (box) => box.dataset.test !== "select-all",
       );
 
+    /** Room for both actions in the bar, whatever font the page draws in. */
+    async function withoutMore(): Promise<void> {
+      const { innerWidth, innerHeight } = window;
+      onTestFinished(() => page.viewport(innerWidth, innerHeight));
+      await page.viewport(1280, 844);
+    }
+
     async function pressSelect(el: MenusScreen): Promise<void> {
       selectToggle(el).click();
       await settleStructure(el);
@@ -5023,6 +5030,7 @@ describe("the Structure tree", () => {
     }
 
     it("holds Select and its Move, Remove and Cancel actions until Structure Save finishes", async () => {
+      await withoutMore();
       const pending = deferred<{ dropped: [] }>();
       const client = api({ saveMenuStructure: vi.fn(() => pending.promise) });
       const el = await mountLunch(client);
@@ -5055,29 +5063,42 @@ describe("the Structure tree", () => {
     });
 
     it.each([
-      ["en-GB", "Move to section…"],
-      ["es-ES", "Mover a una sección…"],
+      ["en-GB", "More actions", ["Move to section…"], ["Remove"]],
+      ["es-ES", "Más acciones", [], ["Mover a una sección…", "Quitar"]],
     ])(
-      "puts the count and Cancel above the Structure actions on a phone in %s",
-      async (locale, moveLabel) => {
+      "shows on a phone what stands beside a named More and what is under it, in %s",
+      async (locale, more, beside, under) => {
         await at([390, 844], locale, async () => {
+          const font = await loadPhoneFont();
+          onTestFinished(() => void document.fonts.delete(font));
           const el = await mountLunch();
+          el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
           await pressSelect(el);
           await tick(el, "m-burger");
-          const move = q(el, '[data-test="selection-move"]')!;
-          expect(text(move)).toBe(moveLabel);
-          await vi.waitFor(() => {
-            const count = q(el, '[data-test="selected-count"]')!.getBoundingClientRect();
-            const cancel = q(el, '[data-test="selection-done"]')!.getBoundingClientRect();
-            const action = move.getBoundingClientRect();
-            const remove = removeButton(el).getBoundingClientRect();
-            expect(action.top).toBeGreaterThanOrEqual(cancel.bottom);
-            expect(remove.left).toBeGreaterThan(action.left);
-            expect(cancel.top).toBeLessThan(count.bottom);
-          });
+          const header = el.shadowRoot!.querySelector("wt-selecting-header")!;
+          await header.updateComplete;
+          const actions = [...header.shadowRoot!.querySelectorAll("wt-button[data-test]")];
+          expect(actions.map(text)).toEqual(beside);
+          const trigger = page.getByRole("button", { name: more, exact: true });
+          await trigger.click();
+          expect(page.getByRole("menuitem").elements().map(text)).toEqual(under);
         });
       },
     );
+
+    it("keeps Move where it is when one ticked row becomes two", async () => {
+      await at([1280, 844], "es-ES", async () => {
+        const el = await mountLunch();
+        await pressSelect(el);
+        await tick(el, "m-burger");
+        const left = () => q(el, '[data-test="selection-move"]')!.getBoundingClientRect().left;
+        const before = left();
+        await tick(el, "m-drinks");
+        expect(text(q(el, '[data-test="selected-count"]'))).toBe("2 seleccionados");
+        // Chromium rounds each piece of text up to a 64th of a pixel.
+        expect(Math.abs(left() - before)).toBeLessThan(0.05);
+      });
+    });
 
     it("Escape on a ticked Structure row clears the selection and focuses Select", async () => {
       const el = await mountLunch();
@@ -5138,6 +5159,7 @@ describe("the Structure tree", () => {
     });
 
     it("offers Select as the only mode icon button; pressed, rows carry boxes and the bar shows", async () => {
+      await withoutMore();
       const el = await mountLunch();
       const toggle = selectToggle(el);
       expect(toggle.localName).toBe("button");
@@ -5177,7 +5199,7 @@ describe("the Structure tree", () => {
       expect(header.shadowRoot!.querySelector('[role="status"]')).toBe(status);
       expect(text(q(el, '[data-test="selected-count"]'))).toBe("1 selected");
       expect(removeButton(el).disabled).toBe(false);
-      expect(removeButton(el).variant).toBe("danger");
+      expect(removeButton(el).variant).toBe("secondary");
       expect(allInStructure(el, '[data-test^="drag-"]').map((grip) => grip.dataset.test)).toEqual([
         "drag-m-burger",
         "drag-m-drinks",
@@ -6138,19 +6160,20 @@ describe("the Structure tree", () => {
         expect(writeCalls(client)).toEqual([]);
       });
 
-      it("sits before Remove, disabled until something is selected and outlined throughout", async () => {
+      it("sits before Remove, disabled until something is selected and an ordinary button throughout", async () => {
+        await withoutMore();
         const el = await mountLunch();
         await pressSelect(el);
         expect(moveButton(el).nextElementSibling).toBe(removeButton(el));
         expect(text(moveButton(el))).toBe("Move to section…");
         expect(moveButton(el).disabled).toBe(true);
-        expect(moveButton(el).variant).toBe("ghost");
+        expect(moveButton(el).variant).toBe("secondary");
         moveButton(el).click();
         await el.updateComplete;
         expect(modal(el, "move-selected").open).toBe(false);
         await tick(el, "m-drinks");
         expect(moveButton(el).disabled).toBe(false);
-        expect(moveButton(el).variant).toBe("ghost");
+        expect(moveButton(el).variant).toBe("secondary");
       });
 
       it("stages a move from two lists, in tree order, then opens the destination", async () => {

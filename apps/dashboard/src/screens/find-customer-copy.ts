@@ -143,7 +143,6 @@ export class CustomerCopy implements ReactiveController {
         layout="dashboard"
         .open=${this.selecting}
         .label=${countOf("find.selected", count)}
-        .emptySelection=${count === 0}
         .countWidthLabel=${countOf("find.selected", Math.max(2, count))}
         .cancelLabel=${t("action.cancel")}
         .actions=${[

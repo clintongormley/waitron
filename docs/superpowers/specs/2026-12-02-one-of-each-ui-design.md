@@ -641,6 +641,12 @@ toolbar above (filter, search, List/Tree) stays. In forced colours it follows th
 rule. Light and dark both pass the repository's contrast rules (builder's check: `--wt-color-text`
 as a ground in dark mode is light, so the pair inverts).
 
+> _27 December 2026 (D780):_ this look, the dark bar decided above and the two lines on a phone are
+> replaced. In `wt-selecting-header`, Cancel is now at the left, before the
+> count, and on the dashboard a destructive action is at the right edge (owner, 25 December 2026,
+> 22:43). The bar is one line in the pale colour of a ticked row, with white buttons, a destructive one
+> outlined in red, and what does not fit goes under More actions (owner, 26 December 2026, 23:02).
+
 ### Building it (builder's call, within the above)
 
 - `packages/ui/src/components/wt-selecting-header.ts` (built for the till by lane N's 9d-1, #4890)

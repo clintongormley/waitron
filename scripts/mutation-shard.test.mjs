@@ -284,6 +284,7 @@ describe("the selection follows each package's own stryker config", () => {
     const selected = mutateFiles(packageDir("ui"), configOf("ui").mutate);
     expect(eligibleFiles("ui").filter((path) => !selected.includes(path))).toEqual([
       "src/a11y-helpers.ts",
+      "src/selecting-header-test-helpers.ts",
       "src/test-helpers.ts",
       "src/vitest-park-pointer.ts",
       "src/vitest-pointer-gestures.ts",

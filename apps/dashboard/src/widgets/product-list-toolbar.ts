@@ -182,7 +182,6 @@ export function productSelectionBar(options: {
     layout="dashboard"
     .open=${options.selecting}
     .label=${label}
-    .emptySelection=${options.count === 0}
     .countWidthLabel=${countOf("folders.selected", Math.max(2, options.count))}
     .cancelLabel=${t("action.cancel")}
     .moreLabel=${t("action.more_actions")}
@@ -196,4 +195,19 @@ export function productSelectionBar(options: {
       commands[event.detail.action]();
     }}
   ></wt-selecting-header>`;
+}
+
+export function focusSelectionExit(
+  root: ParentNode,
+  selecting: boolean,
+  options?: FocusOptions,
+): void {
+  if (!selecting || !root.querySelector("wt-selecting-header")?.focusCancel())
+    root.querySelector<HTMLElement>('[data-test="select"]')?.focus(options);
+}
+
+// Select can be scrolled out of sight above the row the person acted on.
+export function keepSelectionFocus(root: ParentNode, selecting: boolean): void {
+  if (document.activeElement === document.body)
+    focusSelectionExit(root, selecting, { preventScroll: true });
 }
