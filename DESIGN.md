@@ -4635,22 +4635,23 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   the kitchen's own screens. It says **Preparing** («En preparación») once the first dish is
   started, and **Ready** («Listo») only when every dish is; then the heading "Ready at 13:30"
   becomes "Your order is ready" («Tu pedido está listo»). An order with nothing to cook stays
-  **Received** until its promised time, for **Now** too; handing the order over makes it **Ready**
-  sooner (the watcher, 24 Dec 2026 07:04; not an owner decision). A finished step is a circle filled
-  in the main colour with a tick, its label in grey; the current step is a thick ring with its label
-  in bold; a step to come is a pale empty circle. The three circles stay level on their line, also
-  when a label takes two lines. Each change is read out once, and neither the cursor nor the page
-  moves, unless cancelling closes while its question is open, as under cancelling below. After the
-  order is handed over the page stays on "Your order is ready". The page speaks the language saved
-  with the order, unless the guest picks another. When a pause ends and the chosen time is gone, the
-  red line under the Collect card on the menu says "That collection time is no longer available."
-  («Esa hora de recogida ya no está disponible.»), at every width (the words: the watcher, 24 Dec
-  2026 06:30). A dish sold by weight or measure is ordered online too (the owner, 24 Dec 2026
-  09:49; A2356), as under "A dish sold by weight or measure" above. "Not available online" («No
-  disponible en línea») shows under the price, in the look of **Sold out** but without fading, only
-  when the published menu does not carry the dish's unit. Not drawn, and not owner
-  decisions: Preparing, the page after handover, the dish not available online, the lost time on the
-  menu, and the wide layout.
+  **Received** until its promised time, for **Now** too (the watcher, 24 Dec 2026 07:04; not an
+  owner decision). Handing any order over ends the steps at once, whatever the kitchen has marked. A
+  finished step is a circle filled in the main colour with a tick, its label in grey; the current
+  step is a thick ring with its label in bold; a step to come is a pale empty circle. The three
+  circles stay level on their line, also when a label takes two lines. Each change is read out once,
+  and neither the cursor nor the page moves, unless cancelling closes while its question is open, as
+  under cancelling below. Once staff hand the order over, the heading says "Your order has been
+  collected" («Tu pedido se ha recogido») and all three steps are finished ones (the watcher, 27 Dec
+  2026 04:33; not an owner decision, #7453). The page speaks the language saved with the order,
+  unless the guest picks another. When a pause ends and the chosen time is gone, the red line under
+  the Collect card on the menu says "That collection time is no longer available." («Esa hora de
+  recogida ya no está disponible.»), at every width (the words: the watcher, 24 Dec 2026 06:30). A
+  dish sold by weight or measure is ordered online too (the owner, 24 Dec 2026 09:49; A2356), as
+  under "A dish sold by weight or measure" above. "Not available online" («No disponible en línea»)
+  shows under the price, in the look of **Sold out** but without fading, only when the published
+  menu does not carry the dish's unit. Not drawn, and not owner decisions: Preparing, the page after
+  handover, the dish not available online, the lost time on the menu, and the wide layout.
   **Cancelling a collection order, on the guest's phone:** `c1` 1; the cancelled pages take their
   look from `c2` 5. Spec: `2026-12-22-online-ordering-design.md` §5. Drawing approved 22 Dec; the
   built pages approved by the owner, 24 Dec 2026 16:06, and money returned in part or both ways
