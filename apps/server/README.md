@@ -871,7 +871,7 @@ The ones worth grepping for:
   `errorCode` and `consecutiveFailures`. Use the `job` field to distinguish `attendance.end_of_day`,
   `mail.send` and `fiscal.certificate_reminders` from other runner jobs.
   The certificate job queues expiry reminders for managers and administrators. The shared mail
-  sender sends the messages, with saved SMTP taking priority over opted-in Cloud delivery.
+  sender sends the messages, with saved SMTP taking priority over Cloud delivery.
 - **`customer_search.failed`** (`error`) — `{ errorCode }`, never what was typed. A search could not
   be answered, so the list in memory was thrown away and `customer.search` was woken to build it.
 - **`server.listening`** (`info`) — `{ port, environment }`, logged once the HTTP listener has
