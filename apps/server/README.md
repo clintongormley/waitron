@@ -403,14 +403,15 @@ The read omits authentication secrets and shows saved settings even when develop
 is captured locally. Demo refuses settings changes, including removal.
 The Prepare and Live setup test endpoint is `POST /setup-api/email-test`; it refuses settings with no
 `user` (`email.settings_invalid`, field `user`) before connecting, and answers
-`email.test_login_required` without sending when the server offers no login. Outside development, Live provisioning, and Prepare provisioning without a
-current Cloud sign-in, require an `email` object with
+`email.test_login_required` without sending when the server offers no login.
+The Live wizard may omit `email`. Command-line Live setup still requires it. Outside development,
+Prepare without a current Cloud sign-in requires it and answers `setup.email_required` if it is missing.
+To supply a mail server, send an `email` object with
 `server`, numeric `port`, `encryption` (`starttls` or `tls`), `from`, and optional `user` and
 `password`. Use the same values you tested. Before publishing the trading configuration, the
 server seals the connection URL under `email.smtp` and saves the sender address in the `mail`
-settings document in the same transaction. Missing settings answer `setup.email_required`, naming
-`email`; malformed settings name the offending field. A Prepare setup signed in to Cloud may omit
-`email`; the reply then says in `cloudEmail` whether Cloud sends. Demo refuses supplied settings,
+settings document in the same transaction. Malformed settings name the offending field. When Prepare uses a Cloud sign-in
+and omits `email`, `cloudEmail` in the reply says whether Cloud sends. Demo refuses supplied settings,
 and development provisioning may omit them. You can enter these settings in the Prepare or Live wizard
 or, as an admin, on the dashboard's **System → Email** page (`/email`). Managers can view
 the redacted settings there. The dashboard shows the server and sender
@@ -520,10 +521,9 @@ recorded names, while the terminal lists the names from the current seed. To reb
 practice data with the current names, run `wa-wt reset demo <worktree-name>` (Claude, for its own
 copy: `wa-wt reset own demo <worktree-name>`).
 
-For a new Prepare or Live venue outside development, the setup wizard asks for the mail server
-settings and sends a test message to your administrator address. Continue becomes available when
-the server accepts a test of the current settings. In Prepare, once you are signed in to
-Waitron Cloud, you can leave the mail server blank. When you enter a mail server, final
+You can leave the mail server blank in the Live wizard or in Prepare when signed in to Waitron
+Cloud. If you enter settings, send a test message to your administrator address. Continue becomes
+available when the server accepts a test of the current settings. When you enter a mail server, final
 setup seals the connection URL in the credential vault and saves the sender address in the mail
 settings document.
 

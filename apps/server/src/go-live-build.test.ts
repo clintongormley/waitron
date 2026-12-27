@@ -497,13 +497,29 @@ it("an expired certificate in practice is refused as setup refuses it", async ()
   expect(waits).toEqual([]);
 });
 
-it.each([
-  ["fiscal.aeat", "setup.provisioning_secret_required"],
-  ["email.smtp", "setup.email_required"],
-])("with no %s saved or typed, it is refused before any wait", async (purpose, code) => {
+it("refuses a missing certificate before any wait", async () => {
   const practice = await practiceWithLogins();
-  await source.db.delete(venueCredentials).where(eq(venueCredentials.purpose, purpose));
-  await expect(practice.prepare(UNTYPED)).rejects.toMatchObject({ code });
+  await source.db.delete(venueCredentials).where(eq(venueCredentials.purpose, "fiscal.aeat"));
+  await expect(practice.prepare(UNTYPED)).rejects.toMatchObject({
+    code: "setup.provisioning_secret_required",
+  });
+  expect(waits).toEqual([]);
+});
+
+it("finishes Go live without a typed or saved mail server", async () => {
+  const practice = await practiceWithLogins();
+  await source.db.delete(venueCredentials).where(eq(venueCredentials.purpose, "email.smtp"));
+  const live = await (await practice.prepare(UNTYPED)).finish();
+  await inLive(live, async (db) => {
+    expect(await withTransaction(db, (tx) => readSavedSmtp(tx, ring))).toBeNull();
+  });
+});
+
+it("refuses partial mail settings before waiting even with a saved login", async () => {
+  const practice = await practiceWithLogins();
+  await expect(practice.prepare({ email: { ...EMAIL, password: "" } })).rejects.toMatchObject({
+    code: "email.settings_invalid",
+  });
   expect(waits).toEqual([]);
 });
 

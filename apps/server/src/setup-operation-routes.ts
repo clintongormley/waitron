@@ -292,7 +292,7 @@ export function mountSetupOperationRoutes(
         deps.devMode !== true &&
         environment === "preproduction";
       if (
-        (mode === "prepare" || mode === "live") &&
+        mode === "prepare" &&
         deps.devMode !== true &&
         rawEmail === undefined &&
         // Once the venue is written, an ended sign-in must not stop the rest of its setup.

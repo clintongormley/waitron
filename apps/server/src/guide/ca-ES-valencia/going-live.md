@@ -8,7 +8,7 @@ Tin a mà:
 
 - Un servidor buit. Si només en tens un, el pots [restablir](servers.md#reset-this-box) després de descarregar l’exportació. Aleshores se n’esborren les dades de pràctica i les seues caixes deixen de funcionar fins que les tornes a vincular.
 - El fitxer del certificat per a l’AEAT i la seua contrasenya. Consulta [Tria un certificat que pugues fer servir durant la configuració](aeat-certificate.md).
-- El nom, l’usuari i la contrasenya del teu servidor de correu. L’exportació no els inclou. Consulta [Configura un servidor de correu](email.md#set-up).
+- Si uses el teu propi servidor de correu, tin a mà el nom, l’usuari i la contrasenya. L’exportació no els inclou. Consulta [Configura un servidor de correu](email.md#set-up).
 
 Abans de continuar, guarda en un altre lloc una còpia de seguretat completa del servidor de preparació i el seu [paquet de recuperació](backups.md#recovery-pack). Amb els dos pots [restaurar la còpia](backup-recovery.md#source) en un servidor buit i tornar a començar.
 
@@ -34,7 +34,9 @@ En la pàgina del certificat del servidor nou pot aparéixer l’avís «Si el l
 
 Tria **Inicia un restaurant nou**. Si la configuració ha trobat el servidor de preparació, oferix primer **Unix-te com a servidor de reserva**: no tries esta opció. **Inicia un restaurant nou** és davall, a **Altres opcions**. Activa **Entenc que no es pot desfer** i confirma-ho. Des d’aquell moment, este servidor envia totes les vendes a l’AEAT.
 
-A **Importa una configuració**, tria el fitxer, introduïx-ne la contrasenya i tria **Revisa la configuració**. Tria **Mateix NIF** si ha d’emetre les factures la mateixa empresa, o **NIF nou** si les ha d’emetre una altra. Després ompli les dades del teu compte, comprova les dades del local, afig el certificat, introduïx el servidor de correu i tria **Envia un missatge de prova**. Revisa el resum, tria **Activa este servidor** i mantín la pàgina oberta fins que acabe. Si et pregunta si l’hora és correcta, comprova-la i respon.
+A **Importa una configuració**, tria el fitxer, introduïx-ne la contrasenya i tria **Revisa la configuració**. Tria **Mateix NIF** si ha d’emetre les factures la mateixa empresa, o **NIF nou** si les ha d’emetre una altra. Després ompli les dades del teu compte, comprova les dades del local i afig el certificat. Si uses el teu propi servidor de correu, introduïx-ne les dades i tria **Envia un missatge de prova**. Revisa el resum, tria **Activa este servidor** i mantín la pàgina oberta fins que acabe. Si et pregunta si l’hora és correcta, comprova-la i respon.
+
+Fins que el servidor puga enviar correus, imprimix els rebuts i les factures. Les invitacions al personal i els missatges per a restablir contrasenyes no es poden enviar per correu.
 
 Guarda el [paquet de recuperació](backups.md#recovery-pack) nou. El del servidor de preparació no obri les còpies del nou.
 
@@ -70,7 +72,7 @@ Repassa esta llista al tauler del servidor nou.
 - **Horari:** obri **Calendari** i comprova l’horari de les quatre [temporades](opening-hours.md#seasons). Si no el vas canviar durant la preparació, és de 10:00 a mitjanit, cada dia.
 - **Impressores:** les impressores USB, Bluetooth i de xarxa continuen activades o desactivades, tal com estaven. Si el servidor nou és una altra màquina, connecta-hi les impressores USB i torna a aparellar les Bluetooth. Seguix [Després d’importar una configuració](printers.md#after-import), que també explica què cal fer amb els agents d’impressió d’altres dispositius i les impressores d’oficina (A4). Després comprova a **Estacions de preparació** que cada estació té una impressora o una pantalla. Un plat enviat a una estació sense cap de les dos no arriba a la cuina. Finalment, obri **Impressores** i tria **Imprimix una pàgina de prova** al menú de la fila de cada impressora que uses.
 - **Dispositius:** a cada caixa, mòbil i tauleta, [instal·la el certificat del servidor nou](table-service.md#certificate-trust) i [vincula el dispositiu](devices.md#add-a-device). Després comprova a **Dispositius** quina impressora utilitza cada caixa. Si has restablit el mateix servidor, el certificat no ha canviat i només cal que els vincules.
-- **Personal:** excepte el teu, els comptes importats encara no poden iniciar sessió. A **Usuaris**, tria **Activa i envia una invitació** al menú **⋮** de cada persona. Consulta [Accés al compte](staff.md#account-access).
+- **Personal:** excepte el teu, els comptes importats encara no poden iniciar sessió. Primer comprova que el servidor pot [enviar correus](email.md#set-up). A **Usuaris**, tria **Activa i envia una invitació** al menú **⋮** de cada persona. Consulta [Accés al compte](staff.md#account-access).
 - **Targetes:** [configura el teu proveïdor de targetes](modules.md#set-up) i afig els lectors.
 - **Compte bancari:** si vas triar **NIF nou** i tanques comptes com a pagament ajornat, [introduïx el compte bancari del negoci](table-service.md#business-details).
 - **Hora:** si la caixa diu que els cobraments esperen l’hora del servidor, [confirma-la](box-status.md#clock-waiting).

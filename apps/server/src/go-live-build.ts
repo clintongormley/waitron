@@ -258,8 +258,7 @@ export async function prepareLive(
       ...(await practice.venue.withReadTransaction((tx) => carriedSettings(tx, deps.ring, asked))),
     });
     const early = await firstFiscalPayload(host, state, await settings());
-    const { contribution, aeatCert, email } = early;
-    if (email === undefined) throw new AppError("setup.email_required", { field: "email" });
+    const { contribution, aeatCert } = early;
     const copy = copyOf(deps, nodeId, request.sessionId, provision.venue.timeZone);
     await assertHoursMove(practice, copy, provision.venue.dayCutover);
     // Each try makes a new sample, whose number would otherwise repeat within a minute.

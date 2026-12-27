@@ -186,6 +186,7 @@ it("carries a saved bank account in the configuration export, in its own field o
 });
 
 it.each([
+  { newTaxpayer: false, change: "none", launch: "direct", blankMail: true },
   { newTaxpayer: false, change: "none", launch: "direct", staffLanguage: "en" },
   { newTaxpayer: false, change: "none", launch: "supervised", staffLanguage: "es" },
   { newTaxpayer: true, change: "none", launch: "direct" },
@@ -196,7 +197,7 @@ it.each([
   { newTaxpayer: false, change: "none", launch: "direct", claimFrom: "preview" },
   { newTaxpayer: true, change: "none", launch: "direct", provisionAfterMs: 31_000 },
 ])(
-  "$launch owned Live setup binds staged menu: new taxpayer $newTaxpayer, $change, readiness after import $readinessAfterImport, claim from $claimFrom, provision after $provisionAfterMs ms",
+  "$launch owned Live setup binds staged menu: blank mail $blankMail, new taxpayer $newTaxpayer, $change, readiness after import $readinessAfterImport, claim from $claimFrom, provision after $provisionAfterMs ms",
   async ({
     newTaxpayer,
     change,
@@ -205,6 +206,7 @@ it.each([
     claimFrom,
     staffLanguage,
     provisionAfterMs,
+    blankMail,
   }) => {
     const date = "2030-12-20";
     const artifact = await configurationArtifact(async (tx) => {
@@ -528,14 +530,6 @@ it.each([
       } else if (change === "missing") {
         await rm(join(stateDir, "flows/setup/import/marker.json"));
       }
-      if (change === "none" && launch === "direct" && !newTaxpayer) {
-        const { email: _email, ...beforeEmail } = live;
-        void _email;
-        expect(await post("/setup-api/provision", beforeEmail)).toMatchObject({
-          status: 400,
-          body: { error: { code: "setup.email_required", params: { field: "email" } } },
-        });
-      }
       time.clock.advance(provisionAfterMs ?? 0);
       const optedIn = staffLanguage === "en";
       if (optedIn) {
@@ -548,6 +542,7 @@ it.each([
       }
       const activated = await post("/setup-api/provision", {
         ...live,
+        ...(blankMail ? { email: undefined } : {}),
         ...(staffLanguage ? { errorReportsEnabled: optedIn } : {}),
       });
       if (change !== "none") {
@@ -633,7 +628,12 @@ it.each([
         const mail = db
           .prepare("select doc, updated_by as actor from settings where module = 'mail'")
           .get();
-        expect(mail).toEqual({ doc: JSON.stringify({ from: "owner@example.test" }), actor: null });
+        if (blankMail) expect(mail).toBeUndefined();
+        else
+          expect(mail).toEqual({
+            doc: JSON.stringify({ from: "owner@example.test" }),
+            actor: null,
+          });
         expect(db.prepare("select name from products").all()).toEqual([
           { name: "Prepared gazpacho" },
         ]);

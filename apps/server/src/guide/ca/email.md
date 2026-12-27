@@ -20,12 +20,11 @@ Els missatges enviats pel servidor de correu desat i la prova d’aquesta pàgin
 local al costat de l’adreça del remitent. Si la pàgina indica que l’adreça desada no és vàlida,
 tria **Canvia el servidor de correu** i corregeix **Adreça del remitent** abans de repetir la prova.
 
-Si tries **Prepara el teu restaurant** o **Inicia un restaurant nou**, introdueix la configuració
-del servidor de correu i envia una prova a l’adreça de l’administrador. La configuració inicial
+Si afegeixes el teu propi servidor de correu, introdueix-ne les dades i envia una prova a l’adreça de l’administrador. La configuració inicial
 només prova servidors de correu que permeten iniciar sessió amb usuari i contrasenya.
-Si el teu accepta correu sense iniciar sessió, configura primer un servidor amb inici de sessió
-i després canvia’l pel teu a **Sistema → Correu electrònic**, on pots deixar desactivada l’opció
-**Fes servir l’autenticació**. Pots ometre el servidor de correu en desenvolupament o si
+Si el teu accepta correu sense iniciar sessió, omet-lo si l’assistent t’ho permet. Si no, fes servir un servidor
+amb inici de sessió durant la configuració. Després afegeix el teu a **Sistema → Correu electrònic**, on pots deixar desactivada l’opció
+**Fes servir l’autenticació**. Pots ometre el servidor de correu a **Inicia un restaurant nou**, en desenvolupament o si
 has iniciat sessió a Waitron Cloud a **Prepara el teu restaurant**. Un servidor connectat a
 Cloud envia els correus a través de Cloud mentre no té cap servidor de correu propi.
 Si deses un servidor de correu propi, les invitacions i els missatges per restablir la contrasenya

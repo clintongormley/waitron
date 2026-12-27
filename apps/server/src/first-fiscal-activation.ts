@@ -144,8 +144,6 @@ export async function activateFirstFiscal(
     req = firstFiscalProvisionRequest(state);
   if (body.errorReportsEnabled !== undefined && !deps.initialiseErrorReports)
     throw new AppError("setup.not_ready", {});
-  if (state.frozen.environment === "production" && payload.email === undefined)
-    throw new AppError("setup.email_required", { field: "email" });
   await deps.writeClockSteps?.();
   return activateFirstSetup(
     host,

@@ -1751,6 +1751,44 @@ const testEmail = {
   user: "owner",
   password: "mail-password",
 };
+it("goes back from Review and clears Live mail without resetting port or encryption", async () => {
+  const { app, requests } = await mountLive({
+    intercept(path) {
+      if (path.endsWith("/email-test")) return Response.json({ accepted: true });
+    },
+  });
+  await liveVenue(app);
+  await screen(app, "cert");
+  emit(app, "setup-patch", {
+    patch: { email: testEmail, aeatCert: { pfxBase64: "certificate", passphrase: "password" } },
+  });
+  emit(app, "setup-goto", { screen: "email" });
+  const first = await screen(app, "email");
+  clickStep(first, "test");
+  await expect
+    .poll(() => first.shadowRoot!.querySelector("[data-test=next]")!.hasAttribute("disabled"))
+    .toBe(false);
+  clickStep(first, "next");
+  clickStep(await screen(app, "review"), "back");
+  const mail = await screen(app, "email");
+  for (const field of ["server", "user", "password", "from"]) {
+    const input = nativeInput(mail, field);
+    expect(input.value).not.toBe("");
+    await userEvent.clear(input);
+  }
+  expect(nativeInput(mail, "port").value).toBe("465");
+  expect(mail.shadowRoot!.querySelector("[data-test=encryption]")).toHaveProperty("value", "tls");
+  expect(mail.shadowRoot!.querySelector("[data-test=next]")!.hasAttribute("disabled")).toBe(false);
+  clickStep(mail, "next");
+  clickStep(await screen(app, "review"), "provision");
+  await screen(app, "done");
+  for (const route of ["/fiscal-test", "/provision"]) {
+    const sent = requests.filter((r) => r.path.endsWith(route));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.body).not.toHaveProperty("email");
+  }
+});
+
 it("tests email as the current owner without sending a replacement administrator", async () => {
   const email = testEmail;
   const { app, requests } = await mount({

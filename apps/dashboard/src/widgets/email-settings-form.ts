@@ -11,7 +11,7 @@ import {
   type LeaveCoordinator,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-combobox.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
@@ -58,6 +58,9 @@ export class EmailSettingsForm extends LitElement {
       .pair > * {
         flex: 1;
         min-width: 0;
+      }
+      a {
+        color: var(--wt-color-primary-text);
       }
       .success {
         color: var(--wt-color-success);
@@ -305,7 +308,7 @@ export class EmailSettingsForm extends LitElement {
       <div class="fields">
         ${this.#field("server", errors)}
         <div class="pair">
-          ${this.#field("port", errors)}<wt-combobox
+          ${this.#field("port", errors)}<wt-segmented-control
             name="smtp-encryption"
             data-test="encryption"
             label=${t("email.settings.encryption")}
@@ -319,7 +322,7 @@ export class EmailSettingsForm extends LitElement {
             ?invalid=${errors.has("encryption") || this.refusal?.field === "encryption"}
             error=${errors.has("encryption") || this.refusal?.field === "encryption" ? t("email.settings.encryption_error") : ""}
             @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("encryption", event)}
-          ></wt-combobox>
+          ></wt-segmented-control>
         </div>
         <wt-switch
           name="smtp-authentication"

@@ -23,12 +23,12 @@ o nome do local xunto ao enderezo do remitente. Se a páxina indica que o endere
 non é válido, escolle **Cambia o servidor de correo** e corrixe **Enderezo do remitente**
 antes de repetir a proba.
 
-En **Prepara o teu restaurante** ou **Comeza un restaurante novo**, introduce os axustes
-do servidor de correo e envía unha proba ao enderezo de administración. O asistente só
+Se engades o teu propio servidor de correo, introduce os seus datos e envía unha proba ao enderezo de administración. O asistente só
 proba servidores que admitan usuario e contrasinal. Se o teu acepta correo sen iniciar sesión,
-usa un con autenticación durante a configuración. Logo cambia ao teu en
+omíteo se o asistente cho permite. Se non, usa un con autenticación durante a configuración.
+Despois engade o teu en
 **Sistema → Correo electrónico**, onde podes deixar **Usa autenticación** sen marcar.
-Podes omitir o servidor de correo en desenvolvemento ou se
+Podes omitir o servidor de correo en **Comeza un restaurante novo**, en desenvolvemento ou se
 iniciaches sesión en Waitron Cloud en **Prepara o teu restaurante**. Un servidor conectado
 a Cloud envía os correos a través de Cloud mentres non teña un servidor de correo propio.
 Ao gardar o teu propio servidor de correo, as invitacións e as mensaxes para restablecer

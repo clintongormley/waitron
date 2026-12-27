@@ -360,7 +360,7 @@ level for email: Cloud sends for every connected
 restaurant without a mail server, practice or live (D779). [Cloud's note](https://github.com/waitron-io/waitron-cloud/blob/main/docs/backlog/venue-email.md)
 The setup email test issue below remains separate open work.
 
-Prepare can use its own mail server or, connected to test Cloud, send through Cloud with nothing to enable. Settings lets admins save and remove the mail server, with manager reads and actionable SMTP tests. Users and Account settings distinguish queued, captured and unconfigured account mail, and an immediate invitation retry says when nothing changed. Ordinary SMTP and Settings tests use the venue sender name. A saved server takes priority for invitations, password resets and email-change codes. Demo outside development uses the practice inbox, except a Demo connected to Cloud by code, whose messages of those three kinds go through Cloud. A connected Prepare or Live box with no mail server of its own can also send the old-address warning, security notices, role changes and selected box alerts through Cloud. A live box, or one configured for test filings, can send certificate reminders through the same relay. The two new notice classes need the compatible Cloud release, and box alerts have a joint inbox check pending. Left: qualify invitations, resets and email-change codes against the live test Cloud (BOX-EMAIL-RELAY). Setting up a live restaurant and going live still ask for a mail server, because neither can ask Cloud whether it will send (D779). To take with a later email pass, the account-security emails still undecided: notify the old address on an own-account email change; notices and wording for other administrator-made security changes (administrator email edits already notify the old address) and break-glass changes; grouping a burst.
+Prepare can use its own mail server or, connected to test Cloud, send through Cloud with nothing to enable. Settings lets admins save and remove the mail server, with manager reads and actionable SMTP tests. Users and Account settings distinguish queued, captured and unconfigured account mail, and an immediate invitation retry says when nothing changed. Ordinary SMTP and Settings tests use the venue sender name. A saved server takes priority for invitations, password resets and email-change codes. Demo outside development uses the practice inbox, except a Demo connected to Cloud by code, whose messages of those three kinds go through Cloud. A connected Prepare or Live box with no mail server of its own can also send the old-address warning, security notices, role changes and selected box alerts through Cloud. A live box, or one configured for test filings, can send certificate reminders through the same relay. The two new notice classes need the compatible Cloud release, and box alerts have a joint inbox check pending. Left: qualify invitations, resets and email-change codes against the live test Cloud (BOX-EMAIL-RELAY). You can leave the mail server blank in the Live wizard and when going live. Going live keeps any server you saved in practice (D779). To take with a later email pass, the account-security emails still undecided: notify the old address on an own-account email change; notices and wording for other administrator-made security changes (administrator email edits already notify the old address) and break-glass changes; grouping a burst.
 
 ## Paid venue email qualification and delivery follow-up (A1679)
 
@@ -402,9 +402,9 @@ answer says whether that name exists and whether the port answers.
 
 The owner put this on hold on 2026-11-16 and took it off hold on 2026-11-21. Requiring a login
 during setup is the watcher's choice (2026-11-21), kept by the watcher 2026-11-24, not asked;
-the watcher dropped the setup-claim build because a claim needs no sign-in either. Cost: a venue
-whose only mail server takes mail with no login uses one with a login during setup, then saves its
-own on the dashboard's Email page.
+the watcher dropped the setup-claim build because a claim needs no sign-in either. Outside development,
+Prepare without a Cloud sign-in still needs a mail server with a login. You can switch to one
+without a login afterwards on the dashboard’s Email page.
 
 ## Authenticated server-certificate recovery
 

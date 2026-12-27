@@ -8,7 +8,7 @@ Ten a mano:
 
 - Un servidor vacío. Si solo tienes uno, puedes [restablecerlo](servers.md#reset-this-box) después de descargar la exportación. Se borran entonces sus datos de práctica y sus cajas dejan de funcionar hasta que las vincules de nuevo.
 - El archivo del certificado para la AEAT y su contraseña. Consulta [Elige un certificado que la configuración pueda usar](aeat-certificate.md).
-- El nombre, el usuario y la contraseña de tu servidor de correo. La exportación no los incluye. Consulta [Configura un servidor de correo](email.md#set-up).
+- Si usas tu propio servidor de correo, ten a mano el nombre, el usuario y la contraseña. La exportación no los incluye. Consulta [Configura un servidor de correo](email.md#set-up).
 
 Antes de seguir, guarda en otro sitio una copia de seguridad completa del servidor de preparación y su [paquete de recuperación](backups.md#recovery-pack). Con los dos puedes [restaurar la copia](backup-recovery.md#source) en un servidor vacío y volver a empezar.
 
@@ -34,7 +34,9 @@ En la página del certificado del servidor nuevo puede aparecer el aviso «Si el
 
 Elige **Empezar un restaurante nuevo**. Si la configuración ha encontrado el servidor de preparación, ofrece primero **Unirse como reserva**: no elijas esa opción. **Empezar un restaurante nuevo** está debajo, en **Otras opciones**. Activa **Entiendo que no se puede deshacer** y confirma. Desde ese momento, este servidor envía todas las ventas a la AEAT.
 
-En **Importar una configuración**, elige el archivo, introduce su contraseña y elige **Revisar la configuración**. Elige **Mismo NIF** si va a emitir las facturas la misma empresa, o **NIF nuevo** si va a emitirlas otra. Después rellena los datos de tu cuenta, comprueba los datos del local, añade el certificado, introduce tu servidor de correo y elige **Enviar mensaje de prueba**. Revisa el resumen, elige **Configurar este servidor** y mantén la página abierta hasta que termine. Si te pregunta si la hora es correcta, compruébala y responde.
+En **Importar una configuración**, elige el archivo, introduce su contraseña y elige **Revisar la configuración**. Elige **Mismo NIF** si va a emitir las facturas la misma empresa, o **NIF nuevo** si va a emitirlas otra. Después rellena los datos de tu cuenta, comprueba los datos del local y añade el certificado. Si usas tu propio servidor de correo, introduce sus datos y elige **Enviar mensaje de prueba**. Revisa el resumen, elige **Configurar este servidor** y mantén la página abierta hasta que termine. Si te pregunta si la hora es correcta, compruébala y responde.
+
+Hasta que el servidor pueda enviar correos, imprime los tickets y las facturas. Las invitaciones al personal y los mensajes para restablecer contraseñas no se pueden enviar por correo.
 
 Guarda el [paquete de recuperación](backups.md#recovery-pack) nuevo. El del servidor de preparación no abre las copias del nuevo.
 
@@ -70,7 +72,7 @@ Repasa esta lista en el panel del servidor nuevo.
 - **Horario:** abre **Calendario** y comprueba el horario de las cuatro [temporadas](opening-hours.md#seasons). Si no lo cambiaste durante la preparación, es de 10:00 a medianoche, todos los días.
 - **Impresoras:** las impresoras USB, Bluetooth y de red siguen activadas o desactivadas, como estaban. Si el servidor nuevo es otra máquina, conéctale las impresoras USB y vuelve a emparejar las Bluetooth. Sigue [Después de importar una configuración](printers.md#after-import), que también explica qué hacer con los agentes de impresión de otros dispositivos y las impresoras de oficina (A4). Después comprueba en **Estaciones de preparación** que cada estación tiene una impresora o una pantalla. Un plato enviado a una estación sin ninguna de las dos no llega a la cocina. Por último, abre **Impresoras** y elige **Imprimir página de prueba** en el menú de la fila de cada impresora que uses.
 - **Dispositivos:** en cada caja, móvil y tableta, [instala el certificado del servidor nuevo](table-service.md#certificate-trust) y [vincula el dispositivo](devices.md#add-a-device). Después comprueba en **Dispositivos** qué impresora usa cada caja. Si has restablecido el mismo servidor, su certificado no ha cambiado y solo tienes que vincularlos.
-- **Personal:** salvo la tuya, las cuentas importadas todavía no pueden iniciar sesión. En **Usuarios**, elige **Habilitar y enviar invitación** en el menú **⋮** de cada persona. Consulta [Acceso a la cuenta](staff.md#account-access).
+- **Personal:** salvo la tuya, las cuentas importadas todavía no pueden iniciar sesión. Primero comprueba que el servidor puede [enviar correos](email.md#set-up). En **Usuarios**, elige **Habilitar y enviar invitación** en el menú **⋮** de cada persona. Consulta [Acceso a la cuenta](staff.md#account-access).
 - **Tarjetas:** [configura tu proveedor de tarjetas](modules.md#set-up) y añade tus lectores.
 - **Cuenta bancaria:** si elegiste **NIF nuevo** y cierras cuentas como pago aplazado, [introduce la cuenta bancaria del negocio](table-service.md#business-details).
 - **Hora:** si la caja dice que los cobros esperan a la hora del servidor, [confírmala](box-status.md#clock-waiting).

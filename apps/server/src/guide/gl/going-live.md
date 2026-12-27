@@ -8,7 +8,7 @@ Ten a man:
 
 - Un servidor baleiro. Se só tes un, podes [restablecelo](servers.md#reset-this-box) despois de descargar a exportación. Bórranse entón os seus datos de práctica e os seus puntos de venda deixan de funcionar ata que os vincules de novo.
 - O ficheiro do certificado para a AEAT e o seu contrasinal. Consulta [Escolle un certificado que poidas usar na configuración](aeat-certificate.md).
-- O nome, o usuario e o contrasinal do teu servidor de correo. A exportación non os inclúe. Consulta [Configura un servidor de correo](email.md#set-up).
+- Se usas o teu propio servidor de correo, ten á man o nome, o usuario e o contrasinal. A exportación non os inclúe. Consulta [Configura un servidor de correo](email.md#set-up).
 
 Antes de seguir, garda noutro sitio unha copia de seguridade completa do servidor de preparación e o seu [paquete de recuperación](backups.md#recovery-pack). Cos dous podes [restaurar a copia](backup-recovery.md#source) nun servidor baleiro e volver comezar.
 
@@ -34,7 +34,9 @@ Na páxina do certificado do servidor novo pode aparecer o aviso «Se o local xa
 
 Escolle **Comeza un restaurante novo**. Se a configuración atopou o servidor de preparación, ofrece primeiro **Engade como reserva**: non escollas esa opción. **Comeza un restaurante novo** está debaixo, en **Outras opcións**. Activa **Entendo que non se pode desfacer** e confirma. Desde ese momento, este servidor envía todas as vendas á AEAT.
 
-En **Importa unha configuración**, escolle o ficheiro, introduce a súa frase de acceso e escolle **Revisa a configuración**. Escolle **Mismo NIF** se vai emitir as facturas a mesma empresa, ou **NIF novo** se as vai emitir outra. Despois enche os datos da túa conta, comproba os datos do local, engade o certificado, introduce o teu servidor de correo e escolle **Envía unha mensaxe de proba**. Revisa o resumo, escolle **Configura este servidor** e mantén a páxina aberta ata que remate. Se che pregunta se a hora é correcta, compróbaa e responde.
+En **Importa unha configuración**, escolle o ficheiro, introduce a súa frase de acceso e escolle **Revisa a configuración**. Escolle **Mismo NIF** se vai emitir as facturas a mesma empresa, ou **NIF novo** se as vai emitir outra. Despois enche os datos da túa conta, comproba os datos do local e engade o certificado. Se usas o teu propio servidor de correo, introduce os seus datos e escolle **Envía unha mensaxe de proba**. Revisa o resumo, escolle **Configura este servidor** e mantén a páxina aberta ata que remate. Se che pregunta se a hora é correcta, compróbaa e responde.
+
+Ata que o servidor poida enviar correos, imprime os tíckets e as facturas. Non se poden enviar por correo as invitacións ao persoal nin as mensaxes para restablecer contrasinais.
 
 Garda o [paquete de recuperación](backups.md#recovery-pack) novo. O do servidor de preparación non abre as copias do novo.
 
@@ -70,7 +72,7 @@ Repasa esta lista no panel do servidor novo.
 - **Horario:** abre **Calendario** e comproba o horario das catro [tempadas](opening-hours.md#seasons). Se non o cambiaches durante a preparación, é de 10:00 a medianoite, todos os días.
 - **Impresoras:** as impresoras USB, Bluetooth e de rede seguen activadas ou desactivadas, como estaban. Se o servidor novo é outra máquina, conéctalle as impresoras USB e volve emparellar as Bluetooth. Segue [Despois de importar unha configuración](printers.md#after-import), que tamén explica que facer cos axentes de impresión doutros dispositivos e coas impresoras de oficina (A4). Despois comproba en **Estacións de preparación** que cada estación ten unha impresora ou unha pantalla. Un prato enviado a unha estación sen ningunha das dúas non chega á cociña. Por último, abre **Impresoras** e escolle **Imprime unha páxina de proba** no menú da fila de cada impresora que uses.
 - **Dispositivos:** en cada punto de venda, móbil e tableta, [instala o certificado do servidor novo](table-service.md#certificate-trust) e [vincula o dispositivo](devices.md#add-a-device). Despois comproba en **Dispositivos** que impresora usa cada punto de venda. Se restableciches o mesmo servidor, o seu certificado non cambiou e só tes que vinculalos.
-- **Persoal:** agás a túa, as contas importadas aínda non poden iniciar sesión. En **Usuarios**, escolle **Activa e envía unha invitación** no menú **⋮** de cada persoa. Consulta [Acceso á conta](staff.md#account-access).
+- **Persoal:** agás a túa, as contas importadas aínda non poden iniciar sesión. Primeiro comproba que o servidor pode [enviar correos](email.md#set-up). En **Usuarios**, escolle **Activa e envía unha invitación** no menú **⋮** de cada persoa. Consulta [Acceso á conta](staff.md#account-access).
 - **Tarxetas:** [configura o teu provedor de tarxetas](modules.md#set-up) e engade os teus lectores.
 - **Conta bancaria:** se escolliches **NIF novo** e pechas contas con pagamento aprazado, [introduce a conta bancaria do negocio](table-service.md#business-details).
 - **Hora:** se o punto de venda di que os cobramentos agardan pola hora do servidor, [confírmaa](box-status.md#clock-waiting).

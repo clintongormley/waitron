@@ -43,12 +43,13 @@ async function test(el: SetupEmailScreen) {
   await el.updateComplete;
 }
 
+const liveIntro =
+  "To add your own mail server, enter its settings and send a test message to admin@example.com.";
+
 describe("wizard Email step", () => {
   it("requires an accepted test of the current settings before continuing", async () => {
     const { el, host, runEmailTest } = await mount();
-    expect(el.shadowRoot!.querySelector(".intro")?.textContent?.trim()).toBe(
-      "Send a test message to admin@example.com before continuing.",
-    );
+    expect(el.shadowRoot!.querySelector(".intro")?.textContent?.trim()).toBe(liveIntro);
     const patch = vi.fn(),
       goto = vi.fn();
     host.addEventListener("setup-patch", patch);
@@ -64,6 +65,26 @@ describe("wizard Email step", () => {
     expect(goto.mock.calls[0]![0].detail.screen).toBe("review");
     await change(el, "server", "other.example.com");
     expect(button(el, "next").disabled).toBe(true);
+  });
+  it("lets Live continue blank without promising Cloud delivery, but requires a test after any entry", async () => {
+    const { el } = await mountWidget<SetupEmailScreen>("setup-email-screen", {
+      mode: "live",
+      adminEmail: "admin@example.com",
+    });
+    expect(
+      [...el.shadowRoot!.querySelectorAll(".intro")].map((line) => line.textContent!.trim()),
+    ).toEqual([
+      "To add your own mail server, enter its settings and send a test message to admin@example.com.",
+    ]);
+    expect(button(el, "test").disabled).toBe(true);
+    expect(button(el, "next").disabled).toBe(false);
+    for (const field of ["server", "user", "password", "from"]) {
+      await change(el, field, "x");
+      expect(el.shadowRoot!.querySelector(".intro")?.textContent?.trim()).toBe(liveIntro);
+      expect(button(el, "next").disabled).toBe(true);
+      await change(el, field, "");
+      expect(button(el, "next").disabled).toBe(false);
+    }
   });
   it("lets a setup signed in to Cloud continue with no mail server and nothing to tick", async () => {
     const runEmailTest = vi.fn();
@@ -138,6 +159,7 @@ describe("wizard Email step", () => {
     async (code) => {
       const { el } = await mount(vi.fn().mockResolvedValue({ accepted: false, code }));
       await test(el);
+      expect(el.shadowRoot!.querySelector(".intro")?.textContent?.trim()).toBe(liveIntro);
       expect(button(el, "next").disabled).toBe(true);
       expect(el.shadowRoot!.querySelector("wt-form-actions")!.getAttribute("error")).toBeTruthy();
       expect(
@@ -282,7 +304,12 @@ it("refuses a mail server with no login without sending the test", async () => {
 });
 it("accepts a TLS selection", async () => {
   const { el, runEmailTest } = await mount();
-  await change(el, "encryption", "tls");
+  const group = button(el, "encryption").shadowRoot!;
+  expect(group.querySelector("[role=radio][aria-checked=true]")?.textContent?.trim()).toBe(
+    "STARTTLS",
+  );
+  group.querySelector<HTMLButtonElement>("[role=radio][value=tls]")!.click();
+  await el.updateComplete;
   await test(el);
   expect(runEmailTest).toHaveBeenCalledWith(
     { ...email, encryption: "tls" },
