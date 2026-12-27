@@ -356,19 +356,19 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "go_live.swap_unfinished": {
     ...regional(
-      "Praktikatzeko jatetxearen eta benetakoaren arteko aldaketa ez da amaitu.",
+      "«Prestaketa» eta «Zerbitzuan» moduen arteko aldaketa ez da amaitu.",
       "Waitron zerbitzari hau ez da saltzen hasi.",
-      "O cambio entre o restaurante de prácticas e o real non rematou.",
+      "O cambio entre Preparación e En servizo non rematou.",
       "Este servidor non comezou a vender.",
-      "El canvi entre el restaurant de pràctiques i el real no ha acabat.",
+      "El canvi entre Preparació i En servei no ha acabat.",
       "El servidor no ha començat a vendre.",
     ),
     "en-GB": {
-      title: "The change between the practice and the live restaurant did not finish.",
+      title: "The change between Preparation and Live did not finish.",
       action: SALES_NOT_STARTED_EN,
     },
     "es-ES": {
-      title: "El cambio entre el restaurante de prácticas y el real no ha terminado.",
+      title: "El cambio entre Preparación y En vivo no ha terminado.",
       action: SALES_NOT_STARTED_ES,
     },
   },
