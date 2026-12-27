@@ -6,7 +6,10 @@ function network(ports) {
   const calls = [];
   const bus = {
     call: async () => Object.keys(ports),
-    get: async (name) => [name.startsWith("w") ? 2 : 1, 100, name, "/", "/", "/"],
+    get: async (name, iface) =>
+      iface.endsWith(".Wireless")
+        ? [2, "/ap"]
+        : [name.startsWith("w") ? 2 : 1, 100, name, "/", "/", "/"],
   };
   async function run(cmd, args) {
     calls.push([cmd, ...args]);
@@ -52,16 +55,21 @@ it("leaves a login page and a dead cable offline", async () => {
 });
 
 it("keeps working Wi-Fi when the dead cable is unplugged during the check", async () => {
+  let connected = true;
   const bus = {
-    call: async () => ["eth0", "wifi"],
-    get: async (name) => [name === "wifi" ? 2 : 1, 100, name],
+    call: async () => (connected ? ["eth0", "wifi"] : ["wifi"]),
+    get: async (name, iface) =>
+      iface.endsWith(".Wireless") ? [2, "/ap"] : [name === "wifi" ? 2 : 1, 100, name],
   };
   const changed = [];
   const result = await probe({
     bus,
     run: async (cmd, args) => {
       if (cmd === "curl") return args.includes("if!wifi") ? ok : "";
-      if (args.includes("eth0")) throw new Error("disconnected");
+      if (args.includes("eth0")) {
+        connected = false;
+        throw new Error("disconnected");
+      }
       changed.push(args[2]);
     },
   });
@@ -72,7 +80,7 @@ it("skips inactive cables and the installer's own hotspot", async () => {
   const bus = {
     call: async () => ["eth0", "wifi"],
     get: async (name, iface) =>
-      iface.endsWith(".Wireless") ? [3, "/"] : name === "wifi" ? [2, 100, name] : [1, 30, name],
+      iface.endsWith(".Wireless") ? [3, "/ap"] : name === "wifi" ? [2, 100, name] : [1, 30, name],
   };
   const calls = [];
   expect(
@@ -87,13 +95,45 @@ it("skips inactive cables and the installer's own hotspot", async () => {
   expect(calls).toEqual([]);
 });
 it("tries another port if the winner disappears before it can be preferred", async () => {
-  const bus = { call: async () => ["eth0", "eth1"], get: async (name) => [1, 100, name] };
+  let connected = true;
+  const bus = {
+    call: async () => (connected ? ["eth0", "eth1"] : ["eth1"]),
+    get: async (name) => [1, 100, name],
+  };
   const result = await probe({
     bus,
     run: async (cmd, args) => {
       if (cmd === "curl") return ok;
-      if (args.includes("eth0")) throw new Error("disconnected");
+      if (args.includes("eth0")) {
+        connected = false;
+        throw new Error("disconnected");
+      }
     },
   });
   expect(result).toBe("eth1");
+});
+it("does not claim the route when a still active port keeps its priority", async () => {
+  const bus = { call: async () => ["eth0", "eth1"], get: async (name) => [1, 100, name] };
+  const attempts = [];
+  expect(
+    await probe({
+      bus,
+      run: async (cmd, args) => {
+        if (cmd === "curl") return args.includes("if!eth1") ? ok : "";
+        attempts.push(args[2]);
+        if (args.includes("eth0")) throw new Error("cannot change metric");
+      },
+    }),
+  ).toBeNull();
+  expect(attempts).toEqual(["eth1", "eth0"]);
+});
+it("can still use cable if the radio disappears during inspection", async () => {
+  const bus = {
+    call: async () => ["wifi", "eth0"],
+    get: async (name, iface) => {
+      if (iface.endsWith(".Wireless")) throw new Error("radio gone");
+      return [name === "wifi" ? 2 : 1, 100, name];
+    },
+  };
+  expect(await probe({ bus, run: async () => ok })).toBe("eth0");
 });

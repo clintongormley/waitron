@@ -393,7 +393,7 @@ it.each([
     writeFileSync(join(bin, "curl"), command, { mode: 0o700 });
     const { event, take } = await download(7, { keys: () => keys });
     expect(event.outcome).toBe(outcome);
-    if (code) expect(take).toBeUndefined();
+    if (outcome !== "verified") expect(take).toBeUndefined();
     const calls = readFileSync(log, "utf8").trim().split("\n");
     expect(calls).toHaveLength(4);
     for (const call of calls) {

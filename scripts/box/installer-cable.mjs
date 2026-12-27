@@ -52,14 +52,23 @@ export async function probe({ run = command, bus = networkBus(run) } = {}) {
   const ports = [];
   for (const device of await networkDevices(bus)) {
     if (device.state !== 100) continue;
-    if (device.type === 1 || (device.type === 2 && (await networkRadio(bus, [device]))?.active))
+    if (
+      device.type === 1 ||
+      (device.type === 2 && (await networkRadio(bus, [device]).catch(() => null))?.active)
+    )
       ports.push(device);
   }
   ports.sort((a, b) => a.type - b.type);
   for (const { name } of ports) {
     if (!(await reachable(run, name)) || !(await priority(run, name, "1"))) continue;
     // A former winner may still have priority, or may have been unplugged during the probe.
-    for (const port of ports) if (port.name !== name) await priority(run, port.name, "600");
+    for (const port of ports) {
+      if (port.name === name || (await priority(run, port.name, "600"))) continue;
+      if (
+        (await networkDevices(bus)).some((other) => other.name === port.name && other.state === 100)
+      )
+        return null;
+    }
     return name;
   }
   return null;

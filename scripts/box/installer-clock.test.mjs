@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { clockFloorMs, setClock } from "./installer-clock.mjs";
 
 it("requires the build timestamp", () => {
@@ -37,8 +37,7 @@ it.each([true, false])(
   },
 );
 
-import { vi } from "vitest";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { setImmediate as tick } from "node:timers/promises";
@@ -46,11 +45,16 @@ import { setImmediate as tick } from "node:timers/promises";
 it("keeps serving events while the time service starts", async () => {
   const bin = mkdtempSync(join(tmpdir(), "clock-"));
   try {
-    writeFileSync(join(bin, "systemctl"), "#!/bin/sh\n/bin/sleep 0.1\nexit 1\n", { mode: 0o700 });
+    writeFileSync(
+      join(bin, "systemctl"),
+      '#!/bin/sh\necho "$*" > "$PATH/called"\n/bin/sleep 0.1\nexit 1\n',
+      { mode: 0o700 },
+    );
     vi.stubEnv("PATH", bin);
     const result = setClock(1);
     const first = await Promise.race([result, tick("responsive")]);
     expect((await result).ok).toBe(false);
+    expect(readFileSync(join(bin, "called"), "utf8").trim()).toBe("start systemd-timesyncd");
     expect(first).toBe("responsive");
   } finally {
     vi.unstubAllEnvs();
