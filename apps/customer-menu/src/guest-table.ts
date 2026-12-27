@@ -5,7 +5,7 @@ import { awaitingChoice, clearChoice, ownName, chooseOwn, billKey } from "./gues
 import { paymentHistory, type DisplayPayment } from "@waitron/ui/src/bill-money/history.js";
 import { billPayBalance, paidOnBill } from "@waitron/ui/src/bill-money/balance.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
-import { amountParts, dishText } from "./customer-menu-dish.js";
+import { amountParts, dishText, guestDishRow } from "./customer-menu-dish.js";
 import "./guest-bill-share.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-tabs.js";
@@ -518,10 +518,7 @@ export function orderDishes(
     ${dishes.map(
       (dish) =>
         html`<li class="order-line">
-          <div>
-            <span>${dishText(dish, language, true)}</span>
-            ${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
-          </div>
+          <div>${guestDishRow(dishText(dish, language, true), dish.choices.join(", "))}</div>
           <div class="dish-state">
             <span>${money(cancelled ? "0.00" : dish.price)}</span>
             ${cancelled ? html`<wt-lozenge lang=${language} wrap tone="neutral">${cancelled}</wt-lozenge>` : nothing}
@@ -555,7 +552,7 @@ export function billRows(
   bill: NonNullable<GuestTable["bill"]>,
   { text, language }: ReturnType<typeof guestMenuWords>,
   money: (value: string) => string,
-  edit?: (dish: SavedDish) => TemplateResult | undefined,
+  edit?: (dish: SavedDish, description: string) => TemplateResult | undefined,
 ) {
   const empty = emptyBill(bill);
   const sets = new Map(bill.setMenus.map((set) => [set.id, set.name]));
@@ -566,20 +563,23 @@ export function billRows(
         ${course.name ? html`<h2 class="subheading order-summary">${course.name} ${course.after ? html`<small lang=${language}>${text.afterCourse!.replace("{course}", course.after)}</small>` : nothing}</h2>` : nothing}
         <ul role="list">
           ${course.dishes.map((dish) => {
+            const name = dishText(dish, language, true);
             const change = dish.canChange
-              ? edit?.({
-                  ...dish,
-                  currentCourse: course.courseId ?? null,
-                  minimumCents: stringToCents(dish.price) - available,
-                })
+              ? edit?.(
+                  {
+                    ...dish,
+                    currentCourse: course.courseId ?? null,
+                    minimumCents: stringToCents(dish.price) - available,
+                  },
+                  [name, ...dish.choices].join(", "),
+                )
               : nothing;
             const price = dish.breakdown?.dish ?? dish.price;
             const extras = dish.breakdown?.extras ?? [];
             const options = dish.choices.slice(0, dish.choices.length - extras.length);
             return html`<li class="order-line">
               <div>
-                <span>${dishText(dish, language, true)}${change}</span
-                >${options.length ? html`<span class="description">${options.join(", ")}</span>` : nothing}
+                ${guestDishRow(name, options.join(", "), change)}
                 ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
               </div>
               <div class="dish-state">

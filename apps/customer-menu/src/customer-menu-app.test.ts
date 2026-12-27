@@ -1306,6 +1306,7 @@ it.each([null, "2026-12-23T12:00:00.000Z"])(
   async (at) => {
     const { read, differences, main } = await collectionBasket(at);
     await page.getByRole("button", { name: "Change Roast pepper" }).click();
+    expect(location.href).not.toContain("/dish/");
     await page.getByRole("button", { name: "Increase Roast pepper" }).click();
     await page.getByRole("button", { name: "Save €13.00" }).click();
     differences.push(
@@ -2276,7 +2277,7 @@ it("shows a lost time and dish when Try again gets the refusal", async () => {
 });
 
 it("keeps a set menu through a refusal and adds the next one beside it", async () => {
-  const { read } = await collectionBasket(null);
+  const { read, differences } = await collectionBasket(null);
   const choice = {
     ...shareableDish,
     menuItemId: "flan",
@@ -2289,7 +2290,14 @@ it("keeps a set menu through a refusal and adds the next one beside it", async (
   const set = {
     ...setMenu,
     setMenuId: "two",
-    lines: [{ count: 1, courses: ["Dessert"], courseIds: ["dessert"], choices: [choice] }],
+    lines: [
+      {
+        count: 1,
+        courses: ["Dessert"],
+        courseIds: ["dessert"],
+        choices: [choice, { ...choice, menuItemId: "fruit", productId: "fruit", name: "Fruit" }],
+      },
+    ],
   };
   const data = document.getElementById("customer-menu-data")!;
   const snapshot = JSON.parse(data.textContent!);
@@ -2318,6 +2326,15 @@ it("keeps a set menu through a refusal and adds the next one beside it", async (
   await page.getByRole("button", { name: /Pay.*25[.,]00/ }).click();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect.element(lines).toBeVisible();
+  differences.push({ key: "1", what: "sold_out" });
+  await page.getByRole("button", { name: /Pay.*25[.,]00/ }).click();
+  await expect.element(page.getByText("Sold out", { exact: true })).toBeVisible();
+  await lines.click();
+  await page.getByRole("radio", { name: "Fruit" }).click();
+  const save = page.getByRole("button", { name: /Save.*18[.,]50/ });
+  expect(save.element()).toBeEnabled();
+  await save.click();
+  await expect.element(page.getByRole("button", { name: /Pay.*25[.,]00/ })).toBeEnabled();
   await page.getByRole("button", { name: "Back to menu" }).click();
   await page.getByRole("button", { name: "Add Two courses" }).click();
   await page.getByRole("radio", { name: "Flan" }).click();
@@ -3481,6 +3498,7 @@ it("confirms collection cancellation and shows only a confirmed card return", as
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.poll(() => returnsOnOrder(main)).toEqual([["Refunded to the card", "−€22.50"]]);
   expect(main.textContent).toContain("€22.50 refunded to your card");
+  expect(main.querySelector("section[role=status] p")).toBeNull();
 });
 
 it.each(["+34 123", null])(
@@ -4063,6 +4081,7 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
     .querySelector("customer-menu-page")!
     .shadowRoot!.querySelector(".order-line")!;
   expect(row.querySelector('wt-icon[name="pencil"]')).toBeTruthy();
+  if (!weighed) expect(target.getAttribute("aria-description")).toContain(String(line.quantity));
   expect(target.getBoundingClientRect().width).toBeGreaterThanOrEqual(row.clientWidth);
   expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   if (!weighed) expect(row.textContent).toContain(`Roast pepper\u00a0×\u00a0${line.quantity}`);

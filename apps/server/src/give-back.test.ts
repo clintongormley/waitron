@@ -512,6 +512,12 @@ const depsOf = (options: ReadOptions) => ({
       : refundProvidersOf({ pool: venue.pool }),
 });
 
+function guestBill({ billId }: Tab) {
+  return inTx(venue, (tx) =>
+    guestBillBalance(tx, { billId, number: 1, name: null }, new Date(), venue.zoneId),
+  );
+}
+
 function read(saleId: string, options: ReadOptions = {}): Promise<GiveBackView> {
   return inTx(venue, (tx) =>
     readGiveBack(
@@ -1052,6 +1058,10 @@ describe("readGiveBack: a cancelled dish with a priced extra", () => {
     const saleId = await pay(b, [{ cash: "49.50" }]);
     const cancelId = await cancel(b, "Paella", "1", true);
     const view = await read(saleId);
+    expect(await guestBill(b)).toMatchObject({
+      courses: [{ dishes: [{ quantity: 1, price: "21.50" }, { price: "6.50" }] }],
+      cancelledDishes: [{ quantity: 1, price: "0.00" }],
+    });
     expect(lineOf(view, "Paella")).toMatchObject({
       left: "43.00",
       cancelled: { quantity: "1.000", owed: "21.50", back: "0.00" },
@@ -1482,6 +1492,25 @@ describe("planGiveBack: counted dishes", () => {
     expect(afterCash).toBeDefined();
     expectRefusedUnwritten(answer, "give_back.changed", afterCash!);
     expect(cardCallsSince(calls).refunds).toEqual([]);
+  });
+
+  it("shows each dish’s agreed share during a pending card return", async () => {
+    const b = await tab([["Burger", "3"], "Fritters"]);
+    const saleId = await pay(b, [{ reader: "47.50" }]);
+    const view = await read(saleId);
+    const lineIds = [lineOf(view, "Burger").id, lineOf(view, "Fritters").id];
+    const portionCounts = Object.fromEntries(lineIds.map((id) => [id, 1]));
+    const request = ask("dishes", "15.00", {
+      lineIds,
+      portionCounts,
+      way: await tenderOf(saleId, "card"),
+    });
+    venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "network" } });
+    const result = await give(saleId, await giveBody(saleId, request));
+    expect(result.json).toMatchObject({ parts: [{ state: "pending" }] });
+    const [course] = (await guestBill(b)).courses;
+    const prices = course!.dishes.map((dish) => dish.price);
+    expect(prices).toEqual(["2.74", "14.50", "14.50", "0.76"]);
   });
 
   it("quotes a portion alongside another dish at their selected value or a lower amount", async () => {
@@ -2140,9 +2169,7 @@ describe("POST …/give-back in cash", () => {
     const lineIds = [aioliOf(await read(saleId)).id];
     const reply = await give(saleId, await giveBody(saleId, ask("dishes", "2.00", { lineIds })));
     expect(reply.status, JSON.stringify(reply.json)).toBe(200);
-    const bill = await inTx(venue, (tx) =>
-      guestBillBalance(tx, { billId: b.billId, number: 1, name: null }, new Date(), venue.zoneId),
-    );
+    const bill = await guestBill(b);
     expect(bill).toMatchObject({
       courses: [
         { dishes: [{ price: "19.50", breakdown: { dish: "18.50", extras: [{ price: "1.00" }] } }] },
@@ -4303,6 +4330,11 @@ describe("POST …/give-back on a card reader", () => {
         rest: { purpose: "extra", amount: "3.00", extra: "0.00", way: reader },
         underWay: null,
       });
+      const guest = await guestBill(b);
+      expect(guest.history).toMatchObject({
+        total: "15.50",
+        payments: [{ applied: "34.00", refunds: state === "failed" ? [] : [{ state }] }],
+      });
       expect(cardCallsSince(calls).refunds).toEqual(["18.50"]);
     },
   );
@@ -4640,15 +4672,7 @@ describe("POST …/give-back on a card reader: fix round 1", () => {
         },
       });
       expect(cardCallsSince(calls).refunds).toEqual(["18.50"]);
-      const guest = () =>
-        inTx(venue, (tx) =>
-          guestBillBalance(
-            tx,
-            { billId: b.billId, number: 1, name: null },
-            new Date(),
-            venue.zoneId,
-          ),
-        );
+      const guest = () => guestBill(b);
       expect(await guest()).toMatchObject({
         history: {
           total: "15.50",

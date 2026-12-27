@@ -447,8 +447,7 @@ export class CustomerMenuPage extends LitElement {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
         return;
       event.preventDefault();
-      const fromOrder = history.state?.customerMenuBasket;
-      history.pushState({ customerMenuDish: path, fromOrder }, "", path);
+      history.pushState({ customerMenuDish: path }, "", path);
       this.#dishOpener = button;
     } else if (this.publicMenuPath && this.edit) {
       history.pushState({ customerMenuEdit: true }, "");
@@ -496,14 +495,14 @@ export class CustomerMenuPage extends LitElement {
   #returnToMenu(detail: OpenDetail): void {
     if (!this.publicMenuPath && this.#basket?.returnRow) return this.showBasket();
     if (this.edit && history.state?.customerMenuEdit) return history.back();
+    if (
+      this.publicMenuPath &&
+      (history.state?.customerMenuSetMenu || history.state?.customerMenuBasket)
+    )
+      return history.back();
     if (this.publicMenuPath && detail.member.kind === "product" && detail.member.dishId) {
       if (history.state?.customerMenuDish === this.#dishPath(detail.member)) return history.back();
       history.replaceState(null, "", this.publicMenuPath);
-    } else if (
-      this.publicMenuPath &&
-      (history.state?.customerMenuSetMenu || history.state?.customerMenuBasket)
-    ) {
-      return history.back();
     }
     void this.#closeDetail(detail);
   }
@@ -589,6 +588,8 @@ export class CustomerMenuPage extends LitElement {
     if (!this.detail || !this.#basket) return;
     const { member } = this.detail;
     const changedMenu = this.#basket.edition !== this.menu?.ordering?.edition;
+    if (changedMenu && this.#basket.returnRow && member.kind !== "basket")
+      return this.#returnToMenu(this.detail);
     if (!this.place || !this.menu?.ordering || (!this.menuChanged && changedMenu)) {
       if (member.kind === "set_menu" || member.kind === "basket") this.#returnToMenu(this.detail);
     } else if (changedMenu && member.kind !== "basket") {
@@ -711,7 +712,7 @@ export class CustomerMenuPage extends LitElement {
     const order = this.#basket?.view(
       (event) =>
         this.#openDetail({ kind: "basket", name: words.text.yourOrder! }, event, undefined),
-      (dish, event) => this.#openDetail(dish, event, this.#dishPath(dish)),
+      (dish, event) => this.#openDetail(dish, event, undefined),
       menu,
       words,
       !available,

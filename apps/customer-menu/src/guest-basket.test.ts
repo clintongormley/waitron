@@ -458,6 +458,18 @@ it("leaves the report link off Your order", async () => {
   expect(reportLink.query()).toBeNull();
 });
 
+it("returns to the basket when the menu changes during an edit", async () => {
+  await showDish(choices);
+  await button("Add €4.50").click();
+  await button("View order (1) €4.50").click();
+  await button("Change Soup").click();
+  await page.getByRole("radio", { name: "Large" }).click();
+  customer.menuChanged = true;
+  customer.menu = { ...customer.menu!, ordering: { edition: "dinner", maxQuantity: 5 } };
+  await customer.updateComplete;
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("Small, Hot");
+});
+
 it("updates the price of an open dish when the menu changes", async () => {
   customer.menu = { ...menu, ordering: { edition: "lunch", maxQuantity: 3 } };
   customer.place = "Garden";

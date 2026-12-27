@@ -587,7 +587,14 @@ describe("the money on a reopened bill", () => {
       const balance = await balanceOf(bill);
       expect(balance).toMatchObject({ total: "23.00", alreadyRefunded: "12.00" });
       const { history } = await inTx(venue(), (tx) => guestHistory(tx, balance, {}));
-      expect(history).toMatchObject({ total: "11.00", reduction: "12.00" });
+      expect(history).toMatchObject({
+        total: "11.00",
+        reduction: "12.00",
+        payments: [
+          { applied: "20.00", refunds: [{ appliedAmount: "4.00" }, { appliedAmount: "2.00" }] },
+          { applied: "15.00", refunds: [{ appliedAmount: "5.00" }, { appliedAmount: "10.00" }] },
+        ],
+      });
     }
     const filed = fiscalRecordCount(venue());
     const request = { submissionId: randomUUID(), overpaid: true } as const;

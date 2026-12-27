@@ -115,7 +115,7 @@ export function cancelledOrder(
   const returned = (amount: string | null, message: string) =>
     amount ? html`<p>${message.replace("{price}", formatMoney(amount, language))}</p>` : nothing;
   return html`${orderHeading(text.orderCancelled!, text.yourNumber!, order.number)}
-    <section role="status">
+    <section role=${order.number == null ? "status" : nothing}>
       ${returned(order.refunded, text.cardReturn!)}
       ${returned(order.refundedCash, text.restaurantReturned!)}
       ${order.refundDeclined ? html`<p>${order.refunded || order.refundedCash ? text.restaurantReturnRest : text.restaurantReturn}</p>` : nothing}

@@ -1601,7 +1601,12 @@ it("lists dishes and set menus with their choices, adding up to the total", asyn
   const choices = ["Pink", formatNameWithQuantity("2", customerNameOf("Small beer"))];
   const dishes = [
     { name: customerNameOf("Steak"), choices, quantity: 2, price: "56.00" },
-    { name: "Lunch deal", choices: [customerNameOf(TORTE)], quantity: 1, price: "14.00" },
+    {
+      name: "Lunch deal",
+      choices: [formatNameWithQuantity("1", customerNameOf(TORTE), "", true)],
+      quantity: 1,
+      price: "14.00",
+    },
   ];
   expect(await view(id)).toMatchObject({ dishes, total: "70.00" });
   await pay(id, "70.00");
@@ -1714,7 +1719,12 @@ it("names a dish, variant, answer, extra and set menu in the guest's language, f
       quantity: 2,
       price: "56.00",
     },
-    { name: `Deal ${language}`, choices: [`Cake ${language}`], quantity: 1, price: "14.00" },
+    {
+      name: `Deal ${language}`,
+      choices: [formatNameWithQuantity("1", `Cake ${language}`, "", true)],
+      quantity: 1,
+      price: "14.00",
+    },
   ];
   const shown = async () => {
     const seen: object[] = [];
@@ -1742,7 +1752,10 @@ it("names a dish, variant, answer, extra and set menu in the guest's language, f
     name: "Sirloin en (Big en)",
     choices: ["Pink es", two("Beer en")],
   });
-  expect(deal).toMatchObject({ name: "Deal en", choices: ["Cake es"] });
+  expect(deal).toMatchObject({
+    name: "Deal en",
+    choices: [formatNameWithQuantity("1", "Cake es", "", true)],
+  });
 });
 
 it("keeps apart what differs under one English name, and names a dish made into a set menu", async () => {
@@ -1776,9 +1789,9 @@ it("keeps apart what differs under one English name, and names a dish made into 
   const steaks = [rare!, rare!, well!, { ...rare!, extras: beers }];
   const cooked = ["2, Steak en, Same", "1, Steak en, Same", `1, Steak en, Same, ${two("Beer en")}`];
   expect.soft(await names("103.00", ...steaks)).toEqual(cooked);
-  const deals = ["2, Deal en, Same", "1, Deal en, Same"];
+  const deals = ["2, Deal en, Same\u00a0×\u00a01", "1, Deal en, Same\u00a0×\u00a01"];
   expect.soft(await names("42.00", deal(), deal(octopus), deal())).toEqual(deals);
-  expect.soft(await names("14.00", dish(TORTE))).toEqual(["1, Deal en, Same"]);
+  expect.soft(await names("14.00", dish(TORTE))).toEqual(["1, Deal en, Same\u00a0×\u00a01"]);
 });
 
 it("keeps the saved name of each half and extra with no text in the guest's or the new default language", async () => {

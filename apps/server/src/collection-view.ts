@@ -363,7 +363,11 @@ async function readDishes(
     for (const part of lines) {
       if (part.setMenuLineId !== id) continue;
       const { name, choices, cents, quantity, unit } = read(part);
-      dish.choices.push({ name, quantity: String(quantity), unit }, ...choices);
+      const label =
+        reader === "staff" || quantity !== 1 || unit.unitName
+          ? name
+          : formatNameWithQuantity("1", name, "", true);
+      dish.choices.push({ name: label, quantity: String(quantity), unit }, ...choices);
       dish.cents += cents;
     }
     return dish;

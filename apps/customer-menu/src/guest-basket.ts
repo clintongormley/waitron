@@ -147,15 +147,10 @@ export class GuestBasket {
     return this.#collectionAt !== undefined && this.#check?.what === "checking";
   }
 
-  focusSend() {
-    this.refresh(false, "focusSend");
-  }
+  focusSend = () => this.refresh(false, "focusSend");
 
   resumeRefusal(response: Response, body?: string, refusal?: string) {
-    if (body) {
-      this.#party.restore(body, refusal);
-      return;
-    }
+    if (body) return this.#party.restore(body, refusal);
     // Refusals index the original rows, including dishes absent from the current menu.
     const { rows, edition } = JSON.parse(collectionValue("collection-contact") ?? "{}") as {
       rows?: checks.SubmittedRow[];
@@ -365,6 +360,7 @@ export class GuestBasket {
     if (last) unavailableLines.clear();
     const money = (amount: string) => formatMoney(amount, menu.language);
     const result = closed ? undefined : this.#check;
+    const unavailableRow = this.returnRow && unavailableLines.get(this.returnRow)?.length === 0;
     for (const id of this.#rejected) if (!unavailableLines.has(id)) unavailableLines.set(id, []);
     const availableLines = lines.filter(({ id }) => !unavailableLines.has(id));
     const prices = new Map(this.#check?.lines?.map(({ key, price }) => [key, decimal(price)]));
@@ -496,7 +492,7 @@ export class GuestBasket {
       this.#set(id, 0);
       close();
     };
-    const locked = (id?: string) => !!id && (closed || unavailableLines.get(id)?.length === 0);
+    const locked = (id?: string) => !!id && (closed || unavailableRow);
     const radio = choiceRadio(this.refresh);
     const controls = choiceControls(words, radio, stepper, soldOut, labelSoldOut, this.refresh);
     type SetChoice = GuestSet["lines"][number]["choices"][number];
@@ -601,8 +597,9 @@ export class GuestBasket {
                   if (missing || unanswered) return jump(event);
                   if (!line) return;
                   for (let i = 0; i < selection.quantity; i++) {
-                    const serving = new SetSelection(set, selection.picks);
-                    this.#counts.set(selection.id ?? "set-" + ++this.#nextSet, serving);
+                    const id = selection.id ?? "set-" + ++this.#nextSet;
+                    this.#rejected.delete(id);
+                    this.#counts.set(id, new SetSelection(set, selection.picks));
                   }
                   this.#save();
                   this.#selection = undefined;
@@ -752,6 +749,7 @@ export class GuestBasket {
                         expectedPrice: line.amount,
                         courseId: edit?.selectedCourse ?? null,
                       });
+                    if (draft.id) this.#rejected.delete(draft.id);
                     if (measured) {
                       this.#counts.set(draft.id ?? crypto.randomUUID(), {
                         offer: dish.menuItemId!,
@@ -764,7 +762,6 @@ export class GuestBasket {
                     } else {
                       if (draft.id) {
                         this.returnRow = line.id;
-                        this.#rejected.delete(draft.id);
                         const rows = [...this.#counts];
                         for (const row of rows) if (row[0] === draft.id) row[0] = line.id;
                         this.#counts = new Map(rows);
@@ -917,12 +914,13 @@ export class GuestBasket {
             : missing,
       changeButton:
         (open: (dish: Dish, event: MouseEvent, line: SavedDish) => void, progress?: DishProgress) =>
-        (line: SavedDish) => {
+        (line: SavedDish, description: string) => {
           const dish = findGuestDish(menu.members, (item) => item.menuItemId === line.menuItemId);
           if (!dish || !orderable(dish)) return;
           const busy = progress?.busy && progress.request.lineId === line.lineId;
           const show = (event: MouseEvent) => open(dish, event, line);
-          return editDishRow(words, dish.name, show, { disabled: progress?.locked, busy });
+          const disabled = progress?.locked;
+          return editDishRow(words, dish.name, show, { disabled, busy, description });
         },
       detail,
       setDetail,
@@ -958,7 +956,7 @@ export class GuestBasket {
               ?data-sold-out=${!!missing}
             >
               <span
-                >${name}${this.sending ? nothing : editDishRow(words, dish.name, (event) => openRow(line, event), { description: [name, description].filter(Boolean).join(", ") })}${description ? html`<span class="description">${description}</span>` : nothing}
+                >${display.guestDishRow(name, description, this.sending ? nothing : editDishRow(words, dish.name, (event) => openRow(line, event), { description: [name, description].filter(Boolean).join(", ") }))}
                 ${missing?.length ? html`<span class="description">${[...new Set(missing)].join(", ")}: ${text.soldOut}</span>` : nothing}</span
               >${missing ? html`<strong class="line-price" lang=${language}>${text.soldOut}</strong>` : html`<span class="line-price">${money(price(line))}</span>`}
               ${missing && result?.key === String(i) ? html`<span class="order-announcement" role="status">${dish.name}: ${text.soldOut}</span>` : nothing}

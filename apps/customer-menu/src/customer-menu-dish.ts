@@ -58,6 +58,15 @@ export function dishText(
   return formatNameWithQuantity(amount, dish.name, unit, showOne);
 }
 
+export function guestDishRow(
+  name: string,
+  choices?: string,
+  edit?: TemplateResult | typeof nothing,
+) {
+  return html`<span>${name}${edit}</span
+    >${choices ? html`<span class="description">${choices}</span>` : nothing}`;
+}
+
 export function editDishRow(
   { language, text }: Words,
   name: string,
