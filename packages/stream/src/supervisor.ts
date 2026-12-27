@@ -26,6 +26,7 @@ import {
   type ChildHandle,
   type SpawnFn,
 } from "./litestream-process.js";
+import { serveCredentials } from "./litestream-credentials.js";
 import { generationName, isKeySegment } from "./names.js";
 import type { ListedObject, ObjectStore } from "./object-store.js";
 import {
@@ -401,9 +402,16 @@ export class StreamSupervisor {
     signal.throwIfAborted();
     if (!this.#configurationIsSafe()) return;
     if (!(await this.#binaryIsPinned(signal))) return;
-    const generation = await this.#open(signal);
-    if (generation === null) return;
-    await this.#stream(generation, signal);
+    const credentials = this.#deps.bucket.credentials;
+    const provider = credentials && (await serveCredentials(credentials));
+    try {
+      if (provider) Object.assign(this.#env, provider.env);
+      const generation = await this.#open(signal);
+      if (generation === null) return;
+      await this.#stream(generation, signal);
+    } finally {
+      provider?.close();
+    }
   }
 
   /**
@@ -1095,6 +1103,7 @@ export class StreamSupervisor {
         dbPath: venueDbPath,
         replicaUrl: replicaUrl(bucket, generation),
         enableSyncSocket: this.#deps.prepareShutdownSync,
+        renewable: bucket.credentials !== undefined,
       }),
       { mode: 0o600 },
     );

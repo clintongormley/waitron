@@ -408,6 +408,45 @@ describe("opening a generation", () => {
     expect((await readPointer(h.store, VENUE))?.pointer).toEqual(old);
   });
 
+  it("serves renewable storage access only to the running writer", async () => {
+    let calls = 0;
+    const h = await streaming({
+      bucket: {
+        ...BUCKET,
+        credentials: async () => {
+          if (++calls > 2) throw new Error("offline");
+          return {
+            accessKeyId: "temporary",
+            secretAccessKey: "temporary-secret",
+            sessionToken: String(calls),
+            expiration: new Date(START),
+          };
+        },
+      },
+    });
+    const { env } = h.litestream.running()!;
+    const url = env.AWS_CONTAINER_CREDENTIALS_FULL_URI!;
+    expect(url).toMatch(/^http:\/\/127\.0\.0\.1:/);
+    expect(env).not.toHaveProperty("WAITRON_STREAM_ACCESS_KEY_ID");
+    expect(await readFile(join(h.directory, "stream", "litestream.yml"), "utf8")).not.toContain(
+      "access-key",
+    );
+    expect((await fetch(url)).status).toBe(403);
+    const read = () =>
+      fetch(url, { headers: { Authorization: env.AWS_CONTAINER_AUTHORIZATION_TOKEN! } });
+    for (const Token of ["1", "2"]) {
+      expect(await (await read()).json()).toMatchObject({
+        AccessKeyId: "temporary",
+        SecretAccessKey: "temporary-secret",
+        Token,
+        Expiration: new Date(START).toISOString(),
+      });
+    }
+    expect((await read()).status).toBe(503);
+    await h.supervisor.stop();
+    await expect(read()).rejects.toThrow();
+  });
+
   it("gives Litestream the bucket key through its environment and nowhere else", async () => {
     const h = await harness();
     await h.supervisor.start();

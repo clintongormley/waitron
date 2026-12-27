@@ -37,6 +37,7 @@ beforeAll(async () => {
       'env > "$STUB_OUT/env"',
       'out=""; prev=""; for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done',
       'case "$STUB_MODE" in',
+      '  renew) node "$STUB_OUT/read.mjs" > "$out" || exit 1 ;;',
       '  ok) printf "db" > "$out"; exit 0 ;;',
       '  fail) echo "Error: no matching backup files available" >&2; exit 1 ;;',
       '  full) printf "par" > "$out.tmp"; echo "write $out.tmp: no space left on device" >&2; exit 1 ;;',
@@ -103,6 +104,37 @@ async function run(
 }
 
 describe("restoreGeneration", () => {
+  it("renews access during a restore and retires it when the child exits", async () => {
+    let calls = 0;
+    const bucket = {
+      ...BUCKET,
+      credentials: async () => ({
+        accessKeyId: "temporary",
+        secretAccessKey: "temporary-secret",
+        sessionToken: String(++calls),
+        expiration: new Date(Date.now() + 60_000),
+      }),
+    };
+    const { out, outPath, promise } = await run("renew", {}, bucket, async (file) => {
+      await writeFile(
+        join(dirname(file), "read.mjs"),
+        `
+        const { AWS_CONTAINER_CREDENTIALS_FULL_URI: url, AWS_CONTAINER_AUTHORIZATION_TOKEN: Authorization } = process.env;
+        for (let i=0;i<2;i++) console.log((await (await fetch(url,{headers:{Authorization}})).json()).Token);
+      `,
+      );
+    });
+    await promise;
+    expect(await readFile(outPath, "utf8")).toBe("1\n2\n");
+    expect(await readFile(join(out, "litestream", "restore.yml"), "utf8")).not.toContain(
+      "access-key",
+    );
+    const url = /^AWS_CONTAINER_CREDENTIALS_FULL_URI=(.+)$/m.exec(
+      await readFile(join(out, "env"), "utf8"),
+    )![1]!;
+    await expect(fetch(url)).rejects.toThrow();
+  });
+
   it.each(["ok", "refused", "paged", "empty"])(
     "checks a real database object with a ranged keyed read before starting restore: %s",
     async (mode) => {
