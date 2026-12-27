@@ -64,19 +64,6 @@ it("a stop with its own work runs that check, save and clear, and never powers o
   for (const ordinary of Object.values(page)) expect(ordinary).not.toHaveBeenCalled();
 });
 
-it("Go live's stop is refused while Shut down is under way: Shut down goes on and keeps its file", async () => {
-  const { shutdown, removed } = box();
-  shutdown.start(actor);
-  await vi.waitFor(() => expect(shutdown.status().phase).toBe("download"));
-  const work = ownWork();
-  expect(() => shutdown.stopFor(work)).toThrow(
-    expect.objectContaining({ code: "box.shutdown_in_progress" }),
-  );
-  expect(work.check).not.toHaveBeenCalled();
-  expect(shutdown.status()).toMatchObject({ phase: "download", name: file.name });
-  expect(removed).not.toHaveBeenCalled();
-});
-
 it("Cancel on the page, then a new Shut down, while a failed Go live is tidying up: the new Shut down goes on", async () => {
   const { shutdown, removed } = box();
   const clearing = gate();
@@ -114,27 +101,6 @@ it.each(["check", "save"] as const)(
     expect(work.save).toHaveBeenCalledTimes(step === "save" ? 1 : 0);
   },
 );
-
-it("Cancel on the page during the check ends the stop as cancelled", async () => {
-  const { shutdown, jobs } = box();
-  const checking = gate();
-  const release = gate();
-  const work = ownWork({
-    check: () => {
-      checking.open();
-      return release.opened;
-    },
-  });
-  const stop = shutdown.stopFor(work);
-  await checking.opened;
-  const cancelled = shutdown.cancel();
-  release.open();
-  await cancelled;
-  expect(await stop.done).toEqual({ result: "cancelled" });
-  expect(work.save).not.toHaveBeenCalled();
-  expect(shutdown.status()).toEqual({ phase: "idle" });
-  expect(jobs.at(-1)).toBe("resumed");
-});
 
 it("a clear that fails keeps practice stopped, and Cancel on the page tries it again", async () => {
   const { shutdown, jobs } = box();

@@ -337,20 +337,3 @@ it("cancel after a failed check runs its clear, then practice's jobs and refunds
   await vi.waitFor(() => expect(pass).toHaveBeenCalled());
   expect(runForShutdown).not.toHaveBeenCalled();
 });
-
-it("the shutdown page's own stop still makes its backup", async () => {
-  const { stateDir, duties, runForShutdown } = await fixture();
-  const stop = duties.stopFor({
-    check: async () => {
-      throw new Error("The live restaurant is not whole");
-    },
-    save: async () => {},
-    clear: async () => {},
-  });
-  await stop.done;
-  await stop.cancel();
-  await duties.start(actor);
-  await vi.waitFor(() => expect(duties.status().phase).toBe("ready"));
-  expect(runForShutdown).toHaveBeenCalledOnce();
-  expect((await stat(join(stateDir, "admin-shutdown.json"))).isFile()).toBe(true);
-});

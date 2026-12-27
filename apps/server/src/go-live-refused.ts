@@ -19,8 +19,8 @@ export type GoLiveRefusal =
 
 declare module "@waitron/shared" {
   interface ErrorParams {
-    /** Going live ended before practice was touched. `fiscal_test` is the tax agency's answer to the
-     * test sale: its codes only, since its messages can name the taxpayer. */
+    /** `fiscal_test` is the tax agency's answer to the test sale: its codes only, since its messages
+     * can name the taxpayer. */
     "go_live.refused":
       | { reason: GoLiveRefusal }
       | { reason: "fiscal_test"; status: string; rejectionCodes: (string | null)[] };

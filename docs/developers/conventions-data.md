@@ -7833,8 +7833,17 @@ only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
 
 ### The live restaurant is made beside practice (2026-12-26, A2370)
 
-`prepareLive` (`apps/server/src/go-live-build.ts`) makes it; only tests call it yet. Tests:
-`go-live-build.test.ts`.
+`prepareLive` (`apps/server/src/go-live-build.ts`) makes it. Tests: `go-live-build.test.ts`.
+
+`createGoLive` (`apps/server/src/go-live.ts`) runs the whole of it; only tests call that yet. A run
+checks that practice may go live, has `prepareLive` build and wait while practice sells, stops
+practice, checks again and that its details are unchanged, calls `finish()`, then has the caller
+keep the result (`save`). If any step fails, practice sells again without a restart, unless the
+caller's `clear` fails too (practice then stays stopped until Cancel on the shutdown page), somebody's
+own Shut down is under way, or the server is closing. Tests: `go-live.test.ts`.
+
+`go-live.cuts.test.ts` starts the server on a copy of the folder taken at three moments of a run. It
+does not show a write the disk lost or tore, a cut inside one step, or the real encrypted disk.
 
 - It is made in `scratch/go-live`, which each try empties first. A start empties `scratch/` too,
   clearing a run cut short, unless `scratch` is a link or a delete fails (`scratch.ts`). Test: "the

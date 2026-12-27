@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { loadKeyRing } from "@waitron/credentials";
-import { nodes, openVenueDatabase, persons } from "@waitron/db";
+import { nodes, openVenueDatabase, persons, readNodeMembership } from "@waitron/db";
+import { readNodeModeRow } from "@waitron/node-db";
 import { createNameWait } from "@waitron/provisioning";
 import { request as venue } from "../test/first-fiscal.js";
 import { createAdminShutdown } from "./admin-shutdown.js";
@@ -109,6 +110,9 @@ const CUTS = ["during the wait", "after the disk slot", "after the check"] as co
  * as they were at that instant. A failure instead would have the run tidy up. */
 async function goLive(slots: string[], cut?: (typeof CUTS)[number]) {
   const practice = await open();
+  // Both looks must pass a box as setup leaves it.
+  expect(await readNodeModeRow(practice.node, nodeId)).toBeNull();
+  expect((await readNodeMembership(practice.venue))!.body.nodes).toHaveLength(1);
   if (cut !== undefined) await sell(practice.venue, "preproduction");
   const host = diskHost(...slots);
   const left = { slots: host.slots };

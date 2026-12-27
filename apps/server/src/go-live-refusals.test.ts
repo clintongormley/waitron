@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vitest";
 import { writePairLinkTx } from "@waitron/credentials";
 import {
   billPayments,
@@ -12,10 +12,8 @@ import {
   dayCutoverChanges,
   invoiceSeries,
   nodes,
-  openVenueDatabase,
   personRoles,
   persons,
-  readNodeMembership,
   refunds,
   saveVenueFields,
   taxpayer,
@@ -28,19 +26,11 @@ import { seedPerson, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { MembershipNode } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import {
-  beginHandoverOperationTx,
-  box,
-  readNodeModeRow,
-  recordHandoverRestrictionTx,
-} from "@waitron/node-db";
+import { beginHandoverOperationTx, box, recordHandoverRestrictionTx } from "@waitron/node-db";
 import { payments, type CardProviderContribution, type cardReaders } from "@waitron/payments";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { request as setupPage } from "../test/first-fiscal.js";
 import { markJoined } from "./box-tls-install.js";
-import { loadBoxEnv } from "./box-env.js";
 import type { CloudConnectionStatus } from "./cloud-client.js";
-import { loadConfig } from "./config.js";
 import {
   assertDetailsUnchanged,
   assertMayGoLive,
@@ -53,20 +43,11 @@ import type { PaymentsApiDeps } from "./payments-api-deps.js";
 import { mountPaymentsReaderCheckRoutes } from "./payments-reader-check-routes.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import { writeRelinquishmentMark } from "./stop-mark.js";
-import { copyMigrationsRoot, httpsVia } from "./testing/boot-harness.js";
-import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { ring } from "./testing/full-practice.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { practiceVenue } from "./testing/practice-export.js";
-import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
-import { useTestProducer } from "./testing/test-producer.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 
-vi.mock("@hono/node-server", async () =>
-  (await import("./testing/ephemeral-listener.js")).ephemeralHttpMock(),
-);
-useTestProducer();
-const { startServer, httpPort } = ephemeralServerFixture();
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const withoutPayments = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
@@ -408,58 +389,3 @@ it.each(["confirmed", "not_confirmed"] as const)(
     expect(await answer()).toBe("may go live");
   },
 );
-
-it("a box as setup leaves it may go live", async () => {
-  const stateDir = join(root, "state");
-  await mkdir(stateDir);
-  await copyMigrationsRoot(join(root, "migrations"));
-  const env = {
-    ...{ WAITRON_STATE_DIR: stateDir, WAITRON_MIGRATIONS_DIR: join(root, "migrations") },
-    ...{ WAITRON_HTTP_HOST: "127.0.0.1", WAITRON_HTTP_PORT: "3000" },
-    WAITRON_HTTP_LANDING_PORT: "0",
-  };
-  const restart = vi.fn();
-  const start = async () =>
-    startServer(await loadBoxEnv(env, stateDir), env, { restart, boxHost: synchronisedBoxHost() });
-  const setup = await start();
-  const { via, close } = httpsVia(await readFile(join(stateDir, "tls/ca.crt")));
-  try {
-    const made = await fetch(`https://127.0.0.1:${httpPort()}/setup-api/provision`, {
-      ...{ ...via, method: "POST", headers: { "Content-Type": "application/json" } },
-      body: JSON.stringify({
-        ...{ mode: "prepare", venue: setupPage },
-        email: {
-          ...{ server: "smtp.example.test", port: 465, encryption: "tls" },
-          ...{ user: "till", password: "secret", from: "owner@example.test" },
-        },
-      }),
-    });
-    expect(made.status, await made.text()).toBe(200);
-    await vi.waitFor(() => expect(restart).toHaveBeenCalledOnce());
-  } finally {
-    await close();
-    await setup.close();
-  }
-  await (await start()).close();
-
-  const config = loadConfig(await loadBoxEnv(env, stateDir), "/unused", "/unused");
-  const practice = await openVenueDatabase(config.venueDir);
-  try {
-    const [own] = await practice.venue.select({ id: nodes.id }).from(nodes);
-    expect(await readNodeModeRow(practice.node, own!.id)).toBeNull();
-    expect((await readNodeMembership(practice.venue))!.body.nodes).toHaveLength(1);
-    const [admin] = await practice.venue
-      .select({ id: persons.id })
-      .from(persons)
-      .where(eq(persons.status, "active"));
-    person = admin!.id;
-    deps = {
-      ...{ practice, practiceNodeId: own!.id, config, cloud: connection({}) },
-      ...{ timeServiceSynchronised: async () => true, now: () => new Date() },
-      statfs: freeSpace(2 ** 40),
-    };
-    expect(await answer()).toBe("may go live");
-  } finally {
-    await practice.close();
-  }
-}, 60_000);
