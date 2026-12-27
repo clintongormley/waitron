@@ -50,6 +50,7 @@ import {
 } from "./testing/exactly-paid-fixture.js";
 import { expectNoDishOnTwoLiveReceipts } from "./testing/live-receipts.js";
 import {
+  dishesOf,
   finishTable,
   payInCash,
   printBill,
@@ -1119,6 +1120,42 @@ describe("the day close on dishes moved off a reopened bill", () => {
     expect(reopeningOf(other).how).toBe("day_close");
     expect(isReopened(party.tabId)).toBe(true);
     expect(await statusOf(venue(), party.tabId)).toBe("open");
+  });
+
+  it("leaves a bill reopened today and its table alone, every dish moved to another table opened today, until the next day's close", async () => {
+    const queued = await dailyReportEmails();
+    const { tabId } = await printedUnpaid();
+    await reopenNextDay(tabId);
+    const other = await seatedWith(venue());
+    const edit = (billId: string) => inTx(venue(), (tx) => readBillEditState(tx, billId));
+    const move = {
+      lineIds: (await dishesOf(venue(), tabId)).map(({ id }) => id),
+      toTableId: other.tableId,
+      expectedPartyRevision: await partyRevisionOf(venue(), tabId),
+      otherPartyId: other.partyId,
+      expectedOtherPartyRevision: await partyRevisionOf(venue(), other.tabId),
+      expectedEdits: [await edit(tabId), await edit(other.tabId)],
+    };
+    const { app, cookie } = venue();
+    ok(await send(app, cookie, "POST", `/api/bills/${tabId}/move-dishes`, move));
+    const { at } = await nextDayClose();
+    venue().db.run(sql`update working_orders set trusted_opened_at = ${at.toISOString()}
+      where party_id = ${other.partyId}`);
+    const before = everythingFiled();
+    const job = await jobWithinTheHour();
+
+    expect(await job.pass()).toBeNull();
+
+    expect(job.logged).toEqual([]);
+    expect(everythingFiled()).toEqual(before);
+    expect(partyRow(tabId).state).toBe("open");
+    expect(await queued()).toBe(1);
+
+    expect(await newJob({ at: new Date(at.getTime() + 86_400_000) }).pass()).toBeNull();
+
+    expect(reopeningOf(tabId).how).toBe("day_close");
+    expect(await correctionsOf(tabId)).toMatchObject([{ total: -3000 }]);
+    expect(partyRow(tabId).state).toBe("closed");
   });
 
   it("issues an unpaid bill in a finished table that still holds a dish", async () => {

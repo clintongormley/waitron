@@ -127,8 +127,8 @@ export async function closePrintedAtClose(
   return { kind: "printed_closed" };
 }
 
-/** The tables still taken, or only `partyId`, none of whose bills is still to close, was opened since
- * the business day began by its trusted time, or waits for staff to say if it was paid before. */
+/** The tables still taken, or only `partyId`, with no bill still to close or reopened, opened since
+ * the business day began by its trusted time, or waiting for staff to say if it was paid before. */
 export function dueTables(tx: Transaction, rule: CloseOfDayRule, partyId?: string): string[] {
   const rows = tx.all<{ id: string }>(sql`select p.id from parties p where p.state = 'open'
     ${partyId === undefined ? sql`` : sql`and p.id = ${partyId}`}
@@ -139,7 +139,9 @@ export function dueTables(tx: Transaction, rule: CloseOfDayRule, partyId?: strin
       and (w.trusted_opened_at is null or w.trusted_opened_at >= ${rule.dayStartedAt.toISOString()}
         or (w.status in ('open', 'placed') and (w.before_restore = 1 or (u.id is null
           and (w.status = 'placed' or exists (select 1 from working_order_lines l
-            where l.working_order_id = w.id)))))))`);
+            where l.working_order_id = w.id)
+            or exists (select 1 from bill_reopenings r
+              where r.working_order_id = w.id and r.closed_at is null)))))))`);
   return rows.map(({ id }) => id);
 }
 
