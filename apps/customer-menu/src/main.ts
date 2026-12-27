@@ -164,6 +164,18 @@ export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
     language !== menu.language &&
     menu.languages.includes(language)
   ) {
+    if (order.place === "collect" && !menu.ordering.edition) {
+      // The empty week has no translated items or edition to fetch.
+      showMenu(
+        doc,
+        main,
+        { ...snapshot, menu: { ...menu, language } },
+        false,
+        undefined,
+        previousOrder,
+      );
+      return;
+    }
     const hash = location.hash;
     void fetch("/_order/api/menu/" + menu.ordering.edition + "/" + encodeURIComponent(language))
       .then(async (reply) => {

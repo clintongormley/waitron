@@ -819,6 +819,28 @@ it.each(["offline", "missing", "back"] as const)(
   },
 );
 
+it("keeps the chosen language on reload when collection has no menu this week", async () => {
+  atPath("/_order/collect#es");
+  const read = vi.spyOn(window, "fetch").mockResolvedValue(new Response(null, { status: 404 }));
+  onTestFinished(() => read.mockRestore());
+  const main = openMenu(
+    "none",
+    {},
+    {
+      ...menu,
+      members: [],
+      ordering: { edition: "", maxQuantity: 0 },
+    },
+    undefined,
+    undefined,
+    { order: { place: "collect", label: "Collection" } },
+  );
+  await expect
+    .poll(() => main.querySelector("customer-menu-page")?.menu?.language, { timeout: 1000 })
+    .toBe("es");
+  expect(read.mock.calls.map(([url]) => url)).not.toContain("/_order/api/menu//es");
+});
+
 it("reopens the ordering dish in the linked language without leaving its table", async () => {
   const table = "/_order/t/guest";
   atPath(table + "#es/dish/" + dishId);
@@ -8457,6 +8479,7 @@ it("keeps English ordering, menus named en and comida, and the language root dis
   data.textContent = JSON.stringify({ front });
   mountCustomerMenu(document);
   expect(main.querySelector("h1")?.textContent).toBe("Terrace");
+  expect(main.querySelectorAll("wt-menu-row")).toHaveLength(3);
   const link = (name: RegExp) => page.getByRole("link", { name });
   await expect.element(link(/Order to collect.*13:20/)).toHaveAttribute("href", "/en/order");
   expect(main.textContent).toContain("Main Street");

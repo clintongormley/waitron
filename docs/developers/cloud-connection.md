@@ -558,8 +558,9 @@ the existing collection basket at `/_order/collect`.
 On the front page and collection entry pages, forward the box's
 `X-Waitron-Collection` value to the gateway even on HEAD, redirects and 404s.
 A paused or closed counter still sends `1` and its public number in
-`X-Waitron-Collection-Phone` when available. Clear the number when absent or when
-the box sends `0`. Keep the table contact separate. Deploy Cloud D801 and D802
+`X-Waitron-Collection-Phone` when available. If the collection header is missing,
+keep the last answer. Clear the number when the box sends `0` or sends `1`
+without a phone number. Keep the table contact separate. Deploy Cloud D801 and D802
 before connecting a box that serves these paths.
 
 You can embed read-only menus on another site. The combined front page and ordering
