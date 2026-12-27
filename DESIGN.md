@@ -1520,7 +1520,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Button row and pinned footer
 
-- **Use:** `wt-form-actions` for a form or a dialog, on the dashboard and on the till: Cancel at the left, then any Delete, the main action alone at the right; it stays at the bottom of whatever scrolls and, while held there, draws a line along its top, in Chromium and in WebKit (the till's iPhone and iPad) alike, above the red line when one shows. Its buttons are 52 px tall with 16 px labels on the till, and 44 and 14 on the dashboard and in setup; a link in the row keeps its own size. On the till every window's buttons sit on `wt-form-actions`, 52 px with 16 px labels: Cancel, Back or Close at the window's left content edge, the main action at its right edge, each at its own width. A window whose only button is Cancel or Close puts it at the left edge (Join with, Held orders, the card reader picker, device Settings, adding a spare table, the About sheet, Find a bill's window when Close is its only button, View payments). The receipt language and diet filter windows put Cancelar (or Cerrar) at the left and the main action (Elegir, Borrar todos) at the right. Late send's row reads Cancelar at the left, then Quitarlo, Enviar el resto and the agreement at the right. The three-choice merge window puts No juntar at the left and both "Facturar a …" choices at the right; the Keep or Discard question puts No mover (or No juntar) at the left, and Mantener and Descartar at the right, only Descartar teal. In both, a choice that does not fit goes alone under the others, its right edge level, and the window stacks only on an upright phone, the cancelling button on top. The "Where should these dishes be made?" window opens with no red instruction line; Continue stays disabled until every dish has a station. On an upright phone (up to 640 px wide), a till window whose buttons would not fit side by side sets `stacked`: each button takes a full-width row, Cancel or Close on top and the main action at the bottom (Find a bill, a booking opened from it, Cancel credit, Defer payment, the time window, unsaved changes, Report a problem while it has three buttons, Late send, the different-people question, the two-choice invoice question, the email window that closes a bill, and the floor's waiting window when Leave here shows). The Dashboard's Report a problem stacks the same way. On a phone held sideways the time window keeps its buttons in a row, so they do not cover the two times. Where the time window's choices do not fit on one line (from 641 to about 710 px wide), Close stays at the left of the first line and the other choices gather at the right, the one that wraps alone under them with its right edge level. In Department transfers, Accept transfer and Decline transfer are two outlined buttons at the left under the tab they answer, 8 px apart, with Refresh current tab 8 px below them. All three have the same height and lettering, 52 px and 16 px, and scroll with the tab. On a phone they stack one per line (lane H's A2240; one size on the watcher's word, 22 Dec 2026 05:36, after lane P's read 1, #6771; not an owner decision). The foot of a till's full-screen panel or order screen: `wt-foot-button-bar`: 52 px buttons, the main one teal, side by side on the order screen (Menu, Pay, Send on a phone; Pay, Send on a tablet or till, where the menu is always on screen; a Counter order's foot is the same, with no Park (owner, 13 Dec 2026, A2043); the Counter's list has New order alone, where Pay sits; once every bill with dishes is paid in full and closed, and nothing waits to be sent, Finish table takes Pay and Send's place, alone in the foot at every width, until a dish is added; an open bill with nothing left to pay shows its closing buttons instead (Closing a bill with nothing left to pay)), stacked on Pay, on Paid and in the till's Refund window with the main one on top, a lesser way as a link under the stack. On a phone held sideways, the buttons on Pay, on Paid and where a refund ends sit side by side with the main one last, at the right, and Pay's links, "Other card machine" and "Defer payment" where offered, sit at the right end of that row: one link takes a third of Pay's foot and two links share half (as built in #6880, not an owner decision). Upright, the two links sit side by side under the buttons. Where Defer payment cannot be used yet, it stays a greyed button in the page with its reason (approved drawings `d1-pay-*`; owner, 22 Dec 2026 08:52, "Yes, build them (Recommended)"; the greyed button's place is not an owner decision). A red refusal line sits above the buttons; on Pay held sideways it has its own row across the whole foot. On the clock-in prompt, Close the drawer, Give back and a waiter's float, the foot's line spans the screen and its buttons sit in a centred column: 400 px on the clock-in prompt (`h8`), the window's width on the others; on a narrower screen the sides stay 16 px (`--wt-foot-content-max-width`, #6002). On the Dashboard, View details stacks its five foot buttons up to 48 rem wide, each the full width, 8px apart, Close on top (A1912 plan, cleared by the watcher 16 Dec 2026; phone layouts, the watcher, 20 Dec 2026 00:39; built in #6484; not an owner decision). `wt-full-screen-panel` keeps header and footer in view.
+- **Use:** `wt-form-actions` for a form or a dialog, on the dashboard and on the till: Cancel at the left, then any Delete, the main action alone at the right; it stays at the bottom of whatever scrolls (except on first setup's Review in Prepare and Live, where it follows the tick for error reports) and, while held there, draws a line along its top, in Chromium and in WebKit (the till's iPhone and iPad) alike, above the red line when one shows. Its buttons are 52 px tall with 16 px labels on the till, and 44 and 14 on the dashboard and in setup; a link in the row keeps its own size. On the till every window's buttons sit on `wt-form-actions`, 52 px with 16 px labels: Cancel, Back or Close at the window's left content edge, the main action at its right edge, each at its own width. A window whose only button is Cancel or Close puts it at the left edge (Join with, Held orders, the card reader picker, device Settings, adding a spare table, the About sheet, Find a bill's window when Close is its only button, View payments). The receipt language and diet filter windows put Cancelar (or Cerrar) at the left and the main action (Elegir, Borrar todos) at the right. Late send's row reads Cancelar at the left, then Quitarlo, Enviar el resto and the agreement at the right. The three-choice merge window puts No juntar at the left and both "Facturar a …" choices at the right; the Keep or Discard question puts No mover (or No juntar) at the left, and Mantener and Descartar at the right, only Descartar teal. In both, a choice that does not fit goes alone under the others, its right edge level, and the window stacks only on an upright phone, the cancelling button on top. The "Where should these dishes be made?" window opens with no red instruction line; Continue stays disabled until every dish has a station. On an upright phone (up to 640 px wide), a till window whose buttons would not fit side by side sets `stacked`: each button takes a full-width row, Cancel or Close on top and the main action at the bottom (Find a bill, a booking opened from it, Cancel credit, Defer payment, the time window, unsaved changes, Report a problem while it has three buttons, Late send, the different-people question, the two-choice invoice question, the email window that closes a bill, and the floor's waiting window when Leave here shows). The Dashboard's Report a problem stacks the same way. On a phone held sideways the time window keeps its buttons in a row, so they do not cover the two times. Where the time window's choices do not fit on one line (from 641 to about 710 px wide), Close stays at the left of the first line and the other choices gather at the right, the one that wraps alone under them with its right edge level. In Department transfers, Accept transfer and Decline transfer are two outlined buttons at the left under the tab they answer, 8 px apart, with Refresh current tab 8 px below them. All three have the same height and lettering, 52 px and 16 px, and scroll with the tab. On a phone they stack one per line (lane H's A2240; one size on the watcher's word, 22 Dec 2026 05:36, after lane P's read 1, #6771; not an owner decision). The foot of a till's full-screen panel or order screen: `wt-foot-button-bar`: 52 px buttons, the main one teal, side by side on the order screen (Menu, Pay, Send on a phone; Pay, Send on a tablet or till, where the menu is always on screen; a Counter order's foot is the same, with no Park (owner, 13 Dec 2026, A2043); the Counter's list has New order alone, where Pay sits; once every bill with dishes is paid in full and closed, and nothing waits to be sent, Finish table takes Pay and Send's place, alone in the foot at every width, until a dish is added; an open bill with nothing left to pay shows its closing buttons instead (Closing a bill with nothing left to pay)), stacked on Pay, on Paid and in the till's Refund window with the main one on top, a lesser way as a link under the stack. On a phone held sideways, the buttons on Pay, on Paid and where a refund ends sit side by side with the main one last, at the right, and Pay's links, "Other card machine" and "Defer payment" where offered, sit at the right end of that row: one link takes a third of Pay's foot and two links share half (as built in #6880, not an owner decision). Upright, the two links sit side by side under the buttons. Where Defer payment cannot be used yet, it stays a greyed button in the page with its reason (approved drawings `d1-pay-*`; owner, 22 Dec 2026 08:52, "Yes, build them (Recommended)"; the greyed button's place is not an owner decision). A red refusal line sits above the buttons; on Pay held sideways it has its own row across the whole foot. On the clock-in prompt, Close the drawer, Give back and a waiter's float, the foot's line spans the screen and its buttons sit in a centred column: 400 px on the clock-in prompt (`h8`), the window's width on the others; on a narrower screen the sides stay 16 px (`--wt-foot-content-max-width`, #6002). On the Dashboard, View details stacks its five foot buttons up to 48 rem wide, each the full width, 8px apart, Close on top (A1912 plan, cleared by the watcher 16 Dec 2026; phone layouts, the watcher, 20 Dec 2026 00:39; built in #6484; not an owner decision). `wt-full-screen-panel` keeps header and footer in view.
 - **Equal answers (Dashboard):** a dialog that asks one question with two or more equal answers, and no main action, lists them under its sentences in its body. Each answer is an outlined `wt-button` on its own line, the dialog's full width, 8 px apart, in the order set for that question (Bookings' No-show and Cancel: Keep, then Cash refund; Refund to card goes between them once it is built, A2178). Nothing is teal. The foot holds only Back («Volver»; Galician «Atrás», Catalan «Enrere», Valencian «Arrere») at the left, at every width. A refusal is the red line in the foot, above Back, with every answer kept. The dialog is `wt-modal size="compact"`, 480 px wide. With only one answer, the normal row stays: Back at the left and that answer teal at the right. Dialogs with one main action keep the row above.
 - **Owner decision, equal answers:** 20 Dec 2026 21:07, "Stack, use Back (Recommended)", and "outlined when 2+", the same day; built in #6482 ([receipts](docs/developers/design-decisions.md#button-row-and-pinned-footer)).
 - **Owner decision:** 16 Oct 2026 and 14 Nov 2026 (`docs/developers/design-system.md` Forms); till foot, 26 Nov 2026, the till spec §14.2; the order screen's foot at every width, 9 Dec 2026 (`2026-12-09-phone-order-screen-quieter-design.md` §10); the Counter's foot, 9 Dec 2026 (`2026-12-09-counter-on-the-new-order-column-design.md` §3, §4.2); sideways Paid, 8 Dec 2026, frame C (below); sideways Pay, the watcher's decision of 8 Dec 2026, not the owner's ([receipts](docs/developers/design-decisions.md#button-row-and-pinned-footer)).
@@ -4690,10 +4690,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   When the table cannot take orders, the reason shows under the card, the page returns to its top
   and the bill stays. That includes a zone switched Off while guests are eating. A phone with a bill
   open keeps, until its visit ends, the table card with the party's list of bills, **Our order**,
-  **Call waiter** when it is normally offered, and **Pay** or **Ask for the bill** while something
-  is owed, except on a printed or reopened bill, where "Paying a table's bill by phone" below says
-  what shows. A bill moved on its own keeps its card without a list, as with ordering on. A phone with
-  no bill open sees the menu only. That covers a phone that scans while the zone is Off, one whose
+  **Call waiter** when it is normally offered, **Share QR code** while the bill is unpaid (not in a
+  zone switched Off), and **Pay** or **Ask for the bill** while something is owed, except on a
+  printed or reopened bill, where "Paying a table's bill by phone" below says what shows. A bill
+  moved on its own keeps its card without a list, as with ordering on. A phone with no bill open
+  sees the menu only. That covers a phone that scans while the zone is Off, one whose
   emptied bill staff have closed, and one whose guest has started their own bill but not sent an
   order (A2417; lane P's reads and the watcher, 26 Dec 2026 01:52 and 02:48; not an owner decision).
   On a wide screen the bill is as wide as **Your order**. Not drawn or shown to the owner, and not
@@ -4726,15 +4727,16 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   way, "Order not accepted." shows without Send until the next press; Send then starts a new bill.
   Not drawn, and not owner decisions: the list opening under the card, the card and the ticked row
   with the guest's name, the paid cases, the empty-name message and the wide layout.
-  **Calling a waiter and asking for the bill:** `mockups/2026-12-22-online-ordering/` `s1` 2, `s2` 1,
-  `s4` 1, 2 and 4, `s6` 3. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built
-  page approved 24 Dec 2026 (#7019). No guest can use it yet. **Call waiter** («Llamar al camarero») is
-  at the right of the table card, or full width under it once a bill is open, because that card is
-  itself a button. At a table not yet seated or booked soon it is the main button in the bar at the
-  foot. It is not on a dish's page (the watcher, 24 Dec 2026 01:05), except in the allergy sheet when a
-  dish is changed. After a press the card's second line says "Calling a waiter" («Llamando a un
-  camarero»), then "A waiter is on the way" («Un camarero va de camino») for two minutes, and then
-  the button returns. The reply is read out without moving the focus (the watcher, 24 Dec 2026
+  **Calling a waiter and asking for the bill:** `mockups/2026-12-22-online-ordering/` `s1` 2, `s2`
+  1, `s4` 1, 2 and 4, `s6` 3. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the
+  built page approved 24 Dec 2026 (#7019). No guest can use it yet. **Call waiter** («Llamar al
+  camarero») is at the right of the table card, or under it once a bill is open, because that card
+  is itself a button: beside **Share QR code** ("Sharing the bill" below), or full width when that
+  is not offered. At a table not yet seated or booked soon it is the main button in the bar at the
+  foot. It is not on a dish's page (the watcher, 24 Dec 2026 01:05), except in the allergy sheet
+  when a dish is changed. After a press the card's second line says "Calling a waiter" («Llamando a
+  un camarero»), then "A waiter is on the way" («Un camarero va de camino») for two minutes, and
+  then the button returns. The reply is read out without moving the focus (the watcher, 24 Dec 2026
   01:18). It is offered where the area is open, and after menu hours to a seated party in an open
   area (the watcher, 23 Dec 2026 23:52). **Ask for the bill** («Pedir la cuenta») is the main button
   in the bar at the foot of **Our order**, where guests cannot pay by phone, while something is
@@ -4743,6 +4745,34 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   **Pay** takes its place, as in "Paying a table's bill by phone" below. A failure is the red line:
   under the table card or above Call waiter for a call, above the button in the foot bar. Not shown
   to the owner, and not owner decisions: the calling state, the failures and the wide layout.
+  **Sharing the bill:** lane P's A2457 frames 1–5. Approved by the owner 26 Dec 2026 13:56, "Yes,
+  build it (Recommended)"; built in #7400. No guest can use it yet. **Share QR code** («Compartir
+  QR») is an outlined button under the table card, on **Menu** and **Our order**, while the phone
+  has an unpaid bill open. It stands beside **Call waiter**, 12 px apart. The two are equally wide
+  where each one's words fit half the line, and go one under the other when both do not fit on it;
+  one alone takes the whole line. On a bill moved on its own, **Call waiter** stays in the card and
+  **Share QR code** has the line under it. It stays while the list of bills is open, and shares the
+  ticked bill. It is not offered on a dish's page, in **Your order**, on the paying pages, after the
+  table codes were replaced, or while table ordering is Off in the area where the bill now is
+  (owner, 26 Dec 2026 22:59, "show qr code shouldn't be available if order-from-table is disabled").
+  An area that is only closed for now still offers it. It opens a `wt-step-sheet` with the same
+  title, the table and the bill's name or number in bold, the code, and one main button: **Send
+  link** («Enviar enlace»), which opens the phone's own list of apps, or **Copy link** («Copiar
+  enlace») where there is none, which shows a tick and "Copied" («Copiado») for two seconds. The
+  code stands on a white rounded square of 272 px, on a dark menu too, with a white border four of
+  its squares wide; it is smaller only when the window is under 496 px tall, as on a phone held
+  sideways, and never under 96 px. Failures are the red line above the button: "Could not copy."
+  («No se ha podido copiar.»), or "Request unsuccessful, please try again.", with **Try again** when
+  the code could not be drawn. The link stops opening when the bill is paid, when it is cancelled
+  and its money given back, the table is finished, the table codes are replaced, or twelve hours
+  have passed since the first phone scanned. It does not open while table ordering is Off in the
+  bill's area either (lane N's reading of the owner's words, not an owner decision). A link that
+  does not open shows the menu with "This link is no longer valid." («Este enlace ya no es válido.»)
+  as the red line under the restaurant's name, until the next press. The second guest lands on the
+  shared bill and can also open the table's other bills that the first guest can, as anybody who
+  scans the table's code can (the watcher, 26 Dec 2026 17:53; not an owner decision). Not drawn, and
+  not owner decisions: the button while the list of bills is open, the loading and failed states,
+  the dead link's page and the sideways size.
   **Sending an order from a table:** `mockups/2026-12-22-online-ordering/` `s1` 2–4 and `s6` 1–2.
   Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built pages 24 Dec 2026
   10:00 (#7099, #7130, #7141), as the watcher records. No guest can use it yet. **Send to the
@@ -5091,7 +5121,13 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Nothing describes the page or a group: the lines that the frames draw under those headings are left
   out, and the facts start right under each group's heading (Don't, small grey sentences; owner, 23
   Dec 2026, 14:39, "Yes, keep the accountant's (Recommended)"; that the rule wins over these four
-  lines, the watcher, 23 Dec 2026 19:16, not an owner decision; A2325, #6988).
+  lines, the watcher, 23 Dec 2026 19:16, not an owner decision; A2325, #6988). The tick for
+  automatic error reports starts on, where the frames show it empty (owner, 26 Dec 2026 23:13,
+  "respect the switch, but turn it on by default"; A2478). In Prepare and Live, Back and Provision
+  this box are not held at the foot of the screen: they follow that tick and its example, so a
+  person passes it before Provision. When a refusal comes back to Review, the page shows the red
+  line and both buttons. A demo's Review has no tick, and its buttons stay held (the watcher, 27 Dec
+  2026 00:23, on lane P's read; the refusal, lane P's read 2; not owner decisions; A2478, #7419).
 - **First setup's recovery pack (live box):** `5-done-pack-*` in the same folder. Approved 20 Dec
   2026; built in #6708. The line above the key shows the key's own name, not the venue and date
   drawn. Continue appears after Download, Print or Copy. Continue and the Setup complete page after
@@ -5136,27 +5172,35 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `pack-both-en` and `pack-setup-en`: "Yes, build it (Recommended)". The built paper: owner, 24 Dec
   2026 13:26, "Yes, land it (Recommended)". The sizes, the slashes and the exact words of the
   sentences for places that cannot be printed: lane P's reads, not an owner decision (A2309).
-- **Backups:** `~/waitron-campaign-o/receipts/a2372/round-3/drawings/`, without the
-  `continuous-page-*`, `pack-page-*` and `keys-page-*` pictures, which are not built yet. One card
-  says in one line whether the backups are all right, or the worst fault: red before amber. Under
-  it, at most one filled button, the one that mends the fault, then Back up now and Download. Each
-  copy is a row with its last time; a faulty one has a badge and its reason, whatever the first line
-  says. A place both overdue and failed has one badge, Overdue, with the failure's reason. A paused,
-  late, refused or starting copy, a full disk, a backup stopped because the box's own files are
-  missing, and copies only on this box have no filled button; a full disk has an outlined Go to Box
-  status, and an alert with no row an outlined Go to Alerts. With scheduled backups off, a copy
-  still starting is an amber line that says so, never "No backup yet". Download is left out when the
-  box has no key it can use. The first line then names the key, with an outlined Keys and backup
-  check: amber while the copies still run on the key loaded at the start, red and before every other
-  fault once the missing key has stopped them. Recovery pack is its own row; when the pack is out of
-  date, the row says why. Keys, the configuration export and the guide are under **More**. Each
-  row's › opens its page; the Continuous copy, Recovery pack, and Keys and backup check pages keep
-  their earlier look until A2372's part 4. Opening a page puts the keyboard on its title, and
-  returning puts it on the row that was pressed. The layout: owner, 25 Dec 2026 11:15, "Layout 1
-  (Recommended)". Every state: owner, 25 Dec 2026 19:24, "Yes, build it (Recommended)". The warning
-  for copies only on this box, on this page alone: owner, 24 Dec 2026 21:13, "Yes, warn on page
-  (Recommended)". The exact words, and the states not drawn: lane P's reads, not an owner decision
-  (A2372, #7241).
+- **Backups:** `~/waitron-campaign-p/designs/a2450/`, without the `cloud-*` pictures; where
+  `round-2/pictures/dash-*` draws the same state, it wins for the row's name. The continuous copy
+  has its own block, first; the backups' block is under it, then the recovery pack, then **More**
+  with the keys, the configuration export and the guide. The first two blocks each open with one
+  line: all right, or that block's worst fault, red before amber. At most one button on the page is
+  filled, the one for the worst fault: red before amber, then the copy, the backups, the pack. While
+  a fault is red, an amber one's button stays outlined. Go to Alerts, Go to Box status, and Keys and
+  backup check are never filled. The copy's row is "Last confirmed copy" with a time, otherwise
+  "Continuous copy"; it has its reason but no badge. A copy that is not configured is grey, with Set
+  up and no row. A starting copy is grey, or amber while backups are off. The backups' row is "Last
+  backup" when it shows a time and nothing has the Failed badge, otherwise "Scheduled backup"; a
+  faulty place has its badge and reason. A place both overdue and failed has one badge, Overdue,
+  with the failure's reason. "Backups off" is grey beside a continuous copy, and amber when there is
+  none, it is off, or it waits for a restore's first start. When the copy stopped for want of a
+  backup key, its block says so in red, and the backups say "Backups off" in red if the key stopped
+  them too. Otherwise the backups' block names the key: amber while they still run, red once it has
+  stopped them. Download is left out when the box has no key it can use. An old or missing pack, or
+  no master key, is an amber badge in the pack's block, with Print or Make a new master key there.
+  Demo, and a box that is not the main one, have no block for the copy; in Demo its faults are said
+  in the backups' block. A refusal shows in the block whose button was pressed. Each row's › opens
+  its page; a spare box's row opens nothing. The Continuous copy, Recovery pack, and Keys and backup
+  check pages keep their earlier look until A2372's part 4. Opening a page puts the keyboard on its
+  title; returning puts it on that page's row, or, with no such row, on the button that opens the
+  page, or on the title. The copy in its own block: owner, 26 Dec 2026 10:08, "continuous copy
+  should be in a block above backups"; the drawings: owner, 26 Dec 2026 13:22, "Yes, build it
+  (Recommended)". The rest of the layout: owner, 25 Dec 2026 11:15, "Layout 1 (Recommended)". The
+  warning for copies only on this box, on this page alone: owner, 24 Dec 2026 21:13, "Yes, warn on
+  page (Recommended)". "Last backup": the watcher, 26 Dec 2026 13:29. The exact words, and the
+  states not drawn: lane P's reads, not an owner decision (A2372, #7241; A2450, #7416).
 - **Backups: the Scheduled backup page:** `~/waitron-campaign-o/receipts/a2372/round-3/drawings/`,
   `scheduled-page-*`; the states not drawn, `~/waitron-campaign-o/receipts/a2372/built-part3/`. The
   top card has one row for each place that holds backups, off-box storage first, then Waitron Cloud,
