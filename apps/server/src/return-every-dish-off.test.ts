@@ -435,6 +435,42 @@ describe("a bill whose receipt another box corrected, every dish taken off here 
     await refused(now, id);
   });
 
+  it("closes a full invoice the old box made and then corrected", async () => {
+    const { now, id } = await switched({
+      there: async (box, bill) => {
+        await toFull(box, bill);
+        await TEN(box, bill);
+      },
+    });
+    await takeOff(now, id);
+    expect(await correctionDue(now, id)).toEqual({ fullInvoice: true });
+    on(now).ok(await print(now, id));
+    expect(totals(now)).toEqual([4200, -4200, 4200, -1000, -3200]);
+    await nothingLeft(now, id);
+  });
+
+  it("closes a full invoice the old box made between two corrections", async () => {
+    const { now, id } = await switched({
+      there: async (box, bill) => {
+        await TEN(box, bill);
+        await toFull(box, bill);
+        await offAndPrinted(box, bill, [3]);
+      },
+    });
+    await takeOff(now, id);
+    expect(await correctionDue(now, id)).toEqual({ fullInvoice: true });
+    on(now).ok(await print(now, id));
+    expect(totals(now).at(-1)).toBe(-2600);
+    await nothingLeft(now, id);
+  });
+
+  it("offers no correction the close would refuse, with a dish left on", async () => {
+    const { now, id } = await switched();
+    await takeOff(now, id, [1]);
+    expect(await correctionDue(now, id)).toBeUndefined();
+    await refused(now, id);
+  });
+
   it("lets a refusal over the filed figures through, and names both boxes in another", async () => {
     const { now, id } = await switched();
     const answer = (error: AppError) =>

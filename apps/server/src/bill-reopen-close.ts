@@ -66,7 +66,11 @@ import { billLinesToKeep, type KeptBillLines } from "./kept-bill-lines.js";
 import { linkSaleDishes } from "./order-portions.js";
 import { correctiveReceiptPrints, deliverPartialCorrective } from "./partial-corrective.js";
 import { bumpPartyRevision } from "./parties.js";
-import { leftWithEveryDishOff, refusedClose } from "./bill-changed-on-both-boxes.js";
+import {
+  leftWithEveryDishOff,
+  refusedClose,
+  refuseSomethingLeft,
+} from "./bill-changed-on-both-boxes.js";
 import { refuseOtherEditor } from "./bill-editing.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
@@ -178,6 +182,8 @@ export async function closeReopenedBill(
       : change.changed
         ? await fileChange(tx, deps, cfg, change, reopening.id).catch(refusedClose(tx, billId))
         : null;
+
+  await refuseSomethingLeft(tx, billId);
 
   // While the bill is still open, which is the only status whose revision moves.
   await bumpRevisionKeepingPayment(tx, [billId]);
@@ -457,20 +463,21 @@ export async function readCorrectionDue(
   try {
     return await withTransactionUndone(deps.db, async (tx) => {
       if (!(await isReopenedIn(tx, null, billId))) return undefined;
-      const left = await leftWithEveryDishOff(tx, billId);
-      if (left?.vatBreakdown.length === 0) return undefined;
-      if (
-        left === null &&
-        (await holdsADish(tx, billId)) &&
-        !(await changeSinceLastClose(tx, deps, cfg, billId, { asked: false })).changed
-      )
-        return undefined;
       const { id } = (await readOrderInvoice(tx, billId))!;
       const fullInvoice = await correctionTargetNamesACustomer(tx, id);
       const emailedTo = showAddress ? await readEmailTo(tx, deps, billId) : null;
-      // Filed to be undone: what filing refuses is not offered.
-      if (left !== null)
-        await fileWholeCredit(tx, deps, cfg, billId, (await openReopeningOf(tx, billId)).id, left);
+      // Closed to be undone: what the close refuses is not offered.
+      const { correctiveSaleId } = await closeReopenedBill(
+        tx,
+        { ...deps, log: undefined },
+        cfg,
+        billId,
+        "printed",
+        { personId: null },
+        undefined,
+        { asked: false, unsent: true },
+      );
+      if (correctiveSaleId === null) return undefined;
       return { fullInvoice, ...(emailedTo === null ? {} : { emailedTo }) };
     });
   } catch (error) {

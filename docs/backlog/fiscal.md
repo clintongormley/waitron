@@ -1286,7 +1286,7 @@ stays open:
   not filed; before #7392 it was. When the old box sold something more after its last copy it is refused as before #7392.
 - A bill staff had answered for as a copy before the switch stays refused here if it was changed between an
   earlier emergency switch and this one, or if a restore had marked it and it was closed before the switch.
-- Of a full invoice corrected twice there, Print gives the latest correction. The earlier papers the guest
+- Of a full invoice corrected twice there, the server's close route, asked to print, gives the latest correction. The earlier papers the guest
   never got are listed as not delivered.
 
 **A bill both boxes changed can be closed once staff take every dish off (A2483, the watcher's choice, 27
@@ -1299,8 +1299,8 @@ names those. Limits:
 - **A full invoice made on one box before the other box's records came back.** The old box takes 10.00 off a
   42.00 receipt, and this box makes it a full invoice before that is back. With every dish off, the full invoice
   would come to 0.00 and the receipt to -10.00, so the close is refused, nothing is filed and the bill stays
-  open. The same when the old box made the full invoice while the bill was open here. A cure files two
-  corrections.
+  open. A cure files two corrections. Also refused, though one correction would do: the old box made the full
+  invoice while the bill was open here, or made it after taking the 10.00 off.
 - The money the guests paid cannot be carried to the new bill: staff give it back or keep it as a tip, and
   take payment again.
 - What the old box sold on the bill after its last copy goes too: it is on the receipt, but not among the
@@ -1310,7 +1310,7 @@ names those. Limits:
   corrected. If both boxes had taken all 42.00 off, the close files +42.00: the agency held 0.00 before it and
   holds 42.00 until then.
 - A record that comes back after the close moves the receipt from 0.00 again. Reopening the bill in place and
-  closing it puts it right, but no till button does that yet (A1950 PR 3-i-a). Until then a bill
+  closing it puts it right, but no till button does that yet for a bill with no dish left (A1950 PR 3-i-a). Until then a bill
   below zero offers too much: 42.00 paid and the receipt at -10.00 offers 52.00 back. 52.00 is refused and 42.00
   can be given back, but not kept as a tip, and **Finish table** is refused. That was so before A2483; the figure is
   read by every bill, and capping it at the money kept broke one-box bills with a deposit. A bill left at 0.00

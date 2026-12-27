@@ -8,15 +8,9 @@ import { readOrderInvoice } from "./cancel-credit.js";
 import { readReturnedCorrections } from "./returned-corrections.js";
 import "./errors.js";
 
-/** What closing the reopened bill `billId` credits when staff took every dish off and another box
- * corrected its receipt too: all that is left of it, whichever box filed it. Else null, also when
- * left as the old box closed it. Refused while it holds a payment on account (`bill.overpaid`), as
- * every reopened bill is, and (`bill.changed_on_both_boxes`) when another box corrected the receipt
- * before it came to a full invoice, which does not hold that correction. */
-export async function leftWithEveryDishOff(
-  tx: Transaction,
-  billId: string,
-): Promise<StandingCredit | null> {
+/** The invoice of the reopened bill `billId` and the one a correction of it is filed against, when
+ * staff took every dish off; null with a dish on it, or left as the old box closed it. */
+async function invoiceWithEveryDishOff(tx: Transaction, billId: string) {
   const [dish] = await tx
     .select({ id: workingOrderLines.id })
     .from(workingOrderLines)
@@ -27,16 +21,37 @@ export async function leftWithEveryDishOff(
   if (dish !== undefined) return null;
   const { id } = (await readOrderInvoice(tx, billId))!;
   const target = await correctionTargetFor(tx, id);
-  if ((await readReturnedCorrections(tx, billId, target)).closedThere) return null;
-  if (target !== id && (await returnedCredit(tx, id))?.vatBreakdown.length)
-    throw new AppError("bill.changed_on_both_boxes", { workingOrderId: billId });
-  const left = await returnedCredit(tx, target);
+  const { closedThere } = await readReturnedCorrections(tx, billId, target);
+  return closedThere ? null : { id, target };
+}
+
+/** What closing the reopened bill `billId` credits when staff took every dish off and another box
+ * corrected its receipt too: all that is left of it, whichever box filed it. Else null. Refused
+ * while it holds a payment on account (`bill.overpaid`), as every reopened bill is. */
+export async function leftWithEveryDishOff(
+  tx: Transaction,
+  billId: string,
+): Promise<StandingCredit | null> {
+  const invoice = await invoiceWithEveryDishOff(tx, billId);
+  const left = invoice === null ? null : await returnedCredit(tx, invoice.target);
   if (
     left !== null &&
     decimalToCents(advancesTakenOff(await readBillAdvances(tx, [billId]), billId)) > 0
   )
     throw new AppError("bill.overpaid", { workingOrderId: billId });
   return left;
+}
+
+/** Refuses the close that just filed for `billId` when, with every dish off, its receipt still
+ * stands at something: another box corrected the receipt before it came to a full invoice, which
+ * does not hold that correction. Asked after filing, as a correction of the full invoice counts on
+ * the receipt too. */
+export async function refuseSomethingLeft(tx: Transaction, billId: string): Promise<void> {
+  const invoice = await invoiceWithEveryDishOff(tx, billId);
+  if (invoice === null) return;
+  const left = await returnedCredit(tx, invoice.id);
+  if (left !== null && left.vatBreakdown.length > 0)
+    throw new AppError("bill.changed_on_both_boxes", { workingOrderId: billId });
 }
 
 /** Rethrows what refused the close of the reopened bill `billId`: a `sale.correction_*` refusal as
