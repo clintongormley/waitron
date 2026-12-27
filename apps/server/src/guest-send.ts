@@ -1,3 +1,4 @@
+import { checkoutChanges } from "./guest-pay-first-settlement.js";
 import { survivingParty } from "./party-allergy.js";
 import { ensureToday } from "./floor-today-store.js";
 import { unusedSeat, abandonUnusedSeat, awaitingReview } from "./guest-reservations.js";
@@ -743,8 +744,10 @@ async function visitOrder(
     return { state: "withdrawn", submissionId } as const;
   }
   if (row.pending) return { state: "waiting", submissionId } as const;
-  if (row.sentAt || row.reason === "route.dish_not_sent")
+  const changes = row.acceptedBillId ? await checkoutChanges(tx, row.acceptedBillId) : undefined;
+  if (row.sentAt || row.reason === "route.dish_not_sent" || changes)
     return {
+      ...(changes && { changes }),
       state: row.sentAt ? "sent" : "paid",
       submissionId,
       ...(row.acceptedBillId ? { billId: row.acceptedBillId } : {}),

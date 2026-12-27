@@ -206,6 +206,10 @@ table.waiting|Another order at this table is waiting for a waiter to accept it.|
 table.guests_needed|Order not sent: the number of guests is missing.|Pedido no enviado: falta el número de comensales.|Comanda no enviada: falta el nombre de comensals.|Pedido non enviado: falta o número de comensais.
 table.declined|Order declined: phone ordering is closed for this table.|Pedido rechazado: ya no se puede pedir desde el móvil en esta mesa.|Comanda rebutjada: ja no es pot demanar des del mòbil en aquesta taula.|Pedido rexeitado: xa non se pode pedir desde o móbil nesta mesa.
 sendOrder|Send order|Enviar pedido|Envia la comanda|Enviar pedido
+unsentTitle|Order not sent|Pedido no enviado|Comanda no enviada|Pedido non enviado
+unavailableOne|No longer available|Ya no está disponible|Ja no està disponible|Xa non está dispoñible
+unavailableMany|No longer available|Ya no están disponibles|Ja no estan disponibles|Xa non están dispoñibles
+restaurantWillReturn|The restaurant will return {price}.|El restaurante te devolverá {price}.|El restaurant et tornarà {price}.|O restaurante devolverache {price}.
 sentKitchen|Sent to the kitchen|Enviado a cocina|Enviat a la cuina|Enviado á cociña
 sendKitchen|Send to the kitchen|Enviar a cocina|Envia a la cuina|Enviar á cociña
 checkOrder|Check order|Comprobar pedido|Comprova la comanda|Comprobar pedido

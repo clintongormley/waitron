@@ -117,7 +117,7 @@ export function watchAvailability(
     page.checkout = new TableCheckout(
       visit,
       (resumed) => {
-        if (resumed) page.showOrder = true;
+        if (resumed !== undefined) page.showOrder = resumed;
         page.requestUpdate();
       },
       () => void refresh(),

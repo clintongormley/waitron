@@ -1,5 +1,6 @@
 import {
   serviceCommands,
+  workingOrderLines,
   billPayments,
   diningTables,
   guestTableOrders,
@@ -7,7 +8,7 @@ import {
 } from "@waitron/db";
 import { and, eq, isNotNull } from "drizzle-orm";
 
-import { decimalToCents } from "@waitron/shared";
+import { centsToDecimal, decimalToCents } from "@waitron/shared";
 import { fingerprint } from "./parties.js";
 import { readTabLines, storedOrderTotal } from "./stored-order-lines.js";
 import { oldPayments } from "./copied-bill-answer.js";
@@ -67,9 +68,11 @@ export async function unavailableCheckout(
   const { portions } = checkout.pending as typeof checkout.pending & { portions: string[][] };
   let index = 0;
   const rejected: string[] = [];
+  const dishes = [];
   for (const line of basket.lines) {
     const ids = portions.slice(index, index + line.picks.length).flat();
     index += line.picks.length;
+    dishes.push({ ids, set: line.setMenuId !== null });
     if (version && menu.state === "open") {
       const { quote } = await quoteGuestBasket(
         tx,
@@ -87,21 +90,26 @@ export async function unavailableCheckout(
     rejected.push(...ids);
   }
   if (!rejected.length) return;
-  const counts = new Map<string, number>();
-  const missing = new Set(rejected);
-  for (const line of await readTabLines(tx, checkout.bill)) {
-    if (missing.has(line.id) && line.parentLineNo === null)
-      counts.set(line.customerName, (counts.get(line.customerName) ?? 0) + Number(line.quantity));
+  const names = new Map((await readTabLines(tx, checkout.bill)).map((l) => [l.id, l.customerName]));
+  const sets = new Map(
+    (
+      await tx
+        .select({ id: workingOrderLines.id, parent: workingOrderLines.setMenuLineId })
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.workingOrderId, checkout.bill))
+    ).map((l) => [l.id, l.parent]),
+  );
+  const kept = new Map<string, number>(),
+    unavailable = new Map<string, number>();
+  for (const { ids, set } of dishes) {
+    const counts = rejected.includes(ids[0]!) ? unavailable : kept;
+    for (const id of set ? [sets.get(ids[0]!)!] : ids) {
+      const name = names.get(id)!;
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
   }
-  await tx.insert(serviceCommands).values({
-    scopeKind: "bill",
-    scopeId: checkout.bill,
-    submissionId: "guest-unavailable",
-    kind: "guest-unavailable",
-    fingerprint: fingerprint({ id }),
-    createdAt: at.toISOString(),
-    result: { value: Array.from(counts, ([name, quantity]) => ({ name, quantity })) },
-  });
+  const list = (counts: Map<string, number>) =>
+    Array.from(counts, ([name, quantity]) => ({ name, quantity }));
   await deleteDishes(
     tx,
     checkout.bill,
@@ -110,15 +118,37 @@ export async function unavailableCheckout(
   );
   await regroupBills(tx, [checkout.bill]);
   return {
+    kept: list(kept),
+    unavailable: list(unavailable),
     empty: rejected.length === portions.flat().length,
     meal: decimalToCents(await storedOrderTotal(tx, checkout.bill)),
   };
 }
 
+type DishCount = { name: string; quantity: number };
+type Changes = { kept: DishCount[]; unavailable: DishCount[]; held: string };
+
+export async function checkoutChanges(tx: Transaction, bill: string) {
+  const c = serviceCommands;
+  const row = await tx
+    .select({ result: c.result })
+    .from(c)
+    .where(
+      and(
+        eq(c.scopeKind, "bill"),
+        eq(c.scopeId, bill),
+        eq(c.submissionId, "guest-unavailable"),
+        eq(c.kind, "guest-unavailable"),
+      ),
+    )
+    .get();
+  return row?.result.value as Changes | undefined;
+}
+
 export async function holdGuestCharge(
   tx: Transaction,
   payment: PaymentRow,
-  change: { empty: boolean; meal: number },
+  change: NonNullable<Awaited<ReturnType<typeof unavailableCheckout>>>,
   log: Logger | undefined,
 ) {
   const bill = payment.workingOrderId;
@@ -131,6 +161,21 @@ export async function holdGuestCharge(
     })
     .where(eq(billPayments.id, payment.id))
     .returning();
+  await tx.insert(serviceCommands).values({
+    scopeKind: "bill",
+    scopeId: bill,
+    submissionId: "guest-unavailable",
+    kind: "guest-unavailable",
+    fingerprint: fingerprint({ id: payment.id }),
+    createdAt: payment.receivedAt!,
+    result: {
+      value: {
+        kept: change.kept,
+        unavailable: change.unavailable,
+        held: centsToDecimal(held!.held),
+      } satisfies Changes,
+    },
+  });
   if (change.empty) {
     await tx
       .update(guestTableOrders)

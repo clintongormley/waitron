@@ -6,7 +6,7 @@ At `3f265e4692` I traced `settleFromProviderRow`, `settleEmptyBill`, `outstandin
 
 ## Current design
 
-The owner chose “Staff, with Refund (Recommended)” on 27 Dec at 11:03 (lane I questions.md). This supersedes the [automatic return proposal](2026-12-27-i-a2375-checkout.md). Keep [1B](2026-12-26-a2375-pay-first.md)’s locked bill and #7466’s checkout duration. [Current drawings](../../../DESIGN.md#current-drawings) cover Overpaid (2 and 20 Dec), phone payment s3 (24 Dec) and A2375 (26 Dec). The watcher cleared this revision at 13:55 on 27 Dec with lane P’s a2375-sold-out frames 4 and 5.
+The owner chose “Staff, with Refund (Recommended)” on 27 Dec at 11:03 (lane I questions.md). Keep [1B](2026-12-26-a2375-pay-first.md)’s locked bill and #7466’s checkout duration. [Current drawings](../../../DESIGN.md#current-drawings) cover Overpaid (2 and 20 Dec), phone payment s3 (24 Dec) and A2375 (26 Dec). The watcher cleared this revision at 13:55 on 27 Dec with lane P’s a2375-sold-out frames 4 and 5.
 
 ## Pieces used
 

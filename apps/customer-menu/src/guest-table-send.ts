@@ -136,6 +136,8 @@ function rememberBill(pass: string, billId?: string) {
   if (billId) sessionStorage.setItem(billKey(), pass + ":" + billId);
 }
 
+type DishCount = { name: string; quantity: number };
+export type CheckoutChanges = { kept: DishCount[]; unavailable: DishCount[]; held: string };
 export async function tableDecision(action?: "withdraw", approved = false) {
   const pending = pendingTableOrder();
   if (!pending?.waiting) throw new Error();
@@ -164,6 +166,7 @@ export async function tableDecision(action?: "withdraw", approved = false) {
     throw reply;
   }
   const decision = (await reply.json()) as {
+    changes?: CheckoutChanges;
     submissionId: string;
     state: "waiting" | "pay" | "bill" | "paid" | "sent" | "withdrawn" | "declined" | "refused";
     reason?: string;

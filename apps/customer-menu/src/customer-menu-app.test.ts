@@ -4878,6 +4878,56 @@ for (const exit of ["Back", "Decline", "Reload", "offline withdrawal"]) {
   });
 }
 
+it.each(["0.00", "2.00", "3.00", "7.00"])(
+  "restores dishes sold out during payment with %s held",
+  async (held) => {
+    const { key, read, respond, show, order } = await payFirstBasket();
+    const empty = held === "7.00";
+    const sent = !empty && held !== "3.00";
+    read.mockImplementation(async (url, init) =>
+      url === "/_order/api/payments"
+        ? Response.json({ payment: { paymentId: "payment", state: "paid", emailQueued: !empty } })
+        : respond(url, init),
+    );
+    await show(false);
+    const pay = page.getByRole("button", { name: "Pay €7.00" });
+    await pay.click();
+    await page.getByRole("textbox").fill("a@example.org");
+    await pay.click();
+    await expect.poll(() => sessionStorage.getItem("guest-pay:signed")).toContain('"paid"');
+    Object.assign(order, {
+      state: sent ? "sent" : "paid",
+      billId: "first",
+      changes: {
+        kept: empty ? [] : [{ name: "Soup", quantity: 1 }],
+        unavailable: [{ name: "Hake", quantity: 2 }],
+        held,
+      },
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.poll(() => sessionStorage.getItem(key)).toBeNull();
+    for (const reload of [false, true]) {
+      if (reload) reloadBasket();
+      const result = page.getByRole("status").filter({ hasText: "No longer available" });
+      await expect.element(result, { timeout: 1500 }).toBeVisible();
+      expect(result.element().textContent!.replace(/\s+/g, " ")).toContain("Hake × 2");
+      expect(result.element().textContent).toContain(empty ? "Order not sent" : "Paid €7.00");
+      expect(result.element().textContent!.includes("Soup")).toBe(!empty);
+      expect(result.element().textContent!.includes("Sent to the kitchen")).toBe(sent);
+      expect(result.element().textContent!.includes("a@example.org")).toBe(!empty);
+      if (held === "0.00") expect(result.element().textContent).not.toContain("will return");
+      else
+        expect(result.element().textContent).toContain("The restaurant will return €" + held + ".");
+    }
+    if (empty) {
+      await page.getByRole("button", { name: "Back to menu" }).click();
+      await expect
+        .element(page.getByRole("link", { name: "Roast pepper", exact: true }), { timeout: 1500 })
+        .toBeVisible();
+    }
+  },
+);
+
 it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", async (state) => {
   const { key, read, respond, show, order } = await payFirstBasket();
   const charges: unknown[] = [];

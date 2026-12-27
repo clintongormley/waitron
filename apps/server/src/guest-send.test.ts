@@ -2330,7 +2330,9 @@ async function checkGuestHold(
           .from(serviceCommands)
           .where(eq(serviceCommands.scopeId, bill)),
       )
-      .toContainEqual({ result: { value: [{ name, quantity: 1 }] } });
+      .toContainEqual({
+        result: { value: expect.objectContaining({ unavailable: [{ name, quantity: 1 }] }) },
+      });
   });
   const card = new FakePaymentProvider(db);
   Object.defineProperty(card, "provider", { value: "sumup" });
@@ -2357,7 +2359,7 @@ async function checkGuestHold(
 }
 
 it("settles when a cheap automatic set loses a course during payment", async () => {
-  const { visit, v, pay, recover } = await approvedCheckout(false, "cheap");
+  const { deps, id, visit, v, pay, recover } = await approvedCheckout(false, "cheap");
   expect(await pay(visit.pass)).toMatchObject({ payment: { amount: "21.00" } });
   const order = (await db.select().from(guestTableOrders).get())!;
   await inTx((tx) => updateProduct(tx, v.productId.cold, { available: false }));
@@ -2366,6 +2368,14 @@ it("settles when a cheap automatic set loses a course during payment", async () 
     { state: "received", applied: 2000, held: 0, tip: 100 },
   ]);
   expect(await db.select().from(sales)).toMatchObject([{ total: 2000 }]);
+  expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({
+    state: "sent",
+    changes: {
+      held: "0.00",
+      kept: [{ name: "Steak", quantity: 1 }],
+      unavailable: [{ name: "Croquettes", quantity: 1 }],
+    },
+  });
   const steak = await db
     .select()
     .from(workingOrderLines)
@@ -2377,7 +2387,7 @@ it("settles when a cheap automatic set loses a course during payment", async () 
 it.each(["chosen", "automatic"] as const)(
   "a %s set loses a course during payment",
   async (kind) => {
-    const { visit, v, pay, recover } = await approvedCheckout(false, kind);
+    const { deps, id, visit, v, pay, recover } = await approvedCheckout(false, kind);
     expect(await pay(visit.pass)).toMatchObject({ payment: { amount: "26.00" } });
     const order = (await db.select().from(guestTableOrders).get())!;
     await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
@@ -2386,6 +2396,21 @@ it.each(["chosen", "automatic"] as const)(
     expect(await db.select().from(billPayments)).toMatchObject([
       whole ? { held: 2600, applied: 0, tip: 0 } : { held: 1700, applied: 800, tip: 100 },
     ]);
+    expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject(
+      whole
+        ? {
+            state: "paid",
+            changes: { held: "26.00", kept: [], unavailable: [{ name: "Lunch", quantity: 1 }] },
+          }
+        : {
+            state: "sent",
+            changes: {
+              held: "17.00",
+              kept: [{ name: "Croquettes", quantity: 1 }],
+              unavailable: [{ name: "Steak", quantity: 1 }],
+            },
+          },
+    );
     expect(await db.select().from(sales)).toMatchObject(whole ? [] : [{ total: 800 }]);
     expect(await firedTicketLineIds(order.pending!.partyId!)).toHaveLength(whole ? 0 : 1);
   },
@@ -2414,7 +2439,7 @@ it.each(["period ends after", "stored product retired after"])(
 );
 
 it("sends the surviving dish at the agreed price after a menu republication", async () => {
-  const { visit, v, pay, recover, paymentDeps } = await approvedCheckout(false, true);
+  const { deps, id, visit, v, pay, recover, paymentDeps } = await approvedCheckout(false, true);
   await pay(visit.pass);
   paymentDeps.clock = clockAt(at.getTime() + 60000);
   const order = (await db.select().from(guestTableOrders).get())!;
@@ -2440,11 +2465,19 @@ it("sends the surviving dish at the agreed price after a menu republication", as
     .where(eq(workingOrderLines.workingOrderId, order.acceptedBillId!));
   expect(dish?.productId).toBe(v.productId.cold);
   expect(await firedTicketLineIds(order.pending!.partyId!)).toEqual([dish!.id]);
+  expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({
+    state: "sent",
+    changes: {
+      held: "22.00",
+      kept: [{ name: "Croquettes", quantity: 1 }],
+      unavailable: [{ name: "Grilled sirloin", quantity: 1 }],
+    },
+  });
   await checkGuestHold(order.acceptedBillId!, "22.00", paymentDeps, v, "Grilled sirloin");
 });
 
 it("holds the entire phone charge including the tip when the only dish sells out", async () => {
-  const { visit, v, pay, recover, paymentDeps } = await approvedCheckout();
+  const { deps, id, visit, v, pay, recover, paymentDeps } = await approvedCheckout();
   await pay(visit.pass);
   paymentDeps.clock = clockAt(at.getTime() + 60000);
   const order = (await db.select().from(guestTableOrders).get())!;
@@ -2456,6 +2489,10 @@ it("holds the entire phone charge including the tip when the only dish sells out
   ]);
   expect(await ticketsOf(order.pending!.partyId!)).toEqual([]);
   expect(await db.select().from(sales)).toEqual([]);
+  expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({
+    state: "paid",
+    changes: { held: "23.00", kept: [], unavailable: [{ name: "Steak", quantity: 1 }] },
+  });
   await checkGuestHold(order.acceptedBillId!, "23.00", paymentDeps, v, "Steak");
 });
 
