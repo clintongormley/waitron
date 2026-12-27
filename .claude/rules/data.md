@@ -267,15 +267,16 @@ are relative to this file.
   rule: one venue, watched for a few seconds. Why:
   [plan](../../docs/superpowers/plans/2026-12-27-a-a950-go-back.md).
 - **Backup/restore staging, stream/entry restore working folders, setup-holdings copies and node
-  snapshots use `<state>/scratch/`, made only while the process holds the venue folder; every start
+  snapshots use `<state>/scratch/`, made only while the process holds the venue folder (except the
+  copy a Go live swap's check reads, A2370); every start
   empties `scratch/` once it holds the venue folder (`emptyScratch`).** Nothing guards the first half; `scripts/no-tmpdir-scratch.test.ts`
   guards production calls of `tmpdir`, weaker than its name: reads text. Cloud snapshots keep
   their own staging until the one backup service lands (fl2's explicit exception). A spare's first copy,
   an admitted mirror's selected handover backup and a spare's followed copy taken for an emergency
   switch wait in `<state>/pair-copy/` across the restart that places them (A947 3b-6a, A1188 part 0
   and A947 4b's exceptions). A finished live restaurant waits in `<state>/go-live/live/`, its
-  databases not yet in use, until the next start moves it in; a start deletes it when no
-  `go-live/swap.json` names it (A2370).
+  databases not yet in use, until the next start moves it in; a start deletes it when
+  there is no `go-live/swap.json` and nothing of practice is set aside (A2370).
   [Detail](../../docs/developers/conventions-data.md#one-process-per-venue-folder),
   [swap](../../docs/developers/conventions-data.md#one-file-says-whether-the-box-is-practice-or-live-2026-12-27-a2370).
 - **An open `FileHandle` ends the process when it is collected, so one a route streams also closes

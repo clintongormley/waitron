@@ -1550,7 +1550,8 @@ deletes the same leftovers, whatever the free space, before it records the failu
 
 A start `runEntry` refuses before it begins (`setup.start_again_incomplete`,
 `setup.start_again_files_found`, `setup.start_again_kept`,
-`setup.start_again_move_unfinished`; `START_REFUSALS`, `apps/server/src/first-setup-entry.ts`) is
+`setup.start_again_move_unfinished`; `START_REFUSALS`, `apps/server/src/first-setup-entry.ts`; and
+`go_live.swap_unfinished`, `apps/server/src/node-entry-moves.ts`) is
 not counted either: its status line reads "Level: recovery.
 This start was refused before it began, and was not counted." («Nivel: recuperación. Este arranque se
 rechazó antes de empezar y no se ha contado.»), and it writes `server.boot_started` and then

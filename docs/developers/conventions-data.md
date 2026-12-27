@@ -3825,8 +3825,8 @@ without one clash on `recovery.json.tmp` and crash, which is not the failure bei
 
 The lock orders the writes; it does not decide what a refused start's undo takes off. For that,
 `recovery.json` carries `clears`, how many times the count has been cleared, and every clear (the
-stayed-up clear and the recovery page's retry) moves it on by one. An undo whose own count was made
-before the latest clear takes nothing off, because the clear already removed it; without that, a
+stayed-up clear, the recovery page's retry or a finished move of the box's files) moves it on by one.
+An undo whose own count was made before the latest clear takes nothing off, because the clear already removed it; without that, a
 start refused after a clear took off the failure a later start had counted
 (`apps/server/src/recovery-state.ts`, `withoutAttempt`). The undo-after-clear race in the same file runs that
 schedule once, with the lock, in separate processes; against the code before `clears` existed it
@@ -6351,8 +6351,8 @@ removes that copy after reading it. When the run first retries an earlier pendin
 copy stays in scratch until it is read or the run ends. Cloud writes ciphertext to scratch, then
 flushes and renames it into
 `cloud/snapshots/` before saving its publication record there for retries. A start deletes
-scratch entries, never the root itself. Each maker holds the venue folder before creating its
-working directory; Box status's Free still touches only backup dumps and `backup-encrypt-*`
+scratch entries, never the root itself. Each maker but a Go live swap's check holds the
+venue folder before creating its working directory; Box status's Free still touches only backup dumps and `backup-encrypt-*`
 folders, inside the staging turn. Old crash reports are pruned on every start.
 
 The owner ran fl2's disk comparison on the box (watcher, 2026-11-10 17:58): five copies each
@@ -6376,7 +6376,7 @@ and found no hidden definition on candidate `bf13077098`. Cloud connection, reco
 in `cloud/snapshots/`; legacy setup names remain with the code that reads or refuses them until their slices.
 The separate reset case compares the shell command's retained names with the layout's kept entries.
 
-Layout names also drive `environment-recovery-move.ts` and the handover manifest completeness
+Layout names also drive `environment-recovery-move.ts`, `go-live-swap.ts` and the handover manifest completeness
 guard (`scripts/handover-manifest-complete.test.ts`). Adding a name can therefore change what a
 move sets aside; backup metadata alone does not need a new name.
 
@@ -6447,6 +6447,8 @@ from the reset:
   restart, where a failed deletion is logged and the restart goes ahead;
 - placing a handover's accepted copy (`placeAcceptedCopyAtStart`, `apps/server/src/handover-place-copy.ts`);
 - placing a spare's first copy (`placeFirstCopy`, `apps/server/src/spare-copy-placement.ts`);
+- a Go live swap (`moveGoLivePieces`, `packages/provisioning/src/go-live-swap.ts`), before its first
+  move;
 - `waitron.sh reset`, which empties the state folder apart from `tls/` and the Start-again files in
   one removal, taking the note and `venue/` in no set order.
 
@@ -7907,11 +7909,13 @@ finished live restaurant to `go-live/live/`, writes the planned-restart mark and
 write that makes the box live. The next start moves the files, before the server starts.
 
 - Everything of the old restaurant goes out before anything of the new one comes in, `venue.db`
-  first and `trading.env` last. Practice waits whole in `go-live/practice/`. On the way back live's
+  first and `trading.env` last. Practice's files wait in `go-live/practice/`; `secrets.env`, `tls/`,
+  `disk-root/`, `logs/` and `records/` stay in place. On the way back live's
   files go to `scratch/gone-live/`, which the start empties.
-- A start cut short is finished by the next one. It then checks that `trading.env`, `venue.db` and
-  `node.db` are the right box's. Without that check, practice's `node.db` started under live's
-  `venue.db` in a trial.
+- A start cut short is finished by the next one. Every start that finds the swap file then checks
+  that `trading.env`, `venue.db` and `node.db` are the right box's. Without that check, practice's `node.db` started under live's
+  `venue.db` in a trial. After a power cut the check may read a copy in `scratch/`, made without the
+  venue folder's lock, because taking the lock removes the sign of the crash.
 - With no swap file a start deletes `go-live/live/` and runs practice, unless files are in
   `go-live/practice/`: then the swap file was lost, and the start moves and deletes nothing. The
   failed-start page then offers only **Try again**, as it does for a swap file it cannot read.
@@ -7921,8 +7925,11 @@ Tests: `apps/server/src/go-live-swap.boot.test.ts` starts the real server as liv
 and after a process was killed at three points, and compares each restaurant's own files. It does
 not show a write the disk lost, or the real encrypted disk. The rest are in `go-live-swap-start.test.ts`
 beside it, and in `go-live-swap.test.ts` and `go-live-swap-move.test.ts` in
-`packages/provisioning/src`. A run refuses first when the venue folder is on another disk
-(`venue_folder`); `apps/server/src/restore-full-disk.e2e.test.ts` has the case on two real disks.
+`packages/provisioning/src`. A run is refused before practice stops when the venue folder is on
+another disk (`venue_folder`; `go-live-refusals.test.ts`, with a made-up error);
+`apps/server/src/restore-full-disk.e2e.test.ts` runs its rename check on two real disks. It is
+refused too when the host itself sets a variable of `trading.env`, which would win over live's
+(`environment_fixed`).
 
 ## Archive keys and certificate opening
 
