@@ -535,23 +535,16 @@ it("retry cancels an outstanding automatic poll", async () => {
   }
 });
 
-it.each([
-  ["", false],
-  ["#box-guides", false],
-  ["#box-guides", true],
-] as const)("Continue carries the guide choice %s to Dashboard", async (hash, emergency) => {
+it.each(["", "#box-guides"])("Continue carries the guide choice %s to Dashboard", async (hash) => {
   const { mountWidget, cleanupWidgets } = await import("../widgets/test-helpers.js");
   const { el } = await mountWidget<SetupHandoverScreen>("setup-handover-screen", {
     api: new SetupApi("", async () => Response.json({ body: { ...status, state: "activated" } })),
     operationId: "move one",
-    emergency,
     pageUrl: "https://new.example/handover/move%20one" + hash,
   });
   try {
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("a")?.getAttribute("href")).toBe(
-        emergency ? "/" : "/" + hash,
-      ),
+      expect(el.shadowRoot!.querySelector("a")?.getAttribute("href")).toBe("/" + hash),
     );
   } finally {
     cleanupWidgets();

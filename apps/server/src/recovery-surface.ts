@@ -1,4 +1,4 @@
-import { leaveWhenDone, WAITING_HEADER } from "./waiting-page.js";
+import { leaveWhenDone } from "./waiting-page.js";
 import { requestProvenFromBox } from "./request-from-box.js";
 import { mountRecoveryReset } from "./recovery-reset.js";
 import { isSecure } from "./encrypted-connection.js";
@@ -471,8 +471,8 @@ export function recoveryApp(deps: RecoveryDeps): Hono {
       page.body = page.body.replace("</form>\n<section>", `</form>${offer}<section>`);
     }
     if (requestProvenFromBox(c)) {
-      c.header(WAITING_HEADER, "1");
-      page.body += leaveWhenDone("/box-screen");
+      c.header("X-Waitron-Recovery", "1");
+      page.body += leaveWhenDone("/box-screen", true);
     }
     return c.html(renderBoxMessage(locale, page, new URLSearchParams()));
   });

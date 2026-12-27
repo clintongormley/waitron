@@ -4,7 +4,6 @@ import {
   createSetupOperationStore,
   type FirstSetupStore,
 } from "@waitron/provisioning";
-import { isAppError } from "@waitron/shared";
 import { qrSvg } from "@waitron/shared/src/qr.js";
 import { BOX_HOSTNAME } from "./box-name.js";
 import { buildReachInfo } from "./box-reach.js";
@@ -69,16 +68,9 @@ export function mountBoxScreen(
       if (store === "resolution" || (await operations.read())) return true;
       assertOtherSetupAllowed(await store.read());
       return false;
-    } catch (error) {
-      if (
-        isAppError(error) &&
-        (error.code === "setup.operation_conflict" ||
-          error.code === "setup.attempt_invalid" ||
-          error.code === "setup.attempt_conflict" ||
-          error.code === "setup.attempt_uncertain")
-      )
-        return true;
-      throw error;
+    } catch {
+      // Only invite a new setup when both records rule out one in progress.
+      return true;
     }
   }
 

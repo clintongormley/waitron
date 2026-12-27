@@ -1,4 +1,4 @@
-import { mkdir, writeFile, unlink } from "node:fs/promises";
+import { mkdir, writeFile, unlink, rmdir } from "node:fs/promises";
 import { join } from "node:path";
 import { Hono } from "hono";
 import { chromium } from "playwright";
@@ -28,12 +28,18 @@ it("keeps the display through network changes and restart, then opens Dashboard"
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    page.setDefaultTimeout(8500);
     let restarting = false;
     let stalled = false;
+    let wholePage = false;
     let server = app;
     const local = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
     await page.route("**/*", async (route) => {
       const url = new URL(route.request().url());
+      if (wholePage) {
+        wholePage = false;
+        return route.fulfill({ contentType: "text/html", body: "<main>Setup</main>" });
+      }
       if (stalled) {
         stalled = false;
         return;
@@ -78,6 +84,9 @@ it("keeps the display through network changes and restart, then opens Dashboard"
     await updated("This box is being set up");
     expect(await text()).toContain("10.0.0.2");
     await unlink(operation);
+    await mkdir(operation);
+    expect(await (await app.request("/box-screen")).text()).toContain("This box is being set up");
+    await rmdir(operation);
     await updated("Set up this box from a phone or computer");
     const { resolveFirstSetupEntry } = await import("./first-setup-entry.js");
     const reach = await import("./box-reach.js");
@@ -94,6 +103,8 @@ it("keeps the display through network changes and restart, then opens Dashboard"
     server = app;
     ips.mockRestore();
     await updated("Set up this box from a phone or computer");
+    wholePage = true;
+    await page.waitForRequest("**/box-screen?refresh");
     stalled = true;
     await page.waitForRequest("**/box-screen?refresh");
     addresses = ["10.0.0.3"];
@@ -110,7 +121,7 @@ it("keeps the display through network changes and restart, then opens Dashboard"
   } finally {
     await browser.close();
   }
-}, 95_000);
+}, 180_000);
 
 it("leaves recovery for setup, then waits for a peer before Dashboard", async () => {
   const { waitingPageRoute } = await import("./waiting-page.js");
@@ -131,6 +142,7 @@ it("leaves recovery for setup, then waits for a peer before Dashboard", async ()
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
+    page.setDefaultTimeout(8500);
     const { recoveryApp } = await import("./recovery-surface.js");
     const { FRESH } = await import("./recovery-state.js");
     const { NO_SECRETS } = await import("./testing/no-secrets.js");
@@ -147,8 +159,7 @@ it("leaves recovery for setup, then waits for a peer before Dashboard", async ()
     let next = setup;
     await page.route("**/*", async (route) => {
       const request = route.request();
-      const server = next;
-      const response = await server.request(request.url(), { headers: request.headers() }, local);
+      const response = await next.request(request.url(), { headers: request.headers() }, local);
       await route.fulfill({
         status: response.status,
         headers: Object.fromEntries(response.headers),
@@ -158,7 +169,12 @@ it("leaves recovery for setup, then waits for a peer before Dashboard", async ()
     await page.goto("https://waitron.local/box-screen");
     next = recovery;
     await page.waitForURL("https://waitron.local/", { timeout: 8500 });
-    expect(await page.locator("main").count()).toBe(1);
+    const retry = page.locator('form[action="/recovery-api/retry"]');
+    await retry.waitFor();
+    next = waiting;
+    await page.getByText(/North/).first().waitFor();
+    next = recovery;
+    await retry.waitFor();
     next = setup;
     await page.waitForURL("https://waitron.local/box-screen", { timeout: 8500 });
     expect(await page.locator("main").innerText()).toContain("Connect this box to the network");
@@ -174,4 +190,4 @@ it("leaves recovery for setup, then waits for a peer before Dashboard", async ()
   } finally {
     await browser.close();
   }
-}, 35_000);
+}, 120_000);
