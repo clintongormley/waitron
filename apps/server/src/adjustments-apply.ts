@@ -94,6 +94,7 @@ import { askedChanges, judgeComp } from "./adjustment-limits.js";
 import { replacementPastLimits, type RemovalPastLimits } from "./bill-discounts-remove-limits.js";
 import { setMenuDishes, type Replaced } from "./set-menu-adjustment.js";
 import { atReleasedPrices } from "./set-menu-dish-release.js";
+import { regroupBills } from "./set-menu-regroup.js";
 import { withWriteUndone } from "./undone-write.js";
 import {
   refuseOrderOverSimplifiedLimit,
@@ -853,14 +854,32 @@ export async function applyAdjustment(
         attendance === undefined
           ? undefined
           : { recorder: attendance.recorder, at: attendance.clock.now().instant.toISOString() };
+      // Earlier cancellations can release this dish at its own list price.
+      const nominalValue =
+        args.menuRegroup?.first === false
+          ? await withWriteUndone(tx, async () => {
+              await regroupBills(tx, [args.orderId]);
+              const rows = await readRows(tx, args.orderId);
+              return sumDecimals(
+                (plan.portions ?? [plan.line!]).flatMap((dish) => {
+                  const row = rows.find((r) => r.id === dish.id)!;
+                  const family = familyOf(row, rows);
+                  const kept = plan.removed === null ? 0 : row.quantity - plan.removed;
+                  const left = familyAt(family, kept);
+                  return family.map((r) => listValue(r, r.quantity - left.get(r.id)!));
+                }),
+              );
+            })
+          : plan.nominal;
       // A cancel records the bill's whole drop, its set menus worked out again included (D24).
       const regrouped = await cancelPlanned(tx, cfg, args, plan, activity);
       const { line } = plan;
       const afterAmount = subtractDecimal(plan.before, plan.reduction);
+      const share = args.menuRegroup?.share;
       const reduction =
-        args.menuRegroup?.share === undefined
+        share === undefined
           ? addDecimal(plan.reduction, centsToDecimal(regrouped))
-          : centsToDecimal(args.menuRegroup.share);
+          : centsToDecimal(share);
       const id = await recordAdjustment(tx, {
         workingOrderId: args.orderId,
         line:
@@ -886,7 +905,7 @@ export async function applyAdjustment(
         beforeAmount: addDecimal(afterAmount, reduction),
         afterAmount,
         reduction,
-        nominalValue: plan.nominal,
+        nominalValue,
         requestedBy: args.operatorId,
         approvedBy: approved,
         note: args.note,

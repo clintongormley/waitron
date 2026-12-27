@@ -9,7 +9,7 @@ import {
   requireRowCancellationContext,
   type CancellationContext,
 } from "./line-cancel-context.js";
-import { cancellationShares, type MenuRegroup } from "./working-order-removal.js";
+import { cancellationShares } from "./working-order-removal.js";
 import { cancelItem, type CancelItemAsk } from "./line-cancel.js";
 import { checkPartyRevision, partyRevision, runServiceCommand } from "./parties.js";
 import type { BillEditExpected } from "./order-drafts.js";
@@ -182,11 +182,7 @@ export async function cancelItems(
         ask.outcome === "remove_charge"
           ? await cancellationShares(tx, billId, dishes.map(portions))
           : undefined;
-      const cancelOne = async (
-        dish: DishLines,
-        context: CancellationContext,
-        menuRegroup?: MenuRegroup,
-      ) => {
+      const cancelOne = async (dish: DishLines, context: CancellationContext, index: number) => {
         const { lineId, lineIds } = dish;
         ({ revision } = await cancelItem(
           tx,
@@ -210,19 +206,19 @@ export async function cancelItems(
           },
           operatorId,
           attendance,
-          { fallbackLocale: policy.fallbackLocale, menuRegroup },
+          { fallbackLocale: policy.fallbackLocale, menuRegroup: shares?.[index] },
         ));
       };
       for (const [i, { lineId, lineIds }] of dishes.entries()) {
         const row = lineIds && (await readRow(tx, partyId, lineId, lineIds));
         if (row !== undefined) {
-          await cancelOne({ lineId, lineIds }, row, shares?.[i]);
+          await cancelOne({ lineId, lineIds }, row, i);
           continue;
         }
         for (const id of lineIds ?? [lineId]) {
           const context = await readCancellationContext(tx, partyId, id);
           if (lineIds === undefined || cancellable({ lineId: id }, context) > 0)
-            await cancelOne({ lineId: id }, context, shares?.[i]);
+            await cancelOne({ lineId: id }, context, i);
         }
       }
       const invoice = ask.outcome === "remove_charge" ? await policy.complete(billId) : null;

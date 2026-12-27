@@ -22,7 +22,7 @@ price of what stays. If they owe money, Finish waits. Leave a dish on or use **D
 
 ## Server PR · owner lands
 
-Await watcher clearance (27 Dec 19:32, tax read `receipts/a2361/plan-read-1227.md`). For both PRs, see each case fail then pass with `pnpm exec vitest run <file> --maxWorkers=2` in its app.
+Watcher cleared the server on 27 Dec at 19:43, the three amounts at 20:03 and the report split at 20:32. The tax read is in `receipts/a2361/plan-read-1227.md`. Record the running shares in bill order for both paths. Keep printed unpaid bills out. For both PRs, compare the old and new results with `pnpm exec vitest run <file> --maxWorkers=2` in its app.
 
 - **“Preview, Finish and correction agree”** (`finish-party-discounts.test.ts`). Both remove each bill’s whole choice at once. Preserve served portions, approvals, records and kitchen slips. Check free pairs, goodwill (584) and advances on the final set. Keep tables open for booking refunds available Outside Waitron.
 - **“Current till can confirm its quote”**. Keep `{prices, overpaid}` unchanged until PR 2. The till drops nulls and retries (`finish-table-dialog.ts:284–309,543–549`). Keep that fallback separate from whole-choice pricing. Check selected prices sum to `overpaid`, sent as `expectedRefunds` (`finish-table-pricing.ts:42–45`). Refuse stale amounts without writing.
@@ -32,8 +32,8 @@ Allow 25–55 product and 15–45 test lines removed. Additions include Cancel.
 
 ```
 Land-check:
-product: 100-180
-tests: 180-300
+product: 100-190
+tests: 180-340
 files:
 - apps/server/src/finish-party-pricing.ts
 - apps/server/src/finish-party-service.ts

@@ -106,8 +106,7 @@ export async function previewFinish(
         prices[dish.line.id] = null;
       }
     };
-    /** Prices `chosen` all off together, as cancelling them before paying would; false when that
-     * would leave money owing. The cards add up to that total, none below 0.00. */
+    // The cards must add up to the refund, none below 0.00.
     const priceTogether = (chosen: typeof dishes) =>
       withWriteUndone(tx, async () => {
         const backs: number[] = [];
@@ -140,11 +139,9 @@ export async function previewFinish(
         return true;
       });
     /** Takes the chosen dishes off one at a time, leaving out any that would lower the total and
-     * trying those again once others are off. Answers what came off in the first round, and in all
-     * of them. */
+     * trying those again once others are off. */
     const takeOffInTurn = () =>
       withWriteUndone(tx, async () => {
-        const rounds: (typeof dishes)[] = [];
         let left = selected;
         let tried: number;
         do {
@@ -156,15 +153,10 @@ export async function previewFinish(
             else total = await remove(dish);
           }
           left = refused;
-          rounds.push(selected.filter((dish) => !refused.includes(dish)));
         } while (left.length < tried);
-        return { first: rounds[0]!, all: rounds.at(-1)! };
+        return selected.filter((dish) => !left.includes(dish));
       });
-    if (!(await priceTogether(selected))) {
-      const { first, all } = await takeOffInTurn();
-      // A subset found one dish at a time can cost more when the menu is rebuilt just once.
-      if (!(await priceTogether(all))) await priceTogether(first);
-    }
+    if (!(await priceTogether(selected))) await priceTogether(await takeOffInTurn());
     return { overpaid: centsToDecimal(total), prices };
   });
 }

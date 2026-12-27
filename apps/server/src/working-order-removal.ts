@@ -112,6 +112,7 @@ function heldChangeOf(
 export interface MenuRegroup {
   last: boolean;
   share?: number;
+  first?: boolean;
 }
 interface RemovalOptions {
   menuRegroup?: MenuRegroup;
@@ -136,12 +137,7 @@ export async function removeFromLine(
   attendance?: { recorder: AttendanceRecorder; at: string },
   preparationStarted = false,
   slipKind: CorrectionSlipKind = "VOID",
-  {
-    allowBelowAdvances = false,
-    kitchenTold = false,
-    paymentMode,
-    menuRegroup,
-  }: RemovalOptions = {},
+  { allowBelowAdvances, kitchenTold, paymentMode, menuRegroup }: RemovalOptions = {},
 ): Promise<number> {
   const operatorId = typeof sender === "object" ? undefined : sender;
   const recalled = slipKind === "RECALLED" ? { recalled: true as const } : {};
@@ -378,12 +374,7 @@ export async function removePortions(
   attendance?: { recorder: AttendanceRecorder; at: string },
   preparationStarted = false,
   slipKind: CorrectionSlipKind = "VOID",
-  {
-    allowBelowAdvances = false,
-    kitchenTold = false,
-    paymentMode,
-    menuRegroup,
-  }: RemovalOptions = {},
+  { allowBelowAdvances, kitchenTold, paymentMode, menuRegroup }: RemovalOptions = {},
 ): Promise<number> {
   const recalled = slipKind === "RECALLED" ? { recalled: true as const } : {};
   const ids = targets.map(({ id }) => id);
@@ -512,7 +503,8 @@ export async function cancellationShares(
     }
     drops.push(removed + (await regroupDropAfter(tx, billId, { deleted, resized })));
   }
-  return runningShares(drops).map((share, i) => ({ share, last: i === groups.length - 1 }));
+  const last = groups.length - 1;
+  return runningShares(drops).map((share, i) => ({ share, first: i === 0, last: i === last }));
 }
 
 // A menu can lose its discount if we rebuild it before the last cancellation.

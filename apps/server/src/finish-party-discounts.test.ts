@@ -1326,7 +1326,7 @@ describe.each([false, true])("reverse selection %s", (reverse) => {
     ],
   ])(
     "takes Soup and %s off together in either order",
-    async (_, daily, bill, paid, options, indices, back, left) => {
+    async (dish, daily, bill, paid, options, indices, back, left) => {
       const order = await quoteFor(await dailyBill(dbOf.db, daily, bill, paid, options));
       const rows = order.rows.filter((r) => r.productId);
       const selected = indices.map((i) => rows[i]!.id);
@@ -1334,6 +1334,13 @@ describe.each([false, true])("reverse selection %s", (reverse) => {
       await checkCards(order, selected, back);
       await checkFinish(order, selected, selected, back);
       expect(await filedByRate(order)).toEqual({ "10.00": left });
+      if (dish === "Hake") {
+        const [record] = await order.venue.db
+          .select()
+          .from(adjustments)
+          .where(eq(adjustments.lineId, order.main));
+        expect(record).toMatchObject({ nominalValue: 1000, reduction: 1000 });
+      }
     },
   );
 });
@@ -1410,5 +1417,18 @@ it.each(["Soup first", "tart first", "Reopen then Cancel"])(
       [soup]: 100,
       [tart]: 1500,
     });
+  },
+);
+
+it.each([false, true])(
+  "keeps the second Soup charged beside the remaining Sea bass, reverse %s",
+  async (reverse) => {
+    const order = await quoteFor(await dailyBill(dbOf.db, "6.00", 2500, "22.00", specials));
+    const ids = order.rows.filter((r) => r.productId).map((r) => r.id);
+    const chosen = [ids[0]!, ids[3]!];
+    if (reverse) chosen.reverse();
+    await checkCards(order, chosen, "10.00");
+    await checkFinish(order, [...chosen, ids[1]!], chosen, "10.00");
+    expect(await filedByRate(order)).toEqual({ "10.00": 1200 });
   },
 );
