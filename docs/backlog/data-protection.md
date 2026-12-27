@@ -45,6 +45,11 @@ compliance”.
 
 ## A2330 — a restaurant's Cloud backups stop at two sizes it never chose
 
+- Keep the live Cloud copy in rehearsal. PR 2 resumes only with the same verified writer.
+  After PR 2, add the Cloud check that decides which box may write when you replace the main box.
+  Land that change on Cloud’s main branch before PR 7 switches on live copying
+  (watcher, 27 December 2026 at 21:59).
+
 - Cloud still refuses a backup above 512 MiB compressed, about six months of trading
   (`MAX_OBJECT_BYTES` in Cloud’s `packages/backups/src/object-transfer.ts`). Even a smaller copy
   can fail verification because Cloud gives the checker 256 MiB of working space by default
