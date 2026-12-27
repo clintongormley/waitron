@@ -2,7 +2,8 @@ import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { formMessage, type WtRowActions } from "@waitron/ui";
-import type { MealEndUnservedDish, PartyBill } from "../api/floor-api.js";
+import type { PartyBill } from "../api/floor-api.js";
+import type { MealEndUnservedDish } from "../api/meal-end-types.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import {

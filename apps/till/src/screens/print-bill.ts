@@ -1,11 +1,7 @@
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
-import type {
-  EndMealRequest,
-  MealEndUnservedDish,
-  PartyBill,
-  TableParty,
-} from "../api/floor-api.js";
+import type { PartyBill, TableParty } from "../api/floor-api.js";
+import type { EndMealRequest, MealEndUnservedDish } from "../api/meal-end-types.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { BillBalance } from "../api/payments-api.js";

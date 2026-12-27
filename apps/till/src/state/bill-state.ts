@@ -13,7 +13,8 @@ import {
   toScale,
   type Decimal,
 } from "@waitron/shared";
-import type { MealEndUnservedDish, PartyBill } from "../api/floor-api.js";
+import type { PartyBill } from "../api/floor-api.js";
+import type { MealEndUnservedDish } from "../api/meal-end-types.js";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import { ownInvoicePrinter, savedElsewhere } from "./invoice-printer-here.js";

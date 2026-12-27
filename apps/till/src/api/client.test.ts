@@ -11,7 +11,8 @@ import {
   wholeBillSendUnanswered,
 } from "./client.js";
 import type { MyAbsence, MyShift, MySwap } from "./attendance-api.js";
-import type { FloorZone, TableState, EndMealRequest, EndedMeal } from "./floor-api.js";
+import type { FloorZone, TableState } from "./floor-api.js";
+import type { EndMealRequest, EndedMeal } from "./meal-end-types.js";
 import type { LateSend } from "./drafts-api.js";
 import type {
   AllocationPreview,
