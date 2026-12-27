@@ -199,9 +199,16 @@ export async function raiseCorrectedTwice(db: Database, now: Date): Promise<void
   if (!db.get(sql`select 1 from handover_activations limit 1`)) return;
   const raise = async (filed: string, error: AppError, severity: "error" | "warning" = "error") => {
     const alert = { origin: jobOrigin("payment_check"), saleId: saleId(filed), error };
-    await withTransaction(db, (tx) =>
-      recordIncidentOnce(tx, { ...alert, severity, detectedAt: now }),
-    );
+    await withTransaction(db, async (tx) => {
+      await recordIncidentOnce(tx, { ...alert, severity, detectedAt: now });
+      if (!("sameSale" in error.params)) return;
+      const said = tx.all<{ id: string }>(sql`select i.id from returned_sale_bills back
+        join returned_sale_bills other on other.working_order_id = back.working_order_id
+        join incidents i on i.sale_id = other.sale_id
+        where back.sale_id = ${filed} and i.code = 'handover.payment_difference'`);
+      for (const { id } of said)
+        await markIncidentHandled(tx, { id, personId: null, handledAt: now });
+    });
   };
   for (const row of issuedByBothBoxes(db)) {
     const error = new AppError("bill.corrected_twice", {

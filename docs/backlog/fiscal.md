@@ -1218,7 +1218,8 @@ lane L's trials against the stand-in agency and the plan's reader:
 - **The double-sale alert is silent when one of the two receipts was already cancelled or down to 0.00** at the check.
   If the check runs between the return of the old box's receipt and of its correction to 0.00, the alert comes first and
   stays until somebody marks it handled (run). Where one receipt is left, "The boxes recorded different payments after a
-  switch." comes once for each bill whose payments differ, without naming it.
+  switch." comes once for each bill whose payments differ, without naming it. If it came before this box issued its
+  receipt, the double-sale alert ends it.
 - **A double correction cannot be put right** with today's buttons.
 - **A double sale can be put right only from this box's receipt.** The old box's came back without its dishes. Two
   cases are not finished: when this box split the bill, each of its receipts must be cancelled, and the alert names

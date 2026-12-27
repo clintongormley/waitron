@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { markIncidentHandled } from "@waitron/core";
@@ -15,11 +16,15 @@ import {
   seatedWith,
   takeContribution,
 } from "./testing/bill-venue.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { voidInvoice, type OrderVenue } from "./testing/order-venue.js";
+import { placeOrder } from "./testing/order-writer-fixture.js";
+import { serveSent } from "./testing/serve-line.js";
 import { printed } from "./testing/split-after-print-fixture.js";
 import * as boxes from "./testing/taken-over-box.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { parkOrder } from "./working-order-open.js";
 
 const { answerNotPaid, provisionOldBox, returnedTo, standInAgency, takeOverOnCopy } = boxes;
 const main = useVenueDb({
@@ -45,6 +50,23 @@ const charge: Step = ({ venue }) =>
 /** A table's 30.00 bill, no receipt yet. */
 const table = async ({ venue }: AdvanceVenue) =>
   (await seatedWith(venue, "Octopus", "Croquettes")).tabId;
+/** A 30.00 Counter order, 10.00 of it paid. */
+async function counterOrder({ venue }: AdvanceVenue) {
+  const [id, { cfg, zoneId, operatorId }] = [randomUUID(), venue];
+  const deps = { ...venue, admission: testTradingAdmission() };
+  const line = (dish: string) => ({ menuItemId: venue.offerFor(dish), quantity: "1" });
+  const order = { id, lines: [line("Octopus"), line("Croquettes")], zoneId, operatorId };
+  await parkOrder(deps, cfg, order);
+  await placeOrder(deps, cfg, id, operatorId);
+  await takeContribution(venue, id, "10.00");
+  return id;
+}
+const rest = pay("20.00");
+const dayClose: Step = async (box) => {
+  serveSent(box.venue);
+  const { at } = await on(box).nextDayClose();
+  expect(await newDayCloseJob(box.venue, { at }).pass()).toBeNull();
+};
 async function told(old: AdvanceVenue, now: AdvanceVenue) {
   for (let pass = 0; pass < 2; pass++) {
     await returnedTo(now, old);
@@ -52,6 +74,7 @@ async function told(old: AdvanceVenue, now: AdvanceVenue) {
   }
   return now.venue.db
     .all<{ code: string; p: string }>(sql`select code, params as p from incidents order by rowid`)
+    .filter(({ code }) => code !== "bill.closed_at_day_end")
     .map(({ code, p }) => {
       const { returned, standing, orderId, sameSale } = JSON.parse(p) as Record<string, unknown>;
       return { code, returned, standing, orderId, sameSale };
@@ -66,10 +89,12 @@ it.each<[string, Step, Step, string?]>([
   ["cash", pay("30.00"), pay("30.00"), "A/1"],
   ["a printed bill nobody has paid", print, print, "A/1"],
   ["a bill split there", splitAndPay, pay("30.00"), "A/2"],
+  ["a table's bill the day close files here", pay("30.00"), dayClose, "A/1"],
+  ["a part-paid Counter order the day close files here", rest, dayClose, "A/1"],
   ["a sale only there", pay("30.00"), () => Promise.resolve()],
 ])("names both boxes' sales of a bill once: %s", async (_name, there, here, returned) => {
   const old = await provisionOldBox(main.db);
-  const id = await table(old);
+  const id = await (there === rest ? counterOrder : table)(old);
   if (here === charge) await capturedPendingPayment(old.venue, id, 3000);
   const now = await takeOverOnCopy(old);
   await there(old, id);
@@ -192,18 +217,20 @@ it.each<[string, Step, Step, Step]>([
     expect(codes).toEqual(["handover.payment_difference"]);
     const alert = now.venue.db.get<{ id: string }>(sql`select id from incidents`)!;
     const handled = { ...alert, personId: now.venue.adminId, handledAt: new Date() };
-    await inTx(now.venue, (tx) => markIncidentHandled(tx, handled));
+    expect(await inTx(now.venue, (tx) => markIncidentHandled(tx, handled))).toBe(pass === 0);
   }
 });
 
-it("says each once: a receipt paid on both boxes, a double sale, and a card charge voided there", async () => {
+it("says each once: two receipts paid on both boxes, a double sale, and a card charge voided there", async () => {
   const old = await provisionOldBox(main.db);
   const [shared, id, carded] = [await table(old), await table(old), await table(old)];
-  await print(old, shared);
+  const another = await table(old);
+  for (const bill of [shared, another]) await print(old, bill);
   await capturedPendingPayment(old.venue, carded, 3000);
   const now = await takeOverOnCopy(old);
-  for (const bill of [shared, id]) await answerNotPaid(now, bill);
-  for (const box of [old, now]) for (const bill of [shared, id]) await cash30(box, bill);
+  const bills = [shared, another, id];
+  for (const bill of bills) await answerNotPaid(now, bill);
+  for (const box of [old, now]) for (const bill of bills) await cash30(box, bill);
   for (const box of [old, now]) await charge(box, carded);
   await voided(old, carded);
   const codes = (await told(old, now)).map(({ code }) => code);
@@ -248,4 +275,44 @@ it("still offers money back once every dish is off, where the old box had taken 
   );
   expect((await on(now).onAdvance.balance(id)).overpaid).toBe("30.00");
   expect(listed.map(({ cents }) => cents)).toEqual([3000]);
+});
+
+it.each<[string, Step, string]>([
+  ["both receipts stand", nothing, "bill.corrected_twice"],
+  ["this box's is voided before the check", voided, "handover.payment_difference"],
+])(
+  "leaves one alert on a part-paid bill printed here once the records are back: %s",
+  async (_name, then, code) => {
+    const old = await provisionOldBox(main.db);
+    const id = await table(old);
+    await pay("10.00")(old, id);
+    const now = await takeOverOnCopy(old);
+    const at = { partyId: on(old).partyOf(id), tabId: id };
+    await addDish(old.venue, at, old.venue.offerFor("Small beer"), "fire");
+    await pay("23.00")(old, id);
+    await returnedTo(now, old);
+    await answerNotPaid(now, id);
+    await print(now, id);
+    await then(now, id);
+    await told(old, now);
+    const open = sql`select code from incidents where acknowledged_at is null`;
+    expect(now.venue.db.all(open)).toEqual([{ code }]);
+  },
+);
+
+it("says once that two old boxes' payments of a part-paid bill differ", async () => {
+  const first = await provisionOldBox(main.db);
+  const id = await table(first);
+  await pay("10.00")(first, id);
+  const second = await takeOverOnCopy(first);
+  const third = await takeOverOnCopy(second, "M");
+  for (const box of [first, second]) {
+    const at = { partyId: on(box).partyOf(id), tabId: id };
+    await addDish(box.venue, at, box.venue.offerFor("Small beer"), "fire");
+    if (box === second) await answerNotPaid(box, id);
+    await pay("23.00")(box, id);
+    await returnedTo(third, box);
+  }
+  const alerts = third.venue.db.all(sql`select code from incidents`);
+  expect(alerts).toEqual([{ code: "handover.payment_difference" }]);
 });

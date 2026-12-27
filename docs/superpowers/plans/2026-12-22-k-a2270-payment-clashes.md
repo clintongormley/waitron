@@ -12,7 +12,7 @@ The new box keeps its figures, finishes the return and lists differences for the
 
 Use the [Report A and phone row drawings](../../../DESIGN.md#current-drawings) approved 2 and 7 Dec respectively, and the existing bell on main.
 
-“The boxes recorded different payments after a switch.” **View payment differences** opens **Bills from before a switch or restore → Payment differences** below the bills. _(2026-12-27, A2469: not raised for a bill both boxes sold while both sales stand, which has its own alert.)_
+“The boxes recorded different payments after a switch.” **View payment differences** opens **Bills from before a switch or restore → Payment differences** below the bills. _(2026-12-27, A2469: not raised, or ended, for a bill both boxes sold while both sales stand, which has its own alert.)_
 
 | Invoice | Old box | New box |
 | --- | --- | --- |
