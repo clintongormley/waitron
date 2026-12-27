@@ -211,8 +211,9 @@ it("shows the free-trial reason on opening Cloud services and clears it after re
     .toBe(t("cloud.remote_on"));
   expect(reason()?.textContent?.trim()).toBe(codeMessage("cloud.tunnel_plan_required"));
   expect(reason()?.querySelector("a")?.href).toBe(status.accountUrl);
-  const left = (selector: string) => root.querySelector(selector)!.getBoundingClientRect().left;
-  expect(left(".service-switch + [role=alert]")).toBeCloseTo(left("#remote-access-heading"), 0);
+  const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+  expect(reason()!.getBoundingClientRect().left).toBeCloseTo(box("#remote-access-heading").left, 0);
+  expect(reason()!.getBoundingClientRect().right).toBeLessThan(box(".switches").right);
   await expectNoA11yViolations(host);
   root.querySelector<HTMLElement>("#refresh")!.click();
   await expect.poll(reason).toBeNull();

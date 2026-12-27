@@ -499,6 +499,21 @@ export class CloudServicesScreen extends LitElement {
         () => key && this.#loadPeople(key),
       ],
     } as const;
+    if (
+      this.showingEmergency &&
+      (name === "emergency" || name === "people") &&
+      reads.emergency[0] &&
+      dashboardReadError(reads.emergency[0].error).unreachable &&
+      reads.people[0] &&
+      dashboardReadError(reads.people[0].error).unreachable
+    ) {
+      if (name === "people") return nothing;
+      return dashboardReadNotice(
+        reads.emergency[0].error,
+        () => Promise.all([reads.emergency[2](), reads.people[2]()]),
+        reads.emergency[1],
+      );
+    }
     const offline = Object.values(reads).filter(
       (entry) =>
         entry !== reads.recovery &&

@@ -14,8 +14,9 @@ export const serviceRowStyles = css`
   .switches {
     padding: 0;
   }
-  .switches .rows > :is(.form-message, [data-test="cloud-error"]) {
+  .switches .rows > :is(.form-message, .refusal-action, [data-test="cloud-error"]) {
     margin-inline: var(--wt-space-4);
+    width: auto;
   }
   .switches .rows {
     margin: 0;
