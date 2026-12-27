@@ -2008,23 +2008,29 @@ it.each<[string, Setup, string]>([
 
 describe("a changed half-price order says no sum until the box gives it", () => {
   type Sent = { lines: { menuItemId?: string }[] };
+  type Paid = { paid?: number; full?: boolean };
   const meal = (id: string): TillProduct => ({
     id,
     menuItemId: id,
     menuId: "cat-default",
     name: id,
     pricingUnit: "each",
-    unitPrice: "30.00",
+    unitPrice: id === "water" ? "0.00" : "30.00",
     category: null,
     allergens: null,
   });
 
-  /** Order 7 holding `dishes`, €30.00 each, at half price; the box sums again what a save holds. */
-  async function halfPrice(dishes = ["soup"], { order: over = {}, ...setup }: Setup = {}) {
+  /** Order 7 holding `dishes`, €30.00 each and water free, at half price unless `full`, with `paid`
+   * received; the box sums again what a save holds. */
+  async function halfPrice(
+    dishes = ["soup"],
+    { order: over = {}, paid = 0, full = false, ...setup }: Setup & Paid = {},
+  ) {
     const order: Record<string, unknown> = { ...over, revision: 3 };
     const [balance, listed]: [Record<string, unknown>, { lines: TabLine[] }] = [{}, { lines: [] }];
     const hold = (ids: (string | undefined)[]) => {
-      const total = (ids.length * 15).toFixed(2);
+      const sum = ids.filter((id) => id !== "water").length * (full ? 30 : 15);
+      const [total, outstanding] = [sum.toFixed(2), (sum - paid).toFixed(2)];
       const revision = Number(order.revision) + 1;
       const half = { ...heldMenu, target: { kind: "bill" }, holds: "yes", takes: total };
       const lines = ids.map((id) => ({
@@ -2033,8 +2039,9 @@ describe("a changed half-price order says no sum until the box gives it", () => 
         quantity: "1.000",
         product: meal(id!),
       }));
-      Object.assign(order, { total, revision, discounts: [half], lines });
-      Object.assign(balance, { total, outstanding: total, revision });
+      Object.assign(order, { total, revision, discounts: full ? [] : [half], lines });
+      Object.assign(balance, { total, outstanding, revision });
+      balance.overpaid = Math.max(0, paid - sum).toFixed(2);
       const sentAt = setup.sent ? "2026-12-26T10:00:00Z" : null;
       listed.lines = ids.map((id, at) =>
         line({ id, lineNo: at + 1, name: id, unitPriceGross: "30.00", sentAt, firedAt: sentAt }),
@@ -2042,11 +2049,16 @@ describe("a changed half-price order says no sum until the box gives it", () => 
       return { id: ID, status: "placed", revision };
     };
     hold(dishes);
+    if (paid) {
+      balance.received = paid.toFixed(2);
+      balance.payments = [paymentOf({ applied: paid.toFixed(2) })];
+    }
     const { el, api } = await openCounter({
       ...setup,
       order,
       balance,
       api: {
+        listWorkingOrders: vi.fn(async () => (paid ? [{ ...paidRow, ...balance }] : [])),
         getTabLines: vi.fn(async () => ({ revision: order.revision, ...listed })),
         switchDining: vi.fn(async () => hold(listed.lines.map(({ id }) => id))),
         updateWorkingOrder: vi.fn(async (_: string, { lines }: Sent) =>
@@ -2057,7 +2069,7 @@ describe("a changed half-price order says no sum until the box gives it", () => 
         ),
       },
     });
-    const pay = () => foot(el).find(({ dataset }) => dataset.foot === "pay")!;
+    const pay = () => foot(el).find(({ dataset }) => dataset.foot === "pay");
     return {
       el,
       api,
@@ -2066,15 +2078,16 @@ describe("a changed half-price order says no sum until the box gives it", () => 
         counter(el).store.addProduct(meal("steak"), "1");
         await flush(el, 6);
       },
-      /** What Pay says: its word alone while its sum is held back. */
-      pay: () => text(pay().querySelector("[data-held-label] > span") ?? pay()),
+      /** What Pay says, if drawn: its word alone while its sum is held back. */
+      pay: () => pay() && text(pay()!.querySelector("[data-held-label] > span") ?? pay()!),
       /** Presses Pay, which saves the order, and closes the window once it shows `owed`. */
       payAndLeave: async (owed: string) => {
         pastEarlyPress();
-        pay().click();
+        pay()!.click();
         await expect.poll(() => dialog(el)?.balance?.outstanding).toBe(owed);
         await closeBillPay(el);
       },
+      buttons: () => foot(el).map(({ dataset }) => dataset.foot),
       heading: () => counterTicketMenu(counter(el)).getAttribute("sheet-heading"),
       discount: () =>
         text(
@@ -2104,6 +2117,65 @@ describe("a changed half-price order says no sum until the box gives it", () => 
     expect(pay()).toBe("Pay");
     await payAndLeave("15.00");
     expect([pay(), heading()]).toEqual(["Pay €15.00", "No. 7 · €15.00"]);
+  });
+
+  it.each([
+    ["at half price", { paid: 5 }, ["Pay €10.00", "Pay", "25.00", "Pay €25.00"]],
+    ["at full price", { paid: 5, full: true }, ["Pay €25.00", "Pay €55.00", "55.00", "Pay €55.00"]],
+    ["overpaid", { paid: 20 }, [undefined, "Pay", "10.00", "Pay €10.00"]],
+  ])("on a part-paid order %s, with a dish added and saved", async (_, setup, says) => {
+    const { add, pay, payAndLeave } = await halfPrice(["soup"], setup);
+    expect(pay()).toBe(says[0]);
+    await add();
+    expect(pay()).toBe(says[1]);
+    await payAndLeave(says[2]!);
+    expect(pay()).toBe(says[3]);
+  });
+
+  it.each([true, false])(
+    "offers Pay, not the ways to close, on a paid order with a new dish (read: %s)",
+    async (read) => {
+      const { el, api, add, pay, buttons, heading } = await halfPrice(["soup"], { paid: 15 });
+      expect(buttons()).toEqual(["close-print", "close-email"]);
+      await add();
+      expect([buttons(), pay()]).toEqual([["pay"], "Pay"]);
+      const balance = vi.mocked(api.getBillBalance);
+      const answer = balance.getMockImplementation()!;
+      const held = deferred<void>();
+      balance.mockClear().mockImplementation(async (...args) => {
+        await held.promise;
+        if (!read) throw new Error("offline");
+        return answer(...args);
+      });
+      pastEarlyPress();
+      foot(el)[0]!.click();
+      await expect.poll(() => balance.mock.calls.length).toBeGreaterThan(0);
+      await flush(el, 6);
+      expect([buttons(), pay(), heading()]).toEqual([["pay"], "Pay", "No. 7"]);
+      held.resolve();
+      await flush(el, 6);
+      expect([buttons(), pay()]).toEqual([["pay"], read ? "Pay €15.00" : "Pay"]);
+    },
+  );
+
+  it("keeps Pay beside Send on a sent order paid in full before its new dish", async () => {
+    const sent = { paid: 15, sent: true, sendsFirst: true };
+    const { add, pay, buttons } = await halfPrice(["soup"], sent);
+    await add();
+    expect([[...buttons()].sort(), pay()]).toEqual([["pay", "send"], "Pay"]);
+  });
+
+  it.each([
+    ["leaves less than the dish's full price", ["soup", "steak"], 5, "10.00"],
+    ["leaves what the dish's full price would cover", ["soup", "pie", "steak"], 15, "15.00"],
+    ["leaves only a free dish", ["water", "steak"], 5, "-5.00"],
+  ])("keeps Pay to press when a dish taken off a part-paid order %s", async (_, on, paid, owed) => {
+    const { el, store, pay, payAndLeave } = await halfPrice(on, { paid });
+    store.removeLine(on.length - 1);
+    await flush(el, 6);
+    expect(pay()).toBe("Pay");
+    await payAndLeave(owed);
+    expect(pay()).toBe(owed === "-5.00" ? undefined : `Pay €${owed}`);
   });
 
   it("and saves a dish added during a save at the next press", async () => {

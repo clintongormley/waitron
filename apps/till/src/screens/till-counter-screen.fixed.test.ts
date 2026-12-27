@@ -330,7 +330,8 @@ it("leaves the sums a changed discounted order's payments and phone menu show to
   store.holdBoxTotal("3.90");
   const { el } = await mount({
     store,
-    payRest: "2.90",
+    payRest: "0.00",
+    canDefer: true,
     discounts: {
       discounts: [{ ...heldMenu, holds: "yes" }],
       nameOf: () => undefined,
@@ -343,12 +344,16 @@ it("leaves the sums a changed discounted order's payments and phone menu show to
   store.addProduct({ ...dish, id: "extra" }, "1");
   await el.updateComplete;
   expect(root.querySelector("[data-counter-bill-payments]")).toBeNull();
+  expect(root.querySelector("till-basket")!.canDefer).toBe(true);
   el.openOrderMenu();
   await el.updateComplete;
   expect(root.querySelector("[data-menu-foot-new]")!.textContent).not.toContain("€");
   el.overpaidBalance = balanceOf({ total: "3.90", received: "1.00", outstanding: "2.90" });
   await el.updateComplete;
   expect(root.querySelectorAll("[data-bill-totals] dd")).toHaveLength(1);
+  el.stage = "collect";
+  await el.updateComplete;
+  expect(root.querySelector("till-tender-pay")!.shadowRoot!.querySelector(".pay-label")).toBeNull();
 });
 
 it("offers Pay when the current balance supersedes a held list that said the order was overpaid", async () => {

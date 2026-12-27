@@ -198,7 +198,8 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
   @property({ type: Boolean }) payHeld = false;
   @property({ attribute: false }) sentBalance?: BillBalance | null;
-  @property() payRest: string | null = null;
+  /** What a part-paid order owes as listed; undefined while not read since the order changed. */
+  @property() payRest: string | null | undefined = null;
   @property({ attribute: false }) overpaidBalance: BillBalance | null | undefined = null;
   @property({ type: Boolean }) overpaidBusy = false;
   @property({ attribute: false }) refundOutcome?: string;
@@ -659,16 +660,18 @@ export class TillCounterScreen extends LitElement {
       this.setMenuBill === undefined ? undefined : notCheapestText(this.setMenuBill);
     const balance = this.#direct.forOrder(hasSetMenus) ?? this.overpaidBalance;
     const paymentTotal = total ?? this.store.total;
-    const draftTotal = this.store.dirty ? (total ?? this.store.expectedTotal) : undefined;
+    const { dirty } = this.store;
+    const unpriced = discountedTotalOut(this.store, this.discounts?.discounts);
+    const draftTotal = unpriced ? null : dirty ? (total ?? this.store.expectedTotal) : undefined;
     const draftDue = draftBillDue(balance, draftTotal);
-    const heldOverpaid =
-      this.payRest !== null && compareDecimal(decimal(this.payRest), decimal("0")) < 0;
+    const rest = this.payRest && (this.overpaidBalance?.outstanding ?? this.payRest);
+    const dueOut = unpriced || rest === undefined;
+    const heldOverpaid = !!rest && compareDecimal(decimal(rest), decimal("0")) < 0;
+    const over = !(unpriced && dirty) && (balance ? overpaidOf(balance) !== null : heldOverpaid);
     const mayPay =
-      balance == null
-        ? !heldOverpaid && (balance === null || this.payRest !== null)
-        : draftDue === undefined
-          ? overpaidOf(balance) === null
-          : compareDecimal(draftDue, decimal("0")) > 0;
+      draftDue === undefined
+        ? !over && (balance !== undefined || rest !== null)
+        : compareDecimal(draftDue, decimal("0")) > 0;
     const sent = this.sentBalance;
     const paymentWindow = this.stage === "order" || this.paymentWindow;
     const offerInvoice =
@@ -676,14 +679,13 @@ export class TillCounterScreen extends LitElement {
       (this.stage === "order" || this.orderFlow === "prepay") &&
       this.store.lineCount > 0 &&
       compareDecimal(paymentTotal, decimal("0")) > 0;
-    const savedPayAmount = this.payRest === null ? paymentTotal : amountToPay(this.payRest);
     const roundLabel = this.roundNumber === undefined ? undefined : orderLabelFor(this.roundNumber);
     const round = roundLabel !== undefined;
-    const payAmount = draftDue ?? (round && this.store.dirty ? paymentTotal : savedPayAmount);
+    const totalOnPay = dueOut || rest == null || (round && dirty);
+    const payAmount = draftDue ?? (totalOnPay ? paymentTotal : amountToPay(rest));
     const due = draftBillDue(sent, draftTotal) ?? draftTotal ?? sent?.outstanding;
-    const displayed = sent && due !== undefined ? amountToPay(due) : payAmount;
-    const unpriced = discountedTotalOut(this.store, this.discounts?.discounts);
-    const figure = this.store.lineCount && sent !== null && !unpriced ? displayed : null;
+    const displayed = sent && !dueOut && due !== undefined ? amountToPay(due) : payAmount;
+    const figure = this.store.lineCount && sent !== null && !dueOut ? displayed : null;
     const { title, heading, label } = bill.counterTitles(this, figure);
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
     const opened = this.#openRow.line(this.store);
@@ -713,20 +715,22 @@ export class TillCounterScreen extends LitElement {
     const draftItems = newOrderItems(draftLines);
     const sentUnread = round && this.store.editsHeldFor === "unread";
     const closes = this.paidBill?.closes(this, {
-      due: draftDue ?? decimal(sent?.outstanding ?? this.payRest ?? paymentTotal),
+      due: dueOut ? null : (draftDue ?? decimal(sent?.outstanding ?? rest ?? paymentTotal)),
       total: paymentTotal,
       unsent: draftItems > 0 || sentUnread,
       known: sent ?? balance,
     });
-    const hasPayWindow = !closes && opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
-    const canSend = this.#editsDraft && (this.orderFlow !== "prepay" || this.payRest === null);
+    const hasPayWindow =
+      !closes &&
+      ((dueOut && paymentWindow) || opensCounterPay(hasSetMenus, paymentWindow, paymentTotal));
+    const canSend = this.#editsDraft && (this.orderFlow !== "prepay" || rest === null);
     const sendCount = canSend ? (sentUnread ? 0 : draftItems) : null;
     const sendsAlone = this.paidBill?.sendsAlone(this, sendCount, displayed);
     const payOffered = mayPay && !sendsAlone;
     const totals = billOrderTotals({
       sentBalance: sent,
       balance: balance ?? closes?.balance ?? (sendsAlone && sent ? sent : null),
-      draftTotal: unpriced ? null : draftTotal,
+      draftTotal,
       refundOutcome: this.refundOutcome,
       takesPayment: this.keepsTips,
       busy: this.overpaidBusy,
@@ -885,11 +889,7 @@ export class TillCounterScreen extends LitElement {
           ${this.#drag.dragging ? html`<till-drag-bin data-draft-bin></till-drag-bin>` : nothing}
           <div class="payment-cell" ?inert=${menuUp} ?hidden=${this.#drag.dragging}>
             ${this.wide || !this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
-            ${
-              this.payRest !== null && !heldOverpaid && !unpriced && totals === nothing
-                ? counterPayRest(this.payRest)
-                : nothing
-            }<till-tender-pay
+            ${rest && !heldOverpaid && !unpriced && totals === nothing ? counterPayRest(rest) : nothing}<till-tender-pay
               .payOffered=${payOffered}
               .filters=${this.selectedFilters}
               .paymentWindow=${paymentWindow}
@@ -903,7 +903,7 @@ export class TillCounterScreen extends LitElement {
                 payOpen: this.payOpen,
                 closes,
                 amount: closes || hasPayWindow || this.store.lineCount === 0 ? displayed : null,
-                payAmountPending: sent === null || unpriced,
+                payAmountPending: sent === null || dueOut,
                 sendCount,
                 round,
                 busy: this.busy || this.orderInFlight,

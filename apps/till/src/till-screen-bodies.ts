@@ -165,7 +165,7 @@ export class TillScreenBodies {
         .sendingTender=${this.options.sendingTender()}
         .placing=${this.options.placement.placing()}
         .payHeld=${this.options.basketHeld()}
-        .payRest=${this.options.basketPaidInPart()?.outstanding ?? null}
+        .payRest=${this.options.placement.counterBillBalance.restOf(this.options.basketPaidInPart())}
         .overpaidBalance=${cancelled ? fresh : this.options.placement.counterBillBalance.balanceFor(this.options.basketPaidInPart())}
         .overpaidBusy=${this.options.overpaidBusy()}
         .refundOutcome=${shownRefundOutcome(this.options.refundedOn(), this.options.placement.counterBillBalance.balanceFor(this.options.basketPaidInPart()))}

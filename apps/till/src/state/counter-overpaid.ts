@@ -7,6 +7,8 @@ import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
 export class CounterBillBalanceRead {
   #request: { row: { id: string } } | undefined;
   #balance: BillBalance | null | undefined = null;
+  /** Rows listed before their order was changed. */
+  readonly #outdated = new WeakSet<object>();
 
   #paidOrder?: {
     orders: readonly HeldOrderSummary[];
@@ -59,12 +61,20 @@ export class CounterBillBalanceRead {
     return this.#balance;
   }
 
-  retry(): void {
-    if (this.#balance === null) this.refresh();
+  /** What `row` says is owed: null with no row, undefined while it is out of date and no balance
+   * has been read since. */
+  restOf(row: HeldOrderSummary | undefined): string | null | undefined {
+    if (row === undefined) return null;
+    return this.balanceFor(row) || !this.#outdated.has(row) ? row.outstanding : undefined;
   }
 
-  refresh(): void {
+  retry(): void {
+    if (this.#balance === null) this.refresh(false);
+  }
+
+  refresh(changed = true): void {
     if (this.#request === undefined) return;
+    if (changed) this.#outdated.add(this.#request.row);
     this.#request = undefined;
     this.answered();
   }
