@@ -139,7 +139,7 @@ async function sendFile(
     const bytes: Uint8Array<ArrayBuffer> = new Uint8Array(await readFile(absolutePath));
     const body =
       deps.boxGuides && absolutePath === indexFile && requestProvenFromBox(c)
-        ? new TextDecoder().decode(bytes).replace("<html>", "<html data-box-guides>")
+        ? new TextDecoder().decode(bytes).replace(/<html(?=[\s>])/, "<html data-box-guides")
         : bytes;
     return c.body(body, 200, {
       "Content-Type": getMimeType(absolutePath) ?? "application/octet-stream",

@@ -753,6 +753,7 @@ export class ServersScreen extends LitElement {
   }
   #openHandoverPage(url: string): void {
     this.#closeHandover();
+    if (document.documentElement.hasAttribute("data-box-guides")) url += "#box-guides";
     this.dispatchEvent(
       new CustomEvent("handover-open", { detail: { url }, bubbles: true, composed: true }),
     );

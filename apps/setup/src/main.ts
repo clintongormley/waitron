@@ -7,7 +7,9 @@ import { SetupApi } from "./api/client.js";
 import "./setup-app.js";
 import "./screens/handover-screen.js";
 import { matchBrowserLocale } from "./i18n/match-browser-locale.js";
-import { setLocale } from "./i18n/t.js";
+import { captureGuideLink } from "@waitron/ui/src/guide-page-href.js";
+import "@waitron/ui/src/guide-sheet.js";
+import { currentLocale, setLocale } from "./i18n/t.js";
 import { type RestoreClockPage } from "./screens/restore-clock-waiting.js";
 import "./screens/restore-clock-waiting.js";
 
@@ -43,8 +45,27 @@ startWithPopover(
       );
       return;
     }
-    const emergency = location.pathname === "/handover/emergency";
     const operation = /^\/handover\/([^/]+)$/.exec(location.pathname);
+    if (
+      document.documentElement.hasAttribute("data-box-guides") ||
+      (operation && location.hash === "#box-guides")
+    ) {
+      const openGuide = (event: Event) => {
+        const guide = captureGuideLink(event);
+        if (!guide || document.querySelector("waitron-guide-sheet")) return;
+        const sheet = document.createElement("waitron-guide-sheet");
+        sheet.href = guide.href;
+        sheet.locale = currentLocale();
+        sheet.addEventListener("guide-close", () => {
+          sheet.remove();
+          if (guide.opener?.isConnected) guide.opener.focus();
+          else app.querySelector("setup-handover-screen")?.shadowRoot?.querySelector("h1")?.focus();
+        });
+        document.body.append(sheet);
+      };
+      for (const type of ["click", "auxclick"]) app.addEventListener(type, openGuide, true);
+    }
+    const emergency = location.pathname === "/handover/emergency";
     if (emergency || operation) {
       setLocale(matchBrowserLocale(navigator.languages));
       render(

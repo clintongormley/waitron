@@ -727,6 +727,17 @@ describe("the start check on a real start", () => {
         }
       ).acceptingSales;
 
+    it("serves the public emergency guide while waiting for a peer", async () => {
+      await boot(suite, {
+        spareUrl: OWN_URL,
+        joined: true,
+        seams: { ...seams(waitThen()), waitingStart: { intervalMs: 60_000 } },
+      });
+      const guide = await fetch(`http://127.0.0.1:${httpPort()}/help/en/servers`);
+      expect(guide.status).toBe(200);
+      expect(await guide.text()).toContain('id="emergency"');
+    }, 60_000);
+
     it("restarts when a peer answers: the start goes on to sell, and the waiting page and timer are gone", async () => {
       const peerCheck = waitThen(
         { result: "wait", successorNodeId: null },
