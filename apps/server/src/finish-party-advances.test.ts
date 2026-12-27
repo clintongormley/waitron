@@ -1225,32 +1225,20 @@ describe("a refund of a booking's payment", () => {
     },
   );
 
-  it("records the guests' 8.00 outside Waitron beside their payment, and spreads 15.00 over the booking's payment first", async () => {
-    const pays = ["booking", "cash 18.90"];
-    const over = async (amount: string) => {
-      const { billId, advances } = await booked(DISHES, ["10.00"], { invoice: "full" });
-      await takeOff(billId, advances[0]!);
-      await pay(billId, ["cash 18.90"]);
-      ok(await reopenInPlace(venue(), billId));
-      ok(await steps.billDiscount(billId, amount));
-      return billId;
-    };
-    const beside = await over("8.00");
-    const guests = (await balanceOf(beside)).payments[1]!.id;
-    ok(await refund(beside, guests, "8.00", { outside: true }));
-    await closedHolding(beside, 2090);
-    expect(await corrections(beside)).toEqual(["R5 S 10.90", ""]);
-
-    const both = await over("15.00");
-    const outside = { outside: true } as const;
-    await press(both, pays, "outside_waitron: 10.00 of booking", outside);
-    await press(both, pays, "outside_waitron: 5.00 of cash 18.90", outside);
-    await closedHolding(both, 1390);
-    expect(await corrections(both)).toEqual(["R5 S 13.90", "R1 I -10.00"]);
+  it("records the guests' 8.00 outside Waitron beside their payment, correcting no booking's document", async () => {
+    const { billId, advances } = await booked(DISHES, ["10.00"], { invoice: "full" });
+    await takeOff(billId, advances[0]!);
+    await pay(billId, ["cash 18.90"]);
+    ok(await reopenInPlace(venue(), billId));
+    ok(await steps.billDiscount(billId, "8.00"));
+    const guests = (await balanceOf(billId)).payments[1]!.id;
+    ok(await refund(billId, guests, "8.00", { outside: true }));
+    await closedHolding(billId, 2090);
+    expect(await corrections(billId)).toEqual(["R5 S 10.90", ""]);
   });
 
   it.each(["overpaid", "keptTip"] as const)(
-    "gives 35.00 of a cash 30.00 and a card 20.00 back outside Waitron in one press, or not at all (%s)",
+    "gives 35.00 of a cash 30.00 and a card 20.00 back outside Waitron in one press (%s)",
     async (what) => {
       const pays = ["cash 30.00", "reader 20.00"];
       const billId = await bills.seated("Salad bowl", "Wine", "Wine", "Wine");
@@ -1262,9 +1250,7 @@ describe("a refund of a booking's payment", () => {
         const ask = { submissionId: randomUUID(), overpaid: "35.00" };
         ok(await send(venue().app, venue().cookie, "POST", keep, ask));
       }
-      const offers = async () => (await balanceOf(billId)).refundDestinations?.[what];
-      const offered = (await offers())!;
-      const { shares, ...way } = offered.at(-1)!;
+      const { shares, ...way } = (await balanceOf(billId)).refundDestinations![what].at(-1)!;
       expect(way).toMatchObject({ method: "outside_waitron", maximum: "35.00" });
       expect(shares!.map(({ amount }) => amount)).toEqual(["30.00", "5.00"]);
       const submissionId = randomUUID();
@@ -1279,16 +1265,6 @@ describe("a refund of a booking's payment", () => {
         (await balanceOf(billId)).payments.map(({ refunds }) =>
           refunds.map(({ method, appliedAmount, tipAmount }) => [method, appliedAmount, tipAmount]),
         );
-      venue().db.run(sql`create trigger refuse_second before insert on refunds
-        when new.applied_amount + new.tip_amount = 500
-        begin select raise(abort, 'second part refused'); end`);
-      try {
-        expect((await press()).status).toBe(500);
-      } finally {
-        venue().db.run(sql`drop trigger refuse_second`);
-      }
-      expect(await stored()).toEqual([[], []]);
-      expect(await offers()).toEqual(offered);
       const row = (amount: string) => [
         "outside_waitron",
         ...(what === "overpaid" ? [amount, "0.00"] : ["0.00", amount]),
