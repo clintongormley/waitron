@@ -29,6 +29,10 @@
         {
           "url": "https://codeload.github.com/docker/cli/tar.gz/refs/tags/v29.9.3",
           "sha256": "23d7472c80bc7483e57655085d687c631b398837bbc92535528c4582fc17e95b"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/golang/go/go1.26.10/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
         }
       ]
     }

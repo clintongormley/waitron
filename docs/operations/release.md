@@ -121,8 +121,16 @@ cd ~/workspace/worktrees/waitron-release-0.1.0
 
 ### Keep the sources for a box release
 
+On the connected Debian release machine, run
+`node scripts/release/box-sources.mjs --docker NOTICES` with an empty folder.
+You need curl, tar, dpkg-deb and Go. The command checks the Docker packages and
+project archives against the pinned checksums. It reads Go build information
+from the unpacked programs to collect dependency notices. For Docker CLI it
+uses the dependencies in the source archive and the pinned Go licence.
+If collection fails, discard the folder. Copy the completed folder to the build machine.
+
 Before packing the installer and compressing the disk, run
-`node scripts/release/box-sources.mjs ROOT OUTPUT` from the checkout for each unpacked
+`node scripts/release/box-sources.mjs ROOT OUTPUT NOTICES` from the checkout for each unpacked
 root. Give the installer, disk, app, print agent and tunnel separate empty output folders.
 Keep the package database, copyright files and common licences in each input. The command
 works offline. Discard its output on any failure.

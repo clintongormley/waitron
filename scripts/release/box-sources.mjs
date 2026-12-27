@@ -1,6 +1,19 @@
+import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { generate, noticeFiles } from "../go-binary-notices.mjs";
 import { Buffer } from "node:buffer";
 import { isMainScript } from "../is-main-script.mjs";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 const deploy = join(import.meta.dirname, "../../deploy");
@@ -97,4 +110,68 @@ export function stage(root, output, folder) {
   writeFileSync(join(output, "sources.txt"), [...sources].sort().join("\n") + "\n");
 }
 
-if (isMainScript(import.meta.url)) stage(process.argv[2], process.argv[3], process.argv[4]);
+export function sourceNotices({ url, sha256 }, input) {
+  verify(input, sha256, url);
+  if (!url.includes("/tar.gz/")) return input.toString("utf8");
+  const tar = (...args) =>
+    execFileSync("tar", args, { input, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  const files = noticeFiles(tar("-tzf", "-").split("\n"), "");
+  if (!files.length) throw new Error(`No notices in ${url}`);
+  return [url, ...files, tar("-xOzf", "-", ...files)].join("\n");
+}
+
+function verify(input, sha256, url) {
+  if (createHash("sha256").update(input).digest("hex") !== sha256)
+    throw new Error(`Wrong checksum for ${url}`);
+}
+
+const programs = {
+  "docker-ce": ["bin/dockerd", "bin/docker-proxy"],
+  "containerd.io": ["bin/containerd", "bin/containerd-shim-runc-v2", "bin/ctr", "bin/runc"],
+  "docker-compose-plugin": ["libexec/docker/cli-plugins/docker-compose"],
+  "docker-buildx-plugin": ["libexec/docker/cli-plugins/docker-buildx"],
+  "docker-ce-cli": [],
+};
+
+function download(url) {
+  return execFileSync("curl", ["-fsSL", url], { maxBuffer: 256 * 1024 * 1024 });
+}
+
+async function collect(folder, name) {
+  const pin = docker[name];
+  const { deb, sha256, sources } = pin[3];
+  const texts = sources.map((source) => sourceNotices(source, download(source.url)));
+  const archive = download(deb);
+  verify(archive, sha256, deb);
+  if (programs[name].length) {
+    const dir = mkdtempSync(join(tmpdir(), "box-notices-"));
+    try {
+      execFileSync("dpkg-deb", ["-x", "-", dir], { input: archive });
+      for (const program of programs[name]) {
+        const info = execFileSync("go", ["version", "-m", join(dir, "usr", program)], {
+          encoding: "utf8",
+        });
+        texts.push(
+          program,
+          await generate({
+            name,
+            command: "box-sources",
+            buildinfos: [info],
+            dependenciesOnly: true,
+          }),
+        );
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  writeFileSync(join(folder, `${name}.json`), JSON.stringify({ pin, text: texts.join("\n") }));
+}
+
+if (isMainScript(import.meta.url)) {
+  const [, , root, output, folder] = process.argv;
+  if (root === "--docker") {
+    mkdirSync(output, { recursive: true });
+    for (const name of folder ? [folder] : Object.keys(docker)) await collect(output, name);
+  } else stage(root, output, folder);
+}

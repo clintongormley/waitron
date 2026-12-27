@@ -1,10 +1,11 @@
+import { createHash } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { stage } from "./box-sources.mjs";
+import { sourceNotices, stage } from "./box-sources.mjs";
 
 let root, output;
 function put(file, content) {
@@ -198,4 +199,19 @@ it("refuses to mix releases or ship a blank host licence", () => {
   put("app/third-party/node-host-LICENSE", "valid");
   put("offer/doc/old/copyright", "obsolete");
   expect(() => stage(root, output)).toThrow(/empty output/);
+});
+
+it("collects vendored Docker CLI notices and rejects a different source archive", () => {
+  put("cli/source.go", "program");
+  put("cli/LICENSE", "project");
+  put("cli/vendor/example/NOTICE", "dependency");
+  const archive = execFileSync("tar", ["-czf", "-", "-C", root, "cli"]);
+  const pin = {
+    url: "https://example.org/tar.gz/cli",
+    sha256: createHash("sha256").update(archive).digest("hex"),
+  };
+  const notices = sourceNotices(pin, archive);
+  expect(notices).toMatch(/project[\s\S]*dependency|dependency[\s\S]*project/);
+  expect(notices).not.toContain("program");
+  expect(() => sourceNotices(pin, Buffer.from("changed"))).toThrow(/checksum/);
 });

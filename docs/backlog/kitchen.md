@@ -33,6 +33,14 @@ Left open:
   the low-priority KDS list under
   [KDS operations](../backlog/kitchen.md#kds-operations--low-priority-a9).
 
+## Mark a new dish as urgent
+
+- **Mark a new dish as urgent** (owner, 2026-09-27). A waiter can already send a new dish straight
+  to the kitchen ("cook this now, don't hold it") under every release setting; the owner would like
+  a way to add urgency to it too, so the kitchen sees it flagged. Nothing like it exists today. Not
+  designed: what the flag looks like on the kitchen screen, the pass and a printed ticket, and who
+  may set it. A773 assigns requests to cook held work to the waiter.
+
 ## Bundle: Held paper followups
 
 1 entry, size M.
