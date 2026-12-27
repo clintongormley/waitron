@@ -96,6 +96,7 @@ export function signalChips(
       case "held":
       case "release_due":
       case "needs_clearing":
+      case "to_correct":
         return [];
     }
   });

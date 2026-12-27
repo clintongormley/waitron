@@ -26,6 +26,7 @@ import {
 import type { KitchenSignal, OptionSnapshot, ReadyAtStation, TableSignal } from "@waitron/shared";
 import { type CurrentOrders, readHeldCounts, onShownBill } from "./order-group-reads.js";
 import type { FamilyBill } from "./parties.js";
+import { readBillsToCorrect } from "./bill-reopen-state.js";
 import type { TableParty } from "./working-order-table-state.js";
 import { productSellable } from "./stored-order-lines.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
@@ -470,10 +471,8 @@ export async function readPartySignals(
       facts.get(id)!.bills.filter((bill) => bill.status !== "abandoned" && !bill.leftUnpaid),
     ]),
   );
-  const lines = await readKitchenLines(
-    tx,
-    [...billsOf.values()].flat().map((bill) => bill.workingOrderId),
-  );
+  const billIds = [...billsOf.values()].flat().map((bill) => bill.workingOrderId);
+  const lines = await readKitchenLines(tx, billIds);
   const kitchen = groupBy(lines, (line) => line.billId);
   const collectionDishes = await readCollectionDishes(tx, lines);
   const unavailableRows = await tx
@@ -505,6 +504,7 @@ export async function readPartySignals(
     );
   const unavailable = groupBy(unavailableRows, (row) => row.partyId);
   const heldCounts = await readHeldCounts(tx, partyIds);
+  const toCorrect = await readBillsToCorrect(tx, billIds);
 
   const signals = new Map<string, TableSignal[]>();
   for (const party of seated) {
@@ -540,6 +540,8 @@ export async function readPartySignals(
     if (requestedAt !== null) list.push({ kind: "bill_requested", requestedAt });
     if (satDownAt !== undefined) list.push({ kind: "sat_down", dueAt: satDownAt });
     if (allergyJobAt !== undefined) list.push({ kind: "allergy", dueAt: allergyJobAt });
+    const ownIds = new Set(own.map((bill) => bill.workingOrderId));
+    list.push(...toCorrect.filter((signal) => ownIds.has(signal.billId)));
     signals.set(party.id, list);
   }
   return signals;

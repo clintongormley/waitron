@@ -1,6 +1,7 @@
-import { eq } from "drizzle-orm";
-import { parties, unpaidDepartures, type Transaction } from "@waitron/db";
-import { AppError, type SaleId } from "@waitron/shared";
+import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { correctionTargetsFor } from "@waitron/core";
+import { billReopenings, parties, sales, unpaidDepartures, type Transaction } from "@waitron/db";
+import { AppError, saleId as brandSaleId, type SaleId, type TableSignal } from "@waitron/shared";
 import "./errors.js";
 
 /**
@@ -61,4 +62,41 @@ export async function isLeftUnpaid(tx: Transaction, billId: string): Promise<boo
 export async function refuseLeftUnpaid(tx: Transaction, billId: string): Promise<void> {
   if (await isLeftUnpaid(tx, billId))
     throw new AppError("bill.left_unpaid", { workingOrderId: billId });
+}
+
+/** Each of `billIds` still reopened, oldest reopening first, as its table's signal. The document is
+ * the one a correction would be filed against, so a receipt made a full invoice is an invoice. */
+export async function readBillsToCorrect(
+  tx: Transaction,
+  billIds: readonly string[],
+): Promise<Extract<TableSignal, { kind: "to_correct" }>[]> {
+  if (billIds.length === 0) return [];
+  const rows = await tx
+    .select({
+      billId: billReopenings.workingOrderId,
+      reopenedBy: billReopenings.reopenedBy,
+      reopenedAt: billReopenings.reopenedAt,
+      saleId: sales.id,
+    })
+    .from(billReopenings)
+    .innerJoin(sales, eq(sales.workingOrderId, billReopenings.workingOrderId))
+    .where(
+      and(inArray(billReopenings.workingOrderId, [...billIds]), isNull(billReopenings.closedAt)),
+    )
+    .orderBy(asc(billReopenings.reopenedAt), asc(billReopenings.id));
+  if (rows.length === 0) return [];
+  const targets = await correctionTargetsFor(
+    tx,
+    rows.map((row) => brandSaleId(row.saleId)),
+  );
+  const named = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(and(inArray(sales.id, [...targets.values()]), isNotNull(sales.counterpartyTaxId)));
+  const invoices = new Set(named.map((sale) => sale.id));
+  return rows.map(({ saleId, ...reopening }) => ({
+    kind: "to_correct",
+    ...reopening,
+    document: invoices.has(targets.get(brandSaleId(saleId))!) ? "invoice" : "receipt",
+  }));
 }
