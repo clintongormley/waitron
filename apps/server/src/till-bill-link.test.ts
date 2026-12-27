@@ -27,7 +27,7 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
 });
 const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
-const refused = { error: { code: "request.invalid", params: { field: "billId" } } };
+const refused = { error: { code: "management.request_invalid", params: { field: "billId" } } };
 const publicSite = async () => "https://guest.example";
 const publicOrigin = vi.fn<() => Promise<string | undefined>>();
 const log = vi.fn();

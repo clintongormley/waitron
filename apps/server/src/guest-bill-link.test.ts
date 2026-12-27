@@ -362,16 +362,12 @@ it("makes no link while the room's table ordering is Off", async () => {
   expect(await waiterLink(partyId, billId)).toEqual(expect.any(String));
 });
 
-it("makes no link for a paid or cancelled bill, or one of another party", async () => {
-  const { partyId, billId } = await eatingAt("Window");
-  const cancelled = await split(v, partyId, billId, [2]);
+it.each(["paid", "cancelled", "another party's"])("makes no link for a bill: %s", async (why) => {
+  const { tableId, partyId, billId } = await eatingAt("Window");
   const other = await seat(v, await v.table("Terrace"));
-  expect(await waiterLink(partyId, cancelled)).toEqual(expect.any(String));
-  await endings.cancelled!(cancelled, "");
-  expect(await waiterLink(partyId, cancelled)).toBeNull();
-  expect(await waiterLink(partyId, other.tabId)).toBeNull();
-  await pay(v, billId, "12.00");
-  expect(await waiterLink(partyId, billId)).toBeNull();
+  expect(await waiterLink(partyId, billId)).toEqual(expect.any(String));
+  await endings[why]?.(billId, tableId);
+  expect(await waiterLink(partyId, endings[why] ? billId : other.tabId)).toBeNull();
 });
 
 it("makes no link for a party that has left its table", async () => {

@@ -915,11 +915,12 @@ export function mountTillTableRoutes(
       const link = await withTransaction(deps.db, async (tx) => {
         await checkZones(tx, session, [{ partyId }]);
         const ring = deps.guestRing;
-        if (!origin || !ring || !isUuid(billId)) return null;
-        return tillBillLink(tx, ring, partyId, billId, deps.clock.now().instant.getTime());
+        if (!origin || !ring || !isUuid(billId)) throw invalid("billId");
+        const now = deps.clock.now().instant.getTime();
+        const made = await tillBillLink(tx, ring, partyId, billId, now);
+        if (made === null) throw invalid("billId");
+        return made;
       });
-      if (link === null)
-        return c.json({ error: { code: "request.invalid", params: { field: "billId" } } }, 400);
       return c.json({ url: `${origin}/_order/o/${link}` });
     });
   });
