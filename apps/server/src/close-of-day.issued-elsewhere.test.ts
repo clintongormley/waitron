@@ -2,11 +2,14 @@ import { eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { invoiceSeries, outgoingMail, saveSettings } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { insertAttempting } from "@waitron/payments";
+import { decimal, workingOrderId as brandWorkingOrderId } from "@waitron/shared";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
+import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { addDish, seatedWithOneHeld } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx, seatedWith, statusOf } from "./testing/bill-venue.js";
+import { inTx, seatedWith, statusOf, strandedPending } from "./testing/bill-venue.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { printBill } from "./testing/split-after-print-fixture.js";
@@ -187,6 +190,48 @@ it.each([
     await agency.file(now);
     // The other bill's 20.00 is this box's own.
     expect(agency.holds(now)).toBe((Number(agencyHolds) + 20).toFixed(2));
+  },
+);
+
+/** A table's bill with a card payment whose answer never came. */
+async function cardUnderWay({ venue }: AdvanceVenue) {
+  const { tabId } = await seatedWith(venue, "Octopus");
+  const id = await strandedPending(venue, tabId, 1000);
+  const card = { provider: "sumup", paymentRef: id, billPaymentId: id, amount: decimal("10.00") };
+  const workingOrderId = brandWorkingOrderId(tabId);
+  await inTx(venue, (tx) => insertAttempting(tx, { ...venue.cfg, ...card, workingOrderId }));
+}
+
+it.each([
+  ["left exactly paid", (box: AdvanceVenue) => on(box).settled.owingTen(), ["Croquettes"]],
+  ["emptied", (box: AdvanceVenue) => on(box).printedUnpaid(), ["Croquettes", "Octopus"]],
+] as const)(
+  "names under Alerts a bill from the box it took over from, %s by a change here, and files nothing",
+  async (_, setUp, cancelled) => {
+    const old = await provisionOldBox(main.db);
+    const { tabId: billId } = await setUp(old);
+    const saleId = await on(old).receipts.ownSale(billId);
+    await on(old).reopen(billId);
+    await cardUnderWay(old);
+    const now = await takeOverOnCopy(old);
+    await answerNotPaid(now, billId);
+    for (const dish of cancelled) await on(now).onAdvance.cancel(billId, dish);
+    const reports = await dailyReports(now);
+    const job = await closeDay(now);
+
+    expect(await job.pass()).toBeNull();
+    // Looks only at the card.
+    expect(await job.nextMinute()).toBeNull();
+
+    expect(await reports()).toBe(1);
+    expect(job.logged).toEqual([leftOpen(billId)]);
+    expect(await statusOf(now.venue, billId)).toBe("open");
+    expect(filedFor(now, saleId)).toEqual([3000]);
+    const at = (await on(now).nextDayClose()).at;
+    const alerts = await inTx(now.venue, (tx) =>
+      overpaidBillAlertSource(job.stuckBills).read({ tx, now: at }),
+    );
+    expect(alerts.map(({ key }) => key)).toEqual([`bill.day_close_stuck:${billId}`]);
   },
 );
 

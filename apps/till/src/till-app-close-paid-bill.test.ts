@@ -321,7 +321,13 @@ const corrects = (over: object) => ({
 const due = corrects({ emailAvailable: true, correctionDue: { fullInvoice: false } });
 
 describe("a reopened bill with nothing owed", () => {
-  const correction = { saleId: "sale-2", fullInvoice: false };
+  type Opened = Awaited<ReturnType<typeof openPaid>>;
+  const closesWith = (way: "printed" | "listed", api: Opened["api"], box: Opened["box"]) =>
+    vi.mocked(api.closeZeroBill).mockImplementation(async () => {
+      box.status = "settled";
+      const correction = { saleId: "sale-2", fullInvoice: false, way };
+      return { ...invoiceOf("120.00"), correction };
+    });
 
   it("follows the box, reading it again after another till's change", async () => {
     const stream = liveReadFixture();
@@ -345,10 +351,7 @@ describe("a reopened bill with nothing owed", () => {
       bill: { reopened: true },
       api: { ...due, requestEmailDelivery },
     });
-    vi.mocked(api.closeZeroBill).mockImplementation(async () => {
-      box.status = "settled";
-      return { ...invoiceOf("120.00"), correction: { ...correction, way: "printed" } };
-    });
+    closesWith("printed", api, box);
     press(el, "print");
     press(el, "print");
     await expect.poll(() => words(el)).toEqual(["Finish table"]);
@@ -371,10 +374,7 @@ describe("a reopened bill with nothing owed", () => {
         }),
       },
     });
-    vi.mocked(api.closeZeroBill).mockImplementation(async () => {
-      box.status = "settled";
-      return { ...invoiceOf("120.00"), correction: { ...correction, way: "printed" } };
-    });
+    closesWith("printed", api, box);
     press(el, "email");
     await expect.poll(() => emailWindow(el)).toBeTruthy();
     void emailWindow(el)!.send!("ana@example.com");
@@ -401,10 +401,7 @@ describe("a reopened bill with nothing owed", () => {
         getReceiptEmailDeliveries: vi.fn().mockResolvedValue(NOT_DELIVERED),
       },
     });
-    vi.mocked(api.closeZeroBill).mockImplementation(async () => {
-      box.status = "settled";
-      return { ...invoiceOf("120.00"), correction: { ...correction, way: "listed" } };
-    });
+    closesWith("listed", api, box);
     press(el, "print");
     await expect
       .poll(() => text(documentWindow(el)?.querySelector("[data-undelivered]")))

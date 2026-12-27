@@ -1344,15 +1344,9 @@ it("offers Pay on a second bill, except while a reopened bill its dish came from
     return moved.json.billId as string;
   };
   const second = await move("Croquettes", null);
-  const shown = () =>
-    inTx(venue, (tx) =>
-      guestBillBalance(
-        tx,
-        { billId: second, name: null, number: 2 },
-        venue.clock.now().instant,
-        venue.zoneId,
-      ),
-    );
+  const bill = { billId: second, name: null, number: 2 };
+  const now = venue.clock.now().instant;
+  const shown = () => inTx(venue, (tx) => guestBillBalance(tx, bill, now, venue.zoneId));
   const pay = () =>
     write(payer.pass, { ...press, table: { ...press.table, billId: second } }, origin);
   expect(await shown()).not.toHaveProperty("tillOnly");

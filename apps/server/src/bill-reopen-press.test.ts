@@ -219,13 +219,8 @@ describe("the button on a reopened bill that owes nothing", () => {
 
     expect(filed).toEqual([-950]);
     const { id } = correctivesOf(await ownSale(tabId))[0]!;
-    for (const answer of answers)
-      expect(correctionIn(answer)).toEqual({
-        saleId: id,
-        fullInvoice: false,
-        way: "emailed",
-        recipient: CHOSEN,
-      });
+    const emailed = { saleId: id, fullInvoice: false, way: "emailed", recipient: CHOSEN };
+    for (const answer of answers) expect(correctionIn(answer)).toEqual(emailed);
     expect(await emailedTo(id)).toEqual([{ recipient: CHOSEN }]);
     expect(printersOf(id)).toEqual([]);
   });
@@ -304,11 +299,9 @@ describe("a change by staff that leaves a reopened bill exactly paid", () => {
   it("sends a free dish with Pay and send at a table that pays first, closing and filing nothing", async () => {
     const { tabId, partyId } = await exactlyPaid();
     const offer = await inTx(venue(), async (tx) => {
-      const { categoryId } = (
-        await tx.all<{ categoryId: string }>(
-          sql`select category_id as categoryId from products where name = 'Flan'`,
-        )
-      )[0]!;
+      const { categoryId } = tx.get<{ categoryId: string }>(
+        sql`select category_id as categoryId from products where name = 'Flan'`,
+      )!;
       const name = "Tap water";
       const dish = { categoryId, name, customerName: { es: "Table water" }, kitchenName: "WATER" };
       const { id } = await createProduct(tx, { ...dish, pricingUnit: "each", unitPrice: "0.00" });

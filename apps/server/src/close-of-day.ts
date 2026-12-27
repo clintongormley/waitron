@@ -74,6 +74,7 @@ import {
   dueReopenings,
   notForLaterDay,
   openedOrPaidSql,
+  paidUncorrected,
   readyForDayClose,
   refuseMoneyMoving,
   setAside,
@@ -528,7 +529,7 @@ export const STUCK_AFTER_MS = 3_600_000;
 export interface CloseOfDayJobDeps extends CloseOfDayDeps {
   /** Set by each look that tries every bill: the ids of those whose close failed, that wait on
    * another left open, or where one payment, refund or correction was moving for `STUCK_AFTER_MS`,
-   * and of tables it did not free. */
+   * of tables it did not free, and of those left open {@link paidUncorrected}. */
   stuckBills: { current: readonly string[] };
   cfg: TradingContext;
   log: Logger;
@@ -565,6 +566,8 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
   /** Since when each look has found a payment, refund or correction under way, by its own id: a bill
    * may take one ordinary payment after another. */
   let movingSince = new Map<string, number>();
+  /** The bills the last full look left open for another box's receipt, {@link paidUncorrected}. */
+  let uncorrected: string[] = [];
   // What was logged as left open since `leftOpenDay` began: a look may repeat each minute.
   let leftOpenDay = 0;
   const leftOpenLogged = new Set<string>();
@@ -626,6 +629,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     const stuck: string[] = [];
     const unfinished: string[] = [];
     const moving = new Map<string, number>();
+    const correctionDue = cardsOnly ? uncorrected : [];
     const closeFailed = (billId: string, error: unknown, named: string) => {
       deps.log("warn", "close_of_day.issue_failed", { [named]: billId, errorCode: codeOf(error) });
       unfinished.push(billId);
@@ -689,6 +693,12 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
             unfinished.push(billId);
             stuck.push(billId);
             queryAgain = true;
+          } else if (left.reason === "reopened") {
+            try {
+              if (await paidUncorrected(deps, cfg, billId)) correctionDue.push(billId);
+            } catch (error) {
+              closeFailed(billId, error, named);
+            }
           }
           continue;
         }
@@ -705,7 +715,8 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     }
     if (failures.length > 0) queryAgain = true;
     movingSince = moving;
-    deps.stuckBills.current = stuck;
+    uncorrected = correctionDue;
+    deps.stuckBills.current = [...stuck, ...correctionDue];
     return { failures, unfinished, cutShort: false };
   }
 

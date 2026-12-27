@@ -1922,12 +1922,18 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
   };
 
   describe("open with a dish off at the last copy, untouched here", () => {
-    it("closes by the button that takes 0.00, filing nothing over the old box's correction", async () => {
+    /** Paid, with a dish off, then `last` done on the old box and its records brought here. */
+    const backAfter = async (last: (bill: Bill) => Promise<unknown>) => {
       const bill = await paid37();
       await takeOff(bill.venue, bill.billId);
-      const spare = await switched(bill, () => giveBack(bill));
+      const spare = await switched(bill, async () => void (await last(bill)));
       await comesBack(bill.venue, spare);
       await answerNotPaid(spare, bill.billId);
+      return { bill, spare };
+    };
+
+    it("closes by the button that takes 0.00, filing nothing over the old box's correction", async () => {
+      const { bill, spare } = await backAfter(giveBack);
 
       const answer = await pressClose(spare, spare.cookie, bill.billId);
 
@@ -1939,12 +1945,8 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     });
 
     it("answers a repeat press as the first, filing nothing, though the old box then sold a beer", async () => {
-      const bill = await paid37();
-      await takeOff(bill.venue, bill.billId);
       const [last, old] = AFTER["gave it back, then sold a beer"]!;
-      const spare = await switched(bill, async () => void (await last(bill)));
-      await comesBack(bill.venue, spare);
-      await answerNotPaid(spare, bill.billId);
+      const { bill, spare } = await backAfter(last);
 
       for (let press = 1; press <= 2; press++) {
         const { status, json } = await pressClose(spare, spare.cookie, bill.billId);
@@ -1956,11 +1958,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
 
     it.each(Object.keys(AFTER))("closes and files nothing: the old box %s", async (what) => {
       const [last, old, total] = AFTER[what]!;
-      const bill = await paid37();
-      await takeOff(bill.venue, bill.billId);
-      const spare = await switched(bill, async () => void (await last(bill)));
-      await comesBack(bill.venue, spare);
-      await answerNotPaid(spare, bill.billId);
+      const { bill, spare } = await backAfter(last);
       await closesFilingNothing(spare, bill, old, total);
       await comesBack(bill.venue, spare);
       // Reopened later with nothing changed: the same answer.

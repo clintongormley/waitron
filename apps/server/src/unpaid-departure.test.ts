@@ -769,6 +769,15 @@ describe("a bill reopened in place", () => {
     expect(revisionOf(party.partyId)).toBeGreaterThan(revision);
   });
 
+  /** The press that moves these dishes of the table's bill to a new one. */
+  async function movingToNewBill(party: { tabId: string; partyId: string }, lineIds: string[]) {
+    const path = `/api/bills/${party.tabId}/move-dishes`;
+    const expectedPartyRevision = revisionOf(party.partyId);
+    const asked = { lineIds, toBillId: null, expectedPartyRevision };
+    const body = await observedBillActionBody(venue.db, path, asked);
+    return () => send(venue.app, venue.cookie, "POST", path, body);
+  }
+
   it.each([
     ["Record unpaid departure, its button pressed", true, "departure"],
     ["Record unpaid departure, its button not pressed", false, "departure"],
@@ -785,14 +794,8 @@ describe("a bill reopened in place", () => {
     expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
     const [receipt] = await salesOf(party.tabId);
     const salesBefore = venue.db.all<{ n: number }>(sql`select max(rowid) as n from sales`)[0]!.n;
-    const path = `/api/bills/${party.tabId}/move-dishes`;
     const lineIds = (await dishesOf(venue, party.tabId)).map((line) => line.id);
-    const body = await observedBillActionBody(venue.db, path, {
-      lineIds,
-      toBillId: null,
-      expectedPartyRevision: revisionOf(party.partyId),
-    });
-    const move = () => send(venue.app, venue.cookie, "POST", path, body);
+    const move = await movingToNewBill(party, lineIds);
     const moved = await (pressed ? changeThenPress(venue, party.tabId, move) : move());
     expect(moved.status, JSON.stringify(moved.json)).toBe(200);
     const billId = moved.json.billId as string;
@@ -843,15 +846,9 @@ describe("a bill reopened in place", () => {
     expect((await reopenInPlace(venue, party.tabId)).status).toBe(200);
     const [receipt] = await salesOf(party.tabId);
     const salesBefore = venue.db.all<{ n: number }>(sql`select max(rowid) as n from sales`)[0]!.n;
-    const path = `/api/bills/${party.tabId}/move-dishes`;
     const bills: string[] = [];
     for (const { id } of await dishesOf(venue, party.tabId)) {
-      const body = await observedBillActionBody(venue.db, path, {
-        lineIds: [id],
-        toBillId: null,
-        expectedPartyRevision: revisionOf(party.partyId),
-      });
-      const moved = await send(venue.app, venue.cookie, "POST", path, body);
+      const moved = await (await movingToNewBill(party, [id]))();
       expect(moved.status, JSON.stringify(moved.json)).toBe(200);
       bills.push(moved.json.billId as string);
     }

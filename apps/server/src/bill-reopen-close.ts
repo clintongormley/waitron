@@ -443,7 +443,7 @@ export interface CorrectionDue {
  */
 export async function readCorrectionDue(
   deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   billId: string,
   showAddress: boolean,
 ): Promise<{ correctionDue?: CorrectionDue; nothingToCorrect?: true }> {

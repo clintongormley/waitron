@@ -2574,22 +2574,24 @@ describe("TillApi", () => {
     expect(bodies[0]).not.toHaveProperty("sent");
   });
 
+  const asShown = {
+    method: "cash",
+    expectedEdit: null,
+    dining: "eat_in",
+    shownInvoice: null,
+    receipt: { medium: "print" },
+  } as const;
+  const lost = () => {
+    throw new TypeError("lost");
+  };
+
   it("sends the correction's chosen way, answers what became of it, and repeats a close that got no answer", async () => {
     const correction = { saleId: "sale-2", fullInvoice: false, way: "listed" };
     const settled = { outcome: "settled", invoice: { invoiceNumber: "A/7" }, correction };
-    const fetchStub = wholeBillReplies("open", "0.00", settled, () => {
-      throw new TypeError("lost");
-    });
+    const fetchStub = wholeBillReplies("open", "0.00", settled, lost);
     const api = new TillApi("", fetchStub);
-    const bill = {
-      method: "cash",
-      expectedEdit: null,
-      dining: "eat_in",
-      shownInvoice: null,
-      receipt: { medium: "print" },
-    } as const;
-    await expect(api.closeZeroBill("wo1", bill)).rejects.toThrow("lost");
-    expect(await api.closeZeroBill("wo1", bill)).toEqual({ invoiceNumber: "A/7", correction });
+    await expect(api.closeZeroBill("wo1", asShown)).rejects.toThrow("lost");
+    expect(await api.closeZeroBill("wo1", asShown)).toEqual({ invoiceNumber: "A/7", correction });
     const [first, again] = postedBodies(fetchStub);
     expect(first).toMatchObject({ receipt: { medium: "print" } });
     expect(again).toEqual(first);
@@ -2597,21 +2599,11 @@ describe("TillApi", () => {
   });
 
   it("does not repeat a printed close that got no answer when staff then ask for email", async () => {
-    const fetchStub = wholeBillReplies("open", "0.00", { outcome: "settled", invoice: {} }, () => {
-      throw new TypeError("lost");
-    });
+    const fetchStub = wholeBillReplies("open", "0.00", { outcome: "settled", invoice: {} }, lost);
     const api = new TillApi("", fetchStub);
-    const bill = {
-      method: "cash",
-      expectedEdit: null,
-      dining: "eat_in",
-      shownInvoice: null,
-    } as const;
-    await expect(
-      api.closeZeroBill("wo1", { ...bill, receipt: { medium: "print" } }),
-    ).rejects.toThrow("lost");
+    await expect(api.closeZeroBill("wo1", asShown)).rejects.toThrow("lost");
     const receipt = { medium: "email", recipient: "ana@example.com" } as const;
-    await api.closeZeroBill("wo1", { ...bill, receipt });
+    await api.closeZeroBill("wo1", { ...asShown, receipt });
     expect(postedBodies(fetchStub)[1]).toMatchObject({ receipt });
   });
 

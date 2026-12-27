@@ -1366,7 +1366,8 @@ That is a bill with a payment, a refund or an advance's correction under way, or
   under way is named once every look for an hour has found the same payment, refund or correction under way: about a
   minute after the report, or an hour after the box starts again. The wait is there because a box that starts the next day
   can find a guest in the middle of an ordinary card payment.
-- Bills left open on purpose are not named and do not hold back the report (A2397): an online order wanted today or later,
+- Bills left open on purpose do not hold back the report, and only one kind is named: a reopened bill whose receipt
+  another installation issued, changed here and owing nothing (below) (A2397, A2369). They are an online order wanted today or later,
   a bill waiting for **Has this table paid?**, and one printed or reopened whose receipt another installation issued (below).
 - A bill that waits for one of these because a dish on it came from there is named under Alerts and holds back the
   report like a refused one, whether it has no receipt yet or is itself reopened; one that waits for money under way
@@ -1381,7 +1382,8 @@ way, which it looks at again each minute. A held dish comes off (A2397, above). 
 printed and not paid, whose first receipt was issued before a switch to another box (planned or emergency), a restore or a change of
 producer, whatever staff answered about it: after an emergency switch the old box may have filed the same
 correction, and the same check catches the others. Such a bill does not hold back the report, even with a
-payment under way, and has no alert of its own. The other ways to close it, such as a payment,
+payment under way. It has no alert, unless it now owes nothing and staff changed it here without sending the corrected
+receipt: Alerts then names it from an hour after the day ends, and the day close still files nothing (A2369). The other ways to close it, such as a payment,
 a refund, a full invoice, a change of customer, **Close without paying** or the server's close route, have no such check: before the old box's records are back they can file the correction a second time, and after they are back most bills nobody here changed close and file nothing, but one changed here, or listed under A2463 above, can be
 refused (`sale.correction_breakdown_invalid`)._
 
