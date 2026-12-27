@@ -29,6 +29,7 @@ import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { eq } from "drizzle-orm";
 import {
   ticketItems,
+  kitchenStations,
   sales,
   printJobs,
   billPayments,
@@ -174,6 +175,11 @@ it.each(["till", "phone"])(
     expect(await till()).toEqual(expected);
     expect(await till()).toEqual(expected);
     expect(await floor()).toMatchObject({ guestPayment: "online" });
+    expect(await tableOrderStatus(deps, pass, orderId)).toEqual({
+      state: "bill",
+      submissionId: orderId,
+      billId,
+    });
     expect(await db.select().from(workingOrderLines)).toMatchObject([{ workingOrderId: billId }]);
     expect(await db.select().from(billPayments)).toMatchObject([{ state: "pending" }]);
     const [payment] = await db.select().from(payments);
@@ -203,6 +209,11 @@ it("staff cash after stopping checkout finishes the phone order only on full pay
     await settlePendingBillPayments({ ...deps, onlineProvider: async () => provider }),
   ).toMatchObject({ failed: 1, errors: [] });
   await takeCashContribution(venue, billId, "5.00");
+  expect(await tableOrderStatus(deps, pass, orderId)).toEqual({
+    state: "bill",
+    submissionId: orderId,
+    billId,
+  });
   expect(await db.select().from(ticketItems)).toEqual([]);
   expect(await db.select().from(sales)).toEqual([]);
   expect(await cashPayment(venue, venue.cookie, billId, "15.00")).toMatchObject({ status: 200 });
@@ -1068,4 +1079,34 @@ it("refuses phone payment after a reopened bill is printed again", async () => {
     error: { code: "bill.closed" },
   });
   expect(initiate).not.toHaveBeenCalled();
+});
+
+it("never labels an unreleased dish Sent even if staff took cash while the station was closed", async () => {
+  const { db, venue, deps, orderId, billId, pass, tableId } = await readyToPay();
+  const app = venue.appWith({ guestRing: deps.ring });
+  expect(
+    await send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
+      submissionId: orderId,
+    }),
+  ).toMatchObject({ status: 200 });
+  const bill = () =>
+    inTx(venue, (tx) =>
+      guestBillBalance(
+        tx,
+        { billId, number: 1, name: null },
+        venue.clock.now().instant,
+        venue.zoneId,
+      ),
+    );
+  const courses = [{ dishes: [{ state: "not_started", canChange: false }] }];
+  expect(await bill()).toMatchObject({ courses, owed: "20.00" });
+  await db.update(kitchenStations).set({ active: false });
+  expect(await cashPayment(venue, venue.cookie, billId, "20.00")).toMatchObject({ status: 200 });
+  expect(await tableOrderStatus(deps, pass, orderId)).toEqual({
+    state: "paid",
+    submissionId: orderId,
+    billId,
+  });
+  expect(await bill()).toMatchObject({ courses, paid: "20.00" });
+  expect(await db.select().from(ticketItems)).toEqual([]);
 });

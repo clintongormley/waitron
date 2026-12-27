@@ -709,6 +709,8 @@ async function visitOrder(
   const now = deps.now();
   const { key, row } = await senderOrder(tx, deps, pass, submissionId, now);
   if (row.pending?.approved) {
+    if (row.reason === "staff" && row.acceptedBillId)
+      return { state: "bill", submissionId, billId: row.acceptedBillId } as const;
     if (!withdraw || !approved || row.acceptedBillId)
       return { state: "pay", submissionId } as const;
     await abandonUnusedSeat(tx, row.pending);
