@@ -8,6 +8,8 @@ Status: pull request 1 was cleared by the watcher on 25 December 2026 at 21:30. 
 
 2026-12-26: A2428 extended the alert to a reopened bill's refund that both boxes finished. What it leaves out is in the [backlog](../../backlog/fiscal.md#decisions-and-deliberate-limits).
 
+2026-12-27: A2469 replaced the alert's rule and words. It names the receipt both boxes corrected, with no amount, and also speaks when both boxes sold one bill. What it leaves out is in the same place.
+
 "Old box" is the one that died; "new box" is the spare that took over. A correction "by substitution" states a receipt's new total, and a part refund files one. A correction "by differences" states only the change, and a full refund files one.
 
 ## Should this exist?

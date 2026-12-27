@@ -397,8 +397,8 @@ consulta els comptes anteriors al canvi o la restauració, més avall.
 Hi veuràs com ha acabat cada compte que estava obert o imprès a la còpia inicial.
 Si encara falta la resposta a [**La taula ja ha pagat?**](table-service.md#copied-bill),
 respon al punt de venda des de la taula o des del Taulell. Si hi ha dues factures, l’antic va cobrar el compte
-i el nou també en va emetre una factura. Si el nou també el va cobrar, els clients han pagat
-dues vegades. [Retorna el pagament del nou](table-service.md#give-money-back).
+i el nou també en va emetre una factura. Si els clients van pagar als dos servidors,
+[retorna el pagament del nou](table-service.md#give-money-back).
 Si pots exportar informes, descarrega el full de càlcul amb la mateixa llista per a la gestoria.
 
 Respon per les [comandes en línia per recollir](table-service.md#copied-collection) a **Cerca un compte**.
