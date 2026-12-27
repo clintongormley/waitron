@@ -271,6 +271,17 @@ export async function checkInstalledUpgradeQuiet(boxDirectory, run = command, no
   assertUpgradeQuiet(state, now);
 }
 
+/** An upgrade cut off part way is recovered without this look: it must always finish. */
+async function assertNoGoLive(stateDirectory) {
+  try {
+    await fs.lstat(join(stateDirectory, "go-live", "swap.json"));
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw new Error("cannot tell whether a Go live on this box has finished", { cause: error });
+  }
+  throw new Error("a Go live on this box has not finished");
+}
+
 export async function createUpgradeHost({
   boxDirectory,
   candidate,
@@ -363,6 +374,7 @@ export async function createUpgradeHost({
       },
       async prepareImages() {
         try {
+          await assertNoGoLive(paths[0]);
           const trial = `${boxDirectory}.upgrade-trial`;
           try {
             await fs.lstat(trial);
@@ -449,6 +461,7 @@ export async function createUpgradeHost({
         }
         if (!releaseState) {
           releaseState = await holdUpgradeState(paths[0]);
+          await assertNoGoLive(paths[0]); // One may have begun during the download.
           if (beforeAutomaticStop) assertUpgradeQuiet(paths[0], Date.now());
         }
       },

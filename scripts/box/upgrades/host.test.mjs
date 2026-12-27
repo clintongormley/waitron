@@ -28,7 +28,11 @@ import { dirname, join } from "node:path";
 import { isDeepStrictEqual, promisify } from "node:util";
 import { checkInstalledUpgradeQuiet, installedVenueTimeZone, stopUpgradeWriters } from "./host.mjs";
 import { VENUE_LOCK_FILE } from "../../../packages/store/src/venue-lock.js";
-import { RECOVERY_LOCK_FILE, VENUE_DIR_NAME } from "../../../packages/store/src/state-layout.js";
+import {
+  GO_LIVE_SWAP_FILE,
+  RECOVERY_LOCK_FILE,
+  VENUE_DIR_NAME,
+} from "../../../packages/store/src/state-layout.js";
 import { useVenueDb } from "../../../packages/db/src/testing/venue-db.js";
 import { seedNode, seedPerson } from "../../../packages/db/src/testing/seed.js";
 import {
@@ -2560,6 +2564,12 @@ describe("a chosen version that does not open", () => {
         runUpgradeCli(["apply-offered-upgrade", root, "1.2.2", "1.2.3", link, "prepare-fixture"], {
           run,
         }),
+      applyByHand: () => runUpgradeCli(["apply", root, "prepare-fixture"], { run }),
+      check: async () => {
+        await writeFile(join(root, "offer"), offer(1, "1.2.3"));
+        const args = ["check-offered-upgrade", root, "1.2.2", link, join(root, "offer")];
+        return runUpgradeCli(args, { run });
+      },
       recover: (verb = "recover") => runUpgradeCli([verb, root], { run }),
       marker: async () => saved(join(await attempt(), "attempt.json")),
       attempts: () => readdir(`${root}.upgrades`),
@@ -2812,6 +2822,70 @@ describe("a chosen version that does not open", () => {
     expect(box.docker.app).toMatchObject(oldAgain);
     expect(await box.result()).toBe("rolled-back");
     expect(await box.attempts()).toEqual([]);
+  });
+
+  describe("while a Go live is unfinished", () => {
+    const unfinished = "a Go live on this box has not finished";
+    const swapFile = (box) => join(box.root, "state", GO_LIVE_SWAP_FILE);
+    const beginGoLive = (box) => {
+      mkdirSync(dirname(swapFile(box)), { recursive: true });
+      writeFileSync(swapFile(box), "{}");
+    };
+    const unreadable = (box) => writeFileSync(dirname(swapFile(box)), "");
+    const unknown = "cannot tell whether a Go live on this box has finished";
+
+    it.each([
+      ["by hand", "applyByHand", "there", beginGoLive, unfinished],
+      ["at night", "apply", "there", beginGoLive, unfinished],
+      ["by hand", "applyByHand", "unreadable", unreadable, unknown],
+      ["at night", "apply", "unreadable", unreadable, unknown],
+    ])("refuses an upgrade %s (%s) with the swap file %s", async (_, apply, _is, put, words) => {
+      const box = await night();
+      put(box);
+      await expect(box[apply]()).rejects.toThrow(words);
+      expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 0 });
+      expect(box.calls.some((args) => args.includes("pull") || args.includes("stop"))).toBe(false);
+      expect(await box.attempts()).toEqual([]);
+    });
+
+    it.each(["applyByHand", "apply"])(
+      "begun during the download: the old version opens again and the new one is still offered (%s)",
+      async (apply) => {
+        const box = await night();
+        box.docker.down = (args) => {
+          if (args[0] === "pull") beginGoLive(box);
+          return false;
+        };
+        expect(await box[apply]()).toMatchObject(
+          apply === "apply"
+            ? { status: "deferred-at-stop", reason: unfinished }
+            : { target: "old", copied: false, failure: unfinished },
+        );
+        expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 1 });
+        expect(await box.attempts()).toEqual([]);
+        await expect(box.result()).rejects.toMatchObject({ code: "ENOENT" });
+        expect(await box.check()).toEqual({ status: "offered", version: "1.2.3" });
+      },
+    );
+
+    it("upgrades once only the folder is left", async () => {
+      const box = await night();
+      beginGoLive(box);
+      rmSync(swapFile(box));
+      expect(await box.apply()).toEqual({ status: "upgraded" });
+    });
+
+    it.each(["apply", "recover"])("still puts the old version back (%s)", async (how) => {
+      const box = how === "recover" ? await cutWhileOpening() : await night();
+      box.docker.opening = (container) => {
+        beginGoLive(box);
+        crashes(container);
+      };
+      await box[how]();
+      expect(box.docker.app).toMatchObject(oldAgain);
+      expect(await box.result()).toBe("rolled-back");
+      expect(await box.attempts()).toEqual([]);
+    });
   });
 
   /** A box that went back, and the files a power cut can leave after each step of putting back. */
