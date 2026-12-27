@@ -20,8 +20,9 @@ const empty = {
   bootCopy: { state: "failed", reason: null, failure: "io-failed" },
 };
 
-it("answers a host without radios through the executable without exposing command output", () => {
-  const result = spawnSync(process.execPath, ["scripts/box/network-host.mjs"], {
+it("answers a host without radios or built-in SQLite without exposing command output", () => {
+  const args = ["--no-experimental-sqlite", "scripts/box/network-host.mjs"];
+  const result = spawnSync(process.execPath, args, {
     input: line,
     encoding: "utf8",
     env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` },
