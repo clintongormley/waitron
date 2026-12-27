@@ -42,7 +42,7 @@ export type ProbeResult = { ok: true } | { ok: false; reason: ProbeFailure; deta
 export async function probeBucket(
   store: ObjectStore,
   nonce: string = randomUUID(),
-  options: { batchDelete?: boolean } = {},
+  options: { batchDelete?: boolean; onWritten?: () => (modified: Date) => void } = {},
   call?: StoreCall,
 ): Promise<ProbeResult> {
   const key = `${PROBE_PREFIX}${nonce}.json`;
@@ -58,6 +58,7 @@ export async function probeBucket(
       return failed(error, "write");
     }
 
+    const measure = options.onWritten?.();
     let read: StoredObject | null;
     try {
       read = await store.get(key, call);
@@ -75,9 +76,12 @@ export async function probeBucket(
     } catch (error) {
       return failed(error, "list");
     }
-    if (!listed.some((object) => object.key === key)) {
+    const created = listed.find((object) => object.key === key);
+    if (!created) {
       return refuse("list_failed", "the listing does not show the object just written");
     }
+
+    measure?.(created.lastModified);
 
     const again = await attempt(() =>
       store.put(key, bytes("create-again"), { ifNoneMatch: "*" }, call),

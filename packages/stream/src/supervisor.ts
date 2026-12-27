@@ -39,6 +39,7 @@ import {
   type SignedPointer,
   type StreamPointer,
 } from "./pointer.js";
+import { CONFIG_FILE, writerConfig, cloudOpening, openingProbe } from "./supervisor-resume.js";
 import { probeBucket } from "./probe.js";
 import { createS3ObjectStore, type BucketConfig } from "./s3-store.js";
 import { abortableSleep } from "./store-call.js";
@@ -106,6 +107,7 @@ export interface SupervisorDeps {
   configDir: string;
   bucket: BucketConfig;
   cloud?: boolean;
+  freshCloud?: boolean;
   streamKey: string;
   recovery?: BucketPointerRecovery;
   streamId: string;
@@ -180,7 +182,6 @@ const QUIET_READ_EVERY_MS = 10 * 60_000;
 export const READ_DEADLINE_MS = 5 * 60_000;
 /** Beside the configuration: the PID of the Litestream this supervisor started. */
 const PID_FILE = "litestream.pid";
-const CONFIG_FILE = "litestream.yml";
 
 /**
  * The side file size at which Litestream is stopped and the file folded back: below the
@@ -475,7 +476,7 @@ export class StreamSupervisor {
       this.#set("opening", null, null);
       let moving: Promise<unknown> = Promise.resolve();
       try {
-        const probe = await probeBucket(this.#store, undefined, {}, { signal });
+        const { probe, offset } = await openingProbe(this.#store, this.#monotonic, signal);
         signal.throwIfAborted();
         if (!probe.ok) {
           this.#noteBucketProblem(probe.reason);
@@ -492,6 +493,22 @@ export class StreamSupervisor {
         if (previous !== null && previous.pointer.body.term > term) {
           this.#refuse("pointer_newer_term");
           return null;
+        }
+        if (this.#deps.cloud && previous !== null) {
+          const opening = await cloudOpening(this.#deps, previous.pointer);
+          if (opening === "refuse") {
+            this.#refuse("pointer_changed");
+            return null;
+          }
+          if (opening === "resume") {
+            const { body } = previous.pointer;
+            this.#skewMs = offset;
+            this.#bucketClockRead = true;
+            await this.#startChild(body.generation, false, signal);
+            this.#set("streaming", null, body.generation);
+            this.#deps.log("info", "stream.resumed", { generation: body.generation });
+            return body.generation;
+          }
         }
         const generation = generationName(term, nodeId, this.#deps.now());
         const claimStarted = this.#instant();
@@ -1093,19 +1110,10 @@ export class StreamSupervisor {
 
   /** Writes the configuration and starts Litestream; a new generation starts from no local state. */
   async #startChild(generation: string, fresh: boolean, signal: AbortSignal): Promise<void> {
-    const { bucket, configDir, venueDbPath } = this.#deps;
+    const { configDir, venueDbPath } = this.#deps;
     await mkdir(configDir, { recursive: true, mode: 0o700 });
     const configPath = join(configDir, CONFIG_FILE);
-    await writeFile(
-      configPath,
-      litestreamConfig({
-        dbPath: venueDbPath,
-        replicaUrl: replicaUrl(bucket, generation),
-        enableSyncSocket: this.#deps.prepareShutdownSync,
-        renewable: bucket.credentials !== undefined,
-      }),
-      { mode: 0o600 },
-    );
+    await writeFile(configPath, writerConfig(this.#deps, generation), { mode: 0o600 });
     // Litestream's own record of what it has uploaded describes the PREVIOUS generation; left in
     // place, it fills the new one from that position onwards and no full copy is ever written there.
     if (fresh) await rm(litestreamMetaDir(venueDbPath), { recursive: true, force: true });

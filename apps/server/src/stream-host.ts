@@ -433,7 +433,7 @@ export class StreamHost {
     await this.#start();
   }
 
-  async #start(): Promise<void> {
+  async #start(freshCloud = false): Promise<void> {
     const reloadCount = this.#reloadCount;
     if (this.#stopped || this.#supervisor !== undefined) return;
     this.#notStarted = undefined;
@@ -520,6 +520,7 @@ export class StreamHost {
           configDir: join(this.#deps.stateDir, STREAM_DIR),
           bucket,
           cloud,
+          freshCloud,
           streamKey: deriveStreamKey(recoveryKey.key, streamId),
           streamId,
           nodeId: this.#deps.nodeId,
@@ -747,7 +748,7 @@ export class StreamHost {
       try {
         await write?.();
       } finally {
-        await this.#start();
+        await this.#start(true);
       }
     } finally {
       this.#reloading = false;

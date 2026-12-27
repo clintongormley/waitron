@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { generateNodeKeyPair, signBytes } from "@waitron/membership";
 import { AppError } from "@waitron/shared";
 import type { BucketOperation } from "./errors.js";
 import { claimGeneration, generationPrefix, markerKey } from "./generations.js";
@@ -34,6 +35,7 @@ import {
   type SupervisorDeps,
 } from "./supervisor.js";
 
+const writer = generateNodeKeyPair();
 const STREAM_KEY = Buffer.alloc(32, 7).toString("base64");
 const VENUE = "venue-1";
 const NODE = "node-a";
@@ -138,7 +140,8 @@ async function harness(options: HarnessOptions = {}) {
     streamId: options.streamId ?? VENUE,
     nodeId: NODE,
     term: options.term ?? 2,
-    sign: async (message) => `signed:${message.length}`,
+    sign: async (message) =>
+      options.cloud ? signBytes(message, writer.privateKey) : `signed:${message.length}`,
     foldBack: async () => {
       events.push("fold");
       const result = foldResults.shift() ?? true;
@@ -190,10 +193,12 @@ async function harness(options: HarnessOptions = {}) {
     supervisor,
     /** The next supervisor on the same box and bucket, as a reload builds it. */
     sentPointers,
-    successor: () => {
-      const next = new StreamSupervisor(
-        options.shareSentPointers === false ? { ...deps, sentPointers: new SentPointers() } : deps,
-      );
+    successor: (changes: Partial<SupervisorDeps> = {}) => {
+      const next = new StreamSupervisor({
+        ...deps,
+        ...(options.shareSentPointers === false ? { sentPointers: new SentPointers() } : {}),
+        ...changes,
+      });
       successors.push(next);
       return next;
     },
@@ -2623,6 +2628,69 @@ describe("freshness", () => {
       await vi.waitFor(() => expect(listingsOf(h, "0000")).toBe(tick + 1));
       expect(h.supervisor.status().lagMs).toBe(0);
     }
+  });
+
+  const recovery = {
+    signerPublicKey: writer.publicKey,
+    keyNumber: 2,
+    masterKeyId: "0123456789abcdef",
+  };
+
+  it("resumes the signed Cloud copy and measures stalled sales against the storage clock again", async () => {
+    const h = await streaming({ cloud: true, recovery, bucketAheadMs: 30 * MINUTE });
+    await h.supervisor.stop();
+    const before = await readPointer(h.store, VENUE);
+    const meta = join(h.directory, ".venue.db-litestream", "ltx", "0");
+    mkdirSync(meta, { recursive: true });
+    writeFileSync(join(meta, "0000000000000001-0000000000000001.ltx"), "state");
+    h.clock.advance(5 * MINUTE);
+    const next = h.successor();
+    await next.start();
+    await h.clock.until(() => h.litestream.running() !== undefined);
+    expect(next.status()).toMatchObject({ state: "streaming", generation: h.generation });
+    expect(existsSync(meta)).toBe(true);
+    expect(await readPointer(h.store, VENUE)).toEqual(before);
+    h.commit();
+    for (let i = 0; i < 16; i++) await h.clock.next();
+    await h.clock.asleep();
+    expect(next.status().lagMs).toBeGreaterThanOrEqual(15 * MINUTE);
+  });
+
+  it.each(["explicit restart", "missing state", "empty state", "new key", "changed destination"])(
+    "keeps the previous Cloud pointer during a fresh upload on %s",
+    async (reason) => {
+      const h = await streaming({ cloud: true, recovery });
+      await h.supervisor.stop();
+      const meta = join(h.directory, ".venue.db-litestream", "ltx", "0");
+      if (reason !== "missing state") {
+        mkdirSync(meta, { recursive: true });
+        if (reason !== "empty state")
+          writeFileSync(join(meta, "0000000000000001-0000000000000001.ltx"), "state");
+      }
+      h.clock.advance(MINUTE);
+      const next = h.successor({
+        freshCloud: reason === "explicit restart",
+        recovery: reason === "new key" ? { ...recovery, keyNumber: 3 } : recovery,
+        bucket: reason === "changed destination" ? { ...BUCKET, bucket: "new-bucket" } : BUCKET,
+      });
+      await next.start();
+      await h.clock.until(() => h.litestream.running() !== undefined);
+      expect(next.status().generation).not.toBe(h.generation);
+      expect((await readPointer(h.store, VENUE))?.pointer.body.generation).toBe(h.generation);
+    },
+  );
+
+  it("refuses a Cloud pointer signed by a different writer", async () => {
+    const h = await streaming({ cloud: true, recovery });
+    await h.supervisor.stop();
+    const next = h.successor({
+      recovery: { ...recovery, signerPublicKey: generateNodeKeyPair().publicKey },
+    });
+    await next.start();
+    await h.clock.until(
+      () => next.status().state === "refused" || h.litestream.running() !== undefined,
+    );
+    expect(next.status()).toMatchObject({ state: "refused", reason: "pointer_changed" });
   });
 
   it("checks pending Cloud writes every five minutes and retries a failed read the next minute", async () => {

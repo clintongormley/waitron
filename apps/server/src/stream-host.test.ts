@@ -811,6 +811,13 @@ describe("the live copy's wiring", () => {
           const signed = (await readPointer(store, streamId))!.pointer;
           expect(verifyPointer(signed, keys.publicKey)).toBe(true);
           expect(signed.body.streamId).toBe(streamId);
+          const meta = join(stateDir!, ".venue.db-litestream", "ltx", "0");
+          await mkdir(meta, { recursive: true });
+          await writeFile(join(meta, "0000000000000001-0000000000000001.ltx"), "state");
+          now += 2000;
+          await rt.reload();
+          await vi.waitFor(() => expect(litestream.running()).toBeDefined(), { timeout: 10000 });
+          expect(generationOf(rt.status())).not.toBe(signed.body.generation);
         } finally {
           await rt.stop();
         }
