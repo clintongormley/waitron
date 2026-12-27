@@ -591,7 +591,9 @@ export const MAX_UPLOAD_BYTES = DEFAULT_MAX_UPLOAD_BYTES;
 export interface StartServerSeams {
   guestOrder?: Parameters<typeof createPublicMenuView>[2];
   timings?: Parameters<typeof resolveDutyTimings>[0];
-  stream?: Pick<StreamHostDeps, "walLimitBytes" | "spawn" | "store" | "mainCheckIntervalMs">;
+  stream?: Pick<StreamHostDeps, "walLimitBytes" | "spawn" | "store" | "mainCheckIntervalMs"> & {
+    cloud?: true;
+  };
   appendOnlyWatch?: { intervalMs?: number };
   /** The spare file's size; defaults to SPARE_SPACE_BYTES. */
   spareBytes?: number;
@@ -998,8 +1000,6 @@ async function bootServer(
   await withDevMigrationHint(log, config.devMode, () =>
     applyMigrations(config.venueDir, migrationOptions),
   );
-  // The long-lived open. On a primary with a backup configured, the backup supervisor opens its own
-  // beside it.
   const store = await openVenueDatabase(config.venueDir);
   undoOnFailure.push(() => store.close());
   undoOnFailure.splice(undoOnFailure.indexOf(closeProbe), 1);
@@ -3256,8 +3256,7 @@ async function bootServer(
     log,
     status: sealedStateStatus,
   });
-  // Reached by every boot past setup and adoption, standby and mirror included: each node writes its
-  // own row by design (one row per node; owner, 2026-09-24).
+  // Each node seals its own row, including a mirror or spare.
   await sealedState.refresh();
   const streamHost = new StreamHost({
     bus: liveEvents,
@@ -3281,6 +3280,8 @@ async function bootServer(
     },
     refreshSealedState: () => sealedState.refresh(),
     ...(storeLookup === undefined ? {} : { storeLookup }),
+    ...(seams.stream?.cloud &&
+      cloudConnection && { configureCloud: cloudConnection.configureStream }),
     ...seams.stream,
   });
   let shutdownStep = "shutdown_preparation";

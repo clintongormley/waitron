@@ -766,31 +766,59 @@ describe("a start that fails after the venue folder is opened gives the folder b
     60_000,
   );
 
+  async function cloudBackupVenue(enabled: boolean) {
+    const dir = await seededVenueDir();
+    const env = await tradingEnv(dir, await stateDir(undefined, { leaf: true }));
+    const ring = loadKeyRing(env);
+    const store = await openVenueDatabase(dir);
+    try {
+      await withTransaction(store.venue, (tx) =>
+        writeArchiveSettings(
+          tx,
+          ring,
+          {
+            enabled,
+            cloud: true,
+            destinations: [],
+            schedule: { kind: "wall-clock", days: "daily", at: "auto" },
+            retention: { count: 7, days: 30 },
+            destinationTimeoutMs: 900_000,
+          },
+          null,
+        ),
+      );
+    } finally {
+      await store.close({ keepVenueWal: true });
+    }
+    return { dir, env };
+  }
+
+  it.each([
+    [false, "not_configured"],
+    [true, "no_membership"],
+  ] as const)(
+    "scheduled Cloud backups reach the live copy membership check only in the rehearsal (%s)",
+    async (rehearsal, detail) => {
+      const { env } = await cloudBackupVenue(true);
+      const server = await startServer(
+        { ...env, WAITRON_CLOUD_ORIGIN: "https://cloud.example.test" },
+        {},
+        rehearsal ? { stream: { cloud: true } } : {},
+      );
+      try {
+        const runner = vi.mocked(createJobRunner).mock.results.at(-1)!.value;
+        expect(runner.views().stream).toMatchObject({ state: "waiting", detail });
+      } finally {
+        await server.close();
+      }
+    },
+    60000,
+  );
+
   it.each([true, false])(
     "preserves the log through schema checks only with Cloud enabled (%s)",
     async (enabled) => {
-      const dir = await seededVenueDir();
-      const ring = loadKeyRing(await tradingEnv(dir, await stateDir()));
-      const store = await openVenueDatabase(dir);
-      try {
-        await withTransaction(store.venue, (tx) =>
-          writeArchiveSettings(
-            tx,
-            ring,
-            {
-              enabled,
-              cloud: true,
-              destinations: [],
-              schedule: { kind: "wall-clock", days: "daily", at: "auto" },
-              retention: { count: 7, days: 30 },
-              destinationTimeoutMs: 900_000,
-            },
-            null,
-          ),
-        );
-      } finally {
-        await store.close({ keepVenueWal: true });
-      }
+      const { dir } = await cloudBackupVenue(enabled);
       const log = join(dir, "venue.db-wal");
       expect(existsSync(log)).toBe(true);
       await assertNotAhead(dir, migrationsRoot);
