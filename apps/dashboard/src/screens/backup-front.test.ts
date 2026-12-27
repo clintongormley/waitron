@@ -91,7 +91,11 @@ const row = (el: BackupFrontPage, name: string) =>
 /** A row's name and value, then what stands under it. */
 const says = (el: BackupFrontPage, name: string) => {
   const found = row(el, name)!;
-  return [found.label, String(found.value), parts(found.querySelector("[slot=below]"))];
+  return [
+    found.label,
+    String(found.value).replaceAll("\u00a0", " "),
+    parts(found.querySelector("[slot=below]")),
+  ];
 };
 async function onPhone() {
   const [width, height] = [innerWidth, innerHeight];
@@ -500,6 +504,24 @@ it.each<[string, Partial<DashboardApi>]>([
   await page.getByRole("button", { name: t("staff.sign_in_as_admin"), exact: true }).click();
   expect(heard).toHaveBeenCalledOnce();
 });
+
+it.each([360, 390])(
+  "aligns the Basque pack arrow and keeps its date together at %i",
+  async (width) => {
+    setLocale("eu-ES");
+    const { el, host } = await mountState("all-good");
+    host.style.width = `${width - 24}px`;
+    await document.fonts.ready;
+    const arrow = (name: string) =>
+      row(el, name)!.shadowRoot!.querySelector('[part="chevron"]')!.getBoundingClientRect().right;
+    expect(arrow("pack")).toBeCloseTo(arrow("scheduled"), 0);
+    const value = row(el, "pack")!.shadowRoot!.querySelector(".value")!.lastChild!;
+    const date = document.createRange();
+    date.setStart(value, value.textContent!.indexOf("2026"));
+    date.setEnd(value, value.textContent!.length);
+    expect(date.getClientRects()).toHaveLength(1);
+  },
+);
 
 it.each([
   ["Galician", "gl-ES"],
