@@ -96,9 +96,9 @@ export function oldBoxQuestion(opts: {
         {
           id: "gone",
           label: successor
-            ? format("successor.gone", {
-                id: opts.successorNodeId ? " " + shortNodeId(opts.successorNodeId) : "",
-              })
+            ? opts.successorNodeId
+              ? format("successor.gone", { id: " " + shortNodeId(opts.successorNodeId) })
+              : t("successor.unknown")
             : t("old_box.gone"),
           description: t("old_box.consequence"),
           required: true,

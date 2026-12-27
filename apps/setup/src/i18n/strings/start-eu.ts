@@ -203,8 +203,8 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "admin.back": "Atzera",
   "admin.next": "Hurrengoa",
   "successor.heading": "Baliteke beste Waitron zerbitzari batek lekua hartu izana",
-  "successor.reason":
-    "Waitron zerbitzari honek eskualdatze bat erregistratu du. Segurtasun-kopia hau leheneratuz gero, ondorengo lan guztia galduko da.",
+  "successor.reason": "Segurtasun-kopia hau leheneratuz gero, ondorengo lan guztia galduko da.",
+  "successor.unknown": "Lekua hartu duen Waitron zerbitzaririk badago, behin betiko itzalita dago.",
   "successor.gone": "Lekua hartu duen Waitron zerbitzaria{id} behin betiko itzalita dago.",
   "successor.problem":
     "Berretsi lekua hartu duen Waitron zerbitzaria behin betiko itzalita dagoela.",

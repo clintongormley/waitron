@@ -236,6 +236,7 @@ export {
   resumeStartAgainSetAside,
   setAsideDestinations,
   setAsideFolderPaths,
+  setAsideStateFolders,
   type SetAsideIo,
 } from "./first-setup-start-again-set-aside.js";
 export {

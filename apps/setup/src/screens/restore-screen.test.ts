@@ -1016,7 +1016,9 @@ describe("the backup file's check page", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(checkOf(el)!.shadowRoot!.activeElement).toBe(h1);
     expect(q(el, "[data-test=successor-gone]")).toBeNull();
-    expect(inCheck(el, "#successor-reason")?.textContent).toContain("loses all later work");
+    expect(words(inCheck(el, "#successor-reason"))).toBe(
+      "Restoring this backup loses all later work.",
+    );
     expect(tick().labels![0]!.textContent).toContain("B111 1111");
     expect(tick().required).toBe(true);
     await tickAll(el);
@@ -1042,7 +1044,9 @@ describe("the backup file's check page", () => {
     expect(q(el, "[data-test=successor-gone]")).toBeNull();
     await review(el);
     expect(tick().checked).toBe(false);
-    expect(words(tick().labels![0])).toBe("The replacement box is switched off for good.*");
+    expect(words(tick().labels![0])).toBe(
+      "If there is a replacement box, it is switched off for good.*",
+    );
   });
 
   it("one press stages the file once", async () => {

@@ -39,8 +39,8 @@ Si l’ordre s’interromp, torna-la a executar abans d’iniciar el servei.
 Abans d’afegir `--confirm-old-box-gone`, comprova que el servidor de substitució està apagat. Si fa temps que no envia
 res a la ubicació de la còpia de seguretat, pot passar la comprovació encara que continue funcionant.
 
-Si només tens una còpia anterior al traspàs, perdràs tota la faena posterior. Si este servidor encara pot llegir el
-registre del traspàs, la configuració et demana que confirmes que el servidor de substitució està apagat
+Si només tens una còpia anterior al traspàs, perdràs tota la faena posterior. Si este servidor troba un
+registre del traspàs, o no pot comprovar si n’hi ha cap, la configuració et demana que confirmes que el servidor de substitució està apagat
 definitivament. El registre pot quedar després d’una restauració i et poden tornar a demanar la confirmació. A la
 línia d’ordres cal autoritzar la recuperació amb la clau mestra i afegir `--confirm-successor-gone`. En un disc nou o
 restablert pot ser que no hi haja cap registre del traspàs.

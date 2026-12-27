@@ -481,6 +481,8 @@ describe("selected-hour admission before archive placement", () => {
     output.length = 0;
     expect(await runRestore({ ...command, out })).toBe(1);
     expect(output.join("\n")).toContain("--confirm-successor-gone");
+    expect(output.join("\n")).toContain("another box may have taken over");
+    expect(output.join("\n")).toContain("any replacement box is switched off for good");
     const argv = [...command.argv, "--confirm-successor-gone"];
     expect(await runRestore({ ...command, out, argv })).toBe(0);
     expect(await readFile(join(f.roots.stateDir, "trading.env"), "utf8")).toContain(node.nodeId);

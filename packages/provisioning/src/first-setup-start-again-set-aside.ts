@@ -98,6 +98,20 @@ export function setAsideDestinations(stem: string): { state: string; venue: stri
   return { state: `${folder}/state`, venue: `${folder}/venue` };
 }
 
+export async function setAsideStateFolders(stateDir: string): Promise<string[]> {
+  const folders = await fs
+    .readdir(join(stateDir, START_AGAIN_SET_ASIDE_DIR), {
+      withFileTypes: true,
+    })
+    .catch((error: unknown) => {
+      if (codeOf(error) === "ENOENT") return [];
+      throw error;
+    });
+  return folders
+    .filter((folder) => folder.isDirectory())
+    .map((folder) => join(stateDir, setAsideDestinations(folder.name).state));
+}
+
 export function setAsideFolderPaths(
   roots: Roots,
   destinations: Destinations,

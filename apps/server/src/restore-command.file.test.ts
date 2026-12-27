@@ -288,6 +288,7 @@ describe("waitron-restore restore <file>, end to end", () => {
   async function liveVenue(f: Fixture): Promise<void> {
     await mkdir(f.venueDir);
     await suite.db.archiveTo(join(f.venueDir, "venue.db"));
+    await suite.node.archiveTo(join(f.venueDir, "node.db"));
     const live = await openVenueDatabase(f.venueDir);
     try {
       await live.venue.update(taxpayer).set({ legalName: "Live venue" });

@@ -149,6 +149,16 @@ it.each(["mark", "restriction", "journal", "wal"] as const)(
     if (evidence === "mark") await writeRelinquishmentMark(deps.stateDir, NODE);
     else {
       if (evidence === "wal") suite.node.all(sql`pragma wal_checkpoint(truncate)`);
+      if (evidence === "restriction")
+        await withNodeTransaction(suite.node, (tx) =>
+          recordHandoverRestrictionTx(tx, {
+            nodeId: successor,
+            operationId: "another",
+            kind: "handed-over",
+            successorNodeId: NODE,
+            membershipTerm: 1,
+          }),
+        );
       await withNodeTransaction(suite.node, (tx) =>
         recordHandoverRestrictionTx(tx, {
           nodeId: NODE,
@@ -177,6 +187,102 @@ it.each(["mark", "restriction", "journal", "wal"] as const)(
     await expect(readFile(join(deps.venueDir, "venue.db"))).rejects.toMatchObject({
       code: "ENOENT",
     });
+  },
+);
+
+it("asks about the former main after a plain reset archives its handover mark", async () => {
+  const { deps } = await fixture(regime(async () => ({ report: "restored" })));
+  await mkdir(deps.venueDir);
+  await writeRelinquishmentMark(deps.stateDir, NODE);
+  await writeReplacedResetMarker(deps.stateDir, { phase: "wiping", setAside: false });
+  await finishReplacedReset({
+    ...deps,
+    tunnelDir: join(deps.stateDir, "control"),
+    backupsDir: null,
+  });
+  expect(await hasRelinquishmentMark(deps.stateDir, NODE)).toBe(false);
+  await expect(requireSuccessorGone(deps, NODE, false)).rejects.toMatchObject({
+    code: "restore.successor_unconfirmed",
+    params: { successorNodeId: null },
+  });
+  await requireSuccessorGone(deps, successor, false);
+  await requireSuccessorGone(deps, NODE, true);
+});
+
+it("reports a blocked scratch folder when a journal requires a private copy", async () => {
+  const { deps } = await fixture(regime(async () => ({ report: "restored" })));
+  await mkdir(deps.venueDir);
+  await suite.node.archiveTo(join(deps.venueDir, "node.db"));
+  await writeFile(join(deps.venueDir, "node.db-journal"), "");
+  await writeFile(join(deps.stateDir, "scratch"), "blocked");
+  await expect(requireSuccessorGone(deps, NODE, false)).rejects.toMatchObject({ code: "ENOTDIR" });
+  await requireSuccessorGone(deps, NODE, true);
+});
+
+it.each(["restriction", "operations", "events"])(
+  "asks when node_handover_%s is missing",
+  async (table) => {
+    const { deps } = await fixture(regime(async () => ({ report: "restored" })));
+    await mkdir(deps.venueDir);
+    const local = join(deps.venueDir, "node.db");
+    await suite.node.archiveTo(local);
+    {
+      using file = new DatabaseSync(local);
+      file.exec(`DROP TABLE node_handover_${table}`);
+    }
+    await expect(requireSuccessorGone(deps, NODE, false)).rejects.toMatchObject({
+      code: "restore.successor_unconfirmed",
+      params: { successorNodeId: null },
+    });
+    await requireSuccessorGone(deps, NODE, true);
+  },
+);
+
+it.each(["outgoing", "incoming", "abandoned", "event", "empty id", "damaged"])(
+  "checks local restore evidence with a different source (%s)",
+  async (kind) => {
+    const { deps } = await fixture(regime(async () => ({ report: "restored" })));
+    await mkdir(deps.venueDir);
+    const local = join(deps.venueDir, "node.db");
+    if (kind === "damaged") await writeFile(local, "unreadable");
+    else {
+      await withNodeTransaction(suite.node, async (tx) => {
+        const ids = { nodeId: NODE, operationId: "handover" };
+        if (kind === "event") {
+          await appendHandoverEventTx(tx, {
+            ...ids,
+            kind: "filing_relinquished",
+            detail: {},
+            envelope: "signed",
+          });
+        } else if (kind !== "empty id") {
+          await beginHandoverOperationTx(tx, {
+            ...ids,
+            role: kind === "incoming" ? "destination" : "source",
+            scenario: "controlled",
+            sourceNodeId: kind === "incoming" ? successor : NODE,
+            destinationNodeId: kind === "incoming" ? NODE : successor,
+            binding: {},
+            fingerprint: "f",
+            state: kind === "abandoned" ? "abandoned" : "prepared",
+            waitingReason: null,
+          });
+        }
+      });
+      await suite.node.archiveTo(local);
+    }
+    if (kind === "outgoing")
+      await expect(requireSuccessorGone(deps, NODE, false)).rejects.toMatchObject({
+        code: "restore.successor_unconfirmed",
+        params: { successorNodeId: successor },
+      });
+    const check = requireSuccessorGone(deps, kind === "empty id" ? "" : successor, false);
+    if (kind === "incoming" || kind === "abandoned") await expect(check).resolves.toBeUndefined();
+    else
+      await expect(check).rejects.toMatchObject({
+        code: "restore.successor_unconfirmed",
+        params: { successorNodeId: null },
+      });
   },
 );
 
