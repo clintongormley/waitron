@@ -1,6 +1,7 @@
 # Shared controls
 
-Use `@waitron/ui-core` for controls that Waitron and Waitron Cloud share.
+Use `@waitron/ui-core` for shared controls and `@waitron/ui-core/email` for email wording and layout.
+The email functions return content for your application to send.
 It includes the button, icon button, input, textarea, card, icon, spinner, status dot,
 status badge (`wt-lozenge`), banner, disclosure, form actions, error summary, dialogs
 and placeholder.

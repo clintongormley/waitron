@@ -1,3 +1,5 @@
+import { DOCUMENT_LABELS } from "@waitron/shared/src/i18n/document-labels.js";
+import { cancellationOpening, invoiceOrderLabel } from "./email/i18n/guest-email.js";
 import { formatAbsoluteDate } from "@waitron/shared/src/date-time.js";
 import { conjunctionList } from "@waitron/shared/src/list.js";
 import { formatMoney, moneySpacing } from "@waitron/shared/src/money-format.js";
@@ -321,6 +323,79 @@ export function dailyReportEmail(
         [copy.deferred, money(totals.deferredPayments)],
       ],
       action: { label: copy.fullReport, url: salesUrl },
+    }),
+  };
+}
+
+export function invoiceEmail(
+  theme: WaitronDefaults,
+  facts: {
+    sender: string;
+    locale: string;
+    language?: string;
+    labels?: Record<
+      | "invoice"
+      | "simplifiedInvoice"
+      | "correctiveInvoice"
+      | "duplicate"
+      | "practice"
+      | "taxTotalColumn",
+      string
+    >;
+    invoiceNumber: string;
+    invoiceType: "F1" | "F2" | "R1" | "R4" | "R5";
+    total: string;
+    duplicate?: boolean;
+    practice?: boolean;
+    logo?: Email["logo"];
+    orderUrl?: string;
+    cancellation?: { number: number; amount: string };
+    receiptMessage?: (amount: string) => string | undefined;
+    notice?: Pick<Email, "notice" | "noticeLanguage">;
+  },
+) {
+  const { sender, locale, invoiceNumber, invoiceType, cancellation, orderUrl, logo } = facts;
+  const labels =
+    facts.labels ??
+    DOCUMENT_LABELS[
+      locale === "en-GB" || locale === "gl-ES"
+        ? locale
+        : locale === "ca-ES" || locale === "ca-ES-valencia"
+          ? "ca-ES"
+          : "es-ES"
+    ];
+  const title =
+    invoiceType === "F1"
+      ? labels.invoice
+      : invoiceType === "F2"
+        ? labels.simplifiedInvoice
+        : labels.correctiveInvoice;
+  const caption = `${title} ${invoiceNumber}`;
+  const amount = moneySpacing(formatMoney(facts.total, locale), locale);
+  const body = invoiceType === "F2" && facts.receiptMessage?.(amount);
+  const badge = [
+    ...(facts.practice ? [labels.practice] : []),
+    ...(facts.duplicate ? [labels.duplicate] : []),
+  ].join(" · ");
+  return {
+    subject: badge ? caption + " · " + badge : caption,
+    ...renderEmail(theme, {
+      language: facts.language ?? locale,
+      ...(logo && { logo }),
+      sender,
+      title: caption,
+      ...(cancellation && {
+        opening: cancellationOpening(
+          locale,
+          cancellation.number,
+          formatMoney(cancellation.amount, locale),
+        ),
+      }),
+      ...(body && { body }),
+      highlight: { label: labels.taxTotalColumn, value: amount },
+      ...(badge && { badge }),
+      ...(orderUrl && { action: { label: invoiceOrderLabel(locale), url: orderUrl } }),
+      ...facts.notice,
     }),
   };
 }
