@@ -1013,6 +1013,11 @@ whose earlier attempt failed may have printed before its reply was lost, so the 
 same uncertainty. A991 contains repeated original requests and refuses resending a job recorded as
 completed; it does not establish that an uncertain transport attempt printed nothing.
 
+The server’s Print action on an unchanged reopened bill (`close-reopened`, A2548) can also
+produce a second unmarked full invoice or correction. The printer may have printed before its
+reply was lost, or the old box may have printed after the last copy before an emergency switch.
+Lane L reproduced both with a full invoice on 28 December 2026.
+
 Next action: design recovery for uncertain physical delivery across automatic retries and explicit
 retry actions, retaining the customer's route to a legible invoice. Do not describe the outbox's
 job count as a physical exactly-once printing guarantee.

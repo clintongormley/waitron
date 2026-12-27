@@ -835,12 +835,8 @@ export async function refreshWaitingOriginals(
   }
 }
 
-/**
- * Queues the sale's original receipt on the receipt printer, and says what it did: `"exists"` when
- * the sale already has an original job, `"not_queued"` when no printer or receipt resolves, else the
- * queued job and whether it is marked a copy. A switched-off printer the lookup resolves
- * (`whileSwitchedOff`) is queued on, and the job waits until it is switched on.
- */
+/** An existing original returns "exists" unless a full invoice retry supplies personId.
+ * No printer or layout returns "not_queued". */
 export async function enqueueOriginalReceipt(
   tx: Transaction,
   cfg: OriginConfig,
@@ -852,12 +848,15 @@ export async function enqueueOriginalReceipt(
     requestKey?: string;
     language?: string;
     printerChosen?: boolean;
+    retryInvoice?: boolean;
   } = {},
 ): Promise<"exists" | "not_queued" | { jobId: string; receiptCopy: boolean }> {
   const { personId, requestKey, language, printerChosen } = options;
   const printers = options.printers ?? printerLookup(tx, cfg.origin);
-  // A failed original is retried through its existing job, keeping its history.
-  if (await hasOriginalReceiptJob(tx, saleId)) return "exists";
+  // The invoice reservation refuses a second active original.
+  const retry =
+    options.retryInvoice && printsAsFullInvoice(ticket.invoiceType) && personId !== undefined;
+  if (!retry && (await hasOriginalReceiptJob(tx, saleId))) return "exists";
   let duplicate = false;
   if (ticket.invoiceType !== "F1") {
     const emails = await tx

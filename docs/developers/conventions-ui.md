@@ -2676,8 +2676,13 @@ repair permanently refused. An expired or unusable reserved CA still refuses.
 
 ## Receipt originals and marked copies
 
-`enqueueOriginalReceipt` keeps a sale's existing original job for both F1 and F2, including failed
-jobs. When the receipt helper resolves no printer, it adds no job. Deleting an original's printer
+By default, `enqueueOriginalReceipt` keeps the existing original job for F1 and F2, including
+failed jobs. When you close an unchanged reopened bill through the server’s `close-reopened`
+Print action, a full invoice or its correction can get a new original job after exhausting its print attempts.
+An active attempt blocks it (`invoice-delivery.ts`, `reserveInvoiceDelivery`).
+After successful delivery, Print queues a marked copy
+(`reopened-bill-money.test.ts`, “prints the full invoice after reopening”).
+When the receipt helper resolves no printer, it adds no job. Deleting an original's printer
 retains that original's history; an explicit reprint can send a marked copy to its replacement.
 `POST /api/transactions/:saleId/reprint` also prints the original of a receipt recorded as not
 delivered, or whose original's email failed, while `owesFirstPaper`
@@ -2701,7 +2706,7 @@ original, Reprint is a copy request. An outstanding full-invoice delivery can re
 
 | Source, checked 2026-10-22 | Source words | Applied here |
 | --- | --- | --- |
-| [RD 1619/2012, art. 14.1](https://www.boe.es/buscar/act.php?id=BOE-A-2012-14696#a14) | “Los empresarios y profesionales o sujetos pasivos sólo podrán expedir un original de cada factura.” | A repeated original request does not create another original job. Explicit copies retain their duplicate designation. This job-level rule does not settle uncertain physical delivery. |
+| [RD 1619/2012, art. 14.1](https://www.boe.es/buscar/act.php?id=BOE-A-2012-14696#a14) | “Los empresarios y profesionales o sujetos pasivos sólo podrán expedir un original de cada factura.” | An active original blocks a second original. An exhausted print job can be retried. Explicit copies retain their duplicate designation. This job-level rule does not settle uncertain physical delivery. |
 
 Receipt: the receipt-original and completed-ancestor cases in `receipt-print.test.ts`,
 `invoice-print-api.test.ts`, `bill-payments-api.test.ts` and printing’s `outbox.test.ts`

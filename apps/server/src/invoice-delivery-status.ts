@@ -540,7 +540,6 @@ function deliveryStatus(
         (latest.medium === "a4" || latest.medium === "email") &&
         latest.status === "queued" &&
         latest.designation === "original" &&
-        // `enqueueOriginalReceipt` adds no job once an F1 has a receipt original; that one is resent.
         (receipt.status === "not_queued" || receiptRetryable)
           ? { deliveryId: latest.id }
           : null,
