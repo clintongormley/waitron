@@ -17,6 +17,7 @@ import {
   mkdtemp,
   readFile,
   readlink,
+  realpath,
   rm,
   stat,
   symlink,
@@ -65,8 +66,10 @@ import {
 } from "./node-entry.js";
 import { type EntryDeps } from "./node-entry-deps.js";
 import type { StagedRestoreDeps } from "./restore-request.js";
+import { checkCopyIntegrity } from "./handover-integrity.js";
 import * as cloudRecovery from "./cloud-recovery.js";
 
+vi.mock("./handover-integrity.js", { spy: true });
 vi.mock("./cloud-recovery.js", { spy: true });
 
 type StartServer = (env: NodeJS.ProcessEnv) => Promise<{ close: () => Promise<void> }>;
@@ -2262,22 +2265,79 @@ try {
     return result.stdout;
   }
 
-  async function venueWithAside(opts: { venueDb: boolean; asideFiles: string[] }) {
+  async function venueWithAside(asideFiles: string[]) {
     const root = await mkdtemp(join(tmpdir(), "wt-entry-aside-"));
     dirs.push(root);
     const venueDir = join(root, "venue");
     const folder = ".venue.db-replaced-a1B2c3";
     await mkdir(join(venueDir, folder), { recursive: true });
-    for (const name of opts.asideFiles) await writeFile(join(venueDir, folder, name), "old rows");
-    if (opts.venueDb) await writeFile(join(venueDir, "venue.db"), "current rows");
+    for (const name of asideFiles) await writeFile(join(venueDir, folder, name), "old rows");
     return { venueDir, folder, aside: join(venueDir, folder) };
   }
 
+  it.each(["short", "corrupt", "timeout", "empty"])(
+    "protects the last readable restaurant when the current database check meets %s",
+    async (problem) => {
+      const { venueDir, folder, aside } = await venueWithAside([]);
+      const saved = await migratedVenue();
+      dirs.push(saved.venueDir, saved.migrationsRoot);
+      const previous = join(aside, "venue.db");
+      await cp(join(saved.venueDir, "venue.db"), previous);
+      const before = await readFile(previous);
+      const current = join(venueDir, "venue.db");
+      const bytes = Buffer.from(before);
+      if (problem === "corrupt") bytes[100] = 0xff;
+      await writeFile(
+        current,
+        problem === "short" ? "damaged database" : problem === "empty" ? "" : bytes,
+      );
+      const check = vi.mocked(checkCopyIntegrity).mockClear();
+      const entry = deps({
+        venueDir,
+        lockVenue: undefined,
+        clearReplacedDatabases: undefined,
+        migrationsRoot: saved.migrationsRoot,
+        ...(problem === "empty" ? { assertNotAhead: undefined } : {}),
+      });
+      if (problem === "empty") {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          await expect(runEntry(entry)).rejects.toMatchObject({
+            code: "restore.database_set_aside",
+            params: { folder },
+          });
+          expect(await readFile(current)).toHaveLength(0);
+        }
+        expect(entry.startServer).not.toHaveBeenCalled();
+      } else {
+        if (problem === "timeout")
+          check.mockRejectedValueOnce(
+            new AppError("handover.copy_check_failed", { module: "core" }),
+          );
+        await runEntry(entry);
+        expect(entry.startServer).toHaveBeenCalledOnce();
+        expect(entry.log).toHaveBeenCalledWith(
+          "warn",
+          "restore.db.aside_kept",
+          problem === "timeout"
+            ? { folder, reason: "check_failed", errorCode: "handover.copy_check_failed" }
+            : { folder, reason: "damaged" },
+        );
+      }
+      expect((await readFile(previous)).equals(before)).toBe(true);
+      if (problem === "timeout" || problem === "corrupt") {
+        expect(check).toHaveBeenCalledExactlyOnceWith(await realpath(current), {
+          limitMs: 120_000,
+        });
+      } else expect(check).not.toHaveBeenCalled();
+    },
+  );
+
   it("removes the folder beside a venue database before the server starts", async () => {
-    const { venueDir, folder, aside } = await venueWithAside({
-      venueDb: true,
-      asideFiles: ["venue.db", "venue.db-wal"],
-    });
+    const { venueDir, folder, aside } = await venueWithAside(["venue.db", "venue.db-wal"]);
+    const saved = await migratedVenue();
+    dirs.push(saved.venueDir, saved.migrationsRoot);
+    const before = await readFile(join(saved.venueDir, "venue.db"));
+    await writeFile(join(venueDir, "venue.db"), before);
     let presentAtStart: boolean | undefined;
     const startServer = vi.fn<StartServer>(() => {
       presentAtStart = existsSync(aside);
@@ -2289,15 +2349,12 @@ try {
     );
     expect(startServer).toHaveBeenCalledOnce();
     expect(presentAtStart).toBe(false);
-    expect(await readFile(join(venueDir, "venue.db"), "utf8")).toBe("current rows");
+    expect((await readFile(join(venueDir, "venue.db"))).equals(before)).toBe(true);
     expect(log).toHaveBeenCalledWith("info", "restore.db.aside_removed", { folder });
   });
 
   it("keeps a folder holding a database when no venue database is beside it, and refuses the start naming it", async () => {
-    const { venueDir, folder, aside } = await venueWithAside({
-      venueDb: false,
-      asideFiles: ["venue.db"],
-    });
+    const { venueDir, folder, aside } = await venueWithAside(["venue.db"]);
     const volume = recoveryVolume(FRESH);
     const startServer = vi.fn<StartServer>();
     const assertAhead = vi.fn(() => Promise.resolve());
@@ -2388,7 +2445,7 @@ try {
   );
 
   it("removes an EMPTY folder even when no venue database is beside it", async () => {
-    const { venueDir, aside } = await venueWithAside({ venueDb: false, asideFiles: [] });
+    const { venueDir, aside } = await venueWithAside([]);
     const { migrationsRoot } = await migratedVenue();
     const startServer = vi.fn<StartServer>(() =>
       Promise.resolve({ close: () => Promise.resolve() }),

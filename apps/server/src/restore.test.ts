@@ -2336,7 +2336,7 @@ describe("clearReplacedDatabases", () => {
   it("logs a folder it cannot remove and carries on to the next, rather than failing the start", async () => {
     await mkdir(join(venueDir, ".venue.db-replaced-first"), { recursive: true });
     await mkdir(join(venueDir, ".venue.db-replaced-second"), { recursive: true });
-    await writeFile(join(venueDir, "venue.db"), "current rows");
+    await writeFile(join(venueDir, "venue.db"), VENUE_BYTES);
     const log = vi.fn<Logger>();
     const refused = Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
     const fsRm = vi.fn((path: string, options: { recursive?: boolean; force: boolean }) =>
