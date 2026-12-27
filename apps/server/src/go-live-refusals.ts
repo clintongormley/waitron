@@ -23,8 +23,11 @@ import {
 } from "@waitron/provisioning";
 import { codeOf } from "@waitron/server-kit";
 import {
+  BOX_FILE_VARIABLES,
   builtRelease,
   businessDayAt,
+  isUnset,
+  readVariable,
   splitBusinessDayChanges,
   type BuiltRelease,
 } from "@waitron/shared";
@@ -52,6 +55,8 @@ export interface GoLiveRefusalDeps {
   practice: Pick<VenueDatabase, "venue" | "node">;
   practiceNodeId: string;
   config: Pick<ServerConfig, "stateDir" | "venueDir" | "devMode" | "onboardingIntent">;
+  /** The host's own environment, without the box's files. */
+  baseEnv: NodeJS.ProcessEnv;
   timeServiceSynchronised: () => Promise<boolean>;
   cloud: Pick<CloudConnection, "status">;
   now: () => Date;
@@ -140,6 +145,9 @@ export async function assertMayGoLive(deps: GoLiveRefusalDeps, personId: string)
   const { practice, config } = deps;
   if (config.onboardingIntent !== "prepare" || config.devMode) refuseGoLive("not_preparation");
   refuseUnreleasedBuild("production", deps.release ?? builtRelease());
+  // One the host sets would win over live's own `trading.env`.
+  if (BOX_FILE_VARIABLES["trading.env"].some((name) => !isUnset(readVariable(deps.baseEnv, name))))
+    refuseGoLive("environment_fixed");
   await personGoingLive(practice.venue, personId);
   if (await anotherBox(deps)) refuseGoLive("another_box");
   if (await changeUnfinished(config.stateDir)) refuseGoLive("change_unfinished");

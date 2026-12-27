@@ -138,6 +138,7 @@ export async function goLive(
   const keep = createGoLiveKeep({ stateDir, venueDir: join(stateDir, "venue") }, () => {});
   const run = createGoLive({
     ...{ practice, practiceNodeId: nodeId, environment: {}, build: "test", log: () => {} },
+    baseEnv: env,
     ...{ ring: loadKeyRing(await boxEnv()), config: await config(), turns: createTurns() },
     ...{ nameWait: createNameWait(clock.monotonic), testClock: clock },
     ...{ release: { bundled: true, version: "1.2.3" }, now: () => new Date(clock.wall()) },

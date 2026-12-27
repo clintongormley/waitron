@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { masterKeyId } from "@waitron/credentials";
 import { lockVenueDatabase } from "@waitron/db";
 import { incomingPieces, writeGoLiveSwap, type GoLiveSwap } from "@waitron/provisioning";
+import { AppError } from "@waitron/shared";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { loadBoxEnv } from "./box-env.js";
 import { createGoLiveKeep, type KeepIo } from "./go-live-keep.js";
@@ -143,14 +144,23 @@ it("starts practice and deletes a live build that no swap file names, once it ca
   expect(there(NEW)).toBe(false);
 });
 
-it("keeps a build whose swap file is written while the start waits for the venue folder", async () => {
+it.each([
+  { lock: "granted", first: ["live"], page: "" },
+  { lock: "refused", first: [], page: "provisioning.database_in_use" },
+])("never starts practice once a server saves live, its lock then $lock", async (row) => {
   const { start, there, write } = await box();
-  const lockVenue = async (venueDir: string) => {
-    if (!there(ASIDE)) await write("live");
-    return lockVenueDatabase(venueDir);
+  const lockVenue = async (database: string) => {
+    if (there("go-live/swap.json")) return lockVenueDatabase(database);
+    await write("live");
+    if (row.lock === "refused") throw new AppError("provisioning.database_in_use", { database });
+    return lockVenueDatabase(database);
   };
 
-  expect((await start({ lockVenue })).started).toEqual(["live"]);
+  const { started, html = "" } = await start({ lockVenue });
+  expect(started).toEqual(row.first);
+  expect(html).toContain(row.page);
+  expect(there(`${NEW}/venue/venue.db`)).toBe(row.lock === "refused");
+  expect((await start()).started).toEqual(["live"]);
 });
 
 it("ends a way back that was cut after its last move, once all of practice is in", async () => {
@@ -327,7 +337,7 @@ const lock = (folder: string) => (box: Ready) => {
   };
 };
 it.each<[string, string, (box: Ready) => void, string?]>([
-  ["the new folders", "EIO", refuse("sync go-live/practice")],
+  ["the new folder", "EIO", refuse("sync ")],
   ["a file of the build", "EIO", refuse(`sync ${BUILD}/venue/venue.db`)],
   ["the rename", "EIO", refuse(`rename ${BUILD}`)],
   ["scratch", "EIO", refuse("sync scratch")],
@@ -365,7 +375,7 @@ it("writes the swap file only once all of live and both folders are on the disk"
 
   const sorted = (paths: string[]) => [...paths].sort();
   const moved = steps.indexOf(`rename ${BUILD}`);
-  expect(steps.slice(0, 3)).toEqual(["sync go-live/practice", "sync go-live", "sync "]);
+  expect(steps[0]).toBe("sync ");
   const synced = steps.slice(0, moved).filter((step) => step.startsWith(`sync ${BUILD}`));
   expect(sorted(synced)).toEqual(
     sorted([`sync ${BUILD}`, ...names.map((name) => `sync ${BUILD}/${name}`)]),
@@ -399,15 +409,12 @@ it("starts practice after both the save and its undoing fail", async () => {
   expect((await box.start()).started).toEqual(["practice"]);
 });
 
-it.each(["venue/venue.db", "venue/node.db", "trading.env"])(
-  "writes no swap file for a build without %s",
-  async (piece) => {
-    const { at, there, save } = await readyToSave();
-    await fs.rm(at(`${BUILD}/${piece}`));
-    await expect(save()).rejects.toMatchObject({ code: "go_live.swap_unfinished" });
-    expect(there("go-live/swap.json")).toBe(false);
-  },
-);
+it("writes no swap file for a build without node.db", async () => {
+  const { at, there, save } = await readyToSave();
+  await fs.rm(at(`${BUILD}/venue/node.db`));
+  await expect(save()).rejects.toMatchObject({ code: "go_live.swap_unfinished" });
+  expect(there("go-live/swap.json")).toBe(false);
+});
 
 it("saves over nothing that an earlier swap left, and its undoing leaves that alone", async () => {
   const { put, files, keep, save } = await readyToSave();

@@ -47,12 +47,11 @@ async function readSwap(deps: EntryDeps): Promise<GoLiveSwap | null> {
   const build = join(deps.stateDir, GO_LIVE_NEW_DIR);
   const swap = await readGoLiveSwap(deps.stateDir);
   if (swap !== null || (await lstat(build).catch(ignoreMissing)) === undefined) return swap;
-  const kept = warned(deps, "go_live.build_not_deleted");
-  const hold = await (deps.lockVenue ?? lockVenueDatabase)(deps.venueDir).catch(kept);
-  if (hold === undefined) return null;
+  const hold = await (deps.lockVenue ?? lockVenueDatabase)(deps.venueDir);
   try {
     // A server this start was run beside may have written the file before it let the folder go.
     const written = await readGoLiveSwap(deps.stateDir);
+    const kept = warned(deps, "go_live.build_not_deleted");
     if (written === null) await rm(build, { recursive: true }).catch(kept);
     return written;
   } finally {
@@ -61,8 +60,9 @@ async function readSwap(deps: EntryDeps): Promise<GoLiveSwap | null> {
 }
 
 /**
- * Refuses a file of the other restaurant, and changes none. Nothing else catches the other's
- * `node.db`, which holds that box's signing key. `venue.db` may name more boxes: a spare is one.
+ * Refuses the other restaurant's `trading.env`, `venue.db` or `node.db`, and changes none.
+ * Nothing else catches the other's `node.db`, which holds that box's signing key. `venue.db` may
+ * name more boxes: a spare is one.
  */
 async function checkSwapped(roots: EntryDeps, swap: GoLiveSwap): Promise<void> {
   const live = swap.to === "live";

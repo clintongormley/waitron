@@ -3,13 +3,7 @@ import { dirname, join } from "node:path";
 import { lockVenueDatabase } from "@waitron/db";
 import { incomingPieces, readGoLiveSwap, writeGoLiveSwap } from "@waitron/provisioning";
 import { codeOf } from "@waitron/server-kit";
-import {
-  GO_LIVE_DIR,
-  GO_LIVE_NEW_DIR,
-  GO_LIVE_PRACTICE_DIR,
-  GO_LIVE_SWAP_FILE,
-  VENUE_DIR_NAME,
-} from "@waitron/store";
+import { GO_LIVE_DIR, GO_LIVE_NEW_DIR, GO_LIVE_SWAP_FILE } from "@waitron/store";
 import { errnoOf } from "./errno.js";
 import { failedAtFolderSync, removeFileDurable } from "./fs-atomic.js";
 import type { GoLiveKeep } from "./go-live.js";
@@ -48,22 +42,17 @@ export function createGoLiveKeep(
       try {
         if ((await readGoLiveSwap(stateDir)) !== null) refuseGoLive("change_unfinished");
         begun = true;
-        await mkdir(at(`${GO_LIVE_PRACTICE_DIR}/${VENUE_DIR_NAME}`), {
-          recursive: true,
-          mode: 0o700,
-        });
-        // An earlier try may have made them and not reached the disk.
-        for (const made of [at(GO_LIVE_PRACTICE_DIR), at(GO_LIVE_DIR), stateDir])
-          await io.reachDisk(made);
+        await mkdir(at(GO_LIVE_DIR), { recursive: true, mode: 0o700 });
+        // An earlier try may have made it and not reached the disk.
+        await io.reachDisk(stateDir);
         await flushTree(folder, io);
         await io.rename(folder, live);
         for (const parent of [dirname(folder), at(GO_LIVE_DIR)]) await io.reachDisk(parent);
         await writeRestartMark(stateDir);
         const incoming = await incomingPieces(stateDir, "live");
+        const swap = { version: 1, to: "live", practiceNodeId, liveNodeId, incoming } as const;
         // Once this file is there the box is live, so nothing after it may fail the save.
-        await writeGoLiveSwap(stateDir, {
-          ...{ version: 1, to: "live", practiceNodeId, liveNodeId, incoming },
-        }).catch((error: unknown) => {
+        await writeGoLiveSwap(stateDir, swap).catch((error: unknown) => {
           if (!failedAtFolderSync(error)) throw error;
           log("warn", "go_live.swap_not_flushed", { errorCode: errnoOf(error) ?? codeOf(error) });
         });

@@ -1,8 +1,9 @@
-import { GO_LIVE_SWAP_FILE, venueDirOf } from "@waitron/store";
+import { venueDirOf } from "@waitron/store";
 import {
   assertNoStartAgainDeletion,
   assertVenueFirstSetupAllowed,
   inspectFirstSetupMarker,
+  readGoLiveSwap,
   readRestoreFlowPhase,
 } from "@waitron/provisioning";
 import type { VenueLock } from "@waitron/db";
@@ -23,7 +24,6 @@ import { readArtifactFileHeader } from "./artifact-cipher-file.js";
 import { headerOpeningKey } from "./backup-file-key.js";
 import { DEFAULT_MIGRATIONS_ROOT, DEFAULT_STATE_ROOT } from "./boot.js";
 import { boundObjectStore } from "./bounded-store.js";
-import { fileExists } from "./box-tls-install.js";
 import { CLOUD_RETURN_PAUSED, cloudReturnPaused } from "./cloud-handover-hold.js";
 import { enrolRestoreDiskKey, restoreDiskHost } from "./disk-master-key.js";
 import { deploymentEnvironment, resolveConfigDir, type DeploymentEnvironment } from "./config.js";
@@ -454,7 +454,7 @@ async function resolveRestoreTarget(
   }
   try {
     // Asked under the lock, which a server that is still saving a swap holds.
-    if (await fileExists(join(stateDir, GO_LIVE_SWAP_FILE)))
+    if ((await readGoLiveSwap(stateDir)) !== null)
       throw new AppError("go_live.swap_unfinished", {});
     if (await cloudReturnPaused(venueDir, deps.out, deps.readBoot)) {
       hold.release();

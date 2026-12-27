@@ -81,6 +81,8 @@ async function preparationBox({ role = true, list = true } = {}) {
   deps = {
     practice: { venue: suite.db, node: suite.node },
     practiceNodeId: nodeId,
+    // An empty value is unset.
+    baseEnv: { WAITRON_NODE_ID: "" },
     config: { stateDir: root, venueDir, devMode: false, onboardingIntent: "prepare" },
     timeServiceSynchronised: async () => true,
     cloud: connection({}),
@@ -128,6 +130,7 @@ const twoDisks = {
   },
 };
 const unreleased = { release: { bundled: true, version: null } } as const;
+const fixed = { WAITRON_ENV: "preproduction" };
 const full = { statfs: freeSpace(START_FREE_SPACE_FLOOR + 1499) };
 const unsynchronised = { timeServiceSynchronised: async () => false };
 const paired = { state: "complete" } as const;
@@ -137,6 +140,7 @@ it.each<[string, string, () => Partial<GoLiveRefusalDeps>]>([
   ["a live box", "not_preparation", () => configured({ onboardingIntent: "live" })],
   ["a development box", "not_preparation", () => configured({ devMode: true })],
   ["a build without a release number", "server.unreleased_build", () => unreleased],
+  ["a host that sets the environment", "environment_fixed", () => ({ baseEnv: fixed })],
   ["a time service not synchronised", "time_not_synchronised", () => unsynchronised],
   ["a Cloud connection", "cloud_connected", () => ({ cloud: connection(paired) })],
   [
