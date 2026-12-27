@@ -19,6 +19,11 @@ export interface Draft {
   reason: string;
 }
 
+function selection(key: string, value: unknown) {
+  return key === "departments" && Array.isArray(value) ? [...(value as string[])].sort() : value;
+}
+const compared = (changes?: Shift["changes"]) => JSON.stringify(changes, selection);
+
 export const equalDrafts = (a: Draft, b: Draft) => {
   const values = (draft: Draft) =>
     JSON.stringify(draft, (key, value: unknown) =>
@@ -26,7 +31,7 @@ export const equalDrafts = (a: Draft, b: Draft) => {
         ? undefined
         : key === "rows"
           ? (value as TimeDraft[]).filter(({ added, time }) => !added || time !== "")
-          : value,
+          : selection(key, value),
     );
   return values(a) === values(b);
 };
@@ -56,10 +61,25 @@ export function draftChanges(rows: TimeDraft[], zone: string): AttendanceChange[
 }
 export function tipEdits(draft: Draft, baseline?: Draft) {
   return (draft.tips ?? []).flatMap(({ entryId, changes }, i) =>
-    JSON.stringify(changes) === JSON.stringify(baseline?.tips?.[i]?.changes)
-      ? []
-      : [{ entryId, changes }],
+    compared(changes) === compared(baseline?.tips?.[i]?.changes) ? [] : [{ entryId, changes }],
   );
+}
+
+function shiftId(view: AttendanceDayView, target: AttendanceChange["target"]) {
+  const entries = new Map(view.record.entries.map(({ entry }) => [entry.entryId, entry]));
+  const entry = "entryId" in target && entries.get(target.entryId);
+  return entry && originalEntry(entry, entries).entryId;
+}
+
+function proposedShift(view: AttendanceDayView, draft: Draft, shift: Shift) {
+  const start = draft.rows.find(
+    (row) => row.kind === "in" && shiftId(view, row.target) === shift.entryId,
+  );
+  const end = start && draft.rows.find((row) => row.shift === start.shift && row.kind === "out");
+  const times = start && end && draftChanges([start, end], view.timeZone);
+  return times?.length === 2
+    ? { ...shift, start: Date.parse(times[0]!.at), end: Date.parse(times[1]!.at) }
+    : shift;
 }
 
 export function departmentFields(
@@ -72,12 +92,10 @@ export function departmentFields(
   update: (tips: Draft["tips"]) => void,
 ) {
   if (!draft.tips || !view.tipDepartments || !("entryId" in target)) return nothing;
-  const entries = new Map(view.record.entries.map(({ entry }) => [entry.entryId, entry]));
-  const entry = entries.get(target.entryId);
-  if (!entry) return nothing;
-  const id = originalEntry(entry, entries).entryId;
-  const shift = draft.tips.find((s) => s.entryId === id);
-  if (!shift) return nothing;
+  const id = shiftId(view, target);
+  const saved = draft.tips.find((s) => s.entryId === id);
+  if (!saved) return nothing;
+  const shift = proposedShift(view, draft, saved);
   const departments =
     view.beforeCutover && shift.start < view.beforeCutover.end
       ? view.beforeCutover.departments
@@ -116,7 +134,7 @@ export function departmentFields(
                   required
                   variant="outlined"
                   .disabled=${disabled}
-                  name=${"change-time-" + draft.tips!.indexOf(shift) + "-" + i}
+                  name=${"change-time-" + draft.tips!.indexOf(saved) + "-" + i}
                   .label=${hoursText(locale, "hours.changes_at")}
                   .value=${at ? local(at, zone).slice(11, 16) : ""}
                   .error=${attempted && !ordered(shift, i) ? hoursText(locale, "hours.change_order") : ""}
@@ -162,12 +180,15 @@ function ordered(shift: Shift, i: number) {
   const at = shift.changes[i]!.at;
   return at > shift.start && at < shift.end && at > shift.changes[i - 1]!.at;
 }
-export function invalidTips(draft: Draft, baseline?: Draft) {
+export function invalidTips(draft: Draft, baseline: Draft | undefined, view: AttendanceDayView) {
   return (
     draft.tips?.some(
       (shift, i) =>
-        JSON.stringify(shift.changes) !== JSON.stringify(baseline?.tips?.[i]?.changes) &&
-        shift.changes.some((row, j) => !row.departments.length || (j > 0 && !ordered(shift, j))),
+        compared(shift.changes) !== compared(baseline?.tips?.[i]?.changes) &&
+        shift.changes.some(
+          (row, j) =>
+            !row.departments.length || (j > 0 && !ordered(proposedShift(view, draft, shift), j)),
+        ),
     ) ?? false
   );
 }

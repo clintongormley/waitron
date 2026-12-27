@@ -1049,7 +1049,7 @@ describe("attendance correction Cancel", () => {
   });
 });
 
-async function departmentDialog(early = false) {
+async function departmentDialog(early = false, selected = ["bar"]) {
   const view = dayWithShifts();
   view.tipDepartments = [
     { id: "bar", name: "Bar" },
@@ -1064,7 +1064,7 @@ async function departmentDialog(early = false) {
     entryId: "time-" + i,
     start: Date.parse(view.record.entries[i]!.entry.eventAt),
     end: Date.parse(view.record.entries[i + 1]!.entry.eventAt),
-    changes: [{ at: 0, departments: ["bar"] }],
+    changes: [{ at: 0, departments: selected }],
   }));
   const { el } = await mount({ managerDay: { name: "Javier", view } });
   return { el, sent: watch(el) };
@@ -1130,4 +1130,31 @@ it("keeps department changes ordered within the shift and asks for a reason when
       },
     ],
   });
+});
+
+it("checks a department split against the edited finish", async () => {
+  const { el, sent } = await departmentDialog();
+  await fill(el, "attendanceTime1", "13:00");
+  await page.getByRole("button", { name: "Add a change of department" }).first().click();
+  await fill(el, "change-time-0-1", "12:30");
+  await userEvent.click(el.shadowRoot!.querySelectorAll("wt-combobox")[1]!);
+  await page.getByRole("option", { name: "Deli" }).click();
+  await userEvent.keyboard("{Escape}");
+  await fill(el, "attendanceReason", "Stayed late");
+  await userEvent.click(save(el));
+  expect(sent[0]?.detail).toMatchObject({
+    tipEdits: [
+      { changes: [{ at: 0 }, { at: Date.parse("2026-01-05T11:30Z"), departments: ["deli"] }] },
+    ],
+  });
+});
+
+it("does not save the same departments in another order", async () => {
+  const { el } = await departmentDialog(false, ["bar", "deli"]);
+  await userEvent.click(el.shadowRoot!.querySelector("wt-combobox")!);
+  const bar = page.getByRole("option", { name: "Bar" });
+  await bar.click();
+  expect(save(el).disabled).toBe(false);
+  await bar.click();
+  expect(save(el).disabled).toBe(true);
 });

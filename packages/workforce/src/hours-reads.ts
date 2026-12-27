@@ -442,6 +442,9 @@ export async function readAttendanceDay(
       shift.entryId,
       businessDayAt(clock, start),
     ).filter((change) => change.at < shift.end);
+    let first = 0;
+    while (shift.changes[first + 1] && shift.changes[first + 1]!.at <= shift.start) first++;
+    if (first > 0) shift.changes.splice(0, first + 1, { ...shift.changes[first]!, at: 0 });
   }
   return { ...view, tipDepartments, ...(beforeCutover && { beforeCutover }), tipShifts: shifts };
 }

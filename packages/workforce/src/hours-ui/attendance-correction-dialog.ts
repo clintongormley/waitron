@@ -438,7 +438,7 @@ export class AttendanceCorrectionDialog extends LitElement {
   #invalid(errors = this.#errors()): boolean {
     return (
       errors.reason !== "" ||
-      invalidTips(this.draft, this.#baseline) ||
+      (!!this.managerDay && invalidTips(this.draft, this.#baseline, this.managerDay.view)) ||
       (this.#departments() !== undefined && this.draft.tipDepartment === undefined) ||
       errors.rows.some((row) => row.date || row.time || row.offset) ||
       (!this.reasonOnly &&

@@ -292,7 +292,16 @@ export async function executeAttendanceCommand(
     const recorded = await readRecordedEntries(tx, { personId });
     if (payload.action === "propose" && payload.tipEdits) {
       const shifts = new Map<string, { start: number; end: number }>();
-      projectWorkSessions(recorded, null, (session, id) => {
+      const times = new Map(
+        payload.changes.flatMap((change) =>
+          "entryId" in change.target ? [[change.target.entryId, change] as const] : [],
+        ),
+      );
+      const proposed = recorded.map((entry) => {
+        const time = times.get(entry.entryId);
+        return time ? { ...entry, eventAt: time.at, offsetMinutes: time.offsetMinutes } : entry;
+      });
+      projectWorkSessions(proposed, null, (session, id) => {
         if (session.workDate === date)
           shifts.set(id, {
             start: Date.parse(session.startedAt),

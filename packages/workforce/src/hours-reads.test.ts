@@ -1685,3 +1685,70 @@ it("keeps the published department when a manager adds a shift and the rota chan
   );
   expect(day.tipShifts?.[0]?.changes).toEqual([{ at: 0, departments: ["bar"] }]);
 });
+
+it.each(["accept", "disagree"] as const)(
+  "counts a split in extra time only inside accepted hours (%s)",
+  async (action) => {
+    const { start, end } = await shift();
+    await listWorker();
+    await f.run((tx) =>
+      tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" }),
+    );
+    const date = "2026-01-05";
+    const proposal = await send(
+      {
+        action: "propose",
+        personId: f.personId,
+        date,
+        reason: "Stayed late",
+        changes: [{ target: { entryId: end }, at: "2026-01-05T19:00:00Z", offsetMinutes: 0 }],
+        tipEdits: [
+          {
+            entryId: start,
+            changes: [
+              { at: 0, departments: ["bar"] },
+              { at: Date.parse("2026-01-05T17:30Z"), departments: ["deli"] },
+            ],
+          },
+        ],
+      },
+      f.manager,
+    );
+    const itemId = proposal.commandId;
+    await send(
+      action === "accept" ? { action, itemId } : { action, itemId, reason: "Left at five" },
+    );
+    const minutes = await f.run((tx) =>
+      minutesForDepartment(tx, { start: date, end: "2026-01-06" }, clock, null),
+    );
+    expect(minutes.get(date)?.get(f.personId) ?? 0).toBe(action === "accept" ? 90 : 0);
+  },
+);
+
+it("opens a shortened shift in the department active at its corrected start", async () => {
+  const { start } = await shift();
+  await listWorker();
+  await f.run(async (tx) => {
+    await tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" });
+    await assign(tx, start, [
+      { at: 0, departments: ["bar"] },
+      { at: Date.parse("2026-01-05T12:00Z"), departments: ["deli"] },
+    ]);
+  });
+  const date = "2026-01-05";
+  const proposal = await send(
+    {
+      action: "propose",
+      personId: f.personId,
+      date,
+      reason: "Started later",
+      changes: [{ target: { entryId: start }, at: "2026-01-05T13:00:00Z", offsetMinutes: 0 }],
+    },
+    f.manager,
+  );
+  await send({ action: "accept", itemId: proposal.commandId });
+  const day = await f.run((tx) =>
+    api.readAttendanceDay(tx, { personId: f.personId, date, manager: true }),
+  );
+  expect(day.tipShifts?.[0]?.changes).toEqual([{ at: 0, departments: ["deli"] }]);
+});
