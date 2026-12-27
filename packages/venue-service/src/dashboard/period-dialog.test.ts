@@ -1573,8 +1573,8 @@ it("warns under each unpublished menu without preventing a seasonal save", async
   await change(el, "menuId", { value: "deli" });
   await change(el, "onlineMenu", { value: "drinks" });
   expect(warnings()).toEqual([
-    "Deli is not on sale until 1 Jun 2027. Until then nothing can be ordered in this period.",
-    "Drinks is not published. Nothing can be ordered in this period until it is.",
+    "Deli is not on sale until 1 Jun 2027. Until then nothing can be ordered from this menu.",
+    "Drinks is not published. Nothing can be ordered from this menu until it is.",
   ]);
   expect(save(el).disabled).toBe(false);
   const writes: unknown[] = [];
