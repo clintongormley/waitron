@@ -104,7 +104,7 @@ export class TillBillCodeSheet extends LitElement {
         this.code === null
           ? html`<div class="foot" slot="footer">
               ${formMessage(t("sale.error"))}
-              <wt-button variant="primary" @click=${() => void this.#load()}
+              <wt-button variant="primary" data-retry-link @click=${() => void this.#load()}
                 >${t("server.try_again")}</wt-button
               >
             </div>`
