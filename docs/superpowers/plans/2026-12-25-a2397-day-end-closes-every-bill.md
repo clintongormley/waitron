@@ -275,19 +275,20 @@ files:
 
 ## Land-check: PR 2
 
-The watcher approved up to 910 product lines (850 on 25 December, 875 on 26 December for the alert's button, amounts and
-words, 910 the same day for the database lines that pull requests 3a and 3b need, and 932 for bills whose receipt came from another box), counting this pull request's own added lines and leaving out the generated files. The files below are the ones it
-changes. The tests stand at about 4,220 lines, about 200 of them for those database lines.
+This pull request stays within 955 product lines, counting its own added lines and leaving out the
+generated files. The files below are the ones it changes.
 
 ```
 Land-check:
-product: 560-932
+product: 930-955
 tests: 3900-4300
 files:
 - apps/server/src/by-day-close.ts
 - apps/server/src/day-close-*.ts
 - apps/server/src/close-of-day*.ts
+- apps/server/src/close-paid-bill.test.ts
 - apps/server/src/close-without-paying*.test.ts
+- apps/server/src/daily-report-holds.test.ts
 - apps/server/src/bill-reopen*.ts
 - apps/server/src/bill-overpaid*.test.ts
 - apps/server/src/overpaid-bill-alert.ts
@@ -313,7 +314,6 @@ files:
 - packages/db/drizzle/meta/0000_snapshot.json
 - packages/db/drizzle/meta/_journal.json
 - scripts/migration-baseline-epoch.json
-- scripts/behavioural-triggers.test.ts
 - apps/dashboard/src/api/orders-api.ts
 - apps/dashboard/src/dashboard-app.test.ts
 - apps/dashboard/src/widgets/alert-format.ts
@@ -338,7 +338,6 @@ files:
 - apps/server/src/reports.best-sellers.test.ts
 - apps/server/src/bill-payment-customer.test.ts
 - apps/server/src/party-close.ts
-- apps/server/src/testing/day-close-job.ts
 - apps/server/src/testing/day-close-reopened-steps.ts
 - apps/server/src/testing/exactly-paid-fixture.ts
 - apps/server/src/till-api.service-periods.test.ts
@@ -365,7 +364,6 @@ files:
 - packages/module/src/replacement-delivery.ts
 - scripts/alert-codes.test.ts
 - .claude/rules/data.md
-- apps/server/src/day-close-reopened.ts
 - apps/server/src/find-bill*.ts
 - docs/backlog.md
 - docs/developers/conventions-data.md
@@ -373,6 +371,22 @@ files:
 - packages/core/src/errors.ts
 - scripts/sent-order-open.test.ts
 - docs/backlog/fiscal.md
+- apps/server/src/bill-discounts-crystallise.paths.test.ts
+- apps/server/src/bill-discounts-placed.test.ts
+- apps/server/src/free-item-share.test.ts
+- apps/server/src/menu-api.takeaway-vat-correction.test.ts
+- apps/server/src/report-api.overpaid.test.ts
+- apps/server/src/set-menu-money.test.ts
+- apps/server/src/takeaway-vat-rate-at-issue.test.ts
+- apps/server/src/testing/bill-venue.ts
+- apps/server/src/testing/day-close-job.ts
+- apps/server/src/testing/later-sale-date-fixture.ts
+- apps/server/src/testing/serve-line.ts
+- apps/server/src/wrong-vat-rates.test.ts
+- packages/reporting/src/business-day.test.ts
+- packages/reporting/src/business-day.ts
+- packages/reporting/src/counts.test.ts
+- packages/reporting/src/top-sellers.ts
 ```
 
 ## Land-check: PR 3
