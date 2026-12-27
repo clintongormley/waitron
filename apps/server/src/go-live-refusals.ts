@@ -1,5 +1,6 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { and, eq, inArray, ne, notExists, sql } from "drizzle-orm";
 import {
   billPayments,
@@ -12,8 +13,10 @@ import {
   type VenueDatabase,
 } from "@waitron/db";
 import { holds, readPersonAuthority } from "@waitron/identity";
+import { enabledModules } from "@waitron/module";
 import { readNodeModeRow } from "@waitron/node-db";
 import { IN_PROGRESS_PAYMENT_STATES, payments } from "@waitron/payments";
+import { buildConfigurationBundle } from "@waitron/provisioning";
 import {
   builtRelease,
   businessDayAt,
@@ -29,12 +32,15 @@ import { errnoOf } from "./errno.js";
 import { freeBytes, type Statfs } from "./free-bytes.js";
 import { refuseGoLive } from "./go-live-refused.js";
 import { hasOnlyPrimary } from "./membership-fence.js";
+import { readModuleConfig } from "./module-config.js";
+import { ALL_MODULES } from "./modules.js";
 import {
   changeUnfinished,
   notServingPrimary,
   pairedOrHandingOver,
   replacedOrHandedOver,
 } from "./other-box-check.js";
+import { readerCheckRunning } from "./payments-reader-check-routes.js";
 import { refuseUnreleasedBuild } from "./release-check.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 
@@ -136,7 +142,27 @@ export async function assertMayGoLive(deps: GoLiveRefusalDeps, personId: string)
   if (await changeUnfinished(config.stateDir)) refuseGoLive("change_unfinished");
   if (await businessDayWaiting(deps)) refuseGoLive("business_day_waiting");
   if (await moneyOpen(practice.venue)) refuseGoLive("money_open");
+  if (readerCheckRunning(practice.venue)) refuseGoLive("reader_test");
   if (!(await deps.timeServiceSynchronised())) refuseGoLive("time_not_synchronised");
   if (!cloudDisconnected(await deps.cloud.status())) refuseGoLive("cloud_connected");
   if (await spaceLow(deps)) refuseGoLive("space_low");
+}
+
+export type PracticeDetails = Awaited<ReturnType<typeof readDetails>>;
+
+/** Practice's own business details and the modules it has on. */
+export async function readDetails({ practice, practiceNodeId, now }: GoLiveRefusalDeps) {
+  const { venue } = await practice.venue.withReadTransaction((tx) =>
+    buildConfigurationBundle(tx, { nodeId: practiceNodeId }, [], now(), {}),
+  );
+  const modules = enabledModules(ALL_MODULES, await readModuleConfig(practice.venue));
+  return { venue, modules: modules.map(({ name }) => name) };
+}
+
+/** Refuses when practice's details are no longer those of the first look. */
+export async function assertDetailsUnchanged(
+  deps: GoLiveRefusalDeps,
+  before: PracticeDetails,
+): Promise<void> {
+  if (!isDeepStrictEqual(await readDetails(deps), before)) refuseGoLive("details_changed");
 }

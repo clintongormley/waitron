@@ -1,7 +1,7 @@
 import "./errors.js";
 import { randomUUID } from "node:crypto";
 import { withIssuanceTransaction } from "@waitron/core";
-import type { Transaction } from "@waitron/db";
+import type { Database, Transaction } from "@waitron/db";
 import {
   cardProviderById,
   type cardReaders,
@@ -17,6 +17,7 @@ import {
 } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import type { Hono } from "hono";
+import { perDatabase } from "./live-in-process.js";
 import type { Logger } from "./logger.js";
 import type { PaymentsApiDeps } from "./payments-api-deps.js";
 import { run } from "./payments-api-errors.js";
@@ -25,6 +26,13 @@ import { requireEconomicWrite } from "./trading-admission.js";
 type ReaderCheck = { startedAt: string } & (
   { state: "running"; charged?: true } | ({ state: "finished" } & ReaderCheckResult)
 );
+
+const checksOf = perDatabase(() => new Map<string, ReaderCheck>());
+
+/** Whether a reader check still has its charge or its refund under way. */
+export function readerCheckRunning(db: Database): boolean {
+  return [...checksOf(db).values()].some(({ state }) => state === "running");
+}
 
 export function mountPaymentsReaderCheckRoutes(
   app: Hono,
@@ -50,7 +58,7 @@ export function mountPaymentsReaderCheckRoutes(
 ): void {
   if (deps.onboardingIntent !== "prepare" || deps.environment !== "preproduction") return;
   const route = "/management-api/payments/readers/:id/check";
-  const checks = new Map<string, ReaderCheck>();
+  const checks = checksOf(deps.db);
   const requireMoney = async (tx: Transaction) => {
     if (!deps.isPrimary() || deps.readerCheckStopping?.aborted)
       throw new AppError("membership.not_primary", {});

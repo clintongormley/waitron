@@ -3,19 +3,24 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promi
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { eq } from "drizzle-orm";
+import { Hono } from "hono";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { writePairLinkTx } from "@waitron/credentials";
 import {
   billPayments,
   CORE_MIGRATIONS,
   dayCutoverChanges,
+  invoiceSeries,
   nodes,
   openVenueDatabase,
   personRoles,
   persons,
   readNodeMembership,
   refunds,
+  saveVenueFields,
+  taxpayer,
   withNodeTransaction,
+  withTransaction,
   writeNodeMembership,
   type Database,
 } from "@waitron/db";
@@ -29,13 +34,23 @@ import {
   readNodeModeRow,
   recordHandoverRestrictionTx,
 } from "@waitron/node-db";
-import { payments } from "@waitron/payments";
+import { payments, type CardProviderContribution, type cardReaders } from "@waitron/payments";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { request as setupPage } from "../test/first-fiscal.js";
 import { markJoined } from "./box-tls-install.js";
 import { loadBoxEnv } from "./box-env.js";
 import type { CloudConnectionStatus } from "./cloud-client.js";
 import { loadConfig } from "./config.js";
-import { assertMayGoLive, moneyOpen, type GoLiveRefusalDeps } from "./go-live-refusals.js";
+import {
+  assertDetailsUnchanged,
+  assertMayGoLive,
+  moneyOpen,
+  readDetails,
+  type GoLiveRefusalDeps,
+} from "./go-live-refusals.js";
+import { writeModuleConfig } from "./module-config.js";
+import type { PaymentsApiDeps } from "./payments-api-deps.js";
+import { mountPaymentsReaderCheckRoutes } from "./payments-reader-check-routes.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import { writeRelinquishmentMark } from "./stop-mark.js";
 import { copyMigrationsRoot, httpsVia } from "./testing/boot-harness.js";
@@ -45,6 +60,7 @@ import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { practiceVenue } from "./testing/practice-export.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { useTestProducer } from "./testing/test-producer.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 
 vi.mock("@hono/node-server", async () =>
   (await import("./testing/ephemeral-listener.js")).ephemeralHttpMock(),
@@ -108,11 +124,13 @@ async function file(name: string) {
   await mkdir(dirname(join(root, name)), { recursive: true });
   await writeFile(join(root, name), "{}");
 }
-const answer = (over: Partial<GoLiveRefusalDeps> = {}) =>
-  assertMayGoLive({ ...deps, ...over }, person).then(
+const outcome = (asked: Promise<void>) =>
+  asked.then(
     () => "may go live",
     ({ code, params }) => (code === "go_live.refused" ? params.reason : code),
   );
+const answer = (over: Partial<GoLiveRefusalDeps> = {}) =>
+  outcome(assertMayGoLive({ ...deps, ...over }, person));
 const configured = (over: Partial<GoLiveRefusalDeps["config"]>) => ({
   config: { ...deps.config, ...over },
 });
@@ -291,6 +309,105 @@ it.each<[string, string, () => Promise<unknown>]>([
   await change();
   expect(await answer()).toBe(reason);
 });
+
+const switchBookings = (on: boolean) =>
+  writeModuleConfig(suite.db, { overrides: new Map([["bookings", on]]) }, null);
+const inVenue = (fields: Parameters<typeof saveVenueFields>[1]) =>
+  withTransaction(suite.db, (tx) => saveVenueFields(tx, fields, null));
+const newDayStart = { effectiveBusinessDay: "2026-12-01", dayCutover: "05:00:00" };
+it.each<[string, string, () => Promise<unknown>]>([
+  ["nothing", "may go live", async () => {}],
+  [
+    "the legal name",
+    "details_changed",
+    () => suite.db.update(taxpayer).set({ legalName: "Casa Nueva SL" }),
+  ],
+  ["the address", "details_changed", () => inVenue({ addressLine1: "Calle Menor 2" })],
+  ["the tax ID", "details_changed", () => suite.db.update(taxpayer).set({ taxId: "B87654321" })],
+  [
+    "the start of day",
+    "details_changed",
+    () => suite.db.insert(dayCutoverChanges).values(newDayStart),
+  ],
+  [
+    "the series",
+    "details_changed",
+    async () => {
+      const standard = eq(invoiceSeries.purpose, "standard");
+      await suite.db.update(invoiceSeries).set({ retiredAt: new Date() }).where(standard);
+      await suite.db.insert(invoiceSeries).values({ nodeId, code: "Z", purpose: "standard" });
+    },
+  ],
+  ["a module, switched off", "details_changed", () => switchBookings(false)],
+  ["a module, left on", "may go live", () => switchBookings(true)],
+])("with %s changed in practice during the wait: %s", async (_, expected, change) => {
+  await preparationBox();
+  const before = await readDetails(deps);
+  await change();
+  expect(await outcome(assertDetailsUnchanged(deps, before))).toBe(expected);
+});
+
+/** The reader check's own routes on practice's database, with a provider the test answers for. */
+function readerCheck(refund: "confirmed" | "not_confirmed") {
+  let charged!: () => void;
+  let refunded!: () => void;
+  const charge = new Promise<void>((resolve) => (charged = resolve));
+  const refunding = new Promise<void>((resolve) => (refunded = resolve));
+  const sent: string[] = [];
+  const check: CardProviderContribution["readers"]["check"] = async (_, given) => {
+    await given.admitMoney();
+    sent.push("charge");
+    await charge;
+    given.onCharged!();
+    await given.admitMoney();
+    sent.push("refund");
+    await refunding;
+    return { charge: "confirmed", refund, reference: "1" };
+  };
+  const reader = { provider: "sumup", providerRef: "1", disabledAt: null, unpairedAt: null };
+  const app = new Hono();
+  const routeDeps = {
+    ...{ db: suite.db, cfg: { nodeId }, admission: testTradingAdmission(), isPrimary: () => true },
+    ...{ onboardingIntent: "prepare", environment: "preproduction" },
+    clock: { now: () => ({ instant: new Date() }) },
+    providers: [{ providerId: "sumup", readers: { check } }],
+  } as unknown as PaymentsApiDeps;
+  mountPaymentsReaderCheckRoutes(app, routeDeps, () => {}, {
+    gated: (_, fn) => withTransaction(suite.db, fn),
+    runtimeDeps: () => ({}) as never,
+    requireEnabled: async () => {},
+    requireReader: async () => reader as typeof cardReaders.$inferSelect,
+    requireConnected: async () => {},
+    refuseWhileUnpairing: () => {},
+    refuseUntilRecordable: async () => {},
+  });
+  const route = `/management-api/payments/readers/${randomUUID()}/check`;
+  const headers = { cookie: `${MANAGEMENT_COOKIE}=${randomUUID()}` };
+  const body = JSON.stringify({ confirmed: true });
+  return {
+    ...{ sent, charged, refunded },
+    start: () => app.request(route, { method: "POST", headers, body }),
+    status: async () => (await app.request(route, { headers })).json(),
+  };
+}
+it.each(["confirmed", "not_confirmed"] as const)(
+  "a reader check begun after the first look refuses until its refund ends %s",
+  async (refund) => {
+    await preparationBox();
+    const check = readerCheck(refund);
+    expect(await answer()).toBe("may go live");
+    expect((await check.start()).status).toBe(202);
+    await expect.poll(() => check.sent).toEqual(["charge"]);
+    expect(await answer()).toBe("reader_test");
+    check.charged();
+    await expect.poll(() => check.sent).toEqual(["charge", "refund"]);
+    expect(await check.status()).toMatchObject({ state: "running", charged: true });
+    expect(await answer()).toBe("reader_test");
+    check.refunded();
+    await expect.poll(check.status).toMatchObject({ state: "finished", refund });
+    expect(await answer()).toBe("may go live");
+  },
+);
 
 it("a box as setup leaves it may go live", async () => {
   const stateDir = join(root, "state");

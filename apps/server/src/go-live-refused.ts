@@ -11,7 +11,9 @@ export type GoLiveRefusal =
   | "money_open"
   | "time_not_synchronised"
   | "space_low"
-  | "cloud_connected";
+  | "cloud_connected"
+  | "reader_test"
+  | "details_changed";
 
 declare module "@waitron/shared" {
   interface ErrorParams {
