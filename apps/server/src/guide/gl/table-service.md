@@ -2145,7 +2145,8 @@ Comproba a data do tícket e o saldo antes de devolvelo.
 Se SumUp xa mostra devolto todo o pagamento cando Waitron intenta a devolución á tarxeta, non se
 devolve nada máis, o aviso indícao e Waitron rexeita **Efectivo**. Se devolves o pagamento na
 aplicación de SumUp despois de que falle a devolución á tarxeta, o aviso segue mostrando o importe
-pendente ata que alguén volva intentalo coa tarxeta.
+pendente ata que alguén volva intentalo coa tarxeta ou a comprobación de pagamentos da noite
+seguinte atope a devolución.
 Ata entón, Waitron segue aceptando **Efectivo**.
 Se xa hai unha devolución en curso, ábrea en **Abertas** para rematala.
 

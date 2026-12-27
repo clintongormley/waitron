@@ -2088,7 +2088,8 @@ Comprueba la fecha del ticket y el saldo antes de devolverlo.
 Si SumUp ya muestra devuelto todo el pago cuando Waitron intenta la devolución a la tarjeta, no se
 devuelve nada más, el aviso lo indica y Waitron rechaza **Efectivo**. Si devuelves el pago en la
 aplicación de SumUp después de que falle la devolución a la tarjeta, el aviso sigue mostrando el
-importe pendiente hasta que alguien vuelva a intentarlo con la tarjeta.
+importe pendiente hasta que alguien vuelva a intentarlo con la tarjeta o la comprobación de pagos de la noche
+siguiente encuentre la devolución.
 Hasta entonces, Waitron sigue aceptando **Efectivo**.
 Si ya hay una devolución en curso, ábrela en **Abiertas** para terminarla.
 

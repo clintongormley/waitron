@@ -104,7 +104,7 @@ import {
   repairAtStart,
   runStartPeerCheck,
 } from "./start-peer-check.js";
-import { credentialProvisioned, loadKeyRing } from "@waitron/credentials";
+import { loadKeyRing } from "@waitron/credentials";
 import { registerModulePermissions, withPassiveManagementRead } from "@waitron/identity";
 import { mountDeviceLiveApi } from "./device-live-api.js";
 import { LiveEvents, changeSubscriber, mountLiveApi } from "./live-api.js";
@@ -117,14 +117,9 @@ import {
 } from "./handover-stepdown.js";
 import { closeAll } from "./close-all.js";
 import { buildCardProvider } from "./card-simulator.js";
+import { type CardProviderRuntimeDeps, type ReaderStatus } from "@waitron/payments";
+import { recordIncidentOnce, markIncidentHandled } from "@waitron/core";
 import { StripeReconciler } from "@waitron/payments-stripe";
-import {
-  type CardProviderRuntimeDeps,
-  type ReaderStatus,
-  refreshHeldAlert,
-  runDue,
-} from "@waitron/payments";
-import { recordIncidentOnce, markIncidentHandled, currentIncidentsOf } from "@waitron/core";
 import { sumupClientForVenue } from "@waitron/payments-sumup";
 import { CARD_PROVIDERS } from "@waitron/composition";
 import { applyMigrations, migrationOptionsFor } from "@waitron/migrations";
@@ -215,7 +210,7 @@ import { isUnset } from "./env-value.js";
 import { roleMembershipMail } from "./role-membership-mail.js";
 import { withUnfinishedJoinEnvironment } from "./unfinished-join.js";
 import { accountActionMail } from "./account-mail.js";
-import { reconcilePassFor, reconcilerAsDuty, reconciliationMoneyGates } from "./reconcile-duty.js";
+import { paymentCheckPass } from "./payment-check-duties.js";
 import { drainJob, reconcileJob } from "./fiscal-jobs.js";
 import { stripeAccountResolver, defaultMakeStripe } from "./stripe-account.js";
 import { mountWebhook } from "./webhook.js";
@@ -1875,53 +1870,6 @@ async function bootServer(
     },
     log,
   );
-
-  const reconciler = new StripeReconciler({
-    db,
-    resolveAccount: stripeAccountResolver({
-      db,
-      ring,
-      environment: config.environment,
-      makeStripe: defaultMakeStripe,
-    }),
-    ...(timings.settlementLagMs === undefined ? {} : { settlementLagMs: timings.settlementLagMs }),
-  });
-  const auditDuties = [
-    { duty: reconcilerAsDuty(reconciler), credentialPurpose: "payments.stripe" as const },
-    ...CARD_PROVIDERS.flatMap((provider) =>
-      provider.createReconciler === undefined
-        ? []
-        : [
-            {
-              duty: reconcilerAsDuty(
-                provider.createReconciler({
-                  db,
-                  ring,
-                  environment: config.environment,
-                  incidents: recordIncidentOnce,
-                  captureAlerts: { raise: recordIncidentOnce, handle: markIncidentHandled },
-                  reconcileMoney: reconciliationMoneyGates({
-                    db,
-                    backend: nodeBackend,
-                    admission: tradingAdmission,
-                    cfg: tradingContext,
-                    clock: systemClock(),
-                    clockUnconfirmed: startClockHolds,
-                    isPrimary: () => holders.singletonRole.current === "primary",
-                    isReadOnly,
-                  }),
-                  heldAlerts: {
-                    raise: recordIncidentOnce,
-                    current: currentIncidentsOf,
-                    handle: markIncidentHandled,
-                  },
-                }),
-              ),
-              credentialPurpose: provider.credentialPurpose,
-            },
-          ],
-    ),
-  ];
 
   // Registered before the API mounts so it wraps them.
   app.use("/api/*", corsForVenue(allowOrigin));
@@ -4139,39 +4087,33 @@ async function bootServer(
   jobRunner.add(
     reconcileJob({
       ...dutyDeps,
-      reconcile: reconcilePassFor({
+      reconcile: paymentCheckPass({
+        db,
+        ring,
+        backend: nodeBackend,
+        admission: tradingAdmission,
+        cfg: tradingContext,
+        clock: systemClock(),
+        clockUnconfirmed: startClockHolds,
+        isPrimary: () => holders.singletonRole.current === "primary",
+        isReadOnly,
+        environment: config.environment,
+        stripe: new StripeReconciler({
+          db,
+          resolveAccount: stripeAccountResolver({
+            db,
+            ring,
+            environment: config.environment,
+            makeStripe: defaultMakeStripe,
+          }),
+          ...(timings.settlementLagMs === undefined
+            ? {}
+            : { settlementLagMs: timings.settlementLagMs }),
+        }),
+        providers: CARD_PROVIDERS,
         paymentsInstalled: migrationModules.some((module) => module.name === "payments"),
-        duties: auditDuties,
-        refreshHeld: (at) =>
-          withTransaction(db, (tx) =>
-            refreshHeldAlert(
-              tx,
-              {
-                raise: recordIncidentOnce,
-                current: currentIncidentsOf,
-                handle: markIncidentHandled,
-              },
-              { now: at, by: null },
-            ),
-          ),
-        onHeldRefreshFailure: (error) =>
-          log("warn", "payment.held_alert_refresh_failed", { errorCode: codeOf(error) }),
-        credentialProvisioned: (purpose) => credentialProvisioned(db, purpose),
-        runDue: (at, duties, signal) =>
-          runDue(
-            {
-              db,
-              duties,
-              horizonDays: timings.scheduler.horizonDays,
-              maxPeriodsPerTick: timings.scheduler.maxPeriodsPerTick,
-              maxAttempts: timings.scheduler.maxAttempts,
-              backoffBaseMs: timings.scheduler.backoffBaseMs,
-              staleAfterMs: timings.scheduler.staleAfterMs,
-              skipRetryMs: timings.skipRetryMs,
-            },
-            at,
-            signal,
-          ),
+        timings,
+        log,
       }),
     }),
   );

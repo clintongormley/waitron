@@ -1996,7 +1996,7 @@ Check the receipt's date and balance before you refund it.
 If SumUp already shows the whole payment returned when Waitron tries the card, nothing more is
 refunded, the alert says so and Waitron refuses **Cash**. If you refund the payment in SumUp’s app
 after the card refund has failed, the alert keeps showing the amount left until someone tries the
-card again.
+card again or the payment check of the next night finds the refund.
 Until then, Waitron still accepts **Cash**.
 If a refund is already under way, open it under **Open** to finish it.
 
