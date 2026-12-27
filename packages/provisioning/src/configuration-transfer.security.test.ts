@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { builtInRoleForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { ALL_MODULES } from "@waitron/composition";
 import {
+  CORE_BOX_TRANSFER,
+  printAgents,
   insertMasterKey,
   invoiceSeries,
   saveVenueFields,
@@ -27,6 +29,7 @@ import {
   importConfigurationTables,
   validateConfigurationBundle,
 } from "./configuration-transfer.js";
+import { boxBundle, copyVenue } from "./go-live-copy.js";
 import { applyVenue } from "./venue-apply.js";
 import { planVenue } from "./venue-plan.js";
 import { venueFiscalSelection } from "./venue-fiscal.js";
@@ -44,7 +47,7 @@ function transfer(tables: readonly ConfigurationTransferTable[]): WaitronModule 
   };
 }
 
-function seed() {
+function seed(db = suite.db) {
   return applyVenue(
     planVenue(
       {
@@ -63,9 +66,73 @@ function seed() {
       },
       modules,
     ),
-    { db: suite.db, modules },
+    { db, modules },
   );
 }
+
+const agents = {
+  ...transfer([]),
+  boxTransfer: { tables: CORE_BOX_TRANSFER.tables.filter(({ name }) => name === "print_agents") },
+};
+
+it("keeps saved tips when the live copy changes the payment providers", async () => {
+  const { nodeId: practiceNodeId } = await seed();
+  const definition = modules.find(({ name }) => name === "payments")!.settings![0]!;
+  const copy = {
+    practiceNodeId,
+    liveNodeId: randomUUID(),
+    sessionId: randomUUID(),
+    today: "2026-10-16",
+    now,
+  };
+  const bundle = await suite.db.withReadTransaction((tx) =>
+    boxBundle(tx, copy, false, {
+      modules: [agents],
+      versions: { "synthetic-transfer": 1 },
+      documents: [
+        {
+          definition,
+          fields: ["providers"],
+          change: (doc, context) => ({ ...doc, providers: { sumup: context.sameTaxpayer } }),
+        },
+      ],
+    }),
+  );
+  expect(bundle.settings.payments?.doc).toMatchObject({
+    tipsEnabled: true,
+    providers: { sumup: false },
+  });
+});
+
+describe("going live", () => {
+  const live = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+
+  it("keeps a manually paired print agent active and a revoked local agent off", async () => {
+    const { nodeId: practiceNodeId } = await seed();
+    const { nodeId: liveNodeId } = await seed(live.db);
+    const remoteNodeId = randomUUID();
+    await suite.db.insert(printAgents).values([
+      { name: "Manual", tokenHash: "manual" },
+      { name: "Local", tokenHash: "local", nodeId: practiceNodeId, active: false },
+      { name: "Remote", tokenHash: "remote", nodeId: remoteNodeId },
+    ]);
+    const copy = { practiceNodeId, liveNodeId, sessionId: randomUUID(), today: "2026-10-16", now };
+    await withTransaction(live.db, (tx) =>
+      copyVenue(suite.db, tx, copy, {
+        modules: [agents],
+        documents: [],
+        versions: { "synthetic-transfer": 1 },
+      }),
+    );
+
+    const { name, active, nodeId } = printAgents;
+    expect(await live.db.select({ name, active, nodeId }).from(printAgents).orderBy(name)).toEqual([
+      { name: "Local", active: false, nodeId: liveNodeId },
+      { name: "Manual", active: true, nodeId: null },
+      { name: "Remote", active: false, nodeId: remoteNodeId },
+    ]);
+  });
+});
 
 it("exports the current business-day cutover without retaining an obsolete setting", async () => {
   const target = await seed();
