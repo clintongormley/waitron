@@ -1014,8 +1014,8 @@ Not in any track until the standalone primary is done.
   refund reference once per payment (`refunds_provider_event_key`). A power cut while SumUp's list is
   read after its refusal still leaves that refund pending; an ordinary stop saves the refusal first.
   Correction lines, correction reprints and real-box qualification remain open. Two boxes' corrections of one receipt
-  both arrive now (A2409), and Alerts says so when they are for one
-  refund ([limits](backlog/fiscal.md#decisions-and-deliberate-limits)).
+  both arrive now (A2409), and Alerts says so, as it does when both sold one
+  bill ([limits](backlog/fiscal.md#decisions-and-deliberate-limits)).
   Question 15 on the [19 November sheet](compliance/2026-11-19-adviser-meeting.md) asks what
   is still owed and which invoice to correct when both boxes issued one.
   In the emergency switch test both boxes took €37 and the old box was returning €12.
@@ -1025,6 +1025,10 @@ Not in any track until the standalone primary is done.
   A document the old box
   made before the new box's copy but printed after it stays waiting to print in that copy (run,
   26 December 2026), so the new box can print a second original.
+  Until #7475 (A2497) lands, a bill part-paid before an emergency switch cannot be paid on the new box
+  once the old box's receipt for it is back: 10.00 before the switch, 20.00 on the old box, then 20.00
+  here fails with a server error, because the 10.00 already stands on the old receipt
+  (`tenders.bill_payment_id`; run, 27 December 2026).
   In server tests the new box can refund €5 against a full invoice or replacement issued only on
   the old box. Oversized returns can still omit the dishes. Bill payments and tip history stay
   behind. Top sellers and category sales can overstate sales after a refund on the old box (A2463).
