@@ -1,5 +1,6 @@
 import { css, html, nothing } from "lit";
 import type { CloudConnectionStatus } from "../api/cloud-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 
 export const serviceRowStyles = css`
@@ -40,6 +41,13 @@ export const serviceRowStyles = css`
     border-color: var(--wt-color-primary-text);
   }
 `;
+
+export function planRefusal(accountUrl?: string) {
+  const message = codeMessage("cloud.tunnel_plan_required");
+  return accountUrl
+    ? html`<a href=${accountUrl} target="_blank" rel="noopener noreferrer">${message}</a>`
+    : message;
+}
 
 export function serviceRows({ installation, remoteAccessEnabled }: CloudConnectionStatus) {
   const cutoff = Date.now() - 300_000;

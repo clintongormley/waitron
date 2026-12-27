@@ -34,7 +34,13 @@ import { priceDisplay } from "./cloud-price-display.js";
 import { cloudRefusalAction } from "./cloud-refusal-action.js";
 import "../widgets/status-dot.js";
 import { copyRowStyles } from "./backup-copy-rows.js";
-import { reportRow, serviceRows, serviceRowStyles, switchRow } from "./cloud-service-rows.js";
+import {
+  planRefusal,
+  reportRow,
+  serviceRows,
+  serviceRowStyles,
+  switchRow,
+} from "./cloud-service-rows.js";
 import { backupFrontStyles } from "./backup-front-styles.js";
 import { cloudStopQuestion } from "./cloud-stop-question.js";
 import { cloudRequestAction, cloudVenueRefused } from "./cloud-venue-refused.js";
@@ -932,10 +938,7 @@ export class CloudServicesScreen extends LitElement {
                 id: "remote-access",
                 heading: "remote-access-heading",
                 name: t("cloud.remote"),
-                state:
-                  s.remoteAccessPlanRequired && this.error !== "cloud.tunnel_plan_required"
-                    ? codeMessage("cloud.tunnel_plan_required")
-                    : remoteStatus,
+                state: remoteStatus,
                 enabled: s.remoteAccessEnabled,
                 label: t(s.remoteAccessEnabled ? "cloud.remote_turn_off" : "cloud.remote_turn_on"),
                 confirms: s.remoteAccessEnabled,
@@ -952,6 +955,7 @@ export class CloudServicesScreen extends LitElement {
                     }
                   : undefined,
               })}
+              ${s.remoteAccessPlanRequired && this.error !== "cloud.tunnel_plan_required" ? formMessage(planRefusal(s.accountUrl)) : nothing}
               ${this.#action === "remote-access" ? this.#errorLine(this.error) : nothing}
               <wt-modal
                 id="remote-off-dialog"
@@ -1013,7 +1017,7 @@ export class CloudServicesScreen extends LitElement {
     if (!code) return nothing;
     const permission = this.actionFailure ? refusedPermission(this.actionFailure) : undefined;
     return html`<div tabindex="-1" data-test="cloud-error">
-        ${formMessage(permission === "menu.manage" ? t("cloud.menu_permission") : linkedCodeMessage(code, paramsOf(this.actionFailure)))}
+        ${formMessage(code === "cloud.tunnel_plan_required" ? planRefusal(this.status?.accountUrl) : permission === "menu.manage" ? t("cloud.menu_permission") : linkedCodeMessage(code, paramsOf(this.actionFailure)))}
       </div>
       ${cloudRefusalAction(this.actionFailure, this.canManageMenus, this.permissionContinuation)}`;
   }

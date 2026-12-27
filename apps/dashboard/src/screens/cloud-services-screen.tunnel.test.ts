@@ -183,6 +183,7 @@ it("shows the free-trial reason on opening Cloud services and clears it after re
     configured: true,
     isPrimary: true,
     remoteAccessEnabled: true,
+    accountUrl: "https://cloud.test/account",
     installation: { state: "active", revision: 1, services: [] },
   };
   const api = new DashboardApi("", async (url) => {
@@ -193,12 +194,19 @@ it("shows the free-trial reason on opening Cloud services and clears it after re
   const { el, host } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
     api,
   });
-  const message = () =>
-    el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent;
-  await expect.poll(message).toContain(codeMessage("cloud.tunnel_plan_required"));
+  const root = el.shadowRoot!;
+  const reason = () => root.querySelector(".service-switch + [role=alert]");
+  await expect
+    .poll(() => root.querySelector("[data-test=remote-access-status]")?.textContent)
+    .toBe(t("cloud.remote_on"));
+  expect(reason()?.textContent?.trim()).toBe(codeMessage("cloud.tunnel_plan_required"));
+  expect(reason()?.querySelector("a")?.href).toBe(status.accountUrl);
   await expectNoA11yViolations(host);
-  el.shadowRoot!.querySelector<HTMLElement>("#refresh")!.click();
-  await expect.poll(message).toContain(t("cloud.remote_on"));
+  root.querySelector<HTMLElement>("#refresh")!.click();
+  await expect.poll(reason).toBeNull();
+  expect(root.querySelector("[data-test=remote-access-status]")?.textContent).toBe(
+    t("cloud.remote_on"),
+  );
 });
 
 for (const enabled of [false, true])
