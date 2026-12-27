@@ -1,5 +1,7 @@
 # Lane A · A950 · Putting the old version back survives a power cut
 
+**Cleared:** the watcher, 27 December 2026, 11:49: "Keep it to that phase only: at every other start the check still reads the live folder, with a test that a box with a partner is still refused in both phases."
+
 **Outcome:** if the power goes while a box puts its old version and data back, the next start finishes the job.
 
 ## Reuse search
@@ -25,7 +27,7 @@ While an attempt is recorded as `restoring` and has a copy, the check reads the 
 ## Tests
 
 - `goes back exactly after a power cut at any step of putting back`: runs a real return, notes the files after each removal, each half-written file and each whole file, then recovers from every one of those states, with the files written in either order. Old code: 7 of 27 states fail in each order, 13 of the 14 with the message above. With the cure, none.
-- `puts nothing back from a copy that names a partner`.
+- `recovery in phase … refuses a partner named only in the …`: in `restoring` a partner named only in the copy, in `candidate` one named only in the live folder. The second case fails if the check reads the copy in every phase (tried by hand).
 - Tried by hand and not kept, because they passed before the cure too and are slow: cuts in the phases `copying`, `candidate` and `committed` (146 states in each order). Also tried by hand: an upgrade by hand, with `restore` run directly or after the start-up recovery.
 
 The test is about 120 lines, over the 60 asked for, because it has to observe every step instead of one picked by hand.

@@ -2817,7 +2817,8 @@ describe("a chosen version that does not open", () => {
   /** A box that went back, and the files a power cut can leave after each step of putting back. */
   async function cutsWhilePuttingBack(backwards) {
     const box = await night();
-    const venue = join(box.root, "state/venue/venue.db");
+    const state = join(box.root, "state");
+    const venue = join(state, "venue/venue.db");
     const FOLDER = null;
     const read = () => {
       const files = new Map();
@@ -2825,10 +2826,10 @@ describe("a chosen version that does not open", () => {
         for (const name of readdirSync(top, { recursive: true }).sort()) {
           // SQLite makes the "-shm" file again when it opens the database.
           if (/trust|-shm$/.test(name)) continue;
-          const found = statSync(join(top, name));
-          const bytes = found.isFile() && !name.includes(".lock");
-          const content = bytes ? readFileSync(join(top, name), "latin1") : "";
-          files.set(join(top, name), found.isDirectory() ? FOLDER : content);
+          const path = join(top, name);
+          const found = statSync(path);
+          const plain = found.isFile() && !name.includes(".lock");
+          files.set(path, found.isDirectory() ? FOLDER : plain ? readFileSync(path, "latin1") : "");
         }
       return files;
     };
@@ -2842,10 +2843,7 @@ describe("a chosen version that does not open", () => {
     const data = () =>
       [...read()].filter(([path, bytes]) => bytes && /[/](state[/].*|[.]env)$/.test(path));
 
-    box.sql(
-      "insert into box values ('one', 'primary', 'primary')",
-      join(dirname(venue), "node.db"),
-    );
+    box.sql("insert into box values ('one', 'primary', 'primary')", join(state, "venue/node.db"));
     // Left open, so that the list of machines is only in the write-ahead file.
     const open = new DatabaseSync(venue);
     onTestFinished(() => open.close());
@@ -2862,8 +2860,8 @@ describe("a chosen version that does not open", () => {
       const cut = (path, bytes) => {
         if (bytes === undefined) now.delete(path);
         else now.set(path, bytes);
-        const attempt = [...now].find(([name]) => name.endsWith("/attempt.json"));
-        if (attempt?.[1].includes('"phase":"restoring"')) cuts.push(new Map(now));
+        const has = ([name, text]) => /attempt.json$/.test(name) && /"restoring"/.test(text);
+        if ([...now].some(has)) cuts.push(new Map(now));
       };
       for (const path of [...now.keys()].reverse()) if (!files.has(path)) cut(path);
       const changed = [...files].filter(([path, bytes]) => now.get(path) !== bytes);
@@ -2891,7 +2889,7 @@ describe("a chosen version that does not open", () => {
     const handle = await fsPromises.open(venue);
     vi.spyOn(Object.getPrototypeOf(handle), "sync").mockResolvedValue();
     await handle.close();
-    return { ...box, place, data, old, cuts };
+    return { ...box, state, place, data, old, cuts };
   }
 
   it.each([false, true])(
@@ -2916,14 +2914,20 @@ describe("a chosen version that does not open", () => {
     120_000,
   );
 
-  it("puts nothing back from a copy that names a partner", async () => {
+  it.each([
+    ["restoring", "copy"],
+    ["candidate", "live folder"],
+  ])("recovery in phase %s refuses a partner named only in the %s", async (phase, where) => {
     const box = await cutsWhilePuttingBack();
     box.place(box.cuts[0]);
-    const copy = join(await box.attempt(), "copies/0/venue/venue.db");
+    const attempt = await box.attempt();
+    const marker = JSON.stringify({ ...(await box.marker()), phase });
+    await writeFile(join(attempt, "attempt.json"), marker);
+    const partner = `update node_membership set document = json_insert(document,
+      '$.body.nodes[#]', json('{"nodeId":"two","standing":"serving-secondary"}'))`;
     box.sql(
-      `update node_membership set document =
-      json_insert(document, '$.body.nodes[#]', json('{"nodeId":"two","standing":"serving-secondary"}'))`,
-      copy,
+      partner,
+      join(where === "copy" ? join(attempt, "copies/0") : box.state, "venue/venue.db"),
     );
     const before = box.data();
     await expect(box.recover("offline-recovery")).rejects.toThrow(
