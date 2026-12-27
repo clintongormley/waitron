@@ -266,7 +266,11 @@ export abstract class TillStartup extends LitElement {
     const setServers = (servers: ServerEntry[]) => {
       const router = this.router;
       // After a switch the page's original address can be the dead box.
-      if (router) router.setServers(servers.length ? servers : [{ url: router.current }]);
+      if (!router) return;
+      const current = router.current;
+      router.setServers(
+        servers.some((s) => s.url === current) ? servers : [...servers, { url: current }],
+      );
     };
     const contentGeneration = this.startup.languages.resetContent();
     try {

@@ -2628,17 +2628,26 @@ describe("till-app content languages", () => {
         .mockRejectedValueOnce(new Error("offline"))
         .mockResolvedValueOnce(languages)
         .mockResolvedValueOnce({ ...languages, servers: [main] });
-      const { el } = await mountApp({ getContentLanguages }, { router });
+      const fetchLanguages = vi.fn(async () => Response.json(await getContentLanguages()));
+      const client = new TillClient("", fetchLanguages);
+      const { el } = await mountApp(
+        { getContentLanguages: () => client.getContentLanguages() },
+        { router },
+      );
       await flush(el);
       router.setLive(true);
       router.start();
       const minute = async () => {
         timers.minuteTimers.shift()!();
-        await flush(el);
+        await vi.waitFor(() => expect(timers.minuteTimers).toHaveLength(1));
         return JSON.parse(saved).servers;
       };
       expect(probes).toEqual([]);
       expect(await minute()).toEqual([main, spare]);
+      expect(fetchLanguages).toHaveBeenLastCalledWith(
+        "/api/content-languages?servers=1",
+        expect.objectContaining({ method: "GET" }),
+      );
       expect(probes).toContain(spare.url + "/api/node");
       expect(await minute()).toEqual([main, spare]);
       expect(await minute()).toEqual([main, spare]);
@@ -2672,7 +2681,10 @@ describe("till-app content languages", () => {
       const { el } = await mountApp(
         {
           getContentLanguages,
-          getTill: vi.fn().mockResolvedValue({ ...till, servers: [main, spare] }),
+          getTill: vi
+            .fn()
+            .mockResolvedValueOnce({ ...till, servers: [main, spare] })
+            .mockResolvedValueOnce({ ...till, servers: [main] }),
         },
         { router },
       );
@@ -2682,9 +2694,10 @@ describe("till-app content languages", () => {
       await flush(el);
       expect(router.current).toBe(spare.url);
       expect(getContentLanguages).toHaveBeenCalledTimes(3);
-      old.resolve({ ...languages, servers: [main] });
-      await flush(el);
       expect(router.statuses().map((s) => s.url)).toContain(spare.url);
+      old.resolve({ ...languages, servers: [{ url: "https://old.test" }] });
+      await flush(el);
+      expect(router.statuses().map((s) => s.url)).toEqual([main.url, spare.url]);
       timers.minuteTimers.shift()!();
       await flush(el);
       expect(getContentLanguages).toHaveBeenCalledTimes(4);
