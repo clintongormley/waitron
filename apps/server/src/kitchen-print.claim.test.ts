@@ -460,19 +460,28 @@ it.each(["waiting", "claimed", "removed"])(
   },
 );
 
-it.each(["Reprint", "move", "printed"])(
+it.each(["Reprint", "move", "printed", "printed elsewhere"])(
   "after service, only a deliberate copy of printed paper survives a failed connection (%s)",
   async (kind) => {
     const { order, cfg, pull, agent, deliver } = await kitchen();
     const bill = await order();
     if (kind === "printed") await deliver();
+    if (kind === "printed elsewhere") {
+      const [original] = await asApp(printJobsFor);
+      const other = await receiptPrinter({ db });
+      await asApp(async (tx) => {
+        await endMovedPrintJob(tx, original!.id);
+        await resendPrintJob(tx, original!.id, { printerId: other.id, payload: original!.payload });
+      });
+      expect(await deliver(other.id)).toHaveLength(1);
+    }
     await asApp(async (tx) => {
       if (kind === "Reprint") return reprintOrderTickets(tx, cfg, bill);
       const [original] = await printJobsFor(tx);
       if (kind === "move") await endMovedPrintJob(tx, original!.id);
       await resendPrintJob(tx, original!.id);
     });
-    const [, copy] = await asApp(printJobsFor);
+    const copy = (await asApp(printJobsFor)).at(-1);
     expect((await pull()).map((job) => job.id)).toEqual([copy!.id]);
     await asApp(async (tx) => {
       await reportPrintJob(tx, {
@@ -483,7 +492,7 @@ it.each(["Reprint", "move", "printed"])(
       await serveLine(tx, cfg, bill, 1);
       await tx.update(printJobs).set({ nextAttemptAt: null }).where(eq(printJobs.id, copy!.id));
     });
-    expect((await pull()).map((j) => j.id)).toEqual(kind === "printed" ? [copy!.id] : []);
+    expect((await pull()).map((j) => j.id)).toEqual(kind.startsWith("printed") ? [copy!.id] : []);
   },
 );
 

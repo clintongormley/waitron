@@ -267,6 +267,10 @@ it.each(["done", "failed", "lost"])(
     }
     vi.advanceTimersByTime(60_001);
     expect(await claim()).toEqual([]);
+    if (result !== "done")
+      expect(suite.db.all(sql`select last_error from print_jobs where id = ${jobId}`)[0]).toEqual({
+        last_error: "print_job.day_closed",
+      });
     expect(state(jobId)).toMatchObject({
       status: result === "done" ? "done" : "failed",
       next_attempt_at: null,

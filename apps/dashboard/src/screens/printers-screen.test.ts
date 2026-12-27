@@ -14903,6 +14903,14 @@ describe("Bluetooth calibration transport outcomes", () => {
               {
                 listRecentJobs: vi.fn().mockResolvedValue([
                   job({
+                    id: "closed",
+                    status: "failed",
+                    attempts: 5,
+                    lastError: "print_job.day_closed",
+                    canResend: true,
+                    reprintPrinterIds: ["p1"],
+                  }),
+                  job({
                     id: "retry",
                     printout: { kind: "kitchen_ticket" },
                     attempts: 6,
@@ -14930,6 +14938,13 @@ describe("Bluetooth calibration transport outcomes", () => {
             await selectTab(el, "queue");
             const table = q(el, "[data-test=jobs-table]")!;
             await expect.poll(() => table.hasAttribute("phone-rows")).toBe(width === 390);
+            expect(text(el, "[data-test=job-error-closed]")).toBe(
+              locale === "en"
+                ? "The business day ended. This job won’t be retried."
+                : codeMessage("print_job.day_closed"),
+            );
+            expect(q(el, "[data-test=move-printout-closed]")).toBeNull();
+            if (width === 1280) expect(text(el, "[data-test=job-attempts-closed]")).toBe("—");
             expect(text(el, "[data-test=job-status-retry]")).toBe(jobStatusName("queued"));
             expect(text(el, "[data-test=job-send-attempts-retry]")).toBe(
               `${fill("printers.job_connection_refused_details", { printer: "Bar Bluetooth" })} ${fill("printers.job_tries", { count: "6" })}`,

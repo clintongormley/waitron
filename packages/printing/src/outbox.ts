@@ -6,7 +6,7 @@ import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { AppError } from "@waitron/shared";
 import { printJobs, isA4Printer, isReceiptPrinter, printers } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import { MAX_DELIVERY_ATTEMPTS } from "./runtime.js";
+import { MAX_DELIVERY_ATTEMPTS, PRINT_JOB_DAY_CLOSED } from "./runtime.js";
 import { PRINTER_DELETED } from "./printer-delete-jobs.js";
 
 /**
@@ -151,6 +151,7 @@ export function canResendPrintJob(job: {
   return (
     job.kind === "document" &&
     job.lastError !== PRINTER_DELETED &&
+    job.lastError !== PRINT_JOB_DAY_CLOSED &&
     ((job.status === "done" && job.receiptCopy !== false) ||
       (job.status === "failed" && job.attempts >= MAX_DELIVERY_ATTEMPTS))
   );

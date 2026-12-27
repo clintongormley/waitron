@@ -11,6 +11,7 @@ import {
 /** Jobs handled per demo delivery pass. */
 export const PULL_BATCH_LIMIT = 50;
 
+export const PRINT_JOB_DAY_CLOSED = "print_job.day_closed";
 export const MAX_DELIVERY_ATTEMPTS = 5;
 const PRINT_RETRY_WAITS_MS = [5_000, 15_000, 30_000, 60_000] as const;
 export const PRINT_RETRY_MAX_WAIT_MS = Math.max(...PRINT_RETRY_WAITS_MS);
@@ -123,7 +124,7 @@ export function endKitchenPaperBefore(tx: Transaction, dayStart: Date) {
   tx.run(sql`
     update print_jobs indexed by print_jobs_pull_idx set
       status = case when status = 'printing' and claimed_at between ${leaseCutoff} and ${leaseAhead}
-        then 'printing' else 'failed' end, attempts = max(attempts, ${MAX_DELIVERY_ATTEMPTS}),
+        then 'printing' else 'failed' end, last_error = ${PRINT_JOB_DAY_CLOSED}, attempts = max(attempts, ${MAX_DELIVERY_ATTEMPTS}),
       next_attempt_at = null
     where printer_id in (select id from printers where kind = 'receipt')
       and status in ('queued', 'printing', 'failed')
@@ -291,7 +292,7 @@ export async function reportPrintJob(
     outcome.status === "done"
       ? sql`status = 'done', delivered_at = ${now}, next_attempt_at = null`
       : sql`status = case when ${retryKitchen} then 'queued' else 'failed' end,
-        last_error = ${outcome.error}, attempts = print_jobs.attempts + 1,
+        last_error = case when ${closedKitchenClaim} then ${PRINT_JOB_DAY_CLOSED} else ${outcome.error} end, attempts = print_jobs.attempts + 1,
         last_delivery_failure = case when print_jobs.kind = 'document' then
           ${isPrintSendFailureCode(outcome.error) ? outcome.error : "print_job.delivery_failed"}
         end,

@@ -873,6 +873,30 @@ describe("the print queue's resend to another printer", () => {
     expect(await jobRow(old)).toMatchObject({ printerId: source, status: "failed" });
   });
 
+  it("does not offer or move a ticket ended at day close", async () => {
+    const source = await printerAt(at80);
+    const target = await printerAt(at80);
+    const ticket = await kitchenTicket(at80);
+    await setJob(ticket, {
+      printerId: source,
+      ...exhausted,
+      lastError: "print_job.day_closed",
+      lastDeliveryFailure: "print_job.connection_refused",
+      lastDeliveryFailureAt: new Date().toISOString(),
+    });
+    const response = await printApi().request("/management-api/print-jobs?moveOffers=1", {
+      headers: { cookie: venue.adminDashboard },
+    });
+    const queue = await response.json();
+    expect(queue.jobs.find((j: { id: string }) => j.id === ticket)).toMatchObject({
+      canResend: false,
+    });
+    expect(queue.moveOffers).not.toContainEqual(
+      expect.objectContaining({ sourcePrinterId: source }),
+    );
+    expect(await refusal(ticket, target)).toMatchObject({ code: "print_job.not_resendable" });
+  });
+
   it("moves waiting paper from a visible printer only after five failures", async () => {
     const source = await printerAt(at80);
     const target = await printerAt(at80);

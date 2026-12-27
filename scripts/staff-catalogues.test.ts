@@ -356,7 +356,7 @@ it("names Card readers the same way in Galician Device profiles and navigation",
 
 it("describes a replacement in Galician without assuming which printer received it", () => {
   expect(dashboardCodeMessage("print_job.moved", "gl-ES")).toBe(
-    "Púxose en cola unha copia. Este traballo non se repetirá.",
+    "Substituíuse por unha copia máis recente. Este traballo non se repetirá.",
   );
 });
 

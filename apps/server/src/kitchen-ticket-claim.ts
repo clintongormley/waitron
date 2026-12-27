@@ -1,6 +1,6 @@
 import { type Transaction, printJobs } from "@waitron/db";
 import { MAX_DELIVERY_ATTEMPTS, PRINT_JOB_MOVED } from "@waitron/printing";
-import { JOBS_WAITING_MS } from "./print-job-trouble.js";
+import { JOBS_WAITING_MS, printedOrResent } from "./print-job-trouble.js";
 import { sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { inIds } from "./in-ids.js";
@@ -18,7 +18,7 @@ export async function skipFinished(tx: Transaction, ids: string[]) {
       where json_extract(doc, '$.builder') = 'kitchen_ticket'
         and ((resend_of is null and json_extract(doc, '$.parts[0].reprintedAt') is null)
           or (retry and not exists (
-            select 1 from print_jobs original where original.id = p.resend_of and original.status = 'done'
+            select 1 from print_jobs where print_jobs.id = p.resend_of and ${printedOrResent(printJobs)}
           )))
         and not exists (
           select 1 from kitchen_print_job_lines l

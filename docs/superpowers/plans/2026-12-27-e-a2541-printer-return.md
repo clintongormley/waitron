@@ -22,7 +22,7 @@
 - 21:59. A ticket follows its bill at close. An open bill keeps its paper. A live print can finish. After an offline restart yesterday’s paper can print before the clock is confirmed.
 - 22:05. Check coverage per station printer, and check again after a live claim. Skip a waiting replacement after service, preserving deliberate resends of printed tickets. The upgrade rollback check stays unchanged.
 - 22:37. Remember a lost or uncertain send on the saved ticket so a later refusal cannot hide a needed cancellation.
-- 22:54. Keep the exact Galician check with the new wording.
+- 23:14. Use lane P’s replacement wording, including the exact Galician check, for printed and emailed copies. Show a day-close reason instead of a retry count and offer no move. Check USB and Bluetooth connection failures like network failures. Retry a requested resend even when a different printer printed the earlier copy.
 - 23:10. A requested Reprint gets its first attempt even after service. After a connection failure, skip a replacement for work already served. Keep the warning until a copy prints and keep cancellation slips when an earlier send is uncertain.
 
 ## Dashboard follow-up (watcher, 27 December 22:05)
@@ -31,9 +31,11 @@
 - **Pieces used.** Searching for `jobHasFailedSend` and `print_job.moved` found the existing badge and details in `apps/dashboard/src/screens/printer-queue-view.ts`, the status helper in `widgets/printer-job-status.ts` and the reason in `i18n/codes.ts`. Reuse those and the existing printer screen tests for both widths.
 
 Land-check:
-product: 100-320
-tests: 150-600
+product: 100-360
+tests: 150-680
 files:
+- apps/dashboard/src/widgets/printer-job-status.ts
+- packages/printing/src/errors.ts
 - apps/dashboard/src/screens/printer-queue-view.ts
 - apps/dashboard/src/screens/printers-screen.test.ts
 - scripts/staff-catalogues.test.ts
