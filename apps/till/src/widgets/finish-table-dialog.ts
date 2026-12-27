@@ -86,6 +86,9 @@ export class TillFinishTableDialog extends LitElement {
       .body:not(:has(> [data-row-choice]:last-child)) {
         padding-block-end: var(--wt-space-4);
       }
+      [data-mark-served] {
+        margin-block-start: var(--wt-space-3);
+      }
       .note-heading {
         ${menuSheetHeadingStyles}
         padding-inline: 0;
@@ -169,6 +172,9 @@ export class TillFinishTableDialog extends LitElement {
     `,
   ];
   @property({ attribute: false }) approval: FinishingTable["approval"];
+  @property({ attribute: false }) service?: ReadonlyMap<string, boolean>;
+  @property({ type: Boolean }) serving = false;
+  @property({ attribute: false }) serveSent?: () => Promise<void>;
   @property() table = "";
   @state() private picking: "reason" | "note" | null = null;
   @property({ attribute: false }) dishes: FinishingTable["dishes"] = [];
@@ -499,6 +505,8 @@ export class TillFinishTableDialog extends LitElement {
           this.#unavailable.has(dish.lineId) ||
           this.#tapped.has(dish.lineId) ||
           stillCharged));
+    const released = this.service?.get(dish.lineId);
+    const sent = dish.context.components.some((row) => row.id !== null);
     const plain = canRefund && !asks && !started && !keep;
     return html`<section class="dish" data-dish=${dish.lineId} aria-label=${dish.name}>
       <p class="name">${dishQuantityText(dish.name, dish.quantity, dish)}</p>
@@ -506,7 +514,7 @@ export class TillFinishTableDialog extends LitElement {
         plain
           ? html`<p data-removal>
               <span class="amount">${loading ?? answerAmount(amount, "remove_charge")}</span
-              >${t(dish.context.components.some((row) => row.id !== null) ? "cancel.off_bill" : "finish_table.unsent")}
+              >${t(released === false ? "finish_table.held" : released || sent ? "cancel.off_bill" : "finish_table.unsent")}
             </p>`
           : html`
               ${started || fired ? html`<p data-preparation ?data-started=${started}>${started ? t("table.sent_started") : nothing}${started && fired ? " · " : nothing}${fired ? html`<till-fired-ago .firedAt=${fired}></till-fired-ago>` : nothing}</p>` : nothing}
@@ -590,6 +598,12 @@ export class TillFinishTableDialog extends LitElement {
       }),
     );
   }
+  async #serve(): Promise<void> {
+    if (this.confirmationLocked || !(await this.#beforeClose("navigation"))) return;
+    if (this.isConnected && this.active && !this.confirmationLocked && !this.#busy())
+      await this.serveSent?.();
+  }
+
   async #close(reason: WtStepSheetDismissReason): Promise<void> {
     if (this.approval) {
       if (this.busy) return;
@@ -630,7 +644,7 @@ export class TillFinishTableDialog extends LitElement {
     const invalidReason = this.attempted && this.#reason() === undefined;
     const invalidNote = this.attempted && this.#noteInvalid();
     const disabled = this.#busy() || this.reasonsLoading || !this.#valid();
-    const cancelling = this.#busy();
+    const cancelling = this.#busy() && !this.serving;
     const title = heading(this.dishes);
     const finishTitle = this.table
       ? fill(t("table.finish_title"), { table: this.table })
@@ -695,6 +709,17 @@ export class TillFinishTableDialog extends LitElement {
                   input: (note) => this.#set({ note }),
                 })}`
             : html`
+                ${
+                  this.serveSent
+                    ? html`<wt-button
+                        data-mark-served
+                        .loading=${this.serving}
+                        .disabled=${locked || this.reasonsLoading}
+                        @click=${() => void this.#serve()}
+                        >${t("meal_end.mark_served")}</wt-button
+                      >`
+                    : nothing
+                }
                 ${Array.from(new Set(this.dishes.map((dish) => dish.billId)), (id) => {
                   const bill = this.bills.find((row) => row.workingOrderId === id);
                   const rows = this.dishes.filter((dish) => dish.billId === id);

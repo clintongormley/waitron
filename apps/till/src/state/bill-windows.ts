@@ -102,6 +102,7 @@ export interface FinishingTable {
   reasons: AdjustmentReason[] | null;
   reasonsLoading: boolean;
   reasonsFailure?: FailedReadView;
+  serving?: boolean;
   busy: boolean;
   refusal: string;
   /** `answers`: the refusal, shown above the button, goes when an answer changes. */

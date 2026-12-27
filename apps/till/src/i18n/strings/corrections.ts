@@ -48,6 +48,7 @@ export const catalanCorrections = {
   "finish_table.unserved": "{n} plats sense servir",
   "finish_table.unserved_one": "{n} plat sense servir",
   "finish_table.already_refunded": "Ja s’han retornat {amount}",
+  "finish_table.held": "Encara en espera · treu-lo del compte",
   "finish_table.unsent": "Sense enviar a cuina · treu-lo del compte",
   "finish_table.on_bill": "{dishes} al {billInText}",
   "finish_table.preparation_required": "Indica si ja ha començat la preparació",
@@ -499,6 +500,7 @@ export const valencianCorrections = {
   "give_back.terminal_explain": billMoneyWords("ca-ES-valencia")["give_back.terminal_explain"],
   "give_back.terminal_done": billMoneyWords("ca-ES-valencia")["give_back.terminal_done"],
   "give_back.terminal_required": billMoneyWords("ca-ES-valencia")["give_back.terminal_required"],
+  "finish_table.held": "Encara en espera · trau-lo del compte",
   "finish_table.unsent": "Sense enviar a cuina · trau-lo del compte",
   "invoice.email_note":
     "Vos enviarem el tiquet a esta adreça. Podeu demanar una còpia en paper en qualsevol moment.",

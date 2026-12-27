@@ -4,6 +4,7 @@ export const basqueSettlement = {
   "finish_table.unserved": "{n} plater zerbitzatu gabe",
   "finish_table.unserved_one": "{n} plater zerbitzatu gabe",
   "finish_table.already_refunded": "Dagoeneko {amount} itzuli dira",
+  "finish_table.held": "Oraindik zain · kendu kontutik",
   "finish_table.unsent": "Sukaldera bidali gabe · kendu kontutik",
   "finish_table.on_bill": "{billInText} · {dishes}",
   "finish_table.preparation_required": "Adierazi prestatzen hasi diren",

@@ -708,7 +708,10 @@ rellenada, como se explica en [Devolución desde un ticket](table-service.md#giv
 ## Cerrar una mesa pagada con platos aún por llegar {#finish-paid-table}
 
 Elige **Cerrar mesa** para ver todos los platos sin servir de las cuentas pagadas, agrupados por cuenta.
-Para cancelarlos, responde a las preguntas de cocina y toca **Motivo** si quieres cambiar el motivo para todos.
+Si ya has servido todos los platos de la lista enviados a cocina, elige **Marcar enviados como servidos**.
+Se aplica a todas las cuentas y deja sin cambios los platos sin enviar. Vuelve a elegir **Cerrar mesa**.
+
+Para cancelar los platos sin servir, responde a las preguntas de cocina y toca **Motivo** si quieres cambiar el motivo para todos.
 El ticket de anulación
 sigue el [ajuste de agrupación de la estación](kitchen-service.md#identical-dishes).
 
