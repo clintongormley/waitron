@@ -46,6 +46,9 @@ it("keeps the local Live warning and blocked reinstall reason during a return pa
   expect(installerStatus(found).stage).toBe("waitron-found");
   expect(installerScreen(found)).toEqual({
     stage: "waitron-found",
+    disk: null,
+    keyboardConnected: false,
+    usbPresent: true,
     stopReason: null,
     hardware: "secure-boot-off",
     releaseVersion: null,
@@ -105,6 +108,7 @@ it("only offers removal while the stick is present, and requires it after writin
   expect(installerScreen(loading)).toMatchObject({ stage: "loading", removal: null });
   expect(installerScreen(step(loading, "usb-removed"))).toMatchObject({
     stopReason: "usb-removed-early",
+    usbPresent: false,
     removal: null,
   });
   const countdown = release("verified");
@@ -149,5 +153,47 @@ it("retains the affected release when the installer is too old", () => {
     stopReason: "installer-too-old",
     releaseVersion: "1.2.3",
     removal: null,
+  });
+});
+
+it.each(["ntfs", "bitlocker"])(
+  "distinguishes %s from an empty disk with no keyboard",
+  (content) => {
+    const disk = {
+      ...blank,
+      table: "gpt",
+      partitions: [
+        { typeGuid: "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7", name: "", content, luks: null },
+      ],
+    };
+    expect(installerScreen(observe([disk]), null, { keyboardConnected: true })).toMatchObject({
+      disk: "windows",
+      keyboardConnected: true,
+    });
+    expect(installerScreen(ready())).toMatchObject({ disk: "blank", keyboardConnected: false });
+  },
+);
+
+it("reports a failed return only after boot was attempted and tracks the stick", () => {
+  const found = observe([installed]);
+  const failure = { bootFailed: true };
+  expect(
+    installerScreen(step(found, "tick", { atMs: found.deadlineMs }), null, failure).removal,
+  ).toBeNull();
+  expect(installerScreen(found, null, failure).stopReason).toBeNull();
+  const boot = step(step(found, "ram-ready"), "tick", { atMs: found.deadlineMs });
+  expect(installerScreen(boot, null, failure)).toMatchObject({
+    stage: "refused",
+    stopReason: "boot-failed",
+    removal: "allowed",
+    usbPresent: true,
+  });
+  const out = step(step(found, "ram-ready"), "usb-removed");
+  expect(
+    installerScreen(step(out, "tick", { atMs: found.deadlineMs }), null, failure),
+  ).toMatchObject({
+    stopReason: "boot-failed",
+    removal: null,
+    usbPresent: false,
   });
 });
