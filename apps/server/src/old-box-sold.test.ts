@@ -5,6 +5,9 @@ import { markIncidentHandled } from "@waitron/core";
 import { readVenueClock } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { computeDailyClose } from "@waitron/reporting";
+import { businessDayAt } from "@waitron/shared";
+import { listAccountantExport } from "./accountant-export.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { raiseCorrectedTwice } from "./bill-refund-alerts.js";
 import { addDish } from "./testing/added-dish.js";
@@ -16,12 +19,13 @@ import {
   seatedWith,
   takeContribution,
 } from "./testing/bill-venue.js";
+import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { voidInvoice, type OrderVenue } from "./testing/order-venue.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { serveSent } from "./testing/serve-line.js";
-import { printed } from "./testing/split-after-print-fixture.js";
+import { printBill, printed } from "./testing/split-after-print-fixture.js";
 import * as boxes from "./testing/taken-over-box.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { parkOrder } from "./working-order-open.js";
@@ -320,3 +324,70 @@ it("says once that two old boxes' payments of a part-paid bill differ", async ()
   const alerts = third.venue.db.all(sql`select code from incidents`);
   expect(alerts).toEqual([{ code: "handover.payment_difference" }]);
 });
+
+it.each<[string, boolean, string | null]>([
+  ["the old box had filed its own", true, null],
+  ["the old box was offline", false, null],
+  ["the old box was offline and the agency refuses the second", false, "3001"],
+])(
+  "files and reports the old box's sale after both boxes cancelled one receipt: %s",
+  async (_name, filed, refusal) => {
+    const old = await provisionOldBox(main.db);
+    const agency = standInAgency();
+    const sell = async (dish: string, amount: string) =>
+      pay(amount)(old, await on(old).advances.seated(dish));
+    const id = await on(old).advances.seated("Wine box");
+    const receipt = await printBill(old.venue, { partyId: on(old).partyOf(id) }, id, true);
+    expect(receipt.status, JSON.stringify(receipt.json)).toBe(200);
+    await agency.file(old);
+    const now = await takeOverOnCopy(old);
+    await sell("Salad bowl", "20.00");
+    await answerNotPaid(now, id);
+    for (const { venue } of [old, now]) {
+      const override = { personId: venue.adminId, pin: "1234" };
+      const cancelled = await cancelBillOnTill(venue, id, { override });
+      expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+    }
+    if (filed) await agency.file(old);
+    await agency.file(now);
+    await sell("Small plate", "5.00");
+
+    expect(await returnedTo(now, old)).toEqual([true]);
+    if (refusal) agency.refuse("A/1", Number(refusal));
+    await agency.file(now);
+    expect(await returnedTo(now, old)).toEqual([true]);
+
+    const { db, cfg } = now.venue;
+    const records = db.all<{ is: string }>(sql`select num_serie_factura || ' ' || tipo_registro
+        || ' ' || estado || coalesce(' ' || codigo_error, '') as "is"
+      from verifactu_records r join verifactu_submissions s on s.registro_id = r.id
+      order by r.node_id = ${cfg.nodeId}, secuencia`);
+    expect(records.map((record) => record.is)).toEqual([
+      "A/1 alta aceptado",
+      "A/2 alta aceptado",
+      `A/1 anulacion ${refusal ? `rechazado ${refusal}` : "aceptado"}`,
+      "A/3 alta aceptado",
+      "A/1 anulacion aceptado",
+    ]);
+    const cases = db.all(sql`select case_cause as code from verifactu_submissions
+      where case_opened_at is not null`);
+    expect(cases).toEqual(refusal ? [{ code: "fiscal.registro_rechazado" }] : []);
+    expect(db.all(sql`select code from incidents`)).toEqual(cases);
+
+    const [close, { invoices }] = await inTx(now.venue, async (tx) => {
+      const clock = await readVenueClock(tx);
+      const businessDay = businessDayAt(clock, new Date());
+      return [
+        await computeDailyClose(tx, { ...clock, businessDay }),
+        await listAccountantExport(tx, { from: businessDay, to: businessDay }),
+      ] as const;
+    });
+    expect(close.vat.grossTotal).toBe("25.00");
+    expect(invoices.map((row) => `${row.invoiceNumber} ${row.invoiceType} ${row.total}`)).toEqual([
+      "A/1 F2 25.00",
+      "A/2 F2 20.00",
+      "A/3 F2 5.00",
+      "A/1 void -25.00",
+    ]);
+  },
+);

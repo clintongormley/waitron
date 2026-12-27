@@ -130,6 +130,11 @@ export function standInAgency() {
       const seat = { db, environment: "preproduction" as const, resolveClient };
       await drain({ ...seat, skipRetryMs: DEFAULT_SKIP_RETRY_MS }, new Date(at));
     },
+    /** Refuses what it is sent about the invoice `number` from now on. */
+    refuse(number: string, code: number) {
+      const { key } = aeat.stored().find(({ key }) => key.split("|")[1] === number)!;
+      aeat.reject(key, code, "Refused");
+    },
     /** What it accepted comes to, less what each record says it replaces. */
     holds({ venue: { db } }: AdvanceVenue): string {
       const held = new Set(aeat.stored().map(({ key }) => key));
