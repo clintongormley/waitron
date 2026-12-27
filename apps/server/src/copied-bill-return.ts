@@ -1,13 +1,16 @@
 import { savePaymentDifference } from "./return-payment-differences.js";
+import { linkBookingAdvance, paidNoAdvance } from "./bill-advances.js";
 import { linkCardBillPayments, type PaymentRow } from "./bill-payment-rows.js";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import {
   billPayments,
+  correctivesOf,
   withRecoverableWrite,
   workingOrders,
   type Database,
   type Transaction,
 } from "@waitron/db";
+import { findPaymentByBillPayment } from "@waitron/payments";
 import { codeOf } from "@waitron/server-kit";
 import { AppError, jobOrigin } from "@waitron/shared";
 import { readPendingOff } from "./bill-discounts-off-sql.js";
@@ -96,6 +99,11 @@ async function billsWithSales(
           (select held.total from sales held where held.working_order_id = wo.id),
           (select coalesce(sum(l.line_total), 0) from working_order_lines l
             where l.working_order_id = wo.id) - ${off.of(sql`wo.id`)}
+            - (select coalesce(sum(min(bp.applied, a.total + coalesce(
+                (select sum(c.total) from sales c where ${correctivesOf(sql`c`, sql`a.id`)}), 0))), 0)
+              from bill_payments bp
+              join bill_advances ba on ba.bill_payment_id = bp.id
+              join sales a on a.id = ba.advance_sale_id where bp.working_order_id = wo.id)
         ) as owed
         from working_orders wo
         where wo.id in ${ids}
@@ -178,10 +186,14 @@ async function reconcilePayment(
   const payments = oldPayments(tx, id);
   const [filed] = payments;
   const rows = filed
-    ? await tx.select().from(billPayments).where(eq(billPayments.workingOrderId, id))
+    ? await tx
+        .select()
+        .from(billPayments)
+        .where(and(eq(billPayments.workingOrderId, id), paidNoAdvance))
     : [];
   for (const p of payments) {
-    if (p.matches)
+    // Printing here can already have linked the card to this box's receipt.
+    if (p.matches && (await findPaymentByBillPayment(tx, p.id))?.saleId === null)
       await linkCardBillPayments(
         tx,
         rows.filter((row) => row.id === p.id),
@@ -189,7 +201,7 @@ async function reconcilePayment(
         new Set(),
       );
   }
-  if (sold && !(await heldHere(tx, id, sold.status))) {
+  if (sold && payments.every((p) => p.matches) && !(await heldHere(tx, id, sold.status))) {
     await recordSoldOnOldBox(tx, id, sold.revision, sold.saleId);
     await endCopiedBillAsPaid(tx, cfg, id, sold.partyId, sold.saleId, log);
     return true;
@@ -221,6 +233,23 @@ async function reconcilePayment(
   return false;
 }
 
+/** Links `payment` to the advance receipt the old box issued for it, if that came back first: a
+ * returned advance names no bill. */
+async function linkReturnedAdvance(tx: Transaction, payment: PaymentRow): Promise<boolean> {
+  if (!payment.ownReceipt || payment.state !== "received") return false;
+  const [advance] = tx.all<{ id: string }>(sql`select s.id from tenders t
+    join sales s on s.id = t.sale_id
+    where t.bill_payment_id = ${payment.id} and s.working_order_id is null
+      and t.amount = ${payment.applied + payment.tip} and t.tip_amount = ${payment.tip}
+      and ${oldBoxPaid(sql`s.id`)}
+      and not exists (select 1 from returned_sale_bills r where r.sale_id = s.id)`);
+  if (advance === undefined) return false;
+  const { id: billPaymentId, workingOrderId } = payment;
+  await linkBookingAdvance(tx, { workingOrderId, billPaymentId }, advance.id);
+  await linkCardBillPayments(tx, [payment], advance.id, new Set());
+  return true;
+}
+
 export async function reconcileOldReceipt(
   tx: Transaction,
   cfg: TradingContext,
@@ -228,10 +257,12 @@ export async function reconcileOldReceipt(
   log: Logger | undefined,
 ) {
   const id = payment.workingOrderId;
+  const advance = await linkReturnedAdvance(tx, payment);
   const filed = oldPayments(tx, id);
-  if (payment.state !== "failed" && !filed.some((p) => p.id === payment.id)) return false;
+  if (!advance && payment.state !== "failed" && !filed.some((p) => p.id === payment.id))
+    return false;
   const origin = { ...cfg, origin: jobOrigin("payment_check") };
-  if (payment.state === "failed") {
+  if (advance || payment.state === "failed") {
     await closeBillsSoldOnOldBox(tx, origin, [id], log);
     return true;
   }

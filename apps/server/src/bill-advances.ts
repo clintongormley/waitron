@@ -229,8 +229,8 @@ export async function issueAdvance(
  */
 export const paidNoAdvance = sql`not exists (select 1 from ${billAdvances} where ${billAdvances.billPaymentId} = ${billPayments}.id)`;
 
-/** Links a booking's payment, `advanceSaleId`, to the bill payment that takes it off its bill. Its
- * invoice was issued before the bill, which then had no receipt heading. */
+/** Links a booking's payment, `advanceSaleId`, or an advance the old box issued, to the bill payment
+ * that takes it off its bill. No receipt heading is known here. */
 export async function linkBookingAdvance(
   tx: Transaction,
   payment: { workingOrderId: string; billPaymentId: string },

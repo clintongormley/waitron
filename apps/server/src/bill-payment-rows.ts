@@ -14,7 +14,7 @@ import {
   subtractDecimal,
   addDecimal,
 } from "@waitron/shared";
-import { eq, inArray, sql, and } from "drizzle-orm";
+import { eq, inArray, sql, and, type SQL } from "drizzle-orm";
 import {
   type AdvancePaymentMoney,
   type BillAdvances,
@@ -126,22 +126,36 @@ export function moneyOf(
     };
   });
 }
-/** The bills' payments, oldest first, and those of them that paid an advance. */
+/** Whether the old box put `payment` on the receipt it closed the bill with: its money is that
+ * receipt's, never put on another. */
+export const onOldReceipt = (payment: SQL) => sql`exists (select 1 from tenders old_tender
+  join returned_sale_bills old on old.sale_id = old_tender.sale_id
+  where old_tender.bill_payment_id = ${payment}.id)`;
+/** Keep payments on old receipts visible for retries, but their money belongs to that receipt. */
 export async function readPaymentRows(
   tx: Transaction,
   workingOrderIds: readonly string[],
-): Promise<{ rows: PaymentRow[]; advanced: Set<string> }> {
-  if (workingOrderIds.length === 0) return { rows: [], advanced: new Set() };
+  includeReturned = false,
+): Promise<{ rows: PaymentRow[]; advanced: Set<string>; returned: Set<string> }> {
+  if (workingOrderIds.length === 0) return { rows: [], advanced: new Set(), returned: new Set() };
   const read = await tx
-    .select({ row: billPayments, advanceId: billAdvances.id })
+    .select({
+      row: billPayments,
+      advanceId: billAdvances.id,
+      returned: onOldReceipt(sql`${billPayments}`),
+    })
     .from(billPayments)
     .leftJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
     .where(inArray(billPayments.workingOrderId, [...workingOrderIds]))
     // Two payments can share a millisecond; a tie falls back to `rowid`, the order the rows were
     // written in.
     .orderBy(billPayments.createdAt, sql`${billPayments}.rowid`);
+  const returned = new Set(
+    read.flatMap(({ row, returned }) => (returned && row.state === "received" ? [row.id] : [])),
+  );
   return {
-    rows: read.map(({ row }) => row),
+    rows: read.flatMap(({ row }) => (includeReturned || !returned.has(row.id) ? [row] : [])),
+    returned,
     advanced: new Set(read.flatMap(({ row, advanceId }) => (advanceId === null ? [] : [row.id]))),
   };
 }
@@ -174,10 +188,14 @@ export async function readHeld(
   workingOrderIds: readonly string[],
   advances?: BillAdvances,
 ): Promise<HeldMoney> {
-  const { rows, advanced } = await readPaymentRows(tx, workingOrderIds);
+  const { rows, advanced, returned } = await readPaymentRows(tx, workingOrderIds, true);
   if (rows.length === 0) return { held: [], advances: advances ?? noAdvances() };
   const read = advances ?? (await advancesPaidBy(tx, workingOrderIds, advanced));
-  return { held: moneyOf(rows, await completedRefundsOf(tx, rows), read.payments), advances: read };
+  const held = moneyOf(rows, await completedRefundsOf(tx, rows), read.payments);
+  for (const payment of held) {
+    if (returned.has(payment.row.id)) payment.netApplied = payment.netTip = ZERO;
+  }
+  return { held, advances: read };
 }
 /** {@link readHeld}'s money for one payment already read, which paid no advance. */
 export async function readOnePaymentMoney(tx: Transaction, row: PaymentRow): Promise<PaymentMoney> {

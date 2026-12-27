@@ -560,7 +560,7 @@ export async function readBillBalance(
   if (order === undefined) {
     throw new AppError("working_order.not_found", { workingOrderId });
   }
-  const { rows, advanced } = await readPaymentRows(tx, [workingOrderId]);
+  const { rows, advanced, returned } = await readPaymentRows(tx, [workingOrderId], true);
   const refunds = await refundsOfPayments(
     tx,
     rows.map((row) => row.id),
@@ -588,7 +588,8 @@ export async function readBillBalance(
   const { meal, due, issued } = await readBillFigures(tx, workingOrderId, advances, total);
   const inAdvances = advanced.size ? advanceExcessCents(tx, workingOrderId) : 0;
   const inAdvance = centsToDecimal(inAdvances);
-  const funds = fundsOf(workingOrderId, issued ? subtractDecimal(meal, inAdvance) : meal, held);
+  const current = held.filter(({ row }) => !returned.has(row.id));
+  const funds = fundsOf(workingOrderId, issued ? subtractDecimal(meal, inAdvance) : meal, current);
   const reopened =
     order.status === "open" &&
     issued !== undefined &&
@@ -664,7 +665,7 @@ export async function readBillBalance(
   const destinations = await refundDestinations(
     tx,
     workingOrderId,
-    held.filter(({ row }) => !advances.payments.get(row.id)?.keptPart),
+    current.filter(({ row }) => !advances.payments.get(row.id)?.keptPart),
     cards,
     refunds,
     advanced,
@@ -693,7 +694,7 @@ export async function readBillBalance(
     outstanding: order.status === "abandoned" ? ZERO : money(outstanding),
     overpaid: addDecimal(overpaid, inAdvance),
     ...(inAdvances && { overpaidInAdvances: inAdvance }),
-    tips: money(sumDecimals(tipsHeld(held))),
+    tips: money(sumDecimals(tipsHeld(current))),
     ...(dashboard && { billNumber: order.billNumber, billName: order.billName }),
     ...(showTimeZone && clock && { timeZone: clock.timeZone }),
     ...(keeps.size && { keeps: [...keeps.values()] }),
