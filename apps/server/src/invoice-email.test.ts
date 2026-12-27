@@ -343,9 +343,9 @@ it("keeps the Basque receipt link in Basque and escapes the venue name", async (
 });
 
 it.each([
-  ["es-ES", "ca-ES"],
-  ["es-ES", "ca-ES-valencia"],
-  ["es-ES", "gl-ES"],
+  ["ca-ES", "ca-ES"],
+  ["ca-ES-valencia", "ca-ES-valencia"],
+  ["gl-ES", "gl-ES"],
   ["es-ES", "eu-ES"],
   ["es-ES", "es-ES"],
   ["en-GB", "en-GB"],
@@ -370,6 +370,7 @@ it.each([
     },
   });
   if (message.staffNotice?.class !== "invoice") throw new Error("Missing invoice template");
+  expect(message.staffNotice.facts).not.toHaveProperty("cancellation");
   expect(message.staffNotice.pdf.bytes).toBe(message.attachments?.[0]?.content);
   expect(message.staffNotice.pdf.filename).toBe(message.attachments?.[0]?.filename);
 });
@@ -470,6 +471,11 @@ describe("invoice SMTP transport", () => {
       const message = await composeInvoiceEmail({
         document,
         cancellation: { number: 42, amount: decimal("2.00") },
+        cloud: { timeZone: "Europe/Madrid", expiresAt: "2026-12-29T12:00:00Z" },
+      });
+      expect(message.staffNotice).toMatchObject({
+        class: "invoice",
+        facts: { cancellation: { number: 42, amount: "2.00" } },
       });
       const [sender, ...receipt] = body.split("\n");
       const price = locale === "en-GB" ? "€2.00" : "2,00\u00a0€";

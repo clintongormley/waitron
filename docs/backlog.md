@@ -668,7 +668,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 
 - **Regional languages (C125).** Staff can choose Catalan, Valencian and Galician in Setup, Dashboard
   and the till. Help follows the selected language. Check [remaining wording and delivery](backlog/languages.md#bundle-regional-languages)
-  with speakers, on a box and on 58 and 80 mm paper. D784 still needs Cloud to use the shared email templates and the box to send the chosen language.
+  with speakers, on a box and on 58 and 80 mm paper.
   The offline custody tool has its own language choice. Demo names and hours workbook fields
   still need separate checks.
   Galician groups thousands with a space in amounts, the Orders, Staff and Handover intervals page ranges,

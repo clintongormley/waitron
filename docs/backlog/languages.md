@@ -65,10 +65,10 @@ their full text.
   `/management-api/staff/page` sorts by displayed roles and statuses. Local invitations and role-change emails mark a built-in role when a custom role has the same name in the recipient’s language. Check the translated messages and exports.
   Check Catalan and Valencian wording in Dashboard Staff roles, staffing needs, the rota, Hours, approvals and My schedule. Both languages also cover cancellation and discount reasons, the adjustment report and Bookings.
   On the Modules screen, both languages cover module names, filters, on/off controls, restart messages, Disconnect and the Stripe and SumUp connection forms.
-  Check regional Cloud templates and delivery with the provider. For Catalan, Valencian and Galician preferences, account emails, security and role notices and certificate reminders request Spanish from Cloud at Spanish-language venues and English elsewhere.
-  For Catalan, Valencian, Galician and Basque invoices, the box requests a Spanish email from Cloud and keeps the PDF in the invoice language. Once Cloud accepts each code and has its template, request that language instead. Check delivery with the provider.
-  Regional role-change templates need to distinguish a built-in role from a venue role with the same name. The box sends Cloud only the built-in key for that role.
-  For attendance, monthly hours, box alerts and daily reports in Catalan, Valencian and Galician, Cloud still uses Spanish at Spanish-language venues and English elsewhere.
+  Check account and staff notices, reports, invoices and collection emails in all five languages with the Cloud provider.
+  For Basque invoices the box still requests Spanish from Cloud and keeps the PDF in Basque. Request Basque once Cloud supports it.
+  Check the plain built-in role name when a venue role shares it. Cloud receives only the built-in key for that role.
+  Update Cloud to the shared email release that handles clock corrections without a person's name.
   Check the built-in role notice in Access roles and both administrator-role refusals.
   Ask a Basque reader to check “Integratua” beside a same-name custom role and the distinction between “Gainbegiralea” and “Arduraduna” in the role picker.
 

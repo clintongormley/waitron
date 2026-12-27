@@ -169,6 +169,11 @@ it.each([
     "till West, confirmed by Ana, a staff member: moved forward",
   ],
   [{ source: "staff", direction: "back" }, "a till, confirmed by Ana, a staff member: moved back"],
+  [{ source: "admin", person: undefined }, "set from a device:"],
+  [
+    { source: "staff", device: "West", person: undefined },
+    "till West, confirmed by a staff member:",
+  ],
   [{ source: "setup" }, "setup or restore page, by Ana"],
   [{ source: "setup", person: undefined }, "setup or restore page:"],
   [{ source: "staff", unverified: true }, "could not confirm the change"],

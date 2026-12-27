@@ -12,7 +12,7 @@ import { machinePayload, readCloudInstallationView } from "./cloud-installation.
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 
 import type { RelayFailedReason } from "@waitron/contract";
-import { AppError, isUuid } from "@waitron/shared";
+import { AppError, type CollectionCancellation, isUuid } from "@waitron/shared";
 import "./errors.js";
 
 export interface CloudEmailGrant {
@@ -401,6 +401,7 @@ export type CloudStaffNotice = CloudEmailDetails &
         facts: {
           orderUrl?: string;
           invoiceNumber: string;
+          cancellation?: CollectionCancellation;
           invoiceType: string;
           total: string;
           duplicate: boolean;

@@ -68,6 +68,8 @@ files:
 
 ## PR 3 — Waitron, preserve the chosen language
 
+The watcher added clock corrections with no person named on 27 December at 16:43 CET. Keep the till name when known. Cloud takes this wording with the next shared package release. At 18:53 the watcher cleared work on this branch while deployment waits. Keep it unmerged until Cloud runs 0ac849b05 and the new requests have been verified.
+
 Only after the Cloud version that accepts cancellation details is deployed, send the order number and refund amount together with the invoice email. One box test checks that the outgoing request includes the value only for a cancelled collection order.
 
 Release Cloud first. Verify that the deployed version accepts all five languages and the new facts before releasing the box change. Neither side exchanges a list of supported features. Send the greeting name and built-in roles for invitations and the box’s own Dashboard address for password resets. Send the local language for each message (including managers’ `localLanguage`). Remove the English/Spanish reductions, including invoices and monthly hours. Preserve Valencian before Ready’s four-language lookup. Test `cloud-email`, invoice, account, alert, report and reminder suites against the actual outgoing requests.
@@ -80,6 +82,11 @@ files:
 - apps/server/src/*mail*
 - apps/server/src/monthly-hours-reminder*
 - apps/server/src/manager-email-recipients*
+- apps/server/src/bill-payments-loop.test.ts
+- packages/ui-core/src/email/box-alert.ts
+- packages/ui-core/src/email/i18n/box-emails*.ts
+- docs/backlog.md
+- docs/backlog/languages.md
 - docs/superpowers/plans/2026-12-26-d784-cloud-emails.md
 - apps/server/src/i18n/*
 ```
