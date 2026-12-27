@@ -196,7 +196,7 @@ it("a disk with room for the secrets but not the database puts the identity back
   await expectOldBox(box);
 }, 120_000);
 
-it("Go live's first look refuses a venue folder on another disk", async (ctx) => {
+it("the rename check Go live asks refuses a venue folder on another disk", async (ctx) => {
   const box = await oldBox(needDisk(ctx), "two-disks");
   await expect(
     probeEnvironmentMove({ stateDir: realpathSync(stagingDir!), venueDir: box.venueDir }),

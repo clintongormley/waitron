@@ -203,7 +203,8 @@ async function releaseSpareToStart(deps: EntryDeps): Promise<void> {
  *    read-only; the recovery level still precedes ordinary database opens.
  * 2. The failure counter is written before ordinary boot's first step, never only in a failure handler:
  *    a boot that hangs never throws, and would restart-loop without ever reaching the page.
- * 3. It clears only from the stayed-up callback — `startServer` resolved, the server's
+ * 3. Apart from a finished move of the box's files, it clears only from the stayed-up callback —
+ *    `startServer` resolved, the server's
  *    `fullyStarted` (present on a box that answered while it waited for its peers) settled, and the
  *    process then survived `STAYED_UP_MS`. Clearing on "started" alone would let a module throwing
  *    seconds in reset the counter on every attempt. A restart this start's own server asks for

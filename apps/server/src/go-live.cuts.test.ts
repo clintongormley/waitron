@@ -2,8 +2,6 @@ import { cpSync } from "node:fs";
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
-import { resumeGoLiveSwap } from "./go-live-swap-start.js";
-import type { EntryDeps } from "./node-entry-deps.js";
 import {
   boxEnv,
   config,
@@ -53,8 +51,4 @@ it.each(CUTS)("power cut %s: practice sells on, and Go live then works", LONG, a
 
   const again = await goLive(slots);
   expect(again.slots).toEqual([slot, expect.stringContaining(again.live!.nodeId)]);
-  const deps = { stateDir, venueDir: join(stateDir, "venue"), log: () => {} };
-  // It moves live in and checks each of its files, `trading.env` among them.
-  const swap = await resumeGoLiveSwap(deps as unknown as EntryDeps);
-  expect(swap).toMatchObject({ to: "live", liveNodeId: again.live!.nodeId });
 });

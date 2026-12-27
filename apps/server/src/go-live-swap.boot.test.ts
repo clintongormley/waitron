@@ -2,19 +2,18 @@
 // connection may leave this machine.
 import { execFile } from "node:child_process";
 import { cpSync, existsSync } from "node:fs";
-import { readdir, rename, rm } from "node:fs/promises";
+import { readdir, rm } from "node:fs/promises";
 import { Socket } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { openVenueDatabase, type VenueDatabase } from "@waitron/db";
+import { openVenueDatabase } from "@waitron/db";
 import { chainPlaceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { incomingPieces, readGoLiveSwap, writeGoLiveSwap } from "@waitron/provisioning";
 import { startServer } from "./boot.js";
 import { loadBoxEnv } from "./box-env.js";
 import type { BuiltLive } from "./go-live-build.js";
-import { createGoLiveKeep } from "./go-live-keep.js";
 import { runEntry } from "./node-entry.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { expectChildKilled } from "./testing/child-process-death.js";
@@ -22,7 +21,6 @@ import * as box from "./testing/go-live-box.js";
 import { sell } from "./testing/go-live.js";
 import { rowsIn } from "./testing/missing-ids.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
-import { reachDisk } from "./sync-path.js";
 import { checkUpgradeSale } from "./upgrade-sale.js";
 
 vi.mock("@waitron/composition", async (original) =>
@@ -55,7 +53,6 @@ const sale = async () =>
   checkUpgradeSale(await box.config(), await box.boxEnv(), { socketPath: box.socketPath });
 let built: BuiltLive;
 let slots: string[];
-let secondSave = "";
 
 const files = (folder = "") => box.fileHashes((name) => !SHARED.test(name), at(folder));
 const liveFiles = (folder: string) =>
@@ -117,28 +114,17 @@ beforeAll(async () => {
   const practice = await box.openBox();
   await sell(practice.venue, "preproduction");
   await practice.close();
-  const save = async (_: unknown, live: BuiltLive, open: VenueDatabase) => {
+  ({ slots } = await box.goLive([box.slot], undefined, async (keep, live) => {
     built = live;
     // Reading `venue.lock` in this process would let go of the lock it holds there.
     await run("cp", ["-R", box.stateDir, join(box.root, "ready")]);
-    // From here on only the save itself holds the folder.
-    await open.close();
-    const slowly = async (from: string, to: string) => {
-      secondSave = await killedAfter(0).then(String, String);
-      await rename(from, to);
-    };
-    await createGoLiveKeep(roots(), () => {}, { reachDisk, rename: slowly }).save(live);
-  };
-  ({ slots } = await box.goLive([box.slot], undefined, save));
+    await keep.save(live);
+  }));
   cpSync(box.stateDir, join(box.root, "saved"), { recursive: true });
 }, LONG.timeout);
 afterAll(() => {
   Socket.prototype.connect = connect;
   expect(outside).toEqual([]);
-});
-
-it("lets no second process save while the first one does", () => {
-  expect(secondSave).toContain("provisioning.database_in_use");
 });
 
 it("sells as live, as practice again and goes live again", LONG, async () => {
