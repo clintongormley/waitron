@@ -59,7 +59,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "swap.not_found": 404,
   "swap.not_decidable": 409,
   "swap.started": 409,
-  "swap.changed": 409,
+  "swap.suspended": 409,
   "swap.shift_unavailable": 409,
   "absence.not_found": 404,
 };

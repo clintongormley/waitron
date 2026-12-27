@@ -2225,13 +2225,13 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Este turno ya ha empezado.",
     "gl-ES": "Esta quenda xa comezou.",
   },
-  "swap.changed": {
-    "eu-ES": "Txanda hau aldatu da edo beste norbaitek hartu du.",
-    "ca-ES": "Aquest torn ha canviat o l’ha agafat una altra persona.",
-    "ca-ES-valencia": "Este torn ha canviat o l’ha agafat una altra persona.",
-    en: "This shift changed or someone else took it.",
-    es: "Este turno ha cambiado o lo ha cogido otra persona.",
-    "gl-ES": "Esta quenda cambiou ou colleuna outra persoa.",
+  "swap.suspended": {
+    "eu-ES": "Pertsona honen kontua desgaituta dago.",
+    "ca-ES": "El compte d’aquesta persona està desactivat.",
+    "ca-ES-valencia": "El compte d’esta persona està desactivat.",
+    en: "This person's account is disabled.",
+    es: "La cuenta de esta persona está desactivada.",
+    "gl-ES": "A conta desta persoa está desactivada.",
   },
   "swap.not_found": {
     "eu-ES": "Txanda-truke hau jada ez dago erabilgarri.",

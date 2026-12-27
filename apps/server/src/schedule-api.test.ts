@@ -268,6 +268,18 @@ describe("mountScheduleApi — swaps", () => {
     };
   });
 
+  it("refuses a swap at the offered shift's start", async () => {
+    const start = "2026-05-07T09:00:00Z";
+    vi.setSystemTime(new Date(start));
+    const fromShiftId = await insertShift(colleague, start, "2026-05-07T17:00:00Z");
+    const swapId = await insertSwap({ requestedBy: colleague, fromShiftId, toPerson: me });
+    const res = await send(mountApp(), "POST", `/api/schedule/swaps/${swapId}/accept`, {
+      cookie: await cookieFor(me, "1111"),
+    });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: { code: "swap.started" } });
+  });
+
   it("GET /api/schedule/swaps returns swaps the person is party to, tagged by direction", async () => {
     const myShift = await insertShift(me, "2026-05-05T09:00:00Z", "2026-05-05T17:00:00Z");
     const theirShift = await insertShift(colleague, "2026-05-06T09:00:00Z", "2026-05-06T17:00:00Z");

@@ -243,7 +243,7 @@ describe("till-schedule-screen", () => {
   it.each([
     ["swap.shift_unavailable", [{ ...swaps[0], toShift: null }]],
     ["swap.started", []],
-    ["swap.changed", []],
+    ["swap.suspended", []],
     ["swap.not_found", []],
   ] as const)("refreshes a stale offer after %s", async (code, refreshed) => {
     const api = stubApi({

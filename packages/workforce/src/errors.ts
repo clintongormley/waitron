@@ -65,7 +65,7 @@ declare module "@waitron/shared" {
     /** Only a `requested` swap may be accepted. */
     "swap.not_acceptable": { swapId: string };
     "swap.started": Record<string, never>;
-    "swap.changed": Record<string, never>;
+    "swap.suspended": Record<string, never>;
     "swap.shift_unavailable": Record<string, never>;
     /** Only an `accepted` swap may be approved or rejected. */
     "swap.not_decidable": { swapId: string };

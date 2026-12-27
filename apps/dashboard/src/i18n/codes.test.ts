@@ -281,7 +281,7 @@ it("has a sentence for each staff self-service code (my-schedule portal)", () =>
     "swap.not_permitted",
     "swap.return_shift_not_owned",
     "swap.started",
-    "swap.changed",
+    "swap.suspended",
     "swap.not_acceptable",
     "absence.overlaps",
     "absence.invalid",

@@ -401,7 +401,7 @@ export class TillScheduleScreen extends LitElement {
         const code = (error as { code?: string }).code ?? "server.internal";
         this.noticeCode = code;
         if (
-          ["swap.shift_unavailable", "swap.not_found", "swap.started", "swap.changed"].includes(
+          ["swap.shift_unavailable", "swap.not_found", "swap.started", "swap.suspended"].includes(
             code,
           )
         )

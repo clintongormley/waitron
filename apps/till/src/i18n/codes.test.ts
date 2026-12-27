@@ -19,7 +19,7 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
       "swap.return_shift_not_owned",
       "swap.shift_unavailable",
       "swap.started",
-      "swap.changed",
+      "swap.suspended",
       "swap.not_acceptable",
       "swap.not_found",
       "shift.not_found",

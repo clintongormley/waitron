@@ -358,7 +358,7 @@ export class MyScheduleScreen extends LitElement {
         const code = codeOf(error);
         this.noticeCode = code;
         if (
-          ["swap.shift_unavailable", "swap.not_found", "swap.started", "swap.changed"].includes(
+          ["swap.shift_unavailable", "swap.not_found", "swap.started", "swap.suspended"].includes(
             code,
           )
         ) {

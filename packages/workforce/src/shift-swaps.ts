@@ -54,6 +54,7 @@ export async function requestSwap(tx: Transaction, input: RequestSwapInput): Pro
     throw new AppError("swap.shift_unavailable", {});
   }
   assertFuture(fromShift, toShift);
+  await assertRecipients(tx, input);
   // `id` and `created_at` by hand: their defaults are drizzle `$defaultFn`s, which raw SQL skips.
   const { rows } = await tx.execute<{ id: string }>(sql`
     insert into shift_swaps (
@@ -81,7 +82,7 @@ export async function acceptSwap(tx: Transaction, input: AcceptSwapInput): Promi
   if (row.swap.status !== "requested") {
     throw new AppError("swap.not_acceptable", { swapId: input.swapId });
   }
-  assertSwappable(row);
+  await assertSwappable(tx, row);
   await tx.update(shiftSwaps).set({ status: "accepted" }).where(eq(shiftSwaps.id, input.swapId));
 }
 
@@ -92,15 +93,29 @@ function assertFuture(from: { startsAt: string }, to?: { startsAt: string } | nu
   }
 }
 
-function assertSwappable(row: Awaited<ReturnType<typeof selectSwapShifts>>[number]) {
+async function assertRecipients(
+  tx: Transaction,
+  swap: Pick<RequestSwapInput, "requestedByPersonId" | "toPersonId" | "toShiftId">,
+) {
+  const other = swap.toShiftId === null ? null : swap.requestedByPersonId;
+  const { rows } = await tx.execute(sql`
+    select 1 from persons where id in (${swap.toPersonId}, ${other}) and status = 'suspended'`);
+  if (rows.length) throw new AppError("swap.suspended", {});
+}
+
+async function assertSwappable(
+  tx: Transaction,
+  row: Awaited<ReturnType<typeof selectSwapShifts>>[number],
+) {
   if (swapIsPaused(row)) throw new AppError("swap.shift_unavailable", {});
   if (
     row.fromAvailability !== "available" ||
     (row.swap.toShiftId !== null && row.toAvailability !== "available")
   ) {
-    throw new AppError("swap.changed", {});
+    throw new AppError("swap.not_found", { swapId: row.swap.id });
   }
   assertFuture(row.fromShift, row.toShift);
+  await assertRecipients(tx, row.swap);
 }
 
 export interface DecideSwapInput {
@@ -119,7 +134,7 @@ export async function decideSwap(tx: Transaction, input: DecideSwapInput): Promi
   if (row.swap.status !== "accepted") {
     throw new AppError("swap.not_decidable", { swapId: input.swapId });
   }
-  if (input.decision === "approved") assertSwappable(row);
+  if (input.decision === "approved") await assertSwappable(tx, row);
   else if (swapIsPaused(row)) {
     throw new AppError("swap.shift_unavailable", {});
   }

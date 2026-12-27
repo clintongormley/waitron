@@ -103,7 +103,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "swap.return_shift_not_owned": 400,
   "swap.not_acceptable": 409,
   "swap.started": 409,
-  "swap.changed": 409,
+  "swap.suspended": 409,
   "swap.shift_unavailable": 409,
   "absence.overlaps": 409,
 };

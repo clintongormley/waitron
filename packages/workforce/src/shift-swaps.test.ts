@@ -154,6 +154,14 @@ describe("requestSwap", () => {
     const accept = () => run((tx) => acceptSwap(tx, { swapId, acceptingPersonId: toPerson }));
     const approve = () =>
       run((tx) => decideSwap(tx, { swapId, decision: "approved", decidedByPersonId: requester }));
+    const disable = (id: string) =>
+      suite.db.execute(sql`update persons set status = 'suspended' where id = ${id}`);
+    const enable = (id: string) =>
+      suite.db.execute(sql`update persons set status = 'active' where id = ${id}`);
+    await disable(toPerson);
+    await expect(offer()).rejects.toMatchObject({ code: "swap.suspended" });
+    await expect(accept()).rejects.toMatchObject({ code: "swap.suspended" });
+    await enable(toPerson);
     const before = Date.parse(startsAt) - 1;
     vi.setSystemTime(new Date(startsAt));
     await expect(offer()).rejects.toMatchObject({ code: "swap.started" });
@@ -163,8 +171,13 @@ describe("requestSwap", () => {
     vi.setSystemTime(new Date(startsAt));
     await expect(approve()).rejects.toMatchObject({ code: "swap.started" });
     vi.setSystemTime(before);
+    for (const id of [requester, toPerson]) {
+      await disable(id);
+      await expect(approve()).rejects.toMatchObject({ code: "swap.suspended" });
+      await enable(id);
+    }
     await suite.db.execute(sql`update shifts set person_id = ${requester} where id = ${toShiftId}`);
-    await expect(approve()).rejects.toMatchObject({ code: "swap.changed" });
+    await expect(approve()).rejects.toMatchObject({ code: "swap.not_found" });
     expect(
       (await suite.db.execute(sql`select person_id from shifts where id = ${fromShift}`)).rows,
     ).toEqual([{ person_id: requester }]);
