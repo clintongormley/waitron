@@ -1,7 +1,11 @@
 import { heldSetup } from "../test/held-setup-database.js";
 import { invoiceTable, venueDb } from "../test/start-again-held-fixture.js";
 import { checkpointed } from "../test/damaged-database.js";
-import { foreignWal, foreignHotJournal } from "../test/foreign-journal.js";
+import { unchangedVenue, foreignWal, foreignHotJournal } from "../test/foreign-journal.js";
+import { join } from "node:path";
+import { FIRST_SETUP_FILE } from "@waitron/store";
+import { openVenueDatabase } from "@waitron/db";
+import { readRestoreAdminVerifiers } from "./restore-request.js";
 import { DatabaseSync } from "node:sqlite";
 import { copyFileSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
@@ -183,3 +187,79 @@ it("a readable journal from an older copy cannot undo a later committed menu", a
     });
   expect(entry.kind).toBe("resolution");
 });
+
+it("only the crash log holds the three invoices", async () => {
+  const f = await heldSetup({ status: "complete", crash: { walBytes: 8000, invoices: 3 } });
+  const file = venueDb(f);
+  copyFileSync(file, file + ".alone");
+  for (const name of [file + ".alone", file]) {
+    const db = new DatabaseSync(name);
+    try {
+      expect(db.prepare('select * from "' + invoiceTable + '"').all()).toHaveLength(
+        name === file ? 3 : 0,
+      );
+    } finally {
+      db.close();
+    }
+  }
+});
+
+it.each(["empty", "one byte", "missing", "journal", "missing journal"])(
+  "protects pending pages beside a short database (%s)",
+  async (shape) => {
+    const journal = shape.includes("journal");
+    const f = await heldSetup({
+      status: "complete",
+      ...(!journal && { crash: { walBytes: 8000, invoices: 3 } }),
+    });
+    const file = venueDb(f);
+    if (journal) foreignHotJournal(file + "-journal", "rolls-back");
+    if (shape.startsWith("missing")) await rm(file);
+    else await writeFile(file, shape === "one byte" ? "x" : "");
+    const unchanged = unchangedVenue(file);
+    for (const setup of [true, false]) {
+      if (!setup) await rm(join(f.roots.stateDir, FIRST_SETUP_FILE));
+      const exit = vi.fn();
+      const startServer = vi.fn();
+      const serveRecovery = vi.fn(async (app: import("hono").Hono) => {
+        const reply = await app.request("/recovery-api/status");
+        expect(reply.status).toBe(200);
+        expect(await reply.json()).toMatchObject({
+          level: "recovery",
+          lastErrorCode: "provisioning.database_unreachable",
+        });
+      });
+      await runEntry({
+        ...f.roots,
+        args: [],
+        baseEnv: {},
+        spareBytes: 0,
+        exit,
+        startServer,
+        serveRecovery,
+        readRecoveryState,
+        writeRecoveryState,
+        log: vi.fn(),
+        loadBoxEnv: async () => ({}),
+        installShutdownHandlers: vi.fn(),
+        scheduleStayedUp: vi.fn(),
+        serveStartClockWaiting: vi.fn(),
+      });
+      unchanged();
+      expect(serveRecovery).toHaveBeenCalledOnce();
+      expect(exit).not.toHaveBeenCalled();
+      expect(startServer).not.toHaveBeenCalled();
+    }
+    const expected = { database: "unreadable", emptyDatabase: false };
+    expect(await f.host.resolution.inspectFirstSetupDatabase()).toMatchObject(expected);
+    unchanged();
+    expect(await f.host.resolution.inspectFirstSetupResolution()).toMatchObject(expected);
+    unchanged();
+    await expect(readRestoreAdminVerifiers(file)).rejects.toMatchObject({
+      code: "provisioning.database_unreachable",
+    });
+    unchanged();
+    await expect(openVenueDatabase(f.roots.venueDir)).rejects.toThrow(/incomplete venue database/i);
+    unchanged();
+  },
+);

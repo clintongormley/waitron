@@ -1,6 +1,6 @@
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
-import { JOURNAL_SUFFIX, VENUE_FILE } from "@waitron/store";
+import { hasOrphanedVenuePages, JOURNAL_SUFFIX, VENUE_FILE } from "@waitron/store";
 import { errorReportExampleField } from "./cloud-error-reports.js";
 import { mountSetupSpa } from "./setup-spa.js";
 import { isUnset } from "./env-value.js";
@@ -82,6 +82,12 @@ export async function resolveFirstSetupEntry(
 ) {
   const refused = await refusedAtStart(roots, environment);
   if (refused !== undefined) return refused;
+  if (hasOrphanedVenuePages(join(roots.venueDir, VENUE_FILE))) {
+    const code = "provisioning.database_unreachable";
+    const error = new AppError(code, { attempts: 0 });
+    const refusal: StartRefused = { kind: "refused", code, roots, error };
+    return refusal;
+  }
   return resolveLegacyFirstSetupEntry(roots, environment, requestRestart, log, spare);
 }
 
@@ -112,7 +118,7 @@ const START_REFUSALS = [
 
 type StartRefused = {
   kind: "refused";
-  code: (typeof START_REFUSALS)[number];
+  code: (typeof START_REFUSALS)[number] | "provisioning.database_unreachable";
   roots: FirstSetupRoots;
   error: AppError;
   survey?: Extract<StartAgainSurvey, { kind: "choice" }>;

@@ -314,12 +314,15 @@ export function createFirstSetupResolutionActions(
     const retained = await host.store.readResumable();
     if (retained === null) unavailable();
     const { state } = retained;
-    const missing = inspection.database === "missing";
+    const missing =
+      inspection.database === "missing" ||
+      (inspection.database === "unreadable" &&
+        inspection.artifacts.some((file) => file.name === VENUE_FILE && file.status === "missing"));
     if (!missing && request.confirmMissingDatabase !== undefined) conflict();
     if (missing && request.recoveryRecordDamagedShown !== undefined) conflict();
     const label = inspection.database;
     const presentStatus = PRESENT_START_AGAIN_STATUSES.includes(state.status);
-    if (label === "unreadable") unavailable("unreadable");
+    if (!missing && label === "unreadable") unavailable("unreadable");
     const cutOff =
       CUT_OFF_STATUSES.includes(state.status) &&
       label === "no-venue-rows" &&

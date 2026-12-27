@@ -16,6 +16,7 @@ import { readPinnedPrimaryKey } from "@waitron/node-db";
 import { hasOperationalVenue, readTaxpayerIdentities } from "@waitron/provisioning";
 import { codeOf } from "@waitron/server-kit";
 import {
+  hasOrphanedVenuePages,
   BACKUP_ENV_FILE,
   DISK_ROOT_DIR,
   RESTORE_DISK_ROOT_FILE,
@@ -190,6 +191,7 @@ async function recordMatches(stateDir: string, operationId: string): Promise<boo
 async function holdsVenue(venueDir: string): Promise<boolean> {
   // Opening would create an empty file whose unmigrated tables fail the read, and a reset re-run
   // after its wipe meets exactly that.
+  if (hasOrphanedVenuePages(join(venueDir, VENUE_FILE))) return true;
   if (!existsSync(join(venueDir, VENUE_FILE))) return false;
   let store: Awaited<ReturnType<typeof openVenueDatabase>> | undefined;
   try {
