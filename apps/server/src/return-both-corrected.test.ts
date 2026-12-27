@@ -61,6 +61,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { refundAsManager } from "./testing/bill-venue.js";
+import { clearOldActivityLog } from "./housekeeping.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { holdTenPercent } from "./testing/bill-discounts.js";
 import * as cancel from "./testing/cancel-line.js";
@@ -2219,7 +2220,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     );
 
     it("stays open and files nothing: a beer sent before the copy moved here from another bill, into its set menu", async () => {
-      const bill = await saladBill(true, false);
+      const bill = await saladBill(true);
       const other = await tabWith(bill.venue, "Croquettes");
       await order(bill.venue, other, "Small beer");
       bill.venue.db.run(sql`update working_orders set bill_number = 2, party_id =
@@ -2238,7 +2239,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     });
 
     /** 10.00 croquettes and a 12.00 salad: with `menu`, in a 14.00 set menu that covers a beer too. */
-    async function saladBill(menu: boolean, discount: boolean) {
+    async function saladBill(menu: boolean, discount?: "bill" | "dish") {
       const { venue } = await sold("receipt");
       if (menu)
         await inTx(venue, async (tx) => {
@@ -2257,10 +2258,15 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
           await priceSetMenuDish(tx, copy, { aLaCarte: 2000 });
         });
       const billId = await tabWith(venue, "House salad", "Croquettes");
-      if (discount) ok(await settledBillSteps(() => venue).billDiscount(billId, "2.00"));
+      if (discount) await giveDiscount(venue, billId, discount);
       const reader = menu ? "24.00" : discount ? "20.00" : "22.00";
       const paid = (await sale.payPart(venue, billId, { reader }))!;
       return { venue, billId, paid, saleId: await sale.saleOf(venue, billId) };
+    }
+    async function giveDiscount(box: BillVenue, billId: string, on: "bill" | "dish") {
+      const { billDiscount, discountDish } = settledBillSteps(() => box);
+      if (on === "bill") ok(await billDiscount(billId, "2.00"));
+      else ok(await discountDish(billId, "House salad", "2.00"));
     }
     async function removeDiscount(box: BillVenue, billId: string) {
       const [held] = box.db.all<{ id: string }>(sql`select id from bill_discounts`);
@@ -2270,6 +2276,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       const body = { submissionId: randomUUID(), expectedRevision, expectedEdit };
       ok(await send(box.app, box.cookie, "DELETE", url, { ...body, approver: manager(box) }));
     }
+    const GIVEN_AND_REMOVED = "takes 2.00 off a dish, then removes that discount";
     const HERE: Record<string, (box: BillVenue, billId: string) => Promise<unknown>> = {
       "takes its set menu off and orders it again": async (box, billId) => {
         await cancelLine(box, billId, 1);
@@ -2285,13 +2292,26 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
         await order(box, billId, "Small beer");
         await cancelLine(box, billId, 3);
       },
-      "takes 2.00 off a dish, then removes that discount": async (box, billId) => {
-        ok(await settledBillSteps(() => box).discountDish(billId, "House salad", "2.00"));
+      [GIVEN_AND_REMOVED]: async (box, billId) => {
+        await giveDiscount(box, billId, "dish");
         await removeDiscount(box, billId);
       },
       "takes its discount off and gives it again": async (box, billId) => {
         await removeDiscount(box, billId);
-        ok(await settledBillSteps(() => box).billDiscount(billId, "2.00"));
+        await giveDiscount(box, billId, "bill");
+      },
+      "takes its discount off and gives it again, the history cleared since": async (
+        box,
+        billId,
+      ) => {
+        await HERE["takes its discount off and gives it again"]!(box, billId);
+        const later = new Date(Date.now() + 31 * 86_400_000);
+        await clearOldActivityLog(box.db, later, new AbortController().signal);
+        expect(box.db.all(sql`select id from activity_log`)).toEqual([]);
+      },
+      "takes its discount on a dish off and gives it again": async (box, billId) => {
+        await removeDiscount(box, billId);
+        await giveDiscount(box, billId, "dish");
       },
       "moves a dish to another bill and back": async (box, billId) => {
         const steps = dayCloseReopenedSteps(() => ({ venue: box, offerFor: box.offerFor }));
@@ -2302,10 +2322,11 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     const EARLIER = "changes nothing: a discount given and a dish taken off before the copy";
     const COVERED = "changes nothing: a beer its set menu covers added before the copy";
     it.each([...Object.keys(HERE), "changes nothing", EARLIER, COVERED])(
-      "stays open and files nothing if staff here change it and its total comes to the same, closes if not: %s",
+      "stays open and files nothing if staff here change it and its total comes to the same, closes if nothing on it differs: %s",
       async (what) => {
         const menu = !/discount|moves|no set menu/.test(what);
-        const bill = await saladBill(menu, /its discount|a discount/.test(what));
+        const on = /discount on a dish/.test(what) ? "dish" : "bill";
+        const bill = await saladBill(menu, /its discount|a discount/.test(what) ? on : undefined);
         if (what === EARLIER) {
           await takeOff(bill.venue, bill.billId, 1);
           await giveBack(bill);
@@ -2327,6 +2348,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
         if (what === COVERED) return closesFilingNothing(spare, bill, ["-11.00"], 13);
         if (what === "changes nothing") return closesFilingNothing(spare, bill, ["-14.00"], 10);
         await HERE[what]!(spare, bill.billId);
+        if (what === GIVEN_AND_REMOVED) return closesFilingNothing(spare, bill, ["-5.00"], 17);
         expect(corrections(spare)).toEqual([menu ? "old -14.00" : "old -5.00"]);
         await refusedFilingNothing(spare, bill.billId);
       },

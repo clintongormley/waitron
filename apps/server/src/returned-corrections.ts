@@ -8,17 +8,21 @@ export const UNCHANGED = { lines: [], split: [], identities: [], changed: false 
 
 /**
  * Another box's corrections of the invoice's money come back without their lines, so what they
- * changed on the bill cannot be read. `some`: nobody ever answered for a copy of the reopened
- * `billId`, so it was closed at the switch, it has such corrections, and since it was reopened
- * nobody added, took off or moved a dish or changed a discount, even back to the same total. A dish
- * no receipt row links counts as added only if it was sent or moved since the switch: one its set
- * menu covers changes no price, so the old box filed nothing for it.
+ * changed on the bill cannot be read. `some`: it has such corrections; no answer is held for a copy
+ * of the reopened `billId`, so, as a close refuses a bill still waiting for one, no emergency switch
+ * or restore left it open for staff (a planned handover asks nothing); and since it was reopened
+ * nobody added, took off or moved a dish, even back to the same total, and it holds no discount
+ * given here. A receipt's own discount, or one replacing it, names its record, and a change to what
+ * it takes off shows in the price. A dish no receipt row links counts as added unless it was sent,
+ * and last moved, before the switch: one its set menu covers changes no price, so the old box filed
+ * nothing for it. What is done here is timed by this box's own clock, so this is weaker if that is
+ * set back; a dish sent on the old box carries that box's time.
  * `closedThere`: the box taken over last closed it after the last copy, and nobody has changed it
- * or its advances since, so what that box filed stands. A bill open at the switch goes by `closedThere` alone: matching
- * its first receipt again does not undo what that box filed. No box corrects a reopened bill's
- * money before closing it, so such a correction proves the close; one by an earlier box proves
- * nothing here, as it may predate the reopening. Read before pricing writes the bill's discounts,
- * which the comparison counts.
+ * or its advances since, so what that box filed stands. A bill an emergency switch found open goes
+ * by `closedThere` alone: matching its first receipt again does not undo what that box filed. No
+ * box corrects a reopened bill's money before closing it, so such a correction proves the close;
+ * one by an earlier box proves nothing here, as it may predate the reopening. Read before pricing
+ * writes the bill's discounts, which it reads.
  */
 export async function readReturnedCorrections(
   tx: Transaction,
@@ -41,13 +45,13 @@ export async function readReturnedCorrections(
             and max(coalesce(l.sent_at, '9'), coalesce((select max(m.at) from order_events m where m.line_id = l.id
               and m.kind = 'dish.moved'), '')) >= (select activated_at from handover_activations
                 order by rowid desc limit 1))
-          or exists (select 1 from bill_reopenings r join (
-              select from_order_id as bill, at from order_events
-                where kind in ('dish.cancelled', 'dish.moved')
-              union all select subject_id, at from activity_log where subject_kind = 'working_order'
-                and kind in ('discount.given', 'discount.removed')) e on e.bill = r.working_order_id
+          or exists (select 1 from bill_reopenings r join order_events e
+              on e.from_order_id = r.working_order_id and e.at >= r.reopened_at
             where r.working_order_id = ${billId} and r.closed_at is null
-              and e.at >= r.reopened_at) as changed
+              and e.kind in ('dish.cancelled', 'dish.moved'))
+          or exists (select 1 from bill_discounts d where d.reapplies_adjustment_id is null
+            and (d.working_order_id = ${billId} or d.line_id in (
+              select id from working_order_lines where working_order_id = ${billId}))) as changed
       from sales c left join handover_activations a on a.source_node_id = c.node_id
         and a.rowid = (select max(rowid) from handover_activations)
         and not exists (select 1 from bill_payments p join bill_advances d on d.bill_payment_id = p.id
