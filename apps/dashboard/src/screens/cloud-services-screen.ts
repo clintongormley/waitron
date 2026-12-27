@@ -947,7 +947,8 @@ export class CloudServicesScreen extends LitElement {
                       variant="primary"
                       .disabled=${this.busy}
                       @click=${() => {
-                        if (s.isRemote && s.remoteAccessEnabled) this.confirmingRemoteOff = true;
+                        if (this.busy) return;
+                        if (s.remoteAccessEnabled) this.confirmingRemoteOff = true;
                         else
                           void this.#run(
                             () => this.api.setCloudRemoteAccess(!s.remoteAccessEnabled),

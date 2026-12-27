@@ -63,6 +63,8 @@ for (const [locale, on, off, theme] of [
       );
       const button = () =>
         el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("#remote-access");
+      const confirmationOpen = () =>
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>("#remote-off-dialog")?.open;
       await expect.poll(() => button()).not.toBeNull();
       expect(
         el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent,
@@ -77,16 +79,24 @@ for (const [locale, on, off, theme] of [
       );
       expect(el.shadowRoot!.textContent).not.toContain(t("cloud.remote_off_menu_help"));
       button()!.click();
+      await el.updateComplete;
+      expect(confirmationOpen()).toBe(true);
+      expect(writes).toEqual([]);
+      el.shadowRoot!.querySelector<HTMLElement>("#remote-off-confirm")!.click();
       await expect
         .poll(() => el.shadowRoot!.querySelector("[data-test=cloud-error]")?.textContent)
         .toContain(codeMessage("cloud.busy"));
       await expect.poll(() => button()!.disabled).toBe(false);
       refuse = false;
       button()!.click();
+      await el.updateComplete;
+      expect(confirmationOpen()).toBe(true);
+      el.shadowRoot!.querySelector<HTMLElement>("#remote-off-confirm")!.click();
       button()!.click();
       await expect.poll(() => writes.length).toBe(2);
       await el.updateComplete;
       expect(button()!.disabled).toBe(true);
+      expect(confirmationOpen()).toBe(false);
       finish(Response.json(status()));
       await expect
         .poll(() => el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent)
@@ -220,6 +230,10 @@ for (const enabled of [false, true])
     });
     await expect.poll(() => el.shadowRoot!.querySelector("#remote-access")).not.toBeNull();
     el.shadowRoot!.querySelector<HTMLElement>("#remote-access")!.click();
+    if (!enabled) {
+      await el.updateComplete;
+      el.shadowRoot!.querySelector<HTMLElement>("#remote-off-confirm")!.click();
+    }
     await expect
       .poll(() => el.shadowRoot!.querySelector("[data-test=cloud-error]")?.textContent)
       .toContain(codeMessage(enabled ? "connection.failed" : "cloud.tunnel_unavailable"));
