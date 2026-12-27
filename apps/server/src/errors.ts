@@ -443,10 +443,6 @@ declare module "@waitron/shared" {
      * would leave neither box able to go forward.
      */
     "handover.accepted_copy_missing": Record<string, never>;
-    /** `POST /api/node/enrol-self` not proven to come from this box: a non-loopback address, or the
-     * remote staff entrance. Self-enrol is a
-     * loopback-only trust gate: anything that can reach the box's loopback can already read its
-     * vault, so enrolling a loopback caller grants nothing new; a LAN caller must not. */
     "node.enrol_not_local": Record<string, never>;
     /** This node cannot give a print agent a token: it is not the serving main box, or, on a spare,
      * the main box its chart names could not be reached or did not give one (`node-enrol-api.ts`,

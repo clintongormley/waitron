@@ -127,7 +127,13 @@ export function mountNodeEnrolApi(app: Hono, deps: NodeEnrolApiDeps, log: Logger
   app.post("/api/node/enrol-self", (c) =>
     run(c, log, async () => {
       limiter.check(); // throws device.join_rate_limited (429)
-      if (!fromBox(c)) throw new AppError("node.enrol_not_local", {});
+      // The box browser also connects over loopback. Node fetch can send Sec-Fetch-Mode.
+      if (
+        !fromBox(c) ||
+        c.req.header("Origin") !== undefined ||
+        c.req.header("Sec-Fetch-Site") !== undefined
+      )
+        throw new AppError("node.enrol_not_local", {});
       if (!deps.isPrimary && deps.spare === undefined)
         throw new AppError("node.enrol_unavailable", {});
       const body = await readJsonBody<{ name?: unknown }>(c);

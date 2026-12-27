@@ -278,9 +278,14 @@ interface Answer {
   code?: string;
 }
 
-async function answerOf(app: Hono, method: string, path: string): Promise<Answer> {
-  // An `Origin` and `Host` the connection writes accept, so only who sent them can refuse them.
-  const headers = SAFE.has(method) ? undefined : { origin: OWN_ORIGIN, host: OWN_HOST };
+async function answerOf(
+  app: Hono,
+  method: string,
+  path: string,
+  headers: Record<string, string> | undefined = SAFE.has(method)
+    ? undefined
+    : { origin: OWN_ORIGIN, host: OWN_HOST },
+): Promise<Answer> {
   const response = await app.request(`${OWN_ORIGIN}${path}`, { method, headers });
   const text = await response.text();
   // Whether `/health` answers 200 or 503 depends on the start's passes, not on the gates.
@@ -714,10 +719,13 @@ describe("a spare's network surface", () => {
     const fromBox = { current: false };
     const { server, app, stateDir } = await boot("mirror", { fromBox });
     try {
-      const enrol = () => answerOf(app, "POST", "/api/node/enrol-self");
+      const enrol = () => answerOf(app, "POST", "/api/node/enrol-self", { host: OWN_HOST });
       expect(await enrol()).toEqual({ status: 403, code: "node.enrol_not_local" });
       fromBox.current = true;
-      // Past the check, the empty body is what refuses.
+      expect(await answerOf(app, "POST", "/api/node/enrol-self")).toEqual({
+        status: 403,
+        code: "node.enrol_not_local",
+      });
       expect(await enrol()).toEqual({ status: 400, code: "management.request_invalid" });
     } finally {
       await server.close();
