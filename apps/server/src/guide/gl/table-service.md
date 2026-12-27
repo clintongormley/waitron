@@ -2557,9 +2557,9 @@ non estea pagada, escolle **Devolve** a carón do pagamento en **Cobra**: ábres
 factura do pagamento ([Devolver diñeiro desde un tícket](table-service.md#give-money-back)). Se a
 conta xa está pagada, usa **Pecha a mesa** para quitar os pratos que non chegaron ([Rematar unha
 mesa pagada con pratos por servir](table-service.md#finish-paid-table)) e devolve o que se pagou de
-máis. En efectivo, os cartos que pagaron os propios comensais devólvense primeiro. **Fóra de Waitron**
-devolve o que se pagou pola reserva mentres quede algo. Cando as opcións devolverían cartos de persoas
-distintas, cada unha di de quen son, por exemplo **Pagado por Acme SL**.
+máis. En efectivo, os cartos que pagaron os propios comensais devólvense primeiro. Nunha conta reaberta,
+**Fóra de Waitron** devolve o que se pagou pola reserva mentres quede algo. Cando as opcións devolverían
+cartos de persoas distintas, cada unha di de quen son, por exemplo **Pagado por Acme SL**.
 
 Se na conta hai pagamentos de varias empresas, Waitron escolle cal devolver. Para escollelo ti, abre
 **Ver os pagamentos** e escolle **Devolve** a carón do pagamento desa empresa.

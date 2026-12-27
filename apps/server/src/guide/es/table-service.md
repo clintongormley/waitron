@@ -2473,9 +2473,9 @@ esté pagada, elige **Devolver** junto al pago en **Cobrar**: se abre el ticket 
 del pago ([Devolución desde un ticket](table-service.md#give-money-back)). Si la cuenta ya está
 pagada, usa **Cerrar mesa** para quitar los platos que no llegaron ([Cerrar una mesa pagada con
 platos aún por llegar](table-service.md#finish-paid-table)) y devuelve lo pagado de más. En efectivo, el
-dinero que pagaron los propios comensales se devuelve primero. **Fuera de Waitron** devuelve lo que se
-pagó por la reserva mientras quede algo. Cuando las opciones devolverían dinero de personas
-distintas, cada una dice de quién es, por ejemplo **Pagado por Acme SL**.
+dinero que pagaron los propios comensales se devuelve primero. En una cuenta reabierta, **Fuera de
+Waitron** devuelve lo que se pagó por la reserva mientras quede algo. Cuando las opciones devolverían
+dinero de personas distintas, cada una dice de quién es, por ejemplo **Pagado por Acme SL**.
 
 Si en la cuenta hay pagos de varias empresas, Waitron elige cuál devolver. Para elegirlo tú, abre
 **Ver pagos** y elige **Devolver** junto al pago de esa empresa.

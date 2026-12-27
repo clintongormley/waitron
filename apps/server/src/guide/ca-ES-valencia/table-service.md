@@ -2527,9 +2527,9 @@ s’obri el tiquet o la factura propis del pagament ([Retorna diners des d’un
 tiquet](table-service.md#give-money-back)). Si el compte ja està pagat, fes servir **Tanca la
 taula** per a llevar els plats que no han arribat ([Tanca una taula pagada amb plats
 pendents](table-service.md#finish-paid-table)) i retorna l’import de més. En efectiu, els diners que
-han pagat els mateixos comensals es retornen primer. **Fora de Waitron** retorna el que es va
-pagar per la reserva mentre en quede. Quan les opcions retornarien diners de persones diferents, cada
-una diu de qui són, per exemple **Pagat per Acme SL**.
+han pagat els mateixos comensals es retornen primer. En un compte reobert, **Fora de Waitron**
+retorna el que es va pagar per la reserva mentre en quede. Quan les opcions retornarien diners de
+persones diferents, cada una diu de qui són, per exemple **Pagat per Acme SL**.
 
 Si en el compte hi ha pagaments de diverses empreses, Waitron tria quin es retorna. Per a triar-lo tu,
 obri **Mostra els pagaments** i tria **Fes una devolució** al costat del pagament d’eixa empresa.

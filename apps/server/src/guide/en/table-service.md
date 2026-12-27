@@ -2356,9 +2356,9 @@ paid, choose **Refund** beside the payment in **Pay**: it opens the payment's ow
 ([Refund from a receipt](table-service.md#give-money-back)). Once the bill is paid, use **Finish
 table** to take off the dishes that never came ([Finish a paid table with food still to
 come](table-service.md#finish-paid-table)), and refund the extra. In cash, money the guests paid
-themselves goes back first. **Outside Waitron** refunds what was paid for the booking while any of
-it is left. When the choices would refund different people's money, each one says whose, for example
-**Paid by Acme SL**.
+themselves goes back first. On a reopened bill, **Outside Waitron** refunds what was paid for the
+booking while any of it is left. When the choices would refund different people's money, each one says
+whose, for example **Paid by Acme SL**.
 
 When several companies' payments are on the bill, Waitron chooses which to refund. To choose yourself,
 open **View payments** and choose **Refund** beside that company's payment.

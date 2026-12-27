@@ -3695,25 +3695,24 @@ it.each([
     ["-Cash 5", "*Card 5", "Outside Waitron 5"],
   ],
   [
-    "says the money is the guests' on a bill headed by the customer who booked",
+    "says the money is the guests' on a bill that holds a booking's payment",
     [{}, booking],
     ["cash", "outside_waitron"].map((method) => offer(method, "5.00", { paymentId: "cash" })),
     ["*Cash 5 Paid by guests", "Outside Waitron 5 Paid by guests"],
-    "Acme SL",
+    "Acme SL · Terrace 4",
   ],
   [
-    "says nothing of it on a bill headed by its table",
-    [{}, booking],
+    "names nobody on a bill with no booking's payment",
+    [{}, {}],
     ["cash", "outside_waitron"].map((method) => offer(method, "5.00", { paymentId: "cash" })),
     ["*Cash 5", "Outside Waitron 5"],
-    "Terrace 4",
   ],
   [
     "says nothing of money that is that customer's own",
     [{}, booking],
     ["cash", "outside_waitron"].map((method) => offer(method, "5.00", byCard)),
     ["Cash 5", "*Outside Waitron 5"],
-    "Acme SL",
+    "Acme SL · Terrace 4",
   ],
 ])("the Refund method step %s", async (_, payments, destinations, expected, tableName?: string) => {
   const noDrawer = expected.length === 3 || undefined;

@@ -18,12 +18,11 @@ export const refundWayStyles = css`
 `;
 
 /** Whose money each way gives back of `requested`, named when the ways differ, or when it is the
- * guests' on a bill headed by a booking's customer, `heading`. */
+ * guests' on a bill that holds a booking's payment. */
 function whoseMoney(
   offers: readonly RefundDestination[],
   payments: readonly Paid[],
   requested?: string | null,
-  heading?: string | null,
 ) {
   const names = offers.map((offer) => {
     const most = refundMaximum(offer.maximum, requested);
@@ -41,7 +40,7 @@ function whoseMoney(
     return [t("refund_payout.paid_guests"), payer].filter(Boolean).join(" · ");
   });
   const differ = new Set(names.filter(Boolean)).size > 1;
-  const booked = !!heading && payments.some(({ payer }) => payer === heading);
+  const booked = payments.some(({ method }) => method === "booking_advance");
   return (offer: RefundDestination) => {
     const name = names[offers.indexOf(offer)]!;
     return differ || (booked && name === t("refund_payout.paid_guests")) ? name : "";
@@ -98,7 +97,6 @@ export function refundChoices(
   choose: (offer: RefundDestination) => void,
   requested?: string | null,
   afterCash?: TemplateResult,
-  heading?: string | null,
 ) {
   return sharedChoices(offers, payments, {
     locale: currentLocale(),
@@ -108,7 +106,7 @@ export function refundChoices(
     requested,
     afterCash: chosen === "cash" ? afterCash : undefined,
     reason: (code) => cashPayoutRefusal(code) ?? codeMessage(code),
-    detail: whoseMoney(offers, payments, requested, heading),
+    detail: whoseMoney(offers, payments, requested),
   });
 }
 
