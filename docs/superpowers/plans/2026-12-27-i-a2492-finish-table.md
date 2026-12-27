@@ -1,10 +1,12 @@
-# A2492 · Open the other bill from Finish table
+# A2492 · Mark sent dishes served at Finish table
 
 ## Reuse search
 
-Serving in the sheet would need live groups and quantities for every open or paid bill.
-`sent-orders.ts` and `table-service-actions.ts` check the selected bill. Reuse
-`host.switchBill(id)` in `finish-table.ts` to reach those controls.
+`rg 'markServed|serveListed|dishReleased|switchBill'` found the split and print actions.
+Current orders already covers paid bills and marks which dishes can be served, including
+the check for held extras (`apps/server/src/order-group-reads.ts:512–528,743`).
+Reuse that and the split’s **Mark sent dishes served**. Opening Bill 2 via
+`finish-table.ts` would take an extra press and need new wording.
 
 ## Reproduction
 
@@ -13,7 +15,8 @@ Octopus to Bill 2. After cash settled the rest, the till opened Bill 2. On Bill 
 returned 409 `party.unserved_dishes` with cancellation choices only. “Finish Table s1” /
 “1 dish not served on Bill 2” / “Octopus”. Five more presses reached empty Tables —
 **Close → Table s1 · Bill 1 → Bill 2 → Serve all → Finish table**.
-Lane I’s `receipts/a2492/screen.txt` shows Tables. The final assertion in `run.log` failed.
+Lane I’s `receipts/a2492/screen.txt` shows the sheet (488–501), Served (852) and empty
+Tables (888). The probe looked for Open Bill 2 after leaving the table. Disregard that assertion.
 
 ## Current design
 
@@ -24,7 +27,7 @@ Lane I’s `receipts/a2492/screen.txt` shows Tables. The final assertion in `run
 
 ## Pieces used
 
-- Extend `widgets/finish-table-dialog.ts` with `wt-button.ts` beside each other bill’s heading.
+- Use the `wt-button.ts` action from `widgets/cancel-credit-dialog.ts` once above the bill groups.
   Keep `wt-step-sheet.ts`, `wt-choice-tile.ts` and `wt-foot-button-bar.ts` (`packages/ui/src/components/`).
 - Keep `state/bill-state.ts` labels, `dish-format.ts` counts, `cancel-sheet.ts` amounts,
   `reason-steps.ts`, `approval-step.ts` and `recovery-refusal.ts`.
@@ -32,22 +35,23 @@ Lane I’s `receipts/a2492/screen.txt` shows Tables. The final assertion in `run
 ## One change
 
 1. Before building, get lane P’s review of the drawing and words, then watcher clearance.
-2. In `till-app-parties-closing.test.ts`, watch **Open Bill 2 shows Octopus still unserved**
-   fail for the missing button. Staying must keep Bill 1 and any edited choices.
-3. After the usual unsaved-changes check, dismiss the sheet and switch by bill ID.
-   Never serve, cancel or close automatically. Leave invoices, prices and splits alone.
-4. Update the label and `table-service.md#finish-paid-table` in English, Spanish, Catalan,
-   Valencian and Galician. Rerun the test and confirm **Open Bill 2 → Serve all → Finish table**
-   takes three presses. Get lane P’s pass before requesting landing.
+2. In `till-app-parties-closing.test.ts`, first see **Serve Bill 2 from Bill 1** fail.
+   Assert only the listed, released remainder goes to Serve. No cancellation, refund or second Finish.
+3. In `screens/finish-table.ts`, match listed lines to grouped and ungrouped Current orders by ID.
+   Reuse `servableDishes`, `serveListed`, the existing permission and `meal_end.mark_served` in all
+   six languages. Follow `screens/cancel-credit.ts` for the party request and refusal. On success
+   dismiss and refresh only. Keep Bill 1 selected. Leave prices, invoices and splitting alone.
+4. In `widgets/finish-table-dialog.ts` and its tests, preserve the leave check for edited answers.
+   No action during approval, busy or unanswered Finish, or without current eligible dishes.
+   Update all five guides. Repeat the run expecting **Mark sent dishes served → Finish table**.
+   Get lane P’s pass before requesting landing.
 
 Land-check:
-product: 15-45
-tests: 25-75
+product: 45-95
+tests: 55-115
 files:
-- apps/till/src/widgets/finish-table-dialog.ts
+- apps/till/src/widgets/finish-table-dialog*.ts
 - apps/till/src/screens/finish-table.ts
 - apps/till/src/till-app-parties-closing.test.ts
-- apps/till/src/i18n/strings.ts
-- apps/till/src/i18n/strings/corrections*.ts
 - apps/server/src/guide/*/table-service.md
 - docs/superpowers/plans/2026-12-27-i-a2492-finish-table.md
