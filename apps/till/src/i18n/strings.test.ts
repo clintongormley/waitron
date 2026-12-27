@@ -5,6 +5,16 @@ import { CODE_TABLES, codeMessage } from "./codes.js";
 import { helpEn, helpEs, helpText, type HelpKey } from "./help-strings.js";
 import { catalogues, en, es, type StringKey } from "./strings.js";
 
+it("names the payment without assuming a table when another device answered", () => {
+  expect(en["copied_bill.answered_elsewhere"]).toBe(
+    "Someone already said on another device whether this bill was paid, or the bill has closed.",
+  );
+  expect(es["copied_bill.answered_elsewhere"]).toBe(
+    "Ya se indicó en otro dispositivo si se pagó esta cuenta, o la cuenta se ha cerrado.",
+  );
+  expect(es["copied_bill.answered_elsewhere"]).not.toBe(en["copied_bill.answered_elsewhere"]);
+});
+
 it("agrees with the Galician bill name on the paid dishes card", () => {
   expect(t("paid.items_paid_bill", "gl-ES")).toBe("{bill} · pagada");
 });

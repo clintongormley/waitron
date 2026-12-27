@@ -307,6 +307,7 @@ export const basqueRefunds = {
   "find_page.joined_other": "beste bat",
   "find_page.joined_card_digits": "txartela ··{last4}",
   "copied_bill.heading": "Mahai honek ordaindu du?",
+  "copied_bill.counter": "Eskaera hau ordaindu da?",
   "copied_bill.body":
     "Waitron zerbitzari hau abiarazteko erabilitako kopiatik dator kontu hau. Baliteke gero aurreko Waitron zerbitzarian ordaindu izana.",
   "copied_bill.normal": "Ordaindu gabe: tratatu ohiko kontu gisa",
@@ -327,7 +328,7 @@ export const basqueRefunds = {
     "Kontu honek bidali gabeko platerak ditu. Ezin da aurreko Waitron zerbitzarian ordaindutako kontu gisa itxi.",
   "copied_bill.number_too_long": "Erabili gehienez {max} karaktere",
   "copied_bill.answered_elsewhere":
-    "Kontu honetan jada ez dago «Mahai honek ordaindu du?» galderari erantzun beharrik. Beste gailu batean erantzun dute edo kontua itxi da.",
+    "Beste gailu batean adierazi dute kontua ordaindu den ala ez, edo kontua itxi da.",
   "copied_bill.guest": "Bezeroak aurreko Waitron zerbitzarian ordaindu du?",
   "copied_bill.sumup": "Bezeroak linean ordaindu badu, ordainketa SumUp-en dago.",
   "copied_bill.answer_late": "Eskaera aldatu da. Zure erantzuna beranduegi iritsi da.",

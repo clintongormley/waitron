@@ -17,10 +17,12 @@ import type { OrderSheetInsets } from "../screens/table-action-panel-placement.j
 import { askIfPaid, type CopiedBill } from "../widgets/copied-bill-dialog.js";
 import type { BillRow } from "../api/find-bill-types.js";
 import { orderLabelFor } from "./counter-paid-settlement.js";
+import type { BillPaying } from "./table-pay-quote.js";
 import { billLabel } from "./bill-state.js";
 
 /** A bill from the copy this box started from, as the answer route expects it read. */
 export interface CopiedBillTarget extends CopiedBill {
+  order?: Pick<PartyBill, "orderNumber" | "total">;
   billId: string;
   revision: number;
   expectedEdit: BillEditExpected | null;
@@ -36,6 +38,9 @@ export type CopiedBillSurface = "table" | "counter" | "found";
 
 /** What this till shows of a bill. */
 export interface ShownBill {
+  order?: CopiedBillTarget["order"];
+  place?: string | undefined;
+  counter?: true;
   /** This till's own read says the bill came from the copy and awaits its answer. */
   fromCopy: boolean;
   collection?: NonNullable<CopiedBill["collection"]> & { refresh(): void };
@@ -51,6 +56,8 @@ export interface ShownBillReads {
   /** The Counter's held bill while it is the order loaded now, with that order's revision and label. */
   counter: {
     id: string;
+    orderNumber: number;
+    total: string;
     name?: string;
     fromCopy?: true;
     expectedEdit: BillEditExpected | null;
@@ -59,7 +66,9 @@ export interface ShownBillReads {
   } | null;
   waiting: readonly Pick<CounterWaitingOrder, "id" | "invoiceNumber">[];
   partyBills: readonly PartyBill[];
-  found: Pick<BillLookupRow, "workingOrderId" | "invoiceNumber"> | null;
+  paying: BillPaying | null;
+  tableTitle(): string;
+  found: Pick<BillLookupRow, "workingOrderId" | "invoiceNumber" | "counter" | "tables"> | null;
   knownBillEdit(billId: string): BillEditExpected | null;
 }
 
@@ -74,6 +83,7 @@ export function shownBill(
   if (surface === "counter" && held?.id === billId) {
     const sent = { revision: held.revision, expectedEdit: held.expectedEdit };
     return {
+      order: held,
       fromCopy: held.fromCopy === true,
       label: held.name || held.label || t("station.counter"),
       invoiceNumber: waiting?.invoiceNumber,
@@ -82,8 +92,15 @@ export function shownBill(
   }
   const bill = reads.partyBills.find((row) => row.workingOrderId === billId);
   const found = reads.found?.workingOrderId === billId ? reads.found : undefined;
+  const paying = reads.paying?.billId === billId ? reads.paying.found : undefined;
   const edit = surface === "table" && bill !== undefined ? reads.knownBillEdit(billId) : null;
   return {
+    order: bill,
+    place:
+      surface === "table"
+        ? reads.tableTitle()
+        : (found?.tables ?? paying?.invoice?.tables)?.join(", "),
+    ...(surface === "found" && (found?.counter || paying?.counter) ? { counter: true } : {}),
     fromCopy: surface === "table" && bill?.fromCopy === true,
     reopened: surface === "table" && bill?.reopened === true,
     label: bill && billLabel(bill),
@@ -131,6 +148,7 @@ export async function readCopiedBill(
   if (order.fromCopy !== true) return null;
   return {
     billId,
+    order,
     revision: order.revision,
     expectedEdit: order.expectedEdit,
     label: shown.label ?? order.billName ?? order.label ?? String(order.orderNumber),
@@ -166,6 +184,7 @@ export async function askCopiedBill(
   signal?: AbortSignal,
   readInsets?: () => OrderSheetInsets | undefined,
 ): Promise<CopiedBillOutcome> {
+  delete bill.order;
   let shown: CopiedBill = bill;
   for (;;) {
     const reply = await askIfPaid(host, shown, signal, readInsets);
@@ -251,7 +270,7 @@ export class CopiedBillQuestion {
   async #ask(
     billId: string,
     surface: CopiedBillSurface,
-    { label, invoiceNumber, reopened, sent, collection }: ShownBill,
+    { label, invoiceNumber, reopened, sent, collection, counter, order, place }: ShownBill,
     current: () => boolean,
     refused = false,
   ): Promise<boolean> {
@@ -274,6 +293,13 @@ export class CopiedBillQuestion {
       if (!still()) return false;
       if (target === null && refused) this.host.say("copied_bill.answered_elsewhere");
       if (target === null) return false;
+    }
+    if (surface === "counter" || counter) target.counter = true;
+    const details = target.order ?? order;
+    if (details?.orderNumber != null && details.total != null) {
+      const where = target.counter ? t("station.counter") : place || target.label;
+      const amount = formatMoney(details.total, currentLocale());
+      target.info = [orderLabelFor(details.orderNumber), where, amount].join(" · ");
     }
     if (collection) target.collection = collection;
     if (reopened === true) target = { ...target, reopened };

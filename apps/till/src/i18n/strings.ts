@@ -1980,6 +1980,7 @@ export const en = {
     "With this discount, {reason} discounts take {takes}, {over} over its limit.",
   "bill_discount.giving_past": "With this discount, {reason} discounts go past its limit.",
   "copied_bill.heading": "Has this table paid?",
+  "copied_bill.counter": "Has this order been paid?",
   "copied_bill.guest": "Did the guest pay on the old box?",
   "copied_bill.sumup": "If the guest paid online, the payment is in SumUp.",
   "copied_bill.answer_late": "The order changed. Your answer came too late.",
@@ -2007,7 +2008,7 @@ export const en = {
     "This bill has dishes not yet sent, so it cannot be closed as paid on the old box.",
   "copied_bill.number_too_long": "Use at most {max} characters",
   "copied_bill.answered_elsewhere":
-    "“Has this table paid?” no longer needs answering for this bill: it was answered on another device, or the bill has closed.",
+    "Someone already said on another device whether this bill was paid, or the bill has closed.",
   "discount_check.heading": "Check the discount",
   "discount_check.heading_many": "Check {n} discounts",
   "discount_check.remove": "Remove it",
@@ -5169,6 +5170,7 @@ export const es: Record<StringKey, string> = {
     "Con este descuento, los descuentos «{reason}» suman {takes}, {over} más de su límite.",
   "bill_discount.giving_past": "Con este descuento, los descuentos «{reason}» pasan de su límite.",
   "copied_bill.heading": "¿Ha pagado esta mesa?",
+  "copied_bill.counter": "¿Se ha pagado este pedido?",
   "copied_bill.guest": "¿Pagó el cliente en el servidor anterior?",
   "copied_bill.sumup": "Si el cliente pagó en línea, el pago está en SumUp.",
   "copied_bill.answer_late": "El pedido cambió. Tu respuesta llegó demasiado tarde.",
@@ -5198,7 +5200,7 @@ export const es: Record<StringKey, string> = {
     "Esta cuenta tiene platos sin enviar, así que no se puede cerrar como pagada en el servidor anterior.",
   "copied_bill.number_too_long": "Usa como máximo {max} caracteres",
   "copied_bill.answered_elsewhere":
-    "Esta cuenta ya no necesita respuesta a «¿Ha pagado esta mesa?»: se respondió en otro dispositivo o la cuenta se ha cerrado.",
+    "Ya se indicó en otro dispositivo si se pagó esta cuenta, o la cuenta se ha cerrado.",
   "discount_check.heading": "Revisa el descuento",
   "discount_check.heading_many": "Revisa {n} descuentos",
   "discount_check.remove": "Quitarlo",

@@ -21,6 +21,8 @@ export interface CopiedBill {
     timeZone: string;
   };
   label: string;
+  info?: string;
+  counter?: true;
   invoiceNumber?: string;
   /** The box refuses ending a reopened bill as paid on the old box, so that choice is not shown. */
   reopened?: true;
@@ -292,9 +294,10 @@ export class TillCopiedBillDialog extends LitElement {
   }
 
   override render() {
+    const question = this.bill.counter ? "copied_bill.counter" : "copied_bill.heading";
     const heading = this.bill.collection
       ? t(this.step === "question" ? "copied_bill.guest" : "copied_bill.collection_paid")
-      : t(this.step === "question" ? "copied_bill.heading" : "copied_bill.paid");
+      : t(this.step === "number" ? "copied_bill.paid" : question);
     const name = this.bill.label === "" ? heading : `${heading} — ${this.bill.label}`;
     return html`<wt-step-sheet
       ${trackDialog()}
@@ -309,7 +312,7 @@ export class TillCopiedBillDialog extends LitElement {
       }}
     >
       <h2 slot="heading" data-copied-heading>${heading}</h2>
-      ${this.bill.collection ? html`<div slot="heading" class="order-info">${this.bill.label}${this.step === "number" ? html`<strong>${t("copied_bill.no_ticket")}</strong>` : nothing}</div>` : nothing}
+      ${this.bill.collection || this.bill.info ? html`<div slot="heading" class="order-info">${this.bill.info ?? this.bill.label}${this.bill.collection && this.step === "number" ? html`<strong>${t("copied_bill.no_ticket")}</strong>` : nothing}</div>` : nothing}
       ${this.step === "question" ? this.#question() : this.#numberStep()}
     </wt-step-sheet>`;
   }

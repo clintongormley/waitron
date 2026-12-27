@@ -2,12 +2,13 @@ import type { StringKey } from "../strings.js";
 
 export const galicianPay = {
   "copied_bill.answered_elsewhere":
-    "Xa non hai que responder «Pagou esta mesa?» para esta conta. Respondeuse noutro dispositivo ou a conta xa está pechada.",
+    "Xa se indicou noutro dispositivo se se pagou a conta, ou a conta xa está pechada.",
   "copied_bill.back": "Volve á conta",
   "copied_bill.body":
     "Esta conta vén da copia coa que arrancou este servidor. Pode que se pagase despois no servidor anterior.",
   "copied_bill.close": "Pecha como pagada no servidor anterior",
   "copied_bill.heading": "Pagou esta mesa?",
+  "copied_bill.counter": "Pagouse este pedido?",
   "copied_bill.guest": "Pagou o cliente no servidor anterior?",
   "copied_bill.sumup": "Se o cliente pagou en liña, o pagamento está en SumUp.",
   "copied_bill.answer_late": "O pedido cambiou. A túa resposta chegou demasiado tarde.",

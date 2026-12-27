@@ -151,6 +151,7 @@ export function openBillPay(
     printed: row.invoiceNumber !== null,
     ...(panel ? { counterPayPanel: true } : { startAtAmount: true }),
     found: {
+      counter: row.partyId === null,
       expectedEdit: foundBillEdit(row),
       label: row.label ?? String(row.invoiceNumber ?? row.orderNumber),
       invoice: row,

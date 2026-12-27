@@ -34,6 +34,7 @@ export interface PayingOrder {
   /** A bill opened without loading it into the basket (Find a bill, or Finish table's refund). Use
    * the found edit, label and invoice. */
   found?: {
+    counter?: boolean;
     expectedEdit: BillEditExpected | null | undefined;
     label?: string;
     payInvoice?:

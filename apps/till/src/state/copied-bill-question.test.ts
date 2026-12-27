@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { TillApi } from "../api/client.js";
-import { en, es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { CopiedBillQuestion, type CopiedBillHost, type ShownBill } from "./copied-bill-question.js";
@@ -77,11 +76,6 @@ it("says the question no longer needs answering when the read after a refusal fi
   await vi.waitFor(() => expect(host.say).toHaveBeenCalledWith("copied_bill.answered_elsewhere"));
   expect(host.say).toHaveBeenCalledOnce();
   expect(sheet()).toBeNull();
-  expect(en["copied_bill.answered_elsewhere"]).toBe(
-    "“Has this table paid?” no longer needs answering for this bill: it was answered on another device, or the bill has closed.",
-  );
-  expect(es["copied_bill.answered_elsewhere"]).toContain(`«${es["copied_bill.heading"]}»`);
-  expect(es["copied_bill.answered_elsewhere"]).not.toBe(en["copied_bill.answered_elsewhere"]);
 });
 
 it("says the bill could not be read again when the read after a refusal fails", async () => {

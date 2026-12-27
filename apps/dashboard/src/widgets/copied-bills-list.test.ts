@@ -215,6 +215,37 @@ it.each([
   },
 );
 
+it("wraps the ending and answer at the same width in How it ended", async () => {
+  setLocale("gl-ES");
+  const el = await mount(
+    stubApi({
+      listCopiedBills: vi.fn().mockResolvedValue({
+        rows: [
+          ROWS[1]!,
+          row("long", {
+            tables: ["Garden terrace by the fountain"],
+            answer: { ...marta, kind: "normal", by: "Alexandra Garcia Fernandez Rodriguez" },
+          }),
+        ],
+        timeZone: "Europe/Madrid",
+      }),
+    }),
+  );
+  const mark = rowOf(el, "long").querySelector<HTMLElement>('[part~="mark"]')!;
+  const ending = rowOf(el, "sold").querySelector<HTMLElement>('[part~="value"]')!;
+  for (const width of ["800px", "390px"]) {
+    el.style.width = width;
+    mark.scrollIntoView({ inline: "center", block: "nearest", behavior: "instant" });
+    const bounds = table(el).getBoundingClientRect();
+    for (const line of [ending, mark]) {
+      expect(line.clientWidth).toBe(176);
+      expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth + 1);
+      expect(line.getBoundingClientRect().left).toBeGreaterThanOrEqual(bounds.left);
+      expect(line.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
+    }
+  }
+});
+
 it("marks a bill with two invoices and the old box's VAT, and not one the old box was not paid for", async () => {
   setLocale("en-GB");
   localStorage.setItem("waitron.copied-bills.table:columns", JSON.stringify({ oldInvoice: false }));

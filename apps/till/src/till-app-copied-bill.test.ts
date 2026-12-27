@@ -41,7 +41,7 @@ afterEach(() => vi.restoreAllMocks());
 
 let api: TillApi;
 
-const marked = billOf({ fromCopy: true, revision: 5 });
+const marked = { ...billOf({ fromCopy: true, revision: 5 }), orderNumber: 17 };
 
 async function openMarked(overrides: Record<string, unknown> = {}) {
   api = stubApi({
@@ -108,6 +108,9 @@ it.each(["table", "counter"] as const)(
       await expect.poll(() => sheet(el)).not.toBeNull();
       const shared = sheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!;
       await shared.updateComplete;
+      expect(sheet(el)!.shadowRoot!.querySelector(".order-info")?.textContent).toBe(
+        surface === "counter" ? "No. 9 · Counter · €30.00" : "No. 17 · 4 · €120.00",
+      );
       const panel = shared
         .shadowRoot!.querySelector("wt-dialog")!
         .shadowRoot!.querySelector("dialog")!;
@@ -472,6 +475,7 @@ const counterOrder = (fromCopy: boolean) => ({
   zoneId: null,
   id: "wo-9",
   orderNumber: 9,
+  total: "30.00",
   revision: 2,
   label: null,
   expectedEdit: null,
@@ -541,6 +545,9 @@ it("asks before Pay on a Counter order from the copy, naming an unnamed one Coun
   const el = await payHeldCounterOrder(true);
   await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
   expect(sheet(el)!.bill.label).toBe(t("station.counter"));
+  expect(text(sheet(el)!.shadowRoot!.querySelector("[data-copied-heading]"))).toBe(
+    "Has this order been paid?",
+  );
   expect(dialog(el)).toBeNull();
   expect(api.previewBillPayment).not.toHaveBeenCalled();
   const reads = vi.mocked(api.retrieveWorkingOrder).mock.calls.length;

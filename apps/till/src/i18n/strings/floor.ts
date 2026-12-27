@@ -7,6 +7,7 @@ export const catalanFloor = {
   "bill_pay.items_own_bill_printed_full":
     "Es corregeix la factura ({customer}) i es torna a obrir el compte.",
   "copied_bill.heading": "La taula ja ha pagat?",
+  "copied_bill.counter": "Ja s’ha pagat aquesta comanda?",
   "copied_bill.guest": "El client va pagar al servidor anterior?",
   "copied_bill.sumup": "Si el client ha pagat en línia, el pagament és a SumUp.",
   "copied_bill.answer_late": "La comanda ha canviat. La teva resposta ha arribat massa tard.",
@@ -36,7 +37,7 @@ export const catalanFloor = {
     "El compte té plats sense enviar i no es pot tancar com a pagat al servidor anterior.",
   "copied_bill.number_too_long": "El número de factura no pot superar els {max} caràcters",
   "copied_bill.answered_elsewhere":
-    "La pregunta «La taula ja ha pagat?» ja s’ha respost en un altre dispositiu o el compte s’ha tancat.",
+    "Ja s’ha indicat en un altre dispositiu si s’ha pagat el compte, o el compte s’ha tancat.",
   "counter.floor_ready": "A punt per lliurar",
   "departure.left_unpaid": "Sense pagar",
   "department_transfer.accept_from": "Accepta el traspàs · de {department}",
@@ -383,6 +384,7 @@ export const catalanFloor = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianFloor = {
+  "copied_bill.counter": "Ja s’ha pagat esta comanda?",
   "floor.job_receipt_to_correct": "Corregix el tiquet",
   "floor.job_invoice_to_correct": "Corregix la factura",
   "floor.job_to_correct_short": "Corregix",

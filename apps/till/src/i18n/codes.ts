@@ -434,15 +434,15 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "copied_bill.unanswered": {
     "eu-ES":
-      "Kontu hau Waitron zerbitzari hau abiarazteko erabilitako kopiatik dator. Oraindik ez zaio erantzun «Mahai honek ordaindu du?» galderari.",
-    en: "This bill came from the copy this box started from, and “Has this table paid?” has not been answered yet.",
-    es: "Esta cuenta viene de la copia con la que arrancó este servidor y todavía no tiene respuesta a «¿Ha pagado esta mesa?».",
+      "Kontu hau Waitron zerbitzari hau abiarazteko erabilitako kopiatik dator. Oraindik inork ez du baieztatu ordaindu den ala ez.",
+    en: "This bill came from the copy this box started from, and nobody has confirmed whether it was paid.",
+    es: "Esta cuenta viene de la copia con la que arrancó este servidor y nadie ha confirmado si se pagó.",
     "ca-ES":
-      "El compte prové de la còpia amb què es va posar en marxa aquest servidor. Encara no s’ha respost «La taula ja ha pagat?».",
+      "El compte prové de la còpia amb què es va posar en marxa aquest servidor. Ningú no ha confirmat si s’ha pagat.",
     "ca-ES-valencia":
-      "El compte prové de la còpia amb què es va posar en marxa este servidor. Encara no s’ha respost «La taula ja ha pagat?».",
+      "El compte prové de la còpia amb què es va posar en marxa este servidor. Ningú ha confirmat si s’ha pagat.",
     "gl-ES":
-      "Esta conta vén da copia coa que arrancou este servidor e aínda non se respondeu «Pagou esta mesa?».",
+      "Esta conta vén da copia coa que arrancou este servidor e ninguén confirmou se se pagou.",
   },
   "copied_bill.not_marked": {
     "eu-ES":

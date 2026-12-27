@@ -143,6 +143,7 @@ export interface PartyBill {
   /** An open or placed bill copied from the old box (an emergency switch or a restore) that can
    * still be answered "Has this table paid?"; absent on every other bill. */
   fromCopy?: true;
+  orderNumber?: number;
   /** An abandoned bill answered, by staff or by the box itself, as paid on the old box. */
   paidOnOldBox?: true;
   total: string;
@@ -693,7 +694,9 @@ export async function readPartyBills(
       status: bill.status,
       ...(bill.cancelled === undefined ? {} : { cancelled: bill.cancelled }),
       leftUnpaid: bill.leftUnpaid,
-      ...(bill.fromCopy === undefined ? {} : { fromCopy: bill.fromCopy }),
+      ...(bill.fromCopy === undefined
+        ? {}
+        : { fromCopy: bill.fromCopy, orderNumber: bill.orderNumber }),
       ...(bill.paidOnOldBox === undefined ? {} : { paidOnOldBox: bill.paidOnOldBox }),
       total: bill.total,
       outstanding: bill.outstanding,
@@ -795,6 +798,7 @@ async function readFamilyBills(
   const rows = await tx
     .select({
       workingOrderId: workingOrders.id,
+      orderNumber: workingOrders.orderNumber,
       partyId: workingOrders.partyId,
       label: workingOrders.label,
       status: workingOrders.status,
@@ -853,7 +857,7 @@ async function readFamilyBills(
       status: row.status,
       ...(row.waitingCancelled ? { cancelled: true as const } : {}),
       leftUnpaid: row.leftUnpaid,
-      ...(isUnansweredCopy(row) ? { fromCopy: true as const } : {}),
+      ...(isUnansweredCopy(row) ? { fromCopy: true as const, orderNumber: row.orderNumber } : {}),
       ...(row.paidOnOldBox ? { paidOnOldBox: true as const } : {}),
       total,
       outstanding: overpaid === undefined ? outstanding : ZERO,

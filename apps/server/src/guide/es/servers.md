@@ -405,7 +405,7 @@ restauración**, más abajo.
 **Cuentas de antes de un traspaso o una restauración** muestra cada cuenta que estaba abierta o
 impresa en la copia con la que arrancó este servidor, y cómo terminó. **Sin responder** indica que
 la caja aún pregunta [**¿Ha pagado esta mesa?**](table-service.md#copied-bill) para ella:
-respóndela en su mesa. **Dos facturas** indica que el servidor anterior cobró la cuenta y que este
+respóndela en su mesa o en el Mostrador. **Dos facturas** indica que el servidor anterior cobró la cuenta y que este
 servidor también emitió una factura por ella. Si este servidor también cobró, los clientes pagaron
 dos veces: devuelve el pago de este servidor ([cómo](table-service.md#give-money-back)). Si puedes
 exportar informes, **Descargar hoja de cálculo** guarda la misma lista para tu gestor.

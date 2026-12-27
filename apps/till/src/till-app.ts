@@ -5436,7 +5436,6 @@ export class TillApp extends TillStartup {
     await this.#newSaleAfterSettled();
   }
 
-  /** A settled order is no longer held, so reading it again would only say it is gone. */
   async #newSaleAfterSettled(showDocument?: () => void): Promise<void> {
     void this.#handOver.afterPayment(this.#store.id);
     if (showDocument) showDocument();
@@ -5447,14 +5446,14 @@ export class TillApp extends TillStartup {
 
   #shownBill(billId: string, surface: CopiedBillSurface): ShownBill {
     const held = this.#counterBillEdit;
+    const { loadGeneration, revision, label, total } = this.#store;
     return shownBill(billId, surface, {
-      counter:
-        held?.visit === this.#store.loadGeneration
-          ? { ...held, revision: this.#store.revision, label: this.#store.label }
-          : null,
+      counter: held?.visit === loadGeneration ? { ...held, revision, label, total } : null,
+      tableTitle: () => this.#activeTableTitle(),
       waiting: this.counterWaiting,
       partyBills: this.partyBills,
       found: this.collectionBill,
+      paying: this.billPaying,
       knownBillEdit: (id) => this.#tableChecks.knownBillEdit(id),
     });
   }
