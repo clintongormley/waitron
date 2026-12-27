@@ -1,3 +1,4 @@
+import { tableNames } from "./receipt-order.js";
 import {
   businessDayAt,
   businessDayBounds,
@@ -71,9 +72,7 @@ export const guestHoldAt = sql`(select created_at from service_commands
   where scope_kind = 'bill' and scope_id = wo.id and submission_id = 'guest-unavailable'
   and kind = 'guest-unavailable')`;
 
-export const tableNames = sql`coalesce((select group_concat(j.value, ', ') from json_each(p.table_names) j),
-        (select group_concat(d.label, ', ') from party_tables pt join dining_tables d on d.id = pt.table_id
-          where pt.party_id = wo.party_id), dt.label, wo.delivery_table_label)`;
+export { tableNames };
 
 export const keptBillShares = sql`
     select bp.working_order_id, k.kept_by, k.kept_at, 'tip' as type,

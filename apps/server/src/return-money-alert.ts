@@ -4,8 +4,7 @@ import { recordIncidentOnce } from "@waitron/core";
 import { incidents, type Transaction } from "@waitron/db";
 import { AppError, jobOrigin } from "@waitron/shared";
 import { eq, sql } from "drizzle-orm";
-import { tableNames } from "./overpaid-bills.js";
-import { readReceiptOrder } from "./receipt-order.js";
+import { readReceiptOrder, tableNames } from "./receipt-order.js";
 
 type Payment = Record<"id" | "orderId" | "method" | "at", string> & {
   cents: number;

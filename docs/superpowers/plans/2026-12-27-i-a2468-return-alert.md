@@ -19,10 +19,12 @@
 
 **Watcher update, 27 Dec 12:09** · Include held amounts and ended bills outside the invoice return. Skip and log unreadable entries individually. Reserve space for details. Name advances by receipt and leave them out of Pay. The pop-up shows only the heading. Append entries only until handled. Test copied payments, a planned switch and overflow. The watcher cleared 220 product lines apart from translations and 230 test lines.
 
+**Watcher update, 27 Dec 15:41** · Warn even when the first box returns directly to the third after two emergency switches. Keep planned moves quiet. List unfinished card payments and refunds separately in the same alert, using lane P’s words for the unknown result. Move no money. Lane L checks both cases. The new limits below replace the earlier estimates.
+
 ```text
 Land-check:
-product: 110-220
-tests: 140-230
+product: 110-370
+tests: 140-460
 files:
 - apps/dashboard/src/widgets/alert-toast.ts
 - packages/db/src/schema/incidents.ts
@@ -30,6 +32,8 @@ files:
 - apps/server/src/return-records.ts
 - apps/server/src/return-records-api.ts
 - apps/server/src/return-money-alert.ts
+- apps/server/src/receipt-order.ts
+- apps/server/src/overpaid-bills.ts
 - apps/server/src/return-waiting-refund.test.ts
 - packages/fiscal-verifactu/src/errors.ts
 - apps/dashboard/src/i18n/alert-messages.ts
@@ -37,6 +41,10 @@ files:
 - apps/dashboard/src/i18n/alerts.test.ts
 - apps/dashboard/src/widgets/alert-format.ts
 - apps/dashboard/src/widgets/alert-row.ts
+- apps/dashboard/src/widgets/alert-row.test.ts
+- apps/server/src/advance-corrections.test.ts
+- apps/server/src/bill-overpaid.test.ts
+- apps/server/src/close-of-day.reopened.test.ts
 - apps/dashboard/src/screens/alerts-screen.ts
 - apps/dashboard/src/dashboard-app.test.ts
 - apps/server/src/guide/*/servers.md

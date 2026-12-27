@@ -752,6 +752,19 @@ it("Missing money names both the card payment and the completed refund on one pr
   ]);
 });
 
+it("warns the third box when the first returns after two emergency switches", async () => {
+  const old = await oldBox();
+  const id = await tabWith(old, "Steak");
+  const third = await takeOver(old);
+  await sale.payPart(old, id, { cash: "13.00" });
+  await recordSuccessor(third, { scenario: "emergency" });
+  expect(await (await returning(old, third))()).toBe("confirmed");
+  expect(third.db.all(sql`select id from bill_payments`)).toEqual([]);
+  expect(await moneyAlerts(third)).toMatchObject([
+    { params: { lines: [{ orderId: id, cents: 1300, method: "cash" }] } },
+  ]);
+});
+
 it.each(["controlled", "emergency"] as const)(
   "only lists missing payments after switching (%s)",
   async (scenario) => {

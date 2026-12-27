@@ -99,7 +99,8 @@ export function mountReturnRecordsApi(
                   }
                 : {},
           });
-          if (activation?.scenario === "emergency")
+          // A return after two switches can arrive without a direct takeover from this box.
+          if (activation?.scenario !== "controlled")
             await warnMissingMoney(tx, body.money, now, log);
           if (typeof complete !== "boolean") return complete;
           if (takeover !== undefined && complete)
