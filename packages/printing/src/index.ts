@@ -60,6 +60,7 @@ export {
   PRINT_RETRY_MAX_WAIT_MS,
   PULL_BATCH_LIMIT,
   claimPrintJobs,
+  endKitchenPaperBefore,
   reportPrintJob,
   runAgentOnce,
 } from "./runtime.js";

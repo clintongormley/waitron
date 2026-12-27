@@ -929,6 +929,9 @@ heading. Lift your finger when the dashed line shows the gap you want.
 
 ## Reprint a kitchen ticket {#kitchen-ticket-reprint}
 
+You don’t need to reprint just because the printer was off. If you reprint all the dishes
+still needed on a waiting ticket, the copy replaces it.
+
 When you see **Kitchen ticket not printed** in the order or at the top of the menu, check the
 printer. Look for **Not printed** under the affected dishes, then tap **Reprint**. For each bill that needs a reprint, this prints its fired dishes again
 for every station, along with any tickets already sent for held dishes, marked **HOLD**.

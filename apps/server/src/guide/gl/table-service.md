@@ -1027,6 +1027,9 @@ cabeceira doutro grupo en espera. Levanta o dedo cando a liña descontinua marqu
 
 ## Volver imprimir un tícket de cociña {#kitchen-ticket-reprint}
 
+Se a impresora estaba apagada, non tes que volver imprimir. Se volves imprimir todos os pratos
+que quedan por preparar nun tícket pendente, a copia substitúeo.
+
 Se ves **Tícket de cociña sen imprimir** no pedido ou na parte superior da carta, comproba a
 impresora. Busca **Sen imprimir** baixo os pratos afectados e toca **Volve imprimir**. Para cada
 conta que precise outra copia, imprímense de novo os pratos enviados a preparar en todas as

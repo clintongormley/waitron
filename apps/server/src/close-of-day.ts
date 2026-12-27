@@ -13,6 +13,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
+import { endKitchenPaperBefore } from "@waitron/printing";
 import { codeOf } from "@waitron/server-kit";
 import {
   businessDayAt,
@@ -587,14 +588,17 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
 
   /** Each bill to close, and how, then each table to free. The printed ones are read once the others
    * are closed: closing a reopened bill can leave another it closed first printed and owing. */
-  async function* dueWork(rule: CloseOfDayRule) {
-    yield* await withTransaction(deps.db, async (tx) => [
-      ...(await dueReopenings(tx, rule)).map((billId) => ({
-        billId,
-        finish: closeReopenedAtClose,
-      })),
-      ...(await dueBills(tx, rule)).map((billId) => ({ billId, finish: issueBillAtClose })),
-    ]);
+  async function* dueWork(rule: CloseOfDayRule, holds: number, signal: AbortSignal) {
+    yield* await withTransaction(deps.db, async (tx) => {
+      if (stopBeforeBill(holds, signal) === undefined) endKitchenPaperBefore(tx, rule.dayStartedAt);
+      return [
+        ...(await dueReopenings(tx, rule)).map((billId) => ({
+          billId,
+          finish: closeReopenedAtClose,
+        })),
+        ...(await dueBills(tx, rule)).map((billId) => ({ billId, finish: issueBillAtClose })),
+      ];
+    });
     // Read without the write lock: each is checked again in its own transaction.
     for (const { id } of await dueUnpaid(deps.db, rule, cfg.nodeId))
       yield { billId: id, finish: closePrintedAtClose };
@@ -651,7 +655,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
       unfinished.push(billId);
       for (const id of underWay) observe(billId, id);
     };
-    for await (const { billId, finish } of cardsOnly ? [] : dueWork(rule)) {
+    for await (const { billId, finish } of cardsOnly ? [] : dueWork(rule, holds, signal)) {
       const named = finish === freeTableAtClose ? "partyId" : "workingOrderId";
       let stop = stopBeforeBill(holds, signal);
       try {

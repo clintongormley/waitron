@@ -113,6 +113,15 @@ function kitchenPaper(table: SQL) {
     or coalesce(json_extract(${table}.reprint_document, '$.builder') in ('kitchen_ticket', 'correction_slip'), false)))`;
 }
 
+export function endKitchenPaperBefore(tx: Transaction, dayStart: Date) {
+  tx.run(sql`
+    update print_jobs set status = 'failed', attempts = max(attempts, ${MAX_DELIVERY_ATTEMPTS}),
+      next_attempt_at = null
+    where created_at < ${dayStart.toISOString()}
+      and (status in ('queued', 'printing') or (status = 'failed' and attempts < ${MAX_DELIVERY_ATTEMPTS}))
+      and ${kitchenPaper(sql`print_jobs`)}`);
+}
+
 /** Remote callers must commit this claim before sending its payload. */
 export async function claimPrintJobs(
   tx: Transaction,

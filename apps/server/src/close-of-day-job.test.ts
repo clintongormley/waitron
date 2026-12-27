@@ -10,6 +10,7 @@ import {
   installChangeFeed,
   readVenueClock,
   outgoingMail,
+  printJobs,
   saveSettings,
   settings,
   taxpayer,
@@ -57,6 +58,12 @@ import { placeOrder } from "./testing/order-writer-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
 import { markServedAtTable, serveSent } from "./testing/serve-line.js";
+import {
+  addPrintAgent,
+  claimJobs,
+  printNextJob,
+  receiptPrinter,
+} from "./testing/venue-printing.js";
 import "./errors.js";
 
 const refused = vi.hoisted(() => new Map<string, Error>());
@@ -236,6 +243,33 @@ function issued(billId: string): boolean {
 describe("bills.close_of_day", () => {
   beforeEach(() => {
     seatHolds = false;
+  });
+
+  it("ends yesterday's kitchen retries and copies but keeps receipts and today's tickets", async () => {
+    const { id: printerId } = await receiptPrinter(venue);
+    const agent = await addPrintAgent(venue);
+    at = day(-8).startAt;
+    const paper = {
+      printerId,
+      payload: Buffer.from([1]),
+      createdAt: new Date(at - 1).toISOString(),
+    };
+    const notice = { ...paper, printoutKind: "kitchen_notice" as const };
+    const original = randomUUID();
+    const receipt = randomUUID();
+    const fresh = randomUUID();
+    await inTx(venue, (tx) =>
+      tx.insert(printJobs).values([
+        { ...notice, id: original, status: "failed", attempts: 2 },
+        { ...notice, resendOf: original, attempts: 7 },
+        { ...paper, id: receipt },
+        { ...notice, id: fresh, createdAt: new Date(at).toISOString() },
+      ]),
+    );
+    await look(job());
+    expect(await printNextJob(venue, agent, printerId)).toBe(receipt);
+    expect(await printNextJob(venue, agent, printerId)).toBe(fresh);
+    expect(await claimJobs(venue, agent, printerId)).toEqual([]);
   });
 
   it("issues the bill before a failed tip timetable write and retries the close", async () => {
