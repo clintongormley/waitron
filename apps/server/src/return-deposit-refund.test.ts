@@ -184,8 +184,8 @@ it.each([
 
   expect(isOpen(now, billId)).toBe(true);
   expect(await onAdvance.close(billId)).toMatchObject({
-    status: 400,
-    json: { code: "sale.correction_breakdown_invalid" },
+    status: 409,
+    json: { code: "bill.changed_on_both_boxes" },
   });
   expect(onAdvance.correctionsAgainst(saleId)).toMatchObject([{ change: -cents(bill.rest) }]);
   for (const id of depositIds) expect(onAdvance.correctionsAgainst(id)).toEqual([]);
