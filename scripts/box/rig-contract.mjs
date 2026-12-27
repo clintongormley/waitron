@@ -42,6 +42,7 @@ export const RIG_CASES = Object.freeze([
   "preboot-tamper",
   "recipe-setup",
   "installed-setup",
+  "installed-not-locked",
   "installed-refusals",
   "installed-usb-drive",
   "existing-stick",

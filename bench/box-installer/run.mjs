@@ -10,7 +10,7 @@ import { appendFileSync, createReadStream } from "node:fs";
 import { mkdir, readFile, writeFile, copyFile, truncate, open, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
-import { runDiskCommand } from "../../scripts/box/disk-start.mjs";
+import { DISK_NOT_LOCKED, runDiskCommand } from "../../scripts/box/disk-start.mjs";
 import { findNameTag, decodeNameTag } from "../../scripts/box/name-tag.mjs";
 import {
   diskRecoveryKeyPassphrase,
@@ -37,6 +37,7 @@ import {
 import { stayedUpCheck } from "./upgrade.mjs";
 
 const { caseName, runDir } = parseRigArgs(process.argv.slice(2));
+const notLockedCase = caseName === "installed-not-locked";
 const upgradeCase = ["upgrade-manual", "upgrade-power-cut"].includes(caseName);
 if (upgradeCase && !process.env.B3_UPGRADE_STATE) throw new Error("B3_UPGRADE_STATE must be set");
 // An emulated PC is slower than a real box, so the rehearsal lifts these limits inside it.
@@ -63,6 +64,7 @@ const started = Date.now();
 if (
   caseName === "preboot-local" ||
   caseName === "installed-setup" ||
+  notLockedCase ||
   caseName === "installed-refusals" ||
   caseName === "installed-usb-drive" ||
   caseName === "existing-stick" ||
@@ -536,17 +538,21 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
   const serialOutput = "\n[Service]\nTTYPath=/dev/ttyS0\n";
   async function boot(name, source, marker, deadline, returnHash, upgrade) {
     const returning = returnHash !== undefined;
-    const tpmSocket = await startTpm(name === "keyboard");
+    const chipArgs = notLockedCase
+      ? []
+      : [
+          "-chardev",
+          `socket,id=chrtpm,path=${await startTpm(name === "keyboard")}`,
+          "-tpmdev",
+          "emulator,id=tpm0,chardev=chrtpm",
+          "-device",
+          "tpm-crb,tpmdev=tpm0",
+        ];
     const phaseStarted = Date.now();
     const monitor = join(runDir, `${name}-monitor.sock`);
     const args = [
       ...common.filter((arg) => !returning || arg !== "-no-reboot"),
-      "-chardev",
-      `socket,id=chrtpm,path=${tpmSocket}`,
-      "-tpmdev",
-      "emulator,id=tpm0,chardev=chrtpm",
-      "-device",
-      "tpm-crb,tpmdev=tpm0",
+      ...chipArgs,
       "-monitor",
       `unix:${monitor},server=on,wait=off`,
       "-drive",
@@ -598,6 +604,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
         execFileSync("sync"); console.log("B3_ENROLLED:yes");`;
       observedUnit += `ExecStartPost=/bin/sh -ec 'echo ${Buffer.from(enrol).toString("base64")} | base64 -d | node --input-type=module'\n`;
     }
+    if (source && notLockedCase) observedUnit += "Environment=WAITRON_DISK_NOT_LOCKED=yes\n";
     args.push(
       "-smbios",
       `type=11,value=io.systemd.credential.binary:systemd.extra-unit.${unitName}.service=${Buffer.from(observedUnit).toString("base64")}`,
@@ -630,6 +637,8 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
         new URL("../../deploy/box/waitron-dev.service", import.meta.url),
         "utf8",
       );
+      const noRecoveryKey =
+        'test -z "$(ls -A /var/lib/waitron-host/disk-recovery 2>/dev/null)"; echo B3_NO_RECOVERY_KEY:yes';
       const copy =
         "mkdir -m 0700 /run/b3-key-proof; mount /dev/vdb /run/b3-key-proof; cp /var/lib/waitron-host/disk-recovery/*.json /run/b3-key-proof/; sync; umount /run/b3-key-proof";
       const clock = `const fs=require("node:fs"),net=require("node:net"); const p="/run/waitron-box/box.sock"; const s=fs.statSync(p); if(s.uid!==0||s.gid!==10001||(s.mode&511)!==432)throw Error("socket permissions"); const c=net.connect(p); let text=""; c.setTimeout(30000,()=>{c.destroy();process.exitCode=1});c.on("connect",()=>c.write("clock.status\\n"));c.on("data",b=>text+=b);c.on("end",()=>{if(JSON.parse(text).ok!==true)throw Error(text);console.log("B3_CLOCK:"+text.trim())});c.on("error",e=>{throw e})`;
@@ -707,7 +716,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
         "curl -kfsS --max-time 60 https://127.0.0.1/health >/run/b3-health.json; echo B3_RETURN_HEALTH:$(cat /run/b3-health.json); echo B3_RETURN_READY";
       args.push(
         "-smbios",
-        `type=11,value=io.systemd.credential.binary:systemd.extra-unit.waitron-dev.service=${Buffer.from(unit + `${serialOutput}ExecStartPost=/bin/sh -ec '${returning ? returned : `${copy}${checks}`}'\n`).toString("base64")}`,
+        `type=11,value=io.systemd.credential.binary:systemd.extra-unit.waitron-dev.service=${Buffer.from(unit + `${serialOutput}ExecStartPost=/bin/sh -ec '${returning ? returned : `${notLockedCase ? noRecoveryKey : copy}${checks}`}'\n`).toString("base64")}`,
       );
     }
     await writeFile(join(runDir, `${name}-args.json`), JSON.stringify(args));
@@ -922,10 +931,13 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
     await install.finish();
     if (!installSucceeded(install.serial))
       throw new Error("install service did not report success");
-    const bootstrap = await boot("bootstrap", false, "B3_DISK_START:", 1500000);
-    await bootstrap.finish();
-    if (!bootstrapSucceeded(bootstrap.serial))
-      throw new Error("bootstrap did not restart without Docker");
+    let bootstrap;
+    if (!notLockedCase) {
+      bootstrap = await boot("bootstrap", false, "B3_DISK_START:", 1500000);
+      await bootstrap.finish();
+      if (!bootstrapSucceeded(bootstrap.serial))
+        throw new Error("bootstrap did not restart without Docker");
+    }
     if (caseName === "preboot-local") {
       const enrol = await boot("enrol", false, "B3_ENROLLED:", 1500000);
       await enrol.stop();
@@ -1142,6 +1154,17 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
         await guest.stop();
       }
     }
+    const notLockedHeader = async (label) => {
+      const { tag, keyslots, otherTokens } = await headerProof(label);
+      if (
+        tag !== null ||
+        Object.keys(keyslots).length !== 1 ||
+        JSON.stringify(Object.values(otherTokens)) !== JSON.stringify([DISK_NOT_LOCKED])
+      )
+        throw new Error(`${label}: the header is not one key slot and the "not locked" mark`);
+      return JSON.stringify({ keyslots, otherTokens });
+    };
+    const installedHeader = notLockedCase ? await notLockedHeader("after-install") : null;
     const first = await inspect("first");
     const beforeTag = caseName === "existing-stick" ? await headerProof("before-prepare") : null;
     const again = await inspect("again");
@@ -1256,6 +1279,28 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
       )
         throw new Error("return changed unlock material");
     }
+    if (notLockedCase) {
+      if ((await notLockedHeader("after-starts")) !== installedHeader)
+        throw new Error("starting changed the header");
+      for (const name of ["first", "again"]) {
+        const serial = await readFile(join(runDir, `${name}-serial.log`), "utf8");
+        if (serial.includes('"action":"restart"')) throw new Error(`${name} asked for a restart`);
+        if (rigLine(serial, "B3_NO_RECOVERY_KEY:") !== "yes")
+          throw new Error(`${name} did not show that the disk keeps no recovery key`);
+      }
+      if (!/^[a-f0-9]{64}$/.test(first.measured) || first.measured !== again.measured)
+        throw new Error("measured boot bytes changed between starts");
+    } else await checkChipStarts(install, bootstrap, first, again);
+    const failures = installedFailures(
+      JSON.parse(await readFile(join(output, "inventory.json"), "utf8")),
+      installedUuid,
+      first,
+      again,
+      { notLocked: notLockedCase },
+    );
+    if (failures.length) throw new Error(failures.join(", "));
+  }
+  async function checkChipStarts(install, bootstrap, first, again) {
     const sourcePcr = Buffer.from(rigLine(install.serial, "B3_PCRS:"), "base64").toString();
     const bootstrapPcr = Buffer.from(rigLine(bootstrap.serial, "B3_PCRS:"), "base64").toString();
     const pcr = (text, index) =>
@@ -1277,13 +1322,6 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
     )
       throw new Error("measured boot bytes changed after enrollment");
     await retainedKeyProof(target, proof, tpmRoot, first.luksUuid);
-    const failures = installedFailures(
-      JSON.parse(await readFile(join(output, "inventory.json"), "utf8")),
-      installedUuid,
-      first,
-      again,
-    );
-    if (failures.length) throw new Error(failures.join(", "));
   }
   await writeFile(
     join(runDir, "timing.json"),

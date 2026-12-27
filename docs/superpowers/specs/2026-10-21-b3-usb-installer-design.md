@@ -497,6 +497,12 @@ settled by the experiments below and not by reading:
      command line carries `rd.shell=0 rd.emergency=reboot` — which register 8 records, so it cannot be
      changed without breaking the seal (P36).
    Reasoning, for slice 1 to show, by experiments (c) and (i).
+   **2026-12-27 (A2511), the one exception:** with the option `rd.waitron.not-locked` on the kernel
+   command line (§7.3), the hook does not ask the chip for a key. It still tries to extend the
+   register, and the start goes on if that fails, because the computer may have no chip. That does not
+   weaken a locked box: register 8 records the command line, and a locked box's key is sealed to a
+   register 8 without the option, so the chip refuses that key on such a start. The hook does not look
+   at the mark in the disk's header (§7.3), because anybody who prepares a fake disk can write one.
 4. **Register 5 too, the partition table of the disk the box started from** (P37): an ordinary
    stick's partition table (a Debian live stick, this installer) differs from the box's, and nothing
    changes the box's own after install (§5.5), so it keeps ordinary sticks out in both the normal
@@ -576,6 +582,17 @@ The installer cannot seal the key to the box's own start-up — it is a differen
    a fixed page the box's host service (§8) answers at `waitron.local` in that state, naming what
    failed and showing no secret. **My call.**
 
+   **2026-12-27 (A2511), the one exception:** the owner decided that a computer without a security
+   chip may be installed after the person has read that anybody who steals its disk can read
+   everything on it, and has chosen to continue. The installer screens the owner told us to build that
+   day treat Secure Boot off the same way. The installer writes two things: a mark in the header of the
+   disk it has just formatted, and the option `rd.waitron.not-locked` on the kernel command line. The
+   option makes the startup image open the disk with the empty passphrase without asking the chip
+   (§7.2 item 3). The mark makes the first-start service accept that: it makes no chip key and no
+   recovery key, and does not restart. That disk is not locked. A disk without the mark still stops
+   here. Built so far: the mark and the option, which only the rehearsal writes, and the start. Not
+   built: the page that asks. [Plan](../plans/2026-12-27-a2511-disk-not-locked.md).
+
 The window between the install and the first start is the few minutes the person spends taking out
 the stick; the disk then holds Debian and Waitron's images but no venue. Someone who copied the
 container's header in that window and stole the disk later could open it, because the container's
@@ -583,6 +600,8 @@ underlying key does not change when a passphrase is removed. Re-encrypting the w
 first start would close that, at the cost of rewriting every block; **my call: not done**, because
 the disk never leaves the box between the two steps. Slice 1 measures what the re-encryption would
 cost, so the call can be revisited with a number.
+**2026-12-27 (A2511):** somebody who adds the mark and the option of item 3 in that same window leaves
+the disk unlocked for good, and nothing says so until Box status shows it, which is not built.
 
 ### 7.4 Updates that change the start-up
 

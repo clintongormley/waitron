@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { DISK_NOT_LOCKED } from "./disk-start.mjs";
 
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -99,8 +100,10 @@ case "$name" in
    echo '  device: /dev/vda3'; exit "\${CRYPT_STATUS:-0}"
   fi
   if [ "$1" = luksUUID ]; then echo "\${LUKS_UUID:-installed-luks}"; exit 0; fi
+  if [ "$1" = luksDump ] && [ -n "\${HEADER:-}" ]; then printf '%s\n' "$HEADER"; exit 0; fi
   if [ "$1" = luksDump ]; then printf 'Version: 2\nSubsystem: waitron-box-1\n'; exit 0; fi
   echo "cryptsetup $*" >> "$WRITES"
+  if [ "$1 $2" = 'token import' ]; then /bin/cat >> "$WRITES"; exit "\${MARK_EXIT:-0}"; fi
   for ((i=1; i<=$#; i++)); do
    if [ "\${!i}" = --key-file ]; then ((i+=1)); [ -f "\${!i}" ] && [ ! -s "\${!i}" ] || exit 95; fi
   done
@@ -258,6 +261,28 @@ describe("development disk writer", () => {
     );
     expect(result.writes).toContain("--subsystem waitron-box-1");
   });
+  it("marks the disk as not locked after the format and before opening it", () => {
+    const { writes } = writer({ PARTITION_EXIT: "0", WAITRON_DISK_NOT_LOCKED: "yes" });
+    const lines = writes.split("\n");
+    const mark = lines.indexOf("cryptsetup token import --json-file - /dev/vdb3");
+    expect(lines[mark - 1]).toMatch(/luksFormat \/dev\/vdb3$/);
+    expect(JSON.parse(lines[mark + 1])).toEqual(DISK_NOT_LOCKED);
+    expect(lines[mark + 2]).toMatch(/^cryptsetup open /);
+  });
+  it.each([undefined, "", "no", "YES", "1", "true", "yes "])(
+    "writes no mark when WAITRON_DISK_NOT_LOCKED is %j",
+    (value) => {
+      const { writes } = writer({ PARTITION_EXIT: "0", WAITRON_DISK_NOT_LOCKED: value });
+      expect(writes).toMatch(/luksFormat/);
+      expect(writes).not.toContain("token");
+    },
+  );
+  it("does not open the disk or format btrfs when the mark cannot be written", () => {
+    const env = { PARTITION_EXIT: "0", WAITRON_DISK_NOT_LOCKED: "yes", MARK_EXIT: "46" };
+    const result = writer(env);
+    expect(result.status).toBe(46);
+    expect(result.writes).not.toMatch(/cryptsetup open|btrfs/);
+  });
   it("does not format btrfs when LUKS creation fails", () => {
     const result = writer({ PARTITION_EXIT: "0", FORMAT_EXIT: "45" });
     expect(result.status).toBe(45);
@@ -267,7 +292,7 @@ describe("development disk writer", () => {
 });
 
 describe("the installed layout", () => {
-  function install() {
+  function install(env = {}) {
     const folder = mkdtempSync(join(scratch, "layout-"));
     const payload = join(folder, "payload");
     const files = {
@@ -289,6 +314,7 @@ describe("the installed layout", () => {
       BTRFS_EXIT: "0",
       PAYLOAD: payload,
       B3_TMP: folder,
+      ...env,
     });
     expect(result.status, result.stderr).toBe(0);
     const work = join(
@@ -392,6 +418,32 @@ source() { ran source "$@"; if [[ -f "$BOOT$1" ]]; then . "$BOOT$1"; fi; }
     expect(start(boot)).toEqual([...steps("b", 31), "reboot"]);
     expect(start(boot)).toEqual(steps("a"));
   });
+
+  it("a disk that is not locked starts with the option as the last one on its kernel command line", () => {
+    const plain = join(install().root, "boot");
+    const boot = join(install({ WAITRON_DISK_NOT_LOCKED: "yes" }).root, "boot");
+    const [linux, ...rest] = readFileSync(join(plain, "a/start.cfg"), "utf8").split("\n");
+    expect(readFileSync(join(boot, "a/start.cfg"), "utf8").split("\n")).toEqual([
+      `${linux} rd.waitron.not-locked`,
+      ...rest,
+    ]);
+    expect(readdirSync(join(boot, "a")).sort()).toEqual(["initrd.img", "start.cfg", "vmlinuz"]);
+    const steps = start(plain);
+    expect(steps[2]).toMatch(/^linux /);
+    steps[2] += " rd.waitron.not-locked";
+    expect(start(boot)).toEqual(steps);
+  });
+
+  it.each(["", "no", "YES", "1", "true", "yes "])(
+    "writes the usual kernel command line when WAITRON_DISK_NOT_LOCKED is %j",
+    (value) => {
+      const [plain, other] = [{}, { WAITRON_DISK_NOT_LOCKED: value }].map((env) =>
+        readFileSync(join(install(env).root, "boot/a/start.cfg"), "utf8"),
+      );
+      expect(plain).not.toContain("not-locked");
+      expect(other).toBe(plain);
+    },
+  );
 
   it.each([
     ["missing", undefined],
@@ -686,6 +738,48 @@ describe("installed startup", () => {
 });
 
 describe("the startup-image unlock", () => {
+  function unlock(env) {
+    const folder = mkdtempSync(join(scratch, "unlock-"));
+    mkdirSync(join(folder, "devices"));
+    writeFileSync(join(folder, "devices", "test-luks"), "");
+    const marker = join(folder, "waitron-disk-opened");
+    const script = join(folder, "unlock.sh");
+    writeFileSync(
+      script,
+      readFileSync(resolve("deploy/box/dracut/95waitron/unlock.sh"), "utf8")
+        .replaceAll("/run/waitron-", `${folder}/waitron-`)
+        .replaceAll("/dev/tty1", `${folder}/console`)
+        .replaceAll("/dev/disk/by-uuid/", `${folder}/devices/`),
+    );
+    const bashEnv = join(folder, "env");
+    writeFileSync(join(folder, "console"), "");
+    writeFileSync(
+      bashEnv,
+      `getarg() { echo "test-luks"; }
+getargbool() { [ "$*" = "0 rd.waitron.not-locked" ] && [ "\${OPTION:-}" = yes ]; }
+setsid() {
+  [ "$1 $2 $3 $4" = "--ctty --wait sh -c" ] || return 1
+  echo "console $7" >> "$WRITES"
+}`,
+    );
+    const writes = join(folder, "writes");
+    writeFileSync(writes, "");
+    const result = spawnSync("bash", ["-ec", '. "$1"; . "$1"', "hook", script], {
+      env: {
+        ...process.env,
+        PATH: `${scratch}:${process.env.PATH}`,
+        BASH_ENV: bashEnv,
+        WRITES: writes,
+        B3_OPEN_MARKER: marker,
+        ...env,
+      },
+      encoding: "utf8",
+      timeout: 5000,
+    });
+    const calls = readFileSync(writes, "utf8").trim().split("\n");
+    return { result, calls, marker, folder };
+  }
+
   it.each([
     { chipExit: 0, extendExit: 0, status: 0, markerText: "chip\n", fallback: 0, reboots: 0 },
     { chipExit: 1, extendExit: 0, status: 0, markerText: "bootstrap\n", fallback: 1, reboots: 0 },
@@ -702,46 +796,12 @@ describe("the startup-image unlock", () => {
   ])(
     "records the opening and stops after an extension failure (%j)",
     ({ chipExit, extendExit, openExit = 0, status, markerText, fallback, reboots }) => {
-      const folder = mkdtempSync(join(scratch, "unlock-"));
-      mkdirSync(join(folder, "devices"));
-      writeFileSync(join(folder, "devices", "test-luks"), "");
-      const marker = join(folder, "waitron-disk-opened");
-      const script = join(folder, "unlock.sh");
-      writeFileSync(
-        script,
-        readFileSync(resolve("deploy/box/dracut/95waitron/unlock.sh"), "utf8")
-          .replaceAll("/run/waitron-", `${folder}/waitron-`)
-          .replaceAll("/dev/tty1", `${folder}/console`)
-          .replaceAll("/dev/disk/by-uuid/", `${folder}/devices/`),
-      );
-      const bashEnv = join(folder, "env");
-      writeFileSync(join(folder, "console"), "");
-      writeFileSync(
-        bashEnv,
-        `getarg() { echo "test-luks"; }
-setsid() {
-  [ "$1 $2 $3 $4" = "--ctty --wait sh -c" ] || return 1
-  echo "console $7" >> "$WRITES"
-}`,
-      );
-      const writes = join(folder, "writes");
-      writeFileSync(writes, "");
-      const result = spawnSync("bash", ["-ec", '. "$1"; . "$1"', "hook", script], {
-        env: {
-          ...process.env,
-          PATH: `${scratch}:${process.env.PATH}`,
-          BASH_ENV: bashEnv,
-          WRITES: writes,
-          OPEN_EXIT: String(openExit),
-          CHIP_EXIT: String(chipExit),
-          EXTEND_EXIT: String(extendExit),
-          B3_OPEN_MARKER: marker,
-        },
-        encoding: "utf8",
-        timeout: 5000,
+      const { result, calls, marker, folder } = unlock({
+        OPEN_EXIT: String(openExit),
+        CHIP_EXIT: String(chipExit),
+        EXTEND_EXIT: String(extendExit),
       });
       expect(result.status).toBe(status);
-      const calls = readFileSync(writes, "utf8").trim().split("\n");
       expect(calls.slice(0, 2)).toEqual(["chip", `extend:${chipExit === 0 ? "chip" : "failed"}`]);
       expect(calls.filter((line) => line.startsWith("extend:"))).toHaveLength(1);
       expect(calls.filter((line) => line.startsWith("cryptsetup open"))).toHaveLength(fallback);
@@ -752,6 +812,42 @@ setsid() {
       expect(readFileSync(marker, "utf8")).toBe(markerText);
     },
   );
+
+  it.each([
+    ["works", "0"],
+    ["fails", "1"],
+  ])(
+    "with the option, never tries the chip key and opens the disk when the extension %s",
+    (_name, extendExit) => {
+      const { result, calls, marker } = unlock({ OPTION: "yes", EXTEND_EXIT: extendExit });
+      expect(result.status, result.stderr).toBe(0);
+      expect(calls).toEqual([
+        "extend:failed",
+        expect.stringMatching(
+          /^cryptsetup open --type luks --key-file \S+ \S+\/test-luks waitron-data$/,
+        ),
+      ]);
+      expect(readFileSync(marker, "utf8")).toBe("bootstrap\n");
+    },
+  );
+
+  const marked = JSON.stringify({ keyslots: { 0: {} }, tokens: { 0: DISK_NOT_LOCKED } });
+  it("without the option, tries the chip key of a disk marked as not locked", () => {
+    const { result, calls, marker } = unlock({ HEADER: marked, CHIP_EXIT: "1" });
+    expect(result.status).toBe(0);
+    expect(calls).toEqual(["chip", "extend:failed", expect.stringMatching(/^cryptsetup open /)]);
+    expect(readFileSync(marker, "utf8")).toBe("bootstrap\n");
+  });
+  it("without the option, restarts a disk marked as not locked when the extension fails", () => {
+    const { result, calls, marker } = unlock({
+      HEADER: marked,
+      CHIP_EXIT: "1",
+      EXTEND_EXIT: "1",
+    });
+    expect(result.status).toBe(1);
+    expect(calls).toEqual(["chip", "extend:failed", "reboot"]);
+    expect(readFileSync(marker, "utf8")).toBe("failed\n");
+  });
 });
 
 it("the USB recipe's emitted environment selects every preloaded service", () => {

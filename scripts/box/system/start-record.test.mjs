@@ -80,6 +80,13 @@ describe("the start record", () => {
     }
   });
 
+  it("gives other registers to a start of a disk that is not locked", async () => {
+    edit("boot/b/start.cfg", (text) => text.replace("\n", " rd.waitron.not-locked\n"));
+    const { registers } = await otherSystemRegisters(start("a"));
+    expect(registers[8]).toMatch(/^[0-9a-f]{64}$/);
+    expect(registers[8]).not.toBe(chip("b")[8]);
+  });
+
   it.each(["b/vmlinuz", "b/initrd.img"])("the sum covers /boot/%s", async (file) => {
     hashes[file] = "0".repeat(64);
     const { registers } = await otherSystemRegisters(start("a"));

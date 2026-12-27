@@ -96,6 +96,25 @@ installation to keep up with security updates."
   `debian:trixie-slim`, reaches a box with the next Waitron release, and nothing tells us it is
   there.
 
+## A2511. A box without a security chip
+
+**Owner, 2026-12-27:** a computer without a security chip may still become a box, once the person has
+read that anybody who steals its disk can read everything on it.
+[Plan](../superpowers/plans/2026-12-27-a2511-disk-not-locked.md).
+
+- **Built:** the code that starts a disk that is not locked, and adds, changes and retires its
+  master key. The installer writes a mark in the disk's header and the option
+  `rd.waitron.not-locked` on the kernel command line; only the rehearsal can choose that so far. A
+  disk with neither starts as before.
+- **Open:** run the rehearsal `installed-not-locked` on an emulated PC; it has not been run.
+- **Open:** the line on Box status that says the disk is not locked (PR 2), and the installer's page
+  that asks before it downloads or erases anything (PR 3). A restaurant needs both, and the installer
+  for real machines (B3-REAL).
+- **Open:** the update of the box's own system (A2412, PR B2) is planned around the chip opening the
+  disk. On a disk marked as not locked it must skip the chip key and the chip check, and copy the
+  option `rd.waitron.not-locked` to the other system's `start.cfg`. Without the option, a computer
+  with no chip restarts for ever.
+
 <a id="automatic-upgrades-that-can-be-undone-until-the-first-order"></a>
 
 ## Automatic upgrades with rollback until a clean, running restart

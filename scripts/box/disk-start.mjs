@@ -11,6 +11,8 @@ import { HOST_ROOT, createDiskRecoveryStore } from "./disk-key.mjs";
 
 const MASTER_TOKEN = "waitron-master-key";
 const CHANGE_NOTE = "waitron-chip-key-change";
+/** Marks a disk that starts with its empty key and holds no chip key. */
+export const DISK_NOT_LOCKED = Object.freeze({ type: "waitron-disk-not-locked", keyslots: [] });
 const DISK_SLOT = /^(?:[0-9]|[12][0-9]|3[01])$/;
 
 export function masterSlotTokens(metadata) {
@@ -49,6 +51,9 @@ export function masterSlotTokens(metadata) {
 const diskRefused = () =>
   Object.assign(new Error("disk_start.refused"), { code: "disk_start.refused" });
 
+const hasNotLockedMark = (metadata) =>
+  Object.values(metadata.tokens).some((token) => token.type === DISK_NOT_LOCKED.type);
+
 /** Every key on a disk whose header holds no half-done change to a chip key. */
 function diskKeys(metadata) {
   const slots = masterSlotTokens(metadata);
@@ -59,9 +64,9 @@ function diskKeys(metadata) {
   const installerSlots = Object.keys(metadata.keyslots).filter(
     (slot) => !chipSlots.includes(slot) && !slots.some((master) => master.slot === slot),
   );
+  const notLocked = hasNotLockedMark(metadata);
   if (
-    chips.length < 1 ||
-    chips.length > 2 ||
+    (notLocked ? chips.length !== 0 : chips.length < 1 || chips.length > 2) ||
     chips.some((token) => token.keyslots.length !== 1) ||
     new Set(chipSlots).size !== chips.length ||
     installerSlots.length !== 1 ||
@@ -70,7 +75,7 @@ function diskKeys(metadata) {
     new Set(slots.map(({ slot }) => slot)).size !== slots.length
   )
     throw diskRefused();
-  return { chips, slots, installerSlot: installerSlots[0] };
+  return { chips, slots, installerSlot: installerSlots[0], notLocked };
 }
 
 const changeNotes = (metadata) =>
@@ -103,10 +108,22 @@ function halfDoneChange({ keyslots, tokens }) {
 }
 
 /**
- * @param {{keySlots:number, tpmSlots:number, masterSlots?:number, emptyPassword:boolean, openedBy:string|null}} state
+ * @param {{keySlots:number, tpmSlots:number, masterSlots?:number, emptyPassword:boolean, openedBy:string|null, notLocked?:boolean}} state
  * @returns {'enroll'|'remove-empty'|'ready'}
  */
 export function diskStartupAction(state) {
+  const masterSlots = state.masterSlots ?? 0;
+  if (state.notLocked) {
+    if (
+      state.tpmSlots === 0 &&
+      state.emptyPassword === true &&
+      state.openedBy === "bootstrap" &&
+      masterSlots <= 3 &&
+      state.keySlots === 1 + masterSlots
+    )
+      return "ready";
+    throw diskRefused();
+  }
   if (
     state.keySlots === 1 &&
     state.tpmSlots === 0 &&
@@ -114,7 +131,6 @@ export function diskStartupAction(state) {
     state.openedBy === "bootstrap"
   )
     return "enroll";
-  const masterSlots = state.masterSlots ?? 0;
   if (
     state.tpmSlots === 1 &&
     state.openedBy === "chip" &&
@@ -289,6 +305,7 @@ export async function startDisk({
     );
     if (status !== 0 && status !== 2) throw refused();
     return {
+      notLocked: hasNotLockedMark(metadata),
       keySlots: Object.keys(metadata.keyslots).length,
       tpmSlots: chipTokens.length,
       masterSlots: masterSlots.size,
@@ -341,6 +358,7 @@ export async function startDisk({
     ]);
     return { action: "restart", diskUuid };
   }
+  if (state.notLocked) return { action, diskUuid, ...state };
   await store.withKey({ diskUuid }, async (key) => {
     await checked(
       "cryptsetup",
@@ -388,7 +406,7 @@ export async function changeDiskMasterSlot(
   const metadata = JSON.parse(
     await run("cryptsetup", ["luksDump", "--dump-json-metadata", device]),
   );
-  const { slots, installerSlot } = diskKeys(metadata);
+  const { slots, installerSlot, notLocked } = diskKeys(metadata);
   const occupied = (slot) => Object.hasOwn(metadata.keyslots, slot);
   const current = slots.find((slot) => slot.masterKeyId === masterKeyId && slot.boxId === boxId);
   const latestPublication = Math.max(0, ...slots.map((slot) => slot.published));
@@ -401,10 +419,10 @@ export async function changeDiskMasterSlot(
       otherSecret?.fill(0);
     }
   };
-  const verify = (slot, key) =>
+  const verify = (slot, secret) =>
     checked(
       ["open", "--test-passphrase", "--key-slot", slot, "--key-file", "/proc/self/fd/3", device],
-      diskRecoveryKeyPassphrase(key),
+      secret,
     );
   const writeToken = (tokenId, slot, bound, replace, published = 0) =>
     run(
@@ -433,13 +451,17 @@ export async function changeDiskMasterSlot(
   const key = diskKey === null ? null : Buffer.from(diskKey, "hex");
   try {
     const store = createDiskRecoveryStore({ hostRoot, ownerUid, inspectHostState: inspect });
-    await store.withKey({ diskUuid }, async (installer) => {
-      await verify(installerSlot, installer);
+    const withInstaller = notLocked
+      ? (work) => work(() => new Uint8Array())
+      : (work) =>
+          store.withKey({ diskUuid }, (kept) => work(() => diskRecoveryKeyPassphrase(kept)));
+    await withInstaller(async (installerSecret) => {
+      await verify(installerSlot, installerSecret());
       const removeSlot = async (old) => {
         if (occupied(old.slot)) {
           await checked(
             ["luksKillSlot", "--batch-mode", "--key-file", "/proc/self/fd/3", device, old.slot],
-            diskRecoveryKeyPassphrase(installer),
+            installerSecret(),
           );
           delete metadata.keyslots[old.slot];
         }
@@ -448,7 +470,7 @@ export async function changeDiskMasterSlot(
       };
       if (retire) {
         if (!current?.bound || !occupied(current.slot)) throw diskRefused();
-        if (key !== null) await verify(current.slot, key);
+        if (key !== null) await verify(current.slot, diskRecoveryKeyPassphrase(key));
         // A reset may erase the venue's current key ID before old-slot cleanup can finish.
         if (current.published === 0 || current.published < latestPublication)
           await writeToken(current.tokenId, current.slot, true, true, latestPublication + 1);
@@ -458,7 +480,7 @@ export async function changeDiskMasterSlot(
       }
       if (key === null) throw diskRefused();
       if (current?.bound) {
-        await verify(current.slot, key);
+        await verify(current.slot, diskRecoveryKeyPassphrase(key));
         return;
       }
       const freshSetup = currentMasterKeyId === "fresh-setup";
@@ -496,10 +518,10 @@ export async function changeDiskMasterSlot(
             device,
             "/proc/self/fd/4",
           ],
-          diskRecoveryKeyPassphrase(installer),
+          installerSecret(),
           diskRecoveryKeyPassphrase(key),
         );
-      await verify(slot, key);
+      await verify(slot, diskRecoveryKeyPassphrase(key));
       await writeToken(tokenId, slot, true, true, latestPublication + 1);
     });
   } finally {

@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
+  DISK_NOT_LOCKED,
   changeOtherChipKey,
   diskStartupAction,
   inspectEncryptedHostState,
@@ -54,6 +55,40 @@ describe("the installed disk's startup decision", () => {
       refusesState({ keySlots, tpmSlots: 2, emptyPassword: true, openedBy: "chip" });
     },
   );
+
+  const notLocked = {
+    notLocked: true,
+    keySlots: 1,
+    tpmSlots: 0,
+    masterSlots: 0,
+    emptyPassword: true,
+    openedBy: "bootstrap",
+  };
+  it.each([0, 1, 3])(
+    "is ready on a disk marked as not locked with %i master keys",
+    (masterSlots) => {
+      expect(diskStartupAction({ ...notLocked, masterSlots, keySlots: 1 + masterSlots })).toBe(
+        "ready",
+      );
+    },
+  );
+  it.each([
+    ["a chip key", { keySlots: 2, tpmSlots: 1 }],
+    ["a chip key that takes the empty key's place", { tpmSlots: 1 }],
+    [
+      "the layout of a locked disk",
+      { keySlots: 2, tpmSlots: 1, emptyPassword: false, openedBy: "chip" },
+    ],
+    ["the layout before the empty key goes", { keySlots: 3, tpmSlots: 1, openedBy: "chip" }],
+    ["no empty key", { emptyPassword: false }],
+    ["an opening by the chip", { openedBy: "chip" }],
+    ["an opening by the master key", { keySlots: 2, masterSlots: 1, openedBy: "master" }],
+    ["no recorded opening", { openedBy: null }],
+    ["four master keys", { keySlots: 5, masterSlots: 4 }],
+    ["a key nothing names", { keySlots: 2 }],
+  ])("refuses a disk marked as not locked with %s", (_name, change) => {
+    refusesState({ ...notLocked, ...change });
+  });
 });
 
 const hostRoot = realpathSync(mkdtempSync(join(tmpdir(), "b3-host-mount-")));
@@ -161,6 +196,7 @@ async function startupFixture({
   pending = false,
   bindFails = false,
   verifyFails = false,
+  notLocked = false,
 } = {}) {
   const root = mkdtempSync(join(hostRoot, "startup-"));
   const stat = lstatSync(root, { bigint: true });
@@ -197,15 +233,19 @@ async function startupFixture({
       masterKeyId,
     };
   }
+  if (notLocked) metadata.tokens[0] = { ...DISK_NOT_LOCKED };
   const writes = [];
+  const masterSecrets = {};
   let recordBeforeAdd = false,
     enrollmentArgs,
     restartArgs;
-  const command = async (name, args, secret) => {
+  const command = async (name, args, secret, otherSecret) => {
     if (args[0] === "luksDump") return { status: 0, stdout: JSON.stringify(metadata) };
     if (args.includes("--test-passphrase")) {
       const slot = args[args.indexOf("--key-slot") + 1];
       if (args.includes("--key-slot") && verifyFails && slot !== "1")
+        return { status: 2, stdout: "" };
+      if (masterSecrets[slot] && masterSecrets[slot] !== new TextDecoder().decode(secret))
         return { status: 2, stdout: "" };
       return { status: secret.length === 0 && !empty ? 2 : 0, stdout: "" };
     }
@@ -219,6 +259,9 @@ async function startupFixture({
       }
       return { status: 0, stdout: "" };
     }
+    // Only the empty key can authorise a change to a disk that holds no recovery key.
+    if (notLocked && ["luksKillSlot", "luksAddKey"].includes(args[0]) && secret.length !== 0)
+      return { status: 2, stdout: "" };
     if (args[0] === "luksKillSlot") {
       const slot = args.at(-1);
       delete metadata.keyslots[slot];
@@ -235,6 +278,7 @@ async function startupFixture({
       writes.push("add-key");
       const slot = args.includes("--new-key-slot") ? args[args.indexOf("--new-key-slot") + 1] : "1";
       metadata.keyslots[slot] = {};
+      if (otherSecret) masterSecrets[slot] = new TextDecoder().decode(otherSecret);
     } else if (name === "systemd-cryptenroll" && args.includes("--wipe-slot=empty")) {
       writes.push("remove-empty");
       empty = false;
@@ -345,6 +389,49 @@ it.each([
   });
 });
 
+const unlockedDisk = (options) => startupFixture({ notLocked: true, ...options });
+const noRecoveryKey = (f) =>
+  expect(fs.readdir(join(f.deps.hostRoot, "disk-recovery"))).rejects.toMatchObject({
+    code: "ENOENT",
+  });
+
+it("starts a disk marked as not locked twice, changing nothing and asking for no restart", async () => {
+  const f = await unlockedDisk();
+  const before = JSON.stringify(f.metadata);
+  const reports = [];
+  for (const checkOnly of [false, true, false, true])
+    expect(
+      await startDisk({ ...f.deps, checkOnly, report: (value) => reports.push(value) }),
+    ).toMatchObject({ action: "ready", notLocked: true, openedBy: "bootstrap", tpmSlots: 0 });
+  expect(f.writes).toEqual([]);
+  expect(reports.filter(({ operation }) => operation !== "luksDump")).toEqual([]);
+  expect(JSON.stringify(f.metadata)).toBe(before);
+  await noRecoveryKey(f);
+});
+it("says that an ordinary disk is not marked", async () => {
+  const f = await readyDisk();
+  expect(await startDisk(f.deps)).toMatchObject({ action: "ready", notLocked: false });
+});
+it("refuses a disk marked as not locked that has a chip key", async () => {
+  const f = await unlockedDisk();
+  f.metadata.keyslots[2] = {};
+  f.metadata.tokens[4] = chipToken("2");
+  await expect(startDisk(f.deps)).rejects.toMatchObject({ code: "disk_start.refused" });
+  expect(f.writes).toEqual([]);
+});
+it("stops an unmarked disk whose chip enrolment fails, keeping its empty key", async () => {
+  const f = await startupFixture();
+  const command = f.deps.command;
+  f.deps.command = async (name, args, secret) =>
+    name === "systemd-cryptenroll" ? { status: 1, stdout: "" } : command(name, args, secret);
+  await expect(startDisk(f.deps)).rejects.toMatchObject({ code: "disk_start.refused" });
+  expect(f.writes).toEqual(["add-key"]);
+  expect(Object.keys(f.metadata.keyslots)).toEqual(["0", "1"]);
+  await expect(startDisk({ ...f.deps, checkOnly: true })).rejects.toMatchObject({
+    code: "disk_start.refused",
+  });
+});
+
 it("the read-only gate refuses bootstrap without enrolling or removing slots", async () => {
   const f = await startupFixture();
   await expect(startDisk({ ...f.deps, checkOnly: true })).rejects.toMatchObject({
@@ -433,6 +520,103 @@ it("enrols the new master slot before retiring only the old numbered master slot
   expect(f.metadata.tokens[0]).toMatchObject({ type: "systemd-tpm2", keyslots: ["2"] });
   expect(await changeMasterSlot(f, true)).toBe('{"ok":true}\n');
 });
+
+it.each([
+  ["retire older master keys", true],
+  ["add a master key that is already bound", false],
+])("refuses to %s with a key that does not open its slot", async (_name, retire) => {
+  const f = await readyDisk({ masterKeyIds: [OLD_MASTER] });
+  expect(await changeMasterSlot(f)).toBe(SLOT_ACCEPTED);
+  const before = JSON.stringify(f.metadata);
+  expect(await changeMasterSlot(f, retire, { diskKey: "45".repeat(32) })).toBe(SLOT_REFUSED);
+  expect(JSON.stringify(f.metadata)).toBe(before);
+  expect(f.writes).toEqual(["add-key"]);
+  expect(await changeMasterSlot(f, retire)).toBe(SLOT_ACCEPTED);
+});
+
+it("adds, rotates and retires the master key of a disk that is not locked", async () => {
+  const f = await unlockedDisk();
+  const unchanged = async (masterSlots) => {
+    expect(f.metadata.tokens[0]).toEqual(DISK_NOT_LOCKED);
+    expect(f.metadata.keyslots).toHaveProperty("0");
+    expect(await startDisk(f.deps)).toMatchObject({
+      action: "ready",
+      notLocked: true,
+      masterSlots,
+    });
+    await noRecoveryKey(f);
+  };
+  const old = { masterKeyId: OLD_MASTER };
+  expect(await changeMasterSlot(f, false, old)).toBe(SLOT_ACCEPTED);
+  expect(await changeMasterSlot(f, true, old)).toBe(SLOT_ACCEPTED);
+  await unchanged(1);
+  expect(await changeMasterSlot(f, false, { currentMasterKeyId: OLD_MASTER })).toBe(SLOT_ACCEPTED);
+  await unchanged(2);
+  expect(await changeMasterSlot(f, true)).toBe(SLOT_ACCEPTED);
+  await unchanged(1);
+  expect(Object.keys(f.metadata.keyslots)).toEqual(["0", "2"]);
+  expect(Object.values(f.metadata.tokens).map(({ masterKeyId }) => masterKeyId)).toEqual([
+    undefined,
+    NEW_MASTER,
+  ]);
+});
+
+it("replaces an abandoned setup's key on a disk that is not locked", async () => {
+  const f = await unlockedDisk({ masterKeyIds: [OLD_MASTER, "3434567890abcdef"] });
+  const change = { currentMasterKeyId: OLD_MASTER };
+  expect(await changeMasterSlot(f, false, change)).toBe(SLOT_ACCEPTED);
+  expect(Object.values(f.metadata.tokens)).toContainEqual(DISK_NOT_LOCKED);
+  expect(await startDisk(f.deps)).toMatchObject({ action: "ready", masterSlots: 2 });
+});
+
+it.each([
+  [
+    "a chip key",
+    (f) => {
+      f.metadata.keyslots[2] = {};
+      f.metadata.tokens[4] = chipToken("2");
+    },
+  ],
+  ["a second key that nothing names", (f) => (f.metadata.keyslots[7] = {})],
+  ["no key but the master key", (f) => delete f.metadata.keyslots[0]],
+])(
+  "refuses to change the master key of a disk marked as not locked with %s",
+  async (_name, spoil) => {
+    const f = await unlockedDisk({ masterKeyIds: [OLD_MASTER] });
+    spoil(f);
+    const before = JSON.stringify(f.metadata);
+    expect(await changeMasterSlot(f)).toBe(SLOT_REFUSED);
+    expect(JSON.stringify(f.metadata)).toBe(before);
+  },
+);
+
+it("refuses to change the master key when the empty key no longer opens the marked disk", async () => {
+  const f = await unlockedDisk({ empty: false });
+  f.metadata.keyslots[0] = {};
+  expect(await changeMasterSlot(f)).toBe(SLOT_REFUSED);
+  expect(f.writes).toEqual([]);
+});
+
+it("refuses to change the master key of an unmarked disk that has no chip key", async () => {
+  const f = await startupFixture({ record: true });
+  expect(await changeMasterSlot(f)).toBe(SLOT_REFUSED);
+  expect(f.writes).toEqual([]);
+});
+
+it.each(["bootstrap", "chip"])(
+  "adds no chip key to a disk marked as not locked that records a %s opening",
+  async (opening) => {
+    const f = await unlockedDisk({ opening });
+    const readFile = async () => "0".repeat(64);
+    await expect(
+      changeOtherChipKey(
+        { registers: { 8: "a".repeat(64), 9: "b".repeat(64) } },
+        { ...f.deps, readFile, locked: (work) => work() },
+      ),
+    ).rejects.toMatchObject({ code: "disk_start.refused" });
+    expect(f.writes).toEqual([]);
+  },
+);
 
 it("refuses a header whose master token names the chip's slot", async () => {
   const f = await readyDisk({ masterKeyIds: [OLD_MASTER] });
