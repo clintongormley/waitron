@@ -35,7 +35,7 @@ import { saleResult, emit as emitOrder } from "../test/till-app-fixture.js";
 import { invoiceOf, line } from "../test/bill-pay-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { deferred, holdNext } from "../test/clock-app.js";
-import { billOptions, listPage } from "../test/find-bill-fixtures.js";
+import { billOptions, billRow, listPage, openPage } from "../test/find-bill-fixtures.js";
 import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -2118,7 +2118,21 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
 
   it("leaves an unplaced order from Bills on All zones", async () => {
     const park = { ...parkedOrder, id: heldOrder.id, zoneId: "room", unplaced: true };
+    const bill = billRow({
+      workingOrderId: park.id,
+      orderNumber: park.orderNumber,
+      tables: [],
+      zoneId: park.zoneId,
+      label: park.label,
+      state: "held",
+      paid: "0.00",
+      total: park.total,
+      stillOwed: park.outstanding,
+    });
     const { el } = await mount(selection(["room", "shop", "bar"], "room"), {
+      findBillOptions: vi.fn().mockResolvedValue(billOptions),
+      listTransactions: vi.fn().mockResolvedValue(openPage([bill])),
+      getFindBill: vi.fn().mockResolvedValue(bill),
       listWorkingOrders: vi.fn().mockResolvedValue([park]),
       retrieveWorkingOrder: vi
         .fn()
@@ -2126,8 +2140,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     });
     await navigate(el, "Bills");
     const floor = () => el.shadowRoot!.querySelector("till-floor-screen");
-    await expect.poll(() => floor()?.shadowRoot?.querySelector("[data-find-bill]")).toBeTruthy();
-    await page.getByRole("button", { name: /^No\. 51/ }).click({ timeout: 2000 });
+    await page.getByRole("button", { name: /51 · Parked coffee/ }).click({ timeout: 2000 });
     await expect.poll(() => counter(el)?.store.id).toBe(heldOrder.id);
     await page.getByRole("button", { name: "Back to All zones" }).click({ timeout: 2000 });
     await expect
@@ -7980,11 +7993,7 @@ it.each(["none", "Bills", "Menu"] as const)(
     if (choice !== "none") {
       await expect.poll(() => el["identityBoot"]).toBeGreaterThan(0);
       if (choice === "Bills") {
-        expect(
-          el
-            .shadowRoot!.querySelector("till-floor-screen")
-            ?.shadowRoot?.querySelector("[data-find-bill]"),
-        ).toBeVisible();
+        expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBeVisible();
       } else {
         offers.resolve(zoneOffers("room"));
         await expect.poll(() => counter(el)?.selectedServiceZoneId).toBe("room");

@@ -695,6 +695,9 @@ export class FoundBillOpening {
       ) {
         const held = pending !== undefined || h.paymentChecks().billPaymentHeld(row.workingOrderId);
         if (!held && h.paymentsPaused()) return;
+        const preparing =
+          presentedWithoutCounter && !recorded && !reopened && !paymentRead && !held;
+        if (preparing && bills.openPreparingOrder(h, row)) return;
         this.showCollection(row, restored, recorded);
         if (unanswered) {
           h.setErrorKey(undefined);

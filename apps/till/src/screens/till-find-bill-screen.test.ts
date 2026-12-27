@@ -147,38 +147,31 @@ const answering = (rows: TransactionRow[], total = rows.length) =>
     ),
   );
 
-it.each(["ca-ES", "ca-ES-valencia"])(
-  "shows Find a bill and its date choices in %s",
-  async (language) => {
-    const { el } = await mount(answering([transactionRow()]), language);
-    await ready(el);
-    const today = formatRelativeDay(0, language);
-    expect(topBar(el).heading).toBe(t("find_bill.open", language));
-    expect(topBar(el).heading).not.toBe(t("find_bill.open", "en-GB"));
-    if (language === "ca-ES-valencia") {
-      expect(topBar(el).heading).not.toBe(t("find_bill.open", "ca-ES"));
-    }
-    expect(topBar(el).subtitle).toBe("");
-    expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe(
-      t("find_page.dates", language),
-    );
-    const dates = await openSheet(el, "days");
-    expect(rowLabel(dates.querySelector('[data-choice="any"]')!)).toBe(
-      t("find_page.any", language),
-    );
-    const todayRow = dates.querySelector('[data-choice="today"]')!;
-    expect(rowLabel(todayRow)).toBe(today);
-    await userEvent.click(todayRow);
-    await pick(el, "kind", "corrective");
-    expect(topBar(el).subtitle).toBe("");
-  },
-);
+it.each(["ca-ES", "ca-ES-valencia"])("shows Bills and its date choices in %s", async (language) => {
+  const { el } = await mount(answering([transactionRow()]), language);
+  await ready(el);
+  const today = formatRelativeDay(0, language);
+  expect(topBar(el).heading).toBe(t("floor.bills", language));
+  expect(topBar(el).heading).not.toBe(t("floor.bills", "en-GB"));
+
+  expect(topBar(el).subtitle).toBe("");
+  expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe(
+    t("find_page.dates", language),
+  );
+  const dates = await openSheet(el, "days");
+  expect(rowLabel(dates.querySelector('[data-choice="any"]')!)).toBe(t("find_page.any", language));
+  const todayRow = dates.querySelector('[data-choice="today"]')!;
+  expect(rowLabel(todayRow)).toBe(today);
+  await userEvent.click(todayRow);
+  await pick(el, "kind", "corrective");
+  expect(topBar(el).subtitle).toBe("");
+});
 
 it("shows the Galician bill list and keeps staff names in the filter", async () => {
   const { el } = await mount(answering([transactionRow()]), "gl-ES");
   await ready(el);
 
-  expect(topBar(el).heading).toBe("Busca unha conta ou tícket");
+  expect(topBar(el).heading).toBe("Contas");
   const staff = await openSheet(el, "staff");
   expect(rowLabel(staff.querySelector('[data-choice="any"]')!)).toBe("Calquera persoa");
   expect(rowLabel(staff.querySelector('[data-choice="staff-2"]')!)).toBe("Former worker");
@@ -528,7 +521,7 @@ it("opens on open bills, newest first, under a top bar and a search band", async
   expect(
     el.shadowRoot!.querySelector("wt-full-screen-panel > [slot='header'] wt-top-bar"),
   ).not.toBeNull();
-  expect(topBar(el).heading).toBe("Find a bill or receipt");
+  expect(topBar(el).heading).toBe("Bills");
   expect(topBar(el).subtitle).toBe("");
   const field = searchField(el);
   expect(field.getAttribute("variant")).toBe("outlined");

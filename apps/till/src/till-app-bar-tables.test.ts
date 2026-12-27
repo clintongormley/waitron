@@ -1,3 +1,4 @@
+import { billOptions, billRow, openPage } from "../test/find-bill-fixtures.js";
 import { balanceOf, line } from "../test/bill-pay-app.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { chooseRoom, navigate } from "../test/floor-navigation.js";
@@ -1078,8 +1079,21 @@ describe("till-app: the bill a table opens", () => {
       joinSeats: null,
       zoneRevision: 0,
     } as const;
+    const bill = {
+      ...billRow({
+        workingOrderId: "wo-5",
+        tables: ["T4"],
+        label: null,
+        partyId: "v1",
+        zoneId: "z1",
+      }),
+      unsent: true,
+    };
     const { el } = await mountApp({
       ...twoBills,
+      findBillOptions: vi.fn().mockResolvedValue(billOptions),
+      listTransactions: vi.fn().mockResolvedValue(openPage([bill])),
+      getFindBill: vi.fn().mockResolvedValue(bill),
       getDeviceIdentity: vi
         .fn()
         .mockResolvedValue({ deviceId: `floor-${view}`, formFactor: "pos" }),
@@ -1094,7 +1108,7 @@ describe("till-app: the bill a table opens", () => {
 
     if (view === "list") {
       await navigate(el, "Bills");
-      await unsentRow("T4").click({ timeout: 1_000 });
+      await page.getByRole("button", { name: /T4 .*Not sent/ }).click({ timeout: 1_000 });
     } else if (view === "tray") {
       await chooseRoom(el, "z1");
       floor(el)!.shadowRoot!.querySelector<HTMLButtonElement>('[data-tray-table="t4"]')!.click();

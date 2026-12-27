@@ -107,7 +107,8 @@ describe("A737 Find a bill page", () => {
       ...overrides,
     });
     const counter = await toCounter(el, basket);
-    emit(shell(el)!, "find-bill");
+    if (basket) emit(shell(el)!, "find-bill");
+    else await navigate(el, "Bills");
     await flush(el);
     expect(pageOf(el), "Find a bill is a full page").not.toBeNull();
     await vi.waitFor(() =>

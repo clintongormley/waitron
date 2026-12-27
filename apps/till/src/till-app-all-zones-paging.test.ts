@@ -1,9 +1,9 @@
 import { chooseRoom, navigate } from "../test/floor-navigation.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { applyTokens, type WtFloorMap } from "@waitron/ui";
-import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { billOptions, billRow, openPage } from "../test/find-bill-fixtures.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import {
   api as apiStub,
@@ -806,9 +806,10 @@ it("a wide till with only one counter can open Bills and return home", async () 
   await toFloor(el);
   await vi.waitFor(() => expect(counterScreen(el)).not.toBeNull());
   await navigate(el, "Bills");
-  await vi.waitFor(() => expect(shown(el)).toBe(ALL));
-  expect(dotsOf(el)).toHaveLength(2);
-  expect(floor(el)!.shadowRoot!.querySelector("[data-find-bill]")).not.toBeNull();
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBeVisible(),
+  );
+  expect(dotsOf(el).filter((dot) => dot.getBoundingClientRect().width > 0)).toHaveLength(0);
   await navigate(el, "Tables");
   await vi.waitFor(() =>
     expect(
@@ -817,64 +818,40 @@ it("a wide till with only one counter can open Bills and return home", async () 
   );
 });
 
-it("Bills starts again at All zones and Tables returns to the zone rows", async () => {
-  const { el, arrow, root } = await allZones(360, 640, free);
-  for (const bills of [true, true, false]) {
-    await userEvent.click(arrow("next")!);
-    await vi.waitFor(() => expect(floor(el)!.allZones).toBe(false));
-    await navigate(el, bills ? "Bills" : "Tables");
-    await vi.waitFor(() => expect(floor(el)!.allZones).toBe(true));
-    expect(!!root.querySelector("[data-find-bill]")).toBe(bills);
-    expect(!!root.querySelector("[data-floor-overview-zone]")).toBe(!bills);
-  }
-});
-
-it("opens Find a bill from Bills on All zones", async () => {
-  const { el, root } = await allZones(390, 844, free);
+it("opens Bills from a room and returns to All zones with Tables", async () => {
+  const { el, arrow } = await allZones(360, 640, free);
+  await userEvent.click(arrow("next")!);
+  await vi.waitFor(() => expect(floor(el)!.allZones).toBe(false));
   await navigate(el, "Bills");
-  await userEvent.click(root.querySelector<HTMLElement>("[data-find-bill]")!);
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("till-find-bill-screen")).not.toBeNull(),
+    expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBeVisible(),
   );
+  await navigate(el, "Tables");
+  await vi.waitFor(() => expect(floor(el)!.allZones).toBe(true));
+  expect(floor(el)!.shadowRoot!.querySelector("[data-floor-overview-zone]")).toBeVisible();
 });
 
-it.each([
-  [true, "Find a bill or booking", "Find a bill or booking"],
-  [undefined, "Find a bill or receipt", "Find a bill"],
-])(
-  "names the search in Bills, in More and over its page (Bookings on: %s)",
-  async (on, name, field) => {
+it.each([true, false])(
+  "opens the searchable Bills page directly from All zones (Bookings on: %s)",
+  async (on) => {
     const el = await venue(390, 844, free, {
       api: {
         getTill: vi.fn(async () => ({ ...till, formFactor: "pos", takesBookings: on })),
+        findBillOptions: vi.fn().mockResolvedValue(billOptions),
+        listTransactions: vi.fn().mockResolvedValue(openPage([])),
       },
     });
     await toFloor(el);
     await navigate(el, "Bills");
-    const search = await vi.waitFor(() => {
-      const found = floor(el)!.shadowRoot!.querySelector("[data-find-bill]");
-      expect(found).not.toBeNull();
-      return found!;
-    });
-    const input = search.querySelector("wt-input")!;
-    expect([search.getAttribute("aria-label"), input.label, input.placeholder]).toEqual(
-      Array(3).fill(field),
-    );
-    const more =
-      shell(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-        '[data-test="more-menu"]',
-      )!;
-    await userEvent.click(more.shadowRoot!.querySelector("button")!);
-    await slidIn(actionSheetPart(more.shadowRoot!));
-    await userEvent.click(page.elementLocator(more).getByRole("button", { name, exact: true }));
     const screen = await vi.waitFor(() => {
       const found = el.shadowRoot!.querySelector("till-find-bill-screen");
       expect(found).not.toBeNull();
       return found!;
     });
     await screen.updateComplete;
-    expect(screen.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe(name);
-    expect(screen.shadowRoot!.querySelector("wt-full-screen-panel")!.bodyLabel).toBe(name);
+    expect(screen.shadowRoot!.querySelector('wt-input[name="search"]')).toBeVisible();
+    expect(screen.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Bills");
+    expect(screen.shadowRoot!.querySelector("wt-full-screen-panel")!.bodyLabel).toBe("Bills");
   },
 );
 
@@ -886,6 +863,18 @@ it("opens a placed order from Bills through Counter's sent order read", async ()
     serviceMode: "ticket_then_pay",
     label: "Joe",
   };
+  const bill = billRow({
+    workingOrderId: sent.id,
+    zoneId: "c1",
+    tables: [],
+    orderNumber: 11,
+    label: "Joe",
+    orderStatus: "placed",
+    state: "unpaid",
+    paid: "0.00",
+    total: sent.total,
+    stillOwed: sent.total,
+  });
   const retrievePlacedOrder = vi.fn().mockResolvedValue({
     ...sent,
     revision: 0,
@@ -902,6 +891,9 @@ it("opens a placed order from Bills through Counter's sent order read", async ()
     counters: ["c1"],
     api: {
       listCounterWaiting: vi.fn(async () => [sent]),
+      findBillOptions: vi.fn().mockResolvedValue(billOptions),
+      listTransactions: vi.fn().mockResolvedValue(openPage([bill])),
+      getFindBill: vi.fn().mockResolvedValue(bill),
       retrievePlacedOrder,
     },
   });
@@ -910,10 +902,12 @@ it("opens a placed order from Bills through Counter's sent order read", async ()
   await vi.waitFor(() => expect(floor(el)!.allZones).toBe(true));
   await navigate(el, "Bills");
   const row = () =>
-    floor(el)!.shadowRoot!.querySelector<HTMLElement>('[data-waiting-order="wo-1"] .summary');
-  await vi.waitFor(() => expect(row()).not.toBeNull());
-  expect(row()!.querySelector(".number")?.textContent?.trim()).toBe("No. 11 · Joe");
-  expect(row()!.querySelector(".unpaid")?.textContent).toBe("not paid");
+    el
+      .shadowRoot!.querySelector("till-find-bill-screen")
+      ?.shadowRoot?.querySelector<HTMLElement>('[data-bill="wo-1"]');
+  await vi.waitFor(() => expect(row()).toBeVisible());
+  expect(row()!.querySelector(".place")?.textContent?.trim()).toContain("11 · Joe");
+  expect(row()!.textContent).not.toContain("Paid");
   await userEvent.click(row()!);
   await vi.waitFor(() =>
     expect(retrievePlacedOrder).toHaveBeenCalledWith("wo-1", expect.anything()),

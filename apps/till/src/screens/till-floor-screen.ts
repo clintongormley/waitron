@@ -531,20 +531,23 @@ export class TillFloorScreen extends LitElement {
 
   openParty(id: string) {
     const table = this.tables.find((t) => t.party?.id === id);
-    if (table) this.#tableDialogs.openTable(table);
+    if (table) this.#openFloorTable(table);
   }
 
   #onCanvasOpen(event: Event): void {
     event.stopPropagation();
     const { tableId } = (event as CustomEvent<{ tableId: string }>).detail;
     const found = this.tables.find((table) => table.id === tableId);
-    if (found !== undefined)
-      this.#tableDialogs.openTable(
-        found,
-        null,
-        undefined,
-        this.useFloorFooter ? { draft: true } : undefined,
-      );
+    if (found !== undefined) this.#openFloorTable(found);
+  }
+
+  #openFloorTable(table: TableState) {
+    this.#tableDialogs.openTable(
+      table,
+      null,
+      undefined,
+      this.useFloorFooter ? { draft: true } : undefined,
+    );
   }
 
   #requestFloorRefresh(detail?: FloorRefreshDetail, movedBooking?: boolean): void {
@@ -900,13 +903,7 @@ export class TillFloorScreen extends LitElement {
           this.reducedMotion,
           offline,
           this.tables,
-          () =>
-            this.#tableDialogs.openTable(
-              table,
-              null,
-              undefined,
-              this.useFloorFooter ? { draft: true } : undefined,
-            ),
+          () => this.#openFloorTable(table),
         ),
       onPage: (event: CustomEvent<{ direction: -1 | 1 }>) => {
         event.stopPropagation();
