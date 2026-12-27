@@ -1662,6 +1662,7 @@ file alone is in `docs/superpowers/specs/`.
 - **Tips by person, its warnings:** `wt-banner tone="warning"` between the heading and the table: one for missing clock times, and one for every department with no choice, or with tips from before its first day, a sentence each. The button is the banner's own action, left out for a person who may not use it. A venue with one department does not name it.
 - **Tips by person, the days counted:** only trading days that have ended. Where a range runs past the last ended day, the heading adds the days counted, written as Formats' Week and date range, or as a Single day when only one is counted: "Tips by person · 19 – 25 Dec 2026". The running day alone shows "This business day has not ended." in the usual empty box, and only when it has tips. A range whose ended days have no tips, or that starts on the running day, shows neither heading nor box. A tip given back counts on the day it is given back, once that day has ended. Only a person who may export reports sees any of this, and nobody does until somebody has clocked in.
 - **Owner decision, Tips by person:** 26 Dec 2026 13:42 and 13:43 (the drawings) and 21:38, "Only up to the end of the previous working period (ie yesterday)" (A793, #7377). Not owner decisions: a tip given back taken from the whole day's pool, the watcher, 19:05, and the day it counts on, 21:46; the chooser, the watcher, 19:59; the sentence about earlier tips and the words in the heading, lane P's.
+- **Bills from before a switch or restore (Handover intervals):** Total is the whole bill, as on Orders, with any advance that has its own receipt included; the spreadsheet gives the same figure. Under How it ended, the ending and the answer below it share one width, 176 px (11 × `--wt-space-4`), at every screen width, and both wrap inside it (#7524; not an owner decision).
 - **Payment differences (Handover intervals):** its heading is one level below "Bills from before a switch or restore", at the medium size, 24 px (`--wt-space-5`) under the bills table. The invoice number stays at the start while the table scrolls sideways, with the same dividing line only while the table is wider than its card. Old box always comes before New box, and the table has no column chooser, so neither can be hidden or moved. Up to 48 rem wide each box's column is 200 px (176 px of text, 11 × `--wt-space-4`, and its padding), so the start of the New box column shows at the faded right edge before scrolling; a longer heading, as in Spanish and Galician, may be cut there. Wider screens keep the table's ordinary widths (A2270, #6891; the held column, the order and the next column showing, the watcher, 22 Dec 2026 21:09; no chooser, the watcher, 23 Dec 2026 03:14; the heading and the width are the drawings').
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 12 (report table, filter tags) and Round 11 (date chip); 7 Dec 2026: tags and shared filters, the date as its own chip (which replaces Round 11's chips beside the date), and the toolbar at every table size; the Price columns, landed 7 Dec 2026 as the owner's Round 12 choice; 8 Dec 2026, the phone toolbar and the count inside Filters. Toolbar arrangement follows lane P's design read and the watcher's notes ([receipts](docs/developers/design-decisions.md#tables-and-their-filters)).
 
@@ -4093,6 +4094,15 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `mockups/2026-11-30-a1660-bills-after-switch/a1660-light.png`. Spec:
   `2026-11-30-a1660-bills-after-emergency-switch-design.md` (its "not approved yet" is about the
   build plan's size, not the drawing). Approved 30 Nov, C1–C6 by picker.
+  - A Counter order asks "Has this order been paid?" («¿Se ha pagado este pedido?»), wherever the
+    question is opened; a table's bill asks "Has this table paid?" («¿Ha pagado esta mesa?»). No
+    notice about either quotes the question (#7524; not an owner decision).
+  - Under either question, and under "Paid on the old box" on the next step, one line names the
+    order: its number, its place and its amount, "No. 17 · Counter · €12.50" («N.º 17 · Mostrador
+    · 12,50 €»). The place is Counter or the table's saved name; from Find a bill it is every
+    table of that bill, joined by commas, whichever table is open behind it. The amount is the
+    whole bill after discounts, with no payment or advance taken off (#7524; not an owner
+    decision).
   - A guest's online collection order asks "Did the guest pay on the old box?" from its row in Find a
     bill, in the same sheet. Under the heading are its number, name, collection time (with
     the day when it is not today) and amount. "Not paid" says until when the guest can still pay, or
