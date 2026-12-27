@@ -210,6 +210,8 @@ it("shows the free-trial reason on opening Cloud services and clears it after re
     .toBe(t("cloud.remote_on"));
   expect(reason()?.textContent?.trim()).toBe(codeMessage("cloud.tunnel_plan_required"));
   expect(reason()?.querySelector("a")?.href).toBe(status.accountUrl);
+  const left = (selector: string) => root.querySelector(selector)!.getBoundingClientRect().left;
+  expect(left(".service-switch + [role=alert]")).toBeCloseTo(left("#remote-access-heading"), 0);
   await expectNoA11yViolations(host);
   root.querySelector<HTMLElement>("#refresh")!.click();
   await expect.poll(reason).toBeNull();
@@ -423,6 +425,10 @@ it.each([
   expect(first?.contains(root.querySelector("#refresh"))).toBe(true);
   expect(first!.querySelector("wt-menu-row")?.getAttribute("label")).toBe(t("cloud.last_contact"));
   expect(first!.textContent).toContain(t("cloud.never_contacted"));
+  const contact = first!.querySelector("wt-menu-row span")!;
+  expect(getComputedStyle(contact).fontWeight).toBe(
+    getComputedStyle(root.querySelector("#remote-access-heading")!).fontWeight,
+  );
   const switches = root.querySelector("#remote-access")!.closest(".card");
   expect(switches).not.toBeNull();
   expect(switches).not.toBe(first);

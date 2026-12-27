@@ -13,6 +13,9 @@ export const serviceRowStyles = css`
   .switches {
     padding: 0;
   }
+  .switches .rows > :is(.form-message, [data-test="cloud-error"]) {
+    margin-inline: var(--wt-space-4);
+  }
   .switches .rows {
     margin: 0;
   }
@@ -98,7 +101,7 @@ export function connectionCard(
       <div class="rows">
         <div class="entry">
           <wt-menu-row label=${t("cloud.last_contact")}
-            ><span>${date(installation?.lastContactAt)}</span></wt-menu-row
+            ><span class="value">${date(installation?.lastContactAt)}</span></wt-menu-row
           >
         </div>
         ${refresh}
