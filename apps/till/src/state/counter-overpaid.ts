@@ -6,6 +6,7 @@ import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
 /** A held-list refresh can reflect new payments, so each row gets its own balance read. */
 export class CounterBillBalanceRead {
   #request: { row: { id: string } } | undefined;
+  #history: BillBalance | undefined;
   #balance: BillBalance | null | undefined = null;
   /** Rows listed before their order was changed. */
   readonly #outdated = new WeakSet<object>();
@@ -40,6 +41,8 @@ export class CounterBillBalanceRead {
   ): BillBalance | null | undefined {
     if (row === undefined) {
       this.#request = undefined;
+      this.#history = undefined;
+      this.#balance = null;
       return null;
     }
     if (fresh?.workingOrderId === row.id) {
@@ -49,6 +52,8 @@ export class CounterBillBalanceRead {
     if (row !== this.#request?.row) {
       const request = { row };
       this.#request = request;
+      const last = this.#balance ?? this.#history;
+      this.#history = last?.workingOrderId === row.id ? last : undefined;
       this.#balance = undefined;
       const limit = limited(TABLE_REQUEST_LIMIT_MS);
       this.read(row.id, limit.signal)
@@ -68,6 +73,11 @@ export class CounterBillBalanceRead {
     return this.balanceFor(row) || !this.#outdated.has(row) ? row.outstanding : undefined;
   }
 
+  /** For the payments list only. A changed order needs a new total. */
+  get paymentHistory(): BillBalance | undefined {
+    return this.#balance === undefined ? this.#history : undefined;
+  }
+
   retry(): void {
     if (this.#balance === null) this.refresh(false);
   }
@@ -81,6 +91,7 @@ export class CounterBillBalanceRead {
 
   #answer(request: { row: { id: string } }, balance: BillBalance | null): void {
     if (request !== this.#request) return;
+    this.#history = undefined;
     this.#balance = balance;
     this.answered();
   }

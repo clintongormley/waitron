@@ -66,6 +66,7 @@ Choose **Pay** to take all or part of a Counter bill. **Whole bill** starts sele
 you can enter an amount, split equally or choose items. Check **To pay** and answer any receipt
 questions. Choose **Charge** to start the connected reader or **Cash** to enter what the guest
 handed over. Check **Paid** and **Still to pay** below the order before taking the next payment.
+When you add a dish, **Paid** and **View payments** stay visible while the box updates the total.
 The total includes anything you add. If the order was overpaid, **Pay** returns when there is
 money still to pay. To refund or keep an overpayment as a tip after editing the order,
 use your browser’s Back button to save your changes, then reopen the order.

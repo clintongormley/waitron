@@ -69,7 +69,8 @@ Pulsa **Cobrar** para cobrar toda o parte de una cuenta del mostrador. Empiezas 
 seleccionada. Puedes indicar una cantidad, dividir a partes iguales o elegir artículos. Comprueba
 **A pagar** y responde a las preguntas sobre el ticket. Pulsa **Cobrar** para iniciar el pago en el
 lector conectado o **Efectivo** para indicar cuánto te han entregado. Consulta **Pagado** y
-**Queda por pagar** debajo del pedido antes de volver a cobrar. El total incluye lo que añadas.
+**Queda por pagar** debajo del pedido antes de volver a cobrar. Al añadir un plato, sigues viendo **Pagado** y **Ver pagos** mientras el servidor actualiza el total.
+El total incluye lo que añadas.
 Si se había pagado de más, **Cobrar** vuelve a aparecer cuando queda dinero por pagar.
 Si has cambiado el pedido y quieres devolver lo pagado de más o dejarlo de propina,
 usa el botón Atrás del navegador para guardar los cambios y vuelve a abrir el pedido.

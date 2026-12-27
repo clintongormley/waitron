@@ -35,6 +35,17 @@ describe("CounterBillBalanceRead", () => {
     },
   );
 
+  it("never shows the previous order's payments while reading another bill", () => {
+    const reader = new CounterBillBalanceRead(async (id) => balance("2.00", id), vi.fn());
+    const first = row("5.00");
+    reader.balanceFor(first, balance("5.00"));
+    reader.refresh();
+    reader.balanceFor(first);
+    expect(reader.paymentHistory?.workingOrderId).toBe(first.id);
+    reader.balanceFor(row("2.00", "wo-2"));
+    expect(reader.paymentHistory).toBeUndefined();
+  });
+
   it("answers null once the read fails", async () => {
     const answered = vi.fn();
     const counter = new CounterBillBalanceRead(() => Promise.reject(new Error("down")), answered);

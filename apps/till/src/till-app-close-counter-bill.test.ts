@@ -2132,6 +2132,36 @@ describe("a changed half-price order says no sum until the box gives it", () => 
     expect(pay()).toBe(says[3]);
   });
 
+  it("keeps the payment history without old totals while a saved Counter order is read", async () => {
+    const { el, api, add, pay } = await halfPrice(["soup"], { paid: 5, full: true });
+    expect(viewPayments(el)).not.toBeNull();
+    await add();
+    const held = deferred<void>();
+    const balance = vi.mocked(api.getBillBalance);
+    const answer = balance.getMockImplementation()!;
+    balance.mockClear().mockImplementation(async (...args) => {
+      await held.promise;
+      return answer(...args);
+    });
+    pastEarlyPress();
+    foot(el)[0]!.click();
+    await expect.poll(() => balance.mock.calls.length).toBeGreaterThan(0);
+    await flush(el, 6);
+    try {
+      expect(pay()).toBe("Pay");
+      if (dialog(el)) await closeBillPay(el);
+      setLocale("en");
+      await flush(el, 6);
+      const root = counter(el).shadowRoot!;
+      expect(text(root.querySelector("[data-bill-received]"))).toContain("€5.00");
+      expect(viewPayments(el)).not.toBeNull();
+      expect(root.querySelectorAll("[data-bill-totals] > div")).toHaveLength(1);
+    } finally {
+      held.resolve();
+    }
+    await expect.poll(pay).toBe("Pay €55.00");
+  });
+
   it.each([true, false])(
     "offers Pay, not the ways to close, on a paid order with a new dish (read: %s)",
     async (read) => {
