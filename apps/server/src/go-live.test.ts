@@ -104,6 +104,8 @@ async function practiceBox() {
   const turns = createTurns();
   const own = await confirmMasterKey({ turns, practice: source.db, practiceNodeId: nodeId }, host);
   const clock = createHourTestClock(Math.floor(Date.now() / 60_000) * 60_000);
+  /** Whether live's database was open at each question about its slot; `discardLive` asks first. */
+  const openAtSlot: boolean[] = [];
   const nothing = async () => {};
   const at = { wait: nothing, look: nothing, making: nothing, save: nothing, clear: nothing };
   const goLive = createGoLive({
@@ -116,7 +118,10 @@ async function practiceBox() {
       if (shutdown.status().phase === "checking") await at.look();
       return true;
     },
-    writeDiskMasterSlot: host.writeDiskMasterSlot,
+    async writeDiskMasterSlot(slot) {
+      openAtSlot.push(existsSync(join(folder, "venue", VENUE_HOLDER_FILE)));
+      await host.writeDiskMasterSlot(slot);
+    },
     async writeDiskMasterKey(...asked) {
       await at.making();
       await host.writeDiskMasterKey(...asked);
@@ -164,7 +169,7 @@ async function practiceBox() {
   };
   return {
     ...{ at, request, run, ending, goLive, shutdown, backup, job, sale, holdSales, sellsAgain },
-    ...{ saved, cleared, folder, host, own, log },
+    ...{ saved, cleared, openAtSlot, folder, host, own, log },
   };
 }
 type Box = Awaited<ReturnType<typeof practiceBox>>;
@@ -261,6 +266,7 @@ it.each(steps)(
     // `clear` may have to remove a record that names the folder.
     expect(box.cleared).toEqual(stopped ? [true] : []);
     expect(box.saved).toEqual([]);
+    expect(box.openAtSlot).not.toContain(true);
   },
 );
 

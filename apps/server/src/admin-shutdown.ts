@@ -112,7 +112,11 @@ export function createAdminShutdown(deps: {
   const middleware: MiddlewareHandler = async (c, next) => {
     if (SAFE_METHODS.has(c.req.method) || c.req.path === SHUTDOWN_PATH) return next();
     if (attempt !== undefined) {
-      if (c.req.method === "POST" && c.req.path === "/management-api/session") return next();
+      // A recovery code used while live is made would stay unused there. Once a Go live has failed,
+      // pressing Cancel may need a sign-in.
+      const signInAllowed = attempt.work === undefined || attempt.state.phase === "paused";
+      const signIn = c.req.method === "POST" && c.req.path === "/management-api/session";
+      if (signIn && signInAllowed) return next();
       const error = new AppError("box.shutdown_in_progress", {});
       c.set("refusalCode", error.code);
       return c.json({ error: { code: error.code, params: error.params } }, 503);

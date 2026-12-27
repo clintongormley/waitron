@@ -1,3 +1,4 @@
+import { Hono } from "hono";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createAdminShutdown, type ShutdownWork } from "./admin-shutdown.js";
 
@@ -25,7 +26,12 @@ function box() {
     },
   });
   onTestFinished(() => shutdown.close());
-  return { shutdown, page, jobs, removed };
+  const app = new Hono();
+  app.use(shutdown.middleware);
+  app.post("/management-api/session", (c) => c.body(null, 204));
+  const signIn = async () =>
+    (await app.request("/management-api/session", { method: "POST" })).status;
+  return { shutdown, page, jobs, removed, signIn };
 }
 
 function ownWork(over: Partial<ShutdownWork> = {}) {
@@ -138,4 +144,28 @@ it("while the server closes, a failed save is still told and cancel answers that
   expect(await stop.cancel()).toBe(false);
   expect(work.clear).not.toHaveBeenCalled();
   expect(jobs).not.toContain("resumed");
+});
+
+it("a Dashboard sign-in is refused while a Go live is checked and once it is saved", async () => {
+  const { shutdown, signIn } = box();
+  const checking = gate();
+  const stop = shutdown.stopFor(ownWork({ check: () => checking.opened }));
+  const during = await signIn();
+  checking.open();
+  await stop.done;
+  expect(shutdown.status().phase).toBe("ready");
+  expect([during, await signIn()]).toEqual([503, 503]);
+});
+
+it("a Dashboard sign-in is answered once a Go live has failed, and throughout an ordinary Shut down", async () => {
+  const { shutdown, signIn } = box();
+  const stop = shutdown.stopFor(ownWork({ check: fails }));
+  await stop.done;
+  expect(await signIn()).toBe(204);
+  await stop.cancel();
+  shutdown.start(actor);
+  expect(shutdown.status().phase).toBe("checking");
+  expect(await signIn()).toBe(204);
+  await vi.waitFor(() => expect(shutdown.status().phase).toBe("download"));
+  expect(await signIn()).toBe(204);
 });
