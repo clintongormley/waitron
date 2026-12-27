@@ -227,9 +227,14 @@ async function reconcilePayment(
   return false;
 }
 
-export async function receivedOnOldBox(tx: Transaction, cfg: TradingContext, payment: PaymentRow) {
+export async function reconcileOldReceipt(
+  tx: Transaction,
+  cfg: TradingContext,
+  payment: PaymentRow,
+) {
   const id = payment.workingOrderId;
-  if (!oldPayments(tx, id).some((p) => p.id === payment.id)) return false;
+  const filed = oldPayments(tx, id);
+  if (!filed.some((p) => payment.state === "failed" || p.id === payment.id)) return false;
   const [sold] = await soldBills(tx, [id]);
   await reconcilePayment(tx, { ...cfg, origin: jobOrigin("payment_check") }, id, sold);
   return true;

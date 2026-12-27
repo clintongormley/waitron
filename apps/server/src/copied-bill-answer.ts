@@ -112,7 +112,7 @@ export async function answerCopiedBill(
 }
 
 /** Refuses ending a copied bill as paid on the old box while it is reopened, a card payment on it, or a refund of
- * one of its part payments, is under way, it holds money, or a dish on it is unsent. A pending
+ * one of its part payments, is under way, it holds money unmatched on the old receipt, or a dish on it is unsent. A pending
  * refund of one of its sales is not seen here. */
 export async function refuseEndingCopiedBill(
   tx: Transaction,

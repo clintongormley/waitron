@@ -1,4 +1,4 @@
-import { receivedOnOldBox } from "./copied-bill-return.js";
+import { reconcileOldReceipt } from "./copied-bill-return.js";
 import { completePaidGuestOrder } from "./guest-pay-first-settlement.js";
 import { settleEmptyBill } from "./settle-empty-bill.js";
 import {
@@ -715,6 +715,7 @@ export async function recordBillDrawerPayment(
     billPaymentId: payment.id,
   });
 }
+// A partial refund requires explicit net amounts because the provider charge includes returned money.
 export async function completeBillPayment(
   tx: Transaction,
   deps: BillPaymentDeps,
@@ -802,7 +803,7 @@ export async function completeBillPayment(
     })
     .where(eq(billPayments.id, billPaymentId))
     .returning();
-  if (await receivedOnOldBox(tx, cfg, payment!)) return { payment: payment!, invoice: null };
+  if (await reconcileOldReceipt(tx, cfg, payment!)) return { payment: payment!, invoice: null };
   if (payment!.source === "customer") {
     const result = await completeCustomerPayment(cfg, payment!, (customer) =>
       issueOrSettleWhenFullyPaid(tx, deps, customer, payment!.workingOrderId, undefined, {
@@ -886,6 +887,7 @@ export async function failBillPayment(
     .where(eq(billPayments.id, billPaymentId))
     .returning();
   await putItemsBack(tx, deps, cfg, payment!);
+  await reconcileOldReceipt(tx, cfg, payment!);
   return payment!;
 }
 // A refused move leaves the items on their own bill and the payment failure stands.

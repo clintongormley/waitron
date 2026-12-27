@@ -1,3 +1,4 @@
+import { failBillPayment } from "./bill-payment-settlement.js";
 import { addDish } from "./testing/added-dish.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
 import { readBillEditState } from "./bill-editing.js";
@@ -218,4 +219,27 @@ it("keeps a different payment of the same amount held on the copy", async () => 
   expect(db.all(sql`select sale_id from payments where bill_payment_id=${other}`)).toEqual([
     { sale_id: null },
   ]);
+});
+
+it("closes against the returned receipt when the last card fails", async () => {
+  const old = await provisionOldBox(main.db);
+  const { venue } = old;
+  const { tabId } = await seatedWith(venue, "Octopus");
+  await charge(old, tabId, 1000, 0);
+  const second = await strandedPending(venue, tabId, 1000);
+  const fail = (box: AdvanceVenue) =>
+    inTx(box.venue, (tx) =>
+      failBillPayment(tx, deps(box), box.venue.cfg, second, box.venue.clock.now().instant),
+    );
+  const copy = await takeOverOnCopy(old);
+  await fail(old);
+  await confirm(old);
+  expect((await cashPayment(venue, venue.cookie, tabId, "10.00")).status).toBe(200);
+  await back(old, copy);
+  await confirm(copy);
+  const answers = () => copy.venue.db.all(sql`select answer from copied_bill_answers`);
+  expect(answers()).toEqual([]);
+  await fail(copy);
+  expect(answers()).toEqual([{ answer: "sold_on_old_box" }]);
+  expect(await readPaymentDifferences(copy.venue.db)).toEqual([]);
 });
