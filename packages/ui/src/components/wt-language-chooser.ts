@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
-import { stagedLocaleLabels } from "../i18n/language-chooser.js";
+import { shortLanguageCode, stagedLocaleLabels } from "../i18n/language-chooser.js";
 import { actionChoiceCheck, actionChoiceStyles, type WtRowActions } from "./wt-row-actions.js";
 import "./wt-button.js";
 import "./wt-icon.js";
@@ -171,10 +171,6 @@ export class WtLanguageChooser extends LitElement {
     this.#choose(code);
   }
 
-  #shortCode(code: string): string {
-    return stagedLocaleLabels.get(code)?.short ?? code.split("-")[0]!.toUpperCase();
-  }
-
   #label(code: string): string {
     return (
       this.locales?.find((l) => l.code === code)?.label ??
@@ -207,7 +203,7 @@ export class WtLanguageChooser extends LitElement {
           ${this.label ? html`<span class="visually-hidden">${this.label} </span>` : nothing}
           <span class="name" part="name">${label}</span>
           <span class="code" part="code"
-            ><span class="code-text">${this.#shortCode(this.active)}</span
+            ><span class="code-text">${shortLanguageCode(this.active)}</span
             ><span class="visually-hidden"> ${label}</span></span
           >
           <wt-icon name="chevron-down" size="sm"></wt-icon>

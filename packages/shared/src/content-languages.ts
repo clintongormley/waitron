@@ -1,5 +1,6 @@
 import { capitaliseFirst } from "./capitalise.js";
 import { AppError } from "./errors.js";
+import { BASQUE_NATIVE_NAME, SUPPORTED_LOCALES } from "./locales.js";
 
 export interface ContentLanguages {
   defaultLanguage: string;
@@ -171,7 +172,11 @@ export function contentLanguageDisplayName(
   standalone = true,
 ): string {
   const name = languageDisplayName(tag, locale, standalone, presentation);
-  if (!isRegionalContentLanguage(tag)) return name;
+  if (!isRegionalContentLanguage(tag)) {
+    if (tag !== locale || presentation !== undefined || !standalone) return name;
+    if (tag === "eu") return BASQUE_NATIVE_NAME;
+    return SUPPORTED_LOCALES.find(({ code }) => contentLanguageCode(code) === tag)?.label ?? name;
+  }
   const region = new Intl.Locale(tag).region;
   if (region === undefined) return name;
   return `${name} (${new Intl.DisplayNames([locale], { type: "region" }).of(region)})`;

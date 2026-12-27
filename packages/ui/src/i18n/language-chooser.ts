@@ -4,3 +4,7 @@ export const stagedLocaleLabels: ReadonlyMap<string, { name: string; short: stri
   ["gl-ES", { name: "Galego", short: "GL" }],
   ["eu-ES", { name: "Euskara", short: "EU" }],
 ]);
+
+export function shortLanguageCode(code: string): string {
+  return stagedLocaleLabels.get(code)?.short ?? code.split("-")[0]!.toUpperCase();
+}

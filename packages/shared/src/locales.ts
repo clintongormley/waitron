@@ -12,6 +12,8 @@ export const SUPPORTED_LOCALES = [
   { code: "gl-ES", label: "Galego" },
 ] as const;
 
+export const BASQUE_NATIVE_NAME = "Euskara";
+
 export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number]["code"];
 
 export const SUPPORTED_LOCALE_CODES: readonly SupportedLocale[] = SUPPORTED_LOCALES.map(

@@ -2,6 +2,7 @@ import { visuallyHiddenStyles } from "@waitron/ui/src/base-styles.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { watchFirstRead } from "@waitron/ui/src/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { shortLanguageCode } from "@waitron/ui/src/i18n/language-chooser.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { html, render } from "lit";
 import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
@@ -962,7 +963,7 @@ function showMenu(
     languages.className = "menu-languages";
     const summary = doc.createElement("summary");
     summary.lang = words.language;
-    const label = menu.language.toUpperCase();
+    const label = shortLanguageCode(menu.language);
     summary.setAttribute("aria-label", `${words.text.languages!} · ${label}`);
     summary.textContent = label;
     languages.append(summary, chooser);
