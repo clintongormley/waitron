@@ -32,6 +32,11 @@ it("boots the recovery control, allows retry after a lost reply and keeps waitin
 
     post.mockResolvedValueOnce(Response.json({ ok: true }, { status: 202 }));
     vi.useFakeTimers({ toFake: ["performance", "setTimeout", "clearTimeout"] });
+    let started = 0;
+    post.mockImplementationOnce(async () => {
+      started = performance.now();
+      throw new TypeError("Disconnected");
+    });
     await reset.click();
     await expect.element(page.getByRole("status")).toBeVisible();
     expect(host.querySelector("[role=status]")?.textContent).toContain(
@@ -39,7 +44,8 @@ it("boots the recovery control, allows retry after a lost reply and keeps waitin
     );
     expect(host.querySelector("a")).toBeNull();
     expect(main.querySelector(":scope > p, form")).toBeNull();
-    await vi.advanceTimersByTimeAsync(59_999);
+    // The visibility assertion can advance the clock after the first setup poll.
+    await vi.advanceTimersByTimeAsync(59_999 - (performance.now() - started));
     expect(post.mock.calls.flat()).not.toContain("/recovery-api/status");
     const open = vi.fn((event: NavigateEvent) => event.preventDefault());
     navigation.addEventListener("navigate", open, { signal: listeners.signal });
