@@ -87,6 +87,17 @@ describe("boxHostClient().powerOff", () => {
   });
 });
 
+it.each([
+  [{ ok: true, notLocked: true }, true],
+  [{ ok: true }, false],
+  [{ ok: true, notLocked: "true" }, false],
+  [{ ok: false, reason: "header_unreadable" }, false],
+] as const)("reads the installed disk warning from %j", async (reply, expected) => {
+  const h = await host(answer(reply));
+  expect(await boxHostClient({ socketPath: h.path }).diskNotLocked()).toBe(expected);
+  expect(h.lines).toEqual(["disk.status"]);
+});
+
 describe("boxHostClient().upgradeStatus", () => {
   const result = {
     attemptId: "attempt-1",

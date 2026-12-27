@@ -93,6 +93,7 @@ export interface BoxHostClient {
   powerOff?(actor: PersonActor): Promise<HostActionAnswer>;
   readUpgradeSettings?(): Promise<UpgradeSettingsAnswer>;
   saveUpgradeSettings?(edit: UpgradeSettingsEdit): Promise<UpgradeSettingsAnswer>;
+  diskNotLocked?(): Promise<boolean>;
   upgradeStatus?(): Promise<UpgradeStatus>;
   clockStatus(): Promise<ClockServiceStatus>;
   /** Switches the host's automatic time back on (`clock.sync-on`); test fakes may leave it out. */
@@ -270,6 +271,10 @@ export function boxHostClient(
         `upgrade.settings.set ${JSON.stringify(edit)}`,
         deps.setMs ?? DEFAULT_SET_MS,
       ),
+    async diskNotLocked() {
+      const result = await exchange(socketPath, "disk.status", deps.statusMs ?? DEFAULT_STATUS_MS);
+      return result.ok && result.reply.notLocked === true;
+    },
     async clockStatus() {
       const result = await exchange(socketPath, "clock.status", deps.statusMs ?? DEFAULT_STATUS_MS);
       if (!result.ok) {

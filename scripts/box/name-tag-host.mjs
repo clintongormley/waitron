@@ -37,9 +37,9 @@ export async function handleTagWrite(
 ) {
   const answer = (value) => formatHostReply("tag.write", value);
   const refuse = (reason) => answer({ ok: false, reason });
-  const parsed = parseHostRequest(line);
-  if (!parsed.ok) return refuse(parsed.reason);
-  const changesDisk = parsed.request.verb === "disk.master_slot";
+  const parsed = line === "disk.status" ? null : parseHostRequest(line);
+  if (parsed && !parsed.ok) return refuse(parsed.reason);
+  const changesDisk = parsed?.request.verb === "disk.master_slot";
   const remainingMs = requestDeadline(now, changesDisk ? 50_000 : 12_000);
   run ??= tagCommand({ exec, remainingMs });
   inspect ??= () => inspectEncryptedHostState({ run });
@@ -58,12 +58,18 @@ export async function handleTagWrite(
       return answerDisk({ ok: false, reason: "host_failed" });
     }
   }
-  if (parsed.request.verb !== "tag.write") return refuse("unknown_request");
+  if (parsed && parsed.request.verb !== "tag.write") return refuse("unknown_request");
   let device, plan;
   try {
     const { diskUuid } = await inspect();
     device = `/dev/disk/by-uuid/${diskUuid}`;
     const metadata = await run("cryptsetup", ["luksDump", "--dump-json-metadata", device]);
+    if (!parsed) {
+      const marked = Object.values(JSON.parse(metadata).tokens).some(
+        (token) => token.type === "waitron-disk-not-locked",
+      );
+      return marked ? '{"ok":true,"notLocked":true}\n' : '{"ok":true}\n';
+    }
     plan = planNameTagWrite(Buffer.from(metadata), parsed.request.fields.tag);
   } catch {
     return refuse("header_unreadable");

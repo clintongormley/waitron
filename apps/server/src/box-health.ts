@@ -80,8 +80,8 @@ export interface BoxHealthReaders {
   shutdown?: () => Promise<BoxHealth["shutdown"]>;
   disk: Pick<DiskFullState, "since">;
   space: Pick<FreeSpaceState, "current">;
-  /** May be cached; its `freeBytes` is replaced by `free()`'s. */
   diskNotLocked?: () => Promise<boolean>;
+  /** May be cached; its `freeBytes` is replaced by `free()`'s. */
   usage: () => Promise<DiskUsage>;
   /** The venue folder's free space, read on every call. */
   free: () => Promise<number | null>;

@@ -3734,6 +3734,7 @@ async function bootServer(
           lastOfferedUpgrade: upgradeReading.lastOffered,
           shutdown: shutdown.view,
           disk: diskFull,
+          diskNotLocked: hostClient.diskNotLocked,
           space: freeSpace,
           usage: () =>
             diskUsageCache.get("usage", () =>

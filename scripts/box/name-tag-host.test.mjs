@@ -14,6 +14,21 @@ const wanted = {
   live: false,
 };
 const inspect = async () => ({ diskUuid: "aa-bb" });
+it("reads only the installed disk mark on every status request", async () => {
+  const tokens = { 0: foreign, 2: { type: "waitron-disk-not-locked-extra" } };
+  const run = vi.fn(async () => JSON.stringify({ tokens }));
+  const read = async () => JSON.parse(await handleTagWrite("disk.status", { inspect, run }));
+  expect(await read()).toEqual({ ok: true });
+  tokens[5] = { type: "waitron-disk-not-locked", keyslots: [] };
+  expect(await read()).toEqual({ ok: true, notLocked: true });
+  expect(run.mock.calls).toEqual([
+    ["cryptsetup", ["luksDump", "--dump-json-metadata", device]],
+    ["cryptsetup", ["luksDump", "--dump-json-metadata", device]],
+  ]);
+  run.mockResolvedValueOnce("unreadable");
+  expect(await read()).toEqual({ ok: false, reason: "header_unreadable" });
+});
+
 it("executes the tag plan on the inspected device, preserving the chip token", async () => {
   const tokens = { 0: foreign };
   const run = vi.fn(async (command, args, input) => {

@@ -766,6 +766,16 @@ it("stops a slow ordinary host request and gives disk enrolment its own deadline
   expect(answer(sb, "disk.master_slot {}")).toEqual({ ok: true });
 });
 
+it("passes only the fixed disk status request to the header reader", () => {
+  const sb = sandbox();
+  writeFileSync(
+    sb.paths.tagHost,
+    `import fs from 'node:fs'; console.log(JSON.stringify({ok:true, notLocked:fs.readFileSync(0,'utf8')==='disk.status'}));`,
+  );
+  expect(answer(sb, "disk.status")).toEqual({ ok: true, notLocked: true });
+  expect(answer(sb, "disk.status other-device")).toEqual({ ok: false, reason: "unknown_request" });
+});
+
 it("forwards a complete tag over 700 characters while keeping its host lock", () => {
   const sb = sandbox();
   const host = sb.paths.tagHost;
