@@ -206,11 +206,44 @@ describe("Refund the difference", () => {
     expect(takeOff.mock.calls).toEqual([0, 1, 2, 3].map(() => ["sale-f3", asked]));
   });
 
+  it("greys Cash once the till turns out to have no drawer, and records it outside Waitron", async () => {
+    const { el, find, said, press, sent } = await openStep();
+    await press('[data-way="cash"]');
+    el.keep = { ...el.keep!, noDrawer: true };
+    await el.updateComplete;
+    expect(find('[data-way="cash"]')).toMatchObject({ disabled: true, selected: false });
+    expect(said("[data-way-reason]")).toBe(t("refund_payout.no_drawer"));
+    await press("[data-take-off-refund]");
+    await vi.waitFor(() => expect(find("[data-take-off]")).toBeNull());
+    const asked = { expectedKept: "4.00", refundDifference: "outside_waitron" };
+    expect(sent()).toEqual([["sale-f3", asked]]);
+  });
+
+  it("sends after a PIN the cash refund that was pressed, though the till has since lost its drawer", async () => {
+    const { el, takeOff, find, press, sent } = await openStep();
+    takeOff
+      .mockReset()
+      .mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 })
+      .mockResolvedValue(undefined);
+    await press('[data-way="cash"]');
+    await press("[data-take-off-refund]");
+    const signIn = () => find("till-supervisor-override-dialog");
+    await vi.waitFor(() => expect(signIn()).not.toBeNull());
+    el.keep = { ...el.keep!, noDrawer: true };
+    await el.updateComplete;
+    const override = { personId: "boss", pin: "1234" };
+    signIn()!.dispatchEvent(new CustomEvent("override-confirm", { detail: override }));
+    await vi.waitFor(() => expect(find("[data-take-off]")).toBeNull());
+    const asked = { expectedKept: "4.00", refundDifference: "cash", override };
+    expect(sent()).toEqual([["sale-f3", asked]]);
+  });
+
   it("keeps the way and amounts it sent while no answer came, whatever the bill and till say since", async () => {
     const { el, takeOff, find, said, press } = await openStep();
     takeOff.mockReset().mockImplementationOnce(async () => {
       el.balance = { ...billAt("0.00"), bookingPaymentsWaiting: [] };
       el.takesCash = false;
+      el.keep = { ...el.keep!, noDrawer: true };
       throw new TypeError("Failed to fetch");
     });
     await press('[data-way="cash"]');

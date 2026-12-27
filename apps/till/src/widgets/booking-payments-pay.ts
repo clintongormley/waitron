@@ -35,6 +35,7 @@ export type TakeOff = (advanceSaleId: string, keep?: BookingKeep) => Promise<voi
  * drawers cash may come from. */
 export interface KeepContext {
   drawerApi?: DrawerRead;
+  noDrawer?: boolean;
   approvers: (right: "sale.rectify" | "sale.refund") => Promise<StaffMember[]>;
   unsentRound: boolean;
   reread: () => Promise<BillBalance | undefined>;
@@ -254,7 +255,11 @@ export class BookingTakeOff {
     const unsent = view.keep?.unsentRound ? "_unsent" : "";
     const stays =
       payment.kind === "full" ? "bill_pay.keep_stays_full" : "bill_pay.keep_stays_ticket";
-    const ways = refund ? this.#refund.render(difference, view.takesCash, this.#sending) : nothing;
+    // What waits for a PIN keeps the way it was pressed with.
+    const fixed = this.#sending || this.#approvers !== null;
+    const ways = refund
+      ? this.#refund.render(difference, view.takesCash, !!view.keep?.noDrawer, fixed)
+      : nothing;
     const keep: BookingKeep = {
       expectedKept: difference,
       ...(refund && this.#refund.ask),
