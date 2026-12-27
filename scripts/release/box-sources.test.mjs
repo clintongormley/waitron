@@ -215,3 +215,44 @@ it("collects vendored Docker CLI notices and rejects a different source archive"
   expect(notices).not.toContain("program");
   expect(() => sourceNotices(pin, Buffer.from("changed"))).toThrow(/checksum/);
 });
+
+it("checks the package digest and collects notices for all four containerd programs", async () => {
+  const { collect } = await import("./box-sources.mjs");
+  const { vi } = await import("vitest");
+  const go = await import("../go-binary-notices.mjs");
+  const { pathToFileURL } = await import("node:url");
+  const local = (file) => pathToFileURL(join(root, file)).href;
+  const digest = (data) => createHash("sha256").update(data).digest("hex");
+  put("project/LICENSE", "project text");
+  const archive = execFileSync("tar", ["-czf", "-", "-C", root, "project"]);
+  put("tar.gz/project", archive);
+  put("package.deb", "package bytes");
+  const inputs = {
+    deb: local("package.deb"),
+    sha256: digest("different package"),
+    sources: [{ url: local("tar.gz/project"), sha256: digest(archive) }],
+  };
+  const pin = ["1", "containerd", "local", inputs];
+  const run = () => collect(root, "containerd.io", pin);
+  await expect(run()).rejects.toThrow(/checksum.*package.deb/);
+  inputs.sha256 = digest("package bytes");
+  const tool = (name, body) =>
+    writeFileSync(join(root, name), "#!/bin/sh\n" + body, { mode: 0o755 });
+  tool("dpkg-deb", 'test "$(cat)" = "package bytes"');
+  tool("go", 'basename "$3"');
+  vi.stubEnv("PATH", root + ":" + process.env.PATH);
+  const dependency = vi
+    .spyOn(go, "generate")
+    .mockImplementation(async ({ buildinfos }) => "modules for " + buildinfos[0].trim());
+  try {
+    await run();
+    const result = JSON.parse(readFileSync(join(root, "containerd.io.json")));
+    expect(result.pin).toEqual(pin);
+    expect(result.text).toContain("project text");
+    for (const program of ["containerd", "containerd-shim-runc-v2", "ctr", "runc"])
+      expect(result.text.split("\n")).toContain("modules for " + program);
+  } finally {
+    dependency.mockRestore();
+    vi.unstubAllEnvs();
+  }
+});

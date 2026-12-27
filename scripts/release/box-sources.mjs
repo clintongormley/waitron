@@ -151,8 +151,7 @@ function download(url) {
   return execFileSync("curl", ["-fsSL", url], { maxBuffer: 256 * 1024 * 1024 });
 }
 
-async function collect(folder, name) {
-  const pin = docker[name];
+export async function collect(folder, name, pin) {
   const { deb, sha256, sources } = pin[3];
   const texts = sources.map((source) => sourceNotices(source, download(source.url)));
   const archive = download(deb);
@@ -186,6 +185,7 @@ if (isMainScript(import.meta.url)) {
   const [, , root, output, folder] = process.argv;
   if (root === "--docker") {
     mkdirSync(output, { recursive: true });
-    for (const name of folder ? [folder] : Object.keys(docker)) await collect(output, name);
+    for (const name of folder ? [folder] : Object.keys(docker))
+      await collect(output, name, docker[name]);
   } else stage(root, output, folder);
 }
