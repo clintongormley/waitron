@@ -1,3 +1,4 @@
+import { moveDishesToStation } from "./testing/order-writer-fixture.js";
 import { mergeBills } from "./testing/bill-action-fixture.js";
 import { partyRevisionOfOrder } from "./parties.js";
 import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
@@ -177,17 +178,15 @@ it.each(["live", "served", "missing link", "another station", "one handed out"])
         const [link] = await tx.select().from(kitchenPrintJobs);
         const handed = scenario === "one handed out";
         const id = crypto.randomUUID();
-        await tx
-          .insert(printJobs)
-          .values({
-            ...job!,
-            id,
-            ...(handed && {
-              status: "done" as const,
-              claimedAt: job!.createdAt,
-              deliveredAt: job!.createdAt,
-            }),
-          });
+        await tx.insert(printJobs).values({
+          ...job!,
+          id,
+          ...(handed && {
+            status: "done" as const,
+            claimedAt: job!.createdAt,
+            deliveredAt: job!.createdAt,
+          }),
+        });
         const stationId = handed
           ? link!.stationId
           : (await createStation(tx, { name: "Grill" })).id;
@@ -295,4 +294,31 @@ it("hands out a staff resend even after service", async () => {
     return resendPrintJob(tx, ticket!.id);
   });
   expect((await pull()).map((job) => job.id)).toEqual([resend.jobId]);
+});
+
+it("keeps a cancellation after the same printer printed the dish at the previous station", async () => {
+  const { order, cfg, pull, agent, first } = await kitchen();
+  const bill = await order();
+  const [ticket] = await pull();
+  await asApp(async (tx) => {
+    await reportPrintJob(tx, { jobId: ticket!.id, agentId: agent, outcome: { status: "done" } });
+    const grill = await createStation(tx, { name: "Grill" });
+    await attachPrinterToStation(tx, { stationId: grill.id, printerId: first.id });
+    const [item] = await tx.select().from(ticketItems);
+    await moveDishesToStation(
+      tx,
+      cfg,
+      bill,
+      {
+        submissionId: crypto.randomUUID(),
+        lineIds: [item!.workingOrderLineId],
+        stationId: grill.id,
+      },
+      { deviceId: cfg.origin.deviceId, personId: OPERATOR },
+    );
+    await cancelLine(tx, cfg, bill, 1);
+  });
+  const jobs = await asApp(printJobsFor);
+  expect(jobs).toHaveLength(4);
+  expect([...(await pull()), ...(await pull())].map((j) => j.id)).toContain(jobs[3]!.id);
 });

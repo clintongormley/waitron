@@ -901,12 +901,13 @@ async function printCorrectionSlips(
     for (const group of groupByLayout(targets)) {
       const bytes = renderKitchenPrintDocument(document, group[0]!);
       for (const printer of group) {
+        // After a move the same printer may already have handed out the previous station’s ticket.
         const matches = sources.filter(
-          (s) => s.printer === printer.printerId && s.station === stationId && ids.includes(s.line),
+          (s) => s.printer === printer.printerId && ids.includes(s.line),
         );
         const sourceIds = fire
           ? [fire.jobId]
-          : ids.every((id) => matches.some((s) => s.line === id))
+          : ids.every((id) => matches.some((s) => s.line === id && s.station === stationId))
             ? [...new Set(matches.map((s) => s.id))]
             : undefined;
         const { jobId } = await enqueuePrintJob(
