@@ -113,7 +113,12 @@ docker exec waitron-b3-rehearsal sh -c 'cd /work/installed && tar -cf /work/inst
 docker cp waitron-b3-rehearsal:/work/installed-evidence.tar "$inputs/results/"
 ```
 
-The first case checks that an occupied virtual target stays byte-for-byte unchanged.
+The first case uses fresh firmware settings for each boot.
+With both protections on, it runs the packaged reader alone and expects `ready`.
+On a blank target without the unlocked choice the installer must refuse a missing chip (`no-tpm`) and firmware
+in setup mode (`secure-boot-off`). It must also refuse the occupied test disk.
+Each boot uses a writable disposable target. The rig checks the serial response
+and compares the whole disk before and after each boot.
 The second creates a blank 12 GiB virtual disk, firmware-boots the installer, installs,
 then detaches the source image. The first disk boot retains a recovery key, seals a key to the virtual
 TPM and requests its own restart while Docker stays stopped. Two subsequent boots must open
@@ -137,7 +142,9 @@ the empty password. It skips the register and recovery-key checks.
 
 The source is attached read-only. Its installer runs with a temporary overlay, so boot-time
 writes stay in memory. The writer takes no device argument. It requires the rig’s machine name, exactly one
-non-source disk, the target’s virtio serial, no mounts or holders and an all-zero disk.
+non-source disk, the target’s virtio serial, no mounts or holders and an all-zero disk. Before partitioning, it checks the security chip and Secure Boot.
+Only `WAITRON_DISK_NOT_LOCKED=yes` accepts the reader’s `no-tpm` or `secure-boot-off`
+answer. A failed command or unrecognised answer stops the writer even then.
 It writes EFI and boot partitions, then a marked LUKS2 container holding btrfs with six areas:
 the system (`@rootfs-a`), `/opt`, images, volumes, logs and host state. The kernel, startup image
 and kernel options (`start.cfg`) go in `/boot/a`. The names leave room for a second system, which nothing creates yet. The EFI partition

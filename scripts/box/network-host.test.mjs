@@ -20,8 +20,9 @@ const empty = {
   bootCopy: { state: "failed", reason: null, failure: "io-failed" },
 };
 
-it("answers a host without radios through the executable without exposing command output", () => {
-  const result = spawnSync(process.execPath, ["scripts/box/network-host.mjs"], {
+it("answers a host without radios or built-in SQLite without exposing command output", () => {
+  const args = ["--no-experimental-sqlite", "scripts/box/network-host.mjs"];
+  const result = spawnSync(process.execPath, args, {
     input: line,
     encoding: "utf8",
     env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` },
@@ -47,6 +48,11 @@ it("keeps a failed command's real stderr out of the reply and journal", () => {
   expect(result.stdout).toBe('{"ok":false,"reason":"host_failed"}\n');
   expect(result.stderr).not.toContain("private-radio-name");
   expect(result.stderr.trim().split("\n")).toHaveLength(1);
+  expect(JSON.parse(result.stderr).failure).toEqual({
+    command: "busctl GetDevices",
+    error: "Error",
+    exit: 1,
+  });
 }, 10_000);
 
 const root = "/org/freedesktop/NetworkManager";
@@ -255,6 +261,8 @@ it.each(["failure", "invalid-json", "wifi-failure"])(
   "sanitises an observation %s",
   async (kind) => {
     const { handleNetworkRead } = await import("./network-host.mjs");
+    const journal = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => journal.mockRestore());
     const source = host();
     const run = (command, args) => {
       if (kind === "wifi-failure" && !args.includes("GetSettings")) return source(command, args);
@@ -262,8 +270,25 @@ it.each(["failure", "invalid-json", "wifi-failure"])(
       return "private SSID and settings";
     };
     expect(await handleNetworkRead(line, { run })).toBe('{"ok":false,"reason":"host_failed"}\n');
+    const [entry] = journal.mock.calls[0];
+    expect(entry).not.toContain("private SSID");
+    expect(JSON.parse(entry).failure).toEqual({
+      command: kind === "wifi-failure" ? "busctl GetSettings" : "busctl GetDevices",
+      error: kind === "invalid-json" ? "SyntaxError" : "Error",
+    });
   },
 );
+
+it("identifies an exhausted read budget without logging command arguments", async () => {
+  const { handleNetworkRead, networkCommand } = await import("./network-host.mjs");
+  const journal = vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => journal.mockRestore());
+  await handleNetworkRead(line, { run: networkCommand({ budget: 0 }) });
+  expect(JSON.parse(journal.mock.calls[0][0]).failure).toEqual({
+    command: "busctl GetDevices",
+    error: "deadline",
+  });
+});
 
 it("shares three seconds across commands and caps output without invoking a shell", async () => {
   const { networkCommand } = await import("./network-host.mjs");

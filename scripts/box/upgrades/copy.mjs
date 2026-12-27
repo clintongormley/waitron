@@ -2,7 +2,6 @@ import * as fs from "node:fs/promises";
 import { constants } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { execFile } from "node:child_process";
-import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -207,6 +206,7 @@ const holds = async (directory, name) => (await fs.readdir(directory)).includes(
  * Throws when a database is missing or unreadable: the caller must take that as a change.
  */
 export async function changeSinceCopy(stateDirectory, copyDirectory) {
+  const { DatabaseSync } = await import("node:sqlite");
   const replaced = "replaced.json";
   if ((await holds(stateDirectory, replaced)) && !(await holds(copyDirectory, replaced)))
     return `file ${replaced}`;
@@ -242,6 +242,7 @@ export async function changeSinceCopy(stateDirectory, copyDirectory) {
  * else lost is noticed. Without `trading.env` in either folder, no database is checked.
  */
 export async function assertCopyHoldsVenue(stateDirectory, copyDirectory) {
+  const { DatabaseSync } = await import("node:sqlite");
   const settings = "trading.env";
   if (!(await holds(stateDirectory, settings)) && !(await holds(copyDirectory, settings))) return;
   for (const name of [settings, "venue/venue.db", "venue/node.db"]) {

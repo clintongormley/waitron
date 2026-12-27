@@ -92,3 +92,20 @@ describe("host module entry checks", () => {
     ).toEqual([]);
   });
 });
+
+it.each([
+  "installer-return.mjs",
+  "installer-hardware.mjs",
+  "disk-start.mjs",
+  "name-tag-host.mjs",
+  "network-host.mjs",
+  "network-change.mjs",
+  "storage-host.mjs",
+])("%s loads under the system Node without built-in SQLite", (module) => {
+  const child = spawnSync(
+    process.execPath,
+    ["--no-experimental-sqlite", "--input-type=module", "-e", `import "./${module}"`],
+    { cwd: BOX, encoding: "utf8", timeout: SPAWN_TIMEOUT_MS },
+  );
+  expect(child.status, child.stderr).toBe(0);
+});
