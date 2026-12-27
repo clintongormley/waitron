@@ -539,6 +539,38 @@ describe("bills.close_of_day", () => {
     const bill = await billOpenedAt(day(5).startAt + 10 * HOUR);
     await look(definition);
 
+    const { id: printerId } = await receiptPrinter(venue);
+    const agent = await addPrintAgent(venue);
+    const [row] = await venue.db
+      .select({ orderNumber: workingOrders.orderNumber })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, bill));
+    const orderNumber = row!.orderNumber;
+    const notice = {
+      printerId,
+      printoutKind: "kitchen_notice" as const,
+      payload: Buffer.from([1]),
+      createdAt: new Date(day(5).startAt + 10 * HOUR).toISOString(),
+      reprintDocument: { builder: "party_name", input: { orderNumbers: [String(orderNumber)] } },
+    };
+    const original = randomUUID();
+    const copy = randomUUID();
+    const move = randomUUID();
+    await inTx(venue, (tx) =>
+      tx.insert(printJobs).values([
+        { ...notice, id: original },
+        { ...notice, id: copy, resendOf: original },
+        {
+          ...notice,
+          id: move,
+          reprintDocument: {
+            builder: "moved_slip",
+            input: { fromNumber: "0", toNumber: String(orderNumber) },
+          },
+        },
+      ]),
+    );
+    expect(await printNextJob(venue, agent, printerId)).toBe(original);
     at = day(6).startAt + 10 * HOUR;
     seatHolds = false;
     await look(definition);
@@ -547,8 +579,13 @@ describe("bills.close_of_day", () => {
     expect(issued(bill)).toBe(false);
     expect(fiscalRecordCount(venue, bill)).toBe(0);
 
+    expect(await printNextJob(venue, agent, printerId)).toBe(copy);
+    expect(venue.db.get(sql`select status from print_jobs where id = ${move}`)).toEqual({
+      status: "queued",
+    });
     at = day(6).endAt + 60_000;
     await look(definition);
+    expect(await claimJobs(venue, agent, printerId)).toEqual([]);
     expect(salesOf(bill)).toEqual([
       expect.objectContaining({ issuedAt: new Date(at).toISOString() }),
     ]);

@@ -655,7 +655,9 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
       unfinished.push(billId);
       for (const id of underWay) observe(billId, id);
     };
+    let processedBills = false;
     for await (const { billId, finish } of cardsOnly ? [] : dueWork(rule, holds, signal)) {
+      processedBills = true;
       const named = finish === freeTableAtClose ? "partyId" : "workingOrderId";
       let stop = stopBeforeBill(holds, signal);
       try {
@@ -706,6 +708,12 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
         queryAgain = true;
         return { failures, cutShort: true };
       }
+    }
+    if (processedBills) {
+      await withTransaction(deps.db, async (tx) => {
+        if (stopBeforeBill(holds, signal) === undefined)
+          endKitchenPaperBefore(tx, rule.dayStartedAt);
+      });
     }
     if (failures.length > 0) queryAgain = true;
     movingSince = moving;

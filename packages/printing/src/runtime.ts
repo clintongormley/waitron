@@ -115,10 +115,31 @@ function kitchenPaper(table: SQL) {
 
 export function endKitchenPaperBefore(tx: Transaction, dayStart: Date) {
   tx.run(sql`
-    update print_jobs set status = 'failed', attempts = max(attempts, ${MAX_DELIVERY_ATTEMPTS}),
+    update print_jobs indexed by print_jobs_pull_idx set status = 'failed', attempts = max(attempts, ${MAX_DELIVERY_ATTEMPTS}),
       next_attempt_at = null
-    where created_at < ${dayStart.toISOString()}
-      and (status in ('queued', 'printing') or (status = 'failed' and attempts < ${MAX_DELIVERY_ATTEMPTS}))
+    where printer_id in (select id from printers)
+      and status in ('queued', 'printing', 'failed')
+      and (status <> 'failed' or attempts < ${MAX_DELIVERY_ATTEMPTS})
+      and coalesce((
+        select min((w.status in ('settled', 'abandoned') or exists (
+          select 1 from unpaid_departures d where d.working_order_id = w.id
+        )) and coalesce(w.trusted_opened_at, print_jobs.created_at) < ${dayStart.toISOString()})
+        from working_orders w where w.id in (
+          select working_order_id from kitchen_print_jobs
+          where print_job_id = coalesce(print_jobs.resend_of, print_jobs.id)
+          union all
+          select l.working_order_id from kitchen_print_job_lines k
+          join working_order_lines l on l.id = k.working_order_line_id
+          where k.print_job_id = coalesce(print_jobs.resend_of, print_jobs.id)
+          union all
+          select id from working_orders where order_number in (
+            select value from json_each(print_jobs.reprint_document, '$.input.orderNumbers')
+            union all select json_extract(print_jobs.reprint_document, '$.input.orderNumber')
+            union all select json_extract(print_jobs.reprint_document, '$.input.fromNumber')
+            union all select json_extract(print_jobs.reprint_document, '$.input.toNumber')
+          )
+        )
+      ), created_at < ${dayStart.toISOString()})
       and ${kitchenPaper(sql`print_jobs`)}`);
 }
 

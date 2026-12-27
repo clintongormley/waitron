@@ -293,6 +293,10 @@ around A4 printing).
 
 ## Decisions and deliberate limits
 
+- **Kitchen printing before the clock is confirmed (A2541, watcher, 2026-12-27 21:59).** If the box
+  starts offline after a night switched off, yesterday’s kitchen tickets can print before the
+  box confirms the time and closes the day.
+
 - **The print agent's setup page has no TLS certificate, on purpose (owner, 2026-09-27).** It asks
   for no password, its matching number is useful only to the manager typing it into the dashboard,
   and once joined the page answers only its own machine. Revisit only if the page ever asks for a
