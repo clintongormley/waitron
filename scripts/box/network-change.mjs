@@ -17,6 +17,28 @@ const failedCopy = () => ({ state: "failed", reason: null, failure: "io-failed" 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const escaped = (value) => value.replaceAll("\\", "\\\\").replaceAll(" ", "\\s");
 
+export function wifiProfile(uuid, fields, autoconnect = false) {
+  const ssid = [...Buffer.from(fields.ssidHex, "hex")].join(";") + ";";
+  return `[connection]\nid=Waitron Wi-Fi\nuuid=${uuid}\ntype=wifi\nautoconnect=${autoconnect}\n[wifi]\nmode=infrastructure\nssid=${ssid}\nhidden=${fields.hidden}\n[wifi-security]\nkey-mgmt=${fields.keyMgmt}\npsk=${escaped(fields.psk)}\n[ipv4]\nmethod=auto\n[ipv6]\nmethod=auto\n`;
+}
+
+export async function loadWifi(run, file) {
+  await run("nmcli", ["connection", "load", file]);
+}
+
+export async function activateWifi(run, state) {
+  await run("nmcli", [
+    "--wait",
+    "60",
+    "connection",
+    "up",
+    "uuid",
+    state.uuid,
+    "ifname",
+    state.ifname,
+  ]);
+}
+
 export async function inspectNetworkBootMount({
   run = networkCommand(),
   bootRoot = "/boot",
@@ -250,12 +272,8 @@ export function createNetworkChange({
           bootCopy: pendingCopy(),
         };
         await save(state);
-        const ssid = [...Buffer.from(fields.ssidHex, "hex")].join(";") + ";";
-        await durable(
-          candidatePath(state),
-          `[connection]\nid=Waitron Wi-Fi\nuuid=${state.uuid}\ntype=wifi\nautoconnect=false\n[wifi]\nmode=infrastructure\nssid=${ssid}\nhidden=${fields.hidden}\n[wifi-security]\nkey-mgmt=${fields.keyMgmt}\npsk=${escaped(fields.psk)}\n[ipv4]\nmethod=auto\n[ipv6]\nmethod=auto\n`,
-        );
-        await run("nmcli", ["connection", "load", candidatePath(state)]);
+        await durable(candidatePath(state), wifiProfile(state.uuid, fields));
+        await loadWifi(run, candidatePath(state));
         state.phase = "queued";
         await save(state);
         await run("systemctl", ["start", "--no-block", "waitron-network-change.service"]);
@@ -360,16 +378,7 @@ export function createNetworkChange({
           throw Error("interrupted join");
         state.phase = "activating";
         await save(state);
-        await run("nmcli", [
-          "--wait",
-          "60",
-          "connection",
-          "up",
-          "uuid",
-          state.uuid,
-          "ifname",
-          state.ifname,
-        ]);
+        await activateWifi(run, state);
         await run("nmcli", [
           "connection",
           "modify",

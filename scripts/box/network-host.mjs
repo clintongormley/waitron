@@ -45,38 +45,41 @@ export async function handleNetworkRequest(line, deps = {}) {
     const bus = networkBus(run);
     const radio = await networkRadio(bus);
     if (!radio) return formatHostReply(verb, { ok: false, reason: "no_wifi" });
-    const [before] = await bus.get(radio.path, `${NM}.Device.Wireless`, "LastScan");
-    await run("nmcli", ["--wait", "10", "device", "wifi", "rescan", "ifname", radio.name]);
-    const deadline = performance.now() + 10000;
-    while ((await bus.get(radio.path, `${NM}.Device.Wireless`, "LastScan"))[0] <= before) {
-      if (performance.now() >= deadline) throw new Error("scan deadline");
-      await sleep(100);
-    }
-    const networks = new Map();
-    for (const path of await bus.call(radio.path, `${NM}.Device.Wireless`, "GetAllAccessPoints")) {
-      const [ssid, signal, wpa, rsn] = await bus.get(
-        path,
-        `${NM}.AccessPoint`,
-        "Ssid",
-        "Strength",
-        "WpaFlags",
-        "RsnFlags",
-      );
-      if (!Array.isArray(ssid) || ssid.length === 0) continue;
-      const ssidHex = Buffer.from(ssid).toString("hex");
-      const security = rsn & 0x400 ? "sae" : (wpa | rsn) & 0x100 ? "wpa-psk" : "other";
-      if (!networks.has(ssidHex) || networks.get(ssidHex).signal < signal)
-        networks.set(ssidHex, { ssidHex, signal, security });
-    }
-    return formatHostReply(verb, {
-      ok: true,
-      networks: [...networks.values()]
-        .sort((a, b) => b.signal - a.signal || a.ssidHex.localeCompare(b.ssidHex))
-        .slice(0, 32),
-    });
+    return formatHostReply(verb, { ok: true, networks: await scanWifi(run, radio) });
   } catch {
     return formatHostReply(verb, { ok: false, reason: "host_failed" });
   }
+}
+
+export async function scanWifi(run, radio, passwordOnly = false) {
+  const bus = networkBus(run);
+  const [before] = await bus.get(radio.path, `${NM}.Device.Wireless`, "LastScan");
+  await run("nmcli", ["--wait", "10", "device", "wifi", "rescan", "ifname", radio.name]);
+  const deadline = performance.now() + 10000;
+  while ((await bus.get(radio.path, `${NM}.Device.Wireless`, "LastScan"))[0] <= before) {
+    if (performance.now() >= deadline) throw new Error("scan deadline");
+    await sleep(100);
+  }
+  const networks = new Map();
+  for (const path of await bus.call(radio.path, `${NM}.Device.Wireless`, "GetAllAccessPoints")) {
+    const [ssid, signal, wpa, rsn] = await bus.get(
+      path,
+      `${NM}.AccessPoint`,
+      "Ssid",
+      "Strength",
+      "WpaFlags",
+      "RsnFlags",
+    );
+    if (!Array.isArray(ssid) || ssid.length === 0) continue;
+    const ssidHex = Buffer.from(ssid).toString("hex");
+    const security = rsn & 0x400 ? "sae" : (wpa | rsn) & 0x100 ? "wpa-psk" : "other";
+    if (passwordOnly && security === "other") continue;
+    if (!networks.has(ssidHex) || networks.get(ssidHex).signal < signal)
+      networks.set(ssidHex, { ssidHex, signal, security });
+  }
+  return [...networks.values()]
+    .sort((a, b) => b.signal - a.signal || a.ssidHex.localeCompare(b.ssidHex))
+    .slice(0, 32);
 }
 
 export async function handleNetworkRead(
