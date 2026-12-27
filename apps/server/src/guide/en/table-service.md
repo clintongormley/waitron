@@ -1760,7 +1760,8 @@ urgent job or how many tables are free. Tap a room to see its map or list. To pi
 order, tap it under **Parked** below the zones.
 
 Tap **Bills** to see open bills grouped by room.
-Below the rooms, **Parked** lists unsent orders. Look for unpaid counter orders under **Ready to hand over** or **Preparing**. Tap a bill to open it, or tap **Find a
+Below the rooms, look for unpaid counter orders under **Ready to hand over** or **Preparing**.
+After them, **Parked** lists unsent orders. Tap a bill to open it, or tap **Find a
 bill** to search for a receipt. Tap **Tables** to return to the zone rows.
 
 When the map shows **Drag to see more tables**, drag it to

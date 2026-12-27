@@ -138,7 +138,7 @@ al reimprimir.
 
 ## Reimprime el original y comprueba sus avisos {#reprints}
 
-Cuando la impresora vuelve a conectarse, Waitron omite la comanda pendiente si ya has servido o anulado todos los platos. Si queda algún plato pendiente, recibes la comanda completa. Una comanda ya enviada a la impresora aún puede imprimirse. Si Waitron omitió la comanda antes de enviarla, también omite la anulación correspondiente. Una impresora de red que estaba apagada puede imprimir solo la anulación.
+Cuando la impresora vuelva a conectarse, comprueba si ya has servido o anulado los platos de las comandas que lleguen tarde. Una comanda ya enviada a la impresora aún puede imprimirse y puedes recibir una anulación sin la comanda original.
 
 Una reimpresión repite el bloque de alergias original. No genera otro aviso de corrección, así que
 comprueba por separado los avisos pendientes de la estación. Dividir los platos entre cuentas

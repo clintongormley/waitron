@@ -144,7 +144,7 @@ els que hi ha en aquell moment.
 
 ## Torna a imprimir l’original i revisa els avisos {#reprints}
 
-Quan la impressora es torna a connectar, Waitron omet la comanda pendent si ja has servit o anul·lat tots els plats. Si queda algun plat pendent, reps la comanda sencera. Una comanda ja enviada a la impressora encara es pot imprimir. Si Waitron ha omès la comanda abans d’enviar-la, també omet l’anul·lació corresponent. Una impressora de xarxa que estava apagada pot imprimir només l’anul·lació.
+Quan la impressora es torni a connectar, comprova si ja has servit o anul·lat els plats de les comandes que arribin tard. Una comanda ja enviada a la impressora encara es pot imprimir i pots rebre una anul·lació sense la comanda original.
 
 La reimpressió repeteix el bloc d’al·lèrgies original. No genera cap altre avís de correcció.
 Revisa a part els avisos pendents de l’estació. Si reparteixes plats entre comptes, cada còpia
