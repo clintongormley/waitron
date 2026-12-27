@@ -9699,6 +9699,14 @@ describe("till-app: giving back a bill payment", () => {
     });
   }
 
+  async function typeRefund(el: TillApp, amount: string): Promise<void> {
+    const field = inRefund(el, 'wt-price-input[name="amount"]')!;
+    const input = field.shadowRoot!.querySelector("input")!;
+    input.value = amount;
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await refundDialog(el)!.updateComplete;
+  }
+
   async function chooseRefundReason(
     el: TillApp,
     reason: string,
@@ -10982,20 +10990,24 @@ describe("till-app: giving back a bill payment", () => {
   });
 
   it.each([
-    ["all of it", { applied: "150.00", tip: "3.00" }, "30.00", "0.00", "30.00"],
-    ["part of it", { applied: "150.00", tip: "3.00" }, "30.00", "10.00", "10.00"],
-    ["more than the payment", { applied: "30.00", tip: "3.00" }, "40.00", "0.00", "30.00"],
+    ["all of it", { applied: "57.00", tip: "3.00" }, "30.00", "30.00", "0.00", "27.00"],
+    ["part of it", { applied: "150.00", tip: "3.00" }, "30.00", "20.00", "10.00", "10.00"],
+    ["more than the payment", { applied: "30.00", tip: "3.00" }, "40.00", null, "0.00", "30.00"],
   ])(
     "never offers more of an issued bill's excess, or a tip, once another till refunds %s",
-    async (_, paid, excess, left, offered) => {
+    async (_, paid, excess, fromOwn, left, most) => {
       const own = paymentOf({ id: "own", ...paid });
-      const issued = (overpaid: string) =>
+      const reduced = {
+        ...own,
+        refunds: fromOwn ? [refundOf({ paymentId: "own", appliedAmount: fromOwn })] : [],
+      };
+      const issued = (overpaid: string, payment = own) =>
         balanceOf({
           status: overpaid === "0.00" ? "settled" : "placed",
           saleId: "sale-1",
           outstanding: `-${overpaid}`,
           ...(overpaid !== "0.00" && { overpaid }),
-          payments: [own, paymentOf({ id: "other", applied: "130.00" })],
+          payments: [payment, paymentOf({ id: "other", applied: "130.00" })],
         });
       const getBillBalance = vi.fn().mockResolvedValue(issued(excess));
       const { el } = await mountApp({
@@ -11005,7 +11017,7 @@ describe("till-app: giving back a bill payment", () => {
         getBillBalance,
         ...refundReasons(),
         refundBillPayment: vi.fn(async () => {
-          getBillBalance.mockResolvedValue(issued(left));
+          getBillBalance.mockResolvedValue(issued(left, reduced));
           throw { code: "bill.overpaid_changed", status: 409 };
         }),
       });
@@ -11019,11 +11031,20 @@ describe("till-app: giving back a bill payment", () => {
       inRefund(el, "[data-refund-continue]")!.click();
       await expect.poll(() => refundDialog(el)!.refusal?.code).toBe("bill.overpaid_changed");
       await flush(el);
-      expect(amount()).toMatchObject({ value: offered });
-      if (inRefund(el, '[name="reason"]')) await chooseRefundReason(el, "Charged twice");
-      else inRefund(el, "[data-refund-continue]")!.click();
+      const gone = left === "0.00";
+      expect(amount()).toMatchObject({ value: gone ? "" : most });
+      if (gone) {
+        await chooseRefundReason(el, "Charged twice");
+        expect(amount()).toMatchObject({
+          value: "",
+          error: t("bill_refund.amount_invalid").replace("{amount}", money(most)),
+        });
+        expect(refunds()).toHaveLength(1);
+        await typeRefund(el, most);
+      }
+      inRefund(el, "[data-refund-continue]")!.click();
       await expect.poll(() => refunds().length).toBe(2);
-      expect(refunds()[1]!.request).toMatchObject({ appliedAmount: offered, tipAmount: "0.00" });
+      expect(refunds()[1]!.request).toMatchObject({ appliedAmount: most, tipAmount: "0.00" });
     },
   );
 
@@ -11480,6 +11501,58 @@ describe("till-app: giving back a bill payment", () => {
       expect(ids.size).toBe(1);
     },
   );
+
+  it.each([
+    ["a new number once the bill lists the first", true],
+    ["the first one's number while the bill does not list it", false],
+  ])("after a lost answer and Pay closed, sends the same part refund with %s", async (_, saved) => {
+    let again = false;
+    let offline = false;
+    const back: BillRefundView[] = [];
+    const paid = () => ({ ...cashPaid, refunds: [...back] });
+    const refundBillPayment = vi.fn(
+      async (_bill: string, _payment: string, { submissionId }: BillRefundRequest) => {
+        offline = !again;
+        let refund = back.find((each) => each.submissionId === submissionId);
+        if (!refund && (saved || !offline)) {
+          refund = refundOf({ id: submissionId, submissionId, appliedAmount: "10.00" });
+          back.push(refund);
+        }
+        if (offline) throw new TypeError("Failed to fetch");
+        return { replayed: false, refund, balance: holding(paid()) };
+      },
+    );
+    const { el } = await mountApp({
+      getPartyBills: vi.fn().mockResolvedValue([partly]),
+      getBillBalance: vi.fn(async () => {
+        if (offline) throw new TypeError("Failed to fetch");
+        return holding(paid());
+      }),
+      ...refundReasons(),
+      refundBillPayment,
+    });
+    await openTable(el);
+    const refundTen = async () => {
+      await openDialog(el, "rest");
+      await press(el, '[data-payment-refund="pay-1"]');
+      await typeRefund(el, "10.00");
+      await chooseRefundReason(el, "Charged twice");
+    };
+    await refundTen();
+    await expect
+      .poll(() => inRefund(el, "wt-form-actions")?.error, { timeout: 5_000 })
+      .toBe(t("bill_refund.unconfirmed"));
+    offline = false;
+    again = true;
+    inRefund(el, "[data-refund-close]")!.click();
+    await expect.poll(() => refundDialog(el)).toBeNull();
+    await closeBillPay(el);
+
+    await refundTen();
+    await expect.poll(() => refundDialog(el)).toBeNull();
+    const ids = new Set(refunds().map(({ request }) => request.submissionId));
+    expect([ids.size, back.length]).toEqual(saved ? [2, 2] : [1, 1]);
+  });
 
   // The server checks the approver's PIN before it looks the submission id up, so a wrong PIN says
   // nothing of whether the refund that got no answer was made.

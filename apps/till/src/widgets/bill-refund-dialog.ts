@@ -314,8 +314,8 @@ export class TillBillRefundDialog extends LitElement {
   #baseline?: RefundDraft;
   #paymentId?: string;
   #appliedLimit: string | null = null;
-  /** The last excess offered. An issued bill no longer overpaid still opens on it, never on the
-   * whole payment. */
+  /** The last excess offered. Once an issued bill is no longer overpaid it still caps the amount,
+   * tip excluded, and the field opens empty so the same excess is not offered twice. */
   #excess: string | null = null;
   #returned?: string;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
@@ -469,11 +469,11 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #left(): { applied: string; tip: string; total: string } {
-    const left = refundableOf(this.payment);
+    const left = { ...refundableOf(this.payment) };
     if (this.overpaid?.destinations) left.applied = this.overpaid.excess;
-    if (this.overpaid?.excessOnly) {
-      if (compareDecimal(decimal(left.applied), decimal(this.overpaid.excess)) > 0)
-        left.applied = this.overpaid.excess;
+    const most = this.overpaid ? this.overpaid.excessOnly && this.overpaid.excess : this.#excess;
+    if (most) {
+      if (compareDecimal(decimal(left.applied), decimal(most)) > 0) left.applied = most;
       left.tip = "0.00";
     }
     if (
@@ -488,7 +488,7 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #opensOn(): string {
-    if (this.overpaid || this.#excess !== null) return this.#excess ?? "";
+    if (this.overpaid || this.#excess !== null) return (this.overpaid && this.suggested) ?? "";
     return this.#canGivePart(this.suggested) ? this.suggested : this.#left().total;
   }
 
@@ -505,8 +505,7 @@ export class TillBillRefundDialog extends LitElement {
     return refundAmount(this.#amountShown(), this.#most());
   }
 
-  /** What the amount shown gives back. The box gives a tip back only with all that is
-   * left of the payment. */
+  /** What the amount shown gives back: a tip only with all that is left of the payment. */
   #giving(): { applied: string; tip: string; error: string } {
     const amount = this.#ways.partAmount();
     if (amount === null) return { applied: "0.00", tip: "0.00", error: this.#amountInvalid() };

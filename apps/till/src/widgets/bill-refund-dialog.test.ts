@@ -900,6 +900,15 @@ describe("till-bill-refund-dialog: how much and why", () => {
     expect(field(el, "amount")!.value).toBe("0.50");
   });
 
+  it("leaves what a booking's payment can give back as the box sent it", async () => {
+    const refundable = { applied: "10.00", tip: "0.00" };
+    const payment = paymentOf({ method: "booking_advance", applied: "40.00", refundable });
+    const cash = { method: "cash", maximum: "30.00", available: true, reason: null } as const;
+    const overpaid = { excess: "30.00", bill: "Bill 1", payments: [payment], destinations: [cash] };
+    await mount({ payment, takesCash: true, suggested: "30.00", overpaid });
+    expect(refundable).toEqual({ applied: "10.00", tip: "0.00" });
+  });
+
   it("follows a payment another till refunds from, and keeps an amount typed over it", async () => {
     const el = await mount({ payment: cardWithTip });
     const asked = capture<RefundAsk>(el, "bill-refund-continue");

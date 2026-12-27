@@ -10,7 +10,7 @@ import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
 import { READ_LIMIT_MS } from "../api/till-request.js";
 import type { TillApi } from "../api/client.js";
 import { fill, t } from "../i18n/t.js";
-import { moneyPlus } from "../state/bill-payment.js";
+import { moneyPlus, type RefundSubmission } from "../state/bill-payment.js";
 import { overpaidOf, refundNeed, type RefundRight } from "../state/bill-state.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { readPendingTicket } from "../state/items-paid.js";
@@ -218,6 +218,11 @@ export function refundIn(
     .find((each) => each.submissionId === submissionId);
   return balance && refund && { refund, balance, replayed: true };
 }
+
+/** The last refund sent without an answer, or null once `balance` lists it: asked again, the same
+ * refund is then a new one. */
+export const stillUnanswered = (sent: RefundSubmission | null, balance: BillBalance | null) =>
+  sent && balance && refundIn(balance, sent.request.submissionId) ? null : sent;
 
 /** The bill after a refused refund. One that may have been made (`lost`) is never read again
  * here: a second read could list the refund that the first one missed. */

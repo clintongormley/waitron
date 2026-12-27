@@ -69,6 +69,7 @@ import {
   refundReceiptOf,
   refundReceiptRequest,
   rereadAfterRefusal,
+  stillUnanswered,
   undeliveredDocument,
   type BillRefundOutcome,
 } from "./refund-outcome.js";
@@ -414,8 +415,7 @@ export class BillRefunds {
   #billRefunds = 0;
   /** The last refund sent that no result answered, which the same refund resends under its id. */
   #unansweredRefund: RefundSubmission | null = null;
-  /** Each refund send. Only the one started last writes {@link #unansweredRefund}, so an earlier
-   * operator's send answered late neither replaces nor clears a later one's. */
+  /** Counts sends: an earlier one answered late never changes {@link #unansweredRefund}. */
   #refundSends = 0;
   /** What a window over the payments list was sent from. It stays shown while the refund's outcome
    * is unknown: under a newer balance the next press would be another refund, with its own id. */
@@ -780,6 +780,7 @@ export class BillRefunds {
     override?: { personId: string; pin: string },
   ): Promise<void> {
     const parts = refundParts(open, "send");
+    this.#unansweredRefund = stillUnanswered(this.#unansweredRefund, this.#balanceOf(open));
     let returned = open.live?.cashReturned ?? "0.00";
     await this.app.holdingReload(async () => {
       for (const { part, submission } of refundSubmissions(
