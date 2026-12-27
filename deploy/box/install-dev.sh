@@ -20,10 +20,12 @@ if ! cmp -n "$size" "$target" /dev/zero >/dev/null 2>&1; then
   node /opt/waitron-host/box/installer-return.mjs "$target"
   exit 0
 fi
+not_locked=false
+if [ "${WAITRON_DISK_NOT_LOCKED:-}" = yes ]; then not_locked=true; fi
 hardware="$(node /opt/waitron-host/box/installer-hardware.mjs)" || refuse hardware
 case "$hardware" in
   ready) ;;
-  no-tpm|secure-boot-off) refuse "$hardware" ;;
+  no-tpm|secure-boot-off) "$not_locked" || refuse "$hardware" ;;
   *) refuse hardware ;;
 esac
 [ "$(blockdev --getsize64 "$target")" = "$size" ] || refuse size
@@ -37,8 +39,6 @@ LAYOUT
 udevadm settle
 mkfs.vfat "${target}1"
 mkfs.ext4 -q -F "${target}2"
-not_locked=false
-if [ "${WAITRON_DISK_NOT_LOCKED:-}" = yes ]; then not_locked=true; fi
 work="$(mktemp -d /run/waitron-install.XXXXXX)"
 opened=false
 cleanup() {

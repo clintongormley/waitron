@@ -115,7 +115,7 @@ docker cp waitron-b3-rehearsal:/work/installed-evidence.tar "$inputs/results/"
 
 The first case uses fresh firmware settings for each boot.
 With both protections on, it runs the packaged reader alone and expects `ready`.
-On a blank target the installer must refuse a missing chip (`no-tpm`) and firmware
+On a blank target without the unlocked choice the installer must refuse a missing chip (`no-tpm`) and firmware
 in setup mode (`secure-boot-off`). It must also refuse the occupied test disk.
 Each boot uses a writable disposable target. The rig checks the serial response
 and compares the whole disk before and after each boot.
@@ -142,8 +142,9 @@ the empty password. It skips the register and recovery-key checks.
 
 The source is attached read-only. Its installer runs with a temporary overlay, so boot-time
 writes stay in memory. The writer takes no device argument. It requires the rig’s machine name, exactly one
-non-source disk, the target’s virtio serial, no mounts or holders and an all-zero disk. Before partitioning, it also requires
-a readable TPM 2.0 security chip and Secure Boot in user mode.
+non-source disk, the target’s virtio serial, no mounts or holders and an all-zero disk. Before partitioning, it checks the security chip and Secure Boot.
+Only `WAITRON_DISK_NOT_LOCKED=yes` accepts the reader’s `no-tpm` or `secure-boot-off`
+answer. A failed command or unrecognised answer stops the writer even then.
 It writes EFI and boot partitions, then a marked LUKS2 container holding btrfs with six areas:
 the system (`@rootfs-a`), `/opt`, images, volumes, logs and host state. The kernel, startup image
 and kernel options (`start.cfg`) go in `/boot/a`. The names leave room for a second system, which nothing creates yet. The EFI partition

@@ -210,6 +210,9 @@ describe("development disk writer", () => {
     ["mounted", { MOUNTED: "/personal" }],
     ["no-tpm", { HARDWARE: "no-tpm" }],
     ["secure-boot-off", { HARDWARE: "secure-boot-off" }],
+    ["no-tpm", { HARDWARE: "no-tpm", WAITRON_DISK_NOT_LOCKED: "YES" }],
+    ["hardware", { PROBE_EXIT: "1", HARDWARE: "no-tpm", WAITRON_DISK_NOT_LOCKED: "yes" }],
+    ["hardware", { HARDWARE: "ready later", WAITRON_DISK_NOT_LOCKED: "yes" }],
     ["hardware", { PROBE_EXIT: "127", HARDWARE: "" }],
     ["hardware", { PROBE_EXIT: "1" }],
     ["hardware", { HARDWARE: "" }],
@@ -221,6 +224,14 @@ describe("development disk writer", () => {
     expect(result.status).toBe(1);
     expect(result.writes).toBe("");
   });
+  it.each(["no-tpm", "secure-boot-off"])(
+    "honours the explicit not-locked choice for %s",
+    (HARDWARE) => {
+      const result = writer({ HARDWARE, WAITRON_DISK_NOT_LOCKED: "yes" });
+      expect(result.status).toBe(42);
+      expect(result.writes).toBe("/dev/vdb\n");
+    },
+  );
   it("returns to an occupied Waitron target without falling through to the disk writer", () => {
     const result = writer({
       OCCUPIED: "1",
