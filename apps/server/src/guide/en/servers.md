@@ -324,7 +324,7 @@ this box's databases aside instead of deleting them, so any earlier hours are ke
 
 After an emergency switch, the new box keeps its figures when the two boxes disagree about a payment on the same invoice and the return can finish. Open **Payment differences** in **Handover intervals** to compare the two entries or download the spreadsheet. If the old box was still refunding part of that payment, the amounts are in **Alerts** instead. If both boxes asked to open a drawer for the same cash refund, the report shows both entries but the refund counts once.
 
-If **Alerts** shows a receipt number for an advance, don’t record it again. The old box already issued the receipt, even if the bill still shows that amount as due. If a payment is missing from an open bill and has no receipt of its own, record it in **Pay** with **Cash** or **Other card machine** without charging the guest again. For a missing refund, check what the guest received before choosing **Refund** beside the payment so you don’t refund it twice.
+If **Alerts** shows a receipt number for an advance, subtract any refund shown for that advance. Only the remainder counts towards the bill. Don’t record that remainder again. If a payment is missing from an open bill and has no receipt of its own, record it in **Pay** with **Cash** or **Other card machine** without charging the guest again. For a missing refund, check what the guest received before choosing **Refund** beside the payment so you don’t refund it twice.
 
 After a confirmed wipe, the comparison keeps only the report fields, without provider references or the original data signed by the old box. If the main box cannot confirm the return, you can download the stopped box’s data there. The automatic return has stopped.
 

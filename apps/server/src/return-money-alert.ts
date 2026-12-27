@@ -4,10 +4,12 @@ import { recordIncidentOnce } from "@waitron/core";
 import { incidents, type Transaction } from "@waitron/db";
 import { AppError, jobOrigin } from "@waitron/shared";
 import { eq, sql } from "drizzle-orm";
+import { tableNames } from "./overpaid-bills.js";
 import { readReceiptOrder } from "./receipt-order.js";
 
 type Payment = Record<"id" | "orderId" | "method" | "at", string> & {
   cents: number;
+  refundedCents?: number | null;
   receipt?: string | null;
 };
 type Entry = Payment & Awaited<ReturnType<typeof readReceiptOrder>> & { refunded: boolean };
@@ -15,22 +17,27 @@ type Entry = Payment & Awaited<ReturnType<typeof readReceiptOrder>> & { refunded
 export async function returnMoney(tx: Transaction): Promise<Record<string, CanonicalValue>> {
   const events = tx.all<Payment & { refunded: number }>(sql`
     with unreturned as (
-      select b.* from bill_payments b join working_orders w on w.id = b.working_order_id
-      where b.state = 'received' and b.method in ('cash','card')
-        and not exists (select 1 from tenders t where t.bill_payment_id = b.id
+      select b.*, exists (select 1 from tenders t where t.bill_payment_id = b.id
           and (w.status not in ('open','placed') or
-            not exists (select 1 from bill_advances a where a.bill_payment_id = b.id)))
+            not exists (select 1 from bill_advances a where a.bill_payment_id = b.id))) as receipted
+      from bill_payments b join working_orders w on w.id = b.working_order_id
+      where b.state = 'received' and b.method in ('cash','card')
     )
-    select b.id as id, b.working_order_id as orderId, b.applied + b.held + b.tip as cents,
-      b.method, b.received_at as at, 0 as refunded, i.code || '/' || s.invoice_number as receipt
+    select b.id as id, b.working_order_id as orderId,
+      case when b.receipted then b.held else b.applied + b.held + b.tip end as cents,
+      b.method, b.received_at as at, 0 as refunded, i.code || '/' || s.invoice_number as receipt,
+      (select sum(r.applied_amount + r.tip_amount) from refunds r
+        where r.sale_id = a.advance_sale_id and r.state = 'completed') as refundedCents
       from unreturned b left join bill_advances a on a.bill_payment_id = b.id
       left join sales s on s.id = a.advance_sale_id left join invoice_series i on i.id = s.series_id
+    where not b.receipted or b.held > 0
     union all
-    select r.id, b.working_order_id, r.applied_amount + r.tip_amount, r.method, r.completed_at, 1, null
+    select r.id, b.working_order_id, r.applied_amount + r.tip_amount, r.method, r.completed_at, 1, null, null
       from refunds r left join tenders t on t.id = r.tender_id
       left join bill_advances a on a.advance_sale_id = r.sale_id
       join unreturned b on b.id = coalesce(r.bill_payment_id, t.bill_payment_id, a.bill_payment_id)
-      where r.state = 'completed' and r.method in ('cash','card')
+      where (not b.receipted or (b.held > 0 and r.bill_payment_id = b.id and r.sale_id is null))
+        and r.state = 'completed' and r.method in ('cash','card')
     order by at desc, refunded, id`);
   if (!events.length) return {};
   const ids: string[] = [];
@@ -45,6 +52,12 @@ export async function returnMoney(tx: Transaction): Promise<Record<string, Canon
   }
   for (const event of events.slice(0, ids.length)) {
     const order = await readReceiptOrder(tx, event.orderId);
+    if (order.orderLabel === null) {
+      const [saved] = tx.all<{ label: string | null }>(sql`
+        select ${tableNames} as label from working_orders wo join parties p on p.id = wo.party_id
+        left join dining_tables dt on dt.id = wo.delivery_table_id where wo.id = ${event.orderId}`);
+      order.orderLabel = saved?.label ?? null;
+    }
     const line = { ...event, ...order, refunded: Boolean(event.refunded) };
     budget -= Buffer.byteLength(JSON.stringify(line)) + 1;
     if (budget < 0) break;
@@ -90,6 +103,8 @@ export async function warnMissingMoney(tx: Transaction, value: unknown, now: Dat
           line.cents > 0 &&
           Number.isSafeInteger(line.orderNumber) &&
           (line.orderLabel === null || typeof line.orderLabel === "string") &&
+          (line.refundedCents == null ||
+            (Number.isSafeInteger(line.refundedCents) && line.refundedCents >= 0)) &&
           (line.receipt == null || typeof line.receipt === "string") &&
           typeof line.at === "string" &&
           Number.isFinite(Date.parse(line.at)) &&

@@ -690,7 +690,7 @@ it("250 payments leave later invoices intact and count every missing payment", a
     (id, working_order_id, submission_id, fingerprint, kind, method, applied, state, source, device_id, requested_by, tendered, created_at, received_at)
     select hex(randomblob(18)), b.working_order_id, hex(randomblob(18)), b.fingerprint,
       b.kind, b.method, b.applied, b.state, b.source, b.device_id, b.requested_by, b.tendered, b.created_at, b.received_at
-    from bill_payments b cross join bill_payments c where b.working_order_id = ${party.tabId} limit 7000`);
+    from (select * from bill_payments where working_order_id = ${party.tabId} order by received_at desc limit 30) b cross join bill_payments c limit 7000`);
   expect(await (await returning(old, spare))()).toBe("confirmed");
   const oversized = (await moneyAlerts(spare))[0]?.params;
   expect(oversized?.overflow).toBe(true);
@@ -739,7 +739,7 @@ it.each(["controlled", "emergency"] as const)(
     const old = await oldBox();
     const id = await tabWith(old, "Steak");
     await sale.payPart(old, id, { cash: "1.00" });
-    const ended = await tabWith(old, "Steak");
+    const { tabId: ended } = await seatedWith(old, "Steak");
     const paid = await sale.payPart(old, ended, { cash: "13.00" });
     const spare = await takeOver(old, scenario);
     ok(await refundAsManager(old, ended, paid!, "13.00"));
@@ -754,7 +754,13 @@ it.each(["controlled", "emergency"] as const)(
     else {
       const lines = rows[0]?.params.lines as { cents: number }[];
       expect(lines?.map((l) => l.cents).sort((a, b) => a - b)).toEqual([300, 500, 1300]);
-      expect(lines).toContainEqual(expect.objectContaining({ orderId: ended, refunded: true }));
+      expect(lines).toContainEqual(
+        expect.objectContaining({
+          orderId: ended,
+          refunded: true,
+          orderLabel: expect.stringMatching(/^Table s/),
+        }),
+      );
     }
   },
 );
