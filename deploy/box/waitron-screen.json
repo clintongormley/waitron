@@ -1,0 +1,18 @@
+{
+  "PasswordManagerEnabled": false,
+  "TranslateEnabled": false,
+  "PrintingEnabled": false,
+  "DownloadRestrictions": 3,
+  "AllowFileSelectionDialogs": false,
+  "AutofillAddressEnabled": false,
+  "AutofillCreditCardEnabled": false,
+  "BrowserSignin": 0,
+  "SyncDisabled": true,
+  "DeveloperToolsAvailability": 2,
+  "BrowserGuestModeEnabled": false,
+  "BrowserAddPersonEnabled": false,
+  "IncognitoModeAvailability": 1,
+  "ExtensionInstallBlocklist": ["*"],
+  "URLBlocklist": ["*"],
+  "URLAllowlist": ["https://waitron.local:443", "https://.accounts.google.com:443"]
+}

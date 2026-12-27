@@ -1,0 +1,19 @@
+<labwc_config>
+  <mouse>
+    <context name="Frame">
+      <mousebind button="S-Left" action="Press"><action name="Execute" command="/usr/bin/true"/></mousebind>
+    </context>
+  </mouse>
+  <keyboard>
+    <keybind key="C-n"><action name="Execute" command="/usr/bin/true"/></keybind>
+    <keybind key="C-t"><action name="Execute" command="/usr/bin/true"/></keybind>
+    <keybind key="C-S-n"><action name="Execute" command="/usr/bin/true"/></keybind>
+    <keybind key="C-S-t"><action name="Execute" command="/usr/bin/true"/></keybind>
+    <keybind key="C-o"><action name="Execute" command="/usr/bin/true"/></keybind>
+    <keybind key="C-s"><action name="Execute" command="/usr/bin/true"/></keybind>
+    <keybind key="S-Escape"><action name="Execute" command="/usr/bin/true"/></keybind>
+    <keybind key="S-Return"><action name="Execute" command="/usr/bin/true"/></keybind>
+    <keybind key="S-KP_Enter"><action name="Execute" command="/usr/bin/true"/></keybind>
+    <keybind key="F11"><action name="Execute" command="/usr/bin/true"/></keybind>
+  </keyboard>
+</labwc_config>

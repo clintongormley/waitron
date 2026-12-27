@@ -6,20 +6,16 @@ their full text.
 ## The box the customer buys probably doubles as a till, so the image ships a screen and a browser
 
 (owner, 2026-09-29: "we probably want the server the customer buys to also serve as a till, which
-means that we need to ship Debian with a UI and chromium"). A lean then; **decided 2026-10-21 in
-B3's answers**: every box carries Chromium under `cage`, no desktop, and its screen opens the
-dashboard after setup and can become a till
-([B3 design §9](../superpowers/specs/2026-10-21-b3-usb-installer-design.md)). The rest of this entry
-is the lean as it was recorded. The hardware
-decisions already put the deli's box under the counter driving the counter touchscreen (O5,
-[handheld and till hardware §5](../superpowers/specs/2026-09-18-handheld-and-till-hardware-decisions.md)),
-but as a machine built by hand; this makes it how every box ships. What it asks of the image B3 lays
-down, none of it built:
+means that we need to ship Debian with a UI and chromium"). [B3 §9](../superpowers/specs/2026-10-21-b3-usb-installer-design.md)
+calls for a full-screen browser on each box. The service and Chromium policy in
+`deploy/box/waitron-screen.*` use labwc. The Debian guest trial exposed the address bar
+under Cage with Ctrl+N (A2481, 27 December 2026). The image still needs the service
+installed and enabled, the page before setup and the choice of Dashboard or till.
+Before enabling it, check touch-only return from Dashboard links, including email approval
+and printing the recovery pack. In the Debian guest both hid the Dashboard until Ctrl+W.
+Check the guide on the first physical display too. The guest showed the Dashboard again
+after Close while the emulator still showed the guide.
 
-- **Debian with a graphical session and Chromium**, not a server-only install. Spec §5's lean is the
-  smallest one: automatic login on the console, then one full-screen Chromium under `cage` (a Wayland
-  compositor that runs a single application), restarted as a service, with no desktop environment.
-  Whether "a UI" means only that or a fuller desktop is not yet settled.
 - **The four traps spec §5 lists, each established on the first real build:** the "restore pages?"
   bubble after a power cut, Chromium's own certificate store (the box's root certificate is installed
   there separately), screen blanking and sleep, and the BIOS set to power on when mains returns.
@@ -256,11 +252,11 @@ unconfirmed (watcher, 2026-11-16 12:48, Lane J questions).
   (`apps/server/src/time-service-kept-on.ts`); the image makes it standing.
 - **Identity on a standby:** `persons` and `webauthn_credentials` are `state`, so a standby can
   authenticate the venue's people on failover; re-establishment is PIN-re-prompt v1.
-- Kiosk options, none built: Chromium in the box image, every box (the owner's decision in B3's
+- Kiosk options to package: Chromium in the box image, every box (the owner's decision in B3's
   answers, 2026-10-21, B3 design §9), and, later, Fully Kiosk resale for dedicated tablets. Cloud-managed device enrolment is tracked in the
-  [Cloud backlog](https://github.com/waitron-io/waitron-cloud/blob/main/docs/backlog.md). The counter till
-  boots into the app with no operating-system login — automatic console login, one full-screen
-  browser, and the till's own PIN as the boundary. Four traps to establish when the image is built
+  [Cloud backlog](https://github.com/waitron-io/waitron-cloud/blob/main/docs/backlog.md). Once you choose the till,
+  the design calls for the screen service to open it in a full-screen
+  browser. You sign in with your till PIN. Four traps to establish when the image is built
   (the crash-restore dialog, Chromium's separate certificate store, screen blanking, BIOS power-loss
   behaviour) in
   [2026-09-18-handheld-and-till-hardware-decisions.md](../superpowers/specs/2026-09-18-handheld-and-till-hardware-decisions.md)
@@ -520,7 +516,7 @@ refuses both at the provision route, including supplied operations.
 
 The small downloading stick and three guards stay: disk first in boot order, mandatory USB
 removal before restart because firmware can ignore that order, and a stick that finds Waitron
-starts it after 15 seconds unless a key is pressed. The encrypted disk, Chromium under `cage`,
+starts it after 15 seconds unless a key is pressed. The encrypted disk, Chromium under labwc,
 no desktop, dashboard/till choice and separate later maintenance feature remain in the design.
 The local-screen marker only displays the till card; a foreign browser lacks it. Even a forged
 marker still needs `hardware.manage` and manager acceptance.

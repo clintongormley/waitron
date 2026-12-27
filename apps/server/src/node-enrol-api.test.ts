@@ -98,12 +98,13 @@ async function post(
   app: Hono,
   body: unknown,
   remoteAddress: string | undefined,
+  headers: Record<string, string> = {},
 ): Promise<Response> {
   return app.request(
     "/api/node/enrol-self",
     {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...headers },
       body: JSON.stringify(body),
     },
     { incoming: { socket: { remoteAddress } } },
@@ -131,13 +132,21 @@ async function agentRowCount(cfg: TradingContext): Promise<number> {
 describe("POST /api/node/enrol-self", () => {
   it("enrols the caller as a print agent over loopback on the primary", async () => {
     const { app } = buildApp();
-    const res = await post(app, { name: "box" }, "127.0.0.1");
+    const res = await post(app, { name: "box" }, "127.0.0.1", { "sec-fetch-mode": "cors" });
     expect(res.status).toBe(201);
     const { token } = (await res.json()) as { token: string };
     expect(typeof token).toBe("string");
     // The token authenticates as a real agent, so the row was written.
     const auth = await authenticate(token);
     expect(auth.agentId).toBeDefined();
+  });
+
+  it("refuses the box browser even on its own page", async () => {
+    const { app, cfg } = buildApp();
+    const res = await post(app, { name: "box" }, "127.0.0.1", { origin: "https://waitron.local" });
+    expect(res.status).toBe(403);
+    expect(await errorCodeOf(res)).toBe("node.enrol_not_local");
+    expect(await agentRowCount(cfg)).toBe(0);
   });
 
   it("refuses a non-loopback caller with node.enrol_not_local (negative control)", async () => {
@@ -363,6 +372,14 @@ describe("POST /api/node/enrol-self on the venue's spare", () => {
       const { app } = await spareApp({ answer: async () => answered() });
       expect(await outcome(await post(app, { name: "a" }, "127.0.0.1"))).toEqual(REFUSED);
     }
+  });
+
+  it("refuses the spare browser before forwarding even without Origin", async () => {
+    const { app, fetchSeam } = await spareApp();
+    const res = await post(app, { name: "box" }, "127.0.0.1", { "sec-fetch-site": "same-origin" });
+    expect(res.status).toBe(403);
+    expect(await errorCodeOf(res)).toBe("node.enrol_not_local");
+    expect(fetchSeam).not.toHaveBeenCalled();
   });
 
   it("refuses a caller that is not on this box before anything is sent", async () => {
