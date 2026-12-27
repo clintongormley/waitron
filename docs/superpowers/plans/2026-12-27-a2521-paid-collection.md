@@ -22,7 +22,7 @@
 
 ## What gets filed
 
-Independent examples in euros. Assume one €6 lemonade line and one €28.50 food line. Base + VAT per line (`packages/menu/src/pricing.ts:221–242`).
+Use the staff correction flow, which files only the difference after an earlier correction by differences (`bill-reopen-change.test.ts:811`). The independent examples below start from the original receipt in euros. Assume one €6 lemonade line and one €28.50 food line. Base + VAT per line (`packages/menu/src/pricing.ts:221–242`).
 
 | Receipt | Card | Lemonade 21% | Food and coffee 10% | Filed |
 |---|---:|---:|---:|---:|
@@ -32,15 +32,13 @@ Independent examples in euros. Assume one €6 lemonade line and one €28.50 fo
 
 Store −2.48 base and −0.52 VAT or +1.82 and +0.18. File one corrected receipt (R5/S) replacing 30.87 + 3.63. A same-price dish swap files a zero change immediately. After a failed €3 return, adding coffee costs nothing further and leaves €1 due back. Cancelling instead returns €34.50 against a €31.50 credit.
 
-**Watcher decision before build.** After a correction by differences, the box cannot restate the receipt (`core.sql:1025`, `bill-reopen-change.test.ts:562`). Recommend checking `correction-restatement.ts` before checkout and using the existing staff difference document where needed. Hiding edits would narrow the owner's request.
-
-## Database proposal for lane L
+## Database proposal
 
 - Rebuild the core starting database and reset venues. In `packages/db/src/schema/`, add nullable `guest_edit_id` to reopenings and service cancellations. In `bill_reopenings_reopener_ck` and `line_service_cancellations_actor_ck`, require exactly one of person, day close or guest edit. Guests have no staff authoriser or closer, close by email and remove only unstarted dishes. Pass the guest explicitly through `openCheckedBill`, `deleteDishes` and `correction-reopening.ts`.
 - In `packages/db/triggers/core.sql`, freeze drafts in `bill_payments_guard_update`. Bind the request to order, version, payment or refund IDs and VAT figures in `bill_reopenings_check_insert` and `bill_reopenings_guard_update`. Extend `sales_customer_original_ck` and `sales_customer_correction_insert` (612–659) only for matching guest corrections. Allow automatic reissue only against that verified first correction (`record-correction.ts:700`).
 - Extend `refunds_actor_ck` and `refunds_guard_update` for linked guest card payments. Cancel edited orders by reopening to zero (`fileWholeCredit`), preserving the cancellation timestamp. After coffee, credit −36.50 (R5/I) and return 34.50 and 2.00 separately. Leave unedited cancellation unchanged.
 
-Future stages, tests first (1,200–1,800 product and 1,400–2,100 test lines plus generated database files). Check authority and VAT in database and `bill-reopen-change` tests, limits, replay, restart, returns, email and kitchen in `collection-view` and `bill-payments-loop`, then edits in `customer-menu-app`. Add a dated §5 note. Lane P owns DESIGN.md. No table changes. Lane L reviews before the owner decides.
+Future stages, tests first (1,200–1,800 product and 1,400–2,100 test lines plus generated database files). Check authority and VAT in database and `bill-reopen-change` tests, limits, replay, restart, returns, email and kitchen in `collection-view` and `bill-payments-loop`, then edits in `customer-menu-app`. Add a dated §5 note. Lane P owns DESIGN.md. No table changes. The watcher reported the independent tax review on 27 December at 19:59. The owner still needs to choose between editing in place and cancelling, refunding and ordering again.
 
 ```text
 Land-check:
