@@ -29,7 +29,7 @@ import { advancesWithin } from "./advances-within.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import { readBillAdvances, refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { excessPayments } from "./bill-overpaid.js";
-import { closeAndDeliverReopenedBill } from "./bill-reopen-close.js";
+import { closeAndDeliverReopenedBill, closeReopenedBill } from "./bill-reopen-close.js";
 import {
   latestHeldAcceptance,
   partPaymentTenders,
@@ -59,6 +59,7 @@ import type { TradingAdmission } from "./trading-admission.js";
 import type { SaleOriginConfig, TradingContext } from "./trading-context.js";
 import { handOverOrder, markOrderPlaced } from "./working-order-counter.js";
 import { issueUnpaidInvoice, priceForIssuance } from "./working-order-invoice.js";
+import { withTransactionUndone } from "./undone-write.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
 import {
@@ -527,8 +528,8 @@ export const STUCK_AFTER_MS = 3_600_000;
 
 export interface CloseOfDayJobDeps extends CloseOfDayDeps {
   /** Set by each look that tries every bill: the ids of those whose close failed, that wait on
-   * another left open, or where one payment, refund or correction was moving for `STUCK_AFTER_MS`,
-   * and of tables it did not free. */
+   * another left open, that both boxes changed, or where one payment, refund or correction was
+   * moving for `STUCK_AFTER_MS`, and of tables it did not free. */
   stuckBills: { current: readonly string[] };
   cfg: TradingContext;
   log: Logger;
@@ -567,6 +568,8 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
   let movingSince = new Map<string, number>();
   // What was logged as left open since `leftOpenDay` began: a look may repeat each minute.
   let leftOpenDay = 0;
+  // The bills left open whose close would be refused too, as the last look at every bill found them.
+  let changedTwice: string[] = [];
   const leftOpenLogged = new Set<string>();
 
   function applies(): boolean {
@@ -626,6 +629,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     const stuck: string[] = [];
     const unfinished: string[] = [];
     const moving = new Map<string, number>();
+    if (!cardsOnly) changedTwice = [];
     const closeFailed = (billId: string, error: unknown, named: string) => {
       deps.log("warn", "close_of_day.issue_failed", { [named]: billId, errorCode: codeOf(error) });
       unfinished.push(billId);
@@ -689,7 +693,14 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
             unfinished.push(billId);
             stuck.push(billId);
             queryAgain = true;
-          }
+          } else
+            await withTransactionUndone(deps.db, (tx) =>
+              closeReopenedBill(tx, { ...deps, log: undefined }, cfg, billId, "day_close", {
+                personId: null,
+              }),
+            ).catch((refusal: unknown) => {
+              if (codeOf(refusal) === "bill.changed_on_both_boxes") changedTwice.push(billId);
+            });
           continue;
         }
         closeFailed(billId, error, named);
@@ -705,7 +716,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     }
     if (failures.length > 0) queryAgain = true;
     movingSince = moving;
-    deps.stuckBills.current = stuck;
+    deps.stuckBills.current = [...stuck, ...changedTwice];
     return { failures, unfinished, cutShort: false };
   }
 

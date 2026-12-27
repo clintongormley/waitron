@@ -1,14 +1,17 @@
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { listAdjustmentEntries } from "@waitron/adjustments";
 import { invoiceSeries } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { insertAttempting } from "@waitron/payments";
 import { resolveVenueClock } from "@waitron/reporting";
-import { AppError } from "@waitron/shared";
+import { AppError, centsToDecimal, workingOrderId } from "@waitron/shared";
 import { refusedClose } from "./bill-changed-on-both-boxes.js";
+import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx, send, statusOf, type Answer } from "./testing/bill-venue.js";
+import { inTx, send, statusOf, strandedPending, type Answer } from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { repeatRefused } from "./testing/customer-fix.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
@@ -587,6 +590,12 @@ describe("a receipt the old box made a full invoice while this box took 10.00 of
     await closeUnchanged(box, id);
   };
 
+  async function addDish(box: AdvanceVenue, id: string, dish: string) {
+    const other = await on(box).advances.seated(dish);
+    box.venue.db.run(sql`update working_order_lines set working_order_id = ${id},
+      line_no = line_no + 10 where working_order_id = ${other}`);
+  }
+
   it("files nothing more however often it is reopened and closed unchanged", async () => {
     const { now, id } = await switched({ there: toFull, before: TEN });
     const filed = [4200, -1000, -4200, 4200];
@@ -610,12 +619,67 @@ describe("a receipt the old box made a full invoice while this box took 10.00 of
     expect(await agencyHolds(now)).toBe("32.00");
   });
 
+  /** A card on another table that the old box left moving, so the day close looks each minute. */
+  async function cardLeftMoving({ venue }: AdvanceVenue, billId: string) {
+    const billPaymentId = await strandedPending(venue, billId, 1000);
+    await inTx(venue, (tx) =>
+      insertAttempting(tx, {
+        provider: "sumup",
+        paymentRef: randomUUID(),
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        workingOrderId: workingOrderId(billId),
+        billPaymentId,
+        amount: centsToDecimal(1000),
+      }),
+    );
+  }
+
+  it("names the refused bill in the alert for bills the day close could not close, until it is closed", async () => {
+    const { now, id } = await switched({
+      setUp: async (old) => {
+        await cardLeftMoving(old, await on(old).advances.seated("Side"));
+        return paid42(old);
+      },
+      there: toFull,
+      before: TEN,
+    });
+    const ordinary = await cashPaid("6.00", (box) => on(box).advances.seated("Side"))(now);
+    await on(now).reopen(ordinary);
+    await takeOff(now, id, [3]);
+    const { at } = await on(now).nextDayClose();
+    const stuckBills = { current: [] };
+    const job = newDayCloseJob(now.venue, { at, stuckBills });
+    const later = (minutes: number) => new Date(at.getTime() + minutes * 60_000);
+    const alerts = async () =>
+      (
+        await inTx(now.venue, (tx) =>
+          overpaidBillAlertSource(stuckBills).read({ tx, now: later(3) }),
+        )
+      ).map(({ key }) => key);
+    const stuck = `bill.day_close_stuck:${id}`;
+    expect(await job.pass()).toBeNull();
+    expect(await alerts()).toEqual(["bill.overpaid", stuck]);
+    const [paid] = (await on(now).onAdvance.balance(id)).payments;
+    on(now).ok(await on(now).settled.refund(id, paid!.id, "16.00", { overpaid: true }));
+    for (const minutes of [1, 2]) {
+      expect(await job.pass(later(minutes))).toBeNull();
+      expect(await alerts()).toEqual([stuck]);
+    }
+    expect(job.logged.filter(({ event }) => event.endsWith("left_open"))).toEqual([
+      { event: "close_of_day.left_open", fields: { workingOrderId: id, reason: "reopened" } },
+    ]);
+    expect(await statusOf(now.venue, ordinary)).toBe("settled");
+    await addDish(now, id, "Side");
+    await closeUnchanged(now, id);
+    expect(await alerts()).toEqual([]);
+    expect(await agencyHolds(now)).toBe("38.00");
+  });
+
   it("refuses the dish charged again at the price that came off", async () => {
     const { now, id } = await switched({ there: toFull, before: TEN });
     await on(now).reopen(id);
-    const other = await on(now).advances.seated("Wine");
-    now.venue.db.run(sql`update working_order_lines set working_order_id = ${id},
-      line_no = line_no + 10 where working_order_id = ${other}`);
+    await addDish(now, id, "Wine");
     await refused(now, id);
   });
 
