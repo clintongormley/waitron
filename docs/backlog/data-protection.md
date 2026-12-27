@@ -51,8 +51,9 @@ compliance”.
   (`packages/backups/src/bound-container-verifier.ts`).
   The box and checker now allow 5 GiB encrypted and 20 GiB before compression
   (`apps/server/src/cloud-backup-limits.ts`). Qualify the larger files in Cloud and give
-  operators advance warning as described in the
+  operators advance warning based on backup size and verification time. See the
   [backup growth plan](../superpowers/plans/2026-12-26-a2330-backup-growth.md).
+  Revisit upload timing only if a real restaurant hits the upload time limit.
 
   The months are an estimate for about 250 bills a day. They assume the backup grows evenly from
   nothing to the size of the synthetic representative year in
