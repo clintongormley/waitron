@@ -31,7 +31,7 @@ export function tagCommand({
     });
 }
 
-export async function handleTagWrite(
+export async function handleDiskRequest(
   line,
   { run, inspect, disk = {}, now = () => performance.now(), exec } = {},
 ) {
@@ -100,7 +100,7 @@ export async function handleTagWrite(
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    process.stdout.write(await handleTagWrite(readFileSync(0, "utf8")));
+    process.stdout.write(await handleDiskRequest(readFileSync(0, "utf8")));
   } catch {
     process.stdout.write('{"ok":false,"reason":"host_failed"}\n');
   }

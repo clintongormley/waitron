@@ -351,9 +351,11 @@ main() {
     exec timeout -k 1s "$duration" "$BASH" "$0" "$instance" --bounded "$arrived" < <(printf '%s\n' "$line")
   fi
   if [[ "$line" = "disk.status" || "$line" = "tag.write "* || "$line" = "disk.master_slot "* ]] && [ -f "$TAG_HOST" ]; then
-    mkdir -p -m 0700 "$STATE_DIR"
-    exec 9> "$STATE_DIR/tag.lock"
-    if ! flock -n 9; then refuse busy; exit 0; fi
+    if [[ "$line" != "disk.status" ]]; then
+      mkdir -p -m 0700 "$STATE_DIR"
+      exec 9> "$STATE_DIR/tag.lock"
+      if ! flock -n 9; then refuse busy; exit 0; fi
+    fi
     if reply="$(printf '%s' "$line" | node "$TAG_HOST")"; then answer "$reply"; else refuse host_failed; fi
     exit 0
   fi

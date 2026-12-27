@@ -5098,6 +5098,10 @@ _2026-11-26, A1603:_ it also forwards `storage.list` and `storage.release` to
 file is there and a `node` is on the service's path or at `/opt/waitron-host/node/`;
 otherwise a line within the shell's existing limit answers `unknown_request`.
 
+_2026-12-27, A2511:_ the shell forwards `disk.status` to `name-tag-host.mjs` without taking
+the write lock. Box status shows **Disk not locked** when the installed disk header contains
+the `waitron-disk-not-locked` token. The request takes no device name.
+
 **The host service** (`deploy/box/`). `waitron-box.socket` listens on `/run/waitron-box/box.sock`
 (`Accept=yes`, owner `root`, group `waitron-box`, mode `0660`, at most four connections at once) and
 starts one `waitron-box@.service` per connection. That runs `waitron-box.sh` as root, its error

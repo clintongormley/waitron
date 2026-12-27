@@ -766,8 +766,8 @@ it("stops a slow ordinary host request and gives disk enrolment its own deadline
   expect(answer(sb, "disk.master_slot {}")).toEqual({ ok: true });
 });
 
-it("passes only the fixed disk status request to the header reader", () => {
-  const sb = sandbox();
+it("reads disk status without the write lock and refuses a supplied device", () => {
+  const sb = sandbox({ WB_FLOCK_RC: "1" });
   writeFileSync(
     sb.paths.tagHost,
     `import fs from 'node:fs'; console.log(JSON.stringify({ok:true, notLocked:fs.readFileSync(0,'utf8')==='disk.status'}));`,
