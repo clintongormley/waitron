@@ -2,7 +2,7 @@ import { html, render } from "lit";
 import { RESET_BOX } from "@waitron/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, mount } from "../test-helpers.js";
-import { resetConfirmation, waitForSetup } from "./wt-reset-confirmation.js";
+import { resetConfirmation, resetDestination, waitForSetup } from "./wt-reset-confirmation.js";
 
 afterEach(cleanup);
 
@@ -241,4 +241,18 @@ describe("waiting for Setup after a reset", () => {
     await waiting;
     expect(opened).toEqual([SETUP]);
   });
+});
+
+it("returns only the installed screen on its own box to the setup address display", () => {
+  const ordinary = "https://management.example/";
+  const agent = vi.spyOn(Navigator.prototype, "userAgent", "get").mockReturnValue("WaitronBox");
+  try {
+    expect(resetDestination(ordinary, "https://waitron.local")).toBe("/box-screen");
+    expect(resetDestination("/", "https://waitron.local")).toBe("/box-screen");
+    expect(resetDestination(ordinary, "https://box-b.waitron.local")).toBe(ordinary);
+    agent.mockReturnValue("Ordinary browser");
+    expect(resetDestination(ordinary, "https://waitron.local")).toBe(ordinary);
+  } finally {
+    agent.mockRestore();
+  }
 });

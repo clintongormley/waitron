@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, draftScopeFor, type DraftScope, type LeaveReason } from "@waitron/ui";
 import {
   resetConfirmation,
+  resetDestination,
   waitForSetup,
 } from "@waitron/ui/src/components/wt-reset-confirmation.js";
 import "@waitron/ui/src/components/wt-dialog.js";
@@ -93,9 +94,9 @@ export class ResetThisBoxDialog extends LitElement {
       const { setupUrl } = await this.api.resetThisBox(signal);
       if (signal.aborted) return;
       this.#draft?.commit(this.word);
-      this.setupUrl = setupUrl;
+      this.setupUrl = resetDestination(setupUrl, location.origin);
       this.waiting = true;
-      await waitForSetup(signal, setupUrl);
+      await waitForSetup(signal, this.setupUrl);
       this.waiting = false;
     } catch (error) {
       if (signal.aborted) return;

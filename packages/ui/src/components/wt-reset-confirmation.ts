@@ -65,6 +65,13 @@ export function resetConfirmation({
     </wt-form-actions>`;
 }
 
+// Only this name is mapped to loopback by the launcher. After handover the tab can be on a peer.
+export function resetDestination(setupUrl: string, origin: string): string {
+  return navigator.userAgent === "WaitronBox" && origin === "https://waitron.local"
+    ? "/box-screen"
+    : setupUrl;
+}
+
 async function setupIsReady(signal: AbortSignal): Promise<boolean> {
   const response = await fetch("/setup-api/status", {
     cache: "no-store",
