@@ -910,7 +910,7 @@ export const en = {
   "cloud.organisation": "Organisation",
   "cloud.business": "Legal business",
   "cloud.menu_links_end":
-    "{menu}: links and printed QR codes for /{address} will stop working when you connect.",
+    "{menu}: links and printed QR codes for addresses ending in /{address} will stop working when you connect.",
   "cloud.skipped_menu": "The switch to live sales did not put {menu} online.",
   "cloud.demo_expired": "Cloud demo expired.",
   "cloud.demo_ended": "Cloud access for this demo has ended.",
@@ -6492,7 +6492,7 @@ export const es: Record<StringKey, string> = {
   "cloud.organisation": "Organización",
   "cloud.business": "Negocio legal",
   "cloud.menu_links_end":
-    "{menu}: los enlaces y los códigos QR impresos de /{address} dejarán de funcionar al conectar.",
+    "{menu}: los enlaces y los códigos QR impresos de las direcciones que terminan en /{address} dejarán de funcionar al conectar.",
   "cloud.skipped_menu": "El paso a ventas reales no puso {menu} en línea.",
   "cloud.demo_expired": "La demo de Cloud ha caducado.",
   "cloud.demo_ended": "El acceso a Cloud de esta demo ha terminado.",

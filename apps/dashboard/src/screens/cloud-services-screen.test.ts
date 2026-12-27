@@ -2128,8 +2128,8 @@ it.each([
   const strips = [...el.shadowRoot!.querySelectorAll("wt-banner")];
   expect(strips.map((strip) => strip.tone)).toEqual(["warning", "warning"]);
   expect(strips.map((strip) => strip.textContent!.trim())).toEqual([
-    "Lunch: links and printed QR codes for /lunch will stop working when you connect.",
-    "Dinner: links and printed QR codes for /evening will stop working when you connect.",
+    "Lunch: links and printed QR codes for addresses ending in /lunch will stop working when you connect.",
+    "Dinner: links and printed QR codes for addresses ending in /evening will stop working when you connect.",
   ]);
   const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(`#${id}`)!;
   const [first, second] = strips.map((strip) => strip.getBoundingClientRect());
