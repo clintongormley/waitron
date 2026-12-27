@@ -251,9 +251,9 @@ unconfirmed (watcher, 2026-11-16 12:48, Lane J questions).
   authenticate the venue's people on failover; re-establishment is PIN-re-prompt v1.
 - Kiosk options to package: Chromium in the box image, every box (the owner's decision in B3's
   answers, 2026-10-21, B3 design §9), and, later, Fully Kiosk resale for dedicated tablets. Cloud-managed device enrolment is tracked in the
-  [Cloud backlog](https://github.com/waitron-io/waitron-cloud/blob/main/docs/backlog.md). The counter till
-  boots into the app with no operating-system login — automatic console login, one full-screen
-  browser, and the till's own PIN as the boundary. Four traps to establish when the image is built
+  [Cloud backlog](https://github.com/waitron-io/waitron-cloud/blob/main/docs/backlog.md). Once you choose the till,
+  the design calls for the screen service to open it in a full-screen
+  browser. You sign in with your till PIN. Four traps to establish when the image is built
   (the crash-restore dialog, Chromium's separate certificate store, screen blanking, BIOS power-loss
   behaviour) in
   [2026-09-18-handheld-and-till-hardware-decisions.md](../superpowers/specs/2026-09-18-handheld-and-till-hardware-decisions.md)
@@ -513,7 +513,7 @@ refuses both at the provision route, including supplied operations.
 
 The small downloading stick and three guards stay: disk first in boot order, mandatory USB
 removal before restart because firmware can ignore that order, and a stick that finds Waitron
-starts it after 15 seconds unless a key is pressed. The encrypted disk, Chromium under `cage`,
+starts it after 15 seconds unless a key is pressed. The encrypted disk, Chromium under labwc,
 no desktop, dashboard/till choice and separate later maintenance feature remain in the design.
 The local-screen marker only displays the till card; a foreign browser lacks it. Even a forged
 marker still needs `hardware.manage` and manager acceptance.

@@ -886,7 +886,7 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 
 - **The box image carries the WireGuard link.** [Detail](backlog/box.md#box-image-constraints-b3)
 
-- **Kiosk options, none built:** Chromium in the box image, every box (the owner's decision in B3's
+- **Kiosk options to package:** Chromium in the box image, every box (the owner's decision in B3's
   answers, 2026-10-21), and, later, Fully Kiosk resale for dedicated tablets.
   [Detail](backlog/box.md#box-image-constraints-b3)
 
