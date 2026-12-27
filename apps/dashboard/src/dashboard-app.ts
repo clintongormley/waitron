@@ -1713,7 +1713,8 @@ export class DashboardApp extends LitElement {
       next === null &&
       (code === "management_session.required" || code === "management_session.expired") &&
       this.#requestedSalesReportDay() !== null;
-    if (!keepReport) this.#url.write({ dashboard: next }, true);
+    const initialExpiry = this.checkingSession && code === "management_session.expired";
+    if (!initialExpiry && !keepReport) this.#url.write({ dashboard: next }, true);
     this.#permissionContinuation.notify();
     if (code === "node.reset") this.venueName = "";
     if (this.isConnected) {

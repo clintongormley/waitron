@@ -14274,11 +14274,12 @@ describe("the setup recovery pack at sign-in", () => {
     pending: boolean | Promise<{ pending: boolean }>,
     permissions = ["system.manage", "venue.view"],
     accountSetup = false,
+    code = "management_session.required",
   ) {
     const api = stubApi({
       getMe: vi
         .fn()
-        .mockRejectedValueOnce({ code: "management_session.required" })
+        .mockRejectedValueOnce({ code })
         .mockResolvedValue({ ...meResponse, onboardingIntent: "live", permissions }),
       getPhoneHost: async () => "192.168.3.8",
       getSetupPackPending: vi
@@ -14386,13 +14387,37 @@ describe("the setup recovery pack at sign-in", () => {
     expect(dialog()?.shadowRoot?.querySelector("wt-master-key-box")).toBeNull();
   });
 
-  it("keeps the scanned Backups page through phone sign-in", async () => {
+  it.each(["management_session.required", "management_session.expired"])(
+    "keeps the scanned Backups page through phone sign-in %s",
+    async (code) => {
+      history.replaceState(null, "", "/backup/view/pack");
+      const { el, dialog } = await enter(true, undefined, false, code);
+      await expect.poll(() => dialog()?.isOpen).toBe(true);
+      expect(location.pathname).toBe("/backup/view/pack");
+      expect(el.shadowRoot!.querySelector("dashboard-backup-screen")).not.toBeNull();
+    },
+  );
+
+  it("clears the scanned page when the first session check reports suspension", async () => {
     history.replaceState(null, "", "/backup/view/pack");
-    const { el, dialog } = await enter(true);
-    await expect.poll(() => dialog()?.isOpen).toBe(true);
-    expect(location.pathname).toBe("/backup/view/pack");
-    expect(el.shadowRoot!.querySelector("dashboard-backup-screen")).not.toBeNull();
+    const { el } = await enter(false, undefined, false, "person.suspended");
+    expect(location.pathname).toBe("/overview");
+    expect(overview(el)).not.toBeNull();
   });
+
+  it.each(["management_session.expired", "sign-out"])(
+    "clears the scanned page on %s after sign-in",
+    async (reason) => {
+      history.replaceState(null, "", "/backup/view/pack");
+      const { el } = await enter(false);
+      expect(location.pathname).toBe("/backup/view/pack");
+      if (reason === "sign-out") logoutBtn(el)!.click();
+      else createSessionSignals().reportError(reason);
+      await flush(el);
+      expect(login(el)).not.toBeNull();
+      expect(location.pathname).toBe("/");
+    },
+  );
 
   it("lets the administrator dismiss the offer without replacing a key or signing out", async () => {
     const { api, el, dialog } = await enter(true);
