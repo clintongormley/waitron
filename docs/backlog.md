@@ -153,6 +153,8 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 - **A2369. A change by staff never closes a bill; a button does** (fiscal, the owner lands each). Done
   for bills with no receipt yet. Left: reopened bills, which still close by themselves after a
   change; then a reopened bill's customer, whose change still files at once.
+  At the Counter, an order list asked for before a save and arriving after it can briefly show the older amount
+  on Pay, or the closing buttons, on a part-paid order (small).
   With the reopened bills: an exactly paid bill split off one still reopened stops the day close from
   finishing, so the daily report email is not sent.
   [Plan](superpowers/plans/2026-12-24-n-a2369-close-button.md)
