@@ -339,18 +339,15 @@ export class DepartmentsList extends LitElement {
       ? zonesFor(this.zonesFor)
       : model.departments
           .filter((row) => row.active)
-          .flatMap((department) => {
+          .map((department) => {
             const zones = zonesFor(department.id);
-            return [
-              {
-                ...department,
-                kind: "department" as const,
-                zoneNames: zones.length
-                  ? zones.map((zone) => zone.name).join(", ")
-                  : t("venue.no_department_zones"),
-              },
-              ...zones,
-            ];
+            return {
+              ...department,
+              kind: "department" as const,
+              zoneNames: zones.length
+                ? zones.map((zone) => zone.name).join(", ")
+                : t("venue.no_department_zones"),
+            };
           });
     const columns: DataTableColumn<DepartmentZoneRow>[] = [
       {
@@ -383,11 +380,7 @@ export class DepartmentsList extends LitElement {
       .columns=${this.zonesFor ? columns.filter(({ key }) => key === "name" || key === "actions") : columns}
       .phoneRow=${(row: DepartmentZoneRow) => this.#phoneRow(row)}
       .rowKey=${(row: DepartmentZoneRow) => `${row.kind}:${row.id}`}
-      .rowParent=${(row: DepartmentZoneRow) => (!this.zonesFor && row.kind === "zone" ? `department:${row.departmentId}` : null)}
-      hide-tree-spacer
       top-aligned
-      .rowCollapsible=${() => false}
-      .rowKeepsChildOrder=${() => true}
       .rowClick=${(row: DepartmentZoneRow, opener: HTMLElement) => this.#open(row, opener)}
       .rowHref=${rowHref}
       .rowLinkDraggable=${(row: DepartmentZoneRow) => row.kind === "department"}

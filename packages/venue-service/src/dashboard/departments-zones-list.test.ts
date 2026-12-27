@@ -25,10 +25,11 @@ async function wideSetup() {
   onTestFinished(() => page.viewport(...previous));
   return setup();
 }
-async function setup(request?: DashboardRequest) {
+async function setup(request?: DashboardRequest, zonesFor?: string) {
   const el = (await mount(
     "<departments-list></departments-list>",
   )) as HTMLElementTagNameMap["departments-list"];
+  el.zonesFor = zonesFor;
   el.model = structuredClone(zonesModel);
   Object.assign(el, {
     api: new VenueServiceApi(request ?? ((async () => ({ tables: [] })) as DashboardRequest)),
@@ -38,23 +39,17 @@ async function setup(request?: DashboardRequest) {
   await table.updateComplete;
   return { el, table };
 }
-it("keeps departments expanded with active zones in name order below their owning row", async () => {
+it("lists only departments and shows active zones in name order on Details", async () => {
   const { table } = await setup();
   expect(table.columns.map(({ key }) => key)).toEqual(["name", "zones", "now", "actions"]);
   expect(table.columns.at(-1)).toMatchObject({ key: "actions", pinned: "end" });
-  expect(
-    [...table.shadowRoot!.querySelectorAll("tbody tr")].map((row) => [
+  const keys = (list: typeof table) =>
+    [...list.shadowRoot!.querySelectorAll("tbody tr")].map((row) =>
       row.getAttribute("data-row-key"),
-      row.getAttribute("aria-level"),
-    ]),
-  ).toEqual([
-    ["department:d1", "1"],
-    ["zone:z2", "2"],
-    ["zone:z3", "2"],
-    ["zone:z1", "2"],
-    ["department:d2", "1"],
-    ["zone:z4", "2"],
-  ]);
+    );
+  expect(keys(table)).toEqual(["department:d1", "department:d2"]);
+  expect(keys((await setup(undefined, "d1")).table)).toEqual(["zone:z2", "zone:z3", "zone:z1"]);
+  expect(keys((await setup(undefined, "d2")).table)).toEqual(["zone:z4"]);
   expect(table.shadowRoot!.querySelectorAll(".tree-toggle")).toHaveLength(0);
   expect(table.shadowRoot!.querySelectorAll("[data-test^=zone-grip-]")).toHaveLength(0);
 });
@@ -72,19 +67,23 @@ it("shows only the active zones of each department in its Zones cell", async () 
 });
 it("each row opens its own editor and department menus offer Edit and Delete", async () => {
   const { el, table } = await setup();
+  const { el: details, table: zones } = await setup(undefined, "d1");
   const opened = vi.fn(),
     zone = vi.fn();
   el.addEventListener("open-department", opened);
-  el.addEventListener("edit-zone", zone);
+  details.addEventListener("edit-zone", zone);
   expect(
-    table.shadowRoot!.querySelector('[data-row-key="zone:z1"]'),
+    zones.shadowRoot!.querySelector('[data-row-key="zone:z1"]'),
     "the editable zone row is shown",
   ).not.toBeNull();
   const departmentLink = table.shadowRoot!.querySelector(
     'tr[data-row-key="department:d1"] a.row-activate',
   )!;
-  const zoneLink = table.shadowRoot!.querySelector('tr[data-row-key="zone:z1"] a.row-activate')!;
+  const zoneLink = zones.shadowRoot!.querySelector<HTMLAnchorElement>(
+    'tr[data-row-key="zone:z1"] a.row-activate',
+  )!;
   await userEvent.click(departmentLink);
+  expect(zoneLink.draggable).toBe(false);
   await userEvent.click(zoneLink);
   expect(opened.mock.calls.map(([event]) => (event as CustomEvent).detail)).toEqual([
     { departmentId: "d1", opener: departmentLink },
@@ -146,7 +145,7 @@ it("names a missing department description and asks for it without activating th
 });
 
 async function withFloorZones(floorZones: FloorZone[]) {
-  const { el, table } = await setup();
+  const { el, table } = await setup(undefined, "d1");
   el.model = { ...el.model!, floorZones };
   await el.updateComplete;
   await table.updateComplete;
@@ -188,10 +187,13 @@ it("draws no floor-plan link on a zone row; the Floor plans page holds them", as
 
 it("makes no floor-plan read, on mount or when a zone's menu opens", async () => {
   const reads: unknown[][] = [];
-  const { table } = await setup((async (...args) => {
-    reads.push(args);
-    return { tables: [] };
-  }) as DashboardRequest);
+  const { table } = await setup(
+    (async (...args) => {
+      reads.push(args);
+      return { tables: [] };
+    }) as DashboardRequest,
+    "d1",
+  );
   const menu = table.shadowRoot!.querySelector('[data-row-key="zone:z1"] wt-row-actions')!;
   expect(menu, "the zone has its own row menu").not.toBeNull();
   await userEvent.click(menu.shadowRoot!.querySelector("button")!);
@@ -203,7 +205,7 @@ it("makes no floor-plan read, on mount or when a zone's menu opens", async () =>
 });
 
 it("offers only Edit and Delete for an assigned zone even with another department", async () => {
-  const { table } = await setup();
+  const { table } = await setup(undefined, "d1");
   const menu = table.shadowRoot!.querySelector('[data-row-key="zone:z1"] wt-row-actions')!;
   await userEvent.click(menu.shadowRoot!.querySelector("button")!);
   expect(

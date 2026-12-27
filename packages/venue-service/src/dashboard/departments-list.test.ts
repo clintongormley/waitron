@@ -117,14 +117,19 @@ async function viewport(width: number, height = 844) {
   expect(window.innerWidth).toBe(width);
   onTestFinished(() => page.viewport(...previous));
 }
-async function setup(view = model, shadow = false) {
+async function setup(view = model, shadow = false, zonesFor?: string) {
   const el = (await (shadow ? mountInShadowRoot : mount)(
     "<departments-list></departments-list>",
   )) as List;
+  el.zonesFor = zonesFor;
   el.model = structuredClone(view);
   await el.updateComplete;
   await new Promise((resolve) => setTimeout(resolve, 0));
   return el;
+}
+
+function details(view = model, department = "d1") {
+  return setup(view, false, department);
 }
 
 it.each([
@@ -221,7 +226,7 @@ describe("department list", () => {
     },
   );
 
-  it("shows zone names and only active department and zone rows", async () => {
+  it("shows active zone names on active department rows", async () => {
     await viewport(1280);
     const el = await setup();
     const list = table(el);
@@ -245,7 +250,7 @@ describe("department list", () => {
   });
   it.each([1280, 390])("aligns a zone's row controls with the name (%i px)", async (width) => {
     await viewport(width);
-    const el = await setup();
+    const el = await details();
     expect(table(el).hasAttribute("phone-rows")).toBe(width === 390);
     const row = find(el, '[data-row-key="zone:z1"]')!;
     const middle = (control: Element) => {
@@ -262,17 +267,20 @@ describe("department list", () => {
       await viewport(width);
       const el = await setup();
       const departmentCells = [...rows(el)[0]!.querySelectorAll("td")];
-      const zone = find(el, '[data-row-key="zone:z1"] td')!;
+      const zone = find(await details(el.model), '[data-row-key="zone:z1"] td')!;
       const backgrounds = () =>
         departmentCells.map((cell) => getComputedStyle(cell).backgroundColor);
       await commands.parkPointer();
       onTestFinished(() => commands.parkPointer());
       const rest = backgrounds();
+      const actions = zone.closest("tr")!.querySelector("td[data-pinned]")!;
       expect(rest).toEqual(
-        [...zone.closest("tr")!.querySelectorAll("td")].map(
-          (cell) => getComputedStyle(cell).backgroundColor,
+        departmentCells.map(
+          (cell) =>
+            getComputedStyle(cell.hasAttribute("data-pinned") ? actions : zone).backgroundColor,
         ),
       );
+
       expect(
         getComputedStyle(departmentCells[0]!.querySelector("[part~=item-name]")!).fontWeight,
       ).toBe(getComputedStyle(zone.querySelector("[part~=item-name]")!).fontWeight);
@@ -316,9 +324,12 @@ describe("department list", () => {
           },
         ],
       });
+      const zones = await details(el.model);
       const notes = (key: string) =>
         [
-          ...table(el).shadowRoot!.querySelectorAll(`[data-row-key="${key}"] [part="setup-issue"]`),
+          ...table(key.startsWith("zone:") ? zones : el).shadowRoot!.querySelectorAll(
+            `[data-row-key="${key}"] [part="setup-issue"]`,
+          ),
         ].map((note) => [
           note.textContent!.replace(/\s+/g, " ").trim(),
           note.querySelector("a")?.getAttribute("href"),
@@ -339,7 +350,7 @@ describe("department list", () => {
     async (locale) => {
       setLocale(locale);
       await viewport(390);
-      const el = await setup({
+      const el = await details({
         ...model,
         readiness: [
           {
@@ -406,7 +417,7 @@ describe("department list", () => {
     });
     const name = department.querySelector('[part~="item-name"]')!;
     expect(getComputedStyle(name)).toMatchObject({ fontSize: "14px", lineHeight: "normal" });
-    const zone = find(el, '[data-row-key="zone:z1"]')!;
+    const zone = find(await details(el.model), '[data-row-key="zone:z1"]')!;
     const cap = parseFloat(getComputedStyle(el).getPropertyValue("--wt-cell-name-max-width"));
     expect(name.getBoundingClientRect().width).toBeGreaterThan(cap);
     if (width === 732)
@@ -431,7 +442,8 @@ describe("department list", () => {
     host.style.width = "244px";
     await vi.waitFor(() => expect(table(el).hasAttribute("phone-rows")).toBe(true));
     const department = find(el, '[data-row-key="department:d1"]')!;
-    const zone = find(el, '[data-row-key="zone:z1"]')!;
+    const zone = find(await details(el.model), '[data-row-key="zone:z1"]')!;
+    host.style.width = "244px";
     const linkDrop = (row: Element) => {
       const note = row.querySelector('[part="setup-issue"]')!.getBoundingClientRect();
       const link = row.querySelector('[part~="setup-issue"] a')!.getBoundingClientRect();
@@ -445,26 +457,30 @@ describe("department list", () => {
     expect(lineHeight(department, "setup-issue")).toBe(lineHeight(zone, "setup-issue"));
     expect(lineHeight(department, "item-name")).toBe(lineHeight(zone, "item-name"));
   });
-  it("keeps every phone menu's keyboard outline in the card and uncovered", async () => {
+  it.each([undefined, "d1", "d2"])("keeps phone menus in the card (%s)", async (zonesFor) => {
     await viewport(390);
-    const el = await setup({
-      ...model,
-      zones: [
-        ...model.zones,
-        {
-          id: "z4",
-          name: "Counter",
-          departmentId: "d2",
-          departmentName: "Deli",
-          serviceMode: "prepay",
-          active: true,
+    const el = await setup(
+      {
+        ...model,
+        zones: [
+          ...model.zones,
+          {
+            id: "z4",
+            name: "Counter",
+            departmentId: "d2",
+            departmentName: "Deli",
+            serviceMode: "prepay",
+            active: true,
+          },
+        ],
+        salePolicies: {
+          departments: [departmentPolicy("d1", "table"), departmentPolicy("d2", "counter")],
+          zones: [zonePolicy("z1", "counter", null)],
         },
-      ],
-      salePolicies: {
-        departments: [departmentPolicy("d1", "table"), departmentPolicy("d2", "counter")],
-        zones: [zonePolicy("z1", "counter", null)],
       },
-    });
+      false,
+      zonesFor,
+    );
     const list = table(el);
     expect(list.hasAttribute("phone-rows")).toBe(true);
     const card = list.shadowRoot!.querySelector(".scroll")!;
@@ -476,13 +492,13 @@ describe("department list", () => {
       right: edge.right - card.clientLeft,
     };
     const lines = [...list.shadowRoot!.querySelectorAll<HTMLElement>("tbody tr[data-row-key]")];
-    expect(lines.map((row) => row.dataset.rowKey)).toEqual([
-      "department:d1",
-      "zone:z2",
-      "zone:z1",
-      "department:d2",
-      "zone:z4",
-    ]);
+    expect(lines.map((row) => row.dataset.rowKey)).toEqual(
+      zonesFor === "d1"
+        ? ["zone:z2", "zone:z1"]
+        : zonesFor === "d2"
+          ? ["zone:z4"]
+          : ["department:d1", "department:d2"],
+    );
     await userEvent.keyboard("{Tab}");
     const menus: DOMRect[] = [];
     for (const [index, row] of lines.entries()) {
@@ -667,7 +683,7 @@ describe("department list", () => {
     ).toBeTruthy();
   });
   it("omits the move action when no other department is active", async () => {
-    const el = await setup({
+    const el = await details({
       ...model,
       departments: model.departments.map((department) => ({
         ...department,
@@ -733,11 +749,8 @@ describe("department list", () => {
         readiness: [{ code: "zone.department_missing", zoneId: "z4", zoneName: "Patio" }],
       },
       true,
+      eventName.endsWith("-zone") ? "d1" : undefined,
     );
-    if (eventName === "add-zone") {
-      el.zonesFor = "d1";
-      await el.updateComplete;
-    }
     const listener = vi.fn();
     document.addEventListener(eventName, listener);
     try {
@@ -753,7 +766,6 @@ describe("department list", () => {
     const opener = find(el, 'tr[data-row-key="department:d2"] a.row-activate')!;
     expect(opener.getAttribute("href")).toBe("/venue-operations/department/d2");
     expect(opener.draggable).toBe(true);
-    expect(find(el, 'tr[data-row-key="zone:z1"] a.row-activate')!.draggable).toBe(false);
     const opened = new Promise<CustomEvent>((resolve) =>
       document.addEventListener("open-department", (event) => resolve(event as CustomEvent), {
         once: true,
@@ -807,7 +819,7 @@ describe("department list", () => {
       VENUE_SERVICE_STRINGS.es["venue.actions"],
     ]);
     expect(rows(el)[0]!.textContent).toContain("Bar, Dining room");
-    expect(table(el).shadowRoot!.querySelectorAll('[data-row-key^="zone:"]')).toHaveLength(2);
+    expect(table(el).shadowRoot!.querySelectorAll('[data-row-key^="zone:"]')).toHaveLength(0);
     expect(find(el, '[data-test="delete-department-d2"]')!.textContent!.trim()).toBe(
       VENUE_SERVICE_STRINGS.es["venue.delete_dialog"],
     );
@@ -836,7 +848,7 @@ describe("department list", () => {
         });
         const list = table(el);
         list.scrollIntoView({ block: "center" });
-        expectRowMenusOnScreen(list, model.departments.length + 2, undefined, false);
+        expectRowMenusOnScreen(list, model.departments.length, undefined, false);
         const scroll = list.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
         expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
       } finally {
@@ -882,8 +894,9 @@ it("retains alphabetical department sorting without changing the supplied displa
   sort.click();
   await table(el).updateComplete;
   expect(names()).toEqual(["Deli", "Restaurant and bar"]);
+  const zones = await details(el.model);
   expect(
-    [...table(el).shadowRoot!.querySelectorAll<HTMLElement>('tr[data-row-key^="zone:"]')].map(
+    [...table(zones).shadowRoot!.querySelectorAll<HTMLElement>('tr[data-row-key^="zone:"]')].map(
       (row) => row.dataset.rowKey,
     ),
   ).toEqual(["zone:z2", "zone:z1"]);
@@ -892,7 +905,7 @@ it("retains alphabetical department sorting without changing the supplied displa
 
 it("shows a Spanish published-menu note on the zone's own row", async () => {
   setLocale("es");
-  const el = await setup({
+  const el = await details({
     ...model,
     readiness: [{ code: "zone.menu_unpublished", zoneId: "z1", zoneName: "Terrace" }],
   });

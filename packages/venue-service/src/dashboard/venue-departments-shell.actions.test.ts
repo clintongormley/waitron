@@ -403,8 +403,11 @@ it("a delivered recovery snapshot clears an earlier load failure", async () => {
 it.each(["department", "zone"] as const)(
   "a removed %s editor returns to Add without writing",
   async (kind) => {
-    const { shell, request } = await mount();
-    const { list, table } = await listTable(shell);
+    const { shell, request } = await mount(
+      kind === "zone" ? "/venue-operations/department/d1" : "/venue-operations",
+    );
+    const { list } = await listTable(shell);
+    const { table } = await listTable(kind === "zone" ? await departmentForm(shell) : shell);
     table
       .shadowRoot!.querySelector<HTMLElement>(
         `[data-test=${kind === "department" ? "open-department-d1" : "edit-zone-z1"}]`,
@@ -472,8 +475,9 @@ it("removing a zone's department closes its editor and returns to Add", async ()
   expect(request.mock.calls.filter(([, method]) => method !== "GET")).toEqual([]);
 });
 it("closing a zone editor never focuses a row menu reused for another identity", async () => {
-  const { shell } = await mount();
-  const { list, table } = await listTable(shell);
+  const { shell } = await mount("/venue-operations/department/d1");
+  const { list } = await listTable(shell);
+  const { table } = await listTable(await departmentForm(shell));
   table.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-zone-z1]")!.click();
   await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")).not.toBeNull();
   const next = view();
@@ -484,8 +488,14 @@ it("closing a zone editor never focuses a row menu reused for another identity",
   await expect
     .poll(() => list.shadowRoot!.activeElement)
     .toBe(list.shadowRoot!.querySelector("[data-test=add-department]"));
-  expect(table.shadowRoot!.querySelector("[data-test=edit-zone-z1]")).toBeNull();
-  expect(table.shadowRoot!.querySelector("[data-test=edit-zone-z2]")).not.toBeNull();
+  expect(table.isConnected).toBe(false);
+  const departments = await listTable(shell);
+  departments.table
+    .shadowRoot!.querySelector<HTMLElement>("[data-test=open-department-d1]")!
+    .click();
+  const reopened = await listTable(await departmentForm(shell));
+  expect(reopened.table.shadowRoot!.querySelector("[data-test=edit-zone-z1]")).toBeNull();
+  expect(reopened.table.shadowRoot!.querySelector("[data-test=edit-zone-z2]")).not.toBeNull();
 });
 it.each(["success", "failure"] as const)(
   "a retained newer dialog draft survives the successful write's %s refresh",
