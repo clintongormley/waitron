@@ -183,7 +183,7 @@ export type OpenRow = { transactionId: string; issuedAt: string } & (
   | { bill: BillRow & { unsent?: boolean; unpriced?: boolean; deferred?: boolean } }
   | { correction: import("./invoice-correction-types.js").OpenInvoiceCorrection }
   | { refund: import("./invoice-correction-types.js").WaitingCardRefund }
-  | { refundBillId: string; amount: string; orderNumber: number }
+  | { refundBillId: string; tables: string[]; amount: string; orderNumber: number }
 );
 export type FoundRow = TransactionRow | OpenRow;
 export type TransactionsPage = FindBillPage<FoundRow> &

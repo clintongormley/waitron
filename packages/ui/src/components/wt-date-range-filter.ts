@@ -66,6 +66,7 @@ export class WtDateRangeFilter extends LitElement {
   @property() heading = "";
   @property() locale = "en-GB";
   @property() chosen = "";
+  @property({ attribute: false }) chipText?: string;
   @property({ type: Boolean, attribute: "preset-field" }) presetField = false;
   @property({ type: Boolean, attribute: "bottom-sheet" }) bottomSheet = false;
   @property({ attribute: false }) choices: readonly { key: string; label: string }[] = [];
@@ -134,7 +135,7 @@ export class WtDateRangeFilter extends LitElement {
                 chosen: this.chosen,
                 choices: this.choices,
                 choose: (key) => this.#emit("wt-date-preset", { key }),
-                chipText: range,
+                chipText: this.chipText ?? range,
                 sheet: this.bottomSheet,
               })
         }

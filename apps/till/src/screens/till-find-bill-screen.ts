@@ -122,9 +122,6 @@ export class TillFindBillScreen extends LitElement {
         background: var(--wt-color-surface);
         border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
       }
-      .band .chip::part(trigger) {
-        padding-inline: var(--wt-space-1);
-      }
       .search {
         --wt-search-hint-font-size: var(--wt-font-size-md);
       }
@@ -643,6 +640,7 @@ export class TillFindBillScreen extends LitElement {
     event.stopPropagation();
     if (event.detail.value === this.search) return;
     this.search = event.detail.value;
+    if (!this.#searching && this.chosenKind === "open") this.chosenKind = undefined;
     if (!this.#searching && !this.chosenKind && this.dates.preset === "any")
       this.dates = { preset: "unchosen" };
     this.#schedule(true);
@@ -655,6 +653,7 @@ export class TillFindBillScreen extends LitElement {
   #setDates(preset: (typeof presets)[number]): void {
     if (preset === this.dates.preset) return;
     if (preset === "any" && this.kind === "open") return;
+    if (this.chosenKind === "open") this.chosenKind = undefined;
     if (preset === "any" && !this.chosenKind && !this.#searching) {
       this.dates = { preset: "unchosen" };
       this.#dateChanged();
@@ -672,11 +671,8 @@ export class TillFindBillScreen extends LitElement {
   }
   #setKind(kind: (typeof kinds)[number]): void {
     const previous = this.kind;
-    this.chosenKind = kind === "open" ? undefined : kind;
-    if (kind === "open") {
-      this.search = "";
-      this.dates = { preset: "unchosen" };
-    }
+    this.chosenKind = kind === "open" && !this.#searching ? undefined : kind;
+    if (kind === "open") this.dates = { preset: "unchosen" };
     if (kind === previous) return;
     if (kind === "overpaid") this.dates = { preset: "any" };
     this.#schedule();
@@ -755,6 +751,7 @@ export class TillFindBillScreen extends LitElement {
         heading=${label("dates")}
         locale=${currentLocale()}
         chosen=${this.#shownPreset}
+        .chipText=${this.#shownPreset === "any" ? label("any_date_chip") : undefined}
         bottom-sheet
         .choices=${presets.map((key) => ({ key, label: label(key) }))}
         .from=${{

@@ -1109,7 +1109,12 @@ describe("Find Bills SQL paging", () => {
     if (table) filters.push("&q=" + encodeURIComponent(row.tables[0]!));
     for (const filter of filters)
       expect((await openBills(filter)).rows).toContainEqual(
-        expect.objectContaining({ refundBillId: id, amount: "4.00", orderNumber: row.orderNumber }),
+        expect.objectContaining({
+          refundBillId: id,
+          amount: "4.00",
+          orderNumber: row.orderNumber,
+          tables: row.tables,
+        }),
       );
     expect(row).toMatchObject({
       total: "18.00",

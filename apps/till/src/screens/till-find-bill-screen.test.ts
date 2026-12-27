@@ -158,9 +158,12 @@ it.each(["ca-ES", "ca-ES-valencia"])(
     }
     expect(topBar(el).subtitle).toBe("");
     expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe(
-      t("find_page.any", language),
+      t("find_page.dates", language),
     );
     const dates = await openSheet(el, "days");
+    expect(rowLabel(dates.querySelector('[data-choice="any"]')!)).toBe(
+      t("find_page.any", language),
+    );
     const todayRow = dates.querySelector('[data-choice="today"]')!;
     expect(rowLabel(todayRow)).toBe(today);
     await userEvent.click(todayRow);
@@ -223,9 +226,11 @@ it("writes a sale and refund in the venue's 24-hour time in English", async () =
   );
   await ready(el);
   expect(words(row(el).querySelector("[data-time]"))).toBe("22:58");
-  expect(words(row(el, "pending"))).toContain(
-    "T/0012 · Today 14:00 · Overcharged · Left to refund",
-  );
+  const pending = row(el, "pending");
+  expect(pending.querySelector("[data-time]")?.textContent).toBe("14:00");
+  expect(words(pending.querySelector("[data-number]"))).toBe("T/0012");
+  expect(words(pending.querySelector("[data-way]"))).toBe("Left to refund");
+  expect(pending.title).toBe("Overcharged");
 });
 it.each([
   ["2026-10-15T20:58:00.000Z", "22:58"],
@@ -332,6 +337,11 @@ it("shows the floor job and the counter dishes, and opens a ready order for hand
   });
   const buttons = await ready(el);
   expect(words(buttons[0])).toContain(t("floor.job_collect"));
+  expect.soft(buttons[0]!.querySelector('[data-mark="ready"]')).not.toBeNull();
+  expect.soft(words(buttons[1])).toContain("No. 42 · Lucy");
+  expect
+    .soft(getComputedStyle(buttons[1]!.querySelector(".detail")!).textOverflow)
+    .toBe("ellipsis");
   expect(words(buttons[1])).toContain("Coffee");
   expect(words(buttons[1])).toContain(t("counter.floor_ready"));
   const opened = vi.fn();
@@ -342,6 +352,29 @@ it("shows the floor job and the counter dishes, and opens a ready order for hand
     zoneId: "zone-1",
     ready: true,
   });
+});
+
+it("labels single counter orders in Spanish", async () => {
+  const { el } = await mount(
+    findBillApi(async () =>
+      json(
+        openPage([
+          billRow({ tables: [] }),
+          billRow({ workingOrderId: "wo-1", tables: [], orderStatus: "placed" }),
+        ]),
+      ),
+    ),
+    "es-ES",
+  );
+  Object.assign(el, {
+    snapshot: {
+      tables: [],
+      orders: [{ ...heldSummary, unplaced: true, sentAt: heldSummary.openedAt }],
+    },
+  });
+  const buttons = await ready(el);
+  expect.soft(words(buttons[0])).toContain(t("find_page.held") + " ·");
+  expect.soft(words(buttons[1])).toContain(t("find_page.ready") + " ·");
 });
 
 it("checks parked card payments before reopening and never calls deferred money paid", async () => {
@@ -376,7 +409,7 @@ it("lists an unsent table, a parked order and unfinished refunds together withou
   const items = [
     { bill },
     { bill: billRow({ tables: [] }) },
-    { correction: openCorrection() },
+    { correction: openCorrection({ tableName: "T5" }) },
     { refund: waitingRefund() },
     { bill: unknown },
   ];
@@ -395,6 +428,10 @@ it("lists an unsent table, a parked order and unfinished refunds together withou
   expect(words(buttons[0])).toContain("€9.00");
   expect(words(buttons[1])).toContain("Parked");
   expect(words(buttons[1])).toContain("€20.10 to pay");
+  expect.soft(words(buttons[2])).toContain("T5");
+  expect.soft(words(buttons[2])).toContain("−\u2060€4.05");
+  expect.soft(words(buttons[3])).toContain("−\u2060€11.50");
+  expect.soft(buttons[3]!.querySelector('[data-kind] wt-icon[name="undo"]')).not.toBeNull();
   expect(words(buttons[2])).toContain("Left to refund");
   expect(words(buttons[3])).toContain("Waiting for the card company");
   const opened = vi.fn();
@@ -424,6 +461,20 @@ it("starts with open bills without reading history and switches on typing and cl
   await ready(el);
   await type(el, "");
   await vi.waitFor(() => expect(kinds()).toEqual(["open", "all", "open"]));
+});
+
+it("narrows typed words to Open until a date is chosen", async () => {
+  const { el, fetcher } = await mount(answering([transactionRow()]));
+  await ready(el);
+  await type(el, "T3");
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("1 found"));
+  await pick(el, "kind", "open");
+  await ready(el);
+  const last = () => Object.fromEntries(requests(fetcher).at(-1)!.searchParams);
+  expect(last()).toMatchObject({ q: "T3", type: "open" });
+  await choose(el, "yesterday");
+  await ready(el);
+  expect(last()).toMatchObject({ q: "T3", type: "all", preset: "yesterday" });
 });
 
 it("switches from Open on a date choice and keeps a chosen kind when clearing", async () => {
@@ -3053,6 +3104,11 @@ it("keeps the Days, Staff and Kind chips on one row at 390 px in Spanish", async
     await el.updateComplete;
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     const chips = ["days", "staff", "kind"].map((name) => sheetOf(el, name)!);
+    const padding = chips.map(
+      (chip) =>
+        getComputedStyle(chip.shadowRoot!.querySelector('[part="trigger"]')!).paddingInlineStart,
+    );
+    expect(new Set(padding).size).toBe(1);
     expect(getComputedStyle(chips[0]!).fontFamily).toBe(PHONE_FONT);
     expect(new Set(chips.map((chip) => Math.round(chip.getBoundingClientRect().top))).size).toBe(1);
   } finally {
@@ -4570,8 +4626,8 @@ it("distinguishes unnamed orders by number", async () => {
   );
   const { el } = await mount(findBillApi(async () => json(openPage(rows))));
   const buttons = await ready(el);
-  expect(words(buttons[0])).toContain("#41");
-  expect(words(buttons[1])).toContain("#43");
+  expect(words(buttons[0])).toContain("No. 41");
+  expect(words(buttons[1])).toContain("No. 43");
 });
 
 it("shows literal refund reasons and both whole Spanish refund rows at phone width", async () => {
@@ -4584,7 +4640,7 @@ it("shows literal refund reasons and both whole Spanish refund rows at phone wid
   const { el } = await mount(findBillApi(async () => json({ ...listPage(rows, 2), dates: null })));
   setLocale("es-ES");
   const buttons = await ready(el);
-  expect(words(buttons[0])).toContain(reason);
+  expect(buttons[0]!.title).toBe(reason);
   expect(buttons).toHaveLength(2);
   for (const button of buttons) {
     expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);

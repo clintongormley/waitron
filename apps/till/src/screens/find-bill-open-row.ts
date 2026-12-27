@@ -2,46 +2,14 @@ import { mapLook } from "../state/floor-look.js";
 import { counterDishSummary, counterBalance } from "../widgets/counter-floor-row.js";
 import { readyToHandOver } from "../state/counter-ready.js";
 import type { BillSnapshot } from "./find-bill-open.js";
-import { html } from "lit";
-import { addDecimal, decimal, formatMoney, formatRecentMinute } from "@waitron/shared";
+import { html, nothing } from "lit";
+import { addDecimal, decimal, formatMoney } from "@waitron/shared";
 import type { OpenRow } from "../api/find-bill-types.js";
-import type { OpenInvoiceCorrection, WaitingCardRefund } from "../api/invoice-correction-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { rowTime } from "./find-bill-row.js";
+import { documentRow, placeName, rowTime } from "./find-bill-row.js";
 
-export function refundLines(
-  correction: OpenInvoiceCorrection,
-  timeZone: string,
-): { label: string; value: string } {
-  const locale = currentLocale();
-  const waiting = Number(correction.pending) !== 0;
-  const when = formatRecentMinute(correction.openedAt, locale, { timeZone });
-  return {
-    label: fill(t(waiting ? "find_page.refund_row_waiting" : "find_page.refund_row_left"), {
-      invoice: correction.invoiceNumber,
-      when,
-      reason: correction.reason,
-    }),
-    value: formatMoney(waiting ? correction.pending : correction.left, locale),
-  };
-}
-
-export const refundTotal = (refund: WaitingCardRefund) =>
-  addDecimal(decimal(refund.appliedAmount), decimal(refund.tipAmount));
-
-export function waitingRefundLines(
-  refund: WaitingCardRefund,
-  timeZone: string,
-): { label: string; value: string } {
-  const locale = currentLocale();
-  return {
-    label: fill(t("find_page.refund_row_card_waiting"), {
-      invoice: refund.invoiceNumber,
-      when: formatRecentMinute(refund.createdAt, locale, { timeZone }),
-    }),
-    value: formatMoney(refundTotal(refund), locale),
-  };
-}
+const orderNumber = (number: number) =>
+  fill(t("find_page.order_number"), { number: String(number) });
 
 export function openRow(
   row: OpenRow,
@@ -52,52 +20,60 @@ export function openRow(
 ) {
   const money = (amount: string) => formatMoney(amount, currentLocale());
   if (!("bill" in row)) {
-    const { label, value } =
+    const sale = "correction" in row ? row.correction : "refund" in row ? row.refund : null;
+    const left = "correction" in row && Number(row.correction.pending) === 0;
+    const amount =
       "correction" in row
-        ? refundLines(row.correction, timeZone)
+        ? left
+          ? row.correction.left
+          : row.correction.pending
         : "refund" in row
-          ? waitingRefundLines(row.refund, timeZone)
-          : {
-              label: [
-                formatRecentMinute(row.issuedAt, currentLocale(), { timeZone }),
-                "#" + row.orderNumber,
-                fill(t("give_back.pending"), { amount: money(row.amount) }),
-              ].join(" · "),
-              value: money(row.amount),
-            };
+          ? addDecimal(decimal(row.refund.appliedAmount), decimal(row.refund.tipAmount))
+          : row.amount;
+    const place =
+      "refundBillId" in row
+        ? row.tables.join(", ") || orderNumber(row.orderNumber)
+        : (placeName(sale!) ?? "—");
     const open = () =>
       "refundBillId" in row
         ? emit("find-bill-payments", row.refundBillId)
         : emit("find-refund-open", {
             saleId: ("correction" in row ? row.correction : row.refund).saleId,
           });
-    return html`<button
-      type="button"
-      class="sale tip"
-      data-transaction=${row.transactionId}
-      ?disabled=${disabled}
-      @click=${open}
-    >
-      <span class="place">${t("find_page.refund")}</span><span class="amount">${value}</span>
-      <span class="way"><span class="detail">${label}</span></span>
-    </button>`;
+    return documentRow(
+      { ...row, type: "refund", invoiceNumber: sale?.invoiceNumber ?? null },
+      {
+        timeZone,
+        disabled,
+        open,
+        ...("correction" in row ? { reason: row.correction.reason } : {}),
+      },
+      place,
+      money("-" + amount),
+      t(left ? "find_page.refund_row_left" : "find_page.refund_row_waiting"),
+      "undo",
+    );
   }
   const b = row.bill;
-  const place = b.tables.join(", ") || [b.zoneName, "#" + b.orderNumber].filter(Boolean).join(" ");
+  const place = b.tables.join(", ") || orderNumber(b.orderNumber);
   const guest = b.copiedCollection?.name ?? b.partyName ?? b.label;
   const members = b.partyId ? snapshot?.tables.filter((t) => t.party?.id === b.partyId) : undefined;
-  const job = members?.length ? mapLook(members, Date.now()).job : null;
+  const look = members?.length ? mapLook(members, Date.now()) : null;
+  const job = look?.job;
   const order = !b.partyId ? snapshot?.orders.find((o) => o.id === b.workingOrderId) : undefined;
   const ready = order && readyToHandOver(order);
   function state() {
     if (b.copiedCollection) return t("copied_bill.guest");
     if (b.countedPending) return t("bill_pay.counted_pending");
     if (b.collectionStatus === "left_without_paying") return t("find_bill.left");
-    if (job) return [job.text, job.time].filter(Boolean).join(" ");
-    if (ready) return t("counter.floor_ready");
-    if (b.unsent) return t("floor.job_not_sent");
+    if (job)
+      return html`<span data-mark=${look?.top ?? nothing}
+        >${[job.text, job.time].filter(Boolean).join(" ")}</span
+      >`;
+    if (ready) return t("find_page.ready");
+    if (b.unsent) return html`<span data-mark="not-sent">${t("floor.job_not_sent")}</span>`;
     if (b.partyId) return t("floor.nothing_needed");
-    return t(b.orderStatus === "open" ? "counter.floor_parked_heading" : "counter.floor_preparing");
+    return t(b.orderStatus === "open" ? "find_page.held" : "counter.floor_preparing");
   }
   function openBill() {
     const direct =
@@ -120,6 +96,7 @@ export function openRow(
       });
     emit("find-bill-open", b.copiedCollection ? { row: b, timeZone } : { row: b });
   }
+  const extra = [b.staff[0]?.name, order && counterDishSummary(order)].filter(Boolean).join(" · ");
   const due = b.unpriced
     ? ""
     : b.deferred
@@ -138,13 +115,11 @@ export function openRow(
     @click=${openBill}
   >
     <span class="time">${rowTime(row.issuedAt, timeZone)}</span>
-    <span class="place">${place} <span class="number">${guest}</span></span>
-    <span class="amount">${b.unpriced ? "—" : money(b.total)}</span>
-    <span class="way"
-      ><span class="detail"
-        >${[state(), b.staff[0]?.name, order && counterDishSummary(order)].filter(Boolean).join(" · ")}</span
-      ></span
+    <span class="place"
+      >${place}${guest ? html`<span class="guest"> · ${guest}</span>` : nothing}</span
     >
-    <span class="number">${due}</span>
+    <span class="amount">${b.unpriced ? "—" : money(b.total)}</span>
+    <span class="way"><span class="detail">${state()}${extra ? " · " + extra : ""}</span></span>
+    ${due ? html`<span class="number">${due}</span>` : nothing}
   </button>`;
 }

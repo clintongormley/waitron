@@ -107,21 +107,24 @@ export async function readOpenPage(
     ];
   });
   const byBill = new Map(bills.map((b) => [b.workingOrderId, b]));
-  const refunds = pending.filter((row) => {
-    const source = "refundBillId" in row ? byBill.get(row.refundBillId) : undefined;
-    const sale = "correction" in row ? row.correction : "refund" in row ? row.refund : undefined;
-    return (
-      (!query.staffId || row.staff?.id === query.staffId) &&
-      (amount === stringToCents(row.amount) ||
-        matches([
-          sale?.invoiceNumber ?? "",
-          sale?.tableName ?? "",
-          sale?.customerName ?? "",
-          String("refundBillId" in row ? row.orderNumber : (sale?.orderNumber ?? "")),
-          ...(source?.tables ?? []),
-        ]))
-    );
-  });
+  const refunds = pending
+    .map((row) =>
+      "refundBillId" in row ? { ...row, tables: byBill.get(row.refundBillId)?.tables ?? [] } : row,
+    )
+    .filter((row) => {
+      const sale = "correction" in row ? row.correction : "refund" in row ? row.refund : undefined;
+      return (
+        (!query.staffId || row.staff?.id === query.staffId) &&
+        (amount === stringToCents(row.amount) ||
+          matches([
+            sale?.invoiceNumber ?? "",
+            sale?.tableName ?? "",
+            sale?.customerName ?? "",
+            String("refundBillId" in row ? row.orderNumber : (sale?.orderNumber ?? "")),
+            ...("tables" in row ? row.tables : []),
+          ]))
+      );
+    });
   const rows = [...listed, ...refunds];
   if (query.type === "all") {
     return readMixedTransactions(tx, query, inZones, found, now, rows);

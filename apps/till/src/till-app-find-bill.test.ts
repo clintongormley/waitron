@@ -806,13 +806,16 @@ describe("A737 Find a bill page", () => {
             transactionId: "pending:refund-1",
             issuedAt: "2026-09-30T20:10:00Z",
             refundBillId: "wo-4",
+            tables: [],
             orderNumber: 471,
             amount: "1.00",
           },
         ],
       }),
     });
-    expect(view.shadowRoot!.querySelector("[data-transaction]")?.textContent).toContain("#471");
+    expect(view.shadowRoot!.querySelector("[data-transaction]")?.textContent).toContain(
+      t("find_page.order_number").replace("{number}", "471"),
+    );
     await userEvent.click(view.shadowRoot!.querySelector<HTMLElement>("[data-transaction]")!);
     await expect
       .poll(() => el.shadowRoot!.querySelector("till-bill-pay-dialog")?.paymentsOnly)
