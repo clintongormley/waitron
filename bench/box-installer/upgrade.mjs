@@ -291,7 +291,16 @@ events=$!
 ${onceListening(bucket ? killOnceCopied : killOnceDeclared)}
 ${applyOffered("0.0.2")}
 # "(running)" here would mean a server too slow for the three minutes, not the one killed below.
-jq -e '.status=="rolled-back" and .reason=="the new version did not open (stopped)"' /opt/waitron/a950-outcome.json
+if ! jq -e '.status=="rolled-back" and .reason=="the new version did not open (stopped)"' /opt/waitron/a950-outcome.json; then
+ set +e
+ echo A950_NOT_TRIED
+ cat /opt/waitron/a950-outcome.json
+ docker compose --project-directory /opt/waitron -f /opt/waitron/compose.yml logs --no-color --timestamps app 2>&1 | grep -e '"server\\.' -e '"stream\\.' -e litestream | tail -n 80
+ docker inspect --format '{{json .State}}' "$(docker compose --project-directory /opt/waitron -f /opt/waitron/compose.yml ps -a -q app)"
+ jq -c 'select(.Action|IN("kill","stop","die")) | [(.time|todate),.timeNano,.Action,(.Actor.Attributes|.["com.docker.compose.service"] // .name,.exitCode)]' /opt/waitron/a950-events.json
+ uptime
+ exit 1
+fi
 wait "$watching"
 jq '.[0].State' /opt/waitron/a950-stopped.json
 jq -e '.[0].State | .ExitCode==137 and all(.Health.Log[]?; .ExitCode!=0)' /opt/waitron/a950-stopped.json
