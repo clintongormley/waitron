@@ -357,7 +357,7 @@ Quan s’esborri, apartarà les bases de dades i també hi conservarà les hores
 
 Després d’un traspàs d’emergència, si els servidors discrepen sobre un pagament de la mateixa factura i el retorn pot acabar, el servidor nou conserva les seves xifres. A **Intervals del traspàs**, obre **Diferències de pagament** per comparar els registres o descarregar el full de càlcul. Si el servidor anterior encara estava retornant part d’aquest pagament, els imports apareixen a **Avisos**. Si tots dos servidors han demanat obrir el calaix per la mateixa devolució en efectiu, veuràs els dos apunts, però la devolució compta una sola vegada.
 
-Si a **Alertes** hi apareix un pagament que falta en un compte obert, registra’l a **Cobra** amb **Efectiu** o **Un altre datàfon** sense tornar a cobrar al client. Si falta una devolució, comprova quant ha rebut el client abans de triar **Fes una devolució** al costat del pagament per no tornar els diners dues vegades.
+Si a **Avisos** hi apareix el número de tiquet d’una bestreta, no la tornis a registrar. El servidor anterior ja ha emès el tiquet, encara que el compte mostri aquest import com a pendent. Si falta un pagament sense tiquet propi en un compte obert, registra’l a **Cobra** amb **Efectiu** o **Un altre datàfon** sense tornar a cobrar al client. Si falta una devolució, comprova quant ha rebut el client abans de triar **Fes una devolució** al costat del pagament per no tornar els diners dues vegades.
 
 Un cop confirmat l’esborrament, la comparació conserva només les dades de l’informe, sense referències del proveïdor ni les dades originals signades pel servidor anterior. Si el servidor principal no pot confirmar el retorn, l’enviament automàtic s’atura. Pots descarregar les dades al servidor aturat.
 

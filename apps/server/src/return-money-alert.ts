@@ -6,7 +6,10 @@ import { AppError, jobOrigin } from "@waitron/shared";
 import { eq, sql } from "drizzle-orm";
 import { readReceiptOrder } from "./receipt-order.js";
 
-type Payment = Record<"id" | "orderId" | "method" | "at", string> & { cents: number };
+type Payment = Record<"id" | "orderId" | "method" | "at", string> & {
+  cents: number;
+  receipt?: string | null;
+};
 type Entry = Payment & Awaited<ReturnType<typeof readReceiptOrder>> & { refunded: boolean };
 
 export async function returnMoney(tx: Transaction): Promise<Record<string, CanonicalValue>> {
@@ -18,10 +21,12 @@ export async function returnMoney(tx: Transaction): Promise<Record<string, Canon
           and (w.status not in ('open','placed') or
             not exists (select 1 from bill_advances a where a.bill_payment_id = b.id)))
     )
-    select b.id, b.working_order_id as orderId, b.applied + b.held + b.tip as cents,
-      b.method, b.received_at as at, 0 as refunded from unreturned b
+    select b.id as id, b.working_order_id as orderId, b.applied + b.held + b.tip as cents,
+      b.method, b.received_at as at, 0 as refunded, i.code || '/' || s.invoice_number as receipt
+      from unreturned b left join bill_advances a on a.bill_payment_id = b.id
+      left join sales s on s.id = a.advance_sale_id left join invoice_series i on i.id = s.series_id
     union all
-    select r.id, b.working_order_id, r.applied_amount + r.tip_amount, r.method, r.completed_at, 1
+    select r.id, b.working_order_id, r.applied_amount + r.tip_amount, r.method, r.completed_at, 1, null
       from refunds r left join tenders t on t.id = r.tender_id
       left join bill_advances a on a.advance_sale_id = r.sale_id
       join unreturned b on b.id = coalesce(r.bill_payment_id, t.bill_payment_id, a.bill_payment_id)
@@ -32,8 +37,10 @@ export async function returnMoney(tx: Transaction): Promise<Record<string, Canon
   const lines: Entry[] = [];
   let budget = 240 * 1024;
   for (const { id } of events) {
-    budget -= Buffer.byteLength(JSON.stringify(id)) + 1;
-    if (budget < 0) break;
+    const bytes = Buffer.byteLength(JSON.stringify(id)) + 1;
+    // Leave room for payment details even when the IDs alone would fill the request.
+    if (budget - bytes < 16 * 1024) break;
+    budget -= bytes;
     ids.push(id);
   }
   for (const event of events.slice(0, ids.length)) {
@@ -83,6 +90,7 @@ export async function warnMissingMoney(tx: Transaction, value: unknown, now: Dat
           line.cents > 0 &&
           Number.isSafeInteger(line.orderNumber) &&
           (line.orderLabel === null || typeof line.orderLabel === "string") &&
+          (line.receipt == null || typeof line.receipt === "string") &&
           typeof line.at === "string" &&
           Number.isFinite(Date.parse(line.at)) &&
           typeof line.refunded === "boolean" &&

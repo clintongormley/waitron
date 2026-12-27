@@ -3224,3 +3224,12 @@ export const MORE_MONEY = {
   "eu-ES": "eta gehiago",
   "gl-ES": "e máis",
 };
+
+export const RECEIPT_ISSUED = {
+  en: "Receipt {invoice} already issued.",
+  es: "Ticket {invoice} ya emitido.",
+  "ca-ES": "Tiquet {invoice} ja emès.",
+  "ca-ES-valencia": "Tiquet {invoice} ja emés.",
+  "eu-ES": "{invoice} tiketa dagoeneko jaulki da.",
+  "gl-ES": "Tícket {invoice} xa emitido.",
+};

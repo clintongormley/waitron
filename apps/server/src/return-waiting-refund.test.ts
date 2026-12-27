@@ -639,6 +639,9 @@ it("excludes the payment already in the copy from a disputed refund", async () =
   ]);
 });
 
+const moneyAlerts = async (box: BillVenue) =>
+  (await inTx(box, listOpenIncidents)).filter((r) => r.code === "bill.returned_payment_conflict");
+
 it("Missing money survives replay until staff handle it, without paying the copied bill", async () => {
   const old = await oldBox();
   const id = randomUUID();
@@ -654,20 +657,16 @@ it("Missing money survives replay until staff handle it, without paying the copi
   const spare = await takeOver(old);
   await sale.payPart(old, id, { cash: "13.00" });
   const pass = await returning(old, spare);
-  const alerts = async () =>
-    (await inTx(spare, listOpenIncidents)).filter(
-      (r) => r.code === "bill.returned_payment_conflict",
-    );
   for (let n = 0; n < 2; n++) expect(await pass()).toBe("confirmed");
   expect(spare.db.all(sql`select id from bill_payments`)).toEqual([]);
-  const rows = await alerts();
+  const rows = await moneyAlerts(spare);
   expect(rows).toMatchObject([
     { params: { lines: [{ orderId: id, cents: 1300, method: "cash", refunded: false }] } },
   ]);
   const handled = { id: rows[0]!.id, personId: spare.adminId, handledAt: new Date() };
   await inTx(spare, (tx) => markIncidentHandled(tx, handled));
   expect(await pass()).toBe("confirmed");
-  expect(await alerts()).toEqual([]);
+  expect(await moneyAlerts(spare)).toEqual([]);
 });
 
 it("250 payments leave later invoices intact and count every missing payment", async () => {
@@ -680,13 +679,22 @@ it("250 payments leave later invoices intact and count every missing payment", a
   expect(await (await returning(old, spare))()).toBe("confirmed");
   expect(filedBy(old, old.cfg.nodeId)).toHaveLength(2);
   expect(filedBy(spare, old.cfg.nodeId)).toEqual(filedBy(old, old.cfg.nodeId));
-  const rows = (await inTx(spare, listOpenIncidents)).filter(
-    (r) => r.code === "bill.returned_payment_conflict",
-  );
+  const rows = await moneyAlerts(spare);
   expect(rows).toHaveLength(1);
   const { lines, more } = rows[0]!.params as { lines: unknown[]; more: number };
   expect(lines.length + more).toBe(250);
   expect(lines[0]).toMatchObject({ cents: 1, method: "cash", refunded: false });
+  const handled = { id: rows[0]!.id, personId: spare.adminId, handledAt: new Date() };
+  await inTx(spare, (tx) => markIncidentHandled(tx, handled));
+  old.db.run(sql`insert into bill_payments
+    (id, working_order_id, submission_id, fingerprint, kind, method, applied, state, source, device_id, requested_by, tendered, created_at, received_at)
+    select hex(randomblob(18)), b.working_order_id, hex(randomblob(18)), b.fingerprint,
+      b.kind, b.method, b.applied, b.state, b.source, b.device_id, b.requested_by, b.tendered, b.created_at, b.received_at
+    from bill_payments b cross join bill_payments c where b.working_order_id = ${party.tabId} limit 7000`);
+  expect(await (await returning(old, spare))()).toBe("confirmed");
+  const oversized = (await moneyAlerts(spare))[0]?.params;
+  expect(oversized?.overflow).toBe(true);
+  expect(oversized?.lines).toHaveLength(20);
 }, 60_000);
 
 it("Missing money includes an advance even when its receipt came back", async () => {
@@ -697,14 +705,8 @@ it("Missing money includes an advance even when its receipt came back", async ()
   expect(await (await returning(old, spare))()).toBe("confirmed");
   expect(filedBy(spare, old.cfg.nodeId)).toHaveLength(1);
   expect(spare.db.all(sql`select id from bill_payments`)).toEqual([]);
-  expect(await inTx(spare, listOpenIncidents)).toContainEqual(
-    expect.objectContaining({
-      code: "bill.returned_payment_conflict",
-      params: expect.objectContaining({
-        lines: [expect.objectContaining({ cents: 1000, method: "cash", refunded: false })],
-      }),
-    }),
-  );
+  const payment = { cents: 1000, method: "cash", refunded: false, receipt: "A/1" };
+  expect(await moneyAlerts(spare)).toMatchObject([{ params: { lines: [payment] } }]);
 });
 
 it("Missing money names both the card payment and the completed refund on one printed bill", async () => {
@@ -718,9 +720,7 @@ it("Missing money names both the card payment and the completed refund on one pr
   expect(await (await returning(old, spare))()).toBe("confirmed");
   expect(refundsOn(spare)).toEqual([]);
   expect(spare.db.all(sql`select id from bill_payments`)).toEqual([]);
-  const rows = (await inTx(spare, listOpenIncidents)).filter(
-    (r) => r.code === "bill.returned_payment_conflict",
-  );
+  const rows = await moneyAlerts(spare);
   expect(rows).toMatchObject([
     {
       params: {
@@ -749,9 +749,7 @@ it.each(["controlled", "emergency"] as const)(
     const held = await sale.payPart(old, id, { cash: "5.00" });
     old.db.run(sql`update bill_payments set held = applied, applied = 0 where id = ${held}`);
     expect(await (await returning(old, spare))()).toBe("confirmed");
-    const rows = (await inTx(spare, listOpenIncidents)).filter(
-      (r) => r.code === "bill.returned_payment_conflict",
-    );
+    const rows = await moneyAlerts(spare);
     if (scenario === "controlled") expect(rows).toEqual([]);
     else {
       const lines = rows[0]?.params.lines as { cents: number }[];
@@ -786,9 +784,10 @@ it.each(["bad", null])(
       warnMissingMoney(tx, money, new Date(), (_, event) => events.push(event)),
     );
     expect(events).toEqual(["return-records.invalid-payment"]);
-    expect(
-      (await inTx(old, listOpenIncidents)).find((r) => r.code === "bill.returned_payment_conflict")
-        ?.params,
-    ).toMatchObject({ ids: ["good"], lines: [{ cents: 3000 }], more: 0 });
+    expect((await moneyAlerts(old))[0]?.params).toMatchObject({
+      ids: ["good"],
+      lines: [{ cents: 3000 }],
+      more: 0,
+    });
   },
 );

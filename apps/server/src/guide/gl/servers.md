@@ -145,7 +145,7 @@ Se a páxina indica que o principal non puido gardar parte das horas traballadas
 
 Tras un traspaso de emerxencia, se os servidores discrepan sobre un pagamento da mesma factura e a devolución de datos pode rematar, o servidor novo conserva as súas cifras. En **Intervalos do traspaso**, abre **Diferenzas de pagamento** para comparar os rexistros ou descargar a folla de cálculo. Se o servidor anterior aínda estaba a devolver parte dese pagamento, os importes aparecen en **Avisos**. Se ambos os servidores pediron abrir o caixón pola mesma devolución en efectivo, verás os dous apuntamentos, pero a devolución conta unha soa vez.
 
-Se en **Alertas** aparece un pagamento que falta nunha conta aberta, rexístrao en **Cobra** con **Efectivo** ou **Outro datáfono** sen volver cobrarlle ao cliente. Se falta unha devolución, comproba canto recibiu o cliente antes de escoller **Devolve** a carón do pagamento para non devolvelo dúas veces.
+Se en **Avisos** aparece o número de tícket dun anticipo, non volvas rexistralo. O servidor anterior xa emitiu o tícket, aínda que a conta siga mostrando ese importe como pendente. Se falta un pagamento sen tícket propio nunha conta aberta, rexístrao en **Cobra** con **Efectivo** ou **Outro datáfono** sen volver cobrarlle ao cliente. Se falta unha devolución, comproba canto recibiu o cliente antes de escoller **Devolve** a carón do pagamento para non devolvelo dúas veces.
 
 Tras confirmar o borrado, a comparación conserva só os datos do informe, sen referencias do provedor nin os datos orixinais asinados polo servidor anterior. Se o servidor principal non pode confirmar a devolución de datos, o envío automático detense. Podes descargar os datos no servidor detido.
 

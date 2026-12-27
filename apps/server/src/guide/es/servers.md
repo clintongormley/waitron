@@ -361,7 +361,7 @@ anterior también se conserva en ellas.
 
 Tras un traspaso de emergencia, si los servidores discrepan sobre un pago de la misma factura y la devolución de datos puede terminar, el nuevo servidor conserva sus cifras. En **Intervalos del traspaso**, abre **Diferencias de pago** para comparar los registros o descargar la hoja de cálculo. Si el servidor anterior aún estaba devolviendo parte de ese pago, los importes aparecen en **Avisos**. Si ambos servidores pidieron abrir el cajón por la misma devolución en efectivo, verás las dos anotaciones, pero la devolución cuenta una sola vez.
 
-Si **Alertas** muestra un pago que falta en una cuenta abierta, regístralo en **Cobrar** con **Efectivo** u **Otro datáfono** sin volver a cobrar al cliente. Si falta una devolución, comprueba cuánto recibió el cliente antes de elegir **Devolver** junto al pago para no devolverlo dos veces.
+Si **Avisos** muestra el número de ticket de un anticipo, no vuelvas a registrarlo. El servidor anterior ya emitió el ticket, aunque la cuenta siga mostrando ese importe como pendiente. Si falta un pago sin ticket propio en una cuenta abierta, regístralo en **Cobrar** con **Efectivo** u **Otro datáfono** sin volver a cobrar al cliente. Si falta una devolución, comprueba cuánto recibió el cliente antes de elegir **Devolver** junto al pago para no devolverlo dos veces.
 
 Tras confirmar el borrado, la comparación conserva solo los datos del informe, sin referencias del proveedor ni los datos originales firmados por el servidor anterior. Si el servidor principal no puede confirmar la devolución de datos, el envío automático se detiene. Puedes descargar los datos en el servidor detenido.
 
