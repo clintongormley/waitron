@@ -1,13 +1,18 @@
 import "./errors.js";
 import type { Context, Hono } from "hono";
 import type { Database } from "@waitron/db";
-import { authorizeManager, requireFreshManagementSignIn } from "@waitron/identity";
+import {
+  authorizeManager,
+  requireFreshManagementSignIn,
+  resolveManagementSession,
+} from "@waitron/identity";
 import { createErrorBoundary, requireManagementSession } from "@waitron/server-kit";
 import { parseEmailSettings } from "./email-settings-api.js";
 import type { ServerGoLive } from "./go-live-boot.js";
 import type { GoLiveRequest } from "./go-live-build.js";
 import type { Logger } from "./logger.js";
 import { requireNodeOperationHttps } from "./node-operation-https.js";
+import { outgoingOf } from "./restart-after-response.js";
 import { readFirstFiscalBody } from "./setup-first-fiscal-api.js";
 import { checkVenueDetails, parseVenueDetails } from "./setup-provision-input.js";
 import { asObject, invalidRequest } from "./setup-request-fields.js";
@@ -43,7 +48,7 @@ async function parseDetails(raw: unknown): Promise<Omit<GoLiveRequest, "personId
 
 export function mountGoLiveApi(
   app: Hono,
-  { db, goLive }: { db: Database; goLive: Pick<ServerGoLive, "start" | "view"> },
+  { db, goLive }: { db: Database; goLive: Pick<ServerGoLive, "start" | "view" | "handOutPack"> },
   log: Logger,
 ): void {
   async function authorize(c: Context): Promise<string> {
@@ -71,6 +76,16 @@ export function mountGoLiveApi(
       // Stopping practice waits for this request to be answered.
       goLive.start({ personId, sessionId: sessionRowId, ...details });
       return c.json(goLive.view(), 202);
+    }),
+  );
+
+  app.get(`${GO_LIVE_PATH}/pack`, (c) =>
+    run(c, log, async () => {
+      const token = await authorize(c);
+      // Hono answers HEAD here too, and nobody would have the pack.
+      if (c.req.raw.method === "HEAD") return c.body(null, 405, { Allow: "GET" });
+      const { sessionRowId } = await resolveManagementSession(db, token, { touch: false });
+      return c.json(goLive.handOutPack(sessionRowId, outgoingOf(c)));
     }),
   );
 }

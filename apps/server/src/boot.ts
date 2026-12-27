@@ -3623,7 +3623,7 @@ async function bootServer(
     writeDiskMasterSlot: localHost.writeDiskMasterSlot,
     cloud: cloudConnection,
     testClock: seams.testClock,
-    ...{ ring, config, build, timeServiceSynchronised, shutdown, now, log },
+    ...{ ring, config, build, timeServiceSynchronised, shutdown, restart, now, log },
   });
   undoOnFailure.push(goLive.close);
   mountGoLiveApi(app, { db, goLive }, log);

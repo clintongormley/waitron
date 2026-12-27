@@ -15,20 +15,16 @@ import { chainPlaceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js"
 import { openGoLiveSwap, readGoLiveSwap } from "@waitron/provisioning";
 import { PASSWORD } from "../test/first-fiscal.js";
 import { startServer } from "./boot.js";
-import { loadBoxEnv } from "./box-env.js";
 import { boxHostRequests, type BoxHostRequests } from "./box-host-client.js";
 import type { BuiltLive } from "./go-live-build.js";
 import { removePackNote } from "./go-live-pack-note.js";
 import type { EntryDeps } from "./node-entry-deps.js";
-import { runEntry } from "./node-entry.js";
-import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { expectChildKilled } from "./testing/child-process-death.js";
 import * as box from "./testing/go-live-box.js";
 import { diskHost, sell } from "./testing/go-live.js";
 import { rowsIn } from "./testing/missing-ids.js";
 import { sessionHolding } from "./testing/session-holding.js";
 import { clockServiceAnswer, synchronisedBoxHost } from "./testing/synchronised-box-host.js";
-import { checkUpgradeSale } from "./upgrade-sale.js";
 
 vi.mock("@waitron/composition", async (original) =>
   (await import("./testing/go-live-agency.js")).withAgency(await original()),
@@ -76,9 +72,6 @@ const SHARED =
 /** What Go live makes for itself, and the swap leaves behind. */
 const LEFT = /^(flows|fiscal-readiness-db-)/;
 const at = (path: string) => join(box.stateDir, path);
-const roots = () => ({ stateDir: box.stateDir, venueDir: at("venue") });
-const sale = async () =>
-  checkUpgradeSale(await box.config(), await box.boxEnv(), { socketPath: box.socketPath });
 let built: BuiltLive;
 let slots: string[];
 
@@ -94,21 +87,11 @@ function killedAfter(renames: number) {
   return run(process.execPath, [...node, box.stateDir, JSON.stringify(built), `${renames}`]);
 }
 
-const entry = (deps: Pick<EntryDeps, "startServer"> & Partial<EntryDeps>) =>
-  runEntry({
-    ...{ args: [], baseEnv: box.env, ...roots(), spareBytes: 0, log: () => {} },
-    ...{ loadBoxEnv, readRecoveryState, writeRecoveryState, scheduleStayedUp: () => {} },
-    ...{ migrationsRoot: join(box.root, "migrations"), installShutdownHandlers: () => {} },
-    serveStartClockWaiting: () => Promise.reject(new Error("no restore waits here")),
-    serveRecovery: () => Promise.reject(new Error("the failed-start page")),
-    ...deps,
-  });
-
 /** Starts the real server through the box's own entry. `files` is read once the moves are done and
  * before the server opens a database; `arrange` runs then. */
 async function start(arrange = async () => {}) {
   let found!: { files: Record<string, string>; planned?: boolean };
-  await entry({
+  await box.entry({
     startServer: async (merged, base, stop) => {
       found = { files: await files(), planned: stop?.previousStop.restart };
       await arrange();
@@ -133,7 +116,7 @@ async function failedLive() {
   const restarted = vi.fn();
   const serveRecovery = async (served: typeof page) => void (page = served);
   const startServer = () => Promise.reject(new Error("the page is due"));
-  await entry({ startServer, serveRecovery, exit: restarted });
+  await box.entry({ startServer, serveRecovery, exit: restarted });
   const ask = async (path: string, asked?: { origin?: string; body: Record<string, string> }) => {
     const [scheme] = path.split(":");
     const socket = scheme === "https" ? new TLSSocket(new Socket()) : new Socket();
@@ -207,7 +190,7 @@ it("sells as live, with practice set aside", LONG, async () => {
   expect(await start()).toEqual({ files: live, planned: true });
   expect(existsSync(at("stop-mark.json"))).toBe(false);
   expect(await diskKeys()).toEqual(slots.map((held) => held.split("/")[1]).sort());
-  expect(await sale()).toMatchObject({ fiscalRecords: 1 });
+  expect(await box.sale()).toMatchObject({ fiscalRecords: 1 });
   expect((await start()).planned).toBe(false);
   const first = await records();
   expect(first.chain).toMatchObject(whole(built.nodeId, first));
@@ -233,7 +216,7 @@ it(
     expect((await start()).files).toEqual(practice);
     expect(existsSync(at("go-live"))).toBe(false);
     expect(await diskKeys()).toEqual([box.slot.split("/")[1]]);
-    expect(await sale()).toMatchObject({ fiscalRecords: 2 });
+    expect(await box.sale()).toMatchObject({ fiscalRecords: 2 });
     const after = await records();
     expect(after.chain[0]).toEqual(kept.chain[0]);
     expect(after.chain).toMatchObject(whole(built.practiceNodeId, after));
@@ -290,13 +273,13 @@ it("lets no till connect before live is written down as opened", LONG, async () 
   await venue.insert(nodes).values({ name: "a spare box" });
   await close();
   await start();
-  expect(await sale()).toMatchObject({ fiscalRecords: 1 });
+  expect(await box.sale()).toMatchObject({ fiscalRecords: 1 });
 });
 
 it("deletes practice once live has opened, and then has no such job", LONG, async () => {
   await boxAs("saved");
   await start();
-  expect(await sale()).toMatchObject({ fiscalRecords: 1 });
+  expect(await box.sale()).toMatchObject({ fiscalRecords: 1 });
   const host = diskHost(...slots);
   const diskMasterSlot: BoxHostRequests["diskMasterSlot"] = async (slot) => {
     await host.writeDiskMasterSlot(slot);
@@ -347,7 +330,7 @@ it("deletes practice once live has opened, and then has no such job", LONG, asyn
   expect(await diskKeys()).toEqual([slots[1]!.split("/")[1]]);
   cleanup.fast = false;
   expect(await jobs()).not.toContain("go_live.cleanup");
-  expect(await sale()).toMatchObject({ fiscalRecords: 2 });
+  expect(await box.sale()).toMatchObject({ fiscalRecords: 2 });
 });
 
 it("starts and sells with no swap, though its folder cannot be written", LONG, async () => {
@@ -357,7 +340,7 @@ it("starts and sells with no swap, though its folder cannot be written", LONG, a
     await rm(at("go-live"), { recursive: true, force: true });
     await mkdir(at("go-live"), { mode: 0o500 });
     await start();
-    expect(await sale()).toMatchObject({ fiscalRecords: 1 });
+    expect(await box.sale()).toMatchObject({ fiscalRecords: 1 });
     expect(await readdir(at("go-live"))).toEqual([]);
   }
 });

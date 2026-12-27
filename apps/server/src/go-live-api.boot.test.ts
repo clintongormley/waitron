@@ -1,6 +1,6 @@
 // The routes that start Go live, on the real server. The tax agency is `testing/go-live-agency.ts`.
 import { cpSync, existsSync } from "node:fs";
-import { readFile, readdir, rm } from "node:fs/promises";
+import { chmod, readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -13,8 +13,10 @@ import {
 } from "@waitron/db";
 import { startManagementSession } from "@waitron/identity";
 import { readGoLiveSwap } from "@waitron/provisioning";
+import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
+import { GO_LIVE_DIR, GO_LIVE_PACK_NOTE_FILE } from "@waitron/store";
 import { request as venue } from "../test/first-fiscal.js";
 import { startServer } from "./boot.js";
 import type { createServerGoLive } from "./go-live-boot.js";
@@ -38,6 +40,7 @@ const held = vi.hoisted(() => ({
   wait: undefined as ((ms: number) => Promise<void>) | undefined,
   keep: undefined as GoLiveKeep | undefined,
   made: undefined as ServerGoLive | undefined,
+  packWaitMs: undefined as number | undefined,
 }));
 vi.mock("./go-live.js", async (original) => {
   const { createGoLive: real } = await original<typeof import("./go-live.js")>();
@@ -51,7 +54,9 @@ vi.mock("./go-live-keep.js", async (original) => {
 });
 vi.mock("./go-live-boot.js", async (original) => {
   const { createServerGoLive: real } = await original<typeof import("./go-live-boot.js")>();
-  return { createServerGoLive: (deps: Parameters<typeof real>[0]) => (held.made = real(deps)) };
+  const createServerGoLive: typeof real = (deps) =>
+    (held.made = real({ ...deps, packWaitMs: held.packWaitMs }));
+  return { createServerGoLive };
 });
 
 const LONG = { timeout: 120_000 };
@@ -81,17 +86,28 @@ const signIn = (db: Database, personId: string, proof: "password" | "recovery-co
   });
 
 let clock: ReturnType<typeof createHourTestClock>;
-let [personId, owner, byCode, waiter] = ["", "", "", ""];
+let [personId, owner, byCode, waiter, old] = ["", "", "", "", ""];
+/** At each restart the server asks for, whether the note of a pack nobody received is there. */
+const noteAtRestart: boolean[] = [];
+const noteThere = () => existsSync(join(box.stateDir, GO_LIVE_PACK_NOTE_FILE));
 beforeEach(async () => {
-  Object.assign(held, { wait: async (ms: number) => clock.advance(ms), keep: undefined });
+  Object.assign(held, {
+    wait: async (ms: number) => clock.advance(ms),
+    keep: undefined,
+    packWaitMs: undefined,
+  });
+  noteAtRestart.length = 0;
   clock = createHourTestClock(Math.floor(Date.now() / 60_000) * 60_000);
   await rm(box.stateDir, { recursive: true, force: true });
   cpSync(join(box.root, "practice"), box.stateDir, { recursive: true });
   const practice = await box.openBox();
   personId = (await practice.venue.select().from(persons))[0]!.id;
   owner = await signIn(practice.venue, personId, "password");
-  byCode = await signIn(practice.venue, personId, "recovery-code");
   waiter = (await sessionHolding(practice.venue, ["node.manage"])).cookie;
+  const past = new Date(Date.now() - 15 * 60_000).toISOString();
+  await practice.venue.update(dashboardSessions).set({ provedAt: past });
+  [old, owner] = [owner, await signIn(practice.venue, personId, "password")];
+  byCode = await signIn(practice.venue, personId, "recovery-code");
   await practice.close();
 });
 
@@ -106,6 +122,7 @@ async function served(during: (app: Hono) => Promise<void>, base = box.env): Pro
   const server = await startServer(await box.boxEnv(), base, {
     ...{ boxHost: synchronisedBoxHost(), testClock: clock },
     observeApp: (made) => (app = made),
+    restart: () => noteAtRestart.push(noteThere()),
   });
   try {
     await during(app);
@@ -175,6 +192,7 @@ it("refuses who may not press and wrong details, and practice sells on", LONG, a
       ["", 401, refusal("management_session.required")],
       [waiter, 403, refusal("authorization.not_permitted", { permission: "system.manage" })],
       [byCode, 403, refusal("management_session.proof_required")],
+      [old, 403, refusal("management_session.proof_required")],
     ];
     for (const [cookie, status, body] of people)
       expect(await box.answer(PATH, pressed(cookie))).toEqual({ status, body });
@@ -247,4 +265,101 @@ it("ends a run cleanly when the server closes, and practice starts again", LONG,
   expect(existsSync(join(box.stateDir, "scratch/go-live"))).toBe(false);
   expect(existsSync(join(box.stateDir, "go-live"))).toBe(false);
   expect(await box.started()).toBe(200);
+});
+
+const PACK = `${PATH}/pack`;
+const noPack = { status: 409, body: refusal("go_live.refused", { reason: "no_pack" }) };
+const packFor = (cookie: string) => box.answer(PACK, { headers: { cookie } });
+const saved = async () => {
+  expect((await box.answer(PATH, pressed(owner))).status).toBe(202);
+  await ended(owner, "saved");
+};
+const restarted = () => vi.waitFor(() => expect(noteAtRestart).not.toEqual([]), 10_000);
+
+/** Starts the box as its restart does, and gives the codes of live's alerts. */
+async function liveAlerts(): Promise<string[]> {
+  let codes: string[] = [];
+  await box.entry({
+    startServer: async (merged, base, stop) => {
+      const server = await startServer(merged, base, { boxHost: synchronisedBoxHost(), ...stop });
+      const asked = { headers: { cookie: owner } };
+      const answer = await box.read("/management-api/alerts", asked).finally(() => server.close());
+      codes = (answer as { alerts: { code: string }[] }).alerts.map(({ code }) => code);
+      return server;
+    },
+  });
+  expect(await readGoLiveSwap(box.stateDir)).toMatchObject({ to: "live", opened: true });
+  return codes;
+}
+const NOT_RECEIVED = "backup.recovery_pack_not_received";
+
+it("hands the pack out once, to who pressed, and then restarts as live", LONG, async () => {
+  let masterKey = "";
+  const written = await served(async () => {
+    expect(await packFor(owner)).toEqual(noPack);
+    await saved();
+    expect(await taken()).toBe(503);
+    expect(await packFor(byCode)).toEqual(noPack);
+    expect((await packFor(waiter)).status).toBe(403);
+    const head = { method: "HEAD", headers: { cookie: owner } };
+    expect(await box.ask(PACK, head)).toBe(405);
+    expect([noteAtRestart, noteThere()]).toEqual([[], true]);
+
+    const { pack } = held.made!.saved()!.live;
+    const got = await box.fetched(PACK, { headers: { cookie: owner } }, async (answer) => ({
+      ...{ status: answer.status, cache: answer.headers.get("cache-control") },
+      body: (await answer.json()) as { masterKey: string; recoveryPackPdf: string },
+    }));
+    expect(got).toEqual({ status: 200, cache: "no-store", body: pack });
+    masterKey = got.body.masterKey;
+    const pdf = Buffer.from(got.body.recoveryPackPdf, "base64");
+    expect(await readRecoveryPackPdf(pdf)).toMatchObject({ masterKey });
+    await restarted();
+    expect(await packFor(owner)).toEqual(noPack);
+  });
+  expect(noteAtRestart).toEqual([false]);
+  expect(written.includes(masterKey)).toBe(false);
+  expect(await liveAlerts()).not.toContain(NOT_RECEIVED);
+  expect(await box.sale()).toMatchObject({ fiscalRecords: 1 });
+});
+
+it.each(["nobody asks", "the download breaks off", "the download stalls"])(
+  "restarts by itself when %s, and live says that nobody has the pack",
+  LONG,
+  async (how) => {
+    if (how !== "the download breaks off") held.packWaitMs = 2_000;
+    await served(async () => {
+      await saved();
+      if (how !== "nobody asks") {
+        // More than the connection holds, so the answer cannot go out until it is read.
+        Object.assign(held.made!.saved()!.live.pack!, { recoveryPackPdf: "A".repeat(3e7) });
+        await box.fetched(PACK, { headers: { cookie: owner } }, async (answer) => {
+          expect(answer.status).toBe(200);
+          expect(await packFor(owner)).toEqual(noPack);
+          expect(noteAtRestart).toEqual([]);
+          if (how === "the download stalls") await restarted();
+          await answer.body!.cancel();
+        });
+      }
+      await restarted();
+    });
+    expect(noteAtRestart).toEqual([true]);
+    expect(await liveAlerts()).toContain(NOT_RECEIVED);
+  },
+);
+
+it("restarts when the note cannot be removed, and says so in the log", LONG, async () => {
+  const folder = join(box.stateDir, GO_LIVE_DIR);
+  const written = await served(async () => {
+    await saved();
+    await chmod(folder, 0o500);
+    try {
+      expect((await packFor(owner)).status).toBe(200);
+      await restarted();
+    } finally {
+      await chmod(folder, 0o700);
+    }
+  });
+  expect(noteAtRestart).toEqual([true]);
+  expect(written).toMatch(/"errorCode":"EACCES".*"go_live.pack_note_kept"/);
 });
