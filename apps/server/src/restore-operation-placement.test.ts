@@ -395,12 +395,10 @@ it("reserves the working database and node copy before admission", async () => {
   deps.withModuleOperations!.checkBeforePlacement = check;
   const bytes = (await stat(validated.databasePath)).size;
   const bavail = 256 * 1024 * 1024 + bytes + 2 * validated.nodeDump.byteLength - 1;
-  await expect(
-    writeValidated(validated, {
-      ...deps,
-      statfs: async () => ({ bavail, frsize: 1 }),
-    }),
-  ).rejects.toMatchObject({ code: "restore.archive_resource_limit" });
+  const statfs = async () => ({ bavail, frsize: 1 });
+  await expect(writeValidated(validated, { ...deps, statfs })).rejects.toMatchObject({
+    code: "restore.archive_resource_limit",
+  });
   expect(check).not.toHaveBeenCalled();
 });
 

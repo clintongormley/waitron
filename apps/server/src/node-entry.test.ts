@@ -2280,6 +2280,15 @@ try {
     return { venueDir, folder, aside: join(venueDir, folder) };
   }
 
+  async function replacedVenue() {
+    const { venueDir, aside } = await venueWithAside(["venue.db"]);
+    const stateDir = dirname(venueDir);
+    const saved = await migratedVenue();
+    dirs.push(saved.venueDir, saved.migrationsRoot);
+    await cp(join(saved.venueDir, "venue.db"), join(venueDir, "venue.db"));
+    return { venueDir, aside, stateDir };
+  }
+
   it.each([
     "flows/setup/record.json",
     "venue/first-setup-deleting.json",
@@ -2288,11 +2297,7 @@ try {
     "pending-adoption.json",
     "replaced-reset.json",
   ])("keeps the previous restaurant before the first count with %s", async (marker) => {
-    const { venueDir, aside } = await venueWithAside(["venue.db"]);
-    const stateDir = dirname(venueDir);
-    const saved = await migratedVenue();
-    dirs.push(saved.venueDir, saved.migrationsRoot);
-    await cp(join(saved.venueDir, "venue.db"), join(venueDir, "venue.db"));
+    const { venueDir, aside, stateDir } = await replacedVenue();
     const file = join(stateDir, marker);
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, "broken");
@@ -2300,11 +2305,11 @@ try {
     await clearBeforeCount(venueDir, stateDir, lockVenueDatabase, log);
     expect(await readFile(join(aside, "venue.db"), "utf8")).toBe("old rows");
     if (marker.startsWith("venue/"))
-      expect(log).toHaveBeenCalledWith(
+      expect(log.mock.calls[0]).toEqual([
         "warn",
         "storage.start_cleanup_failed",
-        expect.objectContaining({ errorCode: "setup.start_again_incomplete" }),
-      );
+        { errno: null, errorCode: "setup.start_again_incomplete" },
+      ]);
   });
 
   it.each([
@@ -2319,11 +2324,7 @@ try {
   ] as const)(
     "first space count with phase %s and recovery %s keeps saved files: %s",
     async (phase, recovery, keep) => {
-      const { venueDir, aside } = await venueWithAside(["venue.db"]);
-      const stateDir = dirname(venueDir);
-      const saved = await migratedVenue();
-      dirs.push(saved.venueDir, saved.migrationsRoot);
-      await cp(join(saved.venueDir, "venue.db"), join(venueDir, "venue.db"));
+      const { venueDir, aside, stateDir } = await replacedVenue();
       if (phase === "reset") await writeFile(join(stateDir, "reset-request.json"), "{}");
       else if (phase) {
         const flow = join(stateDir, "flows/restore");

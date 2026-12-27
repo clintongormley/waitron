@@ -390,28 +390,13 @@ it("refuses a raw archive before staging on a full destination and before placem
     bavail: dir === target ? available : scratch,
     frsize: 1,
   });
+  const { artifactPath, recoveryKey, masterKey, environment } = f;
+  const validation = { ...f, oldBoxGone: true, now: () => new Date(), enrolRestoreDiskKey, statfs };
   const stage = () =>
     stageRestoreRequest(
       f.stateDir,
-      {
-        kind: "archive-file",
-        artifactPath: f.artifactPath,
-        recoveryKey: f.recoveryKey,
-        masterKey: f.masterKey,
-        environment: f.environment,
-      },
-      (candidate, authority) =>
-        validateArchiveForStaging(
-          candidate,
-          {
-            ...f,
-            oldBoxGone: true,
-            now: () => new Date(),
-            enrolRestoreDiskKey,
-            statfs,
-          },
-          authority,
-        ),
+      { kind: "archive-file", artifactPath, recoveryKey, masterKey, environment },
+      (candidate, authority) => validateArchiveForStaging(candidate, validation, authority),
     );
   const refusal = { code: "restore.archive_resource_limit" };
   await expect(stage()).rejects.toMatchObject(refusal);
@@ -423,14 +408,8 @@ it("refuses a raw archive before staging on a full destination and before placem
   available++;
   await stage();
   expect(enrolRestoreDiskKey).toHaveBeenCalledOnce();
-  await expect(
-    runStagedRestore({
-      ...f,
-      statfs: async () => {
-        throw new Error("unknown");
-      },
-    }),
-  ).rejects.toMatchObject(refusal);
+  const unknown = async () => Promise.reject(new Error("unknown"));
+  await expect(runStagedRestore({ ...f, statfs: unknown })).rejects.toMatchObject(refusal);
   expect(await readRestoreFlowPhase(f.stateDir)).toBe("staged");
   await expect(stat(join(f.venueDir, "venue.db"))).rejects.toMatchObject({ code: "ENOENT" });
   expect(await runStagedRestore({ ...f, statfs })).toBe(true);

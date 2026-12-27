@@ -1072,7 +1072,9 @@ command against it treat that entrypoint differently:
   `restore.db.aside_kept`, the named folder may still contain the old `venue.db` and
   `node.db`. The next start checks the current `venue.db` before trying to delete the
   folder. It does this before measuring free space, even on a recovery start. It skips
-  cleanup during a pending move, reset or restore. A restore that has placed its files
+  cleanup during a pending move, reset or restore. If setup is unresolved, its record cannot
+  be read or Start again is still deleting files, the box keeps the folder and logs
+  `storage.start_cleanup_failed` with the error code. A restore that has placed its files
   and reached its first start permits cleanup. This check covers only `venue.db`. The box skips the full check and keeps
   the folder if SQLite is outside write-ahead mode. If the check fails, reaches its
   two-minute limit or the deletion fails, the box logs `restore.db.aside_kept` and tries again on
