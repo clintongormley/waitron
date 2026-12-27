@@ -1,5 +1,6 @@
 import { isAppError } from "@waitron/shared";
 import { closeOfDayJob } from "../close-of-day.js";
+import type { Logger } from "../logger.js";
 import { gateSeatOnStartClock } from "../start-clock-gate.js";
 import type { BillVenue } from "./bill-venue.js";
 import { testTradingAdmission } from "./trading-admission.js";
@@ -18,11 +19,13 @@ export function newDayCloseJob(
     emailing = false,
     holding = () => false,
     stuckBills = { current: [] },
+    log,
   }: {
     at: Date;
     emailing?: boolean;
     holding?: () => boolean;
     stuckBills?: { current: readonly string[] };
+    log?: Logger;
   },
 ) {
   const logged: Logged[] = [];
@@ -33,7 +36,7 @@ export function newDayCloseJob(
     backend: gateSeatOnStartClock(backend, holding),
     clock: { ...clock, now: () => ({ ...clock.now(), instant }) },
     cfg,
-    log: (_level, event, fields) => void logged.push({ event, fields: fields ?? {} }),
+    log: log ?? ((_level, event, fields) => void logged.push({ event, fields: fields ?? {} })),
     selling: { mode: () => "primary", role: () => "primary", fenced: () => false },
     clockUnconfirmed: holding,
     clockHoldsBegun: () => 0,

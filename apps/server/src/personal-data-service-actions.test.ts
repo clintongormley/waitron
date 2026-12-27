@@ -29,6 +29,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { preparePersonalData } from "@waitron/module";
 import { eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
+import { BY_DAY_CLOSE, cancelledBy } from "./by-day-close.js";
 import { personalDataServerParts } from "./personal-data-export-api.js";
 import { reopenBills, setupReopenVenue } from "./testing/reopened-bill-venue.js";
 
@@ -440,6 +441,54 @@ it("lists only the person's walk-out roles and copied answers", async () => {
     walkOuts: [{ order: 42, action: "authorized", at: AT }],
   });
   expect(await (await buildFor("clara"))()).toEqual([]);
+});
+
+it("exports a person's own acts beside the day close's, which name nobody", async () => {
+  const venue = await setupReopenVenue(suite.db);
+  const bills = reopenBills(() => venue);
+  const { billId } = await bills.taken("Toast");
+  const saleId = await bills.print(billId);
+  const order = await bills.run(async (tx) => {
+    await seedPerson(tx, { id: "ana", displayName: "ana" });
+    const reopening = {
+      workingOrderId: billId,
+      reopenedVersionId: saleId,
+      statusBefore: "placed" as const,
+      reopenedAt: AT,
+    };
+    const closed = { closedAt: LATER, closedHow: "day_close" as const };
+    await tx.insert(billReopenings).values({ ...reopening, id: "first", reopenedBy: "ana" });
+    await tx.update(billReopenings).set(closed).where(eq(billReopenings.id, "first"));
+    await tx
+      .insert(billReopenings)
+      .values({ ...reopening, id: "second", reopenedBy: null, reopenedByClose: true });
+    await tx.update(billReopenings).set(closed).where(eq(billReopenings.id, "second"));
+    const [line] = await tx
+      .select({ id: workingOrderLines.id })
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, billId));
+    await tx.insert(lineServiceCancellations).values({
+      lineId: line!.id,
+      quantity: 1000,
+      cancelledAt: AT,
+      wasStarted: false,
+      ...cancelledBy(BY_DAY_CLOSE),
+    });
+    await tx.insert(unpaidDepartures).values({
+      workingOrderId: billId,
+      saleId,
+      amount: 550,
+      reason: "Closed at the end of the day",
+      ...BY_DAY_CLOSE,
+      recordedAt: AT,
+    });
+    const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, billId));
+    return bill!.orderNumber;
+  });
+  expect(await entries("ana")).toEqual({
+    ...empty,
+    billReopenings: [{ order, action: "reopened", at: AT }],
+  });
 });
 
 it("reports a pay-later close without the saved answer", async () => {

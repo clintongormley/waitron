@@ -13,6 +13,7 @@ import type { AllergyPatch } from "@waitron/module";
 import { AppError, type OrderOrigin, partyTablesName } from "@waitron/shared";
 import { and, eq, sql, gte, ne, inArray, notExists, isNull, or } from "drizzle-orm";
 import type { AttendanceRecorder } from "./attendance-capture.js";
+import type { ByDayClose } from "./by-day-close.js";
 import { readPartyTables } from "./orders-list.js";
 
 export type GroupRelease = "fire" | "hold";
@@ -109,7 +110,7 @@ export async function removeEmptiedHeldGroups(
   tx: Transaction,
   partyId: string,
   groupIds: readonly string[],
-  sender: GroupSender | undefined,
+  sender: GroupSender | ByDayClose | undefined,
   attendance?: { recorder: AttendanceRecorder; at: string },
 ): Promise<void> {
   if (groupIds.length === 0) return;

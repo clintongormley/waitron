@@ -92,7 +92,7 @@ export function openedAt(venue: BillVenue, billId: string, at: string): void {
 
 /** Cash the first till took on the bill at `at`, stored without the closing a payment does. */
 export async function storeCash(
-  venue: BillVenue,
+  venue: Pick<BillVenue, "db" | "operatorId" | "deviceId">,
   billId: string,
   amount: string,
   at = new Date().toISOString(),
@@ -151,7 +151,8 @@ export async function sentCounterOrder(
   for (const lineNo of givenAway) await seedGivenAwayLine(venue, id, lineNo);
   const { db, backend, clock } = venue;
   const deps = { db, backend, clock, admission: testTradingAdmission() };
-  await placeOrder(deps, venue.cfg, id, venue.operatorId);
+  // A box whose time is not confirmed still sends an order opened on an earlier day.
+  await placeOrder(deps, { ...venue.cfg, clockUnconfirmed: () => true }, id, venue.operatorId);
   return id;
 }
 

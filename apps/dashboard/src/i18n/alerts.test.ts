@@ -239,30 +239,55 @@ it("names unanswered allergy information when a paid order could not be sent", (
   );
 });
 
-it.each([
-  [
-    "en",
-    "Paid order 42 was closed at the end of the day, but the kitchen was never told to prepare these dishes: Steak.",
-  ],
-  [
-    "es",
-    "El pedido pagado 42 se cerró al final del día sin que se diera a la cocina la orden de preparar estos platos: Steak.",
-  ],
-  [
-    "ca-ES",
-    "La comanda pagada 42 s’ha tancat al final de la jornada sense que s’hagi donat a la cuina l’ordre de preparar aquests plats: Steak.",
-  ],
-  [
-    "ca-ES-valencia",
-    "La comanda pagada 42 s’ha tancat al final de la jornada sense que s’haja donat a la cuina l’ordre de preparar estos plats: Steak.",
-  ],
-  [
-    "gl-ES",
-    "O pedido pagado 42 pechouse ao final do día sen que se lle dese á cociña a orde de preparar estes pratos: Steak.",
-  ],
-])("says in %s that a paid order was closed with dishes not prepared", (locale, sentence) => {
-  const params = { dishes: "Steak", orderNumber: 42, atDayClose: true };
-  expect(alertMessage("route.dish_not_sent", params, locale)).toBe(sentence);
+describe("a bill the box closed at the end of the day", () => {
+  const OFF = { dishesTakenOff: true, takenOff: "Croquettes, Salad (Large)" };
+  const UNSERVED = { dishesNotServed: true, notServed: "Torte" };
+  const OWED = { leftUnpaid: true, owed: "18.00" };
+
+  const CA = (bill: string) =>
+    [
+      "La comanda 42 s’ha tancat al final de la jornada.",
+      "S’ha tret del compte el que no s’havia enviat a la cuina: Croquettes, Salad (Large).",
+      `El que no s’ha marcat com a servit continua ${bill}: Torte.`,
+      "Sense pagar: 18,00\u00a0€.",
+    ] as const;
+
+  it.each([
+    [
+      "en",
+      "Order 42 was closed at the end of the day.",
+      "Taken off because never sent to the kitchen: Croquettes, Salad (Large).",
+      "Not marked served, and still on the bill: Torte.",
+      "Left unpaid: €18.00.",
+    ],
+    [
+      "es",
+      "El pedido 42 se cerró al final del día.",
+      "Se quitó de la cuenta lo que no se envió a la cocina: Croquettes, Salad (Large).",
+      "Lo que no se marcó como servido sigue en la cuenta: Torte.",
+      "Sin pagar: 18,00\u00a0€.",
+    ],
+    ["ca-ES", ...CA("al compte")],
+    ["ca-ES-valencia", ...CA("en el compte")],
+    [
+      "gl-ES",
+      "O pedido 42 pechouse ao final do día.",
+      "Retirouse da conta o que non se enviara á cociña: Croquettes, Salad (Large).",
+      "O que non se marcou como servido segue na conta: Torte.",
+      "Sen pagar: 18,00\u00a0€.",
+    ],
+  ])("says in %s each part that applies, and all together", (locale, closed, off, not, owed) => {
+    const message = (...parts: object[]) =>
+      alertMessage(
+        "bill.closed_at_day_end",
+        Object.assign({ orderId: "w1", orderNumber: 42 }, ...parts) as Record<string, unknown>,
+        locale,
+      );
+    expect(message(OFF)).toBe(`${closed} ${off}`);
+    expect(message(UNSERVED, OWED)).toBe(`${closed} ${not} ${owed}`);
+    expect(message(OWED)).toBe(`${closed} ${owed}`);
+    expect(message(OFF, UNSERVED, OWED)).toBe(`${closed} ${off} ${not} ${owed}`);
+  });
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])(
@@ -333,6 +358,7 @@ const UNMARKED_SLOTS: readonly string[] = [
   "mensaje",
   "minutes",
   "newNumber",
+  "notServed",
   "number",
   "numbers",
   "numSerieFactura",
@@ -343,6 +369,7 @@ const UNMARKED_SLOTS: readonly string[] = [
   "reader",
   "seconds",
   "station",
+  "takenOff",
   "wallClockDeltaSeconds",
   "toVersion",
   "runningVersion",

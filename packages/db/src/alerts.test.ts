@@ -38,6 +38,12 @@ it("claims chain., clock. and invoice_correction. incidents for fiscal.view, and
         screen: "orders",
       },
       { prefix: "bill.excess_refund", area: "bills", permission: "report.view", screen: "orders" },
+      {
+        prefix: "bill.closed_at_day_end",
+        area: "bills",
+        permission: "report.view",
+        screen: "orders",
+      },
       { prefix: "start.", area: "box", permission: "system.manage" },
       { prefix: "backup.", area: "backup", permission: "system.manage", screen: "backup" },
     ],

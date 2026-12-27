@@ -114,8 +114,10 @@ export interface OrderTableRequest {
 const ZERO = centsToDecimal(0);
 const OWING: readonly OrderStatus[] = ["open", "waiting_for_payment", "left_without_paying"];
 
-/** An abandoned bill with no lines and no entry in its order log leaves no order to show. */
+/** An abandoned bill with no lines and no entry in its order log leaves no order to show, unless
+ * the day close's alert links to it. */
 const LISTED_BILL = sql`(wo.status <> 'abandoned'
+  or wo.id in (select working_order_id from incidents where code = 'bill.closed_at_day_end')
   or exists (select 1 from order_amendments oa where oa.working_order_id = wo.id)
   or exists (select 1 from working_order_lines l where l.working_order_id = wo.id))`;
 
@@ -137,12 +139,14 @@ export async function withBillVisibility<T extends { workingOrderId: string }>(
 
 /**
  * A void does not change the bill status, so it wins before Waiting for payment. A cancel settles
- * the invoice it credits, so an abandoned bill wins before Paid.
+ * the invoice it credits, so an abandoned bill wins before Paid, as does a cancelled one the day close
+ * settled with its money still to give back.
  */
 const BILL_STATUS = sql`case
   when wo.status = 'open' then 'open'
   when sv.id is not null then 'voided'
-  when wo.status = 'abandoned' then 'cancelled'
+  when wo.status = 'abandoned' or (wo.status = 'settled' and exists (select 1 from order_amendments oa
+    where oa.working_order_id = wo.id and oa.kind = 'order_cancelled')) then 'cancelled'
   when ud.id is not null and ss.id is null and wo.status = 'placed' then 'left_without_paying'
   when wo.status = 'placed' and ss.id is null then 'waiting_for_payment'
   when tc.id is not null then 'deferred_payment'

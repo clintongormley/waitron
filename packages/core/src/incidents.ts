@@ -88,6 +88,8 @@ export interface RecordIncidentInput {
   /** The device the problem arose on, or the job that found it. */
   origin: IncidentOrigin;
   saleId?: SaleId;
+  /** The bill, where it has no sale: each such bill keeps an open incident of its own. */
+  workingOrderId?: string;
   /** `code` and `params` are taken from it, never re-derived. */
   error: AppError;
   severity: IncidentSeverity;
@@ -107,8 +109,8 @@ export interface Incident {
 
 /**
  * Records an incident on the caller's transaction, deduplicated to at most one OPEN incident per
- * `(source, device_id, code, sale_id)` by the `incidents_open_dedup` index. Sale-linked incidents
- * share the sale's transaction; a refused issuance uses `withIssuanceTransaction` without a sale id.
+ * `(source, device_id, code, sale_id, working_order_id)` by the `incidents_open_dedup` index.
+ * Sale-linked incidents share the sale's transaction; a refused issuance uses `withIssuanceTransaction` without a sale id.
  */
 export async function recordIncident(tx: Transaction, input: RecordIncidentInput): Promise<void> {
   await tx
@@ -117,6 +119,7 @@ export async function recordIncident(tx: Transaction, input: RecordIncidentInput
       source: input.origin.source,
       deviceId: input.origin.deviceId,
       saleId: input.saleId ?? null,
+      workingOrderId: input.workingOrderId ?? null,
       code: input.error.code,
       params: input.error.params,
       severity: input.severity,
@@ -128,8 +131,8 @@ export async function recordIncident(tx: Transaction, input: RecordIncidentInput
 
 /**
  * Like `recordIncident`, but reports whether it inserted (`true`) or found an OPEN incident with
- * the same `(source, device_id, code, sale_id)` (`false`), so a caller that re-detects a
- * still-open condition on every sweep counts only real raises. Once that incident is handled the
+ * the same `(source, device_id, code, sale_id, working_order_id)` (`false`), so a caller that
+ * re-detects a still-open condition on every sweep counts only real raises. Once that incident is handled the
  * key is free again.
  */
 export async function recordIncidentOnce(
@@ -138,9 +141,8 @@ export async function recordIncidentOnce(
 ): Promise<boolean> {
   const saleId = input.saleId ?? null;
   // Raw SQL rather than the builder above, for the conflict target alone: `incidents_open_dedup`
-  // indexes EXPRESSIONS over `device_id` and `sale_id` (`packages/db/src/schema/incidents.ts` says
-  // why), and
-  // drizzle's `onConflictDoNothing({ target })` takes columns only. The target has to repeat the
+  // indexes EXPRESSIONS over `device_id`, `sale_id` and `working_order_id`
+  // (`packages/db/src/schema/incidents.ts` says why), and drizzle's `onConflictDoNothing({ target })` takes columns only. The target has to repeat the
   // index's expression and its partial `where`, or SQLite refuses the statement rather than
   // matching a different index. An UNTARGETED clause is not an option here: this function reads an
   // empty result as "already open", and untargeted it would read a primary-key collision the same
@@ -149,12 +151,13 @@ export async function recordIncidentOnce(
   // `id` and `params` are supplied by hand because a raw insert runs neither the `$defaultFn`
   // generator nor the column's JSON encoder — `newId` is the same generator the column declares.
   const { rows } = await tx.execute<{ id: string }>(sql`
-    insert into incidents (id, source, device_id, sale_id, code, params, severity, detected_at, release_version)
-    values (${newId()}, ${input.origin.source}, ${input.origin.deviceId}, ${saleId},
+    insert into incidents (id, source, device_id, sale_id, working_order_id, code, params, severity, detected_at, release_version)
+    values (${newId()}, ${input.origin.source}, ${input.origin.deviceId}, ${saleId}, ${input.workingOrderId ?? null},
             ${input.error.code}, ${JSON.stringify(input.error.params)}, ${input.severity},
             ${input.detectedAt.toISOString()}, ${incidentRelease()})
     on conflict (source, case when device_id is null then '' else device_id end, code,
-                 case when sale_id is null then '' else sale_id end)
+                 case when sale_id is null then '' else sale_id end,
+                 case when working_order_id is null then '' else working_order_id end)
       where acknowledged_at is null
     do nothing
     returning id

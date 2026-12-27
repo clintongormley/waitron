@@ -35,6 +35,7 @@ import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
+import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 // Every path that invoices a bill's dishes writes its held discounts first, and every figure the
@@ -158,6 +159,7 @@ async function printTheBill(party: { partyId: string; tabId: string }) {
 }
 
 function closeDay(billId: string) {
+  serveSent(venue, billId);
   return withTransaction(venue.db, (tx) =>
     issueBillAtClose(
       tx,

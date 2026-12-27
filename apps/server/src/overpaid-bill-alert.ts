@@ -44,11 +44,10 @@ export function overpaidBillAlertSource(
         });
       }
       const stuck = tx.all<{ orderId: string; orderNumber: number; openedAt: string }>(sql`
-        select w.id as orderId, w.order_number as orderNumber,
-          coalesce(r.reopened_at, w.trusted_opened_at) as openedAt
-        from working_orders w
-        left join bill_reopenings r on r.working_order_id = w.id and r.closed_at is null
-        where w.status in ('open', 'placed') and w.id in ${[...stuckBills.current]}`);
+        select id as orderId, order_number as orderNumber, coalesce((select reopened_at from bill_reopenings
+          where working_order_id = working_orders.id and closed_at is null), trusted_opened_at) as openedAt
+        from working_orders
+        where status in ('open', 'placed') and id in ${[...stuckBills.current]}`);
       for (const { orderId, orderNumber, openedAt } of stuck) {
         const since = businessDayBounds(clock, businessDayAt(clock, new Date(openedAt))).endAt;
         if (now.getTime() - Date.parse(since) < STUCK_AFTER_MS) continue;

@@ -192,6 +192,39 @@ describe("unpaid_departures", () => {
     expect(rows).toEqual([]);
   });
 
+  const NOBODY = { recordedBy: null, authorizedBy: null };
+  const DAY_CLOSE = { source: "business_day_close", deviceId: null } as const;
+
+  it("keeps a bill the day close left unpaid, naming nobody", async () => {
+    const bill = await invoicedBill();
+    const [row] = await inTx((tx) =>
+      tx
+        .insert(unpaidDepartures)
+        .values(departure(bill, { ...NOBODY, ...DAY_CLOSE }))
+        .returning(),
+    );
+    expect(row).toMatchObject({ ...NOBODY, ...DAY_CLOSE });
+  });
+
+  it.each([
+    ["nobody from a till", NOBODY],
+    ["nobody from the dashboard", { ...NOBODY, ...DASHBOARD }],
+    ["a till departure with no recorder", { recordedBy: null }],
+    ["a till departure with no authoriser", { authorizedBy: null }],
+    ["a person on a day-close row", DAY_CLOSE],
+    ["a recorder on a day-close row", { ...DAY_CLOSE, authorizedBy: null }],
+    ["an authoriser on a day-close row", { ...DAY_CLOSE, recordedBy: null }],
+  ] satisfies [string, Partial<typeof unpaidDepartures.$inferInsert>][])(
+    "refuses %s",
+    async (_, overrides) => {
+      const bill = await invoicedBill();
+      const error = await captureError(() =>
+        inTx((tx) => tx.insert(unpaidDepartures).values(departure(bill, overrides))),
+      );
+      expect(checkFailed(error, "unpaid_departures_person_ck")).toBe(true);
+    },
+  );
+
   it("refuses an UPDATE and leaves the row as written", async () => {
     const id = await recorded();
     const error = await captureError(() =>

@@ -22,6 +22,9 @@ import {
 import { billAdvances } from "./bill-advances.js";
 import { billPayments } from "./bill-payments.js";
 import { billReopenings } from "./bill-reopenings.js";
+import { newId } from "./columns.js";
+import { invoiceCorrections } from "./invoice-corrections.js";
+import { orderAmendments } from "./order-amendments.js";
 import { refunds } from "./refunds.js";
 import { drawerOpens } from "./drawer-opens.js";
 import { persons } from "./identity/persons.js";
@@ -300,6 +303,7 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     workingOrderId: string | null = null,
     source: "device" | "customer" = "device",
     staffPaymentId?: string,
+    tipAmount = 0,
   ): Promise<string> {
     nextInvoice += 1;
     const invoiceNumber = nextInvoice;
@@ -327,6 +331,7 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
         saleId: sale!.id,
         method: "card",
         amount,
+        tipAmount,
         settledAt: AT,
         billPaymentId,
       });
@@ -1963,5 +1968,167 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     await expect(email(other)).rejects.toThrow(refusal);
     await expect(email(payment, "other@example.org")).rejects.toThrow(refusal);
     await email(payment);
+  });
+
+  // Last, because a case above reads the whole of `bill_advances`.
+  describe("bill_payments_guard_update: a tip set aside, or made of an advance's money", () => {
+    const keptTip = (payment: string, amount: number, correction: string | null = null) =>
+      run(sql`insert into bill_kept_tips
+        (id, bill_payment_id, amount, kept_by, kept_at, invoice_correction_id)
+        values (${newId()}, ${payment}, ${amount}, ${PERSON}, ${AT}, ${correction})`);
+
+    /** Makes `change` to the payment, which the trigger allows or refuses as `allowed` says. */
+    async function changes(payment: string, change: string, allowed: boolean) {
+      const read = () => suite.db.select().from(billPayments).where(eq(billPayments.id, payment));
+      const before = await read();
+      if (allowed) return void (await updatePayment(payment, change));
+      const error = await captureError(() => updatePayment(payment, change));
+      expect(triggerRaised(error, BILL_PAYMENT_CHANGE_REFUSAL)).toBe(true);
+      expect(await read()).toEqual(before);
+    }
+
+    type TipCase = { cancelled?: false; kept?: number; refunded?: true };
+    it.each<[string, string, boolean, TipCase]>([
+      ["the whole tip", "tip = 0, held = 300", true, {}],
+      ["what staff did not keep of the tip", "tip = 100, held = 200", true, { kept: 100 }],
+      ["meal money alone, uncancelled", "applied = 600, held = 400", true, { cancelled: false }],
+      ["the tip, uncancelled", "tip = 0, held = 300", false, { cancelled: false }],
+      ["part, the rest to the meal", "applied = 1200, tip = 0, held = 100", false, {}],
+      ["a refunded tip", "tip = 0, held = 300", false, { refunded: true }],
+      ["the whole tip, part kept by staff", "tip = 0, held = 300", false, { kept: 100 }],
+      ["tip and meal money together", "applied = 900, tip = 0, held = 400", false, {}],
+      ["the tip, part of it lost", "tip = 0, held = 100", false, {}],
+    ])("a cancelled bill's tip set aside: %s", async (_name, change, allowed, made) => {
+      const order = { ...DASHBOARD, nodeId, status: "placed", openedAt: AT } as const;
+      const { id: workingOrderId } = await seedWorkingOrder(suite.db, order);
+      const payment = await receivedPayment({ workingOrderId, applied: 1000, tip: 300 });
+      if (made.cancelled !== false)
+        await suite.db.insert(orderAmendments).values({
+          workingOrderId,
+          sequenceNo: 1,
+          kind: "order_cancelled",
+          actorId: PERSON,
+          reason: "guest left",
+          capturedBySource: "dashboard",
+          capturedByNodeId: nodeId,
+          eventAt: AT,
+          eventOffsetMinutes: 120,
+          entryHash: "A".repeat(64),
+          isFirstEntry: true,
+        });
+      if (made.kept) await keptTip(payment, made.kept);
+      if (made.refunded)
+        await insertRefund(payment, {
+          appliedAmount: 0,
+          tipAmount: 300,
+          state: "completed",
+          completedAt: AT,
+        });
+      await changes(payment, change, allowed);
+    });
+
+    type AdvanceCase = {
+      /** The kept tip before the change, 4.00 when not given; 0 for none. */
+      kept?: number;
+      /** That kept tip names no correction; `beside` is one more that names none. */
+      unnamed?: true;
+      beside?: number;
+      method?: "booking_advance";
+      tip?: number;
+      state?: "discarded";
+      otherReceipt?: true;
+      /** The correction is of another payment's advance. */
+      otherAdvance?: true;
+      /** A move of the first 4.00 made before the kept tip `then`, if any, and the change. */
+      moved?: { then?: number };
+    };
+    /** An advance of 20.00 on a closed bill, and a correction of its receipt or of another. */
+    async function advanceOnClosedBill(made: AdvanceCase) {
+      const { tip = 0, method = "cash", state = "open" } = made;
+      const tendered = method === "cash" ? 2000 + tip : null;
+      const { id: workingOrderId } = await seedWorkingOrder(suite.db, {
+        ...DASHBOARD,
+        nodeId,
+        status: "settled",
+        openedAt: AT,
+        settledAt: AT,
+      });
+      const payment = await receivedPayment({
+        workingOrderId,
+        method,
+        applied: 2000,
+        tip,
+        tendered,
+      });
+      const receipt = await tenderFor(payment, 2000 + tip, null, "device", undefined, tip);
+      await suite.db
+        .insert(billAdvances)
+        .values({ workingOrderId, advanceSaleId: receipt, billPaymentId: payment });
+      let corrected = receipt;
+      if (made.otherReceipt) corrected = await tenderFor(null);
+      if (made.otherAdvance) {
+        const other = await receivedPayment({
+          workingOrderId,
+          method: "cash",
+          applied: 2000,
+          tip: 0,
+          tendered: 2000,
+        });
+        corrected = await tenderFor(other, 2000);
+        await suite.db
+          .insert(billAdvances)
+          .values({ workingOrderId, advanceSaleId: corrected, billPaymentId: other });
+      }
+      const [correction] = await suite.db
+        .insert(invoiceCorrections)
+        .values({
+          ...DASHBOARD,
+          originalSaleId: corrected,
+          submissionId: newId(),
+          fingerprint: "fingerprint",
+          gross: 400,
+          reason: "kept as a tip",
+          requestedBy: PERSON,
+          authorizedBy: MANAGER,
+          viaOverride: false,
+          nodeId,
+          state,
+          ...(state === "open" ? {} : { endedAt: AT, endedBy: MANAGER }),
+        })
+        .returning();
+      return { payment, correction: correction!.id };
+    }
+    const FOUR = "applied = 1600, tip = 400";
+    const EIGHT = "applied = 1200, tip = 800";
+
+    it.each<[string, string, boolean, AdvanceCase]>([
+      ["beside its receipt's open correction", FOUR, true, {}],
+      ["the same of a booking's payment", FOUR, true, { method: "booking_advance" }],
+      ["a second time, with its own kept tip", EIGHT, true, { moved: { then: 400 } }],
+      ["on an advance with a tip of 2.00", "applied = 1600, tip = 600", true, { tip: 200 }],
+      ["a second time, with the same kept tip", EIGHT, false, { moved: {} }],
+      ["with no kept tip", FOUR, false, { kept: 0 }],
+      ["with a kept tip naming no correction", FOUR, false, { unnamed: true }],
+      ["with a kept tip of 3.00", FOUR, false, { kept: 300 }],
+      ["in one move with a kept tip naming none", EIGHT, false, { beside: 400 }],
+      ["beside another receipt's correction", FOUR, false, { otherReceipt: true }],
+      ["beside another payment's advance's correction", FOUR, false, { otherAdvance: true }],
+      ["beside a correction already ended", FOUR, false, { state: "discarded" }],
+      ["and part of the money lost", "applied = 1500, tip = 400", false, {}],
+    ])("an advance's money made a tip %s", async (_name, change, allowed, made) => {
+      const { payment, correction } = await advanceOnClosedBill(made);
+      const names = made.unnamed ? null : correction;
+      if (made.kept !== 0) await keptTip(payment, made.kept ?? 400, names);
+      if (made.beside) await keptTip(payment, made.beside);
+      if (made.moved) await changes(payment, FOUR, true);
+      if (made.moved?.then) await keptTip(payment, made.moved.then, names);
+      await changes(payment, change, allowed);
+    });
+
+    it("a kept tip cannot name a correction that does not exist", async () => {
+      const { payment } = await advanceOnClosedBill({});
+      const error = await captureError(() => keptTip(payment, 400, "missing-correction"));
+      expect(isRefusal(error, FOREIGN_KEY_VIOLATION)).toBe(true);
+    });
   });
 });

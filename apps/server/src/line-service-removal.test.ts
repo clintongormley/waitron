@@ -410,6 +410,7 @@ describe("off-bill cancellation beside charged service cancellation", () => {
             cancelledAt: completedAt,
             wasStarted: true,
             actorId: venue.staffId,
+            byClose: false,
           },
         ]);
       } finally {

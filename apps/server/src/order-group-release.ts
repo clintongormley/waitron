@@ -34,6 +34,7 @@ import {
   prepareAllergyRelease,
   assertPartyAllergyAnswered,
 } from "./party-allergy.js";
+import { refuseEarlierDaysDish } from "./reopened-party-guard.js";
 import type { CustomerRequestConfig, OriginConfig, TradingContext } from "./trading-context.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import { routingOnce } from "./working-order-kitchen-fire.js";
@@ -69,6 +70,9 @@ export async function fireGroup(
     async () => {
       const revision = await checkAndBumpParty(tx, partyId, args.expectedPartyRevision, "open");
       await requireHeldGroup(tx, partyId, groupId);
+      const active = await activeGroupLines(tx, groupId);
+      for (const billId of new Set(active.map((line) => line.workingOrderId)))
+        await refuseEarlierDaysDish(tx, cfg, billId);
       await prepareAllergyRelease(
         tx,
         cfg,
@@ -88,6 +92,7 @@ export async function fireGroup(
         attendance === undefined || "deviceId" in firer
           ? undefined
           : { recorder: attendance.recorder, at: attendance.clock.now().instant.toISOString() },
+        active,
       );
       return { revision };
     },
@@ -153,6 +158,7 @@ export async function fireHeldLine(
       if (line.state !== "held") throw new AppError("group.not_held", { groupId: line.groupId! });
       if (line.billStatus === "abandoned" || line.departureId !== null)
         throw new AppError("tab.not_open", { tabId: line.workingOrderId });
+      await refuseEarlierDaysDish(tx, cfg, line.workingOrderId);
       if (
         lines.length !== lineIds.length ||
         lines.some(

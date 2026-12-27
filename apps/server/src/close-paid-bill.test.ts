@@ -1612,7 +1612,8 @@ describe("a sent Counter order that owes nothing, moved to a table", () => {
   );
 
   it.each(nothingOwed)("%s, is closed once by the day close", async (owing) => {
-    const { id } = await movedToTable(owing);
+    const { id, partyId } = await movedToTable(owing);
+    expect((await serve(venue, { partyId }, id)).status).toBe(200);
     const before = fiscalRecordCount(venue);
     expect(await closeTheDay(id)).toMatchObject({ kind: "issued" });
     expect(await closeTheDay(id)).toEqual({ kind: "not_due" });

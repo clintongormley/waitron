@@ -13,6 +13,7 @@ import { AppError, compareDecimal, decimal } from "@waitron/shared";
 import { namedPicks } from "./modifier-selection.js";
 import { extraQuantityFor } from "./order-line-quantities.js";
 import { guardParty, partyFamily, requireOpenParty, type PartyCommand } from "./parties.js";
+import type { TradingContext } from "./trading-context.js";
 import { receivedOnEarlierDay } from "./trading-day.js";
 import type { EditableParent } from "./working-order-edit-state.js";
 import type { LineEditPlan } from "./working-order-line-edit-plan.js";
@@ -155,14 +156,23 @@ async function isReopenedFromEarlierDay(tx: Transaction, billId: string): Promis
   return receivedOnEarlierDay(tx, receiptAt ?? bill.issuedAt, new Date());
 }
 
-/** Refuses, as `bill.reopened_away`, a new dish on a bill {@link isReopenedFromEarlierDay} finds. */
-export async function refuseDishOnEarlierReceipt(tx: Transaction, billId: string): Promise<void> {
-  if (await isReopenedFromEarlierDay(tx, billId))
-    throw new AppError("bill.reopened_away", { workingOrderId: billId });
+/** Refuses, as `bill.reopened_away`, sending or adding a dish on a bill {@link isReopenedFromEarlierDay}
+ * finds, or one not reopened whose opening, by its trusted time, or an online order's wanted time, was
+ * on an earlier day; the second only once the box's time is confirmed, so orders reach the kitchen. */
+export async function refuseEarlierDaysDish(tx: Transaction, cfg: TradingContext, billId: string) {
+  const bill = tx.get<{ day: string | null }>(sql`
+    select coalesce(wanted_at, trusted_opened_at) as day from working_orders
+      left join collection_schedule on order_id = working_orders.id
+      where working_orders.id = ${billId} and not ${reopenedColumn}`);
+  const day = cfg.clockUnconfirmed?.() === true ? null : bill?.day;
+  const earlier = day
+    ? receivedOnEarlierDay(tx, day, new Date())
+    : isReopenedFromEarlierDay(tx, billId);
+  if (await earlier) throw new AppError("bill.reopened_away", { workingOrderId: billId });
 }
 
-/** {@link refuseDishOnEarlierReceipt} for an edit that adds a dish, or more of a dish or of its
- * extras. Nothing of the edit is checked on any other bill. */
+/** Refuses, as `bill.reopened_away`, an edit that adds a dish, or more of a dish or of its extras, on
+ * a bill {@link isReopenedFromEarlierDay} finds. Nothing of the edit is checked on any other bill. */
 export async function refuseAddedFood(
   tx: Transaction,
   billId: string,

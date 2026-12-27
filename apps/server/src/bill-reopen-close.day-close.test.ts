@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import type { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { tenders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -10,18 +11,26 @@ import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import { lineIdOf, REASONS } from "./testing/adjustment-venue.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { cutDownOn, writtenAsItStood } from "./testing/bill-discounts.js";
-import { inTx, seatedHeldWith, statusOf, strandedPending } from "./testing/bill-venue.js";
+import {
+  inTx,
+  seatedHeldWith,
+  seatedWith,
+  statusOf,
+  strandedPending,
+} from "./testing/bill-venue.js";
 import { reasonIdOf } from "./testing/cancel-line.js";
 import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
+import { clockAt } from "./testing/deferred-close-fixture.js";
 import { storeCash } from "./testing/exactly-paid-fixture.js";
 import { fullInvoice } from "./testing/full-invoice-give-back.js";
-import { payInCash, printBill, serve } from "./testing/split-after-print-fixture.js";
+import { payInCash, printBill, reopenInPlace, serve } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { drawerJobs, useDepartmentPrinters } from "./testing/venue-printing.js";
+import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 // The end of the day closing reopened bills, with no till and nobody there to ask.
@@ -72,6 +81,7 @@ async function dayClose(billId: string, { at, emailing }: { at?: Date; emailing?
 
 /** Issues the bill's own receipt at the day close. */
 async function issueAtDayClose(billId: string) {
+  serveSent(venue(), billId);
   const { rule, at } = await nextDayClose();
   return inTx(venue(), (tx) =>
     issueBillAtClose(tx, depsAt(at), closeOfDayConfig(venue().cfg), billId, rule),
@@ -216,6 +226,24 @@ describe("a printed, unpaid bill reopened and left", () => {
     ).toEqual([{ saleId }]);
   });
 
+  it("settles on the day it was reopened, not the earlier one it was opened in", async () => {
+    const party = await seatedWith(venue(), "Octopus", "Croquettes");
+    ok(await serve(venue(), party, party.tabId));
+    const dayBefore = new Date(Date.now() - 86_400_000).toISOString();
+    venue().db.run(sql`update working_orders set trusted_opened_at = ${dayBefore}
+      where id = ${party.tabId}`);
+    ok(await printBill(venue(), party, party.tabId));
+    await reopen(party.tabId);
+    await storeCash(venue(), party.tabId, "35.00");
+
+    await dayClose(party.tabId);
+
+    expect(billOf(party.tabId)).toEqual({
+      status: "settled",
+      settledAt: await endOfDayReopened(party.tabId),
+    });
+  });
+
   it("keeps an advance's card tied to the advance's own receipt when the bill settles", async () => {
     const billId = await advances.seated("Salad bowl", "Small plate");
     const advance = await advances.cardDeposit(billId, "20.00", "reader");
@@ -260,7 +288,7 @@ describe("a printed, unpaid bill reopened and left", () => {
     expect(billOf(tabId)).toEqual({ status: "settled", settledAt: at.toISOString() });
   });
 
-  it("stays unpaid, with more paid than it comes to", async () => {
+  it("is settled when it was paid more than it comes to, the extra set aside", async () => {
     const { tabId } = await printedUnpaid();
     await payInCash(venue(), tabId, "25.00");
     await settled.reopenedWithDiscount(tabId);
@@ -268,7 +296,8 @@ describe("a printed, unpaid bill reopened and left", () => {
     await dayClose(tabId);
 
     expect(await correctionsOf(tabId)).toMatchObject([{ total: -950, leaves: 2050 }]);
-    expect(billOf(tabId)).toEqual({ status: "placed", settledAt: null });
+    expect(billOf(tabId).status).toBe("settled");
+    expect((await onAdvance.balance(tabId)).overpaid).toBe("4.50");
   });
 });
 
@@ -343,6 +372,20 @@ describe("the corrected receipt of a bill the day close closes", () => {
 });
 
 describe("a bill issued at the day close with dishes of a reopened one", () => {
+  /** A printed bill reopened, its Octopus never sent, its Croquettes moved to `second` as sent. */
+  async function heldOnReopened(app: Hono) {
+    const party = await seatedHeldWith(venue(), "Octopus", "Croquettes");
+    ok(await printBill(venue(), party, party.tabId, true));
+    ok(await reopenInPlace(venue(), party.tabId, { app, approver: settled.ADMIN_PIN() }));
+    const second = await moveToNewBill(party.tabId);
+    const moved = await lineIdOf(venue(), second, 1);
+    venue().db.run(sql`update ticket_items set fired_at = ${new Date().toISOString()}
+      where working_order_line_id = ${moved}`);
+    venue().db.run(sql`update working_order_lines set group_id = null, served_quantity = quantity
+      where id = ${moved}`);
+    return { tabId: party.tabId, second };
+  }
+
   it("has the reopened bill corrected first, its unsent basket dropped, naming nobody", async () => {
     const { partyId, tabId } = await printedUnpaid();
     await reopen(tabId);
@@ -396,18 +439,10 @@ describe("a bill issued at the day close with dishes of a reopened one", () => {
       "order.payment_in_flight",
     ],
     [
-      "the reopened bill holds a dish the kitchen was never asked to make",
+      "the reopened bill, reopened since the day began, holds a dish the kitchen was never asked to make",
       async () => {
-        const party = await seatedHeldWith(venue(), "Octopus", "Croquettes");
-        ok(await printBill(venue(), party, party.tabId, true));
-        await reopen(party.tabId);
-        // Only the reopened bill keeps a held dish.
-        const second = await moveToNewBill(party.tabId);
-        const moved = await lineIdOf(venue(), second, 1);
-        venue().db.run(sql`update ticket_items set fired_at = ${new Date().toISOString()}
-          where working_order_line_id = ${moved}`);
-        venue().db.run(sql`update working_order_lines set group_id = null where id = ${moved}`);
-        return { tabId: party.tabId, second };
+        const { at } = await nextDayClose();
+        return heldOnReopened(venue().appAt(clockAt(at.getTime())));
       },
       "bill.dish_not_made",
     ],

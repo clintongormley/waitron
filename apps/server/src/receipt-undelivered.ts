@@ -93,7 +93,7 @@ export async function deliverDayCloseReceipt(
  * cannot print it, on its department's receipt printer ({@link printOnDepartmentReceiptPrinter}), a
  * switched-off printer holding it until it is back on; otherwise records it as not delivered. A
  * staged email or A4 delivery stands unless it has already failed. The job that prints owed receipts
- * skips a bill left owing.
+ * skips a bill staff left owing.
  */
 export async function deliverDepartureReceipt(
   tx: Transaction,

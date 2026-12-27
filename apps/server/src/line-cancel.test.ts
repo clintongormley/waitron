@@ -879,6 +879,7 @@ describe("Cancel item service command", () => {
         quantity: 2000,
         wasStarted: true,
         actorId: venue.staffId,
+        byClose: false,
         cancelledAt: expect.any(String),
       },
     ]);

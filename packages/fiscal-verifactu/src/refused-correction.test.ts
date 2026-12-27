@@ -21,7 +21,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { deviceOrigin, seriesId, workingOrderId, type SaleId } from "@waitron/shared";
+import { deviceOrigin, jobOrigin, seriesId, workingOrderId, type SaleId } from "@waitron/shared";
 import { appendCancellation, appendCorrection } from "../test/drain-fixtures.js";
 import { setFreshManagementSignIn } from "../test/fresh-management-sign-in.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
@@ -623,6 +623,41 @@ describe("issuing a refused correction again by itself", () => {
       .from(verifactuSubmissions)
       .where(eq(verifactuSubmissions.registroId, recordId));
     expect(filingCase).toMatchObject({ caseResolvedBy: personId, caseRemedyRegistroId: record.id });
+    await isHeldBack(recordId);
+  });
+
+  it("files, naming nobody, one the day close filed naming nobody, once", async () => {
+    const billId = await placedBill(suite.db, node);
+    const billed = await invoice({ billId });
+    await reopenBill(suite.db, { billId, versionId: billed, staffId: null });
+    const [reopening] = await suite.db.select().from(billReopenings);
+    const first = await takeOff(billed, 1, TOMORROW, {
+      origin: jobOrigin("business_day_close"),
+      authz: { reopeningId: reopening!.id },
+    });
+    await suite.db
+      .update(billReopenings)
+      .set({ closedAt: TOMORROW.toISOString(), closedHow: "day_close", correctiveSaleId: first });
+    const recordId = await refused(first);
+    expect(await due()).toEqual([recordId]);
+
+    const issued = await byItself(recordId);
+
+    const [sale] = await suite.db.select().from(sales).where(eq(sales.repeatsSaleId, first));
+    expect(issued).toEqual({ saleId: sale!.id, replacedSaleId: first, personId: null });
+    expect(sale).toMatchObject({ authorizedBy: null, total: 0, restatedTotal: 605 });
+    const record = await recordOf(sale!.id);
+    expect(record).toMatchObject({
+      tipoRectificativa: "S",
+      fechaExpedicionFactura: "2026-03-01",
+      importeTotal: "6.05",
+      facturasRectificadas: await names(first),
+    });
+    const [filingCase] = await suite.db
+      .select()
+      .from(verifactuSubmissions)
+      .where(eq(verifactuSubmissions.registroId, recordId));
+    expect(filingCase).toMatchObject({ caseResolvedBy: null, caseRemedyRegistroId: record.id });
     await isHeldBack(recordId);
   });
 

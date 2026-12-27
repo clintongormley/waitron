@@ -1590,7 +1590,7 @@ Built in its own pull request, PR 2b-i-b below, which carries what this task lea
 - Reopened bills are read in the same transaction as the ordinary ones (`dueReopenings`, `close-of-day.ts`)
   and closed before them, so a bill's correction is filed before the receipt of a bill its dishes moved to.
 - A bill reopened after the business day began closes too when an older bill holding its dish is issued.
-- Left reopened: a bill with a held dish, one whose dishes come to less than an advance (until lane F's piece 3c; _26 December 2026 (A2397): the day close now closes it_), one waiting for a
+- Left reopened: a bill with a held dish (_26 December 2026 (A2397): the held dish now comes off and the bill closes_), one whose dishes come to less than an advance (until lane F's piece 3c; _26 December 2026 (A2397): the day close now closes it_), one waiting for a
   restore's answer, one whose first receipt another installation issued (before a switch of box, a restore or a
   change of producer), and one with money under way. The unsent basket of a bill that closes is discarded.
 - A bill that now owes exactly nothing is settled at the end of the business day it was reopened in, or at
@@ -1752,7 +1752,8 @@ the receipt's last row, through the rows earlier corrections added, in order._
   reopened bill whose party Finish closed; a discount is accepted on both) → run → implement → pass → commit `-s`.
 
 **As built (25 December 2026, PR 2b-ii), where it differs from the text above:**
-- The check (`refuseDishOnEarlierReceipt`) reads the box's clock itself and is called in three places, and
+- The check (`refuseDishOnEarlierReceipt`; _since A2397 `refuseEarlierDaysDish`, which also refuses a bill never
+  reopened, and which the Counter's sends, a held dish's send and the guest's phone call too_) reads the box's clock itself and is called in three places, and
   `refuseAddedFood`, which refuses an edit only when it adds food, in three:
   - the draft save route (`till-draft-routes.ts`). Taking a held dish back into the basket still works, and a
     save with no new line is accepted, even one that raises a quantity; sending is then refused.

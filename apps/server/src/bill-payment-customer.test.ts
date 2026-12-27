@@ -16,6 +16,8 @@ import { takeOverDraft } from "./order-drafts.js";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { openedCorrection } from "./testing/invoice-correction.js";
 import { readOrderRevision } from "./working-order-context.js";
+import { releaseHeldWorkOf } from "./order-group-release.js";
+import { outstandingBills } from "./overpaid-bills.js";
 import { readBillUnsent } from "./bill-unsent.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { departments } from "@waitron/venue-service";
@@ -213,6 +215,7 @@ it.each(["phone", "cash", "email", "two emails", "open correction"])(
       venue,
       tableId,
       workingOrderId: billId,
+      partyId,
       request,
       pay,
     } = await checkout({ cash: false, extra: [TORTE], noReceipt });
@@ -298,6 +301,7 @@ it.each(["phone", "cash", "email", "two emails", "open correction"])(
       return;
     }
     expect(fiscalRecordCount(venue, billId)).toBe(0);
+    await inTx(venue, (tx) => releaseHeldWorkOf(tx, venue.cfg, partyId, billId, venue.operatorId));
     expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
     const issued = await db.select().from(sales);
     if (method === "email" || method === "two emails") {
@@ -333,6 +337,21 @@ it.each(["phone", "cash", "email", "two emails", "open correction"])(
     ).toMatchObject([{ kind: "document", printerId: printer!.id }]);
   },
 );
+
+it("ends a bill whose octopus and dessert were never sent to the kitchen, and lists the guest's money to give back", async () => {
+  const options = { cash: false, extra: [TORTE], noReceipt: true };
+  const { db, venue, workingOrderId: billId } = await checkout(options);
+  await takeCashContribution(venue, billId, "20.00");
+
+  const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
+
+  expect(outcome.kind).toBe("closed_empty");
+  expect(await db.select().from(sales)).toEqual([]);
+  expect(fiscalRecordCount(venue, billId)).toBe(0);
+  expect(
+    await inTx(venue, async (tx) => outstandingBills(tx, await readVenueClock(tx), closedAt)),
+  ).toMatchObject([{ bill: billId, cents: 2000 }]);
+});
 
 it("requires a receipt when the guest amount covers the balance", async () => {
   const { pay } = await checkout({ noReceipt: true });

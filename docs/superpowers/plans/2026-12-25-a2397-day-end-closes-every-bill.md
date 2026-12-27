@@ -1,5 +1,7 @@
 # A2397: at the day's end the box closes every bill, and cancels dishes on hold
 
+_(26 December 2026, the owner, 22:24 and 22:27: when nothing is printed and no money is held, only dishes marked served are charged, and a bill left with none is cancelled and files nothing. This replaces every row and sentence below that gives an unpaid, unprinted bill a receipt for dishes only sent, the unpaid Counter order's included.)_
+
 Plan of 25 December 2026, second version, after the fresh read (`plan-read.md`) and the watcher's notes of 14:13 and 14:48. Base: `feat/one-refund-2b-ii` (#7166) at `df74162333`. Fiscal: the owner lands it.
 *Ran* = tried in a throwaway copy. *Read* = read only. Results: `output-today.txt`, `output-prototype.txt`, `output-existing-suites.txt`; code: `prototype.diff.txt`, in three parts, one per pull request.
 
@@ -49,7 +51,8 @@ If the first guests pay 20.00 the next day, the bill settles and nothing more is
 
 All *ran* unless marked. An advance keeps its own 20.00 receipt until money goes back. *Ran:* reopening the first bill and refunding 17.00 corrected that receipt to 3.00, so 3.00 is filed in all.
 
-**What waits.** The box looks again every minute, and the daily report waits too:
+**What waits.** The box looks again every minute, and the daily report waits too (2026-12-26: for one hour at most,
+A2418, see [the backlog](../../backlog/fiscal.md)):
 - a payment, a refund or an advance's correction still under way;
 - a card whose answer never came, on an empty table too;
 - a card paying for this bill's dishes from another bill.
@@ -117,6 +120,7 @@ They are in `close-of-day.test.ts`, "a dish the kitchen was never given".
 | not marked served | Not marked served, and still on the bill: {notServed}. | Sin marcar como servidos y siguen en la cuenta: {notServed}. | Sense marcar com a servits i continuen al compte: {notServed}. | Sen marcar como servidos e seguen na conta: {notServed}. |
 | left unpaid | Left unpaid: {owed}. | Sin pagar: {owed}. | Sense pagar: {owed}. | Sen pagar: {owed}. |
 
+- _(2026-12-26: replaced by the watcher's answer of 25 December, 23:32: "not marked served" raises no row by itself. A bill, at a table or the Counter, has a row only when a dish came off or it was left unpaid.)_
 - **Listed:** a table bill with any of the three parts; a Counter order only when a dish came off or it was left unpaid.
 - **Trap, solved in the prototype:** Alerts keeps one open row per receipt, and an emptied bill has none, so two of them would share a row. The bill's id joins that rule in the database.
 
@@ -273,19 +277,24 @@ files:
 
 ## Land-check: PR 2
 
-Product is 458 lines in the prototype, plus about 120 to 175 for the alert and the send refusal. The generated files add about 80 more, not counted here.
+This pull request was given 955 product lines, and has 18 more for faults its last review found and
+4 more for the floor's receipt to correct (#7488), counting its own added lines and leaving out the
+generated files. The files below are the ones it changes.
 
 ```
 Land-check:
-product: 560-690
-tests: 900-1250
+product: 930-955
+tests: 3900-4300
 files:
 - apps/server/src/by-day-close.ts
 - apps/server/src/day-close-*.ts
 - apps/server/src/close-of-day*.ts
+- apps/server/src/close-paid-bill.test.ts
 - apps/server/src/close-without-paying*.test.ts
+- apps/server/src/daily-report-holds.test.ts
 - apps/server/src/bill-reopen*.ts
 - apps/server/src/bill-overpaid*.test.ts
+- apps/server/src/overpaid-bill-alert.ts
 - apps/server/src/overpaid-bills*.test.ts
 - apps/server/src/reopened-earlier-receipt*.test.ts
 - apps/server/src/reopened-party-guard*.ts
@@ -308,9 +317,87 @@ files:
 - packages/db/drizzle/meta/0000_snapshot.json
 - packages/db/drizzle/meta/_journal.json
 - scripts/migration-baseline-epoch.json
+- apps/dashboard/src/api/orders-api.ts
+- apps/dashboard/src/dashboard-app.test.ts
+- apps/dashboard/src/widgets/alert-format.ts
+- apps/dashboard/src/widgets/order-detail-dialog.test.ts
+- apps/dashboard/src/widgets/order-detail-dialog.ts
+- apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts
+- apps/server/src/advance-final.test.ts
+- apps/server/src/alert-sources.ts
+- apps/server/src/by-day-close.test.ts
+- apps/server/src/guest-bill-link.test.ts
+- apps/server/src/guest-dish.ts
+- apps/server/src/line-cancel.test.ts
+- apps/server/src/line-service-removal.test.ts
+- apps/server/src/line-service-state.test.ts
+- apps/server/src/order-group-submission.ts
+- apps/server/src/orders-list.test.ts
+- apps/server/src/orders-list.ts
+- apps/server/src/owed-receipts.ts
+- apps/server/src/receipt-undelivered.test.ts
+- apps/server/src/receipt-undelivered.ts
+- apps/server/src/refused-correction.e2e.test.ts
+- apps/server/src/replacement-delivery.ts
+- apps/server/src/reports.best-sellers.test.ts
+- apps/server/src/bill-payment-customer.test.ts
+- apps/server/src/party-close.ts
+- apps/server/src/testing/day-close-reopened-steps.ts
+- apps/server/src/testing/exactly-paid-fixture.ts
+- apps/server/src/till-api.service-periods.test.ts
+- apps/server/src/till-draft-routes.ts
+- apps/server/src/venue-zone-repair.test.ts
+- docs/backlog/till.md
+- docs/superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md
+- packages/core/src/record-correction.reopening.test.ts
+- packages/core/src/record-correction.ts
+- packages/db/src/alerts.test.ts
+- packages/db/src/alerts.ts
+- packages/fiscal-verifactu/drizzle/0000_baseline.sql
+- packages/fiscal-verifactu/drizzle/meta/0000_snapshot.json
+- packages/fiscal-verifactu/drizzle/meta/_journal.json
+- packages/fiscal-verifactu/src/filing-cases.ts
+- packages/fiscal-verifactu/src/record-remedy-corrective.ts
+- packages/fiscal-verifactu/src/record-remedy-replacement.test.ts
+- packages/fiscal-verifactu/src/refused-correction.test.ts
+- packages/fiscal-verifactu/src/refused-correction.ts
+- packages/fiscal-verifactu/src/schema/verifactu-submissions.test.ts
+- packages/fiscal-verifactu/src/schema/verifactu-submissions.ts
+- packages/fiscal-verifactu/src/testing/reopened-bill-fixture.ts
+- packages/fiscal/src/backend.ts
+- packages/module/src/replacement-delivery.ts
+- scripts/alert-codes.test.ts
+- .claude/rules/data.md
+- apps/server/src/find-bill*.ts
 - docs/backlog.md
+- docs/developers/conventions-data.md
+- docs/superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md
+- packages/core/src/errors.ts
+- scripts/sent-order-open.test.ts
+- docs/superpowers/plans/2026-12-08-one-refund-window.md
+- packages/payments/src/errors.ts
+- packages/payments/src/reconcile*.ts
 - docs/backlog/fiscal.md
-- DESIGN.md
+- apps/server/src/bill-discounts-crystallise.paths.test.ts
+- apps/server/src/bill-discounts-placed.test.ts
+- apps/server/src/free-item-share.test.ts
+- apps/server/src/menu-api.takeaway-vat-correction.test.ts
+- apps/server/src/report-api.overpaid.test.ts
+- apps/server/src/set-menu-money.test.ts
+- apps/server/src/takeaway-vat-rate-at-issue.test.ts
+- apps/server/src/testing/bill-venue.ts
+- apps/server/src/testing/day-close-job.ts
+- apps/server/src/testing/later-sale-date-fixture.ts
+- apps/server/src/testing/serve-line.ts
+- apps/server/src/wrong-vat-rates.test.ts
+- packages/reporting/src/business-day.test.ts
+- packages/reporting/src/business-day.ts
+- packages/reporting/src/counts.test.ts
+- packages/reporting/src/top-sellers.ts
+- packages/shared/src/table-signals.ts
+- apps/server/src/table-signals.to-correct.test.ts
+- apps/till/src/state/table-precedence*.ts
+- apps/till/src/screens/till-floor-screen.parties.test.ts
 ```
 
 ## Land-check: PR 3

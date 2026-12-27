@@ -4,8 +4,8 @@
     {
       "name": "core",
       "tag": "0000_baseline",
-      "when": 1798332156198,
-      "sha256": "d14b598dc4932ffd3357cf327136421ba14d22dee3475e0f0bf1b99a48b4f4c7"
+      "when": 1798336365004,
+      "sha256": "7742b99ab1e95d8a4e6d5462e857aef94db51ac96fc218ac92aaac712ffabf80"
     },
     {
       "name": "node",
@@ -40,8 +40,8 @@
     {
       "name": "fiscal-verifactu",
       "tag": "0000_baseline",
-      "when": 1797971234028,
-      "sha256": "936e541559437f72240a17251088d376a90b8b4d0826c3627f3662f4ae2c3583"
+      "when": 1798336374904,
+      "sha256": "ddd86d7c8d8c71c3ee0d6b389986474382e3a7acb5220359b7a96f5f0c422f4d"
     }
   ],
   "emptySets": ["fiscal-none"]

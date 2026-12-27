@@ -26,6 +26,7 @@ import {
 import { clockAtIso, filedFor } from "./testing/later-sale-date-fixture.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 const suite = useVenueDb({
@@ -290,6 +291,7 @@ describe("a takeaway meal of yesterday issued after today's correction", () => {
     });
     expect(corrected.status).toBe(200);
 
+    serveSent(venue, tabId);
     const outcome = await withTransaction(venue.db, async (tx) =>
       issueBillAtClose(
         tx,

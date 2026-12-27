@@ -19,6 +19,7 @@ import {
   type PinAttempts,
 } from "@waitron/identity";
 import { AppError, isZeroDecimal, saleId as brandSaleId } from "@waitron/shared";
+import { isByDayClose, type ByDayClose } from "./by-day-close.js";
 import { approverOf } from "./approver-pin.js";
 import { readBillAdvances } from "./bill-advances.js";
 import { refuseLeftUnpaid } from "./bill-reopen-state.js";
@@ -113,16 +114,18 @@ export function previewReopenedBill<T>(
 }
 
 /** Reopens the closed bill `billId` in place for the refund of an advance its receipt took off,
- * standing on that refund's approval; no screen showed the bill, so no revision is asked. */
+ * standing on that refund's approval, or for the day close, naming nobody; no screen showed the
+ * bill, so no revision is asked. */
 export async function reopenForAdvance(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "clock">,
   billId: string,
-  who: { requestedBy: string; authorizedBy: string },
+  who: { requestedBy: string; authorizedBy: string } | ByDayClose,
 ): Promise<void> {
   const bill = await refuseUnreopenable(tx, billId);
   const { instant } = deps.clock.now();
-  await openCheckedBill(tx, billId, bill, who.requestedBy, instant, who.authorizedBy);
+  if (isByDayClose(who)) await openCheckedBill(tx, billId, bill, null, instant, null);
+  else await openCheckedBill(tx, billId, bill, who.requestedBy, instant, who.authorizedBy);
 }
 
 async function checkReopening(tx: Transaction, billId: string, expectedRevision: number) {
@@ -156,7 +159,8 @@ async function openCheckedBill(
   tx: Transaction,
   billId: string,
   bill: ClosedBill,
-  personId: string,
+  /** Null for the day close, and only for it. */
+  personId: string | null,
   instant: Date,
   authorizedBy: string | null,
 ) {
@@ -165,6 +169,7 @@ async function openCheckedBill(
     workingOrderId: billId,
     reopenedAt: instant.toISOString(),
     reopenedBy: personId,
+    reopenedByClose: personId === null,
     authorizedBy,
     statusBefore: bill.status,
     settledAtBefore: bill.settledAt,

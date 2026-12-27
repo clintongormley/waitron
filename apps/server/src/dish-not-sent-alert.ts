@@ -26,13 +26,12 @@ export interface DishesNotSent {
   dishes: readonly NamedDish[];
   allergyUnanswered?: true;
   paidOnOldBox?: true;
-  atDayClose?: true;
 }
 
 /**
  * Record one alert for a paid sale's {@link DishesNotSent}, showing each staff name
  * once. Keyed by the sale, since the incidents table keeps one open incident per source, device,
- * code and sale; so with no sale yet, a second bill's from the same device is left out while the
+ * code, sale and bill, not named here; so with no sale yet, a second bill's from the same device is left out while the
  * first is open. Called after a sale's order is settled, so it reads the label the sale froze. An
  * alert the database refuses is logged under its code instead.
  */
@@ -48,9 +47,7 @@ export async function raiseDishesNotSent(
   try {
     await recordDishesNotSent(tx, cfg, saleId, workingOrderId, notSent, now);
   } catch (error) {
-    // Deliberately catch every trigger refusal so the payment settles.
-    // Statement-only refusals are required, as in clearBillRequestIfPaid.
-    if (!isRefusal(error, ALERT_REFUSALS) && refusalCode(error) !== 1811) throw error;
+    if (!isAlertRefused(error)) throw error;
     // The alert's code: scripts/alert-codes.test.ts reads any dotted name here as an alert code.
     log?.("error", "route.dish_not_sent", {
       saleId,
@@ -66,6 +63,11 @@ export async function raiseDishesNotSent(
 }
 
 const ALERT_REFUSALS = [...UNIQUE_VIOLATION, ...NOT_NULL_VIOLATION];
+
+/** Deliberately any trigger's refusal of an alert too, so what the alert is about still settles.
+ * Statement-only refusals are required, as in clearBillRequestIfPaid. */
+export const isAlertRefused = (error: unknown): boolean =>
+  isRefusal(error, ALERT_REFUSALS) || refusalCode(error) === 1811;
 
 async function recordDishesNotSent(
   tx: Transaction,
@@ -89,7 +91,6 @@ async function recordDishesNotSent(
       orderLabel: order!.label,
       ...(notSent.allergyUnanswered ? { allergyUnanswered: true } : {}),
       ...(notSent.paidOnOldBox ? { paidOnOldBox: true } : {}),
-      ...(notSent.atDayClose ? { atDayClose: true } : {}),
     }),
     severity: "error",
     detectedAt: now,

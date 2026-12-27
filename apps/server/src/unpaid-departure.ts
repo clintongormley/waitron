@@ -17,7 +17,7 @@ import type { TrustedClock, TrustedReading, FiscalBackend } from "@waitron/fisca
 import { authorize } from "@waitron/identity";
 import type { Override, PinAttempts } from "@waitron/identity";
 import { AppError, decimalToCents } from "@waitron/shared";
-import type { Decimal, DeviceId, SaleId } from "@waitron/shared";
+import type { Decimal, DeviceId, SaleId, SaleSource } from "@waitron/shared";
 import {
   checkAndBumpParty,
   checkPartyRevision,
@@ -408,10 +408,11 @@ export async function insertDeparture(
   common: {
     partyId: string | null;
     reason: string;
-    recordedBy: string;
-    authorizedBy: string;
-    source: "device";
-    deviceId: DeviceId;
+    /** Both null for the day close, and only for it. */
+    recordedBy: string | null;
+    authorizedBy: string | null;
+    source: SaleSource;
+    deviceId: DeviceId | null;
   },
 ): Promise<RecordedDeparture[]> {
   const numbers = await readInvoiceNumbers(tx, [saleId]);

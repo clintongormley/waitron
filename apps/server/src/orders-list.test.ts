@@ -21,7 +21,7 @@ import {
   withTransaction,
   workingOrderLines,
 } from "@waitron/db";
-import { inTx, seatedWith, send } from "./testing/bill-venue.js";
+import { inTx, seatedWith, send, takeContribution } from "./testing/bill-venue.js";
 import { descendingIds } from "./testing/descending-ids.js";
 import { createTable } from "./testing/live-table.js";
 import {
@@ -37,7 +37,11 @@ import {
 } from "./testing/order-venue.js";
 import { listOrders, type OrderCursor, type OrderListFilter } from "./orders-list.js";
 import { readOrderDetail, type OrderDetail } from "./orders-detail.js";
-import { deferredCloseKit } from "./testing/deferred-close-fixture.js";
+import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
+import { closePrintedAtClose } from "./day-close-finish.js";
+import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { clockAt, deferredCloseKit } from "./testing/deferred-close-fixture.js";
 import { payInCash, split } from "./testing/split-after-print-fixture.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
 import { REISSUE_CUSTOMER, seedReissuedReceipt } from "./testing/reissued-receipt.js";
@@ -343,6 +347,26 @@ describe("each status, from the product's own write paths", () => {
     const { rows } = await list("status=cancelled&anyDate=true");
     expect(rows.filter(({ id }) => id === party.tabId)).toMatchObject([row]);
   });
+
+  it.each([true, false])(
+    "lists a bill cancelled while it held money as Cancelled once the day close has closed it (receipt printed: %s)",
+    async (printed) => {
+      const { tabId } = printed
+        ? { tabId: await placedIssuedBill(venue, "Red wine bottle") }
+        : await seatedWith(venue, "Red wine bottle");
+      await takeContribution(venue, tabId, "5.00");
+      expect((await cancel(tabId)).status).toBe(200);
+      const { rule, at } = await dayCloseReopenedSteps(() => ({ venue }) as never).nextDayClose();
+      const { db, backend, cfg } = venue;
+      const deps = { admission: testTradingAdmission(), db, backend, clock: clockAt(at.getTime()) };
+      const close = printed ? closePrintedAtClose : issueBillAtClose;
+      await inTx(venue, (tx) => close(tx, deps, closeOfDayConfig(cfg), tabId, rule));
+
+      expect(await rowOf(tabId)).toMatchObject({ status: "cancelled", stillOwed: null });
+      const { rows } = await list("status=cancelled&anyDate=true");
+      expect(ids(rows)).toContain(tabId);
+    },
+  );
 
   it("includeEmptyBills keeps an empty ended bill that orderIn names", async () => {
     const empty = await seatedWith(venue);

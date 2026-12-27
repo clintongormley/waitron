@@ -63,8 +63,8 @@ declare module "@waitron/shared" {
      * human look. */
     "payment.pending_outcome_unactionable": { paymentRef: string; status: string };
     /** The reconcile incidents are AGGREGATED, one per code carrying every payment: the
-     * open-incident dedup index keys on `(source, device, code, sale_id)` and these incidents all
-     * name the payment check and carry no `sale_id`, so one incident per payment would collapse
+     * open-incident dedup index keys on `(source, device, code, sale_id, working_order_id)` and
+     * these incidents all name the payment check and no sale or bill, so one incident per payment would collapse
      * into one. */
     "payment.reconcile_unsettled": {
       payments: { paymentRef: string; amount: string; settledAt: string }[];

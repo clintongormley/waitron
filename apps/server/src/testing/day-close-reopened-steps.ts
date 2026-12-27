@@ -1,7 +1,16 @@
-import { sql } from "drizzle-orm";
-import { readVenueClock, type Database } from "@waitron/db";
+import { eq, sql } from "drizzle-orm";
+import { onTestFinished } from "vitest";
+import {
+  outgoingMail,
+  persons,
+  readVenueClock,
+  saveSettings,
+  settings,
+  type Database,
+} from "@waitron/db";
 import { businessDayAt, businessDayBounds } from "@waitron/shared";
 import type { CloseOfDayRule } from "../close-of-day.js";
+import { DAILY_REPORT_MAIL_SETTINGS } from "../daily-report-mail-settings.js";
 import { lineIdOf } from "./adjustment-venue.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./advance-bills.js";
 import { observedBillActionBody } from "./bill-action-fixture.js";
@@ -160,7 +169,29 @@ export function dayCloseReopenedSteps(current: () => AdvanceVenue) {
     return other.tabId;
   }
 
+  /** Turns the daily report email on until the test ends; the emails queued. */
+  async function dailyReportEmails(): Promise<() => Promise<number>> {
+    const { db } = venue();
+    const [recipient] = await db
+      .select({ id: persons.id })
+      .from(persons)
+      .where(eq(persons.email, "owner@example.test"));
+    await inTx(venue(), (tx) =>
+      saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, {
+        doc: { enabled: true, recipientIds: [recipient!.id] },
+        expectedRevision: 0,
+        personId: null,
+      }),
+    );
+    onTestFinished(async () => {
+      await db.delete(settings).where(eq(settings.module, DAILY_REPORT_MAIL_SETTINGS.module));
+      await db.delete(outgoingMail).where(eq(outgoingMail.kind, "daily_report"));
+    });
+    return () => db.$count(outgoingMail, eq(outgoingMail.kind, "daily_report"));
+  }
+
   return {
+    dailyReportEmails,
     settled,
     advances,
     onAdvance,

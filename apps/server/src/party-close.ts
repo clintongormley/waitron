@@ -91,6 +91,7 @@ export async function finishTable(
     operatorId: string | null;
     expectedEdits: BillEditExpected[];
     keepCallsAfter?: string;
+    dayCloseAt?: string;
   },
   attendance?: { recorder: AttendanceRecorder },
 ): Promise<{ state: "closed" }> {
@@ -109,7 +110,7 @@ export async function finishTable(
     args.operatorId,
     attendance,
     args.expectedEdits,
-    { keepCallsAfter: args.keepCallsAfter },
+    args,
   );
   await handOverFinishedBills(tx, partyId);
   return closed;
@@ -189,15 +190,6 @@ export async function closeParty(
   );
   // With no operator, requirePartyClosingEdits refuses every bill that still has an editor.
   if (operatorId !== null) await discardPartyDrafts(tx, partyId, operatorId, attendance);
-
-  // A bill split from a reopened bill can outlive the table's original close.
-  if (options.dayCloseAt !== undefined) {
-    const [party] = await tx
-      .select({ state: parties.state })
-      .from(parties)
-      .where(eq(parties.id, partyId));
-    if (party?.state === "closed") return { state: "closed" };
-  }
 
   const at = options.dayCloseAt ?? nowIso();
   const tables = await memberTables(tx, partyId);

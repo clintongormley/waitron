@@ -514,10 +514,12 @@ describe("the trading day of a reported sale", () => {
       reopenedAt: string,
       closedAt: string,
       closedHow: "day_close" | "printed" | "split",
+      reopenedBy: string | null = person,
     ) {
       await suite.db.insert(billReopenings).values({
         workingOrderId: billId,
-        reopenedBy: person,
+        reopenedBy,
+        reopenedByClose: reopenedBy === null,
         reopenedAt,
         reopenedVersionId: receiptId,
         statusBefore: "settled",
@@ -570,6 +572,14 @@ describe("the trading day of a reported sale", () => {
         expect(week.grossTotal).toBe("20.90");
       },
     );
+
+    it("counts one of a bill the day close reopened on its receipt's day", async () => {
+      const at = "2026-11-18T04:01:00.000Z";
+      await reopenAndClose(at, at, "day_close", null);
+
+      expect(await correctionsOn(monday)).toEqual({ sales: 1, corrections: 1, gross: "20.90" });
+      expect(await correctionsOn(wednesday)).toEqual(none);
+    });
 
     it("counts one a person filed on the day it was filed", async () => {
       await reopenAndClose("2026-11-17T01:30:00.000Z", "2026-11-17T03:00:00.000Z", "printed");

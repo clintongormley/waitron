@@ -6,7 +6,11 @@ import type { RefusedCorrectionInput, ReissuedCorrection } from "@waitron/fiscal
 import { AppError, jobOrigin, saleId, seriesId, type NodeId } from "@waitron/shared";
 import type { VerifactuBackend } from "./backend.js";
 import { FUTURE_DATE_REFUSAL } from "./drain.js";
-import { EVERY_FILING_REFUSED, REPEATABLE_CORRECTION } from "./filing-cases.js";
+import {
+  AUTOMATIC_KEY_PREFIX,
+  EVERY_FILING_REFUSED,
+  REPEATABLE_CORRECTION,
+} from "./filing-cases.js";
 import { originalVersion } from "./receipt-and-invoice-held.js";
 import { applyCorrectiveInvoice, type InvoiceRemedy } from "./record-remedy-corrective.js";
 import type { Entorno } from "./registro-row.js";
@@ -65,7 +69,7 @@ async function dueCorrections(
   if (sifId === undefined) return [];
   const e = verifactuSubmissions;
   const r = verifactuRecords;
-  return tx.all<{ id: string; authorizedBy: string }>(sql`
+  return tx.all<{ id: string; authorizedBy: string | null }>(sql`
     select ${r.id} as id, ${sales.authorizedBy} as authorizedBy
     from ${e} indexed by verifactu_submissions_drenaje_idx
     cross join ${r} on ${r.id} = ${e.registroId}
@@ -73,7 +77,8 @@ async function dueCorrections(
     where ${e.estado} = 'rechazado' and ${e.codigoError} = ${String(FUTURE_DATE_REFUSAL)}
       and ${e.caseCause} = 'fiscal.registro_rechazado' and ${e.caseResolvedAt} is null
       and ${r.nodeId} = ${nodeId} and ${r.sifId} = ${sifId} and ${r.secuencia} <= ${upToPosition}
-      and ${sales.repeatsSaleId} is null and ${sales.authorizedBy} is not null
+      and ${sales.repeatsSaleId} is null
+      and (${sales.authorizedBy} is not null or ${sales.source} = 'business_day_close')
       and ${REPEATABLE_CORRECTION} and ${EVERY_FILING_REFUSED}
       and not exists (
         select 1 from verifactu_records later indexed by verifactu_records_sale_idx
@@ -130,7 +135,7 @@ export async function reissueRefusedCorrection(
     request: {
       caseRegistroId: recordId,
       registroId: recordId,
-      actionKey: `automatic:${recordId}`,
+      actionKey: AUTOMATIC_KEY_PREFIX + recordId,
       reason: "AEAT refused the correction for a future date; Waitron issued it again by itself.",
     },
     remedy: {

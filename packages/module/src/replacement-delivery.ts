@@ -11,7 +11,8 @@ export interface ReplacementDelivery {
       saleId: string;
       /** The sale of the invoice or correction `saleId` replaces. */
       replacedSaleId: string;
-      personId: string;
+      /** Whoever sends it; null for a correction the day close filed naming nobody. */
+      personId: string | null;
     },
   ): Promise<void>;
   /** How the replacement is being or was sent, read now from the host's own record; null when that

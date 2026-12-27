@@ -65,6 +65,7 @@ import { readWrongVatRates } from "./wrong-vat-rates.js";
 import { computeVatCorrections } from "@waitron/reporting";
 import { renderWrongVatRatesWorkbook } from "./corrections-report.js";
 import { worksheetText, worksheetRows } from "./testing/xlsx-rows.js";
+import { serveSent } from "./testing/serve-line.js";
 import {
   decimal,
   negateDecimal,
@@ -695,6 +696,7 @@ describe("readWrongVatRates, the meal day", () => {
     s.venue.db.run(
       sql`update working_orders set opened_at = '2026-09-29T20:00:00.000Z', trusted_opened_at = '2026-09-29T20:00:00.000Z' where id = ${tabId}`,
     );
+    serveSent(s.venue, tabId);
     const outcome = await withTransaction(s.venue.db, async (tx) =>
       issueBillAtClose(
         tx,

@@ -18,6 +18,7 @@ import {
   takeContribution,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { seatedWithOneHeld } from "./testing/added-dish.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import {
   capturedPending,
@@ -169,7 +170,7 @@ describe("a table bill issued after the business day it was opened in ended", ()
     const venue = await provisionBillVenue(suite.db);
     const party = await mondayBill(venue);
     await capturedPending(venue, party.tabId, 1000, { bill: MON_2230, card: WED_1100 });
-    const closed = await withTransaction(venue.db, async (tx) =>
+    const closed = withTransaction(venue.db, async (tx) =>
       issueBillAtClose(
         tx,
         {
@@ -183,7 +184,7 @@ describe("a table bill issued after the business day it was opened in ended", ()
         { dayStartedAt: new Date(TUE_0500), venueClock: await readVenueClock(tx) },
       ),
     );
-    expect(closed).toEqual({ kind: "money_moving" });
+    await expect(closed).rejects.toMatchObject({ code: "order.payment_in_flight" });
 
     expect(
       await settlePendingBillPayments({
@@ -273,7 +274,8 @@ describe("a table bill issued after the business day it was opened in ended", ()
     openedAt(venue, id, MON_2200);
     await placeOrder(
       { ...deps, admission: testTradingAdmission() },
-      venue.cfg,
+      // A box whose time is not confirmed still sends an order opened on an earlier day.
+      { ...venue.cfg, clockUnconfirmed: () => true },
       id,
       venue.operatorId,
     );
@@ -329,6 +331,8 @@ interface LateClose {
   tendered?: number;
   /** `venue`'s clock stands at the late close; money already on the bill was taken at `taken`. */
   close: (venue: BillVenue, billId: string, taken: string) => Promise<unknown>;
+  /** The day close takes a dish never sent off the bill, so beside one its bill needs sent dishes. */
+  unsent?: (venue: BillVenue, ...dishes: string[]) => ReturnType<typeof seatedHeldWith>;
 }
 
 async function answered(answer: ReturnType<typeof send>): Promise<void> {
@@ -392,6 +396,7 @@ const LATE_CLOSES: LateClose[] = [
       const late = venue.clock.now().instant;
       expect((await closeBillOnNextDay(venue, id, late)).outcome.kind).toBe("issued");
     },
+    unsent: (venue, ...dishes) => seatedWithOneHeld(venue, dishes, "Octopus"),
   },
 ];
 
@@ -418,12 +423,12 @@ describe.each([
 ])("a table bill paid and closed late across $across", (when) => {
   it.each(LATE_CLOSES)(
     "files the end of its day, its dishes sent or not, when closed by $way",
-    async ({ close, total, tendered = total }) => {
+    async ({ close, total, tendered = total, unsent = seatedHeldWith }) => {
       const provisioned = await provisionBillVenue(suite.db);
       const clock = clockAt(when.late);
       const venue = { ...provisioned, clock, app: provisioned.appAt(clock) };
 
-      for (const [dishes, seat] of Object.entries({ sent: seatedWith, unsent: seatedHeldWith })) {
+      for (const [dishes, seat] of Object.entries({ sent: seatedWith, unsent })) {
         const { tabId } = await seat(provisioned, "Croquettes", "Croquettes");
         openedAt(venue, tabId, when.opened);
 

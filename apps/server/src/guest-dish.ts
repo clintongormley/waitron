@@ -25,7 +25,7 @@ import {
 import { heldCourseGroups, guestBillBalance } from "./guest-table.js";
 import { tableSummary } from "./guest-visit.js";
 import { bodyId, invalid, object } from "./menu-request-fields.js";
-import { refuseAddedFood } from "./reopened-party-guard.js";
+import { refuseAddedFood, refuseEarlierDaysDish } from "./reopened-party-guard.js";
 import type { LineEditPlan } from "./working-order-line-edit-plan.js";
 import { holdCancellations, partyAfterEdit, removeFromLine } from "./working-order-removal.js";
 
@@ -183,6 +183,7 @@ export function changeGuestDish(
             if (parent.unitPrecision === null && !Number.isInteger(quantity)) invalid("quantity");
             const sending = now &&
               waiting && { groupId: parent.groupId!, workingOrderId: billId, lineIds: [lineId] };
+            if (sending) await refuseEarlierDaysDish(tx, deps.cfg, billId);
             // Once, before the choices change: the ticket that sends the dish carries the final ones.
             if (sending) await takeOffHoldPaper(tx, deps.cfg, partyId!, sending);
             const refuseChoice = (error: unknown): never => {

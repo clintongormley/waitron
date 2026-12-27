@@ -48,7 +48,7 @@ import {
   submitDraft,
 } from "./order-drafts.js";
 import { partyFamily, readBillsOfParties, partyZone } from "./parties.js";
-import { refuseDishOnEarlierReceipt } from "./reopened-party-guard.js";
+import { refuseEarlierDaysDish } from "./reopened-party-guard.js";
 import { requestCfg } from "./request-config.js";
 import { readDraftPreview } from "./set-menu-draft-preview.js";
 import { readBillLines } from "./stored-order-lines.js";
@@ -271,7 +271,7 @@ export function mountTillDraftRoutes(
           );
           // `saveDraft` checked the lines; one with an id was in the basket already.
           if ((body.lines as { id?: string }[]).some(({ id }) => id === undefined))
-            await refuseDishOnEarlierReceipt(tx, result.edit.billId);
+            await refuseEarlierDaysDish(tx, cfg, result.edit.billId);
           await afterStaffChange(
             tx,
             fiscal,

@@ -912,7 +912,7 @@ declare module "@waitron/shared" {
     "advance.correction_open": { workingOrderId: string; saleId: string; invoiceNumber: string };
     "bill.allergy_answered": { billId: string };
     "bill.unsent_dishes": { billId: string };
-    /** The day close leaves a reopened bill holding a dish the kitchen was not asked to make. */
+    /** A reopened bill the day close would not close by itself holds a dish the kitchen is not making. */
     "bill.dish_not_made": { workingOrderId: string };
     /** A cancel of one or several dishes that removes their charge would leave a reopened bill paid
      * off, so the box would close it again; it is refused unless the request carries
@@ -999,7 +999,7 @@ declare module "@waitron/shared" {
     "bill.not_closed": { workingOrderId: string };
     /** The bill was closed, has been reopened and has not closed again. */
     "bill.reopened": { workingOrderId: string };
-    /** A new dish, or more of one or of its extras, on a reopened bill whose receipt is from an earlier trading day. */
+    /** A dish sent or added on a bill from an earlier trading day, or more of one or of its extras on a reopened one. */
     "bill.reopened_away": { workingOrderId: string };
     "bill.collection_cancelled": { workingOrderId: string };
     /** Corrections took the bill's receipt or full invoice, and its payments on account, to zero. */
@@ -2181,7 +2181,6 @@ declare module "@waitron/shared" {
       orderLabel: string | null;
       allergyUnanswered?: true;
       paidOnOldBox?: true;
-      atDayClose?: true;
     };
     /** Raised by the release alert for held work left at a closed station. */
     "route.released_at_closed_station": {

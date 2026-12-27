@@ -27,7 +27,6 @@ import {
   inTx,
   partyRevisionOf,
   provisionBillVenue,
-  seatedHeldWith,
   seatedWith,
   send,
   strandedPending,
@@ -42,6 +41,7 @@ import {
 } from "./testing/split-after-print-fixture.js";
 import { takeOver } from "./testing/taken-over.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 const refused = vi.hoisted(() => new Map<string, Error>());
@@ -61,7 +61,7 @@ vi.mock("./day-close-reopened.js", async (importOriginal) => {
   return {
     ...original,
     readyForDayClose: (...args: Parameters<typeof original.readyForDayClose>) => {
-      const refusal = refused.get(args[1]);
+      const refusal = refused.get(args[2]);
       return refusal ? Promise.reject(refusal) : original.readyForDayClose(...args);
     },
   };
@@ -128,6 +128,7 @@ function startedBox() {
   /** One pass at `at`; the failure it ends with, or null. */
   const look = async (at: Date) => {
     instant = at;
+    serveSent(venue);
     const pass = job.pass({ now: at, signal: new AbortController().signal });
     return await pass.then(
       () => null,
@@ -201,9 +202,10 @@ function unreadMovingMoney(times: number) {
   const all = venue.db.all.bind(venue.db);
   let reads = 0;
   const spy = vi.spyOn(venue.db, "all").mockImplementation(((query: Parameters<typeof all>[0]) => {
-    const { queryChunks = [] } = query as unknown as { queryChunks?: { value?: unknown }[] };
+    const { queryChunks = [] } = query as unknown as { queryChunks?: unknown[] };
     const text = queryChunks
-      .map(({ value }) => (Array.isArray(value) ? value.join("") : ""))
+      .map((chunk) => (chunk as { value?: unknown } | null)?.value)
+      .map((value) => (Array.isArray(value) ? value.join("") : ""))
       .join("");
     if (text.includes("from refunds where state = 'pending'") && ++reads <= times) throw failure;
     return all(query);
@@ -453,9 +455,10 @@ describe("a bill the day close cannot close", () => {
   });
 });
 
-describe("a bill left open because a dish is on hold", () => {
+describe("a bill waiting for staff to say whether it was paid on the old box", () => {
   it("is not named, and holds back no report", async () => {
-    const { tabId: billId } = await seatedHeldWith(venue, "Octopus");
+    const { tabId: billId } = await seatedWith(venue, "Octopus");
+    await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
     const box = startedBox();
 
     expect(await box.named(minutesInto(1, 1))).toEqual([]);
@@ -464,41 +467,45 @@ describe("a bill left open because a dish is on hold", () => {
     expect(await startedBox().named(minutesInto(2, 90))).toEqual([]);
     expect(billOf(billId)).toEqual({ status: "open", sales: 0 });
   });
+});
 
-  it("is not named while its guest pays by card the next day, though the box has just restarted", async () => {
-    const { tabId: billId } = await seatedHeldWith(venue, "Octopus");
-    await startedBox().look(minutesInto(1, 61));
+describe("a bill with money under way", () => {
+  it("is not named while its guest pays by card the next day as the box starts", async () => {
+    const { tabId: billId } = await seatedWith(venue, "Octopus");
     await strandedPending(venue, billId, 1000);
-    const restarted = startedBox();
+    const started = startedBox();
 
-    expect(await restarted.named(minutesInto(1, 480))).toEqual([]);
-    endMoney(billId);
-    expect(await restarted.named(minutesInto(1, 481))).toEqual([]);
+    expect(await started.named(minutesInto(1, 480))).toEqual([]);
     expect(billOf(billId)).toEqual({ status: "open", sales: 0 });
+    endMoney(billId);
+    expect(await started.named(minutesInto(1, 481))).toEqual([]);
+    expect(billOf(billId)).toEqual({ status: "placed", sales: 1 });
   });
 
-  it("is not named while its guest pays by card, though another bill is stuck, and each payment counts its own hour", async () => {
-    const { tabId: billId } = await seatedHeldWith(venue, "Octopus");
+  it("counts its own hour for each payment, though another bill is stuck since the day before", async () => {
     const { tabId: stuck } = await seatedWith(venue, "Octopus");
     await strandedPending(venue, stuck, 100);
     const box = startedBox();
     expect(await box.named(minutesInto(1, 1))).toEqual([]);
     expect(await box.named(minutesInto(1, 61))).toEqual([stuck]);
 
+    const { tabId: billId } = await seatedWith(venue, "Octopus");
+    venue.db.run(sql`update working_orders
+      set trusted_opened_at = ${minutesInto(1, 600).toISOString()} where id = ${billId}`);
     await strandedPending(venue, billId, 1000);
-    expect(await box.named(minutesInto(1, 480))).toEqual([stuck]);
+    expect(await box.named(minutesInto(2, 1))).toEqual([stuck]);
     endMoney(billId);
-    expect(await box.named(minutesInto(1, 481))).toEqual([stuck]);
-
     await strandedPending(venue, billId, 1000);
-    expect(await box.named(minutesInto(1, 560))).toEqual([stuck]);
+    expect(await box.named(minutesInto(2, 61))).toEqual([stuck]);
+    expect(await box.named(minutesInto(2, 120))).toEqual([stuck]);
+    expect(await box.named(minutesInto(2, 121))).toEqual([stuck, billId]);
   });
 
   it.each([
     ["card", (billId: string) => strandedPending(venue, billId, 100)],
     ["refund", pendingRefund],
   ])("gives a %s started just after another its own hour", async (_, start) => {
-    const { tabId: billId } = await seatedHeldWith(venue, "Octopus");
+    const { tabId: billId } = await seatedWith(venue, "Octopus");
     const { tabId: control } = await seatedWith(venue, "Octopus");
     for (const id of [billId, control]) {
       await seedCashWithTip(venue.db, id, venue.operatorId);

@@ -49,7 +49,12 @@ import {
 import { readOrderInvoice, wholeCreditOf } from "./cancel-credit.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { readEmailNow, readShownCorrectiveDelivery } from "./corrective-delivery.js";
-import { readyForDayClose, settleClosedWithNoTill } from "./day-close-reopened.js";
+import { leaveOwing } from "./day-close-finish.js";
+import {
+  openedOrPaidBy,
+  readySourceForDayClose,
+  settleClosedWithNoTill,
+} from "./day-close-reopened.js";
 import { groupBy } from "./group-by.js";
 import { productKey } from "./added-rows.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
@@ -125,7 +130,7 @@ export async function closeReopenedBill(
   operator: { personId: string | null },
   closingAbove: ReadonlySet<string> = new Set(),
   sources: SourceClosing = {},
-): Promise<{ reopeningId: string; reopenedBy: string; correctiveSaleId: SaleId | null }> {
+): Promise<{ reopeningId: string; reopenedBy: string | null; correctiveSaleId: SaleId | null }> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
   const reopening = await openReopeningOf(tx, billId);
@@ -198,7 +203,7 @@ export async function closeReopenedBill(
       await issueIfFullyPaid(tx, deps, cfg, billId, operator.personId ?? undefined, {
         closeZero: true,
       });
-    else await settleClosedWithNoTill(tx, deps, cfg, billId, reopening.reopenedAt);
+    else await settleClosedWithNoTill(tx, deps, cfg, billId, reopening.countsAt);
   }
   return { reopeningId: reopening.id, reopenedBy: reopening.reopenedBy, correctiveSaleId };
 }
@@ -235,8 +240,9 @@ export async function closeSettledReopenedBill(
  * `personId` is known. When it is not emailed so, a `split` close whose `personId` is known sends it
  * by {@link deliverSplitCorrection}; any other prints it where {@link correctiveReceiptPrints} says
  * it prints, else lists it as not delivered and logs that. With no till, the email names whoever
- * reopened the bill, and what is not emailed goes by {@link printOnDepartmentReceiptPrinter}. A
- * failure to choose or send never undoes the close, nor the payment or refund it is part of.
+ * reopened the bill, else {@link openedOrPaidBy}, and what is not emailed goes by
+ * {@link printOnDepartmentReceiptPrinter}. A failure to choose or send never undoes the close, nor
+ * the payment or refund it is part of.
  */
 export async function closeAndDeliverReopenedBill(
   tx: Transaction,
@@ -275,7 +281,9 @@ export async function closeAndDeliverReopenedBill(
   );
   if (correctiveSaleId === null) return;
   // A delivery by email names a person, even when nobody closed the bill.
-  const sender = isDeviceConfig(cfg) ? personId : reopenedBy;
+  const sender = isDeviceConfig(cfg)
+    ? personId
+    : (reopenedBy ?? (await openedOrPaidBy(tx, billId)));
   if (emailTo !== null && sender !== null) {
     const recipient = emailTo;
     const emailed = await optionalDocument(
@@ -602,12 +610,14 @@ async function openReopeningOf(tx: Transaction, billId: string) {
   const [bill] = await tx
     .select({
       partyId: workingOrders.partyId,
+      openedAt: workingOrders.trustedOpenedAt,
       reopening: {
         id: billReopenings.id,
         statusBefore: billReopenings.statusBefore,
         settledAtBefore: billReopenings.settledAtBefore,
         reopenedAt: billReopenings.reopenedAt,
         reopenedBy: billReopenings.reopenedBy,
+        byClose: billReopenings.reopenedByClose,
       },
     })
     .from(workingOrders)
@@ -618,7 +628,9 @@ async function openReopeningOf(tx: Transaction, billId: string) {
     .where(eq(workingOrders.id, billId));
   if (bill === undefined) throw new AppError("working_order.not_found", { workingOrderId: billId });
   if (bill.reopening === null) throw new AppError("bill.not_reopened", { workingOrderId: billId });
-  return { partyId: bill.partyId, ...bill.reopening };
+  // The day close reopens a bill after its day has ended, only to take off a dish never sent.
+  const countsAt = bill.reopening.byClose ? bill.openedAt! : bill.reopening.reopenedAt;
+  return { partyId: bill.partyId, ...bill.reopening, countsAt };
 }
 
 async function fileChange(
@@ -721,8 +733,8 @@ async function fileCorrection(
  * Closes, as `split`, every still-reopened bill {@link nextSource} finds for `billId`, oldest first,
  * so no dish is charged on two live receipts once `billId` issues, delivering each correction as {@link closeAndDeliverReopenedBill} does. Bills in
  * `closing` are being closed further up the same call and are left to it. The day close first makes
- * each ready ({@link readyForDayClose}), closes it naming nobody, and writes a discount that no
- * longer holds as it stands. Refuses `bill.reopened` for such a bill when `cfg` is neither a
+ * each ready ({@link readySourceForDayClose}), closes it naming nobody, writing a discount that no
+ * longer holds as it stands, and marks one whose day has ended left unpaid if it owes ({@link leaveOwing}). Refuses `bill.reopened` for such a bill when `cfg` is neither a
  * device's nor the day close's, or when the day close may not close it.
  */
 export async function closeReopenedSourcesFirst(
@@ -741,8 +753,8 @@ export async function closeReopenedSourcesFirst(
   for await (const source of reopenedSources(tx, billId, excluded)) {
     if (origin.source !== "device" && origin.source !== "business_day_close")
       throw new AppError("bill.reopened", { workingOrderId: source });
-    if (dayClose) await readyForDayClose(tx, source, cfg.nodeId);
     const closer = { ...cfg, origin };
+    const takenOff = dayClose ? await readySourceForDayClose(tx, deps, closer, source) : undefined;
     // Either closes `source`'s own sources first, through this function.
     if (how.unsent)
       await closeReopenedBill(tx, deps, closer, source, "split", { personId }, excluded, how);
@@ -757,6 +769,7 @@ export async function closeReopenedSourcesFirst(
         excluded,
         how,
       );
+    if (takenOff !== undefined) await leaveOwing(tx, deps, closer, source, takenOff);
   }
 }
 

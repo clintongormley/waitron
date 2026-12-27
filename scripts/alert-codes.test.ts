@@ -25,6 +25,7 @@ const INCIDENT_CODE_SOURCES = [
   "apps/server/src/bill-payments-loop.ts",
   "apps/server/src/bill-refund-alerts.ts",
   "apps/server/src/closed-station-alert.ts",
+  "apps/server/src/day-close-alert.ts",
   "apps/server/src/dish-not-sent-alert.ts",
   "apps/server/src/invoice-correction-alerts.ts",
   "apps/server/src/refused-correction-job.ts",

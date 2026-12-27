@@ -23,6 +23,7 @@ import { moveGuests, joinTables } from "./testing/table-action-fixture.js";
 import { removeLiveTables } from "./table-removal.js";
 import { recordTableSettlement } from "./till-sale.js";
 import { defaultLayout } from "./testing/floor-sets.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
 import { finishTable } from "./testing/party-close-fixture.js";
 import { closePartyTables } from "./party-close.js";
 import { recentTableOrders, allowTableOrders, tableGuestOrders } from "./guest-approval.js";
@@ -2179,6 +2180,37 @@ it.each([true, false])(
       submissionId: id,
       billId: order.acceptedBillId,
     });
+  },
+);
+
+it.each(["paid", "expired", "never started"])(
+  "closes a phone order paid first at the day's end once its payment is %s",
+  async (end) => {
+    const { visit, pay, recover, paymentDeps, provider } = await approvedCheckout(
+      end === "expired",
+    );
+    if (end !== "never started") await pay(visit.pass);
+    const partyId = (await db.select().from(guestTableOrders).get())!.pending!.partyId!;
+    const look = async (when: string) => {
+      vi.setSystemTime(new Date(when));
+      expect(await newDayCloseJob(paymentDeps, { at: new Date() }).pass()).toBeNull();
+      const party = await db.select().from(parties).where(eq(parties.id, partyId)).get();
+      return [party!.state, (await seatFor(partyId))!.status];
+    };
+    const first = await look("2026-12-24T05:00:00Z");
+    if (end !== "never started") {
+      expect(first).toEqual(["open", "open"]);
+      expect(await db.select().from(guestTableOrders)).toMatchObject([{ pending: { partyId } }]);
+      if (end === "paid") expect(await recover()).toMatchObject({ received: 1, errors: [] });
+      else
+        expect(
+          await settlePendingBillPayments({ ...paymentDeps, onlineProvider: async () => provider }),
+        ).toMatchObject({ failed: 1, errors: [] });
+    }
+    const paid = end === "paid";
+    expect(await look("2026-12-24T05:01:00Z")).toEqual(["closed", paid ? "settled" : "abandoned"]);
+    expect((await db.select().from(sales)).map(({ total }) => total)).toEqual(paid ? [2200] : []);
+    expect(await ticketsOf(partyId)).toHaveLength(paid ? 1 : 0);
   },
 );
 

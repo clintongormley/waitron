@@ -17,6 +17,7 @@ import {
 } from "./columns.js";
 import { devices } from "./devices.js";
 import { persons } from "./identity/persons.js";
+import { invoiceCorrections } from "./invoice-corrections.js";
 import { type StagedInvoiceDelivery, workingOrders } from "./orders.js";
 import { originChecks, customerSaleSourceColumn } from "./origin.js";
 import { waiterFloats } from "./waiter-floats.js";
@@ -151,6 +152,7 @@ export const billKeptTips = table(
     amount: money("amount").notNull(),
     keptBy: id("kept_by").notNull(),
     keptAt: tsString("kept_at").notNull(),
+    invoiceCorrectionId: id("invoice_correction_id"),
   },
   (t) => [
     foreignKey({
@@ -163,9 +165,17 @@ export const billKeptTips = table(
       foreignColumns: [persons.id],
       name: "bill_kept_tips_keeper_fk",
     }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.invoiceCorrectionId],
+      foreignColumns: [invoiceCorrections.id],
+      name: "bill_kept_tips_correction_fk",
+    }).onDelete("restrict"),
     check("bill_kept_tips_amount_ck", sql`${t.amount} > 0`),
     index("bill_kept_tips_payment_idx").on(t.billPaymentId),
     index("bill_kept_tips_at_idx").on(t.keptAt),
+    index("bill_kept_tips_correction_idx")
+      .on(t.invoiceCorrectionId)
+      .where(sql`${t.invoiceCorrectionId} is not null`),
   ],
 );
 

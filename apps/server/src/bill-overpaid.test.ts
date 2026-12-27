@@ -25,6 +25,7 @@ import {
   type RefundAnswer,
 } from "@waitron/payments";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
 import { clockAtIso, closeBillOnNextDay, filedFor } from "./testing/later-sale-date-fixture.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -391,7 +392,9 @@ describe("A1515 a bill left owing less than it was paid", () => {
         venue.db.all(
           sql`select sum(held) as cents from bill_payments where working_order_id = ${billId}`,
         );
-      expect(await close()).toBe("money_moving");
+      await expect(close()).rejects.toMatchObject({
+        code: kind === "charge" ? "order.payment_in_flight" : "bill.refund_in_progress",
+      });
       expect(await invoicesOf(billId)).toEqual([]);
       expect(held()).toEqual([{ cents: 0 }]);
       if (pending) {
@@ -1437,7 +1440,10 @@ describe("A1515 a bill left owing less than it was paid", () => {
       expectedPartyRevision: await partyRevisionOf(venue, billId),
     });
     expect(empty.status).toBe(200);
-    expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
+    const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
+    expect(outcome.kind).toBe("issued");
+    // One bill's close leaves its table to the day close's last step.
+    expect(await newDayCloseJob(venue, { at: closedAt }).pass()).toBeNull();
     expect(await statusOf(venue, empty.json.billId as string)).toBe("abandoned");
     expect(venue.db.all(sql`select state from parties where id = ${partyId}`)).toEqual([
       { state: "closed" },

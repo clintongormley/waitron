@@ -20,6 +20,7 @@ import { seedNode, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { SQL_VARIABLE_LIMIT } from "@waitron/store";
 import { tipOpenings } from "@waitron/workforce";
 import { persons } from "@waitron/identity";
 import { computeDailyClose } from "@waitron/reporting";
@@ -55,6 +56,7 @@ import { filedOf, sentCounterOrder } from "./testing/exactly-paid-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
+import { markServedAtTable, serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 const refused = vi.hoisted(() => new Map<string, Error>());
@@ -203,6 +205,7 @@ function look(definition: ReturnType<typeof job>) {
  * too, unless it was seated while the time was unconfirmed. */
 async function billOpenedAt(openedAt: number) {
   const party = await seatedWith({ ...venue, app: seatingApp }, "Red wine bottle");
+  serveSent(venue, party.tabId);
   const stored = new Date(openedAt).toISOString();
   venue.db.run(sql`
     update working_orders
@@ -328,6 +331,7 @@ describe("bills.close_of_day", () => {
       offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
     );
     const id = await sentCounterOrder(venue, zoneId, [TORTE], { givenAway: [1] });
+    markServedAtTable(venue, id);
     const payment = await strandedPending(venue, id, 1800);
     const definition = job();
     at = day(0).endAt + 60_000;
@@ -389,6 +393,26 @@ describe("bills.close_of_day", () => {
       }),
     ]);
     expect(issued(second)).toBe(true);
+  });
+
+  it("closes a due bill beside more drafts of the new day than one statement can bind", async ({
+    onTestFinished,
+  }) => {
+    const due = await billOpenedAt(day(0).startAt + HOUR);
+    at = day(0).endAt + 60_000;
+    const opened = new Date(day(0).endAt).toISOString();
+    onTestFinished(
+      () => void venue.db.run(sql`delete from working_orders where label = 'many drafts'`),
+    );
+    venue.db.run(sql`with recursive n(i) as
+        (select 1 union all select i + 1 from n where i <= ${SQL_VARIABLE_LIMIT})
+      insert into working_orders (id, source, dining, label, order_number, node_id, opened_at,
+        trusted_opened_at) select 'draft-' || i, 'dashboard', 'eat_in', 'many drafts',
+        1000000 + i, ${venue.cfg.nodeId}, ${opened}, ${opened} from n`);
+
+    await look(job());
+
+    expect(issued(due)).toBe(true);
   });
 
   it("on a box started two days after the end, issues the bills of both earlier days at once", async () => {

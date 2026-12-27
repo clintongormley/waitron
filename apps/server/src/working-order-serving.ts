@@ -203,7 +203,9 @@ export async function ordersWithUnfiredDish(
 export async function unfiredDishes(
   tx: Transaction,
   orderIds: readonly string[],
-): Promise<(NamedDish & { workingOrderId: string })[]> {
+): Promise<
+  (NamedDish & { id: string; workingOrderId: string; ticketRequestedAt: string | null })[]
+> {
   if (orderIds.length === 0) return [];
   const lines = await tx
     .select({

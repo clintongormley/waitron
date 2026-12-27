@@ -9,7 +9,11 @@ export {
 } from "@waitron/db";
 export type { AdjustmentSplit, AdjustmentStage } from "@waitron/db";
 export * from "./policy.js";
-export { BILL_CANCELLED_REASON, LEFT_WITHOUT_PAYING_REASON } from "./fixed-reasons.js";
+export {
+  BILL_CANCELLED_REASON,
+  DAY_CLOSE_REASON,
+  LEFT_WITHOUT_PAYING_REASON,
+} from "./fixed-reasons.js";
 export {
   REASON_KINDS,
   ADJUSTMENT_ACTIONS,

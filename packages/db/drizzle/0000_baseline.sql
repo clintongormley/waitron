@@ -384,6 +384,9 @@ CREATE TABLE `order_events` (
           when json_extract("order_events"."detail", '$.source') is 'customer' then
             "order_events"."kind" in ('group.submitted', 'group.joined', 'group.removed')
             and "order_events"."actor_id" is null and "order_events"."actor_device_id" is null
+          when json_extract("order_events"."detail", '$.source') is 'business_day_close' then
+            "order_events"."kind" = 'group.removed'
+            and "order_events"."actor_id" is null and "order_events"."actor_device_id" is null
           else ("order_events"."actor_id" is null) <> ("order_events"."actor_device_id" is null)
         end)),
 	CONSTRAINT "order_events_draft_ck" CHECK("order_events"."kind" not like 'draft.%' or
@@ -755,9 +758,11 @@ CREATE TABLE `line_service_cancellations` (
 	`quantity` integer NOT NULL,
 	`cancelled_at` text NOT NULL,
 	`was_started` integer NOT NULL,
-	`actor_id` text NOT NULL,
+	`actor_id` text,
+	`by_close` integer DEFAULT false NOT NULL,
 	FOREIGN KEY (`line_id`) REFERENCES `working_order_lines`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`actor_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "line_service_cancellations_actor_ck" CHECK(("line_service_cancellations"."actor_id" is null) = "line_service_cancellations"."by_close" and ("line_service_cancellations"."by_close" = 0 or "line_service_cancellations"."was_started" = 0)),
 	CONSTRAINT "line_service_cancellations_quantity_ck" CHECK("line_service_cancellations"."quantity" > 0)
 );
 --> statement-breakpoint
@@ -1515,13 +1520,16 @@ CREATE TABLE `bill_kept_tips` (
 	`amount` integer NOT NULL,
 	`kept_by` text NOT NULL,
 	`kept_at` text NOT NULL,
+	`invoice_correction_id` text,
 	FOREIGN KEY (`bill_payment_id`) REFERENCES `bill_payments`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`kept_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`invoice_correction_id`) REFERENCES `invoice_corrections`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "bill_kept_tips_amount_ck" CHECK("bill_kept_tips"."amount" > 0)
 );
 --> statement-breakpoint
 CREATE INDEX `bill_kept_tips_payment_idx` ON `bill_kept_tips` (`bill_payment_id`);--> statement-breakpoint
 CREATE INDEX `bill_kept_tips_at_idx` ON `bill_kept_tips` (`kept_at`);--> statement-breakpoint
+CREATE INDEX `bill_kept_tips_correction_idx` ON `bill_kept_tips` (`invoice_correction_id`) WHERE "bill_kept_tips"."invoice_correction_id" is not null;--> statement-breakpoint
 CREATE TABLE `bill_payments` (
 	`id` text PRIMARY KEY NOT NULL,
 	`working_order_id` text NOT NULL,
@@ -1622,7 +1630,8 @@ CREATE TABLE `bill_reopenings` (
 	`id` text PRIMARY KEY NOT NULL,
 	`working_order_id` text NOT NULL,
 	`reopened_at` text NOT NULL,
-	`reopened_by` text NOT NULL,
+	`reopened_by` text,
+	`reopened_by_close` integer DEFAULT false NOT NULL,
 	`authorized_by` text,
 	`status_before` text NOT NULL,
 	`settled_at_before` text,
@@ -1643,6 +1652,9 @@ CREATE TABLE `bill_reopenings` (
 	CONSTRAINT "bill_reopenings_closed_ck" CHECK(("bill_reopenings"."closed_at" is null and "bill_reopenings"."closed_by" is null and "bill_reopenings"."closed_how" is null
           and "bill_reopenings"."corrective_sale_id" is null)
         or ("bill_reopenings"."closed_at" is not null and "bill_reopenings"."closed_how" is not null)),
+	CONSTRAINT "bill_reopenings_reopener_ck" CHECK(("bill_reopenings"."reopened_by" is null) = "bill_reopenings"."reopened_by_close"
+        and ("bill_reopenings"."reopened_by" is not null or ("bill_reopenings"."authorized_by" is null and "bill_reopenings"."closed_by" is null
+          and coalesce("bill_reopenings"."closed_how", 'day_close') = 'day_close'))),
 	CONSTRAINT "bill_reopenings_printed_lines_ck" CHECK("bill_reopenings"."printed_lines" is null
         or ("bill_reopenings"."corrective_sale_id" is not null and json_valid("bill_reopenings"."printed_lines") and json_type("bill_reopenings"."printed_lines") = 'object')),
 	CONSTRAINT "bill_reopenings_unchanged_ck" CHECK("bill_reopenings"."closed_how" <> 'unchanged' or "bill_reopenings"."corrective_sale_id" is null)
@@ -1881,8 +1893,8 @@ CREATE TABLE `unpaid_departures` (
 	`sale_id` text NOT NULL,
 	`amount` integer NOT NULL,
 	`reason` text NOT NULL,
-	`recorded_by` text NOT NULL,
-	`authorized_by` text NOT NULL,
+	`recorded_by` text,
+	`authorized_by` text,
 	`source` text NOT NULL,
 	`device_id` text,
 	`recorded_at` text NOT NULL,
@@ -1893,6 +1905,8 @@ CREATE TABLE `unpaid_departures` (
 	FOREIGN KEY (`recorded_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`authorized_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "unpaid_departures_amount_ck" CHECK("unpaid_departures"."amount" > 0),
+	CONSTRAINT "unpaid_departures_person_ck" CHECK(("unpaid_departures"."recorded_by" is null) = ("unpaid_departures"."source" = 'business_day_close')
+        and ("unpaid_departures"."authorized_by" is null) = ("unpaid_departures"."source" = 'business_day_close')),
 	CONSTRAINT "unpaid_departures_source_ck" CHECK("unpaid_departures"."source" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return')),
 	CONSTRAINT "unpaid_departures_source_device_ck" CHECK(("unpaid_departures"."source" = 'device') = ("unpaid_departures"."device_id" is not null))
 );
@@ -1928,6 +1942,7 @@ CREATE TABLE `incidents` (
 	`source` text NOT NULL,
 	`device_id` text,
 	`sale_id` text,
+	`working_order_id` text,
 	`code` text NOT NULL,
 	`params` text DEFAULT '{}' NOT NULL,
 	`severity` text NOT NULL,
@@ -1938,6 +1953,7 @@ CREATE TABLE `incidents` (
 	`acknowledged_note` text,
 	FOREIGN KEY (`device_id`) REFERENCES `devices`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`acknowledged_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "incidents_severity_ck" CHECK("incidents"."severity" in ('warning', 'error')),
 	CONSTRAINT "incidents_code_ck" CHECK("incidents"."code" <> ''),
@@ -1948,7 +1964,7 @@ CREATE TABLE `incidents` (
 CREATE INDEX `incidents_origin_open_idx` ON `incidents` (`source`,`device_id`,`detected_at`);--> statement-breakpoint
 CREATE INDEX `incidents_handled_idx` ON `incidents` (`acknowledged_at`);--> statement-breakpoint
 CREATE INDEX `incidents_code_detected_idx` ON `incidents` (`code`,`detected_at`);--> statement-breakpoint
-CREATE UNIQUE INDEX `incidents_open_dedup` ON `incidents` (`source`,case when "device_id" is null then '' else "device_id" end,`code`,case when "sale_id" is null then '' else "sale_id" end) WHERE "incidents"."acknowledged_at" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX `incidents_open_dedup` ON `incidents` (`source`,case when "device_id" is null then '' else "device_id" end,`code`,case when "sale_id" is null then '' else "sale_id" end,case when "working_order_id" is null then '' else "working_order_id" end) WHERE "incidents"."acknowledged_at" is null;--> statement-breakpoint
 CREATE TABLE `change_log` (
 	`id` text PRIMARY KEY NOT NULL,
 	`payload` text NOT NULL
@@ -3501,18 +3517,37 @@ BEGIN
       OR (old.state = 'received' AND new.state = 'received'
         AND new.applied + new.tip + new.held = old.applied + old.tip + old.held
         AND ((new.tip > old.tip AND new.held = old.held)
-          OR (new.held > old.held AND new.tip = old.tip))
+          OR (new.held > old.held AND (new.tip = old.tip
+            -- A cancelled bill's tip goes back to the guest with the rest of its money.
+            OR (new.tip < old.tip AND new.applied = old.applied
+              AND exists (SELECT 1 FROM order_amendments
+                WHERE working_order_id = old.working_order_id AND kind = 'order_cancelled')
+              AND new.tip >= (SELECT coalesce(sum(tip_amount - kept_tip_amount), 0) FROM refunds
+                  WHERE state IN ('pending', 'completed')
+                    AND (bill_payment_id = old.id OR tender_id IN
+                      (SELECT id FROM tenders WHERE bill_payment_id = old.id)))
+                + (SELECT coalesce(sum(amount), 0) FROM bill_kept_tips
+                  WHERE bill_payment_id = old.id)))))
         AND new.applied + CASE WHEN new.held = old.held THEN new.held ELSE 0 END >= (SELECT coalesce(sum(applied_amount), 0) FROM refunds
           WHERE state IN ('pending', 'completed')
             AND (bill_payment_id = old.id OR tender_id IN
               (SELECT id FROM tenders WHERE bill_payment_id = old.id)))
-        AND NOT exists (SELECT 1 FROM tenders JOIN sales ON sales.id = tenders.sale_id
+        AND (exists (SELECT 1 FROM bill_kept_tips k
+            -- An advance's money becomes a tip only beside the correction that takes it off its receipt.
+            JOIN invoice_corrections c ON c.id = k.invoice_correction_id AND c.state = 'open'
+            JOIN bill_advances a ON a.advance_sale_id = c.original_sale_id
+              AND a.bill_payment_id = k.bill_payment_id
+            WHERE k.bill_payment_id = old.id AND k.amount = new.tip - old.tip
+              -- Each kept tip moves its money once.
+              AND new.tip = (SELECT coalesce(sum(tip_amount), 0) FROM tenders WHERE sale_id = a.advance_sale_id)
+                + (SELECT sum(amount) FROM bill_kept_tips WHERE bill_payment_id = old.id))
+          OR (NOT exists (SELECT 1 FROM tenders JOIN sales ON sales.id = tenders.sale_id
           WHERE tenders.bill_payment_id = old.id AND sales.working_order_id IS NOT old.working_order_id)
         AND exists (SELECT 1 FROM working_orders WHERE id = old.working_order_id
           AND (status IN ('open', 'placed')
             OR (status = 'settled' AND new.tip > old.tip AND old.method IN ('cash', 'card')
               AND exists (SELECT 1 FROM bill_reopenings
-                WHERE working_order_id = old.working_order_id AND closed_at IS NOT NULL))))))
+                WHERE working_order_id = old.working_order_id AND closed_at IS NOT NULL))))))))
     AND (new.remaining_after IS old.remaining_after
       OR (old.state = 'pending' AND new.state = 'received' AND old.method = 'card'))
     AND (new.received_after_row IS old.received_after_row
@@ -5198,6 +5233,7 @@ BEGIN
     OR new.working_order_id IS NOT old.working_order_id
     OR new.reopened_at IS NOT old.reopened_at
     OR new.reopened_by IS NOT old.reopened_by
+    OR new.reopened_by_close IS NOT old.reopened_by_close
     OR new.authorized_by IS NOT old.authorized_by
     OR new.status_before IS NOT old.status_before
     OR new.settled_at_before IS NOT old.settled_at_before

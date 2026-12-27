@@ -157,6 +157,7 @@ export interface OrderDeparture {
   reason: string;
   recordedBy: string | null;
   authorizedBy: string | null;
+  closedByBox?: true;
   amount: Decimal;
 }
 
@@ -829,13 +830,19 @@ async function readDeparture(tx: Transaction, billId: string): Promise<OrderDepa
   const names = await tx
     .select({ id: persons.id, name: persons.displayName })
     .from(persons)
-    .where(inArray(persons.id, [departure.recordedBy, departure.authorizedBy]));
-  const nameOf = (id: string) => names.find((person) => person.id === id)?.name ?? null;
+    .where(
+      inArray(
+        persons.id,
+        [departure.recordedBy, departure.authorizedBy].filter((id) => id !== null),
+      ),
+    );
+  const nameOf = (id: string | null) => names.find((person) => person.id === id)?.name ?? null;
   return {
     recordedAt: departure.recordedAt,
     reason: departure.reason,
     recordedBy: nameOf(departure.recordedBy),
     authorizedBy: nameOf(departure.authorizedBy),
+    ...(departure.recordedBy === null ? { closedByBox: true as const } : {}),
     amount: centsToDecimal(departure.amount),
   };
 }

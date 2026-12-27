@@ -20,6 +20,7 @@ import {
   takeContribution,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { addDish, seatedWithOneHeld } from "./testing/added-dish.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { holdTenPercent } from "./testing/bill-discounts.js";
 import { cancelItemHttp, seedGivenAwayLine } from "./testing/cancel-line.js";
@@ -39,6 +40,7 @@ import {
 } from "./testing/exactly-paid-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { listCounterWaiting } from "./working-order-counter.js";
+import { markServedAtTable, serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 // The area's dine-in rate: 21%, and 10% from Wednesday 18 March 2026.
@@ -82,6 +84,7 @@ async function mondayBill(venue: BillVenue, ...dishes: string[]): Promise<string
 }
 
 function closeAt(venue: BillVenue, billId: string, at: string, dayStartedAt: string) {
+  serveSent(venue, billId);
   return withTransaction(venue.db, async (tx) =>
     issueBillAtClose(
       tx,
@@ -96,6 +99,25 @@ function closeAt(venue: BillVenue, billId: string, at: string, dayStartedAt: str
       { dayStartedAt: new Date(dayStartedAt), venueClock: await readVenueClock(tx) },
     ),
   );
+}
+
+/** Adds Croquettes to a sent Counter order, saved and not sent. */
+function saveCroquettes(venue: BillVenue, id: string) {
+  return withTransaction(venue.db, (tx) =>
+    saveCounterAddition(tx, venue, venue.operatorId, id, venue.offerFor("Croquettes")),
+  );
+}
+
+/** Adds Croquettes to a table's bill, on hold, as if on the day it was opened: the till refuses a
+ * dish on an earlier day's bill. */
+async function holdCroquettes(venue: BillVenue, tabId: string) {
+  const { partyId, opened } = venue.db.get<{ partyId: string; opened: string }>(
+    sql`select party_id as partyId, trusted_opened_at as opened from working_orders
+      where id = ${tabId}`,
+  )!;
+  openedAt(venue, tabId, new Date().toISOString());
+  await addDish(venue, { partyId, tabId }, venue.offerFor("Croquettes"));
+  openedAt(venue, tabId, opened);
 }
 
 /** Opens a correction giving back all 5.00 of the bill's only advance; the correction's id. */
@@ -222,7 +244,8 @@ describe("a close-of-day ticket's sale date", () => {
         opened: MON_2200,
         givenAway: paid === null ? [1] : [],
       });
-      if (paid !== null) await storeCash(venue, id, paid, MON_2230);
+      if (paid === null) markServedAtTable(venue, id);
+      else await storeCash(venue, id, paid, MON_2230);
 
       expect((await closeAt(venue, id, at, dayStartedAt)).kind).toBe("issued");
 
@@ -356,7 +379,8 @@ describe("a close-of-day ticket's sale date", () => {
           opened: MON_2200,
           givenAway: advance === null ? [1] : [],
         });
-        if (advance !== null) {
+        if (advance === null) markServedAtTable(venue, id);
+        else {
           const app = venue.appAt(clockAt(MON_2230));
           await takeCashContribution({ ...venue, app }, id, advance, true);
           await holdTenPercent(venue, complaint, id);
@@ -367,6 +391,9 @@ describe("a close-of-day ticket's sale date", () => {
 
       expect((await closeAt(venue, closed, at, dayStartedAt)).kind).toBe("issued");
       expect(collectedAt(venue, closed)).not.toBeNull();
+      expect(
+        venue.db.get(sql`select settled_at as at from working_orders where id = ${closed}`),
+      ).toEqual({ at: new Date(Date.parse(TUE_0500) - 1).toISOString() });
       const answer = await send(
         venue.appAt(clockAt(at)),
         venue.cookie,
@@ -434,16 +461,19 @@ describe("a close-of-day ticket's sale date", () => {
           venue.db,
           async (tx) => (await createAdjustmentReason(tx, REASONS.complaint)).id,
         );
-        const paidBill = async (sent: boolean) => {
-          let id: string;
+        const allHeld = async () => {
+          if (place === "counter") return heldCounterOrder(venue, zoneId, [TORTE], MON_2200);
+          return (await seatedHeldWith(venue, TORTE)).tabId;
+        };
+        const allSent = async () => {
           if (place === "counter")
-            id = sent
-              ? await sentCounterOrder(venue, zoneId, [TORTE], { opened: MON_2200 })
-              : await heldCounterOrder(venue, zoneId, [TORTE], MON_2200);
-          else {
-            id = (await (sent ? seatedWith : seatedHeldWith)(venue, TORTE)).tabId;
-            openedAt(venue, id, MON_2200);
-          }
+            return sentCounterOrder(venue, zoneId, [TORTE], { opened: MON_2200 });
+          return (await seatedWith(venue, TORTE)).tabId;
+        };
+        /** `oneHeld` adds Croquettes nobody sends, which the day close takes off. */
+        const paidBill = async (open: () => Promise<string>, oneHeld = false) => {
+          const id = await open();
+          if (place === "table") openedAt(venue, id, MON_2200);
           if (money === "cash") await storeCash(venue, id, "18.00", MON_2230);
           else {
             const app = venue.appAt(clockAt(MON_2230));
@@ -456,15 +486,17 @@ describe("a close-of-day ticket's sale date", () => {
             }
             await holdTenPercent(venue, complaint, id);
           }
+          if (oneHeld && place === "counter") await saveCroquettes(venue, id);
+          else if (oneHeld) await holdCroquettes(venue, id);
           return id;
         };
         const total = money === "cash" ? 1800 : 0;
         const operationDate = mealDay === issueDate ? null : mealDay;
 
         for (const sent of [true, false]) {
-          const closed = await paidBill(sent);
+          const closed = await paidBill(allSent, !sent);
           expect((await closeAt(venue, closed, at, dayStartedAt)).kind).toBe("issued");
-          const pressed = await paidBill(sent);
+          const pressed = await paidBill(sent ? allSent : allHeld);
           const answer = await send(
             venue.appAt(clockAt(at)),
             venue.cookie,
@@ -484,8 +516,11 @@ describe("a close-of-day ticket's sale date", () => {
 
   it("is a table's day end when it was paid after that day, with or without a dish never sent", async () => {
     const venue = await provisionBillVenue(suite.db);
-    for (const seat of [seatedWith, seatedHeldWith]) {
-      const { tabId } = await seat(venue, TORTE);
+    for (const seat of [
+      () => seatedWith(venue, TORTE),
+      () => seatedWithOneHeld(venue, [TORTE], "Croquettes"),
+    ]) {
+      const { tabId } = await seat();
       openedAt(venue, tabId, MON_2200);
       await storeCash(venue, tabId, "18.00", "2026-03-18T11:00:00.000Z");
 
@@ -535,28 +570,22 @@ describe("a sent Counter order at 0.00 that took a payment", () => {
     return { venue, id };
   }
 
-  async function expectIssuedOnce(venue: BillVenue, id: string): Promise<void> {
+  async function expectCancelled(venue: BillVenue, id: string): Promise<void> {
     expect(await statusOf(venue, id)).toBe("placed");
-    expect((await closeAt(venue, id, THU_1200, THU_0500)).kind).toBe("issued");
+    expect(await closeAt(venue, id, THU_1200, THU_0500)).toEqual({ kind: "empty_ended" });
     expect(await closeAt(venue, id, THU_1200, THU_0500)).toEqual({ kind: "not_due" });
-    expect(filedOf(venue, id)).toMatchObject([
-      { total: 0, tendered: 0, operationDate: "2026-03-17", issueDate: "2026-03-19" },
-    ]);
-    expect(await statusOf(venue, id)).toBe("settled");
-    expect(collectedAt(venue, id)).not.toBeNull();
+    expect(filedOf(venue, id)).toEqual([]);
+    expect(await statusOf(venue, id)).toBe("abandoned");
   }
 
   it.each([
     ["in cash", "cash", "0.00"],
     ["by card with its tip", "card", "2.00"],
-  ] as const)(
-    "is issued once at 0.00 when it was all given back, paid %s",
-    async (_, method, tip) => {
-      const { venue, id } = await paidThenGivenBack(method, tip, tip);
+  ] as const)("is cancelled when it was all given back, paid %s", async (_, method, tip) => {
+    const { venue, id } = await paidThenGivenBack(method, tip, tip);
 
-      await expectIssuedOnce(venue, id);
-    },
-  );
+    await expectCancelled(venue, id);
+  });
 
   it("is dated by the end of its business day when paying 0.00 closes it, its money all given back", async () => {
     const { venue, id } = await paidThenGivenBack("cash", "0.00", "0.00");
@@ -579,7 +608,7 @@ describe("a sent Counter order at 0.00 that took a payment", () => {
     ["", "cash", "0.00"],
     [", its card tip kept", "card", "2.00"],
   ] as const)(
-    "is issued once at 0.00 when its only advance was given back in full%s",
+    "is cancelled when its only advance was given back in full%s",
     async (_, method, tip) => {
       const { venue, id } = await torteGivenAway();
       await takeContribution(venue, id, "5.00", { method, tip, ownReceipt: true });
@@ -588,7 +617,7 @@ describe("a sent Counter order at 0.00 that took a payment", () => {
       else await giveCardAdvanceBack(venue, id, correctionId);
       await cancelCroquettes(venue, id);
 
-      await expectIssuedOnce(venue, id);
+      await expectCancelled(venue, id);
       expect(
         venue.db.all(sql`select sum(tip) as tip from bill_payments where working_order_id = ${id}`),
       ).toEqual([{ tip: Number(tip) * 100 }]);
@@ -624,23 +653,31 @@ describe("a bill with a dish never sent", () => {
     return { venue, zoneId };
   }
 
-  it.each([
-    ["at 0.00 whose only advance was given back in full", true],
-    ["that owes, while its advance is being given back", false],
-  ])("leaves a table open %s", async (_, givenBack) => {
+  /** A table with a Torte on hold whose advance of 5.00 is being given back. */
+  async function advanceBeingGivenBack() {
     const { venue } = await venueAtMonday();
     const { tabId } = await seatedHeldWith(venue, TORTE);
     openedAt(venue, tabId, MON_2200);
     await takeCashContribution(venue, tabId, "5.00", true);
-    const correctionId = await openAdvanceCorrection(venue, tabId);
-    if (givenBack) {
-      await giveAdvanceBack(venue, correctionId);
-      await seedGivenAwayLine(venue, tabId, 1);
-    }
+    return { venue, tabId, correctionId: await openAdvanceCorrection(venue, tabId) };
+  }
 
-    expect(await closeAt(venue, tabId, THU_1200, THU_0500)).toEqual({
-      kind: "left_open",
-      reason: "dish_not_made",
+  it("ends a table at 0.00 whose only advance was given back in full, filing nothing", async () => {
+    const { venue, tabId, correctionId } = await advanceBeingGivenBack();
+    await giveAdvanceBack(venue, correctionId);
+    await seedGivenAwayLine(venue, tabId, 1);
+
+    expect(await closeAt(venue, tabId, THU_1200, THU_0500)).toEqual({ kind: "empty_ended" });
+
+    expect(filedOf(venue, tabId)).toEqual([]);
+    expect(await statusOf(venue, tabId)).toBe("abandoned");
+  });
+
+  it("leaves a table open that owes, while its advance is being given back", async () => {
+    const { venue, tabId } = await advanceBeingGivenBack();
+
+    await expect(closeAt(venue, tabId, THU_1200, THU_0500)).rejects.toMatchObject({
+      code: "advance.correction_open",
     });
 
     expect(filedOf(venue, tabId)).toEqual([]);
@@ -649,7 +686,8 @@ describe("a bill with a dish never sent", () => {
 
   it("settles a paid Counter order when its last payment was taken", async () => {
     const { venue, zoneId } = await venueAtMonday();
-    const id = await heldCounterOrder(venue, zoneId, [TORTE], MON_2200);
+    const id = await sentCounterOrder(venue, zoneId, [TORTE], { opened: MON_2200 });
+    await saveCroquettes(venue, id);
     await storeCash(venue, id, "15.00", MON_2230);
     await storeCash(venue, id, "3.00", WED_1200);
 
@@ -693,9 +731,7 @@ describe("a bill with a dish never sent", () => {
     const { venue, zoneId } = await venueAtMonday();
     const id = await sentCounterOrder(venue, zoneId, [TORTE, "Croquettes"], { opened: MON_2200 });
     await takeCashContribution(venue, id, "20.00", true);
-    await withTransaction(venue.db, (tx) =>
-      saveCounterAddition(tx, venue, venue.operatorId, id, venue.offerFor("Croquettes")),
-    );
+    await saveCroquettes(venue, id);
     const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1);
     expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
     expect(await statusOf(venue, id)).toBe("placed");

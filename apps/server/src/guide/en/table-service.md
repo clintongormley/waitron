@@ -226,7 +226,7 @@ When a table customer needs an invoice in their name, choose **Full invoice** fo
 enter their identifier, legal name and complete address, then choose **Use full invoice**, before the bill is printed
 or takes its final payment. The saved choice lets the bill grow above the simplified-invoice limit. Paying the table bill in full
 or printing it with **Print the bill** issues the invoice; recording it unpaid with **Close without
-paying** also issues it, leaving the amount unpaid. If the bill is still open at day end, Waitron waits for pending payments before issuing the invoice, and for held dishes unless the bill is paid exactly.
+paying** also issues it, leaving the amount unpaid. If the bill is still open at day end, Waitron waits for pending payments, takes off the dishes it doesn’t charge for, and then issues the invoice for the rest.
 
 For a Counter order you’ve already sent, open it in **Find a bill**. If you can take orders
 and no receipt has been issued, choose **Pay** → **Whole bill** → **Full invoice instead**.
@@ -1370,19 +1370,43 @@ the bill in **Find a bill**, choose **Reopen bill**, then pick **The counter** o
 table under **Reopen at**: the reopened bill goes there. On the counter it opens as a Counter order
 and is paid there like any other.
 
-At day end, Waitron normally issues a receipt for each open table bill and prints it on the
-[department's receipt printer](printers.md#venue-printers). If it does not print, **Alerts** on the dashboard lists it: print it from **Orders** there. Take its
-payment with **Pay**, or record it unpaid with **Close without paying**. At day end, a Counter order that is paid in full also gets its receipt.
-So does one you sent to the kitchen that comes to €0.00.
-If the guest wants a receipt when they pay and it has already printed, open it in **Find a bill** and
-choose **Print again** for a marked copy. A bill with held dishes stays open unless it is paid exactly. Then it gets its receipt, and **Alerts** lists those dishes. Send any dishes you still want before day end.
-When Waitron issues or settles the bill at day end, it cancels any dishes left in its basket.
-A bill with a refund under way on a payment that has its own receipt or invoice stays
-open until that refund is finished or cancelled. About an hour after the day ends, **Alerts** names a bill
+At day end, Waitron closes the bills opened that day and frees their tables. It does the same with
+Counter orders. The dishes it charges for depend on the bill:
+
+- **Never printed, and with no money on it:** only the dishes marked as served stay, and any you cancelled but
+  still charged for. The others come off, even if they were sent to the kitchen. If none stays, the bill is
+  cancelled and no receipt is issued.
+- **Printed, reopened, or with a payment on it:** every dish sent to the kitchen stays. A dish never sent, such
+  as one on hold, comes off. If a till has already taken the full amount, though, the receipt was issued then,
+  and the dish stays on it.
+
+Before then, mark the dishes you have served and send any you still want: a bill from an earlier day takes no
+more dishes.
+
+What happens next depends on the bill:
+
+- **Dishes are left on it:** it gets its receipt or invoice, which prints on the
+  [department's receipt printer](printers.md#venue-printers). If it does not print, **Alerts** on the
+  dashboard lists it: print it from **Orders** there.
+- **There is still money to pay:** Waitron records the rest as unpaid. When the guest comes back, open the bill in
+  [**Find a bill**](table-service.md#find-a-bill) and take the payment with **Pay**. If the guest wants a
+  receipt and it has already printed, choose **Print again** for a marked copy. You can
+  reopen a table's bill to change it only if at least one of its dishes was marked as served. You cannot
+  reopen a Counter order left unpaid this way.
+- **The guests have paid more than it now comes to:** the extra is in **Find a bill**, under **Overpaid**.
+- **No dishes are left on it:** it closes without a receipt. If its receipt was already issued, Waitron corrects it to €0.00.
+
+**Alerts** shows a row for each bill that lost a dish this way or was left unpaid. The row names the
+dishes taken off, the amount still owed and, at a table, any dishes not marked as served.
+
+Waitron also cancels any dishes left in a bill's basket. An online order for a later day stays open.
+So does a bill with a payment or refund under way, until it finishes.
+About an hour after the day ends, **Alerts** names a bill
 that cannot close because of an error, or a payment or refund still under way.
 A bill this box found open after an emergency switch or a restore
 stays open until you [answer **Has this table paid?**](table-service.md#copied-bill) for it. After an
-emergency switch, it can also close by itself when the old box returns.
+emergency switch, it can also close by itself when the old box returns. If its receipt was issued before the
+switch or restore, the bill and its table stay open even after you answer, until you close the bill.
 
 If the box issues a receipt at day end without a staff name, **View details** in **Orders** shows **The box, at the day close** beside it.
 
@@ -1464,7 +1488,9 @@ table paid?** For a Counter order it asks **Has this order been paid?** Ask the 
 unanswered. The till asks again the next time you work on the bill.
 
 - **Not paid: treat as a normal bill** makes it an ordinary bill again. Take payment with **Pay** as
-  usual.
+  usual. If the bill is from an earlier day and its receipt was not issued before the switch or restore, do it
+  straight away: Waitron can close it by itself at any time. If it was never printed, has no money on it and none
+  of its dishes was marked as served, Waitron cancels it.
 - **Paid on the old box** asks for the **Invoice number** on the guests' receipt, already filled
   in when the bill was printed before the switch. Choose **Close as paid on the old box**, or
   **Not known** if the guests have no receipt. Waitron closes the bill without taking a payment or

@@ -71,3 +71,12 @@ export const LEFT_WITHOUT_PAYING_NAMES = {
 export const BILL_CANCELLED_NAMES = {
   es: "Cuenta anulada",
 } as const satisfies Partial<Record<StarterContentLanguage, string>>;
+
+/** The other languages' names of the fixed reason Closed at the end of the day. */
+export const DAY_CLOSE_NAMES = {
+  es: "Cerrada al final del día",
+  ca: "Tancat al final de la jornada",
+  "ca-ES-valencia": "Tancat al final de la jornada",
+  gl: "Pechada ao final do día",
+  eu: "Eguna amaitzean itxia",
+} as const satisfies Partial<Record<StarterContentLanguage, string>>;

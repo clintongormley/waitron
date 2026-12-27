@@ -29,6 +29,7 @@ import { paySavedBillInCash } from "./testing/bill-payment-fixture.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { openTillSession } from "./testing/session-device.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
 
 // A445: a free item on a takeaway ticket mixing VAT rates files its share of the price paid at its
@@ -246,6 +247,7 @@ describe("a free item on a takeaway ticket mixing VAT rates", () => {
 
   it("files the same split when the close of day issues the ticket", async () => {
     const billId = await saladWithFreeWater();
+    serveSent(venue, billId);
     const outcome = await inTx(venue, async (tx) =>
       issueBillAtClose(
         tx,

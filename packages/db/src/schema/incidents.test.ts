@@ -33,6 +33,19 @@ describe("incident handlers", () => {
     expect((await suite.db.select().from(incidents))[0]!.acknowledgedBy).toBeNull();
   });
 
+  it("refuses an incident about a bill that does not exist", async () => {
+    const error = await captureError(() =>
+      suite.db.insert(incidents).values({
+        source: "business_day_close",
+        workingOrderId: "missing",
+        code: "backup.stream_behind",
+        severity: "warning",
+        detectedAt: "2026-11-14T12:00:00.000Z",
+      }),
+    );
+    expect(FOREIGN_KEY_VIOLATION).toContain((error as { errcode: number } | undefined)?.errcode);
+  });
+
   it("accepts a real person", async () => {
     const [person] = await suite.db
       .insert(persons)

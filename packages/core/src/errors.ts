@@ -207,7 +207,7 @@ declare module "@waitron/shared" {
     "chain.verification_failed": {
       deviceId: string | null;
       /** Every issue from one check, in one incident: `incidents_open_dedup` allows one open
-       * incident per (source, device, code, sale), so one row per issue would keep only the first. */
+       * incident per (source, device, code, sale, bill), so one row per issue would keep only the first. */
       issues: Array<{
         /** The module's own issue code — e.g. `predecessor-hash-mismatch` — never itself a
          * translation key: it is regime-specific and not registered on this shared surface. */

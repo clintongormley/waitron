@@ -874,9 +874,9 @@ describe("orphan remediation", () => {
       NOW,
     );
     expect(result.remediated).toBe(0);
-    // Both orphans share a null sale_id and the payment check's source: without aggregation, the
+    // Both orphans name no sale or bill and share the payment check's source: without aggregation, the
     // second `payment.reconcile_remediation_failed` insert would collide on the open-incident dedup
-    // key (source, device, code, sale_id) and be silently dropped.
+    // key (source, device, code, sale_id, working_order_id) and be silently dropped.
     const { rows } = parseParams<{
       count: number;
       payments: { paymentRef: string; amount: string; reason: string }[];

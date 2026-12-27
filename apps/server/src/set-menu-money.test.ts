@@ -71,6 +71,7 @@ import {
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { cancelItemForTest, cancelLine } from "./testing/cancel-line.js";
 import { REASONS } from "./testing/adjustment-venue.js";
+import { serveSent } from "./testing/serve-line.js";
 
 let spec: SpecVenue;
 let venue: PartyVenue;
@@ -474,6 +475,7 @@ async function closeDeferred(tabId: string, total: string, invoiceType: "F1" | "
 const issuingPaths: Record<string, Path> = {
   ...paths,
   "close of day": async ({ tabId }) => {
+    serveSent(venue, tabId);
     const outcome = await inTx(venue, async (tx) =>
       issueBillAtClose(
         tx,

@@ -257,7 +257,7 @@ gardada a elección, a conta pode superar o límite da factura simplificada.
 
 Emites a factura ao cobrar toda a conta da mesa ou ao imprimila con **Imprime a conta**.
 Se escolles **Pecha sen cobrar**, tamén se emite a factura e o importe queda pendente de pagamento.
-Se a conta segue aberta, ao rematar a xornada Waitron agarda a que se resolvan os pagamentos pendentes antes de emitir a factura. Tamén agarda a que se envíen os pratos en espera, agás se a conta está pagada xusto polo seu importe.
+Se a conta segue aberta, ao rematar a xornada Waitron agarda a que se resolvan os pagamentos pendentes, retira os pratos que non vai cobrar e emite a factura polo resto.
 
 Se xa enviaches un pedido do Mostrador, ábreo en **Busca unha conta**. Se podes tomar pedidos
 e aínda non se emitiu o tícket, escolle **Cobra** → **Conta enteira** → **Usa unha factura completa**.
@@ -1489,20 +1489,45 @@ abre **⋮** e escolle **Reabre a conta** nesa conta. Se xa pechaches a mesa, ab
 ou unha mesa libre ou ocupada. A conta reábrese alí. No Mostrador ábrese como pedido de Mostrador
 e cóbrase coma calquera outro.
 
-Se ao rematar o día de actividade queda aberta unha conta de mesa, emítese o tícket e sae pola
-[impresora de tíckets do departamento](printers.md#venue-printers). Se non se imprime, veralo en **Avisos** do panel de control. Imprímeo desde **Pedidos**.
-Cobra con **Cobra** ou rexistra a conta como impagada con **Pecha sen cobrar**. Ao rematar o día de actividade, un pedido de Mostrador pagado por completo tamén recibe o seu tícket.
-Tamén o recibe un pedido enviado á cociña que suma 0,00 €.
-Se o cliente quere un tícket ao pagar e xa se imprimiu, ábreo en **Busca unha conta** e
-escolle **Imprime de novo** para darlle unha copia marcada. Se hai pratos en espera, a conta segue aberta, agás se está pagada xusto polo seu importe. Nese caso recibe o tícket e eses pratos aparecen en **Avisos**. Envía os pratos que aínda queiras servir antes de que remate a xornada.
-Ao emitir o tícket ou liquidar a conta ao peche da xornada, Waitron cancela os pratos que quedan na cesta desa conta.
-Se estás a devolver un pagamento con tícket ou factura
-de seu, a conta segue aberta ata que remates ou canceles a devolución. Máis ou menos unha hora despois de rematar a xornada, **Avisos** indica a conta
+Ao rematar o día de actividade, Waitron pecha as contas abertas ese día e deixa libres as súas mesas. Fai o mesmo cos
+pedidos de Mostrador. Os pratos que cobra dependen da conta:
+
+- **Sen imprimir, e sen diñeiro cobrado ou con todo devolto:** só quedan os pratos marcados como servidos
+  e os que cancelaches cobrándoos. Os demais retíranse, aínda que se enviasen á cociña. Se non queda ningún, a conta cancélase e non
+  se emite ningún tícket.
+- **Impresa, reaberta ou con diñeiro cobrado:** quedan todos os pratos enviados á cociña. Un prato que non se
+  enviou, como un en espera, retírase. Pero se nunha caixa xa se cobrou todo o importe, o tícket emitiuse nese
+  momento e o prato segue nel.
+
+Antes desa hora, marca os pratos que serviches e envía os que aínda queiras servir: a unha conta dun día anterior
+non se lle poden engadir máis.
+
+O que pasa despois depende da conta:
+
+- **Quedan pratos:** recibe o seu tícket ou factura, que sae pola
+  [impresora de tíckets do departamento](printers.md#venue-printers). Se non se imprime, veralo en
+  **Avisos** do panel de control. Imprímeo desde **Pedidos**.
+- **Queda algo por cobrar:** Waitron rexistra o resto como impagado. Cando o cliente volva, abre a conta en
+  [**Busca unha conta**](table-service.md#find-a-bill) e cobra con **Cobra**. Se quere un tícket e xa se
+  imprimiu, escolle **Imprime de novo** para darlle unha copia marcada. Só podes reabrir a conta dunha
+  mesa para cambiala se polo menos un dos seus pratos se marcou como servido. Un pedido de Mostrador que
+  quedou así sen pagar non se pode reabrir.
+- **Os clientes pagaron máis do que agora suma:** o importe de máis está en **Busca unha conta**, en
+  **Pago de máis**.
+- **Non queda ningún prato:** péchase sen tícket. Se o tícket xa se emitira, Waitron corríxeo a 0,00 €.
+
+**Avisos** amosa unha fila por cada conta que perdeu algún prato así ou quedou sen pagar. A fila indica os
+pratos retirados, o importe que falta e, nunha mesa, os pratos sen marcar como servidos.
+
+Waitron tamén cancela os pratos que quedan na cesta dunha conta. Un pedido en liña para outro día segue
+aberto. Tamén segue aberta unha conta cun cobro ou unha devolución en curso, ata que remate.
+Máis ou menos unha hora despois de rematar a xornada, **Avisos** indica a conta
 que non se pode pechar por un erro, ou por un cobro ou unha devolución aínda en curso.
 Se o servidor atopou a
 conta aberta tras un cambio de emerxencia ou unha restauración, seguirá aberta ata que
 [respondas a **Pagou esta mesa?**](table-service.md#copied-bill). Tras un cambio de emerxencia,
-tamén pode pecharse soa cando volva o servidor anterior.
+tamén pode pecharse soa cando volva o servidor anterior. Se o seu tícket se emitiu antes do cambio ou da
+restauración, a conta e a mesa seguen abertas aínda que respondas, ata que peches a conta.
 
 Se o servidor emite un tícket ao peche da xornada sen o nome de ninguén do persoal, **Amosa os detalles**, en **Pedidos**, mostra **O servidor, ao peche da xornada** a carón do tícket.
 
@@ -1589,7 +1614,9 @@ tocas fóra do panel, a pregunta queda sen responder. Volverás vela a próxima 
 con esa conta.
 
 - **Sen pagar: conta normal** volve deixar a conta coma calquera outra. Cobra con **Cobra** como
-  de costume.
+  de costume. Se a conta é dun día anterior e o seu tícket non se emitiu antes do cambio ou da restauración,
+  cóbraa axiña: Waitron pode pechala pola súa conta en calquera momento. Se non se imprimiu, non ten diñeiro
+  cobrado e ningún dos seus pratos se marcou como servido, Waitron cancélaa.
 - **Pagada no servidor anterior** pídeche o **Número de factura** do tícket dos comensais. Se
   imprimiches a conta antes do cambio, xa aparece cuberto. Escolle **Pecha como pagada no servidor
   anterior** ou **Non se sabe** se non teñen tícket. Waitron pecha a conta sen cobrar nin emitir

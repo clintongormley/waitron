@@ -120,7 +120,7 @@ function givenThroughTicket(refund: SQL): SQL {
 }
 
 // The day close settles every bill whose extra it sets aside (`held`), and only a reopening opens
-// one again, so a settled overpaid bill never reopened was closed by it.
+// one again, so a settled overpaid bill never reopened by staff was closed by it.
 export function keptTipRelation(inZones?: OrderZoneCondition, open = "[]"): SQL {
   return sql`with shares as (
     ${keptBillShares}
@@ -137,7 +137,7 @@ export function keptTipRelation(inZones?: OrderZoneCondition, open = "[]"): SQL 
       k.kept_by as operator_id, person.display_name as staff_name, k.amount_cents,
       wo.order_number, wo.bill_number, s.source,
       (wo.status = 'settled' and not exists(select 1 from bill_reopenings r
-        where r.working_order_id = wo.id)) as closed_at_day_close,
+        where r.working_order_id = wo.id and r.reopened_by_close = 0)) as closed_at_day_close,
       z.name as zone_name, json_array(wo.id) as scope_order_ids,
       coalesce(nullif(wo.label,''),p.name,${tableNames}) as table_name,
       wo.order_number || ' ' || coalesce(wo.label,'') || ' ' || coalesce(p.name,'') || ' ' ||

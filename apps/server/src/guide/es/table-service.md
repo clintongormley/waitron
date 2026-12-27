@@ -237,7 +237,7 @@ la cuenta, introduce su identificador, su razón social y su dirección completa
 factura completa** antes de imprimir la cuenta o de su último pago. La elección guardada permite superar el límite de factura simplificada. Al cobrar toda
 la cuenta o al imprimirla con **Imprimir la cuenta** se emite la factura; al registrarla sin pagar con
 **Cerrar sin cobrar** también se emite y queda pendiente de pago. Si la cuenta sigue abierta,
-al terminar el día de trabajo, Waitron espera a que se resuelvan los pagos pendientes antes de emitir la factura. También espera a que se envíen los platos en espera, salvo si la cuenta está pagada justo por su importe.
+al terminar el día de trabajo, Waitron espera a que se resuelvan los pagos pendientes, quita los platos que no va a cobrar y emite la factura por el resto.
 
 Si ya has enviado un pedido del mostrador, ábrelo en **Buscar cuenta**. Si puedes tomar pedidos
 y aún no se ha emitido el ticket, elige **Cobrar** → **Toda la cuenta** → **Factura completa en su lugar**.
@@ -1430,20 +1430,45 @@ cerrado, abre la cuenta en **Buscar cuenta**, elige **Reabrir cuenta** y despué
 una mesa libre u ocupada en **Reabrir en**: la cuenta reabierta pasa allí. En el mostrador se abre
 como pedido de mostrador y se cobra allí como cualquier otro.
 
-Una cuenta de mesa que sigue abierta al terminar el día de trabajo recibe entonces su ticket, que sale por la
-[impresora de tickets del departamento](printers.md#venue-printers). Si no se imprime, aparece en **Avisos** del panel: imprímelo allí desde
-**Pedidos**. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**. Al terminar el día de trabajo, un pedido de mostrador pagado por completo también recibe su ticket.
-También lo recibe un pedido enviado a cocina que suma 0,00 €.
-Si el cliente quiere un ticket al pagar y ya se ha impreso, ábrelo en **Buscar cuenta** y
-elige **Imprimir otra vez** para darle una copia marcada. Si hay platos en espera, la cuenta sigue abierta, salvo si está pagada justo por su importe. En ese caso recibe su ticket y esos platos aparecen en **Avisos**. Envía los platos que aún quieras servir antes de que termine el día.
-Al emitir el ticket o liquidar la cuenta al cierre del día, Waitron cancela los platos que quedan en la cesta de esa cuenta.
-Una cuenta con una devolución en curso de un pago que tiene su propio
-ticket o factura sigue abierta hasta que esa devolución se termine o se anule. Más o menos una hora después de terminar el día, **Avisos** indica la cuenta
+Al terminar el día de trabajo, Waitron cierra las cuentas abiertas ese día y deja libres sus mesas. Hace lo mismo
+con los pedidos de mostrador. Los platos que cobra dependen de la cuenta:
+
+- **Sin imprimir, y sin dinero cobrado o con todo devuelto:** solo quedan los platos marcados como servidos
+  y los que cancelaste cobrándolos. Los demás se quitan, aunque se hayan enviado a la cocina. Si no queda ninguno, la cuenta se
+  cancela y no se emite ningún ticket.
+- **Impresa, reabierta o con dinero cobrado:** quedan todos los platos enviados a la cocina. Un plato que no se
+  envió, como uno en espera, se quita. Pero si en una caja ya se cobró todo el importe, el ticket se emitió en
+  ese momento y el plato sigue en él.
+
+Antes de esa hora, marca los platos que has servido y envía los que aún quieras servir: a una cuenta de un día
+anterior no se le pueden añadir más.
+
+Lo que pasa después depende de la cuenta:
+
+- **Quedan platos:** recibe su ticket o factura, que sale por la
+  [impresora de tickets del departamento](printers.md#venue-printers). Si no se imprime, aparece en
+  **Avisos** del panel: imprímelo allí desde **Pedidos**.
+- **Queda dinero por cobrar:** Waitron registra el resto sin pagar. Cuando el cliente vuelva, abre la cuenta en
+  [**Buscar cuenta**](table-service.md#find-a-bill) y cobra con **Cobrar**. Si quiere un ticket y ya se ha
+  impreso, elige **Imprimir otra vez** para darle una copia marcada. Solo puedes reabrir la cuenta de
+  una mesa para cambiarla si al menos uno de sus platos se marcó como servido. Un pedido de mostrador que
+  quedó así sin pagar no se puede reabrir.
+- **Los clientes han pagado más de lo que ahora suma:** el importe extra está en **Buscar cuenta**, en
+  **Pagado de más**.
+- **No queda ningún plato:** se cierra sin ticket. Si el ticket ya se había emitido, Waitron lo corrige a 0,00 €.
+
+**Avisos** muestra una fila por cada cuenta que perdió algún plato así o quedó sin pagar. La fila indica los
+platos quitados, el importe que falta y, en una mesa, los platos sin marcar como servidos.
+
+Waitron también cancela los platos que quedan en la cesta de una cuenta. Un pedido en línea para otro día sigue
+abierto. También sigue abierta una cuenta con un cobro o una devolución en curso, hasta que termine.
+Más o menos una hora después de terminar el día, **Avisos** indica la cuenta
 que no se puede cerrar por un error, o por un cobro o una devolución aún en curso.
 Una cuenta que este servidor
 encontró abierta tras un traspaso de emergencia o una restauración sigue abierta hasta que
 [respondas **¿Ha pagado esta mesa?**](table-service.md#copied-bill) para ella. Tras un traspaso de
-emergencia, también puede cerrarse sola al volver el servidor anterior.
+emergencia, también puede cerrarse sola al volver el servidor anterior. Si su ticket se emitió antes del
+traspaso o de la restauración, la cuenta y su mesa siguen abiertas aunque respondas, hasta que cierres la cuenta.
 
 Si el servidor emite un ticket al cierre del día sin el nombre de nadie del personal, **Ver detalle**, en **Pedidos**, muestra **El servidor, al cierre del día** junto al ticket.
 
@@ -1526,7 +1551,9 @@ pasarle platos o sacarlos de ella, la caja pregunta **¿Ha pagado esta mesa?** P
 fuera del panel. La caja vuelve a preguntar la próxima vez que trabajes con esa cuenta.
 
 - **No ha pagado: cuenta normal** la convierte de nuevo en una cuenta normal. Cóbrala
-  con **Cobrar** como siempre.
+  con **Cobrar** como siempre. Si la cuenta es de un día anterior y su ticket no se emitió antes del
+  traspaso o de la restauración, cóbrala enseguida: Waitron puede cerrarla por su cuenta en cualquier momento.
+  Si no se ha impreso, no tiene dinero cobrado y ninguno de sus platos se marcó como servido, Waitron la cancela.
 - **Pagada en el servidor anterior** pide el **Número de factura** del ticket de los clientes, ya
   rellenado si la cuenta se imprimió antes del traspaso. Elige **Cerrar como pagada en el servidor
   anterior**, o **No se sabe** si los clientes no tienen el ticket. Waitron cierra la cuenta sin
