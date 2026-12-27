@@ -685,8 +685,11 @@ async function runHeld(
       : createRecoveryRestoreRunner(ALL_MODULES, operation, secret);
   const openedRecovery =
     marker.kind === "stream" ? undefined : await readOpenedArchiveRecovery(deps.stateDir);
-  if (marker.kind === "stream")
+  if (marker.kind === "stream") {
+    // The staged database remains the source until placement finishes.
+    await rm(attachmentPath(deps.stateDir, STREAM_PLACEMENT), { force: true });
     await requireLiveCopySpace(attachmentPath(deps.stateDir, STREAM_DB), deps.statfs);
+  }
   if (context !== undefined && operation !== undefined) {
     const validation = {
       ...deps,

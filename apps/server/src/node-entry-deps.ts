@@ -25,7 +25,7 @@ export interface EntryDeps {
    *  is lost silently by any caller that forgets the dependency. */
   assertNotAhead?: (venueDir: string, migrationsRoot: string) => Promise<void>;
   /** Final missing-database guard only. Cleanup runs before the first space count. */
-  clearReplacedDatabases?: (venueDir: string, log: Logger) => Promise<void>;
+  assertReplacementPresent?: (venueDir: string, log: Logger) => Promise<void>;
   clearRestoreSecretFiles?: (stateDir: string, log: Logger) => Promise<void>;
   /** Defaults to the real `lockVenueDatabase`, never a no-op: the clearing is safe only while the
    *  folder is held. */

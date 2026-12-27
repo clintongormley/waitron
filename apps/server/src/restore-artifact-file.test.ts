@@ -384,9 +384,10 @@ it("refuses a raw archive before staging on a full destination and before placem
     256 * 1024 * 1024 + (await stat(validated.databasePath)).size + validated.nodeDump.byteLength;
   await validated.discard();
   const enrolRestoreDiskKey = vi.fn(async () => {});
-  let available = need - 1;
+  let scratch = need - 1;
+  let available = need;
   const statfs = async (dir: string) => ({
-    bavail: dir === target ? available : 2 ** 32,
+    bavail: dir === target ? available : scratch,
     frsize: 1,
   });
   const stage = () =>
@@ -413,6 +414,9 @@ it("refuses a raw archive before staging on a full destination and before placem
         ),
     );
   const refusal = { code: "restore.archive_resource_limit" };
+  await expect(stage()).rejects.toMatchObject(refusal);
+  scratch++;
+  available--;
   await expect(stage()).rejects.toMatchObject(refusal);
   expect(enrolRestoreDiskKey).not.toHaveBeenCalled();
   expect(await readRestoreFlowPhase(f.stateDir)).toBeNull();

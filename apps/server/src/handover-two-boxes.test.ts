@@ -1516,7 +1516,7 @@ describe("a confirmed return after an emergency switch, then Wipe and remove", (
         venueDir: oldVenue,
         logDir: join(scratch, "logs"),
         assertNotAhead: () => Promise.resolve(),
-        clearReplacedDatabases: () => Promise.resolve(),
+        assertReplacementPresent: () => Promise.resolve(),
         loadBoxEnv,
         readRecoveryState: () => Promise.resolve(state),
         writeRecoveryState: (_dir: string, next: RecoveryState) => {

@@ -2116,6 +2116,7 @@ describe("stageStreamRestore (the setup wizard's path)", () => {
         log: () => {},
         statfs,
       });
+    await writeFile(join(deps.stateDir, "flows/restore/placement.db"), "left from a failed copy");
     bavail = floor + bytes - 1;
     await expect(run()).rejects.toMatchObject(refusal);
     await expect(stat(join(deps.stateDir, "flows/restore/placement.db"))).rejects.toMatchObject({

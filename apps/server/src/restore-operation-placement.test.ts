@@ -9,7 +9,7 @@ import { readVenue, readCurrentMasterKey } from "@waitron/db";
 import { diskRoot, masterKeyId } from "@waitron/credentials";
 import { seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
-import { symlink, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { symlink, stat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -389,6 +389,21 @@ it.each(["admission", "placed"])(
   },
 );
 
+it("reserves the working database and node copy before admission", async () => {
+  const { validated, deps } = await fixture(regime(async () => ({ report: "restored" })));
+  const check = vi.fn(async () => {});
+  deps.withModuleOperations!.checkBeforePlacement = check;
+  const bytes = (await stat(validated.databasePath)).size;
+  const bavail = 256 * 1024 * 1024 + bytes + 2 * validated.nodeDump.byteLength - 1;
+  await expect(
+    writeValidated(validated, {
+      ...deps,
+      statfs: async () => ({ bavail, frsize: 1 }),
+    }),
+  ).rejects.toMatchObject({ code: "restore.archive_resource_limit" });
+  expect(check).not.toHaveBeenCalled();
+});
+
 it("admission refuses a lost node before placement", async () => {
   const f = await fixture(regime(async () => ({ report: "restored" })));
   f.deps.withModuleOperations!.checkBeforePlacement = async () => {};
@@ -678,6 +693,7 @@ it("never authenticates or calls hooks when the restore keeps the target identit
   await writeValidated(f.validated, {
     ...f.deps,
     skipSecrets: true,
+    statfs: async () => ({ bavail: 0, frsize: 1 }),
     withModuleOperations: async () => {
       throw new Error("unexpected authentication");
     },

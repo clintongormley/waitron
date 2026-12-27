@@ -1,4 +1,4 @@
-import { assertNoStartAgainDeletion, readRestoreFlowPhase } from "@waitron/provisioning";
+import { assertVenueFirstSetupAllowed, readRestoreFlowPhase } from "@waitron/provisioning";
 import { hasChangeMarker } from "./other-box-check.js";
 import { DatabaseSync } from "node:sqlite";
 import { codeOf } from "@waitron/server-kit";
@@ -257,7 +257,7 @@ export async function clearBeforeCount(
     const directory = await realpath(venueDir);
     const hold = await lock(directory);
     try {
-      await assertNoStartAgainDeletion(directory);
+      await assertVenueFirstSetupAllowed(directory, stateDir);
       if (await hasChangeMarker(stateDir)) return;
       const phase = await readRestoreFlowPhase(stateDir);
       if (phase === null || phase === "first-start") await clearReplacedDatabases(directory, log);
@@ -266,7 +266,10 @@ export async function clearBeforeCount(
     }
   } catch (error) {
     if (errnoOf(error) !== "ENOENT")
-      log("warn", "storage.start_cleanup_failed", { errno: errnoOf(error) ?? null });
+      log("warn", "storage.start_cleanup_failed", {
+        errorCode: codeOf(error),
+        errno: errnoOf(error) ?? null,
+      });
   }
 }
 
@@ -278,10 +281,14 @@ export async function clearReplacedDatabases(
   /** Tests inject failures here; production passes nothing. */
   fs: Pick<PlacementFs, "rm"> = { rm },
 ): Promise<void> {
-  await inspectReplacedDatabases(venueDir, log, fs);
+  await checkReplacedDatabases(venueDir, log, fs);
 }
 
-export async function inspectReplacedDatabases(
+export async function assertReplacementPresent(venueDir: string, log: Logger): Promise<void> {
+  await checkReplacedDatabases(venueDir, log);
+}
+
+async function checkReplacedDatabases(
   venueDir: string,
   log: Logger,
   fs?: Pick<PlacementFs, "rm">,

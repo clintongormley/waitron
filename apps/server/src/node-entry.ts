@@ -72,7 +72,7 @@ import { boxHostClient } from "./box-host-client.js";
 import { createSetupClockSet, type SetupClockSet } from "./setup-clock-set.js";
 import { timeServiceReader } from "./clock-service-reading.js";
 import { runRemovedSpareReset, runStagedReset, stagedResetEmptiesTls } from "./reset-request.js";
-import { clearBeforeCount, inspectReplacedDatabases } from "./restore-file-placement.js";
+import { clearBeforeCount, assertReplacementPresent } from "./restore-file-placement.js";
 import { clearRestoreSecretFiles } from "./restore-secrets.js";
 import { loadCloudOrigin } from "./cloud-client.js";
 import { createCloudRecoveryClient, reportSavedCloudRestore } from "./cloud-recovery.js";
@@ -820,7 +820,7 @@ async function runAdmittedEntry(
     const hold = await (deps.lockVenue ?? lockVenueDatabase)(deps.venueDir);
     let env: NodeJS.ProcessEnv;
     try {
-      await (deps.clearReplacedDatabases ?? inspectReplacedDatabases)(deps.venueDir, deps.log);
+      await (deps.assertReplacementPresent ?? assertReplacementPresent)(deps.venueDir, deps.log);
       await (deps.clearRestoreSecretFiles ?? clearRestoreSecretFiles)(deps.stateDir, deps.log);
 
       env = await deps.loadBoxEnv(deps.baseEnv, deps.stateDir);

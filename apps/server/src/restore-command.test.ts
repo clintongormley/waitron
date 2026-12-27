@@ -492,7 +492,7 @@ describe("waitron-restore restore", () => {
     expect(out).toEqual([COLD_RESTORE_NOTICE, "restore failed"]);
   });
 
-  it("explains insufficient archive scratch space with a next step", async () => {
+  it("explains insufficient restore space with a next step", async () => {
     const dir = mkdtempSync(join(tmpdir(), "restore-command-capacity-"));
     try {
       const artifactPath = await makeArtifact(dir);
@@ -509,6 +509,7 @@ describe("waitron-restore restore", () => {
         }),
       ).toBe(1);
       expect(out.at(-1)).toMatch(/space.*[Ff]ree.*try again/);
+      expect(out.at(-1)).not.toContain("temporary");
       expect(out.at(-1)).not.toContain("corrupt");
     } finally {
       await rm(dir, { recursive: true, force: true });

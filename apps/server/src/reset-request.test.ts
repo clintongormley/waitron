@@ -854,7 +854,7 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
       runStagedRestore: async () => false,
       runStagedReset: reset,
       assertNotAhead: async () => {},
-      clearReplacedDatabases: async () => {},
+      assertReplacementPresent: async () => {},
       startServer: async () => {
         throw new Error("past the reset");
       },
