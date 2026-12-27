@@ -490,10 +490,11 @@ If the box finds for five minutes that customers may be unable to open your onli
 
 ## Send automatic error reports {#error-reports}
 
-You can opt in on **Review and provision** during setup or in **System → Cloud
-services**. Choose **Turn on error reports** to help Waitron identify errors in a
-release. Your choice takes effect on this box. A new or replacement box
-starts with reporting off. Beside the choice, both pages show an example report,
+Automatic error reports are on by default, except in Demo. You can turn them off on **Review and
+provision** during setup or in **System → Cloud services**. When you first connect
+to Cloud, the box can send earlier errors too. If you turn reporting off before
+connecting, it sends none. Restoring a backup brings back the choice saved in that backup.
+Beside the choice, both pages show an example report,
 or say that this version has none. The example's `logs` list is always empty:
 automatic error reports carry no log lines.
 

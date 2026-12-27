@@ -548,7 +548,7 @@ it.each([
       }
       const activated = await post("/setup-api/provision", {
         ...live,
-        ...(optedIn ? { errorReportsEnabled: true } : {}),
+        ...(staffLanguage ? { errorReportsEnabled: optedIn } : {}),
       });
       if (change !== "none") {
         expect(activated).toMatchObject({
@@ -599,7 +599,8 @@ it.each([
         const localChoice = JSON.parse(
           await readFile(join(stateDir, CLOUD_ERROR_REPORTS_FILE), "utf8"),
         );
-        expect(localChoice).toMatchObject({ enabled: true, cursor: null });
+        expect(localChoice).toMatchObject({ cursor: null });
+        expect(localChoice).not.toHaveProperty("enabled");
         const { attempt } = JSON.parse(
           await readFile(join(stateDir, "flows/setup/record.json"), "utf8"),
         ) as { attempt: FirstSetupState };
@@ -616,6 +617,12 @@ it.each([
       server = undefined;
       const db = new DatabaseSync(join(venueDir, "venue.db"), { readOnly: true });
       try {
+        const choice = db
+          .prepare("select doc from settings where module = 'cloud_error_reports'")
+          .get();
+        expect(JSON.parse(String(choice?.doc ?? "null"))).toEqual({
+          enabled: staffLanguage !== "es",
+        });
         expect(
           db
             .prepare(

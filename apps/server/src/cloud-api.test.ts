@@ -129,7 +129,10 @@ it("changes error reporting offline and reports the local choice", async () => {
       isPrimary: () => true,
       errorReports: {
         enabled: async () => enabled,
-        setEnabled: async (next) => (enabled = next),
+        setEnabled: async (next, _initial, actor) => {
+          expect(actor).toBe(manager.id);
+          return (enabled = next);
+        },
       },
     },
     () => {},

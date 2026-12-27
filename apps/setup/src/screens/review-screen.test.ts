@@ -173,7 +173,7 @@ it("shows the unreadable reply literally above the refusal until retry", async (
 });
 
 it.each(["prepare", "live"] as const)(
-  "asks for error reporting with the box unticked in %s",
+  "asks for error reporting with the box ticked in %s",
   async (mode) => {
     const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
       draft: { ...fullDraft(), mode },
@@ -185,9 +185,12 @@ it.each(["prepare", "live"] as const)(
     const choice = page.getByRole("checkbox", {
       name: "Send automatic error reports to Waitron Cloud",
     });
-    await expect.element(choice).not.toBeChecked();
+    await expect.element(choice).toBeChecked();
+    expect(q(el, "wt-form-actions")!.getBoundingClientRect().top).toBeGreaterThan(
+      q(el, "#error-reports-detail")!.getBoundingClientRect().bottom,
+    );
     await choice.click();
-    expect(changes).toEqual([{ errorReportsEnabled: true }]);
+    expect(changes).toEqual([{ errorReportsEnabled: false }]);
   },
 );
 

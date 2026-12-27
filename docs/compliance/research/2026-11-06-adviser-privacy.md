@@ -1,5 +1,7 @@
 # Privacy adviser questions: what free primary sources already settle
 
+> 2026-12-26 · [A2478](../../backlog/alerts.md#decisions-and-deliberate-limits) supersedes the default described here. Automatic error reports start on.
+
 > Storage note, 2026-11-13: [fk6](https://github.com/clintongormley/waitron/blob/0a049fa0ff84a09bb0eb863af66338c63ebeb087/docs/superpowers/plans/2026-11-08-a1308-fk6-parties-and-person-keys.md) moves the answer, actor and time onto `parties` and records an answer and guest count in `activity_log`. The schema descriptions below record the earlier storage.
 
 **Research pass, 6 November 2026.** Covers Q48 (privacy part), Q54 to Q59, Q62 and L3 from the

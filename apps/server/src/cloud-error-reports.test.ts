@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { CORE_MIGRATIONS, incidents } from "@waitron/db";
 import { seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { AppError } from "@waitron/shared";
 import { CLOUD_ERROR_REPORTS_FILE, VENUE_FILE } from "@waitron/store";
 import { sql } from "drizzle-orm";
@@ -62,9 +63,10 @@ async function incident(minute: number, overrides: Partial<typeof incidents.$inf
   });
 }
 
-it("starts off and groups only eligible incidents from after opt-in", async () => {
+it("groups only eligible incidents after reporting is turned back on", async () => {
   const f = await fixture();
   const sender = f.reports();
+  await sender.setEnabled(false);
   await incident(0);
   expect(await sender.enabled()).toBe(false);
   await sender.run(signal());
@@ -96,6 +98,58 @@ it("starts off and groups only eligible incidents from after opt-in", async () =
       logs: [],
     },
   ]);
+});
+
+it("keeps off before connection, after reconnect and on a replacement box", async () => {
+  const f = await fixture();
+  f.registration(undefined);
+  const sender = f.reports();
+  await incident(1);
+  await sender.setEnabled(false);
+  f.registration("first");
+  await sender.run(signal());
+  await incident(2);
+  f.registration("second");
+  await f.reports().run(signal());
+  expect(f.sendErrorReport).not.toHaveBeenCalled();
+  const replacement = await fixture();
+  const restored = replacement.reports();
+  expect(await restored.setEnabled(true, true)).toBe(false);
+  await incident(3);
+  await restored.run(signal());
+  expect(replacement.sendErrorReport).not.toHaveBeenCalled();
+});
+
+it("does not resend errors from an off period when restored with reporting on", async () => {
+  const sender = (await fixture()).reports();
+  await sender.setEnabled(false);
+  await incident(1);
+  await sender.setEnabled(true);
+  const replacement = await fixture();
+  await replacement.reports().run(signal());
+  expect(replacement.sendErrorReport).not.toHaveBeenCalled();
+  await incident(2);
+  await replacement.reports().run(signal());
+  expect(replacement.sendErrorReport).toHaveBeenCalledOnce();
+});
+
+it("uses the restored choice and keeps only the queue on the box", async () => {
+  const box = await fixture();
+  await box.reports().setEnabled(true);
+  const local = JSON.parse(await readFile(join(box.dir, CLOUD_ERROR_REPORTS_FILE), "utf8"));
+  expect(local).not.toHaveProperty("enabled");
+  const other = (await fixture()).reports();
+  await other.setEnabled(false);
+  await box.replaceDatabaseFile();
+  expect(await box.reports().enabled()).toBe(false);
+  await incident(1);
+  await box.reports().run(signal());
+  expect(box.sendErrorReport).not.toHaveBeenCalled();
+  await other.setEnabled(true);
+  await box.replaceDatabaseFile();
+  expect(await box.reports().enabled()).toBe(true);
+  await box.reports().run(signal());
+  expect(box.sendErrorReport).not.toHaveBeenCalled();
 });
 
 it("carries excess occurrences into the next report", async () => {
@@ -197,11 +251,11 @@ it("turning reporting off cancels a send in progress", async () => {
   expect(request.aborted).toBe(true);
 });
 
-it("holds opted-in incidents collected before the first registration", async () => {
+it("holds incidents before the first registration by default", async () => {
   const f = await fixture();
   f.registration(undefined);
   const sender = f.reports();
-  await sender.setEnabled(true);
+  expect(await sender.enabled()).toBe(true);
   await incident(1);
   await sender.run(signal());
   expect(f.sendErrorReport).not.toHaveBeenCalled();
@@ -362,4 +416,25 @@ it("shows no example on a build that is not a release", () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("credits the manager and keeps the cutoff if switching off fails", async () => {
+  const f = await fixture();
+  const sender = f.reports();
+  const [actor] = await seedPersons(suite.db, {
+    displayName: "Manager",
+    role: "manager",
+    pinHash: "hash",
+  });
+  await sender.setEnabled(true, false, actor.id);
+  expect(
+    suite.db.get(sql`select updated_by from settings where module='cloud_error_reports'`),
+  ).toEqual({ updated_by: actor.id });
+  await incident(1);
+  await suite.db.run(
+    sql`create trigger block_setting before update on settings begin select raise(abort,'boom'); end`,
+  );
+  await expect(sender.setEnabled(false)).rejects.toThrow();
+  await sender.run(signal());
+  expect(f.sendErrorReport).toHaveBeenCalledOnce();
 });

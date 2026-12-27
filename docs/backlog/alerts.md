@@ -68,8 +68,9 @@ own administrator review. Combining the lists waits for a drawing (watcher, 22 D
   watcher confirmed that staff descriptions wait on the box for an administrator to review, send
   or discard. Administrators can send their own descriptions directly. See [Cloud’s monitoring design §11](https://github.com/waitron-io/waitron-cloud/blob/main/docs/superpowers/specs/2026-10-24-cloud-monitoring-alerting-status-design.md).
 
-- **A1048. Automatic reports are opt-in** (owner, 2026-10-24: “Should be opt in”).
-  An opted-in box sends error-severity incident codes, sources, versions, times
+- **A1048 / A2478. Automatic error reports start on** (owner, 2026-12-26: “respect the switch, but turn it on by default”).
+  This replaces the 2026-10-24 opt-in decision. The venue backup carries the choice.
+  Pending reports stay on the box. While reporting is on, a connected box sends error-severity incident codes, sources, versions, times
   and counts through its Cloud registration. The Cloud receiver contract carries
   an empty log list from this sender. Masked log text and crash files remain in
   the logging and diagnostics work above. [Cloud receiver contract](https://github.com/waitron-io/waitron-cloud/blob/8a01c948da6abe35b03967e9e09b3e62bc2c7465/docs/box-error-reports.md#send-a-report).

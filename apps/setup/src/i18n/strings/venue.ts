@@ -688,7 +688,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
 
   "review.error_reports": "Envia informes d’errors automàticament a Waitron Cloud",
   "review.error_reports_detail":
-    "Ajuda a corregir errors de Waitron enviant-ne els codis, els orígens, la versió de Waitron, els moments en què s’han produït i el nombre de vegades. Els informes queden vinculats al registre del servidor a Cloud. Pots canviar l’opció a Serveis Cloud.",
+    "Ajuda a corregir errors de Waitron enviant-ne els codis, els orígens, la versió de Waitron, els moments en què s’han produït i el nombre de vegades. Els informes queden vinculats al registre del servidor a Cloud. Pots canviar l’opció a Serveis al núvol.",
   "review.error_reports_example": "Exemple d’informe",
   "review.error_reports_no_example":
     "No hi ha cap exemple d’informe per a aquesta versió de Waitron.",

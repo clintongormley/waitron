@@ -1,5 +1,7 @@
 # A1869: show a real example of an automatic error report beside its switch
 
+> 2026-12-26 · [A2478](../../backlog/alerts.md#decisions-and-deliberate-limits) supersedes the default described here. Automatic error reports start on.
+
 **Ask (queue, watcher 2026-12-04 22:26):** the owner decided on 2026-11-08 13:48 (D609, recorded in
 `~/waitron-campaign-g/archive/questions-to-2026-11-08.md`, "OWNER DECIDED automatic reports") that
 "When the venue switches automatic reports on, show exactly which kinds of information are sent,

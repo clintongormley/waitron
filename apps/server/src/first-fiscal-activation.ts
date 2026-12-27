@@ -57,7 +57,7 @@ export async function firstFiscalPayload(
     throw new AppError("setup.request_invalid", { field: "body" });
   if (body.errorReportsEnabled !== undefined && typeof body.errorReportsEnabled !== "boolean")
     throw new AppError("setup.request_invalid", { field: "errorReportsEnabled" });
-  const errorReportsEnabled = body.errorReportsEnabled === true;
+  const errorReportsEnabled = body.errorReportsEnabled !== false;
   if (body.firstSetup !== undefined) {
     const reference = body.firstSetup;
     if (
@@ -142,7 +142,7 @@ export async function activateFirstFiscal(
   host.assertSelection(state);
   const payload = await firstFiscalPayload(host, state, body),
     req = firstFiscalProvisionRequest(state);
-  if (payload.errorReportsEnabled && !deps.initialiseErrorReports)
+  if (body.errorReportsEnabled !== undefined && !deps.initialiseErrorReports)
     throw new AppError("setup.not_ready", {});
   if (state.frozen.environment === "production" && payload.email === undefined)
     throw new AppError("setup.email_required", { field: "email" });
@@ -271,8 +271,7 @@ export async function publishCheckedFirstFiscal(
         const email = payload.email;
         if (email !== undefined)
           await withTransaction(deps.db!, (tx) => saveSmtpSettings(tx, deps.ring!, email, null));
-        if (payload.errorReportsEnabled)
-          await deps.initialiseErrorReports!(state.frozen.environment);
+        await deps.initialiseErrorReports?.(state.frozen.environment, payload.errorReportsEnabled);
       },
       persistTrading: async (result, current) => {
         const pack = await prepareSetupRecoveryPack(

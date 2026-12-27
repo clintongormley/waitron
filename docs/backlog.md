@@ -776,7 +776,7 @@ _Formerly A5, and the logging part of A9._ Detail: [backlog/alerts.md](backlog/a
 
 - **A982. Problem reports.** Combine Cloud descriptions and local reports in one list after
   the drawing is agreed. Automatic crash and freeze reports and forwarding to GitHub through
-  Waitron Cloud remain open. [Decisions](backlog/alerts.md#logging-diagnostics--one-touch-bug-report-a9-slice-1-landed-192).
+  Waitron Cloud remain open. For automatic error codes, see [A2478](backlog/alerts.md#decisions-and-deliberate-limits). [Decisions](backlog/alerts.md#logging-diagnostics--one-touch-bug-report-a9-slice-1-landed-192).
 
 ### Working time and staff
 

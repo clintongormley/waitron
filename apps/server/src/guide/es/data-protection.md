@@ -184,8 +184,8 @@ y los que tienen alergias. Para cada grupo, la ley pide que el aviso diga:
   seleccionada. Si tu personal puede enviar informes sobre problemas, incluye a Waitron como
   destinatario a través de Waitron Cloud. Recibe los códigos de error, sus orígenes, la versión de
   Waitron, la fecha del informe y datos básicos de la instalación vinculados al registro de tu
-  servidor en Cloud, además de las descripciones que envíe un administrador. Si activas los
-  informes automáticos de errores, incluye a Waitron como destinatario de los códigos de error,
+  servidor en Cloud, además de las descripciones que envíe un administrador. Si el envío automático de
+  informes de errores está activado (la opción predeterminada), incluye a Waitron como destinatario de los códigos de error,
   orígenes, versiones, fechas y recuentos de incidencias. **Revisar y configurar** y
   **Sistema → Servicios Cloud** muestran un ejemplo de informe, o indican que esta versión no
   tiene ninguno.

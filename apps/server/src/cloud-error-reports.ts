@@ -2,7 +2,13 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { incidentRelease } from "@waitron/core";
-import type { Database } from "@waitron/db";
+import {
+  type Database,
+  defineSettingsDocument,
+  readSettings,
+  saveSettings,
+  withTransaction,
+} from "@waitron/db";
 import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
 import { AppError, INCIDENT_SOURCES } from "@waitron/shared";
 import { CLOUD_ERROR_REPORTS_FILE } from "@waitron/store";
@@ -24,11 +30,23 @@ interface Options {
   connection?: Pick<CloudConnection, "errorReportRegistration" | "sendErrorReport">;
 }
 
+export const CLOUD_ERROR_REPORTS = defineSettingsDocument<{ enabled: boolean }>({
+  module: "cloud_error_reports",
+  version: 1,
+  transfers: false,
+  defaults: () => ({ enabled: true }),
+  parse(value) {
+    const enabled = (value as { enabled?: unknown } | null)?.enabled;
+    return typeof enabled === "boolean"
+      ? { ok: true, doc: { enabled } }
+      : { ok: false, field: "enabled" };
+  },
+});
+
 type Cursor = { row: string; id: string };
 type Occurrence = Cursor & { code: string; source: string; version: string; time: string };
 type Pending = { end: Cursor; operationId: string; body: string };
 type State = CloudReportBinding & {
-  enabled: boolean;
   cursor: Cursor | null;
   pending?: Pending;
 };
@@ -87,19 +105,24 @@ export function createCloudErrorReports({
     );
     return result;
   }
-  async function read(): Promise<State | undefined> {
+  async function read(): Promise<State | undefined | null> {
     let value: unknown;
     try {
       value = JSON.parse(await readFile(file, "utf8"));
     } catch (error) {
-      if (errnoOf(error) === "ENOENT" || error instanceof SyntaxError) return undefined;
+      if (errnoOf(error) === "ENOENT") return undefined;
+      if (error instanceof SyntaxError) return null;
       throw error;
     }
-    if (!value || typeof value !== "object") return undefined;
+    if (!value || typeof value !== "object") return null;
     const state = value as State;
-    return typeof state.enabled === "boolean" && state.venue === binding.venue()
-      ? state
-      : undefined;
+    if (!("cursor" in state)) return null;
+    return state.venue === binding.venue() ? state : undefined;
+  }
+  async function start(enabled: boolean, cursor: Cursor | null): Promise<State> {
+    const current = await binding.current(enabled);
+    if (!current.venue) throw new AppError("cloud.not_configured", {});
+    return { ...current, venue: current.venue, cursor };
   }
   async function save(state: State): Promise<void> {
     await mkdirDurable(dirname(file), 0o700);
@@ -122,8 +145,14 @@ export function createCloudErrorReports({
   }
   async function prepare(): Promise<{ pending: Pending; registration: string } | undefined> {
     if (!connection) return undefined;
-    const state = await read();
-    if (!state?.enabled) return undefined;
+    let state = await read();
+    const saved = await readSettings(db, CLOUD_ERROR_REPORTS);
+    if (!saved.doc.enabled || state === null) return undefined;
+    if (!state) {
+      // A replacement has the choice but no position separating earlier opt-outs.
+      state = await start(true, saved.revision ? latest() : null);
+      await save(state);
+    }
     const current = await binding.current();
     const { registration } = current;
     if (!sameCloudReportBinding(state, current) || !cursorMatches(state.cursor)) {
@@ -180,20 +209,27 @@ export function createCloudErrorReports({
     return { pending: state.pending, registration };
   }
   return {
-    enabled: async () => (await read())?.enabled === true,
-    setEnabled: (enabled: boolean, initialiseOnly = false) =>
+    enabled: async () =>
+      (await read()) !== null && (await readSettings(db, CLOUD_ERROR_REPORTS)).doc.enabled,
+    setEnabled: (enabled: boolean, initialiseOnly = false, personId: string | null = null) =>
       turn(async () => {
-        const current = await read();
-        if (current && (initialiseOnly || current.enabled === enabled)) return current.enabled;
-        const currentBinding = await binding.current(enabled);
-        if (!currentBinding.venue) throw new AppError("cloud.not_configured", {});
-        await save({
-          ...currentBinding,
-          venue: currentBinding.venue,
-          enabled,
-          cursor: enabled ? latest() : null,
-        });
-        if (!enabled) active?.abort();
+        const { doc, revision } = await readSettings(db, CLOUD_ERROR_REPORTS);
+        if (revision && (initialiseOnly || (doc.enabled === enabled && (await read()) !== null)))
+          return doc.enabled;
+        const state = await start(enabled, latest());
+        // Establish the cutoff before allowing sends. A failed opt-out must not reset the queue.
+        if (enabled) await save(state);
+        await withTransaction(db, (tx) =>
+          saveSettings(tx, CLOUD_ERROR_REPORTS, {
+            doc: { enabled },
+            expectedRevision: revision,
+            personId,
+          }),
+        );
+        if (!enabled) {
+          active?.abort();
+          await save(state);
+        }
         return enabled;
       }),
     async run(signal: AbortSignal): Promise<boolean> {

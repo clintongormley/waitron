@@ -174,8 +174,8 @@ tenen al·lèrgies. Per a cada col·lectiu, la llei demana que hi indiquis els p
   destinataris del text de cerca i del suggeriment triat. Si pot enviar informes de problemes,
   inclou Waitron com a destinatari a través de Waitron Cloud. Rep els codis d’error, els orígens, la
   versió de Waitron, l’hora de l’informe i dades bàsiques de la instal·lació vinculades al registre
-  del servidor a Cloud, a més de la descripció que enviï l’administrador. Si actives els informes
-  automàtics d’errors, inclou Waitron com a destinatari dels codis d’error, orígens, versions, hores
+  del servidor a Cloud, a més de la descripció que enviï l’administrador. Si l’enviament automàtic
+  d’informes d’errors està activat (l’opció per defecte), inclou Waitron com a destinatari dels codis d’error, orígens, versions, hores
   i recomptes d’incidències. **Revisa i activa el servidor** i **Sistema → Serveis al núvol**
   mostren un exemple d’informe o indiquen que aquesta versió no en té cap. Consulta [Informes
   automàtics d’errors](servers.md#error-reports).

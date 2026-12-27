@@ -102,7 +102,7 @@ export interface SetupDeps {
    * still cannot be. A finish that restarts into the full start calls it first, since the step
    * lives only in this process until it is noted. */
   writeClockSteps?: () => Promise<void>;
-  initialiseErrorReports?: (environment: DeploymentEnvironment) => Promise<void>;
+  initialiseErrorReports?: (environment: DeploymentEnvironment, enabled: boolean) => Promise<void>;
   /** The built setup-wizard SPA directory, or `undefined` to serve the inline
    * `SETUP_PLACEHOLDER_HTML` shell instead. */
   setupAppDir?: string;

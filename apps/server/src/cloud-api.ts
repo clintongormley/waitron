@@ -90,8 +90,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
       withTransaction(deps.db, (tx) =>
         authorizeManager(tx, { managementSessionId: sessionId, permission }),
       );
-    if (passive) await withPassiveManagementRead(check);
-    else await check();
+    return passive ? withPassiveManagementRead(check) : check();
   };
   const requireConfirmation = (c: Context) =>
     withTransaction(deps.db, (tx) => requireFreshManagementSignIn(tx, requireManagementSession(c)));
@@ -347,13 +346,15 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
     run(c, log, async () => {
       if (c.req.header("origin") !== managementOriginFor(c, deps.managementOrigin))
         return c.json({ error: { code: "authorization.not_permitted", params: {} } }, 403);
-      await authorize(c);
+      const { authorizedBy } = await authorize(c);
       primary();
       const body = await readRawJsonBody<{ enabled?: unknown } | null>(c);
       if (!body || Object.keys(body).length !== 1 || typeof body.enabled !== "boolean")
         throw new AppError("cloud.request_invalid", {});
       if (!deps.errorReports) throw new AppError("cloud.not_configured", {});
-      return c.json({ enabled: await deps.errorReports.setEnabled(body.enabled) });
+      return c.json({
+        enabled: await deps.errorReports.setEnabled(body.enabled, false, authorizedBy),
+      });
     }),
   );
   app.post("/management-api/cloud/remote-access", (c) =>

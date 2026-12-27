@@ -41,6 +41,9 @@ export class SetupReviewScreen extends LitElement {
       :host {
         display: block;
       }
+      .report-group ~ wt-form-actions {
+        position: static;
+      }
       .mode {
         display: flex;
         align-items: center;
@@ -165,6 +168,17 @@ export class SetupReviewScreen extends LitElement {
   constructor() {
     super();
     new LocaleChangeController(this);
+  }
+
+  #showingRefusal = false;
+
+  override updated(): void {
+    const actions = this.renderRoot.querySelector("wt-form-actions")!;
+    const refused = !!actions.error && !!this.renderRoot.querySelector(".report-group");
+    if (refused && !this.#showingRefusal) {
+      void actions.updateComplete.then(() => actions.scrollIntoView({ block: "end" }));
+    }
+    this.#showingRefusal = refused;
   }
 
   #row(label: StringKey, value: unknown, testId: string): TemplateResult {
@@ -314,14 +328,14 @@ export class SetupReviewScreen extends LitElement {
       </div>
       ${
         mode === "prepare" || mode === "live"
-          ? html` <div class="group">
+          ? html` <div class="group report-group">
               <label class="report-choice" for="error-reports">
                 <input
                   id="error-reports"
                   type="checkbox"
                   name="error-reports"
                   aria-describedby="error-reports-detail"
-                  .checked=${this.draft.errorReportsEnabled === true}
+                  .checked=${this.draft.errorReportsEnabled !== false}
                   @change=${(event: Event) =>
                     dispatchSetupPatch(this, {
                       errorReportsEnabled: (event.currentTarget as HTMLInputElement).checked,
