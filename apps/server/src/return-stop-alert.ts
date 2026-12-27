@@ -41,7 +41,7 @@ export async function watchReturn(
   const key = `${source} ${others ? "others" : "own"}`;
   const hours = deps.modules.some((row) => row.name === body.module && row.fiscal === undefined);
   const refused = (why: Why) => {
-    if (!hours && why !== "clock") (stops.refusedInvoices ??= new Set()).add(source);
+    if (!hours && why === undefined) (stops.refusedInvoices ??= new Set()).add(source);
     const prior = stops.get(key);
     if (hours && prior?.missed) {
       if (prior.bill) prior.bill.payment = true;
@@ -60,11 +60,10 @@ export async function watchReturn(
     // A later invoice can arrive before an earlier payment fits. Only a fresh pass clears that gap.
     const missed = !others && body.index !== 0 && stops.get(key)?.missed;
     done = last && accounted && !missed;
-    if (done) {
-      stops.delete(key);
-      // Earlier boxes go first. A later batch can succeed despite an earlier invoice clash.
-      if (!others && !stops.has(`${source} others`)) stops.refusedInvoices?.delete(source);
-    } else if (!accounted) {
+    // A payment can still be waiting after every invoice arrived.
+    if (last && !others && !stops.has(`${source} others`)) stops.refusedInvoices?.delete(source);
+    if (done) stops.delete(key);
+    else if (!accounted) {
       refused(others ? undefined : "differs");
       if (!others) stops.get(key)!.missed = true;
     } else if (body.index === 0 && stops.has(key)) stops.get(key)!.missed = false;

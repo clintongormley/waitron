@@ -26,7 +26,7 @@ import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
 import { mountOrdersApi } from "./orders-api.js";
 import { mountReturnRecordsApi } from "./return-records-api.js";
-import { returnStopAlertSource, type ReturnStops } from "./return-stop-alert.js";
+import { refusedInvoices, returnStopAlertSource, type ReturnStops } from "./return-stop-alert.js";
 import { runReturnRecordsPass } from "./return-records.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import {
@@ -476,6 +476,7 @@ it.each(["paid", "reopened", "reopened without refund", "split refund"])(
         count: 26,
       });
       expect(received).toEqual(invoices);
+      expect(await inTx(spare, (tx) => refusedInvoices(tx, stops))).toBe(false);
       const invoice = await openedFrom(old, { params: { orderId: billId } });
       const params = { differs: true, document: "receipt", invoice, payment: true };
       expect(await stopped(spare, stops)).toMatchObject(waiting ? [{ params }] : []);
