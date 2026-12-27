@@ -301,6 +301,19 @@ export const ALERT_MESSAGES: Readonly<
         "eu-ES": "Zerbitzari honen ordua baino geroagoko data dute.",
         "gl-ES": "Teñen unha data posterior á hora deste servidor.",
       },
+      payment: {
+        mode: "replace",
+        en: "This box is still missing a payment on {document:returned_document}, recorded on {box}. It has that box's invoices.",
+        es: "A este servidor aún le falta un pago {document:returned_document}, registrado en {box}. Sí tiene las facturas de ese servidor.",
+        "ca-ES":
+          "A aquest servidor encara li falta un pagament {document:returned_document}, registrat a {box}. Sí que té les factures d’aquell servidor.",
+        "ca-ES-valencia":
+          "A este servidor encara li falta un pagament {document:returned_document}, registrat en {box}. Sí que té les factures d’aquell servidor.",
+        "eu-ES":
+          "Waitron zerbitzari honi {document:returned_document} ordainketa bat falta zaio oraindik, {box} zerbitzarian erregistratua. Zerbitzari haren fakturak baditu.",
+        "gl-ES":
+          "A este servidor aínda lle falta un pagamento {document:returned_document}, rexistrado en {box}. Si ten as facturas dese servidor.",
+      },
       differs: {
         mode: "append",
         en: "The two boxes hold different records of the same bill.",
@@ -1660,6 +1673,29 @@ export const ALERT_MESSAGES: Readonly<
       },
     },
   },
+  "bill.returned_payment_conflict": {
+    en: "Some money on {document:returned_document} is not recorded on this box. {old:returned_money}",
+    es: "Hay dinero {document:returned_document} que no consta en este servidor. {old:returned_money}",
+    "ca-ES":
+      "Hi ha diners {document:returned_document} que no consten en aquest servidor. {old:returned_money}",
+    "ca-ES-valencia":
+      "Hi ha diners {document:returned_document} que no consten en este servidor. {old:returned_money}",
+    "eu-ES":
+      "Badago {document:returned_document} dirua Waitron zerbitzari honetan erregistratu gabe. {old:returned_money}",
+    "gl-ES":
+      "Hai diñeiro {document:returned_document} que non consta neste servidor. {old:returned_money}",
+    variants: {
+      hasFinished: {
+        mode: "append",
+        en: "It had already refunded {finished:money}.",
+        es: "Ya había devuelto {finished:money}.",
+        "ca-ES": "Ja havia retornat {finished:money}.",
+        "ca-ES-valencia": "Ja havia retornat {finished:money}.",
+        "eu-ES": "Aurretik {finished:money} itzuli zituen.",
+        "gl-ES": "Xa devolvera {finished:money}.",
+      },
+    },
+  },
   "bill.returned_refund_uncorrected": {
     en: "A {amount:money} refund was under way on invoice {invoice} when the old box stopped. No correction has been filed for it.",
     es: "Había una devolución de {amount:money} en curso en la factura {invoice} cuando se detuvo el servidor anterior. No se ha presentado ninguna corrección por esa devolución.",
@@ -2206,6 +2242,48 @@ export const ALERT_WORDS: Readonly<
     }
   >
 > = {
+  returned_document: {
+    words: {
+      receipt: {
+        en: "receipt {invoice}",
+        es: "del ticket {invoice}",
+        "ca-ES": "del tiquet {invoice}",
+        "ca-ES-valencia": "del tiquet {invoice}",
+        "eu-ES": "{invoice} tiketeko",
+        "gl-ES": "do tícket {invoice}",
+      },
+    },
+    otherwise: {
+      en: "invoice {invoice}",
+      es: "de la factura {invoice}",
+      "ca-ES": "de la factura {invoice}",
+      "ca-ES-valencia": "de la factura {invoice}",
+      "eu-ES": "{invoice} fakturako",
+      "gl-ES": "da factura {invoice}",
+    },
+  },
+  returned_money: {
+    words: {
+      refund: {
+        en: "The old box was refunding {pending:money}.",
+        es: "El servidor anterior estaba devolviendo {pending:money}.",
+        "ca-ES": "El servidor anterior estava retornant {pending:money}.",
+        "ca-ES-valencia": "El servidor anterior estava retornant {pending:money}.",
+        "eu-ES": "Aurreko Waitron zerbitzaria {pending:money} itzultzen ari zen.",
+        "gl-ES": "O servidor anterior estaba a devolver {pending:money}.",
+      },
+    },
+    otherwise: {
+      en: "The old box took {taken:money} and was refunding {pending:money}.",
+      es: "El servidor anterior cobró {taken:money} y estaba devolviendo {pending:money}.",
+      "ca-ES": "El servidor anterior va cobrar {taken:money} i estava retornant {pending:money}.",
+      "ca-ES-valencia":
+        "El servidor anterior va cobrar {taken:money} i estava retornant {pending:money}.",
+      "eu-ES":
+        "Aurreko Waitron zerbitzariak {taken:money} kobratu zituen eta {pending:money} itzultzen ari zen.",
+      "gl-ES": "O servidor anterior cobrou {taken:money} e estaba a devolver {pending:money}.",
+    },
+  },
   online_reference: {
     words: {
       code: {

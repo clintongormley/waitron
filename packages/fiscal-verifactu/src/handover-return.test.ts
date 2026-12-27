@@ -1235,6 +1235,13 @@ it("stops when both boxes independently settled the same sale", async () => {
     createdAt: now.toISOString(),
   });
   expect(await receive()).toEqual({ complete: false });
+  Object.assign(pending.refunds[0]!, {
+    tender_id: "source-tender",
+    applied_amount: 0,
+    tip_amount: 100,
+  });
+  expect(await receive(pending)).toEqual({ complete: true });
+  expect(receiver.db.all(sql`select id from tenders`)).toEqual([{ id: "receiver-tender" }]);
   expect(await withTransaction(receiver.db, listFilingCases)).toEqual([]);
 });
 
@@ -1435,8 +1442,12 @@ it("batches real originals within the row and byte bounds without splitting paym
   ).toEqual(returned.records.map((row) => row.id));
 });
 
-it("refuses an indivisible sale/payment unit over the row bound", async () => {
-  const source = await original("Source", 1, copyBase);
+it("returns all 101 cash payments and the next invoice within the batch bounds", async () => {
+  const node = await seedNode(suite.db, "Source");
+  await copyBase();
+  const paid = await seedSale(suite.db, node, 1, { total: 12345 });
+  const source = await appendOriginal(node, "Source", 1, paid);
+  const next = await appendOriginal(node, "Source", 2);
   await insertInChunks(
     suite.db,
     tenders,
@@ -1444,16 +1455,13 @@ it("refuses an indivisible sale/payment unit over the row bound", async () => {
       id: `payment-${index}`,
       saleId: source.saleId,
       method: "cash" as const,
-      amount: 100,
-      tipAmount: 100,
+      amount: index === 100 ? 145 : 122,
+      tipAmount: 0,
       settledAt: "2026-07-20T17:21:00.000Z",
     })),
   );
   const returned = await withTransaction(suite.db, (tx) =>
     readReturnedOriginals(tx, source.nodeId),
-  );
-  expect(() => makeReturnedBatches(returned)).toThrowError(
-    expect.objectContaining({ code: "fiscal.return_invalid" }),
   );
   await expect(
     withTransaction(receiver.db, (tx) =>
@@ -1463,6 +1471,39 @@ it("refuses an indivisible sale/payment unit over the row bound", async () => {
     code: "fiscal.return_invalid",
     params: { reason: "batch exceeds bounds" },
   });
+  const batches = makeReturnedBatches(returned);
+  const large = structuredClone(returned);
+  large.sales[0]!.lines = "x".repeat(300000);
+  large.tenders = large.tenders.slice(0, 2);
+  expect(makeReturnedBatches(large)[0]!.tenders).toEqual(large.tenders);
+  for (const money of ["{", JSON.stringify([{ sale_id: next.saleId }]), "mixed"]) {
+    const bad = structuredClone(batches[0]!);
+    if (money === "mixed") bad.tenders.push(returned.tenders[0]!);
+    else bad.sales.find((row) => row.id === source.saleId)!.money = money;
+    await expect(
+      withTransaction(receiver.db, (tx) =>
+        receiveReturnedOriginals(tx, source.nodeId, bad, new Date()),
+      ),
+    ).rejects.toMatchObject({
+      code: "fiscal.return_invalid",
+      params: { reason: "invalid packed payments" },
+    });
+  }
+  for (const raw of batches) {
+    const batch = readReturnedBatch(JSON.parse(JSON.stringify(raw)) as CanonicalValue);
+    expect(
+      await withTransaction(receiver.db, (tx) =>
+        receiveReturnedOriginals(tx, source.nodeId, batch, new Date("2026-07-20T17:22:00.000Z")),
+      ),
+    ).toEqual({ complete: true });
+  }
+  expect(receiver.db.all(sql`select id from verifactu_records order by secuencia`)).toEqual([
+    { id: source.recordId },
+    { id: next.recordId },
+  ]);
+  const payments = sql`select * from tenders where sale_id = ${source.saleId} order by id`;
+  expect(receiver.db.all(payments)).toHaveLength(101);
+  expect(receiver.db.all(payments)).toEqual(suite.db.all(payments));
 });
 
 it("refuses a single oversized byte payload before inserting it", async () => {

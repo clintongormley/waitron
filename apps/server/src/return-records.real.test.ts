@@ -1931,7 +1931,16 @@ it.each<[string, string, (box: Returning) => void, object?]>([
   },
 );
 
-it("says the working hours are waiting, and the invoices are not, when only an entry is refused", async () => {
+function leaveFirstPaymentWaiting() {
+  const receive = fiscalSeat.receive.bind(fiscalSeat);
+  let answers = 0;
+  const spy = vi
+    .spyOn(fiscalSeat, "receive")
+    .mockImplementation(async (...args) => (await receive(...args)) && answers++ > 0);
+  onTestFinished(() => spy.mockRestore());
+}
+
+it.each([false, true])("refused hours, payment waiting: %s", async (waiting) => {
   const box = await returning({ hours: true });
   const [person] = old.db.all<ReturnRow>(sql`select * from persons where display_name = 'Ana'`);
   const [entry] = old.db.all<ReturnRow>(sql`select * from time_entries`);
@@ -1940,20 +1949,20 @@ it("says the working hours are waiting, and the invoices are not, when only an e
     ...entry!,
     recorded_at: "2026-07-20T09:30:00.000Z",
   });
-  expect(await box.pass()).toBe("hours-refused");
+  if (waiting) leaveFirstPaymentWaiting();
+  expect(await box.pass()).toBe(waiting ? "clash" : "hours-refused");
+  expect(box.records()).toBe(2);
   expect(box.codes).toEqual([undefined, undefined, "attendance.return_entry_clash"]);
-  expect(await box.alerts()).toMatchObject([{ params: { box: "Node Source", hours: true } }]);
+  expect(await box.alerts()).toMatchObject([
+    { params: { box: "Node Source", hours: !waiting, differs: waiting } },
+  ]);
 });
 
-it("shows the alert when the boxes' payments differ and later invoices are still to come", async () => {
+it("shows the alert when the boxes' payments differ even after later invoices arrive", async () => {
   const box = await returning();
-  const receive = fiscalSeat.receive.bind(fiscalSeat);
-  let answers = 0;
-  const spy = vi
-    .spyOn(fiscalSeat, "receive")
-    .mockImplementation(async (...args) => (await receive(...args)) && answers++ > 0);
-  onTestFinished(() => spy.mockRestore());
+  leaveFirstPaymentWaiting();
   expect(await box.pass()).toBe("clash");
+  expect(box.records()).toBe(2);
   expect(await box.alerts()).toMatchObject([{ params: { differs: true, hours: false } }]);
   expect(await box.pass()).toBe("confirmed");
   expect(await box.alerts()).toEqual([]);

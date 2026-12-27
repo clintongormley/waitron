@@ -1017,9 +1017,11 @@ Not in any track until the standalone primary is done.
   refund ([limits](backlog/fiscal.md#decisions-and-deliberate-limits)).
   Question 15 on the [19 November sheet](compliance/2026-11-19-adviser-meeting.md) asks what
   is still owed and which invoice to correct when both boxes issued one.
-  Left open by A2467: later invoices are also kept back when
-  both took money for a bill printed before the copy while a card refund of the old box waited; and no
-  invoice arrives at all when one sale has too many payments for a batch. A document the old box
+  In the emergency switch test both boxes took €37 and the old box was returning €12.
+  All 26 invoices arrived. The alert keeps the amounts, but staff still have to settle the
+  difference. In Lane L’s repeat run the third box received all 26 invoices but the return
+  stayed unfinished when the second box died before the first returned its records. A sale can still exceed the byte limit even with its payments packed together.
+  A document the old box
   made before the new box's copy but printed after it stays waiting to print in that copy (run,
   26 December 2026), so the new box can print a second original.
   In server tests the new box can refund €5 against a full invoice or replacement issued only on

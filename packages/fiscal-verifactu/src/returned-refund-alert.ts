@@ -2,7 +2,7 @@ import { formatInvoiceNumber, recordIncidentOnce } from "@waitron/core";
 import type { Transaction } from "@waitron/db";
 import { AppError, centsToDecimal, jobOrigin, saleId } from "@waitron/shared";
 import { sql } from "drizzle-orm";
-import type { ReturnRow } from "./handover-return.js";
+import type { ReturnedOriginals, ReturnRow } from "./handover-return.js";
 import "./errors.js";
 
 /** Tells staff of each invoice whose returned refund still waits and which this box will not correct
@@ -33,4 +33,54 @@ export async function raiseRefundsLeftUncorrected(
     const alert = { origin: jobOrigin("handover_return"), saleId: saleId(id), error };
     await recordIncidentOnce(tx, { ...alert, severity: "warning", detectedAt: now });
   }
+}
+
+export function alreadySetAside(tx: Transaction, sale: ReturnRow) {
+  return (
+    tx.all(sql`select 1 from incidents
+    where code = 'bill.returned_payment_conflict' and sale_id = ${sale.id}
+    union all select 1 from handover_payment_differences
+    where difference_key = 'payment' and sale_id = ${sale.id}`).length > 0
+  );
+}
+
+export function returnedBill(tx: Transaction, sale: ReturnRow) {
+  const [series] = tx.all<{ code: string }>(
+    sql`select code from invoice_series where id = ${sale.series_id}`,
+  );
+  return {
+    document: sale.counterparty_tax_id === null ? "receipt" : "invoice",
+    invoice: formatInvoiceNumber(series!.code, Number(sale.invoice_number)),
+  } as const;
+}
+
+export async function reportConflict(
+  tx: Transaction,
+  sale: ReturnRow,
+  incoming: Pick<ReturnedOriginals, "refunds" | "tenders">,
+  now: Date,
+  matches: (tx: Transaction, table: string, row: ReturnRow) => boolean,
+) {
+  const total = (state: string) =>
+    incoming.refunds
+      .filter((r) => r.state === state && (state === "pending" || !matches(tx, "refunds", r)))
+      .reduce((n, r) => n + Number(r.applied_amount) + Number(r.tip_amount), 0);
+  const pending = total("pending");
+  const finished = total("completed");
+  if (!Number.isSafeInteger(pending) || pending <= 0) return false;
+  const taken = incoming.tenders
+    .filter((r) => !matches(tx, "tenders", r))
+    .reduce((n, r) => n + Number(r.amount), 0);
+  const error = new AppError("bill.returned_payment_conflict", {
+    ...returnedBill(tx, sale),
+    old: taken ? "payment" : "refund",
+    orderId: String(sale.working_order_id ?? sale.id),
+    taken: centsToDecimal(taken),
+    pending: centsToDecimal(pending),
+    finished: centsToDecimal(finished),
+    hasFinished: finished > 0,
+  });
+  const alert = { origin: jobOrigin("handover_return"), saleId: saleId(String(sale.id)), error };
+  await recordIncidentOnce(tx, { ...alert, severity: "warning", detectedAt: now });
+  return true;
 }

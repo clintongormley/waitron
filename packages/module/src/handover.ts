@@ -28,6 +28,7 @@ export interface UnreturnedChain {
 }
 
 export type ReturnedRecordsOwner = {
+  readonly paymentWaiting?: (bill: { invoice: string; document: string }) => void;
   readonly skippedLines?: (saleId: string, reason: string) => void;
 } & (
   | {

@@ -51,7 +51,7 @@ export function mountReturnRecordsApi(
     run(c, log, async () => watchReturn(deps, await readJsonBody<unknown>(c), receive));
   app.use("/api/node/return-records", peerBodyLimit(524288));
   app.post("/api/node/return-records", (c) =>
-    watched(c, async ({ body, chart, source }) => {
+    watched(c, async ({ body, chart, source }, paymentWaiting) => {
       const seat = checkedSeat(deps, body);
       const skippedLines = (saleId: string, reason: string) =>
         log("warn", "return-records.skipped_lines", { saleId, reason });
@@ -88,6 +88,7 @@ export function mountReturnRecordsApi(
           const now = deps.now?.() ?? new Date();
           const complete = await seat.receive(tx, source, body.payload!, now, {
             skippedLines,
+            paymentWaiting,
             own:
               activation?.scenario === "emergency"
                 ? {

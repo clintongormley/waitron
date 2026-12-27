@@ -8,7 +8,8 @@ import type { ReturnRecordsDeps } from "./return-records.js";
 import "./errors.js";
 
 type Why = "hours" | "clock" | "differs" | undefined;
-type Stop = { nodeId: string; since: Date; why: Why };
+type Bill = { invoice: string; document: string; payment?: boolean };
+type Stop = { nodeId: string; since: Date; why: Why; missed?: boolean; bill?: Bill };
 
 /** The returns this box is refusing, one for each part a box sends. Kept in memory, so a refusal
  * that rolls its batch back cannot take the alert with it. */
@@ -30,6 +31,7 @@ export async function watchReturn(
   raw: unknown,
   receive: (
     sender: Awaited<ReturnType<typeof checkedSender>>,
+    paymentWaiting: (bill: Bill) => void,
   ) => Promise<{ accounted: boolean; reply(): Promise<Response> }>,
 ): Promise<Response> {
   const sender = await checkedSender(deps, raw);
@@ -39,23 +41,34 @@ export async function watchReturn(
   const key = `${source} ${others ? "others" : "own"}`;
   const hours = deps.modules.some((row) => row.name === body.module && row.fiscal === undefined);
   const refused = (why: Why) => {
-    if (!hours && why !== "clock") (stops.refusedInvoices ??= new Set()).add(source);
+    if (!hours && why === undefined) (stops.refusedInvoices ??= new Set()).add(source);
+    const prior = stops.get(key);
+    if (hours && prior?.missed) {
+      if (prior.bill) prior.bill.payment = true;
+      return;
+    }
     const since = stops.get(key)?.since ?? deps.now?.() ?? new Date();
     stops.set(key, { nodeId: source, since, why: hours ? "hours" : why });
   };
   let done = false;
   try {
-    const { accounted, reply } = await receive(sender);
+    let bill = body.index === 0 ? undefined : stops.get(key)?.bill;
+    const { accounted, reply } = await receive(sender, (waiting) => {
+      bill ??= waiting;
+    });
     const last = body.index === (body.count as number) - 1;
-    // The old box sends nothing past a batch not accounted for. After the last of its own, every
-    // invoice is here all the same; of an earlier box's, a correction was held back. It does step
-    // over an earlier box's record clash, so a last batch that goes in clears that stop.
-    done = last && (accounted || !others);
+    // A later invoice can arrive before an earlier payment fits. Only a fresh pass clears that gap.
+    const missed = !others && body.index !== 0 && stops.get(key)?.missed;
+    done = last && accounted && !missed;
+    if (last && !others && !stops.has(`${source} others`)) stops.refusedInvoices?.delete(source);
     if (done) {
       stops.delete(key);
-      // Earlier boxes go first. A later batch can succeed despite an earlier invoice clash.
-      if (!others && !stops.has(`${source} others`)) stops.refusedInvoices?.delete(source);
-    } else if (!accounted) refused(others ? undefined : "differs");
+    } else if (!accounted) {
+      refused(others ? undefined : "differs");
+      if (!others) stops.get(key)!.missed = true;
+    } else if (body.index === 0 && stops.has(key)) stops.get(key)!.missed = false;
+    const stop = stops.get(key);
+    if (stop) stop.bill = bill && { ...bill, payment: last };
     return await reply();
   } catch (error) {
     if (!done && !passesByItself(error))
@@ -72,7 +85,7 @@ export function returnStopAlertSource(stops: ReturnStops): AlertSource {
       const alerts = new Map<string, OngoingAlert>();
       const listed = await listedBoxes(tx, stops.size);
       if (!listed) return [];
-      for (const { nodeId, since, why } of stops.values()) {
+      for (const { nodeId, since, why, bill } of stops.values()) {
         if (!listed(nodeId)) continue;
         const shown = alerts.get(nodeId);
         if (shown && (why === "hours" || shown.params.hours !== true)) continue;
@@ -88,6 +101,7 @@ export function returnStopAlertSource(stops: ReturnStops): AlertSource {
             hours: why === "hours",
             clock: why === "clock",
             differs: why === "differs",
+            ...bill,
           },
         });
       }

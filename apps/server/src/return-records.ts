@@ -242,6 +242,7 @@ async function sendBatches(
   const { target, fromRestriction, venue, keyOf, authority } = link;
   let lastReceipt = "";
   let recordClash = false;
+  let paymentClash = false;
   for (let index = 0; index < batches.length; index++) {
     if (deps.stopped()) return { state: "waiting" };
     const nonce = randomUUID();
@@ -287,7 +288,7 @@ async function sendBatches(
         recordClash = true;
         continue;
       }
-      return { state: refused };
+      return { state: paymentClash && refused === "hours-refused" ? "clash" : refused };
     }
     const checked = checkedPeerAnswer(answer.text, "return-receipt", keyOf, target.nodeId, nonce);
     if (!checked.ok) return { state: "needs-attention" };
@@ -303,10 +304,14 @@ async function sendBatches(
       (receipt.accounted !== true && receipt.accounted !== false)
     )
       return { state: "needs-attention" };
-    if (receipt.accounted === false) return { state: "clash" };
+    if (!receipt.accounted) {
+      if (others) return { state: "clash" };
+      paymentClash = true;
+    }
     lastReceipt = answer.text;
   }
   if (deps.stopped()) return { state: "waiting" };
+  if (paymentClash) return { state: "clash" };
   if (recordClash) return { state: "record-clash" };
   return { state: "confirmed", destinationNodeId: target.nodeId, receipt: lastReceipt };
 }
@@ -381,7 +386,7 @@ export function startReturnRecordsDuty(
   const task = (async () => {
     while (!stopping.signal.aborted) {
       const ended = await pass();
-      if (ended === "confirmed" || ended === "clash" || ended === "hours-refused") return;
+      if (ended === "confirmed" || ended === "hours-refused") return;
       await realSleep(30_000, stopping.signal);
     }
   })();

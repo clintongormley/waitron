@@ -123,6 +123,16 @@ declare module "@waitron/shared" {
      * (`apps/server/src/recovery-surface.ts`), so an operator's data must never travel here.
      */
     "fiscal.return_invalid": { reason: string };
+    "bill.returned_payment_conflict": {
+      document: "receipt" | "invoice";
+      old: "payment" | "refund";
+      invoice: string;
+      taken: string;
+      finished: string;
+      hasFinished: boolean;
+      pending: string;
+      orderId: string;
+    };
     "fiscal.return_record_clash": Record<string, never>;
     "fiscal.return_clock_ahead": { recordAt: string; clockAt: string };
     /** An incident: an old box's refund of `amount` on `invoice` came back still waiting, and this

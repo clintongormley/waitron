@@ -336,8 +336,8 @@ blocks it. If the refund failed here but completed there,
 the accountant can compare the two outcomes in Payment differences when the invoice records match. The excess alert does not cover that difference.
 If the receiving box lacks a refund made before settlement and the payment is refunded twice
 after an emergency switch, the alert may show too little or never appear.
-If both boxes have a pending refund for the same card charge, later batches wait for the local
-refund to settle and the old box to retry.
+If both boxes have a pending refund for the same charge, confirmation can still wait for the local
+refund to settle. A signed answer that leaves money unresolved no longer stops later batches from that box.
 
 A return takes a bill in any state the old box left it in while a card refund waited (A2467).
 If the main box never held the bill, it is stored as settled, with no dishes. Still open (run,
@@ -350,21 +350,20 @@ If the main box never held the bill, it is stored as settled, with no dishes. St
   when staff correct it, or once the refund fails and no earlier one is left uncorrected. If the old
   box also corrected the receipt after the copy, the alert stays until a person marks it handled. A
   table bill it held open, still unanswered and unchanged, closes as paid on the old box only if the
-  old box sends again after the refund finishes. The old box stops sending once its return is
-  confirmed, so until then the bill goes on asking "Has this table paid?".
+  old box sends again after the refund finishes. Confirmation ends timed retries. Restarting the old box can send the
+  records again (lane L, 27 December 2026).
 - If the old box had already heard that a refund on the reopened bill was made, but the bill was not
   closed again, no correction is filed and no alert says so.
-- If the bill was printed before the copy, both boxes then took money for it and the old box's refund
-  still waited, the batch with that bill is stored, but the old box sends no later batch. 8 of its 26
-  invoices never arrived. With no receipt yet at the copy, all of them arrived. An alert says so while
-  the return is stopped, but it is only in this box's memory: after this box restarts it is not shown
-  until the old box tries again, which here takes the old box's restart. If working hours or cancelled
-  collections were still to follow, the alert says invoices are missing when all of them are in.
-- A sale with too many payments to fit one batch (100 rows) stops the return before anything is
-  sent: with 101 cash payments on one bill, neither of the old box's two invoices arrived, and no
-  alert is raised, because this box never hears of it.
-- If staff on the main box have the same unpaid bill reopened when the old box returns a payment for
-  it, the return is refused until they close it. The old box's next try then went through.
+- After an emergency switch, when both boxes took €37 and the old box was giving back €12,
+  the spare kept its own payment and recorded both amounts in Alerts. In the split refund test
+  the alert showed €37 taken, €5 returned and €7 still waiting. All 26 invoices arrived
+  in the server test. In these cases the spare still lacks the old payment and refund.
+  When staff had only reopened the bill, all 26 invoices arrived while confirmation waited.
+  After staff closed the bill, a retry stored the €37 payment and a second charge was refused.
+  In Lane L’s repeat test on 27 December the second box died before the first returned its
+  records. The third received all 26 invoices but the return stayed unfinished.
+- Both invoices and 101 cash payments arrived in the fiscal package test. Both boxes need to
+  understand packed payments for that case. The 256 KiB limit and the 100-row limit on the packed batch still apply.
 - A refund waiting on a payment not yet on a receipt, as on a part-paid bill, does not come back.
 
 **Automatic duplicate identification:** agree which returned invoices count as duplicates before
