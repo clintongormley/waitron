@@ -105,6 +105,12 @@ export async function storedRecord(
   return row;
 }
 
+/** Each record's node, and whether it is the first of its chain, for the same suites. */
+export const recordStarts = (db: Database) =>
+  db
+    .select({ nodeId: verifactuRecords.nodeId, first: verifactuRecords.primerRegistro })
+    .from(verifactuRecords);
+
 /** Leaves every record of `saleId` refused by AEAT with `code` (by default `1112`, a future
  * date), as a drain pass does on its refusal. */
 export async function refusedByAeat(

@@ -1,0 +1,301 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { lstat, mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { eq } from "drizzle-orm";
+import type { KeyRing } from "@waitron/credentials";
+import { openVenueDatabase, persons, type Database, type VenueDatabase } from "@waitron/db";
+import { hashPasswordAsync, hashPinAsync, holds, readPersonAuthority } from "@waitron/identity";
+import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import type { ModuleConfig, ModuleOperationHost } from "@waitron/module";
+import type { FirstSetupOwnerAttempt, NameWait, VenueRequest } from "@waitron/provisioning";
+import { AppError, calendarDateKey } from "@waitron/shared";
+import { SCRATCH_DIR } from "@waitron/store";
+import type { ServerConfig } from "./config.js";
+import type { WriteDiskMasterKey } from "./disk-master-key.js";
+import {
+  activateFirstFiscal,
+  firstFiscalPayload,
+  firstFiscalProvisionRequest,
+  type FirstSetupOutput,
+} from "./first-fiscal-activation.js";
+import { errnoOf } from "./errno.js";
+import { createFiscalReadinessChecks } from "./fiscal-readiness-checks.js";
+import { carriedSettings } from "./go-live-carried.js";
+import { checkLive } from "./go-live-check.js";
+import { assertHoursMove, copyVenueForGoLive } from "./go-live-copy.js";
+import { keepPracticeSlot, WORK_FOLDER, type PracticeSlotDeps } from "./go-live-discard.js";
+import { refuseGoLive } from "./go-live-refused.js";
+import type { Logger } from "./logger.js";
+import { seedTermZeroMembership } from "./membership-seed.js";
+import { readModuleConfig } from "./module-config.js";
+import { createFirstSetupModuleHost } from "./module-operation-host.js";
+import { ALL_MODULES } from "./modules.js";
+import { establishNodeIdentity } from "./node-identity.js";
+import { provisionVenue, recoverProvisionedVenue, venueModuleConfig } from "./provision.js";
+import { deleteScratchEntries } from "./scratch.js";
+import type { SetupDeps } from "./setup-api-deps.js";
+import { writeTradingEnv } from "./trading-config.js";
+
+export interface LiveBuildDeps {
+  practice: Pick<VenueDatabase, "venue" | "node">;
+  practiceNodeId: string;
+  ring: KeyRing;
+  config: Pick<ServerConfig, "stateDir" | "migrationsRoot" | "managementOrigin">;
+  environment: Readonly<Record<string, string | undefined>>;
+  build: string;
+  /** The server's own count. */
+  nameWait: NameWait;
+  timeServiceSynchronised: () => Promise<boolean>;
+  writeDiskMasterKey?: WriteDiskMasterKey;
+  turns: PracticeSlotDeps["turns"];
+  writeDiskMasterSlot?: PracticeSlotDeps["writeDiskMasterSlot"];
+  log: Logger;
+  now: () => Date;
+  testClock?: ModuleOperationHost["testClock"];
+  /** Set only by a test: waits out the count before a name may be chosen. */
+  wait?: (ms: number, signal: AbortSignal) => Promise<void>;
+}
+
+export interface GoLiveRequest {
+  /** From the signed-in request, never the page. */
+  personId: string;
+  sessionId: string;
+  venue: Omit<VenueRequest, "admin">;
+  aeatCert?: unknown;
+  email?: unknown;
+}
+
+export interface BuiltLive {
+  folder: string;
+  practiceNodeId: string;
+  nodeId: string;
+  pack: FirstSetupOutput["pack"];
+}
+
+export interface PreparedLive {
+  folder: string;
+  practiceNodeId: string;
+  nodeId: string;
+  finish(): Promise<BuiltLive>;
+  close(): Promise<void>;
+}
+
+type LiveHost = ReturnType<typeof createFirstSetupModuleHost>;
+
+const isLink = (path: string) =>
+  lstat(path).then(
+    (found) => found.isSymbolicLink(),
+    (error: unknown) => {
+      if (errnoOf(error) === "ENOENT") return false;
+      throw error;
+    },
+  );
+
+/** The next start empties `scratch` too, unless it is a link or a delete fails. */
+async function emptyWorkFolder(stateDir: string, log: Logger): Promise<string> {
+  const scratch = join(stateDir, SCRATCH_DIR);
+  const folder = join(scratch, WORK_FOLDER);
+  if ((await isLink(scratch)) || (await isLink(folder))) refuseGoLive("work_folder");
+  await deleteScratchEntries(stateDir, [WORK_FOLDER], log);
+  await mkdir(scratch, { recursive: true, mode: 0o700 });
+  await mkdir(folder, { mode: 0o700 }).catch((error: unknown) => {
+    if (errnoOf(error) === "EEXIST") refuseGoLive("work_folder");
+    throw error;
+  });
+  return folder;
+}
+
+async function administrator(practice: Database, personId: string): Promise<VenueRequest["admin"]> {
+  const [person] = await practice.select().from(persons).where(eq(persons.id, personId));
+  if (
+    person?.status !== "active" ||
+    !holds(await readPersonAuthority(practice, personId), "system.manage")
+  )
+    refuseGoLive("person_not_allowed");
+  const { displayName, email, firstNames, lastNames, locale } = person;
+  if (email === null) refuseGoLive("person_no_email");
+  // The copy brings the person's real ones; somebody who signs in by passkey may have none.
+  const made = () => randomBytes(32).toString("base64url");
+  const pinHash = await hashPinAsync(made());
+  const passwordHash = await hashPasswordAsync(made());
+  return { displayName, email, firstNames, lastNames, locale, pinHash, passwordHash };
+}
+
+function copyOf(deps: LiveBuildDeps, liveNodeId: string, sessionId: string, timeZone: string) {
+  const now = deps.now();
+  const today = calendarDateKey(now, timeZone);
+  return { practiceNodeId: deps.practiceNodeId, liveNodeId, sessionId, today, now };
+}
+
+function setupDeps(
+  deps: LiveBuildDeps,
+  live: { folder: string; store: VenueDatabase; host: LiveHost; moduleConfig: ModuleConfig },
+  sessionId: string,
+) {
+  const { ring, config, practice, writeDiskMasterKey } = deps;
+  const { folder, store, host, moduleConfig } = live;
+  const { venue: db, node } = store;
+  return {
+    environment: "production",
+    ...{ db, node, ring, stateDir: folder },
+    ...createFiscalReadinessChecks({
+      ...{ store, ring, build: deps.build, moduleConfig, availableModules: host.modules },
+      config: { stateDir: folder, migrationsRoot: config.migrationsRoot },
+    }),
+    provision: (req, beforeTransaction) =>
+      provisionVenue(
+        {
+          ownerDb: db,
+          moduleConfig: venueModuleConfig(moduleConfig, req.venue.fiscalTerritory),
+          database: join(folder, "venue"),
+          stateDir: folder,
+          beforeTransaction,
+          beforeCommit: (tx, { nodeId }) =>
+            copyVenueForGoLive(practice, tx, copyOf(deps, nodeId!, sessionId, req.venue.timeZone)),
+        },
+        req,
+        host.modules,
+      ),
+    recoverProvision: (req) => recoverProvisionedVenue(db, req, host.modules),
+    establishIdentity: (nodeId) => establishNodeIdentity({ ownerDb: db, node, ring }, nodeId),
+    seedMembership: (nodeId) =>
+      seedTermZeroMembership({ db, node, ring }, nodeId, config.managementOrigin),
+    persistTrading: async (trading) => {
+      await writeTradingEnv(folder, trading);
+    },
+    writeDiskMasterKey:
+      writeDiskMasterKey &&
+      (async (boxId, key, retire, current) => {
+        // Setup then removes every other master-key slot, and practice still opens the disk with
+        // its own.
+        if (!retire) await writeDiskMasterKey(boxId, key, retire, current);
+      }),
+  } satisfies SetupDeps;
+}
+
+/** Chooses the invoice name of each part that has one, once the wait for it is over. */
+async function chooseNames(
+  deps: LiveBuildDeps,
+  host: LiveHost,
+  owner: FirstSetupOwnerAttempt,
+  territory: string,
+  signal: AbortSignal,
+): Promise<FirstSetupOwnerAttempt> {
+  const { prepare, select, import: importName } = host.preparation;
+  const wait = deps.wait ?? ((ms, signal) => sleep(ms, undefined, { signal }));
+  for (const { module } of host.offerings(territory)) {
+    for (;;) {
+      signal.throwIfAborted();
+      // A comparison is stale after 30 seconds, so each round takes its own.
+      const compare = { action: "compare-clocks", browser: null };
+      const compared = await prepare(owner, module, compare, { onBox: false });
+      const proposal = { comparisonId: (compared as { id: string }).id };
+      const { state, preparation: waiting } = await select(
+        owner,
+        module,
+        proposal,
+        undefined,
+        undefined,
+        "browser-owner",
+      );
+      owner = { ...owner, revision: state.revision };
+      if (waiting === undefined) {
+        const chosen = state.frozen.modules.find((held) => held.module === module)!;
+        const { input } = chosen.request as { input: unknown };
+        const { revision } = await importName(owner, module, input);
+        owner = { ...owner, revision };
+        break;
+      }
+      await wait((waiting as { remainingMs: number }).remainingMs, signal);
+    }
+  }
+  return owner;
+}
+
+/** Makes a live restaurant beside practice, which sells on. */
+export async function prepareLive(
+  deps: LiveBuildDeps,
+  request: GoLiveRequest,
+  signal: AbortSignal,
+): Promise<PreparedLive> {
+  const { practice, practiceNodeId, config } = deps;
+  deps.nameWait.restart();
+  // The disk holds three master-key slots, and a run cut short leaves one.
+  await keepPracticeSlot({ ...deps, practice: practice.venue });
+  const folder = await emptyWorkFolder(config.stateDir, deps.log);
+  const venueDir = join(folder, "venue");
+  await mkdir(venueDir);
+  await applyMigrations(venueDir, migrationOptionsFor(manifestSets(), config.migrationsRoot));
+  const store = await openVenueDatabase(venueDir);
+  let closing: Promise<void> | undefined;
+  const close = () => (closing ??= store.close());
+  try {
+    // The box's network name comes from its first four characters.
+    const nodeId = practiceNodeId.slice(0, 4) + randomUUID().slice(4);
+    const admin = await administrator(practice.venue, request.personId);
+    const moduleConfig = await readModuleConfig(practice.venue);
+    const host = createFirstSetupModuleHost({
+      environment: deps.environment,
+      stateDir: folder,
+      venueDir,
+      modules: ALL_MODULES,
+      moduleConfig: () => moduleConfig,
+      database: () => store.venue,
+      nameWait: deps.nameWait,
+      testClock: deps.testClock,
+      timeServiceSynchronised: deps.timeServiceSynchronised,
+    });
+    const setup = setupDeps(deps, { folder, store, host, moduleConfig }, request.sessionId);
+    const venue = { ...request.venue, admin };
+    const { capability, state: claim } = await host.owner.claimPreparedFirstSetup(
+      { environment: "production", request: venue },
+      undefined,
+      { nodeId, administratorId: request.personId },
+    );
+    const { attemptId, revision, ownerGeneration } = claim;
+    const claimed = { attemptId, revision, ownerGeneration, capability };
+    const state = await host.owner.authorize(claimed);
+    const provision = firstFiscalProvisionRequest(state);
+    // The claim has tidied the tax ID as setup tidied practice's.
+    const asked = { ...request, venue: provision.venue };
+    const settings = async () => ({
+      mode: "live",
+      ...(await practice.venue.withReadTransaction((tx) => carriedSettings(tx, deps.ring, asked))),
+    });
+    const early = await firstFiscalPayload(host, state, await settings());
+    const { contribution, aeatCert, email } = early;
+    if (email === undefined) throw new AppError("setup.email_required", { field: "email" });
+    const copy = copyOf(deps, nodeId, request.sessionId, provision.venue.timeZone);
+    await assertHoursMove(practice, copy, provision.venue.dayCutover);
+    // Each try makes a new sample, whose number would otherwise repeat within a minute.
+    const seriesCode = `T${randomBytes(6).toString("hex")}`;
+    const sample = { ...provision, venue: { ...provision.venue, seriesCode } };
+    signal.throwIfAborted();
+    const test = await setup.runFiscalTest({ request: sample, contribution, secret: aeatCert });
+    if (test.status !== "accepted" && test.status !== "not-applicable") {
+      const rejected = "rejections" in test ? (test.rejections ?? []) : [];
+      const rejectionCodes = rejected.map(({ code }) => code);
+      const { status } = test;
+      throw new AppError("go_live.refused", { reason: "fiscal_test", status, rejectionCodes });
+    }
+    const owner = await chooseNames(deps, host, claimed, venue.fiscalTerritory, signal);
+    return {
+      ...{ folder, practiceNodeId, nodeId, close },
+      async finish() {
+        // Practice may have saved others during the wait.
+        const body = await settings();
+        const output: FirstSetupOutput = { log: deps.log };
+        await host.coordinator.run((hold) =>
+          activateFirstFiscal(host, setup, owner, body, hold, output),
+        );
+        await checkLive(store, { nodeId }, deps.ring);
+        await close();
+        return { folder, practiceNodeId, nodeId, pack: output.pack };
+      },
+    };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}

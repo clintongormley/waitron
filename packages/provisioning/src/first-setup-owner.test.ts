@@ -482,3 +482,28 @@ it("refuses corrections that switch environment, fiscal territory or module vers
   f.upgrade();
   await expect(edit("production", correction)).rejects.toMatchObject(conflict);
 });
+
+const given = {
+  nodeId: "0a1b2c3d-0000-4000-8000-000000000001",
+  administratorId: "0a1b2c3d-0000-4000-8000-000000000002",
+};
+
+it("a claim uses the ids it is given", async () => {
+  const { owner } = await fixture();
+  const { displayName, email } = payload.request.admin;
+  const hash = `scrypt$${"a".repeat(32)}$${"b".repeat(64)}`;
+  const request = {
+    ...payload.request,
+    admin: { displayName, email, passwordHash: hash, pinHash: hash },
+  };
+  const claim = await owner.claimPreparedFirstSetup({ ...payload, request }, undefined, given);
+  expect(claim.state).toMatchObject(given);
+});
+
+it("a page that sends ids does not choose them", async () => {
+  const { owner } = await fixture();
+  const page = { ...structuredClone(payload), ...given, given };
+  const claim = await owner.claimFirstSetup(page);
+  expect(claim.state.nodeId).not.toBe(given.nodeId);
+  expect(claim.state.administratorId).not.toBe(given.administratorId);
+});

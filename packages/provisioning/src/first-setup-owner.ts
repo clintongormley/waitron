@@ -180,6 +180,8 @@ export function createFirstSetupOwner(options: OwnerOptions) {
   async function claimPreparedFirstSetup(
     payload: Omit<FirstSetupClaimPayload, "request"> & { request: VenueRequest },
     edit?: FirstSetupOwnerAttempt,
+    // Apart from `payload`, whose fields can come from a page.
+    given?: Pick<FirstSetupFrozen, "nodeId" | "administratorId">,
   ) {
     const request = {
       ...structuredClone(payload.request),
@@ -199,8 +201,8 @@ export function createFirstSetupOwner(options: OwnerOptions) {
       const prior = edit && (await authorize(edit)).frozen;
       const ids = {
         attemptId: prior?.attemptId ?? randomUUID(),
-        nodeId: prior?.nodeId ?? randomUUID(),
-        administratorId: prior?.administratorId ?? randomUUID(),
+        nodeId: prior?.nodeId ?? given?.nodeId ?? randomUUID(),
+        administratorId: prior?.administratorId ?? given?.administratorId ?? randomUUID(),
       };
       const frozen = await options.freeze(request, payload.environment, ids, payload);
       if (

@@ -3731,7 +3731,8 @@ dies leaves its file behind; the next holder overwrites it.
 that lock fails for another reason.** `freeSpaceAtStart` in the box's entry and `emptyScratch` in
 `bootServer` delete every entry in `<state>/scratch/`, keeping the root. Backup staging is
 `scratch/backup`; restore staging is `scratch/restore`. Stream restores, staged-restore entries,
-setup holdings copies and node copies also live below scratch, except a spare's first copy, an
+setup holdings copies, node copies and an unfinished live restaurant also live below scratch,
+except a spare's first copy, an
 admitted mirror's selected handover backup and a spare's followed copy taken for an emergency
 switch, which wait in `<state>/pair-copy/` across the restart that places them (`spare-copy.ts`,
 `handover-copy-from-backup.ts`, `handover-copy-from-follow.ts`). The root is never followed when
@@ -3864,6 +3865,7 @@ lock, not that every writer of the file takes it.
 | `apps/server/scripts/cloud-capture-client-fixture.ts` (`schedule`), `cloud-recovery-client-fixture.ts` (`restore`, `prepareReplacement`, `statusReplacement`) | Cloud's integration runners, on a folder under the system's temporary directory; whether a server holds the same folder at that moment was not checked | locks (default); the recovery fixture's `restore` also locks through `runStagedRestore` first |
 | `apps/server/scripts/cloud-integration-fixture.ts` | Cloud's runners start it as the server; a restart waits for the old process to exit before relaunching on the same folder (`stop` awaits the child's `exit` before `launch`: Cloud's runner scripts, read, not run) | locks (default); its first open runs before `startServer` in the same process |
 | `apps/server/src/fiscal-readiness-runner.ts` | its own directory | locks; no contention |
+| `apps/server/src/go-live-build.ts` (`prepareLive`) | inside the server, on its own folder below `scratch/go-live` | locks (default) until `finish()` or `close()`; no contention |
 | `apps/server/scripts/testing/venue.ts`, `useVenueDb` | their own temporary directories | locks; no contention |
 
 **First-setup entry, 2026-10-16:** `apps/server/src/first-setup-entry.ts` inspects an existing claim
@@ -6951,7 +6953,8 @@ was opened after the earlier attempt took its name (same file, "a %s whose code 
 %s with the page opened %s, never repeats that code"). Start again ends in a restart of the server,
 which forgets the opening. Any restart does, so a first setup's countdown saved
 before it starts again at the next press. Code that forgets a name without a restart must restart the count itself
-(`createNameWait`, `packages/provisioning/src/name-wait.ts`); nothing checks that. The accepted
+(`createNameWait`, `packages/provisioning/src/name-wait.ts`), as `prepareLive` does; nothing checks
+other code for that. The accepted
 limit: if a box and the machine that confirms its clock are both wrong by the same amount, the check
 passes, and that setup can repeat an earlier attempt's name once its clock is more than about 90
 seconds behind the earlier attempt's. A promotion has
@@ -7827,6 +7830,41 @@ only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
   printers name the first. Test:
   "prints an invoice after going live, with the print agent practice paired" in
   `apps/server/src/page-print-agent-e2e.test.ts`.
+
+### The live restaurant is made beside practice (2026-12-26, A2370)
+
+`prepareLive` (`apps/server/src/go-live-build.ts`) makes it; only tests call it yet. Tests:
+`go-live-build.test.ts`.
+
+- It is made in `scratch/go-live`, which each try empties first. A start empties `scratch/` too,
+  clearing a run cut short, unless `scratch` is a link or a delete fails (`scratch.ts`). Test: "the
+  folder starts empty and is readable by its owner only".
+- Practice's database is only read (no test checks all of it) and its disk key stays. Test: "the
+  disk host is asked for exactly one slot to be added, and for none to be removed".
+- Each run restarts the count that a new installation name waits for. With an older count, two boxes
+  of one tax number took the same name. Test: "two boxes for one tax number: the second begins just
+  after the first has its name; the names differ".
+- Each try's tax agency test files under a random series code, so tries within one minute do not
+  repeat an invoice number. Test: "a run that failed after it had a name, tried again at once, tests
+  under another invoice number, waits and takes another name".
+- The mail login comes from practice unless typed, and so does the certificate if country and tax ID
+  match. `finish()` reads both again, since the wait takes minutes: a new mail login goes into live, a
+  new certificate is refused, because the tax agency's test was made with the other. Test: "a
+  certificate replaced in practice during the wait is refused: the test was made with the other".
+  Opening hours move to live's start of day. Tests: "with another tax ID practice's
+  certificate is never opened" and "hours that cannot be converted are refused before any wait".
+- Sales, payments, refunds, invoice records, series and the Cloud connection never come; the box id
+  is new after its first four characters. Tests: "practice with sales, invoices and refunds gives a
+  live restaurant with none of them, a new box id and new series" and "nothing of practice's Cloud
+  connection is in live's files".
+- `checkLive` ends the run: production, one box, none of those four kinds of row, four series, and a
+  certificate login the box's key decrypts; it does not open the certificate file again. Test: "a
+  live restaurant %s is refused" in `go-live-check.test.ts`.
+- After a failed `finish()` the caller runs `close()`, then `discardLive`; nothing guards that
+  order. The disk takes three master-key slots, so a new try first removes all of those but
+  practice's. Tests: "after a discard the host has practice's slot only" and "the host does not
+  answer: a new try is refused and nothing is made".
+- Nothing here looks for an unfinished ordinary upgrade, so one does not stop it.
 
 ## Archive keys and certificate opening
 

@@ -1,6 +1,6 @@
 export interface NameWait {
   restart(): void;
-  /** The time since the setup page was last opened: undefined, never 0, until the first restart. */
+  /** The time since the last restart: undefined, never 0, until the first. */
   waitedMs(): number | undefined;
 }
 

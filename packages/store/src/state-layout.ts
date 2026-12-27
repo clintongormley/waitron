@@ -58,6 +58,7 @@ export const RESTORE_FLOW_STAGING_PREFIX = `${SCRATCH_DIR}/restore-flow-`;
 export const SPARE_FOLLOW_DIR = `${SCRATCH_DIR}/spare-follow`;
 export const TAX_OFFICE_DOWNLOADS_DIR = `${SCRATCH_DIR}/tax-office`;
 export const BACKUP_DOWNLOAD_DIR = `${SCRATCH_DIR}/backup-download`;
+export const GO_LIVE_BUILD_DIR = `${SCRATCH_DIR}/go-live`;
 export const RESTORE_STAGING_DIR = "scratch/restore";
 export const BACKUP_STAGING_DIR = "scratch/backup";
 export const STREAM_RESTORE_PREFIX = "stream-restore-";
