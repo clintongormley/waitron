@@ -148,7 +148,7 @@ const staging = (name: string) =>
   );
 const realIo: SetAsideIo = fs;
 const unfinished = () => new AppError("setup.environment_move_unfinished", {});
-async function present(path: string, io: SetAsideIo): Promise<boolean> {
+export async function present(path: string, io: SetAsideIo): Promise<boolean> {
   try {
     await io.lstat(path);
     return true;
@@ -157,7 +157,7 @@ async function present(path: string, io: SetAsideIo): Promise<boolean> {
     throw error;
   }
 }
-const unit = (piece: Piece): StartAgainUnit => ({
+export const unit = (piece: Piece): StartAgainUnit => ({
   ...piece,
   why: "not-created",
   pieces: [piece.path],

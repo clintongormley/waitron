@@ -34,6 +34,7 @@ const REPLACES: readonly string[] = [
   "packages/provisioning/src/environment-recovery-move.ts",
   "packages/provisioning/src/first-setup-start-again-deletion.ts",
   "packages/provisioning/src/first-setup-start-again-set-aside.ts",
+  "packages/provisioning/src/go-live-swap.ts",
 ];
 
 /** Files that name venue.db beside a removal or copy without touching the live database. */

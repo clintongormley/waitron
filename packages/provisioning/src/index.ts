@@ -252,6 +252,7 @@ export {
 } from "./environment-recovery-move.js";
 export {
   incomingPieces,
+  moveGoLivePieces,
   readGoLiveSwap,
   writeGoLiveSwap,
   type GoLiveSwap,

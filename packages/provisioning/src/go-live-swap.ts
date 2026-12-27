@@ -1,5 +1,6 @@
-import { readdir } from "node:fs/promises";
+import * as fs from "node:fs/promises";
 import { join } from "node:path";
+import { lockVenueDatabase } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import {
   BACKUP_ENV_FILE,
@@ -31,9 +32,24 @@ import {
   WAL_SUFFIX,
 } from "@waitron/store";
 import { readDurableHostJson } from "./durable-host-json.js";
-import type { EnvironmentMovePiece } from "./environment-recovery-move.js";
+import { deleteBackupRoomNote } from "./backup-room-note-file.js";
+import {
+  environmentMoveInventory,
+  environmentMovePiecePath,
+  present,
+  unit,
+  type EnvironmentMovePiece,
+} from "./environment-recovery-move.js";
+import { canonicalFirstSetupRoots } from "./first-setup-directories.js";
+import {
+  makeDestinationFolders,
+  movePiece,
+  type SetAsideIo,
+} from "./first-setup-start-again-set-aside.js";
 import { writeFileDurable } from "./fs-atomic.js";
 import "./errors.js";
+
+type Roots = { stateDir: string; venueDir: string };
 
 /** Says which of its two restaurants a box is, from the write of its file until that is removed. */
 export interface GoLiveSwap {
@@ -59,8 +75,11 @@ const FROM_LIVE = new Set([
   `venue/${VENUE_LITESTREAM_DIR}`,
   ...[TRADING_ENV_FILE, BACKUP_ENV_FILE, MODULE_RECORDS_DIR].map((name) => `state/${name}`),
 ]);
+/** Live's own files after the way back to practice; the start empties `scratch`. */
+const GONE_DIR = `${SCRATCH_DIR}/gone-live`;
 const DISK_KEY = /^disk-root\/[0-9a-f]{16}$/;
 
+const nameOf = ({ root, path }: EnvironmentMovePiece) => `${root}/${path}`;
 const unfinished = (reason: string) => new AppError("go_live.swap_unfinished", {}, { reason });
 
 export async function incomingPieces(
@@ -69,7 +88,7 @@ export async function incomingPieces(
 ): Promise<EnvironmentMovePiece[]> {
   const from = join(stateDir, to === "live" ? GO_LIVE_NEW_DIR : GO_LIVE_PRACTICE_DIR);
   const list = async (root: EnvironmentMovePiece["root"], folder: string, prefix = "") => {
-    const names = await readdir(join(from, folder)).catch((error: NodeJS.ErrnoException) => {
+    const names = await fs.readdir(join(from, folder)).catch((error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") return [];
       throw unfinished(error.code ?? "unreadable");
     });
@@ -123,4 +142,81 @@ export async function readGoLiveSwap(stateDir: string): Promise<GoLiveSwap | nul
 
 export async function writeGoLiveSwap(stateDir: string, swap: GoLiveSwap): Promise<void> {
   await writeFileDurable(join(stateDir, GO_LIVE_SWAP_FILE), JSON.stringify(swap), 0o600);
+}
+
+async function outgoingPieces(roots: Roots): Promise<EnvironmentMovePiece[]> {
+  const readiness = (await fs.readdir(roots.stateDir)).filter((name) =>
+    name.startsWith("fiscal-readiness-db-"),
+  );
+  return [
+    ...(await environmentMoveInventory(roots)),
+    ...readiness.map((path) => ({ root: "state" as const, path })),
+  ].filter(({ root, path }) => root === "venue" || !STAYS.has(path));
+}
+
+/** `venue.db` comes in first and `trading.env` last, whatever order the swap file lists. */
+function inOrder(incoming: readonly EnvironmentMovePiece[]): EnvironmentMovePiece[] {
+  const turn = (piece: EnvironmentMovePiece) => [0, 1, 3][NEEDED.indexOf(nameOf(piece))] ?? 2;
+  return [...incoming].sort((a, b) => turn(a) - turn(b));
+}
+
+/**
+ * Finishes the swap from wherever an earlier start stopped. While `venue.db` waits in its folder
+ * the old box's pieces may still have to go out; once it has left, they are all out. A piece that
+ * is gone out of turn was lost: what stands in its place could be the old box's. Only a disk key
+ * may be gone, because a new master key replaces it; it never says how far the swap got.
+ */
+export async function moveGoLivePieces(
+  given: Roots,
+  swap: GoLiveSwap,
+  io: SetAsideIo = fs,
+): Promise<void> {
+  try {
+    const roots = await canonicalFirstSetupRoots(given);
+    const hold = await lockVenueDatabase(roots.venueDir);
+    try {
+      await move(roots, swap, io);
+    } finally {
+      hold.release();
+    }
+  } catch (error) {
+    const { reason, code } = error as { reason?: string; code?: string };
+    throw unfinished(reason ?? code ?? "move_failed");
+  }
+}
+
+async function move(roots: Roots, swap: GoLiveSwap, io: SetAsideIo): Promise<void> {
+  const [source, aside] =
+    swap.to === "live" ? [GO_LIVE_NEW_DIR, GO_LIVE_PRACTICE_DIR] : [GO_LIVE_PRACTICE_DIR, GONE_DIR];
+  const from = join(roots.stateDir, source);
+  const inside = { stateDir: from, venueDir: join(from, VENUE_DIR_NAME) };
+
+  const pieces = inOrder(swap.incoming);
+  const waiting: EnvironmentMovePiece[] = [];
+  const lost: string[] = [];
+  for (const piece of pieces) {
+    if (await present(environmentMovePiecePath(inside, piece), io)) waiting.push(piece);
+    else if (DISK_KEY.test(piece.path)) continue;
+    else if (waiting.length > 0 || !(await present(environmentMovePiecePath(roots, piece), io)))
+      lost.push(nameOf(piece));
+  }
+  // Once all are in, the new box may have run and removed files of its own, but never these.
+  const missing = lost.find((name) => waiting.length > 0 || NEEDED.includes(name));
+  if (missing !== undefined) throw unfinished(`missing ${missing}`);
+  if (waiting.length === 0) return;
+
+  // A first write that never reached the disk must not leave the moves below without a reason.
+  await writeGoLiveSwap(roots.stateDir, swap);
+  await deleteBackupRoomNote(roots.stateDir);
+  if (waiting[0] === pieces[0]) {
+    const out = await outgoingPieces(roots);
+    const folders = await makeDestinationFolders(
+      roots,
+      { listed: { units: out }, setAside: { state: aside, venue: `${aside}/${VENUE_DIR_NAME}` } },
+      io,
+    );
+    for (const piece of out) await movePiece(roots, folders, unit(piece), piece.path, io);
+  }
+  const box = { state: roots.stateDir, venue: roots.venueDir };
+  for (const piece of waiting) await movePiece(inside, box, unit(piece), piece.path, io);
 }
