@@ -22,6 +22,7 @@ import {
   requestStaffCancellation,
   releaseCheckout,
   leaveCollection,
+  matchingPayment,
   approvedCheckout,
   linkApprovedPayment,
   stopTime,
@@ -115,19 +116,6 @@ async function quoteDishes(...args: Parameters<typeof reserveOnlinePayment>) {
     refuseGuest(request, error);
   }
   throw new Error("A question about dishes reached the payment");
-}
-
-function matchingPayment(
-  previous: Awaited<ReturnType<typeof findSubmission>>,
-  workingOrderId: string,
-  print: string,
-) {
-  const row = previous.payment;
-  return row?.source === "customer" &&
-    row.workingOrderId === workingOrderId &&
-    row.fingerprint === print
-    ? row
-    : undefined;
 }
 
 export async function reserveOnlinePayment(
