@@ -92,6 +92,8 @@ function openMenu(
 
 const viewport = [innerWidth, innerHeight] as const;
 afterEach(async () => {
+  for (const entry of Object.keys(sessionStorage))
+    if (entry.startsWith("collection-number:")) sessionStorage.removeItem(entry);
   localStorage.removeItem("collection-active-payment");
   sessionStorage.removeItem("collection-time");
   sessionStorage.removeItem("collection-contact");
@@ -3325,7 +3327,7 @@ function collectionCancellation(cancelUntil: string | null = "2026-12-24T11:15:0
   atPath("/_order/o/private");
   onTestFinished(() => {
     vi.restoreAllMocks();
-    sessionStorage.removeItem("collection-owed:private");
+
     sessionStorage.removeItem("collection-checkout");
     sessionStorage.removeItem("collection-menu-order");
     sessionStorage.removeItem("collection-order-key");
@@ -3662,6 +3664,42 @@ it("forgets a collection settled by the restaurant without claiming a card retur
   expect(main.textContent).not.toContain("card");
   await back.click();
   expect(sessionStorage.getItem("collection-menu-order")).toBeNull();
+});
+
+it("keeps both paid collections reachable from the menu and the earlier order", async () => {
+  const { main, cancel, order } = collectionCancellation();
+  const number = () => main.querySelector("#collection-number strong")?.textContent;
+  const back = page.getByRole("button", { name: "Back to menu" });
+  const latest = page.getByRole("button", { name: "Your order", exact: true });
+  const earlier = page.getByRole("button", { name: "Your order 24" });
+  await expect.element(cancel).toBeVisible();
+  expect(back.query()).toBeTruthy();
+  await back.click();
+  await latest.click();
+  await expect.poll(number).toBe("24");
+  await back.click();
+  await sendCollection({
+    expectedTotal: "23.00",
+    collection: { name: "Sam", email: "sam@example.org" },
+  });
+  Object.assign(order, { progress: "collected", cancelUntil: null });
+  mountCustomerMenu(document);
+  await expect.poll(number).toBe("25");
+  expect(cancel.query()).toBeNull();
+  await earlier.click();
+  await expect.poll(number).toBe("24");
+  await latest.click();
+  await expect.poll(number).toBe("25");
+  await earlier.click();
+  await expect.poll(number).toBe("24");
+  await back.click();
+  expect(number()).toBeUndefined();
+  mountCustomerMenu(document);
+  await earlier.click();
+  await expect.poll(number).toBe("24");
+  await back.click();
+  await latest.click();
+  await expect.poll(number).toBe("25");
 });
 
 it("opens an outstanding refund beside a new collection and returns to the new order", async () => {
