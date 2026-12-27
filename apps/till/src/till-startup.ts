@@ -268,7 +268,9 @@ export abstract class TillStartup extends LitElement {
       const asked = ++this.setupAsked;
       const [till] = await Promise.all([
         this.api.getTill(),
-        this.startup.languages.refreshContentLanguages(contentGeneration),
+        this.startup.languages.refreshContentLanguages(contentGeneration, (servers) =>
+          this.router?.setServers(servers),
+        ),
       ]);
       if (overtaken()) return;
       this.router?.setServers(till.servers);

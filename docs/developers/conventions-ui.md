@@ -2483,6 +2483,13 @@ from the running server. The setup revision covers both. The simplified-invoice 
 the fiscal backend at boot (`apps/server/src/boot.ts`), and the onboarding intent comes from the
 server's configuration.
 
+- `servers`: the till refreshes box addresses at start and with each minute’s content language read.
+  The router keeps the page address and the current box even if the list omits them
+  (`ServerRouter.setServers`, `apps/till/src/api/server-router.ts`). Each entry's `standing`
+  names the main server and the spare for the main-server strip. A till shows it after 20 seconds
+  of observed main silence when it has a named spare or an open Cloud entrance. Cloud is offered
+  to everyone, including locked and device-mode screens; spare permissions stay separate.
+
 Fixed until the till starts again (a reload, or a server switch, which runs `boot` again):
 
 - `locale`: the venue's display language, read when the server starts (`readVenueLocale`,
@@ -2490,11 +2497,6 @@ Fixed until the till starts again (a reload, or a server switch, which runs `boo
   browser matches no other: "The dashboard and the till match the browser's `Accept-Language`" above.
   A kitchen screen keeps its own pick in `waitron.kitchenDisplayLanguage.<deviceId>`, used while the
   till still offers it.
-- `servers`: the till's router follows the primary on its own among the servers it was given at
-  start (`ServerRouter.setServers`, `apps/till/src/api/server-router.ts`). Each entry's `standing`
-  names the main server and the spare for the main-server strip. A till shows it after 20 seconds
-  of observed main silence when it has a named spare or an open Cloud entrance. Cloud is offered
-  to everyone, including locked and device-mode screens; spare permissions stay separate.
 - `membership`: the server's signed chart. The router keeps the newest it was given
   (`ServerRouter.offerChart`) and posts it to a server answering an older term or none; a newer
   chart reaches an open till only when it starts again.

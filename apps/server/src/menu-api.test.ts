@@ -1,3 +1,4 @@
+import { holdChartNamingMainBox, signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import { createServer } from "node:http";
 import { getRequestListener } from "@hono/node-server";
@@ -8,6 +9,7 @@ import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CORE_MIGRATIONS,
+  writeNodeMembership,
   settings as settingsTable,
   categories,
   customerMenuStyles,
@@ -873,6 +875,32 @@ describe("content-language configuration", () => {
     const response = await send(app, "GET", "/api/content-languages", { cookie: null });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ defaultLanguage: "en", languages: ["en"] });
+  });
+
+  it("shares current box addresses only with local readers asking for them", async () => {
+    const app = mountApp("en-GB");
+    const main = { nodeId: "A", contactUrl: "https://main.test" };
+    const spare = { nodeId: "B", contactUrl: "https://spare.test" };
+    const route = "/api/content-languages?servers=1";
+    const languages = { defaultLanguage: "en", languages: ["en"] };
+    const primary = { nodeId: "A", url: main.contactUrl, standing: "serving-primary" };
+    await holdChartNamingMainBox(suite.db, main, spare);
+    expect(await (await app.request(route)).json()).toEqual({
+      ...languages,
+      servers: [primary, { nodeId: "B", url: spare.contactUrl, standing: "serving-secondary" }],
+    });
+    expect(await (await app.request(route, {}, { remoteStaff: true })).json()).toEqual(languages);
+    expect(await (await app.request("/api/content-languages")).json()).toEqual(languages);
+    await writeNodeMembership(
+      suite.db,
+      signedMembershipDoc(2, {
+        nodes: [
+          { ...main, standing: "serving-primary" },
+          { ...spare, standing: "evicted" },
+        ],
+      }),
+    );
+    expect(await (await app.request(route)).json()).toEqual({ ...languages, servers: [primary] });
   });
 
   it("reads only committed public languages while a venue write is open", async () => {
