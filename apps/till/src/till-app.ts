@@ -5692,7 +5692,6 @@ export class TillApp extends TillStartup {
   readonly #setFloorAllZones = (all: boolean): void => {
     this.floorAllZones = all;
   };
-
   readonly #floorZoneChosen = (): void => {
     this.#floorZoneChoice += 1;
   };
@@ -6410,15 +6409,16 @@ export class TillApp extends TillStartup {
               detail,
               () => this.#onTabSelect("counter", false, true, true),
               () => {
+                this.billsMode = false;
                 tabs.openAllZones(this, this.#floorZoneChosen, this.#setFloorAllZones);
                 this.#onTabSelect("floor", false, true);
               },
             ),
           )}
-        @order-to-room=${({ detail }: CustomEvent<{ zone?: string; blocked(): boolean }>) =>
+        @order-to-room=${({ detail }: CustomEvent<tabs.RoomReturn>) =>
           this.#requestLeave(async () => {
             const visit = this.#orderVisit;
-            const saved = await tabs.saveBeforeRoom(this, this.#tableDraftFlow);
+            const saved = await tabs.saveBeforeRoom(this, this.#tableDraftFlow, detail);
             if (!saved || visit !== this.#orderVisit || detail.blocked()) return;
             this.billsMode = false;
             this.#leaveTable(detail.zone);

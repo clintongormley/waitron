@@ -47,12 +47,12 @@ export interface TopBarOptions extends TableOrderActionWindowOptions {
 export function roomBack(host: TopBarOptions["host"]) {
   const room = host.returnRoom;
   const blocked = () => host.busy || host.sendPending || host.sendingTender !== null;
-  return orderBack(room?.name ?? "", blocked(), () =>
+  return orderBack(room?.name ?? "", host.savingForRoom || blocked(), () =>
     host.dispatchEvent(
       new CustomEvent("order-to-room", {
         bubbles: true,
         composed: true,
-        detail: { zone: room?.id, blocked },
+        detail: { zone: room?.id, blocked, screen: host },
       }),
     ),
   );

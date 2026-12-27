@@ -86,9 +86,12 @@ export class TillMenuSwitcher extends LitElement {
         min-inline-size: 0;
         display: flex;
         align-items: center;
-        gap: var(--wt-space-2);
+      }
+      wt-icon-button {
+        margin-inline-start: calc(-1 * var(--wt-space-3));
       }
       wt-icon-button::part(button) {
+        --wt-font-size-md: calc(var(--wt-space-4) + var(--wt-space-1));
         color: var(--wt-color-primary-text);
         background: transparent;
         border: none;

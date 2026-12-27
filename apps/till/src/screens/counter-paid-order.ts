@@ -20,7 +20,7 @@ import { counterHandOverButton, waitingScope } from "../widgets/counter-waiting.
 import { remainingDishes } from "../widgets/items-paid.js";
 import { orderLabel } from "../widgets/order-label.js";
 import { namedOrderNumber } from "../widgets/order-number.js";
-import { orderColumn, orderTopBar, placeColumnPanels } from "./order-column.js";
+import { orderBack, orderColumn, orderTopBar, placeColumnPanels } from "./order-column.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
 
 export class CounterPaidOrder {
@@ -253,6 +253,7 @@ export class CounterPaidOrder {
       orderId: order.id,
       label: host.zoneName,
       top: orderTopBar({
+        back: orderBack(host.zoneName, this.#starting !== undefined, () => this.back()),
         inert: false,
         title: html`<span slot="title" class="order-title"
           >${namedOrderNumber(order.orderNumber, name, order)}</span

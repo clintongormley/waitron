@@ -307,8 +307,19 @@ export function basketBack(
   };
 }
 
+export interface RoomReturn {
+  zone?: string;
+  blocked(): boolean;
+  screen: { savingForRoom: boolean };
+}
+
 // Pay waits for the same draft save before its window opens.
-export async function saveBeforeRoom(host: HTMLElement, draft: TillTableDraft) {
+export async function saveBeforeRoom(
+  host: HTMLElement,
+  draft: TillTableDraft,
+  { screen }: RoomReturn,
+) {
+  screen.savingForRoom = true;
   let paying = false;
   const pay = () => {
     paying = true;
@@ -317,6 +328,7 @@ export async function saveBeforeRoom(host: HTMLElement, draft: TillTableDraft) {
   try {
     return (await draft.flushForFloor()) && !paying;
   } finally {
+    screen.savingForRoom = false;
     host.removeEventListener("bill-pay", pay);
   }
 }

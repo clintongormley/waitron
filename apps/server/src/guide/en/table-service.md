@@ -68,7 +68,7 @@ questions. Choose **Charge** to start the connected reader or **Cash** to enter 
 handed over. Check **Paid** and **Still to pay** below the order before taking the next payment.
 The total includes anything you add. If the order was overpaid, **Pay** returns when there is
 money still to pay. To refund or keep an overpayment as a tip after editing the order,
-use your browser’s Back button to save your changes, then reopen the order.
+tap the arrow beside the order title to save your changes, then reopen the order.
 
 To finish a €0.00 Counter set menu, [close its bill](table-service.md#close-paid-bill).
 

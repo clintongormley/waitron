@@ -68,7 +68,7 @@ sobre el tiquet. Tria **Cobra** per activar el lector connectat o **Efectiu** pe
 donat el client. Abans del cobrament següent, comprova **Pagat** i **Queda per pagar** a sota de la comanda.
 El total inclou tot el que hi afegeixis. Si has cobrat de més per una comanda, **Cobra** torna a aparèixer quan hi ha
 un import pendent. Per retornar un excés de cobrament o quedar-te’l com a propina després d’editar la comanda,
-fes servir el botó de tornar enrere del navegador per desar els canvis i torna a obrir la comanda.
+toca la fletxa al costat del títol de la comanda per desar els canvis i torna a obrir la comanda.
 
 Per acabar un menú de 0,00 € al Taulell, [tanca’n el compte](table-service.md#close-paid-bill).
 

@@ -1710,6 +1710,7 @@ it("stays at the table with the unsaved dish when the room arrow cannot save", a
   const { el, order } = await orderOnPhone({ saveDraft });
   await pressRoomArrow(order);
   await expectRefusal(el, t("table.draft_save_failed"));
+  expect(order.shadowRoot!.querySelector("wt-top-bar")!.backDisabled).toBe(false);
   await expect.poll(() => order.retainedDraft?.lines.length).toBe(1);
   expect(tableOrder(el)).toBe(order);
   expect(shownView(order)).toBe("order");
@@ -1762,6 +1763,8 @@ it("Send during the room arrow's save keeps the order open and sends once", asyn
   });
   await pressRoomArrow(order);
   await save.asked;
+  await order.updateComplete;
+  expect(order.shadowRoot!.querySelector("wt-top-bar")!.backDisabled).toBe(true);
   pastEarlyPress();
   await userEvent.click(
     order.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
@@ -1779,6 +1782,8 @@ it("Pay during the room arrow's save of a removed dish opens the bill", async ()
   await flush(el);
   await pressRoomArrow(order);
   await save.asked;
+  await order.updateComplete;
+  expect(order.shadowRoot!.querySelector("wt-top-bar")!.backDisabled).toBe(true);
   pastEarlyPress();
   const paying = vi.fn();
   order.addEventListener("bill-pay", paying);

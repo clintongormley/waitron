@@ -1138,8 +1138,8 @@ Nun pedido enviado de Mostrador, escolle **⋮** → **Pecha sen cobrar**. Compr
 quedan na conta. Se algún conta como servido, podes rexistrar o importe pendente de cobramento.
 Se ningún conta como servido, podes cancelar o pedido.
 
-Se enviaches o pedido antes de cobrar, podes engadir máis pratos. Tanto o botón de inicio coma
-o de retroceso do navegador gárdanos sen envialos á cociña. Busca **sen enviar** en **En preparación**.
+Se enviaches o pedido antes de cobrar, podes engadir máis pratos. Tanto a frecha ao lado do
+título do pedido coma o botón de retroceso do navegador gárdanos sen envialos á cociña. Busca **sen enviar** en **En preparación**.
 Envía ou retira os pratos engadidos antes de cobrar. Toca **Envía** para enviar a nova rolda á
 cociña. Se xa rexistraches as alerxias dun comensal, selecciona os seus novos pratos cando se che pida.
 Se acabas de cobrar algúns pratos, nun punto de venda con pantalla ancha podes escoller o seguinte

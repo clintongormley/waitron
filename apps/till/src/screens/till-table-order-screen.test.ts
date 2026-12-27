@@ -817,13 +817,13 @@ describe("till-table-order-screen", () => {
     expect(popup.matches(":popover-open")).toBe(true);
   });
 
-  it("leaves navigation to the bar", async () => {
+  it("shows the room arrow in the bar", async () => {
     const { el } = await mount();
     expect(
       el
         .shadowRoot!.querySelector("[data-order-top-bar]")!
         .shadowRoot!.querySelector(".back wt-button"),
-    ).toBeNull();
+    ).toBeVisible();
   });
 
   it("handles an empty tab: no Sent counts or pending-dishes card, zero total", async () => {
@@ -3697,7 +3697,9 @@ describe("till-table-order-screen", () => {
         const back = bar.shadowRoot!.querySelector('[part="back"] wt-button')!;
         const menu = bar.querySelector('[slot="action"]')!;
         expect(linesOf(title)).toBe(1);
-        expect(back).toBeNull();
+        expect(back.getBoundingClientRect().right).toBeLessThanOrEqual(
+          title.getBoundingClientRect().left,
+        );
         expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(
           bar.getBoundingClientRect().right,
         );
@@ -5569,7 +5571,13 @@ describe("till-table-order-screen", () => {
           .shadowRoot!.querySelector("[data-region=search]")!
           .getBoundingClientRect();
         expect(pickerBox.bottom).toBeLessThanOrEqual(searchBox.top);
-        expect(Math.abs(pickerBox.left - searchBox.left)).toBeLessThanOrEqual(1);
+        const arrow = picker(el).shadowRoot!.querySelector("wt-icon-button")!;
+        const hit = arrow.getBoundingClientRect();
+        expect(hit.left).toBe(0);
+        expect(hit.width).toBe(44);
+        expect(hit.height).toBe(44);
+        expect(pickerBox.left).toBe(hit.right);
+        expect(arrow.shadowRoot!.querySelector("wt-icon")!.getBoundingClientRect().width).toBe(20);
         expect(Math.abs(pickerBox.right - searchBox.right)).toBeLessThanOrEqual(1);
         const input = search.getBoundingClientRect();
         const button = filter

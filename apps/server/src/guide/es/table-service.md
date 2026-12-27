@@ -72,7 +72,7 @@ lector conectado o **Efectivo** para indicar cuánto te han entregado. Consulta 
 **Queda por pagar** debajo del pedido antes de volver a cobrar. El total incluye lo que añadas.
 Si se había pagado de más, **Cobrar** vuelve a aparecer cuando queda dinero por pagar.
 Si has cambiado el pedido y quieres devolver lo pagado de más o dejarlo de propina,
-usa el botón Atrás del navegador para guardar los cambios y vuelve a abrir el pedido.
+toca la flecha junto al título del pedido para guardar los cambios y vuelve a abrir el pedido.
 
 Para terminar un menú del mostrador de 0,00 €, [cierra su cuenta](table-service.md#close-paid-bill).
 

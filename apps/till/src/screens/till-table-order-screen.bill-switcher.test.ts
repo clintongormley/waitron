@@ -958,7 +958,8 @@ describe("the title picker shares one line with the bill menu", () => {
       const chip = box(picker.shadowRoot!.querySelector('[part="trigger"]')!);
       const menu = box(root.querySelector("[data-table-menu]")!);
       const bar = root.querySelector("[data-order-top-bar]")!;
-      expect(bar.shadowRoot!.querySelector('[part="back"] wt-button')).toBeNull();
+      const back = box(bar.shadowRoot!.querySelector('[part="back"] wt-button')!);
+      expect(back.right).toBeLessThanOrEqual(chip.left);
       const row = box(bar.shadowRoot!.querySelector("header")!);
       const chevron = box(picker.querySelector('[slot="trigger"] .dropdown-box-chevron')!);
       const centre = (bounds: DOMRect) => bounds.top + bounds.height / 2;
@@ -985,6 +986,12 @@ describe("the title picker shares one line with the bill menu", () => {
     await leaveMenuSheet(el);
     const title = el.shadowRoot!.querySelector('[data-order-top-bar] [slot="title"]')!;
     expect(title.textContent).toBe("4");
+    await pageAt(360, 844);
+    el.party = { ...switcherParty, displayName: "Terrace 4 + Terrace 7", tableIds: ["t4", "t7"] };
+    await el.updateComplete;
+    await document.fonts.ready;
+    expect(title.textContent).toBe("Terrace 4 + Terrace 7");
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth);
     expect(switcher(el)).toBeNull();
     expect(title.querySelector("wt-icon")).toBeNull();
   });

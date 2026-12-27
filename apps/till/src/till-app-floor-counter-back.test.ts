@@ -1118,7 +1118,10 @@ it("disables both counter arrows while the order is busy", async () => {
     root.querySelector("till-menu-switcher")!.shadowRoot!.querySelector("wt-icon-button")!.disabled,
   ];
   await expect.poll(arrows).toEqual([false, false]);
-  for (const key of ["busy", "orderInFlight", "payHeld"] as const) {
+  screen.payHeld = true;
+  await screen.updateComplete;
+  expect(arrows()).toEqual([false, false]);
+  for (const key of ["busy", "orderInFlight"] as const) {
     screen[key] = true;
     await expect.poll(arrows).toEqual([true, true]);
     screen[key] = false;

@@ -743,7 +743,7 @@ export class TillCounterScreen extends LitElement {
     const place =
       this.serviceZones.find((zone) => zone.id === this.selectedServiceZoneId)?.name ?? "";
     const fromMenu = this.menuOpen && this.floorBasket;
-    const back = orderBack(place, this.busy || this.orderInFlight || this.payHeld, () =>
+    const back = orderBack(place, this.busy || this.orderInFlight, () =>
       this.#emit("order-to-counter", { counter: this, placed: !!place, menu: fromMenu }),
     );
     const menuUp = narrow && this.menuOpen && this.#editsDraft;

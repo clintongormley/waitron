@@ -993,6 +993,12 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
     await expect.element(cake.getByText("Cake", { exact: true })).toBeVisible();
     await expect.element(cake.getByText("× 2", { exact: true })).toBeVisible();
     expect(dish()!.querySelector(".row-name")?.textContent?.trim()).toBe("Cake\u00a0×\u00a02");
+    await page.getByRole("button", { name: "Back to Bar", exact: true }).click({ timeout: 2000 });
+    await expect
+      .element(page.getByRole("button", { name: /^No\. 41 · Pickup cake/ }))
+      .toBeVisible();
+    await page.getByRole("button", { name: /^No\. 41 · Pickup cake/ }).click();
+    await expect.poll(dish).not.toBeNull();
     const returnToBar = async () => {
       const overview = await allZones(el);
       await userEvent.click(
@@ -2108,6 +2114,26 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(alert(el)).toBeNull();
     expect(api.listZoneOffers).toHaveBeenCalledExactlyOnceWith("bar");
     expect(counter(el)?.selectedServiceZoneId).toBe("bar");
+  });
+
+  it("leaves an unplaced order from Bills on All zones", async () => {
+    const park = { ...parkedOrder, id: heldOrder.id, zoneId: "room", unplaced: true };
+    const { el } = await mount(selection(["room", "shop", "bar"], "room"), {
+      listWorkingOrders: vi.fn().mockResolvedValue([park]),
+      retrieveWorkingOrder: vi
+        .fn()
+        .mockResolvedValue({ ...heldOrder, zoneId: "room", unplaced: true }),
+    });
+    await navigate(el, "Bills");
+    const floor = () => el.shadowRoot!.querySelector("till-floor-screen");
+    await expect.poll(() => floor()?.shadowRoot?.querySelector("[data-find-bill]")).toBeTruthy();
+    await page.getByRole("button", { name: /^No\. 51/ }).click({ timeout: 2000 });
+    await expect.poll(() => counter(el)?.store.id).toBe(heldOrder.id);
+    await page.getByRole("button", { name: "Back to All zones" }).click({ timeout: 2000 });
+    await expect
+      .poll(() => floor()?.shadowRoot?.querySelector("[data-floor-overview]"))
+      .toBeTruthy();
+    expect(floor()?.shadowRoot?.querySelector("[data-find-bill]")).toBeNull();
   });
 
   it.each([

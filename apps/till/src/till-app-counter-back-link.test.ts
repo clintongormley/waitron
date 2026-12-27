@@ -44,7 +44,7 @@ it("at till width in Spanish, Tables on the bar leaves the Counter order", async
   const shell = el.shadowRoot!.querySelector("till-shell")!;
   expect(currentLocale()).toBe("es-ES");
   expect(counter.zoneName).not.toBe("");
-  expect(bar.shadowRoot!.querySelector(".back wt-button")).toBeNull();
+  expect(bar.shadowRoot!.querySelector(".back wt-button")).toBeVisible();
   const home = shell.shadowRoot!.querySelector<HTMLButtonElement>("[data-floor-bar] > button")!;
   expect(home.textContent!.trim()).toBe(t("tab.floor"));
   expect(bar.shadowRoot!.querySelector(".back-label")).toBeNull();

@@ -2373,6 +2373,8 @@ describe("a dish whose period ended earlier today", () => {
     expect(counter(el).store.lines[0]?.blocked).toBe("period_ended");
     expect(basketRoot(el).querySelector("[data-period-ended]")).toBeNull();
     expect(basketRoot(el).textContent).toContain("Not on sale now");
+    const bar = basketRoot(el).querySelector("wt-top-bar")!;
+    expect(bar.shadowRoot!.querySelector(".back wt-button")).toBeEnabled();
     expect(payHeld(el)).toBe(true);
   });
 

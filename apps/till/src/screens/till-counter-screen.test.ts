@@ -310,7 +310,13 @@ it("keeps the first counter menu choice focused, on its own line above Search wi
       .shadowRoot!.querySelector("[data-region=search]")!
       .getBoundingClientRect();
     expect(pickerBox.bottom).toBeLessThanOrEqual(searchBox.top);
-    expect(Math.abs(pickerBox.left - searchBox.left)).toBeLessThanOrEqual(1);
+    const arrow = switcher.shadowRoot!.querySelector("wt-icon-button")!;
+    const hit = arrow.getBoundingClientRect();
+    expect(hit.left).toBe(0);
+    expect(hit.width).toBe(44);
+    expect(hit.height).toBe(44);
+    expect(pickerBox.left).toBe(hit.right);
+    expect(arrow.shadowRoot!.querySelector("wt-icon")!.getBoundingClientRect().width).toBe(20);
     expect(Math.abs(pickerBox.right - searchBox.right)).toBeLessThanOrEqual(1);
     const input = search.getBoundingClientRect();
     const button = filter.shadowRoot!.querySelector("[data-filter-open]")!.getBoundingClientRect();
