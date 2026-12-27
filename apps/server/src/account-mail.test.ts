@@ -152,7 +152,7 @@ describe("account mail owner", () => {
   it.each(["ca-ES", "ca-ES-valencia", "gl-ES", null])(
     "requests Cloud resets with staff preference %s",
     async (locale) => {
-      await seedVenue(suite.db, { name: "Counter 👩‍🍳", province: "Valencia" });
+      await seedVenue(suite.db, { name: "Counter 👩‍🍳" + "x".repeat(191), province: "Valencia" });
       await suite.db.run(
         sql`update persons set locale=${locale}, display_name=${"A<lex>\u200d"} where id=${personId}`,
       );
@@ -176,7 +176,7 @@ describe("account mail owner", () => {
         expect.objectContaining({
           class: "password_reset",
           locale: locale ?? "ca-ES",
-          displayName: "Counter 👩🍳",
+          displayName: "Counter 👩🍳" + "x".repeat(190),
           greetingName: "Alex",
         }),
         deps.signal,
