@@ -68,6 +68,7 @@ import type { Carve, Change } from "./adjustment-reprice.js";
 import {
   quantityOfLine,
   regroupDropOfRemoval,
+  type MenuRegroup,
   removeFromLine,
   removePortions,
   type VoidTarget,
@@ -93,6 +94,7 @@ import { askedChanges, judgeComp } from "./adjustment-limits.js";
 import { replacementPastLimits, type RemovalPastLimits } from "./bill-discounts-remove-limits.js";
 import { setMenuDishes, type Replaced } from "./set-menu-adjustment.js";
 import { atReleasedPrices } from "./set-menu-dish-release.js";
+import { regroupBills } from "./set-menu-regroup.js";
 import { withWriteUndone } from "./undone-write.js";
 import {
   refuseOrderOverSimplifiedLimit,
@@ -139,6 +141,7 @@ export interface AdjustmentArgs extends AdjustmentAsk {
   /** Finish table queues the kitchen's slips and notices for its cancels together, and checks the
    * bill's payments on account once all its dishes are off. */
   atFinish?: true;
+  menuRegroup?: MenuRegroup;
   paymentMode?: "fixed-online-allowed";
   /** Someone the plan's approval admits ({@link approves}). */
   approver?: CheckedApprover;
@@ -747,7 +750,8 @@ async function previewDiscountedTotal(
 function cancelPlanned(
   tx: Transaction,
   cfg: TradingContext,
-  args: AdjustmentAsk & Pick<AdjustmentArgs, "preparationStarted" | "atFinish" | "paymentMode">,
+  args: AdjustmentAsk &
+    Pick<AdjustmentArgs, "preparationStarted" | "atFinish" | "paymentMode" | "menuRegroup">,
   plan: Plan,
   activity?: Parameters<typeof removeFromLine>[6],
 ): Promise<number> {
@@ -755,6 +759,7 @@ function cancelPlanned(
   const atFinish = args.atFinish === true;
   const options = {
     kitchenTold: atFinish,
+    menuRegroup: args.menuRegroup,
     allowBelowAdvances: atFinish,
     paymentMode: args.paymentMode,
   };
@@ -849,9 +854,33 @@ export async function applyAdjustment(
         attendance === undefined
           ? undefined
           : { recorder: attendance.recorder, at: attendance.clock.now().instant.toISOString() };
+      // Earlier cancellations can release this dish at its own list price.
+      const { line } = plan;
+      let listPrice = line?.list ?? line?.unit;
+      let nominalValue = plan.nominal;
+      if (args.menuRegroup?.first === false) {
+        const rows = await withWriteUndone(tx, async () => {
+          await regroupBills(tx, [args.orderId]);
+          return readRows(tx, args.orderId);
+        });
+        const released = (plan.portions ?? [line!]).map((d) => rows.find((r) => r.id === d.id)!);
+        listPrice = released[0]!.list ?? released[0]!.unit;
+        nominalValue = sumDecimals(
+          released.flatMap((row) => {
+            const family = familyOf(row, rows);
+            const left = familyAt(family, plan.removed === null ? 0 : row.quantity - plan.removed);
+            return family.map((r) => listValue(r, r.quantity - left.get(r.id)!));
+          }),
+        );
+      }
       // A cancel records the bill's whole drop, its set menus worked out again included (D24).
       const regrouped = await cancelPlanned(tx, cfg, args, plan, activity);
-      const { line } = plan;
+      const afterAmount = subtractDecimal(plan.before, plan.reduction);
+      const share = args.menuRegroup?.share;
+      const reduction =
+        share === undefined
+          ? addDecimal(plan.reduction, centsToDecimal(regrouped))
+          : centsToDecimal(share);
       const id = await recordAdjustment(tx, {
         workingOrderId: args.orderId,
         line:
@@ -861,7 +890,7 @@ export async function applyAdjustment(
                 id: line.id,
                 name: staffPresentationName(line),
                 quantity: thousandthsToDecimal(line.quantity),
-                listUnitPriceGross: centsToDecimal(line.list ?? line.unit),
+                listUnitPriceGross: centsToDecimal(listPrice!),
                 creditedTo: line.creditedTo,
                 stage: plan.stage!,
               },
@@ -874,10 +903,10 @@ export async function applyAdjustment(
         },
         action: args.action,
         percentBp: null,
-        beforeAmount: addDecimal(plan.before, centsToDecimal(regrouped)),
-        afterAmount: subtractDecimal(plan.before, plan.reduction),
-        reduction: addDecimal(plan.reduction, centsToDecimal(regrouped)),
-        nominalValue: plan.nominal,
+        beforeAmount: addDecimal(afterAmount, reduction),
+        afterAmount,
+        reduction,
+        nominalValue,
         requestedBy: args.operatorId,
         approvedBy: approved,
         note: args.note,

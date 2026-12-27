@@ -59,7 +59,12 @@ import { dishKitchenItems } from "./dish-kitchen.js";
 import { enqueueHoldCorrections } from "./kitchen-ticket-corrections.js";
 import { isStarted } from "./kitchen-ticket-state.js";
 import { bumpPartyRevision, partyRevision, runServiceCommand } from "./parties.js";
-import { removeFromLine, removePortions, quantityOfLine } from "./working-order-removal.js";
+import {
+  type MenuRegroup,
+  removeFromLine,
+  removePortions,
+  quantityOfLine,
+} from "./working-order-removal.js";
 import {
   refusePendingItemsPayment,
   refusePaymentInFlight,
@@ -134,6 +139,7 @@ export async function cancelItem(
   policy: {
     /** Names the reason for an operator with no language of their own. */
     fallbackLocale: string;
+    menuRegroup?: MenuRegroup;
     completeAdjustment?: (billId: string) => Promise<TillSaleResult | null | void>;
   } = { fallbackLocale: cfg.locale },
 ): Promise<CancelItemAnswer> {
@@ -338,7 +344,7 @@ export async function cancelItem(
                 at,
                 false,
                 "VOID",
-                { paymentMode: "fixed-online-allowed" },
+                { paymentMode: "fixed-online-allowed", menuRegroup: policy.menuRegroup },
               );
             else
               await removePortions(
@@ -350,7 +356,7 @@ export async function cancelItem(
                 at,
                 false,
                 "VOID",
-                { paymentMode: "fixed-online-allowed" },
+                { paymentMode: "fixed-online-allowed", menuRegroup: policy.menuRegroup },
               );
             await refuseUncoveredPayment(tx, bill!.id);
             if (attendance !== undefined)
@@ -425,6 +431,7 @@ export async function cancelItem(
               approver: ask.approver,
               preparationStarted: ask.preparationStarted,
               recordedPreparationStarted: started,
+              menuRegroup: policy.menuRegroup,
               paymentMode: "fixed-online-allowed",
               ...(ask.atFinish === true && { atFinish: true as const }),
             },

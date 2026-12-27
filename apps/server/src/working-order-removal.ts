@@ -109,7 +109,13 @@ function heldChangeOf(
     },
   ];
 }
+export interface MenuRegroup {
+  last: boolean;
+  share?: number;
+  first?: boolean;
+}
 interface RemovalOptions {
+  menuRegroup?: MenuRegroup;
   paymentMode?: "fixed-online-allowed";
   /** Lets the bill fall below its payments on account, for a caller with its own refusal. */
   allowBelowAdvances?: boolean;
@@ -131,7 +137,7 @@ export async function removeFromLine(
   attendance?: { recorder: AttendanceRecorder; at: string },
   preparationStarted = false,
   slipKind: CorrectionSlipKind = "VOID",
-  { allowBelowAdvances = false, kitchenTold = false, paymentMode }: RemovalOptions = {},
+  { allowBelowAdvances, kitchenTold, paymentMode, menuRegroup }: RemovalOptions = {},
 ): Promise<number> {
   const operatorId = typeof sender === "object" ? undefined : sender;
   const recalled = slipKind === "RECALLED" ? { recalled: true as const } : {};
@@ -196,7 +202,9 @@ export async function removeFromLine(
     );
   }
   await bumpRevision(tx, [tabId], paymentMode);
-  const keepPrices = await preservesPaidMenus(tx, tabId, [target.id]);
+  const keepPrices = menuRegroup
+    ? !menuRegroup.last
+    : await preservesPaidMenus(tx, tabId, [target.id]);
   await cancelPortions(
     tx,
     tabId,
@@ -222,7 +230,7 @@ export async function removeFromLine(
       await refreshKitchenAllergyClashes(tx, cfg, tabId, [dishId]);
     }
     const regrouped = keepPrices ? 0 : await regroupAfterRemoval(tx, tabId);
-    if (!allowBelowAdvances)
+    if (!allowBelowAdvances && menuRegroup?.last !== false)
       await refuseBelowAdvances(
         tx,
         tabId,
@@ -241,7 +249,7 @@ export async function removeFromLine(
   const children = await readExtras(tx, target.id);
   await reduceLine(tx, target, removed, keptExtrasOf(children, target.quantity));
   const regrouped = keepPrices ? 0 : await regroupAfterRemoval(tx, tabId);
-  if (!allowBelowAdvances)
+  if (!allowBelowAdvances && menuRegroup?.last !== false)
     await refuseBelowAdvances(
       tx,
       tabId,
@@ -366,7 +374,7 @@ export async function removePortions(
   attendance?: { recorder: AttendanceRecorder; at: string },
   preparationStarted = false,
   slipKind: CorrectionSlipKind = "VOID",
-  { allowBelowAdvances = false, kitchenTold = false, paymentMode }: RemovalOptions = {},
+  { allowBelowAdvances, kitchenTold, paymentMode, menuRegroup }: RemovalOptions = {},
 ): Promise<number> {
   const recalled = slipKind === "RECALLED" ? { recalled: true as const } : {};
   const ids = targets.map(({ id }) => id);
@@ -409,7 +417,7 @@ export async function removePortions(
     typeof operatorId === "string" ? operatorId : null,
     new Map(targets.map(({ id, quantity }) => [id, { voidedQuantity: quantity, ...recalled }])),
   );
-  const keepPrices = await preservesPaidMenus(tx, tabId, ids);
+  const keepPrices = menuRegroup ? !menuRegroup.last : await preservesPaidMenus(tx, tabId, ids);
   await deleteDishes(
     tx,
     tabId,
@@ -417,7 +425,7 @@ export async function removePortions(
     operatorId,
   );
   const regrouped = keepPrices ? 0 : await regroupAfterRemoval(tx, tabId);
-  if (!allowBelowAdvances)
+  if (!allowBelowAdvances && menuRegroup?.last !== false)
     await refuseBelowAdvances(
       tx,
       tabId,
@@ -450,10 +458,61 @@ export async function holdCancellations(
     ),
   );
 }
+// A later dish can lower the refund. No share can spend more than the final drop.
+export function runningShares(drops: number[]) {
+  let total = 0;
+  return drops.map((drop) => {
+    const next = Math.max(total, Math.min(drop, drops.at(-1)!));
+    const share = next - total;
+    total = next;
+    return share;
+  });
+}
+
+// D24 records each reason's part of the drop before bill discounts. Price each
+// prefix in bill order without letting a trial dissolve a discounted menu.
+export async function cancellationShares(
+  tx: Transaction,
+  billId: string,
+  groups: { id: string; quantity: number }[][],
+) {
+  const ids = groups.flat().map((d) => d.id);
+  if (groups.length < 2 || !(await regroupTogether(tx, billId, ids))) return;
+  const rows = await tx
+    .select()
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, billId));
+  const deleted = new Set<string>();
+  const resized = new Map<string, ResizedLine>();
+  const drops: number[] = [];
+  for (const group of groups) {
+    for (const { id, quantity } of group) {
+      const row = rows.find((r) => r.id === id)!;
+      if (quantity === row.quantity) deleted.add(id);
+      else if (quantity > 0) {
+        for (const part of await resizedDish(tx, row, quantity)) resized.set(part.id, part);
+      }
+    }
+    let removed = 0;
+    for (const row of rows) {
+      if (deleted.has(row.parentLineId ?? row.id)) removed += row.lineTotal;
+      else removed += row.lineTotal - (resized.get(row.id)?.lineTotal ?? row.lineTotal);
+    }
+    drops.push(removed + (await regroupDropAfter(tx, billId, { deleted, resized })));
+  }
+  const last = groups.length - 1;
+  return runningShares(drops).map((share, i) => ({ share, first: i === 0, last: i === last }));
+}
+
+// A menu can lose its discount if we rebuild it before the last cancellation.
+export async function regroupTogether(tx: Transaction, billId: string, ids: string[]) {
+  return ids.length > 1 && (await paidMenuRows(tx, billId, ids)).some((row) => row.role !== null);
+}
+
 // Payment folds discounts into stored prices. Regrouping an untouched menu would
 // restore its catalogue price. Read membership before deleteDishes clears it.
-async function preservesPaidMenus(tx: Transaction, tabId: string, ids: string[]) {
-  const rows = await tx
+async function paidMenuRows(tx: Transaction, tabId: string, ids: string[]) {
+  return tx
     .select({ role: workingOrderLines.setMenuRole })
     .from(billReopenings)
     .innerJoin(
@@ -468,6 +527,10 @@ async function preservesPaidMenus(tx: Transaction, tabId: string, ids: string[])
         inArray(workingOrderLines.id, ids),
       ),
     );
+}
+
+async function preservesPaidMenus(tx: Transaction, tabId: string, ids: string[]) {
+  const rows = await paidMenuRows(tx, tabId, ids);
   return rows.length === ids.length && rows.every((row) => row.role === null);
 }
 
@@ -585,6 +648,11 @@ function dishLeft(
     lineTotal: decimalToCents(grossLineTotal(centsToDecimal(target.unitPriceGross), remaining)),
   };
 }
+async function resizedDish(tx: Transaction, row: Parameters<typeof dishLeft>[0], off: number) {
+  const left = dishLeft(row, off);
+  const kept = keptExtrasOf(await readExtras(tx, row.id), row.quantity);
+  return [left, ...extrasAt(kept, left.remaining)];
+}
 /**
  * What {@link removeFromLine} would answer for `removed` of one target, or {@link removePortions}
  * for whole targets (`removed` null), writing nothing: by how much, in cents, working the bill's set menus out again would lower its total beyond the removed part's own charge.
@@ -601,10 +669,7 @@ export async function regroupDropOfRemoval(
     const deleted = new Set(ids);
     return regroupDropAfter(tx, tabId, { deleted, resized: new Map() });
   }
-  const target = targets[0]!;
-  const left = dishLeft(target, removed);
-  const kept = keptExtrasOf(await readExtras(tx, target.id), target.quantity);
-  const resized = [left, ...extrasAt(kept, left.remaining)];
+  const resized = await resizedDish(tx, targets[0]!, removed);
   return regroupDropAfter(tx, tabId, {
     deleted: new Set(),
     resized: new Map(resized.map(({ id, quantity, lineTotal }) => [id, { quantity, lineTotal }])),

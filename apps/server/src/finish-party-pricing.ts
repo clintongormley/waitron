@@ -16,7 +16,7 @@ import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import type { TradingContext } from "./trading-context.js";
 import { withWriteUndone } from "./undone-write.js";
-import { removeFromLine } from "./working-order-removal.js";
+import { runningShares, regroupTogether, removeFromLine } from "./working-order-removal.js";
 
 export async function previewFinish(
   tx: Transaction,
@@ -63,7 +63,7 @@ export async function previewFinish(
     await holdReceiptDiscountsAgain(tx, billId);
     const prices: Record<string, string | null> = {};
     let total = 0;
-    const takeOff = async ({ line, quantity }: (typeof dishes)[number]) => {
+    const takeOff = async ({ line, quantity }: (typeof dishes)[number], last?: boolean) => {
       const row = (await readRows(tx, billId)).find((r) => r.id === line.id)!;
       await removeFromLine(
         tx,
@@ -75,7 +75,11 @@ export async function previewFinish(
         undefined,
         false,
         "VOID",
-        { allowBelowAdvances: true, kitchenTold: true },
+        {
+          allowBelowAdvances: true,
+          kitchenTold: true,
+          menuRegroup: last === undefined ? undefined : { last },
+        },
       );
     };
     const remove = async (dish: (typeof dishes)[number]) => {
@@ -98,33 +102,39 @@ export async function previewFinish(
         prices[dish.line.id] = null;
       }
     };
-    /** Prices `chosen` all off together, as cancelling them before paying would; false when that
-     * would leave money owing. The cards add up to that total, none below 0.00. */
+    // The cards must add up to the refund, none below 0.00.
     const priceTogether = (chosen: typeof dishes) =>
       withWriteUndone(tx, async () => {
         const backs: number[] = [];
-        for (const dish of chosen) {
-          await takeOff(dish);
-          backs.push(-(await reopenedBillMoney(tx, [billId])).get(billId)!.owed);
+        const ids = chosen.map((d) => d.line.id);
+        const together = await regroupTogether(tx, billId, ids);
+        const cardPrices = async () => {
+          for (const dish of chosen.slice(0, -1)) {
+            await takeOff(dish);
+            backs.push(-(await reopenedBillMoney(tx, [billId])).get(billId)!.owed);
+          }
+        };
+        if (together) {
+          await withWriteUndone(tx, cardPrices);
+          for (const dish of chosen) await takeOff(dish, dish === chosen.at(-1));
+        } else {
+          await cardPrices();
+          if (chosen.length) await takeOff(chosen.at(-1)!);
         }
         const all = (await readFinishMoney(tx, deps, cfg, billId)).overpaid;
         if (all < 0) return false;
-        total = 0;
+        backs.push(all);
+        total = all;
         for (const dish of selected) prices[dish.line.id] = null;
-        for (const [i, dish] of chosen.entries()) {
-          const next = Math.max(total, Math.min(backs[i]!, all));
-          prices[dish.line.id] = centsToDecimal(next - total);
-          total = next;
-        }
+        const shares = runningShares(backs);
+        for (const [i, dish] of chosen.entries()) prices[dish.line.id] = centsToDecimal(shares[i]!);
         for (const dish of pending.values()) await trial(dish);
         return true;
       });
     /** Takes the chosen dishes off one at a time, leaving out any that would lower the total and
-     * trying those again once others are off. Answers what came off in the first round, and in all
-     * of them. */
+     * trying those again once others are off. */
     const takeOffInTurn = () =>
       withWriteUndone(tx, async () => {
-        const rounds: (typeof dishes)[] = [];
         let left = selected;
         let tried: number;
         do {
@@ -136,15 +146,10 @@ export async function previewFinish(
             else total = await remove(dish);
           }
           left = refused;
-          rounds.push(selected.filter((dish) => !refused.includes(dish)));
         } while (left.length < tried);
-        return { first: rounds[0]!, all: rounds.at(-1)! };
+        return selected.filter((dish) => !left.includes(dish));
       });
-    if (!(await priceTogether(selected))) {
-      const { first, all } = await takeOffInTurn();
-      // Finish takes them off in the order chosen, which may leave money owing where this did not.
-      if (!(await priceTogether(all))) await priceTogether(first);
-    }
+    if (!(await priceTogether(selected))) await priceTogether(await takeOffInTurn());
     return { overpaid: centsToDecimal(total), prices };
   });
 }

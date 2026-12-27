@@ -9,6 +9,7 @@ import {
   requireRowCancellationContext,
   type CancellationContext,
 } from "./line-cancel-context.js";
+import { cancellationShares } from "./working-order-removal.js";
 import { cancelItem, type CancelItemAsk } from "./line-cancel.js";
 import { checkPartyRevision, partyRevision, runServiceCommand } from "./parties.js";
 import type { BillEditExpected } from "./order-drafts.js";
@@ -81,7 +82,7 @@ async function requireUnchanged(
   tx: Transaction,
   partyId: string,
   ask: CancelItemsCommand,
-): Promise<DishLines[]> {
+): Promise<CancelDish[]> {
   const { billId } = ask.expectedEdit;
   await refuseOtherPartysBill(tx, partyId, billId);
   const billRevision = await assertTabOpen(tx, billId);
@@ -104,7 +105,7 @@ async function requireUnchanged(
       ),
     );
   const lineNoOf = new Map(rows.map(({ id, lineNo }) => [id, lineNo]));
-  const placed: [number, DishLines][] = [];
+  const placed: [number, CancelDish][] = [];
   for (const { lineId, lineIds, expectedContext } of ask.dishes) {
     if (!lineNoOf.has(lineId)) throw new AppError("tab.line_not_found", { tabId: billId, lineId });
     const { dishIds } = await requireRowCancellationContext(
@@ -117,7 +118,9 @@ async function requireUnchanged(
     // A row goes in the place of its first portion, whichever one the request named.
     placed.push([
       lineNoOf.get(dishIds[0]!)!,
-      lineIds === undefined ? { lineId } : { lineId: dishIds[0]!, lineIds: dishIds },
+      lineIds === undefined
+        ? { lineId, expectedContext }
+        : { lineId: dishIds[0]!, lineIds: dishIds, expectedContext },
     ]);
   }
   return placed.sort(([a], [b]) => a - b).map(([, dish]) => dish);
@@ -169,7 +172,17 @@ export async function cancelItems(
     },
     async () => {
       let revision = ask.expectedPartyRevision;
-      const cancelOne = async (dish: DishLines, context: CancellationContext) => {
+      const dishes = await requireUnchanged(tx, partyId, ask);
+      const portions = (d: CancelDish) =>
+        (d.lineIds ?? [d.lineId]).map((id) => ({
+          id,
+          quantity: cancellable({ lineId: id }, d.expectedContext),
+        }));
+      const shares =
+        ask.outcome === "remove_charge"
+          ? await cancellationShares(tx, billId, dishes.map(portions))
+          : undefined;
+      const cancelOne = async (dish: DishLines, context: CancellationContext, index: number) => {
         const { lineId, lineIds } = dish;
         ({ revision } = await cancelItem(
           tx,
@@ -193,19 +206,19 @@ export async function cancelItems(
           },
           operatorId,
           attendance,
-          { fallbackLocale: policy.fallbackLocale },
+          { fallbackLocale: policy.fallbackLocale, menuRegroup: shares?.[index] },
         ));
       };
-      for (const { lineId, lineIds } of await requireUnchanged(tx, partyId, ask)) {
+      for (const [i, { lineId, lineIds }] of dishes.entries()) {
         const row = lineIds && (await readRow(tx, partyId, lineId, lineIds));
         if (row !== undefined) {
-          await cancelOne({ lineId, lineIds }, row);
+          await cancelOne({ lineId, lineIds }, row, i);
           continue;
         }
         for (const id of lineIds ?? [lineId]) {
           const context = await readCancellationContext(tx, partyId, id);
           if (lineIds === undefined || cancellable({ lineId: id }, context) > 0)
-            await cancelOne({ lineId: id }, context);
+            await cancelOne({ lineId: id }, context, i);
         }
       }
       const invoice = ask.outcome === "remove_charge" ? await policy.complete(billId) : null;
