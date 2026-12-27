@@ -81,8 +81,14 @@ it("can turn automatic error reports on and off before Cloud is connected", asyn
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
   const button = () => el.shadowRoot!.querySelector<HTMLElement>("#error-reports-toggle");
   await expect.poll(() => button()).not.toBeNull();
+  expect(button()!.textContent?.trim()).toBe("Turn on");
+  expect(button()!.shadowRoot!.querySelector("button")?.ariaLabel).toBe("Turn on error reports");
+  expect(button()!.closest("section")!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+    "Off",
+  );
   button()!.click();
   await expect.poll(() => button()?.textContent).toContain("Turn off");
+  expect(button()!.shadowRoot!.querySelector("button")?.ariaLabel).toBe("Turn off error reports");
   button()!.click();
   await expect.poll(() => button()?.textContent).toContain("Turn on");
   expect(calls).toEqual([{ enabled: true }, { enabled: false }]);

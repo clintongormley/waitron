@@ -948,14 +948,13 @@ export const en = {
   "cloud.health_failed": "Not working",
 
   "cloud.remote": "Remote access",
-  "cloud.remote_local": "Remote access on this box",
   "cloud.error_reports": "Automatic error reports",
   "cloud.error_reports_help":
     "Help fix Waitron by sending error codes, sources, the Waitron version, times and counts. Reports are linked to this box’s Cloud registration.",
   "cloud.error_reports_example": "Example report",
   "cloud.error_reports_no_example": "There is no example report for this version of Waitron.",
-  "cloud.error_reports_on": "Reporting is on",
-  "cloud.error_reports_off": "Reporting is off",
+  "cloud.turn_on": "Turn on",
+  "cloud.turn_off": "Turn off",
   "cloud.error_reports_turn_on": "Turn on error reports",
   "cloud.error_reports_turn_off": "Turn off error reports",
   "cloud.remote_on": "On",
@@ -6541,15 +6540,14 @@ export const es: Record<StringKey, string> = {
   "cloud.health_failed": "No funciona",
 
   "cloud.remote": "Acceso remoto",
-  "cloud.remote_local": "Acceso remoto en este servidor",
   "cloud.error_reports": "Informes automáticos de errores",
   "cloud.error_reports_help":
     "Ayuda a corregir Waitron enviando códigos de error, orígenes, la versión de Waitron, fechas y recuentos. Los informes se vinculan al registro de este servidor en Cloud.",
   "cloud.error_reports_example": "Ejemplo de informe",
   "cloud.error_reports_no_example":
     "No hay ningún ejemplo de informe para esta versión de Waitron.",
-  "cloud.error_reports_on": "Envío activado",
-  "cloud.error_reports_off": "Envío desactivado",
+  "cloud.turn_on": "Activar",
+  "cloud.turn_off": "Desactivar",
   "cloud.error_reports_turn_on": "Activar los informes de errores",
   "cloud.error_reports_turn_off": "Desactivar los informes de errores",
   "cloud.remote_on": "Activado",

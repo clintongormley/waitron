@@ -56,6 +56,14 @@ for (const [locale, on, off, theme] of [
       const confirmationOpen = () =>
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>("#remote-off-dialog")?.open;
       await expect.poll(() => button()).not.toBeNull();
+      expect(button()!.textContent?.trim()).toBe(locale === "en" ? "Turn off…" : "Desactivar…");
+      expect(button()!.shadowRoot!.querySelector("button")?.ariaLabel).toBe(
+        t("cloud.remote_turn_off"),
+      );
+      expect(button()!.getAttribute("variant")).toBe("secondary");
+      expect(el.shadowRoot!.querySelector("#remote-access-heading")?.textContent).toBe(
+        t("cloud.remote"),
+      );
       expect(
         el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent,
       ).toContain(on);
@@ -91,12 +99,13 @@ for (const [locale, on, off, theme] of [
       await expect
         .poll(() => el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent)
         .toContain(off);
-      const help = el.shadowRoot!.querySelector("[data-test=remote-access-status] + p");
-      expect(help?.textContent).toBe(t("cloud.remote_off_menu_help"));
-      if (locale === "en")
-        expect(help?.textContent).toBe(
-          "Printed QR codes open the menu only while remote access is on. Sharing also needs the box’s guest menu certificate.",
-        );
+      expect(button()!.textContent?.trim()).toBe(locale === "en" ? "Turn on" : "Activar");
+      expect(button()!.shadowRoot!.querySelector("button")?.ariaLabel).toBe(
+        t("cloud.remote_turn_on"),
+      );
+      expect(
+        el.shadowRoot!.querySelector("[aria-labelledby=remote-access-heading]")!.textContent,
+      ).not.toContain(t("cloud.remote_off_menu_help"));
       expect(el.shadowRoot!.querySelector("#stop-access")).not.toBeNull();
       button()!.click();
       await expect.poll(() => writes.length).toBe(3);

@@ -32,3 +32,35 @@ export function serviceRows({ installation, remoteAccessEnabled }: CloudConnecti
     </div>`,
   };
 }
+
+export function switchRow(options: {
+  id: string;
+  heading: string;
+  name: string;
+  state: string;
+  enabled: boolean;
+  label: string;
+  confirms?: boolean;
+  busy: boolean;
+  loading: boolean;
+  toggle?: () => void;
+}) {
+  const { id, heading, name, state, enabled, label, confirms, busy, loading, toggle } = options;
+  return html`<section class="entry service-switch" aria-labelledby=${heading}>
+    <h2 id=${heading}>${name}</h2>
+    <span role="status" data-test=${id + "-status"}>${state}</span>
+    ${
+      toggle
+        ? html`<wt-button
+            id=${id}
+            variant="secondary"
+            aria-label=${label}
+            .loading=${loading}
+            .disabled=${busy}
+            @click=${toggle}
+            >${t(enabled ? "cloud.turn_off" : "cloud.turn_on")}${confirms ? "…" : ""}</wt-button
+          >`
+        : nothing
+    }
+  </section>`;
+}

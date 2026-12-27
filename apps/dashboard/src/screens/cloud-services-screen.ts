@@ -34,7 +34,7 @@ import { priceDisplay } from "./cloud-price-display.js";
 import { cloudRefusalAction } from "./cloud-refusal-action.js";
 import "../widgets/status-dot.js";
 import { copyRowStyles } from "./backup-copy-rows.js";
-import { serviceRows } from "./cloud-service-rows.js";
+import { serviceRows, switchRow } from "./cloud-service-rows.js";
 import { backupFrontStyles } from "./backup-front-styles.js";
 import { cloudStopQuestion } from "./cloud-stop-question.js";
 import { cloudRequestAction, cloudVenueRefused } from "./cloud-venue-refused.js";
@@ -72,6 +72,27 @@ export class CloudServicesScreen extends LitElement {
       }
       h1 {
         margin: 0 0 var(--wt-space-4);
+      }
+      .service-switch {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 2px var(--wt-space-3);
+        padding: var(--wt-space-3) var(--wt-space-4);
+      }
+      .service-switch h2,
+      .service-switch span {
+        grid-column: 1;
+        overflow-wrap: anywhere;
+      }
+      .service-switch h2 {
+        margin: 0;
+        text-wrap: balance;
+        font-weight: var(--wt-font-weight-bold);
+      }
+      .service-switch wt-button {
+        grid-column: 2;
+        grid-row: 1 / span 2;
       }
       .reports:has(+ *) {
         margin-block-end: var(--wt-space-4);
@@ -932,36 +953,31 @@ export class CloudServicesScreen extends LitElement {
       }
       ${
         typeof s.remoteAccessEnabled === "boolean"
-          ? html`<section class="act" aria-labelledby="remote-access-heading">
-              <h2 id="remote-access-heading">${t("cloud.remote_local")}</h2>
-              <p data-test="remote-access-status" role="status">
-                ${
+          ? html`<div class="act">
+              ${switchRow({
+                id: "remote-access",
+                heading: "remote-access-heading",
+                name: t("cloud.remote"),
+                state:
                   s.remoteAccessPlanRequired && this.error !== "cloud.tunnel_plan_required"
                     ? codeMessage("cloud.tunnel_plan_required")
-                    : remoteStatus
-                }
-              </p>
-              <p>${remoteHelp}</p>
-              ${
-                s.isPrimary
-                  ? html`<wt-button
-                      id="remote-access"
-                      .loading=${this.busy && this.#action === "remote-access"}
-                      variant="primary"
-                      .disabled=${this.busy}
-                      @click=${() => {
-                        if (this.busy) return;
-                        if (s.remoteAccessEnabled) this.confirmingRemoteOff = true;
-                        else
-                          void this.#run(
-                            () => this.api.setCloudRemoteAccess(!s.remoteAccessEnabled),
-                            { action: "remote-access" },
-                          );
-                      }}
-                      >${t(s.remoteAccessEnabled ? "cloud.remote_turn_off" : "cloud.remote_turn_on")}</wt-button
-                    >`
-                  : nothing
-              }
+                    : remoteStatus,
+                enabled: s.remoteAccessEnabled,
+                label: t(s.remoteAccessEnabled ? "cloud.remote_turn_off" : "cloud.remote_turn_on"),
+                confirms: s.remoteAccessEnabled,
+                busy: this.busy,
+                loading: this.busy && this.#action === "remote-access",
+                toggle: s.isPrimary
+                  ? () => {
+                      if (this.busy) return;
+                      if (s.remoteAccessEnabled) this.confirmingRemoteOff = true;
+                      else
+                        void this.#run(() => this.api.setCloudRemoteAccess(true), {
+                          action: "remote-access",
+                        });
+                    }
+                  : undefined,
+              })}
               ${this.#action === "remote-access" ? this.#errorLine(this.error) : nothing}
               <wt-modal
                 id="remote-off-dialog"
@@ -994,7 +1010,7 @@ export class CloudServicesScreen extends LitElement {
                   >
                 </wt-form-actions>
               </wt-modal>
-            </section>`
+            </div>`
           : nothing
       }
       <div class="card">${links}</div>
@@ -1069,8 +1085,34 @@ export class CloudServicesScreen extends LitElement {
     const reports =
       s?.errorReportsEnabled === undefined
         ? nothing
-        : html` <section class="reports" aria-labelledby="error-reports-heading">
-            <h2 id="error-reports-heading">${t("cloud.error_reports")}</h2>
+        : html` <div class="reports">
+            ${switchRow({
+              id: "error-reports-toggle",
+              heading: "error-reports-heading",
+              name: t("cloud.error_reports"),
+              state: t(s.errorReportsEnabled ? "cloud.remote_on" : "cloud.remote_off"),
+              enabled: s.errorReportsEnabled,
+              label: t(
+                s.errorReportsEnabled
+                  ? "cloud.error_reports_turn_off"
+                  : "cloud.error_reports_turn_on",
+              ),
+              busy: this.busy,
+              loading: this.busy && this.#action === "error-reports-toggle",
+              toggle: s.isPrimary
+                ? () =>
+                    void this.#run(
+                      async () => {
+                        const { enabled } = await this.api.setCloudErrorReports(
+                          !s.errorReportsEnabled,
+                        );
+                        return { ...(this.status ?? s), errorReportsEnabled: enabled };
+                      },
+                      { action: "error-reports-toggle" },
+                    )
+                : undefined,
+            })}
+            ${this.#action === "error-reports-toggle" ? this.#errorLine(this.error) : nothing}
             <p>${t("cloud.error_reports_help")}</p>
             ${
               s.errorReportExample === undefined
@@ -1081,29 +1123,7 @@ export class CloudServicesScreen extends LitElement {
                       .text=${JSON.stringify(JSON.parse(s.errorReportExample), null, 2)}
                     ></wt-text-preview>`
             }
-            <p role="status">
-              ${t(s.errorReportsEnabled ? "cloud.error_reports_on" : "cloud.error_reports_off")}
-            </p>
-            ${
-              s.isPrimary
-                ? button(
-                    "error-reports-toggle",
-                    t(
-                      s.errorReportsEnabled
-                        ? "cloud.error_reports_turn_off"
-                        : "cloud.error_reports_turn_on",
-                    ),
-                    async () => {
-                      const { enabled } = await this.api.setCloudErrorReports(
-                        !s.errorReportsEnabled,
-                      );
-                      return { ...(this.status ?? s), errorReportsEnabled: enabled };
-                    },
-                  )
-                : nothing
-            }
-            ${this.#action === "error-reports-toggle" ? this.#errorLine(this.error) : nothing}
-          </section>`;
+          </div>`;
     const disconnected = () => {
       const { replacement, replacementError } = s;
       const approved = replacement?.state === "complete";
