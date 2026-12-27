@@ -1383,24 +1383,32 @@ it.each(["list", "detail"])(
       use === "detail" ? ".detail-lead img" : ".dish-photo img",
     )!;
     await image.decode();
-    const changes = new MutationObserver(() => {});
-    changes.observe(image, { attributeFilter: ["src"] });
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     try {
-      for (const wait of [1000, 2000, 4000, 8000]) {
+      let loads = 0;
+      image.addEventListener("load", () => loads++);
+      for (const wait of [1500, 2500, 4500, 8500]) {
+        const before = loads;
         image.dispatchEvent(new Event("error"));
         vi.advanceTimersByTime(wait - 1);
-        expect(changes.takeRecords()).toHaveLength(0);
-        vi.advanceTimersByTime(1001);
-        expect(changes.takeRecords()).toHaveLength(1);
+        expect(vi.getTimerCount()).toBe(1);
+        vi.advanceTimersByTime(1);
+        await image.decode();
+        expect(loads).toBe(before + 1);
         expect(image.getAttribute("src")).toBe(photo);
       }
       image.dispatchEvent(new Event("error"));
-      vi.runAllTimers();
-      expect(changes.takeRecords()).toHaveLength(0);
+      expect(vi.getTimerCount()).toBe(0);
+      image.src = photo + "#other";
+      await image.decode();
+      image.dispatchEvent(new Event("error"));
+      vi.advanceTimersByTime(1500);
+      await image.decode();
+      expect(loads).toBe(6);
     } finally {
       vi.useRealTimers();
-      changes.disconnect();
+      random.mockRestore();
     }
   },
 );
@@ -1422,3 +1430,34 @@ it.each(["removed", "replaced"])("does not retry a %s dish photo", async (reason
     changes.disconnect();
   }
 });
+
+it("shows a dish photo refused twice without reloading the menu", async () => {
+  const { customer } = await openMenu(published().menu, "light", true);
+  const image = customer.shadowRoot!.querySelector<HTMLImageElement>(".dish-photo img")!;
+  await image.decode();
+  const session = cdp();
+  const url = new URL("/refused-dish.svg", location.href).href;
+  let requests = 0;
+  const reply = ({ requestId }: { requestId: string }) => {
+    void session.send("Fetch.fulfillRequest", {
+      requestId,
+      ...(++requests <= 2
+        ? { responseCode: 429, responseHeaders: [{ name: "Retry-After", value: "1" }] }
+        : {
+            responseCode: 200,
+            responseHeaders: [{ name: "Content-Type", value: "image/svg+xml" }],
+            body: btoa('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"/>'),
+          }),
+    });
+  };
+  session.on("Fetch.requestPaused", reply);
+  try {
+    await session.send("Fetch.enable", { patterns: [{ urlPattern: url }] });
+    image.src = url;
+    await expect.poll(() => image.naturalWidth, { timeout: 7500 }).toBe(32);
+    expect(requests).toBe(3);
+  } finally {
+    session.off("Fetch.requestPaused", reply);
+    await session.send("Fetch.disable");
+  }
+}, 10000);

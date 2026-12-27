@@ -464,7 +464,9 @@ export function createCustomerMenuApp(
         "Retry-After": String(seconds),
       });
     if (tableCheck && checks.active) return busy();
-    if (limits.active >= MAX_ACTIVE || limits.count >= MAX_PER_SECOND)
+    // Leave room for new menu visits even when several guests scroll through photos together.
+    const share = photo ? 0.75 : 1;
+    if (limits.active >= MAX_ACTIVE * share || limits.count >= MAX_PER_SECOND * share)
       return paymentRoute || withoutPass ? busy() : c.body(null, 429, { "Retry-After": "1" });
     if (!tableCheck) limits.count++;
     limits.active++;

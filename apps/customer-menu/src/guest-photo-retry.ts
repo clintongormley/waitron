@@ -10,7 +10,10 @@ export function retryPhoto(event: Event) {
   // Image errors hide Retry-After. Start at the box's one second and spread simultaneous retries.
   setTimeout(
     () => {
-      if (image.isConnected && image.src === url) image.src = url;
+      if (!image.isConnected || image.src !== url) return;
+      // WebKit can repeat the cached failure without requesting the same URL again.
+      image.removeAttribute("src");
+      image.src = url;
     },
     1000 * (2 ** count + Math.random()),
   );
