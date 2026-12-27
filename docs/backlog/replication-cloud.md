@@ -322,6 +322,11 @@ account that holds the money was the one returned; the Dashboard, which refuses 
 saying why; and Bills, which still says the money is left to refund. Fix Bills before
 opening online ordering to restaurants (words in the
 [plan](../superpowers/plans/2026-12-25-a1342-refund-already-returned.md#what-stays-open)).
+The nightly payment check now stores a refund it finds in SumUp, whole or part, and raises an alert
+(A2396, first of three pull requests), so until that check the amounts above are still wrong. Nobody
+can correct the receipt from a found refund yet; that, and looking in SumUp before each refund, are
+the next two ([plan](../superpowers/plans/2026-12-26-a2396-found-refunds.md)). Refunds made in Stripe
+are not looked for.
 A trial that counted the old box's refund on the new box (24 December 2026, not landed;
 `~/waitron-campaign-j/receipts/a1342-readback/report2`) made both boxes file a correction for the
 one refund, and the old box could then not return its records, because the database allows a SumUp
