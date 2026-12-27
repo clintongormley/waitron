@@ -225,7 +225,6 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
             kind: printJobs.kind,
             createdAt: printJobs.createdAt,
             claimedAt: printJobs.claimedAt,
-            printoutKind: printJobs.printoutKind,
             nextAttemptAt: printJobs.nextAttemptAt,
             printerId: printJobs.printerId,
           })
@@ -263,7 +262,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
           if (
             job.status === "failed" ||
             (job.status === "queued" &&
-              job.printoutKind === "collection_ticket" &&
+              job.kind === "document" &&
               job.nextAttemptAt !== null &&
               job.nextAttemptAt > lastClaim &&
               job.nextAttemptAt <= retryAhead)

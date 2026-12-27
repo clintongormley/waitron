@@ -82,7 +82,15 @@ async function kitchen(two = false) {
       });
   });
   const pull = (id = first.id) => claimJobs({ db }, agent, id);
-  return { cfg, order, pull, first, second, agent };
+  const deliver = async (id = first.id) => {
+    const jobs = await pull(id);
+    for (const job of jobs)
+      await asApp((tx) =>
+        reportPrintJob(tx, { jobId: job.id, agentId: agent, outcome: { status: "done" } }),
+      );
+    return jobs;
+  };
+  return { cfg, order, pull, deliver, first, second, agent };
 }
 
 it("skips served and cancelled tickets and their unseen cancellation in one pull", async () => {
@@ -166,7 +174,7 @@ it("keeps the whole ticket while the split portion is still to serve", async () 
 it.each(["live", "served", "missing link", "another station", "one handed out"])(
   "checks both dishes before skipping a folded recall (%s)",
   async (scenario) => {
-    const { order, cfg, pull } = await kitchen();
+    const { order, cfg, pull, deliver } = await kitchen();
     const bill = await order("2");
     await asApp(async (tx) => {
       const items = await tx.select().from(ticketItems);
@@ -216,7 +224,7 @@ it.each(["live", "served", "missing link", "another station", "one handed out"])
     expect(jobs).toHaveLength(
       scenario === "another station" || scenario === "one handed out" ? 3 : 2,
     );
-    expect([...(await pull()), ...(await pull())].map((j) => j.id)).toEqual(
+    expect([...(await deliver()), ...(await pull())].map((j) => j.id)).toEqual(
       scenario === "live" ? jobs.map((j) => j.id) : scenario === "served" ? [] : [jobs.at(-1)!.id],
     );
   },
@@ -299,7 +307,7 @@ it("hands out a staff resend even after service", async () => {
 it.each([false, true])(
   "keeps a cancellation when this printer printed the previous station’s dish (resent %s)",
   async (resent) => {
-    const { order, cfg, pull, agent, first } = await kitchen();
+    const { order, cfg, pull, deliver, agent, first } = await kitchen();
     const bill = await order();
     const [ticket] = await pull();
     await asApp(async (tx) => {
@@ -334,8 +342,47 @@ it.each([false, true])(
     });
     const jobs = await asApp(printJobsFor);
     expect(jobs).toHaveLength(resent ? 5 : 4);
-    expect([...(await pull(target.id)), ...(await pull(target.id))].map((j) => j.id)).toContain(
+    expect([...(await deliver(target.id)), ...(await pull(target.id))].map((j) => j.id)).toContain(
       jobs.at(-1)!.id,
     );
   },
 );
+
+it("keeps eight tickets in order across a lost claim and a connection retry", async () => {
+  const { order, pull, agent, first } = await kitchen();
+  const other = await addPrintAgent({ db });
+  const next = () => claimJobs({ db }, other, first.id);
+  for (let n = 0; n < 8; n++) await order();
+  const tickets = await asApp(printJobsFor);
+  expect(tickets).toHaveLength(8);
+  const id = tickets[0]!.id;
+  expect((await pull())[0]?.id).toBe(id);
+  expect(await next()).toEqual([]);
+  const past = new Date(Date.now() - 600_000).toISOString();
+  await asApp((tx) => tx.update(printJobs).set({ claimedAt: past }).where(eq(printJobs.id, id)));
+  expect((await next())[0]?.id).toBe(id);
+  await asApp((tx) =>
+    reportPrintJob(tx, {
+      agentId: other,
+      jobId: id,
+      outcome: { status: "failed", error: "print_job.connection_refused" },
+    }),
+  );
+  expect(await pull()).toEqual([]);
+  await asApp((tx) =>
+    tx.update(printJobs).set({ nextAttemptAt: past }).where(eq(printJobs.id, id)),
+  );
+  for (const ticket of tickets) {
+    const [job] = await pull();
+    expect(job?.id).toBe(ticket.id);
+    expect(job?.payload).toEqual(ticket.payload);
+    await asApp((tx) =>
+      reportPrintJob(tx, {
+        agentId: agent,
+        jobId: ticket.id,
+        outcome: { status: "done" },
+      }),
+    );
+  }
+  expect(await next()).toEqual([]);
+});

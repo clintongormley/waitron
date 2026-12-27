@@ -66,6 +66,8 @@ function dueNow({ waitForRetry }: { waitForRetry: boolean }) {
   const retryAhead = new Date(Date.parse(claimedAt) + PRINT_RETRY_MAX_WAIT_MS).toISOString();
   return {
     claimedAt,
+    leaseCutoff,
+    leaseAhead,
     retryAhead,
     due: sql`(
         (j.status = 'queued' and (j.next_attempt_at is null or j.next_attempt_at <= ${claimedAt}
@@ -106,6 +108,11 @@ async function endStaleDrawerJobs(tx: Transaction): Promise<void> {
                    or pending.claimed_at > ${claimAhead}))))`);
 }
 
+function kitchenPaper(table: SQL) {
+  return sql`(${table}.kind = 'document' and (${table}.printout_kind is 'kitchen_notice'
+    or coalesce(json_extract(${table}.reprint_document, '$.builder') in ('kitchen_ticket', 'correction_slip'), false)))`;
+}
+
 /** Remote callers must commit this claim before sending its payload. */
 export async function claimPrintJobs(
   tx: Transaction,
@@ -121,7 +128,7 @@ export async function claimPrintJobs(
   },
 ): Promise<ClaimedJob[]> {
   await endStaleDrawerJobs(tx);
-  const { claimedAt, retryAhead, due } = dueNow({ waitForRetry: true });
+  const { claimedAt, leaseCutoff, leaseAhead, retryAhead, due } = dueNow({ waitForRetry: true });
   const usbBt =
     ctx.visibleKeys.length > 0
       ? sql`(p.transport in ('usb','bluetooth') and p.local_key in ${ctx.visibleKeys})`
@@ -154,6 +161,14 @@ export async function claimPrintJobs(
       and ${invoiceDue(sql`j.id`, sql`j.created_at`)}
       and (j.kind = 'document' or j.status = 'queued')
       and ${due}
+      and (not ${kitchenPaper(sql`j`)} or not exists (
+        select 1 from print_jobs k indexed by print_jobs_pull_idx
+        where k.printer_id = j.printer_id and k.status in ('printing', 'queued')
+          and ((k.status = 'printing' and k.claimed_at between ${leaseCutoff} and ${leaseAhead})
+            or (k.status = 'queued' and (k.created_at, k.rowid) < (j.created_at, j.rowid)
+              and k.next_attempt_at > ${claimedAt} and k.next_attempt_at <= ${retryAhead}))
+          and ${kitchenPaper(sql`k`)}
+      ))
       and (j.kind <> 'document' or not exists (
         select 1 from print_jobs w indexed by print_jobs_pull_idx
         where w.printer_id = j.printer_id and w.kind = 'document' and w.status = 'failed'
@@ -214,8 +229,7 @@ export async function reportPrintJob(
     outcome.status === "failed" &&
     (outcome.error === "print_job.could_not_connect" ||
       outcome.error === "print_job.connection_refused")
-      ? sql`print_jobs.kind = 'document' and (print_jobs.printout_kind = 'kitchen_notice'
-          or json_extract(print_jobs.reprint_document, '$.builder') in ('kitchen_ticket', 'correction_slip'))`
+      ? kitchenPaper(sql`print_jobs`)
       : sql`false`;
   const setClause =
     outcome.status === "done"

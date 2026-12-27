@@ -228,3 +228,20 @@ it.each([
   await report(jobId, "done");
   expect(state(jobId)).toEqual({ status: "done", attempts: 6, next_attempt_at: null });
 });
+
+it("lets a receipt through while an allergy slip waits behind its ticket across a clock step", async () => {
+  const paper = (builder: string) =>
+    withTransaction(suite.db, (tx) =>
+      enqueuePrintJob(tx, printerId, new Uint8Array([1]), null, { reprintDocument: { builder } }),
+    );
+  const ticket = await paper("kitchen_ticket");
+  expect(await claim()).toEqual([ticket.jobId]);
+  vi.setSystemTime(start - 1_000);
+  const allergy = await paper("correction_slip");
+  const receipt = await queue();
+  expect(await claim()).toEqual([receipt]);
+  await report(receipt, "done");
+  expect(await claim()).toEqual([]);
+  await report(ticket.jobId, "done");
+  expect(await claim()).toEqual([allergy.jobId]);
+});
