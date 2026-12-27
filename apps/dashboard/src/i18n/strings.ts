@@ -961,7 +961,8 @@ export const en = {
   "cloud.remote_on": "On",
   "cloud.remote_off": "Off",
   "cloud.remote_off_question": "Turn off remote access?",
-  "cloud.remote_help": "You are using this address now. The Dashboard will close here.",
+  "cloud.remote_help": "This page will lose its connection.",
+  "cloud.connection_closed": "The connection has closed.",
   "cloud.remote_menu_help":
     "Guests can no longer open the menu on their phones or place orders through it, and printed QR codes stop working.",
   "cloud.remote_turn_on": "Turn on remote access",
@@ -6507,7 +6508,8 @@ export const es: Record<StringKey, string> = {
   "cloud.remote_on": "Activado",
   "cloud.remote_off": "Desactivado",
   "cloud.remote_off_question": "¿Desactivar el acceso remoto?",
-  "cloud.remote_help": "Estás usando esta dirección. El panel se cerrará aquí.",
+  "cloud.remote_help": "Esta página perderá la conexión.",
+  "cloud.connection_closed": "Se ha cerrado la conexión.",
   "cloud.remote_menu_help":
     "Los clientes ya no podrán abrir la carta desde el móvil ni hacer pedidos a través de ella, y los códigos QR impresos dejarán de funcionar.",
   "cloud.remote_turn_on": "Activar el acceso remoto",

@@ -235,11 +235,21 @@ export class CloudApi extends OrdersApi {
   setCloudErrorReports(enabled: boolean): Promise<{ enabled: boolean }> {
     return this.#request("/management-api/cloud/error-reports", "POST", { enabled });
   }
-  setCloudRemoteAccess(enabled: boolean): Promise<CloudConnectionStatus> {
-    return this.#request("/management-api/cloud/remote-access", "POST", { enabled });
+  setCloudRemoteAccess(enabled: boolean, outside = false): Promise<CloudConnectionStatus> {
+    return this.#request(
+      "/management-api/cloud/remote-access",
+      "POST",
+      { enabled },
+      outside && !enabled ? { refusals: "envelope" } : undefined,
+    );
   }
-  revokeCloudConnection(): Promise<CloudConnectionStatus> {
-    return this.#request("/management-api/cloud/revoke", "POST", {});
+  revokeCloudConnection(outside = false): Promise<CloudConnectionStatus> {
+    return this.#request(
+      "/management-api/cloud/revoke",
+      "POST",
+      {},
+      outside ? { refusals: "envelope" } : undefined,
+    );
   }
   readCloudOwnerRecovery(): Promise<{ requests: CloudOwnerRecoveryRequest[] }> {
     return this.#request("/management-api/cloud/owner-recovery/read", "POST", {});

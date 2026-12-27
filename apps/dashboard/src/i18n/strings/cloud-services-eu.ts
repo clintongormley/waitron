@@ -101,7 +101,8 @@ export const basqueCloudServices = {
   "cloud.remote_on": "Aktibatuta",
   "cloud.remote_off": "Desaktibatuta",
   "cloud.remote_off_question": "Urruneko sarbidea desaktibatu?",
-  "cloud.remote_help": "Helbide hau erabiltzen ari zara. Kontrol-panela hemen itxiko da.",
+  "cloud.remote_help": "Orri honek konexioa galduko du.",
+  "cloud.connection_closed": "Konexioa itxi da.",
   "cloud.remote_menu_help":
     "Bezeroek ezingo dute mugikorretik karta ireki edo haren bidez eskaerarik egin, eta inprimatutako QR kodeek ez dute funtzionatuko.",
   "cloud.remote_turn_on": "Aktibatu urruneko sarbidea",

@@ -103,7 +103,8 @@ export const catalanCloudAndEmail = {
   "cloud.remote_on": "Activat",
   "cloud.remote_off": "Desactivat",
   "cloud.remote_off_question": "Vols desactivar l’accés remot?",
-  "cloud.remote_help": "Ara fas servir aquesta adreça. El tauler es tancarà aquí.",
+  "cloud.remote_help": "Aquesta pàgina perdrà la connexió.",
+  "cloud.connection_closed": "S’ha tancat la connexió.",
   "cloud.remote_menu_help":
     "Els clients ja no podran obrir la carta des del mòbil ni fer-hi comandes, i els codis QR impresos deixaran de funcionar.",
   "cloud.remote_turn_on": "Activa l’accés remot",
@@ -336,7 +337,8 @@ export const valencianCloudAndEmail = {
   "cloud.remote_on": "Activat",
   "cloud.remote_off": "Desactivat",
   "cloud.remote_off_question": "Vols desactivar l’accés remot?",
-  "cloud.remote_help": "Ara uses esta adreça. El tauler es tancarà ací.",
+  "cloud.remote_help": "Esta pàgina perdrà la connexió.",
+  "cloud.connection_closed": "S’ha tancat la connexió.",
   "cloud.not_configured": "Este servidor no està connectat a Waitron Cloud",
   "cloud.not_primary": "Este servidor no és el servidor principal actiu del local.",
   "cloud.emergency_needs_authenticator":

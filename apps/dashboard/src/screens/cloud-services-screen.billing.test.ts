@@ -72,6 +72,7 @@ function screenApi(status: Reply, billing: Reply) {
   const reply = (r: Reply) => (typeof r === "function" ? r() : r.clone());
   const api = new DashboardApi("", async (url) => {
     calls.push(String(url));
+    if (url.endsWith("/management-api/cloud/emergency")) return Response.json(null);
     return reply(isBilling(url) ? billing : status);
   });
   return { api, calls };

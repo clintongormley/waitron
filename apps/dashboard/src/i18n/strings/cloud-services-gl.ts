@@ -101,7 +101,8 @@ export const galicianCloudServices = {
   "cloud.remote_on": "Activado",
   "cloud.remote_off": "Desactivado",
   "cloud.remote_off_question": "Desactivar o acceso remoto?",
-  "cloud.remote_help": "Estás a usar este enderezo. O panel pecharase aquí.",
+  "cloud.remote_help": "Esta páxina perderá a conexión.",
+  "cloud.connection_closed": "Pechouse a conexión.",
   "cloud.remote_menu_help":
     "Os clientes xa non poderán abrir a carta desde o móbil nin facer pedidos a través dela, e os códigos QR impresos deixarán de funcionar.",
   "cloud.remote_turn_on": "Activa o acceso remoto",

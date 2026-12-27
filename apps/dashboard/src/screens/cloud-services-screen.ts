@@ -14,7 +14,11 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-text-preview.js";
-import { QueryController, type DashboardPermissionContinuation } from "@waitron/dashboard-kit";
+import {
+  isUnreachableReadError,
+  QueryController,
+  type DashboardPermissionContinuation,
+} from "@waitron/dashboard-kit";
 import { subscribeLocalDay, formatRecentMinute } from "@waitron/shared";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -47,7 +51,7 @@ import {
   switchRow,
 } from "./cloud-service-rows.js";
 import { backupFrontStyles } from "./backup-front-styles.js";
-import { cloudStopQuestion } from "./cloud-stop-question.js";
+import { cloudStopQuestion, remoteOffQuestion } from "./cloud-stop-question.js";
 import { cloudRequestAction, cloudVenueRefused } from "./cloud-venue-refused.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
@@ -700,7 +704,11 @@ export class CloudServicesScreen extends LitElement {
   }
   async #run(
     request: () => Promise<CloudConnectionStatus>,
-    { action, connecting }: { action?: string; connecting?: string } = {},
+    {
+      action,
+      connecting,
+      closesConnection,
+    }: { action?: string; connecting?: string; closesConnection?: boolean } = {},
   ) {
     if (this.busy) return;
     this.busy = true;
@@ -719,6 +727,10 @@ export class CloudServicesScreen extends LitElement {
     } catch (error) {
       if (generation === this.#generation) {
         this.actionFailure = error;
+        if (closesConnection && (isUnreachableReadError(error) || error instanceof TypeError)) {
+          this.error = "cloud.connection_closed";
+          return;
+        }
         this.error = codeOf(error);
         if (this.error === "cloud.request_unavailable") this.requestUnavailable = true;
         if (connecting || action === "remote-access" || this.error === "cloud.request_not_found") {
@@ -937,37 +949,16 @@ export class CloudServicesScreen extends LitElement {
               })}
               ${s.remoteAccessPlanRequired && this.error !== "cloud.tunnel_plan_required" ? formMessage(planRefusal(s.accountUrl)) : nothing}
               ${this.#action === "remote-access" ? this.#errorLine(this.error) : nothing}
-              <wt-modal
-                id="remote-off-dialog"
-                size="compact"
-                .open=${this.confirmingRemoteOff}
-                heading=${t("cloud.remote_off_question")}
-                description="${t("cloud.remote_menu_help")}${s.isRemote ? " " + t("cloud.remote_help") : ""}"
-                @wt-close=${(event: Event) => {
-                  event.stopPropagation();
-                  this.confirmingRemoteOff = false;
-                }}
-              >
-                <wt-form-actions slot="footer">
-                  <wt-button
-                    slot="cancel"
-                    id="remote-off-cancel"
-                    @click=${() => (this.confirmingRemoteOff = false)}
-                    >${t("action.cancel")}</wt-button
-                  >
-                  <wt-button
-                    id="remote-off-confirm"
-                    variant="primary"
-                    @click=${() => {
-                      this.confirmingRemoteOff = false;
-                      void this.#run(() => this.api.setCloudRemoteAccess(false), {
-                        action: "remote-access",
-                      });
-                    }}
-                    >${t("cloud.turn_off")}</wt-button
-                  >
-                </wt-form-actions>
-              </wt-modal>
+              ${remoteOffQuestion(
+                s,
+                this.confirmingRemoteOff,
+                () => (this.confirmingRemoteOff = false),
+                () =>
+                  void this.#run(() => this.api.setCloudRemoteAccess(false, s.isRemote), {
+                    action: "remote-access",
+                    closesConnection: s.isRemote,
+                  }),
+              )}
             </div>
           </section>`
         : nothing
@@ -1006,7 +997,11 @@ export class CloudServicesScreen extends LitElement {
                 this.confirmingStop = asking;
                 if (!asking && this.#action === "stop") this.error = undefined;
               },
-              () => void this.#run(() => this.api.revokeCloudConnection(), { action: "stop" }),
+              () =>
+                void this.#run(() => this.api.revokeCloudConnection(s.isRemote), {
+                  action: "stop",
+                  closesConnection: s.isRemote,
+                }),
               this.#action === "stop" && this.error ? this.#errorLine(this.error) : null,
             )}
           </div>
@@ -1018,7 +1013,7 @@ export class CloudServicesScreen extends LitElement {
     if (!code) return nothing;
     const permission = this.actionFailure ? refusedPermission(this.actionFailure) : undefined;
     return html`<div tabindex="-1" data-test="cloud-error">
-        ${formMessage(code === "cloud.tunnel_plan_required" ? planRefusal(this.status?.accountUrl) : permission === "menu.manage" ? t("cloud.menu_permission") : linkedCodeMessage(code, paramsOf(this.actionFailure)))}
+        ${formMessage(code === "cloud.connection_closed" ? t(code) : code === "cloud.tunnel_plan_required" ? planRefusal(this.status?.accountUrl) : permission === "menu.manage" ? t("cloud.menu_permission") : linkedCodeMessage(code, paramsOf(this.actionFailure)))}
       </div>
       ${cloudRefusalAction(this.actionFailure, this.canManageMenus, this.permissionContinuation)}`;
   }
