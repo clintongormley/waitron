@@ -428,6 +428,17 @@ it("lets staff answer Paid on the old box after a full refund there", async () =
   ]);
 });
 
+async function addedDishOnOldBox(ownReceipt: boolean) {
+  const old = await provisionOldBox(main.db);
+  const party = await seatedWith(old.venue, "Octopus");
+  await charge(old, party.tabId, 1000, 200, ownReceipt);
+  const copy = await takeOverOnCopy(old);
+  await confirm(old);
+  await addDish(old.venue, party, old.venue.offerFor("Croquettes"), "fire");
+  await payRest(old, party.tabId, "cash");
+  await agency.file(old);
+  return { old, copy, party };
+}
 describe("a part payment with a receipt of its own, the records back first", () => {
   it.each([
     { waiting: 1, method: "cash", oldBoxFinished: false },
@@ -439,9 +450,8 @@ describe("a part payment with a receipt of its own, the records back first", () 
     "$waiting waiting, the rest by $method, finished on the old box: $oldBoxFinished",
     async ({ waiting, method, oldBoxFinished }) => {
       const old = await provisionOldBox(main.db);
-      const { venue } = old;
       const dishes = waiting === 1 ? ["Octopus"] : ["Octopus", "Croquettes"];
-      const { tabId } = await seatedWith(venue, ...dishes);
+      const { tabId } = await seatedWith(old.venue, ...dishes);
       for (let n = 0; n < waiting; n++) await charge(old, tabId, 1000, 200, true);
       const copy = await takeOverOnCopy(old);
       const { db } = copy.venue;
@@ -450,14 +460,12 @@ describe("a part payment with a receipt of its own, the records back first", () 
       if (oldBoxFinished) await payRest(old, tabId, "cash");
       await agency.file(old);
       await back(old, copy);
-
       expect(await settle(copy)).toMatchObject({ received: waiting, errors: [] });
       if (!oldBoxFinished) {
         expect(await dueOn(copy, tabId)).toBe("10.00");
         await answerNotPaid(copy, tabId);
         await payRest(copy, tabId, method);
       }
-
       expect(statusOn(copy, tabId)).toBe(oldBoxFinished ? "abandoned" : "settled");
       expect(await filed(copy)).toBe(waiting === 1 ? "20.00" : "30.00");
       expect(db.all(sql`select id from sales`)).toHaveLength(waiting + 1);
@@ -470,14 +478,7 @@ describe("a part payment with a receipt of its own, the records back first", () 
   );
 
   it("can be closed as paid on the old box when it added a dish there", async () => {
-    const old = await provisionOldBox(main.db);
-    const party = await seatedWith(old.venue, "Octopus");
-    await charge(old, party.tabId, 1000, 0, true);
-    const copy = await takeOverOnCopy(old);
-    await confirm(old);
-    await addDish(old.venue, party, old.venue.offerFor("Croquettes"), "fire");
-    await payRest(old, party.tabId, "cash");
-    await agency.file(old);
+    const { old, copy, party } = await addedDishOnOldBox(true);
     await back(old, copy);
     await confirm(copy);
     expect(statusOn(copy, party.tabId)).toBe("open");
@@ -488,22 +489,21 @@ describe("a part payment with a receipt of its own, the records back first", () 
 });
 
 describe("Not paid on a bill whose card is on the old box's receipt", () => {
-  /** A 20.00 bill, 10.00 of it on a card; the old box adds a 10.00 dish and takes 20.00 in cash. */
   async function answeredNotPaid(order: "records first" | "answer first") {
-    const old = await provisionOldBox(main.db);
-    const party = await seatedWith(old.venue, "Octopus");
-    await charge(old, party.tabId, 1000, 0);
-    const copy = await takeOverOnCopy(old);
-    await confirm(old);
-    await addDish(old.venue, party, old.venue.offerFor("Croquettes"), "fire");
-    await payRest(old, party.tabId, "cash");
-    await agency.file(old);
+    const { old, copy, party } = await addedDishOnOldBox(false);
     if (order === "records first") await back(old, copy);
     await confirm(copy);
     await answerNotPaid(copy, party.tabId);
     if (order === "answer first") await back(old, copy);
-    return { copy, id: party.tabId };
+    return { copy, id: party.tabId, party };
   }
+
+  it("prints without moving the old card or counting its tip", async () => {
+    const { copy, id, party } = await answeredNotPaid("records first");
+    const balance = await getBillBalance(copy.venue, id, { now: new Date() });
+    expect.soft(balance.tips).toBe("0.00");
+    await printed(copy.venue, party);
+  });
 
   it.each(["records first", "answer first"] as const)(
     "owes the whole bill, and Cancel ends it with nothing more filed, %s",

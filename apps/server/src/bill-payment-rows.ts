@@ -135,6 +135,7 @@ export const onOldReceipt = (payment: SQL) => sql`exists (select 1 from tenders 
 export async function readPaymentRows(
   tx: Transaction,
   workingOrderIds: readonly string[],
+  includeReturned = false,
 ): Promise<{ rows: PaymentRow[]; advanced: Set<string>; returned: Set<string> }> {
   if (workingOrderIds.length === 0) return { rows: [], advanced: new Set(), returned: new Set() };
   const read = await tx
@@ -149,11 +150,12 @@ export async function readPaymentRows(
     // Two payments can share a millisecond; a tie falls back to `rowid`, the order the rows were
     // written in.
     .orderBy(billPayments.createdAt, sql`${billPayments}.rowid`);
+  const returned = new Set(
+    read.flatMap(({ row, returned }) => (returned && row.state === "received" ? [row.id] : [])),
+  );
   return {
-    rows: read.map(({ row }) => row),
-    returned: new Set(
-      read.flatMap(({ row, returned }) => (returned && row.state === "received" ? [row.id] : [])),
-    ),
+    rows: read.flatMap(({ row }) => (includeReturned || !returned.has(row.id) ? [row] : [])),
+    returned,
     advanced: new Set(read.flatMap(({ row, advanceId }) => (advanceId === null ? [] : [row.id]))),
   };
 }
@@ -186,7 +188,7 @@ export async function readHeld(
   workingOrderIds: readonly string[],
   advances?: BillAdvances,
 ): Promise<HeldMoney> {
-  const { rows, advanced, returned } = await readPaymentRows(tx, workingOrderIds);
+  const { rows, advanced, returned } = await readPaymentRows(tx, workingOrderIds, true);
   if (rows.length === 0) return { held: [], advances: advances ?? noAdvances() };
   const read = advances ?? (await advancesPaidBy(tx, workingOrderIds, advanced));
   const held = moneyOf(rows, await completedRefundsOf(tx, rows), read.payments);
@@ -205,8 +207,7 @@ export async function readPaymentsAndRefunds(
   tx: Transaction,
   workingOrderId: string,
 ): Promise<{ rows: PaymentRow[]; refunds: RefundRow[]; advanced: Set<string> }> {
-  const { rows: all, advanced, returned } = await readPaymentRows(tx, [workingOrderId]);
-  const rows = all.filter((row) => !returned.has(row.id));
+  const { rows, advanced } = await readPaymentRows(tx, [workingOrderId]);
   const refunds =
     rows.length === 0
       ? []
