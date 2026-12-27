@@ -8086,6 +8086,12 @@ These excerpts are from `CLAUDE.md` at `ce8d3f6f1474733a701ab982996caa898d00b243
 
 > Guard: `apps/server/src/till-api.session-person.test.ts`, weaker than its name: only the till, device and schedule mounts' routes.
 
+### The kind of venue a till page was opened for
+
+> Guards: `apps/server/src/venue-mode-gate.test.ts` and the practice-page case in `apps/server/src/boot.identity-change.test.ts`, weaker than the rule: named cases only.
+
+> The till names its page's first `onboardingIntent` in `x-waitron-venue-mode` on every later request its client (`TillApi`) sends; the live stream names none. A box refuses another kind with 409 `session.venue_changed`, and a live box also refuses a request carrying `x-waitron-person` that names none; the till then reloads its page. A box with no mode outside production refuses nothing.
+
 ### HTTPS between boxes
 
 > Guards: the plain-http cases in `apps/server/src/mirror-bundle-fetch.test.ts` and `apps/server/src/box-join-api.test.ts`, weaker than the rule: they cannot see a new request path that skips `openBoxRequest`.
