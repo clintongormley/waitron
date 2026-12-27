@@ -2001,8 +2001,8 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 
 ### Join or recover (setup)
 
-- **Use:** `apps/setup/src/screens/role-screen.ts`. Three `wt-choice-row`s in this order: Restore from my backup location, Restore from backup, Add a mirror node. No paragraph above them. Each has one short line, kept because it prevents a wrong choice: which copy the first two restore, and that a mirror node needs a main box that still works. Back goes to Set up this box.
-- **Decision:** the live backup first, from the owner's "i would expect them to use the live backup first", 23 Dec 2026 13:57. The order of the rows is the watcher's from that answer, and the short lines are lane P's read; neither is an owner decision (A2309, #6960).
+- **Use:** `apps/setup/src/screens/role-screen.ts`. Three `wt-choice-row`s in this order: Restore from my backup location, Restore from backup, Add a spare box. No paragraph above them. Each has one short line, kept because it prevents a wrong choice: which copy the first two restore, and that adding a spare box needs a main box that still works. Back goes to Set up this box.
+- **Decision:** the live backup first, from the owner's "i would expect them to use the live backup first", 23 Dec 2026 13:57. The order of the rows is the watcher's from that answer, and the short lines are lane P's read; neither is an owner decision (A2309, #6960). The title "Add a spare box": the watcher, 27 Dec 2026, from the owner's house words of 22 Nov 2026; not an owner decision (A1159, #7448).
 
 ### Setup's restore pages: Review and the confirmations
 
@@ -3780,8 +3780,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   - **One row per table** (owner, 9 Dec 2026, "don't show multiple alerts for the same table"; frames
     `a1`, `a1b`, `a2b`; #6029). Under Jobs a table, or a joined party once, has one row: its name,
     then its most urgent job in the map's order. When several tables of a party share that job, the
-    one that has waited longest gives the minutes. Calling, Allergy alert and Order waiting always show in
-    words with their button, under the main job when another leads, so such a row is taller (owner, 24
+    one that has waited longest gives the minutes. Calling, Allergy alert, Order
+    waiting, Waiting for payment and Being paid online always show in words, with their button if they
+    have one, under the main job when another leads, so such a row is taller (owner, 24
     Dec 2026, "One row, land it (Recommended)"; #7019; Answering a guest's call). Its other jobs that
     have an icon, Held and Not sent, are small grey icons at the row's end and add no height. The row
     names no total, bill number, person or zone, with one zone chosen, and no guests. A late or
@@ -3882,6 +3883,33 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     reminders while the box cannot be reached, 26 Dec 2026 03:17, Close while waiting, 04:04, and
     the spinner and the red box, 04:21, the watcher; the amber, the order of lines, the 400 ms, no
     change while a PIN is typed, the row's icon and clearing the red box, lane P's reads.
+- **A guest's order that waits for payment, on the till:** `~/waitron-campaign-p/designs/a2375/`
+  frames 11 to 13, without their "until 14:32" and "0 items" (A2375, #7444). No guest can send one
+  yet. It is an accepted order in a room that pays first, not yet paid.
+  - **In the jobs list** its table, or a joined party once with its joined name, has a row with a
+    grey edge after every other job: "Waiting for payment" («Pendiente de pago»), or "Being paid
+    online" («Pago en línea en curso») while a guest of that party pays. It has no button, sound,
+    minutes or mark. Under another job it is a second line of the same row. None of the party's
+    tables is counted in "tables seated, nothing needed" or gets the "Take the order" warning.
+  - **On a card** the words take the place of "Nothing needed", in the same grey without the tick,
+    under any badge, and "0 items" is left out. The map does not change.
+  - **Inside the table** the dishes are drawn as saved dishes under "Waiting for payment" and cannot
+    be changed, with nothing below them when the bill is empty. There is no "Finish table" while an
+    order waits.
+  - **Pay:** when the bill on screen owes nothing, one order waits and no new dish is unsent, the
+    bar's filled Pay is that order's, "Pay €34.50", beside a grey Send. Otherwise, and while the bar
+    shows the buttons that close a bill with nothing left to pay, each order has its own outlined
+    Pay with its amount under its dishes, and the bar serves the bill and the new dishes. Pay shows
+    its spinner while the box answers, puts exactly those dishes on a bill and opens Pay for that
+    bill alone. When the guest has taken the order back or it has been paid, the red line says "This
+    order is no longer waiting for payment." («Este pedido ya no está pendiente de pago.»).
+  - **Once staff press Pay,** or Cancel payment on any such order, it is an ordinary unpaid bill of
+    that table: no time limit, cooked only once paid in full, and it never goes back to waiting for
+    the phone. The guest's phone then shows it in **Our order** as any bill, each dish "Not started"
+    («Sin empezar») until it is sent, with Pay where phones can pay and no Change order.
+  - **Owner,** 26 Dec 2026 22:35, on the drawings: "yes but without a time limit". Not owner
+    decisions: the one handover (the watcher, 26 Dec 2026 18:22), and the outlined Pay, the joined
+    party, no "Take the order" and the red line's words (lane P's reads).
 - **Bills left from before an emergency switch:**
   `mockups/2026-11-30-a1660-bills-after-switch/a1660-light.png`. Spec:
   `2026-11-30-a1660-bills-after-emergency-switch-design.md` (its "not approved yet" is about the
@@ -5205,6 +5233,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **Setup's Join or recover:** `~/waitron-campaign-c/receipts/a2309/built-4/`, `role-*`, as built in
   #6960. Lane P's read, 23 Dec 2026, not an owner decision. `0-recover-*` in
   `~/waitron-campaign-p/designs/a1612/` wins for the line under Restore from my backup location.
+  Both sets still show the old title of the third row; "Add a spare box" (#7448) wins.
 - **Setup's restore check page, the lines under the date, and the finish page after a restore:**
   `~/waitron-campaign-c/receipts/a2309/built/`, `check-*` and `done-*`. Owner, 23 Dec 2026 11:58, on
   `check-en-390-light` and `done-open-en-390-light`; built in #6912. They win over `a-check-*` for
