@@ -213,10 +213,10 @@ it.each([
 it("explains a backup shortfall when both amounts round to 2 GB", () => {
   for (const [language, phrase] of [
     ["en", "less free space"],
-    ["es", "menos espacio libre"],
-    ["ca-ES", "menys espai lliure"],
-    ["ca-ES-valencia", "menys espai lliure"],
-    ["gl-ES", "menos espazo libre"],
+    ["es", "menos espacio libre del que necesita la copia (alrededor de"],
+    ["ca-ES", "menys espai lliure del que necessita la còpia (al voltant de"],
+    ["ca-ES-valencia", "menys espai lliure del que necessita la còpia (al voltant de"],
+    ["gl-ES", "menos espazo libre do que precisa a copia de seguridade (arredor de"],
   ] as const) {
     const message = (availableBytes: number) =>
       boxEmailMessage("backup.run_stopped", language, "Bistro", {

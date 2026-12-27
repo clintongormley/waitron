@@ -1243,6 +1243,13 @@ describe("a backup that stopped before reaching any destination", () => {
   const LEAD_ES =
     "La última copia de seguridad se detuvo antes de llegar a ningún destino, así que no se ha guardado ninguna copia nueva. Las ventas continúan.";
 
+  it("explains the backup shortfall in the bell when the sizes round alike", () => {
+    const params = { spaceLow: true, neededBytes: 1_020_000_000, availableBytes: 1_000_000_000 };
+    expect(alertMessage("backup.run_stopped", params, "es-ES")).toBe(
+      "Hay menos espacio libre del que necesita la copia (alrededor de 1 GB).",
+    );
+  });
+
   it("says how much room the backup needs and how much the disk has", () => {
     const params = {
       errorCode: "backup.staging_space_low",

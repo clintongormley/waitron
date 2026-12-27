@@ -1,3 +1,4 @@
+import { roundedShortfall } from "@waitron/shared/src/i18n/disk-space.js";
 import { alertWords, codeMessage, hasCodeMessage } from "@waitron/dashboard-kit";
 import { formatBytes } from "@waitron/shared";
 import type {
@@ -329,10 +330,11 @@ function runStopped({ params }: Pick<Told, "params">): { fault: Fault; reason: s
       reason:
         neededBytes === undefined
           ? null
-          : why("disk_low", {
+          : (roundedShortfall("backup", neededBytes, availableBytes, locale) ??
+            why("disk_low", {
               needed: formatBytes(neededBytes, locale),
               available: formatBytes(availableBytes, locale),
-            }),
+            })),
     };
   return {
     // Another backup would find the same files missing.

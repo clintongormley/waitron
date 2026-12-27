@@ -1,3 +1,4 @@
+import { roundedShortfall } from "@waitron/shared/src/i18n/disk-space.js";
 import { formatNumericMinute, formatAbsoluteDate } from "@waitron/shared/src/date-time.js";
 import { formatBytes } from "@waitron/shared/src/bytes-format.js";
 import { formatDuration } from "@waitron/shared/src/duration-format.js";
@@ -105,17 +106,15 @@ function wordsFor(
     const words = mailWords(BACKUP_REFUSED_EMAIL_WORDS, language);
     const neededBytes = params?.["neededBytes"];
     const availableBytes = params?.["availableBytes"];
-    const needed = formatBytes(neededBytes, language);
-    const available = formatBytes(availableBytes, language);
-    const roundedShortfall =
-      needed === available &&
-      typeof availableBytes === "number" &&
-      typeof neededBytes === "number" &&
-      availableBytes < neededBytes;
+    const reason = roundedShortfall("backup", neededBytes, availableBytes, language);
+    if (reason) return { subject: words.subject, text: reason };
     return {
       subject: words.subject,
-      text: roundedShortfall ? words.rounded : words.text,
-      values: { needed, available },
+      text: words.text,
+      values: {
+        needed: formatBytes(neededBytes, language),
+        available: formatBytes(availableBytes, language),
+      },
     };
   }
   if (code === UPGRADE_ROLLBACK_EMAIL_CODE) {
