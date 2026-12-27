@@ -4560,7 +4560,10 @@ it("retries only the current seated basket after editing during a busy spell", a
     const increase = page.getByRole("button", { name: "Increase Roast pepper" });
     await expect.element(increase).toBeVisible();
     (increase.element() as HTMLElement).click();
-    await page.getByRole("button", { name: "Save €13.00" }).click();
+    const save = page.getByRole("button", { name: "Save €13.00" });
+    await expect.element(save).toBeVisible();
+    (save.element() as HTMLElement).click();
+    await vi.advanceTimersByTimeAsync(0);
     await vi.advanceTimersByTimeAsync(1199);
     expect(checks).toHaveLength(2);
     await vi.advanceTimersByTimeAsync(1);
