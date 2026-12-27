@@ -36,6 +36,8 @@ export interface TillApiDeps {
   liveEvents?: LiveEvents;
   db: Database;
   guestRing?: KeyRing;
+  /** The restaurant's public address, or undefined while it has none ready. */
+  customerMenuOrigin?: () => Promise<string | undefined>;
   backend: FiscalBackend;
   clock: TrustedClock;
   cfg: TradingContext;

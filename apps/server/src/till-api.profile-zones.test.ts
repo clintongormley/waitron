@@ -234,6 +234,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/parties/:id/drafts/:did/discard | party | own refusing row below; allowed: draft-discard.test.ts |
  * | POST /api/parties/:id/drafts/:did/take-over, /submit, /split | party                  | refuses POST /api/parties/:id/drafts/:did/<verb>     |
  * | POST /api/parties/:id/bills/:billId/recall              | party                  | refuses POST /api/parties/:id/bills/:billId/recall   |
+ * | POST /api/parties/:id/bills/:billId/link                | party                  | refuses POST /api/parties/:id/bills/:billId/link     |
  * | POST /api/parties/:id/unpaid-departure                  | party                  | refuses POST /api/parties/:id/unpaid-departure       |
  * | GET /api/bills/:id/close-without-paying                 | bill                   | refuses GET /api/bills/:id/close-without-paying      |
  * | POST /api/bills/:id/close-without-paying                | bill                   | refuses POST /api/bills/:id/close-without-paying     |
@@ -1264,6 +1265,13 @@ const ROUTES: readonly Row[] = [
     "POST",
     (x) => `/api/parties/${x.deliParty}/bills/${x.deliTab}/draft-preview`,
     () => ({ lines: [{ id: randomUUID(), menuItemId: "not an id", quantity: "0" }] }),
+    deliTableZone,
+  ],
+  [
+    "POST /api/parties/:id/bills/:billId/link",
+    "POST",
+    (x) => `/api/parties/${x.deliParty}/bills/${x.deliTab}/link`,
+    undefined,
     deliTableZone,
   ],
   [
