@@ -8,6 +8,7 @@ import { storeSentReceiptLanguage } from "./till-sale.js";
 import type { KeyRing } from "@waitron/credentials";
 import { verifyVisit } from "./guest-visit.js";
 import { authenticateOrderKey } from "./collection-key.js";
+import { answer } from "./collection-send.js";
 import type { PaymentPress, PaymentReply, PaymentStatus } from "./customer-menu-public.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import {
@@ -68,10 +69,11 @@ import {
 } from "./bill-payments.js";
 import {
   GuestPaymentRefusal,
+  paymentTarget,
   payingPhone,
   printedBillForPayment,
   refusePendingPhonePayment,
-  type PaymentVisit,
+  type OnlinePayment,
 } from "./guest-payment.js";
 import { money, ZERO, confirmAllocation, invalid, MONEY } from "./bill-allocation.js";
 import {
@@ -89,20 +91,9 @@ import { pinnedAt } from "./issue-moment.js";
 import { withTransactionUndone } from "./undone-write.js";
 import type { BillPaymentDeps } from "./bill-payment-types.js";
 import type { TradingContext } from "./trading-context.js";
-import type { Decimal } from "@waitron/shared";
-import { moveGuestDishes, type DishSelection } from "./guest-payment-items.js";
+import { moveGuestDishes } from "./guest-payment-items.js";
+import { withdrawChangedOrder, reserveApprovedOrder } from "./guest-send.js";
 
-type OnlinePayment = {
-  visit?: PaymentVisit;
-  workingOrderId: string;
-  submissionId: string;
-  applied: Decimal;
-  tip: Decimal;
-  receiptEmail: string | null;
-  what?: "amount" | "everything" | DishSelection;
-};
-
-/** The customer's page stops waiting for an answer after this long. */
 const QUESTION_MS = 3000;
 
 /** Carries a question's answer out of the payment's own steps. */
@@ -144,10 +135,12 @@ export async function reserveOnlinePayment(
   asking = false,
 ) {
   const began = performance.now();
-  const prior = await findSubmission(deps.db, request.workingOrderId, request.submissionId);
+  const prior = request.approvedOrder
+    ? undefined
+    : await findSubmission(deps.db, request.workingOrderId, request.submissionId);
   const emailAvailable =
-    !prior.payment &&
-    !prior.refund &&
+    !prior?.payment &&
+    !prior?.refund &&
     (request.visit
       ? await tableReceiptEmailAvailable(deps.db, deps)
       : request.receiptEmail !== null && (await deps.invoiceEmailAvailable?.(deps.db)) === true);
@@ -157,7 +150,15 @@ export async function reserveOnlinePayment(
     async (tx) => {
       if (asking && performance.now() - began > QUESTION_MS) throw new Answered({ busy: true });
       const { nodeId } = cfg;
-      let { workingOrderId } = request;
+      const { approvedOrder } = request;
+      let workingOrderId = approvedOrder
+        ? await reserveApprovedOrder(
+            tx,
+            { ...approvedOrder.deps, now: () => deps.clock.now().instant },
+            request.visit.pass,
+            approvedOrder.id,
+          )
+        : request.workingOrderId;
       const { submissionId, applied, tip, receiptEmail } = request;
       // The collection email belongs to the order and is erased on abandonment.
       const { visit } = request;
@@ -168,6 +169,7 @@ export async function reserveOnlinePayment(
         ...(visit && {
           receiptEmail,
           pass: visit.pass,
+          ...(approvedOrder && { approvedOrder: approvedOrder.id }),
           ...(typeof request.what === "object" && { workingOrderId }),
           language: visit.language,
           what:
@@ -842,6 +844,7 @@ export function collectionPaymentWriter(
       deps.db
         .select({
           paymentId: payments.paymentRef,
+          billId: payments.workingOrderId,
           ...paymentAmounts,
           createdAt: payments.createdAt,
           phoneId: billPayments.phoneId,
@@ -854,7 +857,7 @@ export function collectionPaymentWriter(
             eq(payments.source, "customer"),
             paymentRef
               ? eq(payments.paymentRef, paymentRef)
-              : eq(payments.workingOrderId, workingOrderId),
+              : eq(payments.workingOrderId, workingOrderId!),
             condition,
           ),
         )
@@ -865,27 +868,19 @@ export function collectionPaymentWriter(
     let checkout;
     try {
       if (start) {
-        const request = {
-          workingOrderId,
+        const request: OnlinePayment = {
           receiptEmail,
           submissionId: press.submissionId,
           applied: decimal("table" in press ? press.table.toBill : press.expectedTotal),
-          ...(table && {
-            what: table.what.kind === "dishes" ? table.what : table.what.kind,
-            visit: {
-              ring,
-              pass: key,
-              language: table.receipt.kind === "email" ? table.receipt.language : undefined,
-            },
-          }),
           tip: decimal(table?.tip ?? "0"),
+          ...paymentTarget(deps, ring, key, table, workingOrderId),
         };
         if ("asking" in press) {
           if (questionOpen || deps.disk?.noted()) return { busy: true };
           questionOpen = true;
           return await quoteDishes(deps, deps.cfg, request).finally(() => (questionOpen = false));
         }
-        if (savedOnly) {
+        if (savedOnly && workingOrderId) {
           const previous = await findSubmission(deps.db, workingOrderId, press.submissionId);
           if (!previous.payment && !previous.refund) {
             if (order.expired) return { status: 410, error: { code: "order.closed", params: {} } };
@@ -894,7 +889,17 @@ export function collectionPaymentWriter(
           const { applied, tip } = request;
           if (!matchingPayment(previous, workingOrderId, fingerprint({ applied, tip })))
             return { status: 409, error: { code: "submission.id_reused", params: {} } };
-        } else checkout = await startCheckout(deps, deps.cfg, request, provider, origin);
+        } else {
+          const begin = () => startCheckout(deps, deps.cfg, request, provider, origin);
+          const result = request.approvedOrder ? await answer(begin) : await begin();
+          if (result && "error" in result) {
+            // Checkout rolled back. Withdraw separately unless another Pay has reserved the order.
+            if (request.approvedOrder && result.error.code === "order.changed")
+              await withdrawChangedOrder(request.approvedOrder.deps, key, request.approvedOrder.id);
+            return result;
+          }
+          checkout = result;
+        }
       }
     } catch (error) {
       if (error instanceof GuestPaymentRefusal)
@@ -924,7 +929,7 @@ export function collectionPaymentWriter(
         const [current] = await deps.db
           .select({ status: workingOrders.status, paidOnOldBox })
           .from(workingOrders)
-          .where(eq(workingOrders.id, workingOrderId));
+          .where(eq(workingOrders.id, workingOrderId!));
         if (current?.status === "settled" || current?.paidOnOldBox)
           return {
             status: 409,
@@ -972,14 +977,14 @@ export function collectionPaymentWriter(
     if (!row) return { status: 401, error: { code: "pass.invalid", params: {} } };
     if (
       !start &&
-      (await refreshOnlinePayment(deps, provider, workingOrderId, row.paymentId, "back")) === null
+      (await refreshOnlinePayment(deps, provider, row.billId, row.paymentId, "back")) === null
     )
       return null;
     const status = await collectionPaymentReader(deps.db)(row.paymentId);
     if (!status) return null;
     if (!start && press.leave && status.state === "stopped")
       await withTransaction(deps.db, (tx) =>
-        leaveCollection(tx, workingOrderId, deps.clock.now().instant),
+        leaveCollection(tx, row.billId, deps.clock.now().instant),
       );
     const pending = checkout?.result.state === "pending" ? checkout.result : null;
     return {

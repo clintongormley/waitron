@@ -265,6 +265,7 @@ export class CustomerMenuPage extends LitElement {
   onVisitEnded?: () => void;
   onTableChange?: (showOrder: boolean, startOwn?: boolean) => void;
   waitingOrder?: import("./guest-table-send.js").Pending["summary"];
+  awaitingPayment = false;
   waitingRefusal?: string;
   resolveOrder?: (message?: string, refusal?: string) => void;
   @state() withdrawAction?: TemplateResult;
@@ -296,10 +297,10 @@ export class CustomerMenuPage extends LitElement {
   get sendingCollection() {
     return this.#basket?.sending ?? false;
   }
-  showRefusal(response: Response | string) {
+  showBasket(response?: Response | string) {
     if (!this.#basket || this.orderState !== "open") return;
     const { text } = guestMenuWords(this.menu!.language, this.defaultLanguage);
-    applyRefusal(this, this.#basket, response, text);
+    if (response) applyRefusal(this, this.#basket, response, text);
     void this.#showDetail({ kind: "basket", name: text.yourOrder! });
   }
 
@@ -983,7 +984,7 @@ export class CustomerMenuPage extends LitElement {
           ${detail ? nothing : this.progress?.notice(words.text, () => (this.progress = undefined), money)}
         </div>
       </div>
-      ${this.checkout?.view(words, venue, this.table?.table.name)}
+      ${this.checkout?.view(words, venue, this.table?.table.name, this.orderOutcome)}
       ${guest.callStatus(this.table, words)} ${placeCard.collectionSheet(this, words)}
       ${billSheet(this, words)}
     </article>`;

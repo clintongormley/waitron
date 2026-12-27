@@ -1,3 +1,5 @@
+import { basketKey } from "./customer-menu-basket.js";
+import { forgetChangedOrder } from "./guest-table-send.js";
 import { TableCheckout } from "./table-checkout.js";
 import type { MenuUnavailable } from "@waitron/shared";
 import { collectionValue, saveCollectionValue } from "./collection-send.js";
@@ -7,6 +9,24 @@ import { tableRefusal } from "./customer-menu-page-basket.js";
 import { guestVisit, linkRefusal } from "./guest-visit.js";
 import { addMenuFont } from "./customer-menu-page.js";
 import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
+
+type MenuPage = HTMLElementTagNameMap["customer-menu-page"];
+
+export function focusMenuTitle(page: MenuPage, outcome?: string) {
+  if (outcome !== "orderNotSent" && outcome !== "table.declined") return;
+  if (page.checkout?.active || page.renderRoot?.querySelector("search:focus-within")) return;
+  void page.updateComplete.then(() => {
+    page.renderRoot.querySelector<HTMLElement>("header .menu-title")?.focus();
+  });
+}
+
+export function moveOrderDraft(page: MenuPage, draftKey: string) {
+  const edition = page.menu?.ordering?.edition;
+  const key = edition && basketKey(edition);
+  if (!key || key === draftKey) return;
+  const draft = collectionValue(draftKey);
+  if (draft && saveCollectionValue(key, draft)) sessionStorage.removeItem(draftKey);
+}
 
 export function applySnapshot(
   page: HTMLElementTagNameMap["customer-menu-page"],
@@ -101,6 +121,9 @@ export function watchAvailability(
         page.requestUpdate();
       },
       () => void refresh(),
+      (id, reason) => {
+        if (forgetChangedOrder(id)) page.resolveOrder?.(undefined, reason);
+      },
     );
   const refresh = watchPage(page, read);
   page.onVisitEnded = table?.end;
@@ -224,7 +247,7 @@ export function watchAvailability(
         if (signal.aborted) return;
         if (page.orderState === "closed" && typeof response === "string")
           page.orderRefusal = "orderNotSent";
-        else page.showRefusal(response);
+        else page.showBasket(response);
       }
     }
   }

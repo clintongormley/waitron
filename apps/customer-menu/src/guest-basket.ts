@@ -131,6 +131,7 @@ export class GuestBasket {
 
   #rejected = new Set<string>();
   #check?: checks.BasketCheck;
+  #needsWaiter?: boolean;
   #contact = { name: "", email: "" };
   #validate = false;
 
@@ -207,6 +208,7 @@ export class GuestBasket {
         return;
       }
       checks.applyQuote(current, quote, ids, this.#rejected, pass, pay);
+      this.#needsWaiter = this.#check.needsWaiter;
     } catch (error) {
       if ((pay && collectionValue("collection-pending")) || (send && checks.pendingTableOrder())) {
         this.refresh(false, "unanswered");
@@ -822,6 +824,7 @@ export class GuestBasket {
                   table: table?.table,
                   rows,
                   total: expectedTotal,
+                  needsWaiter: table?.payFirst ? result?.needsWaiter !== false : undefined,
                   draftKey: this.storageKey,
                 }),
               )
@@ -874,7 +877,7 @@ export class GuestBasket {
           const body = pay ? { ...basket, collection } : basket;
           void this.#verify(pass, ids, body, pay, target ? menu.language : undefined, !!target);
         }}
-        >${pay ? text.payTotal!.replace("{price}", total) : target ? text.sendKitchen : text.checkOrder}</wt-button
+        >${pay || (table?.payFirst && this.#needsWaiter === false) ? text.payTotal!.replace("{price}", total) : table?.payFirst ? text.sendOrder : target ? text.sendKitchen : text.checkOrder}</wt-button
       >
     `;
     const hasFoot =

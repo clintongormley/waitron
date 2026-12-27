@@ -4,11 +4,13 @@ import { postCollection, RetryUnavailable } from "./collection-checkout.js";
 
 export type Pending = {
   waiting?: string;
+  payable?: boolean;
   billAtSend?: string;
   summary?: {
     table: { name: string; area: string };
     rows: { count: number; price: string; name: string; description: string }[];
     total: string;
+    needsWaiter?: boolean;
     draftKey: string;
   };
   pass: string;
@@ -16,10 +18,25 @@ export type Pending = {
   body: string;
   retryUntil: number;
 };
+export function waitingMessage(summary: Pending["summary"]) {
+  return summary?.needsWaiter === undefined ? "orderWaiting" : "orderWaitingPay";
+}
+
+export function orderAnnouncement(pending: Pending, text: Record<string, string | undefined>) {
+  if (!pending.payable) return text[waitingMessage(pending.summary)]!;
+  return pending.summary?.needsWaiter ? text.orderAcceptedPay! : "";
+}
+
 const storage = () => "guest-send:" + location.pathname;
 
 export function pendingTableOrder(): Pending | null {
   return JSON.parse(collectionValue(storage()) ?? "null") as Pending | null;
+}
+
+export function forgetChangedOrder(id: string) {
+  if (pendingTableOrder()?.waiting !== id) return false;
+  sessionStorage.removeItem(storage());
+  return true;
 }
 
 let sending = false;
@@ -70,14 +87,18 @@ export async function sendTableOrder(
         }
         if (
           reply.ok &&
-          result?.state === "waiting" &&
+          (result?.state === "waiting" || result?.state === "pay") &&
           result.submissionId &&
           result.submissionId ===
             (JSON.parse(pending.body) as { submissionId: string }).submissionId
         ) {
           sessionStorage.setItem(
             storage(),
-            JSON.stringify({ ...pending, waiting: result.submissionId }),
+            JSON.stringify({
+              ...pending,
+              waiting: result.submissionId,
+              payable: result.state === "pay",
+            }),
           );
           return null;
         }
@@ -115,15 +136,20 @@ function rememberBill(pass: string, billId?: string) {
   if (billId) sessionStorage.setItem(billKey(), pass + ":" + billId);
 }
 
-export async function tableDecision(action?: "withdraw") {
+export async function tableDecision(action?: "withdraw", approved = false) {
   const pending = pendingTableOrder();
   if (!pending?.waiting) throw new Error();
   const url = "/_order/api/orders/" + encodeURIComponent(pending.waiting);
   const reply = action
-    ? await postCollection(url + "/withdraw", "{}", pending.pass, {
-        language: pending.language,
-        retryUntil: Date.now() + 30000,
-      })
+    ? await postCollection(
+        url + "/withdraw" + (approved ? "?approved=true" : ""),
+        "{}",
+        pending.pass,
+        {
+          language: pending.language,
+          retryUntil: Date.now() + 30000,
+        },
+      )
     : await fetch(url, {
         headers: { Authorization: "Bearer " + pending.pass, "Accept-Language": pending.language },
         signal: AbortSignal.timeout(10000),
@@ -139,19 +165,23 @@ export async function tableDecision(action?: "withdraw") {
   }
   const decision = (await reply.json()) as {
     submissionId: string;
-    state: "waiting" | "sent" | "withdrawn" | "declined" | "refused";
+    state: "waiting" | "pay" | "paid" | "sent" | "withdrawn" | "declined" | "refused";
     reason?: string;
     billId?: string;
   };
   if (
     decision.submissionId !== pending.waiting ||
-    !["waiting", "sent", "withdrawn", "declined", "refused"].includes(decision.state) ||
+    !["waiting", "pay", "paid", "sent", "withdrawn", "declined", "refused"].includes(
+      decision.state,
+    ) ||
     pendingTableOrder()?.waiting !== pending.waiting
   )
     throw new Error();
-  if (decision.state !== "waiting") {
+  if (decision.state === "pay" && !pending.payable)
+    sessionStorage.setItem(storage(), JSON.stringify({ ...pending, payable: true }));
+  if (decision.state !== "waiting" && decision.state !== "pay") {
     sessionStorage.removeItem(storage());
-    if (decision.state === "sent") {
+    if (decision.state === "sent" || decision.state === "paid") {
       const selected = sessionStorage.getItem(billKey());
       rememberBill(
         pending.pass,

@@ -1,3 +1,4 @@
+import { releaseGuestReservations } from "./guest-reservations.js";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { workingOrders, type Transaction } from "@waitron/db";
 import { billFingerprints } from "./copied-bill-fingerprint.js";
@@ -13,6 +14,7 @@ export async function leaveOpenBillsForStaffTx(
   tx: Transaction,
   marking: "restore" | "emergency_switch",
 ): Promise<void> {
+  await releaseGuestReservations(tx, marking);
   const unmarked = and(
     inArray(workingOrders.status, ["open", "placed"]),
     eq(workingOrders.beforeRestore, false),

@@ -1,7 +1,7 @@
 import type { GuestTable } from "./guest-table.js";
 
 export function orderBill(table?: GuestTable, pass?: string) {
-  if (!table || table.payFirst !== false) return;
+  if (!table || table.payFirst === undefined) return;
   if (!table.movedAlone && !table.bills.length && !table.bill)
     return { newBill: { name: null, knownSeated: false } };
   if (!table.movedAlone && table.bills.length) {

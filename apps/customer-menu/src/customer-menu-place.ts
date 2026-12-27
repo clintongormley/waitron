@@ -1,5 +1,6 @@
+import { waitingMessage } from "./guest-table-send.js";
 import { countedName } from "./customer-menu-dish.js";
-import { tableClosed, heading, tableTabs, billRows } from "./guest-table.js";
+import { visibleTable, tableClosed, heading, tableTabs, billRows } from "./guest-table.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { registerIcons } from "@waitron/ui/src/components/wt-icon.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -64,7 +65,12 @@ export function orderPlace(
   table: CustomerMenuPage["table"],
 ) {
   if (!page.chooseTime)
-    return heading(words, page, page.orderState === "closed" || tableClosed(page.table), table);
+    return heading(
+      words,
+      page,
+      page.orderState === "closed" || tableClosed(page.table),
+      visibleTable(table),
+    );
   const closed = page.orderState === "closed";
   const collection = page.collection;
   if (collection && !closed) {
@@ -232,10 +238,13 @@ export function tableOrders(
   change: Parameters<typeof billRows>[3],
 ) {
   const waiting = page.withdrawAction && page.waitingOrder;
-  const bill = page.table?.bill;
+  const message = page.awaitingPayment
+    ? words.text.orderAcceptedPay
+    : words.text[waitingMessage(waiting)];
+  const bill = (waiting ? visibleTable(page.table) : page.table)?.bill;
   const contents = html`${
     waiting
-      ? html`<div class="order-waiting" lang=${words.language}>${words.text.orderWaiting}</div>
+      ? html`<div class="order-waiting" aria-live="polite" lang=${words.language}>${message}</div>
           ${orderRows(waiting, words.text, page.menu!.language)}
           ${bill ? html`<h2 class="subheading order-summary" lang=${words.language}>${bill.name ?? words.text.billNumber!.replace("{n}", String(bill.number))}</h2>` : nothing}`
       : nothing

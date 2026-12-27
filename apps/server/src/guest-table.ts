@@ -174,6 +174,11 @@ export async function guestTableHeader(...args: Parameters<typeof tableServiceHe
   return header;
 }
 
+export async function guestTips(tx: Transaction) {
+  const { doc } = await readPaymentsSettings(tx);
+  return doc.tipsEnabled ? { percents: doc.tipRates.map(Number) } : null;
+}
+
 export async function guestBillBalance(
   tx: Transaction,
   { billId, number, name }: { billId: string; number: number | null; name: string | null },
@@ -188,7 +193,7 @@ export async function guestBillBalance(
     await readBillBalance(tx, billId, {
       now,
     });
-  const { doc } = await readPaymentsSettings(tx);
+
   const details = await guestCourses(
     tx,
     billId,
@@ -243,7 +248,7 @@ export async function guestBillBalance(
       readerPending: true,
     }),
     owed: outstanding,
-    tips: doc.tipsEnabled ? { percents: doc.tipRates.map(Number) } : null,
+    tips: await guestTips(tx),
     split: null,
     payments: db && phoneId ? await phonePayments(tx, db, billId, phoneId, now) : [],
   };

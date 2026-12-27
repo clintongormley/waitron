@@ -53,12 +53,11 @@ export type TablePress = {
   /** Only asks what its dishes would cost. */
   asking?: true;
   table: {
-    billId: string;
     what: { kind: "everything" | "amount" } | DishSelection;
     toBill: string;
     tip: string;
     receipt: { kind: "none" } | { kind: "email"; email: string; language: string };
-  };
+  } & ({ billId: string; orderId?: never } | { orderId: string; billId?: never });
 };
 
 export type PaymentPress =
@@ -85,8 +84,8 @@ export type PaymentReply =
       };
     }
   | {
-      status: 400 | 401 | 409 | 410;
-      error: { code: string; params: Record<string, string | string[]> };
+      status: 400 | 401 | 409 | 410 | 503;
+      error: { code: string; params: object };
     };
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -169,17 +168,15 @@ function paymentPress(
   )
     return { submissionId, expectedTotal: collection.expectedTotal };
   if (!object(table) || Object.keys(table).length !== 5) return;
-  const { billId, toBill, tip, receipt } = table;
+  const { billId, orderId, toBill, tip, receipt } = table;
   const what = paymentChoice(table.what);
-  if (
-    !paymentIdField(billId) ||
-    !paymentAmount(toBill) ||
-    !paymentAmount(tip) ||
-    !what ||
-    !object(receipt)
-  )
-    return;
-  const payment = { billId, what, toBill, tip } as const;
+  const target = paymentIdField(billId)
+    ? { billId }
+    : paymentIdField(orderId) && what?.kind === "everything"
+      ? { orderId }
+      : undefined;
+  if (!target || !paymentAmount(toBill) || !paymentAmount(tip) || !what || !object(receipt)) return;
+  const payment = { ...target, what, toBill, tip } as const;
   if (receipt.kind === "none" && Object.keys(receipt).length === 1)
     return { submissionId, table: { ...payment, receipt: { kind: receipt.kind } } };
   if (receipt.kind !== "email" || Object.keys(receipt).length !== 3) return;
@@ -715,7 +712,10 @@ export function createCustomerMenuApp(
               return c.json({ error: { code: result.error, params: {} } }, result.status);
             return reply(JSON.stringify(result.order), "application/json", "no-store");
           }
-          if (order) return answered(await visitOrder(pass, order[1]!, withdraw));
+          if (order)
+            return answered(
+              await visitOrder(pass, order[1]!, withdraw, c.req.query("approved") === "true"),
+            );
           const language = c.req.header("Accept-Language");
           let result;
           if (call) {

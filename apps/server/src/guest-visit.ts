@@ -1,9 +1,10 @@
+import { endGuestOrders } from "./guest-approval.js";
 import { phonePaymentAvailable, type TablePaymentDeps } from "./table-payment.js";
 import { compareDecimal } from "@waitron/shared";
 import { billPaymentTotal, fundsOf, readHeld, receivedHoldsMoney } from "./bill-payment-rows.js";
 import { setBillRequest } from "./bill-request.js";
 import type { FloorAnnotator } from "@waitron/module";
-import { guestBillBalance, guestTableHeader } from "./guest-table.js";
+import { guestTips, guestBillBalance, guestTableHeader } from "./guest-table.js";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import {
@@ -65,11 +66,11 @@ export async function tableCodes(
     codes.set(table.id, code);
   }
   if (replace)
-    await tx
-      .update(guestTableOrders)
-      .set({ pending: null, reason: "visit.ended" })
-      // The phone's scan, not the row's table: the guests may have moved before sending.
-      .where(inArray(sql`${guestTableOrders.pending} ->> '$.visit.tableId'`, [...replace]));
+    // The phone's scan, not the row's table: the guests may have moved before sending.
+    await endGuestOrders(
+      tx,
+      inArray(sql`${guestTableOrders.pending} ->> '$.visit.tableId'`, [...replace]),
+    );
   return codes;
 }
 
@@ -466,6 +467,7 @@ async function currentTable(tx: Transaction, partyId: string, scanned: string) {
 }
 
 export interface TableOptions {
+  payFirstAvailable?: (tx: Transaction) => Promise<boolean>;
   booking?: NonNullable<FloorAnnotator["seating"]>["read"];
   payment?: TablePaymentDeps;
 }
@@ -530,6 +532,9 @@ export function tableSummary(
         version: 1,
         at: at.toISOString(),
         ...header,
+        ...(header.payFirst && {
+          tips: await guestTips(tx),
+        }),
         bills: menuOnly && !chosen ? [] : visit.bills,
         movedAlone: visit.movedAlone,
         phonePayment: await phonePaymentAvailable(tx, payment),

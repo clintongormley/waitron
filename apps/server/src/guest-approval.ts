@@ -1,15 +1,21 @@
+import { abandonUnusedSeat, awaitingReview } from "./guest-reservations.js";
 import { VENUE_SERVICE } from "./modules.js";
 import type { DeviceBinding } from "./device-session.js";
 import { endedGuestVisit } from "./guest-visit.js";
 import { diningTables, floorZones, guestTableOrders, type Transaction } from "@waitron/db";
-import { sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
+import { type SQL, isNull, sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
 
 export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
   const cutoff = new Date(at.getTime() - 600000).toISOString();
   return tx.get<{ dishes: number; cents: number }>(sql`
     select coalesce(sum(dishes), 0) as dishes, coalesce(sum(cents), 0) as cents
     from guest_table_orders
-    where sent_at > ${cutoff} and sent_at <= ${at.toISOString()}
+    where ((sent_at > ${cutoff} and sent_at <= ${at.toISOString()})
+           or (sent_at is null and pending is not null
+               and pending ->> '$.approved' = 1
+               and (accepted_bill_id is not null
+                    or (pending ->> '$.details.arrivedAt' > ${cutoff}
+                        and pending ->> '$.details.arrivedAt' <= ${at.toISOString()}))))
       and table_id in ${approvalTables(tableId)}`)!;
 }
 
@@ -39,10 +45,7 @@ export async function waitingAt(tx: Transaction, ids: readonly string[], now: Da
 }
 
 export async function releaseTableOrders(tx: Transaction, ids: readonly string[]) {
-  await tx
-    .update(guestTableOrders)
-    .set({ pending: null, reason: "visit.ended" })
-    .where(and(inArray(guestTableOrders.tableId, [...ids]), isNotNull(guestTableOrders.pending)));
+  await endGuestOrders(tx, inArray(guestTableOrders.tableId, [...ids]));
   for (const id of ids) await allowTableOrders(tx, id);
 }
 
@@ -60,23 +63,31 @@ export async function allowTableOrders(tx: Transaction, tableId: string, submiss
 }
 
 export async function closeEndedOrders(tx: Transaction, at: Date, tableId?: string) {
+  return endGuestOrders(
+    tx,
+    tableId === undefined ? undefined : inArray(guestTableOrders.tableId, approvalTables(tableId)),
+    at,
+  );
+}
+
+export async function endGuestOrders(tx: Transaction, scope: SQL | undefined, checkVisitAt?: Date) {
   const orders = guestTableOrders;
+  // A reserved round belongs to payment recovery even after the phone loses access.
   const rows = await tx
     .select({ id: orders.submissionId, pending: orders.pending })
     .from(orders)
-    .where(
-      and(
-        isNotNull(orders.pending),
-        tableId === undefined ? undefined : inArray(orders.tableId, approvalTables(tableId)),
-      ),
-    );
+    .where(and(isNotNull(orders.pending), isNull(orders.acceptedBillId), scope));
   for (const { id, pending } of rows) {
-    if (pending && (await endedGuestVisit(tx, pending.visit, at.getTime()))) {
-      await tx
-        .update(orders)
-        .set({ pending: null, reason: "visit.ended" })
-        .where(eq(orders.submissionId, id));
-    }
+    if (
+      !pending ||
+      (checkVisitAt && !(await endedGuestVisit(tx, pending.visit, checkVisitAt.getTime())))
+    )
+      continue;
+    await tx
+      .update(orders)
+      .set({ pending: null, reason: "visit.ended" })
+      .where(eq(orders.submissionId, id));
+    if (pending.approved) await abandonUnusedSeat(tx, pending);
   }
 }
 
@@ -91,7 +102,7 @@ export async function waitingTables(tx: Transaction, device: DeviceBinding, now:
     .from(guestTableOrders)
     .innerJoin(diningTables, eq(diningTables.id, guestTableOrders.tableId))
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
-    .where(and(isNotNull(guestTableOrders.pending), eq(floorZones.orderDeviceId, device.deviceId)))
+    .where(and(awaitingReview(), eq(floorZones.orderDeviceId, device.deviceId)))
     .orderBy(sql`${guestTableOrders}.rowid`);
   if (!rows.length) return [];
   const { selectedZoneIds } = await VENUE_SERVICE.readDeviceZoneSelection(tx, device.deviceId);
@@ -125,7 +136,7 @@ export async function tableGuestOrders(tx: Transaction, at: Date, deviceId?: str
     .from(orders)
     .innerJoin(diningTables, eq(diningTables.id, orders.tableId))
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
-    .where(or(isNotNull(orders.pending), eq(orders.reason, "declined")))
+    .where(or(awaitingReview(), eq(orders.reason, "declined")))
     .orderBy(sql`${orders}.rowid`);
   const selected =
     deviceId && rows.length

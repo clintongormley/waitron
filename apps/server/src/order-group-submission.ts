@@ -199,6 +199,7 @@ export async function placeGuestGroups(
   tabId: string,
   phoneId: string,
   groups: SubmitGroupsInput["groups"],
+  intent?: "pay-and-send",
 ) {
   await requireBillOfParty(tx, partyId, tabId);
   await refusePaymentInFlight(tx, [tabId], "fixed-online-allowed");
@@ -210,7 +211,7 @@ export async function placeGuestGroups(
     cfg,
     partyId,
     tabId,
-    { groups },
+    { groups, intent },
     { phoneId },
     routingOnce(tx, new Date()),
     undefined,

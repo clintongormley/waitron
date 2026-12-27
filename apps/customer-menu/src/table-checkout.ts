@@ -1,3 +1,4 @@
+import { unavailableDish } from "./customer-menu-page-basket.js";
 import { guestTipChoices } from "@waitron/ui/src/bill-money/guest-tip.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import { amountRemainder, moneyPlus } from "@waitron/ui/src/bill-money/balance.js";
@@ -36,6 +37,7 @@ type Attempt = {
   billId: string;
   amount: string;
   payment?: PhonePayment;
+  orderId?: string;
   stop?: "requested" | "sent";
 };
 type Words = ReturnType<typeof guestMenuWords>;
@@ -90,13 +92,38 @@ export class TableCheckout {
     private visit: Promise<string | null>,
     private update: (resumed?: boolean) => void,
     private reload: () => void,
+    private changed: (id: string, reason: string) => void,
   ) {}
 
-  get active() {
-    return !!(this.bill || this.attempt);
+  private stoppedOrder?: string;
+  private order?: { id: string; total: string; withdraw?: (back?: boolean) => void };
+
+  withdrawalFailed() {
+    this.failure = "checkFailed";
+    this.update();
   }
 
-  async refresh(signal: AbortSignal) {
+  closeOrderForm() {
+    if (this.order && !this.attempt) this.clear();
+  }
+
+  payOrder(
+    id: string,
+    { total, needsWaiter }: { total: string; needsWaiter?: boolean },
+    withdraw: (back?: boolean) => void,
+  ) {
+    if (needsWaiter === false && this.stoppedOrder === id) return withdraw(true);
+    if (this.active && this.attempt?.orderId !== id) return;
+    this.order = { id, total, withdraw: needsWaiter === false ? withdraw : undefined };
+    this.kind = "everything";
+    this.update();
+  }
+
+  get active() {
+    return !!(this.bill || this.attempt || this.order);
+  }
+
+  async refresh(signal: AbortSignal): Promise<void> {
     const pass = await this.visit;
     if (!pass || signal.aborted || this.busy) return;
     if (!this.key) {
@@ -123,14 +150,28 @@ export class TableCheckout {
           if (!stop && [400, 401, 409, 410].includes(response.status)) {
             this.refusedBill = attempt.billId;
             const { error } = (await response.json()) as {
-              error: { code: string; params?: { toBill?: string } };
+              error: {
+                code: string;
+                params?: { toBill?: string; differences?: { key: string | null; what: string }[] };
+              };
             };
+            if (attempt.orderId && error.code === "order.changed") {
+              this.clear();
+              const differences = error.params?.differences;
+              if (differences?.some(({ key, what }) => key === null && what === "not_on_menu"))
+                return this.changed(attempt.orderId, "menuChanged");
+              const missing = differences?.some(unavailableDish);
+              return this.changed(attempt.orderId, missing ? "choiceChanged" : "order.changed");
+            }
             const kept = keepsChoices[error.code];
             const code =
               error.code === "order.payment_in_flight"
                 ? "payment.in_progress"
                 : (kept ?? error.code);
-            if (kept && this.bill) {
+            if (attempt.orderId && this.order) {
+              sessionStorage.removeItem(this.key);
+              this.attempt = undefined;
+            } else if (kept && this.bill) {
               sessionStorage.removeItem(this.key);
               this.attempt = undefined;
               this.picking = !!this.picks;
@@ -167,6 +208,15 @@ export class TableCheckout {
       this.failure = "";
       const state = attempt.payment!.state;
       if (state === "stopped" || state === "refunded") {
+        if (attempt.orderId) {
+          this.stoppedOrder = attempt.orderId;
+          if (this.order?.withdraw && attempt.stop) {
+            this.clearAttempt();
+            return this.order.withdraw(true);
+          }
+          this.order?.withdraw?.();
+          return this.clear();
+        }
         this.clear();
         this.refusedBill = attempt.billId;
         this.failure = state === "refunded" ? "paymentRefunded" : "paymentStopped";
@@ -182,7 +232,8 @@ export class TableCheckout {
               "/payment/" +
               current.paymentId,
           );
-          if (this.opening) location.assign(current.payUrl);
+          if (this.opening && !(attempt.orderId && current.declined))
+            location.assign(current.payUrl);
           this.opening = false;
         }
       }
@@ -194,15 +245,21 @@ export class TableCheckout {
     }
   }
 
-  private clear() {
+  private clearAttempt() {
     if (this.attempt?.payment)
       sessionStorage.removeItem("guest-payment:" + this.attempt.payment.paymentId);
     sessionStorage.removeItem(this.key);
+    this.attempt = undefined;
+  }
+
+  private clear() {
+    this.clearAttempt();
     const root = this.form.value?.getRootNode() as ShadowRoot | undefined;
     requestAnimationFrame(() => {
       if (!this.active) root?.querySelector<HTMLElement>("header .menu-title")?.focus();
     });
-    this.attempt = this.bill = undefined;
+    this.bill = undefined;
+    this.order = undefined;
     this.kind = undefined;
     this.picks = this.box = undefined;
     this.picking = false;
@@ -369,10 +426,16 @@ export class TableCheckout {
     });
   };
 
-  view(words: Words, venue: string | ReturnType<typeof html>, tableName?: string) {
+  view(
+    words: Words,
+    venue: string | ReturnType<typeof html>,
+    tableName?: string,
+    outcome?: string,
+  ) {
     const attempt = this.attempt;
     const { text, language } = words;
     const payment = attempt?.payment;
+    const declined = payment?.state === "waiting" && payment.declined && !attempt?.stop;
     const bill = this.bill;
     const paid = this.paid;
     const choose = (rate: typeof this.rate) => {
@@ -385,6 +448,7 @@ export class TableCheckout {
     };
     const money = (value: string) => formatMoney(value, language);
     const latest = this.latest?.bill;
+    const tips = this.order ? this.latest?.tips : bill?.tips;
     const receipt = attempt
       ? (JSON.parse(attempt.body) as { table: { receipt: { kind: string; email?: string } } }).table
           .receipt
@@ -398,7 +462,7 @@ export class TableCheckout {
       ? (waiting ? !this.picking && this.box!.was : this.toBill(bill!, selection)) || null
       : this.kind === "amount"
         ? typedMoney(this.input)
-        : (bill?.owed ?? null);
+        : (this.order?.total ?? bill?.owed ?? null);
     const remainder = amount && bill ? subtractDecimal(decimal(bill.owed!), decimal(amount)) : null;
     const valid = Number(amount) > 0 && Number(remainder) >= 0;
     const part = this.kind === "amount" && (!valid || Number(remainder) > 0);
@@ -449,7 +513,7 @@ export class TableCheckout {
         return;
       }
       const table = {
-        billId: bill!.billId,
+        ...(this.order ? { orderId: this.order.id } : { billId: bill!.billId }),
         what: selection?.what ?? { kind: this.kind },
         toBill: amount,
         tip,
@@ -459,20 +523,22 @@ export class TableCheckout {
       this.opening = true;
       this.attempt = {
         language,
-        billId: table.billId,
+        orderId: this.order?.id,
+        billId: this.order?.id ?? bill!.billId,
         amount: total!,
         body: JSON.stringify({ submissionId: crypto.randomUUID(), table }),
       };
       this.update();
       void this.refresh(new AbortController().signal);
     };
-    const backToPay = !attempt && this.kind && !bill?.payPrinted;
+    const backToPay = !attempt && this.kind && !this.order && !bill?.payPrinted;
     const backToDishes = !attempt && picks && !this.picking;
     const title = (name: string) =>
       html`<div class="title-row">
         <h1 class="menu-title" tabindex="-1" ${ref(this.focusTitle)}>${name}</h1>
         <span>${text.toPay!.replace("{price}", money(bill!.owed!))}</span>
       </div>`;
+    const destination = this.order?.withdraw ? text.yourOrder : text.ourOrder;
     const back = () => {
       if (backToDishes) {
         this.picking = true;
@@ -487,13 +553,14 @@ export class TableCheckout {
         this.returnChoice = choice;
         return;
       }
+      if (!attempt && this.order?.withdraw) return this.order.withdraw(true);
       if (!attempt || paid) return this.clear();
       attempt.stop = "requested";
       this.update();
       void this.refresh(new AbortController().signal);
     };
     return html`${
-      bill || attempt
+      bill || this.order || attempt
         ? html`<div ${ref(this.form)} class="detail guest-order" lang=${language}>
             ${
               paid
@@ -505,10 +572,10 @@ export class TableCheckout {
                     class="back"
                     variant="ghost"
                     icon="chevron-left"
-                    aria-label=${backToDishes ? text.chooseDishes : backToPay ? text.backToPay : text.ourOrder}
+                    aria-label=${backToDishes ? text.chooseDishes : backToPay ? text.backToPay : destination}
                     ?disabled=${!!attempt && (!payment || this.busy || !!attempt.stop)}
                     @click=${back}
-                    >${backToDishes ? text.chooseDishes : backToPay ? text.pay : text.ourOrder}</wt-button
+                    >${backToDishes ? text.chooseDishes : backToPay ? text.pay : destination}</wt-button
                   >`
             }
             ${
@@ -518,6 +585,7 @@ export class TableCheckout {
                         <h1 class="menu-title" tabindex="-1" ${ref(this.focusTitle)}>
                           ${text.paidAmount!.replace("{price}", money(attempt.amount))}
                         </h1>
+                        ${attempt.orderId && outcome === "dish.sent" ? html`<strong>${text.sentKitchen}</strong>` : nothing}
                         ${receipt?.email && payment?.emailQueued ? html`<span>${text.receiptSent!.replace("{email}", () => receipt.email!)}</span>` : nothing}
                         ${latest?.billId === attempt.billId && latest.owed && Number(latest.owed) > 0 && latest.payments?.some((p) => p.paymentId === payment?.paymentId && p.state === "paid") ? amountRemainder(tableName ? text.remainingAt!.replace("{table}", () => tableName) : text.remaining!, decimal(latest.owed), money) : nothing}
                       </div>
@@ -528,9 +596,10 @@ export class TableCheckout {
                       >`
                   : html`<h1 class="menu-title" tabindex="-1" ${ref(this.focusTitle)}>
                         <span role="status"
-                          >${payment?.state === "waiting" && payment.declined && !attempt.stop ? text.cardDeclined : paymentStatusText(language, paid, attempt.stop === "sent")}</span
+                          >${declined ? text.cardDeclined : paymentStatusText(language, paid, attempt.stop === "sent")}</span
                         >
                       </h1>
+                      ${declined && attempt.orderId ? html`<strong>${text.orderNotSent}</strong>` : nothing}
                       <span>${money(attempt.amount)}</span>`
                 : !this.kind || this.picking
                   ? picks
@@ -593,10 +662,10 @@ export class TableCheckout {
                           : nothing
                       }
                       ${
-                        bill!.tips
+                        tips
                           ? html`<h2 class="subheading">${text.addTip}</h2>
                               <div class="tips" role="group" aria-label=${text.addTip}>
-                                ${guestTipChoices({ customAmount: text.otherTip! }, amount, bill!.tips.percents.map(String), rate, language, choose, () => choose("other"), this.rate === "other" ? { amount: tip } : null, { label: text.noTip!, choose: () => choose(null) })}
+                                ${guestTipChoices({ customAmount: text.otherTip! }, amount, tips.percents.map(String), rate, language, choose, () => choose("other"), this.rate === "other" ? { amount: tip } : null, { label: text.noTip!, choose: () => choose(null) })}
                               </div>
                               ${
                                 this.rate === "other"
@@ -616,7 +685,7 @@ export class TableCheckout {
                               }`
                           : nothing
                       }
-                      ${bill!.payPrinted ? nothing : html`<h2 class="subheading">${text.receipt}</h2>`}
+                      ${bill?.payPrinted ? nothing : html`<h2 class="subheading">${text.receipt}</h2>`}
                       ${
                         part
                           ? html`<wt-segmented-control

@@ -67,6 +67,7 @@ export function focusStepper(row: Element | null) {
 }
 
 export type Quote = {
+  needsWaiter?: boolean;
   warnings?: { key: string; allergens: string[] }[];
   differences: { what: string; key: string | null }[];
   lines: { key: string; price: string }[];
@@ -177,12 +178,17 @@ export async function checkBasket(
 }
 
 export type BasketCheck = {
+  needsWaiter?: boolean;
   warnings?: Quote["warnings"];
   what: string;
   key?: string | null;
   priceChanged?: boolean;
   lines?: { key: string; price: string }[];
 };
+
+export function unavailableDish({ what }: { what: string }) {
+  return ["sold_out", "choice", "not_on_menu", "time_closed"].includes(what);
+}
 
 export function applyQuote(
   current: BasketCheck,
@@ -194,7 +200,7 @@ export function applyQuote(
 ) {
   for (const { key, what } of quote.differences) {
     const id = key === null ? undefined : ids[Number(key)];
-    if (id && ["sold_out", "choice", "not_on_menu", "time_closed"].includes(what)) rejected.add(id);
+    if (id && unavailableDish({ what })) rejected.add(id);
   }
   const first = quote.differences[0];
   if (!pass && first?.key === null && first.what === "time_closed")
@@ -208,7 +214,7 @@ export function applyQuote(
     Object.assign(current, {
       priceChanged: quote.differences.some(({ what }) => what === "price"),
     });
-  Object.assign(current, { warnings: quote.warnings });
+  Object.assign(current, { warnings: quote.warnings, needsWaiter: quote.needsWaiter });
 }
 
 export type SubmittedRow = {

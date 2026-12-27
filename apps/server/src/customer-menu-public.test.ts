@@ -1546,6 +1546,12 @@ it("accepts collection payment presses only from the public site with the order 
     expect((await pay(fields)).status).toBe(400);
   expect(await (await pay({ table })).json()).toEqual({ payment });
   expect(writePayment).toHaveBeenLastCalledWith(visit, { submissionId, table }, origin);
+  const { billId: orderId, ...details } = table;
+  const approved = { orderId, ...details };
+  expect((await pay({ table: approved })).status).toBe(200);
+  expect(writePayment).toHaveBeenLastCalledWith(visit, { submissionId, table: approved }, origin);
+  expect((await pay({ table: { ...approved, what: { kind: "amount" } } })).status).toBe(400);
+  expect((await pay({ table: { ...table, orderId } })).status).toBe(400);
   const part = { ...table, what: { kind: "amount" }, receipt: { kind: "none" } };
   expect((await pay({ table: part })).status).toBe(200);
   expect(writePayment).toHaveBeenLastCalledWith(visit, { submissionId, table: part }, origin);

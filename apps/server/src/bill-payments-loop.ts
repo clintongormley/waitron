@@ -1,3 +1,4 @@
+import { releaseGuestReservations } from "./guest-reservations.js";
 import { clockUnusableAt } from "./clock-unusable.js";
 import { IssuanceRefusal, withIssuanceTransaction } from "@waitron/core";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
@@ -109,7 +110,10 @@ export async function settleFromProviderRow(
     provided.resolutionOutcome === "failed" &&
     provided.resolvedBy === null
   ) {
-    return failed();
+    const result = await failed();
+    if (payment.phoneId)
+      await releaseGuestReservations(tx, { cancelledBill: payment.workingOrderId });
+    return result;
   }
   // An unaudited failure can be an uncertain charge (SumUp's not-found checkout).
   if (provided.state === "initiated" && provided.externalRef === null)
