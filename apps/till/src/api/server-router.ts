@@ -548,7 +548,7 @@ export class ServerRouter extends EventTarget {
       }
       const prev = byUrl.get(url);
       if (prev !== undefined) {
-        // A probe mutates this tracked object after its fetch resolves. Retain it when getTill refreshes
+        // A probe mutates this tracked object after its fetch resolves. Retain it when the list includes
         // the same URL mid-probe so that successful result remains in the active list.
         prev.nodeId = e.nodeId;
         prev.standing = standing;
@@ -575,6 +575,8 @@ export class ServerRouter extends EventTarget {
         /* a malformed url is dropped, never fatal */
       }
     }
+    // After a switch the page address can be dead and the serving box absent from its own list.
+    push({ url: this.#current });
     return next;
   }
 
