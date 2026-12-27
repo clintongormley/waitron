@@ -2783,6 +2783,25 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   with the same name read "Menu of the day 1" and "Menu of the day 2", and the order's Discounts
   foot names the discounted menu the same way. Choosing a row opens the Discount sheet (watcher, 14
   Dec 2026 02:07 and 04:08, A1984, #5990; no frame).
+  **Show QR code** («Mostrar QR») in a table bill's ⋮: lane P's A2457 part 2 frames 1–3. Approved by
+  the owner 26 Dec 2026 22:58, "Yes, as drawn (Recommended)"; built in #7458. No restaurant can use
+  it yet. The row stands after Print bill, Invoice and Receipt and before New bill, with ›. It shows
+  for a table bill that is open or printed and has a dish, sent or not, or a payment on it, and for
+  a paid bill that staff reopened (the reopened bill: lane N's fix, not an owner decision). It does
+  not show for a bill that is still paid, cancelled or closed without paying, nor for a Counter
+  order, nor where table ordering is Off (owner, 26 Dec 2026 22:59, "show qr code shouldn't be
+  available if order-from-table is disabled"), nor while the restaurant has no online address. It
+  opens a `wt-step-sheet` with the same title, the table and the bill in bold, and the code as in
+  "Sharing the bill": on a white rounded square of 272 px, white in dark too, with a white border
+  four of its squares wide, smaller only where the window is too narrow or too low. It has no
+  button. While the box makes the link, a still grey square stands in the code's place, and the slow
+  notice lies on it, 12 px in from its top and sides, its lines starting at the left. A failure
+  takes the square away: the red line "Request unsuccessful, please try again." stands 16 px under
+  the foot's divider and 12 px above **Try again**, and the window becomes shorter. (Frame 3 draws
+  28 and 24 px; the red line's rule wins.) It closes by its bar, a tap outside or Escape, and by
+  itself when the bill is paid, cancelled, merged away or closed, or the table is finished. Not
+  shown to the owner, and not owner decisions: the failure, the grey square, the slow notice and the
+  sideways size.
 - **Payment (guest's bill, Pay, ways to pay, cash, reader, Paid):** `till/` `o`, `q` 1, 2, 4, `r`,
   `k` 2–4, `ah`, `ba`, `bb`, `bc`, `bd`; sideways Cash `mockups/2026-12-04-o7c-tip-row/png/D-st-844-*`.
   Spec: till redesign §7.1–7.11. Approved 26 Nov; on 4 Dec `ah` 3's tip caption went and the Cash
