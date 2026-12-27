@@ -2573,7 +2573,7 @@ export class TillApp extends TillStartup {
   });
 
   override updated(changed: PropertyValues): void {
-    if (changed.has("tables") || changed.has("billPaying")) void this.#tableReads.followFloor();
+    if (changed.has("billPaying") && !this.billPaying) void this.#tableReads.followFloor();
     const floorChanged = changed.has("floorAllZones") || changed.has("activeTabKey");
     if (floorChanged && this.activeTabKey === "floor") tabs.rememberAllZones(this.floorAllZones);
     this.#navigation.settlePay(
@@ -3801,6 +3801,7 @@ export class TillApp extends TillStartup {
     setZones: (zones) => (this.zones = zones),
     keepAnsweredTables: (tables) => {
       this.#tableOpener.observeSeating(tables);
+      void this.#tableReads.followFloor();
       this.barFloor = this.tables;
       if (this.deviceId !== undefined)
         rememberFloorPlan({ origin: this.#serverOrigin(), deviceId: this.deviceId }, tables);
@@ -3809,7 +3810,6 @@ export class TillApp extends TillStartup {
     activeTableId: () => this.activeTableId,
     setOrderParty: (party) => (this.orderParty = party),
   });
-
   readonly #tableReads = new TillTableReads(this.#openingHost, {
     tableSplit: this.#tableSplit,
     leaveTable: () => this.#leaveTable(),

@@ -313,13 +313,15 @@ export class TillTableReads {
 
   async followFloor(): Promise<void> {
     const partyId = this.nav.orderParty()?.id;
+    if (partyId === undefined) return;
+    const sent = this.host.sentNow();
     const billId = this.nav.activeTabId();
     const visit = this.nav.orderVisit();
     const table = () => this.nav.tables().find((row) => row.id === this.nav.activeTableId());
     const canLeave = () =>
       this.nav.isConnected() &&
       this.nav.orderVisit() === visit &&
-      this.nav.orderParty()?.id === partyId &&
+      !this.host.hasLeftParty(partyId, sent) &&
       this.nav.activeTabId() === billId &&
       this.host.floorRead.tablesAnswered &&
       !this.host.floorRead.failed &&
@@ -330,14 +332,7 @@ export class TillTableReads {
       !this.nav.draftSync()?.ownEditWaiting &&
       !this.nav.draftSync()?.store.lines.length;
     const row = table();
-    if (
-      !row ||
-      !partyId ||
-      (row.party ?? this.nav.newlySeated(row))?.id === partyId ||
-      !canLeave() ||
-      this.nav.tables().some((other) => other.party?.id === partyId)
-    )
-      return;
+    if (!row || (row.party ?? this.nav.newlySeated(row))?.id === partyId || !canLeave()) return;
     if (row.party && billId !== undefined) {
       const replacement = await this.nav
         .api()

@@ -404,11 +404,8 @@ describe("till-app: reopening tables on a handheld", () => {
       getPartyBills: vi.fn().mockResolvedValue([]),
     });
     await flush(el);
-    emit(lock(el), "logged-in", {
-      personId: "p1",
-      displayName: "Ana",
-      permissions: ["payment.take"],
-    });
+    const staff = { personId: "p1", displayName: "Ana", permissions: ["payment.take"] };
+    emit(lock(el), "logged-in", staff);
     await flush(el);
     await toFloor(el);
     openTestTable(el);
@@ -773,25 +770,7 @@ describe("till-app: reopening tables on a handheld", () => {
     await expect.element(unsentRow("T4")).not.toBeInTheDocument();
   });
 
-  it("keeps the unsaved dish visible when another device finishes the table", async () => {
-    const { el } = await mountApp({
-      saveDraft: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
-    });
-    await openTable(el);
-    await tap(el, "Beer");
-    await waitForSave();
-    await flush(el);
-    expect(draft(el).lines).toHaveLength(0);
-    expect(tableOrder(el)!.retainedDraft?.lines).toHaveLength(1);
-    api.getTablesState!.mockResolvedValue([table("t4", "T4", null)]);
-    api.getPartyBills!.mockResolvedValue([partyBillOf("v1", "wo-4", 1, { status: "settled" })]);
-    window.dispatchEvent(new Event("focus"));
-    await flush(el, 10);
-    expect(tableOrder(el)?.retainedDraft?.lines).toHaveLength(1);
-    expect(tableOrder(el)?.checkVisibility()).toBe(true);
-  });
-
-  it("shows T4 as Not sent on Floor after a failed save", async () => {
+  async function failedSave() {
     const { el } = await mountApp({
       saveDraft: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
     });
@@ -803,6 +782,26 @@ describe("till-app: reopening tables on a handheld", () => {
     expect(draft(el).editsLocked).toBe(true);
     expect(draft(el).lines).toHaveLength(0);
     expect(tableOrder(el)!.retainedDraft?.lines).toHaveLength(1);
+    return el;
+  }
+
+  it("keeps the unsaved dish until discarded, then leaves on the next floor answer", async () => {
+    const el = await failedSave();
+    api.getTablesState!.mockResolvedValue([table("t4", "T4", null)]);
+    api.getPartyBills!.mockResolvedValue([partyBillOf("v1", "wo-4", 1, { status: "settled" })]);
+    window.dispatchEvent(new Event("focus"));
+    await flush(el, 10);
+    const candidate = tableOrder(el)!.retainedDraft!;
+    expect(candidate.lines).toHaveLength(1);
+    expect(tableOrder(el)?.checkVisibility()).toBe(true);
+    emit(tableOrder(el)!, "resolve-draft-candidate", { candidate, apply: false });
+    await flush(el, 6);
+    window.dispatchEvent(new Event("focus"));
+    await expect.poll(() => tableOrder(el)?.checkVisibility()).toBeFalsy();
+  });
+
+  it("shows T4 as Not sent on Floor after a failed save", async () => {
+    const el = await failedSave();
     await toFloor(el);
     await flush(el);
     await expect.element(unsentRow("T4")).toBeVisible();

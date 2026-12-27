@@ -268,7 +268,7 @@ it.each([true, false])(
 );
 
 it.each([true, false])(
-  "leaves after payment elsewhere once the late bill arrives (Pay open %s)",
+  "leaves after payment elsewhere even when the bill arrives late (Pay open %s)",
   async (pay) => {
     const { el, api } = await openPaid({
       smallScreen: true,
