@@ -25,7 +25,7 @@ packages=(
   --package='docker-buildx-plugin=0.39.0-1~debian.13~trixie'
 )
 cd "$output"
-timeout -k 10 600 mkosi --directory="$repo/deploy/box" --sandbox-tree="$output/sandbox" \
+timeout -k 10 3600 mkosi --directory="$repo/deploy/box" --sandbox-tree="$output/sandbox" \
   --output-directory="$output" "${packages[@]}" build
 root="$output/recipe-root"
 install -d -m 0755 "$root/app/third-party"
@@ -139,7 +139,7 @@ printf 'disable systemd-networkd.service\ndisable systemd-networkd.socket\ndisab
   > "$root/etc/systemd/system-preset/00-waitron.preset"
 systemctl --root="$root" preset systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service NetworkManager.service
 kernel="$(basename "$root"/usr/lib/modules/*)"
-timeout -k 10 180 chroot "$root" dracut --force --no-hostonly "/boot/initrd.img-$kernel" "$kernel"
+timeout -k 10 1800 chroot "$root" dracut --force --no-hostonly "/boot/initrd.img-$kernel" "$kernel"
 cp "$root/boot/vmlinuz-$kernel" "$output/kernel"
 cp "$root/boot/initrd.img-$kernel" "$output/initrd"
 uuid="$(cat /proc/sys/kernel/random/uuid)"
