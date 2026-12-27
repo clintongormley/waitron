@@ -26,6 +26,9 @@ The watcher cleared this plan at 06:28 and the one A1751 caller at 06:34. At 06:
 - Cloud's `public-gate.ts` reads the body before forwarding it. At Cloud `508e6823c`, `node --test --test-name-pattern='phones that stall' test/public-gate.test.ts` held four uploads open and the upstream saw only the completed request. In Claude’s direct HTTP experiment eight incomplete uploads on the box held all eight places. A ninth check got 429 and succeeded after 4.5 seconds. The watcher left the box's four-second limit alone.
 - Chromium failed to show “Order checked” after a simulated 429 before the change. It now retries after one second, keeps the basket when the requested wait is 61 seconds and shows the existing failure on 503. Editing a seated basket during the wait sent quantities 1, 2, 1, 2 before the review fix and 1, 2, 2 after it. Removing the page stopped the retry. A separate local HTTP run saw a timeout after 10 seconds. Claude saw the existing failure message in Chromium at 10.2 seconds.
 
+- At 07:20 the watcher cleared removing the client’s preview pass too. A search for `order.pass` in Waitron and Cloud (`f01a6f78d`) found no remaining sender. In Chromium, removing cancellation produced a second post after the page or basket went away. Restoring it left one in each case.
+- With both sets available, View order showed €19.50 for the special menu and €16 for hake. Opening the basket brought those down to €18 and €14 before Send. Each fresh table reached waiter approval at the same total as the corresponding till order. The early display stays in the backlog.
+
 Land-check:
 product: 30-120
 tests: 100-270
@@ -38,6 +41,8 @@ files:
 - apps/server/src/customer-menu-public.test.ts
 - apps/server/src/guest-send.test.ts
 - apps/server/src/boot.staff-name-switch.test.ts
+- apps/customer-menu/src/main.ts
+- apps/customer-menu/src/customer-menu-snapshot.ts
 - apps/customer-menu/src/customer-menu-page.ts
 - apps/customer-menu/src/guest-basket.ts
 - apps/customer-menu/src/customer-menu-page-basket.ts

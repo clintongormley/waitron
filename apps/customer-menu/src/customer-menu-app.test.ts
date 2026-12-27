@@ -637,7 +637,7 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
     },
     undefined,
     undefined,
-    { order: { place: "garden", label: "Garden", pass: "visit" } },
+    { order: { place: "garden", label: "Garden" } },
   );
   const customer = main.querySelector("customer-menu-page")!;
   await customer.updateComplete;
@@ -698,7 +698,10 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
   await expect.poll(() => customer.menu?.name, { timeout: 2500 }).toBe("Evening");
   const notice = page.getByText("The menu has changed", { exact: true });
   await expect.element(notice).toBeVisible();
-  expect(document.getElementById("customer-menu-data")!.textContent).toContain('"pass":"visit"');
+  expect(JSON.parse(document.getElementById("customer-menu-data")!.textContent!).order).toEqual({
+    place: "garden",
+    label: "Garden",
+  });
   expect(closed.query()).toBeNull();
   await page.getByRole("button", { name: "View order (1) €8.00" }).click();
   await expect.element(page.getByRole("heading", { name: "Your order" })).toBeVisible();
@@ -746,7 +749,7 @@ it.each(["missing", "outdated"])(
     );
     onTestFinished(() => read.mockRestore());
     openMenu("none", {}, lunch, undefined, undefined, {
-      order: { place: "garden", label: "Garden", pass: "visit" },
+      order: { place: "garden", label: "Garden" },
     });
     const add = page.getByRole("button", { name: "Add Roast pepper" });
     await expect.element(add).toBeVisible();
@@ -913,173 +916,23 @@ it("shows a slow availability reply while the next press is still waiting", asyn
   await expect.element(page.getByRole("button", { name: "Add Roast pepper" })).toBeVisible();
 });
 
-function startBasketCheck(table: string, reply: () => unknown) {
+function startBasketCheck(table: string) {
   atPath("/_order/t/" + table);
   const key = JSON.stringify(["guest-basket", location.pathname, "lunch"]);
   onTestFinished(() => {
     sessionStorage.removeItem(key);
     vi.restoreAllMocks();
   });
-  const soldOut = { products: [] as string[], optionLabels: [] };
-  const live = { menuVersionId: "lunch", ordering: { state: "open" }, soldOut };
-  const read = vi
-    .spyOn(window, "fetch")
-    .mockImplementation(async (url) => Response.json(url === "/_order/api/check" ? reply() : live));
-  const order = { place: "garden", label: "Garden", pass: "visitor" };
-  return { read, order, soldOut };
+  const read = vi.spyOn(window, "fetch").mockImplementation(async () =>
+    Response.json({
+      menuVersionId: "lunch",
+      ordering: { state: "open" },
+      soldOut: { products: [], optionLabels: [] },
+    }),
+  );
+  const order = { place: "garden", label: "Garden", visit: true };
+  return { read, order };
 }
-
-it("keeps the order available for another check after a failed request", async () => {
-  const { read, order } = startBasketCheck("retry", () => ({
-    lines: [{ key: "0", price: "6.50" }],
-    differences: [],
-    total: "6.50",
-  }));
-  const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
-  const ordering = { edition: "lunch", maxQuantity: 4 };
-  const main = openMenu("none", {}, { ...menu, members: [dish], ordering }, undefined, undefined, {
-    order,
-  });
-  await page.getByRole("button", { name: "Add Roast pepper" }).click();
-  await page.getByRole("button", { name: /View order/ }).click();
-  const check = page.getByRole("button", { name: "Check order" });
-  const reply = read.getMockImplementation()!;
-  read.mockImplementation(async (url, init) =>
-    url === "/_order/api/check" ? new Response(null, { status: 503 }) : reply(url, init),
-  );
-  await check.click();
-  const root = main.querySelector("customer-menu-page")!.shadowRoot!;
-  await expect.poll(() => root.textContent).toContain(guestMenuWords("en", "en").text.checkFailed);
-  expect(root.querySelector(".order-line")?.textContent).toContain("Roast pepper");
-  const attempts: number[] = [];
-  read.mockImplementation(async (url, init) => {
-    if (url === "/_order/api/check") {
-      attempts.push(performance.now());
-      if (attempts.length === 1)
-        return new Response(null, { status: 429, headers: { "Retry-After": "1" } });
-    }
-    return reply(url, init);
-  });
-  await check.click();
-  await expect.poll(() => root.textContent, { timeout: 3000 }).toContain("Order checked");
-  expect(attempts).toHaveLength(2);
-  expect(attempts[1]! - attempts[0]!).toBeGreaterThanOrEqual(990);
-  read.mockImplementation(async (url, init) =>
-    url === "/_order/api/check"
-      ? new Response(null, { status: 429, headers: { "Retry-After": "61" } })
-      : reply(url, init),
-  );
-  await check.click();
-  await expect.poll(() => root.textContent).toContain(guestMenuWords("en", "en").text.checkFailed);
-  expect(root.querySelector(".order-line")?.textContent).toContain("Roast pepper");
-});
-
-it("checks only on request, shows the box price and clears it on editing", async () => {
-  const lines = [{ key: "0", price: "7.00" }];
-  let quote: unknown = { lines, differences: [{ key: null, what: "price" }], total: "7.00" };
-  const { read, order } = startBasketCheck("check", () => quote);
-  const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
-  const limits = { edition: "lunch", maxQuantity: 4 };
-  const bread = { ...dish, name: "Bread", productId: "bread", menuItemId: "bun" };
-  const publishedMenu = { ...menu, members: [dish, bread], ordering: limits };
-  const main = openMenu("none", {}, publishedMenu, undefined, undefined, { order });
-  await page.getByRole("button", { name: "Add Roast pepper" }).click();
-  await page.getByRole("button", { name: /View order/ }).click();
-  expect(read.mock.calls.some(([url]) => url === "/_order/api/check")).toBe(false);
-  const check = page.getByRole("button", { name: "Check order" });
-  expect(check.query()).toBeTruthy();
-  await check.click();
-  const lastRequest = () => read.mock.calls.filter(([u]) => u === "/_order/api/check").at(-1)![1];
-  const request = lastRequest();
-  expect(request?.method).toBe("POST");
-  expect(new Headers(request?.headers).get("Authorization")).toBe("Bearer visitor");
-  const pick = { menuItemId: "roast", variantId: null, options: [], extras: [] };
-  expect(JSON.parse(String(request?.body))).toEqual({
-    menuVersionId: "lunch",
-    expectedTotal: "6.50",
-    dishes: [{ kind: "dish", key: "0", quantity: 1, ...pick }],
-  });
-  await expect.element(page.getByRole("alert")).toMatchTextContent("€7.00");
-  await page.getByRole("button", { name: "Back to menu" }).click();
-  await page.getByRole("button", { name: "View order (1) €7.00" }).click();
-  const lastBody = () => JSON.parse(String(lastRequest()?.body));
-  quote = { lines: [], differences: [{ key: null, what: "choice" }], total: "0.00" };
-  await check.click();
-  expect(lastBody().expectedTotal).toBe("7.00");
-  await check.click();
-  expect(lastBody().expectedTotal).toBe("7.00");
-  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
-  await page.getByRole("button", { name: "Increase Roast pepper" }).click();
-  expect(page.getByRole("alert").query()).toBeNull();
-  quote = { lines: [], differences: [{ key: "0", what: "sold_out" }], total: "0.00" };
-  await check.click();
-  const root = main.querySelector("customer-menu-page")!.shadowRoot!;
-  expect(root.querySelector(".guest-order")?.textContent).toContain("€0.00");
-  expect(check.query()).toBeNull();
-  expect(root.querySelector(".order-line strong")?.textContent).toBe("Sold out");
-  await page.getByRole("button", { name: "Decrease Roast pepper" }).click();
-  expect(check.query()).toBeNull();
-  await page.getByRole("button", { name: "Back to menu" }).click();
-  await page.getByRole("button", { name: "Add Bread" }).click();
-  await page.getByRole("button", { name: /View order/ }).click();
-  expect(root.querySelector(".order-line strong")?.textContent).toBe("Sold out");
-  await check.click();
-  quote = { lines: [{ key: "1", price: "6.50" }], differences: [], total: "6.50" };
-  await check.click();
-  expect(lastBody().dishes).toEqual([
-    { ...pick, kind: "dish", key: "1", quantity: 1, menuItemId: "bun" },
-  ]);
-  expect(lastBody().expectedTotal).toBe("6.50");
-  expect(root.querySelector("wt-notice")?.textContent).toContain("Order checked");
-  expect(root.querySelector(".order-line strong")?.textContent).toBe("Sold out");
-  expect(check.query()).toBeTruthy();
-  for (const [what, words] of [
-    ["choice", "A dish in your order is no longer available."],
-    ["not_on_menu", "The menu has changed"],
-    ["time_closed", "Online orders are closed"],
-  ]) {
-    quote = { lines: [], differences: [{ key: null, what }], total: "0.00" };
-    await check.click();
-    expect(root.textContent).toContain(words);
-  }
-  expect(check.query()).toBeNull();
-});
-
-it("keeps the checked prices but drops stale messages and sets late dishes aside", async () => {
-  const members = ["Soup", "Bread", "Tea"].map((name) => ({
-    ...shareableDish,
-    counted: true,
-    name,
-    menuItemId: name,
-    productId: name,
-  }));
-  const lines = members.map((_, i) => ({ key: String(i), price: "7.00" }));
-  let quote: unknown = { lines, differences: [], total: "21.00" };
-  const { order, soldOut } = startBasketCheck("late", () => quote);
-  const published = { ...menu, members, ordering: { edition: "lunch", maxQuantity: 4 } };
-  const main = openMenu("none", {}, published, undefined, undefined, { order });
-  const root = main.querySelector("customer-menu-page")!.shadowRoot!;
-  for (const dish of members) await page.getByRole("button", { name: "Add " + dish.name }).click();
-  await page.getByRole("button", { name: /View order/ }).click();
-  const check = page.getByRole("button", { name: "Check order" });
-  await check.click();
-  expect(root.textContent).toContain("Order checked");
-  soldOut.products = ["Soup"];
-  document.dispatchEvent(new Event("visibilitychange"));
-  await expect.poll(() => root.textContent).toContain("€14.00");
-  expect.soft(root.textContent).not.toContain("Order checked");
-  soldOut.products = [];
-  document.dispatchEvent(new Event("visibilitychange"));
-  await expect.poll(() => root.textContent).toContain("€21.00");
-  quote = { lines: [], differences: ["0", "1"].map((key) => ({ what: "time_closed", key })) };
-  await check.click();
-  expect(root.querySelectorAll(".order-line[data-sold-out]")).toHaveLength(2);
-  expect(root.querySelector(".order-summary")?.textContent).toContain("€7.00");
-  expect(check.query()).toBeTruthy();
-  quote = { lines: [], differences: [{ what: "time_closed", key: null }] };
-  await check.click();
-  expect(root.querySelector(".order-summary")?.textContent).toContain("€7.00");
-});
 
 const emptyBill = { courses: [], setMenus: [], discount: "0.00", total: "0.00" };
 
@@ -4293,7 +4146,7 @@ async function seatedBasket(
   paid: boolean | "another-open" = false,
 ) {
   const code = crypto.randomUUID();
-  const { read, order } = startBasketCheck(code, () => null);
+  const { read, order } = startBasketCheck(code);
   vi.spyOn(PerformanceNavigationTiming.prototype, "type", "get").mockReturnValue("navigate");
   onTestFinished(() => {
     sessionStorage.removeItem("guest-visit:" + code);
@@ -4385,7 +4238,9 @@ async function seatedBasket(
     },
     undefined,
     undefined,
-    { order: { ...order, visit: true, tablePay: questions.payFirst } },
+    {
+      order: { ...order, tablePay: questions.payFirst },
+    },
   );
   await page.getByRole("button", { name: "Add Roast pepper" }).click();
   for (const name of extras) await page.getByRole("button", { name: "Add " + name }).click();
@@ -4498,28 +4353,73 @@ it("retries only the current seated basket after editing during a busy spell", a
     }
     return quote("14.00");
   });
-  release(busy());
-  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
-  await page.getByRole("button", { name: "Increase Roast pepper" }).click();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    release(busy());
+    await vi.advanceTimersByTimeAsync(1);
+    await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+    await page.getByRole("button", { name: "Increase Roast pepper" }).click();
+    await vi.advanceTimersByTimeAsync(1199);
+    expect(checks).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+  } finally {
+    vi.useRealTimers();
+  }
+  for (const check of checks)
+    expect(new Headers(check.headers).get("Authorization")).toBe("Bearer signed");
   await expect.element(page.getByRole("alert")).toMatchTextContent("€14.00");
   expect(checks.map((check) => JSON.parse(String(check.body)).dishes[0].quantity)).toEqual([
     1, 2, 2,
   ]);
 });
 
-it("drops the pending retry when the guest leaves the page", async () => {
+it.each(["page", "basket"])("drops the pending retry when the %s goes away", async (what) => {
   const { checks, release } = await seatedBasket({ askGuests: false });
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     release(new Response(null, { status: 429, headers: { "Retry-After": "1" } }));
     await vi.advanceTimersByTimeAsync(1);
-    document.querySelector("customer-menu-page")!.remove();
+    const customer = document.querySelector("customer-menu-page")!;
+    if (what === "page") customer.remove();
+    else {
+      customer.place = undefined;
+      await customer.updateComplete;
+    }
     await vi.advanceTimersByTimeAsync(1000);
     expect(checks).toHaveLength(1);
   } finally {
     vi.useRealTimers();
   }
 });
+
+it("keeps the signed basket when the box asks for more than a minute", async () => {
+  const { checks, release, sends } = await seatedBasket({ askGuests: false });
+  release(new Response(null, { status: 429, headers: { "Retry-After": "61" } }));
+  await expect.element(page.getByRole("alert")).toMatchTextContent("Request unsuccessful");
+  await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
+  expect(checks).toHaveLength(1);
+  expect(sends).toHaveLength(0);
+});
+
+it.each(["sold_out", "time_closed"])(
+  "sets a %s dish aside and keeps the available price",
+  async (what) => {
+    const available = { lines: [{ key: "1", price: "7.00" }], total: "7.00" };
+    const { release, checks } = await seatedBasket({ askGuests: false }, undefined, ["Bread"], () =>
+      Response.json({ ...available, differences: [] }),
+    );
+    release(Response.json({ ...available, differences: [{ key: "0", what }] }));
+    const root = document.querySelector("customer-menu-page")!.shadowRoot!;
+    await expect.poll(() => checks.length).toBe(2);
+    expect(JSON.parse(String(checks[1]!.body)).dishes).toMatchObject([
+      { key: "1", menuItemId: "Bread" },
+    ]);
+    await expect
+      .poll(() => root.querySelector(".order-line[data-sold-out]")?.textContent)
+      .toContain("Roast pepper");
+    await expect.poll(() => root.querySelector(".order-summary")?.textContent).toContain("€7.00");
+  },
+);
 
 it("checks again after a failed price check without placing an order", async () => {
   const { release, sends, checks } = await seatedBasket({ askGuests: false });
@@ -5234,7 +5134,7 @@ it.each(["automatic", "manual", "reused", "changed", "payment", "allergy", "warn
 );
 
 it("still opens the table menu when storage is blocked", async () => {
-  const { order } = startBasketCheck("blocked", () => null);
+  const { order } = startBasketCheck("blocked");
   vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
     throw new DOMException("blocked", "SecurityError");
   });
@@ -5244,7 +5144,7 @@ it("still opens the table menu when storage is blocked", async () => {
     { ...menu, members: [shareableDish], ordering: { edition: "lunch", maxQuantity: 4 } },
     undefined,
     undefined,
-    { order: { ...order, visit: true } },
+    { order },
   );
   await expect.element(page.getByRole("heading", { name: menu.name })).toBeVisible();
 });

@@ -1093,7 +1093,6 @@ it("answers each wrong guest request with its own refusal, never reaching the ti
 
 it("lets in a collection order or check only from the public site and in the right shape", async () => {
   const { app, make, collection, post } = await collectionApp();
-  const bearer = { Authorization: "Bearer invalid" };
   const invalid = (field: string) => ({ code: "request.invalid", params: { field } });
   const foreign = { code: "request.foreign", params: {} };
   const noPass = { code: "pass.invalid", params: {} };
@@ -1103,9 +1102,8 @@ it("lets in a collection order or check only from the public site and in the rig
     ["orders", collected, { Origin: "null" }, 403, foreign],
     ["orders", both, {}, 400, invalid("table")],
     ["check", both, {}, 400, invalid("table")],
-    ["check", both, bearer, 400, invalid("table")],
     ["orders", basket, {}, 400, invalid("collection")],
-    ["orders", { ...basket, table: {} }, bearer, 401, noPass],
+    ["orders", { ...basket, table: {} }, {}, 401, noPass],
     ["check", { ...basket, table: {} }, {}, 401, noPass],
     ["check", basket, {}, 401, noPass],
     ["orders", badTime, {}, 400, invalid("at")],
@@ -1120,7 +1118,6 @@ it("lets in a collection order or check only from the public site and in the rig
   }
   expect((await ask(app, "/_order/api/orders")).status).toBe(405);
   for (const used of [collection.check, collection.send]) expect(used).not.toHaveBeenCalled();
-  expect((await post("check", basket, bearer)).status).toBe(401);
   const box = await make();
   for (const path of ["orders", "live/collect"])
     expect((await box.request("/_order/api/" + path, { method: "POST" })).status).toBe(404);

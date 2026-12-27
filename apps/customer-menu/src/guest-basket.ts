@@ -191,13 +191,8 @@ export class GuestBasket {
           quote = await checks.changedOrder(error);
         }
       } else {
-        const checked = await checks.checkBasket(
-          body,
-          pass,
-          language,
-          send,
-          () => this.#check === current,
-        );
+        const isCurrent = () => this.#check === current;
+        const checked = await checks.checkBasket(body, pass, language, send, isCurrent);
         if (checked === "sent") {
           this.#counts.clear();
           this.#party = new TableParty();
