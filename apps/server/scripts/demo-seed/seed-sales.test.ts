@@ -355,9 +355,12 @@ describe("seedSales", () => {
       suite.db.all(sql`
       select t.id from tenders t join sales s on s.id = t.sale_id
       left join bill_payments p on p.id = t.bill_payment_id
+      left join payments c on c.bill_payment_id = p.id
       where p.id is null or p.working_order_id <> s.working_order_id
         or p.method <> t.method or p.received_at <> s.issued_at or p.created_at <> s.issued_at
         or p.applied <> t.amount
+        or (t.method = 'card' and (c.sale_id is not s.id or c.source <> 'demo_seed'
+          or c.amount <> p.applied or c.settled_at is not s.issued_at))
     `),
     ).toEqual([]);
     expect(suite.db.all(sql`select id from drawer_entries`)).toEqual([]);
