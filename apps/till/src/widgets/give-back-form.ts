@@ -1,6 +1,6 @@
 import { wayLines } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
-import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-switch.js";
@@ -15,7 +15,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { REASON_MAX, moneyPlus, typedMoney } from "../state/bill-payment.js";
-import { money, refusalLines, refundFoot, type RefundFoot } from "./give-back-result.js";
+import { money, sumOf, refusalLines, refundFoot, type RefundFoot } from "./give-back-result.js";
 import { recoveryLinkOf, recoveryText, type SendRefusal } from "./give-back-steps.js";
 import {
   PURPOSES,
@@ -90,6 +90,18 @@ export function refundPanel(
   </wt-full-screen-panel>`;
 }
 
+function tippedExtra(view: GiveBackView) {
+  const tip = sumOf(view.ways.map((way) => way.tipLeft ?? "0.00"));
+  if (!positive(tip)) return undefined;
+  const overpaid = subtractDecimal(decimal(view.extraPaid), tip);
+  const label = t("bill_pay.tip");
+  const other = t("give_back.extra");
+  const hint = money(tip);
+  const first = [label, hint] as const;
+  const detail = positive(overpaid) ? [first, [other, money(overpaid)] as const] : undefined;
+  return { label, hint, detail, title: detail ? `${label} · ${other}` : label };
+}
+
 /** What the refund is for. Check again, while a card refund waits, is pinned with any refusal. */
 export function refundChoices(
   view: GiveBackView,
@@ -110,10 +122,13 @@ export function refundChoices(
   const extra = bill || positive(view.extraPaid);
   const shown = PURPOSES.filter((purpose) => purpose !== "extra" || extra);
   const reasons = shown.map((purpose) => view.choices[purpose].reason);
+  const tip = tippedExtra(view);
   const rows = shown.map((purpose) => {
     if (purpose === "extra" && bill) return billExtraRow(bill, options.refundBill);
-    const hint = purpose === "extra" ? money(view.extraPaid) : "";
-    return choiceRow(purpose, hint, view.choices[purpose], () => options.choose(purpose));
+    const parts = purpose === "extra" ? tip : undefined;
+    const hint = parts?.hint ?? (purpose === "extra" ? money(view.extraPaid) : "");
+    const choose = () => options.choose(purpose);
+    return choiceRow(purpose, hint, view.choices[purpose], choose, parts?.detail, parts?.label);
   });
   const errors = refusalLines(
     typeof billStatus === "object" ? billStatus.error : "",
@@ -136,6 +151,7 @@ export function refundChoices(
     body: html`${status ? html`<p data-pending-status role="status">${status}</p>` : nothing}
       <p class="heading" data-what-for>${t("give_back.what_for")}</p>
       <div>${rows}</div>
+      ${bill && tip ? html`<p data-held-tip>${tip.label} <span>${tip.hint}</span></p>` : nothing}
       ${bill?.pending ? html`<p role="status">${codeMessage("bill.refund_in_progress")}</p>` : nothing}
       ${
         checkAgain === null
@@ -213,7 +229,9 @@ export function refundDetails(
     >,
 ) {
   const { purpose, view, draft, errors } = options;
-  const label = t(purpose === "extra" ? "give_back.extra_amount" : "give_back.amount");
+  const label = t(
+    purpose === "extra" && !tippedExtra(view) ? "give_back.extra_amount" : "give_back.amount",
+  );
   const amount = amountEntry({
     name: "amount",
     label,
@@ -268,9 +286,16 @@ export function refundTip(
   change: (checked: boolean) => void,
 ) {
   if (purpose === "extra" || way === undefined || !positive(way.extraLeft)) return nothing;
+  const tip = way.tipLeft;
+  const overpaid = subtractDecimal(decimal(way.extraLeft), decimal(tip ?? "0.00"));
+  const label = !tip
+    ? fill(t("give_back.extra_too"), { amount: money(overpaid) })
+    : positive(overpaid)
+      ? fill(t("give_back.both_too"), { tip: money(tip), amount: money(overpaid) })
+      : fill(t("give_back.tip_too"), { amount: money(tip) });
   return html`<wt-switch
     name="extra"
-    .label=${fill(t("give_back.extra_too"), { amount: formatMoney(way.extraLeft, currentLocale()) })}
+    .label=${label}
     .checked=${checked}
     @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
       event.stopPropagation();
@@ -339,7 +364,14 @@ export function refundPanelHeadings(
   purpose: GiveBackPurpose | null,
   choosingWay: boolean,
   underWay: boolean,
-  ticket: { collection?: string; receipt: string; place: string; amount: string; extra: string },
+  ticket: {
+    view?: GiveBackView | null;
+    collection?: string;
+    receipt: string;
+    place: string;
+    amount: string;
+    extra: string;
+  },
   result: StringKey | undefined,
 ) {
   const refund = t("give_back.title");
@@ -355,8 +387,11 @@ export function refundPanelHeadings(
       wrapBack: true,
     };
   const { collection } = ticket;
+  const title = purpose === "extra" && ticket.view ? tippedExtra(ticket.view)?.title : undefined;
   const details =
-    collection !== undefined ? t("counter.cancel_collection") : t(`give_back.${purpose}`);
+    collection !== undefined
+      ? t("counter.cancel_collection")
+      : (title ?? t(`give_back.${purpose}`));
   if (!choosingWay)
     return {
       heading: details,

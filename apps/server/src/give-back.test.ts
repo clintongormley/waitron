@@ -804,6 +804,7 @@ describe("readGiveBack: the ways", () => {
         manual: false,
         moneyLeft: "10.00",
         extraLeft: "3.00",
+        tipLeft: "3.00",
         pending: false,
         allowedHere: true,
         reason: null,
@@ -811,7 +812,11 @@ describe("readGiveBack: the ways", () => {
       },
     ]);
     expect((await plainRefund(saleId, card.tenderId, { tip: "1.00" })).status).toBe(200);
-    expect((await read(saleId)).ways[1]).toMatchObject({ way: card.tenderId, extraLeft: "2.00" });
+    expect((await read(saleId)).ways[1]).toMatchObject({
+      way: card.tenderId,
+      extraLeft: "2.00",
+      tipLeft: "2.00",
+    });
   });
 
   it("marks a hand-keyed card, and a card this device's profile does not take", async () => {
@@ -3685,10 +3690,11 @@ describe("Give money back in cash for a card", () => {
     const view = await read(saleId, options);
     expect(view.choices.goodwill).toEqual({ available: true, reason: null });
     expect(view.refundDestinations.extra).toEqual([
-      { way: "cash", maximum: "1.00", available: true, reason: null },
+      { way: "cash", maximum: "1.00", tipLeft: "1.00", available: true, reason: null },
       {
         way: card,
         maximum: "1.00",
+        tipLeft: "1.00",
         available: false,
         reason: { code: "tender.refund_unavailable", params: { tenderId: card } },
       },

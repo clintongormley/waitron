@@ -350,6 +350,67 @@ describe("the choice", () => {
     ]);
   });
 
+  it("calls the remaining tip Tip through the choice and the amount step", async () => {
+    const { el } = await mount(withView({ ways: [{ ...CARD, tipLeft: "3.00" }] }));
+    const row = choice(el, "extra")!;
+    expect([row.label, row.hint]).toEqual(["Tip", "€3.00"]);
+    expect(row.querySelector('[slot="detail"]')).toBeNull();
+    await choose(el, "extra");
+    expect(heading(el)).toBe("Tip");
+    expect(amountField(el).label).toBe("Refund");
+  });
+
+  it("shows a tip and the shared overpayment once each on the same choice", async () => {
+    const { el } = await mount(
+      withView({
+        ways: [
+          { ...CASH, extraLeft: "9.50" },
+          { ...CARD, extraLeft: "11.50", tipLeft: "2.00" },
+        ],
+        extraPaid: "11.50",
+      }),
+    );
+    const row = choice(el, "extra")!;
+    const amounts = [...row.querySelectorAll('[slot="detail"]')];
+    expect(amounts.map(text)).toEqual(["Tip €2.00", "Overpaid €9.50"]);
+    expect(row.shadowRoot!.querySelector("button")!.getAttribute("aria-label")).toBe(
+      "Tip €2.00, Overpaid €9.50",
+    );
+    for (const line of amounts) {
+      expect(line.lastElementChild!.getBoundingClientRect().right).toBeCloseTo(
+        line.getBoundingClientRect().right,
+        0,
+      );
+    }
+    await choose(el, "extra");
+    expect(heading(el)).toBe("Tip · Overpaid");
+  });
+
+  it.each([
+    ["3.00", "Refund the tip too (€3.00)"],
+    ["5.00", "Refund the tip (€3.00) and overpaid amount (€2.00) too"],
+  ])("names the tip in the €%s cash refund switch", async (maximum, expected) => {
+    const offer = { way: "cash", maximum, available: true, reason: null };
+    const { el } = await mount(
+      withView({
+        ways: [{ ...CARD, extraLeft: maximum, tipLeft: "3.00" }],
+        refundDestinations: {
+          dishes: [{ ...offer, maximum: "17.00" }],
+          goodwill: [],
+          extra: [{ ...offer, tipLeft: "3.00" }],
+        },
+      }),
+    );
+    await choose(el, "dishes");
+    await tick(el, "croquetas");
+    await reason(el, "complaint");
+    await openRefundMethod(el);
+    const toggle =
+      root(el).querySelector<HTMLElementTagNameMap["wt-switch"]>("wt-switch[name=extra]")!;
+    expect(toggle.label).toBe(expected);
+    expect(toggle.shadowRoot!.querySelector("label")!.innerText).toBe(expected);
+  });
+
   it("tells a closed bill's €9.50 overpayment once, though the cash and the card can each give some of it back", async () => {
     const { el } = await mount(
       withView({
@@ -538,7 +599,7 @@ describe("the choice", () => {
     expect(badge.getAttribute("mode")).toBe("help-mode");
     expect(badge.getAttribute("aria-label")).toBe("Help: Refund");
     expect(text(badge)).toBe(
-      "Refund a guest: for a dish, as goodwill, or the extra paid on top. If you close it before it is all refunded, tap the refunds strip at the top of Find a bill and choose the receipt; if it is not there, open Refund on the receipt again on this device.",
+      "Refund a guest: for a dish, as goodwill, for a tip or for an overpaid amount. If you close it before it is all refunded, tap the refunds strip at the top of Find a bill and choose the receipt; if it is not there, open Refund on the receipt again on this device.",
     );
     expect(badge.getAttribute("guide-href")).toBe(guideHref("table-service.give-money-back"));
   });
@@ -978,7 +1039,7 @@ describe("Dishes", () => {
     await el.updateComplete;
     const extra =
       root(el).querySelector<HTMLElementTagNameMap["wt-switch"]>("wt-switch[name=extra]")!;
-    expect(extra.label).toBe("Refund the extra paid on top too (€3.00)");
+    expect(extra.label).toBe("Refund the overpaid amount too (€3.00)");
     extra.shadowRoot!.querySelector("input")!.click();
     await vi.waitFor(() =>
       expect(api.previewGiveBack).toHaveBeenLastCalledWith("sale-1", {
@@ -1527,10 +1588,32 @@ describe("Refund method", () => {
     expect(text(way(el, "card-1"))).toContain("4242");
   });
 
-  it("hides the tip while bill excess remains", async () => {
+  it("names a tip separately while day close offers only the bill overpayment", async () => {
+    const billExtra = {
+      workingOrderId: "wo-4",
+      held: "5.00",
+      overpaid: "5.00",
+      pending: false,
+      destinations: [],
+    };
+    const { el } = await mount(withView({ billExtra, ways: [{ ...CARD, tipLeft: "3.00" }] }));
+    const row = choice(el, "extra")!;
+    expect([row.label, row.hint]).toEqual(["Overpaid", "€5.00"]);
+    const held = root(el).querySelector("[data-held-tip]")!;
+    expect(text(held)).toBe("Tip €3.00");
+    for (const [part, edge] of [
+      ["label", "left"],
+      ["hint", "right"],
+    ] as const) {
+      const expected = row.shadowRoot!.querySelector(`[part="${part}"]`)!.getBoundingClientRect();
+      expect(held.getBoundingClientRect()[edge]).toBeCloseTo(expected[edge], 0);
+    }
+  });
+
+  it("offers no extra switch while bill excess remains", async () => {
     const bill = { workingOrderId: "wo-4", held: "5.00", overpaid: "5.00" };
     const billExtra = { ...bill, pending: false, destinations: [] };
-    const { el } = await mount(withView({ billExtra, ways: [CARD] }));
+    const { el } = await mount(withView({ billExtra, ways: [{ ...CARD, tipLeft: "3.00" }] }));
     await choose(el, "dishes");
     await tick(el, "croquetas");
     await reason(el, "complaint");
@@ -2797,6 +2880,31 @@ describe("sending", () => {
       }
     return [...lines.entries()].sort(([a], [b]) => a - b).map(([, line]) => line);
   }
+  it.each(["3.00", "1.00", "0.00"])(
+    "keeps words whole in the Basque back link with a %s tip at phone width",
+    async (tipLeft) => {
+      const viewport = { width: innerWidth, height: innerHeight };
+      onTestFinished(() => page.viewport(viewport.width, viewport.height));
+      await page.viewport(390, 844);
+      setLocale("eu-ES");
+      const { el } = await mount(withView({ ways: [{ ...CARD, tipLeft }] }));
+      await choose(el, "extra");
+      const title = heading(el);
+      await reason(el, "complaint");
+      await openRefundMethod(el);
+      const bar = root(el).querySelector("wt-top-bar")!;
+      await bar.updateComplete;
+      await document.fonts.ready;
+      const back = bar.shadowRoot!.querySelector<HTMLElement>(".back-label")!;
+      expect(
+        drawnLines(back)
+          .map((line) => line.trim())
+          .join(" "),
+      ).toBe(title);
+      expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth);
+    },
+  );
+
   it.each([
     ["en", "opening"],
     ["es", "opening"],
