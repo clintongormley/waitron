@@ -2732,19 +2732,46 @@ it("names the bill and both amounts set aside after a switch", () => {
   const say = (locale: string) =>
     alertMessage(
       "bill.returned_payment_conflict",
-      { invoice: "A/1", taken: "37.00", pending: "12.00" },
+      { document: "receipt", old: "payment", invoice: "A/1", taken: "37.00", pending: "12.00" },
       locale,
     ).replace(/\s/g, " ");
   for (const locale of ["en", "es", "ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"]) {
     const words = alertMessage(
       "bill.returned_payment_conflict",
-      { invoice: "A/1", taken: "37.00", pending: "7.00", finished: "5.00", hasFinished: true },
+      {
+        document: "receipt",
+        old: "payment",
+        invoice: "A/1",
+        taken: "37.00",
+        pending: "7.00",
+        finished: "5.00",
+        hasFinished: true,
+      },
       locale,
     );
     expect(words).toMatch(/5[.,]00/);
+    expect(words).toMatch(/37[.,]00/);
     expect(words).toMatch(/\b7[.,]00/);
   }
-  expect(say("en")).toBe("A/1: The other box took €37.00 and was giving back €12.00.");
+  expect(say("en")).toBe(
+    "Some money on receipt A/1 is not recorded on this box. The old box took €37.00 and was refunding €12.00.",
+  );
+  const invoice = {
+    document: "invoice",
+    invoice: "F/17",
+    pending: "7.00",
+    finished: "5.00",
+    hasFinished: true,
+  };
+  expect(
+    alertMessage(
+      "bill.returned_payment_conflict",
+      { ...invoice, old: "refund", taken: "0.00" },
+      "en",
+    ).replace(/\s/g, " "),
+  ).toBe(
+    "Some money on invoice F/17 is not recorded on this box. The old box was refunding €7.00. It had already refunded €5.00.",
+  );
   const others = ["es", "ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"].map(say);
   for (const words of others) {
     expect(words).toContain("A/1");

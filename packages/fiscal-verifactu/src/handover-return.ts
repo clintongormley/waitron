@@ -703,7 +703,7 @@ async function storeBatch(
         (comparison.own.tenders.length ||
           comparison.own.settlements.length ||
           triggerRaised(error, REOPENED_BILL_PAYMENT_REFUSAL)) &&
-        (await reportConflict(tx, sale, comparison.incoming, now))
+        (await reportConflict(tx, sale, comparison.incoming, now, matchesReturn))
       )
         setAside.add(String(sale.id));
       else saleRowsDiffer = true;

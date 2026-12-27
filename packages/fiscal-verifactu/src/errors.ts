@@ -123,6 +123,8 @@ declare module "@waitron/shared" {
      */
     "fiscal.return_invalid": { reason: string };
     "bill.returned_payment_conflict": {
+      document: "receipt" | "invoice";
+      old: "payment" | "refund";
       invoice: string;
       taken: string;
       finished: string;

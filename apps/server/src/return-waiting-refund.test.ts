@@ -489,6 +489,7 @@ it.each(["paid", "reopened", "reopened without refund", "split refund"])(
           {
             params: {
               orderId: billId,
+              old: "payment",
               taken: "37.00",
               pending: local === "split refund" ? "7.00" : "12.00",
             },
@@ -599,4 +600,23 @@ it("stores the correction before accepting the payment with a tip refund waiting
   expect((await inTx(spare, listOpenIncidents)).map(({ code }) => code)).not.toContain(
     "bill.returned_payment_conflict",
   );
+});
+
+it("excludes the payment already in the copy from a disputed refund", async () => {
+  const old = await oldBox();
+  const { billId, paid } = await sell(old);
+  const spare = await takeOver(old);
+  const submissionId = randomUUID();
+  await saladOff(old, billId);
+  old.card.scriptNextRefund({ made: "completed", answer: "throw" });
+  ok(await refundAsManager(old, billId, paid, "12.00", { submissionId, overpaid: true }));
+  await saladOff(spare, billId);
+  ok(await refundAsManager(spare, billId, paid, "12.00", { submissionId, overpaid: true }));
+  expect(await (await returning(old, spare))()).toBe("confirmed");
+  const rows = (await inTx(spare, listOpenIncidents)).filter(
+    (r) => r.code === "bill.returned_payment_conflict",
+  );
+  expect(rows).toMatchObject([
+    { params: { document: "receipt", old: "refund", taken: "0.00", pending: "12.00" } },
+  ]);
 });

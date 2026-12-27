@@ -49,10 +49,11 @@ export async function reportConflict(
   sale: ReturnRow,
   incoming: Pick<ReturnedOriginals, "refunds" | "tenders">,
   now: Date,
+  matches: (tx: Transaction, table: string, row: ReturnRow) => boolean,
 ) {
   const total = (state: string) =>
     incoming.refunds
-      .filter((r) => r.state === state)
+      .filter((r) => r.state === state && (state === "pending" || !matches(tx, "refunds", r)))
       .reduce((n, r) => n + Number(r.applied_amount) + Number(r.tip_amount), 0);
   const pending = total("pending");
   const finished = total("completed");
@@ -60,10 +61,15 @@ export async function reportConflict(
   const [series] = tx.all<{ code: string }>(
     sql`select code from invoice_series where id = ${sale.series_id}`,
   );
+  const taken = incoming.tenders
+    .filter((r) => !matches(tx, "tenders", r))
+    .reduce((n, r) => n + Number(r.amount), 0);
   const error = new AppError("bill.returned_payment_conflict", {
+    document: sale.counterparty_tax_id === null ? "receipt" : "invoice",
+    old: taken ? "payment" : "refund",
     invoice: formatInvoiceNumber(series!.code, Number(sale.invoice_number)),
     orderId: String(sale.working_order_id ?? sale.id),
-    taken: centsToDecimal(incoming.tenders.reduce((n, r) => n + Number(r.amount), 0)),
+    taken: centsToDecimal(taken),
     pending: centsToDecimal(pending),
     finished: centsToDecimal(finished),
     hasFinished: finished > 0,
