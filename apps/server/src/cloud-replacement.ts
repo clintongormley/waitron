@@ -309,7 +309,6 @@ export function createCloudReplacement(options: ReplacementOptions) {
     const chart =
       environment === "production" && sent !== "status" ? await options.readMembership?.() : null;
     const proofBytes = chart && Buffer.from(JSON.stringify(chart));
-    if (proofBytes && proofBytes.length > EMERGENCY_CHART_MAX_BYTES) unavailable();
     const bytes = Buffer.from(
       JSON.stringify([
         "waitron-cloud-replacement-v2",
@@ -321,7 +320,9 @@ export function createCloudReplacement(options: ReplacementOptions) {
         saved.publicKey,
         saved.peerPublicKey,
         Date.now(),
-        ...(proofBytes ? [proofBytes.toString("base64url")] : []),
+        ...(proofBytes && proofBytes.length <= EMERGENCY_CHART_MAX_BYTES
+          ? [proofBytes.toString("base64url")]
+          : []),
       ]),
     );
     let value: unknown;

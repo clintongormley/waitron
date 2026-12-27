@@ -395,6 +395,9 @@ it("includes the restored list in Live prepare and reissue signatures only", asy
     ["status"],
     ["reissue", encoded],
   ]);
+  list.body.nodes[0]!.contactUrl += "x".repeat(32768);
+  await client.reissue();
+  expect(f.requests.at(-1)?.payload).toHaveLength(9);
 });
 
 it("reuses production keys after restart and refuses a test completion", async () => {

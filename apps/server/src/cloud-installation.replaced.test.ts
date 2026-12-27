@@ -154,7 +154,7 @@ it("drops the mark and keeps the venue number once the box takes its place back"
 });
 
 async function live() {
-  const f = await fixture();
+  const f = await fixture({ startupRenewal: true });
   onTestFinished(() => f.close());
   const file = join(f.stateDir, "cloud/connection.json");
   const { saved } = f;
@@ -184,17 +184,39 @@ it.each(["renew", "configuration", "report", "revoke"])(
   },
 );
 
-it("discards a late replacement reply after a fresh registration", async () => {
-  const f = await live();
-  const id = randomUUID();
-  f.delay(async () => {
-    const next = await f.saved();
-    next.view.registration.installationId = id;
-    delete next.lifecycle;
-    await writeFile(f.file, JSON.stringify(next));
+it.each(["startup", "running"])(
+  "discards a late replacement reply after a fresh registration (%s)",
+  async (mode) => {
+    const f = await live();
+    const id = randomUUID();
+    f.delay(async () => {
+      const next = await f.saved();
+      next.view.registration.installationId = id;
+      delete next.lifecycle;
+      await writeFile(f.file, JSON.stringify(next));
+    });
+    f.replaceByLiveBox("old");
+    await expect(
+      mode === "startup"
+        ? f.client.startupReplacement(new AbortController().signal)
+        : f.client.refresh(),
+    ).rejects.toMatchObject({ code: "cloud.binding_conflict" });
+    expect(f.seen).toEqual([]);
+    expect((await f.saved()).view.registration.installationId).toBe(id);
+  },
+);
+
+it.each([408, 429])("keeps waiting after a temporary refusal (%i)", async (code) => {
+  const f = await fixture({ startupRenewal: true });
+  onTestFinished(() => f.close());
+  f.fail("retry", code);
+  await expect(f.client.startupReplacement(new AbortController().signal)).rejects.toMatchObject({
+    code: "cloud.unavailable",
   });
-  f.replaceByLiveBox("old");
-  await expect(f.client.refresh()).rejects.toMatchObject({ code: "cloud.binding_conflict" });
-  expect(f.seen).toEqual([]);
-  expect((await f.saved()).view.registration.installationId).toBe(id);
+});
+
+it("skips an unreadable registration at startup", async () => {
+  const f = await live();
+  await writeFile(f.file, "{");
+  await expect(f.client.startupReplacement(new AbortController().signal)).resolves.toBeUndefined();
 });

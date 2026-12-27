@@ -1836,7 +1836,8 @@ async function bootServer(
   // The backup routes write `backup.env` in these turns too: two writes side by side would share its
   // staging name.
   const backupTurns = createTurns();
-  let stopReplaced: (evidence: Replacement) => Promise<void>;
+  let stopReplaced: (evidence: Replacement) => Promise<void> = () =>
+    Promise.reject(new Error("replacement stop is not ready"));
   const cloudConnection = createCloudBootConnection(
     config,
     cloudOrigin,
@@ -1847,7 +1848,9 @@ async function bootServer(
     membershipDeps,
     cloudPrimary,
     {
-      stopReplaced: (evidence) => stopReplaced(evidence),
+      ...(firstStart.mayStream
+        ? { stopReplaced: (evidence: Replacement) => stopReplaced(evidence) }
+        : {}),
       turns: backupTurns,
       reload: async () => {
         await sealedState.refresh();
@@ -3737,7 +3740,7 @@ async function bootServer(
           origin: cloudOrigin,
           environment: config.environment,
           nodeId: tradingContext.nodeId,
-          readMembership: () => readNodeMembership(db),
+          readMembership: async () => (firstStart.mayStream ? readNodeMembership(db) : null),
           connection: cloudConnection,
         })
       : undefined;

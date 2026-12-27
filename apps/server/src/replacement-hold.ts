@@ -134,6 +134,7 @@ export function replacementStop(
     health.takesNoSales = true;
     void mdns.stop().catch(() => {});
     // The gate has already stopped the workers. Keep the verified evidence across write failures.
+    let retryMs = 1000;
     const persist = () =>
       stepDownForReplacement(deps, () => writeReplacementMark(stateDir, evidence)).catch(
         (error: unknown) => {
@@ -143,7 +144,8 @@ export function replacementStop(
               stopping = persist();
               void stopping.catch(() => {});
             }
-          }, 1000);
+          }, retryMs);
+          retryMs = Math.min(15000, retryMs * 2);
           retry.unref();
           throw error;
         },

@@ -1,3 +1,5 @@
+import * as replacement from "./cloud-replacement.js";
+import * as secrets from "./box-secrets.js";
 import { startupSources, verifiedCloudReplacement } from "./cloud-startup.js";
 import { TEST_PRODUCER } from "./testing/test-producer.js";
 import * as cloudClient from "./cloud-client.js";
@@ -1369,10 +1371,12 @@ async function liveBox() {
 
 const encodeList = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
-it.each(["startup", "running"])(
-  "stops a solo Live box on its own newer Cloud list without a bucket (%s)",
+it.each(["startup", "running", "pending restore"])(
+  "checks a solo Live box’s own newer Cloud list only after restore (%s)",
   async (mode) => {
     const { peer, next, held } = await liveBox();
+    const client = vi.spyOn(replacement, "createCloudReplacement");
+    onTestFinished(() => client.mockRestore());
     for (const [name, value] of Object.entries(TEST_PRODUCER)) vi.stubEnv(name, value);
     onTestFinished(() => {
       vi.unstubAllEnvs();
@@ -1412,6 +1416,21 @@ it.each(["startup", "running"])(
         httpPort,
         start: async (env) => {
           const dir = cloud.stateDir;
+          if (mode === "pending restore") {
+            const fail = vi
+              .spyOn(secrets, "reissueBoxLeaf")
+              .mockRejectedValue(new Error("disk full"));
+            onTestFinished(() => fail.mockRestore());
+            await mkdir(join(dir, "flows/restore"), { recursive: true });
+            await writeFile(
+              join(dir, "flows/restore/record.json"),
+              JSON.stringify({
+                version: 1,
+                phase: "first-start",
+                firstStart: { source: "archive" },
+              }),
+            );
+          }
           marker = join(dir, "replaced.json");
           await mkdir(join(dir, "cloud"), { recursive: true });
           const vars = {
@@ -1430,6 +1449,27 @@ it.each(["startup", "running"])(
         },
       },
       async (base) => {
+        if (mode !== "startup")
+          expect(await client.mock.calls[0]![0].readMembership!()).toEqual(
+            mode === "running" ? held : null,
+          );
+        if (mode === "pending restore") {
+          await vi.waitFor(
+            async () => {
+              const saved = JSON.parse(
+                await readFile(join(cloud.stateDir, "cloud/connection.json"), "utf8"),
+              );
+              expect(saved.lifecycle?.revoked).toBe(true);
+            },
+            { timeout: 5000 },
+          );
+          await expect(stat(marker)).rejects.toMatchObject({ code: "ENOENT" });
+          expect(restart).not.toHaveBeenCalled();
+          expect(await (await fetch(base + "/api/node")).json()).toMatchObject({
+            acceptingSales: true,
+          });
+          return;
+        }
         if (mode === "running") {
           try {
             await vi.waitFor(() => expect(attempts).toBe(1), { timeout: 3000 });
@@ -1519,7 +1559,9 @@ it("a solo Live box waits for both sources but a verified replacement beats sile
   });
   cloud.replaceByLiveBox(encodeList(next));
   store.hang = true;
-  expect(await ask()).toEqual({ nodeId, term: 1 });
+  const deadline = AbortSignal.timeout(3000);
+  expect(await read(deadline)).toEqual({ nodeId, term: 1 });
+  expect(deadline.aborted).toBe(false);
   store.hang = false;
   const pointer = signPointer(
     {
@@ -1550,4 +1592,10 @@ it("a solo Live box waits for both sources but a verified replacement beats sile
   await writeNodeMembership(peer.db, next);
   cloud.offline();
   expect(await ask()).toEqual({ nodeId, term: 2, streamId });
+  await writeNodeMembership(peer.db, held);
+  cloud.online();
+  expect([
+    { nodeId, term: 1 },
+    { nodeId, term: 2, streamId },
+  ]).toContainEqual(await ask());
 });
