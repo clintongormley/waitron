@@ -331,8 +331,6 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 
 ### The setup wizard, onboarding and the demo venue
 
-- **Demo payment history.** Give seeded orders their payments and refunds in Dashboard Orders. The demo records the receipt tender without a linked bill payment (A2504, `apps/server/scripts/demo-seed/seed-sales.ts`).
-
 - **Staff-owned Android phones.** The owner still has to decide whether staff may use their own Android phones. The Pixel Tablet trust check passed. iOS remains untested. [Phone checks](backlog/setup.md#androidios-on-device-install-and-trust-rows)
 - **Qualify year-sized Cloud backups and revisit incremental copies with venue measurements.**
   Pair the box and Cloud release candidates on a year-sized backup and near-cap publication.

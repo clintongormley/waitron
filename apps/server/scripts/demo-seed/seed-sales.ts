@@ -11,6 +11,13 @@ import { withIssuanceTransaction } from "@waitron/core";
 // A settable clock files each sale — its `issued_at` and its fiscal record's timestamp — into
 // the past.
 
+import { listAdminHolders } from "@waitron/identity";
+import { storeBillPayment, readHeld, partPaymentTenders } from "../../src/bill-payment-rows.js";
+import { insertRefundReservation } from "../../src/tender-refund-reservation.js";
+import { completeRefundReservation } from "../../src/tender-refund-completion.js";
+import { overpaidRefundReason } from "../../src/i18n/bill-refund.js";
+import { billPaymentFingerprint } from "../../src/bill-payment-fingerprint.js";
+import { fingerprint } from "../../src/parties.js";
 import { eq } from "drizzle-orm";
 import { recordSale } from "@waitron/core";
 import type { RecordSaleInput } from "@waitron/core";
@@ -43,6 +50,7 @@ import {
   AppError,
   decimal,
   decimalToCents,
+  centsToDecimal,
   stringToThousandths,
   sumDecimals,
   toScale,
@@ -206,7 +214,7 @@ export async function seedSales(
   const inputs: {
     instant: Date;
     chosen: { product: SeedSalesProduct; vatRates: readonly DatedRate[] }[];
-    method: string;
+    method: "cash" | "card";
     takeaway: boolean;
   }[] = [];
 
@@ -255,7 +263,8 @@ export async function seedSales(
   }
 
   inputs.sort((a, b) => a.instant.getTime() - b.instant.getTime());
-  for (const { instant, chosen, method, takeaway } of inputs) {
+  const [admin] = await withTransaction(db, listAdminHolders);
+  for (const [index, { instant, chosen, method, takeaway }] of inputs.entries()) {
     await withIssuanceTransaction(db, async (tx) => {
       backDating.set(instant, 0);
       const clock = await prepareIssueClock(tx, { nodeId }, backDating.clock);
@@ -329,6 +338,55 @@ export async function seedSales(
         })),
       );
 
+      const createdAt = instant.toISOString();
+      const requestedBy = admin!.id;
+      const pay = (method: "cash" | "card", cents: number) => {
+        const applied = centsToDecimal(cents);
+        const req = {
+          kind: "contribution" as const,
+          method,
+          submissionId: newRowId(),
+          amount: applied,
+          expectedEdit: null,
+          tendered: method === "cash" ? applied : undefined,
+        };
+        const allocation = { applied, tip: decimal("0.00") };
+        return storeBillPayment(tx, req, allocation, {
+          ...origin,
+          workingOrderId,
+          requestedBy,
+          createdAt,
+          receivedAt: createdAt,
+          state: "received",
+          fingerprint: billPaymentFingerprint({ ...req, ...allocation }),
+        });
+      };
+      const cents = decimalToCents(total);
+      const half = Math.floor(cents / 2);
+      if (half > 0 && index === inputs.length - 1) {
+        await pay("cash", half);
+        await pay("card", cents - half);
+      } else if (half > 0 && index === inputs.length - 2) {
+        const payment = await pay("cash", half);
+        await pay("card", cents);
+        const fields = {
+          billPaymentId: payment.id,
+          method: "cash" as const,
+          submissionId: newRowId(),
+          appliedAmount: half,
+          reason: overpaidRefundReason(invoiceLocale),
+          requestedBy,
+          authorizedBy: requestedBy,
+          createdAt,
+        };
+        const refund = await insertRefundReservation(
+          tx,
+          { origin, nodeId, locale: invoiceLocale, simplifiedInvoiceLimit: null },
+          { ...fields, fingerprint: fingerprint(fields) },
+        );
+        await completeRefundReservation(tx, {}, clock.now(), refund);
+      } else await pay(method, cents);
+
       const input: RecordSaleInput = {
         operationDescription: venue.operationDescription,
         origin,
@@ -342,7 +400,7 @@ export async function seedSales(
         vatBreakdown,
         settlement: {
           kind: "immediate",
-          tenders: [{ method, amount: total, tipAmount: "0.00", settledAt: instant }],
+          tenders: partPaymentTenders(await readHeld(tx, [workingOrderId])),
         },
         clock,
       };

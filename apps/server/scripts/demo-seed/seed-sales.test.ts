@@ -26,6 +26,7 @@ import {
   centsToDecimal,
   compareDecimal,
   decimal,
+  decimalToCents,
   nodeId as brandNodeId,
   rawCentsToDecimal,
   saleId as brandSaleId,
@@ -287,6 +288,7 @@ describe("seedSales", () => {
       decimal("0.00"),
     );
     expect(compareDecimal(billed, sold)).toBe(0);
+    expect(compareDecimal(read.close.cash.tenderTotal, sold)).toBe(0);
   });
 
   it("shows each demo order's dishes on the Orders screen as its invoice lists them", async () => {
@@ -331,6 +333,37 @@ describe("seedSales", () => {
     });
 
     expect(read.length).toBe(count);
+    const histories = read.map(({ detail }) => detail.payments);
+    expect(histories.every((payments) => payments.length > 0)).toBe(true);
+    expect(histories.some(([only, next]) => only?.method === "cash" && !next)).toBe(true);
+    expect(histories.some(([only, next]) => only?.method === "card" && !next)).toBe(true);
+    expect(
+      histories
+        .filter((payments) => payments.every((p) => p.refunds.length === 0))
+        .map((payments) => payments.map((p) => p.method).sort()),
+    ).toContainEqual(["card", "cash"]);
+    expect(
+      suite.db.all(sql`
+      select t.id from tenders t join sales s on s.id = t.sale_id
+      left join bill_payments p on p.id = t.bill_payment_id
+      where p.id is null or p.working_order_id <> s.working_order_id
+        or p.method <> t.method or p.received_at <> s.issued_at or p.created_at <> s.issued_at
+        or p.applied <> t.amount
+    `),
+    ).toEqual([]);
+    expect(suite.db.all(sql`select id from drawer_entries`)).toEqual([]);
+    const returns = histories.flat().flatMap((payment) => payment.refunds);
+    expect(returns).toMatchObject([{ method: "cash", state: "completed" }]);
+    expect(decimalToCents(returns[0]!.applied)).toBeGreaterThan(0);
+    for (const { row, detail } of read) {
+      let kept = 0;
+      for (const payment of detail.payments) {
+        expect(payment.state).toBe("received");
+        kept += decimalToCents(payment.applied);
+        for (const refund of payment.refunds) kept -= decimalToCents(refund.applied);
+      }
+      expect(kept).toBe(decimalToCents(row.total));
+    }
     for (const { row, detail, filed } of read) {
       expect({ kind: row.kind, status: row.status }).toEqual({ kind: "bill", status: "paid" });
       expect(filed.length).toBeGreaterThan(0);
