@@ -649,6 +649,7 @@ it("recovers a committed completion with a lost reply and refuses overlapping lo
     const checking = restarted.check();
     await waiting;
     await expect(client.start()).rejects.toMatchObject({ code: "cloud.busy" });
+    await expect(client.refresh()).rejects.toMatchObject({ code: "cloud.busy" });
     release();
     expect((await checking).registration?.installationId).toBe(f.installationId);
   } finally {

@@ -34,6 +34,7 @@ export async function installationFixture(
     .update(issuer.publicKey.export({ type: "spki", format: "der" }))
     .digest("base64url");
   const requests: unknown[][] = [];
+  const refreshes: unknown[] = [];
   const replies = new Map<string, unknown>();
   let lose = false,
     offline = false,
@@ -54,10 +55,21 @@ export async function installationFixture(
         ...(options.resumePaidMail
           ? [JSON.stringify({ servicesVersion: 2, resumePaidMail: options.resumePaidMail })]
           : []),
-        ...(options.managementOrigin
-          ? [JSON.stringify({ servicesVersion: 2, managementOrigin: options.managementOrigin })]
-          : []),
       ];
+  // Cloud's `readBody` takes any address stated in this exact text, usable or not.
+  const statesAddress = (text: unknown) => {
+    if (options.cloudBeforeVersion2) return false;
+    let managementOrigin: unknown;
+    try {
+      ({ managementOrigin } = JSON.parse(String(text)));
+    } catch {
+      return false;
+    }
+    return (
+      typeof managementOrigin === "string" &&
+      JSON.stringify({ servicesVersion: 2, managementOrigin }) === text
+    );
+  };
   const services = (four: boolean) => [
     ...["continuous_backup", "remote_access", "retained_snapshots"].map((service) => ({
       service,
@@ -147,10 +159,13 @@ export async function installationFixture(
     }
     expect(req.url).toBe(`/api/installations/${values[2]}`);
     const lifecycle = saved.lifecycle as { pending: { operationId: string } };
-    if (options.emailConfiguration && !lifecycle?.pending) {
+    const savedOperation = lifecycle?.pending?.operationId === values[4];
+    // An email grant lookup saves no operation, and can arrive while a refresh is waiting on its own.
+    if (options.emailConfiguration && !savedOperation) {
       expect(values[2]).toBe("configuration");
-      expect(configurationBodies).toContain(values[7]);
+      if (!statesAddress(values[7])) expect(configurationBodies).toContain(values[7]);
     } else expect(lifecycle.pending.operationId).toBe(values[4]);
+    if (values[2] === "configuration" && savedOperation) refreshes.push(values[7]);
     await delay();
     if (offline) {
       res.writeHead(503);
@@ -160,7 +175,9 @@ export async function installationFixture(
     if (
       failure ||
       (options.declineEmergencySpare && values[2] === "renew" && values[7] !== "{}") ||
-      (values[2] === "configuration" && !configurationBodies.includes(String(values[7])))
+      (values[2] === "configuration" &&
+        !configurationBodies.includes(String(values[7])) &&
+        !statesAddress(values[7]))
     ) {
       res.writeHead(failureStatus);
       res.end(JSON.stringify({ error: failure || "invalid_proof" }));
@@ -243,6 +260,8 @@ export async function installationFixture(
     client,
     pairingRequests: f.requests,
     requests,
+    /** The bodies of the regular `configuration` refreshes, without the email grant lookups. */
+    refreshes,
     replies,
     lose: () => {
       lose = true;

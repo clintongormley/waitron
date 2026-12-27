@@ -150,15 +150,27 @@ it.each([
   },
 );
 
-it("learns nothing about email from the refresh of a live box", async () => {
+it("learns from the refresh of a live box whether Cloud sends its emails", async () => {
   const f = await installationFixture(undefined, {
     emailConfiguration: true,
     environment: "production",
   });
   try {
-    f.patch({ emailRelay: { version: 1, grant: { ...grant(), paid: true } } });
-    await f.client.refresh();
-    expect(await f.client.emailRelayEnabled()).toBe(false);
+    const on = { ...grant(), paid: true };
+    for (const [answer, sends] of [
+      [on, true],
+      [{ ...on, enabled: false }, false],
+      [on, true],
+      [null, false],
+    ] as const) {
+      f.patch({ emailRelay: { version: 1, grant: answer } });
+      await f.client.refresh();
+      expect(await f.client.emailRelayEnabled()).toBe(sends);
+      expect(await f.client.paidEmailRelayEnabled()).toBe(sends);
+    }
+    f.patch({ emailRelay: { version: 1, grant: grant() } });
+    expect(await f.client.emailRelay()).not.toBeNull();
+    expect(await f.client.emailRelayEnabled()).toBe(true);
     expect(await f.client.paidEmailRelayEnabled()).toBe(false);
   } finally {
     await f.close();
@@ -244,7 +256,52 @@ it("restores SMTP after a confirmed local pairing revoke", async () => {
   }
 });
 
-it("states the management origin only on the grant lookup's canonical test configuration", async () => {
+it("turns on by its own refresh when Cloud answers off until the box states its address", async () => {
+  const managementOrigin = "https://waitron.local:3000";
+  const f = await installationFixture(undefined, { emailConfiguration: true, managementOrigin });
+  try {
+    const stated = JSON.stringify({ servicesVersion: 2, managementOrigin });
+    f.delay(async () => {
+      const enabled = f.requests.some((request) => request[7] === stated);
+      f.patch({
+        emailRelay: {
+          version: 1,
+          grant: { ...grant(), enabled, ...(enabled && { paid: true }) },
+        },
+      });
+    });
+    await f.client.refresh();
+    expect(await f.client.emailRelayEnabled()).toBe(true);
+    expect(await f.client.paidEmailRelayEnabled()).toBe(true);
+  } finally {
+    await f.close();
+  }
+});
+
+it("repeats a saved refresh unchanged after a restart, then states the new address", async () => {
+  const managementOrigin = "https://waitron.local:3000";
+  const f = await installationFixture(undefined, { managementOrigin });
+  try {
+    await f.client.refresh();
+    f.lose();
+    const old = "https://old-box.local:3000";
+    const before = createCloudConnection({ ...f.options, managementOrigin: old });
+    await expect(before.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    const lost = f.requests.at(-1)!;
+    const restarted = f.requests.length;
+    await createCloudConnection(f.options).refresh();
+    const sent = f.requests.slice(restarted).map((request) => [request[4], request[7]]);
+    expect(sent).toEqual([
+      [lost[4], '{"servicesVersion":2,"managementOrigin":"https://old-box.local:3000"}'],
+      [expect.any(String), '{"servicesVersion":2,"managementOrigin":"https://waitron.local:3000"}'],
+    ]);
+    expect(sent[1]![0]).not.toBe(lost[4]);
+  } finally {
+    await f.close();
+  }
+});
+
+it("states the management origin on the grant lookup and on the regular refresh", async () => {
   const f = await installationFixture(undefined, {
     emailConfiguration: true,
     managementOrigin: "https://waitron.local:3000",
@@ -256,7 +313,9 @@ it("states the management origin only on the grant lookup's canonical test confi
       '{"servicesVersion":2,"managementOrigin":"https://waitron.local:3000"}',
     );
     await f.client.refresh();
-    expect(f.requests.at(-1)?.[7]).toBe('{"servicesVersion":2}');
+    expect(f.requests.at(-1)?.[7]).toBe(
+      '{"servicesVersion":2,"managementOrigin":"https://waitron.local:3000"}',
+    );
   } finally {
     await f.close();
   }
@@ -1188,7 +1247,7 @@ it("retries a lease failure before submission instead of claiming uncertain deli
   }
 });
 
-it("keeps production Cloud out of both discovery and submission", async () => {
+it.each(["revoked", "replaced"] as const)("sends for a live box until %s", async (end) => {
   const f = await installationFixture(undefined, {
     environment: "production",
     emailConfiguration: true,
@@ -1205,20 +1264,35 @@ it("keeps production Cloud out of both discovery and submission", async () => {
       );
     },
   });
+  const submitted = () => f.requests.filter((v) => v[2] === "email-submit").length;
+  const saved = async (): Promise<SavedCloudState> =>
+    JSON.parse(await readFile(join(f.stateDir, "cloud/connection.json"), "utf8"));
+  const refused = {
+    status: "rejected",
+    failureCode: "mail.relay_refused",
+    serverRefused: true,
+  };
   try {
-    await f.client.refresh();
-    const before = f.requests.length;
-    f.patch({ emailRelay: { version: 1, grant: grant() } });
+    const authority = { ...grant(), paid: true };
+    f.patch({ emailRelay: { version: 1, grant: { ...authority, enabled: false } } });
     expect(await f.client.emailRelay()).toBeNull();
-    const saved = JSON.parse(
-      await readFile(join(f.stateDir, "cloud/connection.json"), "utf8"),
-    ) as SavedCloudState;
-    expect(await sendCloudEmail(saved, grant(), randomUUID(), message())).toEqual({
-      status: "rejected",
-      failureCode: "mail.relay_refused",
-      serverRefused: true,
+    f.patch({ emailRelay: { version: 1, grant: authority } });
+    expect(await f.client.emailRelay()).toEqual(authority);
+    expect(await f.client.sendEmail(authority, randomUUID(), message())).toEqual({
+      status: "sent",
     });
-    expect(f.requests).toHaveLength(before);
+    expect(submitted()).toBe(1);
+    if (end === "revoked") f.revoke();
+    else f.replaceByLiveBox();
+    await f.client.refresh();
+    expect((await saved()).lifecycle).toMatchObject({ revoked: true });
+    await expect(f.client.emailRelay()).rejects.toMatchObject({ code: "cloud.not_configured" });
+    expect(await f.client.paidEmailRelayEnabled()).toBe(false);
+    expect(await f.client.sendEmail(authority, randomUUID(), message())).toEqual(refused);
+    expect(await sendCloudEmail(await saved(), authority, randomUUID(), message())).toEqual(
+      refused,
+    );
+    expect(submitted()).toBe(1);
   } finally {
     await f.close();
   }

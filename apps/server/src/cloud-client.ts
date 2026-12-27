@@ -789,13 +789,17 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         }
       }, true);
     },
-    /** `authorize`: a person asked, so a tunnel key Cloud refused may be replaced while it passes. */
+    /**
+     * `signal`: the background refresh, which waits its turn; without one, a busy connection refuses
+     * with `cloud.busy`. `authorize`: a person asked, so a tunnel key Cloud refused may be replaced
+     * while it passes.
+     */
     async refresh(
       signal?: AbortSignal,
       onTunnelError?: (error: unknown) => void,
       authorize?: () => Promise<void>,
     ) {
-      return run(async () => {
+      const work = async () => {
         let state: SavedCloudState | undefined;
         try {
           const stored = await readState();
@@ -836,7 +840,8 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         } finally {
           await writeTunnelConfiguration(options.tunnelDir, state);
         }
-      });
+      };
+      return run(work, signal !== undefined, signal);
     },
     async revoke(authorize: () => Promise<void>, signal?: AbortSignal) {
       return run(async () => {

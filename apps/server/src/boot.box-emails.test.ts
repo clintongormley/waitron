@@ -10,6 +10,7 @@ import { seedModuleSettings } from "../test/module-settings.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { queueAccountMail, startManagementSession } from "@waitron/identity";
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { readVenue, saveCloudVenueId } from "@waitron/db";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -18,7 +19,7 @@ import { verifactuCertificates } from "@waitron/fiscal-verifactu/src/schema/inde
 import { CLOUD_CONNECTION_FILE, SETUP_CLOCK_STEP_FILE } from "@waitron/store";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   type Transaction,
@@ -47,6 +48,8 @@ import type { StartedServer, StartServerSeams } from "./boot.js";
 import { createErrorBoundary, MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { ALL_MODULES } from "./modules.js";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
+import { queueDailyReportMail } from "./daily-report-mail.js";
+import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { boxEmailMessage, type createBoxEmailDuty } from "./box-alert-email.js";
 import type { DiskFullState } from "./disk-full-state.js";
 import type { TextEmailSender } from "./text-email.js";
@@ -80,6 +83,8 @@ const holder = vi.hoisted(() => ({
   mail: undefined as MailSenderDeps | undefined,
   smtp: [] as Parameters<typeof import("./smtp-send.js").sendSmtpMessage>[0][],
   cloudPass: undefined as Promise<void> | undefined,
+  certificateJobHold: undefined as Promise<void> | undefined,
+  certificateJobIdle: undefined as Promise<void> | undefined,
 }));
 
 vi.mock("./management-api.js", async (load) => {
@@ -137,6 +142,27 @@ vi.mock("./cloud-worker.js", async (load) => {
           } finally {
             settle();
           }
+        },
+      };
+    },
+  };
+});
+// A pass that queues a reminder is followed by another, which asks Cloud for the grant again.
+vi.mock("./certificate-reminder-worker.js", async (load) => {
+  const actual = await load<typeof import("./certificate-reminder-worker.js")>();
+  return {
+    ...actual,
+    certificateReminderJob: (deps: Parameters<typeof actual.certificateReminderJob>[0]) => {
+      const job = actual.certificateReminderJob(deps);
+      let settle!: () => void;
+      holder.certificateJobIdle = new Promise((resolve) => (settle = resolve));
+      return {
+        ...job,
+        pass: async (context: Parameters<typeof job.pass>[0]) => {
+          await Promise.race([holder.certificateJobHold, once(context.signal, "abort")]);
+          const result = await job.pass(context);
+          if (result.nextDueAt === null) settle();
+          return result;
         },
       };
     },
@@ -251,8 +277,14 @@ async function bootServer(
   email?: { intent: "demo" | "prepare" | "live"; development: boolean },
   setupNote?: unknown[],
   seams: StartServerSeams = {},
-  cloud?: { origin: string; stateDir: string; fiscalTestSubmissions?: true },
+  cloud?: {
+    origin: string;
+    stateDir: string;
+    managementOrigin?: string;
+    fiscalTestSubmissions?: true;
+  },
 ): Promise<void> {
+  const managementOrigin = cloud?.managementOrigin ?? "http://localhost:5191";
   const [port] = await freePorts(1);
   booted.scratch = cloud?.stateDir ?? (await mkdtemp(join(tmpdir(), "waitron-boot-box-emails-")));
   if (setupNote !== undefined)
@@ -282,8 +314,8 @@ async function bootServer(
         : email?.intent === "live"
           ? "production"
           : "preproduction",
-    WAITRON_MANAGEMENT_RP_ID: "localhost",
-    WAITRON_MANAGEMENT_ORIGIN: "http://localhost:5191",
+    WAITRON_MANAGEMENT_RP_ID: new URL(managementOrigin).hostname,
+    WAITRON_MANAGEMENT_ORIGIN: managementOrigin,
     ...(email === undefined ? {} : { WAITRON_ONBOARDING_INTENT: email.intent }),
   };
   if (email?.intent === "live") await stampDeployment(suite.db, "production");
@@ -320,6 +352,8 @@ async function shutDown(booted: Booted): Promise<void> {
   holder.profileMode = undefined;
   holder.mail = undefined;
   holder.cloudPass = undefined;
+  holder.certificateJobHold = undefined;
+  holder.certificateJobIdle = undefined;
   holder.pauseMail = false;
   holder.armed.length = 0;
   holder.sent.length = 0;
@@ -728,12 +762,15 @@ describe("the running server's notice and email checks", () => {
     }
   });
 
-  it.each(["prepare", "repair", "dev", "demo"] as const)(
+  it.each(["prepare", "live", "repair", "dev", "demo"] as const)(
     "uses the same paid routing check in %s mode and gives saved SMTP priority",
     async (mode) => {
       const venue = await setupVenue(suite.db);
       const booted: Booted = {};
-      const f = await installationFixture(undefined, { emailConfiguration: true });
+      const f = await installationFixture(undefined, {
+        emailConfiguration: true,
+        environment: mode === "live" ? "production" : "test",
+      });
       const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(f.options.origin);
       const ring = loadKeyRing({
         WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 5).toString("base64"),
@@ -762,21 +799,24 @@ describe("the running server's notice and email checks", () => {
         await bootServer(
           booted,
           venue,
-          { intent: mode === "demo" ? "demo" : "prepare", development: mode === "dev" },
+          {
+            intent: mode === "demo" || mode === "live" ? mode : "prepare",
+            development: mode === "dev",
+          },
           undefined,
           {},
           { origin: f.options.origin, stateDir: f.stateDir },
         );
         const mail = holder.mail!;
         expect(await mail.paidRelayAllowed?.(mail.db)).toBe(
-          mode === "prepare" || mode === "repair",
+          mode === "prepare" || mode === "live" || mode === "repair",
         );
         if (mode !== "repair") {
           const inbox = await fetch(`http://127.0.0.1:${httpPort()}/management-api/email`, {
             headers: { cookie: venue.managerCookie },
           });
           expect(inbox.status).toBe(200);
-          const inboxMode = mode === "prepare" ? "cloud" : "local_capture";
+          const inboxMode = mode === "prepare" || mode === "live" ? "cloud" : "local_capture";
           expect(await inbox.json()).toEqual({ mode: inboxMode, count: 0, messages: [] });
         }
         await withTransaction(suite.db, (tx) =>
@@ -794,14 +834,133 @@ describe("the running server's notice and email checks", () => {
     },
   );
 
-  it("sends a certificate reminder through the running box's opted-in Cloud relay", async () => {
+  it.each(["on", "own server", "off", "revoked"] as const)(
+    "routes a live box's invitation and daily report with Cloud %s",
+    async (cloud) => {
+      const venue = await setupVenue(suite.db);
+      const booted: Booted = {};
+      const submitted: Record<string, unknown>[] = [];
+      const managementOrigin = "https://waitron.local";
+      const f = await installationFixture(undefined, {
+        environment: "production",
+        emailConfiguration: true,
+        managementOrigin,
+        email: async (v, _saved, _req, res) => {
+          const body = JSON.parse(String(v[7]));
+          submitted.push(body);
+          res.end(
+            JSON.stringify({
+              version: 1,
+              messageId: v[4],
+              state: "accepted",
+              statusRevision: 1,
+              expiresAt: body.expiresAt,
+              reason: null,
+            }),
+          );
+        },
+      });
+      const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(f.options.origin);
+      try {
+        const invited = randomUUID();
+        await seedPersons(suite.db, {
+          id: invited,
+          displayName: "New colleague",
+          email: "invited@example.test",
+          status: "pending",
+        });
+        const [admin] = await suite.db
+          .select({ id: persons.id })
+          .from(persons)
+          .where(eq(persons.email, "owner@example.test"));
+        await withTransaction(suite.db, async (tx) => {
+          await saveCloudVenueId(tx, f.venueId);
+          await saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, {
+            doc: { enabled: true, recipientIds: [admin!.id] },
+            expectedRevision: 0,
+            personId: null,
+          });
+          await queueAccountMail(tx, { personId: invited, purpose: "invitation" });
+          await queueDailyReportMail(tx, "2026-12-26", new Date());
+          if (cloud === "own server")
+            await saveSmtpForTest(
+              tx,
+              loadKeyRing({
+                WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 5).toString("base64"),
+                WAITRON_CREDENTIALS_KEY_VERSION: "1",
+              }),
+              { url: "smtp://smtp.example.test:2525", from: "venue@example.test" },
+            );
+        });
+        const grant = {
+          id: randomUUID(),
+          revision: 1,
+          enabled: cloud !== "off",
+          paid: true,
+          expiresAt: "9999-12-31T23:59:59.999Z",
+        };
+        f.patch({ emailRelay: { version: 1, grant } });
+        await f.client.refresh();
+        if (cloud === "revoked") f.revoke();
+        holder.pauseMail = true;
+        const box = { origin: f.options.origin, stateDir: f.stateDir, managementOrigin };
+        const refreshesBeforeStart = f.refreshes.length;
+        // If the certificate job's own grant lookup learns first that Cloud revoked the box, the
+        // refresh asks to renew the lease, is refused, and never states an address.
+        let releaseCertificateJob!: () => void;
+        holder.certificateJobHold = new Promise((resolve) => (releaseCertificateJob = resolve));
+        await bootServer(booted, venue, { intent: "live", development: false }, undefined, {}, box);
+        await holder.cloudPass;
+        expect(f.refreshes.slice(refreshesBeforeStart)).toEqual([
+          '{"servicesVersion":2,"managementOrigin":"https://waitron.local"}',
+        ]);
+        releaseCertificateJob();
+        await holder.certificateJobIdle;
+        const asked = f.requests.length;
+        for (let pass = 0; pass < 3; pass++) await runMailPass(holder.mail!);
+        const rows = await suite.db
+          .select({ kind: outgoingMail.kind, status: outgoingMail.status })
+          .from(outgoingMail)
+          .where(inArray(outgoingMail.kind, ["account_action", "daily_report"]))
+          .orderBy(outgoingMail.kind);
+        const sent = cloud === "on" || cloud === "own server" ? "sent" : "pending";
+        expect(rows).toEqual([
+          { kind: "account_action", status: sent },
+          { kind: "daily_report", status: sent },
+        ]);
+        expect(submitted.map((body) => [body.class, body.recipient]).sort()).toEqual(
+          cloud === "on"
+            ? [
+                ["daily_report", "owner@example.test"],
+                ["invitation", "invited@example.test"],
+              ]
+            : [],
+        );
+        expect(holder.sent.map(({ recipient }) => recipient).sort()).toEqual(
+          cloud === "own server" ? ["invited@example.test", "owner@example.test"] : [],
+        );
+        if (cloud === "own server") expect(f.requests).toHaveLength(asked);
+      } finally {
+        await shutDown(booted);
+        origin.mockRestore();
+        await f.close();
+      }
+    },
+  );
+
+  it.each([
+    ["test", undefined, { fiscalTestSubmissions: true }],
+    ["production", { intent: "live", development: false }, {}],
+  ] as const)("sends a %s box's expiry reminder via Cloud", async (environment, email, filing) => {
     const venue = await setupVenue(suite.db);
     const { nodeId } = venue.cfg;
     const booted: Booted = {};
+    const managementOrigin = "https://waitron.local";
     let submitted: Record<string, unknown> | undefined;
     const f = await installationFixture(undefined, {
       emailConfiguration: true,
-      managementOrigin: "http://localhost:5191",
+      environment,
+      managementOrigin,
       email: async (v, _saved, _req, res) => {
         submitted = JSON.parse(String(v[7]));
         res.end(
@@ -847,13 +1006,14 @@ describe("the running server's notice and email checks", () => {
       await bootServer(
         booted,
         venue,
-        undefined,
+        email,
         undefined,
         {},
         {
           origin: f.options.origin,
           stateDir: f.stateDir,
-          fiscalTestSubmissions: true,
+          managementOrigin,
+          ...filing,
         },
       );
       await holder.cloudPass;
@@ -865,6 +1025,7 @@ describe("the running server's notice and email checks", () => {
         expect(row).toMatchObject({ status: "pending" });
         return new Date(row!.queuedAt);
       });
+      await holder.certificateJobIdle;
       const mail = { ...holder.mail!, now: () => queuedAt };
       const stateFile = join(f.stateDir, CLOUD_CONNECTION_FILE);
       const optedIn = await readFile(stateFile, "utf8");

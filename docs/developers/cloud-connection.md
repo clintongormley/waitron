@@ -124,9 +124,7 @@ When Preparation goes live on another box, Cloud answers the old box's `renew`, 
 `report` or `revoke` call with `403 {"error":"revoked","wentLive":true}`. A box whose saved
 environment is `test` keeps that with the ended access (`apps/server/src/cloud-installation.ts`).
 Its tills then show `venue.sells_elsewhere`, and Cloud services says that the restaurant sells on
-another box and does not offer **Connect again**. A `configuration` call that carries
-`managementOrigin` gets `401 invalid_proof` instead: the box drops its lease, and its next renewal
-gets the field. Other calls never carry the field. After a plain `revoked` from one, a `test` box
+another box and does not offer **Connect again**. Other calls never carry the field. After a plain `revoked` from one, a `test` box
 asks again with a lifecycle call: the one already waiting to be sent, or else its ordinary renewal.
 The contract asks for a plain renewal; a waiting call gets the same answer, and a renewal that Cloud
 refuses because it names a spare is followed by a plain one. A stop that is waiting is not sent then;
@@ -209,9 +207,12 @@ set `WAITRON_DEMO_CLOUD_SIGN_IN=enabled`; a box installed from USB never offers 
 
 A Prepare setup signed in to Cloud may leave the mail server blank; the box checks that sign-in before
 it makes the venue. It then reads its signed `configuration` from Cloud, stating its management
-origin, because Cloud refuses a box's email until it holds that address. The reply to Provision says
+origin, because Cloud refuses a box's email until it holds that address. Every regular refresh's
+`configuration` states it too. The reply to Provision says
 in `cloudEmail` whether Cloud sends, `false` when Cloud cannot be reached, and setup's last page shows
-it. Nothing has to be enabled: Cloud sends for a connected test box that has no mail server of its own.
+it. Nothing has to be enabled: Cloud sends for a connected box, practice or live, that has no mail server of its own. A Live setup
+has no Cloud sign-in outside development, so it still requires a mail server, and so does going live,
+which starts only once practice is disconnected from Cloud.
 
 The page names the box by its short name, such as `box-cfac`. The box keeps those four characters in
 its state file `setup-box-name`. Saving a Prepare or Demo venue makes a node identifier that starts
@@ -266,14 +267,17 @@ The local Cloud write routes accept only the configured management origin. Open 
 screen at `WAITRON_MANAGEMENT_ORIGIN`; remote-access setup must configure its staff hostname consistently. An automatic status read leaves your
 session idle time unchanged. Clicking Check connection or Refresh status counts as your activity.
 
-The box signs every `configuration` request with the body `{"servicesVersion":2}`, and Cloud
+The box signs each regular `configuration` request with a version-2 body that states its management
+origin, such as `{"servicesVersion":2,"managementOrigin":"https://waitron.local:3000"}`, and Cloud
 answers it with a fourth service, `content_translation`, beside the original three. Renewals and
 reports still answer three. Services are matched by name, in any order. The box keeps the last
 fourth entry it was given when a renewal or report answers three. A Cloud that predates version 2
 refuses any `configuration` body other than `{}` as an invalid proof (401) (Cloud's
 `packages/registration/src/installations.ts:28` at `eea0aa5`), and the box answers that by dropping its lease
-(the `invalid_proof` branch of `exchange` in `apps/server/src/cloud-installation.ts`). Cloud must therefore support version 2 before
-any box running this code talks to it, including a box paired before it was upgraded to this version. Stopping access permanently retires the key. A stop
+(the `invalid_proof` branch of `exchange` in `apps/server/src/cloud-installation.ts`). A Cloud older than #1797 (`6c830bdf5`) refuses in
+the same way an address stated by a live box, or one that is neither a `.local` name nor a private IPv4
+address. Cloud, test and production alike, must therefore include #1797 before any box running this code
+talks to it, including a box paired before it was upgraded to this version. Stopping access permanently retires the key. A stop
 request waits for the local worker, rechecks your permission, and saves the stop intent before
 contacting Cloud. Do not delete the state file to reconnect: while the old installation is still
 registered, Cloud refuses a new key with `registration_conflict`. A box restored from a backup file
@@ -335,9 +339,10 @@ Translation calls take the connection's lock only to renew the access lease, or 
 Cloud refused the installation as revoked, which on a `test` box includes the follow-up above, or
 its proof as invalid (`leaseState` and
 `recordRefusal` in `apps/server/src/cloud-client-services.ts`). They never hold it for the translation
-exchange itself, so a refresh or a report is not refused with `cloud.busy` while a status or
-collect call waits on Cloud. It can still be refused while a translation call holds the lock for
-one of those two things, because a refresh and a report do not wait for the lock.
+exchange itself, so no refresh or report waits, or is refused with `cloud.busy`, while a status or
+collect call waits on Cloud. While a translation call holds the lock for one of those two things,
+the box's own regular refresh waits for it; a report, or a refresh a person asks for, is still
+refused.
 
 The submit signature covers a fingerprint of the job (`jobSha256`, `jobBytes`), not the job
 itself. The signing vectors are `apps/server/test/cloud-translation-vector.json` and the

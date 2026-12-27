@@ -496,7 +496,7 @@ Password-reset, invitation and email-change messages are queued and sent by the 
 
 Outside development, Demo captures account email, reminders and alerts in Mailpit even when an SMTP relay is saved. Sign in as an admin and open the
 **Email inbox** link in the dashboard's top bar to read a message and follow its account link.
-Prepare and Live use the saved SMTP relay. Without one, a Prepare box connected to Cloud sends
+Prepare and Live use the saved SMTP relay. Without one, a box connected to Cloud sends
 through Cloud; otherwise account email is unavailable. Development
 boxes use the saved relay for account email when present and capture it otherwise. The inbox is served through Waitron's authenticated API;
 Mailpit's own ports bind to the box loopback only.
@@ -537,12 +537,12 @@ be saved or removed together.
 
 The server reads this credential when it sends, so rotating it does not require a restart. Configured
 SMTP takes precedence over local account-email capture in development. Ordinary Prepare and Live
-installations never fall back to Mailpit: if SMTP
-is missing or the relay is unavailable, creating a person still succeeds and reports that the
+installations never fall back to Mailpit: if there is
+neither a saved mail server nor Cloud email, creating a person still succeeds and reports that the
 invitation was not sent. A password-reset request that passes the main-box and rate-limit checks is
 refused the same way for every address when the box has no usable email setup; when a saved mail
 server is only unreachable, it is still accepted.
-Once SMTP is restored, request another reset or resend the invitation from Users.
+Once the box can send email again, request another reset or resend the invitation from Users.
 
 `WAITRON_MANAGEMENT_ORIGIN` determines the link host. It must use HTTPS unless it is a loopback
 development origin; the server refuses an insecure LAN or public origin at boot.

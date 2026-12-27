@@ -33,7 +33,8 @@ const ORIGINAL_SERVICES = ["continuous_backup", "remote_access", "retained_snaps
 const SERVICES = [...ORIGINAL_SERVICES, "content_translation"] as const;
 type Service = (typeof SERVICES)[number];
 /** Asks Cloud for the fourth service, `content_translation` (contract, "Translate all, version 1"). */
-const CONFIGURATION_BODY = JSON.stringify({ servicesVersion: 2 });
+const configurationBody = (managementOrigin?: string) =>
+  JSON.stringify({ servicesVersion: 2, ...(managementOrigin ? { managementOrigin } : {}) });
 export interface CloudObservation {
   service: Service;
   health: "unknown" | "healthy" | "degraded" | "failed";
@@ -374,11 +375,7 @@ export async function renewCloudHandover(
     unavailable();
   }
 }
-export function pendingRequest(
-  action: Action,
-  lease?: Envelope,
-  body = action === "configuration" ? CONFIGURATION_BODY : "{}",
-): Pending {
+export function pendingRequest(action: Action, lease?: Envelope, body = "{}"): Pending {
   return {
     action,
     operationId: randomUUID(),
@@ -397,7 +394,7 @@ export function installationClient<T extends CloudInstallationCredentials>(
   save: (state: T) => Promise<void>,
   callbacks?: Pick<
     CloudConnectionOptions,
-    "onEmergencyChart" | "validateEmergencySpare" | "onEmergencySpareRefused"
+    "managementOrigin" | "onEmergencyChart" | "validateEmergencySpare" | "onEmergencySpareRefused"
   >,
   applyConfiguration?: (state: T, reply: unknown) => void,
 ) {
@@ -544,7 +541,12 @@ export function installationClient<T extends CloudInstallationCredentials>(
     c.pending = pendingRequest(
       action,
       c.lease,
-      body ?? (action === "renew" ? await renewalBody() : undefined),
+      body ??
+        (action === "renew"
+          ? await renewalBody()
+          : action === "configuration"
+            ? configurationBody(callbacks?.managementOrigin)
+            : undefined),
     );
     await save(state);
   }

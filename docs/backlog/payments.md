@@ -306,7 +306,7 @@ remain open.
   sale it replaces, or the receipt a full invoice was made from, was closed as a deferred payment
   (the last since TILL-REDESIGN-FISCAL PR 9), never on a paid invoice or one that merely
   shows an amount owed. Changing or clearing the account needs a fresh sign-in and emails the venue's
-  administrators through the venue's own mail server or, on a connected test box without one, through Waitron Cloud. [Design](../superpowers/specs/2026-11-22-a4-invoice-layout-design.md#bank-transfer-instructions).
+  administrators through the venue's own mail server or, on a connected box without one, through Waitron Cloud. [Design](../superpowers/specs/2026-11-22-a4-invoice-layout-design.md#bank-transfer-instructions).
   Since A1964 (watcher, 2026-12-09 12:30, for the owner to confirm when landing #5656), an invoice
   that a later restatement restates prints no bank details, as one moved to another customer
   already did: only the newest version asks for the transfer, under its own number. A reprint of

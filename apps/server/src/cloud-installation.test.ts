@@ -103,6 +103,16 @@ it("signs {} as the body of renew and revoke, and the version-2 body of configur
     await f.close();
   }
 });
+it("leaves an empty management origin out of the regular refresh", async () => {
+  const f = await installationFixture();
+  try {
+    await createCloudConnection({ ...f.options, managementOrigin: "" }).refresh();
+    expect(f.requests.at(-1)!.slice(2, 3)).toEqual(["configuration"]);
+    expect(f.requests.at(-1)![7]).toBe('{"servicesVersion":2}');
+  } finally {
+    await f.close();
+  }
+});
 it.each(["replay", "removed", "cloud disabled", "production"] as const)(
   "renews the saved emergency nomination for %s",
   async (scenario) => {

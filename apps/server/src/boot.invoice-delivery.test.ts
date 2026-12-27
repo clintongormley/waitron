@@ -847,6 +847,7 @@ describe("invoice-choice email context at trading boot", () => {
     ["live", true, false, 200, false],
     ["live", false, true, 200, false],
     ["live", false, false, 409, false],
+    ["live", false, false, 200, true],
   ] as const)(
     "stages intent=%s development=%s SMTP=%s with status %s (paid Cloud=%s)",
     async (intent, development, configured, status, paid) => {
@@ -899,7 +900,10 @@ describe("invoice-choice email context at trading boot", () => {
         );
       let server: StartedServer | undefined;
       const cloud = paid
-        ? await installationFixture(undefined, { emailConfiguration: true })
+        ? await installationFixture(undefined, {
+            emailConfiguration: true,
+            environment: intent === "live" ? "production" : "test",
+          })
         : undefined;
       const origin =
         cloud && vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(cloud.options.origin);
@@ -983,10 +987,10 @@ describe("invoice-choice email context at trading boot", () => {
   );
 });
 
-it("rebuilds the saved invoice as a duplicate when an administrator retries a Cloud bounce", async () => {
-  const ctx = await fixture();
-  ctx.env.WAITRON_ONBOARDING_INTENT = "prepare";
-  const managementOrigin = "http://localhost:5191";
+async function retriesCloudBounce(intent: "prepare" | "live") {
+  const ctx = await fixture(intent === "live" ? "production" : "preproduction");
+  ctx.env.WAITRON_ONBOARDING_INTENT = intent;
+  const managementOrigin = "https://waitron.local";
   const [admin] = await seedPersons(suite.db, {
     displayName: "Email administrator",
     role: "admin",
@@ -1008,6 +1012,7 @@ it("rebuilds the saved invoice as a duplicate when an administrator retries a Cl
   );
   const copies: { body: { messageId: string }; attachment: unknown }[] = [];
   const cloud = await installationFixture(undefined, {
+    environment: intent === "live" ? "production" : "test",
     emailConfiguration: true,
     paidMailFailures: true,
     managementOrigin,
@@ -1042,7 +1047,11 @@ it("rebuilds the saved invoice as a duplicate when an administrator retries a Cl
     await withTransaction(suite.db, (tx) => saveCloudVenueId(tx, cloud.venueId));
     await cp(join(cloud.stateDir, "cloud"), cloudDir, { recursive: true });
 
-    server = await startServer({ ...ctx.env, WAITRON_MANAGEMENT_ORIGIN: managementOrigin });
+    server = await startServer({
+      ...ctx.env,
+      WAITRON_MANAGEMENT_RP_ID: "waitron.local",
+      WAITRON_MANAGEMENT_ORIGIN: managementOrigin,
+    });
     const original = () => readMail(suite.db, `invoice:${email.id}`);
     await vi.waitFor(async () => expect(await original()).toMatchObject({ status: "sent" }), {
       timeout: 10_000,
@@ -1102,7 +1111,12 @@ it("rebuilds the saved invoice as a duplicate when an administrator retries a Cl
     await cloud.close();
     await rm(cloudDir, { recursive: true, force: true });
   }
-}, 60_000);
+}
+it.each(["prepare", "live"] as const)(
+  "sends a %s box's invoice through Cloud and rebuilds it as a duplicate when an administrator retries a bounce",
+  retriesCloudBounce,
+  60_000,
+);
 
 it.each(["pin_recovery", "invitation"] as const)(
   "delivers and redeems the paired till’s %s email over the box’s SMTP",
