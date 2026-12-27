@@ -2432,3 +2432,21 @@ it("serves the table page for a bill link and collection for an order key", asyn
     if (offered) expect(await order.text()).toContain('"place":"collect"');
   }
 });
+
+it("leaves room for a new menu visit when dish photos reach their limit", async () => {
+  const { view, photo } = await fixture(true);
+  const app = createCustomerMenuApp(await guestBuild(), view, async () => true, vi.fn());
+  const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now());
+  onTestFinished(() => clock.mockRestore());
+  const picture = () =>
+    ask(app, `/_customer-menu/photos/v1/${photo!.filename}/square/5000-5000-100.webp`);
+  const burst = await Promise.all([...Array.from({ length: 8 }, picture), ask(app, "/lunch/en")]);
+  expect(burst.map((r) => r.status)).toEqual([200, 200, 200, 200, 200, 200, 429, 429, 200]);
+  clock.mockReturnValue(performance.now() + 1000);
+  for (let n = 0; n < 90; n++) expect((await picture()).status).toBe(200);
+  const refused = await picture();
+  expect(refused.status).toBe(429);
+  expect(refused.headers.get("retry-after")).toBe("1");
+  for (let n = 0; n < 30; n++) expect((await ask(app, "/lunch/en")).status).toBe(200);
+  expect((await ask(app, "/lunch/en")).status).toBe(429);
+});

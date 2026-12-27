@@ -117,7 +117,7 @@ export async function collectionOrderView<Payment>(
     ...(state === "received"
       ? {
           progress: order.collectedAt
-            ? "ready"
+            ? "collected"
             : await kitchenProgress(tx, orderId, order.readyAt, now),
         }
       : {}),

@@ -17,6 +17,8 @@ it.each([
     );
     expect(result.text["pay.clock.unusable"]).toBeTruthy();
     expect(result.text["pay.adjustment.no_longer_applies"]).toBeTruthy();
+    expect(result.text.orderCollected).toBeTruthy();
+    expect(result.text.orderCollected).not.toBe(result.text.orderReady);
     expect(result.text.nuts).toBeTruthy();
     expect(result.text.keyLanguage).toContain(
       language === "en"

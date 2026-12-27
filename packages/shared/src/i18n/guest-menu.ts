@@ -140,6 +140,7 @@ yourNumber|Your number|Tu número|El teu número|O teu número
 received|Received|Recibido|Rebuda|Recibido
 preparing|Preparing|En preparación|En preparació|En preparación
 orderReady|Your order is ready|Tu pedido está listo|La teva comanda està a punt|O teu pedido está listo
+orderCollected|Your order has been collected|Tu pedido se ha recogido|La teva comanda s’ha recollit|O teu pedido foi recollido
 ready|Ready|Listo|A punt|Listo
 map|Map|Mapa|Mapa|Mapa
 oneDish|1 dish|1 plato|1 plat|1 prato
