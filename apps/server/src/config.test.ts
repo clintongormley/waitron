@@ -816,13 +816,13 @@ describe("WAITRON_FISCAL_TEST_SUBMISSIONS", () => {
   });
 });
 
-it("configures a test staff listener without a local hostname and excludes production", () => {
+it("uses only a private socket for the production staff listener", () => {
   expect(loadConfig({}, ROOT, STATE_ROOT).staff).toEqual({ host: "127.0.0.1", port: 8443 });
   expect(
     loadConfig(
       {
         WAITRON_ENV: "production",
-        WAITRON_STAFF_SOCKET: "/private/control/staff.sock",
+        WAITRON_STAFF_HOST: "127.0.0.1",
         WAITRON_MANAGEMENT_RP_ID: "box.example.test",
         WAITRON_MANAGEMENT_ORIGIN: "https://box.example.test",
       },
@@ -885,7 +885,7 @@ it("configures the guest bundle on a separate socket in test and production", ()
     root: "/app/web/customer-menu",
     socketPath: "/private/control/customer-menu.sock",
   });
-  expect(live.staff).toBeUndefined();
+  expect(live.staff).toEqual({ socketPath: env.WAITRON_STAFF_SOCKET });
   expect(
     loadConfig(
       { ...production, WAITRON_CUSTOMER_MENU_SOCKET: production.WAITRON_STAFF_SOCKET },

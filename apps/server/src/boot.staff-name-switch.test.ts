@@ -111,19 +111,28 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
     await install();
     expect(worker?.onStaffCertificate).toBeTypeOf("function");
     await worker!.onStaffCertificate!(new AbortController().signal);
+    await vi.waitFor(async () => {
+      const availability = await served.staff!(
+        new Request(`https://${hostname}/public/availability`),
+      );
+      expect(availability.status).toBe(200);
+      expect(await availability.json()).toEqual({ available: true });
+    });
+    expect((await ask()).status).toBe(404);
+    const client = cloudClient.createCloudConnection({ ...f.options, nodeId: venue.cfg.nodeId });
+    await client.setOutsideDashboard(true, async () => {});
     expect((await ask()).status).toBe(200);
-    const availability = await served.staff!(
-      new Request(`https://${hostname}/public/availability`),
-    );
-    expect(availability.status).toBe(200);
-    expect(await availability.json()).toEqual({ available: true });
-    hostname = "staff.next.example.test";
-    await f.client.refresh();
-    expect((await ask("staff.first.example.test")).status).toBe(200);
     await running.close();
     running = undefined;
     running = await startServer(env, env);
-    expect((await ask("staff.first.example.test")).status).toBe(200);
+    expect((await ask()).status).toBe(200);
+    hostname = "staff.next.example.test";
+    await f.client.refresh();
+    expect((await ask("staff.first.example.test")).status).toBe(404);
+    await running.close();
+    running = undefined;
+    running = await startServer(env, env);
+    expect((await ask("staff.first.example.test")).status).toBe(404);
     await install();
     await worker!.onStaffCertificate!(new AbortController().signal);
     expect((await ask()).status).toBe(401);
@@ -136,6 +145,8 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
       (await served.staff!(new Request(`https://${hostname}/public/availability`))).status,
     ).toBe(404);
     await f.client.setRemoteAccess(true, async () => {});
+    expect((await ask()).status).toBe(404);
+    await client.setOutsideDashboard(true, async () => {});
     cookie = await outsideCookie(suite.db, venue.managerId, hostname);
     expect((await ask()).status).toBe(200);
     await f.client.revoke(async () => {});
@@ -153,7 +164,7 @@ it.each(deployments)(
   (environment) => expectGuestBoot(environment),
   60_000,
 );
-it("omits the certificate callback in production without a guest socket", async () => {
+it("opens only the private staff socket in production with Dashboard access on and no guest socket", async () => {
   await expectGuestBoot("production", false);
 }, 60_000);
 
@@ -272,7 +283,13 @@ async function expectGuestBoot(
     expect(worker).toBeDefined();
     const onCertificate = worker?.onStaffCertificate;
     if (!guestConfigured) {
-      expect(onCertificate).toBeUndefined();
+      expect(onCertificate).toBeTypeOf("function");
+      await install();
+      const client = cloudClient.createCloudConnection({ ...f.options, nodeId: venue.cfg.nodeId });
+      await client.setOutsideDashboard(true, async () => {});
+      await onCertificate!(new AbortController().signal);
+      expect((await stat(staff)).isSocket()).toBe(true);
+      await expect(stat(guest)).rejects.toMatchObject({ code: "ENOENT" });
       return;
     }
     if (production) {

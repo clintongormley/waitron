@@ -56,6 +56,7 @@ import { customerMenuAdmitted, projectCustomerMenuCloudStatus } from "./cloud-cu
 export { loadCloudOrigin, loadCloudSignInCallback } from "./cloud-origin.js";
 
 export interface CloudConnectionStatus extends Partial<Omit<CloudPairingView, "state">> {
+  outsideDashboardEnabled?: boolean;
   remoteAccessEnabled?: boolean;
   sameTabSignIn?: true;
   demo?: true;
@@ -315,6 +316,12 @@ export function createCloudConnection(input: CloudConnectionOptions) {
       } else if (heldId === null) await options.recordVenueId(venueId);
       state.venueId = venueId;
     }
+    if (
+      state.lifecycle?.revoked ||
+      state.lifecycle?.pending?.action === "revoke" ||
+      !remoteAccessEnabledFor(state)
+    )
+      delete state.outsideDashboardNode;
     cleanHints(state);
     if (state.emergencyHints && Buffer.byteLength(JSON.stringify(state)) > 65536)
       delete state.emergencyHints;
@@ -681,6 +688,8 @@ export function createCloudConnection(input: CloudConnectionOptions) {
     errorReportRegistration: services.errorReportRegistration,
     sendErrorReport: services.sendErrorReport,
     sendStaffReport: services.sendStaffReport,
+    setOutsideDashboard: services.setOutsideDashboard,
+    outsideHostname: services.outsideHostname,
     staffAdmitted: services.staffAdmitted,
     staffCertificate: services.staffCertificate,
     billing: services.billing,

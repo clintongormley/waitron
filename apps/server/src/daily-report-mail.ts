@@ -62,7 +62,7 @@ export function dailyReportMail(deps: {
   venueLanguage: string;
   nodeId: string;
   managementOrigin: string;
-  outsideHostname?: () => string | undefined;
+  outsideHostname?: () => string | undefined | Promise<string | undefined>;
 }): MailKindOwner<PreparedReport> & {
   readRecipient(tx: Transaction, mail: ClaimedMail): Promise<{ email: string } | null>;
 } {
@@ -78,7 +78,7 @@ export function dailyReportMail(deps: {
       deps.venueLanguage,
       "report.view",
       personId,
-      deps.outsideHostname?.(),
+      await deps.outsideHostname?.(),
     );
     return recipient ?? null;
   }

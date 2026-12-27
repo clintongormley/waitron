@@ -474,7 +474,7 @@ export function loadConfig(
       ? { root: customerMenuRoot, socketPath: customerMenuSocket }
       : undefined;
   const staff: ServerConfig["staff"] =
-    environment === "production"
+    environment === "production" && isUnset(staffSocket)
       ? undefined
       : isUnset(staffSocket)
         ? {

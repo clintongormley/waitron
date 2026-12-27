@@ -90,6 +90,49 @@ it("shares the production public origin only while its assigned upstream certifi
   }
 });
 
+it("keeps outside Dashboard access on only for the same box and clears it with Remote access", async () => {
+  const hostname = "staff.example.test";
+  const f = await installationFixture(undefined, {
+    environment: "production",
+    remoteAccess: () => ({ state: "ready", configuration: { staffHostname: hostname } }),
+  });
+  const options = { ...f.options, nodeId: randomUUID() };
+  const client = createCloudConnection(options);
+  const allow = async () => {};
+  try {
+    await client.refresh();
+    await client.setRemoteAccess(true, allow);
+    expect((await client.status()).outsideDashboardEnabled).toBe(false);
+    await expect(
+      client.setOutsideDashboard(true, async () => {
+        throw new Error("denied");
+      }),
+    ).rejects.toThrow("denied");
+    expect(await client.outsideHostname()).toBeUndefined();
+    await client.setOutsideDashboard(true, allow);
+    const restarted = createCloudConnection(options);
+    expect((await restarted.status()).outsideDashboardEnabled).toBe(true);
+    expect(await restarted.outsideHostname()).toBe(hostname);
+    expect(
+      await createCloudConnection({ ...options, nodeId: randomUUID() }).outsideHostname(),
+    ).toBeUndefined();
+    await restarted.setRemoteAccess(false, allow);
+    await expect(restarted.setOutsideDashboard(true, allow)).rejects.toMatchObject({
+      code: "cloud.not_configured",
+    });
+    await restarted.setRemoteAccess(true, allow);
+    expect(await restarted.outsideHostname()).toBeUndefined();
+    await restarted.setOutsideDashboard(true, allow);
+    await restarted.setOutsideDashboard(false, allow);
+    expect(await restarted.outsideHostname()).toBeUndefined();
+    await restarted.setOutsideDashboard(true, allow);
+    await restarted.revoke(allow);
+    expect(await restarted.outsideHostname()).toBeUndefined();
+  } finally {
+    await f.close();
+  }
+});
+
 it("saves the connection under cloud with private permissions and both flushes", async () => {
   const f = await fixture();
   try {

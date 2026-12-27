@@ -46,7 +46,8 @@ import {
 } from "./time-health.js";
 import { createCloudArchiveTarget } from "./cloud-archive-target.js";
 import { uploadCloudCaptureFile } from "./cloud-backup-upload.js";
-import { mountCloudPublic, startStaffListener } from "./cloud-remote.js";
+import { cloudStaffListener } from "./cloud-staff-listener.js";
+import { mountCloudPublic } from "./cloud-remote.js";
 import { startCustomerMenuListener } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { cloudConnectionJob } from "./cloud-worker.js";
@@ -1867,6 +1868,14 @@ async function bootServer(
     },
   );
   const customerMenuOrigin = customerMenuOriginFor(cloudConnection);
+  const staff = cloudStaffListener(
+    config,
+    app,
+    log,
+    staffPageGates,
+    cloudConnection,
+    () => !isMirror && cloudPrimary() && !handoverGate.isClosed(),
+  );
   const deviceChooserEnabled = config.devMode || config.onboardingIntent === "demo";
   const captureAccountEmail = config.devMode || config.onboardingIntent === "demo";
   const captureOnly = !config.devMode && config.onboardingIntent === "demo";
@@ -2494,11 +2503,13 @@ async function bootServer(
       readPrivacy: (tx, delivery) => readInvoiceEmailPrivacy(nodeBackend, tx, delivery.saleId),
     });
     const dailyReportOwner = dailyReportMail({
+      outsideHostname: staff.outsideHostname,
       managementOrigin: config.managementOrigin,
       nodeId: tradingContext.nodeId,
       venueLanguage: venueLocale,
     });
     const boxAlertOwner = boxAlertMail({
+      outsideHostname: staff.outsideHostname,
       managementOrigin: config.managementOrigin,
       previousEpisodeMailIds,
       venueLanguage: venueLocale,
@@ -2511,6 +2522,7 @@ async function bootServer(
             venueLanguage: venueLocale,
           }),
           monthlyHoursReminderMail({
+            outsideHostname: staff.outsideHostname,
             managementOrigin: config.managementOrigin,
             venueLanguage: venueLocale,
           }),
@@ -4153,20 +4165,10 @@ async function bootServer(
       }),
     );
 
-  // A mirror's ambient administrator session must stay off the staff entrance.
-  const staffAdmitted = () => cloudConnection?.staffAdmitted() ?? Promise.resolve(false);
-  const staffConfigured = config.staff !== undefined && config.environment !== "production";
-  const startStaff = () => startStaffListener(config, app, log, staffAdmitted, staffPageGates);
-  let staffListener =
-    !isMirror &&
-    cloudConnection &&
-    staffConfigured &&
-    existsSync(join(config.stateDir, CLOUD_STAFF_CERT_FILE))
-      ? startStaff()
-      : undefined;
-  undoOnFailure.push(async () => {
-    await staffListener?.close();
-  });
+  const staffConfigured = !isMirror && config.staff !== undefined;
+  if (staffConfigured && existsSync(join(config.stateDir, CLOUD_STAFF_CERT_FILE)))
+    await staff.refresh();
+  undoOnFailure.push(staff.close);
 
   const guestSale = {
     db,
@@ -4213,7 +4215,7 @@ async function bootServer(
           log,
           config.environment === "production"
             ? () => cloudConnection.customerMenuAdmitted()
-            : staffAdmitted,
+            : () => cloudConnection.staffAdmitted(),
           () => cloudPrimary() && !handoverGate.isClosed(),
           customerMenuOrigin,
         )
@@ -4471,13 +4473,7 @@ async function bootServer(
           ? {
               onStaffCertificate: async (signal) => {
                 if (signal.aborted || !cloudPrimary()) return;
-                if (staffConfigured) {
-                  if (staffListener?.isListening()) staffListener.checkNow();
-                  else {
-                    await staffListener?.close();
-                    if (!signal.aborted && cloudPrimary()) staffListener = startStaff();
-                  }
-                }
+                if (staffConfigured) await staff.refresh(signal);
                 if (customerListener?.isListening()) customerListener.checkNow();
                 else if (customerConfig) {
                   await customerListener?.close();
@@ -4529,7 +4525,7 @@ async function bootServer(
               await jobRunner.stopJobs();
             } finally {
               shutdownStep = "cloudListeners";
-              await closeAll([() => staffListener?.close(), closeCustomer]);
+              await closeAll([staff.close, closeCustomer]);
             }
           },
           () => closingShutdown,

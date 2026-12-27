@@ -276,7 +276,7 @@ function outsideBoxOrBackup(method: string, path: string): boolean {
 /** The remote listener forwards an allowlisted set of paths; a header cannot grant a local source. */
 export function createStaffApp(
   app: Hono,
-  origin: () => Promise<string | undefined>,
+  origin: (path: string) => Promise<string | undefined>,
   pages?: { root: string; gates?: readonly MiddlewareHandler[] },
   log: Logger = () => {},
 ): Hono {
@@ -292,7 +292,7 @@ export function createStaffApp(
   }
   staff.use("*", async (c, next) => {
     try {
-      const admittedOrigin = await origin();
+      const admittedOrigin = await origin(c.req.path);
       if (admittedOrigin === undefined || new URL(c.req.url).origin !== admittedOrigin)
         return c.notFound();
     } catch {
@@ -338,7 +338,7 @@ export function startStaffListener(
     >,
   app: Hono,
   log: Logger,
-  admitted: () => Promise<boolean>,
+  admitted: (hostname: string, path: string) => Promise<boolean>,
   pageGates: readonly MiddlewareHandler[] = [],
 ) {
   if (config.staff === undefined) return undefined;
@@ -350,7 +350,10 @@ export function startStaffListener(
     (hostname) =>
       createStaffApp(
         app,
-        async () => ((await admitted()) ? `https://${hostname()}` : undefined),
+        async (path) => {
+          const name = hostname();
+          return name && (await admitted(name, path)) ? `https://${name}` : undefined;
+        },
         config.dashboardAppDir === undefined
           ? undefined
           : { root: config.dashboardAppDir, gates: pageGates },

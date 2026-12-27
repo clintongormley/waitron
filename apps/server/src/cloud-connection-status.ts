@@ -9,7 +9,7 @@ export function isCloudDemo(state: SavedCloudState): boolean {
 
 export function projectCloudConnection(
   state: SavedCloudState,
-  options: Pick<CloudConnectionOptions, "origin">,
+  options: Pick<CloudConnectionOptions, "origin" | "nodeId">,
 ): CloudConnectionStatus {
   const installation = projectCloudInstallation(state);
   const remoteAccessEnabled = remoteAccessEnabledFor(state);
@@ -39,6 +39,10 @@ export function projectCloudConnection(
           installation,
           ...(isCloudDemo(state) ? { demo: true } : {}),
           remoteAccessEnabled,
+          ...(options.nodeId && {
+            outsideDashboardEnabled:
+              remoteAccessEnabled && state.outsideDashboardNode === options.nodeId,
+          }),
           ...(planRequired ? { remoteAccessPlanRequired: true } : {}),
           ...(installation?.state === "revoked" ? {} : { accountUrl: `${options.origin}/account` }),
         }

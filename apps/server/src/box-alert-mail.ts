@@ -147,7 +147,7 @@ export function boxAlertMail(deps: {
   previousEpisodeMailIds: ReadonlySet<string>;
   venueLanguage: string;
   managementOrigin: string;
-  outsideHostname?: () => string | undefined;
+  outsideHostname?: () => string | undefined | Promise<string | undefined>;
   log: Logger;
 }): MailKindOwner<BoxAlertWords> {
   const logged = new Map<string, Set<string>>();
@@ -166,7 +166,7 @@ export function boxAlertMail(deps: {
         mail.personId,
         deps.venueLanguage,
         code === BACKUP_DOWNLOADED_EMAIL_CODE ? "node.manage" : "system.manage",
-        deps.outsideHostname?.(),
+        await deps.outsideHostname?.(),
       );
       if (!recipient) return null;
       let params: Readonly<Record<string, unknown>> | undefined;

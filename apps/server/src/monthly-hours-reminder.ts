@@ -68,7 +68,7 @@ interface PreparedReminder {
 
 export function monthlyHoursReminderMail(deps: {
   managementOrigin: string;
-  outsideHostname?: () => string | undefined;
+  outsideHostname?: () => string | undefined | Promise<string | undefined>;
   venueLanguage: string;
 }): MailKindOwner<PreparedReminder> & { readRetry: RetryRead<PreparedReminder> } {
   const readRetry: RetryRead<PreparedReminder> = async (tx, { personId, params }, now, cache) => {
@@ -78,7 +78,7 @@ export function monthlyHoursReminderMail(deps: {
       deps.venueLanguage,
       "workforce.correct",
       personId,
-      deps.outsideHostname?.(),
+      await deps.outsideHostname?.(),
     );
     if (recipient === undefined) return null;
     const close = await nextMonthlyHoursClose(tx);

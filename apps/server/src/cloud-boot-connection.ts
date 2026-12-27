@@ -74,6 +74,7 @@ export function createCloudBootConnection(
           log("error", "stream.start_failed", { errorCode: codeOf(error) }),
         );
     },
+    nodeId: peer.nodeId,
     preparation:
       config.environment === "production" && backup
         ? preparationGoLive(peer, backup.turns, backup.reload)

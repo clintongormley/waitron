@@ -363,6 +363,26 @@ export function createCloudClientServices({
           : "retry";
       }
     },
+    async outsideHostname(availability = false) {
+      const state = await read();
+      if (availability) return staffHostnameFrom(state);
+      return options.nodeId && state?.outsideDashboardNode === options.nodeId
+        ? remoteCertificateHostnameFrom(state)
+        : undefined;
+    },
+    setOutsideDashboard(enabled: boolean, authorize: () => Promise<void>) {
+      return run(async () => {
+        const state = await read();
+        const hostname = remoteCertificateHostnameFrom(state);
+        if (!options.nodeId || !state?.view?.registration || (enabled && !hostname))
+          throw new AppError("cloud.not_configured", {});
+        await authorize();
+        if (enabled) state.outsideDashboardNode = options.nodeId;
+        else delete state.outsideDashboardNode;
+        await save(state);
+        return enabled ? hostname : undefined;
+      }, true);
+    },
     async staffAdmitted(): Promise<boolean> {
       return staffHostnameFrom(await read()) !== undefined;
     },
