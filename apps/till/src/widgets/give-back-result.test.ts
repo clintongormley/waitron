@@ -226,7 +226,7 @@ interface Shown {
   error: string;
   buttons: string[];
 }
-const BACK = ["Back to the receipt", "Find a bill"];
+const BACK = ["Back to the receipt", "Bills"];
 
 /** What an ending shows, read once its buttons are drawn and none is still sending. */
 async function shown(el: TillGiveBackDialog): Promise<Shown> {
@@ -1548,7 +1548,7 @@ describe("the foot's buttons", () => {
   const stopped = () =>
     underWay(UNDER_WAY, "stop", { ...UNDER_WAY, state: "filed", receiptPrint: NOT_QUEUED_HERE });
 
-  it("Find a bill closes the window towards the list once finished later", async () => {
+  it("Bills closes the window towards the list once finished later", async () => {
     const el = await stopped();
     await shown(el);
     const closed = vi.fn();

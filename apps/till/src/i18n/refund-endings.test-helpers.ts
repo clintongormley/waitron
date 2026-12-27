@@ -1,7 +1,7 @@
 /** What a person reads in Spanish when a refund ends, for the till refund window's tests. A line
  * starting with "!" is drawn in the normal text colour. */
 export const SPANISH_ENDINGS = {
-  buttons: ["Volver al ticket", "Buscar cuenta"],
+  buttons: ["Volver al ticket", "Cuentas"],
   cashInTwoSteps: {
     title: "Devuelto",
     heading: "25,00 € devueltos en efectivo",

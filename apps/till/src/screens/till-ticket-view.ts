@@ -96,7 +96,7 @@ export class TillTicketView extends LitElement {
   @property() invoiceLocale = "es-ES";
   @property({ type: Boolean, reflect: true }) historical = false;
   @property({ type: Boolean }) historicalDelivery = false;
-  @property({ attribute: false }) backKey: "find_bill.title" | "action.back" = "find_bill.title";
+  @property({ attribute: false }) backKey: "floor.bills" | "action.back" = "floor.bills";
   @property() found = "";
   @property({ attribute: false }) history?: (view: LitElement) => TemplateResult;
   @property({ attribute: false }) refundableTenders: RefundableTender[] = [];

@@ -960,7 +960,7 @@ export class FoundBillOpening {
       .autoRefreshBillDelivery=${h.documentDelivery().billFullInvoice}
       .useDeviceInvoicePrinter=${delivery.useDeviceInvoicePrinter}
       @back-to-find-bill=${() => h.navigation().backFromFoundDocument(false, () => h.opening.requestLeave(() => this.backToFindBill()))}
-      .backKey=${h.historicalReceipt?.returnTo === "origin" ? "action.back" : "find_bill.title"}
+      .backKey=${h.historicalReceipt?.returnTo === "origin" ? "action.back" : "floor.bills"}
       slot="drill"
       .result=${h.result()}
       .invoiceLocale=${h.invoiceLocale()}

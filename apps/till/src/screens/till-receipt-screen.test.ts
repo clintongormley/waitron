@@ -89,12 +89,12 @@ afterEach(() => {
 });
 
 describe("the receipt screen's top bar", () => {
-  it("heads a receipt found in Find a bill with its number over the row's place, time and person, back to Find a bill", async () => {
+  it("heads a receipt with its number over the row’s place, time and person, back to Bills", async () => {
     const { el } = await mountFound({ found: "Table 4 · 22:58 · Ana" });
     const bar = topBar(el);
     expect(bar.heading).toBe("A/1");
     expect(bar.subtitle).toBe("Table 4 · 22:58 · Ana");
-    expect(bar.backLabel).toBe(t("find_bill.title"));
+    expect(bar.backLabel).toBe(t("floor.bills"));
     expect(bar.hasAttribute("data-back-to-find-bill")).toBe(true);
     await bar.updateComplete;
     expect(bar.shadowRoot!.querySelector('[part="subtitle"]')!.textContent).toBe(
@@ -114,7 +114,7 @@ describe("the receipt screen's top bar", () => {
   it("is worded from the Spanish strings in Spanish", async () => {
     setLocale("es-ES");
     const { el } = await mountFound();
-    expect(topBar(el).backLabel).toBe(t("find_bill.title", "es-ES"));
+    expect(topBar(el).backLabel).toBe(t("floor.bills", "es-ES"));
   });
 
   it("shows Spanish Back whole, on one line, with the number still centred on a 390 px phone", async () => {
@@ -130,7 +130,7 @@ describe("the receipt screen's top bar", () => {
       await bar.updateComplete;
       await document.fonts.ready;
       const label = bar.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
-      expect(label.textContent).toBe(t("find_bill.title", "es-ES"));
+      expect(label.textContent).toBe(t("floor.bills", "es-ES"));
       expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
       expect(textRects(label)).toHaveLength(1);
       const heading = bar.shadowRoot!.querySelector('[part="heading"]')!.getBoundingClientRect();

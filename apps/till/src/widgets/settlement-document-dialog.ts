@@ -632,7 +632,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       this.#paidReceiptStatus().state === "unread";
     const billsUnconfirmed = loading || retryRead !== undefined;
     const restored = this.result.restoredCard;
-    const place = restored ? t("find_bill.title") : counter !== undefined ? order : table;
+    const place = restored ? t("floor.bills") : counter !== undefined ? order : table;
     const back =
       place !== ""
         ? fill(t(counter === undefined ? "paid.back_to" : "paid.counter_back_order"), { place })

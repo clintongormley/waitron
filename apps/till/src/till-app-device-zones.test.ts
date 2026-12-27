@@ -7823,7 +7823,7 @@ describe("a handheld's zones", () => {
           "Bills",
         ]);
         expect(drillBar.querySelector('[data-test="more-menu"]')).toBeVisible();
-        expect(drillBar.querySelector("button[aria-current]")).toBeNull();
+        expect([...drillBar.querySelectorAll("button[aria-current]")]).toEqual([buttons[2]]);
         expect(drill.getBoundingClientRect().bottom).toBeLessThanOrEqual(
           drillBar.getBoundingClientRect().top,
         );
@@ -7833,10 +7833,13 @@ describe("a handheld's zones", () => {
         const barColour = rgb(getComputedStyle(drillBar).backgroundColor);
         expect(distance(overlay, barColour)).toBeGreaterThan(4);
         expect(distance(painted, barColour)).toBeLessThan(4);
-        await userEvent.click(buttons.find((button) => button.textContent?.trim() === "Bills")!);
+        await navigate(el, "Bills");
+        await el.updateComplete;
+        expect(drill.hidden).toBe(false);
+        await navigate(el, "Tables");
         await vi.waitFor(() => {
           expect(drill.hidden).toBe(true);
-          expect(floor(el)?.shadowRoot?.querySelector("[data-find-bill]")).toBeVisible();
+          expect(floor(el)?.shadowRoot?.querySelector("[data-floor-overview]")).toBeVisible();
         });
       },
     );
