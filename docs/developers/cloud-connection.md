@@ -510,7 +510,8 @@ management origin and passkey hostname configured for the LAN.
 The Cloud worker creates the staff key and requests its certificate for the current Cloud name.
 On a test installation it opens the separate listener after the first valid chain arrives, or starts
 with the valid installed chain. After a rename the box retains the old chain, but Dashboard
-access waits for a valid certificate matching the newly assigned name.
+access waits for a valid certificate matching the newly assigned name. On a test installation,
+availability checks can still use the old name while its installed certificate remains valid.
 Ready replies refresh the listener immediately. Manual installations are checked every ten
 seconds. Only a valid replacement changes both the TLS context and accepted HTTP origin. An invalid
 replacement keeps the loaded context and logs `cloud.certificate_reload_failed`.

@@ -325,7 +325,8 @@ They default to loopback and 8443.
 In **System → Cloud services**, turn on **Remote access**, then **Dashboard outside the restaurant**.
 Production uses only the private socket. A test box can still serve `/public/availability`
 with the Dashboard switch off. The Dashboard needs a valid certificate for the assigned name.
-After a rename, access waits for the replacement certificate.
+After a rename, Dashboard access waits for the replacement certificate. A test box
+continues to answer availability checks on the name in its valid installed certificate.
 
 The separate HTTPS listener serves dashboard pages at `/` and their root paths directly from the built app.
 It forwards the management API, the dashboard's box and backup API groups, theme and content-language

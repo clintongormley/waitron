@@ -3857,6 +3857,7 @@ async function bootServer(
       // Roles can change live; fencing takes effect through a server restart.
       isPrimary: cloudPrimary,
       connection: cloudConnection,
+      outsideHostname: staff.outsideHostname,
       checkOutsideDashboard: staff.checkOutsideDashboard,
       closeOutsideListener: staff.closeOutsideListener,
       closeOutsideStreams: () => liveEvents.closeOutside(),

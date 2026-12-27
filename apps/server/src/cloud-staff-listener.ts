@@ -22,8 +22,8 @@ export function cloudStaffListener(
       .outsideHostname(availability && practice)
       .catch(() => undefined);
     const identity = listener?.tlsIdentity();
-    if (primary() && identity && identity.expiresAt > Date.now() && identity.hostname === assigned)
-      return assigned;
+    if (!primary() || !assigned || !identity || identity.expiresAt <= Date.now()) return;
+    if ((availability && practice) || identity.hostname === assigned) return identity.hostname;
   }
   async function refresh(signal?: AbortSignal) {
     if (!connection || !config.staff || !primary() || signal?.aborted) return;
@@ -42,15 +42,16 @@ export function cloudStaffListener(
   return {
     async checkOutsideDashboard(hostname: string) {
       await refresh();
-      // The tunnel discovers the new socket on a two-second poll.
-      for (let attempt = 0; attempt < 3; attempt++) {
-        if (attempt) await delay(1100);
+      // The tunnel sleeps between polls and may also be probing its peer.
+      const deadline = AbortSignal.timeout(6000);
+      while (!deadline.aborted) {
         const response = await fetch(`https://${hostname}/`, {
           method: "HEAD",
           redirect: "error",
-          signal: AbortSignal.timeout(2000),
+          signal: AbortSignal.any([deadline, AbortSignal.timeout(2000)]),
         }).catch(() => undefined);
         if (response?.status === 200 && (await outsideHostname()) === hostname) return;
+        await delay(1100, undefined, { signal: deadline }).catch(() => undefined);
       }
       throw new AppError("cloud.tunnel_unavailable", {});
     },

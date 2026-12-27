@@ -37,6 +37,7 @@ export interface CloudApiDeps {
   connection?: CloudConnection;
   closeOutsideStreams?: () => void;
   closeOutsideListener?: () => Promise<void>;
+  outsideHostname?: () => Promise<string | undefined>;
   checkOutsideDashboard?: (hostname: string) => Promise<void>;
   errorReports?: Pick<ReturnType<typeof createCloudErrorReports>, "enabled" | "setEnabled">;
   replacement?: Pick<
@@ -240,6 +241,11 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
         code: "",
         configured: false,
       };
+      if (
+        status.outsideDashboardHostname &&
+        status.outsideDashboardHostname !== (await deps.outsideHostname?.())
+      )
+        delete status.outsideDashboardHostname;
       let replacement = null;
       let replacementPending = false;
       let replacementError: string | null = null;

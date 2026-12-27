@@ -127,19 +127,24 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
     running = undefined;
     running = await startServer(env, env);
     expect((await ask()).status).toBe(200);
+    const oldAvailability = () =>
+      served.staff!(new Request("https://staff.first.example.test/public/availability"));
     hostname = "staff.next.example.test";
     await f.client.refresh();
     expect((await ask("staff.first.example.test")).status).toBe(404);
+    expect((await oldAvailability()).status).toBe(200);
     await running.close();
     running = undefined;
     running = await startServer(env, env);
     expect((await ask("staff.first.example.test")).status).toBe(404);
+    expect((await oldAvailability()).status).toBe(200);
     await install();
     await worker!.onStaffCertificate!(new AbortController().signal);
     expect((await ask()).status).toBe(401);
     cookie = await outsideCookie(suite.db, venue.managerId, hostname);
     expect((await ask()).status).toBe(200);
     expect((await ask("staff.first.example.test")).status).toBe(404);
+    expect((await oldAvailability()).status).toBe(404);
     await f.client.setRemoteAccess(false, async () => {});
     expect((await ask()).status).toBe(404);
     expect(
@@ -297,17 +302,17 @@ async function expectGuestBoot(
         if (String(url) !== `https://${hostname}/`) throw new Error("Unexpected address");
         if (init?.redirect !== "error") throw new Error("Redirects must be refused");
         if (++attempts === 1) throw new Error("Tunnel starting");
-        if (attempts === 3)
+        if (attempts === 5)
           await new Promise((_, reject) =>
             init?.signal?.addEventListener("abort", () => reject(new Error("Timed out"))),
           );
         const result =
-          attempts === 2 ? await read("/", init.method, {}, undefined, staff) : { status: 503 };
+          attempts === 4 ? await read("/", init.method, {}, undefined, staff) : { status: 503 };
         return new Response(null, { status: result.status ?? 500 });
       });
       try {
         await check!(hostname);
-        expect(attempts).toBe(2);
+        expect(attempts).toBe(4);
         await expect(check!(hostname)).rejects.toMatchObject({ code: "cloud.tunnel_unavailable" });
       } finally {
         probe.mockRestore();

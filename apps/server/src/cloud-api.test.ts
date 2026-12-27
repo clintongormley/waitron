@@ -854,6 +854,7 @@ it("requires an administrator for both outside Dashboard changes and fresh proof
     const outgoing = new EventEmitter();
     const close = vi.fn();
     let reachable = true;
+    let installed = "old.example.test";
     let primary = true;
     mountCloudApi(
       app,
@@ -864,6 +865,7 @@ it("requires an administrator for both outside Dashboard changes and fresh proof
         isPrimary: () => primary,
         closeOutsideStreams: () => bus.closeOutside(),
         closeOutsideListener: close,
+        outsideHostname: async () => installed,
         checkOutsideDashboard: async (name) => {
           expect(name).toBe(hostname);
           expect(await connection.outsideHostname()).toBe(hostname);
@@ -898,6 +900,13 @@ it("requires an administrator for both outside Dashboard changes and fresh proof
     await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, who.session));
     const stale = await outsideCookie(suite.db, who.id);
     expect(await (await send(true)).json()).toMatchObject({ outsideDashboardEnabled: true });
+    const statusView = async () =>
+      (
+        await app.request("/management-api/cloud/status", { headers: { cookie: who.cookie } })
+      ).json();
+    expect(await statusView()).not.toHaveProperty("outsideDashboardHostname");
+    installed = hostname;
+    expect((await statusView()).outsideDashboardHostname).toBe(hostname);
     const outside = "https://" + hostname;
     expect((await send(false, outside, stale)).status).toBe(401);
     const current = await outsideCookie(suite.db, who.id);
