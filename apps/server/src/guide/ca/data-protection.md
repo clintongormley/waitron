@@ -617,7 +617,7 @@ actiu amb accés al tauler. Aquest administrador obre **Configuració del compte
 al costat d’**Aplicació d’autenticació** i la torna a configurar.
 
 Revoca les claus d’accés antigues al proveïdor d’emmagatzematge. Waitron no ho pot fer per tu. A
-**Còpies de seguretat**, obre la pàgina **Còpia contínua**, tria **Canvia la ubicació de la còpia de seguretat** i introdueix les claus
+**Còpies de seguretat**, obre la pàgina **Còpia contínua**, tria **Canvia la ubicació** i introdueix les claus
 noves. Les còpies programades fora del servidor tenen claus pròpies que aquesta acció no modifica.
 Si feien servir les antigues, obre també la pàgina **Còpia programada**, introdueix les
 noves a **Identificador de la clau d’accés** i **Clau d’accés secreta** i tria **Desa els canvis**.

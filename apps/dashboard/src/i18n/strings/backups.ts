@@ -199,8 +199,6 @@ export const catalanBackups = {
   "backup.weekday.sun": "dg.",
   "stream.settings_load_error":
     "No s’ha pogut carregar la configuració de la ubicació de la còpia de seguretat.",
-  "stream.explanation":
-    "En qüestió de segons, el servidor envia cada canvi a la teva ubicació de la còpia de seguretat, un emmagatzematge teu compatible amb S3. Si perds el servidor, pots fer servir aquesta còpia i el paquet de recuperació per reconstruir-ne un de nou.",
   "stream.not_primary":
     "Només el servidor principal envia la còpia a la teva ubicació de la còpia de seguretat.",
   "stream.settings_incomplete":
@@ -210,13 +208,12 @@ export const catalanBackups = {
   "stream.state.streaming": "Activada",
   "stream.state.paused": "En pausa. No es pot accedir a la ubicació de la còpia de seguretat.",
   "stream.state.not_running": "No està en marxa",
-  "stream.status.lag": "Canvis que encara no són a la ubicació de la còpia de seguretat",
+  "stream.status.lag": "Canvis pendents de copiar",
   "stream.status.lag_none": "Cap",
   "stream.status.lag_under_minute": "Menys d’un minut d’espera",
   "stream.status.lag_minutes": "{minutes} min d’espera",
   "stream.status.last": "Última còpia confirmada",
   "stream.status.never": "Encara cap",
-  "stream.status.bucket_check": "Comprovació de la ubicació de la còpia de seguretat",
   "stream.form.endpoint": "Adreça (en blanc per a Amazon S3)",
   "stream.form.region": "Regió",
   "stream.form.bucket": "Nom del contenidor",
@@ -234,7 +231,7 @@ export const catalanBackups = {
   "stream.form.test": "Prova",
   "stream.form.save": "Desa i activa",
   "stream.form.encryption_setting":
-    "En desar, es pot activar l’ús de claus de xifratge proporcionades pel client als ajustos de la ubicació de la còpia de seguretat. Aquest canvi es manté si falla una comprovació posterior.",
+    "Desar pot canviar els ajustos del teu emmagatzematge, encara que després falli la comprovació.",
   "stream.form.cancel": "Cancel·la",
   "stream.form.test_passed":
     "La ubicació de la còpia de seguretat ha superat les comprovacions d’accés, escriptura segura i xifratge.",
@@ -247,7 +244,8 @@ export const catalanBackups = {
   "stream.field.check": "Comprova aquest valor.",
   "stream.error.recovery_key_too_short":
     "La clau de les còpies d’aquest servidor és massa curta i la còpia contínua no la pot fer servir.",
-  "stream.change": "Canvia la ubicació de la còpia de seguretat",
+  "stream.location": "Ubicació de la còpia de seguretat",
+  "stream.stopped": "Aturada",
   "stream.turn_off": "Desactiva",
   "stream.restart": "Torna a iniciar la còpia",
   "stream.turn_off_confirm": "Vols desactivar aquesta còpia?",
@@ -383,17 +381,15 @@ export const valencianBackups = {
   "backup.edit.save": "Guarda els canvis",
   "backup.turn_off.explain":
     "Les còpies programades es paren. Es conserven la destinació guardada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia guardat.",
-  "stream.explanation":
-    "En qüestió de segons, el servidor envia cada canvi a la teua ubicació de la còpia de seguretat, un emmagatzematge teu compatible amb S3. Si perds el servidor, pots fer servir esta còpia i el paquet de recuperació per a reconstruir-ne un de nou.",
   "stream.not_primary":
     "Només el servidor principal envia la còpia a la teua ubicació de la còpia de seguretat.",
   "stream.settings_incomplete":
     "Els ajustos guardats de la ubicació de la còpia de seguretat són incomplets.",
-  "stream.status.lag": "Canvis que encara no estan en la ubicació de la còpia de seguretat",
+  "stream.stopped": "Parada",
   "stream.form.bucket_required": "Ompli el camp «Nom del contenidor».",
   "stream.form.save": "Guarda i activa",
   "stream.form.encryption_setting":
-    "En guardar, es pot activar l’ús de claus de xifratge proporcionades pel client en els ajustos de la ubicació de la còpia de seguretat. Este canvi es manté si falla una comprovació posterior.",
+    "Guardar pot canviar els ajustos del teu emmagatzematge, encara que després falle la comprovació.",
   "stream.form.test_passed":
     "La ubicació de la còpia de seguretat ha superat les comprovacions d’accés, escriptura segura i xifratge.",
   "stream.field.prefix_folders":

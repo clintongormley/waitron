@@ -246,8 +246,6 @@ export const basqueBackups = {
   "backup.weekday.sat": "Lr.",
   "backup.weekday.sun": "Ig.",
   "stream.settings_load_error": "Ezin izan dira segurtasun-kopien kokapenaren ezarpenak kargatu.",
-  "stream.explanation":
-    "Waitron zerbitzariak aldaketa bakoitza segundo gutxitan bidaltzen du zure segurtasun-kopien kokapenera, hau da, zurea den eta S3rekin bateragarria den biltegi batera. Zerbitzaria galduz gero, beste batean berregin dezakezu berreskuratze-paketearekin.",
   "stream.not_primary":
     "Waitron zerbitzari nagusiak soilik bidaltzen du kopia zure segurtasun-kopien kokapenera.",
   "stream.settings_incomplete":
@@ -257,13 +255,12 @@ export const basqueBackups = {
   "stream.state.streaming": "Aktibatuta",
   "stream.state.paused": "Pausatuta · Ezin da segurtasun-kopien kokapenera sartu",
   "stream.state.not_running": "Geldituta",
-  "stream.status.lag": "Segurtasun-kopien kokapenera bidaltzeko dauden aldaketak",
+  "stream.status.lag": "Kopiatzeko dauden aldaketak",
   "stream.status.lag_none": "Bat ere ez",
   "stream.status.lag_under_minute": "Minutu bat baino gutxiagoko atzerapena",
   "stream.status.lag_minutes": "{minutes} min-ko atzerapena",
   "stream.status.last": "Berretsitako azken kopia",
   "stream.status.never": "Oraindik bat ere ez",
-  "stream.status.bucket_check": "Segurtasun-kopien kokapenaren egiaztapena",
   "stream.form.endpoint": "Helbidea (hutsik Amazon S3rako)",
   "stream.form.region": "Eskualdea",
   "stream.form.bucket": "Edukiontziaren izena",
@@ -281,7 +278,7 @@ export const basqueBackups = {
   "stream.form.test": "Probatu",
   "stream.form.save": "Gorde eta aktibatu",
   "stream.form.encryption_setting":
-    "Gordetzean baliteke segurtasun-kopien kokapenaren ezarpenetan norberaren zifratze-gakoak erabiltzea baimentzea. Aldaketak bere horretan dirau ondorengo egiaztapen batek huts egiten badu ere.",
+    "Gordetzean baliteke biltegiratzearen ezarpenak aldatzea, ondorengo egiaztapenak huts egiten badu ere.",
   "stream.form.cancel": "Utzi",
   "stream.form.test_passed":
     "Segurtasun-kopien kokapenak sarbidearen, idazketa seguruaren eta zifratzearen egiaztapenak gainditu ditu.",
@@ -294,7 +291,8 @@ export const basqueBackups = {
   "stream.field.check": "Egiaztatu balio hau.",
   "stream.error.recovery_key_too_short":
     "Waitron zerbitzari honen segurtasun-kopien gakoa laburregia da etengabeko kopiarako.",
-  "stream.change": "Aldatu segurtasun-kopien kokapena",
+  "stream.location": "Segurtasun-kopien kokapena",
+  "stream.stopped": "Geldituta",
   "stream.turn_off": "Desaktibatu",
   "stream.restart": "Hasi kopia berriro",
   "stream.turn_off_confirm": "Kopia hau desaktibatu nahi duzu?",

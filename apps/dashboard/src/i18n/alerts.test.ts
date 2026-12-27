@@ -981,8 +981,8 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.stream_refused",
       "pointer_changed",
-      "“Change backup location” in Backups only if",
-      "«Cambiar la ubicación de la copia de seguridad» en Copias de seguridad solo si",
+      "“Change location” in Backups only if",
+      "«Cambiar la ubicación» en Copias de seguridad solo si",
     ],
     [
       "backup.stream_refused",
@@ -1845,7 +1845,7 @@ describe("regional backup and box alerts", () => {
   ] as const)("names the backup location controls in %s", (locale, thisBox) => {
     const params = { reason: "pointer_changed" };
     const location = alertMessage("backup.stream_refused", params, locale);
-    expect(location).toContain(t("stream.change", locale));
+    expect(location).toContain(t("backup.front.change_location", locale));
     expect(location).toContain(t("nav.backup", locale));
     expect(location).toContain(
       `Si un altre servidor ha substituït ${thisBox} servidor, apaga ${thisBox} servidor.`,
@@ -1854,7 +1854,7 @@ describe("regional backup and box alerts", () => {
     expect(standby).toContain(
       "Un altre servidor pot estar copiant les dades al servidor de reserva.",
     );
-    expect(standby).not.toContain(t("stream.change", locale));
+    expect(standby).not.toContain(t("backup.front.change_location", locale));
   });
 
   it.each([
@@ -2606,7 +2606,7 @@ it("formats the archive date in a Basque backup alert", () => {
 
 it("names the Basque backup location control in the refusal", () => {
   const message = alertMessage("backup.stream_refused", { reason: "pointer_changed" }, "eu-ES");
-  expect(message).toContain(t("stream.change", "eu-ES"));
+  expect(message).toContain(t("backup.front.change_location", "eu-ES"));
   expect(message).toContain(t("nav.backup", "eu-ES"));
 });
 

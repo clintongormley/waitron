@@ -103,7 +103,14 @@ async function mount(api: DashboardApi, props: Partial<StreamSettingsPanel> = {}
 const q = (el: StreamSettingsPanel, sel: string) => el.shadowRoot!.querySelector<HTMLElement>(sel);
 const field = (el: StreamSettingsPanel, name: string) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`wt-input[name=${name}]`)!;
-const text = (el: StreamSettingsPanel, sel: string) => q(el, sel)?.textContent?.trim();
+function text(el: StreamSettingsPanel, sel: string) {
+  const node = q(el, sel);
+  const reason = node?.querySelector(".fault > span");
+  if (reason) return reason.textContent?.trim();
+  return node?.matches("wt-menu-row")
+    ? node.shadowRoot?.querySelector(".value")?.textContent?.trim()
+    : node?.textContent?.trim();
+}
 function formRefusal(el: StreamSettingsPanel) {
   return formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!);
 }
@@ -655,6 +662,84 @@ describe("stream-settings-panel: the bucket form", () => {
 });
 
 describe("stream-settings-panel: once set up", () => {
+  it.each([true, false])(
+    "shows a stopped copy's time only when known (known: %s)",
+    async (known) => {
+      vi.setSystemTime(new Date("2026-09-23T12:00:00Z"));
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const { el } = await mount(
+        stubApi(
+          {},
+          withStatus({
+            state: "off",
+            reason: "start_failed",
+            stateSince: STREAMING.stateSince,
+            ...(known ? { lastConfirmedUploadAt: STREAMING.lastConfirmedUploadAt } : {}),
+          }),
+        ),
+      );
+      expect(text(el, "[data-test=stream-last]")).toBe(known ? "Today 10:16" : undefined);
+      expect(q(el, "[data-test=stream-lag]")).toBeNull();
+      expect(text(el, "wt-lozenge")).toBe("Stopped");
+      expect(text(el, "[data-test=stream-state]")).toContain("New changes are not reaching it.");
+      expect(q(el, "[data-test=restart]")).not.toBeNull();
+    },
+  );
+
+  it("keeps the confirmed copy and Cancel when a replacement location fails its test", async () => {
+    const api = stubApi(
+      {
+        testStreamBucket: vi.fn().mockRejectedValue({
+          code: "backup.stream_test_failed",
+          params: { reason: "access_denied" },
+        }),
+      },
+      ON,
+    );
+    const { el } = await mount(api);
+    expect(text(el, "[data-test=location]")).toBe("venue-copy");
+    expect(text(el, "[data-test=change]")).toBe("Change location");
+    const last = text(el, "[data-test=stream-last]");
+    expect(last).toBeTruthy();
+    await press(el, "change");
+    type(el, "bucket-name", "new-copy");
+    type(el, "bucket-secret-access-key", "example-secret");
+    await press(el, "test");
+    expect(await bottomOf(el)).toContain(t("stream.probe.access_denied"));
+    expect(text(el, "[data-test=stream-last]")).toBe(last);
+    expect(field(el, "bucket-name").value).toBe("new-copy");
+    await press(el, "cancel");
+    expect(text(el, "[data-test=location]")).toBe("venue-copy");
+  });
+
+  it("keeps a refused Turn off beside Turn off even when restart is offered", async () => {
+    const { el } = await mount(
+      stubApi(
+        {
+          turnOffStream: vi.fn().mockRejectedValue({ code: "backup.reload_in_progress" }),
+        },
+        withStatus({ ...STREAMING, state: "off", reason: "start_failed" }),
+      ),
+    );
+    await press(el, "turn-off");
+    await press(el, "turn-off");
+    const error = q(el, "[data-error][role=alert]")!.getBoundingClientRect();
+    expect(error.top).toBeGreaterThan(q(el, "[data-test=change]")!.getBoundingClientRect().bottom);
+    expect(error.bottom).toBeLessThan(q(el, "[data-test=turn-off]")!.getBoundingClientRect().top);
+  });
+
+  it("lets you cancel turning off without stopping the copy", async () => {
+    const api = stubApi({}, ON);
+    const { el } = await mount(api);
+    await press(el, "turn-off");
+    await press(el, "cancel");
+    await press(el, "turn-off");
+    expect(api.turnOffStream).not.toHaveBeenCalled();
+    expect(text(el, "[data-test=turn-off]")).toBe(t("stream.turn_off_confirm"));
+  });
+
   it("keeps no secret after Save: Change opens with it blank and the other fields from the server's answer", async () => {
     const api = stubApi();
     const { el } = await mount(api);
@@ -755,7 +840,7 @@ describe("stream-settings-panel: once set up", () => {
       const { el } = await mount(stubApi({}, withStatus(status)));
       expect(text(el, "[data-test=stream-state]")).toBe(
         "reason" in status
-          ? "The continuous copy is stopped. New changes are not reaching it. Sales continue. The box has no record linking it to this venue."
+          ? "New changes are not reaching it. The box has no record linking it to this venue."
           : t("stream.state.not_running"),
       );
       expect(q(el, "[data-test=stream-lag]")).toBeNull();
@@ -1187,12 +1272,12 @@ describe("stream-settings-panel: Start the copy again", () => {
   it.each([
     [
       "en-GB",
-      "The continuous copy is stopped. New changes are not reaching it. Sales continue. The box could not find or create the copy marker.",
+      "New changes are not reaching it. The box could not find or create the copy marker.",
       "Start the copy again",
     ],
     [
       "es-ES",
-      "La copia continua está detenida. Los cambios nuevos no llegan a la ubicación de la copia de seguridad. Las ventas continúan. El servidor no ha podido encontrar ni crear el marcador de la copia.",
+      "Los cambios nuevos no llegan a la ubicación de la copia de seguridad. El servidor no ha podido encontrar ni crear el marcador de la copia.",
       "Volver a iniciar la copia",
     ],
   ])("explains the missing pointer and offers recovery in %s", async (locale, message, label) => {
@@ -1299,16 +1384,16 @@ describe("stream-settings-panel: Start the copy again", () => {
         q(el, `[data-test=${name}]`)!,
       );
       const [retry, change, off] = actions.map((button) => button.getBoundingClientRect());
-      expect(retry!.width).toBe(change!.width);
-      expect(off!.width).toBe(retry!.width);
+      expect(change!.top).toBeGreaterThan(retry!.bottom);
+      expect(off!.left).toBeLessThan(change!.left);
       expect(off!.top).toBeGreaterThan(change!.bottom);
-      expect(actions[2]!.getAttribute("variant")).toBe("secondary");
+      expect(actions[2]!.getAttribute("variant")).toBe("ghost");
     } finally {
       await page.viewport(1280, 900);
     }
   });
 
-  it("is not offered while the Change backup location form is open", async () => {
+  it("is not offered while the Change location form is open", async () => {
     const { el } = await mount(stubApi({}, STOPPED));
     expect(q(el, "[data-test=restart]")).not.toBeNull();
     await press(el, "change");

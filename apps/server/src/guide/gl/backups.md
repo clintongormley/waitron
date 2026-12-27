@@ -70,10 +70,10 @@ Conserva as chaves e os paquetes anteriores das copias que aínda gardas. Consul
 
 O modo Demostración non ofrece esta copia.
 
-En **Copias de seguridade**, escolle **Configura** baixo **Copia continua sen configurar** e introduce os datos de conexión da localización das copias de seguridade. Escolle **Proba** e despois **Garda e activa**. Revisa **Última copia confirmada** e **Cambios pendentes na localización das copias de seguridade** para saber ata que punto está ao día a túa copia.
+En **Copias de seguridade**, escolle **Configura** baixo **Copia continua sen configurar** e introduce os datos de conexión da localización das copias de seguridade. Escolle **Proba** e despois **Garda e activa**. Revisa **Última copia confirmada** e **Cambios por copiar** para saber ata que punto está ao día a túa copia.
 
-Usa **Cambia a localización das copias de seguridade** para actualizar a conexión. Se precisas restaurar a copia noutro servidor, segue [Escolle a túa copia](backup-recovery.md#source).
+Usa **Cambia a localización** para actualizar a conexión. Se precisas restaurar a copia noutro servidor, segue [Escolle a túa copia](backup-recovery.md#source).
 
-Se a copia se detén, le o motivo na primeira parte de **Copias de seguridade**. Se aparece **Volve iniciar a copia**, esa opción volve intentalo coa configuración gardada. Se o cartafol contén unha copia que Waitron non pode usar, escolle un cartafol sen usar en **Cambia a localización das copias de seguridade**.
+Se a copia se detén, le o motivo na primeira parte de **Copias de seguridade**. Se aparece **Volve iniciar a copia**, esa opción volve intentalo coa configuración gardada. Se o cartafol contén unha copia que Waitron non pode usar, escolle un cartafol sen usar en **Cambia a localización**.
 
-Se a túa localización das copias de seguridade indica que outro servidor pode estar a gardar a copia, usa **Cambia a localización das copias de seguridade** só se sabes que este servidor atende o local. Se indica que outro servidor puido facerse cargo da copia, reiniciar este servidor non a reanudará. Escolle un cartafol novo só se sabes que este servidor atende o local. Se outro servidor substituíu este, apágao.
+Se a túa localización das copias de seguridade indica que outro servidor pode estar a gardar a copia, usa **Cambia a localización** só se sabes que este servidor atende o local. Se indica que outro servidor puido facerse cargo da copia, reiniciar este servidor non a reanudará. Escolle un cartafol novo só se sabes que este servidor atende o local. Se outro servidor substituíu este, apágao.

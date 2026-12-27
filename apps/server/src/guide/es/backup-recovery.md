@@ -6,7 +6,7 @@ Las copias programadas y la copia continua usan cada una la carpeta que elijas, 
 
 Con las copias programadas activadas, elige **Hacer copia ahora** en **Copias de seguridad** para hacer una copia en tus destinos guardados. Consulta el estado en esa página para ver el resultado. Cuenta como una de tus copias guardadas, así que, con un límite de dos, dos copias manuales sustituyen a las anteriores.
 
-Usa una carpeta para la copia continua que no contenga la copia de otro flujo. Cuando Waitron diga que la carpeta contiene una copia que no puede usar, elige **Cambiar la ubicación de la copia de seguridad** e introduce otra carpeta.
+Usa una carpeta para la copia continua que no contenga la copia de otro flujo. Cuando Waitron diga que la carpeta contiene una copia que no puede usar, elige **Cambiar la ubicación** e introduce otra carpeta.
 
 Puedes compartir una carpeta de copias entre servidores: cada servidor elimina solo sus propias copias. Tras una restauración, elige una carpeta nueva si quieres conservar para siempre todas las copias anteriores, porque el servidor restaurado puede eliminarlas pasados 90 días, o antes si cambias cuántas copias guardar o qué antigüedad pueden tener. Waitron deja intactas las copias de otros servidores y los archivos que no reconoce; gestiona esos archivos cuando necesites más espacio.
 
@@ -236,7 +236,7 @@ usar **Estado del servidor**, **Reiniciar el servidor** cuando no estéis atendi
 copia completa con un marcador nuevo; las cajas dejan de vender durante el reinicio.
 
 Si la copia continua indica que no se han podido usar sus ajustes de forma segura, abre
-**Copia continua** en **Copias de seguridad** y elige **Cambiar la ubicación de la copia de seguridad**. Corrige los campos señalados. **Probar** comprueba el acceso, la escritura segura y el cifrado sin cambiar los ajustes.
+**Copia continua** en **Copias de seguridad** y elige **Cambiar la ubicación**. Corrige los campos señalados. **Probar** comprueba el acceso, la escritura segura y el cifrado sin cambiar los ajustes.
 Lee un archivo de prueba con la clave correcta y comprueba que no se pueda leer con una clave incorrecta ni sin clave.
 Si el proveedor permite leer el archivo sin la clave correcta, elige otro proveedor.
 **Probar** también indica si los ajustes del proveedor bloquean las claves de cifrado proporcionadas por el cliente.

@@ -153,6 +153,10 @@ const copy = (
   action: BackupAction | null = null,
 ): StreamFault => ({ trouble, line, reason, action });
 
+export function stoppedCopyReason(reason: unknown, spare: "" | "_spare"): string {
+  return why(`stream_stopped${spare}`, { cause: listed("bucket_copy_stop", reason) });
+}
+
 /** What each continuous-copy alert says, in the order the first line prefers them. */
 const STREAM_FAULTS: Readonly<
   Record<
@@ -166,7 +170,7 @@ const STREAM_FAULTS: Readonly<
       : copy(
           "stopped",
           first(`stream_stopped${spare}`),
-          why(`stream_stopped${spare}`, { cause: listed("bucket_copy_stop", reason) }),
+          stoppedCopyReason(reason, spare),
           canRetry ? "restart_copy" : null,
         ),
   "backup.stream_refused": ({ reason }, spare) =>

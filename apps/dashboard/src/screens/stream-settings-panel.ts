@@ -5,6 +5,8 @@ import { subscribeLocalDay, isPlainWebAddress, formatRecentMinute } from "@waitr
 import {
   ChangeObserver,
   baseStyles,
+  cardFrameStyles,
+  visuallyHiddenStyles,
   formMessage,
   formMessageStyles,
   draftScopeFor,
@@ -24,6 +26,8 @@ import { alertMessage } from "../i18n/alerts.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
+import { copyRowStyles, faultLine } from "./backup-copy-rows.js";
+import { stoppedCopyReason } from "./backup-faults.js";
 import { canRetryStream, streamFailureAlert } from "./stream-status-guidance.js";
 import { goToLabel, streamAlertSuggestsDiagnostics } from "../widgets/alert-format.js";
 import {
@@ -94,6 +98,7 @@ function stateKey(status: StreamStatusView): StringKey {
 interface Failure {
   code: string;
   reason: string | null;
+  restart?: boolean;
 }
 
 function failureOf(error: unknown): Failure {
@@ -113,21 +118,30 @@ export class StreamSettingsPanel extends LitElement {
     baseStyles,
     formMessageStyles,
     dashboardReadNoticeStyles,
+    copyRowStyles,
     css`
       :host {
         display: block;
       }
       section,
-      .form {
+      .box,
+      .retry {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-3);
       }
       section {
-        container: stream-panel / inline-size;
+        gap: var(--wt-space-5);
       }
-      /* The section's 12 px gap gives the line part of its 16 px above and all of its 12 px below. */
-      section > .form-message {
+      .box {
+        ${cardFrameStyles}
+        --wt-field-max-width: none;
+      }
+      .location {
+        overflow-wrap: anywhere;
+      }
+      .box > .form-message,
+      .retry > .form-message {
         --wt-form-message-margin: calc(var(--wt-space-4) - var(--wt-space-3)) 0 0;
       }
       p {
@@ -137,37 +151,33 @@ export class StreamSettingsPanel extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
-      .status {
-        margin: 0;
-        padding: var(--wt-space-3);
-        background: var(--wt-color-surface);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        display: grid;
-        gap: var(--wt-space-1);
+      .state:not(:first-child) {
+        margin-block-start: var(--wt-space-3);
       }
-      .status dt {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
+      .running {
+        ${visuallyHiddenStyles}
       }
-      .status dd {
-        margin: 0 0 var(--wt-space-2);
-        color: var(--wt-color-text);
+      .rows {
+        margin-block-start: calc(-1 * var(--wt-space-3));
       }
-      .actions {
+      .rows > .entry:first-child::before {
+        border: 0;
+      }
+      wt-menu-row {
+        --wt-menu-row-padding-end: var(--wt-space-4);
+      }
+      wt-menu-row::part(trailing) {
+        white-space: normal;
+        text-align: end;
+      }
+      .end {
+        align-self: flex-end;
+      }
+      .confirm {
         display: flex;
+        justify-content: space-between;
         gap: var(--wt-space-2);
-        align-items: center;
         flex-wrap: wrap;
-      }
-      @container stream-panel (max-width: 440px) {
-        .actions {
-          flex-direction: column;
-          align-items: stretch;
-        }
-      }
-      .status-action {
-        margin-block-start: var(--wt-space-2);
       }
       .passed {
         color: var(--wt-color-text);
@@ -308,7 +318,7 @@ export class StreamSettingsPanel extends LitElement {
     this.readFailure = null;
   }
 
-  #fail(error: unknown): void {
+  #fail(error: unknown, restart = false): void {
     const code = codeOf(error);
     const named = (error as { params?: Record<string, unknown> }).params?.field;
     if (
@@ -326,7 +336,7 @@ export class StreamSettingsPanel extends LitElement {
       void this.#feedback.focus(this.shadowRoot!);
       return;
     }
-    this.failure = failureOf(error);
+    this.failure = { ...failureOf(error), restart };
   }
 
   #clearMessages(): void {
@@ -456,7 +466,7 @@ export class StreamSettingsPanel extends LitElement {
       this.#trackShownForm(settings);
       this.api.liveData.invalidate([{ type: "backup_status" }]);
     } catch (error) {
-      if (current()) this.#fail(error);
+      if (current()) this.#fail(error, true);
     } finally {
       if (current()) this.busy = false;
     }
@@ -502,7 +512,6 @@ export class StreamSettingsPanel extends LitElement {
               </div>`
             : nothing
         }
-        <p class="hint">${t("stream.explanation")}</p>
         ${s === undefined ? nothing : this.#renderBody(s, refusal)}
         ${!s?.isPrimary ? formMessage(refusal) : nothing}
         ${denied ? formMessage(codeMessage("authorization.not_permitted")) : nothing}
@@ -514,95 +523,149 @@ export class StreamSettingsPanel extends LitElement {
     if (!s.isPrimary) {
       return html`<p class="hint" data-test="not-primary">${t("stream.not_primary")}</p>`;
     }
+    const retry = s.configured && !this.editing && canRetryStream(s.status);
     return html`
-      ${s.configured ? this.#renderStatus(s.status) : nothing}
       ${
-        s.configured && s.bucket === null
-          ? html`<p class="hint" data-test="settings-incomplete">
-              ${t("stream.settings_incomplete")}
-            </p>`
-          : nothing
-      }
-      ${
-        !s.configured || this.editing
-          ? this.#renderForm(s.configured, refusal)
-          : html`${formMessage(refusal)}
-              <div class="actions">
-                ${
-                  canRetryStream(s.status)
-                    ? html`<wt-button
+        s.configured
+          ? html`<div class="box">
+              ${this.#renderStatus(s.status)}
+              ${s.bucket === null ? html`<p data-test="settings-incomplete">${t("stream.settings_incomplete")}</p>` : nothing}
+              ${
+                retry
+                  ? html`<div class="retry">
+                      ${this.failure?.restart ? formMessage(refusal) : nothing}
+                      <wt-button
+                        class="end"
                         variant="primary"
                         data-test="restart"
                         ?disabled=${this.busy}
                         @click=${() => void this.#restart()}
                         >${t("stream.restart")}</wt-button
+                      >
+                    </div>`
+                  : nothing
+              }
+            </div>`
+          : nothing
+      }
+      ${
+        !s.configured || this.editing
+          ? this.#renderForm(s.configured, refusal)
+          : html` <div class="box">
+              ${
+                s.bucket
+                  ? html`<div>
+                      <p class="hint">${t("stream.location")}</p>
+                      <p class="location" data-test="location">${s.bucket.bucket}</p>
+                    </div>`
+                  : nothing
+              }
+              <wt-button
+                class="end"
+                variant="secondary"
+                data-test="change"
+                @click=${() => this.#startEdit()}
+              >
+                ${t("backup.front.change_location")}</wt-button
+              >
+              ${retry && this.failure?.restart ? nothing : formMessage(refusal)}
+              <div class="confirm">
+                ${
+                  this.turnOffArmed
+                    ? html`<wt-button
+                        variant="ghost"
+                        data-test="cancel"
+                        @click=${() => this.#clearMessages()}
+                        >${t("stream.form.cancel")}</wt-button
                       >`
                     : nothing
                 }
-                <wt-button variant="secondary" data-test="change" @click=${() => this.#startEdit()}
-                  >${t("stream.change")}</wt-button
-                >
                 <wt-button
-                  variant=${this.turnOffArmed ? "danger" : "secondary"}
+                  variant=${this.turnOffArmed ? "danger" : "ghost"}
                   data-armed=${this.turnOffArmed ? "true" : nothing}
                   data-test="turn-off"
                   ?disabled=${this.busy}
                   @click=${() => void this.#turnOff()}
                   >${t(this.turnOffArmed ? "stream.turn_off_confirm" : "stream.turn_off")}</wt-button
                 >
-              </div>`
+              </div>
+            </div>`
       }
     `;
   }
 
   #renderStatus(status: StreamStatusView): TemplateResult {
     const failure = streamFailureAlert(status);
+    const stopped =
+      failure?.code === "backup.stream_stopped" && !failure.params.numberedKeyRequired;
+    const last = "lastConfirmedUploadAt" in status ? status.lastConfirmedUploadAt : undefined;
+    const showLast = last != null || (!failure && "lagMs" in status);
+    const lag = "lagMs" in status && !stopped ? this.#renderLag(status.lagMs) : nothing;
+    const problem = "bucketProblem" in status ? status.bucketProblem : null;
     return html`
-      <dl class="status" data-test="stream-status">
-        <dt>${t("stream.status.state")}</dt>
-        <dd>
-          <span data-test="stream-state"
-            >${
-              failure === undefined
-                ? t(stateKey(status))
-                : alertMessage(failure.code, failure.params, currentLocale())
-            }</span
-          >
-          ${
-            failure !== undefined && streamAlertSuggestsDiagnostics(failure)
-              ? html`<div class="status-action">
-                  <wt-button
-                    size="sm"
-                    variant="secondary"
-                    data-test="go-to-diagnostics"
-                    @click=${() =>
-                      this.dispatchEvent(
-                        new CustomEvent("wt-alert-go-to", {
-                          bubbles: true,
-                          composed: true,
-                          detail: { screen: "diagnostics" },
-                        }),
-                      )}
-                    >${goToLabel("diagnostics")}</wt-button
-                  >
-                </div>`
-              : nothing
-          }
-        </dd>
-        ${"lagMs" in status ? this.#renderFreshness(status.lagMs, status.lastConfirmedUploadAt) : nothing}
+      <div data-test="stream-status">
         ${
-          "bucketProblem" in status && status.bucketProblem !== null
-            ? html`<dt>${t("stream.status.bucket_check")}</dt>
-                <dd data-test="bucket-problem">
-                  ${this.#bucketProblemText(status.bucketProblem.reason)}
-                </dd>`
+          showLast || lag !== nothing
+            ? html`<div class="rows">
+                ${
+                  showLast
+                    ? html`<div class="entry">
+                        <wt-menu-row
+                          data-test="stream-last"
+                          .label=${t("stream.status.last")}
+                          .value=${last == null ? t("stream.status.never") : formatRecentMinute(last, currentLocale())}
+                        ></wt-menu-row>
+                      </div>`
+                    : nothing
+                }
+                ${lag}
+              </div>`
             : nothing
         }
-      </dl>
+        <div class=${status.state === "streaming" ? "running" : "state"} data-test="stream-state">
+          ${
+            stopped
+              ? faultLine(
+                  html`<wt-lozenge tone="danger">${t("stream.stopped")}</wt-lozenge>`,
+                  stoppedCopyReason(failure.params.reason, status.toSpare ? "_spare" : ""),
+                )
+              : failure
+                ? alertMessage(failure.code, failure.params, currentLocale())
+                : t(stateKey(status))
+          }
+        </div>
+        ${
+          problem
+            ? html`<div class="state" data-test="bucket-problem">
+                ${faultLine(html`<wt-lozenge tone="danger">${t("backup.front.failed")}</wt-lozenge>`, this.#bucketProblemText(problem.reason))}
+              </div>`
+            : nothing
+        }
+        ${
+          failure && streamAlertSuggestsDiagnostics(failure)
+            ? html`<div class="state">
+                <wt-button
+                  size="sm"
+                  variant="secondary"
+                  data-test="go-to-diagnostics"
+                  @click=${() =>
+                    this.dispatchEvent(
+                      new CustomEvent("wt-alert-go-to", {
+                        bubbles: true,
+                        composed: true,
+                        detail: { screen: "diagnostics" },
+                      }),
+                    )}
+                  >${goToLabel("diagnostics")}</wt-button
+                >
+              </div>`
+            : nothing
+        }
+      </div>
     `;
   }
 
-  #renderFreshness(lagMs: number, last: string | null): TemplateResult {
+  #renderLag(lagMs: number): TemplateResult {
     const minutes = Math.floor(lagMs / 60_000);
     const lag =
       lagMs === 0
@@ -610,14 +673,13 @@ export class StreamSettingsPanel extends LitElement {
         : minutes === 0
           ? t("stream.status.lag_under_minute")
           : t("stream.status.lag_minutes").replace("{minutes}", String(minutes));
-    return html`
-      <dt>${t("stream.status.lag")}</dt>
-      <dd data-test="stream-lag">${lag}</dd>
-      <dt>${t("stream.status.last")}</dt>
-      <dd data-test="stream-last">
-        ${last === null ? t("stream.status.never") : formatRecentMinute(last, currentLocale())}
-      </dd>
-    `;
+    return html`<div class="entry">
+      <wt-menu-row
+        data-test="stream-lag"
+        .label=${t("stream.status.lag")}
+        .value=${lag}
+      ></wt-menu-row>
+    </div>`;
   }
 
   /** An unknown reason takes the sentence the server's alert for a failing bucket check shows. */
@@ -633,7 +695,8 @@ export class StreamSettingsPanel extends LitElement {
     const invalid = Object.keys(checked).length > 0;
     const saveAction = saveActionState(this.#scope);
     return html`
-      <div class="form" @keydown=${(event: KeyboardEvent) => submitOnEnter(event, save())}>
+      <div class="box form" @keydown=${(event: KeyboardEvent) => submitOnEnter(event, save())}>
+        <strong>${t("backup.destination.title")}</strong>
         ${BUCKET_FIELDS.map((f) => this.#renderField(f, errors[f.field] ?? ""))}
         ${
           this.testPassed
@@ -642,7 +705,7 @@ export class StreamSettingsPanel extends LitElement {
               </p>`
             : nothing
         }
-        <p class="hint" data-test="encryption-setting">${t("stream.form.encryption_setting")}</p>
+        <p data-test="encryption-setting">${t("stream.form.encryption_setting")}</p>
         <wt-form-actions .error=${refusal}>
           ${
             canCancel

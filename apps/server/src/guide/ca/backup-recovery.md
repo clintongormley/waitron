@@ -10,7 +10,7 @@ destinacions desades. Consulta’n el resultat a la mateixa pàgina. La còpia c
 límit és de dues, dues còpies manuals substitueixen les anteriors.
 
 Reserva una carpeta per a cada còpia contínua. Si Waitron t’avisa que la carpeta conté una còpia que no pot fer
-servir, tria **Canvia la ubicació de la còpia de seguretat** i indica una altra carpeta.
+servir, tria **Canvia la ubicació** i indica una altra carpeta.
 
 Pots compartir una carpeta de còpies programades entre servidors. Cadascun només esborra les seves còpies. Després d’una
 restauració, tria una carpeta nova si vols conservar per sempre totes les còpies anteriors, perquè el servidor restaurat
@@ -245,7 +245,7 @@ no repara res. Per substituir els ajustos desats, torna a triar les destinacions
 claus de xifratge i els fitxers de les còpies.
 
 Si la còpia contínua indica que no s’han pogut fer servir els ajustos amb seguretat, obre **Còpia contínua** a
-**Còpies de seguretat** i tria **Canvia la ubicació de la còpia de seguretat**. Corregeix els camps marcats. **Prova** comprova l’accés, l’escriptura segura i el xifratge sense canviar els ajustos.
+**Còpies de seguretat** i tria **Canvia la ubicació**. Corregeix els camps marcats. **Prova** comprova l’accés, l’escriptura segura i el xifratge sense canviar els ajustos.
 Llegeix un fitxer de prova amb la clau correcta i comprova que no es pugui llegir amb una clau incorrecta ni sense clau.
 Si el proveïdor permet llegir el fitxer sense la clau correcta, tria un altre proveïdor.
 **Prova** també indica si els ajustos del proveïdor bloquegen les claus de xifratge proporcionades pel client.
