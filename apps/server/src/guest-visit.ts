@@ -268,7 +268,7 @@ export async function tillBillLink(
     .from(diningTables)
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
     .where(at);
-  // `openBillLink` does not check this; the guest's `openBill` route does.
+  // `openBillLink` does not check this; the guest's `openBill` read does.
   if (room!.ordering === "off") return null;
   const visit = { ...(await scanTable(tx, at))!, openedAt: now };
   const link = await signBillLink(tx, await orderingSecret(tx, ring), visit, billId);

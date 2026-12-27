@@ -17,6 +17,7 @@ import {
   pay,
   seat,
   setupPartyVenue,
+  split,
   type PartyVenue,
 } from "./testing/party-venue.js";
 import { seedSessionDevice } from "./testing/session-device.js";
@@ -128,6 +129,8 @@ it("refuses with one answer, never kept, whatever stops the link", async () => {
 
 it("gives a link that opens once a paid bill is reopened, and keeps it on that phone once closed again", async () => {
   const { partyId, billId } = await eating();
+  await orderForParty(v, partyId, ["Burger"], billId);
+  await pay(v, await split(v, partyId, billId, [2]), "12.00");
   await pay(v, billId, "12.00");
   expect(await (await ask(partyId, billId)).json()).toEqual(refused);
   const staff = async (action: string, how?: string) => {
@@ -149,7 +152,7 @@ it("gives a link that opens once a paid bill is reopened, and keeps it on that p
   await staff("close-reopened", "unchanged");
   const kept = await inTx(v, (tx) => resolveVisit(tx, ring, guest.pass, now, guest.billId));
   expect(kept).toMatchObject({ billId, bills: [{ billId, paid: true }] });
-  const later = now + 1000;
+  const later = now + 60_000;
   const [code] = (await inTx(v, (tx) => tableCodes(tx, ring, false))).values();
   const fresh = await inTx(v, (tx) => openVisit(tx, ring, code!, later));
   if ("error" in fresh) throw new Error(fresh.error);
