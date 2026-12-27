@@ -195,6 +195,9 @@ panel.onclick = event => {
  if (button?.dataset.choice) document.dispatchEvent(new CustomEvent("installer-choice", { detail: button.dataset.choice }));
  else if (button) press();
 };
+if (ownChoices) document.addEventListener("keydown", event => {
+ if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
+});
 if (document.querySelector(".box-languages kbd")) document.addEventListener("keydown", event => {
  const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
  if (step) {
@@ -203,9 +206,7 @@ if (document.querySelector(".box-languages kbd")) document.addEventListener("key
   const next = buttons[(current + step + buttons.length) % buttons.length];
   if (buttons.includes(document.activeElement)) next.focus();
   choose(next);
- } else if (ownChoices) {
-  if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
- } else if (panel.querySelector("button")) {
+ } else if (!ownChoices && panel.querySelector("button")) {
   event.preventDefault();
   if (!event.repeat) press();
  }

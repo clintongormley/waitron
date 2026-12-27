@@ -115,10 +115,10 @@ it("sends each button's own choice once and ignores other keys, on the box and o
     expect(await focused()).toBe("power-off");
 
     // Playwright sends a second "down" of a key already down as a repeat.
-    const press = async (key: string) => {
-      await page.keyboard.down(key);
-      await page.keyboard.down(key);
-      await page.keyboard.up(key);
+    const press = async (key: string, { keyboard } = page) => {
+      await keyboard.down(key);
+      await keyboard.down(key);
+      await keyboard.up(key);
     };
     for (const key of ["Enter", "Space"]) await press(key);
     await page.keyboard.press("Tab");
@@ -155,6 +155,11 @@ it("sends each button's own choice once and ignores other keys, on the box and o
     expect(await phone.page.locator("html").getAttribute("lang")).toBe("ca-ES");
     await phone.page.locator(".screen button").click();
     expect(await phone.sent()).toEqual(["continue"]);
+    await phone.page.locator(".screen button").focus();
+    await press("Enter", phone.page);
+    expect(await phone.sent()).toEqual(["continue", "continue"]);
+    await press("Space", phone.page);
+    expect(await phone.sent()).toEqual(["continue", "continue", "continue"]);
     expect(
       await phone.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
