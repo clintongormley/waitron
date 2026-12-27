@@ -13,6 +13,7 @@ import "./wt-spinner.js";
 export interface SelectingAction {
   id: string;
   label: string;
+  /** At most one action of a bar is. */
   destructive?: boolean;
   disabled?: boolean;
   loading?: boolean;
@@ -75,7 +76,6 @@ export class WtSelectingHeader extends LitElement {
       }
 
       .title {
-        flex: 1;
         min-width: 0;
       }
 
@@ -114,7 +114,6 @@ export class WtSelectingHeader extends LitElement {
       }
 
       :host([layout="dashboard"]) .title {
-        flex: 0 1 auto;
         display: grid;
         align-content: center;
       }
@@ -173,8 +172,8 @@ export class WtSelectingHeader extends LitElement {
         visibility: hidden;
       }
 
-      /* As wide as the bar, and watched in its place: a bar that a cut number makes taller would
-         otherwise report itself inside its own observer's turn. */
+      /* As wide as the bar, and watched in its place: a tight bar whose words wrap grows taller, and
+         would otherwise report itself inside its own observer's turn. */
       .room {
         position: absolute;
         inset-inline: 0;
@@ -194,7 +193,7 @@ export class WtSelectingHeader extends LitElement {
       }
 
       /* Too long even with everything folded: the word after the number's first word is cut, then an
-         only button's words take two lines. */
+         only button's words take more than one line. */
       :host([data-tight]) :is(.chosen, .title) {
         flex: 1;
         min-inline-size: auto;
@@ -211,6 +210,7 @@ export class WtSelectingHeader extends LitElement {
       /* Within a word only where a whole one would stand outside the bar. */
       :host([data-tight]) :is(.actions, .chosen:has(~ [data-folded]) .out-of-sight) {
         overflow-wrap: anywhere;
+        hyphens: auto;
       }
 
       /* Where not even the dots fit beside the first word, the rest goes to a line that is not
@@ -223,9 +223,9 @@ export class WtSelectingHeader extends LitElement {
       }
 
       :host([data-tight]) .rest {
-        flex: 1;
+        /* A basis, not a least width: that would hold the room even once this has left the line. */
+        flex: 1 1 var(--wt-space-5);
         contain: inline-size;
-        min-inline-size: var(--wt-space-5);
         overflow: hidden;
         text-overflow: ellipsis;
       }
@@ -279,6 +279,12 @@ export class WtSelectingHeader extends LitElement {
         outline-offset: var(--wt-focus-offset);
       }
 
+      .actions > wt-button,
+      wt-spinner[slot="trigger"] {
+        /* The circle stays 18 px, so large text keeps the room for the words. */
+        --wt-font-size-lg: calc(var(--wt-space-4) + var(--wt-space-1) / 2);
+      }
+
       /* At rest, an action's sides hold what a running one shows between narrower sides: the
          spinner and its gap. */
       .actions > wt-button {
@@ -312,6 +318,15 @@ export class WtSelectingHeader extends LitElement {
       wt-row-actions::part(trigger) {
         background: var(--wt-color-surface);
         border: var(--wt-field-line-width) solid var(--wt-color-border);
+      }
+
+      /* It takes the room of the dots it replaces, so that More keeps its size. */
+      wt-spinner[slot="trigger"] {
+        --wt-spinner-arc: currentColor;
+        --wt-spinner-track: var(--wt-color-spinner-track);
+        --inset: calc((var(--wt-font-size-md) - var(--wt-font-size-lg)) / 2);
+        margin: var(--inset);
+        vertical-align: var(--inset);
       }
 
       ${actionChoiceStyles}
@@ -466,7 +481,7 @@ export class WtSelectingHeader extends LitElement {
     const choices = [Infinity];
     if (more !== null) {
       const ordinary = this.actions.filter((action) => !action.destructive).length;
-      for (let kept = Math.max(ordinary - 1, 0); kept >= 0; kept--) choices.push(kept);
+      for (let kept = ordinary - 1; kept >= 0; kept--) choices.push(kept);
     }
     const last = choices.at(-1)!;
     this.kept = choices.find((kept) => fits(kept, Math.max(now, ...reserved))) ?? last;
@@ -563,12 +578,8 @@ export class WtSelectingHeader extends LitElement {
         @click=${(event: Event) => this.activate(event, action)}
         >${action.label}</wt-button
       >`;
-    const choice = (action: SelectingAction, index: number) =>
-      html`${
-          action.destructive && index > 0 && !folded[index - 1]!.destructive
-            ? html`<hr />`
-            : nothing
-        }<button
+    const choice = (action: SelectingAction) =>
+      html`${action.destructive ? html`<hr />` : nothing}<button
           data-row-choice
           type="button"
           role="menuitem"
@@ -593,7 +604,7 @@ export class WtSelectingHeader extends LitElement {
             >
               ${
                 folded.some((action) => action.loading)
-                  ? html`<wt-spinner slot="badge" decorative></wt-spinner>`
+                  ? html`<wt-spinner slot="trigger" size="lg" decorative></wt-spinner>`
                   : nothing
               }
               <div role="menu" aria-label=${this.moreLabel}>${repeat(folded, id, choice)}</div>
@@ -647,9 +658,8 @@ export class WtSelectingHeader extends LitElement {
   private renderChosen(withAll: boolean) {
     // The status region stays mounted while closed, so a screen reader already watches it when
     // the first count arrives; text inserted together with a new live region is often not read.
-    const comma = this.label.indexOf(", ");
-    const reserved =
-      this.countWidthLabel && this.countWidthLabel + (comma < 0 ? "" : this.label.slice(comma));
+    const [, tail] = splitLabel(this.label);
+    const reserved = this.countWidthLabel && this.countWidthLabel + (tail && `, ${tail}`);
     const measured = this.#folds ? [this.label, reserved] : [];
     return html`<div class="chosen">
       ${withAll ? this.renderAll() : nothing}<span

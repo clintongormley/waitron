@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, frames, mount } from "../test-helpers.js";
+import { cleanup, frames } from "../test-helpers.js";
+import { more, part, place, selectionBar } from "../selecting-header-test-helpers.js";
 import type { SelectingAction, WtSelectingHeader } from "./wt-selecting-header.js";
 import "./wt-selecting-header.js";
 
@@ -9,6 +10,12 @@ afterEach(() => {
   document.documentElement.style.fontSize = "";
 });
 
+const find: Partial<WtSelectingHeader> = {
+  cancelLabel: "Cancel·la",
+  actions: [{ id: "download", label: "Descarrega el ZIP" }],
+  label: "500 seleccionades",
+  countWidthLabel: "",
+};
 const spanish = {
   cancelLabel: "Cancelar",
   moreLabel: "More actions",
@@ -23,20 +30,8 @@ const spanishProducts: SelectingAction[] = [
   { id: "delete", label: "Eliminar", destructive: true },
 ];
 
-const bar = async (
-  width: number,
-  state: Partial<WtSelectingHeader> = {},
-): Promise<WtSelectingHeader> => {
-  const el = (await mount('<wt-selecting-header layout="dashboard">')) as WtSelectingHeader;
-  el.parentElement!.style.inlineSize = `${width}px`;
-  Object.assign(el, spanish, { actions: spanishProducts, open: true }, state);
-  await el.updateComplete;
-  return el;
-};
-const part = (el: Element, selector: string) =>
-  el.shadowRoot!.querySelector<HTMLElement>(selector)!;
-const place = (el: Element, selector: string) => part(el, selector).getBoundingClientRect();
-const more = "wt-row-actions";
+const bar = (width: number, state: Partial<WtSelectingHeader> = {}) =>
+  selectionBar(width, { ...spanish, actions: spanishProducts, ...state });
 /** What a person sees to the right of the number, in order: an action's id, or "⋮". */
 const drawn = (el: Element): string[] =>
   [...part(el, ".actions").children]
@@ -93,9 +88,12 @@ describe("the bar's height", () => {
     list.style.blockSize = "300px";
     pane.append(list);
     pane.style.cssText += `; overflow-y: auto; box-sizing: border-box; block-size: ${height}px`;
-    const scrollBar = new ResizeObserver(() => {
-      pane.style.paddingInlineEnd = pane.scrollHeight > pane.clientHeight ? "15px" : "0px";
-    });
+    // In the next frame: a change of width inside this turn is one the browser reports as a loop.
+    const scrollBar = new ResizeObserver(() =>
+      requestAnimationFrame(() => {
+        pane.style.paddingInlineEnd = pane.scrollHeight > pane.clientHeight ? "15px" : "0px";
+      }),
+    );
     scrollBar.observe(el);
     onTestFinished(() => scrollBar.disconnect());
     return el;
@@ -117,7 +115,7 @@ describe("the bar's height", () => {
     // Room for the bar with a number on one line, and not for one with a second line.
     const height = 300 + 12 + plain.getBoundingClientRect().height + 2;
     const probe = await bar(2400, { label: "2 seleccionados, 1 oculto" });
-    const widths = [575, 910, 1290, 1730];
+    const widths: number[] = [];
     for (const count of [5, 4, 3, 2])
       widths.push((await narrowest(probe, () => drawn(probe).length >= count)) + 7);
     let scrolled = 0;
@@ -214,14 +212,6 @@ describe("what folds", () => {
     expect(part(el, more)).toBeNull();
   });
 
-  it("folds two destructive actions together", async () => {
-    const red = { id: "forget", label: "Olvidar para siempre", destructive: true };
-    const el = await bar(330, { actions: [red, spanishProducts[4]!] });
-    expect(drawn(el)).toEqual(["⋮"]);
-    expect(folded(el)).toEqual(["forget", "delete"]);
-    expect(el.shadowRoot!.querySelector("hr")).toBeNull();
-  });
-
   it("keeps a folded button out of reach and out of the page's width", async () => {
     const el = await bar(300);
     el.parentElement!.style.overflowX = "auto";
@@ -312,16 +302,15 @@ describe("what folds", () => {
 
 describe("data-tight", () => {
   const tight = (el: Element) => el.hasAttribute("data-tight");
-  const find: Partial<WtSelectingHeader> = {
-    cancelLabel: "Cancel·la",
-    actions: [{ id: "download", label: "Descarrega el ZIP" }],
-    label: "500 seleccionades",
-    countWidthLabel: "500 seleccionades",
-  };
 
   it.each([
     ["one action", find, "download"],
     ["More alone", {}, "⋮"],
+    [
+      "More and the tick box for all",
+      { selectAllLabel: "Seleccionar todo", selectableCount: 3 },
+      "⋮",
+    ],
   ] as const)("is set once the full number does not fit beside %s", async (_name, state, last) => {
     const el = await bar(900, state);
     expect(tight(el)).toBe(false);
@@ -365,23 +354,9 @@ describe("data-tight", () => {
     await el.updateComplete;
     expect(tight(el)).toBe(false);
   });
-
-  it("counts the tick box for all", async () => {
-    const el = await bar(900, { selectAllLabel: "Seleccionar todo", selectableCount: 3 });
-    await narrowest(el, () => !tight(el));
-    const gap = place(el, more).left - place(el, ".counted").right;
-    expect(gap).toBeGreaterThanOrEqual(8 - 0.05);
-    expect(gap).toBeLessThan(9.1);
-  });
 });
 
 describe("a bar too tight for its number", () => {
-  const find = (label: string): Partial<WtSelectingHeader> => ({
-    cancelLabel: "Cancel·la",
-    actions: [{ id: "download", label: "Descarrega el ZIP" }],
-    label,
-    countWidthLabel: "",
-  });
   const cut = (el: Element, selector: string) =>
     part(el, selector).scrollWidth > part(el, selector).clientWidth;
   /** Nothing over its neighbour or out of the bar, and the first word and what follows the comma
@@ -404,9 +379,9 @@ describe("a bar too tight for its number", () => {
   };
 
   it.each([
-    ["one action", find("500 seleccionades"), 340],
-    ["one action and a hidden row", find("500 seleccionades, 1 oculta"), 340],
-    ["a number written as a word", find("Bat hautatutakoak, bat ezkutuan"), 380],
+    ["one action", find, 340],
+    ["one action and a hidden row", { ...find, label: "500 seleccionades, 1 oculta" }, 340],
+    ["a number written as a word", { ...find, label: "Bat hautatutakoak, bat ezkutuan" }, 380],
     ["More alone", { label: "500 seleccionados, 12 ocultos" }, 230],
   ] as const)(
     "cuts only the word after the number with … beside %s",
@@ -429,8 +404,8 @@ describe("a bar too tight for its number", () => {
   );
 
   it.each([
-    ["Catalan", find("500 seleccionades")],
-    ["Spanish", { ...find("500 seleccionadas"), cancelLabel: "Cancelar" }],
+    ["Catalan", find],
+    ["Spanish", { ...find, label: "500 seleccionadas", cancelLabel: "Cancelar" }],
     ["More beside a hidden row", { label: "500 seleccionados, 12 ocultos" }],
   ] as const)("keeps everything in a phone's bar with larger text: %s", async (_name, state) => {
     for (const percent of [130, 150, 200]) {
@@ -447,14 +422,14 @@ describe("a bar too tight for its number", () => {
 
   it("puts an only button's words on two lines only where the number alone leaves too little room", async () => {
     textAt(150);
-    const el = await bar(900, find("500 seleccionades"));
+    const el = await bar(900, find);
     const button = () => {
       const { width, height } = place(el, '[data-test="download"]');
       return [width, height];
     };
     const [width, height] = button();
     let broken = 0;
-    for (let narrow = 520; narrow >= 330; narrow -= 10) {
+    for (let narrow = 500; narrow >= 300; narrow -= 10) {
       await resize(el, narrow);
       expectWhole(el);
       expect(el.hasAttribute("data-tight")).toBe(true);
@@ -476,9 +451,16 @@ describe("a bar too tight for its number", () => {
     expect(button()).toEqual([width, height]);
   });
 
+  it("leaves an only button all the room beside a number of one digit", async () => {
+    textAt(200);
+    const el = await bar(358, { ...find, label: "2 seleccionades" });
+    const gap = place(el, '[data-test="download"]').left - place(el, ".first").right;
+    expect(gap).toBeCloseTo(8, 0);
+  });
+
   it("grows taller without the browser reporting a loop, when it turns narrow in one step", async () => {
     textAt(200);
-    const el = await bar(1200, find("500 seleccionades"));
+    const el = await bar(1200, find);
     const { height } = el.getBoundingClientRect();
     const loops = vi.fn((event: Event) => event.preventDefault());
     window.addEventListener("error", loops);
@@ -488,27 +470,4 @@ describe("a bar too tight for its number", () => {
     expect(el.getBoundingClientRect().height).toBeGreaterThan(height);
     expect(loops).not.toHaveBeenCalled();
   });
-});
-
-it("sends Delete chosen under More once, gives More the focus back, and keeps it pressable while Delete runs", async () => {
-  const el = await bar(420);
-  const heard = vi.fn();
-  el.addEventListener("wt-selecting-action", (event) => heard((event as CustomEvent).detail));
-  const trigger = page.getByRole("button", { name: "More actions" });
-  await trigger.click();
-  await page.getByRole("menuitem", { name: "Eliminar" }).click();
-  expect(heard.mock.calls).toEqual([[{ action: "delete" }]]);
-  expect(el.shadowRoot!.activeElement).toBe(part(el, more));
-  el.actions = spanishProducts.map((action) => ({
-    ...action,
-    disabled: true,
-    loading: action.id === "delete",
-  }));
-  await el.updateComplete;
-  await expect.element(trigger).toBeEnabled();
-  expect(part(el, 'wt-spinner[slot="badge"]')).not.toBeNull();
-  await trigger.click();
-  const remove = page.getByRole("menuitem", { name: "Eliminar" }).element();
-  expect(remove.getAttribute("aria-busy")).toBe("true");
-  expect((remove as HTMLButtonElement).disabled).toBe(true);
 });
