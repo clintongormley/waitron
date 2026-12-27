@@ -196,14 +196,9 @@ it("only the crash log holds the three invoices", async () => {
   const file = venueDb(f);
   copyFileSync(file, file + ".alone");
   for (const name of [file + ".alone", file]) {
-    const db = new DatabaseSync(name);
-    try {
-      expect(db.prepare('select * from "' + invoiceTable + '"').all()).toHaveLength(
-        name === file ? 3 : 0,
-      );
-    } finally {
-      db.close();
-    }
+    using db = new DatabaseSync(name);
+    const invoices = db.prepare('select * from "' + invoiceTable + '"').all();
+    expect(invoices).toHaveLength(name === file ? 3 : 0);
   }
 });
 
