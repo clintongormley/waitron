@@ -84,6 +84,32 @@ it("keeps the customer's no-allergies answer when a bill moves to the counter", 
   });
 });
 
+it("keeps a counter order's own answer, and refuses one for a table's order, a paid order or an unknown one", async () => {
+  const order = await seedWorkingOrder(suite.db);
+  const owner = { orderId: order.id };
+  const answer = (input: unknown, by: typeof customer | string = customer, id = order.id) =>
+    tx((t) => allergy.writePartyAllergy(t, { orderId: id }, input, by));
+  await answer({ answer: "allergies", guests: [guest] });
+  await answer({ answer: "none", guests: [] });
+  const answered = await tx((t) => allergy.readPartyAllergy(t, owner));
+  expect(answered).toMatchObject({ answer: "allergies", changedBy: null, guests: [guest] });
+  const corrected = { ...guest, id: answered.guests[0]!.id, who: "Ana" };
+  await answer({ answer: "allergies", guests: [corrected] }, actor);
+  const latest = await tx((t) => allergy.readPartyAllergy(t, owner));
+  expect(latest).toMatchObject({ changedBy: actor, guests: [corrected] });
+  expect((await read()).answer).toBeNull();
+  const seated = await seedWorkingOrder(suite.db, { partyId });
+  await suite.db
+    .update(workingOrders)
+    .set({ status: "settled", settledAt: "2026-10-05T12:00:00.000Z" })
+    .where(eq(workingOrders.id, order.id));
+  for (const id of [seated.id, order.id, randomUUID()])
+    await expect(answer({ answer: "none", guests: [] }, actor, id)).rejects.toMatchObject({
+      code: "allergy.invalid",
+      params: { field: "orderId" },
+    });
+});
+
 it("writes a validated replacement without advancing the caller-owned party revision", async () => {
   await tx((t) =>
     allergy.writePartyAllergy(t, partyId, { answer: "allergies", guests: [guest] }, actor),

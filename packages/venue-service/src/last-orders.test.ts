@@ -574,3 +574,47 @@ it("checks preparation against the pickup station even when the bar still takes 
     expect(await decide("14:45")).toMatchObject({ stopped: true, route });
     expect(await decide("14:46")).toMatchObject({ stopped: true, route });
   }));
+
+it("judges only a dish that is made or needs no preparation, against a period that sells it", async () => {
+  const run = (periodId: string, start: number, end: number, minutes = 0) => {
+    const offsets = [{ kind: "station" as const, stationId: "bar", minutes }];
+    const names = { periodId, periodName: periodId, occurrenceKey: "", menuIds: [periodId] };
+    return { ...names, start, end, offsets };
+  };
+  const runs = [run("lunch", 720, 900, -30), run("dinner", 900, 1080)];
+  const clock = { timeZone: "UTC", businessDay: "2026-10-05", dayCutover: "00:00" };
+  const bar = { kind: "station", stationId: "bar" } as const;
+  const made = { kind: "made", route: bar } as const;
+  const nobody = { kind: "no_station" } as const;
+  const decide = async (
+    minute: number,
+    [lunch, dinner]: readonly (typeof made | typeof nobody)[],
+    dish: { menuId?: string; stationId?: string | null } = {},
+    pickup?: string,
+  ) => {
+    const at = "2026-10-05T12:00:00Z";
+    const routing = async () => ({
+      makers: async (_zone: string, _ids: readonly string[], period: unknown) =>
+        new Map([["soup", (period === "lunch" ? lunch : period === "dinner" ? dinner : nobody)!]]),
+      productsSoldIn: async () => new Set<string>(),
+    });
+    const service = { departmentId: "deli", minute, dayEnd: 1440, runs, clock: { ...clock, at } };
+    const dishes = [{ key: "soup", menuId: "lunch", productId: "soup", ...dish }];
+    const last = pickup === undefined ? undefined : new Date(pickup);
+    const decisions = await lastOrderDishes(service, "counter", dishes, routing, last);
+    const decision = decisions.get("soup");
+    return decision && { route: decision.route, stopped: decision.stopped };
+  };
+  expect(await decide(880, [made, nobody])).toEqual({ route: bar, stopped: true });
+  expect(await decide(880, [nobody, made])).toBeUndefined();
+  expect(await decide(880, [made, made], { menuId: "dinner" })).toBeUndefined();
+  const unprepared = { stationId: null };
+  const route = { kind: "no_preparation" };
+  expect(await decide(880, [made, made], unprepared)).toEqual({ route, stopped: false });
+  expect(await decide(910, [made, made], unprepared)).toEqual({ route, stopped: true });
+
+  const last = "2026-10-05T14:30:00Z";
+  expect(await decide(840, [made, made], {}, last)).toEqual({ route: bar, stopped: true });
+  expect(await decide(840, [nobody, made], {}, last)).toBeUndefined();
+  expect(await decide(600, [made, made], {}, last)).toBeUndefined();
+});
