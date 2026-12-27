@@ -2001,7 +2001,7 @@ it.each([true, false])(
   },
 );
 
-it.each(["Back", "timeout", "provider expiry"])(
+it.each(["Back", "visit end", "provider expiry"])(
   "releases the unpaid bill after confirmed cancellation or expiry on %s",
   async (action) => {
     const { visit, pay, paymentDeps, provider } = await approvedCheckout(
@@ -2013,7 +2013,7 @@ it.each(["Back", "timeout", "provider expiry"])(
       db.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId)).get();
     const order = () => db.select().from(guestTableOrders).get();
     const partyId = (await bill())!.partyId!;
-    const early = action !== "timeout";
+    const early = action !== "visit end";
     if (action === "Back") {
       expect(
         await refreshOnlinePayment(paymentDeps, undefined, workingOrderId, paymentRef, "back"),
@@ -2024,7 +2024,9 @@ it.each(["Back", "timeout", "provider expiry"])(
     const result = await settlePendingBillPayments({
       ...paymentDeps,
       clock: clockAt(
-        early ? at.getTime() + 1000 : Math.max(at.getTime(), Date.parse(createdAt)) + 600000,
+        early
+          ? at.getTime() + 1000
+          : Math.max(at.getTime(), Date.parse(createdAt)) + 12 * 60 * 60 * 1000,
       ),
       onlineProvider: async () => provider,
     });

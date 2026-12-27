@@ -88,7 +88,16 @@ export async function floorGuestPayments(tx: Transaction, seated: Set<string>, n
         isNotNull(billPayments.phoneId),
       ),
     )
-    .where(and(isNull(guestTableOrders.sentAt), isNotNull(pending)));
+    .where(
+      and(
+        isNull(guestTableOrders.sentAt),
+        isNotNull(pending),
+        or(
+          isNotNull(billPayments.phoneId),
+          and(isNull(acceptedBillId), inArray(partyTables.partyId, [...seated])),
+        ),
+      ),
+    );
   const states = new Map<string, "waiting" | "online">();
   for (const row of rows) {
     if (!row.pending?.approved || !row.pending.partyId) continue;

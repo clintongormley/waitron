@@ -234,7 +234,7 @@ it.each(["till", "phone"])(
       expect(await write(pass, press, origin)).toMatchObject({
         payment: { payUrl: expect.any(String) },
       });
-    expect(await db.select().from(workingOrderLines)).toHaveLength(1);
+    expect(await db.select().from(workingOrderLines)).toMatchObject([{ workingOrderId: billId }]);
   },
 );
 
@@ -368,10 +368,16 @@ it("counts a staff takeover for ten minutes and permits a dish during a fixed ph
     );
   expect(await count(1)).toEqual({ dishes: 1, cents: 2000 });
   expect.soft(await count(10)).toEqual({ dishes: 0, cents: 0 });
-  const { write, press, origin } = phoneCheckout(venue, deps.ring, { billId }, "5.00", "0.00");
+  const { write, press, origin, provider } = phoneCheckout(
+    venue,
+    deps.ring,
+    { billId },
+    "5.00",
+    "0.00",
+  );
   const table = { ...press.table, what: { kind: "amount" } } as const;
   expect(await write(pass, { ...press, table }, origin)).toMatchObject({
-    payment: { state: "waiting" },
+    payment: { state: "waiting", stopsAt: expect.any(String) },
   });
   const saved = await send(app, venue.cookie, "PUT", `/api/parties/${partyId}/drafts`, {
     expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
@@ -381,33 +387,46 @@ it("counts a staff takeover for ten minutes and permits a dish during a fixed ph
     lines: [{ menuItemId: venue.offerFor("Octopus"), quantity: "1" }],
   });
   expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+  const reading = venue.clock.now();
+  vi.spyOn(venue.clock, "now").mockReturnValue({
+    ...reading,
+    instant: new Date(reading.instant.getTime() + 660000),
+  });
+  expect(
+    await settlePendingBillPayments({ ...deps, onlineProvider: async () => provider }),
+  ).toMatchObject({ failed: 1, errors: [] });
 });
 
-it.each(["printing", "merging"])("finishes the order on staff payment after %s", async (action) => {
-  const { venue, deps, orderId, billId, pass, partyId, tableId } = await readyToPay();
-  const app = venue.appWith({ guestRing: deps.ring });
-  expect(
-    await send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
-      submissionId: orderId,
-    }),
-  ).toMatchObject({ status: 200 });
-  let target = billId;
-  if (action === "printing")
-    expect(await printBill(venue, { partyId }, billId, true)).toMatchObject({ status: 200 });
-  else {
-    target = await inTx(venue, (tx) => insertPartyBill(tx, venue.cfg, partyId));
-    const command = {
-      operatorId: venue.operatorId,
-      expectedPartyRevision: await partyRevisionOf(venue, billId),
-    };
-    await inTx(venue, (tx) => mergeBills(tx, venue.cfg, target, billId, command));
-  }
-  expect(await cashPayment(venue, venue.cookie, target, "20.00")).toMatchObject({ status: 200 });
-  expect(await tableOrderStatus(deps, pass, orderId)).toMatchObject({
-    state: "sent",
-    billId: target,
-  });
-});
+it.each(["printing", "printing with station closed", "merging"])(
+  "finishes the order on staff payment after %s",
+  async (action) => {
+    const { venue, deps, orderId, billId, pass, partyId, tableId } = await readyToPay();
+    const app = venue.appWith({ guestRing: deps.ring });
+    expect(
+      await send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
+        submissionId: orderId,
+      }),
+    ).toMatchObject({ status: 200 });
+    let target = billId;
+    if (action !== "merging")
+      expect(await printBill(venue, { partyId }, billId, true)).toMatchObject({ status: 200 });
+    else {
+      target = await inTx(venue, (tx) => insertPartyBill(tx, venue.cfg, partyId));
+      const command = {
+        operatorId: venue.operatorId,
+        expectedPartyRevision: await partyRevisionOf(venue, billId),
+      };
+      await inTx(venue, (tx) => mergeBills(tx, venue.cfg, target, billId, command));
+    }
+    const closed = action === "printing with station closed";
+    if (closed) await venue.db.update(kitchenStations).set({ active: false });
+    expect(await cashPayment(venue, venue.cookie, target, "20.00")).toMatchObject({ status: 200 });
+    expect(await tableOrderStatus(deps, pass, orderId)).toMatchObject({
+      state: closed ? "paid" : "sent",
+      billId: target,
+    });
+  },
+);
 
 it("staff cash after stopping checkout finishes the phone order only on full payment", async () => {
   const { db, venue, deps, orderId, billId, pass, write, provider, origin, press } =

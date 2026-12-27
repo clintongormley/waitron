@@ -1,3 +1,4 @@
+import { guestControlsPayment } from "./guest-reservations.js";
 import { endedGuestVisit } from "./guest-visit.js";
 import { perDatabase, claimLive } from "./live-in-process.js";
 import type { BillPaymentsLoopDeps } from "./bill-payments-loop.js";
@@ -196,7 +197,9 @@ function paymentDue(db: Database | Transaction, now: Date, paymentId?: string) {
 export const approvedCheckout = sql`(select ${guestTableOrders.pending}
   from ${guestTableOrders} where ${guestTableOrders.acceptedBillId} = ${billPayments.workingOrderId}
   and ${guestTableOrders.phoneId} = ${billPayments.phoneId}
-  and ${guestTableOrders.pending} is not null)`.mapWith(guestTableOrders.pending);
+  and ${guestTableOrders.pending} is not null and ${guestControlsPayment})`.mapWith(
+  guestTableOrders.pending,
+);
 
 export function stopTime({
   createdAt,

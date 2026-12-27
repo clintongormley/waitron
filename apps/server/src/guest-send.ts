@@ -596,10 +596,16 @@ export async function reserveApprovedOrder(
   const partyId = row.pending.partyId && (await survivingParty(tx, row.pending.partyId));
   if (!partyId || visit.partyId !== partyId || visit.tableId !== row.tableId)
     refuse(410, "visit.ended", {});
+  // Joining renumbers the scanned party’s empty bill.
+  const selected = object(object(body.table, "table").bill, "table.bill");
+  const joinedBill =
+    partyId !== row.pending.partyId && "billId" in selected
+      ? bodyId(selected.billId, "billId")
+      : undefined;
   const seat = await tx
     .select({ id: workingOrders.id })
     .from(workingOrders)
-    .where(unusedSeat(tx, partyId))
+    .where(unusedSeat(tx, partyId, joinedBill))
     .get();
   const billId =
     seat?.id ??

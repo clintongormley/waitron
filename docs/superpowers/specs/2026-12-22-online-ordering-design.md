@@ -339,6 +339,8 @@ by 30€, so the next person doesn't take the 20€ of tip and use it to pay the
 
 ## 7. Paying online
 
+**27 December 2026 · Pay-first checkout.** The ten-minute payment limit in §7 and decision 8 below has one exception (owner, 26 December 22:35, “yes but without a time limit”). When you order from your phone at a table that requires payment before sending, the box lets you keep paying until your visit or the business day ends. You can still go back and staff can still cancel payment. See `guest-payment.test.ts` for the eleven-minute, visit and business-day cases.
+
 - **24 December 2026.** If SumUp refuses the first request to create a payment page (HTTP 400, 401 or 403 with an empty body or valid JSON), you can try again once the box saves the refusal. If the reply is lost, the box keeps the amount reserved even if SumUp refuses a later request.
 - The box creates a SumUp checkout, sends the customer to its page, and treats the customer's return and SumUp's
   notification only as prompts to **ask SumUp for the result**. SumUp's own page says to verify every
