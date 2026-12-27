@@ -25,6 +25,7 @@ import { reconcileFirstSetupBeforeMode } from "./first-fiscal-mode.js";
 import { createFirstSetupModuleHost } from "./module-operation-host.js";
 import {
   assertNoStartAgainDeletion,
+  openGoLiveSwap,
   readPrivacyContact,
   readRestoreFlowPhase,
   readTaxpayerIdentities,
@@ -4063,6 +4064,9 @@ async function bootServer(
       log,
     }),
   );
+
+  // Ahead of every listener that takes a sale.
+  await openGoLiveSwap(config.stateDir, node.nodeId);
 
   // A mirror's ambient administrator session must stay off the staff entrance.
   const staffAdmitted = () => cloudConnection?.staffAdmitted() ?? Promise.resolve(false);

@@ -7937,9 +7937,13 @@ write that makes the box live. The next start moves the files, before the server
 - Once it holds the venue folder, the start looks again, and ends if a swap was saved meanwhile, so
   that the next start finishes it.
 - After the way back the start deletes live's disk key file, the swap file and `go-live/`.
+- Just before its first listener that takes a sale, a full start as live adds `opened: true` to the
+  file (`openGoLiveSwap`); if it cannot, that start fails. From then on no start moves or checks
+  anything, so a spare box or a full disk cannot stop a live restaurant that has sold. With no swap
+  file it writes nothing. A file that names another box, or practice, refuses the start.
 
 Tests: `apps/server/src/go-live-swap.boot.test.ts` starts the real server as live, as practice again
-and after a process was killed at three points, and compares each restaurant's own files. It does
+and after a process was killed at four points, and compares each restaurant's own files. It does
 not show a write the disk lost, or the real encrypted disk. The rest are in `go-live-swap-start.test.ts`
 beside it, and in `go-live-swap.test.ts` and `go-live-swap-move.test.ts` in
 `packages/provisioning/src`. A run is refused before practice stops when the venue folder is on

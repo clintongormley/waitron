@@ -275,6 +275,16 @@ it("still asks for the databases and trading.env once all is in, but not for sid
   expect(await fs.readFile(join(stateDir, HEARTBEAT), "utf8")).toBe("a crashed server's");
 });
 
+it("does nothing once live has opened, and leaves the sign of a crash", async () => {
+  const { stateDir, swap, put, tree, move } = await box("live");
+  swap.opened = true;
+  await put({ [HEARTBEAT]: "a crashed server's" });
+  const before = await tree();
+  expect(await move()).toBe(0);
+  expect(await tree()).toEqual(before);
+  expect(await fs.readFile(join(stateDir, HEARTBEAT), "utf8")).toBe("a crashed server's");
+});
+
 it("refuses while another program holds the venue folder", async () => {
   const { stateDir, tree, move } = await box("live");
   const before = await tree();

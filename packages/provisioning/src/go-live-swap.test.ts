@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import {
   incomingPieces,
+  openGoLiveSwap,
   readGoLiveSwap,
   writeGoLiveSwap,
   type GoLiveSwap,
@@ -69,6 +70,8 @@ it.each<[string, unknown]>([
   ["an unknown direction", { ...swap, to: "demo" }],
   ["no practice box", { ...swap, practiceNodeId: undefined }],
   ["an empty live box", { ...swap, liveNodeId: "" }],
+  ["practice as opened", { ...swap, to: "practice", opened: true }],
+  ["another word for opened", { ...swap, opened: "yes" }],
   ["no list", { ...swap, incoming: undefined }],
   ["an empty list", { ...swap, incoming: [] }],
   ...needed.map((piece): [string, unknown] => [
@@ -101,6 +104,32 @@ it("refuses bad JSON, and a folder or a link in the file's place", async () => {
   await fs.rm(file);
   await fs.mkdir(file);
   await expect(readGoLiveSwap(stateDir)).rejects.toMatchObject(refused("swap_file_unreadable"));
+});
+
+it("counts live as opened only once the folder of the swap file has reached the disk", async () => {
+  await fs.mkdir(join(stateDir, "go-live"));
+  await writeGoLiveSwap(stateDir, swap);
+  // It can be written in, and not be opened to flush it.
+  await fs.chmod(join(stateDir, "go-live"), 0o300);
+  for (let n = 0; n < 2; n++) {
+    await expect(openGoLiveSwap(stateDir, "live-box")).rejects.toMatchObject({ code: "EACCES" });
+    expect(await readGoLiveSwap(stateDir)).toEqual({ ...swap, opened: true });
+  }
+  // Nothing more is written once opened: a live restaurant starts on a full disk.
+  await fs.chmod(join(stateDir, "go-live"), 0o500);
+  await openGoLiveSwap(stateDir, "live-box");
+  await fs.chmod(join(stateDir, "go-live"), 0o700);
+});
+
+it.each<[string, GoLiveSwap, string]>([
+  ["a way back that has not begun", { ...swap, to: "practice" }, "live-box"],
+  ["a way back that has not ended", { ...swap, to: "practice" }, "practice-box"],
+  ["a swap saved after practice started", swap, "practice-box"],
+])("refuses to open over %s, and leaves the file as it is", async (_, saved, nodeId) => {
+  await fs.mkdir(join(stateDir, "go-live"));
+  await writeGoLiveSwap(stateDir, saved);
+  await expect(openGoLiveSwap(stateDir, nodeId)).rejects.toMatchObject(refused("not_live"));
+  expect(await readGoLiveSwap(stateDir)).toEqual(saved);
 });
 
 it.each([

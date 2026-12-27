@@ -41,7 +41,7 @@ import {
   movePiece,
   type SetAsideIo,
 } from "./first-setup-start-again-set-aside.js";
-import { writeFileDurable } from "./fs-atomic.js";
+import { syncFolderHolding, writeFileDurable } from "./fs-atomic.js";
 import "./errors.js";
 
 type Roots = { stateDir: string; venueDir: string };
@@ -54,6 +54,8 @@ export interface GoLiveSwap {
   liveNodeId: string;
   /** What comes in: root and path say where each piece ends up. */
   incoming: EnvironmentMovePiece[];
+  /** Live may have sold: from here on no start moves or checks anything, and there is no way back. */
+  opened?: true;
 }
 
 /** The entries of the state folder that no swap moves, in either direction. */
@@ -114,6 +116,7 @@ function isSwap(value: unknown): value is GoLiveSwap {
   return (
     swap.version === 1 &&
     (swap.to === "live" || swap.to === "practice") &&
+    (swap.opened === undefined || (swap.opened === true && swap.to === "live")) &&
     [swap.practiceNodeId, swap.liveNodeId].every((id) => typeof id === "string" && id !== "") &&
     Array.isArray(swap.incoming) &&
     swap.incoming.every(mayComeIn) &&
@@ -140,6 +143,16 @@ export async function readGoLiveSwap(stateDir: string): Promise<GoLiveSwap | nul
 export async function writeGoLiveSwap(stateDir: string, swap: GoLiveSwap): Promise<void> {
   if (!isSwap(swap)) throw unfinished("swap_file_invalid");
   await writeFileDurable(join(stateDir, GO_LIVE_SWAP_FILE), JSON.stringify(swap), 0o600);
+}
+
+/** Writes down, before the first till can connect, that the live restaurant `nodeId` opens. */
+export async function openGoLiveSwap(stateDir: string, nodeId: string): Promise<void> {
+  const swap = await readGoLiveSwap(stateDir);
+  if (swap === null) return;
+  // The write of an earlier start may have ended before its folder reached the disk.
+  if (swap.opened) return syncFolderHolding(join(stateDir, GO_LIVE_SWAP_FILE));
+  if (swap.to !== "live" || swap.liveNodeId !== nodeId) throw unfinished("not_live");
+  await writeGoLiveSwap(stateDir, { ...swap, opened: true });
 }
 
 async function outgoingPieces(roots: Roots): Promise<EnvironmentMovePiece[]> {
@@ -169,6 +182,7 @@ export async function moveGoLivePieces(
   swap: GoLiveSwap,
   io: SetAsideIo = fs,
 ): Promise<void> {
+  if (swap.opened) return;
   try {
     const roots = await canonicalFirstSetupRoots(given);
     // The lock wipes the heartbeat by which this start sees that the last server crashed.

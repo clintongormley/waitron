@@ -67,6 +67,7 @@ async function readSwap(deps: EntryDeps): Promise<GoLiveSwap | null> {
  * name more boxes: a spare is one.
  */
 async function checkSwapped(roots: EntryDeps, swap: GoLiveSwap): Promise<void> {
+  if (swap.opened) return;
   const live = swap.to === "live";
   const nodeId = live ? swap.liveNodeId : swap.practiceNodeId;
   const environment = live ? "production" : "preproduction";

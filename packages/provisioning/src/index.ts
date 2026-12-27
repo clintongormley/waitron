@@ -253,6 +253,7 @@ export {
 export {
   incomingPieces,
   moveGoLivePieces,
+  openGoLiveSwap,
   readGoLiveSwap,
   writeGoLiveSwap,
   type GoLiveSwap,

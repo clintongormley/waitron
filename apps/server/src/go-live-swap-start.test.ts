@@ -5,7 +5,12 @@ import { dirname, join, relative } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { masterKeyId } from "@waitron/credentials";
 import { lockVenueDatabase } from "@waitron/db";
-import { incomingPieces, writeGoLiveSwap, type GoLiveSwap } from "@waitron/provisioning";
+import {
+  incomingPieces,
+  openGoLiveSwap,
+  writeGoLiveSwap,
+  type GoLiveSwap,
+} from "@waitron/provisioning";
 import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -263,6 +268,18 @@ it("starts live again after a crash, with a new master key and a second box, and
 
   expect(await files()).toEqual(before);
   expect(await Promise.all(left.map((path) => fs.readFile(at(path))))).toEqual(contents);
+});
+
+it("checks nothing once live has opened, not even the box that trading.env names", async () => {
+  const { stateDir, start, at, put, write, files } = await box();
+  await write("live");
+  await start();
+  await openGoLiveSwap(stateDir, "live");
+  await fs.copyFile(at(`${ASIDE}/venue/node.db`), at("venue/node.db"));
+  await put("trading.env", "WAITRON_NODE_ID=restored\nWAITRON_ENV=production\n");
+  const before = await files();
+  expect((await start()).started).toEqual(["restored"]);
+  expect(await files()).toEqual(before);
 });
 
 const FILES = ["venue/venue.db", "venue/node.db"];

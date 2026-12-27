@@ -2,13 +2,13 @@
 // connection may leave this machine.
 import { execFile } from "node:child_process";
 import { cpSync, existsSync } from "node:fs";
-import { readdir, rm } from "node:fs/promises";
+import { chmod, mkdir, readdir, rm } from "node:fs/promises";
 import { Socket } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { openVenueDatabase } from "@waitron/db";
+import { nodes, openVenueDatabase } from "@waitron/db";
 import { chainPlaceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { incomingPieces, readGoLiveSwap, writeGoLiveSwap } from "@waitron/provisioning";
 import { startServer } from "./boot.js";
@@ -26,6 +26,16 @@ import { checkUpgradeSale } from "./upgrade-sale.js";
 vi.mock("@waitron/composition", async (original) =>
   (await import("./testing/go-live-agency.js")).withAgency(await original()),
 );
+/** Holds the write of "opened" for as long as it takes. */
+const opening = vi.hoisted(() => ({ held: async () => {} }));
+vi.mock("@waitron/provisioning", async (original) => {
+  const real = await original<typeof import("@waitron/provisioning")>();
+  const openGoLiveSwap: typeof real.openGoLiveSwap = async (...asked) => {
+    await opening.held();
+    return real.openGoLiveSwap(...asked);
+  };
+  return { ...real, openGoLiveSwap };
+});
 vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
   readHourRelease: () => ({ instantMs: Date.parse("2026-10-15T00:00:00Z") }),
 }));
@@ -67,8 +77,8 @@ function killedAfter(renames: number) {
 }
 
 /** Starts the real server through the box's own entry. `files` is read once the moves are done and
- * before the server opens a database. */
-async function start() {
+ * before the server opens a database; `arrange` runs then. */
+async function start(arrange = async () => {}) {
   let found!: { files: Record<string, string>; planned?: boolean };
   await runEntry({
     ...{ args: [], baseEnv: box.env, ...roots(), spareBytes: 0, log: () => {} },
@@ -78,6 +88,7 @@ async function start() {
     serveRecovery: () => Promise.reject(new Error("the failed-start page")),
     startServer: async (merged, base, stop) => {
       found = { files: await files(), planned: stop?.previousStop.restart };
+      await arrange();
       const server = await startServer(merged, base, { boxHost: synchronisedBoxHost(), ...stop });
       expect(await box.ask().finally(() => server.close())).toBe(200);
       return server;
@@ -104,7 +115,7 @@ const whole = (nodeId: string, { code, chain }: Awaited<ReturnType<typeof record
     return { box: nodeId, sequence: n + 1, number: `${code}/${n + 1}`, previous };
   });
 
-async function boxAs(kept: "ready" | "saved") {
+async function boxAs(kept: "practice" | "ready" | "saved") {
   await rm(box.stateDir, { recursive: true, force: true });
   cpSync(join(box.root, kept), box.stateDir, { recursive: true });
 }
@@ -142,7 +153,7 @@ it("sells as live, as practice again and goes live again", LONG, async () => {
 
   const swap = (await readGoLiveSwap(box.stateDir))!;
   const incoming = await incomingPieces(box.stateDir, "practice");
-  await writeGoLiveSwap(box.stateDir, { ...swap, to: "practice", incoming });
+  await writeGoLiveSwap(box.stateDir, { ...swap, to: "practice", opened: undefined, incoming });
   expect((await start()).files).toEqual(practice);
   expect(existsSync(at("go-live"))).toBe(false);
   expect(await diskKeys()).toEqual([box.slot.split("/")[1]]);
@@ -161,13 +172,58 @@ it.each([
   { renames: 0, stand: [true, false, true] },
   { renames: 8, stand: [true, true, true] },
   { renames: 12, stand: [false, true, false] },
-])("starts live after a kill once $renames pieces had moved", LONG, async ({ renames, stand }) => {
+  { renames: 99, stand: [true, true, false], opened: true },
+])("starts live after a kill once $renames pieces had moved", LONG, async (row) => {
+  const { renames, stand, opened } = row;
   await boxAs("ready");
   const [practice, live] = [await files(), await liveFiles("scratch/go-live")];
   await expectChildKilled(killedAfter(renames), { signal: "SIGKILL" });
   // One of practice's last pieces to go out, then each restaurant's database in its folder.
   const pieces = ["backup.env", `${ASIDE}/venue/venue.db`, `${NEW}/venue/venue.db`];
   expect(pieces.map((piece) => existsSync(at(piece)))).toEqual(stand);
+  expect((await readGoLiveSwap(box.stateDir))!.opened).toBe(opened);
   expect((await start()).files).toEqual(live);
   expect(await files(ASIDE)).toEqual(practice);
+});
+
+it("lets no till connect before live is written down as opened", LONG, async () => {
+  await boxAs("saved");
+  const lock = () => chmod(at("go-live"), 0o500);
+  const opened = async () => (await readGoLiveSwap(box.stateDir))!.opened;
+  try {
+    await expect(start(lock)).rejects.toMatchObject({ code: "EACCES" });
+  } finally {
+    await chmod(at("go-live"), 0o700);
+  }
+  expect(await opened()).toBeUndefined();
+  await expect(box.ask()).rejects.toThrow("fetch failed");
+
+  opening.held = vi.fn(async () => {
+    // As long as a till would need to connect to a server that already listens.
+    await new Promise((done) => setTimeout(done, 1_000));
+    await expect(box.ask()).rejects.toThrow("fetch failed");
+    expect(await opened()).toBeUndefined();
+  });
+  await start();
+  expect(opening.held).toHaveBeenCalledOnce();
+  opening.held = async () => {};
+  expect(await opened()).toBe(true);
+
+  const { venue, close } = await box.openBox();
+  await venue.insert(nodes).values({ name: "a spare box" });
+  await close();
+  await start();
+  expect(await sale()).toMatchObject({ fiscalRecords: 1 });
+});
+
+it("starts and sells with no swap, though its folder cannot be written", LONG, async () => {
+  for (const kept of ["practice", "saved"] as const) {
+    await boxAs(kept);
+    if (kept === "saved") await start();
+    await rm(at("go-live"), { recursive: true, force: true });
+    await mkdir(at("go-live"), { mode: 0o500 });
+    await start();
+    expect(await sale()).toMatchObject({ fiscalRecords: 1 });
+    expect(await readdir(at("go-live"))).toEqual([]);
+  }
 });
