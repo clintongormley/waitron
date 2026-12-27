@@ -992,7 +992,7 @@ it.each(["prepare", "live"] as const)(
   async (intent) => {
     const ctx = await fixture(intent === "live" ? "production" : "preproduction");
     ctx.env.WAITRON_ONBOARDING_INTENT = intent;
-    const managementOrigin = "http://localhost:5191";
+    const managementOrigin = "https://waitron.local";
     const [admin] = await seedPersons(suite.db, {
       displayName: "Email administrator",
       role: "admin",
@@ -1051,7 +1051,7 @@ it.each(["prepare", "live"] as const)(
 
       server = await startServer({
         ...ctx.env,
-        WAITRON_MANAGEMENT_RP_ID: "localhost",
+        WAITRON_MANAGEMENT_RP_ID: "waitron.local",
         WAITRON_MANAGEMENT_ORIGIN: managementOrigin,
       });
       const original = () => readMail(suite.db, `invoice:${email.id}`);

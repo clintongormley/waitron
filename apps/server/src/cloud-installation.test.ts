@@ -103,6 +103,45 @@ it("signs {} as the body of renew and revoke, and the version-2 body of configur
     await f.close();
   }
 });
+it("leaves an empty management origin out of the regular refresh", async () => {
+  const f = await installationFixture();
+  try {
+    await createCloudConnection({ ...f.options, managementOrigin: "" }).refresh();
+    expect(f.requests.at(-1)!.slice(2, 3)).toEqual(["configuration"]);
+    expect(f.requests.at(-1)![7]).toBe('{"servicesVersion":2}');
+  } finally {
+    await f.close();
+  }
+});
+it.each([
+  ['{"servicesVersion":2,"managementOrigin":"https://a\\"b\\\\c"}', true],
+  ['{"servicesVersion":2,"managementOrigin":""}', true],
+  ['{"managementOrigin":"https://waitron.local","servicesVersion":2}', false],
+  ['{"servicesVersion":2, "managementOrigin":"https://waitron.local"}', false],
+  ['{"servicesVersion":2,"managementOrigin":"https://waitron.local","extra":1}', false],
+  ['{"servicesVersion":2,"managementOrigin":7}', false],
+  ['{"servicesVersion":2', false],
+] as const)(
+  "the stand-in, like Cloud, answers the configuration %s: %s",
+  async (body, answered) => {
+    const f = await installationFixture();
+    const path = join(f.stateDir, "cloud/connection.json");
+    try {
+      await f.client.refresh();
+      f.lose();
+      await expect(f.client.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
+      const saved = JSON.parse(await readFile(path, "utf8"));
+      saved.lifecycle.pending = { ...saved.lifecycle.pending, operationId: randomUUID(), body };
+      await writeFile(path, JSON.stringify(saved));
+      const refresh = f.client.refresh();
+      if (answered) expect((await refresh).installation).toMatchObject({ state: "active" });
+      else await expect(refresh).rejects.toMatchObject({ code: "cloud.unavailable" });
+      expect(f.requests.some((request) => request[7] === body)).toBe(true);
+    } finally {
+      await f.close();
+    }
+  },
+);
 it.each(["replay", "removed", "cloud disabled", "production"] as const)(
   "renews the saved emergency nomination for %s",
   async (scenario) => {

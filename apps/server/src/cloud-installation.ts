@@ -34,7 +34,7 @@ const SERVICES = [...ORIGINAL_SERVICES, "content_translation"] as const;
 type Service = (typeof SERVICES)[number];
 /** Asks Cloud for the fourth service, `content_translation` (contract, "Translate all, version 1"). */
 const configurationBody = (managementOrigin?: string) =>
-  JSON.stringify({ servicesVersion: 2, managementOrigin });
+  JSON.stringify({ servicesVersion: 2, ...(managementOrigin ? { managementOrigin } : {}) });
 export interface CloudObservation {
   service: Service;
   health: "unknown" | "healthy" | "degraded" | "failed";
