@@ -7,7 +7,7 @@ import {
   readBusinessDayScheduleRevision,
   readBusinessDayScheduleStatus,
 } from "./business-day-schedule.js";
-import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import {
   menus,
   floorPlanSets,
@@ -791,6 +791,11 @@ export async function replaceDeletedPeriodMenus(
           : [...staffMenuIds, selected],
     });
   }
+  // Active online choices already have replacements. Any remaining reference inherits the customer menu.
+  await tx
+    .update(menuPeriods)
+    .set({ onlineMenu: null })
+    .where(sql`json_extract(${menuPeriods.onlineMenu}, '$.menuId') = ${menuId}`);
 }
 
 export async function replaceMenuWeek(
