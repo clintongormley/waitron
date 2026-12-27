@@ -20,6 +20,14 @@ it("a finished setup opens the same invoice after a busy read", async () => {
   const entry = await (async () => {
     try {
       db.exec("pragma locking_mode=exclusive; begin exclusive");
+      expect(() => {
+        const reader = new DatabaseSync(file, { readOnly: true });
+        try {
+          reader.prepare(query).all();
+        } finally {
+          reader.close();
+        }
+      }).toThrow(/locked/);
       const close = DatabaseSync.prototype.close;
       const release = vi.spyOn(DatabaseSync.prototype, "close").mockImplementationOnce(function (
         this: DatabaseSync,

@@ -203,10 +203,6 @@ function sameNames(a: readonly string[] | undefined, b: readonly string[] | unde
 
 /**
  * Takes back the one failure an attempt counted before it started (`wrote`, made from `before`).
- * If the file still holds exactly `wrote`, nothing else changed it since and `before` goes back
- * whole. If the count has been cleared since, the clear already took this attempt's failure away
- * and nothing changes. Otherwise other starts have counted since, and only the one failure comes
- * off.
  */
 export function withoutAttempt(
   current: RecoveryState,
