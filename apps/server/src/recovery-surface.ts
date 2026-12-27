@@ -386,7 +386,7 @@ export function recoveryApp(deps: RecoveryDeps) {
       timer = setTimeout(() => restartAfterResponse(undefined, retry, deps.log), 300_000);
   };
   const startRetry = () => {
-    enabled = !deps.refusedAtStart && !deps.state.refused && !deps.startAgain;
+    enabled = !deps.refusedAtStart && !deps.state.refused;
     arm();
     return () => {
       enabled = false;

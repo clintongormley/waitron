@@ -1457,10 +1457,12 @@ Due expiry and floor reconciliation keep their write paths.
 
 ### Retry after a full-disk stop
 
-After freeing space on the recovery page, choose Retry. The page does not retry startup
-automatically. The watcher cleared a plan that kept this behavior at 01:48 on 15 November 2026,
-and explicitly confirmed recording it as a deliberate limit at 02:18. This is the watcher's
-decision, not owner approval. See the [full-disk plan](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-15-full-disk-words.md)
+After a full-disk stop, the box retries after five minutes without a recovery page visit or
+form submission. You can choose **Retry a normal boot** sooner. A saved fiscal stop or an
+incomplete discard of a restore still needs a manual retry. The watcher cleared
+[A2501](../superpowers/plans/2026-12-27-a2501-retry-start.md) on 27 December 2026 at 08:44
+and clarified failed discards at 09:07 in lane H’s questions.md. This supersedes the manual
+retry limit the watcher recorded on 15 November 2026 at 02:18. See the [full-disk plan](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-15-full-disk-words.md)
 and the same-folder reboot case in `apps/server/src/start-full-disk.e2e.test.ts`.
 
 The bell retries the module staff-notice check on its next read. The Box status page's separate
