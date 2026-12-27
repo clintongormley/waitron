@@ -1182,7 +1182,10 @@ export class DashboardApp extends LitElement {
     this.narrow = this.#breakpoint.matches;
     this.sidebarFolded = readStoredFold() ?? window.matchMedia(FOLDED_BY_DEFAULT).matches;
     this.#breakpoint.addEventListener("change", this.#onBreakpointChange);
-    if (document.documentElement.hasAttribute("data-box-guides")) {
+    if (
+      document.documentElement.hasAttribute("data-box-guides") ||
+      location.hash === "#box-guides"
+    ) {
       for (const type of ["click", "auxclick"]) this.addEventListener(type, this.#openGuide, true);
     }
     this.#releaseAppLinks = captureAppLinks(this, isDashboardPath);

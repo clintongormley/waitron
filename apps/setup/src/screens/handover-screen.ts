@@ -352,6 +352,7 @@ export class SetupHandoverScreen extends LitElement {
       : undefined;
   }
   get #leaveHref(): string {
+    if (!this.#isEmergency && new URL(this.pageUrl).hash === "#box-guides") return "/#box-guides";
     return (this.#isEmergency && this.#back) || "/";
   }
   /** Before a switch is declared, leaving names the till when there is one to go back to. */

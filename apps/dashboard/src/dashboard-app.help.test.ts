@@ -873,3 +873,14 @@ it("uncovers sign-in when a session expires during a guide", async () => {
   expect(login(el)).not.toBeNull();
   expect(frameOf(el)).toBeFalsy();
 });
+
+it("keeps a guide on the new Dashboard after following the old box's handover link", async () => {
+  history.replaceState(null, "", "/#box-guides");
+  const { el } = await signedIn();
+  const link = document.createElement("a");
+  link.href = guideHref("backups.overview");
+  el.shadowRoot!.prepend(link);
+  expect(guideClick(link)).toBe(true);
+  await flush(el);
+  expect(frameOf(el)?.src).toBe(link.href);
+});

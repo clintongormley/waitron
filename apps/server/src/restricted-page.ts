@@ -519,6 +519,7 @@ export async function restrictedPageAnswer(
     const view = await readView(deps, c.get("requestId"), download);
     if (view.handoverPage && requestProvenFromBox(c)) view.handoverPage += "#box-guides";
     const secure = isSecure(c);
+    if (view.successorUrl && requestProvenFromBox(c)) view.successorUrl += "#box-guides";
     const passkey = drawsDownloadForm(view, secure);
     return boxPageAnswer(c, renderRestrictedPage(view, locale, secure), status, "no-store", {
       inline: passkey ? [PASSKEY_SCRIPT] : [],
