@@ -1,6 +1,7 @@
 import { endedGuestVisit } from "./guest-visit.js";
 import { perDatabase, claimLive } from "./live-in-process.js";
 import type { BillPaymentsLoopDeps } from "./bill-payments-loop.js";
+import type { findSubmission } from "./bill-payments.js";
 import { markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { businessDayAt, centsToDecimal } from "@waitron/shared";
 import {
@@ -41,6 +42,19 @@ import {
   recordAttemptResolution,
 } from "@waitron/payments";
 import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
+
+export function matchingPayment(
+  previous: Awaited<ReturnType<typeof findSubmission>>,
+  workingOrderId: string,
+  print: string,
+) {
+  const row = previous.payment;
+  return row?.source === "customer" &&
+    row.workingOrderId === workingOrderId &&
+    row.fingerprint === print
+    ? row
+    : undefined;
+}
 
 type CheckoutDeps = Pick<BillPaymentsLoopDeps, "db" | "clock" | "log">;
 

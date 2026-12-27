@@ -14,10 +14,13 @@ import type { TradingContext } from "./trading-context.js";
 import type { KeyRing } from "@waitron/credentials";
 import type { FloorAnnotator, TableRemoval } from "@waitron/module";
 import { currentGuestMenu } from "./guest-table.js";
+import { GuestPaymentRefusal } from "./guest-payment.js";
+import { setGuestSplit, type SplitPress } from "./guest-split.js";
 import {
   billLink,
   openBillLink,
   openVisit,
+  resolveVisit,
   tableSummary,
   type TableOptions,
   verifiedPassBody,
@@ -53,6 +56,7 @@ import {
   readLiveState,
 } from "@waitron/menu";
 import {
+  AppError,
   publicGuestMenu,
   resolveMenuText,
   settingsChangeType,
@@ -579,6 +583,22 @@ function collectionRoutes(
   };
 }
 
+function splitRefusal(error: unknown): {
+  status: 400 | 401 | 409 | 410;
+  error: string;
+  field?: string;
+  billId?: string;
+} {
+  if (error instanceof GuestPaymentRefusal)
+    return { status: error.status, error: error.code, ...error.params };
+  if (
+    error instanceof AppError &&
+    (error.code === "copied_bill.unanswered" || error.code === "submission.id_reused")
+  )
+    return { status: 409, error: error.code };
+  throw error;
+}
+
 function tableReads(db: Database, now: () => Date, ring: KeyRing, options: TableOptions) {
   const summary = tableSummary(ring, options, db);
   // Only here: an order's and a dish's reply are saved, and a saved link would still work.
@@ -616,6 +636,16 @@ function tableReads(db: Database, now: () => Date, ring: KeyRing, options: Table
       }),
     call: (pass: string, what: "waiter" | "bill", billId?: string, language?: string) =>
       withTransaction(db, (tx) => read(tx, pass, now(), billId, language, what)),
+    split: (pass: string, press: SplitPress, language?: string) =>
+      withTransaction(db, async (tx) => {
+        const at = now();
+        const { billId } = press;
+        const visit = await resolveVisit(tx, ring, pass, at.getTime(), billId);
+        if (visit.error !== undefined) return visit;
+        if (visit.billId !== billId) return { status: 409, error: "bill.closed", billId } as const;
+        await setGuestSplit(tx, press, pass, at, options.payment);
+        return read(tx, pass, at, billId, language);
+      }).catch(splitRefusal),
     table: (pass: string, billId?: string, language?: string) =>
       db.withReadTransaction((tx) => read(tx, pass, now(), billId, language)),
   };

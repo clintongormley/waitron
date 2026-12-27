@@ -1,6 +1,7 @@
 import type { DishSelection } from "./guest-payment-items.js";
 import { createHash } from "node:crypto";
 import { MONEY } from "./bill-allocation.js";
+import { splitPress } from "./guest-split.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -14,6 +15,7 @@ import {
   isCustomerMenuAddress,
   isUuid,
   isValidEmail,
+  isValidGuestCount,
   reportContentUrl,
 } from "@waitron/shared";
 import { codeOf } from "@waitron/server-kit";
@@ -53,7 +55,7 @@ export type TablePress = {
   /** Only asks what its dishes would cost. */
   asking?: true;
   table: {
-    what: { kind: "everything" | "amount" } | DishSelection;
+    what: { kind: "everything" | "amount" } | { kind: "share"; people: number } | DishSelection;
     toBill: string;
     tip: string;
     receipt: { kind: "none" } | { kind: "email"; email: string; language: string };
@@ -104,6 +106,10 @@ function paymentChoice(value: unknown): TablePress["table"]["what"] | undefined 
   if (!object(value)) return;
   if (value.kind === "everything" || value.kind === "amount")
     return Object.keys(value).length === 1 ? { kind: value.kind } : undefined;
+  if (value.kind === "share")
+    return Object.keys(value).length === 2 && isValidGuestCount(value.people)
+      ? { kind: value.kind, people: value.people }
+      : undefined;
   if (
     value.kind !== "dishes" ||
     Object.keys(value).length !== 2 ||
@@ -225,6 +231,7 @@ type PublicView = Pick<
     visitOrder?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["visitOrder"];
     tableOrder?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["tableOrder"];
     call?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["call"];
+    split?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["split"];
     table?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["table"];
     visit?: (code: string) => Promise<{ pass: string; endsAt: string; table: object } | null>;
     openBill?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["openBill"];
@@ -372,7 +379,9 @@ export function createCustomerMenuApp(
     };
     const visit = pathname === VISITS ? view.ordering?.visit : undefined;
     const call = pathname === "/_order/api/call" ? view.ordering?.call : undefined;
-    const post = lineId || checking || orders || visit || call || withdraw;
+    const split = pathname === "/_order/api/split" ? view.ordering?.split : undefined;
+    const tablePress = call || split;
+    const post = lineId || checking || orders || visit || tablePress || withdraw;
     const tableRead = /^\/_order\/api\/table(?:\/([^/]+))?$/.exec(pathname);
     const refresh = tableRead ? view.ordering?.table : undefined;
     if ((refresh || (order && !withdraw)) && method !== "GET")
@@ -598,7 +607,7 @@ export function createCustomerMenuApp(
           ? unavailable()
           : c.json({ error: result.error }, result.status);
       };
-      if (post && !call && !withdraw) {
+      if (post && !tablePress && !withdraw) {
         const origin = c.req.header("Origin");
         if (!origin || origin !== (await publicOrigin?.()))
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
@@ -670,7 +679,7 @@ export function createCustomerMenuApp(
       }
       if (
         order ||
-        call ||
+        tablePress ||
         refresh ||
         readOrder ||
         live ||
@@ -681,14 +690,14 @@ export function createCustomerMenuApp(
       ) {
         const origin = c.req.header("Origin");
         if (
-          ((call || withdraw) && !origin) ||
+          ((tablePress || withdraw) && !origin) ||
           (origin !== undefined && origin !== (await publicOrigin?.()))
         )
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
-        if (order || refresh || call || readOrder) {
+        if (order || refresh || tablePress || readOrder) {
           const pass = token;
           if (!pass) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
-          const wait = waitForPass(pass, call || withdraw ? "post" : "read");
+          const wait = waitForPass(pass, tablePress || withdraw ? "post" : "read");
           if (wait) return busy(wait);
           if (readOrder) {
             const result = await readOrder(pass, c.req.header("Accept-Language"));
@@ -702,7 +711,7 @@ export function createCustomerMenuApp(
             );
           const language = c.req.header("Accept-Language");
           let result;
-          if (call) {
+          if (tablePress) {
             const invalid = (field: string) =>
               c.json({ error: { code: "request.invalid", params: { field } } }, 400);
             if (
@@ -712,11 +721,17 @@ export function createCustomerMenuApp(
               return invalid("Content-Type");
             const parsed = await readOrderBody(65536);
             if (parsed instanceof Response) return parsed;
-            const body = parsed.body as { what?: unknown; billId?: unknown } | null;
-            if (body?.what !== "waiter" && body?.what !== "bill") return invalid("what");
-            if (body.billId !== null && (typeof body.billId !== "string" || !body.billId))
-              return invalid("billId");
-            result = await call(pass, body.what, body.billId ?? undefined, language);
+            if (split) {
+              const press = splitPress(parsed.body);
+              if ("field" in press) return invalid(press.field);
+              result = await split(pass, press, language);
+            } else {
+              const body = parsed.body as { what?: unknown; billId?: unknown } | null;
+              if (body?.what !== "waiter" && body?.what !== "bill") return invalid("what");
+              if (body.billId !== null && (typeof body.billId !== "string" || !body.billId))
+                return invalid("billId");
+              result = await call!(pass, body.what, body.billId ?? undefined, language);
+            }
           } else result = await refresh!(pass, tableRead?.[1], language);
           if ("error" in result)
             return c.json(
@@ -734,7 +749,7 @@ export function createCustomerMenuApp(
               result.status,
             );
           return reply(
-            JSON.stringify(call ? result : result.table),
+            JSON.stringify(tablePress ? result : result.table),
             "application/json",
             "no-store",
           );

@@ -1,7 +1,9 @@
 import {
+  addDecimal,
+  agreedTipLeft,
+  agreedTipShare,
   compareDecimal,
   decimal,
-  equalShare,
   shareByWeight,
   subtractDecimal,
   sumDecimals,
@@ -47,21 +49,19 @@ export function agreedShareTip(
 ): GuestTipPart | null {
   if (agreed === null) return null;
   if (agreed.kind === "percent") return percentPart(agreed.percent, on.share);
-  const unpaid = unpaidOf(agreed, on.payments, decimal(on.itemsTips));
-  if (on.guestsLeft < 1 || unpaid === null) return null;
-  return { tip: equalShare(unpaid, on.guestsLeft) };
+  const paid = paidOf(agreed, on.payments, decimal(on.itemsTips));
+  const tip = agreedTipShare(decimal(agreed.tip), paid, on.guestsLeft);
+  return tip === null ? null : { tip };
 }
 
-/** What is left of a typed total once the tips of the bill's payments since, and `elsewhere`, are
- * taken off it; null where nothing is. */
-function unpaidOf(
+/** The tips of the bill's payments since a typed total was agreed, and `elsewhere`. */
+function paidOf(
   agreed: Extract<AgreedTip, { kind: "total" }>,
   payments: readonly BillPaymentView[],
   elsewhere: Decimal,
-): Decimal | null {
+): Decimal {
   const since = payments.filter(({ id }) => !agreed.before.includes(id));
-  const unpaid = subtractDecimal(subtractDecimal(decimal(agreed.tip), tipsOn(since)), elsewhere);
-  return compareDecimal(unpaid, ZERO) <= 0 ? null : unpaid;
+  return addDecimal(tipsOn(since), elsewhere);
 }
 
 /** The part of the agreed tip on the dishes one guest pays for, priced `dishes`, null where there is
@@ -80,7 +80,8 @@ export function agreedItemsTip(
   if (agreed === null) return null;
   if (agreed.kind === "percent") return percentPart(agreed.percent, on.dishes);
   if (on.dishes === null || on.outstanding === null) return null;
-  const unpaid = unpaidOf(agreed, on.payments, decimal(on.itemsTips));
+  const paid = paidOf(agreed, on.payments, decimal(on.itemsTips));
+  const unpaid = agreedTipLeft(decimal(agreed.tip), paid);
   if (unpaid === null) return null;
   const dishes = decimal(on.dishes);
   if (compareDecimal(dishes, ZERO) <= 0) return null;
