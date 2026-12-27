@@ -592,6 +592,9 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     await runMailPass(deps);
     const language = locale === "en-GB" ? "en" : locale === "es-ES" ? "es" : locale;
     const words = boxEmailMessage("fiscal.filing_warning", language, "Corner Bistro");
+    const message = vi.mocked(deps.send!).mock.calls[0]![1];
+    expect(message.text).toContain("https://waitron.local/alerts");
+    expect(message.html).toContain('href="https://waitron.local/alerts"');
     expect(deps.send).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({

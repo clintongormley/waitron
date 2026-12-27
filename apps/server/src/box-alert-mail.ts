@@ -1,7 +1,7 @@
 import type { MailLogo } from "./mail-brand.js";
 import { noticeEmail, readNoticeLogo } from "./text-email.js";
 import type { BackupEmailFacts } from "./backup-stopped-email.js";
-import { BACKUP_STOPPED_EMAIL_WORDS } from "./i18n/box-emails.js";
+import { BACKUP_STOPPED_EMAIL_WORDS, FILING_WARNING_WORDS } from "./i18n/box-emails.js";
 import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import { eq } from "drizzle-orm";
 import { cancelMail, incidents, persons, readVenue } from "@waitron/db";
@@ -222,7 +222,12 @@ export function boxAlertMail(deps: {
                   words.regionalLocale ?? words.language,
                 ).link.slice(0, -1),
               }
-            : undefined,
+            : words.code === "fiscal.filing_warning"
+              ? {
+                  url: new URL("/alerts", deps.managementOrigin).href,
+                  label: FILING_WARNING_WORDS[language].link,
+                }
+              : undefined,
         )),
         ...(facts && {
           staffNotice: {
