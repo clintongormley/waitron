@@ -1830,6 +1830,23 @@ describe("the pages behind Backups", () => {
   const shownCards = (el: BackupScreen) =>
     [...new Set(Object.values(CARDS))].filter((selector) => q(el, selector) !== null);
 
+  it.each([
+    ["scheduled", "Scheduled backup"],
+    ["continuous", "Continuous copy"],
+    ["pack", "Recovery pack"],
+    ["keys", "Keys and backup check"],
+    ["export", "Configuration export"],
+  ] as const)("opens the page its address names: %s", async (name, title) => {
+    const el = await mountAt(`/backup/view/${name}`);
+    expect(shownCards(el)).toEqual([CARDS[name]]);
+    if (name === "pack" || name === "keys")
+      expect((q(el, CARDS[name]) as RecoveryPackCard).section).toBe(name);
+    await expect.element(page.getByRole("heading", { level: 1 })).toHaveTextContent(title);
+    expect(page.getByRole("heading", { name: title, exact: true }).all()).toHaveLength(1);
+    const back = page.getByRole("link", { name: "Backups ›", exact: true });
+    await expect.element(back).toHaveAttribute("href", "/backup");
+  });
+
   it("uses the scheduled page width and spacing for the keys and check cards", async () => {
     const [width, height] = [innerWidth, innerHeight];
     onTestFinished(() => page.viewport(width, height));
@@ -1847,23 +1864,6 @@ describe("the pages behind Backups", () => {
     );
     expect(check!.width).toBe(704);
     expect(details!.top - check!.bottom).toBe(24);
-  });
-
-  it.each([
-    ["scheduled", "Scheduled backup"],
-    ["continuous", "Continuous copy"],
-    ["pack", "Recovery pack"],
-    ["keys", "Keys and backup check"],
-    ["export", "Configuration export"],
-  ] as const)("opens the page its address names: %s", async (name, title) => {
-    const el = await mountAt(`/backup/view/${name}`);
-    expect(shownCards(el)).toEqual([CARDS[name]]);
-    if (name === "pack" || name === "keys")
-      expect((q(el, CARDS[name]) as RecoveryPackCard).section).toBe(name);
-    await expect.element(page.getByRole("heading", { level: 1 })).toHaveTextContent(title);
-    expect(page.getByRole("heading", { name: title, exact: true }).all()).toHaveLength(1);
-    const back = page.getByRole("link", { name: "Backups ›", exact: true });
-    await expect.element(back).toHaveAttribute("href", "/backup");
   });
 
   it.each([
