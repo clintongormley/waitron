@@ -53,6 +53,8 @@ export function mountReturnRecordsApi(
   app.post("/api/node/return-records", (c) =>
     watched(c, async ({ body, chart, source }) => {
       const seat = checkedSeat(deps, body);
+      const skippedLines = (saleId: string, reason: string) =>
+        log("warn", "return-records.skipped_lines", { saleId, reason });
       const outcome = await withNodeTransaction(deps.node, async (node) => {
         const operation = await readOpenHandoverOperation(node, deps.nodeId);
         const awaitingReturn =
@@ -68,6 +70,7 @@ export function mountReturnRecordsApi(
           if (body.part === "others") {
             const now = deps.now?.() ?? new Date();
             const complete = await seat.receive(tx, source, body.payload!, now, {
+              skippedLines,
               others: { destinationNodeId: deps.nodeId },
             });
             return typeof complete === "boolean" ? { others: complete } : complete;
@@ -84,6 +87,7 @@ export function mountReturnRecordsApi(
           const takeover = activation?.operationId;
           const now = deps.now?.() ?? new Date();
           const complete = await seat.receive(tx, source, body.payload!, now, {
+            skippedLines,
             own:
               activation?.scenario === "emergency"
                 ? {

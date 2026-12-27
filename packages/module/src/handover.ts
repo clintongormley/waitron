@@ -27,7 +27,9 @@ export interface UnreturnedChain {
   records: UnreturnedRecord[];
 }
 
-export type ReturnedRecordsOwner =
+export type ReturnedRecordsOwner = {
+  readonly skippedLines?: (saleId: string, reason: string) => void;
+} & (
   | {
       readonly own: {
         readonly stopCollection?: (row: {
@@ -41,7 +43,8 @@ export type ReturnedRecordsOwner =
       };
       readonly others?: never;
     }
-  | { readonly others: { readonly destinationNodeId: string }; readonly own?: never };
+  | { readonly others: { readonly destinationNodeId: string }; readonly own?: never }
+);
 
 /** Thrown by a module's `lacking` seat when another box's `holdings` are not in its shape. */
 export class MalformedHoldingsError extends Error {}

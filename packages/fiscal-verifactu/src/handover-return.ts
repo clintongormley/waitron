@@ -1,3 +1,4 @@
+import { storeReturnedLines } from "./returned-lines.js";
 import { indexed, issueGroups, parentsOf } from "./returned-issues.js";
 import type { ReturnedRecordsOwner } from "@waitron/module";
 import { sql } from "drizzle-orm";
@@ -794,6 +795,11 @@ async function storeBatch(
       }
     }
     if (conflict) saleRowsDiffer = true;
+  }
+  for (const sale of new Set(ordered)) {
+    if (sale.lines === undefined || !matchesReturn(tx, "sales", sale)) continue;
+    const reason = await storeReturnedLines(tx, sale, insertRow);
+    if (reason) owner.skippedLines?.(String(sale.id), reason);
   }
   if (inserted && (await checkFiscalChains(liveBackupQuery(tx))) !== "ok")
     throw new AppError("fiscal.return_invalid", { reason: "chain verification failed" });
