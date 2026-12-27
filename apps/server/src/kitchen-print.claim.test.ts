@@ -3,13 +3,24 @@ import { partyRevisionOfOrder } from "./parties.js";
 import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
 import { eq, inArray } from "drizzle-orm";
 import { beforeAll, expect, it } from "vitest";
-import { diningTables, printJobs, ticketItems } from "@waitron/db";
+import {
+  kitchenPrintJobs,
+  kitchenPrintJobLines,
+  diningTables,
+  printJobs,
+  ticketItems,
+} from "@waitron/db";
 import { setStationPrinting } from "./testing/station-printing.js";
 import {
   enqueueAllergyCorrectionSlips,
   enqueueCorrectionSlips,
 } from "./kitchen-ticket-corrections.js";
-import { canResendPrintJob, reportPrintJob, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
+import {
+  resendPrintJob,
+  canResendPrintJob,
+  reportPrintJob,
+  MAX_DELIVERY_ATTEMPTS,
+} from "@waitron/printing";
 import { createStation } from "./kitchen.js";
 import { attachPrinterToStation } from "./station-printers.js";
 import { recentFailedPrintJobs } from "./print-job-move.js";
@@ -151,35 +162,66 @@ it("keeps the whole ticket while the split portion is still to serve", async () 
   expect((await pull())[0]?.payload).toEqual(ticket!.payload);
 });
 
-it.each([true, false])("keeps a recall only with live work (served %s)", async (served) => {
-  const { order, cfg, pull } = await kitchen();
-  const bill = await order("2");
-  await asApp(async (tx) => {
-    const items = await tx.select().from(ticketItems);
-    expect(items).toHaveLength(2);
-    await enqueueCorrectionSlips(
-      tx,
-      cfg,
-      bill,
-      items.map((item) => ({
-        workingOrderLineId: item.workingOrderLineId,
-        stationId: item.stationId!,
-        quantity: 1000,
-        wasStarted: false,
-      })),
-      "RECALLED",
+it.each(["live", "served", "missing link", "another station", "one handed out"])(
+  "checks both dishes before skipping a folded recall (%s)",
+  async (scenario) => {
+    const { order, cfg, pull } = await kitchen();
+    const bill = await order("2");
+    await asApp(async (tx) => {
+      const items = await tx.select().from(ticketItems);
+      expect(items).toHaveLength(2);
+      const line = eq(kitchenPrintJobLines.workingOrderLineId, items[1]!.workingOrderLineId);
+      if (scenario === "missing link") await tx.delete(kitchenPrintJobLines).where(line);
+      if (scenario === "another station" || scenario === "one handed out") {
+        const [job] = await tx.select().from(printJobs);
+        const [link] = await tx.select().from(kitchenPrintJobs);
+        const handed = scenario === "one handed out";
+        const id = crypto.randomUUID();
+        await tx
+          .insert(printJobs)
+          .values({
+            ...job!,
+            id,
+            ...(handed && {
+              status: "done" as const,
+              claimedAt: job!.createdAt,
+              deliveredAt: job!.createdAt,
+            }),
+          });
+        const stationId = handed
+          ? link!.stationId
+          : (await createStation(tx, { name: "Grill" })).id;
+        await tx
+          .insert(kitchenPrintJobs)
+          .values({ ...link!, id: crypto.randomUUID(), printJobId: id, stationId });
+        await tx.update(kitchenPrintJobLines).set({ printJobId: id }).where(line);
+      }
+      await enqueueCorrectionSlips(
+        tx,
+        cfg,
+        bill,
+        items.map((item) => ({
+          workingOrderLineId: item.workingOrderLineId,
+          stationId: item.stationId!,
+          quantity: 1000,
+          wasStarted: false,
+        })),
+        "RECALLED",
+      );
+      if (scenario !== "live") {
+        await serveLine(tx, cfg, bill, 1);
+        await serveLine(tx, cfg, bill, 2);
+      }
+    });
+    const jobs = await asApp(printJobsFor);
+    expect(jobs).toHaveLength(
+      scenario === "another station" || scenario === "one handed out" ? 3 : 2,
     );
-    if (served) {
-      await serveLine(tx, cfg, bill, 1);
-      await serveLine(tx, cfg, bill, 2);
-    }
-  });
-  const jobs = await asApp(printJobsFor);
-  expect(jobs).toHaveLength(2);
-  expect([...(await pull()), ...(await pull())].map((j) => j.id)).toEqual(
-    served ? [] : jobs.map((j) => j.id),
-  );
-});
+    expect([...(await pull()), ...(await pull())].map((j) => j.id)).toEqual(
+      scenario === "live" ? jobs.map((j) => j.id) : scenario === "served" ? [] : [jobs.at(-1)!.id],
+    );
+  },
+);
 
 it("skips a cancelled HOLD with its unseen ticket", async () => {
   const { order, cfg, pull } = await kitchen();
@@ -241,4 +283,16 @@ it("keeps a live allergy correction after Undo Served even if the original was s
   });
   const [, correction] = await asApp(printJobsFor);
   expect((await pull()).map((j) => j.id)).toEqual([correction!.id]);
+});
+
+it("hands out a staff resend even after service", async () => {
+  const { order, cfg, pull, agent } = await kitchen();
+  const bill = await order();
+  const [ticket] = await pull();
+  const resend = await asApp(async (tx) => {
+    await reportPrintJob(tx, { jobId: ticket!.id, agentId: agent, outcome: { status: "done" } });
+    await serveLine(tx, cfg, bill, 1);
+    return resendPrintJob(tx, ticket!.id);
+  });
+  expect((await pull()).map((job) => job.id)).toEqual([resend.jobId]);
 });
