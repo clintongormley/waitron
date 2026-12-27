@@ -231,7 +231,7 @@ export interface CloudDownload {
   verification: SnapshotRecoveryVerification;
   until: number;
 }
-interface CloudDownloadSlot {
+export interface CloudDownloadSlot {
   current(): CloudDownload | undefined;
   take(): CloudDownload | undefined;
   keep(file: CloudDownload): Promise<void>;
