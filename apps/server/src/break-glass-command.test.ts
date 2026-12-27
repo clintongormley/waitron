@@ -3,7 +3,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
@@ -531,6 +531,8 @@ setInterval(() => db, 1000);`;
         holder.stdout.on("data", (c: Buffer) => c.toString().includes("held") && resolve());
         holder.on("exit", (code) => reject(new Error(`holder exited early (${code})`)));
       });
+      await expect(openBreakGlassVenue(directory)).rejects.toMatchObject({ code: "ENOENT" });
+      await writeFile(join(directory, "venue.db"), "");
       const opened = await openBreakGlassVenue(directory);
       await opened.close();
     } finally {

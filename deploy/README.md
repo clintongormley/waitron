@@ -1064,11 +1064,15 @@ command against it treat that entrypoint differently:
   reports `restore.placement_failed` and says the previous database could not all be put back,
   move everything in the folder it names back into the venue folder before
   `docker compose start app`. If the restore succeeded but its output shows
-  `restore.db.aside_kept`, the next start checks the current `venue.db` before it
-  tries to delete the folder. If the check fails or reaches its two-minute limit, the box
-  keeps the folder, logs `restore.db.aside_kept` and continues startup. It checks again
-  on the next start. A successful deletion logs `restore.db.aside_removed`.
-  If the folder holds files and the current `venue.db` is missing or zero bytes long,
+  `restore.db.aside_kept`, the named folder may still contain the old `venue.db` and
+  `node.db`. The next start checks the current `venue.db` before trying to delete the
+  folder. This check covers only `venue.db`. The box skips the full check and keeps
+  the folder if SQLite is outside write-ahead mode. If the check fails, reaches its
+  two-minute limit or the deletion fails, the box logs `restore.db.aside_kept` and tries again on
+  the next start. A damaged database can still stop startup later. Keep the folder
+  because it may hold your only readable copy. A successful deletion logs
+  `restore.db.aside_removed`.
+  If the folder holds files and the current `venue.db` is missing, empty or has no tables,
   the box keeps the folder and refuses to start with
   `restore.database_set_aside`, naming the folder in its output: move everything in it back into
   the venue folder, or run the restore again. After a restore, the box also refuses to start with

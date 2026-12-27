@@ -1,3 +1,4 @@
+import { DatabaseSync } from "node:sqlite";
 import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import {
@@ -227,7 +228,7 @@ async function putBackMoved(
   try {
     await fs.rmdir(aside);
   } catch {
-    // An empty folder left behind costs nothing; the old database is back either way.
+    // The old database is already back in place.
   }
   return "all";
 }
@@ -252,22 +253,30 @@ export async function clearReplacedDatabases(
 ): Promise<void> {
   const folders = await replacedDatabaseFolders(venueDir);
   if (folders.length === 0) return;
-  const database = join(venueDir, VENUE_FILE);
-  const main = lstatSync(database, { throwIfNoEntry: false });
-  if (main === undefined || !main.isFile() || main.size === 0) {
-    for (const folder of folders) {
-      if ((await readdir(join(venueDir, folder))).length > 0) {
-        throw new AppError("restore.database_set_aside", { folder });
-      }
+  let saved: string | undefined;
+  for (const folder of folders) {
+    if ((await readdir(join(venueDir, folder))).length > 0) {
+      saved = folder;
+      break;
     }
-  } else {
-    let intact: boolean;
+  }
+  if (saved) {
+    const database = join(venueDir, VENUE_FILE);
+    const main = lstatSync(database, { throwIfNoEntry: false });
+    if (!main?.isFile() || main.size === 0)
+      throw new AppError("restore.database_set_aside", { folder: saved });
+    let intact = false;
     try {
-      // Leave room for startup within the installer's three-minute health wait.
-      intact =
-        main.size >= SQLITE_HEADER_BYTES &&
-        (await checkCopyIntegrity(database, { limitMs: 120_000 }));
+      if (main.size >= SQLITE_HEADER_BYTES) {
+        using db = new DatabaseSync(database, { readOnly: true, allowExtension: false });
+        if (!db.prepare("select 1 from sqlite_schema where type = 'table' limit 1").get())
+          throw new AppError("restore.database_set_aside", { folder: saved });
+        // A timed-out reader may still hold a lock when startup needs to write.
+        if (db.prepare("pragma journal_mode").get()?.journal_mode === "wal")
+          intact = await checkCopyIntegrity(database, { limitMs: 120_000 });
+      }
     } catch (error) {
+      if (codeOf(error) === "restore.database_set_aside") throw error;
       for (const folder of folders)
         log("warn", "restore.db.aside_kept", {
           folder,
@@ -278,7 +287,7 @@ export async function clearReplacedDatabases(
     }
     if (!intact) {
       for (const folder of folders)
-        log("warn", "restore.db.aside_kept", { folder, reason: "damaged" });
+        log("warn", "restore.db.aside_kept", { folder, reason: "check_not_passed" });
       return;
     }
   }

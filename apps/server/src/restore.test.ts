@@ -2325,7 +2325,10 @@ describe("clearReplacedDatabases", () => {
 
   it("leaves a FILE whose name starts like a set-aside folder: no placement makes one", async () => {
     await mkdir(venueDir, { recursive: true });
-    await writeFile(join(venueDir, "venue.db"), "current rows");
+    await writeFile(join(venueDir, "venue.db"), VENUE_BYTES);
+    const db = new DatabaseSync(join(venueDir, "venue.db"));
+    db.exec("pragma journal_mode = wal");
+    db.close();
     await writeFile(join(venueDir, ".venue.db-replaced-notes"), "an operator's file");
     await clearReplacedDatabases(venueDir, vi.fn());
     expect(await readFile(join(venueDir, ".venue.db-replaced-notes"), "utf8")).toBe(
@@ -2337,6 +2340,10 @@ describe("clearReplacedDatabases", () => {
     await mkdir(join(venueDir, ".venue.db-replaced-first"), { recursive: true });
     await mkdir(join(venueDir, ".venue.db-replaced-second"), { recursive: true });
     await writeFile(join(venueDir, "venue.db"), VENUE_BYTES);
+    const db = new DatabaseSync(join(venueDir, "venue.db"));
+    db.exec("pragma journal_mode = wal");
+    db.close();
+    await writeFile(join(venueDir, ".venue.db-replaced-first", "venue.db"), "saved");
     const log = vi.fn<Logger>();
     const refused = Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
     const fsRm = vi.fn((path: string, options: { recursive?: boolean; force: boolean }) =>

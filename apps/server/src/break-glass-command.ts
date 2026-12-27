@@ -1,4 +1,6 @@
-import { venueDirOf } from "@waitron/store";
+import { access } from "node:fs/promises";
+import { join } from "node:path";
+import { VENUE_FILE, venueDirOf } from "@waitron/store";
 import { eq, sql } from "drizzle-orm";
 import {
   isUniqueViolation,
@@ -29,6 +31,7 @@ type Env = Record<string, string | undefined>;
 export async function openBreakGlassVenue(
   directory: string,
 ): Promise<{ db: Database; close(): Promise<void> }> {
+  await access(join(directory, VENUE_FILE));
   const store = await openVenueDatabase(directory, { exclusive: false });
   return { db: store.venue, close: () => store.close() };
 }

@@ -1,3 +1,5 @@
+import { runBreakGlassReset } from "./break-glass-command.js";
+import { DatabaseSync } from "node:sqlite";
 import { createFirstSetupStore, createFirstSetupCoordinator } from "@waitron/provisioning";
 import { firstFiscalFixture } from "../test/first-fiscal.js";
 import { reconcileFirstSetupBeforeMode } from "./first-fiscal-mode.js";
@@ -2151,7 +2153,9 @@ setInterval(() => {}, 1000);`;
       const aside = join(venueDir, ".venue.db-replaced-x9Y8z7");
       await mkdir(aside);
       await writeFile(join(aside, "venue.db"), "old rows");
-      await writeFile(join(venueDir, "venue.db"), "restored rows");
+      const saved = await migratedVenue();
+      dirs.push(saved.venueDir, saved.migrationsRoot);
+      await cp(join(saved.venueDir, "venue.db"), join(venueDir, "venue.db"));
       await expect(
         runEntry(
           deps({
@@ -2275,7 +2279,7 @@ try {
     return { venueDir, folder, aside: join(venueDir, folder) };
   }
 
-  it.each(["short", "corrupt", "timeout", "empty"])(
+  it.each(["short", "corrupt", "timeout", "empty", "rollback"])(
     "protects the last readable restaurant when the current database check meets %s",
     async (problem) => {
       const { venueDir, folder, aside } = await venueWithAside([]);
@@ -2286,11 +2290,19 @@ try {
       const before = await readFile(previous);
       const current = join(venueDir, "venue.db");
       const bytes = Buffer.from(before);
-      if (problem === "corrupt") bytes[100] = 0xff;
+      if (problem === "corrupt") {
+        using db = new DatabaseSync(previous, { readOnly: true });
+        const page = db.prepare("select rootpage from sqlite_schema where name = 'persons'").get()!;
+        bytes[(Number(page.rootpage) - 1) * before.readUInt16BE(16)] = 0xff;
+      }
       await writeFile(
         current,
         problem === "short" ? "damaged database" : problem === "empty" ? "" : bytes,
       );
+      if (problem === "rollback") {
+        using db = new DatabaseSync(current);
+        db.exec("pragma journal_mode = delete");
+      }
       const check = vi.mocked(checkCopyIntegrity).mockClear();
       const entry = deps({
         venueDir,
@@ -2307,6 +2319,15 @@ try {
           });
           expect(await readFile(current)).toHaveLength(0);
         }
+        await expect(
+          runBreakGlassReset({
+            argv: [],
+            env: { WAITRON_VENUE_DIR: venueDir, WAITRON_BREAKGLASS_PASSWORD: "test-password-only" },
+            out: vi.fn(),
+          }),
+        ).rejects.toThrow(/no such table/);
+        expect((await stat(current)).size).toBeGreaterThan(0);
+        await expect(runEntry(entry)).rejects.toMatchObject({ code: "restore.database_set_aside" });
         expect(entry.startServer).not.toHaveBeenCalled();
       } else {
         if (problem === "timeout")
@@ -2320,7 +2341,7 @@ try {
           "restore.db.aside_kept",
           problem === "timeout"
             ? { folder, reason: "check_failed", errorCode: "handover.copy_check_failed" }
-            : { folder, reason: "damaged" },
+            : { folder, reason: "check_not_passed" },
         );
       }
       expect((await readFile(previous)).equals(before)).toBe(true);
@@ -2351,6 +2372,9 @@ try {
     expect(presentAtStart).toBe(false);
     expect((await readFile(join(venueDir, "venue.db"))).equals(before)).toBe(true);
     expect(log).toHaveBeenCalledWith("info", "restore.db.aside_removed", { folder });
+    vi.mocked(checkCopyIntegrity).mockClear();
+    await runEntry(deps({ venueDir, lockVenue: undefined, clearReplacedDatabases: undefined }));
+    expect(checkCopyIntegrity).not.toHaveBeenCalled();
   });
 
   it("keeps a folder holding a database when no venue database is beside it, and refuses the start naming it", async () => {
