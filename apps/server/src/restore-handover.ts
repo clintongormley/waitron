@@ -1,7 +1,13 @@
 import { fullDiskFailure } from "./boot-failure.js";
 import type { Database, NodeDatabase } from "@waitron/db";
 import { AppError } from "@waitron/shared";
-import { connectionPair, drizzleNodeSqlite, NODE_FILE, VENUE_FILE } from "@waitron/store";
+import {
+  connectionPair,
+  drizzleNodeSqlite,
+  NODE_FILE,
+  SQLITE_HEADER_BYTES,
+  VENUE_FILE,
+} from "@waitron/store";
 import { makeBackupReadScratch } from "./admin-shutdown-backup.js";
 import { lstat, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -165,7 +171,7 @@ export async function moveSetupFiles(
     const file = await venueFile(roots);
     // Opening a file shorter than SQLite's header can discard its write-ahead log.
     if (file && !file.isFile()) throw new AppError("setup.not_ready", {});
-    if (file && file.size >= 100) {
+    if (file && file.size >= SQLITE_HEADER_BYTES) {
       const venue = await readSetupDatabase(roots, []);
       if (venue.kind !== "damaged" || venue.seen.kept || venue.seen.records)
         throw new AppError("setup.not_ready", {});
