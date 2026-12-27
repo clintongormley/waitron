@@ -51,6 +51,13 @@ async function scratch(run: (tx: Transaction) => Promise<void>) {
   });
 }
 
+function encryptedConfiguration(value: unknown) {
+  return encryptArtifact(
+    packArchive([{ name: "configuration.json", bytes: Buffer.from(JSON.stringify(value)) }]),
+    passphrase,
+  );
+}
+
 it.each([
   { value: null },
   { value: [] },
@@ -96,12 +103,27 @@ it.each([
     },
   },
 ])("refuses malformed encrypted configuration as unreadable ($value)", ({ value }) => {
-  const artifact = encryptArtifact(
-    packArchive([{ name: "configuration.json", bytes: Buffer.from(JSON.stringify(value)) }]),
-    passphrase,
-  );
+  const artifact = encryptedConfiguration(value);
   expect(() => decodeConfigurationBundle(artifact, passphrase)).toThrow(
     expect.objectContaining(unreadable),
+  );
+});
+
+it.each([
+  {
+    fields: { contentLanguages: undefined },
+    error: { code: "content.languages_invalid" },
+  },
+  {
+    fields: { contentLanguages: { defaultLanguage: "en", languages: ["es"] } },
+    error: { code: "content.languages_invalid" },
+  },
+  { fields: { holidayArea: { country: "GB" } }, error: invalid("holidayArea") },
+])("identifies invalid venue settings in an encrypted file ($fields)", ({ fields, error }) => {
+  const value = { ...configurationBundle(), ...fields };
+  const artifact = encryptedConfiguration(value);
+  expect(() => decodeConfigurationBundle(artifact, passphrase)).toThrow(
+    expect.objectContaining(error),
   );
 });
 
@@ -139,10 +161,7 @@ it.each([
   { ...configurationBundle(), version: 10 },
   { ...configurationBundle(), version: 8 },
 ])("refuses an obsolete configuration format: %j", (value) => {
-  const artifact = encryptArtifact(
-    packArchive([{ name: "configuration.json", bytes: Buffer.from(JSON.stringify(value)) }]),
-    passphrase,
-  );
+  const artifact = encryptedConfiguration(value);
   expect(() => decodeConfigurationBundle(artifact, passphrase)).toThrow(
     expect.objectContaining({ code: "setup.configuration_outdated" }),
   );
@@ -547,6 +566,9 @@ it("imports the same ids and actual bytes without rewriting ordinary text that r
       target_ref: OLD_ID,
       note: "\\x0001ff",
     });
+    const exported = await exportConfigurationTables(tx, [module]);
+    expect(exported.tables.zz_parents).toMatchObject([{ bytes: "\\x0001ff" }]);
+    expect(exported.tables.zz_children).toMatchObject([{ note: "\\x0001ff" }]);
     expect((await tx.execute(sql`pragma foreign_key_check`)).rows).toEqual([]);
   });
 });

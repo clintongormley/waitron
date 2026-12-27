@@ -85,6 +85,7 @@ it.each([
   ["unknown journal", 'create table "__drizzle_migrations_unknown" (hash text)'],
   ["missing module table", 'drop table "reconciliation_runs"'],
   ["missing module column", 'alter table "reconciliation_runs" drop column "summary"'],
+  ["changed module journal", "update __drizzle_migrations_bookings set hash = 'changed'"],
   ["missing module journal", 'drop table "__drizzle_migrations_bookings"'],
   ["view", 'create view "retained_view" as select * from menus'],
 ])("refuses a %s instead of certifying an incomplete or unknown schema", async (_name, edit) => {
