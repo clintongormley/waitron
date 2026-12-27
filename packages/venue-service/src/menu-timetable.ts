@@ -1,3 +1,4 @@
+import { collectionCounters } from "./collection-management.js";
 import { readCollectionSettings } from "./collection-settings.js";
 import { firstUnusedCalendarColour } from "@waitron/shared";
 import {
@@ -6,7 +7,7 @@ import {
   readBusinessDayScheduleRevision,
   readBusinessDayScheduleStatus,
 } from "./business-day-schedule.js";
-import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import {
   menus,
   floorPlanSets,
@@ -670,13 +671,22 @@ export async function updateMenuPeriod(
   });
 }
 
+async function collectionDepartment(tx: Transaction) {
+  const { enabled, zoneId } = (await readCollectionSettings(tx)).doc;
+  if (!enabled) return null;
+  return (await collectionCounters(tx)).find((zone) => zone.id === zoneId)?.departmentId ?? null;
+}
+
 async function menuDeleteChanges(tx: Transaction, menuId: string) {
+  const departmentId = await collectionDepartment(tx);
+  const usesOnline = (period: Awaited<ReturnType<typeof readActivePeriods>>[number]) =>
+    period.departmentId === departmentId && period.onlineMenu?.menuId === menuId;
   const periods = (await readActivePeriods(tx)).filter(
     (period) =>
       period.menuId === menuId ||
       period.staffMenuIds.includes(menuId) ||
       period.zoneMenus.some((choice) => choice.menuId === menuId) ||
-      period.onlineMenu?.menuId === menuId,
+      usesOnline(period),
   );
   if (periods.length === 0) return [];
   const affected = periods.flatMap((p) => p.zoneMenus.filter((choice) => choice.menuId === menuId));
@@ -692,7 +702,6 @@ async function menuDeleteChanges(tx: Transaction, menuId: string) {
         )
         .orderBy(asc(floorZones.displayOrder), asc(floorZones.id))
     : [];
-  const collection = (await readCollectionSettings(tx)).doc.enabled;
   const departmentNames = new Map((await readActiveDepartments(tx)).map((d) => [d.id, d.name]));
   const fullMenus = await tx
     .select({ id: menus.id, name: menus.name })
@@ -713,13 +722,14 @@ async function menuDeleteChanges(tx: Transaction, menuId: string) {
   return periods.map((period) => {
     const starting = period.menuId === menuId;
     const staffMenuIds = period.staffMenuIds.filter((id) => id !== menuId);
-    const online = period.onlineMenu?.menuId === menuId;
+    const online = usesOnline(period);
     const losesLastChoice =
       (starting || period.staffMenuIds.includes(menuId)) &&
       sellable(menuId) &&
       !(starting ? staffMenuIds : [period.menuId, ...staffMenuIds]).some(sellable);
-    const sellsOnline = online || (starting && period.onlineMenu === null);
-    const requiresSellable = losesLastChoice || (collection && sellsOnline && sellable(menuId));
+    const sellsOnline =
+      online || (period.departmentId === departmentId && starting && period.onlineMenu === null);
+    const requiresSellable = losesLastChoice || (sellsOnline && sellable(menuId));
     let replacement: MenuDeletePeriod["replacement"] = online ? "online" : null;
     if (starting) replacement = online ? "starting_online" : "starting";
     else if (losesLastChoice) replacement = online ? "staff_online" : "staff";
@@ -744,7 +754,7 @@ async function menuDeleteChanges(tx: Transaction, menuId: string) {
             !period.zoneMenus.some((choice) => choice.menuId === id)),
       ),
     };
-    return { period, staffMenuIds, impact };
+    return { period, staffMenuIds, impact, online };
   });
 }
 
@@ -764,12 +774,12 @@ export async function replaceDeletedPeriodMenus(
   for (const periodId of Object.keys(replacements))
     if (!changes.some(({ impact }) => impact.id === periodId && impact.replacement !== null))
       throw new AppError("menu_period.delete_replacement", { periodId });
-  for (const { period, staffMenuIds, impact } of changes) {
+  for (const { period, staffMenuIds, impact, online } of changes) {
     const selected = replacements[period.id];
     if (impact.replacement !== null && !impact.choices.some((choice) => choice.id === selected))
       throw new AppError("menu_period.delete_replacement", { periodId: period.id });
     await updateMenuPeriod(tx, period.id, {
-      onlineMenu: period.onlineMenu?.menuId === menuId ? { menuId: selected! } : undefined,
+      onlineMenu: online ? { menuId: selected! } : undefined,
       menuId: impact.starting ? selected : period.menuId,
       zoneMenus: period.zoneMenus.filter(
         (choice) => choice.menuId !== menuId && (!impact.starting || choice.menuId !== selected),
@@ -781,6 +791,11 @@ export async function replaceDeletedPeriodMenus(
           : [...staffMenuIds, selected],
     });
   }
+  // Active online choices already have replacements. Any remaining reference inherits the customer menu.
+  await tx
+    .update(menuPeriods)
+    .set({ onlineMenu: null })
+    .where(sql`json_extract(${menuPeriods.onlineMenu}, '$.menuId') = ${menuId}`);
 }
 
 export async function replaceMenuWeek(
@@ -920,7 +935,7 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
   }
   return {
     ...status,
-    collectionAvailable: (await readCollectionSettings(tx)).doc.enabled,
+    collectionDepartmentId: await collectionDepartment(tx),
     timeZone: clock.timeZone,
     clockReadable: moment !== null,
     dayCutover: cutover,

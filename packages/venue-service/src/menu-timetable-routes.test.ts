@@ -218,7 +218,7 @@ it("shows collection settings to viewers and saves only for venue managers", asy
   await answers(await put(r.manager), 409);
   expect(await (await get(r.supervisor)).json()).toMatchObject({ revision: 1, doc });
   await answers(await put(r.manager, { ...doc, enabled: false, zoneId: null }, 1), 200);
-  expect((await r.model()).collectionAvailable).toBe(false);
+  expect((await r.model()).collectionDepartmentId).toBeNull();
 });
 
 describe("the opening-hours routes", () => {
@@ -300,7 +300,7 @@ describe("the opening-hours routes", () => {
     expect(read.status).toBe(200);
     const body = (await read.json()) as OpeningHoursModel;
     expect(body).toEqual(JSON.parse(JSON.stringify(await r.model())));
-    expect(body.collectionAvailable).toBe(false);
+    expect(body.collectionDepartmentId).toBeNull();
     expect(restaurantOf(body, r).periods.map((period) => period.name)).toEqual(["Morning service"]);
     await answers(await r.send("GET", "/opening-hours", r.staff), 403);
   });

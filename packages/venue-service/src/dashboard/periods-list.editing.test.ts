@@ -1371,7 +1371,20 @@ it("wraps a long single-word period heading within a phone's page", async () => 
 it("hides the online choice before ordering opens even with saved collection settings", async () => {
   const el = await mount((async () => ({
     ...model(),
-    collectionAvailable: true,
+    collectionDepartmentId: "restaurant",
+  })) as DashboardRequest);
+  const dialog = await edit(el, "p1");
+  expect(dialog.shadowRoot!.querySelector('[name="onlineMenu"]')).toBeNull();
+});
+
+it("hides Online menu in Restaurant when Bar takes collections", async () => {
+  collection.available = true;
+  onTestFinished(() => {
+    collection.available = false;
+  });
+  const el = await mount((async () => ({
+    ...twoDepartments(),
+    collectionDepartmentId: "bar",
   })) as DashboardRequest);
   const dialog = await edit(el, "p1");
   expect(dialog.shadowRoot!.querySelector('[name="onlineMenu"]')).toBeNull();
@@ -1384,7 +1397,8 @@ it("refreshes Last orders for a fixed online menu and drops it when disabled", a
   });
   const reads: (string | null)[] = [];
   const el = await mount((async (url: string) => {
-    if (!url.includes("/last-order-choices?")) return { ...model(), collectionAvailable: true };
+    if (!url.includes("/last-order-choices?"))
+      return { ...model(), collectionDepartmentId: "restaurant" };
     reads.push(new URL(url, location.origin).searchParams.get("onlineMenuId"));
     return [];
   }) as DashboardRequest);
