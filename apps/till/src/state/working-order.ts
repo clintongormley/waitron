@@ -471,6 +471,7 @@ export class WorkingOrderStore {
   }
 
   #refusesRaise(line: OrderLine, product: TillProduct, setMenuId?: string): boolean {
+    if (line.blocked === "unavailable" && product === line.product) return true;
     return line.custom === undefined
       ? this.#refusesSelection(product, setMenuId)
       : this.canAddCustomItem?.() === false;
@@ -829,8 +830,7 @@ export class WorkingOrderStore {
     if (changed) this.emit("changed");
   }
 
-  /** One entry per line. Display only, so the lines stay as clean as they were. Without `notify`, a
-   * change is left for the notification already under way to carry. */
+  /** Menu updates keep the draft clean. Pass false during a change already being announced. */
   setBlocked(reasons: readonly (BlockReason | undefined)[], notify = true): void {
     let changed = false;
     this.#lines.forEach((line, index) => {

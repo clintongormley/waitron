@@ -944,6 +944,51 @@ describe("editing a row through the dish options panel", () => {
     });
   });
 
+  it("changing a sold-out size to an available one allows more portions", async () => {
+    const { basket, store } = await editing(cupOfSoup, "1", {});
+    store.setBlocked(["unavailable"]);
+    const picker = await opened(basket);
+    expect(topLine(picker)[1]).toBe(`${formatMoney("5.00", currentLocale())} · Sold out`);
+    await userEvent.click(sizeTile(picker, "v-bowl"));
+    expect(topLine(picker)[1]).toBe(formatMoney("8.00", currentLocale()));
+    expect(portions(picker)!.max).toBe(PORTIONS_AT_ONCE);
+  });
+
+  it.each(["weight", "count"])("explains a sold-out increase in %s before saving", async (kind) => {
+    const { basket, store } =
+      kind === "weight" ? await editing(ham, "0.250", {}) : await editing(steak, "1");
+    const picker = await opened(basket);
+    if (kind === "weight") {
+      const field = picker.shadowRoot!.querySelector('wt-price-input[name="quantity"]')!;
+      field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "300" } }));
+    } else quantityButton(portions(picker)!).click();
+    await picker.updateComplete;
+    expect(save(picker)!.disabled).toBe(false);
+    store.setBlocked(["unavailable"]);
+    await basket.updateComplete;
+    await picker.updateComplete;
+    expect(save(picker)!.disabled).toBe(true);
+    if (kind === "weight") {
+      const field = picker.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+        'wt-price-input[name="quantity"]',
+      )!;
+      expect(field.error).toBe("Sold out");
+    } else expect(picker.shadowRoot!.textContent).toContain("Sold out");
+  });
+
+  it("the options for a sold-out dish allow fewer portions but no more", async () => {
+    const { basket, store } = await editing(steak, "2");
+    store.setBlocked(["unavailable"]);
+    const picker = await opened(basket);
+    const stepper = portions(picker)!;
+    expect(stepper.max).toBe(2);
+    quantityButton(stepper, -1).click();
+    await picker.updateComplete;
+    save(picker)!.click();
+    await basket.updateComplete;
+    expect(store.lines[0]!.quantity).toBe("1");
+  });
+
   it("a whole-portion row gets the foot's stepper, never below its own count, and saves its count", async () => {
     const { basket, store } = await editing(steak, "120");
     const picker = await opened(basket);

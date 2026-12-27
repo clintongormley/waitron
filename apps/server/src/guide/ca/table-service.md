@@ -993,6 +993,7 @@ i mil·lilitres si el té per litre, sense separador decimal: **1250** per a 1,2
 250 ml.
 
 En una taula o al taulell pots afegir fins a 99 racions d’un mateix plat alhora.
+Si un plat s’exhaureix abans d’enviar-lo, en pots reduir la quantitat o treure’l. No en pots afegir més.
 
 En una taula, toca un plat nou per obrir-ne la finestra. Toca la fila d’icones per llegir els noms dels al·lèrgens i de les
 indicacions dietètiques. Fes servir **−** i **+** per canviar la quantitat, o **Opcions** per a un plat a pes o un plat d’un

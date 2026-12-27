@@ -264,6 +264,14 @@ describe("till-basket", () => {
     expect(store.lines[0]!.product).toBe(ham);
   });
 
+  it("a sold-out row disables plus", async () => {
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "2");
+    store.setBlocked(["unavailable"]);
+    const { el } = await mountWidget<TillBasket>("till-basket", { store });
+    expect(el.shadowRoot!.querySelector<HTMLButtonElement>(".step-inc")!.disabled).toBe(true);
+  });
+
   it("period selection disables plus while keeping decrease and remove usable", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "2");

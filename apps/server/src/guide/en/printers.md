@@ -151,6 +151,7 @@ Before you hand the order over, check its number, name, pickup time and dishes.
 Open **Print queue** to see why a job is waiting. Filter by printer to see its jobs together. To add or remove a computer that prints, see [Print agents](printers.md#print-agents). If no print agent sees a USB or Bluetooth
 printer, check the printer connection and its print agent. A connection message can appear
 alongside the last reported printing error. If a send fails, the job shows the reason and any failed attempts. The preview shows the same reason.
+Before you reprint, check the status. **Done** means the job was sent without a reported error, even if an earlier attempt failed.
 
 If prints take several seconds to start over Bluetooth, switch the printer off and on again.
 

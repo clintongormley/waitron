@@ -182,6 +182,7 @@ impressora USB o Bluetooth, comprova la connexió de la impressora i l’agent.
 Pots veure un missatge de connexió al costat de l’últim error d’impressió.
 Si falla l’enviament, el treball indica el motiu i els intents fallits.
 La vista prèvia mostra el mateix motiu.
+Abans de tornar a imprimir, comprova l’estat. **Fet** indica que el treball s’ha enviat sense que es detectara cap error, encara que un intent anterior haja fallat.
 
 Si les impressions per Bluetooth triguen uns segons a començar, apaga la impressora
 i torna-la a encendre.

@@ -754,7 +754,9 @@ export class TillBasket extends LitElement {
             rowBlocked: this.#rowBlocked(),
             counterRound: this.counterRound,
             quantityBlocked: this.store.editsLocked || this.orderInFlight,
-            canSelectProduct: () => this.store.canSelectProduct?.(line.product) !== false,
+            canSelectProduct: () =>
+              line.blocked !== "unavailable" &&
+              this.store.canSelectProduct?.(line.product) !== false,
             onPointerDown: (event: PointerEvent) => {
               this.#pressedLine =
                 this.lineDetails &&
@@ -846,6 +848,7 @@ export class TillBasket extends LitElement {
                 this.modifierLine && this.#extraOwnNutrition(this.modifierLine, pick)?.addAllergens}
               .disabled=${this.store.sending || this.store.editsLocked || this.orderInFlight}
               .quantity=${this.modifierLine.quantity}
+              .soldOut=${this.modifierLine.blocked === "unavailable"}
               .quantityReadOnly=${this.#modifierGroup !== undefined}
               .retainedExtras=${this.#lineReadOnly(this.modifierLine) ? this.modifierLine.notOfferedExtras : extrasKeptForWithdrawnChoice(this.modifierLine)}
               .initialSelections=${this.#modifierSelection}

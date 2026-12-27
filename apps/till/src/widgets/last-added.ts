@@ -215,7 +215,7 @@ export class TillLastAdded extends LitElement {
               data-last-added-stepper
               .value=${count}
               .min=${1}
-              .max=${this.store.canSelectProduct?.(line.product) === false ? count : null}
+              .max=${line.blocked === "unavailable" || this.store.canSelectProduct?.(line.product) === false ? count : null}
               .label=${name}
               ?disabled=${this.#blocked() || this.readOnly}
               .decreaseLabel=${(label: string) => fill(t("action.decrease"), { label })}

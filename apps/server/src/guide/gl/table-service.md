@@ -1096,6 +1096,7 @@ O botón queda gris ata que a corrixas. Escribe gramos se o prato ten o prezo po
 mililitros se o ten por litro, sen separador decimal: **1250** para 1,25 kg ou **250** para 250 ml.
 
 Nunha mesa ou no mostrador podes engadir ata 99 racións dun prato á vez.
+Se un prato se esgota antes de envialo, podes reducir a cantidade ou quitalo. Non podes engadir máis.
 
 Nunha mesa, toca un prato novo para abrir a ficha. Toca a fila de iconas para ler os nomes dos
 alérxenos e das dietas. Usa **−** e **+** para cambiar a cantidade ou **Opcións** se é un prato
