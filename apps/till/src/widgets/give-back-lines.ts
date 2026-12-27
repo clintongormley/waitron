@@ -190,19 +190,30 @@ export function choiceRow(
   hint: string,
   { available }: GiveBackAvailability,
   onChoose: () => void,
-  detail = "",
+  detail: string | (readonly [string, string])[] = "",
   label = t(`give_back.${purpose}`),
 ) {
+  const mixed = Array.isArray(detail);
   return html`<wt-choice-tile
     data-choice=${purpose}
+    .accessibleName=${mixed ? detail.map((line) => line.join(" ")).join(", ") : ""}
     check-position="none"
-    .label=${label}
-    .hint=${hint}
+    .label=${mixed ? "" : label}
+    .hint=${mixed ? "" : hint}
     ?disabled=${!available}
     @click=${() => {
       if (available) onChoose();
     }}
-    >${detail ? html`<p slot="detail">${detail}</p>` : nothing}
+    >${
+      mixed
+        ? detail.map(
+            ([name, amount]) =>
+              html`<p class="refund-part" slot="detail"><b>${name}</b> <span>${amount}</span></p>`,
+          )
+        : detail
+          ? html`<p slot="detail">${detail}</p>`
+          : nothing
+    }
   </wt-choice-tile>`;
 }
 

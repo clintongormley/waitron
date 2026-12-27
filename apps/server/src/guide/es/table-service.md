@@ -814,7 +814,7 @@ Elige un motivo en **Por qué**. Si eliges uno como **Otro motivo**, escribe tam
 la lista. Marca un plato para continuar.
 
 En **Cómo devolver**, elige una opción. Cada una muestra su importe máximo.
-Con **Platos** o **Un importe**, activa **Devolver también la propina** o **Devolver también lo pagado de más** para incluir los importes que aparecen junto al interruptor.
+Con **Platos** o **Un importe**, activa el interruptor para devolver también la propina, lo pagado de más o ambos, según lo que aparece al lado.
 
 Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero.
 

@@ -46,6 +46,7 @@ export const basqueRefunds = {
   "give_back.up_to": "Gehienez {amount} itzul daiteke.",
   "give_back.dish_limit": "Plater hauengatik gehienez {amount} itzul daiteke.",
   "give_back.extra_amount": "Gehiegi ordaindutakotik itzultzekoa",
+  "give_back.both_too": "Itzuli eskupekoa ({tip}) eta gehiegi ordaindutakoa ({amount}) ere",
   "give_back.tip_too": "Itzuli eskupekoa ere ({amount})",
   "give_back.extra_too": "Itzuli gehiegi ordaindutakoa ere ({amount})",
   "give_back.next": "Hurrengoa",

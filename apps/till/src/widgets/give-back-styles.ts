@@ -61,6 +61,27 @@ export const giveBackStyles = css`
     padding-block: var(--wt-space-2);
   }
 
+  wt-choice-tile:has(.refund-part)::part(button) {
+    display: grid;
+  }
+  .refund-part,
+  [data-held-tip] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wt-space-2);
+    font-size: var(--wt-font-size-md);
+    color: var(--wt-color-text-muted);
+  }
+  .refund-part b {
+    font-weight: var(--wt-font-weight-bold);
+    color: var(--wt-color-text);
+    font-size: var(--wt-font-size-lg);
+  }
+  [data-held-tip] {
+    margin-inline: calc(var(--wt-space-4) - var(--wt-field-line-width));
+  }
+
   ${wayLinesStyles}
   ${refundResultStyles}
 `;
@@ -111,10 +132,6 @@ export const giveBackDialogStyles = css`
 
   [data-how] + wt-switch {
     margin-block-start: calc(-1 * var(--wt-space-2));
-  }
-
-  wt-switch[name="extra"]::part(label) {
-    white-space: pre-line;
   }
 
   [data-how] + wt-switch::part(label) {

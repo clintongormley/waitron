@@ -786,7 +786,7 @@ Si has triat **Plats** i no n’has marcat cap, la llista mostra un missatge en 
 Marca un plat per continuar.
 
 A **Com retornar**, tria’n un. Cadascun indica quant pots retornar d’aquella manera.
-Amb **Plats** o **Un import**, activa **Retorna també la propina** o **Retorna també l’import pagat de més** per incloure els imports que apareixen al costat de l’interruptor.
+Amb **Plats** o **Un import**, activa l’interruptor per retornar també la propina, l’import pagat de més o tots dos, segons el que apareix al costat.
 
 Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners.
 

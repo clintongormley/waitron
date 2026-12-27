@@ -96,8 +96,10 @@ function tippedExtra(view: GiveBackView) {
   const overpaid = subtractDecimal(decimal(view.extraPaid), tip);
   const label = t("bill_pay.tip");
   const other = t("give_back.extra");
-  const detail = positive(overpaid) ? `${other} ${money(overpaid)}` : "";
-  return { label, hint: money(tip), detail, title: detail ? `${label} · ${other}` : label };
+  const hint = money(tip);
+  const first = [label, hint] as const;
+  const detail = positive(overpaid) ? [first, [other, money(overpaid)] as const] : undefined;
+  return { label, hint, detail, title: detail ? `${label} · ${other}` : label };
 }
 
 /** What the refund is for. Check again, while a card refund waits, is pinned with any refusal. */
@@ -125,14 +127,8 @@ export function refundChoices(
     if (purpose === "extra" && bill) return billExtraRow(bill, options.refundBill);
     const parts = purpose === "extra" ? tip : undefined;
     const hint = parts?.hint ?? (purpose === "extra" ? money(view.extraPaid) : "");
-    return choiceRow(
-      purpose,
-      parts?.detail ? "" : hint,
-      view.choices[purpose],
-      () => options.choose(purpose),
-      parts?.detail,
-      parts?.detail ? `${parts.label} ${hint}` : parts?.label,
-    );
+    const choose = () => options.choose(purpose);
+    return choiceRow(purpose, hint, view.choices[purpose], choose, parts?.detail, parts?.label);
   });
   const errors = refusalLines(
     typeof billStatus === "object" ? billStatus.error : "",
@@ -155,7 +151,7 @@ export function refundChoices(
     body: html`${status ? html`<p data-pending-status role="status">${status}</p>` : nothing}
       <p class="heading" data-what-for>${t("give_back.what_for")}</p>
       <div>${rows}</div>
-      ${bill && tip ? html`<p data-held-tip>${tip.label} ${tip.hint}</p>` : nothing}
+      ${bill && tip ? html`<p data-held-tip>${tip.label} <span>${tip.hint}</span></p>` : nothing}
       ${bill?.pending ? html`<p role="status">${codeMessage("bill.refund_in_progress")}</p>` : nothing}
       ${
         checkAgain === null
@@ -292,12 +288,11 @@ export function refundTip(
   if (purpose === "extra" || way === undefined || !positive(way.extraLeft)) return nothing;
   const tip = way.tipLeft;
   const overpaid = subtractDecimal(decimal(way.extraLeft), decimal(tip ?? "0.00"));
-  const label = [
-    tip && fill(t("give_back.tip_too"), { amount: money(tip) }),
-    positive(overpaid) && fill(t("give_back.extra_too"), { amount: money(overpaid) }),
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const label = !tip
+    ? fill(t("give_back.extra_too"), { amount: money(overpaid) })
+    : positive(overpaid)
+      ? fill(t("give_back.both_too"), { tip: money(tip), amount: money(overpaid) })
+      : fill(t("give_back.tip_too"), { amount: money(tip) });
   return html`<wt-switch
     name="extra"
     .label=${label}

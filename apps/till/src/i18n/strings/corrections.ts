@@ -85,6 +85,7 @@ export const catalanCorrections = {
   "give_back.up_to": "Es poden retornar fins a {amount}.",
   "give_back.dish_limit": "Es pot retornar un màxim de {amount} per aquests plats.",
   "give_back.extra_amount": "Import pagat de més per retornar",
+  "give_back.both_too": "Retorna també la propina ({tip}) i l’import pagat de més ({amount})",
   "give_back.tip_too": "Retorna també la propina ({amount})",
   "give_back.extra_too": "Retorna també l’import pagat de més ({amount})",
   ...billMoneyWords("ca-ES"),

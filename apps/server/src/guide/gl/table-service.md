@@ -865,7 +865,7 @@ Escolle unha opción en **Motivo**. Algúns motivos, como **Outro**, tamén pide
 na lista. Marca un prato para continuar.
 
 En **Como devolver**, escolle un método. Cada un indica canto podes devolver dese xeito.
-Con **Pratos** ou **Un importe**, activa **Devolve tamén a propina** ou **Devolve tamén o importe pagado de máis** para incluír os importes que aparecen a carón do interruptor.
+Con **Pratos** ou **Un importe**, activa o interruptor para devolver tamén a propina, o importe pagado de máis ou os dous, segundo o que aparece a carón.
 
 Se aparece **Orixe do efectivo**, escolle o caixón do que sacarás os cartos.
 

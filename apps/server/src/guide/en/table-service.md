@@ -786,7 +786,7 @@ If you chose **Dishes** and left every dish unticked, the list shows a message i
 Tick a dish to continue.
 
 Under **Refund method**, choose one. Each shows how much you can refund that way.
-With **Dishes** or **An amount**, turn on **Refund the tip too** or **Refund the extra paid on top too** to include the amounts shown beside the switch.
+With **Dishes** or **An amount**, turn on the switch to refund the tip, the overpaid amount or both, as shown beside it.
 
 When you see **Cash from**, choose the drawer you’ll take the money from.
 

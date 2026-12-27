@@ -371,15 +371,24 @@ describe("the choice", () => {
       }),
     );
     const row = choice(el, "extra")!;
-    expect([row.label, row.hint]).toEqual(["Tip €2.00", ""]);
-    expect(text(row.querySelector('[slot="detail"]'))).toBe("Overpaid €9.50");
+    const amounts = [...row.querySelectorAll('[slot="detail"]')];
+    expect(amounts.map(text)).toEqual(["Tip €2.00", "Overpaid €9.50"]);
+    expect(row.shadowRoot!.querySelector("button")!.getAttribute("aria-label")).toBe(
+      "Tip €2.00, Overpaid €9.50",
+    );
+    for (const line of amounts) {
+      expect(line.lastElementChild!.getBoundingClientRect().right).toBeCloseTo(
+        line.getBoundingClientRect().right,
+        0,
+      );
+    }
     await choose(el, "extra");
     expect(heading(el)).toBe("Tip · Overpaid");
   });
 
   it.each([
     ["3.00", "Refund the tip too (€3.00)"],
-    ["5.00", "Refund the tip too (€3.00)\nRefund the extra paid on top too (€2.00)"],
+    ["5.00", "Refund the tip (€3.00) and overpaid amount (€2.00) too"],
   ])("names the tip in the €%s cash refund switch", async (maximum, expected) => {
     const offer = { way: "cash", maximum, available: true, reason: null };
     const { el } = await mount(
@@ -590,7 +599,7 @@ describe("the choice", () => {
     expect(badge.getAttribute("mode")).toBe("help-mode");
     expect(badge.getAttribute("aria-label")).toBe("Help: Refund");
     expect(text(badge)).toBe(
-      "Refund a guest: for a dish, as goodwill, or the extra paid on top. If you close it before it is all refunded, tap the refunds strip at the top of Find a bill and choose the receipt; if it is not there, open Refund on the receipt again on this device.",
+      "Refund a guest: for a dish, as goodwill, for a tip or for an overpaid amount. If you close it before it is all refunded, tap the refunds strip at the top of Find a bill and choose the receipt; if it is not there, open Refund on the receipt again on this device.",
     );
     expect(badge.getAttribute("guide-href")).toBe(guideHref("table-service.give-money-back"));
   });
@@ -1030,7 +1039,7 @@ describe("Dishes", () => {
     await el.updateComplete;
     const extra =
       root(el).querySelector<HTMLElementTagNameMap["wt-switch"]>("wt-switch[name=extra]")!;
-    expect(extra.label).toBe("Refund the extra paid on top too (€3.00)");
+    expect(extra.label).toBe("Refund the overpaid amount too (€3.00)");
     extra.shadowRoot!.querySelector("input")!.click();
     await vi.waitFor(() =>
       expect(api.previewGiveBack).toHaveBeenLastCalledWith("sale-1", {
@@ -1590,7 +1599,15 @@ describe("Refund method", () => {
     const { el } = await mount(withView({ billExtra, ways: [{ ...CARD, tipLeft: "3.00" }] }));
     const row = choice(el, "extra")!;
     expect([row.label, row.hint]).toEqual(["Overpaid", "€5.00"]);
-    expect(text(root(el).querySelector("[data-held-tip]"))).toBe("Tip €3.00");
+    const held = root(el).querySelector("[data-held-tip]")!;
+    expect(text(held)).toBe("Tip €3.00");
+    for (const [part, edge] of [
+      ["label", "left"],
+      ["hint", "right"],
+    ] as const) {
+      const expected = row.shadowRoot!.querySelector(`[part="${part}"]`)!.getBoundingClientRect();
+      expect(held.getBoundingClientRect()[edge]).toBeCloseTo(expected[edge], 0);
+    }
   });
 
   it("offers no extra switch while bill excess remains", async () => {

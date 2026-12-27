@@ -1084,10 +1084,7 @@ describe("Give money back's words", () => {
     expect(keys.map((key) => [en[key], es[key]])).toEqual([
       ["What is the refund for?", "¿Qué se devuelve?"],
       ["Overpaid", "Pagado de más"],
-      [
-        "Refund the extra paid on top too ({amount})",
-        "Devolver también lo pagado de más ({amount})",
-      ],
+      ["Refund the overpaid amount too ({amount})", "Devolver también lo pagado de más ({amount})"],
       ["Extra to refund", "Pagado de más a devolver"],
       ["Cancelled, not served", "Cancelado, no servido"],
       ["Cancelled, refunded", "Cancelado, dinero devuelto"],
