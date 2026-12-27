@@ -1435,8 +1435,12 @@ it("batches real originals within the row and byte bounds without splitting paym
   ).toEqual(returned.records.map((row) => row.id));
 });
 
-it("refuses an indivisible sale/payment unit over the row bound", async () => {
-  const source = await original("Source", 1, copyBase);
+it("returns all 101 cash payments and the next invoice within the batch bounds", async () => {
+  const node = await seedNode(suite.db, "Source");
+  await copyBase();
+  const paid = await seedSale(suite.db, node, 1, { total: 12345 });
+  const source = await appendOriginal(node, "Source", 1, paid);
+  const next = await appendOriginal(node, "Source", 2);
   await insertInChunks(
     suite.db,
     tenders,
@@ -1444,16 +1448,13 @@ it("refuses an indivisible sale/payment unit over the row bound", async () => {
       id: `payment-${index}`,
       saleId: source.saleId,
       method: "cash" as const,
-      amount: 100,
-      tipAmount: 100,
+      amount: index === 100 ? 145 : 122,
+      tipAmount: 0,
       settledAt: "2026-07-20T17:21:00.000Z",
     })),
   );
   const returned = await withTransaction(suite.db, (tx) =>
     readReturnedOriginals(tx, source.nodeId),
-  );
-  expect(() => makeReturnedBatches(returned)).toThrowError(
-    expect.objectContaining({ code: "fiscal.return_invalid" }),
   );
   await expect(
     withTransaction(receiver.db, (tx) =>
@@ -1463,6 +1464,20 @@ it("refuses an indivisible sale/payment unit over the row bound", async () => {
     code: "fiscal.return_invalid",
     params: { reason: "batch exceeds bounds" },
   });
+  for (const batch of makeReturnedBatches(returned)) {
+    expect(
+      await withTransaction(receiver.db, (tx) =>
+        receiveReturnedOriginals(tx, source.nodeId, batch, new Date("2026-07-20T17:22:00.000Z")),
+      ),
+    ).toEqual({ complete: true });
+  }
+  expect(receiver.db.all(sql`select id from verifactu_records order by secuencia`)).toEqual([
+    { id: source.recordId },
+    { id: next.recordId },
+  ]);
+  const payments = sql`select * from tenders where sale_id = ${source.saleId} order by id`;
+  expect(receiver.db.all(payments)).toHaveLength(101);
+  expect(receiver.db.all(payments)).toEqual(suite.db.all(payments));
 });
 
 it("refuses a single oversized byte payload before inserting it", async () => {

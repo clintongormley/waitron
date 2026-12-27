@@ -428,7 +428,7 @@ it("says nothing of a tip refund, which no invoice counts", async () => {
   expect(await uncorrected(spare)).toEqual([]);
 });
 
-it("names the bill's differing records when both boxes took money for it and later invoices wait", async () => {
+it("returns later invoices even when both boxes took money and a refund is pending", async () => {
   const old = await oldBox();
   const party = await seatedWith(old, "Steak", "House salad");
   const billId = party.tabId;
@@ -447,12 +447,14 @@ it("names the bill's differing records when both boxes took money for it and lat
   await sale.payPart(spare, billId, { cash: "37.00" });
   const stops: ReturnStops = new Map();
   const pass = await returning(old, spare, stops);
+  const invoices = filedBy(old, old.cfg.nodeId);
+  expect(invoices).toHaveLength(26);
   for (let n = 0; n < 2; n++) {
-    expect(await pass()).toBe("clash");
-    expect(filedBy(spare, old.cfg.nodeId).length).toBeLessThan(26);
-    expect(await stopped(spare, stops)).toMatchObject([
-      { code: "handover.return_stopped", params: { clock: false, hours: false, differs: true } },
-    ]);
+    const result = await pass();
+    const received = filedBy(spare, old.cfg.nodeId);
+    expect({ result, count: received.length }).toEqual({ result: "confirmed", count: 26 });
+    expect(received).toEqual(invoices);
+    expect(await stopped(spare, stops)).toEqual([]);
     const told = (await inTx(spare, listOpenIncidents)).map(({ code }) => code);
     expect(told).not.toContain("bill.returned_refund_uncorrected");
     expect(told).not.toContain("handover.payment_difference");
