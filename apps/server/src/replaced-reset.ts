@@ -97,9 +97,18 @@ export async function removeResetPrefixEntries(stateDir: string): Promise<void> 
       await rm(join(stateDir, name), { recursive: true, force: true });
 }
 
+export class ArchiveFull extends Error {
+  readonly code = "ENOSPC";
+}
+
 /** Deletes the environment Move's list; `scratch/` is left for the start's `emptyScratch`. */
 async function deleteAll(deps: ReplacedResetDeps): Promise<void> {
-  await archiveBeforeReset(deps);
+  try {
+    await archiveBeforeReset(deps);
+  } catch (error) {
+    if (errnoOf(error) === "ENOSPC") throw new ArchiveFull("ENOSPC", { cause: error });
+    throw error;
+  }
   // A tunnel volume fault must leave the venue's files intact for the next start.
   await requestTunnelKeyRotation(deps.tunnelDir);
   await deleteBackupRoomNote(deps.stateDir);

@@ -83,7 +83,7 @@ import { START_FREE_SPACE_FLOOR, freeSpaceAtStart, lowestFreeBytes } from "./sta
 import { resumeEnvironmentRecovery } from "./recovery-environment.js";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { deleteOldBackupsAtStart } from "./start-backup-room.js";
-import { finishReplacedReset, readReplacedResetMarker } from "./replaced-reset.js";
+import { finishReplacedReset, readReplacedResetMarker, ArchiveFull } from "./replaced-reset.js";
 import { maskPersonalData } from "./log-personal-data.js";
 import { redactSecrets } from "./redact-secrets.js";
 import "./errors.js";
@@ -216,9 +216,8 @@ async function releaseSpareToStart(deps: EntryDeps): Promise<void> {
  *    `bootServer`, this check has already run on the old file; the handover's compare checked the copy.
  *    A reset from Servers or a replaced box (`finishReplacedReset`) or Start again on a removed
  *    spare (`runRemovedSpareReset`) runs after the full-disk clean-up and the spare's release, before
- *    first-setup resolution and the counter, so a wipe that fails restarts into another try rather
- *    than the page. While the replaced-box marker says it is wiping, any environment Move
- *    belongs to that reset.
+ *    first-setup resolution and the counter. While the replaced-box marker says it is wiping,
+ *    any environment Move belongs to that reset.
  * 5. After the staged restore, the start holds the venue folder from clearing set-aside folders
  *    until `startServer` settles or an earlier step throws, so another process's placement cannot
  *    run in between: one that failed with the old database set aside would leave no `venue.db`,
@@ -319,7 +318,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
 
   await releaseSpareToStart(deps);
 
-  // Before admission and the counter: a failure restarts into another try, never the page.
+  let archiveFull = false;
   if (wiping)
     try {
       await finishReplacedReset(
@@ -337,7 +336,8 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
         errorCode: codeOf(error),
         errno: errnoOf(error) ?? null,
       });
-      throw error;
+      if (!(error instanceof ArchiveFull)) throw error;
+      archiveFull = true;
     }
   else if (environmentMoveError === undefined)
     try {
@@ -351,6 +351,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
     }
 
   const admission =
+    (archiveFull ? { kind: "full" as const, roots: deps } : undefined) ??
     (environmentMoveError === undefined
       ? undefined
       : {
@@ -429,8 +430,9 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
     const lowest = await lowestFreeBytes([deps.stateDir, deps.venueDir, ...dirs], deps.statfs);
     belowFloor = (lowest ?? floor) < floor;
   }
-  let check: CountCheck;
-  if (belowFloor && !(check = await countWritable(rooted)).written) {
+  let check: CountCheck = { written: false, freeBytes: null };
+  if (archiveFull) check.freeBytes = await lowestFreeBytes(dirs, deps.statfs);
+  if (admission.kind === "full" || (belowFloor && !(check = await countWritable(rooted)).written)) {
     const exit = deps.exit ?? DEFAULT_EXIT;
     await deps.serveRecovery(
       recoveryApp({

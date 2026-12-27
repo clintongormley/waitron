@@ -258,3 +258,40 @@ describe("a start holding a replaced box's reset marker", () => {
     expect(existsSync(join(box.stateDir, REPLACED_RESET_FILE))).toBe(true);
   });
 });
+
+vi.mock("node:fs/promises", async (original) => {
+  const fs = await original<typeof import("node:fs/promises")>();
+  return { ...fs, copyFile: vi.fn(fs.copyFile) };
+});
+
+it("shows disk recovery before setup when the reset archive runs out of space", async () => {
+  const { copyFile } = await import("node:fs/promises");
+  const box = await replacedBox();
+  const reports = join(box.stateDir, "problem-reports");
+  await mkdir(reports);
+  await writeFile(join(reports, "sample"), "original");
+  await writeReplacedResetMarker(box.stateDir, { phase: "wiping", setAside: false });
+  const marker = join(box.stateDir, REPLACED_RESET_FILE);
+  const before = await readFile(marker);
+  const deps = entry(box, {}, { state: FRESH });
+  vi.mocked(copyFile).mockRejectedValueOnce(Object.assign(new Error("full"), { code: "ENOSPC" }));
+  await runEntry({
+    ...deps,
+    serveRecovery: async (app) => {
+      const response = await app.request("/recovery-api/status");
+      expect(await response.json()).toMatchObject({
+        level: "recovery",
+        lastErrorCode: "storage.disk_full",
+      });
+      seen.steps.push("disk recovery");
+    },
+  });
+  expect(seen.steps).toContain("disk recovery");
+  expect(seen.steps).not.toContain("admission");
+  expect(deps.startServer).not.toHaveBeenCalled();
+  expect(await readFile(marker)).toEqual(before);
+  expect(await readFile(join(reports, "sample"), "utf8")).toBe("original");
+  expect(await readFile(join(box.venueDir, "venue.db"), "utf8")).toBe("venue rows");
+  await runEntry(deps);
+  expect(existsSync(marker)).toBe(false);
+});
