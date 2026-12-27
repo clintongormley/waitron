@@ -2060,7 +2060,7 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 - **Use:** when the box finds the old box may still write to its backup location, the three restore pages show, under "Before you restore", the heading "The old box may still be working" («Puede que el servidor anterior siga funcionando»), 18 px at weight 600, 24 px above. 8 px under it, what the box found, as the red line (Refusal line: the triangle, bold 16 px, the danger colour), not announced as an alert: "The old box wrote to its backup location at 12 Dec 2026 20:14." (the date in the absolute format, in a `<time>`, never an ISO time) or "The box could not check whether the old box still writes to its backup location." Then one required full-size tick, "The old box is switched off for good.", with "If two boxes sell, it cannot be undone." on its grey line; then 24 px to the button row. The red line above the buttons never repeats what the box found: it says only what the last press got wrong, and the sentence under the heading stays through an unticked press.
 - **Focus:** when the question appears, focus moves to its heading and the block scrolls clear of a button row held at the foot of the screen. A press with the tick empty puts "Confirm that the old box is switched off for good." under the tick and "1 field is not valid." on the red line above the buttons, and brings the tick and its error into view above the button row.
 - **On the backup location page** the question can come at Review: the same block under the master key's buttons, above the foot row, with no "Before you restore" heading. Answered there, the check page does not ask again unless the copy changes. From the README of the drawings the owner approved, 13 Dec 2026 22:32.
-- **The replacement box:** after a handover the same block, from the same function, asks "Another box may have taken over", below the old-box question when both show. Cleared by the watcher, 15 Dec 2026 (#6104); its look is not an owner decision.
+- **The replacement box:** when the box finds a record of a handover, or cannot check for one, the same block, from the same function, asks "Another box may have taken over", below the old-box question when both show. Its red line says only "Restoring this backup loses all later work.", since the box may not know that there was a handover. The tick names the replacement box by its number; without one it says "If there is a replacement box, it is switched off for good." Cleared by the watcher, 15 Dec 2026 (#6104), and 27 Dec 2026 (A1159, #7479); its look is not an owner decision.
 - **Drawn once,** by `oldBoxQuestion` (`apps/setup/src/screens/old-box-question.ts`).
 - **Owner decision:** drawings `old-box-live-*` and `old-box-unchecked-*`, 13 Dec 2026 (A1612), approved for building 13 Dec 2026 22:32; the reason as the red line under the heading, owner, 14 Dec 2026 22:59 ("Red line + triangle, land").
 
@@ -5336,15 +5336,14 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   year, which the drawings leave out (the watcher, 27 Dec 2026 07:20). Demo, and a box that is not
   the main one, have no block for the copy; in Demo its faults are said in the backups' block. A
   refusal shows in the block whose button was pressed. Each row's › opens its page; a spare box's
-  row opens nothing. The Continuous copy page keeps its earlier look until A2372's part 4a. Opening
-  a page puts the keyboard on its title; returning puts it on that page's row, or, with no such row,
-  on the button that opens the page, or on the title. The copy in its own block: owner, 26 Dec 2026
-  10:08, "continuous copy should be in a block above backups"; the drawings: owner, 26 Dec 2026
-  13:22, "Yes, build it (Recommended)". The rest of the layout: owner, 25 Dec 2026 11:15, "Layout 1
-  (Recommended)". The warning for copies only on this box, on this page alone: owner, 24 Dec 2026
-  21:13, "Yes, warn on page (Recommended)". "Last backup": the watcher, 26 Dec 2026 13:29. The exact
-  words, and the states not drawn: lane P's reads, not an owner decision (A2372, #7241; A2450,
-  #7416).
+  row opens nothing. Opening a page puts the keyboard on its title; returning puts it on that page's
+  row, or, with no such row, on the button that opens the page, or on the title. The copy in its own
+  block: owner, 26 Dec 2026 10:08, "continuous copy should be in a block above backups"; the
+  drawings: owner, 26 Dec 2026 13:22, "Yes, build it (Recommended)". The rest of the layout: owner,
+  25 Dec 2026 11:15, "Layout 1 (Recommended)". The warning for copies only on this box, on this page
+  alone: owner, 24 Dec 2026 21:13, "Yes, warn on page (Recommended)". "Last backup": the watcher, 26
+  Dec 2026 13:29. The exact words, and the states not drawn: lane P's reads, not an owner decision
+  (A2372, #7241; A2450, #7416).
 - **Backups: the Scheduled backup page:** `~/waitron-campaign-o/receipts/a2372/round-3/drawings/`,
   `scheduled-page-*`; the states not drawn, `~/waitron-campaign-o/receipts/a2372/built-part3/`. The
   top card has one row for each place that holds backups, off-box storage first, then Waitron Cloud,
@@ -5368,6 +5367,27 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   25 Dec 2026 19:24, "Yes, build it (Recommended)". The empty limits: the watcher, 25 Dec 2026
   21:12. No line about the limits after a restore: the watcher, 25 Dec 2026 17:32. The states not
   drawn, "Backup not made" and the missing key: lane P's read, not an owner decision (A2372, #7275).
+- **Backups: the Continuous copy page:** `~/waitron-campaign-o/receipts/a2372/round-3/drawings/`,
+  `continuous-page-*`; the first row is "Last confirmed copy", not "Last copy" as drawn. The top
+  card has that row and "Changes still to copy". A fault has its red badge, Stopped, Failed, Paused
+  or Behind, with the front's words beside it, under the last confirmed copy; the time is left out
+  when the box does not know it. A location check that fails has the badge Failed and its exact
+  cause. A stopped copy shows no waiting changes, except when its settings or its folder cannot be
+  used. A copy that is starting has one row, "Continuous copy", with "Starting" in ordinary weight,
+  unless the bell says it is behind; then it has the badge Behind. Start the copy again is the
+  filled button, only where the box can try again and the form is closed; a refused start is the red
+  line directly above it. Go to Diagnostics shows when the copy has stopped, but not when it needs a
+  new backup key or when its settings or folder cannot be used. The second card has the backup
+  location's name, an outlined Change location, and Turn off last. Change location opens the form in
+  that card's place, under the status; Cancel puts the saved location back. The secret access key is
+  always typed again. A copy never set up shows the form alone, with no Cancel. Turn off asks once
+  more, "Turn off this copy?", with its own Cancel at the left, and then the empty form shows. A box
+  that is not the main one shows one sentence in a card. Change location puts the keyboard on the
+  first field; the form's Cancel, a Save that worked, and Start the copy again put it on Change
+  location; Turn off puts it on the first field, and its own Cancel on Turn off; a refusal puts it
+  on the field it marks, or back on the pressed button. Drawings: owner, 25 Dec 2026 19:24, "Yes,
+  build it (Recommended)". "Last confirmed copy", Go to Diagnostics, the keyboard and the states not
+  drawn: lanes O's and P's, not an owner decision (A2372, #7471).
 - **Backups: the Recovery pack page:** `~/waitron-campaign-o/receipts/a2372/round-3/drawings/`,
   `pack-page-*`; the dates carry the year, and after Print only the second sentence drawn is used.
   One card has the rows Made, Made by and Pack number; Made by is left out when the box does not
