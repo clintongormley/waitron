@@ -1819,17 +1819,21 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
   at the same size as Help's question mark, in line with the other rows' arrows, and its spoken name
   says it opens in a new tab. Owner decision: placement and icon, 13 Dec 2026, 16:02 (lane D's
   questions, A2038, #5952).
-- **This device's first rows:** This device opens with Starts on, two side-by-side
+- **This device's first rows:** On a device with a room or a counter, This device opens with Starts on, two side-by-side
   `wt-choice-tile`s, Tables or Menu («Mesas» or «Carta»), both clear until one is chosen (frame 15,
   `o5`, of `mockups/2026-12-16-order-first/`), then, with two or more counters, Counter for named
   orders, a `wt-menu-row` naming the saved counter or "Ask each time" («Preguntar cada vez») with an
   arrow, then the rows listed under Use. Counter for named orders opens a step of `wt-choice-tile`
   rows, Ask each time first and the current choice marked; Back returns to This device. After a
   counter order's Send or Pay, a device that starts on Menu opens a fresh order and one that starts
-  on Tables opens the counter list, with no message (the owner's A2143 "Remove every such message",
-  over frame 9's confirmation, the watcher, 20 Dec 2026 13:24). Starts on and the landing: owner,
-  16 Dec 2026, A2084 spec §1, §5.8 and §7; the counter step, the watcher, 20 Dec 2026 13:24
-  (not an owner decision); built in #6556.
+  on Tables opens the counter list. When an order started without a place is sent to a pay-later
+  table, Menu opens a fresh order and Tables opens that table's room. After the last payment at a
+  table, a device that starts on Menu offers New sale (the Paid entry in Current drawings). None of
+  these shows a message (the owner's A2143 "Remove every such message", over frame 9's confirmation,
+  the watcher, 20 Dec 2026 13:24). With no counter, Starts on works the same and there is no counter
+  row. Starts on and the landing: owner, 16 Dec 2026, A2084 spec §1, §5.8 and §7; the counter step,
+  the watcher, 20 Dec 2026 13:24 (not an owner decision); built in #6556; with no counter, and after
+  a table's payment, A2445, #7450.
 - **This device** has no second line (owner, 23 Dec 2026, 14:38, "Remove 17, keep 17
   (Recommended)", A2317, #6973).
 - **Every other till ☰ menu** (`menu`, `tillMenu`) takes the floor ☰'s rows where they apply, its order and its no-icon look, from one shared builder; the builder does not exist yet (lane E's A1913).
@@ -2900,6 +2904,14 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   owed or change shows; and at 1024×768, when two dishes on the paid card take three lines each,
   the first owed dish sits partly under the foot until scrolled (the watcher, 9 Dec). Set aside: the slip link in the foot in `till/` `k` 4 and
   `bc` 2, and the paid-foot drawings' `A-*` frames and `today/`.
+  - **The main button at a table:** after Pay for items, with dishes left on the bill, it is Next
+    guest. Otherwise it is **Pay** with the next bill's name while another bill still has an amount
+    to pay. When no bill at the table is left to pay, it is **New sale** («Nueva venta») on a till
+    that starts on Menu, and opens a blank order with the menu up. On any other till, or while a bill
+    with nothing to pay is still open or one is overpaid, it is **Back to** the table. The arrow at
+    the top always goes to the table. Until the bills have been read there is no main button, only
+    an outlined **Back to** the table. New sale and the arrow: the watcher, 26 Dec 2026 09:22, from
+    the owner's A2084 spec §5.8; not an owner decision (A2445, #7450).
 - **Full invoice printer list on Pay:** `~/waitron-campaign-o/receipts/o6-mockup/`
   `1-phone-all-printers`, `2-phone-receipt-only`, `3-till-1024`. Spec: till redesign §7.4. Approved 30 Nov.
 - **Print or email on Pay:** `~/waitron-campaign-l/receipts/a2011/drawings/` `d1-pay-full-invoice-*`
