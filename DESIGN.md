@@ -2319,7 +2319,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     till. Everything in it keeps the dish sheet's side margins, the arrow included.
   - **Top:** an icon-only Back arrow on its own line, then the dish's name over its price with the
     – n + stepper at the right, drawn by `wt-dish-facts` (the arrow's line: watcher, 15 Dec 2026
-    06:05). A weighed dish has no stepper; its amount is typed under the note. A size sold in
+    06:05). While the
+    row's own size is sold out, the price is followed by `· Sold out` («Agotado»), or that stands alone
+    where there is no price, and the number cannot go above the row's (A2537, #7544; not an owner
+    decision). A weighed dish has no stepper; its amount is typed under the note. A size sold in
     another unit than the dish the sheet opened with asks for its own amount, here and in Menu Add:
     a weighed or measured size has an empty Amount field under the note, showing its unit, and a
     counted one has the stepper at 1; between two counted units the count stays. The heading is then
@@ -2398,7 +2401,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   - **Header:** the dish's name (a weighed dish's amount follows it, `Cheese 250 g`), then one muted
     line, then its allergens and diets on their own row through `wt-dish-facts`, chevron at the
     row's end. The – n + stepper sits at the right (spec §4, owner 9 Dec 2026). The muted line joins
-    its facts with a spaced middle dot, in this order: price, state, who took the order once sent,
+    its facts with a spaced middle dot, in this order: price, state,
+    **Sold out** («Agotado») on a dish not sent yet that has sold out, who took the order once sent,
     and `n of m served` where part is served:
     `€2.00 each · Sent 21:45 · Taken by David · 2 of 4 served` /
     `2,00 € c/u · Enviado a las 21:45 · Pedido tomado por David · 2 de 4 servidos`. The price is
@@ -2433,6 +2437,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     for it, and on the order its price column names the menu (the watcher, 25 Dec 2026 03:01 and
     03:45, for leaving the row out; the set menu's dish, the bill without a receipt, the Paid screen
     and the paid Counter order: A2385, #7165; not owner decisions).
+    A sold-out dish not sent yet reads `€3.00 each · Not sent · Sold out` /
+    `3,00 € c/u · Sin enviar · Agotado`; its + is greyed, and − and Remove still work (A2537, #7544;
+    not an owner decision).
   - **Serve buttons:** a sent dish still to serve has Serve 1 and Serve n under the header. The
     sheet closes once the last of that dish is served, on this till or another, so Undo, Pay and
     Tables can be pressed at once. With some left, or when the serve is refused, it stays. A dish
