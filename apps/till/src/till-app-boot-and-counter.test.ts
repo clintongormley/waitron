@@ -2671,7 +2671,7 @@ describe("till-app content languages", () => {
         Response.json({ acceptingSales: String(url).startsWith(spare.url) }),
     });
     try {
-      const old = Promise.withResolvers<unknown>();
+      const old = deferred<unknown>();
       const getContentLanguages = vi
         .fn()
         .mockResolvedValueOnce(languages)
