@@ -3,6 +3,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { delimiter, join } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
+import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { applyUpgrade, recoverUpgrade, upgradeStatus, writeFileDurable } from "./transaction.mjs";
 import { VENUE_LOCK_FILE } from "../../../packages/store/src/venue-lock.js";
@@ -818,3 +819,76 @@ it.each([
     await expect(fs.lstat(path)).rejects.toMatchObject({ code: "ENOENT" });
   },
 );
+
+describe("before the copy goes back", () => {
+  const row = (path) => {
+    const db = new DatabaseSync(path, { readOnly: true });
+    const { name } = db.prepare("select name from kept").get();
+    db.close();
+    return name;
+  };
+
+  /** A set-up box whose upgrade waits for a choice; its rows are only in the write-ahead files. */
+  async function waiting() {
+    const f = await fixture();
+    const live = (name) => join(f.state, name);
+    await fs.mkdir(live("venue"));
+    await fs.writeFile(live("trading.env"), "WAITRON_NODE_ID=one\n");
+    const files = [live("venue/venue.db"), live("venue/node.db")];
+    const open = files.map((path) => new DatabaseSync(path));
+    onTestFinished(() => open.forEach((db) => db.close()));
+    for (const db of open) {
+      db.exec("pragma journal_mode = wal; pragma wal_autocheckpoint = 0");
+      db.exec("create table kept (name text); insert into kept values ('old')");
+    }
+    f.host.checkCandidate = async () => [{ name: "sale", ok: false }];
+    await applyUpgrade({ ...f.input, mode: "manual" });
+    for (const db of open) db.exec("update kept set name = 'candidate'");
+    const restore = () => recoverUpgrade({ ...f.input, choice: "restore" });
+    const rows = () => files.map(row);
+    return { ...f, live, copies: join(f.directory, "copies"), restore, rows };
+  }
+
+  // With its write-ahead file, a zeroed database can still be whole.
+  const zeroed = async (path) => {
+    await fs.writeFile(path, "\0".repeat(4096));
+    await fs.rm(`${path}-wal`);
+  };
+
+  it.each([
+    ["0/trading.env", "is missing", fs.rm],
+    ["0/venue/venue.db", "is missing", fs.rm],
+    ["0/venue/node.db", "is missing", fs.rm],
+    ["0/venue/venue.db", "is empty", (path) => fs.writeFile(path, "")],
+    ["0/venue/venue.db", "is all zeros with no write-ahead file", zeroed],
+    ["1", "is missing", fs.rm],
+  ])("copies/%s %s: nothing live changes until the copy is whole", async (name, _what, harm) => {
+    const f = await waiting();
+    const marker = await fs.readFile(join(f.directory, "attempt.json"), "utf8");
+    const aside = join(f.root, "aside");
+    await fs.cp(f.copies, aside, { recursive: true });
+    await harm(join(f.copies, name));
+
+    await expect(f.restore()).rejects.toThrow(name === "1" ? "copies/1" : name.slice(2));
+    expect(f.rows()).toEqual(["candidate", "candidate"]);
+    expect(await fs.readFile(f.live("venue.db"), "utf8")).toBe("candidate venue");
+    expect(await fs.readFile(join(f.directory, "attempt.json"), "utf8")).toBe(marker);
+
+    await fs.rm(f.copies, { recursive: true });
+    await fs.cp(aside, f.copies, { recursive: true });
+    expect(await f.restore()).toMatchObject({ phase: "committed", target: "old" });
+    expect(f.rows()).toEqual(["old", "old"]);
+  });
+
+  it("names the lost database when a restarted restore cannot stop the box either", async () => {
+    const f = await waiting();
+    const marker = { ...(await upgradeStatus(f.directory)), phase: "restoring" };
+    await fs.writeFile(join(f.directory, "attempt.json"), JSON.stringify(marker));
+    for (const lost of [f.live("trading.env"), f.live("venue/venue.db")]) await fs.rm(lost);
+    await fs.rm(join(f.copies, "0/venue/venue.db"));
+    f.host.stop = async () => Promise.reject(new Error("unable to open database file"));
+
+    await expect(recoverUpgrade(f.input)).rejects.toThrow("venue/venue.db");
+    expect(row(f.live("venue/node.db"))).toBe("candidate");
+  });
+});

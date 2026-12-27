@@ -1,6 +1,11 @@
 import * as fs from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
-import { changeSinceCopy, copyStoppedTree, restoreStoppedTree } from "./copy.mjs";
+import {
+  assertCopyHoldsVenue,
+  changeSinceCopy,
+  copyStoppedTree,
+  restoreStoppedTree,
+} from "./copy.mjs";
 
 // The Node-only host uses the default layout; the nested-lock test reads the store constants.
 const RETAINED_LOCK_PATHS = ["recovery.lock", "venue/venue.lock"];
@@ -186,11 +191,18 @@ async function commit(directory, host, marker, target, resultPath) {
 }
 
 async function restore(directory, host, marker, resultPath) {
+  const copies = marker.paths.map((_, index) => join(directory, "copies", String(index)));
+  if (marker.copied) {
+    // Before the stop: when a restore starts again, the stop reads the copy too, and can refuse
+    // without naming the file.
+    for (const copy of copies) await fs.lstat(copy);
+    await assertCopyHoldsVenue(marker.paths[0], copies[0]);
+  }
   await host.stop();
   marker = await record(directory, { ...marker, phase: "restoring" });
   if (marker.copied) {
     for (const [index, path] of marker.paths.entries()) {
-      await restoreStoppedTree(join(directory, "copies", String(index)), path, RETAINED_LOCK_PATHS);
+      await restoreStoppedTree(copies[index], path, RETAINED_LOCK_PATHS);
     }
   }
   if (marker.mode === "automatic") marker = { ...marker, restored: true };
