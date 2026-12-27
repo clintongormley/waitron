@@ -6,7 +6,7 @@ import {
   incomingPieces,
   openGoLiveSwap,
   readGoLiveSwap,
-  writeGoLiveSwap,
+  writeSwapFile as writeGoLiveSwap,
   type GoLiveSwap,
 } from "./go-live-swap.js";
 

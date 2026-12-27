@@ -9,6 +9,12 @@ import {
 } from "./recovery-bookings.js";
 import { renderEnvironmentSection } from "./recovery-administrator.js";
 import {
+  GO_BACK_QUERY,
+  mountGoBack,
+  renderGoBack,
+  renderGoBackOpener,
+} from "./recovery-go-live.js";
+import {
   mountRestoreDiscard,
   renderRestoreDiscard,
   type RestoreRecoveryDeps,
@@ -469,15 +475,25 @@ export function recoveryApp(deps: RecoveryDeps) {
   };
   const addBookings = async (base: BoxMessage, view: EnvironmentView) => {
     if (!failedStart) return base;
+    const bookings = await renderBookingsRecovery(failedStart, view);
+    const goBack = await renderGoBackOpener(failedStart, view);
     return {
       ...base,
-      body: base.body.replace(
-        RETRY_FORM,
-        `${await renderBookingsRecovery(failedStart, view)}${RETRY_FORM}`,
-      ),
+      body: base.body
+        .replace(RETRY_FORM, `${bookings}${RETRY_FORM}`)
+        .replace("</form>\n<section>", `</form>\n${goBack}<section>`),
     };
   };
   const draw = async (view: EnvironmentView) => addBookings(await drawBase(view), view);
+  const drawGoBack = async (view: EnvironmentView) => {
+    const drawn = await renderGoBack(failedStart!, view);
+    if ("line" in drawn) {
+      const base = await draw({ locale: view.locale, secure: view.secure });
+      return { ...base, body: base.body.replace(RETRY_FORM, `${drawn.line}${RETRY_FORM}`) };
+    }
+    const [log, freeBytes] = await Promise.all([readLog(deps), readFreeSpace(deps)]);
+    return renderPage(deps, log, view.locale, freeBytes, deps.state, "", drawn.lead);
+  };
   const withBookings =
     (render: (view: EnvironmentView) => Promise<BoxMessage>) => async (view: EnvironmentView) =>
       addBookings(await render(view), { locale: view.locale, secure: view.secure });
@@ -486,7 +502,10 @@ export function recoveryApp(deps: RecoveryDeps) {
     (view: View) =>
       renderBoxFormAnswer(view.locale, (locale) => render({ ...view, locale }));
   const reset = failedStart && mountRecoveryReset(app, failedStart, deps.log);
-  if (failedStart) mountBookingsRecovery(app, failedStart, formAnswer(drawBookings), deps.log);
+  if (failedStart) {
+    mountBookingsRecovery(app, failedStart, formAnswer(drawBookings), deps.log);
+    mountGoBack(app, failedStart, formAnswer(drawGoBack), deps.log);
+  }
 
   app.get("/box-screen", (c) => {
     if (!requestProvenFromBox(c)) return c.notFound();
@@ -500,7 +519,8 @@ export function recoveryApp(deps: RecoveryDeps) {
     c.header("Cache-Control", "no-store");
     c.header("Vary", "Accept-Language");
     const secure = isSecure(c);
-    const page = await draw({ locale, secure });
+    const goingBack = failedStart !== undefined && c.req.query(GO_BACK_QUERY) !== undefined;
+    const page = await (goingBack ? drawGoBack : draw)({ locale, secure });
     const entry = secure && (await reset?.());
     if (entry) {
       const offer = `<setup-recovery-reset class="reset-offer" lang="${locale}"></setup-recovery-reset>
@@ -510,7 +530,8 @@ export function recoveryApp(deps: RecoveryDeps) {
     if (requestProvenFromBox(c)) {
       page.body += leaveWhenDone("/box-screen", true);
     }
-    return c.html(renderBoxMessage(locale, page, new URLSearchParams()));
+    const links = new URLSearchParams(goingBack ? { [GO_BACK_QUERY]: "" } : {});
+    return c.html(renderBoxMessage(locale, page, links));
   });
 
   if (startAgain !== undefined)

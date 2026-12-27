@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { masterKeyId } from "@waitron/credentials";
 import { lockVenueDatabase } from "@waitron/db";
 import {
+  goBackToPractice,
   incomingPieces,
   openGoLiveSwap,
   writeGoLiveSwap,
@@ -63,10 +64,16 @@ async function box() {
     }
   }
   const write = async (to: GoLiveSwap["to"]) =>
-    writeGoLiveSwap(stateDir, {
-      ...{ version: 1, to, practiceNodeId: "practice", liveNodeId: "live" },
-      incoming: await incomingPieces(stateDir, to),
-    });
+    to === "practice"
+      ? goBackToPractice(
+          { stateDir, venueDir },
+          async () => false,
+          async () => {},
+        )
+      : writeGoLiveSwap(stateDir, {
+          ...{ version: 1, to, practiceNodeId: "practice", liveNodeId: "live" },
+          incoming: await incomingPieces(stateDir, to),
+        });
   const start = async (deps: Partial<EntryDeps> = {}) => {
     const startServer = vi.fn<EntryDeps["startServer"]>(async () => ({ close: async () => {} }));
     const serveRecovery = vi.fn<EntryDeps["serveRecovery"]>(async () => {});

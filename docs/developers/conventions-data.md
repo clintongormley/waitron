@@ -3869,6 +3869,7 @@ lock, not that every writer of the file takes it.
 | `apps/server/src/fiscal-readiness-runner.ts` | its own directory | locks; no contention |
 | `apps/server/src/go-live-build.ts` (`prepareLive`) | inside the server, on its own folder below `scratch/go-live` | locks (default) until `finish()` or `close()`; no contention |
 | `apps/server/src/go-live-keep.ts` (`save`) | inside the server, once practice is stopped | takes `lockVenueDatabase` on practice's folder before it changes a file and holds it until the swap file is written |
+| `packages/provisioning/src/go-live-swap.ts` (`goBackToPractice`) | inside the failed-start page's process | takes `lockVenueDatabase` before it reads the swap file and holds it until the file is written |
 | `packages/provisioning/src/go-live-swap.ts` (`moveGoLivePieces`), `apps/server/src/go-live-swap-start.ts` | the box's entry, before a database is opened for work | takes `lockVenueDatabase` only when a piece still has to move, or a live restaurant that no swap file names is to be deleted |
 | `apps/server/scripts/testing/venue.ts`, `useVenueDb` | their own temporary directories | locks; no contention |
 
@@ -7936,6 +7937,13 @@ write that makes the box live. The next start moves the files, before the server
   failed-start page then offers only **Try again**, as it does for a swap file it cannot read.
 - Once it holds the venue folder, the start looks again, and ends if a swap was saved meanwhile, so
   that the next start finishes it.
+- **Go back to Preparation** on the failed-start page (`apps/server/src/recovery-go-live.ts`) asks
+  for a password of practice's administrators and has `goBackToPractice` write `to: "practice"`; the
+  start does the rest. It is refused, and not offered, when the file says `opened`, cannot be read or
+  does not say `live`, when a piece has not come in, or when live holds a sale, payment, refund or
+  invoice record or cannot be read. The venue folder is held from the first of those questions to
+  the write, and a start reads the file again once it holds that folder, so none opens live in
+  between.
 - After the way back the start deletes live's disk key file, the swap file and `go-live/`.
 - Just before its first listener that takes a sale, a full start as live adds `opened: true` to the
   file (`openGoLiveSwap`); if it cannot, that start fails. From then on no start moves or checks

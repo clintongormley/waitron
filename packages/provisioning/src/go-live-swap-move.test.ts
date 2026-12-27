@@ -5,10 +5,13 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it, vi } from "vitest";
 import { STATE_LAYOUT } from "@waitron/store";
 import {
+  checkWayBack,
+  goBackToPractice,
   incomingPieces,
   moveGoLivePieces,
   readGoLiveSwap,
-  writeGoLiveSwap,
+  writeGoLiveSwap as save,
+  writeSwapFile as writeGoLiveSwap,
   type GoLiveSwap,
 } from "./go-live-swap.js";
 
@@ -294,4 +297,92 @@ it("refuses while another program holds the venue folder", async () => {
   await expect(move()).rejects.toMatchObject({ ...refused, reason });
   other.close();
   expect(await tree()).toEqual(before);
+});
+
+const notSold = async () => false;
+it("goes back to practice while no start can open the venue folder", async () => {
+  const { stateDir, swap, tree, move } = await box("live");
+  await move();
+  const roots = { stateDir, venueDir: join(stateDir, "venue") };
+  await expect(save(stateDir, { ...swap, to: "practice" })).rejects.toMatchObject(refused);
+  const authorize = vi.fn(async () => {
+    using other = new DatabaseSync(join(roots.venueDir, "venue.lock"));
+    expect(() => other.exec("begin immediate")).toThrow("locked");
+    expect(await readGoLiveSwap(stateDir)).toEqual(swap);
+  });
+
+  await goBackToPractice(roots, notSold, authorize);
+
+  expect(authorize).toHaveBeenCalledOnce();
+  const back = (await readGoLiveSwap(stateDir))!;
+  await moveGoLivePieces(roots, back);
+  expect(await tree()).toEqual(TRIPS.practice.after);
+  expect(back).toMatchObject({ to: "practice", liveNodeId: "live-box" });
+});
+
+type Live = Awaited<ReturnType<typeof box>>;
+const overwrite = (content: (swap: GoLiveSwap) => unknown) => (live: Live) =>
+  live.put({ "go-live/swap.json": JSON.stringify(content(live.swap)) });
+const nothing = async () => {};
+it.each<[string, string, (live: Live) => Promise<void>, () => Promise<boolean>]>([
+  ["live has opened", "opened", overwrite((swap) => ({ ...swap, opened: true })), notSold],
+  ["live has sold", "opened", nothing, async () => true],
+  [
+    "nobody can say whether it sold",
+    "EACCES",
+    nothing,
+    async () => {
+      throw Object.assign(new Error(), { code: "EACCES" });
+    },
+  ],
+  [
+    "a piece still waits",
+    "not_in_place",
+    ({ put }) => put(files("live", ["go-live/live/trading.env"])),
+    notSold,
+  ],
+  [
+    "it is on its way already",
+    "not_live",
+    overwrite((swap) => ({ ...swap, to: "practice" })),
+    notSold,
+  ],
+  ["the file cannot be read", "swap_file_invalid", overwrite(() => ({})), notSold],
+  ["the file is gone", "swap_file_lost", ({ remove }) => remove("go-live/swap.json"), notSold],
+])("does not go back to practice when %s", async (_, reason, arrange, sold) => {
+  const live = await box("live");
+  await live.move();
+  await arrange(live);
+  const file = () =>
+    fs.readFile(join(live.stateDir, "go-live/swap.json"), "utf8").catch(() => null);
+  const before = [await file(), await live.tree()];
+  const authorize = vi.fn(nothing);
+  const roots = { stateDir: live.stateDir, venueDir: join(live.stateDir, "venue") };
+
+  await expect(checkWayBack(roots, sold)).rejects.toMatchObject({ ...refused, reason });
+  await expect(goBackToPractice(roots, sold, authorize)).rejects.toMatchObject({ reason });
+
+  expect(authorize).not.toHaveBeenCalled();
+  expect([await file(), await live.tree()]).toEqual(before);
+});
+
+it("counts as on its way back once the file is written, though its folder was not flushed", async () => {
+  const { stateDir, move } = await box("live");
+  await move();
+  const roots = { stateDir, venueDir: join(stateDir, "venue") };
+  // It can be written in, and not be opened to flush it.
+  await fs.chmod(join(stateDir, "go-live"), 0o300);
+  await goBackToPractice(roots, notSold, nothing).finally(() =>
+    fs.chmod(join(stateDir, "go-live"), 0o700),
+  );
+  expect(await readGoLiveSwap(stateDir)).toMatchObject({ to: "practice" });
+});
+
+it("stays live when the password is wrong", async () => {
+  const { stateDir, swap, move } = await box("live");
+  await move();
+  const roots = { stateDir, venueDir: join(stateDir, "venue") };
+  const wrong = new Error("wrong password");
+  await expect(goBackToPractice(roots, notSold, () => Promise.reject(wrong))).rejects.toBe(wrong);
+  expect(await readGoLiveSwap(stateDir)).toEqual(swap);
 });

@@ -61,6 +61,19 @@ async function readSwap(deps: EntryDeps): Promise<GoLiveSwap | null> {
   }
 }
 
+/** Reads a database of a box that is not running; null when it is not there. */
+export function readStopped<T>(
+  roots: Pick<EntryDeps, "stateDir" | "venueDir">,
+  read: (db: Database) => Promise<T>,
+  file: typeof VENUE_FILE | typeof NODE_FILE = VENUE_FILE,
+): Promise<T | null> {
+  return readRecoveryDatabase(roots, read, file).catch((error: unknown) => {
+    // A power cut can leave side files that SQLite repairs, which only a copy may be.
+    if (codeOf(error) !== "setup.not_ready") throw error;
+    return readOnCopy(roots, read, file);
+  });
+}
+
 /**
  * Refuses the other restaurant's `trading.env`, `venue.db` or `node.db`, and changes none.
  * Nothing else catches the other's `node.db`, which holds that box's signing key. `venue.db` may
@@ -85,14 +98,7 @@ async function checkSwapped(roots: EntryDeps, swap: GoLiveSwap): Promise<void> {
   const checkFile = (
     file: typeof VENUE_FILE | typeof NODE_FILE,
     holds: (db: Database) => Promise<boolean>,
-  ) =>
-    check(`venue/${file}`, () =>
-      readRecoveryDatabase(roots, holds, file).catch(async (error: unknown) => {
-        // A power cut can leave side files that SQLite repairs, which only a copy may be.
-        if (codeOf(error) !== "setup.not_ready") throw error;
-        return (await readOnCopy(roots, holds, file)) ?? false;
-      }),
-    );
+  ) => check(`venue/${file}`, async () => (await readStopped(roots, holds, file)) ?? false);
   const inVenue = async (db: Database) => {
     const boxes = await db.select({ id: nodes.id }).from(nodes).where(eq(nodes.id, nodeId));
     return boxes.length > 0 && (await readDeploymentEnvironment(db)) === environment;

@@ -5,6 +5,7 @@ import {
   nodes,
   readDeploymentEnvironment,
   withTransaction,
+  type Database,
   type VenueDatabase,
 } from "@waitron/db";
 import { AppError } from "@waitron/shared";
@@ -27,6 +28,10 @@ function failed(check: LiveCheck, reason?: string): never {
   throw new AppError("go_live.check_failed", { check }, { reason });
 }
 
+/** The first of those tables that holds a row. */
+export const soldIn = (venue: Database) =>
+  EMPTY.find((table) => venue.all(sql`select 1 from ${sql.identifier(table)} limit 1`).length > 0);
+
 /** Refuses a live restaurant that is not a new, empty production one of box `nodeId`. */
 export async function checkLive(
   { venue }: Pick<VenueDatabase, "venue">,
@@ -36,8 +41,8 @@ export async function checkLive(
   if ((await readDeploymentEnvironment(venue)) !== "production") failed("environment");
   const boxes = await venue.select({ id: nodes.id }).from(nodes);
   if (boxes.length !== 1 || boxes[0]!.id !== nodeId) failed("box");
-  for (const table of EMPTY)
-    if (venue.all(sql`select 1 from ${sql.identifier(table)} limit 1`).length > 0) failed(table);
+  const sold = soldIn(venue);
+  if (sold !== undefined) failed(sold);
   const series = await venue.select().from(invoiceSeries).where(eq(invoiceSeries.nodeId, nodeId));
   const purposes = series.map(({ purpose }) => purpose).sort();
   if (purposes.join() !== SERIES.join()) failed("series");

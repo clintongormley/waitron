@@ -225,3 +225,47 @@ export const BOOKINGS_RECOVERY_WORDS = {
     stopped: "No se ha cambiado nada. Reservas sigue como estaba.",
   },
 } as const;
+
+const goBackCa = {
+  move: "Torna a Preparació",
+  detail: "Preparació torna com estava abans de passar a En servei.",
+  pack: "El paquet de recuperació nou deixa de servir.",
+  opened: "El servidor ja ha obert per vendre.",
+  done: "Waitron es reinicia en Preparació. Torna a carregar la pàgina d’aquí a poc.",
+};
+export const GO_BACK_WORDS: Readonly<Record<WaitingUiLocale, typeof goBackCa>> = {
+  "ca-ES": goBackCa,
+  "ca-ES-valencia": {
+    ...goBackCa,
+    opened: "El servidor ja ha obert per a vendre.",
+    done: "Waitron es reinicia en Preparació. Torna a carregar la pàgina d’ací a poc.",
+  },
+  "en-GB": {
+    move: "Go back to Preparation",
+    detail: "Preparation comes back as it was before going live.",
+    pack: "The new recovery pack stops working.",
+    opened: "This box has already opened for sales.",
+    done: "Waitron is starting again in Preparation; reload this page shortly.",
+  },
+  "eu-ES": {
+    move: "Itzuli Prestaketara",
+    detail: "Prestaketa «Zerbitzuan» modura pasatu aurretik zegoen bezala itzuliko da.",
+    pack: "Berreskuratze-pakete berriak ez du gehiago balioko.",
+    opened: "Waitron zerbitzari hau saltzeko ireki da dagoeneko.",
+    done: "Waitron Prestaketa moduan berrabiarazten ari da. Kargatu berriro orri hau une baten barruan.",
+  },
+  "gl-ES": {
+    move: "Volve a Preparación",
+    detail: "Preparación volve como estaba antes de pasar a En servizo.",
+    pack: "O novo paquete de recuperación deixa de servir.",
+    opened: "Este servidor xa abriu para vender.",
+    done: "Waitron estase a iniciar de novo en Preparación. Volve cargar a páxina nuns intres.",
+  },
+  "es-ES": {
+    move: "Volver a Preparación",
+    detail: "Preparación vuelve como estaba antes de pasar a En vivo.",
+    pack: "El paquete de recuperación nuevo deja de servir.",
+    opened: "Este servidor ya ha abierto para vender.",
+    done: "Waitron está arrancando de nuevo en Preparación; recarga esta página en unos instantes.",
+  },
+};

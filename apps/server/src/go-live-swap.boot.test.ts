@@ -2,8 +2,9 @@
 // connection may leave this machine.
 import { execFile } from "node:child_process";
 import { cpSync, existsSync } from "node:fs";
-import { chmod, mkdir, readdir, rm } from "node:fs/promises";
+import { chmod, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
+import { TLSSocket } from "node:tls";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -11,12 +12,14 @@ import { promisify } from "node:util";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { nodes, openVenueDatabase } from "@waitron/db";
 import { chainPlaceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
-import { incomingPieces, readGoLiveSwap, writeGoLiveSwap } from "@waitron/provisioning";
+import { openGoLiveSwap, readGoLiveSwap } from "@waitron/provisioning";
+import { PASSWORD } from "../test/first-fiscal.js";
 import { startServer } from "./boot.js";
 import { loadBoxEnv } from "./box-env.js";
 import { boxHostRequests, type BoxHostRequests } from "./box-host-client.js";
 import type { BuiltLive } from "./go-live-build.js";
 import { removePackNote } from "./go-live-pack-note.js";
+import type { EntryDeps } from "./node-entry-deps.js";
 import { runEntry } from "./node-entry.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { expectChildKilled } from "./testing/child-process-death.js";
@@ -91,16 +94,21 @@ function killedAfter(renames: number) {
   return run(process.execPath, [...node, box.stateDir, JSON.stringify(built), `${renames}`]);
 }
 
-/** Starts the real server through the box's own entry. `files` is read once the moves are done and
- * before the server opens a database; `arrange` runs then. */
-async function start(arrange = async () => {}) {
-  let found!: { files: Record<string, string>; planned?: boolean };
-  await runEntry({
+const entry = (deps: Pick<EntryDeps, "startServer"> & Partial<EntryDeps>) =>
+  runEntry({
     ...{ args: [], baseEnv: box.env, ...roots(), spareBytes: 0, log: () => {} },
     ...{ loadBoxEnv, readRecoveryState, writeRecoveryState, scheduleStayedUp: () => {} },
     ...{ migrationsRoot: join(box.root, "migrations"), installShutdownHandlers: () => {} },
     serveStartClockWaiting: () => Promise.reject(new Error("no restore waits here")),
     serveRecovery: () => Promise.reject(new Error("the failed-start page")),
+    ...deps,
+  });
+
+/** Starts the real server through the box's own entry. `files` is read once the moves are done and
+ * before the server opens a database; `arrange` runs then. */
+async function start(arrange = async () => {}) {
+  let found!: { files: Record<string, string>; planned?: boolean };
+  await entry({
     startServer: async (merged, base, stop) => {
       found = { files: await files(), planned: stop?.previousStop.restart };
       await arrange();
@@ -111,6 +119,42 @@ async function start(arrange = async () => {}) {
   });
   return found;
 }
+
+/** The failed-start page of a live restaurant that failed three times to start, each time just
+ * before it would have been written down as opened. */
+async function failedLive() {
+  opening.held = () => Promise.reject(new Error("live does not start"));
+  try {
+    for (let n = 0; n < 3; n++) await expect(start()).rejects.toThrow("live does not start");
+  } finally {
+    opening.held = async () => {};
+  }
+  let page!: Parameters<EntryDeps["serveRecovery"]>[0];
+  const restarted = vi.fn();
+  const serveRecovery = async (served: typeof page) => void (page = served);
+  const startServer = () => Promise.reject(new Error("the page is due"));
+  await entry({ startServer, serveRecovery, exit: restarted });
+  const ask = async (path: string, asked?: { origin?: string; body: Record<string, string> }) => {
+    const [scheme] = path.split(":");
+    const socket = scheme === "https" ? new TLSSocket(new Socket()) : new Socket();
+    const post = asked && {
+      method: "POST",
+      headers: { Origin: asked.origin ?? new URL(path).origin },
+      body: new URLSearchParams(asked.body),
+    };
+    try {
+      const answer = await page.request(path, post, { incoming: { socket } });
+      // An answer to a form holds the other languages too.
+      const html = (await answer.text()).split("<template")[0]!;
+      return { status: answer.status, html };
+    } finally {
+      socket.destroy();
+    }
+  };
+  return { ask, restarted };
+}
+const BACK = "https://box.test/recovery-api/go-live/back";
+const right = { body: { choice: "move", password: PASSWORD } };
 
 /** The invoice name of the restaurant in `folder`, and its records in the order of their chain. */
 async function records(folder = "") {
@@ -153,10 +197,9 @@ afterAll(() => {
   expect(outside).toEqual([]);
 });
 
-it("sells as live, as practice again and goes live again", LONG, async () => {
+it("sells as live, with practice set aside", LONG, async () => {
   await boxAs("saved");
   const [practice, live] = [await files(), await liveFiles(NEW)];
-  const kept = await records();
   expect(await start()).toEqual({ files: live, planned: true });
   expect(existsSync(at("stop-mark.json"))).toBe(false);
   expect(await diskKeys()).toEqual(slots.map((held) => held.split("/")[1]).sort());
@@ -165,23 +208,33 @@ it("sells as live, as practice again and goes live again", LONG, async () => {
   const first = await records();
   expect(first.chain).toMatchObject(whole(built.nodeId, first));
   expect(await files(ASIDE)).toEqual(practice);
-
-  const swap = (await readGoLiveSwap(box.stateDir))!;
-  const incoming = await incomingPieces(box.stateDir, "practice");
-  await writeGoLiveSwap(box.stateDir, { ...swap, to: "practice", opened: undefined, incoming });
-  expect((await start()).files).toEqual(practice);
-  expect(existsSync(at("go-live"))).toBe(false);
-  expect(await diskKeys()).toEqual([box.slot.split("/")[1]]);
-  expect(await sale()).toMatchObject({ fiscalRecords: 2 });
-  const after = await records();
-  expect(after.chain[0]).toEqual(kept.chain[0]);
-  expect(after.chain).toMatchObject(whole(built.practiceNodeId, after));
-
-  const again = await box.goLive(slots);
-  expect(again.slots).toEqual([box.slot, expect.stringContaining(again.live!.nodeId)]);
-  const second = await records(NEW);
-  expect(new Set([after.code, first.code, second.code]).size).toBe(3);
 });
+
+it(
+  "goes back to practice from a live restaurant that never opened, and goes live again",
+  LONG,
+  async () => {
+    await boxAs("saved");
+    const practice = await files();
+    const [kept, first] = [await records(), await records(NEW)];
+    const { ask, restarted } = await failedLive();
+
+    expect(await ask(BACK, right)).toMatchObject({ status: 200 });
+    await vi.waitFor(() => expect(restarted).toHaveBeenCalledWith(0));
+    expect((await start()).files).toEqual(practice);
+    expect(existsSync(at("go-live"))).toBe(false);
+    expect(await diskKeys()).toEqual([box.slot.split("/")[1]]);
+    expect(await sale()).toMatchObject({ fiscalRecords: 2 });
+    const after = await records();
+    expect(after.chain[0]).toEqual(kept.chain[0]);
+    expect(after.chain).toMatchObject(whole(built.practiceNodeId, after));
+
+    const again = await box.goLive(slots);
+    expect(again.slots).toEqual([box.slot, expect.stringContaining(again.live!.nodeId)]);
+    const second = await records(NEW);
+    expect(new Set([after.code, first.code, second.code]).size).toBe(3);
+  },
+);
 
 it.each([
   { renames: 0, stand: [true, false, true] },
@@ -298,4 +351,61 @@ it("starts and sells with no swap, though its folder cannot be written", LONG, a
     expect(await sale()).toMatchObject({ fiscalRecords: 1 });
     expect(await readdir(at("go-live"))).toEqual([]);
   }
+});
+
+it("offers the way back only for a live restaurant that never sold", LONG, async () => {
+  await boxAs("saved");
+  const { ask, restarted } = await failedLive();
+  const swapFile = () => readFile(at("go-live/swap.json"), "utf8");
+  const saved = await swapFile();
+  const [home, form] = ["https://box.test/", "https://box.test/?go-back"];
+  const forms = async (path: string) =>
+    [...(await ask(path)).html.matchAll(/<form[^>]* action="([^"]*)/g)].map(([, to]) => to);
+  const others = ["/recovery-api/bookings/off", "/recovery-api/retry"];
+  expect(await forms(home)).toEqual(others);
+  expect((await ask(home)).html).toMatch(/href="[^"]*go-back[^>]*>Go back to Preparation</);
+  expect(await forms(form)).toEqual(["/recovery-api/go-live/back"]);
+  expect(await forms(form.replace("https", "http"))).toEqual(["/recovery-api/retry"]);
+  expect((await ask(home.replace("https", "http"))).html).not.toContain("go-back");
+  const lostPack = "The new recovery pack stops working.";
+  expect((await ask(form)).html).not.toContain(lostPack);
+  await removePackNote(box.stateDir);
+  expect((await ask(form)).html).toContain(lostPack);
+
+  const wrong = { body: { choice: "move", password: "not hers" } };
+  expect(await ask(BACK, wrong)).toEqual({
+    status: 403,
+    html: expect.stringContaining("The administrator password could not be verified."),
+  });
+  expect((await ask(BACK.replace("https", "http"), right)).status).toBe(403);
+  expect((await ask(BACK, { ...right, origin: "https://elsewhere.test" })).status).toBe(403);
+  expect(await ask(BACK, { body: { choice: "keep" } })).toMatchObject({ status: 200 });
+  expect(await swapFile()).toBe(saved);
+
+  const refused = async (sentence: string, left = others) => {
+    const before = await swapFile();
+    expect((await ask(home)).html).not.toContain("go-back");
+    expect(await forms(form)).toEqual(left);
+    const { status, html } = await ask(BACK, right);
+    expect(status).toBe(409);
+    expect(html).toContain(`<span>${sentence}</span>`);
+    expect(await swapFile()).toBe(before);
+  };
+  const OPENED = "This box has already opened for sales.";
+  const FAILED = "Request unsuccessful, please try again.";
+  await rename(at("trading.env"), at(`${NEW}/trading.env`));
+  await refused(FAILED, ["/recovery-api/retry"]);
+  await rename(at(`${NEW}/trading.env`), at("trading.env"));
+  await writeFile(at("go-live/swap.json"), "not a swap file");
+  await refused(FAILED);
+  await writeFile(at("go-live/swap.json"), saved);
+  await openGoLiveSwap(box.stateDir, built.nodeId);
+  await refused(OPENED);
+  await writeFile(at("go-live/swap.json"), saved);
+  expect(await forms(form)).toEqual(["/recovery-api/go-live/back"]);
+  const live = await box.openBox();
+  await sell(live.venue, "production");
+  await live.close();
+  await refused(OPENED);
+  expect(restarted).not.toHaveBeenCalled();
 });
