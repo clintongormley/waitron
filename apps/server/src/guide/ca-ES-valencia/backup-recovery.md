@@ -158,7 +158,7 @@ canviar de còpia després de triar **Revisa la còpia**. Si la pàgina mostra �
 tria primer **Enrere**. Selecciona l’altra còpia, escriu-ne la clau mestra i torna a triar **Revisa la còpia**. Si
 encara no hi ha cap còpia verificada, torna a triar **Comprova l’aprovació** quan n’hi haja una.
 
-Amb **Afig un node rèplica**, este servidor s’unix al principal i manté una còpia de les dades del restaurant. Una
+Amb **Afig un servidor de reserva**, este servidor s’unix al principal i manté una còpia de les dades del restaurant. Una
 vegada incorporat, pot prendre el relleu. Consulta [Traspassa el local a un servidor de reserva](servers.md#hand-over)
 i [Si falla el servidor principal, comença ací](servers.md#emergency). Un servidor nou no es pot unir a un principal
 que ja no hi és. En este cas, tria una opció de restauració.

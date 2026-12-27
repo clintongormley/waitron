@@ -64,7 +64,7 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "connection.join": "Egin bat edo berreskuratu",
   "connection.join_hint": "Bat egiteko edo berreskuratzeko ez da ziurtagiririk behar.",
   "role.heading": "Egin bat lehendik dagoen jatetxe batekin edo berreskuratu",
-  "role.mirror.heading": "Gehitu ispilu-nodo bat",
+  "role.mirror.heading": "Gehitu ordezko Waitron zerbitzari bat",
   "role.mirror.copy": "Waitron zerbitzari nagusia oraindik martxan duen jatetxe baterako.",
   "role.restore.heading": "Leheneratu segurtasun-kopia batetik",
   "role.restore.copy": "Segurtasun-kopiaren fitxategi bat edo Waitron Cloud zerbitzuko kopia bat.",

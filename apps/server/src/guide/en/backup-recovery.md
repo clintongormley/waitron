@@ -108,7 +108,7 @@ On a new box you do not need to install its certificate: accept your browser's w
 choose **Join or recover** on the first screen. On "Join or recover an existing restaurant", choose **Restore from my backup location** for a scheduled backup or continuous copy in your own storage, or **Restore from backup** for a local file. For a Waitron Cloud
 copy, choose **Restore from backup** and then **Restore from Waitron Cloud**.
 
-**Add a mirror node**: this box joins the primary and keeps a copy of the restaurant's data.
+**Add a spare box**: this box joins the primary and keeps a copy of the restaurant's data.
 Once it has joined, it can take over: see [Hand over to a spare box](servers.md#hand-over) and
 [Start here when the main box has failed](servers.md#emergency). A new box cannot join a primary
 that is already gone: to recover then, choose a restore option.

@@ -90,7 +90,7 @@ describe("setup-role-screen in Spanish", () => {
     const { el } = await mountWidget<SetupRoleScreen>("setup-role-screen", {});
     expect(text(q(el, "h1")!)).toBe("Unirse a un restaurante existente o recuperarlo");
     expect(row(el, "choose-mirror")).toEqual({
-      heading: "Añadir un nodo réplica",
+      heading: "Añadir un servidor de reserva",
       copy: "Para un restaurante cuyo servidor principal sigue funcionando.",
     });
     expect(row(el, "choose-restore")).toEqual({
