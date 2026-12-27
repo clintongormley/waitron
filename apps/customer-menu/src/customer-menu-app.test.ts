@@ -4379,8 +4379,13 @@ it("retries only the current seated basket after editing during a busy spell", a
   try {
     release(busy());
     await vi.advanceTimersByTimeAsync(1);
-    await page.getByRole("button", { name: "Roast pepper (1)" }).click();
-    await page.getByRole("button", { name: "Increase Roast pepper" }).click();
+    // A locator's click can move the fake clock while it waits.
+    const dish = page.getByRole("button", { name: "Roast pepper (1)" });
+    await expect.element(dish).toBeVisible();
+    (dish.element() as HTMLElement).click();
+    const increase = page.getByRole("button", { name: "Increase Roast pepper" });
+    await expect.element(increase).toBeVisible();
+    (increase.element() as HTMLElement).click();
     await vi.advanceTimersByTimeAsync(1199);
     expect(checks).toHaveLength(2);
     await vi.advanceTimersByTimeAsync(1);

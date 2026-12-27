@@ -942,6 +942,19 @@ On 21 December 2026 the A2160 reviewer logged timer steps in
 during `userEvent.click` in 27 of 30 runs. One run failed the check a millisecond before
 the two-minute deadline. With the button's own `.click()`, 60 of 60 runs passed.
 
+While a click is pending, `@vitest/browser` 5.1.2 runs a real 50 ms interval that moves the fake
+clock on 50 ms each time. The code is readable as `advanceFakeTimersWhilePending` in
+`dist/context.js`; a click runs the minified copy in `dist/locators-*.js`. So a test of an exact
+cutoff can pass when the click is quick and fail when it is slow. On 27 December 2026 "retries only
+the current seated basket after editing during a busy spell"
+(`apps/customer-menu/src/customer-menu-app.test.ts`) failed in
+[CI](https://github.com/clintongormley/waitron/actions/runs/52107497781/job/161133874487), where the
+click on "Increase Roast pepper" took 51 ms. With Chromium slowed twelve times
+(`Emulation.setCPUThrottlingRate`) it failed the same way in 20 of 20 runs, and passed 20 of 20 with
+that button's own `.click()`. The click before it, which opens the dish, could fail the test too:
+held for 1,250 ms, it moved the fake clock 1,300 ms, and the unedited basket's retry went out before
+the edit.
+
 ## Browser connection timeouts
 
 On Vitest 5.1.2 (21 December 2026), `pnpm exec vitest run src/dashboard/hours-view.test.ts`

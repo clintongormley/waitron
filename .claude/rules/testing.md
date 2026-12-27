@@ -129,8 +129,9 @@ are relative to this file.
   check, the first included.** Cost: a CI shard read a backup deadline 50 ms late. Nothing guards it.
   [Receipt](../../docs/developers/testing-guide.md#poll-real-io-without-advancing-a-frozen-date).
 - **When a click starts a timer and you test its exact cutoff with fake time, use the button's
-  own `.click()` if you only need the click.** On Vitest 5.1.2 `userEvent.click` advanced the fake
-  clock in the About test. Nothing guards it.
+  own `.click()` if you only need the click.** On Vitest 5.1.2 a locator's `.click()` and
+  `userEvent.click` can both move the fake clock while they wait. Cost: a guest menu test failed in
+  CI on #7510, which had not touched it. Nothing guards it.
   [Receipt](../../docs/developers/testing-guide.md#clicks-and-fake-time).
 - **For a dialog's `wt-close` effects, wait for that event or the screen's resulting close event.**
   Neither `vi.waitFor`'s second nor `open=false` proves it. Nothing guards it.
