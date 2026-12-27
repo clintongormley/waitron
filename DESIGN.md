@@ -2078,6 +2078,15 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 - **Not yet true:** nothing starts the box's own screen yet. On that screen, guide links would still leave the page in Setup, when it carries on after an interrupted setup without a reload (A2490).
 - **Owner decision:** 18 Oct 2026 and 3 Nov 2026 (`.claude/rules/ui.md`).
 
+### Open on your phone (the box's own screen)
+
+- **When:** on the box's own screen, a Dashboard button that would save, browser-print or choose a file, and a link that would open a new window, open one small window instead, "Open on your phone" («Abrir en el teléfono»): a code, the address under it and Close at the left. A page on this or another Waitron box adds "On the same network, scan the code or open:" above the code. This box's own pages use its number address. Without a network address the window says "The box has no network address for the phone." Ordinary browsers keep the file controls.
+- **The address** is the page the person is on, except: a file-ready notice opens Backups or Invoices, a VAT correction opens VAT return, and any other link keeps its own. Guides open in the guide sheet (Help bubble).
+- **The recovery pack and codes:** no recovery pack or master key is made there. The offer after sign-in shows its sentence, the network line, a code that opens the Recovery pack page, the short Dashboard address, and Stop alone. New recovery codes have no Download and are copied by hand.
+- **Problem reports:** Report a problem shows only when the report can be saved. Preview and Send stay as they are, with no Download before or after saving. A report already on Diagnostics downloads through the phone window.
+- **Not yet true:** nothing starts the box's own screen yet.
+- **Owner decision:** the window, 27 Dec 2026 16:11, "Yes, as drawn (Recommended)" (A2516, #7564). The recovery codes (18:19) and the problem reports (19:30 and 19:49) are the watcher's, not owner decisions.
+
 ### A dish's facts (till)
 
 - **Use:** `wt-dish-facts` (`packages/ui/src/components/wt-dish-facts.ts`) wherever the till shows a dish's allergens and diet labels: icons only, a chevron with no words opens one per line.
@@ -2131,6 +2140,11 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 - **Overview on Station:** starts hidden on a screen less than 1200 px wide. Columns can show it, and a layout saved on the device wins.
 - **Overview's station dots (Merged only):** before each dish name, one 8 px dot for each station with portions in that row, held ones included, each station once and in the board's station order. The dots have no words on screen; each carries its station's name for screen readers.
 - **Owner decision:** the 11 Dec 2026 kitchen boards (spec `2026-12-11-a2008-kitchen-boards-design.md` §1); the dish rows with the question's name, the card and its late dashes, and the amount's column, Held, Undo and the larger allergen marks, 12 Dec 2026; Overview's starting state, the same spec, §3.8; Also on this order, spec §1, answers 15–20, frames `k3`, `k17` and `k18`, 11 Dec 2026, built in #6017; the station tag and Overview's dot, the same spec, §1, answers 7 and 8, and §3.7, frame `k5`, 11 Dec 2026, as built, the owner, 16 Dec 2026 18:09, "Land it" (#6233); the tag on switched-off work and one dot per station on a shared row, the watcher, 16 Dec 2026 12:54, not an owner decision; a title breaking a word only when it is wider than the card, the watcher, 16 Dec 2026 15:29, not an owner decision (#6241); the dish's step button, the card's 64 px action area, Move… and Back to Preparing, the same spec, §1, answers 11 and 12, and §3.6, frame `k16`, 11 Dec 2026, built in #6426; the step button in Undo's place, one shared action button for Station and Pass, and one Move per card sending one bill at a time, the watcher, 17 Dec 2026 23:26; Move… quiet and only while every dish waits, and Back to Preparing on the left, the watcher's reading of `k16`, 18 Dec 2026 03:16, not owner decisions; the held card's table allergy band, the same spec, §1, answer 6, and §3.4, frames `k1`, `k3`, `k6`, `k8` and `k19`, 11 Dec 2026, built in #6432, with names and allergens only, the watcher, 18 Dec 2026 04:00; who releases a held card, the same spec, §3.4, frames `k1`, `k3` and `k6`, 11 Dec 2026, built in #6609 ([receipts](docs/developers/design-decisions.md#the-kitchen-card-station-pass-and-pass-display)).
+
+### The kitchen ticket (paper)
+
+- **The first line:** a kitchen ticket or slip starts, under its marks, with one line: table, order, party's name and station, joined by `·`, with the time at the right edge. It breaks only between them, and a table's name is never split from its number. On a shared printer the sections name the stations and the first line does not. Each dish, extra, note and allergy line keeps its own line.
+- **Owner decision:** 27 Dec 2026 16:11, "Yes, as drawn (Recommended)" (A2515, #7562).
 
 ### Drag, and the box's plain pages
 
@@ -3503,8 +3517,16 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   without figures or choices (the watcher, 22 Dec 2026 09:24 and 09:43). With no answer, the line says
   "The box did not answer." and Check again replaces the choices. (Paid, the refused Keep's choices and
   no answer: lane P's read of #6787, not an owner decision.)
-  The Refund window's third choice is titled Overpaid, «Pagado de más» (owner, 21 Dec 2026, "Extra
-  paid on top of the bill -> Overpaid", #6488).
+  The Refund window's third choice is titled Tip, «Propina», for money left as a tip, and Overpaid,
+  «Pagado de más», for money paid by mistake (owner, 27 Dec 2026 16:45, "Yes, call a tip Tip
+  (Recommended)", A2542, #7548; the word Overpaid: owner, 21 Dec 2026, #6488). With both it stays one
+  button with two lines drawn alike, Tip first: each name at the left, its amount in muted 14 px at
+  the right end of its own line. The next step is then titled "Tip · Overpaid". When the way chosen
+  holds both, the tip goes back first. Beside Dishes or An amount, one switch names what else goes
+  back: "Refund the tip too (€3.00)", "Refund the overpaid amount too (€2.00)" or, with both,
+  "Refund the tip (€3.00) and overpaid amount (€2.00) too" («Devolver también la propina (3,00 €) y
+  lo pagado de más (2,00 €)»). (One button, the two lines and the switch's words: lane P's read, not
+  an owner decision.)
   `mockups/2026-12-09-calmer-phone-till/` `f2` wins for the heading: no line under the title while
   Today is chosen (owner, 10 Dec; #6238). Other dates, a search's count and Overpaid's count keep theirs (watcher, 16 Dec 2026;
   Overpaid's, #6756, not an owner decision).
@@ -3680,7 +3702,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   the overpaid window; when some came later it says "€7.00 overpaid: €5.00 when the day closed
   and €2.00 since." («7,00 € pagados de más: 5,00 € al cerrar el día y 2,00 € después.»), otherwise
   only the amount, "€5.00", at the right end of its row, level with the name. After that refund the receipt
-  says "Refunded €7.00 in cash." above the choices, and a tip still held is offered under Overpaid.
+  says "Refunded €7.00 in cash." above the choices, and a tip still held becomes the third choice,
+  titled Tip. Until then the tip is a plain line under the choices, "Tip" under their names and
+  "€3.00" under their amounts, and cannot be pressed (lane P's read, not an owner decision; A2542,
+  #7548).
   Why Overpaid cannot be pressed, or why its window could not open, is the red line under the
   choices. While a card refund on the bill has no answer yet, "A card refund on this bill is still
   waiting for the card provider." («Una devolución con tarjeta de esta cuenta sigue esperando al
