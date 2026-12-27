@@ -2844,10 +2844,7 @@ export class TillApp extends TillStartup {
     this.#menuOffers.followDefault();
   }
 
-  /**
-   * After a request refused `menu.version_changed`, which wrote nothing. A silent adoption retries it
-   * once; a second refusal, or a reload that failed, is said in the refusal's own words.
-   */
+  /** A version refusal wrote nothing, so silent adoption permits one retry. */
   #afterVersionRefusal(
     outcome: "adopted" | "confirming" | "failed",
     retried: boolean,
@@ -3347,11 +3344,7 @@ export class TillApp extends TillStartup {
       this.#navigation.writeUrl({ "till-station": stationId }, true);
   }
 
-  /**
-   * Re-boots rather than reading the kind from the event: the device cookie is the source of truth, so
-   * the device lands exactly where a cold load would. The dev chooser's embedded join screen stops this
-   * event and does not reach here.
-   */
+  /** Boot from the device cookie, the source of truth for the device kind. */
   async #onEnrolled(): Promise<void> {
     await this.boot();
   }
