@@ -1045,10 +1045,37 @@ it("drops the amount paid before the Counter refund while waiting for the balanc
   const paid = () => text(counter(el).shadowRoot!.querySelector("[data-bill-received]"));
   await expect.poll(paid).toContain("€130.00");
   await pressRefund(el);
-  await expect.poll(() => counter(el).refundOutcome).toBe(done);
-  expect(paid()).toBe("");
+  await expect.poll(paid).toBe("");
+  expect(sheet(el)).toBeNull();
   held.resolve(balanceOf({ received: "120.00", outstanding: "0.00" }));
   await expect.poll(paid).toContain("€120.00");
+});
+
+it("offers Try again when the balance after a part refund at the Counter cannot be read", async () => {
+  const left = over([cashPaid], [cashOffer({ paymentId: cashPaid.id, maximum: "6.00" })], "6.00");
+  const getBillBalance = answers(cashOverpaid());
+  const el = await openAtCounter({
+    getBillBalance,
+    refundBillPayment: (request: BillRefundRequest, id: string) => {
+      getBillBalance.mockRejectedValue(new TypeError("offline"));
+      const { refund } = refunded(request, id);
+      Object.assign(left, { received: "126.00", payments: [{ ...cashPaid, refunds: [refund] }] });
+      return { refund, balance: left };
+    },
+  });
+  const totals = () => counter(el).shadowRoot!.querySelector(".bill-order-totals");
+  await expect.poll(() => inSheet(el, "[name=amount]")).not.toBeNull();
+  emit(inSheet(el, "[name=amount]")!, "wt-change", { value: "4.00" });
+  await pressRefund(el);
+  await expect.poll(() => text(totals())).toContain(t("bill_pay.balance_unavailable"));
+  const again = deferred<BillBalance>();
+  getBillBalance.mockReturnValue(again.promise);
+  totals()!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await expect.poll(totals).toBeNull();
+  again.resolve(left);
+  await expect
+    .poll(() => text(totals()?.querySelector("[data-bill-received]")))
+    .toContain("€126.00");
 });
 
 async function refundAtCounter(
