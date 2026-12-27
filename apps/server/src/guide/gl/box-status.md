@@ -96,6 +96,7 @@ Cando todo vai ben, ves o seguinte.
   que o servidor reserva para poder arrancar e eliminar o que xa non precisa co disco cheo.
   Se usa ese espazo ao arrancar, os puntos de venda seguen parados ata que quedan uns 24 MB libres e
   o servidor volve reservar os 8 MB.
+  Se ves **Disco sen bloquear**, quen roube o disco poderá ler todo o que hai nel.
 
 En **Última actualización ofrecida** ves cando rematou o intento e se o servidor instalou a versión
 ofrecida ou volveu á anterior. Se recibes un correo sobre unha actualización que se desfixo,

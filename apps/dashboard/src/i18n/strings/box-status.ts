@@ -221,6 +221,7 @@ export const catalanBoxStatus = {
   "box_status.disk.unreadable": "El servidor no pot mesurar l’espai al disc",
   "box_status.disk.database": "Base de dades {size}",
   "box_status.disk.backups": "còpies d’aquest servidor {size}",
+  "box_status.disk.not_locked": "Disc sense bloquejar: qui el robi podrà llegir tot el que hi ha.",
   "box_status.disk.logs": "registres d’activitat {size}",
   "box_status.disk.other": "resta del disc {size}",
   "box_status.free": "Allibera {size}",
@@ -466,6 +467,7 @@ export const valencianBoxStatus = {
   "box_status.clock_check_help":
     "Compara el rellotge del servidor amb el d’este dispositiu. Si els cobraments estan en espera i la diferència no supera un minut, es confirma l’hora i es reprenen els cobraments. Si el servidor pot ajustar el seu rellotge, també pots usar l’hora d’este dispositiu. Comprova abans que siga correcta. Esta comprovació no funciona a la pantalla del servidor.",
   "box_status.disk.backups": "còpies d’este servidor {size}",
+  "box_status.disk.not_locked": "Disc sense bloquejar: qui el robe podrà llegir tot el que hi ha.",
   "box_status.free_nothing": "No hi ha res per a alliberar",
   "box_status.free_read_only":
     "Este servidor només conserva una còpia de lectura i no pot alliberar espai des d’ací.",

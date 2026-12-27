@@ -102,6 +102,7 @@ Cuando no pasa nada, cada fila dice:
   disco incluye unos 8 MB que el servidor guarda en reserva para poder arrancar y quitar, con el disco
   lleno, lo que ya no necesita. Tras un arranque que usó ese espacio, las cajas siguen paradas
   hasta que quedan libres unos 24 MB y el servidor ha vuelto a apartar los 8 MB.
+  Si ves **Disco sin bloquear**, quien robe el disco podrá leer todo lo que hay en él.
 
 Consulta **Última actualización ofrecida** para ver cuándo terminó el intento y si el servidor
 instaló la versión ofrecida o volvió a la anterior. Si recibes un correo sobre una actualización revertida,

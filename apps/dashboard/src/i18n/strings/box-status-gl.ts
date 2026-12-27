@@ -219,6 +219,7 @@ export const galicianBoxStatus = {
   "box_status.disk.unreadable": "O servidor non pode medir o espazo no disco",
   "box_status.disk.database": "Base de datos {size}",
   "box_status.disk.backups": "copias neste servidor {size}",
+  "box_status.disk.not_locked": "Disco sen bloquear: quen o roube poderá ler todo o que hai nel.",
   "box_status.disk.logs": "rexistros de actividade {size}",
   "box_status.disk.other": "resto do disco {size}",
   "box_status.free": "Libera {size}",

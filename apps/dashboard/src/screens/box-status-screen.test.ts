@@ -1445,6 +1445,19 @@ describe("dashboard-box-status-screen's layout", () => {
     return mounted;
   }
 
+  it("keeps the disk warning on its own line above Free on a phone", async () => {
+    const { el } = await mountAt(358, stubApi({}, health({}, { notLocked: true })));
+    const details = q(el, "[data-test=row-disk]")!.querySelectorAll(".detail");
+    expect(details).toHaveLength(2);
+    expect(text(details[1]!)).toBe(t("box_status.disk.not_locked"));
+    expect(details[1]!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      details[0]!.getBoundingClientRect().bottom,
+    );
+    expect(box(el, "[data-test=row-disk] [data-test=free]").top).toBeGreaterThanOrEqual(
+      details[1]!.getBoundingClientRect().bottom,
+    );
+  });
+
   it("on a wide page puts the name, the words and the actions side by side, as picture 4 does", async () => {
     const { el } = await mountAt(1000, stubApi({}, health(), [PRINTER_ALERT]));
     const name = box(el, "[data-test=row-printers] .name");

@@ -49,6 +49,7 @@ export interface BoxHealth {
   /** False on a mirror or fenced node, whose read-only gate refuses a free-space deletion. */
   canFree: boolean;
   disk: DiskUsage & {
+    notLocked?: true;
     stoppedSince: string | null;
     lowSince: string | null;
     reclaimable: LeftoverSurvey;
@@ -80,6 +81,7 @@ export interface BoxHealthReaders {
   disk: Pick<DiskFullState, "since">;
   space: Pick<FreeSpaceState, "current">;
   /** May be cached; its `freeBytes` is replaced by `free()`'s. */
+  diskNotLocked?: () => Promise<boolean>;
   usage: () => Promise<DiskUsage>;
   /** The venue folder's free space, read on every call. */
   free: () => Promise<number | null>;
@@ -177,14 +179,16 @@ export async function collectBoxHealth(
   // An outbox this read did not try stays failing until a read that tries it succeeds.
   noticeRead.settle(readsOutbox ? noticesUnavailable : [...noticesUnavailable, "fiscal-outbox"]);
 
-  const [usage, free, reclaimable, sync, lastOfferedUpgrade, shutdown] = await Promise.all([
-    readers.usage(),
-    readers.free(),
-    readers.leftovers(),
-    readers.timeHealth(),
-    readers.lastOfferedUpgrade?.().catch(() => null),
-    readers.shutdown?.(),
-  ]);
+  const [usage, free, reclaimable, sync, lastOfferedUpgrade, shutdown, notLocked] =
+    await Promise.all([
+      readers.usage(),
+      readers.free(),
+      readers.leftovers(),
+      readers.timeHealth(),
+      readers.lastOfferedUpgrade?.().catch(() => null),
+      readers.shutdown?.(),
+      readers.diskNotLocked?.().catch(() => false),
+    ]);
 
   const stream: StreamView & { pruneBlockedSince?: string } = { ...readers.stream() };
   delete stream.pruneBlockedSince;
@@ -211,6 +215,7 @@ export async function collectBoxHealth(
     canFree: readers.canFree(),
     disk: {
       ...usage,
+      ...(notLocked ? { notLocked: true } : {}),
       freeBytes: free,
       stoppedSince: readers.disk.since()?.toISOString() ?? null,
       lowSince: readers.space.current().lowSince?.toISOString() ?? null,

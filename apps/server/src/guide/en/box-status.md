@@ -91,6 +91,7 @@ When nothing is wrong, each row says:
   the box keeps spare so that, on a full disk, it can still start and delete what it no longer
   needs. After a start that used that space, the tills stay stopped until about 24 MB is free and
   the box has put the 8 MB aside again.
+  If you see **Disk not locked**, anyone who steals the disk can read everything on it.
 
 Check **Last offered upgrade** to see when the attempt finished and whether your box installed
 the offered version or went back to the previous one. If you receive an email about an upgrade
