@@ -17,6 +17,25 @@ import { resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { runEntry } from "./node-entry.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 
+it.each([
+  ["empty", false],
+  ["sold", true],
+  ["missing", true],
+  ["damaged", true],
+] as const)(
+  "committed setup with %s database reports the risk to sales",
+  async (kind, mayHaveSales) => {
+    const f = await heldSetup({ invoices: kind === "sold" ? 1 : 0 });
+    const file = venueDb(f);
+    if (kind === "missing") await rm(file);
+    if (kind === "damaged") await writeFile(file, "broken database");
+    const entry = await resolveFirstSetupEntry(f.roots, {});
+    if (entry.kind !== "resolution") throw new Error(entry.kind);
+    const reply = await entry.app.request("/setup-api/first-setup/status");
+    expect(await reply.json()).toMatchObject({ resolution: true, mayHaveSales });
+  },
+);
+
 it("a finished setup opens the same invoice after a busy read", async () => {
   const f = await heldSetup({ status: "complete", invoices: 1 });
   const file = venueDb(f);

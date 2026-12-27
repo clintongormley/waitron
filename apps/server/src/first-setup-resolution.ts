@@ -423,7 +423,28 @@ export function createFirstSetupResolutionActions(
       databaseUnreadable,
     };
   };
+  async function mayHaveSales(): Promise<boolean> {
+    const pair = await host.store.readResumable().catch(() => null);
+    if (!pair) return true;
+    switch (pair.state.status) {
+      case "claimed":
+      case "consumption-intent":
+      case "activation-started":
+        return false;
+      case "committed":
+      case "publication":
+      case "uncertain": {
+        if (!host.modules) return true;
+        const read = await readSetupDatabase(roots, host.modules).catch(() => null);
+        return read?.kind !== "read" || read.holdings.kept > 0 || read.holdings.records > 0;
+      }
+      default:
+        return true;
+    }
+  }
   return {
+    mayHaveSales: () =>
+      host.resolution.withVenueExclusion(() => host.coordinator.run(mayHaveSales)),
     startAgainSummary(request: StartAgainSummaryRequest): Promise<StartAgainSummary> {
       return host.resolution.withVenueExclusion(() =>
         host.coordinator.run(async () => {
