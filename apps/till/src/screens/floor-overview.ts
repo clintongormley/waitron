@@ -167,10 +167,9 @@ export function floorOverview(
   };
   const choice = kitchen?.choice;
   return html`<div data-floor-overview ?data-bills=${!!billList}>
-      ${content} ${section("parked", t("counter.floor_parked_heading"))}
-      ${section("ready", t("counter.floor_ready"))}
+      ${content} ${section("ready", t("counter.floor_ready"))}
       ${section("preparing", t("counter.floor_preparing"))}
-      ${section("later", t("counter.floor_later"))} ${kitchen?.tiles}
+      ${section("parked", t("counter.floor_parked_heading"))} ${kitchen?.tiles}
     </div>
     ${
       choice
