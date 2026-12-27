@@ -1527,7 +1527,7 @@ wipe_box() {
           fi
         done
         if [ -n "$saved" ]; then sync -f "$saved"; fi
-        trap - EXIT' || die "The box could not save its history before the reset."
+        trap - EXIT' || die "this box was not reset: the information it has to keep could not be saved. Waitron is stopped on this box."
   fi
   # A failed removal ABORTS the reset before later volumes or the remaining state are deleted,
   # so a box whose wipe half-failed is never restarted against surviving data with its settings

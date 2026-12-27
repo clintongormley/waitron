@@ -3834,7 +3834,9 @@ describe("waitron.sh reset", () => {
     installedBox(sb);
     const result = run(sb, ["reset", "--yes"], { WT_ARCHIVE_FAIL: "1" });
     expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain("The box could not save its history before the reset.");
+    expect(result.stderr).toContain(
+      "this box was not reset: the information it has to keep could not be saved. Waitron is stopped on this box.",
+    );
     const calls = readFileSync(sb.log, "utf8");
     expect(calls).toContain("module-records handover problem-reports");
     expect(calls).not.toMatch(/docker volume rm|! -name tls/);

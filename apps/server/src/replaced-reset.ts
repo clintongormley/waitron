@@ -1,4 +1,4 @@
-import { readFile, readdir, rm, unlink } from "node:fs/promises";
+import { lstat, readFile, readdir, rm, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { lockVenueDatabase, type VenueLock } from "@waitron/db";
 import {
@@ -97,21 +97,31 @@ export async function removeResetPrefixEntries(stateDir: string): Promise<void> 
       await rm(join(stateDir, name), { recursive: true, force: true });
 }
 
-export class ArchiveFull extends Error {
-  readonly code = "ENOSPC";
+export class ArchiveFailure extends Error {
+  constructor(
+    readonly code: string,
+    cause: unknown,
+  ) {
+    super(code, { cause });
+  }
 }
 
 /** Deletes the environment Move's list; `scratch/` is left for the start's `emptyScratch`. */
 async function deleteAll(deps: ReplacedResetDeps): Promise<void> {
   try {
+    const tls = await lstat(join(deps.stateDir, TLS_DIR)).catch((error: unknown) => {
+      if (errnoOf(error) !== "ENOENT") throw error;
+    });
+    if (tls?.isFile()) throw new ArchiveFailure("ENOTDIR", null);
     await archiveBeforeReset(deps, () => deps.log("warn", "replaced-reset.reports_skipped", {}));
   } catch (error) {
+    if (error instanceof ArchiveFailure) throw error;
     if (
       errnoOf(error) === "ENOSPC" ||
       (isAppError(error) && error.reason?.startsWith("set-aside failed: ENOSPC "))
     )
-      throw new ArchiveFull("ENOSPC", { cause: error });
-    throw error;
+      throw new ArchiveFailure("ENOSPC", error);
+    throw new ArchiveFailure(isAppError(error) ? error.code : "reset.archive_failed", error);
   }
   // A tunnel volume fault must leave the venue's files intact for the next start.
   await requestTunnelKeyRotation(deps.tunnelDir);
