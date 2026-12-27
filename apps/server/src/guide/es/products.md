@@ -26,11 +26,11 @@ variantes que no están a la venta. Para quitar un filtro, pulsa la **✕** de s
 **Sí** y **No**. En **Lista** en un teléfono, la categoría está debajo del nombre del producto.
 Pulsa el número de variantes para mostrarlas u ocultarlas.
 En cualquiera de las dos vistas en un teléfono, abre el menú **⋮** de la fila y elige
-**Marcar como disponible** o **Marcar como no disponible**. Si la tabla tiene una columna
+**Marcar como disponible** o **Marcar como agotado**. Si la tabla tiene una columna
 **Disponible**, usa su interruptor.
 
 Para cambiar varios productos a la vez, activa **Seleccionar**, marca los productos y elige
-**Marcar como disponible** o **Marcar como no disponible**. Si tu región grava de otra forma la
+**Marcar como disponible** o **Marcar como agotado**. Si tu región grava de otra forma la
 comida para llevar, **Cambiar el IVA para llevar** da a los productos seleccionados un mismo tipo
 para llevar: elige el tipo y el día en que empieza, y los cambios ya previstos para días posteriores
 se mantienen. El recuento de la selección indica
@@ -879,8 +879,7 @@ aviso aparte que debe confirmarse. Consulta cómo las
 ## Marca un plato como agotado durante el servicio {#sold-out}
 
 En el panel, abre **Productos** y desactiva **Disponible** en la fila del plato o del tamaño. En un teléfono,
-abre su menú **⋮** y elige **Marcar como no disponible**. Su fila muestra **No
-disponible** y el cambio afecta a todas las cartas que lo venden. Activa el interruptor o elige
+abre su menú **⋮** y elige **Marcar como agotado**. Su fila muestra **Agotado** y el cambio afecta a todas las cartas que lo venden. Activa el interruptor o elige
 **Marcar como disponible** cuando vuelva a estar listo.
 
 Sigue los mismos pasos en la fila del producto de un extra. Para quitar una opción de la venta

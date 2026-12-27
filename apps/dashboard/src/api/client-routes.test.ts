@@ -1,3 +1,4 @@
+import { t } from "../i18n/t.js";
 import { DEFAULT_CUSTOMER_MENU_PRINT, SUPPORTED_LOCALES } from "@waitron/shared";
 import { createFreshSignInGate } from "./fresh-sign-in.js";
 import { cloudOwnerRecoveryRequest } from "../testing/cloud-owner-recovery-request.js";
@@ -205,7 +206,9 @@ describe("DashboardApi routes", () => {
 
     expect(callsOf(fetchImpl)).toEqual([
       [
-        "/management-api/orders?status=unpaid&from=2026-09-01&to=2026-09-02&credited=true&staff=person-1&table=Table+5&q=A%2F12&page=2&sortKey=invoice&sortDirection=ascending",
+        "/management-api/orders?status=unpaid&from=2026-09-01&to=2026-09-02&credited=true&staff=person-1&table=Table+5&q=A%2F12&counterLabel=" +
+          encodeURIComponent(t("orders.counter")) +
+          "&page=2&sortKey=invoice&sortDirection=ascending",
         "GET",
         undefined,
       ],

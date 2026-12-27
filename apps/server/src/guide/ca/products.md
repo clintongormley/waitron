@@ -24,10 +24,10 @@ tria una **Categoria** a **Filtres**. A **Disponible**, tria **No** per trobar p
 Un plat amb una variant no disponible pot aparèixer a **Sí** i a **No**. A **Llista** en un mòbil,
 la categoria apareix sota el nom del producte. Toca el nombre de variants per mostrar-les o amagar-les.
 En totes dues vistes en un mòbil, obre el menú **⋮** de la fila i tria **Marca com a disponible** o
-**Marca com a no disponible**. Si la taula té una columna **Disponible**, fes servir el seu interruptor.
+**Marca com a exhaurit**. Si la taula té una columna **Disponible**, fes servir el seu interruptor.
 
 Per canviar diversos productes alhora, activa **Selecciona**, marca els productes i tria
-**Marca com a disponible** o **Marca com a no disponible**. Si la teva regió grava el menjar per emportar d’una altra manera,
+**Marca com a disponible** o **Marca com a exhaurit**. Si la teva regió grava el menjar per emportar d’una altra manera,
 **Canvia l’IVA per emportar** dona als productes seleccionats un mateix tipus per emportar: tria el tipus i el dia en què
 comença, i els canvis ja previstos per a dies posteriors es mantenen. El recompte de la selecció indica quants
 elements marcats amaguen la cerca o els filtres. A **Arbre**, marca una categoria per incloure-hi tots els productes i els de les
@@ -816,7 +816,7 @@ acompanyen la feina.
 ## Marca un plat com a esgotat durant el servei {#sold-out}
 
 Al tauler, obre **Productes** i desactiva **Disponible** al plat o a la mida. En un mòbil,
-obre’n el menú **⋮** i tria **Marca com a no disponible**. La seva fila mostra **No disponible** i el
+obre’n el menú **⋮** i tria **Marca com a exhaurit**. La seva fila mostra **Exhaurit** i el
 canvi s’aplica a totes les cartes que el venen. Activa l’interruptor o tria **Marca com a disponible**
 quan torni a estar a punt.
 

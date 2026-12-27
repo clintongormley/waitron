@@ -159,7 +159,7 @@ describe("collectBoxHealth", () => {
     expect(health.sales.lastAt).toBe("2026-10-22T12:00:00.000Z");
   });
 
-  it("counts a correction as the last sale when it is the latest", async () => {
+  it("skips a later correction when reporting the last sale", async () => {
     const original = "00000000-0000-4000-8000-000000000001";
     await seedSales([
       { id: original, at: "2026-10-21T12:00:00.000Z" },
@@ -170,7 +170,7 @@ describe("collectBoxHealth", () => {
       },
     ]);
     const health = await collectBoxHealth(suite.db, stubReaders());
-    expect(health.sales.lastAt).toBe("2026-10-22T09:00:00.000Z");
+    expect(health.sales.lastAt).toBe("2026-10-21T12:00:00.000Z");
   });
 
   it("lists only printers that are switched on and not deleted", async () => {

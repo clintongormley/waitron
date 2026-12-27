@@ -3,6 +3,7 @@ import { en, es, type StringKey } from "../i18n/strings.js";
 import type { DashboardApi } from "../api/client.js";
 import { css, html, nothing } from "lit";
 import {
+  addDecimal,
   stringToCents,
   compareDecimal,
   decimal,
@@ -302,6 +303,22 @@ export function settlementButtons(
         >`
       : nothing
   }`;
+}
+
+export function corrections(detail: OrderDetailDto, balance: OrderMoney | null) {
+  const original = detail.invoices.find((invoice) => invoice.kind === "invoice");
+  const credits = detail.invoices.filter((invoice) => invoice.kind === "corrective");
+  if (!original || !credits.length) return nothing;
+  const locale = currentLocale();
+  const refund = credits.reduce(
+    (sum, credit) => addDecimal(sum, decimal(credit.total)),
+    decimal("0"),
+  );
+  return html`<dl class="balance">
+    <div>${ui.billTotalPair(t("orders.detail.designation_original"), original.total, locale)}</div>
+    <div>${ui.billTotalPair(t("copied_bills.diff.refund"), refund, locale)}</div>
+    ${balance ? nothing : html`<div>${ui.billTotalPair(t("orders.col.total"), addDecimal(decimal(original.total), refund), locale)}</div>`}
+  </dl>`;
 }
 
 export function history(balance: OrderMoney) {

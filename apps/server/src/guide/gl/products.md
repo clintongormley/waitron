@@ -26,11 +26,11 @@ pratos ou variantes que non están á venda. Para quitar un filtro, preme no **�
 baixo a barra de ferramentas. Un prato cunha variante non dispoñible pode aparecer tanto en **Si**
 coma en **Non**. No móbil, en **Lista**, verás a categoría baixo o nome do produto. Toca o número
 de variantes para amosalas ou agochalas. En calquera das dúas vistas do móbil, abre o menú **⋮**
-da fila e escolle **Marca como dispoñible** ou **Marca como non dispoñible**. Se a táboa ten
+da fila e escolle **Marca como dispoñible** ou **Marca como esgotado**. Se a táboa ten
 a columna **Dispoñible**, usa o interruptor.
 
 Para cambiar varios produtos á vez, activa **Selecciona**, márcaos e escolle **Marca como dispoñible**
-ou **Marca como non dispoñible**. Se na túa rexión a comida para levar ten outro tipo de IVE, usa
+ou **Marca como esgotado**. Se na túa rexión a comida para levar ten outro tipo de IVE, usa
 **Cambia o IVE para levar** para aplicarlles o mesmo tipo aos produtos marcados. Escolle o tipo
 e o día de inicio. Mantéñense os cambios previstos para días posteriores. O reconto indica cantos
 produtos marcados ocultan a busca ou os filtros. En **Árbore**, marca unha categoría para incluír
@@ -821,7 +821,7 @@ co traballo de preparación.
 ## Marca un prato como esgotado durante o servizo {#sold-out}
 
 No panel, abre **Produtos** e desactiva **Dispoñible** no prato ou tamaño. No móbil, abre o menú
-**⋮** e escolle **Marca como non dispoñible**. Na fila verás **Non dispoñible** e o cambio
+**⋮** e escolle **Marca como esgotado**. Na fila verás **Esgotado** e o cambio
 aplícase a todas as cartas que o venden. Cando volva estar listo, activa o interruptor ou escolle
 **Marca como dispoñible**.
 

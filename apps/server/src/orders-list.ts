@@ -53,6 +53,7 @@ export interface OrderListFilter {
   staffId?: string;
   table?: string;
   search?: string;
+  counterLabel?: string;
   limit: number;
   after?: OrderCursor;
   /** Reads only the bills and the sales without one that these ids name. */
@@ -412,7 +413,7 @@ export function ordersPageSql(filter: OrderListFilter, off: PendingOff): SQL {
   return sql`
     with base as (${rowsSql(filter, off)}),
     ranked as materialized (
-      select r.*, ${ordersWordRank(words)} as search_rank
+      select r.*, ${ordersWordRank(words, filter.counterLabel)} as search_rank
       from base r where ${whereOf(clauses)}
     )
     select r.*, ${CREDITED} as credited
@@ -469,7 +470,7 @@ export function ordersTableSql(
     words === undefined
       ? sql`with r as (${rowsSql(filter, off)}), matched as (select r.* from r where ${whereOf(filterClauses(filter))})`
       : sql`with base as (${rowsSql(filter, off)}), ranked as materialized (
-        select r.*, ${ordersWordRank(words)} as search_rank
+        select r.*, ${ordersWordRank(words, filter.counterLabel)} as search_rank
         from base r where ${whereOf(filterClauses(filter))}
       ), matched as (select r.* from ranked r where r.search_rank is not null)`;
   if (count) return sql`${matches} select count(*) as total from matched`;
@@ -478,7 +479,7 @@ export function ordersTableSql(
     "": sql``,
     opened: sql`r.at ${direction},`,
     invoice: sql`r.invoice_number is null, r.series_code collate nocase ${direction}, r.invoice_number ${direction},`,
-    total: sql`cast(coalesce(r.sale_total, r.lines_total) as integer) ${direction},`,
+    total: sql`cast(coalesce(r.sale_total, r.lines_total) as integer) + cast(r.corrections as integer) ${direction},`,
   };
   return sql`${matches} select r.*, ${CREDITED} as credited from matched r
     order by ${words === undefined ? sql`` : sql`r.search_rank,`}
@@ -500,10 +501,19 @@ export async function listOrdersTablePage(
   const { rows: raw } = await tx.execute<RawRow>(
     ordersTableSql(filter, { ...request, page }, false, off),
   );
-  return { rows: await hydrateOrderRows(tx, raw), total, page, pageSize: DEFAULT_ORDER_PAGE_SIZE };
+  return {
+    rows: await hydrateOrderRows(tx, raw, "net"),
+    total,
+    page,
+    pageSize: DEFAULT_ORDER_PAGE_SIZE,
+  };
 }
 
-async function hydrateOrderRows(tx: Transaction, raw: RawRow[]): Promise<OrderRow[]> {
+async function hydrateOrderRows(
+  tx: Transaction,
+  raw: RawRow[],
+  amount: "original" | "net" = "original",
+): Promise<OrderRow[]> {
   const bills = raw.filter((row) => row.kind === "bill");
   const owing = bills.filter((row) => OWING.includes(row.status));
   // Awaited in turn: they share one transaction (CLAUDE.md §3).
@@ -573,7 +583,7 @@ async function hydrateOrderRows(tx: Transaction, raw: RawRow[]): Promise<OrderRo
       status: row.status,
       credited:
         row.credited === 1 ? (compareDecimal(net, ZERO) === 0 ? "in_full" : "in_part") : null,
-      total,
+      total: amount === "net" ? net : total,
       stillOwed: owed !== null && compareDecimal(owed, ZERO) > 0 ? owed : null,
       staff:
         row.kind === "sale"

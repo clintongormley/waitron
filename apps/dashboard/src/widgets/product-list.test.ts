@@ -1148,14 +1148,14 @@ describe("product-list", () => {
       ],
     });
     const count = () => root.querySelector('[data-test="count-d"]')!.textContent;
-    expect(count()).toContain("3 products · 1 unavailable");
+    expect(count()).toContain("3 products · 1 sold out");
     expect(root.querySelector('[data-test="count-root"]')!.textContent).not.toContain(
       "unavailable",
     );
     await openRow(el, "folder:d");
     expect(count()).not.toContain("unavailable");
     const label = root.querySelector('[data-row-key="a"] [data-test="variant-count"]');
-    expect(label?.textContent).toContain("1 variant · 1 unavailable");
+    expect(label?.textContent).toContain("1 variant · 1 sold out");
     expect(table.isExpanded("folder:d")).toBe(true);
   });
 
@@ -1817,7 +1817,7 @@ describe("product-list", () => {
       const count = (key: string) => row(key).querySelector('[part="phone-row-disclosure"]')!;
       const closed = count("folder:d").querySelector('[part="unavailable-count"]')!;
       expect(closed.textContent?.trim()).toBe(
-        `· ${locale === "en-GB" ? "2 unavailable" : "2 no disponibles"}`,
+        `· ${locale === "en-GB" ? "2 sold out" : "2 agotados"}`,
       );
       const probe = row(ROOT_KEY).appendChild(document.createElement("span"));
       probe.style.color = "var(--wt-color-danger)";
@@ -4764,7 +4764,7 @@ describe("a product's variants in the list", () => {
     ).toBe(true);
     const name = cellUnder(root, "cecina:thin", t("product.name"));
     expect(name.querySelector('[data-test="availability-badge"]')?.textContent?.trim()).toBe(
-      "Unavailable",
+      "Sold out",
     );
     expect(root.querySelector('[data-test="actions-thin"]')).not.toBeNull();
   });
@@ -7431,8 +7431,8 @@ describe("product-list filters (A463)", () => {
   });
 
   it.each([
-    ["en", "Unavailable"],
-    ["es", "No disponible"],
+    ["en", "Sold out"],
+    ["es", "Agotado"],
   ])("in %s, names each switch and labels only unavailable rows", async (locale, words) => {
     setLocale(locale);
     const removed = { ...bunVariant, id: "large", name: "Large", active: false };

@@ -81,6 +81,7 @@ Se hai traballos pendentes, escolle **Amosa os traballos** para abrir a **Cola d
 desta impresora. En **Imprime**, busca o tipo de documento que precisas. Abre a ligazón
 dun perfil, departamento ou estación para comprobar a asignación. En **Conexión**, consulta
 **Conectada por** para ver o enderezo ou identificador gardado da impresora de tíckets.
+Se o porto é distinto de 9100, aparece despois do enderezo.
 
 Se non podes conectar cunha impresora de rede, comproba que estea acesa e teña conectado
 o cable de rede. Para unha impresora USB ou Bluetooth, comproba a conexión co seu axente.

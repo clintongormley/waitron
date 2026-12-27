@@ -112,7 +112,7 @@ export const galicianPrinters = {
   "printers.probe_action": "Conecta",
   "printers.probe_waiting": "Conectando coa impresora",
   "printers.probe_found":
-    "Pódese conectar coa impresora. Escolle «Engade» abaixo e envía unha impresión de proba para comprobala.",
+    "Pódese conectar coa impresora. Escolle «Engade» e envía unha impresión de proba para comprobala.",
   "printers.probe_missing": "Ningún axente de impresión informou deste enderezo.",
   "printers.probe_registered": "Pódese conectar coa impresora. Xa está engadida.",
   "printers.probe_page_printer":

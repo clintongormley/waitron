@@ -4678,6 +4678,8 @@ describe("printers-screen", () => {
   });
 
   it("checks an explicit printer address while automatic discovery is running, then offers Add", async () => {
+    setLocale("en-GB");
+    onTestFinished(() => setLocale("es-ES"));
     const requestedAt = Date.now();
     const device: DiscoveredPrinter = {
       agentId: "a1",
@@ -4718,6 +4720,7 @@ describe("printers-screen", () => {
     await flush(el);
     expect(probePrinterAddress).toHaveBeenCalledWith({ host: "192.168.20.247", port: 9200 });
     expect(text(el, "[data-test=probe-status]")).toContain(t("printers.probe_found"));
+    expect(text(el, "[data-test=probe-status]")).toContain("Choose Add,");
     expect(api.createPrinter).not.toHaveBeenCalled();
     await addDiscovered(el, q(el, "[data-test='register-a1:192.168.20.247:9200']")!);
     await flush(el);
@@ -7728,6 +7731,15 @@ it.each([
     expect(text(el, "[data-test=printer-transport-p3]")).toBe(label);
   },
 );
+
+it("distinguishes a receipt printer on a nonstandard port in Connection", async () => {
+  history.replaceState(null, "", "/printers/view/printers/printer/p1");
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+    api: stubApi({ listPrinters: vi.fn().mockResolvedValue([{ ...printers[0], port: 19109 }]) }),
+  });
+  await flush(el);
+  expect(text(el, "[data-test=printer-transport-p1]")).toContain("10.0.0.9:19109");
+});
 
 it("shows the network address with the last successful agent and keeps the port in Edit", async () => {
   history.replaceState(null, "", "/printers/view/printers/printer/p1");

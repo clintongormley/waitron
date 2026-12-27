@@ -68,6 +68,7 @@ Se o motivo ou o resumo abrangue varios rexistros, **Vai a Envío á AEAT** abre
 Cando todo vai ben, ves o seguinte.
 
 - **Vendas** indica **Rexístranse con normalidade** e a hora da **Última venda**.
+  Unha corrección non conta como unha venda nova.
 - **Axencia Tributaria** indica **Envíanse con normalidade** e a última vez que a Axencia Tributaria
   aceptou rexistros. A hora é a do inicio desa quenda de envíos segundo o reloxo do servidor.
   Se o servidor non envía rexistros á Axencia Tributaria, indícao aquí.

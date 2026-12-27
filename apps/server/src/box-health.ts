@@ -98,10 +98,15 @@ export async function displayNameOf(tx: Transaction, personId: string): Promise<
   return row?.displayName ?? null;
 }
 
-export async function lastSaleAt(db: Database) {
+export async function lastSaleAt(db: Database, includeCorrections = true) {
   const [last] = await db
     .select({ issuedAt: sales.issuedAt })
     .from(sales)
+    .where(
+      includeCorrections
+        ? undefined
+        : and(isNull(sales.correctsSaleId), isNull(sales.creditsSaleId)),
+    )
     .orderBy(desc(sales.issuedAt))
     .limit(1);
   return last?.issuedAt ?? null;
@@ -116,7 +121,7 @@ export async function collectBoxHealth(
   const at = readers.now().toISOString();
   // Not `withTransaction`: its closing change-log drain is a write, which a full disk refuses.
   const rows = await db.withWriteLock(async () => {
-    const lastAt = await lastSaleAt(db);
+    const lastAt = await lastSaleAt(db, false);
     const printerRows = await db
       .select({ id: printers.id, name: printers.name })
       .from(printers)

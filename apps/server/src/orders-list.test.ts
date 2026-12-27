@@ -606,6 +606,17 @@ describe("filters and search", () => {
     expect(found).not.toContain(open.tabId);
   });
 
+  it("searches live and paid counter rows by the displayed place alongside table names", async () => {
+    const open = await parked(venue, "Small beer");
+    const paid = await placedIssuedBill(venue, "Small beer");
+    expect((await collect(venue, paid, "3.00")).status).toBe(200);
+    await seatedWith(venue, "Small beer");
+    const found = await list("anyDate=true&q=counter&counterLabel=Counter");
+    expect(ids(found.rows)).toEqual(expect.arrayContaining([open, paid]));
+    expect(found.rows.every((row) => row.counter)).toBe(true);
+    expect((await list("anyDate=true&q=counter&counterLabel=Bar")).rows).toEqual([]);
+  });
+
   it("finds an invoice by A/12, by its bare number, and by its corrective's number", async () => {
     const id = await placedIssuedBill(venue, "Croquettes");
     await credit(venue, id, "2.00", "-2.20");

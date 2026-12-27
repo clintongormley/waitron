@@ -473,6 +473,7 @@ Search covers every matching bill, including other pages. Use **Previous page** 
 to move through 50 bills at a time. Click the **Opened**, **Invoice** or **Total** column heading to
 sort. Click the same heading again to reverse the order.
 A word search puts the closest matches first. Clear **Search** to put the column order first.
+Search for **Counter** to find counter orders. **Total** includes refunds and corrections.
 
 Click a row to view the order and use your browser's **Back** button to return to the list.
 A row with no print action ends in a › chevron you can click to open the order.

@@ -73,6 +73,7 @@ Si un motivo o el resumen abarca varios registros, **Ir a Remisión a la AEAT** 
 Cuando no pasa nada, cada fila dice:
 
 - **Ventas**: **Se registran con normalidad**, con la hora en **Última venta**.
+  Una corrección no cuenta como una venta nueva.
 - **Hacienda**: **Se envían con normalidad**, y cuándo aceptó Hacienda registros del servidor por
   última vez (la hora, según el reloj del servidor, en que el servidor empezó esa ronda de envío). Un
   servidor que no envía registros a Hacienda lo dice.

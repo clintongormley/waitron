@@ -207,7 +207,7 @@ it("filters unavailable variants by their own availability and keeps their produ
     reordering: true,
     productEditHref: (id) => `/menus/menu/menu-lunch/view/structure/edit-product/${id}`,
   });
-  expect(notesOf(el, "m-burger")).toEqual(["2 variants · 1 unavailable"]);
+  expect(notesOf(el, "m-burger")).toEqual(["2 variants · 1 sold out"]);
   const availability = inTable(el, 'wt-combobox[data-filter="available"]')!;
   await chooseOption(availability, "no");
   await settle(el);
@@ -3470,7 +3470,7 @@ describe("a product row's availability and Edit product", () => {
 
   it("shows the Unavailable badge by the product's own flag and counts unavailable dishes in closed sections", async () => {
     const el = await mount({ products: flagged });
-    expect(notesOf(el, "m-drinks")).toEqual(["2 products · 1 unavailable"]);
+    expect(notesOf(el, "m-drinks")).toEqual(["2 products · 1 sold out"]);
     await toggle(el, "m-drinks");
     expect(badge(el, "m-drinks/m-lemonade")?.textContent).toBe(t("product.unavailable_badge"));
     for (const key of ["m-burger", "m-drinks/m-lager", "m-drinks", "m-drinks/m-beer"])
@@ -3497,10 +3497,7 @@ describe("a product row's availability and Edit product", () => {
         item.id === "p-lager" ? { ...item, available: false } : item,
       ),
     });
-    expect(notesOf(el, "included-wine")).toEqual([
-      "Shown as a folder",
-      "2 products · 1 unavailable",
-    ]);
+    expect(notesOf(el, "included-wine")).toEqual(["Shown as a folder", "2 products · 1 sold out"]);
     await toggle(el, "included-wine");
     const key = "included-wine/wine-lager";
     expect(badge(el, key)?.textContent).toBe(t("product.unavailable_badge"));

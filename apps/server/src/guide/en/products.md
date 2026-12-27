@@ -24,10 +24,10 @@ choose a **Category** in **Filters**. Under **Available**, choose **No** to find
 A dish with an unavailable variant can appear under **Yes** and **No**. In **List** on a phone,
 look under the product name for its category. Tap the variant count to open or close its variants.
 In either view on a phone, open the row’s **⋮** menu and choose **Mark available** or
-**Mark unavailable**. When the table has an **Available** column, use its switch.
+**Mark sold out**. When the table has an **Available** column, use its switch.
 
 To change several products together, turn on **Select**, tick the products and choose
-**Mark available** or **Mark unavailable**. Where your region taxes takeaway food differently,
+**Mark available** or **Mark sold out**. Where your region taxes takeaway food differently,
 **Change takeaway VAT** gives the selected products one takeaway rate: choose a rate and the day it
 starts, and changes already set for later days still happen. The selected count says how many
 ticks search or filters hide. In **Tree**, tick a category to include all its products and those in its
@@ -816,7 +816,7 @@ stay with the work.
 ## Mark a dish sold out during service {#sold-out}
 
 In the dashboard, open **Products** and turn off **Available** on the dish or size. On a phone,
-open its **⋮** menu and choose **Mark unavailable**. Its row shows **Unavailable** and the
+open its **⋮** menu and choose **Mark sold out**. Its row shows **Sold out** and the
 change takes effect on every menu that sells it. Turn the switch on or choose **Mark available**
 when it is ready again.
 

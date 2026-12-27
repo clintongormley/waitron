@@ -135,6 +135,7 @@ export function parseOrdersQuery(query: (name: string) => string | undefined): {
       staffId: staff?.toLowerCase(),
       table: optionalText(query("table"), "table"),
       search,
+      counterLabel: optionalSearch(query("counterLabel")),
       limit: DEFAULT_ORDER_PAGE_SIZE,
     },
   };
