@@ -375,6 +375,8 @@ sets the boot order (guard 1), and then waits for the stick to be out (guard 2).
 
 ### 5.6 Where the person sees progress
 
+**27 December 2026, A2486.** The owner chose one language at a time. The local screen starts in Spanish. With a keyboard, mouse or touch screen you can change language. Left and right change language without stopping a countdown. Removing the stick during the 15-second return starts the installed system immediately (watcher, 01:22). If startup fails, the screen says so and offers USB removal only when the stick is present and the installer is in memory. See the [screen plan](../plans/2026-12-27-a2486-installer-screen.md).
+
 - **A screen**, if one is plugged in: every step, as above.
 - **A status page**, for a box with no screen: while it runs, the installer answers at
   `http://waitron-instalar.local` on the venue's network (published by Avahi, which Debian 13 has,

@@ -2,6 +2,7 @@ import { networkBus, networkRadio } from "./network-manager.mjs";
 import { scanWifi } from "./network-host.mjs";
 
 const name = "Waitron-Instalar";
+export { name as installerSsid };
 const unit = "waitron-installer-dns";
 const address = "10.42.0.1";
 
