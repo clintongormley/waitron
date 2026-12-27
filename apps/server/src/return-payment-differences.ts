@@ -22,7 +22,7 @@ export async function savePaymentDifference(
     .values({ ...row, operationId })
     .onConflictDoNothing({ target: [d.operationId, d.saleId, d.differenceKey] })
     .returning({ id: d.operationId });
-  // Two boxes' sales of one bill have an alert of their own: `raiseCorrectedTwice`.
+  // `raiseCorrectedTwice` chooses the alert for two boxes' sales of one bill.
   if (
     inserted.length &&
     !tx.get(sql`select 1 from ${SOLD_BY_BOTH} where back.sale_id = ${row.saleId}`)

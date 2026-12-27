@@ -13,7 +13,7 @@ import { AppError, centsToDecimal, jobOrigin, readOrigin, saleId } from "@waitro
 import type { Decimal, Origin } from "@waitron/shared";
 import { collectionRefundsOwed, excessRefunds, readRefundCoverage } from "./closed-bill-money.js";
 import { openAlert } from "./correction-incidents.js";
-import { correctedByBothBoxes, issuedByBothBoxes } from "./taken-over-correction.js";
+import { correctedByBothBoxes, differsUnsaid, issuedByBothBoxes } from "./taken-over-correction.js";
 import "./errors.js";
 
 type RefundRow = typeof refunds.$inferSelect;
@@ -197,10 +197,10 @@ function raiseOnReceipt(
 
 export async function raiseCorrectedTwice(db: Database, now: Date): Promise<void> {
   if (!db.get(sql`select 1 from handover_activations limit 1`)) return;
-  const raise = async (filed: string, error: AppError<"bill.corrected_twice">) => {
+  const raise = async (filed: string, error: AppError, severity: "error" | "warning" = "error") => {
     const alert = { origin: jobOrigin("payment_check"), saleId: saleId(filed), error };
     await withTransaction(db, (tx) =>
-      recordIncidentOnce(tx, { ...alert, severity: "error", detectedAt: now }),
+      recordIncidentOnce(tx, { ...alert, severity, detectedAt: now }),
     );
   };
   for (const row of issuedByBothBoxes(db)) {
@@ -213,6 +213,8 @@ export async function raiseCorrectedTwice(db: Database, now: Date): Promise<void
     });
     await raise(row.filed, error);
   }
+  for (const { id } of differsUnsaid(db))
+    await raise(id, new AppError("handover.payment_difference", {}), "warning");
   for (const row of correctedByBothBoxes(db))
     await withTransaction(db, (tx) => raiseOnReceipt(tx, row, now));
 }

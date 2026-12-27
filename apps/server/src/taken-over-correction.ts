@@ -5,10 +5,9 @@ import { listedWithoutOrder } from "./orders-list.js";
 type Corrected = Record<"filed" | "code", string> & Record<"number" | "receipt", number>;
 
 /**
- * Receipts two boxes corrected without knowing of each other: another box's correction came back
- * after this box, or one before it, had corrected the same receipt. A returned correction has no
- * lines; one with no VAT split only changed the customer. Whether both were due is for a person to say:
- * nothing kept tells.
+ * Receipts two boxes corrected: another box's correction came back after this box, or one before it,
+ * had corrected the same receipt. A returned correction has no lines; one with no VAT split only
+ * changed the customer. Whether both were due is for a person to say: nothing kept tells.
  *
  * Said once for each receipt, naming the document both corrected, or the receipt itself where the
  * two corrected different ones. The hint and `is not null` skip the sales that correct nothing.
@@ -37,6 +36,14 @@ export const correctedByBothBoxes = (tx: Transaction) =>
 export const SOLD_BY_BOTH = sql`returned_sale_bills back
   join sales own on own.working_order_id = back.working_order_id`;
 
+/** Another box's sales of bills both sold, whose payments differ and which no alert names: one of the
+ * two sales was voided or corrected to 0.00 before the check. */
+export const differsUnsaid = (tx: Transaction) =>
+  tx.all<{ id: string }>(sql`
+    select d.sale_id as id from handover_payment_differences d cross join ${SOLD_BY_BOTH}
+    where back.sale_id = d.sale_id and not exists (select 1 from incidents i
+      where i.sale_id = d.sale_id and i.code in ('bill.corrected_twice', 'handover.payment_difference'))`);
+
 /** A credit and its invoice are one issue. Rank before excluding handled alerts so
  * handling one document cannot change which invoice the others name. */
 export function issuedByBothBoxes(tx: Transaction) {
@@ -63,6 +70,9 @@ export function issuedByBothBoxes(tx: Transaction) {
       union all select repeats_sale_id, 'repeat', id from sales where repeats_sale_id is not null
       union all select own.id, 'sameSale', sold.id from ${SOLD_BY_BOTH}
         join sales sold on sold.id in (own.id, back.sale_id)
+        where not exists (select 1 from sale_voids v where v.sale_id = sold.id)
+          and sold.total + coalesce((select sum(c.total) from sales c
+            where ${correctivesOf(sql`c`, sql`sold.id`)}), 0) <> 0
     ), ranked as (
       select issues.*, first_value(version.id) over (
         partition by original, kind order by ${newestVersionFirst}) as standing

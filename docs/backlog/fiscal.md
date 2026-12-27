@@ -1210,16 +1210,14 @@ emergency switch, Alerts now says "Receipt A/1 was corrected on more than one bo
 for the same sale." Every box still files at once and nothing is held. The limits, from
 lane L's trials against the stand-in agency and the plan's reader:
 
-- **After a double sale is put right, the bill offers back only money no sale still needs.** Staff reopen this box's
-  bill, take every dish off and print. The agency then holds 30.00, which is right. If one 30.00 payment covered both
-  receipts, neither the bill nor the overpaid list offers it back, and taking the last dish off closes the bill once
-  staff confirm. Cash taken on both boxes is still offered. It can still offer money nobody overpaid:
-  - when the bill had more than one payment here (10.00 by a card both boxes counted and 20.00 cash on each: 30.00
-    offered, 20.00 due), or an advance;
-  - while only some of the dishes are off, or when a dish is sold on the bill afterwards;
-  - when the day close set part of the one payment aside (25.00 paid for 20.00 of food: 5.00 offered);
-  - when the old box gave money back from the card charge both boxes counted (10.00 given back there: 10.00 offered
-    here again).
+- **After a double sale is put right, the bill offers its money back, also where nobody overpaid.** Staff reopen this
+  box's bill, take every dish off and print. The agency then holds 30.00, which is right. The bill and the overpaid
+  list then offer the 30.00 this box took. That is right when the guest paid on both boxes, and wrong when one payment
+  covered both receipts. The old box's receipt does not say which: 10.00 of cash it took before printing did not come
+  back with it. A rule that hid the offer also hid that 10.00, so it was taken out in review.
+- **The double-sale alert is silent when one of the two receipts was already cancelled or down to 0.00** at the check.
+  If a return is cut between the old box's receipt and its cancellation, the alert can come first, and stays until
+  somebody marks it handled (read, not run).
 - **A double correction cannot be put right** with today's buttons.
 - **A double sale can be put right only from this box's receipt.** The old box's came back without its dishes. Two
   cases are not finished: when this box split the bill, each of its receipts must be cancelled, and the alert names
@@ -1391,8 +1389,8 @@ refused (`sale.correction_breakdown_invalid`)._
   dies; the spare completes it too, and corrects the bill again once staff answer "Has this table paid?". When the old box's
   records come back late the agency holds −15.00 where 5.00 is right. The alert
   `bill.corrected_twice` names the receipt._
-- _**One dish taken off on both boxes, on `main` too: the correction is filed twice, and Alerts says so (A2469).** To cover before PR 3-i-a of A1950 adds the
-  button that reopens a bill in place, but staff can meet it today: a card declined, or cancelled, in **Pay for items** leaves a printed bill
+- _**One dish taken off on both boxes, on `main` too: the correction is filed twice, and Alerts says so (A2469).** Staff can
+  meet it today: a card declined, or cancelled, in **Pay for items** leaves a printed bill
   reopened (run on `main`, 26 December 2026). Both boxes then take the same 10.00 dish off that 30.00 bill, and the old
   box's records come back late. Taking 20.00 in cash, or refunding 10.00, on this box leaves the agency with 10.00
   instead of 20.00._

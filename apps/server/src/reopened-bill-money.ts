@@ -8,7 +8,6 @@ import {
   handedBackCentsSql,
   heldCentsSql,
   keptCentsSql,
-  paidForReturnedSql,
 } from "./closed-bill-money.js";
 
 /** A reopened bill's money, in cents: its live total less its advances and less what its give-backs
@@ -25,7 +24,6 @@ type SaleMoney = {
   givenBack: number;
   handedBack: number;
   advanceReturned: number;
-  forReturned: number;
 };
 
 export function waitingAdvanceRefundSql(bill: SQL): SQL {
@@ -52,8 +50,7 @@ async function readOnSale(
         ${keptCentsSql(sql`s.id`, sql`s.working_order_id`)} + ${heldCentsSql(sql`s.working_order_id`)} as kept,
         ${givenBackCentsSql(sql`s.id`)} as "givenBack",
         ${handedBackCentsSql(sql`s.id`)} as "handedBack",
-        ${waitingAdvanceRefundSql(sql`s.working_order_id`)} as "advanceReturned",
-        ${paidForReturnedSql(keptCentsSql(sql`s.id`, sql`s.working_order_id`), sql`s.working_order_id`)} as "forReturned"
+        ${waitingAdvanceRefundSql(sql`s.working_order_id`)} as "advanceReturned"
       from sales s where s.working_order_id in (${sql.join(
         billIds.map((id) => sql`${id}`),
         sql`, `,
@@ -67,7 +64,6 @@ async function readOnSale(
         givenBack: Number(row.givenBack),
         handedBack: Number(row.handedBack),
         advanceReturned: Number(row.advanceReturned),
-        forReturned: Number(row.forReturned),
       },
     ]),
   );
@@ -119,11 +115,10 @@ export async function reopenedOwed(
 
 function moneyAt(
   liveDue: Decimal,
-  { kept, givenBack, advanceReturned, forReturned }: SaleMoney,
+  { kept, givenBack, advanceReturned }: SaleMoney,
 ): ReopenedBillMoney {
   const due = decimalToCents(liveDue) + advanceReturned - givenBack;
-  // With every dish off, the money still pays the other box's sale of the bill.
-  return { due, kept, owed: due - kept + (due === 0 ? forReturned : 0) };
+  return { due, kept, owed: due - kept };
 }
 
 /** What the reopened bill is overpaid ({@link ReopenedBillMoney}), or undefined when it is not. */

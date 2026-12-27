@@ -5,11 +5,19 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
+import { raiseCorrectedTwice } from "./bill-refund-alerts.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { addDish } from "./testing/added-dish.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx, partyRevisionOf, seatedWith, send, type Answer } from "./testing/bill-venue.js";
+import {
+  inTx,
+  partyRevisionOf,
+  seatedWith,
+  send,
+  takeContribution,
+  type Answer,
+} from "./testing/bill-venue.js";
 import { GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import * as sale from "./testing/full-invoice-give-back.js";
@@ -198,8 +206,6 @@ interface Case {
   late?: true;
   /** No alert. */
   silent?: true;
-  /** Both boxes also sold the rest of the advance's bill, which has an alert of its own. */
-  restSoldTwice?: true;
   /** Staff's last step once the records are back. */
   after?(now: AdvanceVenue, id: string): Promise<unknown>;
 }
@@ -235,17 +241,7 @@ const reopenBill = async (b: AdvanceVenue, id: string) =>
   );
 const steak37 = async (old: AdvanceVenue) => {
   const { tabId } = await seatedWith(old.venue, "Steak", "House salad");
-  must(
-    await post(old, `/api/working-orders/${tabId}/payments`, {
-      submissionId: randomUUID(),
-      kind: "contribution",
-      amount: "37.00",
-      method: "card",
-      entry: "reader",
-      applied: "37.00",
-      tip: "0.00",
-    }),
-  );
+  await takeContribution(old.venue, tabId, "37.00", { method: "card" });
   return tabId;
 };
 const fullInvoice = async ({ venue }: AdvanceVenue, id: string) =>
@@ -466,7 +462,6 @@ const cases: Record<string, Case> = {
     there: advanceBack,
     here: advanceBack,
     held: "-20.00",
-    restSoldTwice: true,
   },
   "25.00 over two cards, 15.00 back, Stop here on both (15.00 is right)": {
     async setUp(old) {
@@ -567,7 +562,15 @@ it.each(Object.entries(cases))("%s", async (_name, c) => {
   expect(await held(now)).toBe(c.held);
   const orderId: unknown = expect.any(String);
   const corrected = { invoice: "A/1", receipt: true, orderId };
-  const rest = { sameSale: true, orderId, original: "NS/1", returned: "A/2", standing: "NS/1" };
-  const said = c.restSoldTwice ? [rest, corrected] : [corrected];
-  expect(alertsOf(now)).toEqual(c.silent ? [] : said);
+  expect(alertsOf(now)).toEqual(c.silent ? [] : [corrected]);
+});
+
+it("names both of two receipts each corrected on both boxes in one check", async () => {
+  const old = await provisionOldBox(main.db);
+  const ids = [await closed30(old), await closed30(old)];
+  const now = await takeOverOnCopy(old);
+  for (const box of [old, now]) for (const id of ids) await offAndPrint(box, id);
+  await returnedTo(now, old);
+  await raiseCorrectedTwice(now.venue.db, new Date());
+  expect(alertsOf(now)).toMatchObject([{ invoice: "A/1" }, { invoice: "A/2" }]);
 });
