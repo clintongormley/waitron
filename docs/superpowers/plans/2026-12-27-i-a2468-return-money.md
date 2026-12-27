@@ -2,7 +2,7 @@
 
 ## Reuse search
 
-- `rg --files | rg 'a2443|handover-return|batch-sender'` and [A1342](../../backlog/replication-cloud.md#L325-L368). `handover-return.ts:128–159,881–985` selects and packs by sale ID. Part payments can lack it. Extend [A2443’s](2026-12-26-i-a2443-return-lines.md) way of carrying rows on a sale.
+- `rg --files | rg 'a2443|handover-return|batch-sender'` and [A1342](../../backlog/replication-cloud.md#a1342-return-a-stopped-boxs-records-before-reset). `handover-return.ts:128–159,881–985` selects and packs by sale ID. Part payments can lack it. Extend [A2443’s](2026-12-26-i-a2443-return-lines.md) way of carrying rows on a sale.
 - `rg -n 'makeReturnedBatches|sendBatches' packages/fiscal-verifactu/src/handover*.ts apps/server/src/return-records.ts`. Keep both signed returns. Account for each bill at the receiver so the sender never skips a whole batch.
 - Reuse `overpaid-bill-alert.ts` and `returned-refund-alert.ts` (A2467). Keep Payment differences for disputes. Its alert names no bill (`alert-messages.ts:274`).
 
@@ -12,19 +12,20 @@
 
 ## One pull request on #7443
 
-Lane I queue, watcher 27 Dec 06:28 and 06:41. Lane L and the watcher must clear this draft before building. The owner lands it. Watch each test fail first, then make it pass.
+Lane I queue and watcher, 27 Dec 06:28, 06:41 and 06:48. Lane L reads before watcher clearance. Owner lands. Start each case red in `return-waiting-refund.test.ts` unless named otherwise.
 
-- [ ] **“A €37 bill keeps €30 and finishes one €5 refund”** in `return-waiting-refund.test.ts`. Try copies with and without the bill. In new `returned-money.ts`, follow the printed sale to its order, received bill payments, card charges and pending or completed refunds by payment ID. Include staff and devices. Preserve a local bill. Import a missing part-paid bill as placed and link its receipt on insertion. Lose the reply, run `recoverTenderRefunds`, retry. Expect €25 kept, €12 due, one refund. Also try €13 cash alone.
-- [ ] **“Both boxes took €37 and all 26 invoices arrive”** replaces the expected stop in “names the bill’s differing records…” in that suite. For a matching emergency return (`return-records-api.ts:89–99`), count shared IDs once. Keep the local settlement. Put distinct extra money in `bill_payments.held` on a closed bill. Attach the displaced tender’s refund to its own bill payment, preserving refund ID and provider reference. After €12 succeeds, give back €25 through Overpaid. Retry and check zero remains.
-- [ ] **“101 cash payments and both invoices arrive”** in `handover-return.test.ts`. Replace the sender’s expected throw, keep the receiver’s oversized-input refusal. In `makeReturnedBatches` use JSON text on the sale for bill money and, on overflow, its tenders. Validate links and unpack before comparison or insertion. Keep 100 top-level rows and 256 KiB. If money still exceeds the limit after dropping optional dishes, mark that sale’s money missing.
-- [ ] **“One unmatched bill leaves one named alert and later invoices arrive”** in the server suite. For that marker or a conflicting charge reference, roll back only that bill’s money. Exempt only those rows from the final comparison. Before confirming, save “This box could not bring back the payments for A/1.” once per sale with `recordIncidentOnce` and `formatInvoiceNumber`. Check restart, retry and Mark handled. Test all languages in `alerts.test.ts` and the Orders link in `dashboard-app.test.ts`. Lane P reads the wording. Preserve fiscal and storage refusals.
+- [ ] **101 cash payments, both invoices arrive.** In `handover-return.test.ts:1438` change the sender’s throw to a round trip. Keep the receiver’s raw oversized refusal. In `makeReturnedBatches` pack tenders and bill money together as JSON text on each sale, one format. Validate links and unpack once after checking 100 outer rows and 256 KiB. If still too big without optional dishes, send the invoice with a missing-money marker. Require matching releases.
+- [ ] **€37 printed, €30 paid, €5 returned.** In `returned-money.ts` follow the sale’s bill ID to the order, received payments, charges, pending and completed refunds, staff and devices. Preserve existing bills and sale links. Only for a missing part-paid bill insert it placed and link its new receipt for `readBillFigures`. Check one linked receipt, with and without a copy. Lose the reply, run `recoverTenderRefunds`, retry. Expect €25 kept, €12 due, one refund and no new invoice. Try €13 cash alone too.
+- [ ] **€50 paid on €40, day closed before copying.** Return the old box’s €10 refund or Keep as tip even for an already copied sale. Follow `bill-overpaid.ts:145–167` for `bill_kept_tips` and the matching held, applied and tip amounts. Apply once to an unchanged payment. Preserve later local outcomes. After two returns check Overpaid is clear, another refund and Keep both fail and cash is unchanged by retry.
+- [ ] **Both took €37, all 26 invoices arrive twice without duplicates.** Replace the stop at line 431. For the emergency transfer keep the local €37 settlement and count shared IDs once. Hold the extra payment on the closed bill. Move its staff refund to that payment alone, retaining ID and provider reference. Compare the transformed rows on retry, preserving recovery progress. Until the €12 refund settles, block a second payout. On success €62 remains against the unchanged €37 receipt, so give back €25 through Overpaid (€37 if refused). No stop, Payment difference or uncorrected sale refund alert for this bill payment. Keep A2467 for refunds still on tenders. No automatic change to dishes or invoice.
+- [ ] **One unmatched bill, later invoices arrive.** For missing money, conflicting payment evidence or a customer refund requiring a displaced sale tender, set aside just that bill’s money atomically. Exempt only its money from comparison. Keep fiscal and storage refusals. Save “This box could not bring back the payments for A/1.” before confirming. Reuse `returned-refund-alert.ts:26–34` including the handled incident check. Verify restart, Mark handled then retry, all five languages, Orders link and Lane P read.
 
-**Open checks** · Prove the usual balance and refund paths work without local dishes and after a card refund fails (€37 extra). Bring any required change to those paths back to the watcher. Leave dish reconstruction to A2473. No schema, tip history, chain, numbering, fiscal builder or filing changes. Update both A1342 entries with the measured limits.
+**Limits** · No unprinted orders, schema, chain, numbering, builders or filing changes. Update both A1342 entries. Stop for watcher review before changing balance or refund actions or exceeding 1.5 times the estimate.
 
 ```text
 Land-check:
-product: 150-230
-tests: 220-300
+product: 190-290
+tests: 260-360
 files:
 - packages/fiscal-verifactu/src/handover-return.ts
 - packages/fiscal-verifactu/src/returned-money.ts
@@ -32,6 +33,7 @@ files:
 - packages/fiscal-verifactu/src/errors.ts
 - packages/fiscal-verifactu/src/handover-return.test.ts
 - packages/db/src/alerts.ts
+- packages/db/src/alerts.test.ts
 - apps/server/src/return-waiting-refund.test.ts
 - apps/dashboard/src/i18n/alert-messages.ts
 - apps/dashboard/src/i18n/alerts.test.ts
