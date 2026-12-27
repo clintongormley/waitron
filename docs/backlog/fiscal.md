@@ -1236,15 +1236,16 @@ lane L's trials against the stand-in agency and the plan's reader:
   the agency's total is right.
 - **The order shows this box's receipt, not the old box's.** The alert names both, and Copied bills lists the old one.
 
-**A reopened bill the old box had already corrected closes only if nobody here changed its dishes or
-discounts: since the switch when it was open then, since this reopening when it was closed (A2463, the
-watcher's choice, 26 December 2026).** Closing it then files nothing. A dish that never got a receipt row, such as a
+**A reopened bill the old box had already corrected closes with a dish on it only if nobody here
+changed its dishes or discounts: since the switch when it was open then, since this reopening when it
+was closed (A2463, the watcher's choice, 26 December 2026).** Closing it then files nothing. A dish that never got a receipt row, such as a
 beer a set menu covers, counts as added when it was sent or moved since the switch, or has no sent time. What
 stays open:
 
 - Changed here, by a beer sold for example, it stays refused: the 3.00 is taken, no receipt comes and the table
-  stays taken. **Print** says "The two boxes hold different records of the same bill."; the payment does not.
-  Staff end it by taking every dish off (A2483, below).
+  stays taken. Taking the payment does not say why; asking for a full invoice does: "The two boxes hold
+  different records of the same bill." Staff end it by taking every dish off, then giving back the money on it
+  or keeping it as a tip (A2483, below).
 - A dish change that was then undone, such as a beer ordered by mistake and taken off again, leaves it refused
   too, as does a receipt's discount taken off and given again. A new discount given and removed does not: the
   bill is as it was. On a bill closed at the switch, nor does a receipt's discount replaced and then set back.
@@ -1255,7 +1256,7 @@ stays open:
   leave an unchanged bill refused, as can a grouped Counter order from before receipts named their dishes.
 - A set menu taken off and ordered again here before the old box's records are back closes the bill with
   nothing filed. If the old box had taken that menu off, for 14.00, the agency then holds 14.00 too little with
-  no alert; reopened after that, the bill is refused.
+  no alert; reopened after that, the bill is refused until every dish is off.
 - A 3.00 beer the old box had filed on a 30.00 bill, taken off here once its records are back: refused, and the
   tax agency keeps 33.00 where 30.00 is right, until every dish is off.
 - Money the old box took after its last copy is not on the main box: the closed bill says it is owed, and
@@ -1266,12 +1267,14 @@ stays open:
 - Still refused, with nothing filed: every dish moved to another bill before the switch; a dish taken off
   before a restore or a planned handover; only a customer change came back; a bill holding a discount at the
   last copy, closed once and reopened unchanged; a deposit's refund both boxes finished; a bill the old box
-  closed and then made a full invoice.
+  closed and then made a full invoice. Taking every dish off does not help the first of these, or one only a
+  customer change came back for, or a full invoice made on one box (A2483, below).
 - When both boxes took the same 12.00 salad off a 37.00 bill, 12.00 is filed twice (A2469). The bill then
   closes at 13.00 with 25.00 of food on it and offers 12.00 back again. Alerts says the receipt was corrected on more
   than one box.
 - Once closed, it takes no goodwill refund, full invoice or customer change on the main box.
-- On a third box, a bill still reopened when it took over, which only the first box had corrected, stays refused.
+- On a third box, a bill still reopened when it took over, which only the first box had corrected, stays refused until every
+  dish is off.
 - **A deposit's money given back here after the old box's day close (A2539), to be settled before the first
   restaurant opens.** On a 25.00 table, 22.00 of it a deposit, with a 5.00 dish off, it stays refused, the money given
   back not corrected and the alert about it open, when more than 2.00 comes back off the deposit (all 5.00, for
@@ -1286,8 +1289,9 @@ stays open:
 - Of a full invoice corrected twice there, Print gives the latest correction. The earlier papers the guest
   never got are listed as not delivered.
 
-**A bill both boxes changed closes once staff take every dish off (A2483, the watcher's choice, 27 December
-2026).** The close files one correction for all that both boxes' records say the agency still holds on the
+**A bill both boxes changed can be closed once staff take every dish off (A2483, the watcher's choice, 27
+December 2026).** An unpaid one closes as the last dish comes off, a paid one when its money is given back or
+kept as a tip. The close files one correction for all that both boxes' records say the agency still holds on the
 receipt, at each VAT rate, or nothing when that is nothing. A payment on account has to be given back first,
 as on any reopened bill. The correction names the receipt's number, not the dishes; the Cancellations report
 names those. Limits:
@@ -1302,10 +1306,15 @@ names those. Limits:
 - What the old box sold on the bill after its last copy goes too: it is on the receipt, but not among the
   dishes the bill shows here.
 - When the agency refused the old box's correction, the close counts it all the same, so the agency holds
-  that amount, 10.00 in the example, until somebody issues the refused one again. If both boxes had taken all
-  42.00 off, the close files +42.00, and the agency holds 42.00 until then.
-- A record that comes back after the close moves the receipt from 0.00 again. **Reopen bill** and **Print**
-  put it right. A bill the old box left at 0.00 cannot be reopened.
+  that amount, 10.00 in the example, until somebody issues the refused one again, as on a bill only one box
+  corrected. If both boxes had taken all 42.00 off, the close files +42.00: the agency held 0.00 before it and
+  holds 42.00 until then.
+- A record that comes back after the close moves the receipt from 0.00 again. Reopening the bill in place and
+  closing it puts it right, but no till button does that yet (A1950 PR 3-i-a). Until then a bill
+  below zero offers too much: 42.00 paid and the receipt at -10.00 offers 52.00 back. 52.00 is refused and 42.00
+  can be given back, but not kept as a tip, and **Finish table** is refused. That was so before A2483; the figure is
+  read by every bill, and capping it at the money kept broke one-box bills with a deposit. A bill left at 0.00
+  at every VAT rate cannot be reopened.
 - Sales by category still counts what the old box took off, 10.00 in the example, and shows this box's -32.00
   as not recorded. Top sellers gains a row named by the receipt's number.
 
@@ -1416,7 +1425,7 @@ producer, whatever staff answered about it: after an emergency switch the old bo
 correction, and the same check catches the others. Such a bill does not hold back the report, even with a
 payment under way, and has no alert of its own. The other ways to close it, such as a payment,
 a refund, a full invoice, a change of customer, **Close without paying** or the server's close route, have no such check: before the old box's records are back they can file the correction a second time, and after they are back most bills nobody here changed close and file nothing, but one changed here, or listed under A2463 above, can be
-refused (`bill.changed_on_both_boxes`) until every dish is off._
+refused, mostly with `bill.changed_on_both_boxes`. Taking every dish off lets most of them close (A2483 above)._
 
 - _**A ticket from the old box counts even after a full invoice from this one.** A reopened bill whose ticket the
   old box issued stays open although this box has since made it a full invoice: the check reads the ticket._

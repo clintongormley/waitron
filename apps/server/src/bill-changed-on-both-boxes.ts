@@ -8,9 +8,15 @@ import { readOrderInvoice } from "./cancel-credit.js";
 import { readReturnedCorrections } from "./returned-corrections.js";
 import "./errors.js";
 
-/** The invoice of the reopened bill `billId` and the one a correction of it is filed against, when
- * staff took every dish off; null with a dish on it, or left as the old box closed it. */
-async function invoiceWithEveryDishOff(tx: Transaction, billId: string) {
+/** What closing the reopened bill `billId` credits when staff took every dish off and another box
+ * corrected its receipt too: all that is left of it, whichever box filed it. Else null, also when
+ * left as the old box closed it. Refused while it holds a payment on account (`bill.overpaid`), as
+ * every reopened bill is, and (`bill.changed_on_both_boxes`) when another box corrected the receipt
+ * before it came to a full invoice, which does not hold that correction. */
+export async function leftWithEveryDishOff(
+  tx: Transaction,
+  billId: string,
+): Promise<StandingCredit | null> {
   const [dish] = await tx
     .select({ id: workingOrderLines.id })
     .from(workingOrderLines)
@@ -21,19 +27,10 @@ async function invoiceWithEveryDishOff(tx: Transaction, billId: string) {
   if (dish !== undefined) return null;
   const { id } = (await readOrderInvoice(tx, billId))!;
   const target = await correctionTargetFor(tx, id);
-  const { closedThere } = await readReturnedCorrections(tx, billId, target);
-  return closedThere ? null : { id, target };
-}
-
-/** What closing the reopened bill `billId` credits when staff took every dish off and another box
- * corrected its receipt too: all that is left of it, whichever box filed it. Else null. Refused
- * while it holds a payment on account (`bill.overpaid`), as every reopened bill is. */
-export async function leftWithEveryDishOff(
-  tx: Transaction,
-  billId: string,
-): Promise<StandingCredit | null> {
-  const invoice = await invoiceWithEveryDishOff(tx, billId);
-  const left = invoice === null ? null : await returnedCredit(tx, invoice.target);
+  if ((await readReturnedCorrections(tx, billId, target)).closedThere) return null;
+  if (target !== id && (await returnedCredit(tx, id))?.vatBreakdown.length)
+    throw new AppError("bill.changed_on_both_boxes", { workingOrderId: billId });
+  const left = await returnedCredit(tx, target);
   if (
     left !== null &&
     decimalToCents(advancesTakenOff(await readBillAdvances(tx, [billId]), billId)) > 0
@@ -42,22 +39,17 @@ export async function leftWithEveryDishOff(
   return left;
 }
 
-/** Refuses the close that just filed for `billId` when, with every dish off, the agency would still
- * hold something: another box corrected the receipt before it came to a full invoice, which does not
- * hold that correction. */
-export async function refuseSomethingLeft(tx: Transaction, billId: string): Promise<void> {
-  const invoice = await invoiceWithEveryDishOff(tx, billId);
-  if (invoice === null) return;
-  const left = await returnedCredit(tx, invoice.id);
-  if (left !== null && left.vatBreakdown.length > 0)
-    throw new AppError("bill.changed_on_both_boxes", { workingOrderId: billId });
-}
-
-/** Rethrows what refused the close of the reopened bill `billId`, as `bill.changed_on_both_boxes`
- * when its correction cannot be worked out because another box corrected the receipt too. */
+/** Rethrows what refused the close of the reopened bill `billId`: a `sale.correction_*` refusal as
+ * `bill.changed_on_both_boxes` when another box corrected the receipt too, but for
+ * `sale.correction_not_admitted`, which names its own cause. */
 export function refusedClose(tx: Transaction, billId: string): (error: unknown) => Promise<never> {
   return async (error) => {
-    if (!isAppError(error) || !error.code.startsWith("sale.correction_")) throw error;
+    if (
+      !isAppError(error) ||
+      !error.code.startsWith("sale.correction_") ||
+      hasCode(error, "sale.correction_not_admitted")
+    )
+      throw error;
     const target = await correctionTargetFor(tx, (await readOrderInvoice(tx, billId))!.id);
     if ((await returnedCredit(tx, target)) !== null)
       throw new AppError("bill.changed_on_both_boxes", { workingOrderId: billId });

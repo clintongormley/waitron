@@ -121,6 +121,7 @@ interface Host {
 /** The refusals of a payment that name a bill closed first or one a card waits on, never the new
  * bill Pay for items makes. */
 const STANDING_BILL_REFUSALS: ReadonlySet<string> = new Set([
+  "bill.changed_on_both_boxes",
   "bill.dish_holds_goodwill",
   "bill.overpaid",
   "bill.refund_in_progress",

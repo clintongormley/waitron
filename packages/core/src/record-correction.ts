@@ -128,8 +128,9 @@ export interface RecordCorrectionInput {
    * reverse the invoice line for line (`sale.correction_line_not_reversed`): each names, in
    * `correctsLineId`, a different invoice line, with that line's product, minus its quantity and
    * minus its line total, and every invoice line is named. An invoice that corrections already
-   * correct is credited at what it stands at instead (`standingFor`): `standingCredit`'s breakdown
-   * is stored and filed, and its lines stored; it is refused with `sale.correction_not_admitted`,
+   * correct is credited at what it stands at instead (`standingFor`): `standingCredit`'s breakdown,
+   * or `returnedCredit`'s when it closes a reopening and that answers, is stored and filed, and its
+   * lines stored; it is refused with `sale.correction_not_admitted`,
    * before the number, when the regime's newest filed figures of the invoice or of a correction
    * cannot be read or differ from the stored ones.
    */
@@ -407,7 +408,8 @@ export async function recordCorrection(
     input.wholeInvoice === true ? saleLineRows("", lines, { corrective: true }) : undefined;
 
   const added = standing === null ? await rowsAddedBy(tx, earlier) : [];
-  // standingCredit's lines name the invoice's own lines or ones earlier corrections added.
+  // standingCredit's lines name the invoice's own lines or ones earlier corrections added;
+  // returnedCredit's name none.
   const onInvoice =
     standing === null &&
     (wholeLineRows !== undefined ||

@@ -1004,7 +1004,9 @@ declare module "@waitron/shared" {
     "bill.collection_cancelled": { workingOrderId: string };
     /** Corrections took the bill's receipt or full invoice, and its payments on account, to zero. */
     "bill.closed_at_zero": { workingOrderId: string };
-    /** Another box corrected this bill's receipt too, so what to file for its dishes is not known. */
+    /** Another box corrected this bill's receipt too: what to file for its dishes is not known, or,
+     * with every dish off, one correction would not bring both its receipt and its full invoice to
+     * nothing. */
     "bill.changed_on_both_boxes": { workingOrderId: string };
     /** Close, no changes: the bill differs from the bill as last closed. */
     "bill.changed_since_last_close": { workingOrderId: string };

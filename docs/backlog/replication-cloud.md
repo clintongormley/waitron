@@ -392,7 +392,7 @@ The tax office list and a reprint name the invoice each correction was filed aga
 second took over, the second corrects the same invoice by differences, and both reach the third. The
 second box's correction is then shown as correcting the first box's, on the list and on paper; its
 filed record is right. A returned correction is known by its missing lines, so a change that returns
-lines must also change `versionNamedBySql`, `correctedByBothBoxes` and `readReturnedCorrections`.
+lines must also change `versionNamedBySql`, `correctedByBothBoxes`, `readReturnedCorrections` and `returnedCredit`.
 After the return the main box goes on from its own version of the invoice, or else from that of the
 box taken over last (`newestVersionFirst`), not from the version stored last. Two limits of that:
 

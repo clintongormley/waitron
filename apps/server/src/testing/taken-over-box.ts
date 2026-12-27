@@ -8,7 +8,7 @@ import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import { DEFAULT_SKIP_RETRY_MS, drain } from "@waitron/fiscal-verifactu/src/drain.js";
 import * as returns from "@waitron/fiscal-verifactu/src/handover-return.js";
 import * as records from "@waitron/fiscal-verifactu/test/invoice-records.js";
-import { jobOrigin } from "@waitron/shared";
+import { centsToDecimal, decimal, decimalToCents, jobOrigin } from "@waitron/shared";
 import { createFakeAeat } from "@waitron/verifactu/testing";
 import { readBillEditState } from "../bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "../bills-left-for-staff.js";
@@ -117,6 +117,8 @@ export async function answerNotPaid({ venue }: AdvanceVenue, billId: string): Pr
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 }
 
+const centsOf = (amount: string) => decimalToCents(decimal(amount));
+
 /** A stand-in for AEAT. */
 export function standInAgency() {
   const aeat = createFakeAeat({ tiempoEsperaInicial: 1 });
@@ -140,16 +142,16 @@ export function standInAgency() {
     /** What it accepted comes to, less what each record says it replaces. */
     holds({ venue: { db } }: AdvanceVenue): string {
       const held = new Set(aeat.stored().map(({ key }) => key));
-      return db
+      const cents = db
         .all<{ id: string }>(sql`select id from sales`)
         .filter(({ id }) => held.has(keyOf(db, id)))
         .map(({ id }) => records.filedInvoiceOf(db, id))
         .reduce(
           (sum, { total, rectifiedAmount: off }) =>
-            sum + Number(total) - Number(off?.base ?? 0) - Number(off?.vat ?? 0),
+            sum + centsOf(total) - centsOf(off?.base ?? "0") - centsOf(off?.vat ?? "0"),
           0,
-        )
-        .toFixed(2);
+        );
+      return centsToDecimal(cents);
     },
   };
 }

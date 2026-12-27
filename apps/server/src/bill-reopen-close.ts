@@ -66,11 +66,7 @@ import { billLinesToKeep, type KeptBillLines } from "./kept-bill-lines.js";
 import { linkSaleDishes } from "./order-portions.js";
 import { correctiveReceiptPrints, deliverPartialCorrective } from "./partial-corrective.js";
 import { bumpPartyRevision } from "./parties.js";
-import {
-  leftWithEveryDishOff,
-  refusedClose,
-  refuseSomethingLeft,
-} from "./bill-changed-on-both-boxes.js";
+import { leftWithEveryDishOff, refusedClose } from "./bill-changed-on-both-boxes.js";
 import { refuseOtherEditor } from "./bill-editing.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
@@ -121,7 +117,9 @@ export interface SourceClosing {
  * `how` files what there is, or nothing. A `closing` function is asked before anything is filed.
  * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`), and so is
  * one whose dishes come to less than its advances (`bill.overpaid`), except at the day close. A bill holding no dish files
- * a whole credit of its invoice. Every other reopened bill {@link nextSource} finds closes first
+ * a whole credit of its invoice, and one another box corrected too, with every dish off, what is
+ * left of it or nothing ({@link leftWithEveryDishOff}); with a dish on it such a bill can be refused
+ * `bill.changed_on_both_boxes`. Every other reopened bill {@link nextSource} finds closes first
  * ({@link closeReopenedSourcesFirst}), but those in `closingAbove`.
  *
  * Filing and closing are one transaction: core cannot tell a correction already filed under an
@@ -180,8 +178,6 @@ export async function closeReopenedBill(
       : change.changed
         ? await fileChange(tx, deps, cfg, change, reopening.id).catch(refusedClose(tx, billId))
         : null;
-
-  await refuseSomethingLeft(tx, billId);
 
   // While the bill is still open, which is the only status whose revision moves.
   await bumpRevisionKeepingPayment(tx, [billId]);
@@ -472,6 +468,9 @@ export async function readCorrectionDue(
       const { id } = (await readOrderInvoice(tx, billId))!;
       const fullInvoice = await correctionTargetNamesACustomer(tx, id);
       const emailedTo = showAddress ? await readEmailTo(tx, deps, billId) : null;
+      // Filed to be undone: what filing refuses is not offered.
+      if (left !== null)
+        await fileWholeCredit(tx, deps, cfg, billId, (await openReopeningOf(tx, billId)).id, left);
       return { fullInvoice, ...(emailedTo === null ? {} : { emailedTo }) };
     });
   } catch (error) {

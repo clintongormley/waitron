@@ -21,7 +21,8 @@ export interface StandingCredit {
   vatBreakdown: VatBreakdownLine[];
   /** Each line refunds did not take to nothing, a line taking an advance off left out
    * as {@link standingCredit} says, reversed by what is left of it and naming it in
-   * `correctsLineId`, numbered from 1 in the invoice's order. */
+   * `correctsLineId`, numbered from 1 in the invoice's order. {@link returnedCredit}'s are one for
+   * each rate and name none. */
   lines: RecordSaleLine[];
 }
 

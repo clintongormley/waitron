@@ -2134,7 +2134,8 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       },
     );
 
-    it("is not taken as closed there when only the customer's details came back", async () => {
+    /** A full invoice whose new customer came back, its salad off since before the copy. */
+    async function customerCameBack() {
       const bill = await paid37("invoice");
       await takeOff(bill.venue, bill.billId);
       const spare = await switched(
@@ -2143,7 +2144,29 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       );
       await comesBack(bill.venue, spare);
       await answerNotPaid(spare, bill.billId);
+      return { bill, spare };
+    }
+
+    it("is not taken as closed there when only the customer's details came back", async () => {
+      const { bill, spare } = await customerCameBack();
       await refusedFilingNothing(spare, bill.billId, REFUSED);
+    });
+
+    it("stays open and files nothing: only the customer's details came back, every dish cancelled", async () => {
+      const { bill, spare } = await customerCameBack();
+      await cancelLine(spare, bill.billId, 1);
+      await refusedFilingNothing(spare, bill.billId, "sale.correction_reopening_invalid");
+    });
+
+    it("closes at 0.00: only the customer's details came back, every dish moved to another bill", async () => {
+      const { bill, spare } = await customerCameBack();
+      const other = await tabWith(spare, "Small beer");
+      spare.db.run(sql`update working_order_lines set working_order_id = ${other},
+        line_no = line_no + 10 where working_order_id = ${bill.billId}`);
+      const before = corrections(spare);
+      ok(await printReopened(spare, bill.billId));
+      expect(corrections(spare)).toEqual([...before, "new -37.00"]);
+      expect(documentsTotal(spare, bill)).toBe(0);
     });
 
     it("no box corrects the bill's money while it is reopened", async () => {

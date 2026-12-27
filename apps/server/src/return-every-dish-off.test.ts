@@ -5,6 +5,8 @@ import { invoiceSeries } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { resolveVenueClock } from "@waitron/reporting";
+import { AppError } from "@waitron/shared";
+import { refusedClose } from "./bill-changed-on-both-boxes.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, statusOf, type Answer } from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
@@ -12,7 +14,7 @@ import { repeatRefused } from "./testing/customer-fix.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { chooseFullInvoice, makeFullInvoice, saleOf } from "./testing/full-invoice-give-back.js";
 import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
-import { reopeningsOf } from "./testing/split-after-print-fixture.js";
+import { reopenInPlace, reopeningsOf } from "./testing/split-after-print-fixture.js";
 import {
   answerNotPaid,
   comesBack,
@@ -200,7 +202,7 @@ describe("a bill whose receipt another box corrected, every dish taken off here 
     await nothingLeft(now, id);
   });
 
-  it.each(["", ", by the button that says nothing changed"])(
+  it.each(["", ", by the server's close that says nothing changed"])(
     "files nothing when the old box had taken everything off%s",
     async (button) => {
       const { now, id } = await switched({
@@ -310,6 +312,42 @@ describe("a bill whose receipt another box corrected, every dish taken off here 
     await nothingLeft(now, id);
   });
 
+  it("reopens a receipt a late record left at 0.00 in all and wrong at each rate", async () => {
+    const { now, id } = await switched({
+      setUp: cashPaid("20.00", takenAway("Wine", "Small plate", "Small plate")),
+      there: async (box, bill) => {
+        await on(box).reopen(bill);
+        const other = await takenAway("Small plate", "Small plate")(box);
+        box.venue.db.run(sql`update working_order_lines set working_order_id = ${bill},
+          line_no = line_no + 10 where working_order_id = ${other}`);
+        await takeOff(box, bill, [1]);
+      },
+      before: (box, bill) => offAndPrinted(box, bill),
+    });
+    expect(totals(now)).toEqual([2000, -2000, 0]);
+    expect(on(now).onAdvance.filedByRate(id)).toEqual({ "10.00": 1000, "21.00": -1000 });
+    await offAndPrinted(now, id);
+    await nothingLeft(now, id);
+  });
+
+  it("still refuses to reopen a bill the old box's records leave at nothing at every rate", async () => {
+    const { now, id } = await switched();
+    await offAndPrinted(now, id);
+    await nothingLeft(now, id);
+    expect((await reopenInPlace(now.venue, id)).json.code).toBe("bill.closed_at_zero");
+  });
+
+  it("gives back no more than the money held when a late record takes the receipt below zero", async () => {
+    const { now, id } = await switched({ before: (box, bill) => offAndPrinted(box, bill) });
+    expect(totals(now)).toEqual([4200, -4200, -1000]);
+    const { overpaid, payments } = await on(now).onAdvance.balance(id);
+    const back = (amount: string) =>
+      on(now).settled.refund(id, payments[0]!.id, amount, { overpaid: true });
+    expect((await back(overpaid!)).json.code).toBe("bill.refund_exceeds_payment");
+    on(now).ok(await back("42.00"));
+    expect(totals(now)).toEqual([4200, -4200, -1000]);
+  });
+
   it.each(["before", "after"])(
     "comes to nothing once the old box's refused correction is issued again %s the close",
     async (when) => {
@@ -353,22 +391,22 @@ describe("a bill whose receipt another box corrected, every dish taken off here 
     expect(totals(now)).toEqual([4200, -1000, -3200]);
   });
 
-  it.each(["as the last dish comes off", "by Print, when it did not close then"])(
-    "closes a printed bill nobody paid %s",
-    async (when) => {
-      const { now, id } = await switched({
-        setUp: async (old) => (await on(old).printedUnpaid()).tabId,
-      });
-      if (when.startsWith("as")) await takeOff(now, id);
-      else {
-        await on(now).reopen(id);
-        await on(now).emptied(id);
-        on(now).ok(await print(now, id));
-      }
-      expect(totals(now)).toEqual([3000, -1000, -2000]);
-      await nothingLeft(now, id);
-    },
-  );
+  it.each([
+    "as the last dish comes off",
+    "by the server's close route, when it did not close then",
+  ])("closes a printed bill nobody paid %s", async (when) => {
+    const { now, id } = await switched({
+      setUp: async (old) => (await on(old).printedUnpaid()).tabId,
+    });
+    if (when.startsWith("as")) await takeOff(now, id);
+    else {
+      await on(now).reopen(id);
+      await on(now).emptied(id);
+      on(now).ok(await print(now, id));
+    }
+    expect(totals(now)).toEqual([3000, -1000, -2000]);
+    await nothingLeft(now, id);
+  });
 
   const toFull: Do = async ({ venue }, id) =>
     makeFullInvoice(venue.app, venue.cookie, await saleOf(venue, id));
@@ -377,6 +415,8 @@ describe("a bill whose receipt another box corrected, every dish taken off here 
     const { now, id } = await switched({ before: toFull });
     expect(totals(now)).toEqual([4200, -4200, 4200, -1000]);
     await takeOff(now, id);
+    expect(await correctionDue(now, id)).toBeUndefined();
+    expect(totals(now)).toEqual([4200, -4200, 4200, -1000]);
     await refused(now, id);
   });
 
@@ -389,7 +429,25 @@ describe("a bill whose receipt another box corrected, every dish taken off here 
       before: (box, bill) => on(box).reopen(bill),
     });
     await takeOff(now, id);
+    const before = totals(now);
+    expect(await correctionDue(now, id)).toBeUndefined();
+    expect(totals(now)).toEqual(before);
     await refused(now, id);
+  });
+
+  it("lets a refusal over the filed figures through, and names both boxes in another", async () => {
+    const { now, id } = await switched();
+    const answer = (error: AppError) =>
+      inTx(now.venue, (tx) => refusedClose(tx, id)(error)).catch((thrown: AppError) => thrown);
+    const figures = new AppError("sale.correction_not_admitted", {
+      reason: "filed_figures_changed",
+    });
+    expect(await answer(figures)).toBe(figures);
+    const other = { saleId: "s", reopeningId: "r", reason: "not_latest_version" as const };
+    expect(await answer(new AppError("sale.correction_reopening_invalid", other))).toMatchObject({
+      code: "bill.changed_on_both_boxes",
+      params: { workingOrderId: id },
+    });
   });
 
   it("closes a bill sold with a full invoice", async () => {
