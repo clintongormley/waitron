@@ -376,6 +376,32 @@ describe("Find Transactions SQL paging", () => {
     expect((await list({ type: "corrective" })).rows.map((r) => r.saleId)).toEqual([replacement]);
   });
 
+  it("pages open bills and tied receipts together before cutting at fifty", async () => {
+    const ids = [];
+    for (let i = 0; i < 51; i++) ids.push(await invoice());
+    const held = await parked(venue, "Small beer");
+    const rows = [];
+    for (const page of [0, 1]) {
+      const result = await send(
+        venue.app,
+        venue.cookie,
+        "GET",
+        "/api/transactions?type=all&preset=any&page=" + page,
+      );
+      expect(result).toMatchObject({ status: 200, json: { total: 52, page } });
+      const part = result.json.rows as { transactionId: string }[];
+      expect(part).toHaveLength(page === 0 ? 50 : 2);
+      rows.push(...part.map((r) => r.transactionId));
+    }
+    expect(rows).toEqual([
+      "bill:" + held,
+      ...ids
+        .sort()
+        .reverse()
+        .map((id) => "sale:" + id),
+    ]);
+  });
+
   it("pages 101 invoices with stable ties and exact counts despite repeated tenders and attempts", async () => {
     const order = await parked(venue, "Small beer");
     const ids: string[] = [];

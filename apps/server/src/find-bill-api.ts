@@ -1,3 +1,4 @@
+import { readOpenPage } from "./find-bill-page.js";
 import { holds, readPersonAuthority } from "@waitron/identity";
 import type { Hono } from "hono";
 import { sql } from "drizzle-orm";
@@ -109,7 +110,9 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
       const session = await requireSession(deps, c);
       const query = parseTransactionsQuery(new URL(c.req.url).searchParams);
       const seat =
-        query.page === 0 && query.type === undefined && query.staffId === undefined
+        query.page === 0 &&
+        (query.type === undefined || query.type === "all") &&
+        query.staffId === undefined
           ? deps.customerBookings
           : undefined;
       const hits =
@@ -120,7 +123,20 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
         const inZones = await orderZoneCondition(tx, session.device.deviceProfileId);
         const found = hits && (await salesFound(tx, hits, query.q, inZones));
         const now = deps.clock.now().instant;
-        const page = await readFindTransactions(tx, query, inZones, found, now);
+        const page =
+          query.type === "open" || query.type === "all"
+            ? await readOpenPage(
+                tx,
+                deps.cfg,
+                log,
+                query,
+                inZones,
+                now,
+                !session.visit && profileAllows(session.device, "take-orders"),
+                hits,
+                found,
+              )
+            : await readFindTransactions(tx, query, inZones, found, now);
         if (
           !seat ||
           !hits ||

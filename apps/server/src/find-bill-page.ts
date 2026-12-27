@@ -1,0 +1,133 @@
+import { groupBy } from "./group-by.js";
+import type { Transaction } from "@waitron/db";
+import {
+  AppError,
+  centsToDecimal,
+  stringToCents,
+  foldForSearch,
+  textSearch,
+} from "@waitron/shared";
+import { openCandidates } from "./find-bill-bills.js";
+import { openRefunds } from "./find-bill-refunds.js";
+import {
+  amountSearchCents,
+  readMixedTransactions,
+  type FoundSales,
+} from "./find-bill-transactions.js";
+import type { CustomerSearchHits } from "./customer-search-list.js";
+import type { TransactionsQuery } from "./find-bill-types.js";
+import type { Logger } from "./logger.js";
+import { readDraftPreview } from "./set-menu-draft-preview.js";
+import type { TradingContext } from "./trading-context.js";
+import type { OrderZoneCondition } from "./zone-access.js";
+
+export async function readOpenPage(
+  tx: Transaction,
+  cfg: TradingContext,
+  log: Logger,
+  query: TransactionsQuery,
+  inZones: OrderZoneCondition | undefined,
+  now: Date,
+  canAnswer: boolean,
+  hits?: CustomerSearchHits,
+  found?: FoundSales,
+) {
+  const bills = await openCandidates(tx, inZones, now, canAnswer);
+  for (const bill of bills) {
+    if (!bill.unsent || !bill.partyId) continue;
+    try {
+      const { total } = await readDraftPreview(tx, cfg, bill.partyId, bill.workingOrderId);
+      bill.stillOwed = centsToDecimal(
+        Math.max(
+          0,
+          stringToCents(bill.stillOwed) + stringToCents(total) - stringToCents(bill.total),
+        ),
+      );
+      bill.total = total;
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      log("warn", "bill.unsent_unpriced", { billId: bill.workingOrderId, errorCode: error.code });
+    }
+  }
+  const byId = new Map(
+    bills.flatMap((bill) => bill.staff.map((person) => [person.id, person] as const)),
+  );
+  const pending = await openRefunds(tx, inZones);
+  for (const { staff } of pending) if (staff) byId.set(staff.id, staff);
+  const transactionStaff = [...byId.values()]
+    .filter((person) => person.name !== null)
+    .sort((a, b) => a.name!.localeCompare(b.name!));
+  const words = textSearch(query.q);
+  const matches = (parts: string[]) => !words || words.rank(parts.map(foldForSearch)) !== undefined;
+  const visits = new Set(hits?.withoutAmount);
+  const amount = amountSearchCents(query.q)?.cents;
+  const groups = groupBy(bills, (b) =>
+    b.departedAt ? b.workingOrderId : (b.partyId ?? b.workingOrderId),
+  );
+  const listed = [...groups].flatMap(([key, group]) => {
+    if (query.staffId && !group.some((b) => b.staff.some((s) => s.id === query.staffId))) return [];
+    const sum = (field: "total" | "paid" | "stillOwed") =>
+      centsToDecimal(group.reduce((n, b) => n + stringToCents(b[field]), 0));
+    const bill = {
+      ...group[0]!,
+      total: sum("total"),
+      paid: sum("paid"),
+      stillOwed: sum("stillOwed"),
+      unsent: group.some((b) => b.unsent),
+    };
+    if (
+      amount !== stringToCents(bill.total) &&
+      !group.some(
+        (b) =>
+          visits.has(b.workingOrderId) ||
+          amount === stringToCents(b.total) ||
+          matches([
+            ...b.tables,
+            b.label ?? "",
+            b.partyName ?? "",
+            String(b.orderNumber),
+            b.invoiceNumber ?? "",
+          ]),
+      )
+    )
+      return [];
+    const exact = group.some(
+      (b) =>
+        String(b.orderNumber) === query.q ||
+        b.invoiceNumber === query.q ||
+        hits?.invoiceNumber.includes(b.workingOrderId),
+    );
+    return [
+      { transactionId: "bill:" + key, issuedAt: bill.settledAt ?? bill.openedAt, bill, exact },
+    ];
+  });
+  const refunds = pending.filter((row) => {
+    const sale = "correction" in row ? row.correction : "refund" in row ? row.refund : undefined;
+    return (
+      (!query.staffId || row.staff?.id === query.staffId) &&
+      (amount === stringToCents(row.amount) ||
+        matches([sale?.invoiceNumber ?? "", sale?.tableName ?? "", sale?.customerName ?? ""]))
+    );
+  });
+  const rows = [...listed, ...refunds];
+  if (query.type === "all") {
+    const history = { ...query };
+    delete history.type;
+    return readMixedTransactions(tx, history, inZones, found, now, rows);
+  }
+  rows.sort(
+    (a, b) =>
+      Number("exact" in b && b.exact) - Number("exact" in a && a.exact) ||
+      b.issuedAt.localeCompare(a.issuedAt) ||
+      b.transactionId.localeCompare(a.transactionId),
+  );
+  const start = query.page * 50;
+  return {
+    rows: rows.slice(start, start + 50),
+    total: rows.length,
+    page: query.page,
+    pageSize: 50,
+    dates: null,
+    transactionStaff,
+  };
+}

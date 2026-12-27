@@ -32,6 +32,6 @@ export type BillsQuery = FindBillQuery & {
 export type TransactionKind = TransactionType | "corrective" | "overpaid";
 export type TransactionsQuery = FindBillQuery & {
   dates: FindBillDates;
-  type?: TransactionKind;
+  type?: TransactionKind | "open" | "all";
 };
 export type DateWindow = { startAt: string; endAt: string; from: string; to: string } | null;

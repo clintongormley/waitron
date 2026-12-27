@@ -317,6 +317,42 @@ describe("Find Bills SQL paging", () => {
     }
   });
 
+  it("Open prices a table with only unsent dishes and omits a seated empty table", async () => {
+    await seatedWith(venue);
+    const seated = await seatedWith(venue);
+    await inTx(venue, (tx) =>
+      saveDraft(tx, seated.partyId, venue.operatorId, {
+        billId: seated.tabId,
+        draftId: null,
+        revision: 0,
+        lines: [
+          {
+            menuItemId: venue.offerFor("Small beer"),
+            variantId: null,
+            menuVersionId: null,
+            options: [],
+            extras: [],
+            note: null,
+            quantity: "3",
+            courseId: null,
+            noMerge: false,
+          },
+        ],
+      }),
+    );
+    expect(await send(venue.app, venue.cookie, "GET", "/api/transactions?type=open")).toMatchObject(
+      {
+        status: 200,
+        json: {
+          total: 1,
+          rows: [
+            { bill: { partyId: seated.partyId, total: "9.00", stillOwed: "9.00", unsent: true } },
+          ],
+        },
+      },
+    );
+  });
+
   it("keeps an open draft outside Find a bill while the current order count includes it", async () => {
     const seated = await seatedWith(venue, TORTE);
     await inTx(venue, (tx) =>
@@ -526,6 +562,20 @@ describe("Find Bills SQL paging", () => {
       },
       venue.cookie,
     );
+    expect(
+      (
+        await send(
+          venue.app,
+          venue.cookie,
+          "GET",
+          "/api/transactions?type=open&staffId=" + venue.operatorId,
+        )
+      ).json.rows,
+    ).toContainEqual(
+      expect.objectContaining({
+        correction: expect.objectContaining({ id: correctionId, saleId: sale!.id }),
+      }),
+    );
     const given = await send(
       venue.app,
       venue.cookie,
@@ -670,6 +720,25 @@ describe("Find Bills SQL paging", () => {
 
     const found = await list();
     expect(found.rows.map((r) => r.workingOrderId)).toEqual([paid]);
+    expect(await send(venue.app, venue.cookie, "GET", "/api/transactions?type=open")).toMatchObject(
+      {
+        status: 200,
+        json: {
+          total: 2,
+          rows: expect.arrayContaining([
+            expect.objectContaining({
+              bill: expect.objectContaining({ workingOrderId: deferredBill, deferred: true }),
+            }),
+            expect.objectContaining({
+              bill: expect.objectContaining({
+                workingOrderId: paid,
+                state: "paid-not-handed-over",
+              }),
+            }),
+          ]),
+        },
+      },
+    );
   });
   it("derives net applied payments, tips and completed refunds from the same balance facts", async () => {
     const id = (await seatedWith(venue, TORTE)).tabId;
@@ -722,6 +791,15 @@ describe("Find Bills SQL paging", () => {
         operatorId: venue.operatorId,
       }),
     );
+    expect(
+      await send(venue.app, venue.cookie, "GET", "/api/transactions?type=open&q=Riley"),
+    ).toMatchObject({
+      status: 200,
+      json: {
+        total: 1,
+        rows: [{ bill: { partyId: first.partyId, total: "21.00", stillOwed: "21.00" } }],
+      },
+    });
     const response = await send(
       venue.app,
       venue.supervisorTill,
@@ -1035,6 +1113,9 @@ describe("Find Bills SQL paging", () => {
         state: "pending",
       });
     });
+    expect(
+      (await send(venue.app, venue.cookie, "GET", "/api/transactions?type=open")).json.rows,
+    ).toContainEqual(expect.objectContaining({ refundBillId: id, amount: "4.00" }));
     const row = await inTx(venue, (tx) => readFindBill(tx, id));
     expect(row).toMatchObject({
       total: "18.00",
