@@ -19,7 +19,7 @@ beforeEach(() => {
     "curl",
     `case "$*" in
     *http://127.0.0.1/ca.crt) [ "$FAIL" != fetch ] || exit 22; echo "$CERT" ;;
-    *https://waitron.local/)
+    *https://waitron.local/box-screen)
       [ "$FAIL" != verify ] || exit 60
       if [ "$FAIL" = waiting ]; then
         for opt do
@@ -72,11 +72,12 @@ it("starts the sandboxed kiosk only after verifying the local server with the do
   expect(calls[0]).toContain("http://127.0.0.1/ca.crt");
   expect(calls[1]).toContain("--resolve waitron.local:443:127.0.0.1");
   expect(calls[1]).toContain("--cacert ");
-  expect(calls[1]).toContain("https://waitron.local/");
+  expect(calls[1]).toContain("https://waitron.local/box-screen");
+  expect(calls[1]).toContain("Accept: text/html");
   expect(calls.at(-2)).toContain("chromium --ozone-platform=wayland --kiosk");
   expect(calls.at(-2)).toContain("--hide-crash-restore-bubble");
   expect(calls.at(-2)).toContain(
-    "--host-resolver-rules=MAP waitron.local 127.0.0.1 https://waitron.local/",
+    "--host-resolver-rules=MAP waitron.local 127.0.0.1 https://waitron.local/box-screen",
   );
   expect(result.events).not.toMatch(/--no-sandbox|--ignore-certificate-errors|--insecure/);
 });
