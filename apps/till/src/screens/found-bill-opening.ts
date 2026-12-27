@@ -555,6 +555,7 @@ export class FoundBillOpening {
     return html`<till-find-bill-screen
       .capabilities=${this.host.capabilities()}
       .permissions=${this.host.permissions()}
+      .equipment=${this.host.deviceEquipment()}
       slot="drill"
       ?hidden=${this.host.drill?.kind !== "find-bill"}
       .api=${this.host.api()}

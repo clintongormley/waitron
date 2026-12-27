@@ -53,6 +53,7 @@ export function refundMethodAllowed(
 ): boolean {
   return (
     row.method === "other" ||
+    row.method === "outside_waitron" ||
     (refundableMethod(row) &&
       capabilities.includes(
         row.method !== "card"

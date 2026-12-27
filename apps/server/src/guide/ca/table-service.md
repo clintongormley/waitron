@@ -116,6 +116,7 @@ calaix amb la clau si continua tancat.
 Mentre tinguis un fons de canvi, queda’t l’efectiu que cobris dels clients, també si cobres en una caixa. **Més**, en qualsevol
 dispositiu, mostra quant hauries de tenir. Per obtenir més canvi, tria **Afegeix al fons** en una caixa. Si
 retornes un pagament que vas cobrar amb el fons, dona al client l’efectiu del calaix d’una caixa.
+L’efectiu que retornes del teu fons no és **Fora de Waitron**: retorna’l en una caixa amb calaix.
 
 Abans de marxar, tria **Liquida** en una caixa. Compta l’efectiu que tens, posa’l al calaix i
 tria **Desa el recompte**. Comprova la diferència i fes servir **Torna a comptar** un cop si et cal. Tria
@@ -353,7 +354,7 @@ Tria **Retorna** per veure com pots retornar els diners. Per retornar menys, int
 Si està disponible, **Efectiu** ja està seleccionat. Tria una targeta per veure quant hi pots retornar. Pots retornar diners a una sola targeta cada vegada.
 Si la propina era de 3 € en efectiu i 2 € amb targeta, pots retornar fins a 5 € en efectiu o fins a 2 € a la targeta.
 Per retornar efectiu necessites **Fes devolucions en efectiu** o el PIN d’algú que tingui aquest permís,
-fins i tot el mateix dia. L’historial conserva tant la propina com la devolució.
+fins i tot el mateix dia. També per a **Fora de Waitron**, si envies tu la propina. L’historial conserva tant la propina com la devolució.
 
 Obre una fila **Pagat de més** per retornar l’import sobrant o deixar-lo tot de propina.
 
@@ -556,6 +557,9 @@ el **Motiu** de la llista. Si el motiu necessita una nota, com ara **Altres**, t
 i la registra com a motiu.
 
 Si està disponible, **Efectiu** ja està seleccionat. Per retornar els diners a la targeta, tria-la.
+Tria **Fora de Waitron** si envies tu els diners, per exemple per transferència bancària. El botó diu
+llavors, per exemple, **Registra 10,00 € retornats**. Waitron només registra la devolució i no s’obre
+cap calaix. Necessites **Fes devolucions en efectiu** o el PIN d’algú que tingui aquest permís.
 
 Mentre el compte no té cap factura, o quan la factura ja ha descomptat el pagament, **Fes una devolució** al costat d’un
 pagament amb tiquet o factura propis obre [Retorna diners des d’un tiquet](table-service.md#give-money-back)
@@ -2362,8 +2366,9 @@ s’obre el tiquet o la factura propis del pagament ([Retorna diners des d’un
 tiquet](table-service.md#give-money-back)). Si el compte ja està pagat, fes servir **Tanca la
 taula** per treure els plats que no han arribat ([Tanca una taula pagada amb plats
 pendents](table-service.md#finish-paid-table)) i retorna l’import de més. En efectiu, els diners que
-han pagat els mateixos comensals es retornen primer. **Fora de Waitron** només retorna el que es va
-pagar per la reserva.
+han pagat els mateixos comensals es retornen primer. **Fora de Waitron** retorna el que es va
+pagar per la reserva mentre en quedi. Quan les opcions retornarien diners de persones diferents, cada
+una diu de qui són, per exemple **Pagat per Acme SL**.
 
 Si al compte hi ha pagaments de diverses empreses, Waitron tria quin es retorna. Per triar-lo tu, obre
 **Mostra els pagaments** i tria **Fes una devolució** al costat del pagament d’aquella empresa.

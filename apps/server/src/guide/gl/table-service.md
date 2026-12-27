@@ -126,7 +126,8 @@ caixón segue pechado, ábreo coa chave.
 Mentres teñas un fondo, garda o efectivo que cobres á clientela, mesmo cando cobres nun punto de venda.
 En **Máis**, en calquera dispositivo, verás canto deberías ter. Se precisas máis cambio, escolle
 **Engade ao fondo** nun punto de venda. Se devolves un pagamento que cobraches para o fondo, dálle ao
-cliente o efectivo do caixón dun punto de venda.
+cliente o efectivo do caixón dun punto de venda. O efectivo que devolves do teu fondo non é **Fóra de Waitron**:
+devólveo nun punto de venda con caixón.
 
 Antes de marchar, escolle **Liquida** nun punto de venda. Conta o efectivo que tes, méteo no caixón e
 escolle **Garda o reconto**. Comproba a diferenza. Se o precisas, podes usar **Volve contar** unha
@@ -401,7 +402,7 @@ deixou a propina e cando. Escolle **Devolve** para ver como podes devolver os ca
 Se está dispoñible, **Efectivo** xa está seleccionado. Escolle unha tarxeta para ver canto podes devolverlle. Podes devolver cartos a unha soa tarxeta de cada vez.
 Se foron 3 € en efectivo e 2 € con tarxeta, podes devolver ata 5 € en
 efectivo ou ata 2 € á tarxeta. Para devolver cartos en efectivo cómpre o permiso **Fai devolucións
-en efectivo** ou o PIN de quen o teña, mesmo no día do pagamento. No historial quedan tanto
+en efectivo** ou o PIN de quen o teña, mesmo no día do pagamento. Tamén para **Fóra de Waitron**, se envías ti a propina. No historial quedan tanto
 a propina orixinal como a devolución.
 
 Abre unha fila **Pago de máis** para devolver o importe de máis ou deixalo todo de propina.
@@ -627,6 +628,9 @@ devolve co pagamento enteiro. Escolle o **Motivo** na lista. Se o motivo precisa
 nota, como no caso de **Outro**, pedirache que a escribas. A nota queda rexistrada como motivo.
 
 Se está dispoñible, **Efectivo** xa está seleccionado. Para devolver os cartos á tarxeta, escóllea.
+Escolle **Fóra de Waitron** se envías ti os cartos, por exemplo por transferencia bancaria. O botón di
+entón, por exemplo, **Rexistra 10,00 € devoltos**. Waitron só rexistra a devolución e non se abre ningún
+caixón. Precisas **Fai devolucións en efectivo** ou o PIN de quen teña ese permiso.
 
 Se o pagamento ten un tícket ou unha factura de seu, **Devolve** a carón do pagamento abre
 [Devolver diñeiro desde un tícket](table-service.md#give-money-back) nese documento mentres a
@@ -2553,8 +2557,9 @@ non estea pagada, escolle **Devolve** a carón do pagamento en **Cobra**: ábres
 factura do pagamento ([Devolver diñeiro desde un tícket](table-service.md#give-money-back)). Se a
 conta xa está pagada, usa **Pecha a mesa** para quitar os pratos que non chegaron ([Rematar unha
 mesa pagada con pratos por servir](table-service.md#finish-paid-table)) e devolve o que se pagou de
-máis. En efectivo, os cartos que pagaron os propios comensais devólvense primeiro. **Fóra de Waitron** só
-devolve o que se pagou pola reserva.
+máis. En efectivo, os cartos que pagaron os propios comensais devólvense primeiro. **Fóra de Waitron**
+devolve o que se pagou pola reserva mentres quede algo. Cando as opcións devolverían cartos de persoas
+distintas, cada unha di de quen son, por exemplo **Pagado por Acme SL**.
 
 Se na conta hai pagamentos de varias empresas, Waitron escolle cal devolver. Para escollelo ti, abre
 **Ver os pagamentos** e escolle **Devolve** a carón do pagamento desa empresa.

@@ -121,7 +121,8 @@ cajón sigue cerrado, usa la llave.
 Mientras tengas un fondo, guarda el efectivo que cobres a clientes, también cuando cobres en una
 caja. En **Más** puedes ver cuánto deberías tener desde cualquier dispositivo. Para retirar más
 cambio, elige **Añadir al fondo** en una caja. Si devuelves un pago cobrado en un fondo, entrega el
-efectivo desde el cajón de una caja.
+efectivo desde el cajón de una caja. El efectivo que devuelves de tu fondo no es **Fuera de
+Waitron**: devuélvelo en una caja con cajón.
 
 Antes de irte, elige **Liquidar** en una caja. Cuenta el efectivo que tienes, ponlo en el cajón y
 pulsa **Guardar recuento**. Comprueba la diferencia y, si hace falta, elige **Volver a contar** una
@@ -376,7 +377,7 @@ Elige **Devolver** para ver cómo puedes devolver el dinero. Para devolver menos
 Si está disponible, **Efectivo** ya está seleccionado. Elige una tarjeta para ver cuánto puedes devolverle. Puedes devolver dinero a una sola tarjeta por vez.
 Si la propina fue de 3 € en efectivo y 2 € con tarjeta, puedes devolver hasta 5 € en efectivo o hasta 2 € a la tarjeta.
 Para devolver efectivo necesitas **Dar devoluciones en efectivo** o el PIN de alguien que tenga ese permiso,
-incluso el mismo día. El historial conserva tanto la propina como la devolución.
+incluso el mismo día. También para **Fuera de Waitron**, si envías tú la propina. El historial conserva tanto la propina como la devolución.
 
 Abre una fila **Pagado de más** para devolver el importe extra o dejarlo entero de propina.
 
@@ -585,6 +586,9 @@ Para devolver menos, escribe el importe en el teclado numérico. La propina solo
 Elige el **Motivo** de la lista. Un motivo que necesita una nota te pide que la escribas, y la nota queda registrada como motivo.
 
 Si está disponible, **Efectivo** ya está seleccionado. Para devolver el dinero a la tarjeta, elígela.
+Elige **Fuera de Waitron** si envías tú el dinero, por ejemplo por transferencia bancaria. El botón
+dice entonces, por ejemplo, **Registrar 10,00 € devueltos**. Waitron solo registra la devolución y no
+se abre ningún cajón. Necesitas **Dar devoluciones en efectivo** o el PIN de alguien que tenga ese permiso.
 
 Mientras la cuenta no tenga factura, o cuando su factura ya ha descontado ese pago, **Devolver**
 junto a un pago que tiene su propio ticket o factura abre [Devolución desde un ticket](table-service.md#give-money-back)
@@ -2469,8 +2473,9 @@ esté pagada, elige **Devolver** junto al pago en **Cobrar**: se abre el ticket 
 del pago ([Devolución desde un ticket](table-service.md#give-money-back)). Si la cuenta ya está
 pagada, usa **Cerrar mesa** para quitar los platos que no llegaron ([Cerrar una mesa pagada con
 platos aún por llegar](table-service.md#finish-paid-table)) y devuelve lo pagado de más. En efectivo, el
-dinero que pagaron los propios comensales se devuelve primero. **Fuera de Waitron** solo devuelve lo
-que se pagó por la reserva.
+dinero que pagaron los propios comensales se devuelve primero. **Fuera de Waitron** devuelve lo que se
+pagó por la reserva mientras quede algo. Cuando las opciones devolverían dinero de personas
+distintas, cada una dice de quién es, por ejemplo **Pagado por Acme SL**.
 
 Si en la cuenta hay pagos de varias empresas, Waitron elige cuál devolver. Para elegirlo tú, abre
 **Ver pagos** y elige **Devolver** junto al pago de esa empresa.

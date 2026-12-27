@@ -1,4 +1,10 @@
-import { refundChoices } from "../widgets/bill-refund-ways.js";
+import {
+  openingWay,
+  refundChoices,
+  refundWayStyles,
+  uncountedCash,
+  waysWithoutDrawer,
+} from "../widgets/bill-refund-ways.js";
 import { refundFooter } from "../widgets/give-back-lines.js";
 import {
   RefundDrawer,
@@ -8,6 +14,7 @@ import {
   refundAmount,
   refundAmountInvalid,
   refundSubmissions,
+  refundText,
 } from "../widgets/refund-payout.js";
 import { excessCanBeTip, overpaidActions } from "./bill-money-notice.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -78,6 +85,7 @@ type TipPayout = {
   cashInstead: boolean;
   manual: boolean;
   cash: boolean;
+  outside: boolean;
 };
 
 function payouts(
@@ -89,16 +97,18 @@ function payouts(
 ): TipPayout[] {
   const cash = offer.method === "cash";
   const overpaid = row.type === "overpaid";
-  // The box divides one drawer's refund in offer order.
-  const order = fromDrawer ? "as-offered" : "cash-first";
+  const outside = offer.method === "outside_waitron";
+  // The box divides one request in offer order.
+  const order = fromDrawer || outside ? "as-offered" : "cash-first";
   return payoutParts(balance.payments, offer, amount, order).map(({ payment, amount }) => ({
     cash,
+    outside,
     overpaid,
-    right: refundNeed(payment, cash, !overpaid),
+    right: refundNeed(payment, cash, !overpaid, outside),
     paymentId: payment.id,
     amount,
     cashInstead: cash && payment.method === "card",
-    manual: !cash && payment.entry === "manual",
+    manual: offer.method === "card" && payment.entry === "manual",
   }));
 }
 
@@ -326,6 +336,7 @@ export class TipRefund {
   approvalView() {
     if (!this.approval) return nothing;
     return html`<till-supervisor-override-dialog
+      .reason=${this.#parts[0]?.outside ? t("refund_payout.pin") : undefined}
       .authorizers=${this.approval.people}
       .error=${this.approval.error ?? null}
       @override-cancel=${() => {
@@ -363,7 +374,7 @@ export class TipRefund {
     const need = this.#missing();
     if (!override && need) return this.#approve(need);
     const source = this.#parts[0]?.cash ? this.drawer.request : {};
-    const split = source.drawer && this.choice?.shares;
+    const split = (source.drawer || this.#parts[0]?.outside) && this.choice?.shares;
     if (split)
       this.#parts = [{ ...this.#parts[0]!, amount: sumOf(this.#parts.map((p) => p.amount)) }];
     for (const { part, submission: keyed } of refundSubmissions(
@@ -386,6 +397,7 @@ export class TipRefund {
         ...source,
         ...(split ? { split: true } : {}),
         ...(part.cashInstead ? { cashInstead: true } : {}),
+        ...(part.outside ? { outside: true } : {}),
         ...(part.manual ? { manualConfirmed: true } : {}),
       }),
       this.retry.submission,
@@ -416,7 +428,13 @@ export class TipRefund {
         if (source.drawer) rememberRefundDrawer(source.drawer);
         this.#given.push({
           amount: part.amount,
-          way: part.cash ? "cash" : part.manual ? "terminal" : "card",
+          way: part.cash
+            ? "cash"
+            : part.outside
+              ? "outside_waitron"
+              : part.manual
+                ? "terminal"
+                : "card",
           replayed: result.replayed === true,
         });
       } catch (error) {
@@ -473,6 +491,7 @@ export function tipSheet(
     balance,
     error,
     refund,
+    noDrawer,
     ending = refund?.ending,
     refusal = refund?.refusal,
   }: {
@@ -480,6 +499,7 @@ export function tipSheet(
     timeZone: string;
     balance?: BillBalance;
     refund?: TipRefund;
+    noDrawer?: boolean;
     ending?: RefundEnding;
     refusal?: string;
     error?: FailedReadView;
@@ -507,15 +527,14 @@ export function tipSheet(
     refund?.ending?.mark ||
     refund?.ending?.title === "give_back.result_waiting";
   const destinations = balance?.refundDestinations?.[undecided ? "overpaid" : "keptTip"];
-  const offers =
-    destinations?.filter(
-      ({ method, paymentId }) =>
-        method !== "outside_waitron" &&
-        refundMethodAllowed(
-          { method, manual: payments.find((p) => p.id === paymentId)?.entry === "manual" },
-          capabilities,
-        ),
+  const allowed =
+    destinations?.filter(({ method, paymentId }) =>
+      refundMethodAllowed(
+        { method, manual: payments.find((p) => p.id === paymentId)?.entry === "manual" },
+        capabilities,
+      ),
     ) ?? [];
+  const offers = noDrawer ? waysWithoutDrawer(allowed, payments) : allowed;
   const own = overpaidOf(balance ?? null);
   const total = undecided ? own : remainingTip(row);
   const selected = refund?.choice;
@@ -523,6 +542,7 @@ export function tipSheet(
     const cash = selected.method === "cash";
     const shown = refund.typed ?? total;
     const amount = refundAmount(shown, total);
+    refund.drawer.uncounted = cash && uncountedCash(payments, selected, amount ?? total);
     const parts =
       amount === null
         ? []
@@ -577,7 +597,7 @@ export function tipSheet(
           @keydown=${(event: KeyboardEvent) => submitOnEnter(event, refund.button)}
         >
           ${refund.notice()} ${entry.field}
-          ${refundChoices(offers, payments, selected.method === "cash" ? "cash" : selected.paymentId!, refund.busy, (o) => refund.choose(o), amount, refund.drawer.field(refund.busy))}
+          ${refundChoices(offers, payments, selected.method === "card" ? selected.paymentId! : selected.method, refund.busy, (o) => refund.choose(o), amount, refund.drawer.field(refund.busy))}
           ${entry.pad}
         </div>
         ${refundFooter(
@@ -590,13 +610,13 @@ export function tipSheet(
               ?disabled=${refund.busy || !!error || (cash && refund.drawer.blocked())}
               ${ignoreEarlyPress()}
               @click=${() => refund.start(parts)}
-              >${giving ? fill(t("bill_refund.continue"), { amount: money(giving) }) : t("bill_pay.refund")}</wt-button
+              >${giving ? refundText(money(giving), selected.method) : t("bill_pay.refund")}</wt-button
             >
           </wt-form-actions>`,
         )} </wt-step-sheet
       >${refund.approvalView()}`;
   }
-  const first = offers.find((o) => o.available);
+  const first = openingWay(offers, payments);
   const noCash =
     !blocked &&
     !step &&
@@ -680,6 +700,7 @@ export function tipSheet(
 }
 
 export const tipActionStyles = css`
+  ${refundWayStyles}
   .tip-actions [data-how] {
     border: 0;
     margin: 0;
