@@ -572,7 +572,7 @@ export function payGuestOrder(
       const row = await tx.select().from(guestTableOrders).where(key).get();
       if (!row?.pending?.approved) refuse(409, "order.not_waiting", {});
       const pass = await visitPass(tx, deps.ring, row.pending.visit);
-      const billId = await reserveApprovedOrder(tx, deps, pass, submissionId);
+      const billId = await reserveApprovedOrder(tx, deps, pass, submissionId, tableId);
       await tx.update(guestTableOrders).set({ reason: "staff" }).where(key);
       return { billId };
     }),
@@ -584,14 +584,16 @@ export async function reserveApprovedOrder(
   deps: TableDeps,
   pass: string,
   submissionId: string,
+  tillTableId?: string,
 ) {
   const at = deps.now();
   const { visit, key, row } = await senderOrder(tx, deps, pass, submissionId, at);
   if (!row.pending?.approved) refuse(409, "order.not_waiting", {});
+  if (tillTableId && visit.tableId !== tillTableId) refuse(410, "visit.ended", {});
+  if (row.acceptedBillId) return row.acceptedBillId;
   const { partyId, body } = row.pending;
   if (!partyId || visit.partyId !== partyId || visit.tableId !== row.tableId)
     refuse(410, "visit.ended", {});
-  if (row.acceptedBillId) return row.acceptedBillId;
   const seat = await tx
     .select({ id: workingOrders.id })
     .from(workingOrders)

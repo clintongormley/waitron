@@ -20,7 +20,7 @@ export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
     where ((sent_at > ${cutoff} and sent_at <= ${at.toISOString()})
            or (sent_at is null and pending is not null
                and pending ->> '$.approved' = 1
-               and (accepted_bill_id is not null
+               and ((accepted_bill_id is not null and reason is not 'staff')
                     or (pending ->> '$.details.arrivedAt' > ${cutoff}
                         and pending ->> '$.details.arrivedAt' <= ${at.toISOString()}))))
       and table_id in ${approvalTables(tableId)}`)!;
@@ -69,14 +69,10 @@ export async function waitingForPayment(tx: Transaction, partyId: string, now: n
   return waiting;
 }
 
-export async function floorGuestPayments(
-  tx: Transaction,
-  seated: Map<string, string>,
-  now: number,
-) {
-  const { tableId, pending, acceptedBillId } = guestTableOrders;
+export async function floorGuestPayments(tx: Transaction, seated: Set<string>, now: number) {
+  const { pending, acceptedBillId } = guestTableOrders;
   const rows = await tx
-    .select({ tableId, pending, acceptedBillId, phone: billPayments.phoneId })
+    .select({ pending, acceptedBillId, phone: billPayments.phoneId })
     .from(guestTableOrders)
     .leftJoin(
       billPayments,
@@ -88,14 +84,14 @@ export async function floorGuestPayments(
     )
     .where(
       and(
-        inArray(tableId, [...seated.keys()]),
+        inArray(sql`${pending} ->> '$.partyId'`, [...seated]),
         isNull(guestTableOrders.sentAt),
         isNotNull(pending),
       ),
     );
   const states = new Map<string, "waiting" | "online">();
   for (const row of rows) {
-    if (!row.pending?.approved || row.pending.partyId !== seated.get(row.tableId)) continue;
+    if (!row.pending?.approved || !row.pending.partyId) continue;
     if (row.phone) states.set(row.pending.partyId, "online");
     else if (
       !row.acceptedBillId &&
@@ -147,7 +143,6 @@ export async function closeEndedOrders(tx: Transaction, at: Date, tableId?: stri
 
 export async function endGuestOrders(tx: Transaction, scope: SQL | undefined, checkVisitAt?: Date) {
   const orders = guestTableOrders;
-  // A reserved round belongs to payment recovery even after the phone loses access.
   const rows = await tx
     .select({ id: orders.submissionId, pending: orders.pending })
     .from(orders)

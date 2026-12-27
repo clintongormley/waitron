@@ -344,6 +344,7 @@ export async function refusePendingPartPayment(
                   and(
                     eq(guestTableOrders.acceptedBillId, billPayments.workingOrderId),
                     isNotNull(guestTableOrders.pending),
+                    sql`${guestTableOrders.reason} is not 'staff'`,
                   ),
                 ),
             ),

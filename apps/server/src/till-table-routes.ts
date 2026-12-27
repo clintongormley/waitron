@@ -181,9 +181,7 @@ export function mountTillTableRoutes(
           await listTablesWithState(tx, deps.floorAnnotators ?? [], now, log, orders)
         ).filter((table) => inScope(scope, table.zoneId));
         if (!orders) return tables;
-        const seated = new Map(
-          tables.flatMap((t) => (t.party ? [[t.id, t.party.id] as const] : [])),
-        );
+        const seated = new Set(tables.flatMap((t) => (t.party ? [t.party.id] : [])));
         if (!seated.size) return tables;
         const payments = await floorGuestPayments(tx, seated, now.getTime());
         return tables.map((table) => {
