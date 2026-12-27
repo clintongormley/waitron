@@ -333,15 +333,14 @@ async function readRefundSubject(
   const permission: RefundPermission | undefined =
     payment === undefined
       ? undefined
-      : req.outside
-        ? "sale.refund"
-        : refundNeedsOf(
-            // A booking may have paid by any means, so its cash back needs what a card's does.
-            payment.method === "cash" ? "cash" : "card",
-            provided?.provider === MANUAL_PROVIDER,
-            payment.receivedAt !== null && (await receivedOnEarlierDay(tx, payment.receivedAt, at)),
-            decimalToCents(decimal(req.tipAmount)) > 0,
-          )[cashInstead || payment.method !== "card" ? "inCash" : "toCard"];
+      : refundNeedsOf(
+          // A booking may have paid by any means, so its cash back needs what a card's does; so
+          // does money given back outside Waitron.
+          payment.method === "cash" && !req.outside ? "cash" : "card",
+          provided?.provider === MANUAL_PROVIDER,
+          payment.receivedAt !== null && (await receivedOnEarlierDay(tx, payment.receivedAt, at)),
+          decimalToCents(decimal(req.tipAmount)) > 0,
+        )[cashInstead || req.outside || payment.method !== "card" ? "inCash" : "toCard"];
   return { found, provided, print, earlier, permission, advanceCorrectionId };
 }
 
