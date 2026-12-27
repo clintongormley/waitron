@@ -139,7 +139,8 @@ and kernel options (`start.cfg`) go in `/boot/a`. The names leave room for a sec
 holds Debian's signed shim (as `BOOTX64.EFI`), GRUB and MokManager, with the start menu, `grub.cfg`,
 beside them. The USB stick starts through the same signed files with a menu of its own. The startup image attempts the chip once and extends register 15 before any empty-password
 bootstrap fallback. The first-start service accepts bootstrap, completed chip enrolment and an
-opened disk with the expected slots, including one chip key for each of two systems. The rig requires every chip key to be bound to registers 5, 7, 8, 9 and 15. It counts an enrolled master slot only when a token names
+opened disk with the expected slots, including one chip key for each of two systems.
+When the chip opened the disk, it first removes a chip key that a cut-off change left half-done. The rig requires every chip key to be bound to registers 5, 7, 8, 9 and 15. It counts an enrolled master slot only when a token names
 its slot, box and master key.
 A separate read-only gate holds both Docker’s service and socket until the empty password is gone.
 Startup also checks the mounted filesystem and its encrypted backing before Compose. Disk boots

@@ -1,0 +1,6 @@
+{
+  "a/vmlinuz": "13ded5fca1b02fa7d147024193ada49840330bbd75383be2559ad0d68a49a04b",
+  "a/initrd.img": "eec6b63b8639906e81b9dbc0c2374ac410f5d3de1918910693dfa169bae52937",
+  "b/vmlinuz": "bd35fa37f73d7254c2dec10f06912d264005746bc03987af49d1f314bc8ad5d3",
+  "b/initrd.img": "51cdb303b7f6938e0234dbe4afcaae0f7d72792cb031e9e8349cfdfa0cb25627"
+}

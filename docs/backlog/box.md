@@ -80,10 +80,11 @@ Three parts:
 installation to keep up with security updates."
 
 - **Update Debian on a second copy of the system**, so that a bad update can go back to the old one.
-  Built: the disk has room for two systems, and starts through Debian's signed files. Open, in the
-  [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md): the second system's disk key
-  (PR B1), the update itself with its trial start (PR B2), then the button on Box status for managers
-  and administrators (PR C). B2 and C wait for part of the installer for real machines (B3-REAL).
+  Built: the disk has room for two systems, and starts through Debian's signed files; the code
+  that works out and changes the second system's disk key is written. Open, in the
+  [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md): the update itself with its
+  trial start (PR B2), the first to use that code, then the button on Box status for managers and administrators (PR C). Both
+  wait for part of the installer for real machines (B3-REAL).
 - **Update Docker itself**, before the first restaurant. The update above leaves Docker at the
   version the box was installed with.
 - **Update a spare box's system too**, before the first restaurant with two boxes. PR B2 updates only

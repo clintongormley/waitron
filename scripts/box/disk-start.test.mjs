@@ -8,12 +8,15 @@ import { createDiskRecoveryStore } from "./disk-key.mjs";
 import { handleTagWrite } from "./name-tag-host.mjs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
+  changeOtherChipKey,
   diskStartupAction,
   inspectEncryptedHostState,
   runDiskCommand,
   readDiskOpening,
   startDisk,
+  withTagLock,
 } from "./disk-start.mjs";
 
 vi.setConfig({ testTimeout: 10_000 });
@@ -578,6 +581,369 @@ it("retires an old box slot with the same master-key ID after the restored slot 
     boxId: MASTER_BOX,
   });
   expect(Object.keys(f.metadata.keyslots)).toEqual(["1", "2", "4"]);
+});
+
+// Registers and policy hashes as swtpm and systemd-cryptenroll 257 gave them for five registers.
+const RUNNING_REGISTERS = {
+  5: "E5E4A86C9B46E6951E1516BD3F360B52A2084352AD28FBE82BB51789708B9B07",
+  7: "21C90DE40214D1A712F82BAB62718B5159A9F3406942217530F8DCCC23981199",
+  8: "C4DAC65F1911C0B8469643D7548786BC7A5A55696705F56B8137585EA2D57B47",
+  9: "7D875048A47A5DB0A34E80E985109E983392041A2A596E2F425A09F673F89B88",
+};
+const RUNNING_POLICY = "6ef0c0a0ae761914602e2cc6d9b5b2d2d75a386dd13c33e8127a19cafb624f88";
+const OTHER_POLICY = "9bd9b3122182b4de609547ef1257e3a791bf8f0a9573e252ecc07f0ddcf90293";
+const OTHER_REGISTERS = { 8: "a".repeat(64), 9: "b".repeat(64) };
+const systemKey = (slot, policy) => ({ ...chipToken(slot), "tpm2-policy-hash": policy });
+
+const changeNote = (...keep) => ({ type: "waitron-chip-key-change", keyslots: [], keep });
+const notesOf = ({ metadata }) =>
+  Object.values(metadata.tokens).filter(({ type }) => type === "waitron-chip-key-change");
+
+/** The other system's key sits in slot 0, the number systemd-cryptenroll picks again. */
+async function twoSystems({ running = "2", other = "0", ...options } = {}) {
+  const f = await readyDisk(options);
+  delete f.metadata.keyslots[2];
+  delete f.metadata.tokens[0];
+  f.metadata.keyslots[running] = {};
+  f.metadata.tokens[5] = systemKey(running, RUNNING_POLICY);
+  if (other !== null) {
+    f.metadata.keyslots[other] = {};
+    f.metadata.tokens[6] = systemKey(other, OTHER_POLICY);
+  }
+  const changes = [];
+  const reads = [];
+  // `cut` counts down the changing commands; "half" stops the enrolment before its token.
+  const state = { cut: undefined, locks: 0, adds: true, fails: undefined };
+  const command = f.deps.command;
+  const apply = async (name, args, secret) => {
+    if (name !== "systemd-cryptenroll") return command(name, args, secret);
+    if (!state.adds) return { status: 0, stdout: "" };
+    const slot = String([0, 1, 2, 3, 4, 5].find((n) => !Object.hasOwn(f.metadata.keyslots, n)));
+    f.metadata.keyslots[slot] = {};
+    if (state.cut === "half") throw new Error("power cut");
+    f.metadata.tokens[7] = systemKey(slot, OTHER_POLICY);
+    return { status: 0, stdout: "" };
+  };
+  f.deps.command = async (name, args, secret) => {
+    const changed = { token: `token ${args[1]}`, luksKillSlot: "luksKillSlot" }[args[0]] ?? name;
+    if (args[0] === "luksDump") reads.push(changed);
+    if (changed === "cryptsetup") return command(name, args, secret);
+    changes.push({ changed, args, notes: notesOf(f), locks: state.locks });
+    if (state.fails === changed) return { status: 1, stdout: "" };
+    const answer = await apply(name, args, secret);
+    if (typeof state.cut === "number" && --state.cut === 0) throw new Error("power cut");
+    return answer;
+  };
+  f.deps.locked = async (work) => {
+    state.locks += 1;
+    try {
+      return await work();
+    } finally {
+      state.locks -= 1;
+    }
+  };
+  const readFile = async (path) =>
+    `${RUNNING_REGISTERS[/^\/sys\/class\/tpm\/tpm0\/pcr-sha256\/(\d+)$/.exec(path)[1]]}\n`;
+  const change = (registers = OTHER_REGISTERS) =>
+    changeOtherChipKey({ registers }, { ...f.deps, readFile });
+  return { ...f, state, changes, reads, change };
+}
+const header = (f) => JSON.parse(JSON.stringify(f.metadata));
+const REFUSED = { code: "disk_start.refused" };
+
+it.each([
+  ["one chip key", null, []],
+  ["two chip keys", "0", ["luksKillSlot", "token remove"]],
+])("notes the slots it keeps before it changes a key: %s", async (_name, other, removal) => {
+  const f = await twoSystems({ other });
+  await f.change();
+  expect(f.changes.map(({ changed }) => changed)).toEqual([
+    "token import",
+    ...removal,
+    "systemd-cryptenroll",
+    "token remove",
+  ]);
+  for (const { notes } of f.changes.slice(1)) expect(notes).toEqual([changeNote("1", "2")]);
+  expect(f.changes.every(({ locks }) => locks === 1)).toBe(true);
+  expect(notesOf(f)).toEqual([]);
+});
+
+it.each([
+  { running: "2", other: "0" },
+  { running: "0", other: "2" },
+])("wipes only the key that is not the running system's: %j", async (slots) => {
+  const f = await twoSystems({ ...slots, masterKeyIds: [OLD_MASTER] });
+  const before = header(f);
+  await f.change();
+  const [, kill, , enrol] = f.changes;
+  expect(kill.args.at(-1)).toBe(slots.other);
+  expect(enrol.args).toContain(
+    `--tpm2-pcrs=5+7+8:sha256=${OTHER_REGISTERS[8]}+9:sha256=${OTHER_REGISTERS[9]}+15:sha256=${"0".repeat(64)}`,
+  );
+  delete before.tokens[6];
+  before.tokens[7] = systemKey(slots.other, OTHER_POLICY);
+  expect(f.metadata.tokens).toEqual(before.tokens);
+  expect(await startDisk(f.deps)).toMatchObject({ action: "ready", tpmSlots: 2, masterSlots: 1 });
+});
+
+it.each([
+  ["neither key fits this start", (f) => (f.metadata.tokens[5] = systemKey("2", "0".repeat(64)))],
+  [
+    "the only key does not fit this start",
+    (f) => {
+      delete f.metadata.keyslots[0];
+      delete f.metadata.tokens[6];
+      f.metadata.tokens[5] = systemKey("2", OTHER_POLICY);
+    },
+  ],
+  ["both keys fit this start", (f) => (f.metadata.tokens[6] = systemKey("0", RUNNING_POLICY))],
+  ["the master key opened the disk", (f) => (f.deps.openedBy = async () => "master")],
+  [
+    "a master key has only reserved its slot",
+    (f) => (f.metadata.tokens[1] = { ...f.metadata.tokens[1], keyslots: [], slot: "3" }),
+  ],
+])("changes no chip key when %s", async (_name, spoil) => {
+  const f = await twoSystems({ masterKeyIds: [OLD_MASTER] });
+  spoil(f);
+  const before = header(f);
+  await expect(f.change()).rejects.toMatchObject(REFUSED);
+  expect(f.metadata).toEqual(before);
+});
+
+it("changes no chip key for a register value that is not a sha256 value", async () => {
+  const f = await twoSystems();
+  await expect(f.change({ ...OTHER_REGISTERS, 9: "b" })).rejects.toMatchObject(REFUSED);
+  expect(f.changes).toEqual([]);
+});
+
+it("reports a chip key that the tool says it added and did not", async () => {
+  const f = await twoSystems({ other: null });
+  f.state.adds = false;
+  await expect(f.change()).rejects.toMatchObject(REFUSED);
+});
+
+const cutOff = async (cut, options) => {
+  const f = await twoSystems(options);
+  f.state.cut = cut;
+  await expect(f.change()).rejects.toThrow();
+  expect(f.state.cut).toBe(cut === "half" ? "half" : 0);
+  f.state.cut = undefined;
+  f.changes.length = 0;
+  return f;
+};
+
+describe.each([
+  ["without a master key", []],
+  ["with a master key", [OLD_MASTER]],
+])("a change cut off by a power cut, %s", (_name, masterKeyIds) => {
+  const ready = { action: "ready", masterSlots: masterKeyIds.length };
+
+  it.each([1, 2, 3, "half", 4, 5])(
+    "after its command %s: the box starts, and the next change succeeds",
+    async (cut) => {
+      const f = await cutOff(cut, { masterKeyIds });
+      const { tpmSlots } = await startDisk(f.deps);
+      expect(tpmSlots).toBe({ 1: 2, 4: 2, 5: 2 }[cut] ?? 1);
+      expect(f.metadata.tokens[5]).toEqual(systemKey("2", RUNNING_POLICY));
+      expect(notesOf(f)).toEqual([]);
+      await f.change();
+      expect(await startDisk(f.deps)).toMatchObject({ ...ready, tpmSlots: 2 });
+    },
+  );
+
+  it.each([
+    [2, 1],
+    [2, 2],
+    ["half", 1],
+    ["half", 2],
+  ])("after its command %s, and its repair after command %i", async (cut, repairCut) => {
+    const f = await cutOff(cut, { masterKeyIds });
+    f.state.cut = repairCut;
+    await startDisk(f.deps);
+    expect(f.state.cut).toBe(0);
+    f.state.cut = undefined;
+    expect(await startDisk(f.deps)).toMatchObject({ ...ready, tpmSlots: 1 });
+    expect(notesOf(f)).toEqual([]);
+  });
+});
+
+describe.each([
+  ["a slot added without its token", "half", "luksKillSlot", "disk_recovery.refused"],
+  ["a token left without its slot", 2, "token remove", "disk_start.refused"],
+])("%s", (_name, cut, repair, code) => {
+  it("is repaired by the next change, too", async () => {
+    const f = await cutOff(cut);
+    await f.change();
+    expect(await startDisk(f.deps)).toMatchObject({ action: "ready", tpmSlots: 2 });
+  });
+
+  it("is refused when the master key opened the disk", async () => {
+    const f = await cutOff(cut, { masterKeyIds: [OLD_MASTER] });
+    f.deps.openedBy = async () => "master";
+    await expect(startDisk(f.deps)).rejects.toMatchObject(REFUSED);
+    expect(f.changes).toEqual([]);
+  });
+
+  it("is refused by the read-only gate, which changes nothing", async () => {
+    const f = await cutOff(cut);
+    await expect(startDisk({ ...f.deps, checkOnly: true })).rejects.toMatchObject(REFUSED);
+    expect(f.changes).toEqual([]);
+  });
+
+  it("is reported when repaired, and refused and reported when it cannot be", async () => {
+    const f = await cutOff(cut);
+    const line = { command: "cryptsetup", operation: repair.split(" ")[0] };
+    const report = vi.fn();
+    f.state.fails = repair;
+    await expect(startDisk({ ...f.deps, report })).rejects.toMatchObject(REFUSED);
+    expect(report).toHaveBeenCalledWith({ ...line, status: 1 });
+    expect(report).toHaveBeenCalledWith({ action: "repair-failed", code });
+    f.state.fails = undefined;
+    report.mockClear();
+    await startDisk({ ...f.deps, report });
+    expect(report).toHaveBeenCalledWith({ ...line, status: 0 });
+    expect(report).not.toHaveBeenCalledWith(expect.objectContaining({ action: "repair-failed" }));
+  });
+});
+
+it("starts a healthy disk whose leftover note cannot be cleared", async () => {
+  const f = await twoSystems();
+  f.metadata.tokens[8] = changeNote("1", "2");
+  f.state.fails = "token remove";
+  expect(await startDisk(f.deps)).toMatchObject({ action: "ready", tpmSlots: 2 });
+  expect(f.changes).toHaveLength(1);
+});
+
+it.each([
+  ["no note", undefined, 2],
+  ["a note", changeNote("1", "2"), 3],
+])("reads the header only as often as it needs: %s", async (_name, note, reads) => {
+  const f = await twoSystems();
+  if (note) f.metadata.tokens[8] = note;
+  await startDisk(f.deps);
+  expect(f.reads).toHaveLength(reads);
+});
+
+it("changes the master key beside a leftover note", async () => {
+  const f = await twoSystems({ masterKeyIds: [OLD_MASTER] });
+  f.metadata.tokens[8] = changeNote("1", "2", "3");
+  expect(await changeMasterSlot(f)).toBe(SLOT_ACCEPTED);
+  expect(await changeMasterSlot(f, true)).toBe(SLOT_ACCEPTED);
+  expect(await startDisk(f.deps)).toMatchObject({ action: "ready", tpmSlots: 2, masterSlots: 1 });
+});
+
+it.each([
+  ["one that cannot be read", [changeNote(1)]],
+  ["two", [changeNote("1", "2"), changeNote("1", "2")]],
+])("holds one note during a change that follows leftover notes: %s", async (_name, leftovers) => {
+  const f = await twoSystems();
+  for (const [index, note] of leftovers.entries()) f.metadata.tokens[8 + index] = note;
+  await f.change();
+  const { notes } = f.changes.find(({ changed }) => changed === "systemd-cryptenroll");
+  expect(notes).toEqual([changeNote("1", "2")]);
+  expect(notesOf(f)).toEqual([]);
+});
+
+const noted = changeNote("1", "2");
+it.each([
+  ["no note", [], { slots: ["4"] }],
+  ["a note without its list", [{ ...noted, keep: "1" }], { slots: ["4"] }],
+  ["a note whose list holds a number", [changeNote("1", "2", 3)], { slots: ["4"] }],
+  ["a note whose list holds no slot number", [changeNote("1", "2", "32")], { slots: ["4"] }],
+  ["two notes", [noted, noted], { slots: ["4"] }],
+  ["a note that lists the slot", [changeNote("1", "2", "4")], { slots: ["4"] }],
+  ["two slots", [noted], { slots: ["4", "6"] }],
+  ["two tokens", [noted], { emptyTokens: 2 }],
+  // The start counts a slot and a token as one whole key, and the running system's key is sound.
+  ["a slot and a token", [noted], { slots: ["4"], emptyTokens: 1, starts: true }],
+  ["a slot beside two whole keys", [noted], { other: "0", slots: ["4"] }],
+  ["a token beside two whole keys", [noted], { other: "0", emptyTokens: 1 }],
+  ["a running key without its token", [noted], { other: "0", lost: "5" }],
+])(
+  "removes nothing from a header that one cut-off change cannot have left: %s",
+  async (_name, notes, { other = null, slots = [], emptyTokens = 0, lost, starts }) => {
+    const f = await twoSystems({ other });
+    for (const slot of slots) f.metadata.keyslots[slot] = {};
+    for (let id = 10; id < 10 + emptyTokens; id += 1) f.metadata.tokens[id] = chipToken();
+    for (const [index, note] of notes.entries()) f.metadata.tokens[20 + index] = note;
+    delete f.metadata.tokens[lost];
+    if (starts) await startDisk(f.deps);
+    else await expect(startDisk(f.deps)).rejects.toMatchObject(REFUSED);
+    await expect(f.change()).rejects.toMatchObject(REFUSED);
+    expect(f.changes).toEqual([]);
+  },
+);
+
+it.each([
+  ["the running system's key", "2", false],
+  ["the installer's slot", "1", false],
+  ["a master-key slot", "3", false],
+  ["a master-key slot that is only reserved", "3", true],
+])("never removes a key that a note fails to list: %s", async (_name, missing, pending) => {
+  const f = await twoSystems({ other: null, masterKeyIds: [OLD_MASTER], pending });
+  const before = header(f);
+  f.metadata.tokens[8] = changeNote(...["1", "2", "3"].filter((slot) => slot !== missing));
+  expect(await startDisk(f.deps)).toMatchObject({ action: "ready", tpmSlots: 1, masterSlots: 1 });
+  delete f.metadata.tokens[8];
+  expect(f.metadata).toEqual(before);
+});
+
+/** Takes the same lock as the real tool, and gives up after one second. */
+const fakeFlock = async (folder) => {
+  await fs.writeFile(
+    join(folder, "flock"),
+    '#!/usr/bin/perl\nalarm 1;\nopen(my $file, "<&=", $ARGV[-1]) or exit 2;\nexit(flock($file, 2) ? 0 : 1);\n',
+    { mode: 0o700 },
+  );
+  vi.stubEnv("PATH", folder);
+};
+
+it("holds the name-tag lock itself, not only while flock runs", async () => {
+  const folder = mkdtempSync(join(hostRoot, "lock-"));
+  await fakeFlock(folder);
+  try {
+    const inner = vi.fn();
+    await withTagLock(() => expect(withTagLock(inner, { folder })).rejects.toMatchObject(REFUSED), {
+      folder,
+    });
+    expect(inner).not.toHaveBeenCalled();
+    expect(await withTagLock(async () => "done", { folder })).toBe("done");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it("lets a second caller in the same process wait for the lock", async () => {
+  const folder = mkdtempSync(join(hostRoot, "lock-"));
+  if (spawnSync("flock", ["--version"]).error) await fakeFlock(folder);
+  try {
+    const order = [];
+    let inside;
+    const entered = new Promise((resolve) => (inside = resolve));
+    const first = withTagLock(
+      async () => {
+        inside();
+        await sleep(300);
+        order.push("first");
+      },
+      { folder },
+    );
+    await entered;
+    await Promise.all([first, withTagLock(async () => order.push("second"), { folder })]);
+    expect(order).toEqual(["first", "second"]);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it("refuses when the lock tool cannot run", async () => {
+  const folder = mkdtempSync(join(hostRoot, "lock-"));
+  vi.stubEnv("PATH", folder);
+  try {
+    await expect(withTagLock(async () => {}, { folder })).rejects.toMatchObject(REFUSED);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
 
 const masterConsole = fileURLToPath(
