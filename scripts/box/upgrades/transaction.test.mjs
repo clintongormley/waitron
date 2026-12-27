@@ -219,6 +219,9 @@ it("restores automatically when candidate checks fail", async () => {
   const result = await applyUpgrade({ ...f.input, mode: "automatic" });
 
   expect(result).toMatchObject({ phase: "committed", target: "old", failure: "listener refused" });
+  // deploy/box/upgrade-restart.sh searches for this exact text.
+  const saved = await fs.readFile(join(f.directory, "attempt.json"), "utf8");
+  expect(saved).toContain('"mode":"automatic"');
   expect(f.events.find((event) => event.resume)).toMatchObject({
     resume: { app: "sha256:old" },
     venue: "old venue",

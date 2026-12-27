@@ -1,5 +1,8 @@
 # A950. Rehearse a checked upgrade on an isolated Prepare box
 
+> **2026-12-27:** A checked install now switches the overnight timer on. See the
+> [nightly install plan](2026-12-27-a-a950-nightly-install.md).
+
 The watcher cleared planning this rehearsal on 22 November at 21:58 in Lane F `questions.md`.
 At 21:56 the watcher relayed the owner's “let's not do a real release yet.” ENV7 and ENV8
 are on main. The rehearsal should show that the installed command upgrades a running Prepare

@@ -121,8 +121,12 @@ la pàgina t’avisa que hi pot faltar algun problema.
 
 A **Sistema → Estat del servidor**, tria **Actualitzacions automàtiques**. Introdueix l’hora
 d’inici i la de finalització en l’hora local del restaurant. Deixa almenys 60 minuts entre
-les dues hores. Pots acabar després de mitjanit. De moment, a la nit només es comprova si hi ha
-actualitzacions disponibles.
+les dues hores. Pots acabar després de mitjanit.
+
+**Permet la instal·lació automàtica** està activat per defecte. Mentre ho estigui, el servidor
+instal·la les versions noves tot sol durant aquest horari, però només si ningú no ha venut ni pagat
+en els últims deu minuts i no hi ha cap compte obert.
+Un servidor que en té un altre de reserva encara no instal·la versions noves tot sol.
 
 Per suspendre la instal·lació sense perdre l’horari, desactiva **Permet la instal·lació
 automàtica**
@@ -280,8 +284,8 @@ un avís. La pàgina s’actualitza tota sola quan torna el servidor.
 
 Els responsables i els administradors poden reiniciar el servidor.
 
-Si arriba una comanda o un pagament mentre Waitron es tanca durant una actualització nocturna
-supervisada, deixa temps perquè es torni a obrir amb la versió anterior.
+Si arriba una comanda o un pagament mentre Waitron es tanca durant una actualització
+nocturna, deixa temps perquè es torni a obrir amb la versió anterior.
 
 ## Ajusta el rellotge des del teu dispositiu {#clock-own-device}
 

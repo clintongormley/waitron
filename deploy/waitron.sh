@@ -1017,14 +1017,15 @@ delete_previous_images() {
   done <<<"$before"
 }
 
-# One empty attempt folder is an upgrade stopped before its first record: there is nothing to restore
-# or keep. The upgrade tool removes it at the next boot, or when it next applies an upgrade or runs
-# restore or keep. A folder find cannot read counts as held. scripts/box/upgrades/bootstrap.sh keeps
-# a copy of this function, which bootstrap.test.mjs holds identical.
+# One attempt folder, empty or with only the unfinished attempt.json.tmp, is an upgrade stopped
+# before its first record: there is nothing to restore or keep. The upgrade tool removes it at the
+# next boot, or when it next applies an upgrade or runs restore or keep. A folder find cannot read
+# counts as held. scripts/box/upgrades/bootstrap.sh keeps a copy of this function, which
+# bootstrap.test.mjs holds identical.
 upgrade_pending() {
   local attempts
   [ -d "${WAITRON_DIR}.upgrades" ] || return 1
-  attempts="$(find "${WAITRON_DIR}.upgrades" -mindepth 1 -maxdepth 2 -print)" || return 0
+  attempts="$(find "${WAITRON_DIR}.upgrades" -mindepth 1 -maxdepth 2 ! -path '*.upgrades/*/attempt.json.tmp' -print)" || return 0
   [ -n "$attempts" ] || return 1
   [[ "$attempts" == *$'\n'* || ! -d "$attempts" || -L "$attempts" ]]
 }
@@ -1061,9 +1062,10 @@ cmd_check_upgrade_window() (
   upgrade_cli check-upgrade-window
 )
 
+# waitron-upgrade.service does not count 75 as a failure.
 defer_upgrade_offer() {
   printf '{"status":"deferred","reason":"%s"}\n' "$1"
-  exit 1
+  exit "${2:-75}"
 }
 
 cmd_check_upgrade_offer() (
@@ -1080,7 +1082,7 @@ cmd_check_upgrade_offer() (
   current="$(installed_app_ref)" && is_release_tag "$current" \
     || defer_upgrade_offer installed-version-unavailable
   result="$(upgrade_cli "$verb" "${current#v}" "$RELEASE_TRUST" "$offer")" || status=$?
-  [ -n "$result" ] || defer_upgrade_offer offer-check-unavailable
+  [ -n "$result" ] || defer_upgrade_offer offer-check-unavailable 1
   printf '%s\n' "$result"
   exit "$status"
 )
@@ -1124,6 +1126,10 @@ fetch_upgrade_driver() {
     for file in waitron-upgrade.service waitron-upgrade.timer; do
       fetch "$RAW_BASE/$sha/deploy/box/$file" "$stage/$file" || return 1
     done
+    file=waitron-upgrade-interrupted.service
+    if grep -q "^OnFailure=$file" "$stage/waitron-upgrade.service"; then
+      fetch "$RAW_BASE/$sha/deploy/box/$file" "$stage/$file" || return 1
+    fi
   fi
 }
 
@@ -1169,8 +1175,8 @@ install_upgrade_driver() {
     as_root install -m 0644 "$stage/$file" "$BOX_UNIT_DIR/$file"
   done
   if [ -f "$stage/waitron-upgrade.timer" ]; then
-    for file in waitron-upgrade.service waitron-upgrade.timer; do
-      as_root install -m 0644 "$stage/$file" "$BOX_UNIT_DIR/$file"
+    for file in waitron-upgrade.service waitron-upgrade-interrupted.service waitron-upgrade.timer; do
+      [ ! -f "$stage/$file" ] || as_root install -m 0644 "$stage/$file" "$BOX_UNIT_DIR/$file"
     done
   fi
   printf 'WAITRON_DIR="%s"\nWAITRON_HOST_DIR="%s"\n' "$WAITRON_DIR" "$WAITRON_HOST_DIR" > "$WAITRON_HOST_DIR/service.env"
@@ -1183,6 +1189,7 @@ install_upgrade_driver() {
   done
   as_root systemctl daemon-reload
   as_root systemctl enable waitron-upgrade-recovery.service waitron-app.service
+  [ ! -f "$stage/waitron-upgrade.timer" ] || as_root systemctl enable --now waitron-upgrade.timer
 }
 
 # Node's own Linux build loads libatomic.so.1, which a minimal Debian install does not have.

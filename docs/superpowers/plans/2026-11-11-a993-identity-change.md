@@ -1121,7 +1121,7 @@ Result: the outcome. About 100 production lines and 250 test lines, plus documen
     attempt directory, which a finished attempt deletes. `waitron.sh` captures only the helper's
     stdout (`cmd_checked_install`), so a manual install shows the line on its own stderr and an
     automatic one passes it to whatever ran `install-offered-upgrade`; no unit in `deploy/box` runs
-    that today. With the option, a host that has not finished its line within a second counts as unavailable, since
+    that today (**2026-12-27:** `waitron-upgrade.service` now runs it, so the line goes to the system log). With the option, a host that has not finished its line within a second counts as unavailable, since
     the copy stops waiting after two.
 - Modify `scripts/box/upgrades/candidate.mjs:72`: the stopped checks' relay passes
   `answerSynchronised: true`. Nothing else starts a relay (`git grep -n clockStatusRelay`: only

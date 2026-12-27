@@ -37,13 +37,13 @@ install -D -m 0644 "$repo/deploy/box/waitron-dev.service" "$root/etc/systemd/sys
 systemctl --root="$root" enable waitron-dev.service
 install -D -m 0755 "$repo/deploy/waitron.sh" "$root/opt/waitron-host/waitron.sh"
 install -D -m 0755 "$repo/deploy/box/upgrade-restart.sh" "$root/usr/local/lib/waitron/upgrade-restart.sh"
-for unit in waitron-app.service waitron-upgrade-recovery.service waitron-upgrade.service waitron-upgrade.timer; do
+for unit in waitron-app.service waitron-upgrade-recovery.service waitron-upgrade.service waitron-upgrade-interrupted.service waitron-upgrade.timer; do
   install -m 0644 "$repo/deploy/box/$unit" "$root/etc/systemd/system/"
 done
 install -D -m 0644 "$repo/deploy/box/docker-waitron-disk.conf" "$root/etc/systemd/system/waitron-upgrade-recovery.service.d/waitron-disk.conf"
 # Recovery precedes Docker; only the disk gate may precede recovery.
 sed -i 's/ waitron-upgrade-recovery.service//g' "$root/etc/systemd/system/waitron-upgrade-recovery.service.d/waitron-disk.conf"
-systemctl --root="$root" enable waitron-app.service waitron-upgrade-recovery.service
+systemctl --root="$root" enable waitron-app.service waitron-upgrade-recovery.service waitron-upgrade.timer
 for module in cli host transaction copy candidate; do
   install -D -m 0644 "$repo/scripts/box/upgrades/$module.mjs" "$root/opt/waitron-host/box/upgrades/$module.mjs"
 done

@@ -10,8 +10,13 @@ const root = mkdtempSync(join(tmpdir(), "upgrade-restart-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const bin = join(root, "bin");
 mkdirSync(bin);
+// A real lock on the open file `$1`: macOS has no flock command.
+const lock = `perl -MFcntl=:flock -e 'open(my $f, ">&=", $ARGV[0]) or die; exit !flock($f, LOCK_EX|LOCK_NB)'`;
 for (const [name, body] of Object.entries({
-  flock: 'printf "flock %s\\n" "$*" >> "$CALLS"; [ "${BUSY:-0}" = 0 ]',
+  flock: 'printf "flock %s\\n" "$*" >> "$CALLS"; [ "${BUSY:-0}" = 0 ] && ' + lock + ' "$2"',
+  systemctl: `exec 8>"$WAITRON_DIR.upgrade.lock"
+${lock} 8 && state=free || state=held
+printf 'systemctl %s, lock %s\\n' "$*" "$state" >> "$CALLS"`,
   "aa-enabled": '[ "${AA_ENABLED:-1}" = 1 ]',
   apparmor_parser: 'echo apparmor >> "$CALLS"; exit "${APPARMOR_EXIT:-0}"',
   docker: `printf 'docker %s\\n' "$*" >> "$CALLS"
@@ -22,7 +27,7 @@ esac`,
 }))
   writeFileSync(join(bin, name), `#!/bin/bash\n${body}\n`, { mode: 0o700 });
 
-function invoke(mode, { held = false, runtime = true, ...knobs } = {}) {
+function invoke(mode, { held = false, runtime = true, files = {}, locked, ...knobs } = {}) {
   const folder = mkdtempSync(join(root, "case-"));
   const box = join(folder, "box");
   const host = join(folder, "host");
@@ -30,6 +35,10 @@ function invoke(mode, { held = false, runtime = true, ...knobs } = {}) {
   if (held) {
     mkdirSync(`${box}.upgrades/interrupted`, { recursive: true });
     writeFileSync(`${box}.upgrades/interrupted/attempt.json`, "retained");
+  }
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(`${box}.upgrades/attempt`, { recursive: true });
+    if (name) writeFileSync(`${box}.upgrades/attempt/${name}`, text);
   }
   if (runtime) {
     mkdirSync(join(host, "node/bin"), { recursive: true });
@@ -46,7 +55,9 @@ function invoke(mode, { held = false, runtime = true, ...knobs } = {}) {
   }
   const calls = join(folder, "calls");
   writeFileSync(calls, "");
-  const result = spawnSync("bash", [resolve("deploy/box/upgrade-restart.sh"), mode], {
+  const hold = locked ? `exec 7>"$WAITRON_DIR.upgrade.lock"; ${lock} 7 || exit 99; ` : "";
+  const script = resolve("deploy/box/upgrade-restart.sh");
+  const result = spawnSync("bash", ["-c", `${hold}bash "$@"`, "bash", script, mode], {
     env: {
       ...process.env,
       PATH: `${bin}:${process.env.PATH}`,
@@ -115,4 +126,25 @@ it("starts with Docker's default profile when AppArmor is disabled on the host",
   expect(result.status).toBe(0);
   expect(result.calls).toContain("docker compose up -d --pull never\n");
   expect(result.calls).not.toContain("apparmor\n");
+});
+
+const cutOff = { "attempt.json": '{"mode":"automatic","phase":"copying"}\n' };
+
+it("an interrupted attempt restarts Waitron after releasing the lock", () => {
+  const result = invoke("interrupted", { files: cutOff });
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.calls).toBe("flock -n 9\nsystemctl restart waitron-app.service, lock free\n");
+});
+
+const early = "an attempt cut before Waitron closed restarts nothing";
+it.each([
+  [`${early} (no attempt)`, {}],
+  [`${early} (an empty folder)`, { "": "" }],
+  [`${early} (an unfinished record)`, { "attempt.json.tmp": cutOff["attempt.json"] }],
+  ["an upgrade by hand that waits is left alone", { "attempt.json": '{"mode":"manual"}\n' }],
+  ["a busy lock restarts nothing and leaves with 0", cutOff, true],
+])("%s", (_name, files, locked = false) => {
+  const result = invoke("interrupted", { files, locked });
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.calls).toBe("flock -n 9\n");
 });

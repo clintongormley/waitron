@@ -353,7 +353,8 @@ nothing, and the next install, reset or offered upgrade goes ahead. On an unfini
 using `--reset install` instead.
 
 The USB recipe installs the script at `/opt/waitron-host/waitron.sh`. Status, Restore and
-Keep use the retained host runtime and make no bootstrap downloads. Automatic updates remain separate work.
+Keep use the retained host runtime and make no bootstrap downloads. For upgrades the box installs by
+itself, see [The overnight timer](#the-overnight-timer).
 
 ## Updating and operating
 
@@ -380,8 +381,10 @@ runs again, and until then Waitron cannot set its clock or see whether it keeps 
 every start a box that files invoices takes no payment until two tills or handhelds that are
 switched on and connected agree with its clock or someone confirms it.
 
-Docker restarts individual containers. `waitron-app.service` checks recovery once at boot
-before opening the group; it does not monitor running containers. An upgrade disables the
+Docker restarts individual containers. `waitron-app.service` checks recovery each time it
+starts, before opening the group; it does not monitor running containers. It starts at boot, and
+`waitron-upgrade-interrupted.service` restarts it when an overnight upgrade fails or is cut off once
+Waitron is closing, or about to. An upgrade disables the
 existing containers' restart policies before recording its attempt, and restores the
 Compose-declared policies when reopening after the recorded decision. `waitron-upgrade-recovery.service` runs
 before Docker after a restart; a held manual attempt keeps the app stopped for your choice.
@@ -601,8 +604,9 @@ sudo bash /opt/waitron-host/waitron.sh check-upgrade-offer
 ```
 
 The check leaves the app running and installs nothing. It prints one JSON line and exits zero for
-an offer or for `{"status":"none"}`. A deferred check includes a reason and exits nonzero.
-If a manual upgrade is held, resolve it before checking again.
+an offer or for `{"status":"none"}`. A deferred check includes a reason and exits with status 75, or
+with 1 when the upgrade tool downloads the offer but then gives no answer about it. If a manual upgrade
+is held, resolve it before checking again.
 
 Once the installed image supports the Cloud check, a connected box asks Waitron Cloud about
 the exact version before offering a numbered upgrade and again before installing it. A paused
@@ -623,24 +627,27 @@ checking again. The box then starts with the first verified offer it reads and l
 replay history. A fresh-identity restore or a full reset can change which rollout group matches
 this box.
 
-To rehearse overnight checks on a numbered test box, enable the timer and read its results in the
-system log.
+#### The overnight timer
+
+Within the saved hours, a quiet box without a spare, on a numbered release, installs the version it
+is offered. The USB recipe switches the timer on. On a box set up with `waitron.sh`, the first
+[checked upgrade](#checked-manual-upgrades) switches it on; the first install does not. Read its
+results in the system log.
 
 ```bash
-sudo systemctl enable --now waitron-upgrade.timer
 sudo journalctl -u waitron-upgrade.service
 ```
 
-The timer wakes every half hour. While Waitron is running, it checks for offers within the saved
-hours. In **System → Box status → Automatic upgrades**, set the hours in the venue’s local time.
-The default is 03:00–05:00. Pausing installation keeps the saved hours and offer checks. Clearing
-both hours stops offered installs and returns offer checks to 03:00–05:00.
+The timer wakes every half hour. While Waitron is running and the time is within the saved hours, it
+runs [`install-offered-upgrade`](#rehearsing-an-offered-install), which may take up to 60 minutes. A
+deferred attempt exits with status 75, which the service does not count as a failure, and the next
+half hour tries again. In **System → Box status → Automatic upgrades**, set the hours in the venue’s
+local time. The default is 03:00–05:00. Turning off **Allow automatic installation** keeps the saved
+hours and installs nothing. Clearing both hours also stops installation.
 
-A box built from a recipe that includes the timer can use it straight away. If you first upgrade
-from a numbered release whose installer predates the timer, that upgrade brings in the new
-installer. The next checked upgrade to a release that includes the timer brings in both units.
-If you install a release that predates the timer, checks pause until the box runs a release with
-timer support again.
+If the box’s `/opt/waitron-host/waitron.sh` predates `waitron-upgrade-interrupted.service`, install the
+same version twice with it. The old script does not bring that service or switch the timer on; the
+first install replaces the script, and the second does both.
 
 #### Recover the overnight upgrade settings
 
@@ -678,7 +685,12 @@ The JSON result says `none`, `deferred`, `deferred-at-stop`, `rolled-back` or `u
 A deferral or rollback includes a reason. If a copy fails partway and the previous release
 reopens, the result is `rolled-back`. If the installer cannot prepare or complete an attempt,
 it prints an error. Check **Last offered upgrade** in **Box status** for the most recent
-completed offered upgrade or rollback. The overnight timer continues to check offers.
+completed offered upgrade or rollback.
+
+After a rollback, the box defers that version with `version-returned` and waits for a newer one. An
+upgrade cut off once Waitron is closing, or about to, also counts as a rollback when the old version reopens.
+You can still install the version by hand. The box remembers only the latest result, so an older version
+that failed gets one more attempt if you offer it again.
 
 ### Trying a branch before it merges
 

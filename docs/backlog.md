@@ -100,7 +100,7 @@ the most risk, never on dates. Each bundle is one pull request. The review's wor
 **2. Go-live fixes that can start today.** They add no tables and no lane holds them. Till bundles
 run one after another, because they share `apps/till/src/till-app.ts`.
 
-- [A950. Automatic upgrades with rollback](backlog/box.md#automatic-upgrades-with-rollback-until-a-clean-running-restart). The [unsigned spare-box rehearsal](superpowers/plans/2026-12-06-f-a950-unsigned-spare-rehearsal.md#7-december-2026-checked-upgrade-and-restore-result) projected both the checked upgrade and Restore within the default overnight window. Follow the [signed overnight rehearsal plan](superpowers/plans/2026-12-07-f-a950-overnight-activation.md) once the first two numbered releases are available.
+- [A950. Automatic upgrades with rollback](backlog/box.md#automatic-upgrades-with-rollback-until-a-clean-running-restart). The [unsigned spare-box rehearsal](superpowers/plans/2026-12-06-f-a950-unsigned-spare-rehearsal.md#7-december-2026-checked-upgrade-and-restore-result) projected both the checked upgrade and Restore within the default overnight window. Next: the alerts for a failed or long-waiting upgrade, and going back when a new version does not open. No version is published before the second is on `main`; the [signed overnight rehearsal](superpowers/plans/2026-12-07-f-a950-overnight-activation.md) follows the first two releases.
 
 **3. Close A1308.** Prepare the [A1306 history rewrite](backlog/ci.md#a1306-rewrite-git-history-to-drop-the-development-artifacts)
 and run [the till's physical power-cut test before go-live](backlog/architecture.md#a1308-rationalise-the-tables-background-jobs-environment-variables-and-files).
@@ -902,8 +902,9 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   front door, and must not write fiscal records. Defined jointly with Waitron Cloud.
 
 - **Automatic upgrades with rollback until a clean, running restart (A950).** A signed numbered release-to-release
-  upgrade on a physical box, the first signed publication and live offer, automatic timer activation
-  and paired upgrades are still open. A799’s historical upgrade testing is part of
+  upgrade on a physical box, the first signed publication and live offer, and paired upgrades are still
+  open. Going back when a new version does not open, and alerts for a failed or long-waiting upgrade, are
+  still to build ([plan](superpowers/plans/2026-12-27-a-a950-nightly-install.md)). A799’s historical upgrade testing is part of
   [A950](superpowers/plans/2026-11-09-a950-shorter-upgrades.md) (owner, 2026-11-09).
   [Earlier detail](backlog/box.md#2026-10-23-a799-build-authority-and-history-selection).
   [Detail](backlog/box.md#automatic-upgrades-with-rollback-until-a-clean-running-restart)

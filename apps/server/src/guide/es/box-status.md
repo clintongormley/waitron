@@ -119,8 +119,12 @@ se han podido hacer, la página avisa de que puede no mostrar todos los problema
 
 En **Sistema → Estado del servidor**, elige **Actualizaciones automáticas**. Introduce las horas
 de inicio y fin en la hora local del establecimiento, con al menos 60 minutos entre ambas. La
-hora de fin puede ser después de medianoche. Por ahora, el temporizador nocturno solo busca
-actualizaciones disponibles.
+hora de fin puede ser después de medianoche.
+
+**Permitir la instalación automática** está activado de forma predeterminada. Mientras lo esté, el
+servidor instala las versiones nuevas por sí solo durante ese horario, pero solo si nadie ha vendido
+ni pagado en los últimos diez minutos y no hay ninguna cuenta abierta. Un servidor que tiene otro de
+reserva todavía no instala versiones nuevas por sí solo.
 
 Para pausar la instalación y conservar el horario, desactiva **Permitir la instalación automática**
 y elige **Guardar**. Para omitir la instalación de actualizaciones ofrecidas, borra ambas horas y
@@ -279,8 +283,8 @@ se pone al día sola cuando vuelve el servidor.
 
 Los encargados y administradores pueden reiniciar el servidor.
 
-Si llega un pedido o un cobro mientras Waitron se detiene para una actualización nocturna
-supervisada, espera a que vuelva a arrancar con la versión anterior.
+Si llega un pedido o un cobro mientras Waitron se detiene para una actualización
+nocturna, espera a que vuelva a arrancar con la versión anterior.
 
 ## Pon la hora desde tu propio dispositivo {#clock-own-device}
 

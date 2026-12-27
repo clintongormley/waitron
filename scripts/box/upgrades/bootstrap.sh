@@ -14,12 +14,13 @@ host_dir="$1" box_dir="$2"
 [ "$(uname -s)" = Linux ] || refuse "Linux host required"
 exec 9>"${box_dir}.upgrade.lock"
 flock -n 9 || refuse "another host operation is running"
-# One empty attempt folder holds nothing to resolve; deploy/waitron.sh's upgrade_pending applies the
-# same rule, and a folder find cannot read counts as held.
+# One attempt folder, empty or with only the unfinished attempt.json.tmp, holds nothing to resolve;
+# deploy/waitron.sh's upgrade_pending applies the same rule, and a folder find cannot read counts as
+# held.
 upgrade_pending() {
   local attempts
   [ -d "${box_dir}.upgrades" ] || return 1
-  attempts="$(find "${box_dir}.upgrades" -mindepth 1 -maxdepth 2 -print)" || return 0
+  attempts="$(find "${box_dir}.upgrades" -mindepth 1 -maxdepth 2 ! -path '*.upgrades/*/attempt.json.tmp' -print)" || return 0
   [ -n "$attempts" ] || return 1
   [[ "$attempts" == *$'\n'* || ! -d "$attempts" || -L "$attempts" ]]
 }

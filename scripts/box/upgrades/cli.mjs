@@ -43,7 +43,7 @@ async function pending(boxDirectory) {
   if (entries.length === 0) return null;
   const directory = join(`${boxDirectory}.upgrades`, entries[0]);
   const marker = await upgradeStatus(directory);
-  if (marker === null && (await fs.readdir(directory)).length > 0)
+  if (marker === null && (await fs.readdir(directory)).some((name) => name !== "attempt.json.tmp"))
     throw new Error("upgrade attempt has no readable marker; retain it for inspection");
   return { directory, marker };
 }
@@ -141,6 +141,15 @@ async function readOfferState(path) {
   )
     throw new Error("Invalid saved upgrade offer state");
   return state;
+}
+
+async function wentBack(boxDirectory, version) {
+  try {
+    const last = JSON.parse(await fs.readFile(upgradeResultPath(boxDirectory), "utf8"));
+    return last.status === "rolled-back" && last.toVersion === version;
+  } catch {
+    return false; // Without a readable result the version is tried once more, which writes it again.
+  }
 }
 
 async function downloadUpgradeOffer(run) {
@@ -255,6 +264,8 @@ async function checkUpgradeOffer(
     () => fs.readFile(stagedOffer),
     run,
   );
+  if (offeredInstall && selected.version && (await wentBack(boxDirectory, selected.version)))
+    return deferred("version-returned");
   return !offeredInstall && selected.reason === "release-unavailable"
     ? { status: "none" }
     : selected;
@@ -328,6 +339,7 @@ export async function recheckOfferedUpgrade(
   const offer = await selectOffer(boxDirectory, installedVersion, trustDirectory, () => bytes, run);
   if (offer.status === "deferred") throw new OfferedUpgradeDeferred(offer.reason);
   if (offer.version !== target) throw new OfferedUpgradeDeferred("offer-changed");
+  if (await wentBack(boxDirectory, target)) throw new OfferedUpgradeDeferred("version-returned");
   try {
     await checkUpgradeWindow(boxDirectory, run, true);
   } catch (error) {
@@ -457,7 +469,7 @@ export async function runUpgradeCliMain(args, { stdout, stderr, run } = process)
     if (args[0] === readSettingsVerb && !result.ok) return 1;
     return [offerVerb, offeredCheckVerb, offeredApplyVerb].includes(args[0]) &&
       result.status === "deferred"
-      ? 1
+      ? 75
       : 0;
   } catch (error) {
     stderr.write(String(error instanceof Error ? error.message : error) + "\n");
