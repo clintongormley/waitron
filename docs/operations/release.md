@@ -360,6 +360,10 @@ sudo bash /opt/waitron-host/waitron.sh install v1.3.0-rc.1
 
 ## Offer a release to a group
 
+**Publish no version before a box can go back when a new version does not open (A950, piece 3).** From
+A950's first piece, a box without a spare installs the version you offer it by itself at night, unless
+its **Allow automatic installation** switch is off. The switch is on by default. Nothing is signed or published yet (owner, 2026-12-27).
+
 Once a stable release includes the publication workflow and has a signed
 `waitron-release.json`, use that tag to publish an upgrade offer. First create the
 dedicated `upgrade-offer` release once. Keep it out of the latest-release slot so

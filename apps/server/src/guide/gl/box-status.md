@@ -113,7 +113,12 @@ a páxina advirte de que pode haber problemas que non aparezan nela.
 
 En **Sistema → Estado do servidor**, escolle **Actualizacións automáticas**. Introduce a hora de inicio
 e a de remate na hora do local, cun mínimo de 60 minutos entre elas. Podes rematar despois da medianoite.
-De momento, á noite só se comproba se hai actualizacións dispoñibles.
+
+**Permite a instalación automática** está activado de xeito predeterminado. Mentres o estea, o servidor
+instala as versións novas por si só durante ese horario, pero só se ninguén vendeu nin pagou nos
+últimos dez minutos e non hai ningunha conta aberta. Se unha versión falla neste servidor e se volve
+abrir a anterior, o servidor non proba esa versión outra vez e agarda por unha máis nova. Un servidor
+que ten outro de reserva aínda non instala versións novas por si só.
 
 Para manter o horario e poñer en pausa a instalación, desactiva **Permite a instalación automática**
 e escolle **Garda**. Para omitir a instalación das actualizacións ofrecidas, borra as dúas horas e garda.
@@ -261,8 +266,8 @@ soa cando volve responder o servidor.
 
 Os responsables e os administradores poden reiniciar o servidor.
 
-Se chega un pedido ou un pagamento mentres se pecha Waitron durante unha actualización nocturna
-supervisada, dálle tempo para volver abrir coa versión anterior.
+Se chega un pedido ou un pagamento mentres se pecha Waitron durante unha actualización
+nocturna, dálle tempo para volver abrir coa versión anterior.
 
 ## Axusta o reloxo desde o teu dispositivo {#clock-own-device}
 

@@ -907,8 +907,10 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   front door, and must not write fiscal records. Defined jointly with Waitron Cloud.
 
 - **Automatic upgrades with rollback until a clean, running restart (A950).** A signed numbered release-to-release
-  upgrade on a physical box, the first signed publication and live offer, automatic timer activation
-  and paired upgrades are still open. A799’s historical upgrade testing is part of
+  upgrade on a physical box, the first signed publication and live offer, and paired upgrades are still
+  open. A box now installs the offered version by itself at night; going back when a new version passes
+  its checks but does not open is still to build, and no version is published before that. Alerts for a
+  failed or long-waiting upgrade are next ([plan](superpowers/plans/2026-12-27-a-a950-nightly-install.md)). A799’s historical upgrade testing is part of
   [A950](superpowers/plans/2026-11-09-a950-shorter-upgrades.md) (owner, 2026-11-09).
   [Earlier detail](backlog/box.md#2026-10-23-a799-build-authority-and-history-selection).
   [Detail](backlog/box.md#automatic-upgrades-with-rollback-until-a-clean-running-restart)

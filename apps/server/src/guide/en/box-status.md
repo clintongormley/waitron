@@ -107,8 +107,13 @@ it may not show every problem.
 ## Set the overnight upgrade hours {#automatic-upgrades}
 
 In **System → Box status**, choose **Automatic upgrades**. Enter the start and end in the venue’s
-local time, with at least 60 minutes between them. You can end after midnight. For now, the
-overnight timer only checks for offers.
+local time, with at least 60 minutes between them. You can end after midnight.
+
+**Allow automatic installation** is on by default. While it is on, the box installs new versions by
+itself during these hours, but only when nobody has sold or paid for ten minutes and no bill is
+open. If a version fails on this box and the previous one opens again, the box does not try that
+version again and waits for a newer one. A box with a spare does not install new versions by itself
+yet.
 
 To pause installation and keep your hours, turn off **Allow automatic installation** and choose
 **Save**. To skip installation of offered upgrades, clear both times and save. Choose **Cancel**
@@ -258,7 +263,7 @@ back.
 
 Managers and Admins can restart the box.
 
-If an order or payment arrives as Waitron shuts down during a supervised overnight upgrade,
+If an order or payment arrives as Waitron shuts down during an overnight upgrade,
 give it time to reopen on the old version.
 
 ## Set the clock from your own device {#clock-own-device}

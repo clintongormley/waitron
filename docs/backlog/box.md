@@ -50,7 +50,8 @@ supporting ancient buggy versions."
 Three parts:
 
 - **Upgrading takes no effort.** The shorter A950 plan below is approved (owner, 2026-11-09 22:04).
-  The checked manual path includes an online trial; later automation remains open. Later automation defaults on once activated, with an editable 03:00–05:00 local window.
+  The checked manual path includes an online trial. A box on a numbered release installs offered versions
+  by itself at night, on by default, with an editable 03:00–05:00 local window.
 - **Reasons not to fall behind.** Nothing defines how far behind a box may be. To decide: how many
   versions or months back are still supported; what a box beyond that is told, and where (the
   dashboard, the till, an email); and what it loses: Cloud services, new features, help with
@@ -90,20 +91,24 @@ selector can refuse a replay after a later offer or pause. The
 [release workflow](../operations/release.md#offer-a-release-to-a-group) publishes the signed file
 and checks the exact bytes on GitHub. You can [check a numbered box's signed offer](../../deploy/README.md#checking-the-signed-upgrade-offer)
 from its retained installer. It keeps the most recent verified offer, including a pause, on the
-host outside the rollback copy. Losing that file loses its replay history. You can enable
-overnight checks by hand for rehearsal. The first real publication, default timer activation and
-automatic installation remain open in the
+host outside the rollback copy. Losing that file loses its replay history. The first
+real publication remains open in the
 [staged-offer plan](../superpowers/plans/2026-11-19-a950-staged-offers.md).
 
+**27 December update.** The overnight timer now installs the offered version on a quiet standalone box,
+and it is switched on by the USB recipe and by a checked upgrade with `waitron.sh`. An attempt that is cut off recovers at
+once, and a version that went back is not tried again. Still open: going back when a new version passes
+its checks but does not open (piece 3; no version is published before it), the alerts for a failed or
+long-waiting upgrade ([plan](../superpowers/plans/2026-12-27-a-a950-nightly-install.md)), and the whole
+path on a real box with a signed offer.
+
 **21 November update.** You can run a [supervised offered install](../../deploy/README.md#rehearsing-an-offered-install)
-on a numbered standalone box in the quiet window. The timer still checks offers. Before default
-activation, rehearse the installed command and measure the 04:30 cutoff on the physical box. The
+on a numbered standalone box in the quiet window. Before the first publication,
+rehearse the installed command and measure the 04:30 cutoff on the physical box. The
 new release’s stopped-data check reads the old release’s database. Keep that read working if any
 of the trading columns change, or offered installs will defer.
-A timer enabled by hand stays enabled through driver refreshes. Step 7 still needs to decide
-what happens to those boxes when `waitron-upgrade.service` starts installing.
 Box status shows the latest offered upgrade or rollback once the box reopens. The baseline
-release needs this read before unattended installs start, so it can show a rollback after it
+release needs this read before the first offer, so it can show a rollback after it
 reopens.
 
 **1 December update.** The [two-commit rehearsal](../superpowers/plans/2026-12-01-a950-branch-prerelease-rehearsal.md#1-december-2026-two-commit-rehearsal)
@@ -187,7 +192,7 @@ qualification, and released A947 stream/spare/membership interfaces in that hist
 For the next build, follow the new plan above rather than those superseded dependencies. Reuse settings/window policy after removing retired clock-digest inputs; keep old discovery/journal/admission and A799 download helpers unwired instead of fabricating their inputs. A799 has no separate delivery. Activate only after the new route's applicable real checks pass on the exact releases and platform.
 The historical route described here remains **UNVERIFIED / NOT RUN**. Follow the current manual-path rehearsal linked above for its separate synthetic Linux checks.
 
-The checked manual path retains a stopped copy, requires a successful disposable-copy sale with the copy told its time is synchronised, and offers Restore/Keep (Restore only when the release changes the producer). The release job signs and attaches the release file. The retained installer checks it before downloading a numbered release. A checked numbered upgrade refreshes the keys and verifier. The [offer publisher](../operations/release.md#offer-a-release-to-a-group) signs and reads back the staged offer. A prerelease such as `1.3.0-rc.1` has its own declaration and can be published for checked manual installation. Older lines have [release tooling for maintenance branches](../operations/release.md#cut-a-release-on-an-older-line). Automatic offers take stable releases. You can [check the signed offer](../../deploy/README.md#checking-the-signed-upgrade-offer) on a numbered box and enable overnight checks by hand for rehearsal. The supervised install command applies an offer during the quiet window and rolls back a failed candidate. Box status shows the latest completed offered install or rollback. Administrators can save, pause or clear the installation window in Box status. The [preproduction rehearsal](../superpowers/plans/2026-12-01-a950-branch-prerelease-rehearsal.md#1-december-2026-two-commit-rehearsal) exercised checked install and Restore between commit builds. A signed numbered release-to-release upgrade on a physical box, the first signed publication and live offer, automatic timer activation and paired upgrades are still open. Paired upgrades also bring two-box venues the change of software producer (A993), which is built for single boxes first (owner, 2026-11-22). The password-checked go-back must refuse an upgrade that changed the software producer once its new fiscal installation has opened (A993 plan, decision 2): the old version would write that installation's first record under the old producer. Before enabling scheduled installs, measure the timer, download and trial and use the measured preparation time to set the minimum window. After the first venue come the Cloud release check, password-checked go-back, proof-of-close and backup-stream handoff. Historical release migrations still need qualification. The [two-group plan](../superpowers/plans/2026-11-09-a950-shorter-upgrades.md) records the owner's 9 November decision; the [area detail](#automatic-upgrades-that-can-be-undone-until-the-first-order) retains earlier designs, decisions and library limits.
+The checked manual path retains a stopped copy, requires a successful disposable-copy sale with the copy told its time is synchronised, and offers Restore/Keep (Restore only when the release changes the producer). The release job signs and attaches the release file. The retained installer checks it before downloading a numbered release. A checked numbered upgrade refreshes the keys and verifier. The [offer publisher](../operations/release.md#offer-a-release-to-a-group) signs and reads back the staged offer. A prerelease such as `1.3.0-rc.1` has its own declaration and can be published for checked manual installation. Older lines have [release tooling for maintenance branches](../operations/release.md#cut-a-release-on-an-older-line). Automatic offers take stable releases. You can [check the signed offer](../../deploy/README.md#checking-the-signed-upgrade-offer) on a numbered box. The overnight timer applies an offer during the quiet window and rolls back a failed candidate. Box status shows the latest completed offered install or rollback. Administrators can save, pause or clear the installation window in Box status. The [preproduction rehearsal](../superpowers/plans/2026-12-01-a950-branch-prerelease-rehearsal.md#1-december-2026-two-commit-rehearsal) exercised checked install and Restore between commit builds. A signed numbered release-to-release upgrade on a physical box, the first signed publication and live offer, going back when a new version does not open, and paired upgrades are still open. Paired upgrades also bring two-box venues the change of software producer (A993), which is built for single boxes first (owner, 2026-11-22). The password-checked go-back must refuse an upgrade that changed the software producer once its new fiscal installation has opened (A993 plan, decision 2): the old version would write that installation's first record under the old producer. Before the first publication, measure the timer, download and trial and use the measured preparation time to set the minimum window. After the first venue come the Cloud release check, password-checked go-back, proof-of-close and backup-stream handoff. Historical release migrations still need qualification. The [two-group plan](../superpowers/plans/2026-11-09-a950-shorter-upgrades.md) records the owner's 9 November decision; the [area detail](#automatic-upgrades-that-can-be-undone-until-the-first-order) retains earlier designs, decisions and library limits.
 
 **Open (A2301, 2026-12-23):** an upgrade is refused while a change of the business-day start is saved but
 not yet in force: its trial sale stops with `hours.clock_change_conflict`, because no round-the-clock

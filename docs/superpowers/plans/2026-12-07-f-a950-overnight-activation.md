@@ -1,5 +1,10 @@
 # A950 Step 7 · Signed overnight rehearsal
 
+> **2026-12-27:** The installed service now runs `install-offered-upgrade` itself, with a 60-minute
+> limit, and the USB recipe and a checked upgrade switch the timer on. The temporary drop-in below is no longer needed, and
+> an attempt that is cut off recovers by itself. See the
+> [nightly install plan](2026-12-27-a-a950-nightly-install.md).
+
 Measure whether a standalone box can install a signed offer and, if its checks fail, reopen the
 old release before the overnight window ends. Use the first two real releases as directed in the
 6 December 09:09 Lane F owner relay. The M710q result projects that both unsigned paths fit

@@ -40,12 +40,12 @@
 
 - **Ran**, real unit files with stand-in scripts, systemd 257 in Debian 13:
   - Recovery starts only after every process of the attempt is dead, even one that ignores the polite stop. `ExecStopPost=` starts too early and failed that case, so it is not used.
-  - Stopping the service, a forced kill and a restart of Docker lead to recovery. A shutdown does not; the next machine start recovers.
+  - Stopping the service, a forced kill and a restart of Docker lead to recovery. After a restart of Docker the installation starts again straight after recovery, and the remembered version stops the loop. A shutdown does not; the next machine start recovers.
   - If the recovery itself fails, the next half-hour tick tries it again, also outside the window.
 - **`Requisite=waitron-app.service` stays.** The upgrade stops containers, never that unit (Read: `host.mjs:28-73`), and automatic mode ends before `waitron.sh:1297` restarts it. A restart of it from outside cuts the upgrade, recovers, and starts it again (**Ran**); the version is then remembered, so there is no loop.
 - **A selling venue is not interrupted.** A failed download leaves no attempt, a cut one an empty folder; neither restarts anything (**Ran**). It matters: the run may already have changed the live `.env` (`waitron.sh:475-476`), so `docker compose up` would replace the running container. After "finished", recovery opens the same version again without stopping it (Read).
 - **b. A normal night is not a failure.** "Deferred" leaves with status 75 instead of 1, and the unit has `SuccessExitStatus=75`. "None" is 0 already. A closed window skips the run. None of them starts recovery (**Ran**). The window check must never leave with 75, which would let the installation run. It leaves with 1 (**Ran**); a test pins that.
-- **c. The half-hour timer.** A tick while one runs does nothing (**Ran**). Later ticks try again.
+- **c. The half-hour timer.** systemd holds the timer back until a run ends, so no tick happens during one (**Ran**). Later ticks try again.
 - **d. Hand-installed boxes: the timer is switched on** (`systemctl enable --now`, one line). Otherwise their screen shows a switch that does nothing. `build.sh` names the timer too, instead of relying on Debian's first start.
 - **e. A failed version.** If the box's result file says that the offered version "went back", it defers with `version-returned`. A missing or unreadable file means no failed version; the worst case is one more attempt.
   - **Counts:** a failed shutdown, copy or check, or a cut, once Waitron began to close. A failed shutdown writes nothing today (**Ran**) and would repeat at every tick, so the two "app shutdown" errors now record "went back". A power cut counts because the box cannot tell it from a version that hangs.
