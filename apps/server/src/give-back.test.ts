@@ -78,6 +78,7 @@ import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { REASONS, takeawayRates } from "./testing/adjustment-venue.js";
 import { openedCorrection } from "./testing/invoice-correction.js";
+import { guestBillBalance } from "./guest-table.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { createTable } from "./testing/live-table.js";
@@ -2131,6 +2132,23 @@ describe("POST …/give-back in cash", () => {
       .from(invoiceCorrections)
       .where(eq(invoiceCorrections.id, correctionPart!.correctionId!));
     expect(correction).toMatchObject({ state: "filed", gross: 650, lineIds: null });
+  });
+
+  it("shows a refund of the extra on its own row on the guest bill", async () => {
+    const b = await tab(["Paella"], { withAioli: true });
+    const saleId = await pay(b, [{ cash: "21.50" }]);
+    const lineIds = [aioliOf(await read(saleId)).id];
+    const reply = await give(saleId, await giveBody(saleId, ask("dishes", "2.00", { lineIds })));
+    expect(reply.status, JSON.stringify(reply.json)).toBe(200);
+    const bill = await inTx(venue, (tx) =>
+      guestBillBalance(tx, { billId: b.billId, number: 1, name: null }, new Date(), venue.zoneId),
+    );
+    expect(bill).toMatchObject({
+      courses: [
+        { dishes: [{ price: "19.50", breakdown: { dish: "18.50", extras: [{ price: "1.00" }] } }] },
+      ],
+      history: { total: "19.50" },
+    });
   });
 
   it("gives a cancelled dish's priced extra back with the dish, never twice", async () => {

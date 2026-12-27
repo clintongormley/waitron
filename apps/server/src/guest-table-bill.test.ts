@@ -26,7 +26,8 @@ import {
 } from "@waitron/db";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { eq } from "drizzle-orm";
-import { saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
+import { offerProducts } from "./testing/zone-offers.js";
+import { setMenuOnFullMenu, saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
 import { setMenuBill, setupSetMenuReaders } from "./testing/set-menu-readers-fixture.js";
 import { expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -456,3 +457,35 @@ it.each(["dishes", "goodwill"] as const)(
     });
   },
 );
+
+it("reduces the set price once when a guest gets part of the set price back", async () => {
+  const db = suite.db;
+  const venue = await provisionBillVenue(db);
+  await withTransaction(db, async (tx) => {
+    const { menuId } = await offerProducts(tx, { zone: "tables" });
+    const dish = await tx.select().from(products).where(eq(products.name, "Octopus")).get();
+    await setMenuOnFullMenu(tx, menuId, dish!.id);
+  });
+  const { tabId } = await seatedWith(venue, "Octopus");
+  expect(await readBill(tabId, venue.zoneId)).toMatchObject({ setMenus: [{ price: "14.00" }] });
+  expect(await cashPayment(venue, venue.cookie, tabId, "14.00")).toMatchObject({ status: 200 });
+  const saleId = await invoice.saleOf(venue, tabId);
+  const cookie = await withTransaction(db, (tx) => invoice.adminTillCookie(tx, venue));
+  const url = `/api/transactions/${saleId}/give-back`;
+  const view = (await send(venue.app, cookie, "GET", url)).json as unknown as GiveBackView;
+  const line = view.lines.find((row) => row.gross === "14.00")!;
+  const reason = await withTransaction(db, async (tx) => (await listAdjustmentReasons(tx))[0]!.id);
+  const body = await invoice.giveBackBody(
+    venue,
+    cookie,
+    saleId,
+    invoice.ask("dishes", "5.00", { lineIds: [line.id] }),
+    reason,
+  );
+  expect(await send(venue.app, cookie, "POST", url, body)).toMatchObject({ status: 200 });
+  expect(await readBill(tabId, venue.zoneId)).toMatchObject({
+    history: { total: "9.00" },
+    setMenus: [{ price: "9.00" }],
+    courses: [{ dishes: [{ price: "0.00" }] }],
+  });
+});

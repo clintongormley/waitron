@@ -310,8 +310,9 @@ async function guestCourses(
   }
   const price = (line: TabLine) =>
     centsToDecimal(
-      net.get(line.id) ??
-        decimalToCents(grossOf(line.unitPriceGross, line.quantity, line.priceQuantity)),
+      (net.get(line.id) ??
+        decimalToCents(grossOf(line.unitPriceGross, line.quantity, line.priceQuantity))) -
+        (credits?.get(line.id) ?? 0),
     );
   const setMenus = sets.setMenus.map(({ lineId: id, copyId }) => {
     const line = byId.get(id)!;
@@ -334,8 +335,7 @@ async function guestCourses(
     .map((line) => {
       const children = extras.get(line.lineNo) ?? [];
       const breakdown = { dish: price(line), extras: children.map(price) };
-      const gross = sumDecimals([breakdown.dish, ...breakdown.extras]);
-      const amount = centsToDecimal(decimalToCents(gross) - (credits?.get(line.id) ?? 0));
+      const amount = sumDecimals([breakdown.dish, ...breakdown.extras]);
       const setMenu = setFor.get(line.id) ?? null;
       const free = decimalToCents(amount) === 0;
       if (setMenu && !free) chargedSets.add(setMenu);

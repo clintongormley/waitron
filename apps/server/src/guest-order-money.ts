@@ -250,13 +250,15 @@ export async function guestHistory(
         if (quantity) removed.set(id, { dish: dish!, extras, quantity: quantity / 1000 });
         quantities.set(key, quantities.get(key)! - quantity);
       }
-      for (const { rowId, sold } of family) {
+      for (const [index, { rowId, sold }] of family.entries()) {
         const target = cancels?.partOf.get(rowId) ?? rowId;
         const available = left.get(target) ?? 0;
         const take = Math.min(available, sold);
         if (take <= 0) continue;
         left.set(target, available - take);
-        credits.set(id, (credits.get(id) ?? 0) + take);
+        // Collection shows one combined price. The table shows each extra separately.
+        const line = viewer === "collection" ? id : pairs.familyOf.get(id)![index]!.id;
+        credits.set(line, (credits.get(line) ?? 0) + take);
       }
     }
   }
