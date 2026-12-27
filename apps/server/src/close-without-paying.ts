@@ -385,7 +385,7 @@ export async function prepareCloseWithoutPaying(
   // Closed first, the bill could not take the correction, which would then never file.
   if (issued !== undefined) await refuseWhileAdvanceCorrectionOpen(tx, billId);
   const money = await readPaid(tx, billId);
-  // Find a bill, where a bill the day close left is cancelled, cannot give its money back.
+  // A cancel opened from Find a bill does not go on to a refund.
   if (byDayClose && money.paid + money.tips > 0)
     throw new AppError("bill.payments_received", { workingOrderId: billId });
   // Taking unserved dishes off can remove their rows before the preview is assembled.
@@ -798,7 +798,8 @@ export type CloseDeps = UnpaidDepartureDeps & Pick<InvoiceCorrectionDeps, "invoi
  * bill with none files one receipt, for the dishes left. With nothing served, the ending `cancel`
  * cancels the whole bill instead ({@link cancelBill}).
  * `fallbackLocale` names the reason for an operator with no language of their own. The answer's
- * `state` is the party's; a bill with no party answers `closed`, even one still waiting for a refund.
+ * `state` is the party's, except that a cancel at a table answers `open` also when its table was freed;
+ * a bill with no party answers `closed`, even one still waiting for a refund.
  * Its `receiptPrint` is {@link unprintedReceipt}'s, of the receipt or corrective this filed.
  */
 export async function closeWithoutPaying(

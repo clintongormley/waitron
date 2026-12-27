@@ -1476,7 +1476,7 @@ Lo que pasa después depende de la cuenta:
   quedó así sin pagar no se puede reabrir.
   Si la cuenta fue un error, elige allí **Cancelar cuenta**. Así se cancela también su ticket. Sirve para la cuenta de
   una mesa y para un pedido de mostrador, siempre que ningún plato se haya marcado como servido y no haya nada pagado,
-  pero no si hubo un traspaso de emergencia o una restauración después de emitir el ticket.
+  pero no si otro servidor tomó el relevo o hubo una restauración después de emitir el ticket.
 - **Los clientes han pagado más de lo que ahora suma:** el importe extra está en **Cuentas**, en
   **Pagado de más**.
   Si alguien canceló la cuenta, su propina con tarjeta forma parte del importe extra: se devuelve todo junto. Lo pagado de más que ya dejaste como propina sigue siendo propina.
