@@ -18,25 +18,31 @@ export const UNCHANGED = { lines: [], split: [], identities: [], changed: false 
  * nothing for it. What is done here is timed by this box's own clock, so this is weaker if that is
  * set back; a dish sent on the old box carries that box's time.
  * `closedThere`: the box taken over last closed it after the last copy, and nobody has changed it
- * or its advances since, so what that box filed stands. A bill an emergency switch found open goes
- * by `closedThere` alone: matching its first receipt again does not undo what that box filed. No
+ * or its advances since, so what that box filed stands. A bill an emergency switch found open never
+ * goes by `some`: matching its first receipt again does not undo what that box filed. No
  * box corrects a reopened bill's money before closing it, so such a correction proves the close;
  * one by an earlier box proves nothing here, as it may predate the reopening. Read before pricing
- * writes the bill's discounts, which it reads.
+ * writes the bill's discounts, which it reads. `dishesClosedThere`: the same, whatever has been
+ * corrected of its advances since.
  */
 export async function readReturnedCorrections(
   tx: Transaction,
   billId: string,
   invoiceId: SaleId,
-): Promise<{ some: boolean; closedThere: boolean }> {
-  const { some, proofs, copied, answered, changed } = tx.get<{
+): Promise<{ some: boolean; closedThere: boolean; dishesClosedThere: boolean }> {
+  const { some, closes, proofs, copied, answered, changed } = tx.get<{
     some: number;
+    closes: number;
     proofs: number;
     copied: string | null;
     answered: number;
     changed: number;
   }>(
-    sql`select count(c.id) as some, count(a.operation_id) as proofs,
+    sql`select count(c.id) as some, count(a.operation_id) as closes,
+        count(a.operation_id) filter (where not exists (select 1 from bill_payments p
+          join bill_advances d on d.bill_payment_id = p.id
+          join sales o on ${correctivesOf(sql`o`, sql`d.advance_sale_id`)}
+          where p.working_order_id = ${billId} and o.node_id <> c.node_id)) as proofs,
         (select copied_fingerprint from working_orders where id = ${billId}) as copied,
         exists (select 1 from copied_bill_answers where working_order_id = ${billId}) as answered,
         exists (select 1 from working_order_lines l where l.working_order_id = ${billId}
@@ -54,14 +60,13 @@ export async function readReturnedCorrections(
               select id from working_order_lines where working_order_id = ${billId}))) as changed
       from sales c left join handover_activations a on a.source_node_id = c.node_id
         and a.rowid = (select max(rowid) from handover_activations)
-        and not exists (select 1 from bill_payments p join bill_advances d on d.bill_payment_id = p.id
-          join sales o on ${correctivesOf(sql`o`, sql`d.advance_sale_id`)}
-          where p.working_order_id = ${billId} and o.node_id <> c.node_id)
       where ${correctivesOf(sql`c`, sql`${invoiceId}`)} and c.vat_breakdown <> '[]'
         and not exists (select 1 from sale_lines l where l.sale_id = c.id)`,
   )!;
+  const same = closes > 0 && copied === (await billFingerprints(tx, [billId])).get(billId);
   return {
     some: some > 0 && !answered && !changed,
-    closedThere: proofs > 0 && copied === (await billFingerprints(tx, [billId])).get(billId),
+    closedThere: proofs > 0 && same,
+    dishesClosedThere: same,
   };
 }
