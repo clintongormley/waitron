@@ -339,6 +339,8 @@ describe("Find Bills SQL paging", () => {
     expect(page.rows).toMatchObject([
       { bill: { partyId: seated.partyId, total: "9.00", stillOwed: "9.00", unsent: true } },
     ]);
+    await inTx(venue, async (tx) => tx.execute(sql`update products set available = 0`));
+    expect((await openBills()).rows).toMatchObject([{ bill: { unpriced: true } }]);
   });
 
   it("keeps an open draft outside Find a bill while the current order count includes it", async () => {
@@ -1096,10 +1098,11 @@ describe("Find Bills SQL paging", () => {
         state: "pending",
       });
     });
-    expect((await openBills()).rows).toContainEqual(
-      expect.objectContaining({ refundBillId: id, amount: "4.00" }),
-    );
     const row = await inTx(venue, (tx) => readFindBill(tx, id));
+    for (const filter of ["", "&q=" + row.orderNumber])
+      expect((await openBills(filter)).rows).toContainEqual(
+        expect.objectContaining({ refundBillId: id, amount: "4.00" }),
+      );
     expect(row).toMatchObject({
       total: "18.00",
       paid: "10.00",

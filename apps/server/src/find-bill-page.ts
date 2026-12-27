@@ -16,7 +16,6 @@ import {
 } from "./find-bill-transactions.js";
 import type { CustomerSearchHits } from "./customer-search-list.js";
 import type { TransactionsQuery } from "./find-bill-types.js";
-import type { Logger } from "./logger.js";
 import { readDraftPreview } from "./set-menu-draft-preview.js";
 import type { TradingContext } from "./trading-context.js";
 import type { OrderZoneCondition } from "./zone-access.js";
@@ -24,7 +23,6 @@ import type { OrderZoneCondition } from "./zone-access.js";
 export async function readOpenPage(
   tx: Transaction,
   cfg: TradingContext,
-  log: Logger,
   query: TransactionsQuery,
   inZones: OrderZoneCondition | undefined,
   now: Date,
@@ -34,6 +32,7 @@ export async function readOpenPage(
   found?: FoundSales,
 ) {
   const bills = await openCandidates(tx, inZones, now, canAnswer, canConfirm);
+  const unpriced = new Set<string>();
   for (const bill of bills) {
     if (!bill.unsent || !bill.partyId) continue;
     try {
@@ -47,7 +46,7 @@ export async function readOpenPage(
       bill.total = total;
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
-      log("warn", "bill.unsent_unpriced", { billId: bill.workingOrderId, errorCode: error.code });
+      unpriced.add(bill.workingOrderId);
     }
   }
   const byId = new Map(
@@ -78,14 +77,15 @@ export async function readOpenPage(
       total: sum("total"),
       paid: sum("paid"),
       stillOwed: sum("stillOwed"),
+      unpriced: group.some((b) => unpriced.has(b.workingOrderId)),
       unsent: group.some((b) => b.unsent),
     };
     if (
-      amount !== stringToCents(bill.total) &&
+      (bill.unpriced || amount !== stringToCents(bill.total)) &&
       !group.some(
         (b) =>
           visits.has(b.workingOrderId) ||
-          amount === stringToCents(b.total) ||
+          (!unpriced.has(b.workingOrderId) && amount === stringToCents(b.total)) ||
           matches([
             ...b.tables,
             b.label ?? "",
@@ -106,12 +106,20 @@ export async function readOpenPage(
       { transactionId: "bill:" + key, issuedAt: bill.settledAt ?? bill.openedAt, bill, exact },
     ];
   });
+  const byBill = new Map(bills.map((b) => [b.workingOrderId, b]));
   const refunds = pending.filter((row) => {
+    const source = "refundBillId" in row ? byBill.get(row.refundBillId) : undefined;
     const sale = "correction" in row ? row.correction : "refund" in row ? row.refund : undefined;
     return (
       (!query.staffId || row.staff?.id === query.staffId) &&
       (amount === stringToCents(row.amount) ||
-        matches([sale?.invoiceNumber ?? "", sale?.tableName ?? "", sale?.customerName ?? ""]))
+        matches([
+          sale?.invoiceNumber ?? "",
+          sale?.tableName ?? "",
+          sale?.customerName ?? "",
+          String(sale?.orderNumber ?? source?.orderNumber ?? ""),
+          ...(source?.tables ?? []),
+        ]))
     );
   });
   const rows = [...listed, ...refunds];

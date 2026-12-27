@@ -128,7 +128,6 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
             ? await readOpenPage(
                 tx,
                 deps.cfg,
-                log,
                 query,
                 inZones,
                 now,

@@ -1917,15 +1917,8 @@ describe("A737 Find a bill page", () => {
   it.each([false, true])(
     "settled counter tap opens the paid view or deferred preview (deferred %s)",
     async (deferred) => {
-      const row = {
-        ...billRow({
-          orderStatus: "settled",
-          zoneId: "zone-counter",
-          tables: [],
-          stillOwed: "0.00",
-        }),
-        deferred,
-      };
+      const paid = billRow({ orderStatus: "settled", zoneId: "zone-counter", tables: [] });
+      const row = { ...paid, stillOwed: "0.00", deferred };
       const order = {
         ...waitingBill(row),
         status: "settled",
@@ -1942,7 +1935,7 @@ describe("A737 Find a bill page", () => {
         },
         false,
       );
-      Object.assign(el, { counterWaiting: [order] });
+      Object.assign(el, { counterWaiting: [] });
       await flush(el);
       await chooseBill(view);
       await flush(el);
@@ -2036,11 +2029,13 @@ describe("A737 Find a bill page", () => {
           stillOwed: "0.00",
         }),
       ),
+      listTransactions: async () =>
+        openPage([billRow({ orderStatus: "settled", workingOrderId: "bill-paid" })]),
       getFiledTicket,
     });
     counter.store.addProduct(coffee, "1");
     await flush(el);
-    emit(view, "find-bill-open", { row: billRow({ workingOrderId: "bill-paid" }) });
+    await chooseBill(view);
     await vi.waitFor(() =>
       expect(ticket(el)?.shadowRoot?.querySelector("article")?.textContent).toContain(
         "Paid bill customer name",

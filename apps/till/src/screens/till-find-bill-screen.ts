@@ -1,4 +1,5 @@
-import { liveGate } from "../state/live-gate.js";
+import { repeat } from "lit/directives/repeat.js";
+import { liveRefresh } from "../state/live-gate.js";
 import { TILL_LIVE_TYPES } from "../api/live-connection.js";
 import type { BillSnapshot } from "./find-bill-open.js";
 import {
@@ -190,28 +191,39 @@ export class TillFindBillScreen extends LitElement {
   ];
   @property({ attribute: false }) capabilities: string[] = [];
   @property({ attribute: false }) snapshot?: BillSnapshot;
-  #watch?: ReturnType<typeof liveGate>;
+  #watch?: { stop(): void };
   #watchList() {
     this.#watch?.stop();
     if (!this.isConnected || !this.active) return;
-    this.#watch = liveGate(this.snapshot?.live, {
+    const live = this.snapshot?.live;
+    let changed = false;
+    const watch = liveRefresh(live, {
       types: [...TILL_LIVE_TYPES.floor!, ...TILL_LIVE_TYPES.counter!],
-      intervalMs: 15000,
-      quietWhileConnected: false,
       run: () => {
-        if (
-          (this.kind !== "open" && this.kind !== "any") ||
-          this.busy ||
-          this.listLoading ||
-          this.#refresh ||
-          !this.options ||
-          this.listError
-        )
-          return;
-        this.snapshot?.refresh();
-        this.readAgain();
+        changed = true;
       },
     });
+    const timer = setInterval(() => {
+      if (
+        (!changed && live?.up) ||
+        (this.kind !== "open" && this.kind !== "any") ||
+        this.busy ||
+        this.listLoading ||
+        this.#refresh ||
+        !this.options ||
+        this.listError
+      )
+        return;
+      changed = false;
+      this.snapshot?.refresh();
+      void this.#reread(true, true);
+    }, 5000);
+    this.#watch = {
+      stop() {
+        clearInterval(timer);
+        watch.stop();
+      },
+    };
   }
   @property({ attribute: false }) permissions: string[] = [];
   @property({ attribute: false }) api!: TillApi;
@@ -488,7 +500,7 @@ export class TillFindBillScreen extends LitElement {
   }
   /** Reads every page shown before again, in turn, so a return to the screen keeps staff's place.
    * With `keepRows`, any rows shown stay until the last page answers or a page fails. */
-  async #reread(keepRows = false): Promise<void> {
+  async #reread(keepRows = false, background = false): Promise<void> {
     if (!this.options || !this.active || !this.isConnected || this.#dateErrorField) return;
     const through =
       this.#refresh?.through ??
@@ -517,6 +529,7 @@ export class TillFindBillScreen extends LitElement {
       }
     } catch (error) {
       if (generation !== this.#generation || !this.active || !this.isConnected) return;
+      if (background && kept) return;
       const later = read.length > 0;
       this.listError = {
         page: later ? "more" : "list",
@@ -589,11 +602,22 @@ export class TillFindBillScreen extends LitElement {
     );
   }
   #take(result: TransactionsPage, page: number, shown: FoundRow[]): void {
-    if (page === 0)
+    if (page === 0) {
+      const chosen = this.options?.transactionStaff.find((person) => person.id === this.staffId);
       this.options =
         this.kind === "open"
-          ? { timeZone: result.timeZone!, transactionStaff: result.transactionStaff! }
+          ? { timeZone: result.timeZone!, transactionStaff: result.transactionStaff ?? [] }
           : this.#history;
+      if (
+        chosen &&
+        this.options &&
+        !this.options.transactionStaff.some((person) => person.id === chosen.id)
+      )
+        this.options = {
+          ...this.options,
+          transactionStaff: [...this.options.transactionStaff, chosen],
+        };
+    }
     // Paging is by offset, so a sale recorded between reads would come back a second time.
     const held = new Set(shown.map((row) => row.transactionId));
     this.rows = [...shown, ...result.rows.filter((row) => !held.has(row.transactionId))];
@@ -627,7 +651,7 @@ export class TillFindBillScreen extends LitElement {
   #setDates(preset: (typeof presets)[number]): void {
     if (preset === this.dates.preset) return;
     if (preset === "any" && this.kind === "open") return;
-    if (preset === "any" && !this.chosenKind) {
+    if (preset === "any" && !this.chosenKind && !this.#searching) {
       this.dates = { preset: "unchosen" };
       this.#dateChanged();
       return;
@@ -835,26 +859,32 @@ export class TillFindBillScreen extends LitElement {
             }),
           )}
           ${bills && coming ? heading(this.#orderLabel()) : nothing}
-          ${this.rows.map((row) =>
-            !("type" in row)
-              ? openRow(row, timeZone, disabled, this.snapshot, (name, detail) => {
-                  this.#opened = row.transactionId;
-                  this.#emit(name, detail);
-                })
-              : findBillRow(row, {
-                  timeZone,
-                  disabled,
-                  open: () => {
-                    if (!this.busy && this.active) {
-                      if (row.type === "tip" || row.type === "overpaid") {
-                        void this.#openTip(row, timeZone);
-                        return;
+          ${repeat(
+            this.rows,
+            (row) => row.transactionId,
+            (row) =>
+              !("type" in row)
+                ? openRow(row, timeZone, disabled, this.snapshot, (name, detail) => {
+                    this.#opened = row.transactionId;
+                    this.#emit(name, detail);
+                  })
+                : findBillRow(row, {
+                    timeZone,
+                    disabled,
+                    open: () => {
+                      if (!this.busy && this.active) {
+                        if (row.type === "tip" || row.type === "overpaid") {
+                          void this.#openTip(row, timeZone);
+                          return;
+                        }
+                        this.#opened = row.transactionId;
+                        this.#emit("find-transaction-open", {
+                          row,
+                          found: foundLine(row, timeZone),
+                        });
                       }
-                      this.#opened = row.transactionId;
-                      this.#emit("find-transaction-open", { row, found: foundLine(row, timeZone) });
-                    }
-                  },
-                }),
+                    },
+                  }),
           )}
         </div>
       </div>

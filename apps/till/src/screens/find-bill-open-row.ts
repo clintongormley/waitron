@@ -115,13 +115,15 @@ export function openRow(
       });
     emit("find-bill-open", b.copiedCollection ? { row: b, timeZone } : { row: b });
   }
-  const due = b.deferred
-    ? t("table.bill_deferred")
-    : Number(b.stillOwed) === 0
-      ? t("table.bill_paid")
-      : Number(b.paid) > 0
-        ? counterBalance(b.stillOwed)
-        : "";
+  const due = b.unpriced
+    ? ""
+    : b.deferred
+      ? t("table.bill_deferred")
+      : Number(b.stillOwed) === 0
+        ? t("table.bill_paid")
+        : Number(b.paid) > 0
+          ? counterBalance(b.stillOwed)
+          : "";
   return html`<button
     type="button"
     class="sale"
@@ -132,7 +134,7 @@ export function openRow(
   >
     <span class="time">${rowTime(row.issuedAt, timeZone)}</span>
     <span class="place">${place} <span class="number">${guest}</span></span>
-    <span class="amount">${money(b.total)}</span>
+    <span class="amount">${b.unpriced ? "—" : money(b.total)}</span>
     <span class="way"
       ><span class="detail"
         >${[state(), b.staff[0]?.name, order && counterDishSummary(order)].filter(Boolean).join(" · ")}</span

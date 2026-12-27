@@ -369,33 +369,24 @@ it("lists an unsent table, a parked order and unfinished refunds together withou
     }),
     unsent: true,
   };
+  const unknown = { ...bill, workingOrderId: "u", total: "0", stillOwed: "0", unpriced: true };
   const items = [
     { bill },
     { bill: billRow({ tables: [] }) },
     { correction: openCorrection() },
     { refund: waitingRefund() },
+    { bill: unknown },
   ];
+  const rows = items.map((item, i) => ({
+    ...item,
+    transactionId: String(i),
+    issuedAt: bill.openedAt,
+  }));
   const { el, fetcher } = await mount(
-    findBillApi(async (url) =>
-      json(
-        url.pathname === "/api/bills"
-          ? listPage([])
-          : {
-              ...billOptions,
-              ...listPage(
-                items.map((item, i) => ({
-                  ...item,
-                  transactionId: String(i),
-                  issuedAt: bill.openedAt,
-                })),
-                4,
-              ),
-              dates: null,
-            },
-      ),
-    ),
+    findBillApi(async () => json({ ...listPage(rows, 5), dates: null })),
   );
   const buttons = await ready(el);
+  expect(words(buttons[4])).not.toMatch(/Paid|€0.00/);
   expect(words(buttons[0])).toContain("Table 3");
   expect(words(buttons[0])).toContain("Not sent");
   expect(words(buttons[0])).toContain("€9.00");
@@ -412,6 +403,7 @@ it("lists an unsent table, a parked order and unfinished refunds together withou
     { row: items[1]!.bill },
     { saleId: openCorrection().saleId },
     { saleId: waitingRefund().saleId },
+    { row: unknown },
   ]);
   expect(requests(fetcher, "/api/bills")).toHaveLength(0);
   expect(requests(fetcher, "/api/invoice-corrections")).toHaveLength(0);
@@ -2020,6 +2012,9 @@ it("the chip says Today while the box answers for Today only", async () => {
   await vi.waitFor(() => expect(topBar(el).subtitle).toBe("1 found"));
   expect(presetsAsked(fetcher)).toEqual(["today", "unchosen"]);
   expect(dateChip(el)).toBe("Today");
+  await choose(el, "any");
+  await ready(el);
+  expect(presetsAsked(fetcher).at(-1)).toBe("any");
 });
 it.each([
   ["yesterday", "Yesterday"],
@@ -2441,10 +2436,12 @@ it("refreshes both pages of Open and keeps the visible row when a new order arri
   row(el, "sale-51").scrollIntoView({ block: "end" });
   const top = () => row(el, "sale-49").getBoundingClientRect().top;
   const before = top();
+  row(el, "sale-49").focus({ preventScroll: true });
   rows = [pagedSale(52), ...rows];
   await vi.advanceTimersByTimeAsync(15000);
   await vi.waitFor(() => expect(shown(el)).toHaveLength(52));
   expect(top()).toBeCloseTo(before, 0);
+  expect(el.shadowRoot!.activeElement).toBe(row(el, "sale-49"));
 });
 it("keeps a search's count while Show more waits and after Show more fails", async () => {
   let release!: (response: Response) => void;
@@ -4577,4 +4574,41 @@ it("shows literal refund reasons and both whole Spanish refund rows at phone wid
     expect(button.scrollHeight).toBeLessThanOrEqual(button.clientHeight);
     expect(button.querySelector(".detail")!.getBoundingClientRect().right).toBeLessThanOrEqual(390);
   }
+});
+
+it("keeps the active staff filter visible when Open no longer lists that person", async () => {
+  const { el } = await mount(
+    findBillApi(async (url) =>
+      json(
+        url.pathname.endsWith("options")
+          ? billOptions
+          : { ...openPage([billRow()]), transactionStaff: [] },
+      ),
+    ),
+  );
+  await ready(el);
+  await pick(el, "kind", "sale");
+  await ready(el);
+  await pick(el, "staff", "staff-2");
+  await ready(el);
+  await pick(el, "kind", "open");
+  await ready(el);
+  expect(words(sheetOf(el, "staff")!.querySelector('[slot="trigger"]'))).toBe("Former worker");
+});
+it("keeps the last answer after a failed poll and refreshes again", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  let attempt = 0;
+  const { el } = await mount(
+    findBillApi(async () =>
+      ++attempt === 2
+        ? new Response(null, { status: 503 })
+        : json(openPage([billRow({ label: "Guest" + attempt })])),
+    ),
+  );
+  await ready(el);
+  await vi.advanceTimersByTimeAsync(5000);
+  await el.updateComplete;
+  expect(shown(el)[0]?.textContent).toContain("Guest1");
+  await vi.advanceTimersByTimeAsync(5000);
+  await vi.waitFor(() => expect(shown(el)[0]?.textContent).toContain("Guest3"));
 });

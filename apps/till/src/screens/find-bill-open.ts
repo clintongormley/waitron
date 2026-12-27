@@ -85,14 +85,24 @@ export function openReadyOrder(h: FoundBillOpeningHost, row: BillRow) {
   return true;
 }
 
-export async function showSettledCounter(host: import("lit").LitElement, event: Event) {
+export async function showSettledCounter(
+  host: import("lit").LitElement,
+  event: Event,
+  lists: import("./counter-list-refresh.js").CounterListRefresh,
+) {
   const { id } = (event as CustomEvent<{ id: string }>).detail;
   await host.updateComplete;
   const screen = host.renderRoot.querySelector("till-counter-screen");
   if (!screen) return;
   await screen.updateComplete;
+  if (!screen.counterWaiting.some((row) => row.id === id)) {
+    await lists.refreshWaiting();
+    await host.updateComplete;
+    await screen.updateComplete;
+  }
   const order = screen.counterWaiting.find((row) => row.id === id);
-  if (!order?.closedDeferred) {
+  if (!order || !screen.isConnected) return;
+  if (!order.closedDeferred) {
     screen.dispatchEvent(new CustomEvent("open-paid-order", { detail: { id } }));
     return;
   }
