@@ -38,6 +38,79 @@ function joinedDetails(html: string): string {
   return html.replaceAll(/<dt>([^<]*)<\/dt> <dd>([^<]*)<\/dd>/g, "<p>$1 $2</p>");
 }
 
+describe("recovery page idle retry", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function listening(overrides: Partial<RecoveryDeps> = {}) {
+    vi.useFakeTimers();
+    const onRetry = vi.fn(() => Promise.resolve());
+    const app = recoveryApp({
+      state,
+      logDir: join(tmpdir(), "wt-absent-log"),
+      knownSecrets: NO_SECRETS,
+      onRetry,
+      ...overrides,
+    });
+    const close = app.startRetry();
+    return { app, close, onRetry };
+  }
+
+  it.each([{}, { uncounted: true as const }])(
+    "retries unattended despite probes %j",
+    async (options) => {
+      const { app, onRetry } = listening(options);
+      vi.advanceTimersByTime(299_999);
+      await app.request("/recovery-api/status");
+      await app.request("/favicon.ico");
+      expect(onRetry).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(onRetry).toHaveBeenCalledWith("normal");
+      await app.request("/recovery-api/retry", { method: "POST" });
+      vi.advanceTimersByTime(300_000);
+      expect(onRetry).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("waits five minutes from the last overlapping form or page finishing", async () => {
+    const { app, onRetry } = listening();
+    const held = Promise.withResolvers<void>();
+    app.post("/recovery-api/form", async (c) => {
+      await held.promise;
+      return c.text("done");
+    });
+    const form = app.request("/recovery-api/form", { method: "POST" });
+    await app.request("/");
+    vi.advanceTimersByTime(300_000);
+    expect(onRetry).not.toHaveBeenCalled();
+    held.resolve();
+    await form;
+    vi.advanceTimersByTime(299_999);
+    await app.request("/");
+    vi.advanceTimersByTime(299_999);
+    expect(onRetry).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { refusedAtStart: true as const },
+    { state: { ...state, refused: true as const }, uncounted: true as const },
+  ])("keeps a refusal manual %j", (options) => {
+    const { onRetry } = listening(options);
+    vi.advanceTimersByTime(600_000);
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it("does not restart after the listener closes", () => {
+    const { close, onRetry } = listening();
+    close();
+    vi.advanceTimersByTime(300_000);
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+});
+
 describe("recoveryApp", () => {
   it("states the count and the last error on the page", async () => {
     const app = recoveryApp({
