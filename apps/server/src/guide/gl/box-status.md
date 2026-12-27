@@ -116,8 +116,7 @@ e a de remate na hora do local, cun mínimo de 60 minutos entre elas. Podes rema
 
 **Permite a instalación automática** está activado de xeito predeterminado. Mentres o estea, o servidor
 instala as versións novas por si só durante ese horario, pero só se ninguén vendeu nin pagou nos
-últimos dez minutos e non hai ningunha conta aberta. Se unha versión falla neste servidor e se volve
-abrir a anterior, o servidor non proba esa versión outra vez e agarda por unha máis nova. Un servidor
+últimos dez minutos e non hai ningunha conta aberta. Un servidor
 que ten outro de reserva aínda non instala versións novas por si só.
 
 Para manter o horario e poñer en pausa a instalación, desactiva **Permite a instalación automática**

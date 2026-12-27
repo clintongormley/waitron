@@ -35,7 +35,7 @@
 | Cut off | What happens (**Ran**, the real `transaction.mjs`, stopped at each point) |
 | --- | --- |
 | Before Waitron closes, downloads included | Waitron keeps running, and nothing restarts it. The next attempt or machine start removes the empty folder |
-| While closing, copying or checking | Old version, old data, recorded as "went back" |
+| From the first record, written just before the stop, until the checks end | Old version, old data, recorded as "went back" |
 | After "finished", while opening | The new version opens, recorded as "upgraded" |
 
 - **Ran**, real unit files with stand-in scripts, systemd 257 in Debian 13:
@@ -44,11 +44,11 @@
   - If the recovery itself fails, the next half-hour tick tries it again, also outside the window.
 - **`Requisite=waitron-app.service` stays.** The upgrade stops containers, never that unit (Read: `host.mjs:28-73`), and automatic mode ends before `waitron.sh:1297` restarts it. A restart of it from outside cuts the upgrade, recovers, and starts it again (**Ran**); the version is then remembered, so there is no loop.
 - **A selling venue is not interrupted.** A failed download leaves no attempt, a cut one an empty folder; neither restarts anything (**Ran**). It matters: the run may already have changed the live `.env` (`waitron.sh:475-476`), so `docker compose up` would replace the running container. After "finished", recovery opens the same version again without stopping it (Read).
-- **b. A normal night is not a failure.** "Deferred" leaves with status 75 instead of 1, and the unit has `SuccessExitStatus=75`. "None" is 0 already. A closed window skips the run. None of them starts recovery (**Ran**). The window check must never leave with 75, which would let the installation run. It leaves with 1 (**Ran**); a test pins that.
+- **b. A normal night is not a failure.** "Deferred" leaves with status 75 instead of 1 (still 1 when the tool prints no answer), and the unit has `SuccessExitStatus=75`. "None" is 0 already. A closed window skips the run. None of them starts recovery (**Ran**). The window check must never leave with 75, which would let the installation run. It leaves with 1 (**Ran**); a test pins that.
 - **c. The half-hour timer.** systemd holds the timer back until a run ends, so no tick happens during one (**Ran**). Later ticks try again.
 - **d. Hand-installed boxes: the timer is switched on at the box's first upgrade** (`systemctl enable --now`, one line), which it needs anyway before it can take numbered releases; the first install places no upgrade units. Otherwise their screen shows a switch that does nothing. `build.sh` names the timer too, instead of relying on Debian's first start.
 - **e. A failed version.** If the box's result file says that the offered version "went back", it defers with `version-returned`. A missing or unreadable file means no failed version; the worst case is one more attempt.
-  - **Counts:** a failed shutdown, copy or check, or a cut, once Waitron began to close. A failed shutdown writes nothing today (**Ran**) and would repeat at every tick, so the two "app shutdown" errors now record "went back". A power cut counts because the box cannot tell it from a version that hangs.
+  - **Counts:** a failed shutdown (a Docker error once the stop is requested included), copy or check, or a cut, once Waitron began to close. A failed shutdown writes nothing today (**Ran**) and would repeat at every tick, so the two "app shutdown" errors now record "went back". A power cut counts because the box cannot tell it from a version that hangs.
   - **Does not count:** paused, window over, not quiet or already stopped (also when noticed while closing), no space, download failed, or a failed trial of the database changes. None of these writes "went back" (Read).
   - **Tried again:** a newer version, or a manual install, which never reads the file. It holds one result, so an older failed version offered again gets one more try. `reset` keeps it.
 - **A leftover folder without its record** stops a machine start today: with only `attempt.json.tmp` or `candidate-compose.json` in it, recovery fails (**Ran**). So `attempt.json` is deleted last, and a folder with only `attempt.json.tmp` counts as empty.
@@ -153,6 +153,8 @@ files:
 **Not proven:** that a box offline for weeks hears anything. It cannot know that a version waits.
 
 ## Questions for the watcher
+
+**Answered by the watcher, 27 December, 00:35: yes to both.** The failed-upgrade alert also covers a power cut.
 
 1. **May a power cut during the upgrade count as a failure?** The box then waits for our next version. Already asked; the plan goes on with yes.
 2. **May the 14-day alert also show when a manager switched automatic installation off?** Recommended: yes. Otherwise nobody hears that such a box falls behind.

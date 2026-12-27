@@ -7,7 +7,7 @@ OnFailure=waitron-upgrade-interrupted.service
 [Service]
 Type=oneshot
 TimeoutStartSec=60min
-# waitron.sh leaves with 75 when it installs nothing this time.
+# 75 is a deferral. The window check must never leave with it: the installation would run.
 SuccessExitStatus=75
 EnvironmentFile=-/opt/waitron-host/service.env
 ExecCondition=/opt/waitron-host/waitron.sh check-upgrade-window

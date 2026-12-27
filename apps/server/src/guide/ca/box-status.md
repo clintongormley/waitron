@@ -125,8 +125,7 @@ les dues hores. Pots acabar després de mitjanit.
 
 **Permet la instal·lació automàtica** està activat per defecte. Mentre ho estigui, el servidor
 instal·la les versions noves tot sol durant aquest horari, però només si ningú no ha venut ni pagat
-en els últims deu minuts i no hi ha cap compte obert. Si una versió falla en aquest servidor i es
-torna a obrir l’anterior, el servidor no torna a provar aquella versió i n’espera una de més nova.
+en els últims deu minuts i no hi ha cap compte obert.
 Un servidor que en té un altre de reserva encara no instal·la versions noves tot sol.
 
 Per suspendre la instal·lació sense perdre l’horari, desactiva **Permet la instal·lació

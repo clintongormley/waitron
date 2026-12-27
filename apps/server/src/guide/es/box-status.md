@@ -123,9 +123,8 @@ hora de fin puede ser después de medianoche.
 
 **Permitir la instalación automática** está activado de forma predeterminada. Mientras lo esté, el
 servidor instala las versiones nuevas por sí solo durante ese horario, pero solo si nadie ha vendido
-ni pagado en los últimos diez minutos y no hay ninguna cuenta abierta. Si una versión falla en este
-servidor y vuelve a abrirse la anterior, el servidor no prueba esa versión otra vez y espera a una
-más reciente. Un servidor que tiene otro de reserva todavía no instala versiones nuevas por sí solo.
+ni pagado en los últimos diez minutos y no hay ninguna cuenta abierta. Un servidor que tiene otro de
+reserva todavía no instala versiones nuevas por sí solo.
 
 Para pausar la instalación y conservar el horario, desactiva **Permitir la instalación automática**
 y elige **Guardar**. Para omitir la instalación de actualizaciones ofrecidas, borra ambas horas y

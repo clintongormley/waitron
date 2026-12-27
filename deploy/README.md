@@ -383,8 +383,8 @@ switched on and connected agree with its clock or someone confirms it.
 
 Docker restarts individual containers. `waitron-app.service` checks recovery each time it
 starts, before opening the group; it does not monitor running containers. It starts at boot, and
-`waitron-upgrade-interrupted.service` restarts it when an overnight upgrade fails or is cut off after
-Waitron began to close. An upgrade disables the
+`waitron-upgrade-interrupted.service` restarts it when an overnight upgrade fails or is cut off once
+Waitron is closing, or about to. An upgrade disables the
 existing containers' restart policies before recording its attempt, and restores the
 Compose-declared policies when reopening after the recorded decision. `waitron-upgrade-recovery.service` runs
 before Docker after a restart; a held manual attempt keeps the app stopped for your choice.
@@ -604,8 +604,9 @@ sudo bash /opt/waitron-host/waitron.sh check-upgrade-offer
 ```
 
 The check leaves the app running and installs nothing. It prints one JSON line and exits zero for
-an offer or for `{"status":"none"}`. A deferred check includes a reason and exits with status 75.
-If a manual upgrade is held, resolve it before checking again.
+an offer or for `{"status":"none"}`. A deferred check includes a reason and exits with status 75, or
+with 1 when the upgrade tool gave no answer. If a manual upgrade is held, resolve it before checking
+again.
 
 Once the installed image supports the Cloud check, a connected box asks Waitron Cloud about
 the exact version before offering a numbered upgrade and again before installing it. A paused
@@ -628,10 +629,10 @@ this box.
 
 #### The overnight timer
 
-Within the saved hours, a box on a numbered release installs the version it is offered. The USB recipe
-switches the timer on. On a box set up with `waitron.sh`, the first [checked
-upgrade](#checked-manual-upgrades) switches it on; the first install does not. Read its results in the
-system log.
+Within the saved hours, a quiet box without a spare, on a numbered release, installs the version it
+is offered. The USB recipe switches the timer on. On a box set up with `waitron.sh`, the first
+[checked upgrade](#checked-manual-upgrades) switches it on; the first install does not. Read its
+results in the system log.
 
 ```bash
 sudo journalctl -u waitron-upgrade.service
@@ -687,7 +688,7 @@ it prints an error. Check **Last offered upgrade** in **Box status** for the mos
 completed offered upgrade or rollback.
 
 After a rollback, the box defers that version with `version-returned` and waits for a newer one. An
-upgrade cut off after Waitron began to close also counts as a rollback when the old version reopens.
+upgrade cut off once Waitron is closing, or about to, also counts as a rollback when the old version reopens.
 You can still install the version by hand. The box remembers only the latest result, so an older version
 that failed gets one more attempt if you offer it again.
 
