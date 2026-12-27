@@ -257,7 +257,7 @@ export async function finishPasskeyRegistration(
   return { credentialId: cred.id };
 }
 
-const outsideStarts = new WeakMap<object, string[]>();
+const connectionKeys = new WeakMap<object, symbol>();
 
 /**
  * A DISCOVERABLE (usernameless) login — no `allowCredentials`, so the person is resolved from the
@@ -272,19 +272,16 @@ export async function beginPasskeyAuthentication(
     rpID: input.rpId,
     userVerification: "required",
   });
-  // Make room before the box-wide limit can displace a different connection's login.
-  const starts = input.connection && outsideStarts.get(input.connection);
-  if (starts?.length === 4)
-    await tx.delete(signInChallenges).where(eq(signInChallenges.id, starts[0]!));
+  const key = input.connection && (connectionKeys.get(input.connection) ?? Symbol());
+  if (input.connection && key) connectionKeys.set(input.connection, key);
   const challengeHandle = await insertSignInChallenge(tx, {
     kind: "passkey_login",
     personId: null,
     challenge: options.challenge,
     outsideAddress: dashboardAddress(),
     lifetimeMs: CHALLENGE_TTL_MS,
+    connectionKey: key,
   });
-  if (input.connection)
-    outsideStarts.set(input.connection, [...(starts ?? []).slice(-3), challengeHandle]);
   return { challengeHandle, options };
 }
 

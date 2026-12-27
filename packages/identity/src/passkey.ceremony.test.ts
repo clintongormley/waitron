@@ -225,6 +225,24 @@ describe("signing in and checking a passkey", () => {
     });
   });
 
+  it("finishes an outside sign-in after 64 other connections from one address fill their slots", async () => {
+    const personId = await seedPerson(suite.db, "admin");
+    const address = "staff.example.org";
+    const sign = await seedSigningPasskey(personId, 0, address);
+    await withOutsideDashboard(address, async () => {
+      const begin = (connection: object) =>
+        run((tx) => beginPasskeyAuthentication(tx, { rpId: RP_ID, connection }));
+      const first = await begin({});
+      for (let i = 0; i < 64; i++) {
+        const connection = { remoteAddress: "192.0.2.1" };
+        for (let slot = 0; slot < 4; slot++) await begin(connection);
+      }
+      expect((await signIn(first.challengeHandle, sign(first.options.challenge))).personId).toBe(
+        personId,
+      );
+    });
+  });
+
   it.each([900000, -1, 86400000])(
     "accepts passkeys during a password block and after expiry or clock correction (%i ms)",
     async (offset) => {

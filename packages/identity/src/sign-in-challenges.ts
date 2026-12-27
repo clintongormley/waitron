@@ -1,5 +1,5 @@
 import { signInChallenges, type Transaction } from "@waitron/db";
-import { and, desc, eq, gt, inArray, isNotNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, gt, isNotNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 
 export type SignInChallengeKind = typeof signInChallenges.$inferSelect.kind;
 export const TOTP_ENROLLMENT_TTL_MS = 15 * 60 * 1000;
@@ -16,9 +16,13 @@ export function lapsedSignInChallenge(now: Date): SQL {
   )!;
 }
 
+// Keep only anonymous connection keys for pending challenges, never the sockets.
+let owners = new Map<string, symbol>();
+
 export async function insertSignInChallenge(
   tx: Transaction,
   row: {
+    connectionKey?: symbol | undefined;
     kind: SignInChallengeKind;
     personId: string | null;
     lifetimeMs: number;
@@ -31,7 +35,7 @@ export async function insertSignInChallenge(
     encryptedSecret?: string;
   },
 ): Promise<string> {
-  const { now = new Date(), lifetimeMs, ...values } = row;
+  const { now = new Date(), lifetimeMs, connectionKey, ...values } = row;
   await tx.delete(signInChallenges).where(lapsedSignInChallenge(now));
   const [inserted] = await tx
     .insert(signInChallenges)
@@ -44,14 +48,17 @@ export async function insertSignInChallenge(
   if (row.kind === "passkey_login" && row.outsideAddress != null) {
     // Insertion order also separates requests that arrived in the same millisecond.
     const { id, kind, outsideAddress } = signInChallenges;
-    const displaced = tx
+    const pending = await tx
       .select({ id })
       .from(signInChallenges)
       .where(and(eq(kind, "passkey_login"), isNotNull(outsideAddress)))
-      .orderBy(desc(sql`rowid`))
-      .limit(1)
-      .offset(100);
-    await tx.delete(signInChallenges).where(inArray(id, displaced));
+      .orderBy(sql`rowid`);
+    if (connectionKey) owners.set(inserted!.id, connectionKey);
+    owners = new Map(pending.map(({ id }) => [id, owners.get(id) ?? Symbol()]));
+    const groups = Map.groupBy(pending, ({ id }) => owners.get(id)!);
+    const [largest] = [...groups.values()].sort((a, b) => b.length - a.length);
+    if (largest && (largest.length > 4 || pending.length > 300))
+      await tx.delete(signInChallenges).where(eq(id, largest[0]!.id));
   }
   return inserted!.id;
 }
