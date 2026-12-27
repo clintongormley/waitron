@@ -158,19 +158,17 @@ export async function setAside(
 
 /** Sets aside the tips of the cancelled bill `billId` that staff have not kept, as they go back to the
  * guest with the rest of its money. After {@link setAside}, which shares out only the meal's money.
- * Once the report of the day it was opened, at `openedAt`, is written, they stay tips. */
-export async function setTipsAside(
-  tx: Transaction,
-  billId: string,
-  openedAt: string,
-): Promise<void> {
+ * One paid on a day whose report is written stays a tip: reopening can carry its payment to a bill
+ * opened since. The day it was asked for is never after the day the reports count it on. */
+export async function setTipsAside(tx: Transaction, billId: string): Promise<void> {
   if (!(await isCancelled(tx, billId))) return;
-  const day = businessDayAt(await readVenueClock(tx), new Date(openedAt));
-  if ((await tx.$count(tipOpenings, eq(tipOpenings.businessDay, day))) > 0) return;
+  const clock = await readVenueClock(tx);
   for (const { row, netTip } of (await readHeld(tx, [billId])).held) {
     if (row.state !== "received") continue;
     const cents = decimalToCents(netTip) - (await remainingKeptTip(tx, row.id));
     if (cents <= 0) continue;
+    const day = businessDayAt(clock, new Date(row.createdAt));
+    if ((await tx.$count(tipOpenings, eq(tipOpenings.businessDay, day))) > 0) continue;
     await tx
       .update(billPayments)
       .set({ tip: row.tip - cents, held: row.held + cents })
@@ -195,7 +193,7 @@ export async function settleClosedWithNoTill(
   const over = await excessOnIssuedSale(tx, billId);
   if (over !== undefined)
     await setAside(tx, await excessPayments(tx, billId, await readHeld(tx, [billId]), over));
-  await setTipsAside(tx, billId, during);
+  await setTipsAside(tx, billId);
   const found = await readyToIssue(tx, billId, { closeZero: true, keptAt: during }, false, false);
   if (!("ready" in found)) return;
   const { received, advancePayments, crediting, held, figures } = found.ready;

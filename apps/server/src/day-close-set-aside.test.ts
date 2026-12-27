@@ -12,9 +12,10 @@ import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { readDailySalesFigures } from "./daily-sales-figures.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import { readReceiptPayments } from "./receipt-payments.js";
+import { addDish } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { numberBill } from "./testing/bill-identities.js";
-import { inTx, seatedWith, takeContribution } from "./testing/bill-venue.js";
+import { inTx, seatedWith, strandedPending, takeContribution } from "./testing/bill-venue.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
@@ -22,8 +23,9 @@ import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
+import { createTable } from "./testing/live-table.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
-import { printBill } from "./testing/split-after-print-fixture.js";
+import { printBill, serve, split } from "./testing/split-after-print-fixture.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import "./errors.js";
 
@@ -253,8 +255,44 @@ describe("a cancelled bill whose money the day close set aside", () => {
     expect(await takings()).toEqual(wasTaken);
   });
 
-  it("sets each tip aside with its own payment, and never one already given back", async () => {
+  it("leaves the tip of a day whose report is written on a bill reopened since, and gives back a later one", async () => {
+    const printed = await seatedWith(venue(), "Octopus");
+    ok(await serve(venue(), printed, printed.tabId));
+    ok(await printBill(venue(), printed, printed.tabId, true));
+    await takeContribution(venue(), printed.tabId, "5.00", { method: "card", tip: "1.00" });
+    await closeDay();
+    const written = await takings();
+    const { id: tableId } = await inTx(venue(), (tx) =>
+      createTable(tx, { label: `S-${randomUUID().slice(0, 8)}`, zoneId: venue().zoneId }),
+    );
+    const { app, cookie, db } = venue();
+    const place = { to: { tableId }, otherPartyId: null, expectedEdits: [] };
+    const reopened = await split(venue(), printed.tabId, cookie, app, place);
+    ok(reopened);
+    const tabId = reopened.json.billId as string;
+    const { partyId } = db.get<{ partyId: string }>(
+      sql`select party_id as partyId from working_orders where id = ${tabId}`,
+    )!;
+    await addDish(venue(), { partyId, tabId }, venue().offerFor("Croquettes"), "fire");
+    await takeContribution(venue(), tabId, "3.00", { method: "card", tip: "0.50" });
+    ok(
+      await cancelItemHttp(db, app, cookie, tabId, 1, undefined, {
+        reasonId: await inTx(venue(), (tx) => cancelReasonId(tx)),
+        approver: settled.ADMIN_PIN(),
+      }),
+    );
+    await cancel(tabId);
+    await closeDay("2027-01-14");
+    expect(await shown({ tabId, partyId })).toMatchObject({ over: "8.50", listed: [850] });
+    expect(await takings()).toEqual(written);
+  });
+
+  it("sets each tip aside with its own payment, and never one declined or already given back", async () => {
     const bill = await tipped(true, ["5.00", "1.00"], ["3.00", "0.50"], ["2.00", "0.00"]);
+    const declined = await strandedPending(venue(), bill.tabId, 400, 100);
+    venue().db.run(
+      sql`update bill_payments set state = 'failed', failed_at = created_at where id = ${declined}`,
+    );
     await cancel(bill.tabId);
     ok(await settled.refund(bill.tabId, bill.payments[0]!, "5.00", { tip: "1.00" }));
     await closeDay();

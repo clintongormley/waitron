@@ -186,7 +186,7 @@ export async function issueBillAtClose(
     await setAside(tx, await excessPayments(tx, billId, paid, overpaidBy(owed)!));
   }
   if (lines === 0) {
-    await setTipsAside(tx, billId, bill.openedAt);
+    await setTipsAside(tx, billId);
     takenOff.push(...(await discardDayCloseDraft(tx, billId)));
     if (holdsNothing) await abandonBill(tx, billId);
     else await settleEmptyBill(tx, billId, settledAt.toISOString(), false, deps.log);
