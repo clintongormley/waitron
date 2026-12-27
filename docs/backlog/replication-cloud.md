@@ -324,9 +324,11 @@ stream, which spare takes over, and how alerts and the update order (A950) work 
 
 ## A1342: return a stopped box's records before reset
 
-Returning sales does not copy bill payments or tip history. If the receiving box
-lacked those payments, staff cannot see them, including money held back from the meal, or who
-kept a tip and when. The tip total can be wrong if the bill history is missing.
+Returning sales does not copy bill payments or tip history. After an emergency switch,
+Alerts lists missing cash and card payments on unfinished bills, including advances, and
+completed refunds on those payments. Staff reconcile them by hand. The warning shows up to
+20 entries and counts the rest when their IDs fit. It does not reconstruct who kept a tip
+or when. The tip total can be wrong if the bill history is missing.
 
 After an emergency switch, a refund the old box recorded after settlement blocks more refunds on that payment,
 even if it failed or was already in the copy. One exception is a declined SumUp refund at collection

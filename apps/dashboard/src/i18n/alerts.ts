@@ -1,4 +1,5 @@
 import { roundedShortfall } from "@waitron/shared/src/i18n/disk-space.js";
+import { centsToDecimal, formatRecentMinute } from "@waitron/shared";
 import {
   alertMessage as registeredMessage,
   alertWords,
@@ -6,6 +7,10 @@ import {
   registerAlertWords,
 } from "@waitron/dashboard-kit";
 import {
+  MISSING,
+  MORE_MONEY,
+  TOOK,
+  REFUNDED,
   ALERT_MESSAGES,
   ALERT_WORDS,
   OVERPAID_RECEIPTS,
@@ -32,6 +37,19 @@ export function alertMessage(
       locale ?? currentLocale(),
     );
     if (reason) return `${t("backup.fault.disk_low.first", locale)}. ${reason}`;
+  }
+  if (code === "bill.returned_payment_conflict" && Array.isArray(params.lines)) {
+    const l = locale ?? currentLocale();
+    const rows = params.lines.map(({ orderNumber, orderLabel, at, cents, method, refunded }) => {
+      const amount = centsToDecimal(cents);
+      const what = alertWords(refunded ? REFUNDED : TOOK, { taken: amount, finished: amount }, l);
+      const how = t(method === "cash" ? "orders.detail.cash" : "orders.detail.card", l);
+      return `#${orderNumber} · ${orderLabel ?? t("orders.counter", l)} · ${formatRecentMinute(at, l)} · ${how} · ${what}`;
+    });
+    if (params.overflow) rows.push(alertWords(MORE_MONEY, {}, l));
+    else if (params.more)
+      rows.push(t("business_day.conflicts_more", l).replace("{count}", String(params.more)));
+    return [alertWords(MISSING, {}, l), ...rows].join("\n");
   }
   const message = registeredMessage(code, params, locale);
   if (code !== "bill.overpaid") return message;

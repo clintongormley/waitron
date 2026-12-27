@@ -1,3 +1,4 @@
+import { warnMissingMoney } from "./return-money-alert.js";
 import { stopReturnedCollection } from "./collection-cancel.js";
 import { savePaymentDifference } from "./return-payment-differences.js";
 import { peerBodyLimit } from "./peer-route-limits.js";
@@ -98,6 +99,7 @@ export function mountReturnRecordsApi(
                   }
                 : {},
           });
+          if (activation?.scenario === "emergency") await warnMissingMoney(tx, body.money, now);
           if (typeof complete !== "boolean") return complete;
           if (takeover !== undefined && complete)
             await recordReturnBatchTx(tx, {

@@ -79,7 +79,12 @@ export function renderAlertMessage(
   caseLink: FilingCaseLink | undefined,
   renderLink: (href: string, label: string) => TemplateResult,
 ) {
-  if (caseLink === undefined) return wholeTimes(alertMessage(alert.code, alert.params));
+  if (caseLink === undefined) {
+    const words = alertMessage(alert.code, alert.params);
+    return words
+      .split("\n")
+      .flatMap((line, i) => (i ? [html`<br />`, ...wholeTimes(line)] : wholeTimes(line)));
+  }
   return html`${
     caseLink.message === "alerts.incident_filing_case"
       ? html`${wholeTimes(alertMessage(alert.code, alert.params))} `
@@ -185,6 +190,25 @@ export function alertButtonTemplates(
   { incidentId, screen, diagnostics }: AlertButtons,
   busy: boolean,
 ): TemplateResult {
+  const lines = alert.params.lines;
+  if (
+    screen === "orders" &&
+    alert.code === "bill.returned_payment_conflict" &&
+    Array.isArray(lines)
+  ) {
+    const handle = alertButtonTemplates(alert, { screen: null, incidentId, diagnostics }, busy);
+    return html`${handle}${lines
+      .filter(
+        (line, i) => line.held && lines.findIndex((other) => other.orderId === line.orderId) === i,
+      )
+      .map(({ orderId, orderNumber }) =>
+        alertButtonTemplates(
+          { ...alert, params: { orderId, orderNumber, moneyLink: true } },
+          { screen, incidentId: null, diagnostics: false },
+          busy,
+        ),
+      )}`;
+  }
   const destination = screen === null ? null : alertDestination(alert, screen);
   const href = destination?.orderId
     ? `/orders/order/${encodePathSegment(destination.orderId)}`
@@ -220,7 +244,7 @@ export function alertButtonTemplates(
             }
             emitFrom(e, "wt-alert-go-to", destination);
           }}
-          >${destination.path ? t("alerts.see_bills") : goToLabel(destination.screen)}</wt-button
+          >${destination.path ? t("alerts.see_bills") : goToLabel(destination.screen)}${alert.params.moneyLink ? ` #${alert.params.orderNumber}` : ""}</wt-button
         >`
   }${
     diagnostics

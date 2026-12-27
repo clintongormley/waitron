@@ -3189,3 +3189,38 @@ export const SETTLE_OVERPAID = {
     "gl-ES": "Resólvea en «Busca unha conta» nun punto de venda.",
   },
 };
+
+export const TOOK = {
+  en: "The old box took {taken:money}.",
+  es: "El servidor anterior cobró {taken:money}.",
+  "ca-ES": "El servidor anterior va cobrar {taken:money}.",
+  "ca-ES-valencia": "El servidor anterior va cobrar {taken:money}.",
+  "eu-ES": "Aurreko Waitron zerbitzariak {taken:money} kobratu zituen.",
+  "gl-ES": "O servidor anterior cobrou {taken:money}.",
+};
+
+export const REFUNDED = {
+  en: "The old box refunded {finished:money}.",
+  es: "El servidor anterior devolvió {finished:money}.",
+  "ca-ES": "El servidor anterior va retornar {finished:money}.",
+  "ca-ES-valencia": "El servidor anterior va retornar {finished:money}.",
+  "eu-ES": "Aurreko Waitron zerbitzariak {finished:money} itzuli zituen.",
+  "gl-ES": "O servidor anterior devolveu {finished:money}.",
+};
+
+export const MISSING = {
+  en: "Money not recorded on this box",
+  es: "Dinero que no consta en este servidor",
+  "ca-ES": "Diners que no consten en aquest servidor",
+  "ca-ES-valencia": "Diners que no consten en este servidor",
+  "eu-ES": "Waitron zerbitzari honetan erregistratu gabeko dirua",
+  "gl-ES": "Diñeiro que non consta neste servidor",
+};
+export const MORE_MONEY = {
+  en: "and more",
+  es: "y más",
+  "ca-ES": "i més",
+  "ca-ES-valencia": "i més",
+  "eu-ES": "eta gehiago",
+  "gl-ES": "e máis",
+};

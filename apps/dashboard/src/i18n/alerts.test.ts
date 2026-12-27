@@ -2801,3 +2801,29 @@ it("names the bill and both amounts set aside after a switch", () => {
   }
   expect(new Set(others).size).toBe(5);
 });
+
+it("Missing money in six languages names each payment and refund and counts omitted entries", () => {
+  const entry = { orderNumber: 57, orderLabel: "T8", at: "2026-09-14T12:05:00Z" };
+  const lines = [
+    { ...entry, cents: 3000, method: "card", refunded: false },
+    { ...entry, cents: 500, method: "cash", refunded: true },
+  ];
+  for (const locale of ["en", "es", "ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"]) {
+    const words = alertMessage("bill.returned_payment_conflict", { lines, more: 231 }, locale);
+    for (const part of [
+      "57",
+      "T8",
+      "12:05",
+      "231",
+      t("orders.detail.cash", locale),
+      t("orders.detail.card", locale),
+    ])
+      expect(words).toContain(part);
+    expect(words).toMatch(/30[.,]00/);
+    expect(words).toMatch(/5[.,]00/);
+    if (locale === "en") {
+      expect(words).toContain("took €30.00");
+      expect(words).toContain("refunded €5.00");
+    }
+  }
+});
