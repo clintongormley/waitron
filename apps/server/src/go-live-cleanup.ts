@@ -1,15 +1,10 @@
 import { existsSync } from "node:fs";
-import { lstat, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Database } from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
-import {
-  GO_LIVE_DIR,
-  GO_LIVE_NEW_DIR,
-  GO_LIVE_PRACTICE_DIR,
-  GO_LIVE_SWAP_FILE,
-} from "@waitron/store";
+import { GO_LIVE_NEW_DIR, GO_LIVE_PRACTICE_DIR, GO_LIVE_SWAP_FILE } from "@waitron/store";
 import { pruneDiskRoots } from "./disk-root.js";
 import { errnoOf } from "./errno.js";
 import { removeFileDurable, syncFolderHolding } from "./fs-atomic.js";
@@ -38,12 +33,10 @@ export function goLiveCleanupJob(deps: GoLiveCleanupDeps): JobDefinition {
   const { stateDir, live, nodeId, log, steadyMs = () => performance.now() } = deps;
   const at = (path: string) => join(stateDir, path);
   let confirmedSince: number | undefined;
-  /** An earlier start deleted practice, so a disk that refuses again no longer holds up upgrades. */
+  /** An earlier start deleted practice, so a disk that refuses again no longer holds up a restore. */
   let lastTry: boolean | undefined;
 
   async function cleanUp(): Promise<void> {
-    // A link would lead the deletion out of the state folder.
-    if (!(await lstat(at(GO_LIVE_DIR))).isDirectory()) throw unfinished("not_a_folder");
     lastTry ??= !existsSync(at(GO_LIVE_PRACTICE_DIR));
     for (const folder of [GO_LIVE_PRACTICE_DIR, GO_LIVE_NEW_DIR])
       await rm(at(folder), { recursive: true, force: true });

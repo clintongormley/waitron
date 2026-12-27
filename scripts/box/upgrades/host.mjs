@@ -271,15 +271,28 @@ export async function checkInstalledUpgradeQuiet(boxDirectory, run = command, no
   assertUpgradeQuiet(state, now);
 }
 
-/** An upgrade cut off part way is recovered without this look: it must always finish. */
+/** Once live has opened, only an upgrade can repair it. An upgrade cut off part way is recovered
+ * without this look: it must always finish. */
 async function assertNoGoLive(stateDirectory) {
+  let opened;
   try {
-    await fs.lstat(join(stateDirectory, "go-live", "swap.json"));
+    ({ opened } = await readAppJson(join(stateDirectory, "go-live", "swap.json")));
   } catch (error) {
     if (error.code === "ENOENT") return;
     throw new Error("cannot tell whether a Go live on this box has finished", { cause: error });
   }
-  throw new Error("a Go live on this box has not finished");
+  if (opened !== true) throw new Error("a Go live on this box has not finished");
+}
+
+/** The state folder is the app's: a link there leads out of it, and a pipe would never answer. */
+async function readAppJson(path) {
+  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
+  const handle = await fs.open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+  try {
+    return JSON.parse(await handle.readFile("utf8"));
+  } finally {
+    await handle.close();
+  }
 }
 
 export async function createUpgradeHost({
@@ -833,16 +846,7 @@ const isText = (value) => typeof value === "string" && value !== "";
 async function liveIdentityNote(stateDirectory) {
   let note;
   try {
-    // The folder is the app's: a link there leads out of it, and a pipe would never answer.
-    const handle = await fs.open(
-      join(stateDirectory, IDENTITY_CHANGE_FILE),
-      fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK,
-    );
-    try {
-      note = JSON.parse(await handle.readFile("utf8"));
-    } finally {
-      await handle.close();
-    }
+    note = await readAppJson(join(stateDirectory, IDENTITY_CHANGE_FILE));
   } catch {
     return null;
   }

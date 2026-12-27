@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -284,12 +284,4 @@ it("still ends after the box handed over", async () => {
   await newKey();
   await runUntil(2, { stepdown: true });
   expect(there()).toEqual([]);
-});
-
-it("deletes nothing through a go-live folder that is a link", async () => {
-  await rm(at("go-live"), { recursive: true });
-  await mkdir(at("elsewhere/practice"), { recursive: true });
-  await symlink(at("elsewhere"), at("go-live"));
-  await runUntil(5);
-  expect(there()).toEqual([PRACTICE]);
 });

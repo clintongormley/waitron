@@ -4074,8 +4074,7 @@ async function bootServer(
       goLiveCleanupJob({
         ...{ stateDir: config.stateDir, live: db, nodeId: node.nodeId, log },
         turns: backupTurns,
-        // A spare's own job tidies its disk.
-        writeDiskMasterSlot: isMirror ? undefined : localHost.writeDiskMasterSlot,
+        writeDiskMasterSlot: localHost.writeDiskMasterSlot,
         clockUnconfirmed: startClockHolds,
       }),
     );

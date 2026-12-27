@@ -17,7 +17,7 @@ export const JOB_CATALOGUE = {
     kind: "job",
     stepdown: {
       keepRunning:
-        "deletes the practice restaurant from this box's own disk; stopped, it would leave the box refusing upgrades",
+        "deletes the practice restaurant from this box's own disk; stopped, it would leave the box refusing a restore",
     },
   },
   "menu.activation": stop,

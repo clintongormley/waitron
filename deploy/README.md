@@ -337,9 +337,9 @@ Bluetooth printers. The current installer also installs missing Realtek firmware
 described above. On a host without apt, install the library that provides `libatomic.so.1` before upgrading, and BlueZ if the
 box uses Bluetooth printers.
 
-An upgrade, by hand or offered, is refused while the box's state folder holds `go-live/swap.json`,
-which is there from a Go live until the practice restaurant's files are deleted, or while the box
-cannot tell whether it does.
+An upgrade, by hand or offered, is refused from a Go live until the live restaurant has opened:
+while the box's state folder holds a `go-live/swap.json` that does not say `"opened": true`, or one
+that cannot be read.
 
 An already-stopped app skips the online trial, so you can repair a broken version through
 the same stopped-copy checks and mandatory sale. The trial copy is discarded and is never

@@ -7944,12 +7944,18 @@ write that makes the box live. The next start moves the files, before the server
   invoice record or cannot be read. The venue folder is held from the first of those questions to
   the write, and a start reads the file again once it holds that folder, so none opens live in
   between.
-- After the way back the start deletes live's disk key file, the swap file and `go-live/`.
+- After the way back the start deletes live's disk key file, the swap file and `go-live/`; on an
+  encrypted disk live's slot stays until the next Go live removes it, and its recovery pack still
+  opens the disk until then.
 - Just before its first listener that takes a sale, a full start as live adds `opened: true` to the
   file (`openGoLiveSwap`); if it cannot, that start fails. From then on no start moves or checks
   anything, so a spare box or a full disk cannot stop a live restaurant that has sold. With no swap
   file it writes nothing. Until live has opened, a file that names another box, or practice, refuses
   the start.
+- An upgrade is refused until the file says `opened` (`assertNoGoLive`,
+  `scripts/box/upgrades/host.mjs`), and while it cannot be read. After that it is allowed, because a
+  live restaurant that opened and then broke has no way back. Tests: "while a Go live is unfinished"
+  in `scripts/box/upgrades/host.test.mjs`.
 - While the file says `opened`, a job (`apps/server/src/go-live-cleanup.ts`) looks every 15 seconds
   whether the time is confirmed, and makes its first try once every look for two minutes has said
   so. It then deletes `go-live/practice/` and `go-live/live/`, flushes that to the disk, removes

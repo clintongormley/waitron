@@ -2827,10 +2827,12 @@ describe("a chosen version that does not open", () => {
   describe("while a Go live is unfinished", () => {
     const unfinished = "a Go live on this box has not finished";
     const swapFile = (box) => join(box.root, "state", GO_LIVE_SWAP_FILE);
-    const beginGoLive = (box) => {
+    const beginGoLive = (box, swap = "{}") => {
       mkdirSync(dirname(swapFile(box)), { recursive: true });
-      writeFileSync(swapFile(box), "{}");
+      writeFileSync(swapFile(box), swap);
     };
+    const opened = (box) => beginGoLive(box, '{"opened":true}');
+    const damaged = (box) => beginGoLive(box, '{"opened":true');
     const unreadable = (box) => writeFileSync(dirname(swapFile(box)), "");
     const unknown = "cannot tell whether a Go live on this box has finished";
 
@@ -2839,6 +2841,7 @@ describe("a chosen version that does not open", () => {
       ["at night", "apply", "there", beginGoLive, unfinished],
       ["by hand", "applyByHand", "unreadable", unreadable, unknown],
       ["at night", "apply", "unreadable", unreadable, unknown],
+      ["by hand", "applyByHand", "damaged", damaged, unknown],
     ])("refuses an upgrade %s (%s) with the swap file %s", async (_, apply, _is, put, words) => {
       const box = await night();
       put(box);
@@ -2867,6 +2870,23 @@ describe("a chosen version that does not open", () => {
         expect(await box.check()).toEqual({ status: "offered", version: "1.2.3" });
       },
     );
+
+    it("upgrades a stopped box by hand once live has opened", async () => {
+      const box = await night();
+      opened(box);
+      for (const name of ["app", "print-agent"]) box.docker[name].running = false;
+      await box.applyByHand();
+      expect(box.docker.app).toMatchObject(opensAgain);
+    });
+
+    it("upgrades when live opened during the download", async () => {
+      const box = await night();
+      box.docker.down = (args) => {
+        if (args[0] === "pull") opened(box);
+        return false;
+      };
+      expect(await box.apply()).toEqual({ status: "upgraded" });
+    });
 
     it("upgrades once only the folder is left", async () => {
       const box = await night();
