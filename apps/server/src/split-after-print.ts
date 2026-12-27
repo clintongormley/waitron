@@ -68,8 +68,8 @@ export interface UnservedStop {
 
 const KEEP_UNSERVED: UnservedStop = { stopUnserved: false, mayStop: true };
 
-/** A printed bill reopened: its new open bill and its party (null for a Counter order), the corrective filed, and each dish's
- * copy. */
+/** A printed bill reopened: its new open bill and its party (null for a Counter order), the
+ * corrective filed, and each dish's copy. */
 export interface ReopenedBill extends Omit<SplitAfterPrint, "invoice"> {
   party: { id: string; revision: number } | null;
   /** Each dish of the printed bill, by id, to its copy on the new bill. */
@@ -163,7 +163,7 @@ export async function reopenToSplitIn(
     cfg,
     id,
     operator.personId,
-    `Bill split after printing to bill ${opened.billNumber}${unserved.length > 0 ? "; dishes not served were stopped" : ""}`,
+    `Bill split after printing${opened.billNumber === null ? "" : ` to bill ${opened.billNumber}`}${unserved.length > 0 ? "; dishes not served were stopped" : ""}`,
   );
   return {
     billId: opened.billId,

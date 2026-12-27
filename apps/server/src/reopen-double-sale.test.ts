@@ -328,9 +328,12 @@ it("names Reopen bill where the deposit on a Counter order sold twice is refunde
   });
 });
 
-it("refuses a Counter order's second press", async () => {
+it("records a Counter order's reopening once, refusing a second press", async () => {
   const { now, id, agency } = await soldTwice({ counter: true });
   await reopened(now, id);
+  expect(
+    now.venue.db.all(sql`select reason from order_amendments where kind = 'order_cancelled'`),
+  ).toEqual([{ reason: "Bill split after printing" }]);
   expect((await reopen(now, id)).status).toBe(409);
   expect(await offered(now, id)).toBe(false);
   expect(await agency()).toBe("30.00");
