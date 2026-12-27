@@ -801,6 +801,12 @@ describe("dashboard-alerts-screen", () => {
     const wide = await buttonsAt(1280, everything);
     expect(wide.row.querySelector("dashboard-alert-row")).toBeNull();
     expect(wide.tests).toEqual(phone.tests);
+    const actions = wide.row.querySelector('[part="alert-actions"]')!;
+    const [backup, diagnostic] = Array.from(actions.querySelectorAll("wt-button"), (button) =>
+      button.getBoundingClientRect(),
+    );
+    expect(diagnostic!.top).toBeGreaterThan(backup!.bottom);
+    expect(actions.getBoundingClientRect().width).toBe(Math.max(backup!.width, diagnostic!.width));
     const goTo = vi.fn();
     wide.el.addEventListener("wt-alert-go-to", goTo);
     const diagnostics = wide.row.querySelector<HTMLElement>("[data-test=alert-go-to-diagnostics]")!;

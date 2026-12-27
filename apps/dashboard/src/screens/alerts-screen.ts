@@ -93,7 +93,8 @@ export class AlertsScreen extends LitElement {
       }
       wt-data-table::part(alert-actions) {
         display: flex;
-        flex-wrap: wrap;
+        flex-direction: column;
+        align-items: flex-start;
         gap: var(--wt-space-2);
         inline-size: max-content;
         max-inline-size: 40cqi;
