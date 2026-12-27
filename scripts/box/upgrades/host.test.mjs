@@ -2488,7 +2488,7 @@ describe("a chosen version that does not open", () => {
       if (!args.includes("--wait")) return;
       if (services.every((name) => docker[name].running && docker[name].health === "healthy"))
         return docker.opened(docker.app);
-      if (docker.app.running && docker["print-agent"].health === "healthy") waited += 180_000;
+      if (docker.app.running && docker["print-agent"].health !== "unhealthy") waited += 180_000;
       throw new Error("container app is not healthy");
     };
     const run = async (file, args, ...rest) => {
@@ -2693,12 +2693,15 @@ describe("a chosen version that does not open", () => {
   });
 
   it.each([
-    ["hangs", hangs, "not-opened"],
-    ["stopped", crashes, "rolled-back"],
-  ])("an unhealthy box goes back only if the server stopped (%s)", async (_, opening, status) => {
+    ["app", "hangs", hangs, "not-opened"],
+    ["app", "stopped", crashes, "rolled-back"],
+    ["print-agent", "hangs", hangs, "rolled-back"],
+    ["print-agent", "opens", () => {}, "not-opened"],
+  ])("%s already unhealthy does not count (server %s)", async (part, _, opening, status) => {
     const box = await night();
-    box.docker.app.health = "unhealthy";
+    box.docker[part].health = "unhealthy";
     box.docker.opening = opening;
+    if (part === "print-agent") box.docker.agentOpening = hangs;
     expect((await box.apply()).status).toBe(status);
   });
 
@@ -2833,8 +2836,8 @@ describe("a chosen version that does not open", () => {
 
   it("an attempt an older script finished is never put back", async () => {
     const box = await cutWhileOpening();
-    const { healthyBefore, ...older } = await box.marker();
-    expect(healthyBefore).toBe(true);
+    const { unhealthyBefore, ...older } = await box.marker();
+    expect(unhealthyBefore).toEqual([]);
     await writeFile(join(await box.attempt(), "attempt.json"), JSON.stringify(older));
     box.docker.opening = crashes;
     await expect(box.recover()).rejects.toThrow("not healthy");

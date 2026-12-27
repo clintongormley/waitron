@@ -134,11 +134,11 @@ async function openOrGoBack(directory, host, marker, resultPath) {
   const candidate = marker.images.candidate;
   const opened = await host.open(candidate);
   if (opened === false) return marker;
-  if (opened !== "healthy") {
+  if (opened.length > 0) {
     const written = () =>
       changeSinceCopy(marker.paths[0], join(directory, "copies", "0")).catch(failureText);
     let notOpened =
-      opened === "stopped" || marker.healthyBefore
+      opened.includes("stopped") || opened.some((part) => !marker.unhealthyBefore.includes(part))
         ? await written()
         : "the box was not healthy before the upgrade either";
     if (notOpened === null) {
@@ -146,7 +146,7 @@ async function openOrGoBack(directory, host, marker, resultPath) {
       notOpened = await written();
     }
     if (notOpened === null) {
-      const failure = `the new version did not open (${opened})`;
+      const failure = `the new version did not open (${opened.join(", ")})`;
       return restore(directory, host, { ...marker, failure }, resultPath);
     }
     marker = { ...marker, notOpened };
@@ -158,8 +158,8 @@ async function openOrGoBack(directory, host, marker, resultPath) {
 }
 
 async function reopen(directory, host, marker, resultPath) {
-  // Only an automatic attempt records `healthyBefore`.
-  const decides = marker.healthyBefore !== undefined;
+  // Only an automatic attempt records `unhealthyBefore`.
+  const decides = marker.unhealthyBefore !== undefined;
   const chosen = marker.target === "candidate";
   if (decides && chosen && marker.finishedAt === undefined)
     return openOrGoBack(directory, host, marker, resultPath);
@@ -205,9 +205,9 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
   validateInputs({ mode, paths });
   await fs.mkdir(directory, { mode: 0o700 });
   await syncDirectory(dirname(directory));
-  let images, healthyBefore, marker;
+  let images, unhealthyBefore, marker;
   try {
-    ({ healthyBefore, ...images } = await host.prepareImages());
+    ({ unhealthyBefore, ...images } = await host.prepareImages());
     validateMarker({ mode, paths, images, phase: "copying", copied: false });
     marker = await record(directory, {
       mode,
@@ -217,7 +217,7 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
       images,
       checks: null,
       failure: null,
-      healthyBefore,
+      unhealthyBefore,
       ...(versions === undefined ? {} : { versions }),
     });
   } catch (error) {

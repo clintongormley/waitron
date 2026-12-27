@@ -88,15 +88,16 @@ const stopEverything = (compose, run) =>
     "10",
   ]);
 
-async function openingState(compose, run) {
-  let healthy = true;
+/** The parts Docker does not call healthy, and "stopped" if the server does not run. */
+async function notHealthy(compose, run) {
+  const parts = [];
   for (const service of ["app", "print-agent"]) {
     const id = (await run("docker", [...compose, "ps", "-a", "-q", service])).stdout.trim();
     const state = id && JSON.parse((await run("docker", ["inspect", id])).stdout)[0].State;
-    if (service === "app" && !state?.Running) return "stopped";
-    healthy &&= state?.Running === true && state.Health?.Status === "healthy";
+    if (!state?.Running || state.Health?.Status !== "healthy") parts.push(service);
+    if (service === "app" && !state?.Running) parts.push("stopped");
   }
-  return healthy ? "healthy" : "running";
+  return parts;
 }
 
 function openingSteps(boxDirectory, run, { offline = false, hold, release }) {
@@ -118,13 +119,14 @@ function openingSteps(boxDirectory, run, { offline = false, hold, release }) {
       try {
         // Restarted by Docker, a server that crashed would write an alert, which counts as a change.
         await reopenImages(boxDirectory, images, run, { rules: { app: "no" }, wait: true });
-        return "healthy";
+        return [];
       } catch (error) {
         process.stderr.write(`the new version did not open yet: ${error.message}\n`);
       }
       while (true) {
-        const state = await openingState(compose, run);
-        if (state !== "running" || performance.now() >= deadline) return state;
+        const parts = await notHealthy(compose, run);
+        if (parts.length === 0 || parts.includes("stopped") || performance.now() >= deadline)
+          return parts;
         await delay(1000);
       }
     },
@@ -418,10 +420,9 @@ export async function createUpgradeHost({
             .filter(Boolean);
           await beforeAutomaticStop?.();
           await beforeManualStop?.();
-          const healthyBefore =
-            beforeAutomaticStop && (await openingState(compose, run)) === "healthy";
+          const unhealthyBefore = beforeAutomaticStop && (await notHealthy(compose, run));
           if (ids.length > 0) await run("docker", ["update", "--restart=no", ...ids]);
-          return { old, candidate: next, healthyBefore };
+          return { old, candidate: next, unhealthyBefore };
         } catch (error) {
           await Promise.allSettled(tags.splice(0).map((tag) => removeImageTag(tag, run)));
           throw error;

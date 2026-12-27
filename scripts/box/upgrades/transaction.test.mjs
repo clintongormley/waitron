@@ -37,7 +37,7 @@ async function fixture() {
   const host = {
     abortPreparation: async () => undefined,
     async prepareImages() {
-      // No `healthyBefore`: automatic attempts here behave like those an older script began.
+      // No `unhealthyBefore`: automatic attempts here behave like those an older script began.
       events.push("pin images");
       return { old: { app: "sha256:old" }, candidate: { app: "sha256:new" } };
     },

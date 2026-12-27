@@ -685,9 +685,10 @@ offer again after the migration trial. If trading resumes during shutdown, the o
 reopens before Waitron copies any data. If the candidate fails its checks, Waitron restores the
 old version automatically. It does the same when the candidate passes its checks but does not open: the
 server stops, or after three minutes Docker does not call the server and the print agent healthy. The box
-stays on the new version if a record changed since the copy, if it cannot compare the databases, or if it
-was not healthy before the upgrade and the new server is still running. When devices were last seen, their
-battery readings and the sealed copy of the settings do not count as changes.
+stays on the new version if a record changed since the copy, if it cannot compare the databases, or if the
+server is running and only parts that were already not healthy before the upgrade are not healthy now.
+When devices were last seen, their battery readings and the sealed copy of the settings do not count as
+changes.
 
 The JSON result says `none`, `deferred`, `deferred-at-stop`, `rolled-back`, `not-opened` or `upgraded`.
 `not-opened` means that the new version did not open and the box stays on it. Every result except `none`
