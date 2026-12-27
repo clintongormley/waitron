@@ -490,6 +490,7 @@ it.each([
   "busy",
   "retry",
   "full",
+  "copy error",
   "missing identity",
   "conflicting identity",
   "report unavailable",
@@ -508,19 +509,9 @@ it.each([
         await writeFile(join(f.stateDir, PROBLEM_REPORTS_DIR), "blocked");
       const before = await readFile(record);
       const restart = vi.fn();
-      const entry = await resolveFirstSetupEntry(
-        f,
-        {},
-        restart,
-        undefined,
-        scenario === "full"
-          ? {
-              ...f,
-              logDir: join(f.stateDir, "logs"),
-              statfs: async () => ({ bavail: 0, frsize: 1 }),
-            }
-          : undefined,
-      );
+      const statfs = async () => ({ bavail: scenario === "full" ? 0 : 1_000_000_000, frsize: 1 });
+      const space = { ...f, logDir: join(f.stateDir, "logs"), statfs };
+      const entry = await resolveFirstSetupEntry(f, {}, restart, undefined, space);
       if (entry.kind !== "resolution") throw new Error(entry.kind);
       const url = "https://box.test/setup-api/first-setup/resolution";
       const { inspectionId, revision, ownerGeneration } = await (
@@ -578,13 +569,13 @@ it.each([
       if (scenario !== "report unavailable") expect(await reports.list()).toEqual([]);
       const recovery = join(f.stateDir, RECOVERY_STATE_FILE);
       if (scenario === "interrupted") await mkdir(recovery);
-      if (scenario === "full") {
+      if (scenario === "full" || scenario === "copy error") {
         const copy = vi
           .spyOn(copies, "copyVenueFiles")
           .mockRejectedValueOnce(Object.assign(new Error("full"), { code: "ENOSPC" }));
         try {
           expect(await (await send()).json()).toMatchObject({
-            error: { code: "storage.disk_full" },
+            error: { code: scenario === "full" ? "storage.disk_full" : "setup.not_ready" },
           });
         } finally {
           copy.mockRestore();

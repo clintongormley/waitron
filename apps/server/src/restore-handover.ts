@@ -1,4 +1,4 @@
-import { fullDiskFailure } from "./boot-failure.js";
+import { SetupDatabaseReadFailed } from "./setup-database-read-failed.js";
 import type { Database, NodeDatabase } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import {
@@ -106,7 +106,7 @@ export async function restoreHandover(roots: Roots, source: string) {
 async function venueFile(roots: Roots) {
   return lstat(join(roots.venueDir, VENUE_FILE)).catch((error: unknown) => {
     if (errnoOf(error) === "ENOENT") return null;
-    throw error;
+    throw new SetupDatabaseReadFailed("venue file check failed", error);
   });
 }
 
@@ -156,8 +156,7 @@ export async function moveSetupFiles(
     }
     return result;
   }).catch((error: unknown) => {
-    if (fullDiskFailure(error, 0)) throw error;
-    throw new AppError("setup.not_ready", {});
+    throw new SetupDatabaseReadFailed("handover check failed", error);
   });
   if (
     evidence?.sources.some(
@@ -173,8 +172,7 @@ export async function moveSetupFiles(
     if (file && !file.isFile()) throw new AppError("setup.not_ready", {});
     if (file && file.size >= SQLITE_HEADER_BYTES) {
       const venue = await readSetupDatabase(roots, []);
-      if (venue.kind !== "damaged" || venue.seen.kept || venue.seen.records)
-        throw new AppError("setup.not_ready", {});
+      if (venue.kind !== "damaged" || venue.seen.kept) throw new AppError("setup.not_ready", {});
     }
   }
   await requireSuccessorGone(roots, source, confirmed, evidence);
