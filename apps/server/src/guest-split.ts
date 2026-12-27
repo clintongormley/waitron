@@ -2,7 +2,9 @@ import { and, eq, inArray, or } from "drizzle-orm";
 import { serviceCommands, workingOrders, type Transaction } from "@waitron/db";
 import { readPaymentsSettings } from "@waitron/payments";
 import {
+  AppError,
   addDecimal,
+  compareDecimal,
   agreedTipShare,
   decimal,
   decimalToCents,
@@ -10,6 +12,7 @@ import {
   guestTipAmount,
   isUuid,
   isValidGuestCount,
+  type Decimal,
   parseSuggestedTipRates,
   sumDecimals,
 } from "@waitron/shared";
@@ -19,7 +22,7 @@ import { readHeld } from "./bill-payment-rows.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { GuestPaymentRefusal } from "./guest-payment.js";
 import { GUEST_SHARE, GUEST_SPLIT } from "./guest-split-kinds.js";
-import { runServiceCommand } from "./parties.js";
+import { isServiceCommandRecorded, runServiceCommand } from "./parties.js";
 import { wasReopened } from "./receipt-version.js";
 import { phonePaymentAvailable, type TablePaymentDeps } from "./table-payment.js";
 
@@ -150,6 +153,49 @@ export async function readGuestSplit(tx: Transaction, bill: BillBalance, tipsOff
     return part;
   });
   return { left, shares, tips };
+}
+
+/** Refuses a payment for `people` that the split, as it stands now, cannot take. */
+export async function checkGuestShare(
+  tx: Transaction,
+  billId: string,
+  people: number,
+  { applied, tip }: { applied: Decimal; tip: Decimal },
+  now: Date,
+) {
+  const bill = await readBillBalance(tx, billId, { now });
+  const split = await readGuestSplit(tx, bill, false);
+  if (!split) throw new GuestPaymentRefusal(409, "split.none");
+  const { left, shares } = split;
+  if (people > left) throw new GuestPaymentRefusal(409, "split.too_many", { left });
+  const share = sumDecimals(shares.slice(0, people));
+  // Less than the share, with no tip, is a guest paying less, even if the share has since grown.
+  const over = compareDecimal(applied, share);
+  if (over > 0 || (over < 0 && compareDecimal(tip, ZERO) > 0) || compareDecimal(applied, ZERO) <= 0)
+    throw new GuestPaymentRefusal(409, "payment.amount_changed", {
+      owed: bill.outstanding,
+      toBill: share,
+    });
+}
+
+/** Saves who a payment covers, in the payment's own transaction. */
+export async function saveGuestShare(
+  tx: Transaction,
+  billId: string,
+  submissionId: string,
+  fingerprint: string,
+  people: number,
+) {
+  if (await isServiceCommandRecorded(tx, { kind: "bill", workingOrderId: billId }, submissionId))
+    throw new AppError("submission.id_reused", { submissionId });
+  await tx.insert(serviceCommands).values({
+    scopeKind: "bill",
+    scopeId: billId,
+    submissionId,
+    kind: GUEST_SHARE,
+    fingerprint,
+    result: { value: { people } },
+  });
 }
 
 /** Starts the bill's split or changes who is still to pay, once for each submission. */

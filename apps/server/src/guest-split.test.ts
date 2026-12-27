@@ -7,19 +7,23 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import {
   openVenueDatabase,
   billPayments,
+  invoiceDeliveries,
+  sales,
   serviceCommands,
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { payments, type CheckoutRequest } from "@waitron/payments";
 import { readBillEditState } from "./bill-editing.js";
+import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { guestBillBalance } from "./guest-table.js";
-import { collectionPaymentWriter } from "./online-payment.js";
+import { collectionPaymentRoutes } from "./online-payment.js";
 import { insertPartyBill } from "./parties.js";
 import { mergeBills } from "./testing/bill-action-fixture.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
@@ -49,6 +53,9 @@ const FIVE = ["Octopus", "Octopus", "Octopus", "Octopus", "Octopus"];
 const origin = "https://guest.example";
 const start = (people: unknown, tip: unknown = null) => ({ kind: "start", people, tip });
 const change = (people: unknown) => ({ kind: "change", people });
+const ONE = { kind: "share", people: 1 };
+const TWO = { kind: "share", people: 2 };
+const EMAIL = { kind: "email", email: "guest@example.org", language: "en" };
 
 async function table(...dishes: string[]) {
   const db = suite.db;
@@ -57,7 +64,30 @@ async function table(...dishes: string[]) {
   const phone = await scanTable(db, tableId);
   await setPhonePaymentForTest(db, true, phone.ring);
   await setTipsForTest(db, true);
-  const payment = { invoiceEmailAvailable: async () => true };
+  const answers = new Map<string, object>();
+  const checkout = ({ paymentRef }: CheckoutRequest) => ({
+    state: "pending" as const,
+    checkoutId: paymentRef,
+    declined: false,
+    url: "https://pay.example",
+    ...answers.get(paymentRef),
+  });
+  const initiate = vi.fn(async (request: CheckoutRequest) => checkout(request));
+  const provider = {
+    provider: "sumup" as const,
+    initiate,
+    lookup: async (request: CheckoutRequest) => checkout(request),
+    cancel: async () => "cancelled" as const,
+  };
+  const payment = {
+    db,
+    cfg: venue.cfg,
+    backend: venue.backend,
+    clock: venue.clock,
+    admission: testTradingAdmission(),
+    invoiceEmailAvailable: async () => true,
+    onlineProvider: async () => provider,
+  };
   const now = () => venue.clock.now().instant;
   const view = createPublicMenuView(
     db,
@@ -68,14 +98,19 @@ async function table(...dishes: string[]) {
   onTestFinished(() => view.close());
   const app = createCustomerMenuApp(
     await guestBuild(),
-    view,
+    { ...view, ...collectionPaymentRoutes(payment, phone.ring) },
     async () => true,
     () => {},
     undefined,
     async () => origin,
   );
-  const post = async (body: unknown, pass = phone.pass, headers: Record<string, string> = {}) => {
-    const reply = await app.request("/_order/api/split", {
+  const post = async (
+    body: unknown,
+    pass = phone.pass,
+    headers: Record<string, string> = {},
+    path = "split",
+  ) => {
+    const reply = await app.request("/_order/api/" + path, {
       method: "POST",
       headers: {
         Origin: origin,
@@ -95,42 +130,38 @@ async function table(...dishes: string[]) {
     return result.table.bill!;
   };
   const rows = () => db.select().from(serviceCommands).where(eq(serviceCommands.scopeId, billId));
-  /** As a phone's share will be saved: a contribution, and its people under the same submission. */
-  const phoneShare = async (people: number, applied: number, tip = 0) => {
-    const submissionId = randomUUID();
-    const fingerprint = "share";
-    const [row] = await db
-      .insert(billPayments)
-      .values({
-        workingOrderId: billId,
-        submissionId,
-        fingerprint,
-        phoneId: randomUUID(),
-        source: "customer",
-        kind: "contribution",
-        method: "card",
-        applied,
-        tip,
-        state: "pending",
-      })
-      .returning({ id: billPayments.id });
-    await db.insert(serviceCommands).values({
-      scopeKind: "bill",
-      scopeId: billId,
-      submissionId,
-      kind: "guest.share",
-      fingerprint,
-      result: { value: { people } },
-    });
-    return row!.id;
+  /** Pays from `pass`, or from a phone that has paid nothing yet. */
+  const pay = async (what: object, toBill: string, over: object = {}, id?: string, pass?: string) =>
+    post(
+      {
+        submissionId: id ?? randomUUID(),
+        table: { billId, what, toBill, tip: "0.00", receipt: { kind: "none" }, ...over },
+      },
+      pass ?? (await scanTable(db, tableId)).pass,
+      {},
+      "payments",
+    );
+  /** The id of a new payment for `people`, which stays pending until `settle` finds an answer. */
+  const share = async (people: number, toBill: string, over: object = {}) => {
+    const { json } = await pay({ kind: "share", people }, toBill, over);
+    expect(json).toMatchObject({ payment: { state: "waiting", toBill } });
+    return json.payment.paymentId as string;
   };
-  return { db, venue, tableId, billId, partyId, phone, post, set, read, rows, phoneShare };
+  const settle = async (paymentId: string, answer: object) => {
+    answers.set(paymentId, answer);
+    expect(await settlePendingBillPayments(payment)).toMatchObject({ errors: [] });
+  };
+  const back = (paymentId: string) => app.request("/_order/back/" + paymentId);
+  const table = { db, venue, tableId, billId, partyId, phone };
+  return { ...table, post, set, read, rows, pay, share, settle, back, initiate };
 }
 
 const refusal = (code: string, params: object = {}, status = 409) => ({
   status,
   json: { error: { code, params } },
 });
+
+const INVALID = refusal("request.invalid", { field: "body" }, 400);
 
 it("starts a split once, and offers each person's share and tip in turn", async () => {
   const { set, read, rows, tableId, db } = await table(...FIVE);
@@ -160,59 +191,25 @@ it("starts a split once, and offers each person's share and tip in turn", async 
 });
 
 it("divides a typed tip, less the tips paid since on this bill and with chosen dishes", async () => {
-  const { db, venue, tableId, billId, phone, set, read, phoneShare } = await table(
-    ...FIVE,
-    "Croquettes",
-  );
+  const { db, venue, billId, set, read, pay, share } = await table(...FIVE, "Croquettes");
   await takeContribution(venue, billId, "10.00", { method: "card", tip: "2.00" });
   await set(start(3, { amount: "10.00" }));
   expect((await read()).split).toMatchObject({ tips: ["3.34", "3.33", "3.33"] });
-  await phoneShare(1, 3334, 600);
+  await share(1, "33.34", { tip: "6.00" });
   expect((await read()).split).toEqual({
     left: 2,
     shares: ["33.33", "33.33"],
     tips: ["2.00", "2.00"],
   });
-  const other = await scanTable(db, tableId);
   const [dish] = await db
     .select({ id: workingOrderLines.id })
     .from(workingOrderLines)
     .where(eq(workingOrderLines.workingOrderId, billId))
     .orderBy(workingOrderLines.lineNo);
-  const page = { state: "pending" as const, checkoutId: randomUUID(), declined: false, url: "u" };
-  const write = collectionPaymentWriter(
-    {
-      db,
-      cfg: venue.cfg,
-      backend: venue.backend,
-      clock: venue.clock,
-      admission: testTradingAdmission(),
-      invoiceEmailAvailable: async () => true,
-    },
-    phone.ring,
-    {
-      provider: "sumup",
-      initiate: async () => page,
-      lookup: async () => page,
-      cancel: async () => "cancelled" as const,
-    },
-  );
-  expect(
-    await write(
-      other.pass,
-      {
-        submissionId: randomUUID(),
-        table: {
-          billId,
-          what: { kind: "dishes", lines: [{ lineId: dish!.id, quantity: 1 }] },
-          toBill: "20.00",
-          tip: "1.00",
-          receipt: { kind: "email", email: "guest@example.org", language: "en" },
-        },
-      },
-      origin,
-    ),
-  ).toMatchObject({ payment: { state: "waiting" } });
+  const dishes = { kind: "dishes", lines: [{ lineId: dish!.id, quantity: 1 }] };
+  expect(await pay(dishes, "20.00", { tip: "1.00", receipt: EMAIL })).toMatchObject({
+    json: { payment: { state: "waiting" } },
+  });
   expect((await read()).split).toEqual({
     left: 2,
     shares: ["23.33", "23.33"],
@@ -222,16 +219,37 @@ it("divides a typed tip, less the tips paid since on this bill and with chosen d
   expect((await read()).split).toMatchObject({ left: 2, tips: ["0.00", "0.00"] });
 });
 
-it("holds a person while their payment is live, and counts one for a till share only", async () => {
-  const { db, venue, billId, set, read, phoneShare } = await table(...FIVE);
+it("holds people with their money, and gives both back only when the payment stops", async () => {
+  const { db, set, read, rows, post, share, settle, back, phone, pay } = await table(...FIVE);
   await set(start(5));
-  const held = await phoneShare(2, 4000);
-  expect((await read()).split).toMatchObject({ left: 3, shares: ["20.00", "20.00", "20.00"] });
-  await db
-    .update(billPayments)
-    .set({ state: "failed", failedAt: new Date().toISOString() })
-    .where(eq(billPayments.id, held));
-  expect((await read()).split).toMatchObject({ left: 5 });
+  const { json } = await pay(TWO, "40.00", {}, undefined, phone.pass);
+  const { paymentId } = json.payment;
+  const held = { owed: "60.00", split: { left: 3, shares: ["20.00", "20.00", "20.00"] } };
+  expect(await read()).toMatchObject(held);
+  expect(await rows()).toMatchObject([
+    { kind: "guest.split" },
+    { kind: "guest.share", result: { value: { people: 2 } } },
+  ]);
+  await settle(paymentId, { declined: true });
+  expect(await read()).toMatchObject({ ...held, payments: [{ paymentId, declined: true }] });
+  expect(await post({}, phone.pass, {}, `payments/${paymentId}/stop`)).toMatchObject({
+    json: { payment: { state: "stopped" } },
+  });
+  const given = { owed: "100.00", split: { left: 5 } };
+  expect(await read()).toMatchObject(given);
+  await settle(paymentId, { state: "paid", externalRef: "late" });
+  await back(paymentId);
+  expect(await db.select().from(payments)).toMatchObject([
+    { state: "failed", externalRef: "late" },
+  ]);
+  expect(await read()).toMatchObject(given);
+  await settle(await share(1, "20.00"), { state: "paid", externalRef: "paid" });
+  expect(await read()).toMatchObject({ paid: "20.00", owed: "80.00", split: { left: 4 } });
+});
+
+it("counts one person for a till share, and none for a till payment of another amount", async () => {
+  const { db, venue, billId, set, read } = await table(...FIVE);
+  await set(start(5));
   await takeContribution(venue, billId, "10.00");
   expect((await read()).split).toMatchObject({ left: 5, shares: Array(5).fill("18.00") });
   const path = `/api/working-orders/${billId}/payments`;
@@ -249,10 +267,10 @@ it("holds a person while their payment is live, and counts one for a till share 
 });
 
 it("changes who is left, keeping the tip, even after the clock goes back", async () => {
-  const { set, read, rows, phoneShare } = await table(...FIVE);
+  const { set, read, rows, share } = await table(...FIVE);
   expect(await set(change(2))).toEqual(refusal("split.none"));
   await set(start(4, { amount: "10.00" }));
-  await phoneShare(1, 2500, 100);
+  await share(1, "25.00", { tip: "1.00" });
   vi.useFakeTimers({ toFake: ["Date"], now: Date.now() - 60_000 });
   onTestFinished(() => void vi.useRealTimers());
   expect(await set(change(2))).toMatchObject({
@@ -269,9 +287,9 @@ it("changes who is left, keeping the tip, even after the clock goes back", async
 });
 
 it("ends when nobody is left or less than a cent each is owed, and can start again", async () => {
-  const { venue, billId, set, read, phoneShare } = await table(...FIVE);
+  const { venue, billId, set, read, share } = await table(...FIVE);
   await set(start(2));
-  await phoneShare(2, 5000);
+  await share(2, "50.00");
   expect((await read()).split).toBeNull();
   expect(await set(change(2))).toEqual(refusal("split.none"));
   await set(start(3));
@@ -403,4 +421,164 @@ it("keeps the split in the venue's database file", async () => {
   );
   expect(split).toMatchObject({ left: 3 });
   expect(split).toEqual((await read()).split);
+});
+
+it("keeps one of two splits started at once", async () => {
+  const { set, read, rows } = await table(...FIVE);
+  const replies = await Promise.all([set(start(3)), set(start(4))]);
+  const winner = replies.findIndex(({ status }) => status === 200);
+  expect(replies[1 - winner]).toEqual(refusal("split.exists"));
+  expect(await rows()).toHaveLength(1);
+  expect((await read()).split).toMatchObject({ left: [3, 4][winner] });
+});
+
+it.each([
+  ["33.33", "0.00"],
+  ["30.00", "3.33"],
+])("lets one of two phones pay the last share when both send %s at once", async (sum, owed) => {
+  const { db, tableId, set, read, rows, pay, share } = await table(...FIVE);
+  await set(start(3));
+  await share(2, "66.67");
+  const phones = [await scanTable(db, tableId), await scanTable(db, tableId)];
+  const replies = await Promise.all(
+    phones.map(({ pass }) => pay(ONE, sum, { receipt: EMAIL }, undefined, pass)),
+  );
+  const winner = replies.findIndex(({ status }) => status === 200);
+  expect(replies[winner]).toMatchObject({ json: { payment: { state: "waiting", toBill: sum } } });
+  expect(replies[1 - winner]).toEqual(refusal("split.none"));
+  expect(await read()).toMatchObject({ owed, split: null });
+  expect(await db.select().from(billPayments)).toHaveLength(2);
+  expect((await rows()).filter(({ kind }) => kind === "guest.share")).toHaveLength(2);
+});
+
+it.each(["bill_payments", "service_commands", "payments"])(
+  "saves the payment and its people together or not at all when %s refuses the write",
+  async (name) => {
+    const { db, tableId, set, read, pay, initiate } = await table(...FIVE);
+    await set(start(3));
+    const { pass } = await scanTable(db, tableId);
+    const before = await tableSnapshot(db);
+    const id = randomUUID();
+    await db.execute(
+      sql.raw(`create trigger refuse_share before insert on ${name}
+        begin select raise(abort, 'refused share'); end`),
+    );
+    const refused = await pay(TWO, "66.67", {}, id, pass).finally(() =>
+      db.execute(sql`drop trigger refuse_share`),
+    );
+    expect(refused.status).toBe(503);
+    expect(await tableSnapshot(db)).toEqual(before);
+    expect(initiate).not.toHaveBeenCalled();
+    expect(await pay(TWO, "66.67", {}, id, pass)).toMatchObject({ status: 200 });
+    expect((await read()).split).toMatchObject({ left: 1 });
+  },
+);
+
+it("takes only the share off the bill when a guest pays more, and the rest is their tip", async () => {
+  const { set, read, pay, share } = await table(...FIVE, "Octopus");
+  await set(start(4));
+  await share(1, "30.00");
+  expect(await read()).toMatchObject({ owed: "90.00", split: { left: 3 } });
+  expect(await pay(ONE, "30.00", { tip: "20.00" })).toMatchObject({
+    json: { payment: { amount: "50.00", toBill: "30.00", tip: "20.00" } },
+  });
+  expect(await read()).toMatchObject({
+    owed: "60.00",
+    split: { left: 2, shares: ["30.00", "30.00"] },
+  });
+});
+
+it("counts a guest who pays less than their share, and shares the difference", async () => {
+  const { set, read, share } = await table(...FIVE.slice(1), "Croquettes");
+  await set(start(3));
+  await share(1, "20.00");
+  expect(await read()).toMatchObject({
+    owed: "70.00",
+    split: { left: 2, shares: ["35.00", "35.00"] },
+  });
+});
+
+it("closes the bill with one emailed receipt when the last person pays what is owed", async () => {
+  const { db, billId, set, read, pay, share, settle } = await table(...FIVE);
+  await set(start(3));
+  await settle(await share(2, "66.67"), { state: "paid", externalRef: "first" });
+  expect(await read()).toMatchObject({ owed: "33.33", split: { left: 1, shares: ["33.33"] } });
+  expect(await pay(ONE, "33.33")).toEqual(refusal("payment.receipt_needed"));
+  expect(await db.select().from(sales)).toEqual([]);
+  const last = await share(1, "33.33", { receipt: EMAIL });
+  await settle(last, { state: "paid", externalRef: "last" });
+  expect(await db.select().from(sales)).toMatchObject([{ workingOrderId: billId, total: 10000 }]);
+  expect(await db.select().from(invoiceDeliveries)).toMatchObject([
+    { medium: "email", recipient: "guest@example.org" },
+  ]);
+});
+
+it("shares again after a dish is added, and refuses only an old share it cannot take", async () => {
+  const { db, venue, tableId, partyId, billId, set, read, pay, share } = await table(...FIVE);
+  await set(start(3));
+  await share(1, "33.34");
+  const added = await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
+    expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+    submissionId: randomUUID(),
+    expectedPartyRevision: await partyRevisionOf(venue, billId),
+    groups: [
+      { release: "fire", lines: [{ menuItemId: venue.offerFor("Octopus"), quantity: "1" }] },
+    ],
+  });
+  expect(added.status, JSON.stringify(added.json)).toBe(200);
+  const shared = { owed: "86.66", split: { left: 2, shares: ["43.33", "43.33"] } };
+  expect(await read()).toMatchObject(shared);
+  const { pass } = await scanTable(db, tableId);
+  const before = await tableSnapshot(db);
+  for (const [toBill, tip] of [
+    ["33.33", "3.33"],
+    ["43.34", "0.00"],
+    ["0.00", "0.00"],
+  ] as const)
+    expect(await pay(ONE, toBill, { tip }, undefined, pass)).toEqual(
+      refusal("payment.amount_changed", { owed: "86.66", toBill: "43.33" }),
+    );
+  expect(await tableSnapshot(db)).toEqual(before);
+  await share(1, "33.33");
+  expect(await read()).toMatchObject({ owed: "53.33", split: { left: 1 } });
+});
+
+it("takes a repeated share once, and refuses its id for anything else", async () => {
+  const { db, set, read, rows, pay, initiate, phone } = await table(...FIVE);
+  const splitId = randomUUID();
+  await set(start(3), splitId);
+  expect(await pay(ONE, "33.34", {}, splitId, phone.pass)).toEqual(refusal("submission.id_reused"));
+  const id = randomUUID();
+  const first = await pay(ONE, "33.34", {}, id, phone.pass);
+  expect(first).toMatchObject({ status: 200, json: { payment: { state: "waiting" } } });
+  expect(await pay(ONE, "33.34", {}, id, phone.pass)).toEqual(first);
+  expect(await pay(TWO, "33.34", {}, id, phone.pass)).toEqual(refusal("submission.id_reused"));
+  expect(await pay({ kind: "amount" }, "33.34", {}, id, phone.pass)).toEqual(
+    refusal("submission.id_reused"),
+  );
+  expect(await set(change(3), id)).toEqual(refusal("submission.id_reused"));
+  expect(await read()).toMatchObject({ owed: "66.66", split: { left: 2 } });
+  expect(await db.select().from(billPayments)).toHaveLength(1);
+  expect(await rows()).toHaveLength(2);
+  expect(initiate).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ["without a split", ONE, "20.00", "0.00", refusal("split.none")],
+  ["for too many", { ...ONE, people: 4 }, "60.00", "0.00", refusal("split.too_many", { left: 3 })],
+  ["with tips off", ONE, "20.00", "1.00", refusal("bill.tip_not_allowed")],
+  ["once printed", ONE, "20.00", "0.00", null],
+  ["for nobody", { ...ONE, people: 0 }, "20.00", "0.00", INVALID],
+  ["with more in it", { ...ONE, tip: "1.00" }, "20.00", "0.00", INVALID],
+] as const)("refuses a share %s, writing nothing", async (state, what, toBill, tip, expected) => {
+  const { db, venue, tableId, partyId, billId, set, pay, initiate } = await table(...FIVE.slice(2));
+  if (state !== "without a split") await set(start(3));
+  if (state === "with tips off") await setTipsForTest(db, false);
+  const { pass } = await scanTable(db, tableId);
+  if (state === "once printed") await printed(venue, { partyId, tabId: billId });
+  const before = await tableSnapshot(db);
+  const reply = await pay(what, toBill, { tip }, undefined, pass);
+  expect(reply).toEqual(expected ?? refusal("bill.closed", { billId }));
+  expect(await tableSnapshot(db)).toEqual(before);
+  expect(initiate).not.toHaveBeenCalled();
 });

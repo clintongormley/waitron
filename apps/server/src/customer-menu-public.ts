@@ -15,6 +15,7 @@ import {
   isCustomerMenuAddress,
   isUuid,
   isValidEmail,
+  isValidGuestCount,
   reportContentUrl,
 } from "@waitron/shared";
 import { codeOf } from "@waitron/server-kit";
@@ -54,7 +55,7 @@ export type TablePress = {
   /** Only asks what its dishes would cost. */
   asking?: true;
   table: {
-    what: { kind: "everything" | "amount" } | DishSelection;
+    what: { kind: "everything" | "amount" } | { kind: "share"; people: number } | DishSelection;
     toBill: string;
     tip: string;
     receipt: { kind: "none" } | { kind: "email"; email: string; language: string };
@@ -105,6 +106,10 @@ function paymentChoice(value: unknown): TablePress["table"]["what"] | undefined 
   if (!object(value)) return;
   if (value.kind === "everything" || value.kind === "amount")
     return Object.keys(value).length === 1 ? { kind: value.kind } : undefined;
+  if (value.kind === "share")
+    return Object.keys(value).length === 2 && isValidGuestCount(value.people)
+      ? { kind: value.kind, people: value.people }
+      : undefined;
   if (
     value.kind !== "dishes" ||
     Object.keys(value).length !== 2 ||

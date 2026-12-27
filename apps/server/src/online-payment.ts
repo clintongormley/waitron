@@ -95,6 +95,7 @@ import { withTransactionUndone } from "./undone-write.js";
 import type { BillPaymentDeps } from "./bill-payment-types.js";
 import type { TradingContext } from "./trading-context.js";
 import { moveGuestDishes } from "./guest-payment-items.js";
+import { checkGuestShare, saveGuestShare } from "./guest-split.js";
 import { withdrawChangedOrder, reserveApprovedOrder } from "./guest-send.js";
 
 const QUESTION_MS = 3000;
@@ -166,6 +167,7 @@ export async function reserveOnlinePayment(
             typeof request.what === "object"
               ? request.what.lines.map((line) => `${line.lineId} ${line.quantity}`).sort()
               : (request.what ?? "everything"),
+          people: request.people,
         }),
       });
       if (visit && typeof request.what === "object") {
@@ -286,8 +288,10 @@ export async function reserveOnlinePayment(
           }
         }
         if (asking) throw new Answered({ toBill: amount });
+        if (request.people)
+          await checkGuestShare(tx, workingOrderId, request.people, request, reading.instant);
         if (
-          request.what === "amount" &&
+          (request.what === "amount" || request.what === "share") &&
           compareDecimal(applied, ZERO) > 0 &&
           compareDecimal(applied, amount) < 0
         ) {
@@ -361,6 +365,8 @@ export async function reserveOnlinePayment(
         })
         .returning({ id: billPayments.id });
       if (approvedOrder) await linkApprovedPayment(tx, approvedOrder.id, hold!.id);
+      if (request.people)
+        await saveGuestShare(tx, workingOrderId, submissionId, print, request.people);
       const paymentRef = randomUUID();
       await insertInitiated(tx, {
         origin,

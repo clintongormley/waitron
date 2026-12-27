@@ -25,17 +25,24 @@ export type OnlinePayment = {
   | {
       visit?: PaymentVisit;
       workingOrderId: string;
-      what?: "amount" | "everything" | DishSelection;
+      what?: "amount" | "everything" | "share" | DishSelection;
+      /** How many people a share pays for. */
+      people?: number;
       approvedOrder?: never;
     }
-  | { visit: PaymentVisit; approvedOrder: { deps: TableDeps; id: string }; what?: never }
+  | {
+      visit: PaymentVisit;
+      approvedOrder: { deps: TableDeps; id: string };
+      what?: never;
+      people?: never;
+    }
 );
 
 export class GuestPaymentRefusal extends Error {
   constructor(
     readonly status: 400 | 401 | 409 | 410,
     readonly code: string,
-    readonly params: Record<string, string | string[]> = {},
+    readonly params: Record<string, string | number | string[]> = {},
   ) {
     super(code);
   }
@@ -109,5 +116,6 @@ export function paymentTarget(
     visit,
     workingOrderId: table.billId,
     what: table.what.kind === "dishes" ? table.what : table.what.kind,
+    ...(table.what.kind === "share" && { people: table.what.people }),
   };
 }
