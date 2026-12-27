@@ -13,7 +13,7 @@ import {
   lateCardRefusal,
   nextPaymentActions,
   payHeldNotices,
-  refundNotice,
+  payRefundNotice,
   uncertainPayment,
   type PayTaken,
   type RefundNotice,
@@ -1401,7 +1401,7 @@ export class TillBillPayDialog extends LitElement {
   ): (TemplateResult | typeof nothing)[] {
     return [
       payCreditNotice(this.credited),
-      refundNotice(this.refunded),
+      payRefundNotice(this),
       ...between,
       notice ? payNotice(this.notice) : nothing,
     ];

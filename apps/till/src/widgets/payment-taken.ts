@@ -1,4 +1,4 @@
-import type { BillPaymentView } from "../api/payments-api.js";
+import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, elsewhereText, fill, t } from "../i18n/t.js";
@@ -12,6 +12,7 @@ import { ignoreEarlyPress } from "./reason-steps.js";
 /** What a refund just did: the amount given back, how, and whether it was keyed on a separate card
  * terminal; a card refund may still be waiting for its provider, or have failed. */
 export interface RefundNotice {
+  id?: string;
   refusalReason?: "provider_balance_unavailable";
   state: "completed" | "pending" | "failed";
   amount: string;
@@ -213,11 +214,43 @@ export const paymentTakenStyles = css`
   }
 `;
 
-export function refundNotice(refunded: RefundNotice | null): TemplateResult | typeof nothing {
-  return refunded === null
-    ? nothing
-    : html`<p class="taken" role="status" data-pay-refunded>${refundedText(refunded)}</p>`;
+const refundLine = (said: string | undefined): TemplateResult | typeof nothing =>
+  said === undefined ? nothing : html`<p class="taken" role="status" data-pay-refunded>${said}</p>`;
+
+export const refundNotice = (refunded: RefundNotice | null) =>
+  refundLine(refunded === null ? undefined : refundedText(refunded));
+
+export const payRefundNotice = ({
+  refunded,
+  balance,
+}: Pick<TillBillPayDialog, "refunded" | "balance">) =>
+  refundLine(refunded === null ? undefined : refundLeftToSay(refunded, balance));
+
+/** `refunded` as `balance` lists it, for one that was waiting when it was made. */
+export function refundNow(
+  refunded: RefundNotice,
+  balance: BillBalance | null | undefined,
+): RefundNotice {
+  if (refunded.state !== "pending") return refunded;
+  const saved = balance?.payments
+    .flatMap(({ refunds }) => refunds)
+    .find(({ id }) => id === refunded.id);
+  const { state, refusalReason, returned } = saved ?? refunded;
+  return { ...refunded, state, refusalReason, returned };
 }
+
+/** What the bill's payments do not say of a refund: nothing of one that is done, unless the box
+ * emailed an address staff did not see. */
+export function refundLeftToSay(
+  refunded: RefundNotice,
+  balance: BillBalance | null | undefined,
+): string | undefined {
+  const now = refundNow(refunded, balance);
+  if (now.state !== "completed") return refundedText(now);
+  return now.emailedTo === undefined ? undefined : emailingText(now.emailedTo);
+}
+
+const emailingText = (address: string) => fill(t("bill_refund.correction_emailing"), { address });
 
 export const refundOutcomeLine = (said: string | undefined) =>
   said === undefined ? nothing : html`<p role="status" data-refund-outcome>${said}</p>`;
@@ -237,10 +270,7 @@ export function refundedText(refunded: RefundNotice): string {
               ? "bill_refund.done_terminal"
               : "bill_refund.done_card";
   const message = t(key).replace("{amount}", () => formatMoney(refunded.amount, currentLocale()));
-  if (refunded.emailedTo !== undefined)
-    return `${message} ${fill(t("bill_refund.correction_emailing"), {
-      address: refunded.emailedTo,
-    })}`;
+  if (refunded.emailedTo !== undefined) return `${message} ${emailingText(refunded.emailedTo)}`;
   return refunded.state === "failed" && refunded.refusalReason === "provider_balance_unavailable"
     ? `${message} ${t("refund.provider_balance_unavailable")}`
     : message;

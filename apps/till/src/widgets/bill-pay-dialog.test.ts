@@ -3062,7 +3062,7 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     expect(root(el).querySelector("[data-pay-payments]")).toBeNull();
   });
 
-  it("says what a refund did: cash, a card, a terminal refund recorded, one waiting, one failed", async () => {
+  it("says of a refund only that it waits, failed or emailed an address staff had not seen", async () => {
     const el = await mount({ balance: balanceOf({ payments: [cashPaid] }) });
     const said = async (refunded: TillBillPayDialog["refunded"]) => {
       el.refunded = refunded;
@@ -3071,18 +3071,24 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     };
     const with20 = (key: Parameters<typeof t>[0]) => t(key).replace("{amount}", money("20.00"));
 
-    expect(
-      await said({ state: "completed", amount: "20.00", method: "cash", terminal: false }),
-    ).toBe(with20("bill_refund.done_cash"));
-    expect(
-      await said({ state: "completed", amount: "20.00", method: "card", terminal: false }),
-    ).toBe(with20("bill_refund.done_card"));
-    expect(
-      await said({ state: "completed", amount: "20.00", method: "card", terminal: true }),
-    ).toBe(with20("bill_refund.done_terminal"));
+    const made = { state: "completed", amount: "20.00", terminal: false } as const;
+    expect(await said({ ...made, method: "cash", emailedTo: "anna@example.com" })).toBe(
+      "The correction is being emailed to anna@example.com.",
+    );
+    expect(await said({ ...made, method: "cash" })).toBe("");
+    expect(await said({ ...made, method: "outside_waitron" })).toBe("");
+    expect(await said({ ...made, method: "card" })).toBe("");
+    expect(await said({ ...made, method: "card", terminal: true })).toBe("");
     expect(await said({ state: "pending", amount: "20.00", method: "card", terminal: false })).toBe(
       with20("bill_refund.pending"),
     );
+    const waited = { id: "r-1", state: "pending", amount: "20.00", method: "card" } as const;
+    expect(await said({ ...waited, terminal: false })).toBe(with20("bill_refund.pending"));
+    const at = "2026-09-30T20:10:00.000Z";
+    const amounts = { appliedAmount: "20.00", tipAmount: "0.00", createdAt: at, completedAt: at };
+    const done = { id: "r-1", state: "completed", ...amounts };
+    el.balance = balanceOf({ payments: [{ ...cashPaid, refunds: [done as BillRefundView] }] });
+    expect(await said({ ...waited, terminal: false })).toBe("");
     expect(await said({ state: "failed", amount: "20.00", method: "card", terminal: false })).toBe(
       with20("bill_refund.failed"),
     );

@@ -12,7 +12,12 @@ import { readPendingTicket } from "../state/items-paid.js";
 import type { BillPaying } from "../state/table-pay-quote.js";
 import type { BillRefunding } from "../state/till-app-types.js";
 import { withinLimit } from "../state/write-answer.js";
-import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
+import {
+  refundedText,
+  refundLeftToSay,
+  refundNow,
+  type RefundNotice,
+} from "../widgets/payment-taken.js";
 import { missingRefundRight, payoutParts } from "../widgets/refund-payout.js";
 import { receiptPrinterFault } from "./receipt-printer-note.js";
 import type { RefundActions, RefundHost } from "./till-bill-refund.js";
@@ -76,6 +81,7 @@ export function refundNoticeOf(
   prior?: BillBalance | null,
 ): RefundNotice {
   return {
+    id: refund.id,
     emailedTo: prior?.saleId ? emailedElsewhere(open, receipt) : undefined,
     state: refund.state,
     returned: refund.returned,
@@ -169,7 +175,6 @@ export async function undeliveredDocument(
 }
 
 export interface BillRefundOutcome {
-  id: string;
   notice: RefundNotice;
   current: () => boolean;
 }
@@ -178,14 +183,15 @@ export function shownRefundOutcome(
   outcome: BillRefundOutcome | undefined,
   balance: BillBalance | null | undefined,
 ): string | undefined {
-  if (!outcome?.current()) return undefined;
-  const { notice } = outcome;
-  if (notice.state !== "pending") return refundedText(notice);
-  const saved = balance?.payments
-    .flatMap(({ refunds }) => refunds)
-    .find(({ id }) => id === outcome.id);
-  const { state, refusalReason, returned } = saved ?? notice;
-  return refundedText({ ...notice, state, refusalReason, returned });
+  return outcome?.current() ? refundedText(refundNow(outcome.notice, balance)) : undefined;
+}
+
+/** What the order says of its refund, whose row is in View payments. */
+export function orderRefundOutcome(
+  outcome: BillRefundOutcome | undefined,
+  balance: BillBalance | null | undefined,
+): string | undefined {
+  return outcome?.current() ? refundLeftToSay(outcome.notice, balance) : undefined;
 }
 
 /** The refund `balance` lists under `submissionId`. Unlike the box's own answer, it does not say

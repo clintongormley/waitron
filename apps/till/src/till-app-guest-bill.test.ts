@@ -506,7 +506,8 @@ describe("the guest's bill in the till", () => {
     refunding.shadowRoot!.querySelector<HTMLElement>("[data-refund-continue]")!.click();
     await flush(el);
 
-    await vi.waitFor(() => expect(inDialog(el, "[data-pay-refunded]")).not.toBeNull());
+    await vi.waitFor(() => expect(inDialog(el, "[data-payment-refunded]")).not.toBeNull());
+    expect(inDialog(el, "[data-pay-refunded]")).toBeNull();
     expect(guestBill(el)).toBeNull();
   });
 });

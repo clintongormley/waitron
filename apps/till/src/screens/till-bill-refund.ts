@@ -926,7 +926,7 @@ export class BillRefunds {
       this.app.billPaying = { ...paying, balance: result.balance, taken: null, refunded };
     else if (current !== undefined) {
       if (paying !== null) this.app.closeBillPaying();
-      this.app.refundedOn = { id: result.refund.id, notice: refunded, current };
+      this.app.refundedOn = { notice: refunded, current };
     }
     if (open.surface === "counter" && result.balance.status === "settled") {
       if (paying?.paymentsOnly) {

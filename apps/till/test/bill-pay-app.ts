@@ -531,6 +531,23 @@ export async function openCollectionPay(el: TillApp) {
   return dialog(el)!;
 }
 
+/** A refund on a table: its rows in View payments, and what the order says of it, if anything. */
+export async function expectRefundRows(el: TillApp, rows: [string, string][], says = "") {
+  const refunding = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
+  await expect.poll(refunding, { timeout: 5_000 }).toBeNull();
+  await flush(el, 6);
+  const order = tableOrder(el);
+  expect(text(order.shadowRoot!.querySelector("[data-refund-outcome]"))).toBe(says);
+  emit(order, "table-give-back", { excess: null });
+  const listed = () =>
+    [
+      ...(dialog(el)?.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-menu-row"]>(
+        "[data-payment-refunded] wt-menu-row",
+      ) ?? []),
+    ].map(({ label, value }) => [label, value]);
+  await expect.poll(listed).toEqual(rows);
+}
+
 export async function closeBillPay(el: TillApp): Promise<void> {
   emit(dialog(el)!, "bill-pay-close");
   await expect.poll(() => dialog(el)).toBeNull();

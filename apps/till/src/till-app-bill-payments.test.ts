@@ -56,6 +56,7 @@ import {
   stubApi,
   flush,
   emit,
+  expectRefundRows,
   text,
   money,
   lock,
@@ -9815,9 +9816,11 @@ describe("till-app: giving back a bill payment", () => {
     expect(api.listApprovers).not.toHaveBeenCalled();
     expect(approval(el)).toBeNull();
     expect(refundDialog(el)).toBeNull();
-    expect(text(inDialog(el, "[data-pay-refunded]"))).toBe(
-      t("bill_refund.done_cash").replace("{amount}", money("50.00")),
-    );
+    expect(inDialog(el, "[data-pay-refunded]")).toBeNull();
+    expect(inDialog(el, "[data-payment-refunded] wt-menu-row")).toMatchObject({
+      label: "Refunded in cash",
+      value: "−€50.00",
+    });
   });
 
   const earlierCard = {
@@ -9850,13 +9853,18 @@ describe("till-app: giving back a bill payment", () => {
         held: "3.00",
       };
       const paid = refundOf({ paymentId: cash.id, appliedAmount: "3.00" });
+      const back: BillRefundView[] = [];
+      const fromCard = (refund: BillRefundView) => {
+        back.push(refund);
+        return givenBack(card, refund);
+      };
       const balance = (partial: boolean) =>
         balanceOf({
           total: "1.00",
           received: "1.00",
           outstanding: partial ? "-7.00" : "-10.00",
           overpaid: partial ? "7.00" : "10.00",
-          payments: [card, partial ? { ...cash, refunds: [paid] } : cash],
+          payments: [{ ...card, refunds: back }, partial ? { ...cash, refunds: [paid] } : cash],
           refundDestinations: {
             keptTip: [],
             overpaid: [
@@ -9906,8 +9914,7 @@ describe("till-app: giving back a bill payment", () => {
           .fn()
           .mockImplementationOnce(async () => {
             if (chosen)
-              return givenBack(
-                card,
+              return fromCard(
                 refundOf({ paymentId: card.id, appliedAmount: "7.00", method: "cash" }),
               );
             if (!takesCash)
@@ -9919,8 +9926,7 @@ describe("till-app: giving back a bill payment", () => {
             if (offline) throw new TypeError("Failed to fetch");
             if (outcome !== "success" && refunds().length === 2)
               throw { code: "drawer.no_printer", status: 409 };
-            return givenBack(
-              card,
+            return fromCard(
               refundOf({
                 id: "r-2",
                 paymentId: card.id,
@@ -9961,7 +9967,7 @@ describe("till-app: giving back a bill payment", () => {
             },
           },
         ]);
-        await expect.poll(() => order.refundOutcome).toBe("Refunded €10.00 in cash.");
+        await expectRefundRows(el, [["Refunded in cash", "−€7.00"]]);
         expect(localStorage.getItem(drawerKey)).toBe("bar");
         return;
       }
@@ -9994,8 +10000,12 @@ describe("till-app: giving back a bill payment", () => {
           },
         ]);
       expect(refunds()[0]!.request).not.toHaveProperty("cashInstead");
+      const both: [string, string][] = [
+        ["Refunded in cash", "−€2.00"],
+        ["Refunded in cash", "−€3.00"],
+      ];
       if (outcome === "success") {
-        await expect.poll(() => order.refundOutcome).toBe("Refunded €5.00 in cash.");
+        await expectRefundRows(el, both);
         return;
       }
       await expect
@@ -10012,11 +10022,11 @@ describe("till-app: giving back a bill payment", () => {
       await expect.poll(() => approval(el)).not.toBeNull();
       await pinPad(el, "1234");
       if (switched) {
-        await expect.poll(() => order.refundOutcome).toBe("Refunded €2.00 to the card.");
+        await expectRefundRows(el, [["Refunded to the card", "−€2.00"], both[1]!]);
         expect(refunds().at(-1)!.request).not.toHaveProperty("cashInstead");
         return;
       }
-      await expect.poll(() => order.refundOutcome).toBe("Refunded €5.00 in cash.");
+      await expectRefundRows(el, both);
       expect(refunds().at(-1)).toMatchObject({
         paymentId: card.id,
         request: { appliedAmount: "2.00", cashInstead: true, override },
@@ -10322,7 +10332,7 @@ describe("till-app: giving back a bill payment", () => {
     },
   );
 
-  it("updates a direct card refund's notice once the bill read shows it complete", async () => {
+  it("drops a direct card refund's waiting notice once the bill read shows it complete", async () => {
     const payment = { ...readerCard, applied: "150.00" };
     const before = balanceOf({
       received: "150.00",
@@ -10357,7 +10367,8 @@ describe("till-app: giving back a bill payment", () => {
 
     getBillBalance.mockResolvedValue(givenBack(payment, completed).balance);
     emit(order, "bill-balance-retry");
-    await expect.poll(outcome).toBe(t("bill_refund.done_card").replace("{amount}", money("30.00")));
+    await expect.poll(outcome).toBe("");
+    await expectRefundRows(el, [["Refunded to the card", "−€30.00"]]);
   });
 
   it("closes after a full refund of the last payment on a zero-total bill", async () => {
@@ -10402,9 +10413,8 @@ describe("till-app: giving back a bill payment", () => {
     await flush(el);
     inRefund(el, "[data-refund-continue]")!.click();
     await flush(el);
-    expect(text(order.shadowRoot!.querySelector("[data-refund-outcome]"))).toBe(
-      t("bill_refund.done_cash").replace("{amount}", money("50.00")),
-    );
+    await expectRefundRows(el, [["Refunded in cash", "−€50.00"]]);
+    await closeBillPay(el);
     expect(refundDialog(el)).toBeNull();
     expect(dialog(el)).toBeNull();
 
@@ -10804,9 +10814,7 @@ describe("till-app: giving back a bill payment", () => {
     ]);
     expect(approval(el)).toBeNull();
     expect(refundDialog(el)).toBeNull();
-    expect(text(inDialog(el, "[data-pay-refunded]"))).toBe(
-      t("bill_refund.done_cash").replace("{amount}", money("50.00")),
-    );
+    expect(inDialog(el, "[data-pay-refunded]")).toBeNull();
     expect(shownBalance(el)).toEqual(balanceShows("120.00", "0.00", "120.00"));
     expect(inDialog(el, '[data-payment-refunded="pay-1"] wt-menu-row')).toMatchObject({
       label: t("find_page.history_cash"),
@@ -10994,9 +11002,7 @@ describe("till-app: giving back a bill payment", () => {
     await flush(el);
     expect(refunds()).toHaveLength(1);
     await pinPad(el, "1234");
-    expect(text(inDialog(el, "[data-pay-refunded]"))).toBe(
-      t("bill_refund.done_cash").replace("{amount}", money("50.00")),
-    );
+    expect(inDialog(el, "[data-pay-refunded]")).toBeNull();
     expect(inDialog(el, "[data-payment-refunded] wt-menu-row")).toMatchObject({
       label: "Refunded in cash",
       value: "−€50.00",
@@ -11163,9 +11169,10 @@ describe("till-app: giving back a bill payment", () => {
     ]);
     expect(api.listApprovers).toHaveBeenCalledOnce();
     expect(refundDialog(el)).toBeNull();
-    expect(text(inDialog(el, "[data-pay-refunded]"))).toBe(
-      t("bill_refund.done_terminal").replace("{amount}", money("50.00")),
-    );
+    expect(inDialog(el, "[data-pay-refunded]")).toBeNull();
+    expect(inDialog(el, '[data-payment-refunded="pay-1"] wt-menu-row')).toMatchObject({
+      value: "−€50.00",
+    });
   });
 
   it("shows above the action a card taken at a reader that the server cannot give back, and asks for no terminal", async () => {

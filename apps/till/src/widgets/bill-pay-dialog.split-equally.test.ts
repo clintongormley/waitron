@@ -902,7 +902,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
   const refundSaid = (el: TillBillPayDialog) =>
     root(el).querySelector("[data-pay-refunded]")?.textContent?.trim();
 
-  it("a refund made here from the share's Pay ends the split and shows Pay with no count, saying what was refunded", async () => {
+  it("a refund made here from the share's Pay ends the split and shows Pay with no count, and the refund only in its row", async () => {
     const { el } = await refundedHere("completed");
 
     expect(screen(el)).toBeNull();
@@ -912,7 +912,8 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
       root(el).querySelector<HTMLElement & { disabled: boolean }>("[data-quiet-pay-card]")!
         .disabled,
     ).toBe(true);
-    expect(refundSaid(el)).toBe(t("bill_refund.done_card").replace("{amount}", money("24.44")));
+    expect(refundSaid(el)).toBeUndefined();
+    expect(root(el).querySelector('[data-payment-refunded="p1"]')).not.toBeNull();
   });
 
   it.each([
