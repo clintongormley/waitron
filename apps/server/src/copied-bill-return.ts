@@ -108,8 +108,8 @@ async function billsWithSales(
   return rows;
 }
 
-function logCloseFailed(log: Logger, billId: string, error: unknown): void {
-  log("error", "copied_bill.return_close_failed", { billId, errorCode: codeOf(error) });
+function logCloseFailed(log: Logger | undefined, billId: string, error: unknown): void {
+  log?.("error", "copied_bill.return_close_failed", { billId, errorCode: codeOf(error) });
 }
 
 // A returned payment can need a difference recorded even when the bill cannot close.
@@ -143,13 +143,14 @@ async function heldHere(
 /**
  * Closes each of `billIds` that still qualifies, and that nothing here holds open, as paid on the
  * old box, in a savepoint of its own: a bill that fails is logged and left asking, and the others
- * still close. An unmatched payment can record a difference instead. An error that ended the whole transaction escapes. Returns the ids it closed.
+ * still close. An unmatched payment can record a difference instead. An error that ended
+ * the whole transaction escapes. Returns the ids it closed.
  */
 export async function closeBillsSoldOnOldBox(
   tx: Transaction,
   cfg: OriginConfig,
   billIds: readonly string[],
-  log: Logger,
+  log: Logger | undefined,
 ): Promise<string[]> {
   const closed: string[] = [];
   const sales = new Map((await soldBills(tx, billIds)).map((s) => [s.billId, s]));
@@ -229,7 +230,12 @@ export async function reconcileOldReceipt(
   const id = payment.workingOrderId;
   const filed = oldPayments(tx, id);
   if (!filed.some((p) => payment.state === "failed" || p.id === payment.id)) return false;
+  const origin = { ...cfg, origin: jobOrigin("payment_check") };
+  if (payment.state === "failed") {
+    await closeBillsSoldOnOldBox(tx, origin, [id], log);
+    return true;
+  }
   const [sold] = await soldBills(tx, [id]);
-  await reconcilePayment(tx, { ...cfg, origin: jobOrigin("payment_check") }, id, sold, log);
+  await reconcilePayment(tx, origin, id, sold, log);
   return true;
 }
