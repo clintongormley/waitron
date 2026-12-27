@@ -394,21 +394,21 @@ export const FILING_WARNING_WORDS = {
   es: {
     link: "Abre Avisos",
     subject: "{venue}: puede que la Agencia Tributaria no tenga algunas facturas",
-    text: "Puede que algunas facturas de {venue} no consten en la Agencia Tributaria (AEAT). El motivo está en Avisos, en el panel de gestión.",
+    text: "Puede que algunas facturas de {venue} no consten en la Agencia Tributaria (AEAT). Consulta Avisos en el panel de gestión.",
   },
   "ca-ES": {
     link: "Obre Avisos",
     subject: "{venue}: pot ser que l’Agència Tributària no tingui algunes factures",
-    text: "Pot ser que algunes factures de {venue} no constin a l’Agència Tributària (AEAT). El motiu és a Avisos, al tauler.",
+    text: "Pot ser que algunes factures de {venue} no constin a l’Agència Tributària (AEAT). Consulta Avisos al tauler.",
   },
   "ca-ES-valencia": {
     link: "Obri Avisos",
     subject: "{venue}: pot ser que l’Agència Tributària no tinga algunes factures",
-    text: "Pot ser que algunes factures de {venue} no consten a l’Agència Tributària (AEAT). El motiu està en Avisos, al tauler.",
+    text: "Pot ser que algunes factures de {venue} no consten a l’Agència Tributària (AEAT). Consulta Avisos al tauler.",
   },
   "gl-ES": {
     link: "Abre Avisos",
     subject: "{venue}: pode que a Axencia Tributaria non teña algunhas facturas",
-    text: "Pode que algunhas facturas de {venue} non consten na Axencia Tributaria (AEAT). O motivo está en Avisos, no panel.",
+    text: "Pode que algunhas facturas de {venue} non consten na Axencia Tributaria (AEAT). Consulta Avisos no panel.",
   },
 };

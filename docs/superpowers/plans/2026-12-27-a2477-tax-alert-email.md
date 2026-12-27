@@ -70,3 +70,7 @@ the sender completes its return or leaves the membership. The Dashboard keeps
 its own stop rules. The boot check lives in `filing-warning.ts` beside
 `return-stop-alert.ts` so the two sources can be tested independently.
 Lane P passed the email at 6f79d1ae1a. The fixes leave its wording and layout unchanged.
+
+At 03:53 the watcher requested “Check Alerts in the dashboard.” in place of
+the promise that Alerts shows the reason. Lane P supplied the four translations.
+The watcher waived new pictures and a second read for this sentence.
