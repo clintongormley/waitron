@@ -93,7 +93,8 @@ are relative to this file.
   message carry a secret. The page's
   password forms, for `setup.start_again_files_found`, `deployment.environment_mismatch` and the failed-start Bookings-Off action, take
   the administrator password over HTTPS only; their Move choices are the exceptions to never
-  suggesting removal (A1098, A1501). The
+  suggesting removal (A1098, A1501). After `go_live.swap_unfinished`, a
+  swap between practice and live that the start could not finish, it offers only **Try again**. The
   tail's span and the cost of taking that password without HTTPS:
   [conventions-ui.md](../../docs/developers/conventions-ui.md#root-receipts-moved-on-2026-11-06). Guard:
   the never-delete cases in `apps/server/src/recovery-surface.test.ts`, weaker than their name;
@@ -271,8 +272,11 @@ are relative to this file.
   their own staging until the one backup service lands (fl2's explicit exception). A spare's first copy,
   an admitted mirror's selected handover backup and a spare's followed copy taken for an emergency
   switch wait in `<state>/pair-copy/` across the restart that places them (A947 3b-6a, A1188 part 0
-  and A947 4b's exceptions).
-  [Detail](../../docs/developers/conventions-data.md#one-process-per-venue-folder).
+  and A947 4b's exceptions). A finished live restaurant waits in `<state>/go-live/live/`, its
+  databases not yet in use, until the next start moves it in; a start deletes it when no
+  `go-live/swap.json` names it (A2370).
+  [Detail](../../docs/developers/conventions-data.md#one-process-per-venue-folder),
+  [swap](../../docs/developers/conventions-data.md#one-file-says-whether-the-box-is-practice-or-live-2026-12-27-a2370).
 - **An open `FileHandle` ends the process when it is collected, so one a route streams also closes
   on `c.req.raw.signal`'s abort: nothing reads or cancels the body of a connection already gone.**
   A test that reads only an `app.request()` status leaks the same way. Guard: "every file the copy

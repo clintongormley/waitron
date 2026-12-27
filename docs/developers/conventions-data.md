@@ -3735,7 +3735,8 @@ setup holdings copies, node copies and an unfinished live restaurant also live b
 except a spare's first copy, an
 admitted mirror's selected handover backup and a spare's followed copy taken for an emergency
 switch, which wait in `<state>/pair-copy/` across the restart that places them (`spare-copy.ts`,
-`handover-copy-from-backup.ts`, `handover-copy-from-follow.ts`). The root is never followed when
+`handover-copy-from-backup.ts`, `handover-copy-from-follow.ts`). A finished live restaurant leaves
+scratch for `go-live/live/` when it is saved (`go-live-keep.ts`). The root is never followed when
 it is a symbolic link. Both sweeps run before this process starts its backup supervisor.
 The staged-recovery
 folder is where the setup wizard's recovery step (`stage` in `createSetupRecoveryPreparation`,
@@ -3866,6 +3867,8 @@ lock, not that every writer of the file takes it.
 | `apps/server/scripts/cloud-integration-fixture.ts` | Cloud's runners start it as the server; a restart waits for the old process to exit before relaunching on the same folder (`stop` awaits the child's `exit` before `launch`: Cloud's runner scripts, read, not run) | locks (default); its first open runs before `startServer` in the same process |
 | `apps/server/src/fiscal-readiness-runner.ts` | its own directory | locks; no contention |
 | `apps/server/src/go-live-build.ts` (`prepareLive`) | inside the server, on its own folder below `scratch/go-live` | locks (default) until `finish()` or `close()`; no contention |
+| `apps/server/src/go-live-keep.ts` (`save`) | inside the server, once practice is stopped | takes `lockVenueDatabase` on practice's folder before it changes a file and holds it until the swap file is written |
+| `packages/provisioning/src/go-live-swap.ts` (`moveGoLivePieces`), `apps/server/src/go-live-swap-start.ts` | the box's entry, before a database is opened for work | takes `lockVenueDatabase` only when a piece still has to move, or a live restaurant that no swap file names is to be deleted |
 | `apps/server/scripts/testing/venue.ts`, `useVenueDb` | their own temporary directories | locks; no contention |
 
 **First-setup entry, 2026-10-16:** `apps/server/src/first-setup-entry.ts` inspects an existing claim
@@ -7895,6 +7898,31 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   discard the host has practice's slot only" and "the host does not answer: a new try is refused and
   nothing is made".
 - Nothing here looks for an unfinished ordinary upgrade, so one does not stop it.
+
+### One file says whether the box is practice or live (2026-12-27, A2370)
+
+`go-live/swap.json` (`packages/provisioning/src/go-live-swap.ts`) names the restaurant the box is to
+be and what comes in. Only tests write it yet. `save` (`apps/server/src/go-live-keep.ts`) moves the
+finished live restaurant to `go-live/live/`, writes the planned-restart mark and then this file: the
+write that makes the box live. The next start moves the files, before the server starts.
+
+- Everything of the old restaurant goes out before anything of the new one comes in, `venue.db`
+  first and `trading.env` last. Practice waits whole in `go-live/practice/`. On the way back live's
+  files go to `scratch/gone-live/`, which the start empties.
+- A start cut short is finished by the next one. It then checks that `trading.env`, `venue.db` and
+  `node.db` are the right box's. Without that check, practice's `node.db` started under live's
+  `venue.db` in a trial.
+- With no swap file a start deletes `go-live/live/` and runs practice, unless files are in
+  `go-live/practice/`: then the swap file was lost, and the start moves and deletes nothing. The
+  failed-start page then offers only **Try again**, as it does for a swap file it cannot read.
+- After the way back the start deletes live's disk key file, the swap file and `go-live/`.
+
+Tests: `apps/server/src/go-live-swap.boot.test.ts` starts the real server as live, as practice again
+and after a process was killed at three points, and compares each restaurant's own files. It does
+not show a write the disk lost, or the real encrypted disk. The rest are in `go-live-swap-start.test.ts`
+beside it, and in `go-live-swap.test.ts` and `go-live-swap-move.test.ts` in
+`packages/provisioning/src`. A run refuses first when the venue folder is on another disk
+(`venue_folder`); `apps/server/src/restore-full-disk.e2e.test.ts` has the case on two real disks.
 
 ## Archive keys and certificate opening
 
