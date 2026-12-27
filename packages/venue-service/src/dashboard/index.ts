@@ -92,17 +92,17 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
             "venue-service:menu-period-usage",
             QUERY_DEPENDENCIES["menu-period-usage"],
             () => api.readOpeningHours(),
-            ({ departments, collectionAvailable }) => {
+            ({ departments, collectionDepartmentId }) => {
               const periods = departments
                 .filter((department) => department.active)
-                .flatMap(({ name, periods, zones }) =>
-                  periods.map((period) => ({ department: name, period, zones })),
+                .flatMap(({ id, name, periods, zones }) =>
+                  periods.map((period) => ({ id, department: name, period, zones })),
                 );
               const counts = new Map<string, number>();
               for (const { period } of periods)
                 counts.set(period.name, (counts.get(period.name) ?? 0) + 1);
               publish(
-                periods.flatMap(({ department, period, zones }) => {
+                periods.flatMap(({ id, department, period, zones }) => {
                   const link = {
                     periodId: period.id,
                     ...(canEdit ? { href: periodPath(period.id) } : {}),
@@ -115,7 +115,7 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
                       label,
                       menuId: period.menuId,
                       staffMenuIds: period.staffMenuIds,
-                      ...(collectionAvailable && period.onlineMenu?.menuId
+                      ...(id === collectionDepartmentId && period.onlineMenu?.menuId
                         ? { onlineMenuId: period.onlineMenu.menuId }
                         : {}),
                     },

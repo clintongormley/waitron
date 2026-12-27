@@ -75,7 +75,7 @@ export interface DepartmentService {
 }
 
 export interface OpeningHoursModel extends BusinessDayScheduleStatus {
-  collectionAvailable?: boolean;
+  collectionDepartmentId?: string | null;
   timeZone: string;
   clockReadable: boolean;
   dayCutover: string;

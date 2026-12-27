@@ -730,6 +730,18 @@ async function mountAdd(list: typeof departments | (typeof departments)[number][
   return el;
 }
 
+it("offers the online choice only while adding to the collection department", async () => {
+  const el = await mountAdd(departments);
+  el.collectionDepartmentId = "bar";
+  await change(el, "departmentId", { value: "bar" });
+  expect(field(el, "onlineMenu").value).toBe("customer");
+  await change(el, "onlineMenu", { value: "drinks" });
+  await change(el, "departmentId", { value: "restaurant" });
+  expect(el.shadowRoot!.querySelector("[name=onlineMenu]")).toBeNull();
+  await change(el, "departmentId", { value: "bar" });
+  expect(field(el, "onlineMenu").value).toBe("customer");
+});
+
 it("Add displays the lone department below the title and sends it", async () => {
   const el = await mountAdd([departments[1]!]);
   expect(el.shadowRoot!.querySelector('[name="departmentId"]')).toBeNull();
@@ -1396,7 +1408,8 @@ it("reopens and changes a fixed online menu, no orders and the customer default"
     ["off", "Use the customer menu", null],
   ] as const) {
     const el = await mount(true, (dialog) => {
-      dialog.collectionAvailable = true;
+      dialog.departmentId = "restaurant";
+      dialog.collectionDepartmentId = "restaurant";
       dialog.period = { ...period, onlineMenu };
     });
     const control = field(el, "onlineMenu");
@@ -1430,7 +1443,8 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     await page.viewport(390, 844);
     setLocale(locale);
     const el = await mount(true, (dialog) => {
-      dialog.collectionAvailable = true;
+      dialog.departmentId = "restaurant";
+      dialog.collectionDepartmentId = "restaurant";
       dialog.period = { ...period, onlineMenu: { menuId: null } };
     });
     const control = field(el, "onlineMenu");

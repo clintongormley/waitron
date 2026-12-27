@@ -188,7 +188,13 @@ export class PeriodDialog extends LitElement {
   @property({ type: Boolean }) open = false;
   @property({ type: Boolean }) page = false;
   @property({ type: Boolean }) busy = false;
-  @property({ type: Boolean }) collectionAvailable = false;
+  @property() collectionDepartmentId?: string | null;
+  private get collectionAvailable() {
+    return (
+      this.collectionDepartmentId ===
+      (this.choosesDepartment ? this.draft.departmentId : this.departmentId)
+    );
+  }
   @property({ attribute: false }) zoneDepartments: readonly {
     id: string;
     zones: readonly { id: string; name: string }[];
@@ -276,7 +282,7 @@ export class PeriodDialog extends LitElement {
             colour: this.period.colour,
             menuId: this.period.menuId,
             ...(this.period.zoneMenus ? { zoneMenus: this.period.zoneMenus } : {}),
-            ...(this.collectionAvailable ? { onlineMenu: this.period.onlineMenu } : {}),
+            onlineMenu: this.period.onlineMenu,
             staffMenuIds: [...this.period.staffMenuIds],
             lastOrders: this.period.lastOrders ?? [],
             floorPlanSetId: this.period.floorPlanSetId ?? "",
@@ -332,14 +338,13 @@ export class PeriodDialog extends LitElement {
   private syncLastOrderRead() {
     const watch = this.watchLastOrderChoices;
     const departmentId = this.choosesDepartment ? this.draft.departmentId : this.departmentId;
-    const { menuId, staffMenuIds, zoneMenus } = this.input;
+    const { menuId, staffMenuIds, zoneMenus, onlineMenu } = this.input;
     if (!this.isConnected || !this.open || !watch || !departmentId || !menuId) {
       this.stopLastOrderRead();
       return;
     }
     const periodId = this.period?.id;
     const sortedStaffMenus = [...staffMenuIds].sort();
-    const onlineMenu = this.draft.onlineMenu;
     const key = JSON.stringify([
       departmentId,
       periodId,
@@ -405,9 +410,11 @@ export class PeriodDialog extends LitElement {
     return saveActionState(this.onlyWaitingLastOrders ? undefined : this.scope);
   }
   private get input(): Draft {
-    const { zoneMenus, menuId } = this.draft;
+    const { onlineMenu, ...rest } = this.draft;
+    const { zoneMenus, menuId } = rest;
     return {
-      ...this.draft,
+      ...rest,
+      ...(this.collectionAvailable ? { onlineMenu } : {}),
       name: this.draft.name.trim(),
       ...(zoneMenus ? { zoneMenus: zoneMenus.filter((choice) => choice.menuId !== menuId) } : {}),
     };
@@ -491,7 +498,12 @@ export class PeriodDialog extends LitElement {
       };
     if (field === "colour") this.colourPicked = true;
     if (field === "departmentId")
-      this.draft = { ...this.draft, floorPlanSetId: "", zoneMenus: undefined };
+      this.draft = {
+        ...this.draft,
+        floorPlanSetId: "",
+        zoneMenus: undefined,
+        onlineMenu: undefined,
+      };
     if (field === "departmentId" && !this.colourPicked)
       this.draft = { ...this.draft, colour: firstUnusedCalendarColour(this.shownColourUsers) };
     if (

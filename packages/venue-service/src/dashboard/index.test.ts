@@ -501,7 +501,7 @@ describe("menu period usage", () => {
       {
         ...restaurant,
         periods: [
-          restaurant.periods[0]!,
+          { ...restaurant.periods[0]!, onlineMenu: { menuId: "unused" } },
           { ...restaurant.periods[1]!, onlineMenu: { menuId: null } },
         ],
       },
@@ -529,7 +529,10 @@ describe("menu period usage", () => {
   ] as const)(
     "lists active departments and disambiguates their names (edit: %s, collection: %s)",
     async (canEdit, collectionAvailable) => {
-      const request = vi.fn().mockResolvedValue({ ...read, collectionAvailable });
+      const request = vi.fn().mockResolvedValue({
+        ...read,
+        collectionDepartmentId: collectionAvailable ? bar.id : null,
+      });
       const publish = vi.fn();
       const stop = VENUE_SERVICE_DASHBOARD.menuPeriodUsage
         ?.create({ request }, canEdit)

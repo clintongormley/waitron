@@ -146,11 +146,58 @@ const weekOf = (fill: (weekday: number) => MenuSlot[]): MenuWeekDay[] =>
   [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, slots: fill(weekday) }));
 
 describe("deleting a period menu", () => {
+  async function collectAtBar(tx: Transaction, v: { bar: string; restaurant: string }) {
+    await configureZone(tx, { zoneId: v.bar, departmentId: v.restaurant, orderStart: "counter" });
+    await saveCollectionSettings(tx, {
+      doc: { enabled: true, zoneId: v.bar, preparationMinutes: 15, intervalMinutes: 10, limit: 5 },
+      expectedRevision: 0,
+      personId: "person-1",
+    });
+  }
+
+  it("follows the collection counter without replacing an unused online choice", async () => {
+    const v = await venue();
+    const { mornings, supper } = v.periods!;
+    const menuId = v.menus.Dinner;
+    await scoped(async (tx) => {
+      await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId } });
+      await updateMenuPeriod(tx, supper, { onlineMenu: { menuId } });
+      await saveCollectionSettings(tx, {
+        doc: {
+          enabled: true,
+          zoneId: v.counter,
+          preparationMinutes: 20,
+          intervalMinutes: 10,
+          limit: 4,
+        },
+        expectedRevision: 0,
+        personId: "person-1",
+      });
+      const impacts = () => readMenuDeletePeriods(tx, menuId);
+      expect(await impacts()).toEqual([
+        expect.objectContaining({ id: supper, replacement: "starting" }),
+      ]);
+      await replaceDeletedPeriodMenus(tx, menuId, { [supper]: v.menus.Lunch });
+      await configureZone(tx, {
+        zoneId: v.counter,
+        departmentId: v.restaurant,
+        orderStart: "counter",
+      });
+      expect((await readOpeningHoursModel(tx, AT)).collectionDepartmentId).toBe(v.restaurant);
+      expect(await impacts()).toEqual(
+        expect.arrayContaining(
+          [mornings, supper].map((id) => expect.objectContaining({ id, replacement: "online" })),
+        ),
+      );
+    });
+  });
+
   it("replaces a fixed online menu only in the roles that used it", async () => {
     const v = await venue();
     const { Breakfast, Lunch, Dinner } = v.menus;
     const { mornings, noon, supper } = v.periods!;
     await scoped(async (tx) => {
+      await collectAtBar(tx, v);
       const onlineMenu = { menuId: Lunch };
       await updateMenuPeriod(tx, mornings, { onlineMenu });
       await updateMenuPeriod(tx, noon, { onlineMenu });
@@ -264,7 +311,7 @@ describe("deleting a period menu", () => {
       await save({});
       await expect(save({ limit: 9 })).rejects.toMatchObject({ code: "settings.out_of_date" });
       expect(await readCollectionSettings(tx)).toMatchObject({ revision: 1, doc });
-      expect((await readOpeningHoursModel(tx, AT)).collectionAvailable).toBe(true);
+      expect((await readOpeningHoursModel(tx, AT)).collectionDepartmentId).toBe(v.deli);
     });
   });
 
@@ -289,26 +336,17 @@ describe("deleting a period menu", () => {
         await updateMenuPeriod(tx, noon, { staffMenuIds: [Breakfast] });
         if (!enabled) {
           const impacts = await readMenuDeletePeriods(tx, Lunch);
-          for (const id of [mornings, noon]) {
-            expect(impacts.find((period) => period.id === id)).toMatchObject({
+          expect(impacts).toEqual([
+            expect.objectContaining({
+              id: noon,
               requiresSellable: false,
               choices: expect.arrayContaining([expect.objectContaining({ id: Dinner })]),
-            });
-          }
-          await replaceDeletedPeriodMenus(tx, Lunch, { [mornings]: Dinner, [noon]: Dinner });
+            }),
+          ]);
+          await replaceDeletedPeriodMenus(tx, Lunch, { [noon]: Dinner });
           return;
         }
-        await saveCollectionSettings(tx, {
-          doc: {
-            enabled: true,
-            zoneId: v.counter,
-            preparationMinutes: 15,
-            intervalMinutes: 10,
-            limit: 5,
-          },
-          expectedRevision: 0,
-          personId: "person-1",
-        });
+        await collectAtBar(tx, v);
         const impacts = await readMenuDeletePeriods(tx, Lunch);
         for (const id of [mornings, noon]) {
           expect(impacts.find((period) => period.id === id)).toMatchObject({
@@ -379,6 +417,7 @@ describe("deleting a period menu", () => {
       await publish(tx, Lunch);
       await addProductToMenu(tx, { menuId: Breakfast, productId: dish!.id });
       await publish(tx, Breakfast);
+      await collectAtBar(tx, v);
       await updateMenuPeriod(tx, v.periods!.supper, {
         staffMenuIds: [Breakfast],
         onlineMenu: { menuId: Breakfast },
