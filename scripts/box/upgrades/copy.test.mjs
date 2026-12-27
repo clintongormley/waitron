@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { changeSinceCopy, copyStoppedTree } from "./copy.mjs";
+import { REPLACED_FILE } from "../../../packages/store/src/state-layout.js";
+import { changeSinceCopy, copyStoppedTree, restoreStoppedTree } from "./copy.mjs";
 
 const gnuCopy =
   process.platform === "darwin"
@@ -251,6 +252,21 @@ it("restores a missing retained parent without copying a stale lock back", async
   });
 });
 
+it("another process stays locked out after a restore until the lock is released", async () => {
+  const { source, destination } = await fixture();
+  await fs.mkdir(join(source, "venue"));
+  const lock = join(source, "venue", "venue.lock");
+  const take = `new (require("node:sqlite").DatabaseSync)(process.argv[1]).exec("begin immediate")`;
+  const other = () => execFileSync(process.execPath, ["-e", take, lock], { stdio: "pipe" });
+  const held = new DatabaseSync(lock);
+  held.exec("begin immediate");
+  await copyStoppedTree(source, destination);
+  await restoreStoppedTree(destination, source, ["venue/venue.lock"]);
+  expect(other).toThrow("database is locked");
+  held.close();
+  other();
+});
+
 const VENUE_TABLES = `
   pragma journal_mode = wal;
   create table devices (id text primary key not null, label text, last_seen_at text,
@@ -335,8 +351,8 @@ it("a changed, added or removed row is a change", async () => {
     "table box in node.db",
   );
   await after("select 1");
-  await fs.writeFile(join(live, "replaced.json"), "{}");
-  expect(await changeSinceCopy(live, copy)).toBe("file replaced.json");
+  await fs.writeFile(join(live, REPLACED_FILE), "{}");
+  expect(await changeSinceCopy(live, copy)).toBe(`file ${REPLACED_FILE}`);
 });
 
 it("sightings, batteries and the sealed copy are not", async () => {

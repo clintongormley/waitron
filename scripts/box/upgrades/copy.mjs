@@ -25,6 +25,8 @@ async function flush(path) {
 }
 
 async function flushTree(path) {
+  // Closing a lock file drops the lock that this process holds on it.
+  if (path.endsWith(".lock")) return;
   const stat = await fs.lstat(path);
   if (stat.isSymbolicLink()) return;
   if (stat.isDirectory()) {
@@ -190,9 +192,9 @@ function changedTable(db, file) {
 const holds = async (directory, name) => (await fs.readdir(directory)).includes(name);
 
 /**
- * The first table, column or file in which the live state differs from its copy, or `null`. The
- * live databases may be in use. Throws when a database is missing or unreadable: the caller must
- * take that as a change.
+ * The first table, column or file that differs from the copy beyond the lists above, or `null`. It
+ * compares only `venue.db`, `node.db` and `replaced.json`. The live databases may be in use. Throws
+ * when a database is missing or unreadable: the caller must take that as a change.
  */
 export async function changeSinceCopy(stateDirectory, copyDirectory) {
   const replaced = "replaced.json";

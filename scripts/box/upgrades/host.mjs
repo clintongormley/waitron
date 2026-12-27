@@ -99,7 +99,6 @@ async function openingState(compose, run) {
   return healthy ? "healthy" : "running";
 }
 
-/** `hold` locks the state, `release` lets go. */
 function openingSteps(boxDirectory, run, { offline = false, hold, release }) {
   const compose = composeFor(boxDirectory);
   const reopenWith = (deciding) => async (images) => {

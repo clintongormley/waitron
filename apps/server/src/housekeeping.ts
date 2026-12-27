@@ -164,7 +164,7 @@ export function housekeepingJob(deps: {
   return {
     name: "housekeeping",
     applies: deps.isPrimary,
-    // An upgrade goes back only while no row has changed, so old rows stay until it has opened.
+    // An upgrade goes back only while these rows are unchanged, and waits three minutes to decide.
     firstPassAfterMs: 10 * 60_000,
     minSleepMs: 60000,
     maxSleepMs: deps.maxWaitMs,

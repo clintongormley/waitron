@@ -37,7 +37,7 @@ usage() {
 waitron.sh: usage:
   waitron.sh install [ref]     install or upgrade the box (ref defaults to main)
   waitron.sh update [ref]      same as install
-  waitron.sh status            show any upgrade waiting for restore or keep, then each running
+  waitron.sh status            show any upgrade that waits or did not open, then each running
                                Waitron image and its build time
   waitron.sh check-upgrade-offer  check which signed release is offered to this box
   waitron.sh install-offered-upgrade  apply the signed offer during the quiet window
@@ -1038,7 +1038,7 @@ say_not_opened() {
   attempt="$(cat "${WAITRON_DIR}.upgrades"/*/copies/../attempt.json 2>/dev/null)" || return 1
   [[ "$attempt" == *'"mode":"manual"'* && "$attempt" == *'"phase":"committed"'* \
     && "$attempt" == *'"target":"candidate"'* ]] || return 1
-  { flock -n 9 || flock -n "${WAITRON_DIR}.upgrade.lock" true; } 2>/dev/null || return 1
+  { flock -n 9 || flock -n "${WAITRON_DIR}.upgrade.lock" ls "${WAITRON_DIR}.upgrades"/*/copies; } &>/dev/null || return 1
   echo "The new version is installed but did not open. The old version cannot be put back."
 }
 

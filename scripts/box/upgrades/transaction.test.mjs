@@ -37,6 +37,7 @@ async function fixture() {
   const host = {
     abortPreparation: async () => undefined,
     async prepareImages() {
+      // No `healthyBefore`: automatic attempts here behave like those an older script began.
       events.push("pin images");
       return { old: { app: "sha256:old" }, candidate: { app: "sha256:new" } };
     },
@@ -255,6 +256,9 @@ it("never restores after completion even if reopening the candidate failed", asy
   await expect(applyUpgrade({ ...f.input, mode: "manual" })).rejects.toThrow(
     "service start failed",
   );
+  // deploy/waitron.sh searches for this exact text.
+  const text = await fs.readFile(join(f.directory, "attempt.json"), "utf8");
+  expect(text).toMatch(/"mode":"manual","phase":"committed".*"target":"candidate"/);
   await fs.writeFile(join(f.state, "venue.db"), "later business data");
   f.host.resume = resume;
 

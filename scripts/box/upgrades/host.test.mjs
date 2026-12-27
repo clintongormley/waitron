@@ -2415,22 +2415,17 @@ describe("a chosen version that does not open", () => {
     const { link, offer } = await offerTrustFixture(root, "one");
     await writeFile(join(root, "state", "trading.env"), "WAITRON_NODE_ID=one\n");
     const [venue, node] = ["venue.db", "node.db"].map((name) => join(root, "state/venue", name));
-    const sql = (text, path = venue) => {
+    const using = (path, act) => {
       const db = new DatabaseSync(path);
       try {
-        db.exec(text);
+        return act(db);
       } finally {
         db.close();
       }
     };
-    const count = (table) => {
-      const db = new DatabaseSync(venue, { readOnly: true });
-      try {
-        return db.prepare(`select count(*) as total from ${table}`).get().total;
-      } finally {
-        db.close();
-      }
-    };
+    const sql = (text, path = venue) => using(path, (db) => db.exec(text));
+    const count = (table) =>
+      using(venue, (db) => db.prepare(`select count(*) as total from ${table}`).get().total);
     await mkdir(dirname(venue));
     sql(`pragma journal_mode = wal; create table settings (module, version, doc);
       insert into settings values ('business_day', 1, '{"timeZone":"UTC"}');
@@ -2519,11 +2514,8 @@ describe("a chosen version that does not open", () => {
         if (args.at(-1) === "{{.Image}}") return { stdout: container.image };
         if (args.at(-1) === "{{.State.Running}}") return { stdout: String(container.running) };
         if (args.includes("--format")) return { stdout: join(root, "compose.yml") };
-        const State = {
-          Running: container.running,
-          ExitCode: 0,
-          Health: { Status: container.health },
-        };
+        const Health = { Status: container.health };
+        const State = { Running: container.running, ExitCode: 0, Health };
         return { stdout: JSON.stringify([{ State }]) };
       }
       if (args[0] === "logs")
@@ -2593,32 +2585,24 @@ describe("a chosen version that does not open", () => {
     ["its print agent stops", () => {}, crashes],
   ])("goes back when nothing was written (%s)", async (_, opening, agentOpening) => {
     const box = await night();
+    let rule, starts;
     box.docker.agentOpening = agentOpening;
     box.docker.opening = (container) => {
+      rule = container.rule;
       opening(container);
       box.sql("create table if not exists extra (id)");
     };
+    box.docker.stopping = () => (starts = box.docker.app.starts);
     expect(await box.apply()).toMatchObject({
       status: "rolled-back",
       reason: expect.stringContaining("did not open"),
     });
+    expect({ rule, starts }).toEqual({ rule: "no", starts: 1 });
     expect(box.docker.app).toMatchObject(oldAgain);
     expect(box.count("sales")).toBe(1);
     expect(() => box.count("extra")).toThrow("no such table");
     expect(await box.result()).toBe("rolled-back");
     expect(await box.attempts()).toEqual([]);
-  });
-
-  it("a version that crashes after opening is started once", async () => {
-    const box = await night();
-    let starts;
-    box.docker.opening = (container) => {
-      expect(container.rule).toBe("no");
-      crashes(container);
-    };
-    box.docker.stopping = () => (starts = box.docker.app.starts);
-    expect((await box.apply()).status).toBe("rolled-back");
-    expect(starts).toBe(1);
   });
 
   it.each([
@@ -2671,21 +2655,18 @@ describe("a chosen version that does not open", () => {
     expect(box.count("sales")).toBe(2);
   });
 
-  it.each(["while it runs", "once it stopped"])(
-    "stays when the data cannot be compared %s",
-    async (moment) => {
-      const box = await night();
-      box.docker.opening = (container) => {
-        if (container.starts > 1) return;
-        hangs(container);
-        const lose = () => rmSync(join(box.root, "state/venue/node.db"));
-        if (moment === "while it runs") lose();
-        else box.docker.stopping = lose;
-      };
-      expect(await box.apply()).toMatchObject({ status: "not-opened" });
-      expect(box.docker.app).toMatchObject(opensAgain);
-    },
-  );
+  it.each(["while it runs", "once it stopped"])("stays if it cannot compare %s", async (moment) => {
+    const box = await night();
+    box.docker.opening = (container) => {
+      if (container.starts > 1) return;
+      hangs(container);
+      const lose = () => rmSync(join(box.root, "state/venue/node.db"));
+      if (moment === "while it runs") lose();
+      else box.docker.stopping = lose;
+    };
+    expect(await box.apply()).toMatchObject({ status: "not-opened" });
+    expect(box.docker.app).toMatchObject(opensAgain);
+  });
 
   it("something written while it stops: starts it again and stays", async () => {
     const box = await night();
@@ -2714,8 +2695,7 @@ describe("a chosen version that does not open", () => {
   it.each([
     ["hangs", hangs, "not-opened"],
     ["stopped", crashes, "rolled-back"],
-  ])("a box not healthy before goes back only if the server stopped (%s)", async (...args) => {
-    const [, opening, status] = args;
+  ])("an unhealthy box goes back only if the server stopped (%s)", async (_, opening, status) => {
     const box = await night();
     box.docker.app.health = "unhealthy";
     box.docker.opening = opening;
@@ -2754,8 +2734,7 @@ describe("a chosen version that does not open", () => {
   it.each([
     ["it opened", () => {}, 1],
     ["it stays", crashes, 2],
-  ])("keeps the version after a power cut when saving that %s failed", async (...args) => {
-    const [, opening, sales] = args;
+  ])("stays after a power cut when saving that %s failed", async (_, opening, sales) => {
     const box = await night();
     let blocked;
     box.docker.opening = (container) => {
@@ -2824,7 +2803,7 @@ describe("a chosen version that does not open", () => {
   });
 
   it.each(["opening", "stopping"])(
-    "decides nothing while Docker does not answer (%s)",
+    "decides nothing while Docker is silent (%s)",
     async (moment) => {
       const box = await night();
       box.docker.opening = (container) => {

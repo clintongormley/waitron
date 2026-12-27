@@ -479,7 +479,9 @@ if [ "\${WT_REAL_FLOCK:-0}" = 1 ] && [ "$1" = "-n" ]; then
 fi
 [ "$*" = "-n 9" ] && [ -n "\${WT_TRUST_AT_LOCK:-}" ] && ln -sfn "$WT_TRUST_AT_LOCK" "$WAITRON_HOST_DIR/release-trust"
 [ "\${WT_RECOVERY_UNIT}" = "1" ] && [ "$*" = "-n 9" ] && : > "\${WT_LOG}.locked"
-exit 0`,
+[ "$#" -gt 2 ] || { : >&"$2"; exit; } 2>/dev/null
+[ "\${WT_OPENS_NOW:-0}" != 1 ] || rm -r "\${WAITRON_DIR}.upgrades"/*/copies
+shift 2; exec "$@"`,
 );
 
 const HOST_NODE_STUB = join(STUB_BIN, "host-node");
@@ -1058,7 +1060,7 @@ describe("waitron.sh recovery owner", () => {
     expect(next.stderr).toContain(sentence);
     expect(next.stderr).not.toContain("restore or keep");
     const attempts = `${sb.boxDir}.upgrades`;
-    rmSync(join(attempts, "attempt/copies"), { recursive: true });
+    expect(run(sb, ["status"], { WT_OPENS_NOW: "1" }).stdout).not.toContain(sentence);
     expect(run(sb, ["status"]).stdout).not.toContain(sentence);
     for (const other of [{ mode: "automatic" }, { target: "old" }, { phase: "awaiting-choice" }]) {
       rmSync(attempts, { recursive: true });

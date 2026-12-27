@@ -113,7 +113,6 @@ async function saveOfferedResult(directory, marker, resultPath) {
   if (resultPath === undefined || marker.versions === undefined || status === "deferred-at-stop")
     return marker;
   try {
-    // A recovery that retries cleanup keeps the time of the first healthy reopen.
     if (marker.finishedAt === undefined)
       marker = await record(directory, { ...marker, finishedAt: new Date().toISOString() });
     const { fromVersion, toVersion } = marker.versions;
@@ -258,7 +257,6 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
   return commit(directory, host, marker, "candidate", resultPath);
 }
 
-/** A new process resumes the recorded decision; committed attempts never restore a snapshot. */
 export async function recoverUpgrade({ directory, host, choice, resultPath }) {
   let marker = await upgradeStatus(directory);
   if (marker === null) {
