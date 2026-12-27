@@ -1,5 +1,9 @@
 # Explain Cloud staff email availability in setup (A1662, part 1)
 
+**2026-12-27:** partly superseded by D779. The tick and the approval in Cloud are gone. Setup still checks
+the Cloud sign-in and explains each outcome; see
+[Sign in to Cloud from a Prepare box](../../developers/cloud-connection.md#sign-in-to-cloud-from-a-prepare-box).
+
 In Prepare, offer Cloud staff email when the box has a current provisional Cloud registration for this setup. Explain each other outcome and show what the owner can do. The existing availability check already reads the saved pairing locally, and the exact reason the demo box did not show the option is unknown. Venue-name suggestions are part 2.
 
 - Add a box-only `POST /setup-api/cloud/sign-in/staff-email` taking `{tab}` in `apps/server/src/setup-cloud-sign-in.ts`. Reuse its HTTPS, origin, owner, cookie and tab checks. Read the existing provisional attempt through `cloud-client-sign-in.ts` and `cloud-client.ts` to report available, unavailable or expired. Refuse a different setup binding. Provision alone requests a grant.

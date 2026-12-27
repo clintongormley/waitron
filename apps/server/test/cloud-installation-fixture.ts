@@ -12,7 +12,6 @@ export async function installationFixture(
     declineEmergencySpare?: boolean;
     translation?: MachineHandler;
     email?: MachineHandler;
-    setupEmail?: MachineHandler;
     emailConfiguration?: true;
     paidMailFailures?: true;
     resumePaidMail?: string;
@@ -117,10 +116,6 @@ export async function installationFixture(
     }
     if (String(values[2]).startsWith("backup-") && capture) {
       await capture(values, saved, req, res, sent);
-      return;
-    }
-    if (req.url === "/api/pairing/email-grant" && options.setupEmail) {
-      await options.setupEmail(values, saved, req, res, sent);
       return;
     }
     if (String(values[2]).startsWith("email-") && options.email) {

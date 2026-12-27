@@ -507,9 +507,6 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     openPaidMailRetry: services.openPaidMailRetry,
     checkPaidMailRetry: services.checkPaidMailRetry,
     emailRelay: services.emailRelay,
-    staffEmailStatus: services.staffEmailStatus,
-    startStaffEmailApproval: services.startStaffEmailApproval,
-    checkStaffEmail: services.checkStaffEmail,
     sendEmail: services.sendEmail,
     emergencyHints(staffOrigin: string): { address: string } | null {
       const hints = heldEmergencyHints;

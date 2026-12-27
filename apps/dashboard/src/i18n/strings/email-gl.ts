@@ -5,7 +5,7 @@ export const galicianEmail = {
   "email.local_capture":
     "As mensaxes quedan gardadas neste servidor. Non se envía correo a través da internet pública.",
   "email.smtp": "O servidor de correo está configurado para enviar os correos das contas.",
-  "email.cloud": "Waitron Cloud envía as invitacións e os correos para restablecer contrasinais.",
+  "email.cloud": "Waitron Cloud envía os teus correos.",
   "email.unconfigured":
     "O correo electrónico non está configurado. Non se poden entregar as invitacións nin os correos para restablecer contrasinais.",
   "email.empty": "Aínda non hai mensaxes capturadas.",
@@ -13,7 +13,7 @@ export const galicianEmail = {
   "email.daily_report.load_error": "Non se puido cargar a configuración do informe diario.",
   "email.message_load_failed": "Non se puido cargar a mensaxe.",
   "email.pause.notice":
-    "Waitron Cloud puxo en pausa o correo de pago porque se devolveron demasiadas mensaxes recentes ou se marcaron como correo lixo. Durante a pausa non pode enviar correos de pago, como facturas e informes diarios de vendas.",
+    "Waitron Cloud puxo en pausa algúns correos porque se devolveron demasiadas mensaxes recentes ou se marcaron como correo lixo. Durante a pausa non pode enviar correos como facturas e informes diarios de vendas.",
   "email.pause.review":
     "Revisa os fallos de entrega de abaixo e escolle «Retoma o envío». Os enderezos bloqueados seguirán bloqueados.",
   "email.pause.operator":
@@ -21,7 +21,7 @@ export const galicianEmail = {
   "email.pause.resume": "Retoma o envío",
   "email.pause.resumed": "Waitron Cloud retomou o envío.",
   "email.pause.failed": "Waitron Cloud non puido retomar o envío.",
-  "email.retry.paused": "Waitron Cloud puxo en pausa o correo de pago. O correo non se enviou.",
+  "email.retry.paused": "Waitron Cloud puxo en pausa este tipo de correo. O correo non se enviou.",
   "email.failures.title": "Non se puido entregar",
   "email.failures.no_address": "Enderezo non dispoñible",
   "email.failures.empty": "Non houbo fallos de entrega nos últimos 31 días.",
@@ -58,21 +58,6 @@ export const galicianEmail = {
   "email.open_link": "Abre a ligazón da conta",
   "email.settings.heading": "Servidor de correo",
   "email.settings.load_error": "Non se puido cargar a configuración do servidor de correo.",
-  "email.cloud.enable": "Activa o correo do persoal en Cloud",
-  "email.cloud.check": "Comproba o correo do persoal en Cloud",
-  "email.cloud.approve":
-    "Aproba o correo do persoal en Cloud. Volve aquí e escolle Comproba o correo do persoal en Cloud.",
-  "email.cloud.on": "O correo do persoal en Cloud está activo.",
-  "email.cloud.last_on":
-    "O correo do persoal en Cloud estaba activo na última confirmación. Comproba o estado actual.",
-  "email.cloud.admin_sign_out": "Se inicias sesión como administrador, pecharase a sesión actual.",
-  "email.cloud.smtp":
-    "O correo do persoal en Cloud está activo. Está en uso o teu servidor de correo.",
-  "email.cloud.off": "O correo do persoal en Cloud aínda está desactivado.",
-  "email.cloud.blocked": "O navegador non abriu a lapela de Waitron Cloud.",
-  "email.cloud.unsupported":
-    "Cloud non ofrece a aprobación do correo do persoal para este servidor.",
-  "email.cloud.failed": "Non se puido contactar con Cloud ou confirmar o correo do persoal.",
   "email.guest.heading": "Correos á clientela",
   "email.guest.ready": "Pedido listo",
   "email.guest.receipt": "Recibo de recollida",
@@ -103,15 +88,12 @@ export const galicianEmail = {
   "email.settings.remove_confirm": "Retira",
   "email.settings.prepare_save":
     "Ao gardar un servidor de correo, as invitacións e os correos para restablecer contrasinais enviaranse ás caixas de entrada dos destinatarios.",
-  "email.settings.remove_capture":
-    "O correo volverá quedar gardado na caixa de entrada de probas deste servidor.",
-  "email.settings.remove_live":
-    "Non se poderán enviar correos das contas nin facturas ata que configures outro servidor de correo. O local seguirá funcionando.",
+  "email.settings.remove_effect": "Waitron deixará de enviar correos con este servidor de correo.",
+  "email.settings.remove_stops":
+    "Se Waitron Cloud non os envía, os teus correos deixarán de saír, incluídos os tíckets e as facturas.",
   "email.settings.change": "Cambia o servidor de correo",
   "email.settings.set_up": "Configura o servidor de correo",
-  "email.settings.cloud_invoices": "Waitron Cloud está configurado para enviar facturas.",
-  "email.settings.unavailable":
-    "Non se poden enviar facturas por correo mentres non haxa un servidor de correo configurado.",
+  "email.settings.unavailable": "Non se poden enviar facturas por correo.",
   "email.settings.invalid_sender": "O enderezo de remitente gardado para as facturas non é válido.",
   "email.settings.captured":
     "Os correos das facturas quedan gardados neste servidor. Non se envían fóra del.",

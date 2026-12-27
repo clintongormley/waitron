@@ -85,7 +85,7 @@ export const galicianVenueSettings = {
   "venue_details.iban": "IBAN",
   "venue_details.bank_name": "Banco (opcional)",
   "venue_details.bank_account_note":
-    "Imprímese nas facturas das contas pechadas con pagamento aprazado. Se usas o teu servidor de correo, as persoas administradoras que teñan enderezo de correo reciben un aviso con cada cambio.",
+    "Imprímese nas facturas das contas pechadas con pagamento aprazado. Cando o correo está configurado, as persoas administradoras que teñan enderezo de correo reciben un aviso con cada cambio.",
   "venue_details.iban_format":
     "Introduce o IBAN completo, comezando polo código do país, como ES, coa lonxitude e os caracteres que lle corresponden.",
   "venue_details.iban_checksum": "Os díxitos de control deste IBAN non coinciden.",

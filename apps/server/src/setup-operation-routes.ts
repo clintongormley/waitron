@@ -49,6 +49,7 @@ import { mountSetupCloudRecoverySessionRoutes } from "./setup-cloud-recovery-ses
 import {
   recordSetupCloudPublication,
   setupCloudBinding,
+  setupCloudSignedIn,
   type SetupCloudSignIn,
 } from "./setup-cloud-sign-in.js";
 import { mountSetupEmailTest } from "./setup-email-api.js";
@@ -265,7 +266,6 @@ export function mountSetupOperationRoutes(
     const execute = async (
       payload: Awaited<ReturnType<typeof parseProvisionPayload>>,
       rawEmail: unknown,
-      rawStaffEmail: unknown,
       cloudSignedIn: boolean,
       operation?: ActiveSetupOperation,
     ): Promise<Response> => {
@@ -285,19 +285,22 @@ export function mountSetupOperationRoutes(
       const { environment, venue } = request;
       if (payload.errorReportsEnabled !== undefined && !deps.initialiseErrorReports)
         throw new AppError("setup.not_ready", {});
-      if (rawStaffEmail !== undefined && typeof rawStaffEmail !== "boolean")
-        invalidRequest("cloudStaffEmail");
-      const staffEmail =
-        rawStaffEmail === true &&
+      const cloudEmail =
+        rawEmail === undefined &&
+        cloudSignedIn &&
         mode === "prepare" &&
         deps.devMode !== true &&
-        environment === "preproduction" &&
-        !request.configurationImport;
+        environment === "preproduction";
       if (
         (mode === "prepare" || mode === "live") &&
         deps.devMode !== true &&
-        !staffEmail &&
-        rawEmail === undefined
+        rawEmail === undefined &&
+        // Once the venue is written, an ended sign-in must not stop the rest of its setup.
+        !(
+          cloudEmail &&
+          (setupPhaseReached(operation, "venue_committed") ||
+            (await setupCloudSignedIn(c, cloudSignIn)))
+        )
       ) {
         throw new AppError("setup.email_required", { field: "email" });
       }
@@ -364,7 +367,7 @@ export function mountSetupOperationRoutes(
       }
 
       let madeMasterKey: MadeMasterKey | undefined;
-      let cloudStaffEmailUnavailable = operation?.data.cloudStaffEmailUnavailable === true;
+      let cloudSends = operation?.data.cloudSends === true;
       if (!setupPhaseReached(operation, "publishing")) {
         const pack = await prepareSetupRecoveryPack(
           db,
@@ -384,21 +387,21 @@ export function mountSetupOperationRoutes(
         };
         await persistTrading(trading);
         if (!request.configurationImport) {
-          const enabled = cloudSignedIn
+          const sends = cloudSignedIn
             ? await recordSetupCloudPublication(
                 c,
                 cloudSignIn,
                 trading,
                 log,
-                staffEmail || undefined,
+                cloudEmail || undefined,
               )
             : undefined;
-          cloudStaffEmailUnavailable = staffEmail && enabled !== true;
+          cloudSends = sends === true;
         }
         await deps.clearConfiguration?.();
         // Last venue.db write: a failure before it leaves no master_keys row.
         madeMasterKey = await pack.save();
-        await operation?.advance("publishing", { ...operation.data, cloudStaffEmailUnavailable });
+        await operation?.advance("publishing", { ...operation.data, cloudSends });
         await pack.retire();
       }
       await deps.boxName?.clear();
@@ -407,7 +410,7 @@ export function mountSetupOperationRoutes(
         provisioned: true,
         restarting: true,
         ...labelContactUrl(deps.advertisedOrigin, result.nodeId),
-        ...(cloudStaffEmailUnavailable && { cloudStaffEmailUnavailable: true }),
+        ...(cloudEmail && { cloudEmail: cloudSends }),
       };
       try {
         await operation?.complete(publicResult);
@@ -487,7 +490,7 @@ export function mountSetupOperationRoutes(
           c.req.header("Accept-Language"),
           heldAdmin,
         );
-        const { email: rawEmail, cloudStaffEmail } = parsed as Record<string, unknown>;
+        const { email: rawEmail } = parsed as Record<string, unknown>;
         const recoveryModule =
           payload.mode === "prepare" && deps.environment !== "production"
             ? ALL_MODULES.find((module) => module.fiscal === payload.contribution)
@@ -502,7 +505,6 @@ export function mountSetupOperationRoutes(
           const result = await execute(
             payload,
             rawEmail,
-            cloudStaffEmail,
             // A Prepare save names the tab for its administrator's details, signed in or not.
             demo ? demoCloudSignIn : payload.mode === "live" || raw.prepareCloudSignIn === true,
             operation,

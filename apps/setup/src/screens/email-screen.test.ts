@@ -65,31 +65,7 @@ describe("wizard Email step", () => {
     await change(el, "server", "other.example.com");
     expect(button(el, "next").disabled).toBe(true);
   });
-  it("offers an unchecked Cloud choice and saves it only with the tested mail server", async () => {
-    const { el, host, runEmailTest } = await mount();
-    Object.assign(el, { mode: "prepare", cloudStaffEmailCheck: "available" });
-    await el.updateComplete;
-    const checkbox = el.shadowRoot!.querySelector<HTMLInputElement>(
-      'input[name="cloud-staff-email"]',
-    );
-    expect(checkbox).toBeInstanceOf(HTMLInputElement);
-    expect(checkbox!.checked).toBe(false);
-    expect(checkbox!.labels?.[0]?.textContent).toContain("Send staff email through Waitron Cloud");
-    await userEvent.click(checkbox!);
-    expect(button(el, "next").disabled).toBe(true);
-    const detail = el.shadowRoot!.getElementById(checkbox!.getAttribute("aria-describedby")!);
-    expect(detail?.textContent).toContain(
-      "leave the mail server, sender email, username and password blank",
-    );
-    await test(el);
-    expect(runEmailTest).toHaveBeenCalledExactlyOnceWith(email, "admin@example.com", "prepare");
-    const patch = vi.fn();
-    host.addEventListener("setup-patch", patch);
-    button(el, "next").click();
-    expect(patch.mock.calls[0]![0].detail.patch).toEqual({ email, cloudStaffEmail: true });
-  });
-
-  it("continues with Cloud email selected and no mail server", async () => {
+  it("lets a setup signed in to Cloud continue with no mail server and nothing to tick", async () => {
     const runEmailTest = vi.fn();
     const { el, host } = await mountWidget<SetupEmailScreen>("setup-email-screen", {
       adminEmail: "admin@example.com",
@@ -101,10 +77,7 @@ describe("wizard Email step", () => {
     const goto = vi.fn();
     host.addEventListener("setup-patch", patch);
     host.addEventListener("setup-goto", goto);
-    expect(button(el, "next").disabled).toBe(true);
-    await userEvent.click(
-      el.shadowRoot!.querySelector<HTMLInputElement>('input[name="cloud-staff-email"]')!,
-    );
+    expect(el.shadowRoot!.querySelector("input[type=checkbox]")).toBeNull();
     expect(button(el, "next").disabled).toBe(false);
     expect(button(el, "test").disabled).toBe(true);
     for (const field of ["server", "port", "encryption", "from"])
@@ -112,34 +85,42 @@ describe("wizard Email step", () => {
         false,
       );
     expect(el.shadowRoot!.querySelector("[role=status]")).toBeNull();
+    const intro = () =>
+      [...el.shadowRoot!.querySelectorAll(".intro")].map((line) => line.textContent!.trim());
+    expect(intro()).toEqual([
+      "Leave the mail server blank to send your emails through Waitron Cloud.",
+      "To add your own mail server, enter its settings and send a test message to admin@example.com.",
+    ]);
+
+    await change(el, "server", "smtp.example.com");
+    expect(intro()).toEqual([
+      "Leave the mail server blank to send your emails through Waitron Cloud.",
+      "Send a test message to admin@example.com before continuing.",
+    ]);
+    expect(button(el, "next").disabled).toBe(true);
+    await change(el, "server", "");
 
     button(el, "next").click();
-    expect(patch.mock.calls[0]![0].detail.patch).toStrictEqual({
-      email: undefined,
-      cloudStaffEmail: true,
-    });
+    expect(patch.mock.calls[0]![0].detail.patch).toStrictEqual({ email: undefined });
     expect(goto.mock.calls[0]![0].detail.screen).toBe("review");
     expect(runEmailTest).not.toHaveBeenCalled();
   });
 
-  it("keeps a previous choice while the availability check is unanswered", async () => {
-    const { el, host } = await mountWidget<SetupEmailScreen>("setup-email-screen", {
-      email,
-      adminEmail: "admin@example.com",
-      mode: "prepare",
-      cloudStaffEmail: true,
-      api: { runEmailTest: vi.fn().mockResolvedValue({ accepted: true }) },
-    });
-    const patch = vi.fn();
-    host.addEventListener("setup-patch", patch);
-    await test(el);
-    button(el, "next").click();
-    expect(patch.mock.calls[0]![0].detail.patch).toEqual({ email, cloudStaffEmail: true });
-    el.cloudStaffEmailCheck = "unavailable";
-    await el.updateComplete;
-    button(el, "next").click();
-    expect(patch.mock.calls[1]![0].detail.patch).toEqual({ email, cloudStaffEmail: false });
-  });
+  it.each(["signed-out", "expired", "unavailable", "checking", "failed", undefined] as const)(
+    "asks for a mail server while the Cloud sign-in is %s",
+    async (cloudStaffEmailCheck) => {
+      const { el } = await mountWidget<SetupEmailScreen>("setup-email-screen", {
+        adminEmail: "admin@example.com",
+        mode: "prepare",
+        cloudStaffEmailCheck,
+      });
+      expect(button(el, "next").disabled).toBe(true);
+      expect(el.shadowRoot!.textContent).not.toContain("Leave the mail server blank");
+      expect(el.shadowRoot!.querySelector("[data-test=server]")!.hasAttribute("required")).toBe(
+        true,
+      );
+    },
+  );
 
   it("tests Prepare mode and invalidates acceptance if the mode changes", async () => {
     const { el, runEmailTest } = await mount();

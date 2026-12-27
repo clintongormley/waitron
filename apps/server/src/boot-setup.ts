@@ -134,6 +134,7 @@ export function mountSetupRoutes({
           connection: createCloudConnection({
             stateDir: config.stateDir,
             origin: cloudOrigin,
+            managementOrigin: config.managementOrigin,
             onEmergencyChart: undefined,
             signIn: { ...cloudAccountSignIn, setup: true },
             ...cloudVenue,

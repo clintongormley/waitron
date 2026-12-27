@@ -77,9 +77,6 @@ async function emailExchange(
   operationId: string,
   body: string,
   signal?: AbortSignal,
-  endpoint = action === "configuration"
-    ? "/api/installations/configuration"
-    : "/v1/installations/email/" + action.slice(6),
   issuedAt?: number,
   content?: DetachedEmailContent,
 ) {
@@ -95,6 +92,10 @@ async function emailExchange(
   };
   const requestBody = JSON.stringify(envelope);
   if (content && Buffer.byteLength(requestBody) > 1536 * 1024) throw emailRequestTooLarge;
+  const endpoint =
+    action === "configuration"
+      ? "/api/installations/configuration"
+      : "/v1/installations/email/" + action.slice(6);
   const response = await fetch(state.origin + endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -109,7 +110,7 @@ async function emailExchange(
       await readCloudResponseBytes(response, action === "configuration" ? 65536 : 4096),
     ),
   );
-  return { response, value, envelope };
+  return { response, value };
 }
 async function fetchEmailConfiguration(
   state: CloudInstallationCredentials,
@@ -118,7 +119,7 @@ async function fetchEmailConfiguration(
   onRefusal?: OnRefusal,
   paidMailFailures?: true,
 ) {
-  const { response, value, envelope } = await emailExchange(
+  const { response, value } = await emailExchange(
     state,
     "configuration",
     randomUUID(),
@@ -129,8 +130,7 @@ async function fetchEmailConfiguration(
     }),
     signal,
   );
-  const reply = await readEmailConfiguration(state, response, value, onRefusal);
-  return { reply, envelope };
+  return readEmailConfiguration(state, response, value, onRefusal);
 }
 
 async function readEmailConfiguration(
@@ -188,7 +188,7 @@ export async function fetchCloudEmailGrant(
   managementOrigin?: string,
   onRefusal?: OnRefusal,
 ) {
-  const { reply } = await fetchEmailConfiguration(state, signal, managementOrigin, onRefusal);
+  const reply = await fetchEmailConfiguration(state, signal, managementOrigin, onRefusal);
   return readCloudEmailGrant(reply.emailRelay);
 }
 
@@ -218,7 +218,7 @@ export async function fetchPaidMailFailures(
   state: CloudInstallationCredentials,
   onRefusal: OnRefusal,
 ): Promise<{ feed: PaidMailFailures; grant: CloudEmailGrant | null } | null> {
-  const { reply } = await fetchEmailConfiguration(state, undefined, undefined, onRefusal, true);
+  const reply = await fetchEmailConfiguration(state, undefined, undefined, onRefusal, true);
   const relay = record(reply.emailRelay) ? reply.emailRelay : undefined;
   const feed = relay?.paidFailures;
   if (feed === undefined) return null;
@@ -269,63 +269,6 @@ export async function fetchPaidMailFailures(
     },
     grant: typedRetry ? readGrant(reply.emailRelay) : null,
   };
-}
-
-export async function fetchStaffEmailApproval(
-  state: CloudInstallationCredentials,
-  managementOrigin: string,
-  onRefusal: OnRefusal,
-): Promise<string | null> {
-  const { reply, envelope } = await fetchEmailConfiguration(
-    state,
-    undefined,
-    managementOrigin,
-    onRefusal,
-  );
-  if (reply.staffEmailApproval !== true) return null;
-  const url = new URL("/account/staff-email", state.origin);
-  url.hash = new URLSearchParams(envelope).toString();
-  return url.href;
-}
-
-export async function fetchStaffEmailStatus(
-  state: CloudInstallationCredentials,
-  onRefusal: OnRefusal,
-) {
-  const { reply } = await fetchEmailConfiguration(state, undefined, undefined, onRefusal);
-  const grant = readGrant(reply.emailRelay);
-  return grant === null ? "none" : grant.enabled ? "on" : "off";
-}
-
-export async function requestSetupCloudEmailGrant(
-  state: CloudInstallationCredentials,
-  requestId: string,
-  signal = AbortSignal.timeout(8000),
-): Promise<boolean> {
-  try {
-    const { response, value } = await emailExchange(
-      state,
-      "configuration",
-      randomUUID(),
-      JSON.stringify({
-        purpose: "waitron-cloud-setup-email-consent-v1",
-        requestId,
-        consent: true,
-        consentVersion: "local-v1",
-      }),
-      AbortSignal.any([signal, AbortSignal.timeout(4000)]),
-      "/api/pairing/email-grant",
-    );
-    if (response.ok) return readCloudEmailGrant(record(value) && value.emailRelay) !== null;
-    if (response.status < 500) return false;
-  } catch {
-    // Cloud may have saved the choice before the reply was lost.
-  }
-  try {
-    return (await fetchCloudEmailGrant(state, signal)) !== null;
-  } catch {
-    return false;
-  }
 }
 
 interface CloudEmailDetails {
@@ -721,7 +664,6 @@ async function sendCloudMail(
         submit ? messageId : randomUUID(),
         body,
         stop,
-        undefined,
         issuedAt,
         submit && content
           ? { ...content, ...(logo && { logo: logo.toString("base64") }) }

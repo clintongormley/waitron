@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { applyTokens, type WtAddressLookup } from "@waitron/ui";
+import { type WtAddressLookup } from "@waitron/ui";
 import { userEvent } from "vitest/browser";
 import { venue, wizardApi } from "../test/first-setup-browser.js";
 import { es } from "./i18n/strings.js";
@@ -350,6 +350,7 @@ async function openCloudEmailStep(
     signInAddress = undefined as string | undefined,
     requireAdmin = false,
     configurationImport = false,
+    cloudEmail = undefined as boolean | undefined,
   } = {},
 ) {
   sessionStorage.setItem(
@@ -380,7 +381,7 @@ async function openCloudEmailStep(
         return Response.json({
           provisioned: true,
           restarting: true,
-          cloudStaffEmailUnavailable: true,
+          ...(cloudEmail !== undefined && { cloudEmail }),
         });
     },
   });
@@ -396,8 +397,9 @@ async function openCloudEmailStep(
   dispatchSetupGoto(screen(start)!, "email");
   await expect.poll(() => screen("email")).not.toBeNull();
   const emailRoot = () => screen("email")!.shadowRoot!;
-  const checkbox = () =>
-    emailRoot().querySelector<HTMLInputElement>('input[name="cloud-staff-email"]');
+  const mayContinue = () =>
+    emailRoot().querySelector<HTMLElement & { disabled: boolean }>("[data-test=next]")!.disabled ===
+    false;
   const status = () =>
     (
       emailRoot().querySelector("#cloud-email-status [data-first-read-failed] [role=alert]") ??
@@ -407,12 +409,12 @@ async function openCloudEmailStep(
     screen(step)!
       .shadowRoot!.querySelector(`[data-test=${name}]`)!
       .shadowRoot!.querySelector("button")!;
-  return { screen, requests, checkbox, status, button };
+  return { screen, requests, mayContinue, status, button };
 }
 
 it("omits a previously saved mail server from the next Cloud-only Provision request", async () => {
-  const { screen, requests, checkbox } = await openCloudEmailStep();
-  await expect.poll(checkbox).toBeInstanceOf(HTMLInputElement);
+  const { screen, requests, mayContinue } = await openCloudEmailStep();
+  await expect.poll(mayContinue).toBe(true);
   dispatchSetupPatch(screen("email")!, {
     email: {
       server: "smtp.example.test",
@@ -424,13 +426,13 @@ it("omits a previously saved mail server from the next Cloud-only Provision requ
   dispatchSetupGoto(screen("email")!, "review");
   await expect.poll(() => screen("review")).not.toBeNull();
   dispatchSetupGoto(screen("review")!, "email");
-  await expect.poll(checkbox).toBeInstanceOf(HTMLInputElement);
-  dispatchSetupPatch(screen("email")!, { email: undefined, cloudStaffEmail: true });
+  await expect.poll(() => screen("email")).not.toBeNull();
+  dispatchSetupPatch(screen("email")!, { email: undefined });
   dispatchSetupGoto(screen("email")!, "review");
   await expect.poll(() => screen("review")).not.toBeNull();
   dispatchProvisionRequested(screen("review")!);
   const provision = () => requests.find(({ path }) => path === "/setup-api/provision")?.body;
-  await expect.poll(provision).toMatchObject({ cloudStaffEmail: true });
+  await expect.poll(provision).toMatchObject({ prepareCloudSignIn: true });
   expect(provision()).not.toHaveProperty("email");
 });
 
@@ -447,29 +449,25 @@ it("shows a pending Cloud email check and retries a failed answer independently 
     complete = resolve;
   });
   let next = firstCheck;
-  const { screen, checkbox, status, button } = await openCloudEmailStep(() => next);
+  const { screen, mayContinue, status } = await openCloudEmailStep(() => next);
   const root = screen("email")!.shadowRoot!;
-  await expect.poll(() => root.querySelector("#cloud-email-status wt-placeholder")).not.toBeNull();
-  expect(root.querySelectorAll("#cloud-email-status wt-placeholder")).toHaveLength(1);
-  applyTokens(app!);
-  const shape = root.querySelector("#cloud-email-status wt-placeholder")!;
-  const sentence = root.querySelector("#cloud-email-status .cloud-detail")!;
-  expect(sentence.getBoundingClientRect().top - shape.getBoundingClientRect().bottom).toBe(8);
+  await expect
+    .poll(() => root.querySelector("#cloud-email-status [data-stage=placeholder]"))
+    .not.toBeNull();
+  expect(root.querySelector("#cloud-email-status wt-placeholder")).toBeNull();
   expect(status()).toContain(
-    "Checking Cloud staff email… If you continue now, setup uses your mail server.",
+    "Checking Cloud email… If you continue now, setup uses your mail server.",
   );
-  expect(checkbox()).toBeNull();
+  expect(mayContinue()).toBe(false);
   complete(Response.json({}));
-  await expect.poll(status).toBe("The box could not check Cloud staff email.");
+  await expect.poll(status).toBe("The box could not check Cloud email.");
   next = Promise.resolve(Response.json({ status: "available" }));
   root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
   expect(screen("email")!.shadowRoot!.activeElement).toBe(
     screen("email")!.shadowRoot!.querySelector("[data-test=cloud-staff-email-status]"),
   );
-  await expect.poll(checkbox).toBeInstanceOf(HTMLInputElement);
-  await userEvent.click(checkbox()!);
-  expect(button("next").disabled).toBe(false);
+  await expect.poll(mayContinue).toBe(true);
 });
 
 it.each([
@@ -488,7 +486,7 @@ it.each([
   {
     signedIn: false,
     signInAvailable: true,
-    message: /^Sign in to see if Waitron Cloud can send staff email/,
+    message: /^Sign in to see if Waitron Cloud can send your emails/,
   },
   {
     signedIn: true,
@@ -497,7 +495,7 @@ it.each([
   },
   {
     configurationImport: true,
-    message: /^Cloud staff email is unavailable when you import a configuration\.$/,
+    message: /^Cloud email is unavailable when you import a configuration\.$/,
   },
 ])(
   "explains a missing Cloud check before the mail-server fields",
@@ -559,16 +557,29 @@ it("returns to Cloud sign-in after replacing expired administrator details", asy
 });
 
 it("explains a definite Cloud email refusal and leaves the mail-server fields available", async () => {
-  const { checkbox, status, screen } = await openCloudEmailStep(() =>
+  const { mayContinue, status, screen } = await openCloudEmailStep(() =>
     Response.json({ status: "unavailable" }),
   );
-  await expect.poll(status).toBe("Cloud staff email is unavailable for this setup.");
-  expect(checkbox()).toBeNull();
+  await expect.poll(status).toBe("Cloud email is unavailable for this setup.");
+  expect(mayContinue()).toBe(false);
   expect(screen("email")!.shadowRoot!.querySelector("[data-test=server]")).not.toBeNull();
 });
 
-it("does not send previously selected Cloud email after a failed recheck", async () => {
-  let available = true;
+it.each([
+  [true, "Waitron Cloud sends your emails.", false],
+  [false, "Waitron Cloud email is unavailable. Open System → Email", true],
+])("says on the last page whether Cloud sends (%s)", async (cloudEmail, words, link) => {
+  const { screen, mayContinue, button } = await openCloudEmailStep(undefined, { cloudEmail });
+  await expect.poll(mayContinue).toBe(true);
+  await userEvent.click(button("next"));
+  await expect.poll(() => screen("review")).not.toBeNull();
+  dispatchProvisionRequested(screen("review")!);
+  const notice = () => screen("done")?.shadowRoot?.querySelector('[data-test="cloud-email"]');
+  await expect.poll(() => notice()?.textContent?.replace(/\s+/g, " ").trim()).toBe(words);
+  expect(notice()!.querySelector('a[href="/email"]') !== null).toBe(link);
+});
+
+it("says nothing about Cloud email on the last page of a setup with its own mail server", async () => {
   const mail = {
     server: "smtp.example.test",
     port: 587,
@@ -577,43 +588,22 @@ it("does not send previously selected Cloud email after a failed recheck", async
     password: "secret",
     from: "venue@example.test",
   } as const;
-  const { screen, requests, checkbox, status, button } = await openCloudEmailStep(() =>
-    available ? Response.json({ status: "available" }) : new Response(null, { status: 503 }),
-  );
-  await expect.poll(checkbox).toBeInstanceOf(HTMLInputElement);
-  dispatchSetupPatch(screen("email")!, { email: mail, cloudStaffEmail: true });
+  const { screen, requests, button, mayContinue } = await openCloudEmailStep();
+  dispatchSetupPatch(screen("email")!, { email: mail });
   dispatchSetupGoto(screen("email")!, "review");
   await expect.poll(() => screen("review")).not.toBeNull();
-  available = false;
   dispatchSetupGoto(screen("review")!, "email");
-  await expect.poll(status).toBe("The box could not check Cloud staff email.");
+  await expect.poll(() => screen("email")).not.toBeNull();
   await userEvent.click(button("test"));
-  await expect.poll(() => button("next").disabled).toBe(false);
+  await expect.poll(mayContinue).toBe(true);
   await userEvent.click(button("next"));
   await expect.poll(() => screen("review")).not.toBeNull();
   dispatchProvisionRequested(screen("review")!);
-  const provision = () => requests.find(({ path }) => path === "/setup-api/provision")?.body;
-  await expect.poll(provision).toMatchObject({ email: mail });
-  expect(provision()).not.toHaveProperty("cloudStaffEmail");
-});
-
-it("links to Email when Cloud staff email could not be confirmed", async () => {
-  const { screen, requests, checkbox } = await openCloudEmailStep();
-  await expect.poll(checkbox).toBeInstanceOf(HTMLInputElement);
-  dispatchSetupPatch(screen("email")!, { cloudStaffEmail: true });
-  dispatchSetupGoto(screen("email")!, "review");
-  await expect.poll(() => screen("review")).not.toBeNull();
-  dispatchProvisionRequested(screen("review")!);
-  const notice = () =>
-    screen("done")?.shadowRoot?.querySelector('[data-test="cloud-staff-email-unavailable"]');
   await expect
-    .poll(() => notice()?.textContent?.replace(/\s+/g, " ").trim())
-    .toBe("Waitron Cloud staff email could not be confirmed. Open System → Email");
-  expect(notice()?.textContent).not.toContain("settings were saved");
-  expect(notice()?.querySelector('a[href="/email"]')?.textContent).toContain("System → Email");
-  expect(requests.find(({ path }) => path === "/setup-api/provision")?.body).toMatchObject({
-    cloudStaffEmail: true,
-  });
+    .poll(() => requests.find(({ path }) => path === "/setup-api/provision")?.body)
+    .toMatchObject({ email: mail, prepareCloudSignIn: true });
+  await expect.poll(() => screen("done")?.shadowRoot?.querySelector("h1")).toBeTruthy();
+  expect(screen("done")!.shadowRoot!.querySelector('[data-test="cloud-email"]')).toBeNull();
 });
 
 it("opens Admin before Cloud sign-in in Prepare and keeps the administrator after a cancelled trip", async () => {

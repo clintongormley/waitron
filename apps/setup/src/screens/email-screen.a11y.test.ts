@@ -61,7 +61,6 @@ describe.each(["light", "dark"] as const)("Email step in %s", (theme) => {
         mode: "prepare",
         cloudStaffEmailCheck:
           state === "cloud-failed" ? "failed" : state === "cloud-expired" ? "expired" : "available",
-        cloudStaffEmail: state === "accepted",
         adminEmail: "admin@example.com",
         api: { runEmailTest },
       },

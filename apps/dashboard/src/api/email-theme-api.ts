@@ -91,7 +91,6 @@ export interface DailyReportSettingsView extends DailyReportSettingsDraft {
 }
 
 export interface EmailSettingsView {
-  cloudStaffEmail?: boolean;
   paidCloudEmail?: boolean;
   mode: "smtp" | "local_capture" | "unconfigured";
   editable: boolean;
@@ -174,12 +173,6 @@ export class EmailThemeApi extends TranslationsApi {
   }
   getEmailSettings(): Promise<EmailSettingsView> {
     return this.#request<EmailSettingsView>("/management-api/email/settings", "GET");
-  }
-  startStaffEmailApproval(): Promise<{ url: string | null }> {
-    return this.#request("/management-api/email/settings/cloud/enable", "POST");
-  }
-  checkStaffEmail(): Promise<{ status: "on" | "off" | "none" }> {
-    return this.#request("/management-api/email/settings/cloud/check", "POST");
   }
   getGuestEmailSettings(): Promise<GuestEmailView> {
     return this.#request("/management-api/email/settings/guest", "GET");

@@ -6242,9 +6242,7 @@ it. Waitron Cloud words both codes too, and refuses facts of another shape. Both
 link to the Dashboard's Backups page at `WAITRON_MANAGEMENT_ORIGIN`, the address the daily report
 links to. Like the daily report's, the link on a box at the installed default,
 `https://waitron.local`, opens on the venue's own network and not from outside. Cloud refuses the
-whole email when the link is not `/backup` at the address its email grant verified, so once the
-box's address changes, neither email goes through Cloud until staff email is allowed again at the
-new address.
+whole email when the link is not `/backup` at the address it holds for the box.
 
 The continuous copy is one more place in that record: `spare` while it goes to a paired spare box,
 otherwise `stream`; when it changes from one to the other, the old place is dropped without a "back"

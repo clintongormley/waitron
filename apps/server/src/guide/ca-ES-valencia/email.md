@@ -26,11 +26,11 @@ només prova servidors de correu que permeten iniciar sessió amb usuari i contr
 Si el teu accepta correu sense iniciar sessió, configura primer un servidor amb inici de sessió
 i després canvia’l pel teu a **Sistema → Correu electrònic**, on pots deixar desactivada l’opció
 **Usa l’autenticació**. Pots ometre el servidor de correu en desenvolupament o si
-[tries Cloud per al correu del personal durant la configuració de prova](email.md#cloud-staff-email).
+has iniciat sessió a Waitron Cloud a **Prepara el teu restaurant**. Un servidor de prova connectat a
+Cloud envia els correus a través de Cloud mentres no té cap servidor de correu propi.
 Si guardes un servidor de correu propi, les invitacions i els missatges per restablir la contrasenya
 s’envien a bústies reals. Consulta **Sistema → Correu electrònic** per veure com s’envien les factures.
-En un servidor de prova, Cloud envia les factures si has activat el correu de pagament a Waitron Cloud
-i has deixat el servidor de correu en blanc. Si en guardes un de propi, té preferència.
+Si guardes un servidor de correu propi, té preferència.
 Els servidors de desenvolupament conserven els correus de factures localment.
 
 A la demostració, obri **Safata d’entrada** a la barra superior. Inicia sessió com a encarregat
@@ -61,8 +61,7 @@ missatge addicional. Guarda els dos correus alhora.
 
 A **Sistema → Correu electrònic**, activa **Envia l’informe diari per correu**, tria els destinataris
 i guarda. Cada destinatari ha de tenir una adreça electrònica al compte i accés a **Vendes i cobraments**.
-Configura un servidor de correu a la mateixa pàgina o usa el correu de pagament en un servidor
-aparellat amb Cloud de prova.
+Configura un servidor de correu a la mateixa pàgina o connecta un servidor de prova a Waitron Cloud.
 
 Després del tancament automàtic, el missatge mostra els totals de l’última jornada comercial tancada.
 Si un compte no es pot tancar, el missatge ix igualment, més o menys una hora després del final
@@ -74,48 +73,15 @@ També pots rebre este missatge després d’un reinici del servidor.
 Per a consultar un dia anterior, obri **Vendes i cobraments** i tria el dia. Tria una impressora
 i **Imprimix les vendes per categoria** o, si pots exportar informes, tria **Descarrega per a la gestoria (XLSX)**.
 
-## Tria el correu del personal durant la configuració de prova {#cloud-staff-email}
-
-A **Prepara el teu restaurant**, inicia sessió a Waitron Cloud. Si el pas del correu oferix **Envia el
-correu del personal a través de Waitron Cloud**, marca esta opció, deixa el servidor de correu en
-blanc i continua. Quan el servidor es reinicie i
-es connecte, Cloud podrà enviar invitacions al personal, missatges per restablir la contrasenya i
-codis per a canviar l’adreça electrònica.
-L’última pàgina de la configuració diu si el servidor s’ha connectat.
-
-Si el servidor no ha pogut comprovar el correu del personal a Cloud, tria **Torna-ho a provar**.
-Si et demana que tornes a iniciar sessió, tria **Inicia sessió a Waitron Cloud** i continua des de
-les dades del local. També pots introduir i provar la configuració del servidor de correu al pas del correu.
-
-Si tries Cloud i deixes el servidor de correu en blanc, Cloud també envia els avisos de seguretat
-del compte, els de canvi de rol i l’avís a l’adreça anterior d’un membre del personal quan una
-altra persona li canvia l’adreça a **Usuaris**. Els encarregats amb adreça electrònica també poden
-rebre avisos del servidor sobre manca d’espai, còpies de seguretat,
-actualitzacions revertides i correccions del rellotge. Els administradors amb adreça
-electrònica també poden rebre un avís quan algú
-[descarrega una còpia de seguretat](backups.md#download). Si afiges un servidor de correu
-propi, Waitron l’usa per a estos missatges. Per al correu de factures, consulta **Servidor de correu**
-a **Sistema → Correu electrònic**. Hi veuràs si Cloud està configurat per a enviar factures.
-
-Si ja has configurat i aparellat un servidor en mode de preparació, obri **Sistema → Correu electrònic**
-i tria **Activa el correu del personal a Cloud**. Inicia sessió i aprova la sol·licitud a Cloud.
-Torna al servidor i tria **Comprova el correu del personal a Cloud**. Si la configuració inicial
-no ha pogut confirmar el correu del personal a Cloud, obri **Sistema → Correu electrònic** des de
-la pantalla final. Si l’aprovació de Cloud no està disponible, tria **Configura el servidor de correu**.
-Si la pàgina oferix **Inicia sessió com a administrador**, tria esta opció primer.
-
 ## Correu del compte a través de Cloud de prova {#cloud-account-email}
 
 Les invitacions, els missatges per restablir la contrasenya i els codis de canvi d’adreça s’envien
-pel servidor de correu guardat. Si el deixes en blanc i actives el correu a través de Cloud de prova,
-els envia Cloud. Si **Sistema → Correu electrònic** indica que Waitron Cloud envia les invitacions
-i els missatges per restablir la contrasenya, pots enviar-los sense omplir el servidor de correu.
-En una demostració fora de desenvolupament, activa el correu de Cloud per a enviar missatges a la
-bústia real del destinatari. Altrament, obri **Safata d’entrada** a la demostració.
+pel servidor de correu guardat. Si el deixes en blanc en un servidor de prova connectat a
+Cloud, els envia Cloud, i **Sistema → Correu electrònic** diu que Waitron Cloud envia els teus correus.
 
 En un servidor configurat per a enviaments fiscals de prova, els encarregats amb adreça electrònica
-poden rebre recordatoris de caducitat del certificat a través de Cloud de prova si el correu de Cloud
-està activat i no hi ha cap servidor de correu configurat.
+poden rebre recordatoris de caducitat del certificat a través de Cloud si el servidor hi està
+connectat i no té cap servidor de correu.
 
 Quan inicies sessió al tauler, escriu a **Contrasenya** la contrasenya temporal de la invitació.
 Obri el tauler des d’una xarxa que tinga accés al servidor. Si el teu nom apareix a la llista
@@ -136,7 +102,7 @@ Si hi ha correus que ja haurien d’haver eixit i que fa més d’una hora que e
 indica. El botó **Ves a Correu electrònic** de l’avís obri **Sistema → Correu electrònic**.
 
 Amb **Gestiona els permisos del personal**, obri **Sistema → Correu electrònic** i consulta
-**No s’ha pogut lliurar** mentres el correu de pagament de Cloud estiga activat. Per a cada error
+**No s’ha pogut lliurar** mentres Waitron Cloud envie els teus correus. Per a cada error
 dels últims 31 dies veuràs l’adreça, el missatge, la data i l’hora en el fus horari del dispositiu i el motiu.
 
 Pots tornar a enviar una factura, un informe diari de vendes, un avís del servidor, una consulta
@@ -151,7 +117,7 @@ indicades. Si Cloud no pot confirmar el reenviament, torna a triar **Torna a env
 escriu l’adreça i tria **Comprova i envia**. Waitron comprova primer l’intent anterior. Si encara
 no pot confirmar què ha passat, només pot enviar una altra còpia quan hagen passat 24 hores des de l’intent anterior.
 
-Si Waitron Cloud posa en pausa el correu de pagament, revisa **No s’ha pogut lliurar** i tria
+Si Waitron Cloud posa en pausa alguns correus, revisa **No s’ha pogut lliurar** i tria
 **Reprén l’enviament** quan aparega. Si només Waitron pot reprendre els enviaments, l’avís ho indica.
 
 ## Comprova el resultat de la prova {#test-results}
@@ -190,7 +156,7 @@ Si el tornes a configurar, introduïx-les de nou.
 En un servidor de producció, mantín un servidor de correu per a enviar tiquets,
 avisos de comandes a punt per a arreplegar, l’informe diari
 i els recordatoris mensuals d’Hores. Tria **Canvia el servidor de correu** per a substituir-lo.
-Si has activat el correu de Cloud de prova, Cloud pot enviar el [correu del compte](email.md#cloud-account-email).
-Les vendes continuen. En un servidor de desenvolupament sense correu de Cloud, revisa la safata
+En un servidor de prova connectat a Cloud, Cloud envia aleshores [els teus correus](email.md#cloud-account-email).
+Les vendes continuen. En un servidor de desenvolupament sense connexió amb Cloud, revisa la safata
 de prova. Si no es torna a carregar la configuració després de traure el servidor de correu,
 torna a provar de carregar-la. El servidor de correu ja s’ha tret.

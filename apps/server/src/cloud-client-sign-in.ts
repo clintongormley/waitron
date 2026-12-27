@@ -14,7 +14,7 @@ import type {
   CloudRegistration,
   SavedCloudState,
 } from "./cloud-client-types.js";
-import { requestSetupCloudEmailGrant } from "./cloud-email.js";
+import { fetchCloudEmailGrant } from "./cloud-email.js";
 import { hasLiveLease, installationClient } from "./cloud-installation.js";
 import {
   cloudSignInChallenge,
@@ -222,7 +222,10 @@ export function createCloudClientSignIn({
       version: 2,
       signedIn: true,
       ...(state.attempt?.setupIntent === "demo" && { demo: true }),
-      ...(state.attempt?.emailRelayEnabled && { emailRelayEnabled: true }),
+      ...(state.attempt?.emailRelayEnabled && {
+        emailRelayEnabled: true,
+        paidEmailRelayEnabled: true,
+      }),
       ...(state.remoteAccessEnabled === false && { remoteAccessEnabled: false }),
       origin: state.origin,
       privateKey: state.privateKey,
@@ -337,13 +340,13 @@ export function createCloudClientSignIn({
         throw new AppError("cloud.request_unavailable", {});
       return fetchSetupAddress(access.credentials, input, signal);
     },
-    async publishSetupSignIn(binding: CloudSignInBinding, nodeId: string, staffEmail?: true) {
+    async publishSetupSignIn(binding: CloudSignInBinding, nodeId: string, askForEmail?: true) {
       return run(async () => {
         const state = await readState();
         if (state?.version !== 4 || options.signIn?.setup !== true) return;
         const attempt = activeSetupAttempt(state, binding);
         if (!attempt) return;
-        if (!attempt.publishedNodeId && staffEmail) {
+        if (!attempt.publishedNodeId && askForEmail) {
           const held = provisionalSetupAttempt(state, binding);
           if (held) {
             const { credentials: cached } = setupServiceAccess(state, attempt, held.registration);
@@ -355,10 +358,14 @@ export function createCloudClientSignIn({
             try {
               const signal = AbortSignal.timeout(8000);
               await installationClient(credentials, async () => {}, undefined).ensureLease(signal);
-              if (await requestSetupCloudEmailGrant(credentials, attempt.requestId, signal))
-                attempt.emailRelayEnabled = true;
+              const grant = await fetchCloudEmailGrant(
+                credentials,
+                signal,
+                options.managementOrigin,
+              );
+              if (grant?.paid) attempt.emailRelayEnabled = true;
             } catch {
-              // A grant refusal must still let setup record the venue for publishing.
+              // Without Cloud's answer, setup must still record the venue for publishing.
             }
           }
         }
@@ -367,7 +374,7 @@ export function createCloudClientSignIn({
           delete state.setupOnly;
           await writeState(state);
         }
-        return staffEmail ? attempt.emailRelayEnabled === true : undefined;
+        return askForEmail ? attempt.emailRelayEnabled === true : undefined;
       });
     },
     async readSetupAdmin(

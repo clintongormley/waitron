@@ -308,51 +308,61 @@ its diagnostics preserve rejected versus unknown outcomes. Cut B shows those dia
 the relevant field or at the bottom of both SMTP forms, with the matching English and Spanish
 guide. Cut C opens Prepare settings, adds admin removal and Settings navigation, and shows stored
 settings separately from invoice capture on development boxes. The Prepare wizard can test SMTP
-or, when the email step offers it, request Cloud email. Demo's
+or, signed in to Cloud, leave the mail server blank. Demo's
 inbox link is offered publicly and to signed-in admins. Users and Account settings distinguish queued, captured and unconfigured
 account mail; throttled invitation actions say nothing changed.
 Ordinary SMTP and the Settings test use the venue name with the configured mailbox; setup tests
 retain their own sender. A saved server takes priority for invitations, password resets and
 email-change codes, including on development boxes. With no saved server, a paired test box can
 use Cloud for those messages when a fresh grant says enabled. Outside development, Demo uses
-Cloud when enabled and the practice inbox otherwise. One optional boolean in the existing private Cloud state
+the practice inbox, and Cloud sends nothing for a Demo that signed in to Cloud during setup. Cloud does
+not know that a Demo connected by code is one, so its invitations, password resets and email-change
+codes still go through Cloud. One optional boolean in the existing private Cloud state
 remembers whether relay was enabled: null, unreadable or expired authority defers only after an
 enabled read; otherwise the normal route remains available. Confirmed local revoke remembers off. BOX-EMAIL-RELAY's
 local signed-client and worker checks are separate from live qualification: the joint test must
-still prove three real deliveries and link/code consumption, SMTP after off, a refusal while sales
-continue and linked Demo priority. Cloud's published interface is #1254 at
+still prove three real deliveries and link/code consumption, SMTP after off, and a refusal while sales
+continue. Cloud's published interface is #1254 at
 `34a0731e39aa38e5922e3f7ed5167441cafe21a5`; D102's former release gate is replaced by this concrete
-joint test. In Prepare, when the email step offers it, you can choose Cloud for staff email and leave the
-venue's mail server blank. In that setup, an enabled test Cloud grant also sends old-address,
+joint test. In Prepare, a setup signed in to Cloud can leave the venue's mail server blank, with
+nothing to approve (D779). Test Cloud then also sends old-address,
 security and role-change notices. The box now supplies facts for selected box alerts and, on a
 box configured for test filings, certificate expiry reminders. Both need the compatible test
 Cloud release. The box alerts also have a joint inbox check pending. The full-disk alert uses
 direct mail, and the unusable-clock alert
-uses the box's own mail route. Setup can finish with a notice if the Cloud grant is unconfirmed.
+uses the box's own mail route. Setup finishes whatever Cloud answers, and its last page says whether Cloud sends.
 The hosted test release and live Google qualification remain open.
 The owner decided on 2026-11-21 that a paid Cloud plan sends every email the box would send, from
 the venue's own domain or a Waitron address. On 2026-11-22 the owner chose five free notice types
-in addition to invitations, resets and email-change codes. [Cloud's note](https://github.com/waitron-io/waitron-cloud/blob/main/docs/backlog/venue-email.md)
-A venue using the free Cloud relay without a saved mail server still has no email route for the bank-account change alert.
+in addition to invitations, resets and email-change codes. Since 26 December 2026 there is no paid
+level for email: Cloud sends for every connected
+test restaurant without a mail server; live restaurants are open (D779). [Cloud's note](https://github.com/waitron-io/waitron-cloud/blob/main/docs/backlog/venue-email.md)
 The setup email test issue below remains separate open work.
 
-Prepare can use a mail server or test Cloud for staff email. An owner can approve Cloud staff email from System → Email on a paired Prepare box after setup. Settings lets admins save and remove the mail server, with manager reads and actionable SMTP tests. Users and Account settings distinguish queued, captured and unconfigured account mail, and an immediate invitation retry says when nothing changed. Ordinary SMTP and Settings tests use the venue sender name. A saved server takes priority for invitations, password resets and email-change codes. Demo outside development uses test Cloud for those messages when enabled and the practice inbox otherwise. A fresh Prepare box that opts into Cloud email and leaves its mail server blank can also send the old-address warning, security notices, role changes and selected box alerts through test Cloud. A box configured for test filings can send certificate reminders through the same relay. The two new notice classes need the compatible Cloud release, and box alerts have a joint inbox check pending. Left: qualify invitations, resets and email-change codes against the live test Cloud (BOX-EMAIL-RELAY), including an invitation after approving from System → Email. The paid Cloud plan and the remaining free notice work are also open. To take with a later email pass, the account-security emails still undecided: notify the old address on an own-account email change; notices and wording for other administrator-made security changes (administrator email edits already notify the old address) and break-glass changes; grouping a burst.
+Prepare can use its own mail server or, connected to test Cloud, send through Cloud with nothing to enable. Settings lets admins save and remove the mail server, with manager reads and actionable SMTP tests. Users and Account settings distinguish queued, captured and unconfigured account mail, and an immediate invitation retry says when nothing changed. Ordinary SMTP and Settings tests use the venue sender name. A saved server takes priority for invitations, password resets and email-change codes. Demo outside development uses the practice inbox, except a Demo connected to Cloud by code, whose messages of those three kinds go through Cloud. A connected Prepare box with no mail server of its own can also send the old-address warning, security notices, role changes and selected box alerts through test Cloud. A box configured for test filings can send certificate reminders through the same relay. The two new notice classes need the compatible Cloud release, and box alerts have a joint inbox check pending. Left: qualify invitations, resets and email-change codes against the live test Cloud (BOX-EMAIL-RELAY). Email for live restaurants through Cloud is also open (D779). To take with a later email pass, the account-security emails still undecided: notify the old address on an own-account email change; notices and wording for other administrator-made security changes (administrator email edits already notify the old address) and break-glass changes; grouping a burst.
 
 ## Paid venue email qualification and delivery follow-up (A1679)
 
 Qualify the box's paid templates and invoice attachment through the matching deployed Test Cloud release
-and inbox. Include consent and withdrawal, precedence for a saved mail server, temporary pauses,
-and the PDF's unchanged bytes. The box requires a paid grant from the paired test service.
+and inbox. Include precedence for a saved mail server, temporary pauses,
+and the PDF's unchanged bytes. Test Cloud sends for every connected box; nobody approves it (D779).
 Production delivery also needs provider qualification and the processor terms.
 
 Allow the manager warning about missing invoices through Cloud email (A2477, D779). Until then it needs the restaurant’s mail server.
+
+Cloud answers that email is on even for a box whose address it cannot use (neither `.local` nor a
+private IPv4), so setup's last page and System → Email then say that Cloud sends while Cloud refuses its emails.
+Cloud lets only a box pinned in a test Cloud's settings sign in from such an address in setup; a box
+whose `WAITRON_MANAGEMENT_ORIGIN` is changed later loses the emails that link to the new address.
+Left: Cloud's answer has to say off while it holds no address it can use (D779).
 
 Slice 1b covers the replaced-box, unusable-clock and full-disk alerts. Add a way to resend paid mail held during a pause,
 after **Resume sending** (A1787).
 
 Nobody is told when the restaurant's own mail server refuses the login or cannot be reached and an
 email is given up (D779 review, 2026-12-25). Most kinds stop after about 17 minutes, before the alert for emails
-waiting over an hour, and **Couldn't deliver** lists failures only while paid Cloud email is on.
+waiting over an hour, and **Couldn't deliver** lists failures only while Waitron Cloud sends
+the restaurant's emails.
 Invoices have their own alert.
 [Box plan](../superpowers/plans/2026-11-29-a1679-paid-venue-email-box.md)
 

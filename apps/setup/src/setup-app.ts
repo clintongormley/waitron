@@ -180,7 +180,6 @@ export function assembleBody(draft: DeepPartial<ProvisionBody>): ProvisionBody {
   }
   if (draft.mode === "demo") delete body.email;
   if (draft.mode === "demo") delete body.errorReportsEnabled;
-  if (draft.mode !== "prepare" || body.cloudStaffEmail !== true) delete body.cloudStaffEmail;
   if (draft.mode !== "demo") delete body.demoVenueNameSource;
   delete body.registeredAddress;
   return body as ProvisionBody;
@@ -1093,7 +1092,7 @@ export class SetupApp extends LitElement {
   @state() private certificateRefusal?: CertificateRefusal;
   @state() private emailError?: Message;
 
-  @state() private cloudStaffEmailUnavailable = false;
+  @state() private cloudEmail?: boolean;
   @state() private cloudSignedIn = false;
   @state() private contactUrl?: string;
 
@@ -2123,7 +2122,6 @@ export class SetupApp extends LitElement {
     let awaitingReply = false;
     try {
       const request = assembleBody(submitted);
-      if (this.cloudStaffEmailCheck !== "available") delete request.cloudStaffEmail;
       if (request.mode === "demo" && this.#cloudSignInTab) request.demoCloudSignIn = true;
       if (request.mode === "prepare" && this.#cloudSignInTab) request.prepareCloudSignIn = true;
       const locale = currentLocale();
@@ -2161,7 +2159,7 @@ export class SetupApp extends LitElement {
       this.recoveryPackPdf = result.recoveryPackPdf;
       this.masterKey = result.masterKey;
       this.masterKeyName = result.masterKeyName;
-      this.cloudStaffEmailUnavailable = result.cloudStaffEmailUnavailable === true;
+      this.cloudEmail = result.cloudEmail;
       this.contactUrl = result.contactUrl;
       this.screen = "done";
     } catch (error) {
@@ -2880,7 +2878,7 @@ export class SetupApp extends LitElement {
     this.recoveryPackPdf = undefined;
     this.masterKey = undefined;
     this.masterKeyName = undefined;
-    this.cloudStaffEmailUnavailable = false;
+    this.cloudEmail = undefined;
     this.cloudSignedIn = false;
     this.contactUrl = undefined;
     this.provisionMessage = undefined;
@@ -3322,7 +3320,6 @@ export class SetupApp extends LitElement {
           .cloudStaffEmailCheck=${this.cloudStaffEmailCheck}
           .cloudSignInAddress=${this.#cloudSignInAddress ?? ""}
           .retryCloudStaffEmail=${() => this.#loadCloudStaffEmail()}
-          .cloudStaffEmail=${this.draft.cloudStaffEmail === true}
           .mode=${this.draft.mode === "prepare" ? "prepare" : "live"}
           .adminEmail=${this.draft.venue?.admin?.email ?? ""}
           .api=${
@@ -3466,7 +3463,7 @@ export class SetupApp extends LitElement {
         return html`<setup-done-screen
           data-test="screen-done"
           .api=${this.api}
-          .cloudStaffEmailUnavailable=${this.cloudStaffEmailUnavailable}
+          .cloudEmail=${this.cloudEmail}
           .cloudSignedIn=${this.cloudSignedIn}
           .mirrorJoin=${this.mirrorJoin}
           .serversUrl=${this.primaryServersUrl}

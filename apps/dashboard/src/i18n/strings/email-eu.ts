@@ -5,7 +5,7 @@ export const basqueEmail = {
   "email.local_capture":
     "Mezuak Waitron zerbitzari honetan gordetzen dira. Ez da mezurik bidaltzen Internet publikotik.",
   "email.smtp": "Posta-zerbitzaria kontuen mezuak bidaltzeko konfiguratuta dago.",
-  "email.cloud": "Waitron Cloudek gonbidapenak eta pasahitza berrezartzeko mezuak bidaltzen ditu.",
+  "email.cloud": "Waitron Cloudek zure mezu elektronikoak bidaltzen ditu.",
 
   "email.guest.heading": "Bezeroentzako mezuak",
   "email.guest.ready": "Eskaera prest",
@@ -29,7 +29,7 @@ export const basqueEmail = {
   "email.daily_report.load_error": "Ezin izan da eguneroko txostenaren konfigurazioa kargatu.",
   "email.message_load_failed": "Ezin izan da mezua kargatu.",
   "email.pause.notice":
-    "Waitron Cloudek ordainpeko posta eten du azkenaldian mezu gehiegi itzuli edo zabor-postatzat markatu direlako. Etenaldiak dirauen bitartean ezin du ordainpeko mezurik bidali, hala nola fakturak eta eguneroko salmenta-txostenak.",
+    "Waitron Cloudek mezu batzuen bidalketa eten du azkenaldian mezu gehiegi itzuli edo zabor-postatzat markatu direlako. Etenaldiak dirauen bitartean ezin ditu zenbait mezu bidali, hala nola fakturak eta eguneroko salmenta-txostenak.",
   "email.pause.review":
     "Berrikusi beheko entrega-hutsak eta hautatu «Jarraitu bidaltzen». Blokeatutako helbideek blokeatuta jarraituko dute.",
   "email.pause.operator":
@@ -37,7 +37,7 @@ export const basqueEmail = {
   "email.pause.resume": "Jarraitu bidaltzen",
   "email.pause.resumed": "Waitron Cloud berriro hasi da bidaltzen.",
   "email.pause.failed": "Waitron Cloudek ezin izan dio bidalketari berriro ekin.",
-  "email.retry.paused": "Waitron Cloudek ordainpeko posta eten du. Ez da mezua bidali.",
+  "email.retry.paused": "Waitron Cloudek mezu mota hau eten du. Ez da mezua bidali.",
   "email.failures.title": "Ezin izan da entregatu",
   "email.failures.no_address": "Helbidea ez dago erabilgarri",
   "email.failures.empty": "Ez da entrega-hutsik izan azken 31 egunetan.",
@@ -75,22 +75,6 @@ export const basqueEmail = {
   "email.open_link": "Ireki kontuaren esteka",
   "email.settings.heading": "Posta-zerbitzaria",
   "email.settings.load_error": "Ezin izan da posta-zerbitzariaren konfigurazioa kargatu.",
-  "email.cloud.enable": "Aktibatu langileen posta Clouden",
-  "email.cloud.check": "Egiaztatu langileen posta Clouden",
-  "email.cloud.approve":
-    "Onartu langileen posta Clouden. Itzuli hona eta hautatu «Egiaztatu langileen posta Clouden».",
-  "email.cloud.on": "Langileen posta aktibo dago Clouden.",
-  "email.cloud.last_on":
-    "Azken berrespenean langileen posta aktibo zegoen Clouden. Egiaztatu oraingo egoera.",
-  "email.cloud.admin_sign_out":
-    "Administratzaile gisa saioa hasten baduzu, uneko saioa amaituko da.",
-  "email.cloud.smtp":
-    "Langileen posta aktibo dago Clouden. Zure posta-zerbitzaria erabiltzen ari da.",
-  "email.cloud.off": "Langileen posta desaktibatuta dago oraindik Clouden.",
-  "email.cloud.blocked": "Nabigatzaileak ez du Waitron Cloudeko fitxa ireki.",
-  "email.cloud.unsupported":
-    "Cloudek ez du Waitron zerbitzari honetarako langileen posta onartzeko aukerarik eskaintzen.",
-  "email.cloud.failed": "Ezin izan da Cloudekin harremanetan jarri edo langileen posta berretsi.",
   "email.daily_report.heading": `${basqueSignInAndShell["nav.sales"]} — eguneroko mezua`,
   "email.daily_report.hint": `Itxiera automatikoaren ondoren, mezuak eguneko guztizkoak eta «${basqueSignInAndShell["nav.sales"]}» ataleko txosten osorako esteka erakusten ditu.`,
   "email.daily_report.enabled": "Bidali eguneroko txostena posta elektronikoz",
@@ -105,15 +89,13 @@ export const basqueEmail = {
   "email.settings.remove_confirm": "Kendu",
   "email.settings.prepare_save":
     "Posta-zerbitzari bat gordetzean, gonbidapenak eta pasahitza berrezartzeko mezuak hartzaileen sarrera-ontzietara bidaliko dira.",
-  "email.settings.remove_capture":
-    "Posta berriro gordeko da Waitron zerbitzari honetako probako sarrera-ontzian.",
-  "email.settings.remove_live":
-    "Ezin izango da kontuen mezurik edo fakturarik bidali beste posta-zerbitzari bat konfiguratu arte. Lokalak martxan jarraituko du.",
+  "email.settings.remove_effect":
+    "Waitronek ez du aurrerantzean mezurik bidaliko posta-zerbitzari honen bidez.",
+  "email.settings.remove_stops":
+    "Waitron Cloudek bidaltzen ez baditu, zure mezu elektronikoak ez dira gehiago bidaliko, tiketak eta fakturak barne.",
   "email.settings.change": "Aldatu posta-zerbitzaria",
   "email.settings.set_up": "Konfiguratu posta-zerbitzaria",
-  "email.settings.cloud_invoices": "Waitron Cloud fakturak bidaltzeko konfiguratuta dago.",
-  "email.settings.unavailable":
-    "Ezin da fakturarik posta elektronikoz bidali posta-zerbitzaririk konfiguratu gabe.",
+  "email.settings.unavailable": "Ezin da fakturarik posta elektronikoz bidali.",
   "email.settings.invalid_sender":
     "Fakturetarako gordetako bidaltzailearen helbidea ez da baliozkoa.",
   "email.settings.captured":

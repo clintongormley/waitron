@@ -313,7 +313,7 @@ tria’n un, comprova l’adreça emplenada i desa-la. Quan els suggeriments est
 envia a Google Maps el text del carrer que cerca i qualsevol suggeriment que triïs.
 
 Per als comptes tancats amb un [pagament ajornat](table-service.md#deferred-payment), tria **Canvia** al costat de **Compte bancari** a la mateixa targeta. Introdueix l’**IBAN** i, si vols, el banc.
-Si [afegeixes el teu propi servidor de correu](email.md#set-up), Waitron avisa per correu de cada canvi a tots els administradors amb
+Quan [el correu està configurat](email.md#set-up), Waitron avisa per correu de cada canvi a tots els administradors amb
 adreça electrònica. Si reps un avís d’un canvi que no ha fet
 ningú del teu equip, comprova el compte de seguida.
 

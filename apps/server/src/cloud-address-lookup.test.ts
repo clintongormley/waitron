@@ -43,27 +43,12 @@ async function addressFixture(
   const workflowId = randomUUID();
   const calls: unknown[][] = [];
   let refusal: { status: number; error: string } | undefined;
+  let cloudEmail: "on" | "off" | "lost" = "on";
   const renewalRequested = gate();
   const releaseRenewal = gate();
   let holdRenewal = false;
   const cloud = await cloudFixture(async (values, _saved, req, res, sent) => {
     calls.push(values);
-    if (req.url === "/api/pairing/email-grant") {
-      res.end(
-        JSON.stringify({
-          emailRelay: {
-            version: 1,
-            grant: {
-              id: randomUUID(),
-              revision: 1,
-              expiresAt: new Date(Date.now() + 60_000).toISOString(),
-              enabled: true,
-            },
-          },
-        }),
-      );
-      return;
-    }
     expect(req.url).toBe("/api/installations/" + values[2]);
     expect(req.headers.origin).toBeUndefined();
     expect(Object.keys(sent).sort()).toEqual(["payload", "signature"]);
@@ -93,26 +78,33 @@ async function addressFixture(
       ).toString("base64url");
       res.end(
         JSON.stringify({
-          ...registration,
-          revision: 1,
-          environment: "test",
-          revokedAt: null,
-          lastContactAt: new Date(now).toISOString(),
-          leaseExpiresAt: new Date(until).toISOString(),
-          services: ["continuous_backup", "remote_access", "retained_snapshots"].map((service) => ({
-            service,
-            state: "unconfigured",
-            health: "unknown",
-            failure: null,
-            configuration: {},
-            observedAt: null,
-          })),
+          ...view(now, until),
           lease: { payload, signature: "A".repeat(86) },
         }),
       );
       return;
     }
     const body = JSON.parse(String(values[7]));
+    if (values[2] === "configuration") {
+      if (cloudEmail === "lost") {
+        req.socket.destroy();
+        return;
+      }
+      const grant = {
+        id: randomUUID(),
+        revision: 1,
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        enabled: true,
+        paid: true,
+      };
+      res.end(
+        JSON.stringify({
+          ...view(Date.now(), Date.now() + 3600000),
+          emailRelay: { version: 1, grant: cloudEmail === "on" ? grant : null },
+        }),
+      );
+      return;
+    }
     if (refusal) {
       res.writeHead(refusal.status);
       res.end(JSON.stringify({ error: refusal.error }));
@@ -133,6 +125,22 @@ async function addressFixture(
     organisationId: cloud.organisationId,
     legalBusinessId: cloud.legalBusinessId,
   };
+  const view = (now: number, until: number) => ({
+    ...registration,
+    revision: 1,
+    environment: "test",
+    revokedAt: null,
+    lastContactAt: new Date(now).toISOString(),
+    leaseExpiresAt: new Date(until).toISOString(),
+    services: ["continuous_backup", "remote_access", "retained_snapshots"].map((service) => ({
+      service,
+      state: "unconfigured",
+      health: "unknown",
+      failure: null,
+      configuration: {},
+      observedAt: null,
+    })),
+  });
   const file = join(cloud.stateDir, "cloud", "connection.json");
   const attempt = {
     kind: "setup",
@@ -165,6 +173,7 @@ async function addressFixture(
   const socket = new TLSSocket(new Socket());
   const connection = createCloudConnection({
     ...cloud.options,
+    managementOrigin: origin,
     signIn: {
       setup: true,
       callback: origin + "/cloud/pairing/callback",
@@ -196,12 +205,15 @@ async function addressFixture(
     recover: () => {
       refusal = undefined;
     },
+    answerEmail: (answer: typeof cloudEmail) => {
+      cloudEmail = answer;
+    },
     holdRenewal() {
       holdRenewal = true;
       return { requested: renewalRequested.promise, release: releaseRenewal.resolve };
     },
-    publish: (nodeId: string, staffEmail?: true) =>
-      connection.publishSetupSignIn({ kind: "setup", tab, session }, nodeId, staffEmail),
+    publish: (nodeId: string, cloudEmail?: true) =>
+      connection.publishSetupSignIn({ kind: "setup", tab, session }, nodeId, cloudEmail),
     post: (
       operation: object,
       headers: Record<string, string> = {},
@@ -346,7 +358,7 @@ it("records the saved venue while a search still waits for Cloud to renew its le
   }
 });
 
-it("confirms checked staff email while an address search waits for its own lease", async () => {
+it("confirms Cloud email while an address search waits for its own lease", async () => {
   const f = await addressFixture();
   const held = f.holdRenewal();
   const lookup = f.post({
@@ -367,12 +379,34 @@ it("confirms checked staff email while an address search waits for its own lease
     expect((await lookup).status).toBe(409);
     expect(f.calls.map((call) => call[2])).toEqual(["renew", "renew", "configuration"]);
     expect(f.calls[1]?.[4]).not.toBe(f.calls[0]?.[4]);
+    expect(JSON.parse(String(f.calls[2]?.[7]))).toEqual({
+      servicesVersion: 2,
+      managementOrigin: origin,
+    });
   } finally {
     held.release();
     await lookup;
     await f.close();
   }
 }, 15_000);
+
+it.each(["off", "lost"] as const)(
+  "publishes the venue without claiming Cloud email when Cloud's answer is %s",
+  async (answer) => {
+    const f = await addressFixture();
+    f.answerEmail(answer);
+    try {
+      const nodeId = randomUUID();
+      expect(await f.publish(nodeId, true)).toBe(false);
+      const { attempt } = JSON.parse(await readFile(f.file, "utf8"));
+      expect(attempt.publishedNodeId).toBe(nodeId);
+      expect(attempt).not.toHaveProperty("emailRelayEnabled");
+      expect(f.calls.map((call) => call[2])).toEqual(["renew", "configuration"]);
+    } finally {
+      await f.close();
+    }
+  },
+);
 
 it("keeps manual entry for a Cloud refusal and never calls Cloud for another setup binding", async () => {
   const f = await addressFixture();

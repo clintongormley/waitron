@@ -24,11 +24,11 @@ y envía una prueba a la dirección del administrador. La configuración solo pr
 correo que ofrezca inicio de sesión con nombre de usuario y contraseña. Si el tuyo acepta correo sin
 iniciar sesión, usa durante la configuración uno que lo ofrezca y cámbialo después por el tuyo en **Sistema → Correo**, donde **Usar
 autenticación** puede quedar desactivado. Puedes omitir el servidor en desarrollo o si
-[eliges Cloud para el correo del personal durante la configuración de prueba](email.md#cloud-staff-email).
+has iniciado sesión en Waitron Cloud en **Prepara tu restaurante**. Un servidor de pruebas conectado a
+Cloud envía sus correos a través de Cloud mientras no tenga un servidor de correo propio.
 Si usas tu propio servidor, al guardarlo las invitaciones y los códigos para restablecer
 contraseñas llegan a buzones reales. Consulta **Sistema → Correo** para ver cómo se envían las
-facturas. En un servidor de pruebas, Cloud envía las facturas si has activado el correo de pago
-en Waitron Cloud y has dejado en blanco el servidor de correo. Si guardas tu propio servidor de correo, tiene prioridad. Los
+facturas. Si guardas tu propio servidor de correo, tiene prioridad. Los
 servidores de desarrollo guardan las facturas localmente.
 
 En Demostración, usa **Bandeja de correo** en la barra superior. Con **Gestionar permisos del personal**,
@@ -60,8 +60,8 @@ adicional. Guarda los dos correos a la vez.
 
 En **Sistema → Correo**, activa **Enviar el informe diario por correo**, elige los destinatarios
 y guarda. Cada destinatario necesita una dirección de correo en su cuenta y acceso a **Ventas y
-recaudación**. Configura un servidor de correo en la misma página o usa el correo de pago en un
-servidor vinculado a Cloud de prueba.
+recaudación**. Configura un servidor de correo en la misma página o conecta un
+servidor de pruebas a Waitron Cloud.
 
 Después del cierre automático, el correo muestra los totales del último día de actividad terminado.
 Si una cuenta no se puede cerrar, el correo sale igualmente, más o menos una hora después de terminar el
@@ -74,48 +74,16 @@ Para consultar un día anterior, abre **Ventas y recaudación** y selecciona la 
 impresora y pulsa **Imprimir ventas por categoría**, o pulsa **Descargar para tu gestor (XLSX)**
 si puedes exportar informes.
 
-## Elegir el correo del personal durante la configuración de prueba {#cloud-staff-email}
-
-En **Prepara tu restaurante**, inicia sesión en Waitron Cloud. Si el paso de correo ofrece **Enviar el correo
-del personal a través de Waitron Cloud**, marca esa opción, deja el servidor de correo en blanco y
-continúa. Cuando el servidor se reinicie y se conecte, Cloud podrá enviar invitaciones
-al personal, correos para restablecer contraseñas y códigos de cambio de correo.
-La última página de la configuración dice si el servidor se ha conectado.
-
-Si el servidor no ha podido comprobar el correo del personal en Cloud, pulsa **Volver a intentar**.
-Si te pide que vuelvas a iniciar sesión, pulsa **Iniciar sesión en Waitron Cloud** y continúa desde
-los datos del local. También puedes introducir y probar los ajustes de tu servidor de correo en ese paso.
-
-Si eliges Cloud y dejas en blanco el servidor de correo, Cloud también envía los avisos sobre
-cambios de seguridad de la cuenta y de roles, y el aviso a la dirección anterior cuando otra
-persona cambia el correo de un miembro del personal en **Usuarios**. Los encargados con correo
-electrónico también pueden recibir alertas por falta de espacio, copias de seguridad,
-actualizaciones revertidas y correcciones del reloj. Los administradores con correo
-electrónico también pueden recibir un aviso cuando alguien
-[descarga una copia de seguridad](backups.md#download). Si añades tu propio servidor de
-correo, Waitron lo usa para esos mensajes. Para el correo de facturas, consulta la sección
-**Servidor de correo** en **Sistema → Correo**. Allí verás si Cloud está configurado para enviarlas.
-
-Si ya has configurado y vinculado un servidor en Preparación, abre **Sistema → Correo**
-y pulsa **Activar el correo del personal en Cloud**. Inicia sesión y aprueba el correo en Cloud.
-Luego vuelve al servidor y pulsa **Comprobar el correo del personal en Cloud**. Si la configuración no pudo confirmar el correo del personal en Cloud, abre **Sistema → Correo**
-desde la pantalla de fin de configuración. Si la aprobación en Cloud
-no está disponible, pulsa **Configurar servidor de correo**. Si la página ofrece
-**Iniciar sesión como administrador**, pulsa primero ese botón.
-
 ## Correo de cuentas a través de Cloud de prueba {#cloud-account-email}
 
 Tu servidor de correo guardado envía las invitaciones, los correos para restablecer contraseñas y
-los códigos de cambio de correo. Si dejas el servidor en blanco y activas el correo de Cloud de
-prueba, Cloud envía esos mensajes. Si **Sistema → Correo** indica que Waitron Cloud envía las
-invitaciones y los correos para restablecer contraseñas, puedes enviarlos aunque dejes en blanco
-el servidor de correo.
-En Demostración fuera de desarrollo, activa el correo de Cloud para enviar al buzón real del
-destinatario. Si no lo activas, abre la **Bandeja de correo** de Demostración.
+los códigos de cambio de correo. Si dejas en blanco el servidor de correo en un servidor
+de pruebas conectado a Cloud, Cloud envía esos mensajes, y **Sistema → Correo** dice que Waitron
+Cloud envía tus correos.
 
 En un servidor configurado para enviar registros fiscales de prueba, los encargados con correo
-electrónico pueden recibir recordatorios de caducidad del certificado a través de Cloud de prueba
-si activas el correo de Cloud y dejas en blanco el servidor de correo.
+electrónico pueden recibir recordatorios de caducidad del certificado a través de Cloud
+si el servidor está conectado y no tiene un servidor de correo.
 
 Introduce la contraseña temporal de la invitación en **Contraseña** al iniciar sesión en el panel.
 Abre el panel desde una red que pueda acceder al servidor. Si tu nombre aparece en la lista de
@@ -135,7 +103,7 @@ Si hay correos que ya deberían haber salido y llevan más de una hora esperando
 El botón **Ir a Correo** del aviso abre **Sistema → Correo**.
 
 Con **Gestionar permisos del personal**, abre **Sistema → Correo** y consulta **No se pudo entregar**
-mientras el correo de pago de Cloud esté activado. Para los fallos de entrega de los últimos 31 días,
+mientras Waitron Cloud envíe tus correos. Para los fallos de entrega de los últimos 31 días,
 verás la dirección, el mensaje, la fecha y la hora en la zona horaria de tu dispositivo, y el motivo.
 
 Puedes volver a enviar una factura, un informe diario de ventas, un aviso del servidor, una pregunta
@@ -151,7 +119,7 @@ vuelve a escribir la dirección y pulsa **Comprobar y enviar**. Waitron consulta
 anterior. Si sigue sin saber qué ocurrió, solo puede enviar otra copia cuando hayan pasado 24 horas
 desde el intento anterior.
 
-Si Waitron Cloud pausa el correo de pago, revisa **No se pudo entregar** y elige
+Si Waitron Cloud pausa algunos correos, revisa **No se pudo entregar** y elige
 **Reanudar envíos** cuando aparezca. El aviso te indica si solo Waitron puede reanudar los envíos.
 
 ## Comprueba el resultado de la prueba {#test-results}
@@ -188,7 +156,7 @@ si lo configuras más adelante.
 
 En un servidor de producción, conserva un servidor de correo para enviar recibos,
 avisos de pedidos listos para recoger, el informe diario
-y los recordatorios mensuales de Horas. Elige **Cambiar servidor de correo** para sustituirlo. Si has
-activado el correo de Cloud de prueba, Cloud puede enviar el [correo de cuentas](email.md#cloud-account-email). Las ventas
-continúan. En un servidor de desarrollo sin correo de Cloud, consulta el buzón de prueba. Si los
+y los recordatorios mensuales de Horas. Elige **Cambiar servidor de correo** para sustituirlo. En un
+servidor de pruebas conectado a Cloud, Cloud envía entonces [tus correos](email.md#cloud-account-email). Las ventas
+continúan. En un servidor de desarrollo sin conexión con Cloud, consulta el buzón de prueba. Si los
 ajustes no se cargan tras quitar el servidor, vuelve a cargarlos. El servidor ya se ha quitado.

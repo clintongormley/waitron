@@ -3,7 +3,12 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
-import type { EmailFailures, EmailInbox, EmailRetryResult } from "../api/email-theme-api.js";
+import type {
+  EmailFailures,
+  EmailInbox,
+  EmailRetryResult,
+  EmailSettingsView,
+} from "../api/email-theme-api.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { EmailScreen } from "./email-screen.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -117,11 +122,53 @@ describe("email-screen", () => {
     }
     await expect.poll(() => q(el, "[data-test=email-failures-loading]")).toBeNull();
   });
-  it("shows when Waitron Cloud sends account email", async () => {
-    const { el } = await mount({ mode: "cloud", count: 0, messages: [] });
-    expect(q(el, "[data-test=cloud]")?.textContent?.trim()).toBe(
-      "Waitron Cloud sends invitations and password reset emails.",
-    );
+  describe("who sends the email", () => {
+    const view = { mode: "unconfigured", editable: true, settings: null } as const;
+    const server = {
+      server: "smtp.example.test",
+      port: 465,
+      encryption: "tls",
+      from: "venue@example.test",
+      hasAuthentication: true,
+    } as const;
+    async function mountWith(mode: EmailInbox["mode"], settings: EmailSettingsView) {
+      const client = api({ mode, count: 0, messages: [] });
+      client.getEmailSettings = vi.fn().mockResolvedValue(settings);
+      const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+        api: client,
+        canManage: true,
+      });
+      const panel = () => el.shadowRoot!.querySelector("dashboard-email-settings-panel");
+      await vi.waitFor(() =>
+        expect(panel()?.shadowRoot?.querySelector("[data-test=summary]")).not.toBeNull(),
+      );
+      await vi.waitFor(() => expect(q(el, `[data-test=${mode}]`)).not.toBeNull());
+      const card = panel()!.shadowRoot!;
+      return {
+        status: q(el, `[data-test=${mode}]`)!.textContent!.trim(),
+        text: el.shadowRoot!.textContent! + card.textContent!,
+        buttons: [...card.querySelectorAll("wt-button")].map((b) => b.getAttribute("data-test")),
+      };
+    }
+
+    it.each([
+      ["en-GB", "Waitron Cloud sends your emails."],
+      ["es-ES", es["email.cloud"]],
+    ])("says in %s that Cloud sends, with nothing to enable or check", async (locale, words) => {
+      setLocale(locale);
+      const page = await mountWith("cloud", { ...view, paidCloudEmail: true });
+      expect(page.status).toBe(words);
+      expect(page.buttons).toEqual(["change"]);
+    });
+
+    it.each([
+      ["its own mail server sends", "smtp", { ...view, mode: "smtp", settings: server }],
+      ["nothing sends", "unconfigured", { ...view, paidCloudEmail: false }],
+    ] as const)("does not mention Cloud when %s", async (_state, mode, settings) => {
+      const page = await mountWith(mode, settings);
+      expect(page.text).not.toContain("Cloud");
+      expect(page.buttons).toEqual(settings.settings ? ["change", "remove"] : ["change"]);
+    });
   });
   it("shows managers the delivery mode without captured headers, snippets, links or a misleading empty inbox", async () => {
     const client = api();
@@ -295,7 +342,7 @@ it.each(["resumed", "changed", "operator", "failed"] as const)(
     const resume = page.getByRole("button", { name: "Resume sending" });
     await expect.element(resume).toBeVisible();
     expect(q(el, ".pause")?.textContent).toMatch(
-      /bounced or were reported as spam.*paid emails such as invoices and daily sales reports/,
+      /bounced or were reported as spam.*cannot send emails such as invoices and daily sales reports/,
     );
     expect(q(el, ".pause")?.textContent).toContain("Blocked addresses stay blocked.");
     await resume.click();
@@ -372,7 +419,7 @@ it.each([
     null,
   ],
   ["refused", "Waitron Cloud did not queue the email.", null],
-  ["paused", "Waitron Cloud has paused paid email. The email was not sent.", null],
+  ["paused", "Waitron Cloud has paused this kind of email. The email was not sent.", null],
   ["allowance_exhausted", "This venue has used its email allowance in Waitron Cloud.", null],
 ] as const)(
   "shows the %s typed retry reply (%j, delay %s)",

@@ -180,7 +180,7 @@ export const catalanCloudAndEmail = {
   "email.local_capture":
     "Els missatges es desen en aquest servidor. No s’envia cap correu per Internet.",
   "email.smtp": "El servidor de correu està configurat per enviar els missatges dels comptes.",
-  "email.cloud": "Waitron Cloud envia les invitacions i els correus per restablir la contrasenya.",
+  "email.cloud": "Waitron Cloud envia els teus correus.",
   "email.unconfigured":
     "El correu no està configurat. No es poden enviar invitacions ni correus per restablir la contrasenya.",
   "email.empty": "Encara no s’ha desat cap missatge.",
@@ -188,7 +188,7 @@ export const catalanCloudAndEmail = {
   "email.daily_report.load_error": "No s’ha pogut carregar la configuració de l’informe diari.",
   "email.message_load_failed": "No s’ha pogut carregar el missatge.",
   "email.pause.notice":
-    "Waitron Cloud ha suspès l’enviament de correus de pagament perquè últimament se n’han retornat massa o s’han marcat com a correu brossa. Durant la pausa no es poden enviar correus de pagament, com ara factures i informes diaris de vendes.",
+    "Waitron Cloud ha suspès l’enviament d’alguns correus perquè últimament se n’han retornat massa o s’han marcat com a correu brossa. Durant la pausa no es poden enviar correus com ara factures i informes diaris de vendes.",
   "email.pause.review":
     "Revisa els errors de lliurament de sota i tria «Reprèn l’enviament». Les adreces bloquejades continuaran bloquejades.",
   "email.pause.operator":
@@ -196,8 +196,7 @@ export const catalanCloudAndEmail = {
   "email.pause.resume": "Reprèn l’enviament",
   "email.pause.resumed": "Waitron Cloud ha reprès l’enviament.",
   "email.pause.failed": "Waitron Cloud no ha pogut reprendre l’enviament.",
-  "email.retry.paused":
-    "Waitron Cloud ha suspès els correus de pagament. No s’ha enviat el correu.",
+  "email.retry.paused": "Waitron Cloud ha suspès aquest tipus de correu. No s’ha enviat el correu.",
   "email.failures.title": "No s’ha pogut lliurar",
   "email.failures.no_address": "Adreça no disponible",
   "email.failures.empty": "Cap error de lliurament en els últims 31 dies.",
@@ -236,21 +235,6 @@ export const catalanCloudAndEmail = {
   "email.open_link": "Obre l’enllaç del compte",
   "email.settings.heading": "Servidor de correu",
   "email.settings.load_error": "No s’ha pogut carregar la configuració del servidor de correu.",
-  "email.cloud.enable": "Activa el correu del personal a Cloud",
-  "email.cloud.check": "Comprova el correu del personal a Cloud",
-  "email.cloud.approve":
-    "Aprova el correu del personal a Cloud, torna aquí i tria «Comprova el correu del personal a Cloud».",
-  "email.cloud.on": "El correu del personal a Cloud està activat.",
-  "email.cloud.last_on":
-    "El correu del personal a Cloud estava activat en l’última confirmació. Comprova’n l’estat actual.",
-  "email.cloud.admin_sign_out":
-    "Si inicies la sessió com a administrador, es tancarà la sessió actual.",
-  "email.cloud.smtp":
-    "El correu del personal a Cloud està activat. Es fa servir el teu servidor de correu.",
-  "email.cloud.off": "El correu del personal a Cloud encara no està activat.",
-  "email.cloud.blocked": "El navegador no ha obert la pestanya de Waitron Cloud.",
-  "email.cloud.unsupported": "Cloud no permet aprovar el correu del personal en aquest servidor.",
-  "email.cloud.failed": "No s’ha pogut contactar amb Cloud o confirmar el correu del personal.",
   "email.guest.heading": "Correus als clients",
   "email.guest.ready": "Comanda a punt",
   "email.guest.receipt": "Tiquet de recollida",
@@ -281,15 +265,12 @@ export const catalanCloudAndEmail = {
   "email.settings.remove_confirm": "Treu",
   "email.settings.prepare_save":
     "Quan desis un servidor de correu, les invitacions i els correus per restablir la contrasenya s’enviaran a bústies reals.",
-  "email.settings.remove_capture":
-    "El correu es tornarà a desar a la safata de proves d’aquest servidor.",
-  "email.settings.remove_live":
-    "No es podran enviar correus dels comptes ni factures per correu fins que configuris un altre servidor de correu. Les vendes continuen.",
+  "email.settings.remove_effect": "Waitron deixarà d’enviar correus amb aquest servidor de correu.",
+  "email.settings.remove_stops":
+    "Si Waitron Cloud no els envia, els teus correus deixaran de sortir, inclosos els tiquets i les factures.",
   "email.settings.change": "Canvia el servidor de correu",
   "email.settings.set_up": "Configura el servidor de correu",
-  "email.settings.cloud_invoices": "Waitron Cloud està configurat per enviar factures.",
-  "email.settings.unavailable":
-    "No es poden enviar factures per correu sense un servidor de correu configurat.",
+  "email.settings.unavailable": "No es poden enviar factures per correu.",
   "email.settings.invalid_sender": "L’adreça del remitent desada per a les factures no és vàlida.",
   "email.settings.captured":
     "Els correus amb factures es desen en aquest servidor i no s’envien a l’exterior.",
@@ -394,13 +375,12 @@ export const valencianCloudAndEmail = {
     "Els missatges es guarden en este servidor. No s’envia cap correu per Internet.",
   "email.empty": "Encara no s’ha guardat cap missatge.",
   "email.pause.notice":
-    "Waitron Cloud ha suspés l’enviament de correus de pagament perquè últimament se n’han retornat massa o s’han marcat com a correu brossa. Durant la pausa no es poden enviar correus de pagament, com ara factures i informes diaris de vendes.",
+    "Waitron Cloud ha suspés l’enviament d’alguns correus perquè últimament se n’han retornat massa o s’han marcat com a correu brossa. Durant la pausa no es poden enviar correus com ara factures i informes diaris de vendes.",
   "email.pause.review":
     "Revisa els errors de lliurament de sota i tria «Reprén l’enviament». Les adreces bloquejades continuaran bloquejades.",
   "email.pause.resume": "Reprén l’enviament",
   "email.pause.resumed": "Waitron Cloud ha représ l’enviament.",
-  "email.retry.paused":
-    "Waitron Cloud ha suspés els correus de pagament. No s’ha enviat el correu.",
+  "email.retry.paused": "Waitron Cloud ha suspés este tipus de correu. No s’ha enviat el correu.",
   "email.failures.attendance_question": "Falta el fitxatge d’entrada o d’eixida",
   "email.failures.provider_suppressed":
     "El proveïdor de correu ha bloquejat els enviaments a esta adreça",
@@ -409,13 +389,6 @@ export const valencianCloudAndEmail = {
   "email.retry.allowance_exhausted": "Este local ha esgotat la quota de correus de Waitron Cloud.",
   "email.retry.cooldown_until":
     "Waitron Cloud pot desbloquejar una adreça una vegada cada 30 dies. El pròxim desbloqueig estarà disponible a partir de {date}.",
-  "email.cloud.approve":
-    "Aprova el correu del personal a Cloud, torna ací i tria «Comprova el correu del personal a Cloud».",
-  "email.cloud.admin_sign_out":
-    "Si inicies la sessió com a administrador, es tancarà la sessió actual.",
-  "email.cloud.smtp":
-    "El correu del personal a Cloud està activat. S’usa el teu servidor de correu.",
-  "email.cloud.unsupported": "Cloud no permet aprovar el correu del personal en este servidor.",
   "email.daily_report.stale": "Estos paràmetres han canviat en un altre lloc.",
   "email.settings.remove_help": "Què passa si traus el servidor de correu",
   "email.settings.remove": "Trau el servidor de correu",
@@ -423,10 +396,9 @@ export const valencianCloudAndEmail = {
   "email.settings.remove_confirm": "Trau",
   "email.settings.prepare_save":
     "Quan guardes un servidor de correu, les invitacions i els correus per restablir la contrasenya s’enviaran a bústies reals.",
-  "email.settings.remove_capture":
-    "El correu es tornarà a guardar a la safata de proves d’este servidor.",
-  "email.settings.remove_live":
-    "No es podran enviar correus dels comptes ni factures per correu fins que configures un altre servidor de correu. Les vendes continuen.",
+  "email.settings.remove_effect": "Waitron deixarà d’enviar correus amb este servidor de correu.",
+  "email.settings.remove_stops":
+    "Si Waitron Cloud no els envia, els teus correus deixaran d’eixir, inclosos els tiquets i les factures.",
   "email.settings.invalid_sender":
     "L’adreça del remitent guardada per a les factures no és vàlida.",
   "email.settings.captured":

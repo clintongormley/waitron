@@ -182,7 +182,7 @@ export class SetupDoneScreen extends LitElement {
   #packReceipt?: Promise<boolean>;
   @state() private packContinued = false;
 
-  @property({ type: Boolean }) cloudStaffEmailUnavailable = false;
+  @property({ attribute: false }) cloudEmail?: boolean;
   @property({ type: Boolean }) cloudSignedIn = false;
   @property() onboardingIntent?: "demo" | "prepare" | "live";
 
@@ -802,12 +802,12 @@ export class SetupDoneScreen extends LitElement {
         ${checking ? html`<wt-spinner decorative size="sm"></wt-spinner>` : nothing} ${message}
       </p>
       ${
-        this.cloudStaffEmailUnavailable
-          ? html`<p class="status" data-test="cloud-staff-email-unavailable" role="status">
-              ${t("done.cloud_staff_email_unavailable")}
-              <a href="/email">${t("done.cloud_staff_email_link")}</a>
+        this.cloudEmail === undefined
+          ? nothing
+          : html`<p class="status" data-test="cloud-email" role="status">
+              ${t(this.cloudEmail ? "done.cloud_email_on" : "done.cloud_email_off")}
+              ${this.cloudEmail ? nothing : html`<a href="/email">${t("done.cloud_email_link")}</a>`}
             </p>`
-          : nothing
       }
       ${this.#clockStep()}
       <div class="choices" data-test="links">${links}</div>

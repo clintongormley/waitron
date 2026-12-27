@@ -135,7 +135,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   "apps/dashboard/src/screens/devices-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 21 },
   "apps/dashboard/src/screens/email-settings-panel.test.ts": {
     reason: DASHBOARD_WORDING,
-    findings: 5,
+    findings: 3,
   },
   "apps/dashboard/src/screens/look-card.test.ts": { reason: DASHBOARD_WORDING, findings: 1 },
   "apps/dashboard/src/screens/menus-screen.heading.test.ts": {

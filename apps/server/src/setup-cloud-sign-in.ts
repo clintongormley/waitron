@@ -228,12 +228,21 @@ export function setupCloudBinding(c: Context, deps: SetupCloudSignIn | undefined
     return { kind: "setup" as const, tab, session, ...(demo && { setupIntent: "demo" as const }) };
 }
 
+export async function setupCloudSignedIn(c: Context, deps: SetupCloudSignIn | undefined) {
+  const binding = setupCloudBinding(c, deps);
+  if (!deps || !binding) return false;
+  return deps.connection.setupStaffEmailStatus(binding).then(
+    ({ status }) => status === "available",
+    () => false,
+  );
+}
+
 export async function recordSetupCloudPublication(
   c: Context,
   deps: SetupCloudSignIn | undefined,
   cfg: TradingConfig,
   log: Logger,
-  staffEmail?: true,
+  askForEmail?: true,
 ): Promise<boolean | undefined> {
   if (!deps || cfg.environment !== "preproduction") return;
   const binding = setupCloudBinding(c, deps, cfg.onboardingIntent === "demo");
@@ -242,7 +251,7 @@ export async function recordSetupCloudPublication(
     return await deps.connection.publishSetupSignIn(
       binding,
       cfg.nodeId,
-      ...(staffEmail ? ([staffEmail] as const) : []),
+      ...(askForEmail ? ([askForEmail] as const) : []),
     );
   } catch (error) {
     log("warn", "cloud.refresh_failed", { errorCode: codeOf(error) });

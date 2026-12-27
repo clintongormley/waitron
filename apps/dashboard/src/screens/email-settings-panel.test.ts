@@ -42,8 +42,6 @@ async function mount(settings: EmailSettingsView = stored, canConfigureDailyRepo
     saveDailyReportSettings: vi.fn(async (body) => ({ ...body, revision: 1 })),
     background: { getEmailSettings: read, getDailyReportSettings },
     getEmailSettings: read,
-    startStaffEmailApproval: vi.fn(),
-    checkStaffEmail: vi.fn(),
     saveEmailSettings: vi.fn().mockResolvedValue({ saved: true }),
     removeEmailSettings: vi.fn().mockResolvedValue({ removed: true }),
     testEmailSettings: vi.fn().mockResolvedValue({ accepted: true }),
@@ -65,117 +63,6 @@ it("names the mail server settings when the box refuses the read", async () => {
     .poll(() => q(el, "[data-first-read-failed]")?.textContent)
     .toContain("The mail server settings could not be loaded.");
 });
-it("opens a blank tab on the Enable click and removes its opener before sending it to Cloud", async () => {
-  const { el, client } = await mount({ ...stored, cloudStaffEmail: false });
-  const tab = { opener: window, location: { replace: vi.fn() } };
-  const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
-  const url = "https://cloud.example.test/account/staff-email#payload=test&signature=test";
-  try {
-    vi.mocked(client.startStaffEmailApproval).mockImplementation(async () => {
-      expect(open).toHaveBeenCalledWith("about:blank", "_blank");
-      expect(tab.opener).toBeNull();
-      return { url };
-    });
-    q(el, "[data-test=cloud-enable]")!.click();
-    await vi.waitFor(() => expect(tab.location.replace).toHaveBeenCalledWith(url));
-  } finally {
-    open.mockRestore();
-  }
-});
-
-it("closes the blank tab and keeps mail server settings available when Cloud lacks approval", async () => {
-  const { el, client } = await mount({ ...stored, cloudStaffEmail: false });
-  const tab = { opener: window, close: vi.fn() };
-  const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
-  try {
-    vi.mocked(client.startStaffEmailApproval).mockResolvedValue({ url: null });
-    q(el, "[data-test=cloud-enable]")!.click();
-    await vi.waitFor(() =>
-      expect(q(el, "[data-test=cloud-status] [role=alert]")?.textContent?.trim()).toBe(
-        "Cloud does not offer staff email approval for this box.",
-      ),
-    );
-    expect(q(el, "[data-test=change]")?.checkVisibility()).toBe(true);
-    expect(tab.close).toHaveBeenCalledOnce();
-  } finally {
-    open.mockRestore();
-  }
-});
-
-it("offers an administrator sign-in when Cloud approval is unavailable and the manager cannot set up mail", async () => {
-  const { el, client, host } = await mount({
-    mode: "unconfigured",
-    editable: false,
-    settings: null,
-    cloudStaffEmail: false,
-  });
-  const signIn = vi.fn();
-  host.addEventListener("admin-sign-in", signIn);
-  const tab = { opener: window, close: vi.fn() };
-  const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
-  try {
-    vi.mocked(client.startStaffEmailApproval).mockResolvedValue({ url: null });
-    q(el, "[data-test=cloud-enable]")!.click();
-    await vi.waitFor(() =>
-      expect(q(el, "[data-test=cloud-status] [role=alert]")?.textContent?.trim()).toBe(
-        "Cloud does not offer staff email approval for this box.",
-      ),
-    );
-    const button = q(el, "[data-test=cloud-admin-sign-in]")!;
-    expect(button.parentElement?.textContent).toContain(
-      "Signing in as an administrator signs you out.",
-    );
-    const row = button.parentElement!;
-    expect(
-      row.getBoundingClientRect().top - row.previousElementSibling!.getBoundingClientRect().bottom,
-    ).toBeCloseTo(12);
-    expect(getComputedStyle(row).rowGap).toBe("12px");
-    expect(getComputedStyle(row).alignItems).toBe("center");
-    button.click();
-    expect(signIn).toHaveBeenCalledOnce();
-  } finally {
-    open.mockRestore();
-  }
-});
-
-it.each(["none", "off"] as const)("offers Enable when Check returns %s", async (status) => {
-  const { el, client } = await mount({ ...stored, cloudStaffEmail: true });
-  vi.mocked(client.checkStaffEmail).mockResolvedValue({ status });
-  q(el, "[data-test=cloud-check]")!.click();
-  await vi.waitFor(() =>
-    expect(q(el, "[data-test=cloud-status]")?.textContent).toContain(
-      "Cloud staff email is not on yet. Choose Enable Cloud staff email.",
-    ),
-  );
-});
-
-it("shows a refused Cloud check as an alert", async () => {
-  const { el, client } = await mount({ ...stored, cloudStaffEmail: true });
-  vi.mocked(client.checkStaffEmail).mockRejectedValue(new Error());
-  q(el, "[data-test=cloud-check]")!.click();
-  await expect
-    .poll(() => q(el, "[data-test=cloud-status] [role=alert]")?.textContent)
-    .toContain(t("email.cloud.failed"));
-});
-
-it("labels the saved on status as last confirmed", async () => {
-  const { el } = await mount({ ...stored, cloudStaffEmail: true });
-  expect(q(el, "[data-test=cloud-status]")?.textContent).toContain("last confirmation");
-});
-
-it("reports the checked grant and keeps the saved mail server in use", async () => {
-  const { el, client } = await mount({ ...stored, cloudStaffEmail: false });
-  vi.mocked(client.checkStaffEmail).mockResolvedValue({ status: "on" });
-  q(el, "[data-test=cloud-check]")!.click();
-  await vi.waitFor(() =>
-    expect(q(el, "[data-test=cloud-status]")?.textContent).toContain(
-      "Cloud staff email is on. Your mail server is in use.",
-    ),
-  );
-  expect(client.saveEmailSettings).not.toHaveBeenCalled();
-  expect(client.removeEmailSettings).not.toHaveBeenCalled();
-});
-
 it("lets a report manager opt in and pick a recipient before saving", async () => {
   const { el, client } = await mount(stored, true);
   await vi.waitFor(() => expect(q(el, "dashboard-daily-report-mail-form")).not.toBeNull());
@@ -221,8 +108,8 @@ it("shows the redacted gateway and opens a quiet credential editor", async () =>
   ).toBe(true);
 });
 it.each([
-  ["en-GB", "Invoices cannot be emailed until you set up a mail server."],
-  ["es-ES", "No se pueden enviar facturas por correo hasta que configures un servidor de correo."],
+  ["en-GB", "Invoices cannot be emailed."],
+  ["es-ES", "No se pueden enviar facturas por correo."],
 ])("explains missing live invoice email in %s and offers setup", async (locale, message) => {
   setLocale(locale);
   const { el } = await mount({
@@ -231,21 +118,18 @@ it.each([
     settings: null,
     paidCloudEmail: false,
   });
-  expect(q(el, "[data-test=summary]")!.textContent).toContain(message);
+  expect(q(el, "[data-test=summary]")!.textContent!.trim()).toBe(message);
   expect(q(el, "[data-test=change]")).not.toBeNull();
 });
-it.each([
-  ["en-GB", "Waitron Cloud is configured to send invoices."],
-  ["es-ES", "Waitron Cloud está configurado para enviar facturas."],
-])("shows paid Cloud invoice email in %s", async (locale, message) => {
-  setLocale(locale);
+it("leaves the line about Cloud to the page above when Cloud sends", async () => {
   const { el } = await mount({
     mode: "unconfigured",
     editable: true,
     settings: null,
     paidCloudEmail: true,
   });
-  expect(q(el, "[data-test=summary]")!.textContent?.trim()).toBe(message);
+  expect(q(el, "[data-test=summary]")!.textContent!.trim()).toBe("");
+  expect(q(el, "[data-test=change]")).not.toBeNull();
 });
 it.each(["local_capture", "smtp"] as const)(
   "offers no editor for a non-live %s venue",
@@ -497,16 +381,22 @@ async function askToRemove(el: Panel) {
 }
 
 it.each([
-  ["prepare", "smtp", "cannot be sent"],
-  ["live", "smtp", "cannot be sent"],
-  ["live", "local_capture", "test inbox"],
-] as const)("explains removal in %s with %s delivery", async (intent, mode, consequence) => {
+  ["prepare", "smtp"],
+  ["live", "smtp"],
+  ["live", "local_capture"],
+] as const)("explains removal in %s with %s delivery", async (intent, mode) => {
   const { el } = await mount({ ...stored, mode });
   el.intent = intent;
   await el.updateComplete;
   const dialog = await askToRemove(el);
   const text = dialog.shadowRoot!.textContent!;
-  expect(text).toContain(consequence);
+  expect(text).toContain("Waitron will no longer send email through this mail server.");
+  // A development box keeps its emails in the test inbox, so they do not stop there.
+  expect(
+    text.includes(
+      "Unless Waitron Cloud sends them, your emails stop, including receipts and invoices.",
+    ),
+  ).toBe(mode !== "local_capture");
   expect(text).not.toContain("Stop");
   expect(dialog.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Remove the mail server?");
   expect(dialog.shadowRoot!.querySelector("[data-irreversible]")!.textContent).toBe(
@@ -635,22 +525,6 @@ it.each([
     expect(q(el, "[data-test=remove]")).not.toBeNull();
   },
 );
-
-it("says the browser blocked the Cloud approval tab and asks Cloud for nothing", async () => {
-  const { el, client } = await mount({ ...stored, cloudStaffEmail: false });
-  const open = vi.spyOn(window, "open").mockReturnValue(null);
-  try {
-    q(el, "[data-test=cloud-enable]")!.click();
-    await vi.waitFor(() =>
-      expect(q(el, "[data-test=cloud-status] .form-message[role=alert]")?.textContent).toContain(
-        t("email.cloud.blocked"),
-      ),
-    );
-    expect(client.startStaffEmailApproval).not.toHaveBeenCalled();
-  } finally {
-    open.mockRestore();
-  }
-});
 
 it("names STARTTLS in the saved mail server summary", async () => {
   const { el } = await mount({

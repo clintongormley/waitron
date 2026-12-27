@@ -60,26 +60,6 @@ describe("dashboard email settings wire contract", () => {
     await api.background.getEmailSettings();
     expect(new Headers(requests[0]!.init.headers).get("x-waitron-live")).toBe("1");
   });
-  it("requests Cloud email approval and checks its status as separate actions", async () => {
-    const approval = client({ url: "https://cloud.example.test/approve" });
-    await expect(approval.api.startStaffEmailApproval()).resolves.toEqual({
-      url: "https://cloud.example.test/approve",
-    });
-    expect(approval.requests).toEqual([
-      {
-        path: "/box/management-api/email/settings/cloud/enable",
-        init: { method: "POST", credentials: "include" },
-      },
-    ]);
-    const check = client({ status: "on" });
-    await expect(check.api.checkStaffEmail()).resolves.toEqual({ status: "on" });
-    expect(check.requests).toEqual([
-      {
-        path: "/box/management-api/email/settings/cloud/check",
-        init: { method: "POST", credentials: "include" },
-      },
-    ]);
-  });
   it("reads daily-report recipients and writes the selected IDs with their revision", async () => {
     const saved = { enabled: false, recipientIds: [], revision: 7 };
     const view = { ...saved, recipients: [{ id: "ada", name: "Ada" }] };

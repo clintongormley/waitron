@@ -89,7 +89,7 @@ export const catalanVenueSettings = {
   "venue_details.iban": "IBAN",
   "venue_details.bank_name": "Entitat bancària (opcional)",
   "venue_details.bank_account_note":
-    "S’imprimeix a les factures dels comptes tancats amb pagament ajornat. Si fas servir un servidor de correu propi, cada canvi es comunica als administradors que tenen una adreça electrònica.",
+    "S’imprimeix a les factures dels comptes tancats amb pagament ajornat. Quan el correu està configurat, cada canvi es comunica als administradors que tenen una adreça electrònica.",
   "venue_details.iban_format":
     "L’IBAN ha de començar pel codi del país, com ara ES, i tenir la longitud i els caràcters que corresponen al país.",
   "venue_details.iban_checksum": "Els dígits de control de l’IBAN no coincideixen.",
@@ -197,7 +197,7 @@ export const valencianVenueSettings = {
     "Les factures completes que s’emeten a partir d’ara portaran la nova adreça. Les ja emeses conservaran la seua.",
   "venue_details.taxpayer_domicile_unchanged": "El domicili fiscal ja és este.",
   "venue_details.bank_account_note":
-    "S’imprimix en les factures dels comptes tancats amb pagament ajornat. Si uses un servidor de correu propi, cada canvi es comunica als administradors que tenen una adreça electrònica.",
+    "S’imprimix en les factures dels comptes tancats amb pagament ajornat. Quan el correu està configurat, cada canvi es comunica als administradors que tenen una adreça electrònica.",
   "venue_details.bank_account_unchanged": "El compte bancari ja és este.",
   "venue_details.required": "Este camp és obligatori.",
   "venue_details.length": "Este camp admet fins a 200 caràcters.",

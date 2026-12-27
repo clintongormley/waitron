@@ -1774,7 +1774,7 @@ export const en = {
   "venue_details.iban": "IBAN",
   "venue_details.bank_name": "Bank (optional)",
   "venue_details.bank_account_note":
-    "Printed on invoices for bills closed as a deferred payment. Administrators with an email address are told about every change when you use your own mail server.",
+    "Printed on invoices for bills closed as a deferred payment. Administrators with an email address are told about every change once email is set up.",
   "venue_details.iban_format":
     "Enter a whole IBAN, starting with its country code, such as ES, with the length and characters its country uses.",
   "venue_details.iban_checksum":
@@ -1957,7 +1957,7 @@ export const en = {
   "email.local_capture":
     "Messages are captured on this box. No email is sent to the public internet.",
   "email.smtp": "Your mail server is configured to send account email.",
-  "email.cloud": "Waitron Cloud sends invitations and password reset emails.",
+  "email.cloud": "Waitron Cloud sends your emails.",
   "email.unconfigured":
     "Email is not configured. Invitations and password reset emails cannot be delivered.",
   "email.empty": "No captured messages yet.",
@@ -1965,7 +1965,7 @@ export const en = {
   "email.daily_report.load_error": "The daily report settings could not be loaded.",
   "email.message_load_failed": "The message could not be loaded.",
   "email.pause.notice":
-    "Waitron Cloud paused paid email after too many recent messages bounced or were reported as spam. Cloud cannot send paid emails such as invoices and daily sales reports during the pause.",
+    "Waitron Cloud paused some emails after too many recent messages bounced or were reported as spam. Cloud cannot send emails such as invoices and daily sales reports during the pause.",
   "email.pause.review":
     "Review the delivery failures below, then choose Resume sending. Blocked addresses stay blocked.",
   "email.pause.operator":
@@ -1973,7 +1973,7 @@ export const en = {
   "email.pause.resume": "Resume sending",
   "email.pause.resumed": "Waitron Cloud resumed sending.",
   "email.pause.failed": "Waitron Cloud could not resume sending.",
-  "email.retry.paused": "Waitron Cloud has paused paid email. The email was not sent.",
+  "email.retry.paused": "Waitron Cloud has paused this kind of email. The email was not sent.",
   "email.failures.title": "Couldn't deliver",
   "email.failures.no_address": "Address unavailable",
   "email.failures.empty": "No delivery failures in the last 31 days.",
@@ -2010,19 +2010,6 @@ export const en = {
   "email.open_link": "Open account link",
   "email.settings.heading": "Mail server",
   "email.settings.load_error": "The mail server settings could not be loaded.",
-  "email.cloud.enable": "Enable Cloud staff email",
-  "email.cloud.check": "Check Cloud staff email",
-  "email.cloud.approve":
-    "Approve staff email in Cloud, then return here and choose Check Cloud staff email.",
-  "email.cloud.on": "Cloud staff email is on.",
-  "email.cloud.last_on":
-    "Cloud staff email was on at the last confirmation. Check its current status.",
-  "email.cloud.admin_sign_out": "Signing in as an administrator signs you out.",
-  "email.cloud.smtp": "Cloud staff email is on. Your mail server is in use.",
-  "email.cloud.off": "Cloud staff email is not on yet. Choose Enable Cloud staff email.",
-  "email.cloud.blocked": "The browser did not open the Waitron Cloud tab.",
-  "email.cloud.unsupported": "Cloud does not offer staff email approval for this box.",
-  "email.cloud.failed": "Could not reach Cloud or confirm staff email.",
   "email.guest.heading": "Guest emails",
   "email.guest.ready": "Order ready",
   "email.guest.receipt": "Collection receipt",
@@ -2053,13 +2040,12 @@ export const en = {
   "email.settings.remove_confirm": "Remove",
   "email.settings.prepare_save":
     "Saving a mail server sends invitations and password reset emails to real inboxes.",
-  "email.settings.remove_capture": "Email will be kept in this box's test inbox again.",
-  "email.settings.remove_live":
-    "Account email cannot be sent and invoices cannot be emailed until you set up another mail server. Trading continues.",
+  "email.settings.remove_effect": "Waitron will no longer send email through this mail server.",
+  "email.settings.remove_stops":
+    "Unless Waitron Cloud sends them, your emails stop, including receipts and invoices.",
   "email.settings.change": "Change mail server",
   "email.settings.set_up": "Set up mail server",
-  "email.settings.cloud_invoices": "Waitron Cloud is configured to send invoices.",
-  "email.settings.unavailable": "Invoices cannot be emailed until you set up a mail server.",
+  "email.settings.unavailable": "Invoices cannot be emailed.",
   "email.settings.invalid_sender":
     "The saved sender address for invoices is not valid. Change it below.",
   "email.settings.captured":
@@ -7331,7 +7317,7 @@ export const es: Record<StringKey, string> = {
   "venue_details.iban": "IBAN",
   "venue_details.bank_name": "Banco (opcional)",
   "venue_details.bank_account_note":
-    "Se imprime en las facturas de las cuentas cerradas como pago aplazado. Los administradores con correo electrónico reciben un aviso de cada cambio si usas tu propio servidor de correo.",
+    "Se imprime en las facturas de las cuentas cerradas como pago aplazado. Los administradores con correo electrónico reciben un aviso de cada cambio cuando el correo está configurado.",
   "venue_details.iban_format":
     "Introduce el IBAN completo, empezando por el código del país, como ES, con la longitud y los caracteres de su país.",
   "venue_details.iban_checksum":
@@ -7573,7 +7559,7 @@ export const es: Record<StringKey, string> = {
   "email.local_capture":
     "Los mensajes se guardan en este servidor. No se envía ningún correo a Internet.",
   "email.smtp": "Tu servidor de correo está configurado para enviar el correo de cuentas.",
-  "email.cloud": "Waitron Cloud envía invitaciones y correos para restablecer contraseñas.",
+  "email.cloud": "Waitron Cloud envía tus correos.",
   "email.unconfigured":
     "El correo no está configurado. No se pueden enviar invitaciones ni correos para restablecer contraseñas.",
   "email.empty": "Todavía no hay mensajes guardados.",
@@ -7581,7 +7567,7 @@ export const es: Record<StringKey, string> = {
   "email.daily_report.load_error": "No se pudieron cargar los ajustes del informe diario.",
   "email.message_load_failed": "No se pudo cargar el mensaje.",
   "email.pause.notice":
-    "Waitron Cloud ha pausado el correo de pago porque demasiados mensajes recientes se han devuelto o se han marcado como correo no deseado. Durante la pausa, Cloud no puede enviar correos de pago, como facturas e informes diarios de ventas.",
+    "Waitron Cloud ha pausado algunos correos porque demasiados mensajes recientes se han devuelto o se han marcado como correo no deseado. Durante la pausa, Cloud no puede enviar correos como facturas e informes diarios de ventas.",
   "email.pause.review":
     "Revisa los fallos de entrega de abajo y elige Reanudar envíos. Las direcciones bloqueadas seguirán bloqueadas.",
   "email.pause.operator":
@@ -7589,7 +7575,7 @@ export const es: Record<StringKey, string> = {
   "email.pause.resume": "Reanudar envíos",
   "email.pause.resumed": "Waitron Cloud ha reanudado los envíos.",
   "email.pause.failed": "Waitron Cloud no ha podido reanudar los envíos.",
-  "email.retry.paused": "Waitron Cloud ha pausado el correo de pago. El correo no se ha enviado.",
+  "email.retry.paused": "Waitron Cloud ha pausado este tipo de correo. El correo no se ha enviado.",
   "email.failures.title": "No se pudo entregar",
   "email.failures.no_address": "Dirección no disponible",
   "email.failures.empty": "No hay fallos de entrega en los últimos 31 días.",
@@ -7626,22 +7612,6 @@ export const es: Record<StringKey, string> = {
   "email.open_link": "Abrir enlace de cuenta",
   "email.settings.heading": "Servidor de correo",
   "email.settings.load_error": "No se pudieron cargar los ajustes del servidor de correo.",
-  "email.cloud.enable": "Activar el correo del personal en Cloud",
-  "email.cloud.check": "Comprobar el correo del personal en Cloud",
-  "email.cloud.approve":
-    "Aprueba el correo del personal en Cloud. Luego vuelve aquí y pulsa Comprobar el correo del personal en Cloud.",
-  "email.cloud.on": "El correo del personal en Cloud está activado.",
-  "email.cloud.last_on":
-    "El correo del personal en Cloud estaba activado en la última confirmación. Comprueba su estado actual.",
-  "email.cloud.admin_sign_out": "Iniciar sesión como administrador cierra tu sesión actual.",
-  "email.cloud.smtp":
-    "El correo del personal en Cloud está activado. Se usa tu servidor de correo.",
-  "email.cloud.off":
-    "El correo del personal en Cloud aún no está activado. Pulsa Activar el correo del personal en Cloud.",
-  "email.cloud.blocked": "El navegador no ha abierto la pestaña de Waitron Cloud.",
-  "email.cloud.unsupported":
-    "Cloud no ofrece la aprobación del correo del personal para este servidor.",
-  "email.cloud.failed": "No se ha podido contactar con Cloud o confirmar el correo del personal.",
   "email.guest.heading": "Correos a clientes",
   "email.guest.ready": "Pedido listo",
   "email.guest.receipt": "Recibo de recogida",
@@ -7673,15 +7643,12 @@ export const es: Record<StringKey, string> = {
   "email.settings.remove_confirm": "Quitar",
   "email.settings.prepare_save":
     "Al guardar un servidor de correo, las invitaciones y los correos para restablecer contraseñas llegan a buzones reales.",
-  "email.settings.remove_capture":
-    "El correo volverá a quedarse en el buzón de prueba de este servidor.",
-  "email.settings.remove_live":
-    "No se pueden enviar correos de cuentas ni facturas hasta que configures otro servidor de correo. Las ventas continúan.",
+  "email.settings.remove_effect": "Waitron dejará de enviar correos con este servidor de correo.",
+  "email.settings.remove_stops":
+    "Si Waitron Cloud no los envía, tus correos dejarán de salir, incluidos los tickets y las facturas.",
   "email.settings.change": "Cambiar servidor de correo",
   "email.settings.set_up": "Configurar servidor de correo",
-  "email.settings.cloud_invoices": "Waitron Cloud está configurado para enviar facturas.",
-  "email.settings.unavailable":
-    "No se pueden enviar facturas por correo hasta que configures un servidor de correo.",
+  "email.settings.unavailable": "No se pueden enviar facturas por correo.",
   "email.settings.invalid_sender":
     "La dirección del remitente guardada para las facturas no es válida. Cámbiala abajo.",
   "email.settings.captured":

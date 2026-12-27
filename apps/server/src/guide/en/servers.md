@@ -435,8 +435,8 @@ address and fill in any missing fields. If the business uses a separate register
 you type in these search fields to Google Maps for suggestions. You can also enter the addresses
 by hand.
 
-If the email step offers [Cloud for staff email](email.md#cloud-staff-email), choose it to continue
-with the mail server blank. Otherwise, enter your mail server. If you cannot finish signing in,
+Once you are signed in, you can leave the mail server blank in the email step, and
+[Cloud sends your emails](email.md#set-up). Otherwise, enter your mail server. If you cannot finish signing in,
 choose **Skip** and connect later from **Cloud services**. If you skip or import a configuration,
 fill in the addresses by hand and enter your mail server.
 

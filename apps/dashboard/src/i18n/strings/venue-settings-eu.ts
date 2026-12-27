@@ -87,7 +87,7 @@ export const basqueVenueSettings = {
   "venue_details.iban": "IBAN",
   "venue_details.bank_name": "Bankua (aukerakoa)",
   "venue_details.bank_account_note":
-    "Ordainketa geroratuarekin itxitako kontuen fakturetan inprimatzen da. Zure posta-zerbitzaria erabiltzen baduzu, helbide elektronikoa duten administratzaileek aldaketa bakoitzaren berri jasoko dute.",
+    "Ordainketa geroratuarekin itxitako kontuen fakturetan inprimatzen da. Posta elektronikoa konfiguratuta badago, helbide elektronikoa duten administratzaileek aldaketa bakoitzaren berri jasoko dute.",
   "venue_details.iban_format":
     "Idatzi IBAN osoa, herrialdearen kodearekin hasita (adibidez, ES), dagokion luzerarekin eta dagozkion karaktereekin.",
   "venue_details.iban_checksum": "IBAN honen kontrol-digituak ez datoz bat.",
