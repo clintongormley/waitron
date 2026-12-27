@@ -556,10 +556,18 @@ describe("bills.close_of_day", () => {
     const original = randomUUID();
     const copy = randomUUID();
     const move = randomUUID();
+    const allergy = randomUUID();
+    const today = randomUUID();
     await inTx(venue, (tx) =>
       tx.insert(printJobs).values([
         { ...notice, id: original },
         { ...notice, id: copy, resendOf: original },
+        {
+          ...notice,
+          id: allergy,
+          reprintDocument: { builder: "correction_slip", slip: { orderNumber } },
+        },
+        { ...notice, id: today, createdAt: new Date(day(6).endAt + 1).toISOString() },
         {
           ...notice,
           id: move,
@@ -580,11 +588,15 @@ describe("bills.close_of_day", () => {
     expect(fiscalRecordCount(venue, bill)).toBe(0);
 
     expect(await printNextJob(venue, agent, printerId)).toBe(copy);
+    expect
+      .soft(venue.db.get(sql`select status from print_jobs where id = ${allergy}`))
+      .toEqual({ status: "queued" });
     expect(venue.db.get(sql`select status from print_jobs where id = ${move}`)).toEqual({
       status: "queued",
     });
     at = day(6).endAt + 60_000;
     await look(definition);
+    expect.soft(await printNextJob(venue, agent, printerId)).toBe(today);
     expect(await claimJobs(venue, agent, printerId)).toEqual([]);
     expect(salesOf(bill)).toEqual([
       expect.objectContaining({ issuedAt: new Date(at).toISOString() }),

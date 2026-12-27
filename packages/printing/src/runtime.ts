@@ -125,9 +125,10 @@ export function endKitchenPaperBefore(tx: Transaction, dayStart: Date) {
       status = case when status = 'printing' and claimed_at between ${leaseCutoff} and ${leaseAhead}
         then 'printing' else 'failed' end, attempts = max(attempts, ${MAX_DELIVERY_ATTEMPTS}),
       next_attempt_at = null
-    where printer_id in (select id from printers)
+    where printer_id in (select id from printers where kind = 'receipt')
       and status in ('queued', 'printing', 'failed')
       and (status <> 'failed' or attempts < ${MAX_DELIVERY_ATTEMPTS})
+      and created_at < ${dayStart.toISOString()}
       and coalesce((
         select min((w.status in ('settled', 'abandoned') or exists (
           select 1 from unpaid_departures d where d.working_order_id = w.id
@@ -142,12 +143,13 @@ export function endKitchenPaperBefore(tx: Transaction, dayStart: Date) {
           union all
           select id from working_orders where order_number in (
             select value from json_each(print_jobs.reprint_document, '$.input.orderNumbers')
+            union all select json_extract(print_jobs.reprint_document, '$.slip.orderNumber')
             union all select json_extract(print_jobs.reprint_document, '$.input.orderNumber')
             union all select json_extract(print_jobs.reprint_document, '$.input.fromNumber')
             union all select json_extract(print_jobs.reprint_document, '$.input.toNumber')
           )
         )
-      ), created_at < ${dayStart.toISOString()})
+      ), true)
       and ${kitchenPaper(sql`print_jobs`)}`);
 }
 
@@ -169,7 +171,7 @@ export async function claimPrintJobs(
   const { claimedAt, leaseCutoff, leaseAhead, retryAhead, due } = dueNow({ waitForRetry: true });
   tx.run(sql`
     update print_jobs indexed by print_jobs_pull_idx set status = 'failed'
-    where printer_id in (select id from printers) and status = 'printing'
+    where printer_id in (select id from printers where kind = 'receipt') and status = 'printing'
       and (claimed_at is null or claimed_at < ${leaseCutoff} or claimed_at > ${leaseAhead})
       and ${closedKitchenClaim}`);
   const usbBt =
