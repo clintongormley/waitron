@@ -1,4 +1,4 @@
-import { EventEmitter } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -69,13 +69,13 @@ describe("recovery page idle retry", () => {
 
   it("waits five minutes from the last overlapping form or page finishing", async () => {
     const { app, onRetry } = listening();
-    const held = Promise.withResolvers<string>();
-    app.post("/recovery-api/form", async (c) => c.text(await held.promise));
+    const held = new EventEmitter();
+    app.post("/recovery-api/form", async () => Response.json(await once(held, "done")));
     const form = app.request("/recovery-api/form", { method: "POST" });
     await app.request("/");
     vi.advanceTimersByTime(300_000);
     expect(onRetry).not.toHaveBeenCalled();
-    held.resolve("done");
+    held.emit("done");
     await form;
     vi.advanceTimersByTime(299_999);
     await app.request("/");
