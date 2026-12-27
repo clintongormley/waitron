@@ -11,7 +11,7 @@ The existing `bill.day_close_stuck` Problem links to the order and clears from t
 **Current design** — DESIGN.md:1449–50 (bell row, owner 13 Dec) and A2270 drawings at 4270–79 (differences, owner 22 Dec). The kitchen wording comes from the watcher, 27 Dec 03:40.
 **Pieces used** — keep the bell and Alerts row and buttons in `apps/dashboard/src/widgets/alert-row.ts`, the existing payment difference and day-end Problems and the paid dish alert in `dish-not-sent-alert.ts`. Use `alert-messages.ts` for the five languages.
 
-## One fiscal pull request
+## Returned receipts and Pay first (PR 1)
 
 Lane L reviewed the plan at 03:38 on 27 Dec. The watcher cleared these changes at 03:40. Run each case first and rerun the changed suites.
 
@@ -20,12 +20,12 @@ Lane L reviewed the plan at 03:38 on 27 Dec. The watcher cleared these changes a
 2. **Pay first.** In guest-send.test.ts check €22 plus €1 tip, the party link, closed copy, Paid and no repeat payment, ticket or email. Keep expiry and restore withdrawal. For this order’s dishes only, replace the prep station failure with “Order 42 was paid on the old box. This box cannot tell whether the kitchen got: Octopus.” Check the missed dish and the wording with lane P.
 3. **SumUp offline** in `close-of-day.stuck-bill.test.ts`. Feed switched open or placed bills with an unresolved provider payment to the stuck list only, independent of fingerprint. Keep them out of automatic closing and report blocking. Reuse the hour of repeated observations after day end from `waitForMoney`, separating its timing from its unfinished list. Assert silence before then and for restore alone, one Problem after repeated checks and a day offline, none on the next check after success or confirmed failure even if still open. Flag the exception for lane P in the PR.
 
-Lane I overlap includes settlement and guest-send. Keep matching in copied-bill-return and extract a helper if needed for the settlement file limit. Lane L reads before owner landing. Rooms stay off. Allow 180 product and 340 test lines. Split step 3 into its own PR if needed.
+Lane I overlap includes settlement and guest-send. Keep matching in copied-bill-return and extract a helper if needed for the settlement file limit. Lane L reads before owner landing. Rooms stay off. The watcher split step 3 into PR 2 on 27 Dec at 04:59 and allowed 210 product and 390 test lines for PR 1 including review fixes.
 
 ```
 Land-check:
-product: 100-180
-tests: 220-340
+product: 100-210
+tests: 220-390
 files:
 - docs/superpowers/plans/2026-12-27-a2484-switch-payments.md
 - apps/server/src/dish-not-sent-alert.ts
@@ -36,6 +36,19 @@ files:
 - apps/server/src/copied-bill-answer.ts
 - apps/server/src/switch-payments.test.ts
 - apps/server/src/guest-send.test.ts
+- apps/server/src/errors.ts
+- apps/server/src/guest-pay-first-settlement.ts
+```
+
+## SumUp offline (PR 2)
+
+Step 3 above uses the existing day-end Problem.
+
+```
+Land-check:
+product: 20-30
+tests: 50-70
+files:
 - apps/server/src/close-of-day.ts
 - apps/server/src/close-of-day.stuck-bill.test.ts
 ```
