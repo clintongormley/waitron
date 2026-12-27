@@ -108,13 +108,18 @@ describe("the accountant workbook's booking payment columns", () => {
     expect(figuresOf(sheet, credited!.correctiveSaleId)).toEqual(["36.36", "", "3.64"]);
   });
 
-  it("K1 refunded in cash: empty, 40.00, empty", async () => {
+  it("K1 refunded outside Waitron appears only on the corrective", async () => {
     const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
 
     const [credited] = await credit([party.advanceSaleId], { outcome: "given_back" });
 
     const sheet = await invoiceSheet(today());
     expect(figuresOf(sheet, credited!.correctiveSaleId)).toEqual(["", "40.00", ""]);
+    expect(figuresOf(sheet, party.advanceSaleId)).toEqual(["", "", ""]);
+    const data = await inTx(venue(), (tx) => listAccountantExport(tx, today()));
+    expect(
+      data.refundsWithoutCorrective.filter((row) => row.saleId === party.advanceSaleId),
+    ).toEqual([]);
     expect(linesOf(sheet, credited!.correctiveSaleId)[0]).toHaveLength(FIRST_FIGURE + 2);
   });
 

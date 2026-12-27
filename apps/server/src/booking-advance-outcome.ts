@@ -99,6 +99,7 @@ export async function creditBookingAdvances(
       req.authz,
       { reason: "article_80", personId: req.personId, askedAt: null, venue },
     );
+    let refundId: string | null = null;
     if (req.outcome === "given_back") {
       const [tender] = await tx
         .select({ id: tenders.id })
@@ -125,6 +126,7 @@ export async function creditBookingAdvances(
         requestedBy: req.personId,
         createdAt: reading.instant.toISOString(),
       });
+      refundId = refund.id;
       await carryNewTenderRefund(tx, deps, cfg.nodeId, reading, refund, {
         ...(!outside ? { drawer: req.place! } : {}),
         ...(credited.length === 0
@@ -148,6 +150,7 @@ export async function creditBookingAdvances(
     await tx.insert(advanceOutcomes).values({
       advanceSaleId: saleId,
       correctiveSaleId,
+      refundId,
       outcome: req.outcome,
       amount: decimalToCents(amount),
       recordedBy: req.personId,

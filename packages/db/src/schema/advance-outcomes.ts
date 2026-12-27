@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { check, foreignKey, index, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { enumCheck, enumType, id, money, newId, nowIso, table, tsString } from "./columns.js";
 import { persons } from "./identity/persons.js";
+import { refunds } from "./refunds.js";
 import { sales } from "./sales.js";
 
 export const advanceOutcome = enumType(["kept", "given_back", "vat_given_back"]);
@@ -18,6 +19,7 @@ export const advanceOutcomes = table(
     id: id("id").primaryKey().$defaultFn(newId),
     advanceSaleId: id("advance_sale_id").notNull(),
     correctiveSaleId: id("corrective_sale_id"),
+    refundId: id("refund_id"),
     outcome: advanceOutcome("outcome").notNull(),
     amount: money("amount").notNull(),
     recordedBy: id("recorded_by").notNull(),
@@ -39,6 +41,12 @@ export const advanceOutcomes = table(
       foreignColumns: [persons.id],
       name: "advance_outcomes_recorded_by_fk",
     }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.refundId],
+      foreignColumns: [refunds.id],
+      name: "advance_outcomes_refund_fk",
+    }).onDelete("restrict"),
+    unique("advance_outcomes_refund_key").on(t.refundId),
     unique("advance_outcomes_corrective_sale_key").on(t.correctiveSaleId),
     uniqueIndex("advance_outcomes_vat_given_back_key")
       .on(t.advanceSaleId)
