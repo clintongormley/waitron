@@ -186,7 +186,7 @@ it("keeps both architectures and makes linked licences independent of the input"
   put("usr/local/LICENSE", "container Node notice");
   stage(root, output);
   expect(read("packages.tsv")).toBe("local\tamd64\t1:6.1-2+b1\nlocal\tarm64\t1:6.1-2+b1\n");
-  rmSync(join(output, "common-licenses/GPL-2"));
+  rmSync(join(root, "usr/share/common-licenses/GPL-2"));
   expect(read("common-licenses/GPL")).toBe("common text");
   expect(read("node-LICENSE")).toBe("container Node notice");
 });
@@ -211,7 +211,7 @@ it("collects vendored Docker CLI notices and rejects a different source archive"
     sha256: createHash("sha256").update(archive).digest("hex"),
   };
   const notices = sourceNotices(pin, archive);
-  expect(notices).toMatch(/project[\s\S]*dependency|dependency[\s\S]*project/);
+  expect(notices).toContain("cli/LICENSE\nproject\ncli/vendor/example/NOTICE\ndependency");
   expect(notices).not.toContain("program");
   expect(() => sourceNotices(pin, Buffer.from("changed"))).toThrow(/checksum/);
 });

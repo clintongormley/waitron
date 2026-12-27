@@ -139,7 +139,8 @@ Keep each folder's `packages.tsv`, `sources.txt`, notices and written offer toge
 Put all five folders under `WAITRON/licencias` on the stick. On the disk, put the
 disk, app, print agent and tunnel folders together before compression. Check both
 images before release. The staging command doesn’t pack them. When you change a Docker package in `deploy/box/build.sh`,
-check its notices and update `deploy/box/docker-notices.json` in the same change.
+check the bundled programs and versions against `programs` in the script and
+update that list and `deploy/box/docker-notices.json` together.
 
 On the connected Debian release machine, enable signed source indexes (`deb-src` entries) for the Debian
 suites in each root, including updates and security. Run `apt-get update`. If a version

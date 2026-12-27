@@ -117,7 +117,21 @@ export function sourceNotices({ url, sha256 }, input) {
     execFileSync("tar", args, { input, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   const files = noticeFiles(tar("-tzf", "-").split("\n"), "");
   if (!files.length) throw new Error(`No notices in ${url}`);
-  return [url, ...files, tar("-xOzf", "-", ...files)].join("\n");
+  const dir = mkdtempSync(join(tmpdir(), "project-notices-"));
+  try {
+    tar("-xzf", "-", "-C", dir);
+    const decoder = new globalThis.TextDecoder("utf8", { fatal: true });
+    return [
+      url,
+      ...files.map((file) => {
+        const text = decoder.decode(readFileSync(join(dir, file)));
+        if (!text.trim()) throw new Error(`Empty notice: ${file}`);
+        return file + "\n" + text;
+      }),
+    ].join("\n");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 function verify(input, sha256, url) {
