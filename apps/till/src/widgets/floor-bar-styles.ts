@@ -27,7 +27,8 @@ export const floorZoneMarkStyles = css`
     [data-mark="allergy"],
     [data-mark="sat_down"],
     [data-mark="phone-order"],
-    [data-mark="table-warning"]
+    [data-mark="table-warning"],
+    [data-mark="to-correct"]
   ) {
     --floor-mark-color: var(--wt-color-warning);
     --floor-mark-text: var(--wt-color-on-warning);

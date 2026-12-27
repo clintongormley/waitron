@@ -1224,6 +1224,7 @@ nom curt de la taula, el compte actual i una fletxa avall. Si has donat un nom a
 
 Toca el títol per veure els comptes per ordre de número. La marca assenyala el compte que tens a la pantalla. Cada fila mostra quant
 queda per pagar, quant s’ha pagat per sobre del total o **Pagat**. Un compte ajornat diu **Pagament ajornat**.
+Un compte que torna a estar obert i que té el tiquet o la factura vigent diu **Reobert** si està pagat exactament.
 Mentre un pagament amb targeta pendent cobreix tot el que queda per pagar, la fila diu
 **Pagament amb targeta en curs**.
 A la comanda veus els plats del compte actual. Als altres comptes, la llista indica qui té plats
@@ -1668,6 +1669,9 @@ Enrere tanca la finestra i et deixa a la mateixa pantalla.
 Cerca **Amb retard** en ambre per saber quina taula o comanda de taulell has de comprovar. Apareix quan un plat
 arriba al temps **Demora a partir de** de la seva estació. **Plats de camí**, en gris, vol dir que la taula fa
 almenys cinc minuts que espera i cap plat va amb retard.
+
+**Corregeix el tiquet** o **Corregeix la factura**, en ambre, vol dir que un compte de la taula torna a estar obert
+i que el seu tiquet o la seva factura continua vigent. L’avís s’hi queda fins que es tanca aquell compte.
 
 Si també treballes en un taulell, mira a **Taulells**, al selector de zona, quantes comandes hi ha a punt.
 A **Totes les zones**, una comanda amb retard ocupa el lloc del recompte de comandes a punt. Toca el taulell per veure

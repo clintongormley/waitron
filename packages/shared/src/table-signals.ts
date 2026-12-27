@@ -36,6 +36,17 @@ export type TableSignal =
   | { kind: "bill_requested"; requestedAt: string }
   | { kind: "sat_down"; dueAt: string }
   | { kind: "allergy"; dueAt: string }
+  /**
+   * A bill of the party reopened after its receipt or full invoice was issued and not closed since:
+   * the person who reopened it, by id, and when. One for each such bill, oldest reopening first.
+   */
+  | {
+      kind: "to_correct";
+      billId: string;
+      document: "receipt" | "invoice";
+      reopenedBy: string;
+      reopenedAt: string;
+    }
   | { kind: "calling"; dueAt: string }
   | { kind: "no_order_yet"; dueAt: string }
   | { kind: "quiet_table"; dueAt: string }

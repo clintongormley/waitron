@@ -349,6 +349,7 @@ export const galicianOrderEntry = {
   "table.bill_of_unnumbered_named": "{party} · Conta · {name}",
   "table.bill_overpaid": "{amount} de máis",
   "table.bill_paid": "Pagada",
+  "table.bill_reopened": "Reaberta",
   "table.bill_paid_on_old_box":
     "{gone} pagouse no servidor anterior e está pechada. Agora amósase {shown}.",
   "table.bill_paid_on_old_box_unnumbered":

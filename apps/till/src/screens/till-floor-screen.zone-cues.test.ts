@@ -2,6 +2,7 @@ import { afterEach, expect, it } from "vitest";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { seated, table } from "../../test/party-app-fixture.js";
+import { toCorrect } from "../../test/table-warning.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import "../widgets/till-shell.js";
@@ -126,6 +127,7 @@ it.each(["light", "dark"] as const)(
       ["overdue", seated({ timingBand: "overdue", waitingSince: since }), "--wt-color-warning"],
       ["waiting", seated({ timingBand: "warm", waitingSince: since }), "--wt-color-text-muted"],
       ["not-sent", seated({}, { unsentDrafts: [draft] }), "--wt-color-table-seated"],
+      ["to-correct", seated({ signals: [toCorrect()] }), "--wt-color-warning"],
       [
         "delivery",
         table({ state: "delivery-pending", pendingDeliveries: 1 }),

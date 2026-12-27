@@ -171,6 +171,9 @@ export const basqueFloor = {
   "floor.job_held": "Zain",
   "floor.job_move": "Mugitu mahaia",
   "floor.job_not_sent": "Bidali gabe",
+  "floor.job_receipt_to_correct": "Zuzendu tiketa",
+  "floor.job_invoice_to_correct": "Zuzendu faktura",
+  "floor.job_to_correct_short": "Zuzendu",
   "floor.job_other": "Zereginak",
   "floor.job_seated_count": "{n} mahai beteta, ez dute ezer behar",
   "floor.job_seated_one": "Mahai bat beteta, ez dute ezer behar",
@@ -190,7 +193,7 @@ export const basqueFloor = {
   "floor.key_icons": "Ikonoak",
   "floor.key_needs_you": "Zure beharra dute",
   "floor.key_needs_you_detail":
-    "Hurrengo platera prestatzen hasteko eskatu, plater bat agortu da, eskaera hartu, mahaia begiratu. Deika, Alergia-abisua, Eskaera zain",
+    "Hurrengo platera prestatzen hasteko eskatu, plater bat agortu da, eskaera hartu, mahaia begiratu, tiketa edo faktura zuzendu. Deika, Alergia-abisua, Eskaera zain",
   "floor.key_seated": "Eserita, ez dute ezer behar",
   "floor.kitchen": "Sukaldea",
   "floor.kitchen_cooking": "{n} prestatzen",

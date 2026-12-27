@@ -344,6 +344,7 @@ export const basqueOrderEntry = {
   "table.bill_of_unnumbered_named": "{party} · Kontua · {name}",
   "table.bill_overpaid": "{amount} gehiegi ordaindu da",
   "table.bill_paid": "Ordainduta",
+  "table.bill_reopened": "Berriro irekita",
   "table.bill_paid_on_old_box":
     "{gone} aurreko Waitron zerbitzarian ordaindu zen eta itxita dago. Orain hau ageri da: {shown}.",
   "table.bill_paid_on_old_box_unnumbered":

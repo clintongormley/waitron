@@ -3,11 +3,11 @@ import { decimal, isZeroDecimal } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
-import type { MapKind } from "../state/floor-look.js";
+import { kindWords, type MapKind } from "../state/floor-look.js";
 import { seatsFor } from "../state/floor-map.js";
 import { shownUnder } from "../state/floor-today.js";
 import { reminderDueAt } from "../state/release-reminder.js";
-import { byPrecedence, draftMarkAt, lateBand } from "../state/table-precedence.js";
+import { byPrecedence, draftMarkAt, lateBand, shownToCorrect } from "../state/table-precedence.js";
 import { chipState, heldChip, signalChips } from "../widgets/signal-chips.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
 import { partyTitle } from "../widgets/table-targets.js";
@@ -55,9 +55,15 @@ function tableChips(table: TableState, now: number) {
     now,
   });
   const held = heldChip(table.signals, reminderDueAt(table.party?.reminder), now);
-  return byPrecedence(held === null ? chips : [...chips, held], (chip) =>
-    chipState(chip, table.signals),
-  );
+  if (held !== null) chips.push(held);
+  if (shownToCorrect(table, now).length > 0)
+    chips.push({
+      key: "to-correct",
+      text: kindWords("to-correct", [table], now),
+      tone: "warning",
+      icon: "floor-bill",
+    });
+  return byPrecedence(chips, (chip) => chipState(chip, table.signals));
 }
 
 /**

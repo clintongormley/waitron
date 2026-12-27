@@ -1,7 +1,7 @@
 import { tableWarningBandStyles } from "../widgets/table-status.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
-import { draftMarkAt } from "../state/table-precedence.js";
+import { draftMarkAt, toCorrectAt, toCorrectSignals } from "../state/table-precedence.js";
 import type { PlanRect } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
@@ -451,10 +451,11 @@ export class TillFloorScreen extends LitElement {
     const mapIds = zone?.view === "map" ? new Set(zone.onMap.map((table) => table.id)) : undefined;
     const cueZones = this.useFloorFooter ? new Set(zone?.tabs.map(({ key }) => key)) : undefined;
     for (const table of this.tables) {
-      for (const draft of table.party?.unsentDrafts ?? []) {
-        const at = draftMarkAt(table, draft);
+      for (const at of [
+        ...(table.party?.unsentDrafts ?? []).map((draft) => draftMarkAt(table, draft)),
+        ...toCorrectSignals(table).map((signal) => toCorrectAt(table, signal)),
+      ])
         if (at > this.#drawnAt) next = Math.min(next, at);
-      }
       const hasCue = table.zoneId !== null && cueZones?.has(table.zoneId);
       next = Math.min(
         next,

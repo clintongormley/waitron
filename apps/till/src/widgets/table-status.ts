@@ -304,13 +304,14 @@ export class TillTableWarningBand extends LitElement {
       return nothing;
     }
     const rows = partyRows(this.tables, this.party);
-    const tables = this.courseWaitsShown
-      ? rows.map((row) => ({
-          ...row,
-          timingBand: "fresh" as const,
-          signals: row.signals.filter((signal) => signal.kind !== "long_wait"),
-        }))
-      : rows;
+    // A bill to correct is left to the floor and the bill picker, which a table with one bill lacks.
+    const tables = rows.map((row) => ({
+      ...row,
+      timingBand: this.courseWaitsShown ? ("fresh" as const) : row.timingBand,
+      signals: row.signals.filter(
+        ({ kind }) => kind !== "to_correct" && !(this.courseWaitsShown && kind === "long_wait"),
+      ),
+    }));
     const now = Date.now();
     const next = Math.min(
       ...tables.flatMap((table) => [

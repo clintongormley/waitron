@@ -5,8 +5,8 @@ import type { TableParty, TableState, TableToday } from "../api/floor-api.js";
 import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { floorMapCopy, mapTables } from "./floor-map.js";
-import { PRECEDENCE } from "./table-precedence.js";
-import { noOrderWarning } from "../../test/table-warning.js";
+import { PRECEDENCE, type FloorTable } from "./table-precedence.js";
+import { noOrderWarning, toCorrect } from "../../test/table-warning.js";
 import {
   MAP_PRECEDENCE,
   TAB_KINDS,
@@ -1201,6 +1201,7 @@ describe("topTabKind", () => {
   const step = table({ id: "s", signals: [takeOrder] });
   const delivery = table({ id: "d", ...free, state: "delivery-pending", pendingDeliveries: 2 });
   const notSent = table({ id: "n", party: party({ unsentDrafts: [unsent] }) });
+  const correcting = table({ id: "k", signals: [toCorrect()] });
   const waiting = table({ id: "w", signals: [wait("warm")] });
   const clearing = table({ id: "c", ...free, condition: "needs_clearing" });
   const moving = table({ id: "m", ...free, today: today({ needsMoving: true }) });
@@ -1220,6 +1221,7 @@ describe("topTabKind", () => {
     step,
     delivery,
     notSent,
+    correcting,
     waiting,
     clearing,
     moving,
@@ -1240,6 +1242,7 @@ describe("topTabKind", () => {
       "table-warning",
       "delivery",
       "not-sent",
+      "to-correct",
       "waiting",
       "clearing",
       "moving",
@@ -1259,5 +1262,47 @@ describe("topTabKind", () => {
     expect(tabKindOf([heldTable, calm, reserved, freeTable])).toBeNull();
     expect(tabKindOf([freeTable])).toBeNull();
     expect(topTabKind(new Set())).toBeNull();
+  });
+});
+
+describe("a bill to correct", () => {
+  const seenBySam = (signals: TableSignal[], over: Partial<TableState> = {}): FloorTable => ({
+    ...table({ signals, ...over }),
+    floorPerson: "p-sam",
+  });
+  const look = (signals: TableSignal[], at = now) => mapLook([seenBySam(signals)], at);
+  const invoice = toCorrect({ billId: "wo-3", document: "invoice" });
+
+  it.each([
+    ["Receipt to correct", [toCorrect()]],
+    ["Invoice to correct", [invoice]],
+    ["Receipt to correct", [toCorrect(), toCorrect({ billId: "wo-4" })]],
+    ["To correct", [toCorrect(), invoice]],
+  ])("draws solid amber saying %s", (text, signals) => {
+    expect(look(signals)).toMatchObject({
+      fill: "warning",
+      outline: null,
+      pulse: null,
+      cue: { icon: "floor-bill", text: "To correct" },
+      description: `Seated, ${text}`,
+    });
+    expect(look(signals).job).toEqual({ text, compact: "To correct" });
+  });
+
+  it("names only the bills whose minute has passed, and tells the map when one does", () => {
+    const signals = [toCorrect(), { ...invoice, reopenedAt: inMinutes(0) }];
+    expect(look(signals, now + 59_999).job?.text).toBe("Receipt to correct");
+    expect(look(signals, now + 60_000).job?.text).toBe("To correct");
+    const clock = (at: number) => reminderClock([seenBySam(signals)], at);
+    expect(clock(now)).toBe(clock(now + 59_999));
+    expect(clock(now + 59_999)).not.toBe(clock(now + 60_000));
+  });
+
+  it("stays green while its food is ready", () => {
+    expect(mapLook([seenBySam([toCorrect()], { readyToServe: 1 })], now)).toMatchObject({
+      fill: "ready",
+      top: "ready",
+      kinds: ["ready", "to-correct"],
+    });
   });
 });

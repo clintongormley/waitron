@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import type { TableSignal } from "@waitron/shared";
-import { noOrderWarning } from "../../test/table-warning.js";
+import { noOrderWarning, toCorrect } from "../../test/table-warning.js";
 import { chipState, heldChip, signalChips } from "./signal-chips.js";
 
 const now = Date.parse("2026-09-30T20:00:00.000Z");
@@ -16,6 +16,7 @@ describe("signalChips", () => {
         { kind: "unsent_draft", ownerNames: ["Alex"] },
         { kind: "release_due", groupId: "g2", dueAt: "2026-09-30T20:00:00.000Z" },
         { kind: "needs_clearing", since: "2026-09-30T20:00:00.000Z" },
+        toCorrect(),
       ]),
     ).toEqual([]);
   });

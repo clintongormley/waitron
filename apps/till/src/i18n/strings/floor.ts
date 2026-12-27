@@ -173,7 +173,7 @@ export const catalanFloor = {
   "floor.key_seated": "Ocupada, res pendent",
   "floor.key_needs_you": "Necessita atenció",
   "floor.key_needs_you_detail":
-    "Envia el torn de plats següent a la cuina, avisa que un plat s’ha exhaurit, pren nota o passa per la taula. Cridant, Alerta d’al·lèrgia, Comanda pendent",
+    "Envia el torn de plats següent a la cuina, avisa que un plat s’ha exhaurit, pren nota, passa per la taula o corregeix el tiquet o la factura. Cridant, Alerta d’al·lèrgia, Comanda pendent",
   "floor.key_clear_or_move": "Per recollir o moure",
   "floor.fire_due": "Hora d’enviar a la cuina",
   "floor.fire_named": "Envia ara: {course}",
@@ -243,6 +243,9 @@ export const catalanFloor = {
   "floor.job_unavailable": "Exhaurit: avisa la taula",
   "floor.job_unavailable_short": "Avisa la taula",
   "floor.job_not_sent": "Sense enviar",
+  "floor.job_receipt_to_correct": "Corregeix el tiquet",
+  "floor.job_invoice_to_correct": "Corregeix la factura",
+  "floor.job_to_correct_short": "Corregeix",
   "floor.held": "{n} en espera",
   "floor.held_one": "1 en espera",
   "floor.held_fire_in": "{n} en espera · envia d’aquí a {m} min",
@@ -380,6 +383,11 @@ export const catalanFloor = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianFloor = {
+  "floor.job_receipt_to_correct": "Corregix el tiquet",
+  "floor.job_invoice_to_correct": "Corregix la factura",
+  "floor.job_to_correct_short": "Corregix",
+  "floor.key_needs_you_detail":
+    "Envia el torn de plats següent a la cuina, avisa que un plat s’ha exhaurit, pren nota, passa per la taula o corregix el tiquet o la factura. Cridant, Alerta d’al·lèrgia, Comanda pendent",
   "floor.counter_set_missing": "{set} amb {dish} no és a la carta d’este taulell.",
   "floor.table_set_missing": "{set} amb {dish} no és a la carta d’esta taula.",
   "copied_bill.answer_late": "La comanda ha canviat. La teua resposta ha arribat massa tard.",
@@ -585,7 +593,7 @@ export const galicianFloor = {
   "floor.key_seated": "Ocupada, sen tarefas",
   "floor.key_needs_you": "Precisa atención",
   "floor.key_needs_you_detail":
-    "Envía á cociña a seguinte quenda de pratos, avisa se se esgotou algún, toma nota ou pasa pola mesa. Chamando, Alerta de alerxia, Pedido pendente",
+    "Envía á cociña a seguinte quenda de pratos, avisa se se esgotou algún, toma nota, pasa pola mesa ou corrixe o tícket ou a factura. Chamando, Alerta de alerxia, Pedido pendente",
   "floor.key_clear_or_move": "Por recoller ou mover",
   "floor.fire_due": "É hora de enviar á cociña",
   "floor.fire_named": "Envía agora: {course}",
@@ -654,6 +662,9 @@ export const galicianFloor = {
   "floor.job_unavailable": "Esgotado: avisa a mesa",
   "floor.job_unavailable_short": "Avisa a mesa",
   "floor.job_not_sent": "Sen enviar",
+  "floor.job_receipt_to_correct": "Corrixe o tícket",
+  "floor.job_invoice_to_correct": "Corrixe a factura",
+  "floor.job_to_correct_short": "Corrixe",
   "floor.held": "{n} en espera",
   "floor.held_one": "1 en espera",
   "floor.held_fire_in": "{n} en espera · envía en {m} min",

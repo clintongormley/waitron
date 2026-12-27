@@ -1,5 +1,5 @@
 import type { BillPaymentChecks } from "./bill-payment-checks.js";
-import type { FloorTable } from "./table-precedence.js";
+import { toCorrectSignals, type FloorTable } from "./table-precedence.js";
 import { afterLeaving, type LeftBill } from "./foot-amounts.js";
 import { barBillToOpen, localBill, type LocalBill } from "./bar-tables.js";
 import type { GuestOrder, PartyBill, TableParty, TableState } from "../api/floor-api.js";
@@ -69,8 +69,9 @@ export class TableBillNavigation {
       const table = waiting.has(source.id) ? { ...source, orderWaiting: true } : source;
       const party = table.party ?? (local.length ? this.host.newlySeated(table) : null);
       if (!party) return table;
+      const personMatters = party.unsentDrafts.length > 0 || toCorrectSignals(table).length > 0;
       if (!local.some((bill) => bill.partyId === party.id))
-        return party.unsentDrafts.length ? { ...table, floorPerson } : table;
+        return personMatters ? { ...table, floorPerson } : table;
       // Only this person's bills can be superseded by edits on this device.
       const ownUnsent = barBillToOpen(party, floorPerson, local) !== undefined;
       if (!table.party)
@@ -83,7 +84,7 @@ export class TableBillNavigation {
           condition: "held",
           hasOpenTab: true,
         };
-      if (!ownUnsent && !party.unsentDrafts.length) return table;
+      if (!ownUnsent && !personMatters) return table;
       return { ...table, floorPerson, ownUnsent };
     });
     // The map refits on a new array. Reuse it for the same read and local marks.

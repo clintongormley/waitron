@@ -1,4 +1,5 @@
 import { table4 } from "../../test/party-app-fixture.js";
+import { toCorrect } from "../../test/table-warning.js";
 import { sentCurrent } from "../../test/sent-row-fixtures.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,6 +18,7 @@ import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import {
   billChoiceText,
+  openBillSwitcher,
   partyBill,
   switcherParty,
 } from "./till-table-order-screen.bill-switcher.test-helpers.js";
@@ -1082,4 +1084,124 @@ it("falls back to the table wait while orders or bills are unavailable", async (
     ],
   };
   expect(await warnings()).toContain("Forgotten");
+});
+
+describe("a reopened bill in the picker", () => {
+  const bills = [
+    partyBill("wo-1", 1, "50.00"),
+    partyBill("wo-2", 2, "0.00", { reopened: true, hasPayments: true }),
+    partyBill("wo-3", 3, "6.50", { reopened: true, hasPayments: true }),
+  ];
+  const mountReopened = async (reopenedAt?: string) => {
+    const el = await mountScreen(bills, "wo-1");
+    el.personId = "p-ana";
+    el.tables = [
+      {
+        ...table4,
+        party: switcherParty,
+        signals: [
+          toCorrect({ ...(reopenedAt && { reopenedAt }) }),
+          toCorrect({
+            billId: "wo-3",
+            document: "invoice",
+            reopenedBy: "p-ana",
+            reopenedAt: new Date().toISOString(),
+          }),
+        ],
+      },
+    ];
+    await el.updateComplete;
+    return el;
+  };
+  const row = (el: TillTableOrderScreen, id: string) =>
+    switcher(el)!.querySelector(`[data-switch-bill="${id}"]`)!;
+  const mark = (el: TillTableOrderScreen, id: string) => [
+    row(el, id).querySelector(":scope > wt-icon")!.getAttribute("name"),
+    row(el, id).querySelector("span[data-to-correct]")?.textContent,
+  ];
+
+  it("names each bill's own document under it, and says Reopened where nothing is left to pay", async () => {
+    const el = await mountReopened();
+    expect(items(el).slice(0, 3)).toEqual(["Bill 1 €50.00", "Bill 2 Reopened", "Bill 3 €6.50"]);
+    expect(mark(el, "wo-1")).toEqual(["check", undefined]);
+    expect(mark(el, "wo-2")).toEqual(["floor-bill", "Receipt to correct"]);
+    expect(mark(el, "wo-3")).toEqual(["floor-bill", "Invoice to correct"]);
+  });
+
+  it("keeps the check on the bill on screen, with its job under it", async () => {
+    const el = await mountReopened();
+    el.orderId = "wo-2";
+    await el.updateComplete;
+    expect(mark(el, "wo-2")).toEqual(["check", "Receipt to correct"]);
+    expect(billChoiceText(row(el, "wo-2"), "value")).toBe("Reopened");
+  });
+
+  it("keeps what a reopened bill was paid over", async () => {
+    const el = await mountReopened();
+    el.bills = [bills[0]!, { ...bills[1]!, overpaid: "5.00" }, bills[2]!];
+    await el.updateComplete;
+    expect(billChoiceText(row(el, "wo-2"), "value")).toBe("€5.00 overpaid");
+  });
+
+  it("keeps the amount of a reopened bill with saved dishes the box could not price", async () => {
+    const el = await mountReopened();
+    const saved = { ownerId: "p-alex", ownerName: "Alex", lineCount: 1, savedAt: "2026-10-31" };
+    const unsentDrafts = [{ billId: "wo-2", billNumber: 2, ...saved }];
+    el.party = { ...switcherParty, unsentDrafts };
+    await el.updateComplete;
+    expect(billChoiceText(row(el, "wo-2"), "value")).toBe("€0.00");
+  });
+
+  it("draws a late course and the job each in its own row, level with the bill's name", async () => {
+    const el = await mountReopened();
+    const late = { groupId: null, courseId: null, waitingSince: "2026-10-31T10:00:00.000Z" };
+    el.currentOrders = {
+      ...sentCurrent(),
+      courseLateness: [{ ...late, workingOrderId: "wo-2", band: "overdue" }],
+    };
+    await el.updateComplete;
+    await openBillSwitcher(el);
+    const under = (id: string, line: string) => {
+      const box = row(el, id).querySelector(line)!.getBoundingClientRect();
+      const name = row(el, id).querySelector("wt-menu-row")!;
+      const label = name.shadowRoot!.querySelector(".label")!.getBoundingClientRect();
+      return [box.left - label.left, box.top - name.getBoundingClientRect().bottom, box.height];
+    };
+    const course = under("wo-2", "[data-course-alert]");
+    under("wo-3", "span[data-to-correct]").forEach((at, i) => expect(course[i]).toBeCloseTo(at, 0));
+    expect(course[0]).toBeCloseTo(0, 0);
+  });
+
+  it("draws the job in amber, level with the bill's name", async () => {
+    const el = await mountReopened();
+    await openBillSwitcher(el);
+    const job = row(el, "wo-2").querySelector("span[data-to-correct]")!;
+    const name = row(el, "wo-2").querySelector("wt-menu-row")!.shadowRoot!.querySelector(".label")!;
+    expect(job.getBoundingClientRect().left).toBeCloseTo(name.getBoundingClientRect().left, 0);
+    const probe = el.parentElement!.appendChild(document.createElement("span"));
+    probe.style.color = "var(--wt-color-warning)";
+    const amber = getComputedStyle(probe).color;
+    expect(getComputedStyle(job).color).toBe(amber);
+    expect(getComputedStyle(row(el, "wo-2").querySelector(":scope > wt-icon")!).color).toBe(amber);
+  });
+
+  it("waits a minute before marking a bill a colleague has just reopened", async () => {
+    const el = await mountReopened(new Date().toISOString());
+    expect(mark(el, "wo-2")).toEqual(["check", undefined]);
+    expect(mark(el, "wo-3")).toEqual(["floor-bill", "Invoice to correct"]);
+  });
+
+  it("marks a bill a colleague reopened over a minute ago when the picker opens", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const el = await mountReopened(new Date().toISOString());
+      vi.setSystemTime(Date.now() + 120_000);
+      expect(mark(el, "wo-2")).toEqual(["check", undefined]);
+      await openBillSwitcher(el);
+      await el.updateComplete;
+      expect(mark(el, "wo-2")).toEqual(["floor-bill", "Receipt to correct"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

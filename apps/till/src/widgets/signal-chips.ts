@@ -23,9 +23,9 @@ const WAIT_WORDS: Record<WaitBand, { words: StringKey; tone: FloorChipTone }> = 
 
 /**
  * The chips for the signals no other mark already shows. An unsent draft, a group due to fire and a
- * table needing clearing each have a mark of their own on the floor, and the unplaced token draws
- * held dishes with `heldChip`, so none of them gives a chip here; nor does a forgotten wait where
- * `forgottenShown` says the caller shows its own Forgotten mark.
+ * table needing clearing each have a mark of their own on the floor, and the unplaced token adds its
+ * own chips for held dishes and for bills to correct, so none of them gives a chip here; nor does a
+ * forgotten wait where `forgottenShown` says the caller shows its own Forgotten mark.
  */
 export function signalChips(
   signals: readonly TableSignal[],
@@ -96,6 +96,7 @@ export function signalChips(
       case "held":
       case "release_due":
       case "needs_clearing":
+      case "to_correct":
         return [];
     }
   });
@@ -122,7 +123,7 @@ export function heldChip(
   return { key: "held", text, tone: "muted", icon: "floor-held" };
 }
 
-/** The table state a chip from `signalChips` or `heldChip` shows; `undefined` for any other key. */
+/** The table state an unplaced token's chip shows; `undefined` for any other key. */
 export function chipState(
   chip: FloorChip,
   signals: readonly TableSignal[],
@@ -137,6 +138,7 @@ export function chipState(
     case "calling":
     case "sat_down":
     case "allergy":
+    case "to-correct":
       return chip.key;
     case "bill-requested":
       return "bill";

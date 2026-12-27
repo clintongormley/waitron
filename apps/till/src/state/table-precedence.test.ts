@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TableSignal } from "@waitron/shared";
 import type { TableParty, TableState } from "../api/floor-api.js";
-import { noOrderWarning } from "../../test/table-warning.js";
+import { noOrderWarning, toCorrect } from "../../test/table-warning.js";
 import {
   PRECEDENCE,
   byPrecedence,
@@ -97,6 +97,7 @@ describe("PRECEDENCE", () => {
       "bill",
       "table-warning",
       "not-sent",
+      "to-correct",
       "waiting",
       "clearing",
       "held",
@@ -121,6 +122,7 @@ describe("tableStates", () => {
     ["ready", { signals: [ready] }, ["ready"]],
     ["table-warning", { signals: [noOrderWarning()] }, ["table-warning"]],
     ["not-sent", { party: party({ unsentDrafts: [unsent] }) }, ["not-sent"]],
+    ["to-correct", { signals: [toCorrect()] }, ["to-correct"]],
     ["waiting", { timingBand: "warm" }, ["waiting"]],
     ["clearing", { party: null, state: "free", condition: "needs_clearing" }, ["clearing"]],
     ["held", { signals: [{ kind: "held", count: 2 }] }, ["held"]],
@@ -263,4 +265,27 @@ it("waits a minute only for another person's order and shows the first unattende
   expect(tableStates(state("p-sam", [recent, earlier]), now)).toEqual(["not-sent"]);
   expect(tableStates(state("p-sam", [recent], true), now)).toEqual(["not-sent"]);
   expect(tableStates(state("p-alex", [recent], false), now)).toEqual(["nothing-needed"]);
+});
+
+it("ranks a receipt to correct below Not sent and above Food on its way", () => {
+  const busy = table({
+    timingBand: "warm",
+    party: party({ unsentDrafts: [unsent] }),
+    signals: [toCorrect()],
+  });
+  expect(tableStates(busy, now)).toEqual(["not-sent", "to-correct", "waiting"]);
+});
+
+it("shows a reopened bill at once to whoever reopened it, and a minute later to anyone else", () => {
+  const recent = toCorrect({ reopenedAt: inMinutes(0) });
+  const state = (person: string, signals: TableSignal[] = [recent]) => ({
+    ...table({ signals }),
+    floorPerson: person,
+  });
+  expect(tableStates(table({ signals: [recent] }), now)).toEqual(["to-correct"]);
+  expect(tableStates(state("p-alex"), now)).toEqual(["to-correct"]);
+  expect(tableStates(state("p-sam"), now + 59_999)).toEqual(["nothing-needed"]);
+  expect(tableStates(state("p-sam"), now + 60_000)).toEqual(["to-correct"]);
+  const own = toCorrect({ billId: "wo-3", reopenedBy: "p-sam", reopenedAt: inMinutes(0) });
+  expect(tableStates(state("p-sam", [recent, own]), now)).toEqual(["to-correct"]);
 });

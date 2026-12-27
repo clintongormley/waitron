@@ -612,6 +612,8 @@ files:
 5. The mark: a new table signal (`packages/shared/src/table-signals.ts`, server and till `table-signals.ts`), solid amber, below Not
    sent: your own work at once, somebody else's a minute after their last change. It and the picker's line come from
    `readCorrectionDue`, which prices the bill and undoes its work: measure the floor read first.
+   _2026-12-27: built differently. The minute counts from the reopening, and the mark comes from the open `bill_reopenings` row,
+   not `readCorrectionDue`, so a bill reopened and not yet changed shows it too._
 6. **Deleted:** `bill.cancel_would_close`, `closeConfirmed`, `beforeClosing`, the Cancel sheet's question, `billWouldClose`
    (`screens/till-adjustments.ts:466`), `working_order.automatic_settlement`, and the `invoice` in every edit's answer with the till
    code that shows it. From #7057: both invoices in move and join answers, `returnTo`, `#discountSettled`.
