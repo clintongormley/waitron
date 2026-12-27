@@ -3858,6 +3858,8 @@ async function bootServer(
       isPrimary: cloudPrimary,
       connection: cloudConnection,
       checkOutsideDashboard: staff.checkOutsideDashboard,
+      closeOutsideListener: staff.closeOutsideListener,
+      closeOutsideStreams: () => liveEvents.closeOutside(),
       errorReports,
       replacement: cloudReplacement,
     },

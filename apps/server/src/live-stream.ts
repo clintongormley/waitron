@@ -8,6 +8,7 @@ import "./errors.js";
 
 export interface LiveStreamOptions {
   bus: LiveEvents;
+  closeOn?: AbortSignal | undefined;
   interests: readonly ResourceIdentity[];
   recheck: () => Promise<void>;
   invalidCodes: ReadonlySet<string>;
@@ -88,11 +89,14 @@ export function liveStreamResponse(c: Context, options: LiveStreamOptions): Resp
     const timer = setInterval(() => wake(), 15_000);
     const cleanup = (): void => {
       closed = true;
+      options.closeOn?.removeEventListener("abort", cleanup);
       clearInterval(timer);
       unsubscribe();
       wake();
     };
     stream.onAbort(cleanup);
+    options.closeOn?.addEventListener("abort", cleanup);
+    if (options.closeOn?.aborted) return cleanup();
     try {
       const stamp = (): { id?: string } => (options.catchUp ? { id: options.bus.position } : {});
       const missed =

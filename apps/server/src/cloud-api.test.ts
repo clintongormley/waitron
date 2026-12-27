@@ -1,3 +1,5 @@
+import { EventEmitter } from "node:events";
+import { LiveEvents, mountLiveApi } from "./live-api.js";
 import { loadKeyRing } from "@waitron/credentials";
 import {
   addProductToMenu,
@@ -847,6 +849,10 @@ it("requires an administrator for both outside Dashboard changes and fresh proof
     const who = await person("manager");
     const app = new Hono();
     const managementOrigin = "https://venue.test";
+    const bus = new LiveEvents();
+    mountLiveApi(app, { db: suite.db, bus, resourceTypes: ["printers"] }, () => {});
+    const outgoing = new EventEmitter();
+    const close = vi.fn();
     let reachable = true;
     let primary = true;
     mountCloudApi(
@@ -856,6 +862,8 @@ it("requires an administrator for both outside Dashboard changes and fresh proof
         managementOrigin,
         connection,
         isPrimary: () => primary,
+        closeOutsideStreams: () => bus.closeOutside(),
+        closeOutsideListener: close,
         checkOutsideDashboard: async (name) => {
           expect(name).toBe(hostname);
           expect(await connection.outsideHostname()).toBe(hostname);
@@ -873,6 +881,7 @@ it("requires an administrator for both outside Dashboard changes and fresh proof
           headers: { cookie, origin, "content-type": "application/json" },
           body: JSON.stringify({ enabled }),
         },
+        { outgoing },
       );
     for (const enabled of [true, false]) expect((await send(enabled)).status).toBe(403);
     await setBuiltInRoleForTest(suite.db, who.id, "admin");
@@ -892,11 +901,32 @@ it("requires an administrator for both outside Dashboard changes and fresh proof
     const outside = "https://" + hostname;
     expect((await send(false, outside, stale)).status).toBe(401);
     const current = await outsideCookie(suite.db, who.id);
-    expect(await (await send(false, outside, current)).json()).toMatchObject({
-      outsideDashboardEnabled: false,
-      isRemote: true,
-    });
-    expect(await connection.outsideHostname()).toBeUndefined();
+    const events =
+      "/management-api/events?resources=" + encodeURIComponent('[{"type":"printers"}]');
+    const staff = createStaffApp(app, async () => outside);
+    const remote = (
+      await staff.request(outside + events, { headers: { cookie: current } })
+    ).body!.getReader();
+    const local = (
+      await app.request(events, { headers: { cookie: who.cookie } })
+    ).body!.getReader();
+    try {
+      for (const reader of [remote, local])
+        expect(new TextDecoder().decode((await reader.read()).value)).toContain("event: ready");
+      expect(await (await send(false, outside, current)).json()).toMatchObject({
+        outsideDashboardEnabled: false,
+        isRemote: true,
+      });
+      expect(await connection.outsideHostname()).toBeUndefined();
+      await expect.poll(() => bus.subscriberCount).toBe(1);
+      expect((await remote.read()).done).toBe(true);
+      expect(close).not.toHaveBeenCalled();
+      outgoing.emit("finish");
+      expect(close).toHaveBeenCalledTimes(1);
+    } finally {
+      await remote.cancel();
+      await local.cancel();
+    }
     expect((await send(true)).status).toBe(200);
     expect((await send(false, outside, current)).status).toBe(401);
     expect((await send(false)).status).toBe(200);
@@ -2119,15 +2149,71 @@ it("uses the staff origin for remote Cloud controls and refuses another origin",
   }
 });
 
+it("confirms Stop to the outside caller whose session it ends", async () => {
+  const f = await installationFixture();
+  try {
+    const manager = await person("manager");
+    const app = new Hono();
+    const close = vi.fn();
+    mountCloudApi(
+      app,
+      {
+        db: suite.db,
+        connection: f.client,
+        managementOrigin: "https://venue.test",
+        isPrimary: () => true,
+        closeOutsideListener: close,
+      },
+      () => {},
+    );
+    const cookie = await outsideCookie(suite.db, manager.id);
+    await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, cookie, true, "passkey"));
+    const origin = "https://staff.example.test";
+    const staff = createStaffApp(app, async () => origin);
+    const outgoing = new EventEmitter();
+    const response = await staff.request(
+      origin + "/management-api/cloud/revoke",
+      {
+        method: "POST",
+        headers: { cookie, origin, "content-type": "application/json" },
+        body: "{}",
+      },
+      { outgoing },
+    );
+    expect(response.status).toBe(200);
+    const confirmation = await response.json();
+    expect(confirmation).not.toHaveProperty("registration");
+    expect(confirmation).toMatchObject({
+      configured: true,
+      isPrimary: true,
+      state: "complete",
+      code: "",
+      isRemote: true,
+      installation: { state: "revoked", services: expect.any(Array) },
+    });
+    expect(close).not.toHaveBeenCalled();
+    outgoing.emit("close");
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(
+      (await staff.request(origin + "/management-api/cloud/status", { headers: { cookie } }))
+        .status,
+    ).toBe(401);
+  } finally {
+    await f.close();
+  }
+});
+
 it("identifies the actual staff entrance in Cloud status and action replies", async () => {
   const f = await installationFixture();
   try {
     const manager = await person("manager"),
       local = new Hono();
+    const close = vi.fn();
     mountCloudApi(
       local,
       {
         db: suite.db,
+        closeOutsideListener: close,
         connection: createCloudConnection(f.options),
         managementOrigin: "https://venue.test",
         isPrimary: () => true,
@@ -2157,6 +2243,7 @@ it("identifies the actual staff entrance in Cloud status and action replies", as
         ).json()
       ).isRemote,
     ).toBe(true);
+    const outgoing = new EventEmitter();
     for (const action of ["refresh", "remote-access"]) {
       const result = await staff.request(
         "https://staff.example.test/management-api/cloud/" + action,
@@ -2165,10 +2252,14 @@ it("identifies the actual staff entrance in Cloud status and action replies", as
           headers,
           body: action === "refresh" ? "{}" : JSON.stringify({ enabled: false }),
         },
+        { outgoing },
       );
       expect(result.status).toBe(200);
       expect((await result.json()).isRemote).toBe(true);
     }
+    expect(close).not.toHaveBeenCalled();
+    outgoing.emit("finish");
+    expect(close).toHaveBeenCalledTimes(1);
     const oldSession = await staff.request(
       "https://staff.example.test/management-api/cloud/status",
       { headers },

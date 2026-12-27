@@ -54,6 +54,10 @@ export function cloudStaffListener(
       }
       throw new AppError("cloud.tunnel_unavailable", {});
     },
+    async closeOutsideListener() {
+      // Practice boxes still serve menu availability here. An old reply can finish after re-enable.
+      if (!practice && !(await connection?.outsideHostname())) await listener?.close();
+    },
     refresh,
     outsideHostname,
     close: async () => {

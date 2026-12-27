@@ -314,6 +314,12 @@ async function expectGuestBoot(
       }
       expect((await stat(staff)).isSocket()).toBe(true);
       await expect(stat(guest)).rejects.toMatchObject({ code: "ENOENT" });
+      const close = cloud.mock.calls.at(-1)![1].closeOutsideListener!;
+      await close();
+      expect((await stat(staff)).isSocket()).toBe(true);
+      await client.setOutsideDashboard(false, async () => {});
+      await close();
+      await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
       return;
     }
     if (production) {

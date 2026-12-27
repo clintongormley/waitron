@@ -1,3 +1,4 @@
+import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import { isRemoteStaffRequest, managementOriginFor } from "./request-from-box.js";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -34,6 +35,8 @@ import { readEmergencyPeople, readOutsideDashboardPeople } from "./cloud-emergen
 export interface CloudApiDeps {
   db: Database;
   connection?: CloudConnection;
+  closeOutsideStreams?: () => void;
+  closeOutsideListener?: () => Promise<void>;
   checkOutsideDashboard?: (hostname: string) => Promise<void>;
   errorReports?: Pick<ReturnType<typeof createCloudErrorReports>, "enabled" | "setEnabled">;
   replacement?: Pick<
@@ -95,7 +98,15 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
       );
     return passive ? withPassiveManagementRead(check) : check();
   };
-  const endOutsideSessions = () => withTransaction(deps.db, endOutsideManagementSessions);
+  const closeOutside = (c: Context) => {
+    deps.closeOutsideStreams?.();
+    if (deps.closeOutsideListener)
+      restartAfterResponse(outgoingOf(c), deps.closeOutsideListener, log);
+  };
+  const endOutsideSessions = async (c: Context) => {
+    await withTransaction(deps.db, endOutsideManagementSessions);
+    closeOutside(c);
+  };
   const requireConfirmation = (c: Context) =>
     withTransaction(deps.db, (tx) => requireFreshManagementSignIn(tx, requireManagementSession(c)));
   const primary = () => {
@@ -420,11 +431,12 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
           await endOutsideManagementSessions(tx);
         }),
       );
+      if (!enabled) closeOutside(c);
       if (hostname && check) {
         try {
           await check(hostname);
         } catch (error) {
-          await client.setOutsideDashboard(false, endOutsideSessions);
+          await client.setOutsideDashboard(false, () => endOutsideSessions(c));
           throw error;
         }
       }
@@ -444,7 +456,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
         await authorize(c, true);
         primary();
         if (enabled) await requireConfirmation(c);
-        else await endOutsideSessions();
+        else await endOutsideSessions(c);
       });
       return c.json({
         ...status,
@@ -502,7 +514,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
                   await authorize(c, true);
                   await requireConfirmation(c);
                   await deps.replacement?.recordStop();
-                  await endOutsideSessions();
+                  await endOutsideSessions(c);
                 })
               : action === "start"
                 ? await client.start(
@@ -539,6 +551,16 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
                           return authorizedBy;
                         }),
                     );
+        // Stop has already ended the caller's session. Return only the outcome.
+        if (action === "revoke" && isRemoteStaffRequest(c))
+          return c.json({
+            configured: true,
+            isPrimary: deps.isPrimary(),
+            isRemote: true,
+            state: result.state,
+            code: "",
+            installation: result.installation,
+          });
         await authorize(c, true);
         return c.json({
           ...result,
