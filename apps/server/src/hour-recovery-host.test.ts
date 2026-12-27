@@ -978,7 +978,7 @@ it("refuses a locally spent minute after setup Move but permits a fresh minute",
   await expect(f.selectPastWaits()).resolves.toMatchObject({ identity: "0CNQT" });
   const hold = await lockVenueDatabase(f.roots.venueDir);
   try {
-    await moveSetupFiles(f.roots, node.nodeId);
+    await moveSetupFiles(f.roots, node.nodeId, true);
     await finishEnvironmentMove(f.roots.stateDir);
   } finally {
     hold.release();
@@ -1008,7 +1008,7 @@ it("setup Move saves an unreadable names file away from the next preparation", a
   await writeFile(join(f.roots.stateDir, "module-records", name), "{broken");
   const hold = await lockVenueDatabase(f.roots.venueDir);
   try {
-    await moveSetupFiles(f.roots, node.nodeId);
+    await moveSetupFiles(f.roots, node.nodeId, true);
     await finishEnvironmentMove(f.roots.stateDir);
   } finally {
     hold.release();

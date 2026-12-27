@@ -12,7 +12,17 @@ import { randomBytes } from "node:crypto";
 import { loadKeyRing, writePairLinkTx, diskRoot, masterKeyId } from "@waitron/credentials";
 import { seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
-import { symlink, stat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  symlink,
+  stat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -929,7 +939,7 @@ it("carries the runner through encrypted file validation and placement with a se
   }
 });
 
-it.each([true, false])("setup Move asks only when the spare is paired (%s)", async (paired) => {
+it.each([true, false])("setup Move asks even without a paired spare (%s)", async (paired) => {
   const { deps } = await fixture(regime(async () => ({ report: "restored" })));
   await mkdir(deps.venueDir);
   if (paired) {
@@ -951,13 +961,11 @@ it.each([true, false])("setup Move asks only when the spare is paired (%s)", asy
   const hold = await lockVenueDatabase(deps.venueDir);
   try {
     await requireSuccessorGone(deps, successor, false);
-    if (paired) {
-      await expect(moveSetupFiles(deps, successor)).rejects.toMatchObject({
-        code: "restore.successor_unconfirmed",
-      });
-      expect(await readdir(deps.venueDir)).toContain("node.db");
-    }
-    await moveSetupFiles(deps, successor, paired);
+    await expect(moveSetupFiles(deps, successor)).rejects.toMatchObject({
+      code: "restore.successor_unconfirmed",
+    });
+    expect(await readdir(deps.venueDir)).toContain("node.db");
+    await moveSetupFiles(deps, successor, true);
     expect(await readdir(deps.venueDir)).not.toContain("node.db");
   } finally {
     hold.release();
@@ -978,6 +986,36 @@ it("asks about a replacement for restore and setup Move when only the venue data
   });
 });
 
+it.each(["venue.db", "node.db"])(
+  "confirmed Move leaves locked or inaccessible %s in place",
+  async (name) => {
+    const { deps, validated } = await fixture(regime(async () => ({ report: "restored" })));
+    await mkdir(deps.venueDir);
+    const venue = join(deps.venueDir, name);
+    if (name === "node.db") await suite.node.archiveTo(venue);
+    else await writeFile(venue, await readFile(validated.databasePath));
+    const hold = await lockVenueDatabase(deps.venueDir);
+    try {
+      using db = new DatabaseSync(venue);
+      db.exec("pragma locking_mode=exclusive; begin exclusive");
+      const original = await readFile(venue);
+      await expect(moveSetupFiles(deps, NODE, true)).rejects.toMatchObject({
+        code: "setup.not_ready",
+      });
+      db.exec("rollback");
+      db.close();
+      await chmod(venue, 0);
+      await expect(moveSetupFiles(deps, NODE, true)).rejects.toMatchObject({
+        code: "setup.not_ready",
+      });
+      await chmod(venue, 0o600);
+      expect(await readFile(venue)).toEqual(original);
+    } finally {
+      hold.release();
+    }
+  },
+);
+
 const setupMoveHandoverEvidenceCases = [
   ["confirmed", "mark"],
   ["open", "refuse"],
@@ -986,7 +1024,7 @@ const setupMoveHandoverEvidenceCases = [
   ["open -wal", "ask"],
   ["open -journal", "ask"],
   ["open unreadable", "ask"],
-  ["missing", "move"],
+  ["missing", "ask"],
   ["damaged", "ask"],
   ["scratch failure", "refuse"],
   ["write failure", "refuse"],
@@ -1091,9 +1129,9 @@ it.each(setupMoveHandoverEvidenceCases)(
         await expect(moveSetupFiles(deps, source, false)).rejects.toMatchObject({
           code: "restore.successor_unconfirmed",
         });
-        expect(await readdir(deps.venueDir)).toContain("node.db");
+        if (evidence !== "missing") expect(await readdir(deps.venueDir)).toContain("node.db");
       }
-      const moving = moveSetupFiles(deps, source, expected !== "move");
+      const moving = moveSetupFiles(deps, source, true);
       if (expected === "refuse") {
         await expect(moving).rejects.toMatchObject({
           code: evidence === "write failure" ? "ERR_FS_EISDIR" : "setup.not_ready",

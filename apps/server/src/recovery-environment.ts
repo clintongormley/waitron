@@ -2,7 +2,9 @@ import { SetupDatabaseReadFailed } from "./setup-database-read-failed.js";
 import type { Logger } from "./logger.js";
 import type { Hono } from "hono";
 import { readRestoreAdminVerifiers } from "./restore-request.js";
-import { lstat } from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
+import { damageOf } from "./first-setup-database-holdings.js";
+import { access, constants, lstat } from "node:fs/promises";
 import { join } from "node:path";
 import type { Database } from "@waitron/db";
 import { lockVenueDatabase } from "@waitron/db";
@@ -12,6 +14,7 @@ import {
   drizzleNodeSqlite,
   VENUE_FILE,
   NODE_FILE,
+  SQLITE_HEADER_BYTES,
   JOURNAL_SUFFIX,
 } from "@waitron/store";
 import {
@@ -43,8 +46,30 @@ import {
 
 type Roots = { stateDir: string; venueDir: string };
 
-export async function venueFile(roots: Roots) {
-  return lstat(join(roots.venueDir, VENUE_FILE)).catch((error: unknown) => {
+export async function checkMoveFiles(roots: Roots) {
+  for (const name of [VENUE_FILE, NODE_FILE] as const) {
+    const file = join(roots.venueDir, name);
+    const info = await venueFile(roots, name);
+    if (!info) continue;
+    if (!info.isFile()) throw new AppError("setup.not_ready", {});
+    try {
+      // Immutable reads and private copies miss an exclusive lock. Never open a short file beside its log.
+      if (info.size < SQLITE_HEADER_BYTES) await access(file, constants.R_OK);
+      else {
+        using db = new DatabaseSync(file, { readOnly: true });
+        db.exec("SELECT 1 FROM sqlite_schema LIMIT 1");
+      }
+    } catch (error) {
+      if (!damageOf(error)) throw new SetupDatabaseReadFailed("move read failed", error);
+    }
+  }
+}
+
+export async function venueFile(
+  roots: Roots,
+  name: typeof NODE_FILE | typeof VENUE_FILE = VENUE_FILE,
+) {
+  return lstat(join(roots.venueDir, name)).catch((error: unknown) => {
     if (errnoOf(error) === "ENOENT") return null;
     throw new SetupDatabaseReadFailed("venue file check failed", error);
   });

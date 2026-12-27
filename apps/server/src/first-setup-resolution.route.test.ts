@@ -553,11 +553,9 @@ it.each([
         () => true,
         () => new Date(),
       );
-      const ask = scenario.endsWith("identity");
-      if (ask)
-        expect(await (await send()).json()).toMatchObject({
-          error: { code: "restore.successor_unconfirmed" },
-        });
+      expect(await (await send()).json()).toMatchObject({
+        error: { code: "restore.successor_unconfirmed" },
+      });
       expect(await readFile(record)).toEqual(before);
       expect(restart).not.toHaveBeenCalled();
       if (scenario !== "report unavailable") expect(await reports.list()).toEqual([]);
@@ -573,10 +571,10 @@ it.each([
       if (scenario === "retry") {
         using move = vi.spyOn(provisioning, "beginSetupMove");
         move.mockRejectedValueOnce(new Error("blocked"));
-        expect((await send()).ok).toBe(false);
+        expect((await send({ confirmed: true })).ok).toBe(false);
         expect(await reports.list()).toHaveLength(1);
       }
-      const response = await send({ confirmed: ask });
+      const response = await send({ confirmed: true });
       expect(response.status, await response.clone().text()).toBe(200);
       await vi.waitFor(() => expect(restart).toHaveBeenCalledTimes(1));
       if (scenario === "interrupted") {

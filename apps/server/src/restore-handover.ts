@@ -1,18 +1,23 @@
 import { SetupDatabaseReadFailed } from "./setup-database-read-failed.js";
 import type { Database, NodeDatabase } from "@waitron/db";
 import { AppError } from "@waitron/shared";
-import { connectionPair, drizzleNodeSqlite, NODE_FILE, SQLITE_HEADER_BYTES } from "@waitron/store";
+import {
+  connectionPair,
+  drizzleNodeSqlite,
+  NODE_FILE,
+  SQLITE_HEADER_BYTES,
+  type VENUE_FILE,
+} from "@waitron/store";
 import { makeBackupReadScratch } from "./admin-shutdown-backup.js";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { copyVenueFiles } from "./venue-private-copy.js";
 import { readSetupDatabase } from "./first-setup-database-holdings.js";
-import { readRecoveryDatabase, venueFile } from "./recovery-environment.js";
+import { checkMoveFiles, readRecoveryDatabase, venueFile } from "./recovery-environment.js";
 import { eq } from "drizzle-orm";
 import { beginSetupMove, errnoOf, setAsideStateFolders } from "@waitron/provisioning";
 import {
-  nodePairLink,
   HANDOVER_CLOSED_STATES,
   nodeHandoverRestriction,
   nodeHandoverOperations,
@@ -110,16 +115,9 @@ async function successorQuestion(
     : {};
 }
 
-export async function requireSuccessorGone(
-  roots: Roots,
-  source: string,
-  confirmed: boolean,
-  move?: Awaited<ReturnType<typeof handover>> | null,
-) {
+export async function requireSuccessorGone(roots: Roots, source: string, confirmed: boolean) {
   if (confirmed) return;
-  const { successorNodeId } = await (move === undefined
-    ? restoreHandover(roots, source)
-    : successorQuestion(roots, source, move));
+  const { successorNodeId } = await restoreHandover(roots, source);
   if (successorNodeId !== undefined)
     throw new AppError("restore.successor_unconfirmed", { successorNodeId });
 }
@@ -131,18 +129,8 @@ export async function moveSetupFiles(
   confirmed = false,
   beforeMove?: () => Promise<void>,
 ) {
-  const evidence = await readOnCopy(roots, async (db) => {
-    const result = await handover(db, source);
-    if (!result.ask) {
-      const pairs = await db
-        .select({ id: nodePairLink.nodeId })
-        .from(nodePairLink)
-        .limit(1)
-        .catch(() => null);
-      result.ask = !pairs || pairs.length > 0;
-    }
-    return result;
-  }).catch((error: unknown) => {
+  await checkMoveFiles(roots);
+  const evidence = await readOnCopy(roots, (db) => handover(db, source)).catch((error: unknown) => {
     throw new SetupDatabaseReadFailed("handover check failed", error);
   });
   if (
@@ -162,7 +150,10 @@ export async function moveSetupFiles(
       if (venue.kind !== "damaged" || venue.seen.kept) throw new AppError("setup.not_ready", {});
     }
   }
-  await requireSuccessorGone(roots, source, confirmed, evidence);
+  if (!confirmed)
+    throw new AppError("restore.successor_unconfirmed", {
+      successorNodeId: evidence?.successorNodeId ?? null,
+    });
   for (const id of new Set(evidence?.events?.map((event) => event.nodeId)))
     if (!(await hasRelinquishmentMark(roots.stateDir, id)))
       await writeRelinquishmentMark(roots.stateDir, id);

@@ -51,7 +51,7 @@ const readFailed = (reason: string, failure?: unknown): never => {
  * SQLite's primary code 11 (corrupt) or 26 (not a database), or a table a reader expects missing
  * (a part-applied setup, a 0-byte file); anything else is not damage.
  */
-const damageOf = (error: unknown): Damage | undefined => {
+export const damageOf = (error: unknown): Damage | undefined => {
   const { errcode, message } = (error ?? {}) as { errcode?: unknown; message?: unknown };
   if (typeof errcode !== "number") return undefined;
   const primary = errcode & 0xff;
