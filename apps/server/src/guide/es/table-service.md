@@ -1845,8 +1845,7 @@ tarea más urgente o cuántas mesas hay libres. Toca una sala para abrir el mapa
 Para recuperar un pedido aparcado, tócalo en **Aparcados**, debajo de las zonas.
 
 Toca **Cuentas** para ver las cuentas abiertas
-por sala. Debajo, **Aparcados** muestra los pedidos sin enviar y **En preparación** los
-pedidos de mostrador enviados y pendientes de cobro. Toca una
+por sala. Debajo, **Aparcados** muestra los pedidos sin enviar. Busca los pedidos de mostrador pendientes de cobro en **Listos para entregar**, **En preparación** o **Más tarde**. Toca una
 cuenta para abrirla o **Buscar cuenta** para buscar un ticket. Toca **Mesas** para volver a la lista de zonas.
 
 Cuando el mapa muestre

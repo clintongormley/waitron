@@ -1,5 +1,6 @@
 import { withCollectionNumber } from "./joined-receipt.js";
 import "./errors.js";
+import { claimCurrentJobs } from "./kitchen-ticket-claim.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, exists, inArray, isNull, not, or, sql, type SQLWrapper } from "drizzle-orm";
 import {
@@ -14,7 +15,6 @@ import {
 import { AppError } from "@waitron/shared";
 import {
   canResendPrintJob,
-  claimPrintJobs,
   reportPrintJob,
   resendPrintJob,
   type ClaimedJob,
@@ -205,7 +205,7 @@ export async function claimInvoicePrintJobs(
   now = new Date(),
 ): Promise<InvoicePrintJob[]> {
   await expireInvoiceDeliveryClaims(tx, now);
-  const jobs = await claimPrintJobs(tx, agentId, {
+  const jobs = await claimCurrentJobs(tx, agentId, {
     ...ctx,
     invoiceReceiptsAt: now.toISOString(),
     invoiceReceiptsAheadAt: latestNextAttempt(now),

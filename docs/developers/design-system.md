@@ -3824,6 +3824,8 @@ replaces the plain title when the venue has a mode badge. Tests: `bill-pay-dialo
 
 ### The notice strip (till)
 
+On Bills the shell moves up into the page padding as a whole so the heading stays below the strip.
+
 `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`) is app-owned, not a `wt-*`
 primitive. `till-shell` gives it the `notices` slot; the shell omits it on a kiosk or a station
 display. It sends an event only from an action (`till-check-time`, `till-open-drawer`). With

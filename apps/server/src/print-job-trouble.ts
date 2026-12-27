@@ -10,7 +10,7 @@ import {
   stationPrinterPairs,
   type Transaction,
 } from "@waitron/db";
-import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
+import { KITCHEN_SKIPPED, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { kitchenJobsNotWaiting } from "./kitchen-ticket-problems.js";
 
 /** A document job older than this that has not printed counts as in trouble. */
@@ -62,6 +62,7 @@ export function printJobInTrouble(now: Date): SQL {
     then ${before(LABELS_WAITING_MS)} else ${before(JOBS_WAITING_MS)} end`;
   return and(
     eq(printJobs.kind, "document"),
+    sql`${printJobs.lastError} is not ${KITCHEN_SKIPPED}`,
     or(
       and(inArray(printJobs.status, UNPRINTED_STATUSES), lt(printJobs.createdAt, stuckBefore)),
       givenUpJob,

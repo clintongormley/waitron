@@ -1,6 +1,7 @@
 import { counterZoneSummaries } from "../state/counter-zone-summaries.js";
 import { billRooms } from "./floor-overview.js";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import "../widgets/notice-strip.js";
 import { userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { WtFloorMap } from "@waitron/ui";
@@ -527,6 +528,10 @@ it("opens a named held bill with its ready state", async () => {
   const el = await mount({ bills: true, counterCards });
   const row = root(el).querySelector<HTMLElement>("[data-waiting-order] .summary")!;
   expect(row?.querySelector(".number")?.textContent?.trim()).toBe("No. 51 · Sam");
+  expect(root(el).querySelectorAll("[data-waiting-order]")).toHaveLength(1);
+  expect(
+    row.closest("[data-waiting-order]")!.parentElement!.previousElementSibling?.textContent?.trim(),
+  ).toBe("Ready to hand over");
   const opened = vi.fn();
   el.addEventListener("open-parked", opened);
   await userEvent.click(row);
@@ -633,3 +638,24 @@ it.each([390, 1024])(
     }
   },
 );
+
+it.each([390, 1024])("keeps the printer warning above Bills at %i", async (width) => {
+  const el = await mount({ bills: true, wideFloor: width === 1024 }, width);
+  const strip = document.createElement("till-notice-strip");
+  strip.slot = "notices";
+  strip.notices = [
+    {
+      owner: "core",
+      key: "printer",
+      code: "printer.jobs_waiting",
+      severity: "warning",
+      params: { printer: "Kitchen", since: new Date(now).toISOString() },
+    },
+  ];
+  el.closest("till-shell")!.append(strip);
+  await settle(el);
+  expect(strip.getBoundingClientRect().height).toBeGreaterThan(0);
+  expect(
+    root(el).querySelector(".screen > h1")!.getBoundingClientRect().top,
+  ).toBeGreaterThanOrEqual(strip.getBoundingClientRect().bottom);
+});

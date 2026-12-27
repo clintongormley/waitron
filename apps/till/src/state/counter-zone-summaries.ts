@@ -31,7 +31,7 @@ export function counterFloorRows(
   return [...orders.values()].map((order) => ({ order, kind: sectionFor(order) }));
 }
 
-function sectionFor(order: CounterFloorOrder): CounterSection {
+export function sectionFor(order: CounterFloorOrder): CounterSection {
   if (isHeldCounterOrder(order) && order.sentAt == null) return "parked";
   if ("collection" in order && order.collection?.releasedAt === null) return "later";
   return readyToHandOver(order) ? "ready" : "preparing";

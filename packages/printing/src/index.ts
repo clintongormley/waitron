@@ -23,6 +23,7 @@ export {
   endMovedPrintJob,
   originalPrintDoneOrTrying,
   PRINT_JOB_MOVED,
+  KITCHEN_SKIPPED,
 } from "./outbox.js";
 export { FEED_BEFORE_CUT, EscBuilder, esc } from "./escpos.js";
 export { jobWidthDots, readPrintArea } from "./job-width.js";

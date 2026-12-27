@@ -134,6 +134,8 @@ A cabeceira indica por orde as quendas dos pratos impresos debaixo dela, por exe
 
 ## Volver imprimir o orixinal e revisar os avisos {#reprints}
 
+Cando a impresora volve conectarse, Waitron omite a comanda pendente se xa serviches ou anulaches todos os pratos. Se queda algún prato pendente, recibes a comanda completa. Unha comanda xa enviada á impresora aínda pode imprimirse. Se Waitron omitiu a comanda antes de enviala, tamén omite a anulación correspondente. Unha impresora de rede que estaba apagada pode imprimir só a anulación.
+
 Ao volver imprimir repítese o bloque orixinal de alerxias sen emitir outro aviso de corrección.
 Consulta por separado os avisos pendentes da estación. Ao repartir pratos entre contas, as
 indicacións do comensal consérvanse co traballo que lle queda á estación en cada conta.

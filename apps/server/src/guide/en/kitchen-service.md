@@ -125,6 +125,8 @@ order: **GROUP 3 · STARTERS, MAINS**. A reprint shows them as they are when you
 
 ## Reprint the original, then check its notices {#reprints}
 
+When the printer reconnects, Waitron skips a waiting ticket if every dish has been served or cancelled. If any dish still needs work, you get the whole ticket. A ticket already sent to the printer can still print. If Waitron skipped the original before sending it, it also skips the matching cancellation. A network printer that was switched off can still print a cancellation on its own.
+
 A reprint repeats the original allergy block. It does not issue another correction notice, so
 check the station's outstanding notices separately. Splitting dishes between bills keeps the
 copies with the resulting station work; it does not replace the guest's instructions.
