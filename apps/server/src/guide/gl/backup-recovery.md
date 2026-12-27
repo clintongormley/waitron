@@ -34,13 +34,13 @@ A copia do servidor de substitución deixa fóra as vendas que fixo este servido
 
 ## Se se interrompe a configuración ou Waitron non pode abrir os datos do teu restaurante {#interrupted-setup}
 
-Volve cargar a pestana que usaches para a configuración. Se ves **Detén a configuración**, escolle **Cancela** para que a outra persoa poida continuar. Se a detés, remata a súa configuración e o servidor reiníciase. Escolle **Volve conectar** cando arranque.
-
-Se a configuración se detivo antes de rematar, escolle **Comeza de novo**. Tras o reinicio poderás configurar un restaurante novo ou restaurar unha copia.
-
 Se Waitron non pode abrir os datos do restaurante, escolle **Recupera unha copia de seguridade** e ten á man a chave mestra da copia. Podes perder as vendas posteriores á copia. Se non tes copia, escolle **Configurar de novo** para introducir os datos desde cero.
 
 Ambas as opcións apartan os ficheiros anteriores no servidor. Calquera persoa que poida abrir esta páxina pode iniciar o traslado sen contrasinal. Se che pide confirmación, confirma só se o servidor de substitución, de habelo, está apagado definitivamente.
+
+Volve cargar a pestana que usaches para a configuración. Se ves **Detén a configuración**, escolle **Cancela** para que a outra persoa poida continuar. Se a detés, remata a súa configuración e o servidor reiníciase. Escolle **Volve conectar** cando arranque.
+
+Se a configuración se detivo antes de rematar, escolle **Comeza de novo**. Tras o reinicio poderás configurar un restaurante novo ou restaurar unha copia.
 
 Se se interrompe **Comeza de novo** e despois o servidor atopa ficheiros que esa operación non creou, como os dun local restaurado desde unha copia, o servidor non arranca. Se a páxina enumera os ficheiros, tamén che pide, pola conexión segura do servidor, o contrasinal da conta de Administrador que escolliches durante a configuración. **Consérvao todo e detén** deixa os ficheiros como están e a páxina segue aí ata que se reinstale Waitron. **Aparta estes ficheiros e remata Comeza de novo** move os ficheiros, sen modificalos, a un cartafol novo do servidor e remata a operación. Despois comeza unha configuración inicial nova. O servidor tamén garda unha copia do seu ficheiro de chaves no cartafol apartado. Quen copie ese cartafol fóra do servidor poderá abrir os datos secretos gardados neses ficheiros. Se se engaden, retiran ou modifican ficheiros despois de abrir a páxina, o servidor rexeita a elección e non cambia nada. Preme **Volve tentar un arranque normal** para velos de novo. A partir do sexto contrasinal incorrecto, a páxina faiche esperar antes do seguinte intento, como máximo 15 minutos. Cada 15 minutos sen outro contrasinal incorrecto, descóntase un intento errado. Se a páxina di que **Comeza de novo** aínda estaba a apartar os ficheiros e quedou a medias, preme **Volve tentar un arranque normal** para acabar de movelos. Despois o servidor comeza unha configuración inicial nova.
 

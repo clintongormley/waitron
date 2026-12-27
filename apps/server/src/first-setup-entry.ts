@@ -5,11 +5,12 @@ import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { damageOf } from "./first-setup-database-holdings.js";
 import { sql } from "drizzle-orm";
-import { joinedAnotherBox } from "./box-tls-install.js";
+import { fileExists, joinedAnotherBox } from "./box-tls-install.js";
 import { servingPrimaryNodeId } from "@waitron/membership";
 import { readOnCopy } from "./restore-handover.js";
 import { readRecoveryDatabase, venueFile } from "./recovery-environment.js";
 import {
+  TRADING_ENV_FILE,
   SQLITE_HEADER_BYTES,
   NODE_FILE,
   venuePageRisk,
@@ -96,6 +97,7 @@ async function damagedNode(roots: FirstSetupRoots) {
     const info = await venueFile(roots, NODE_FILE);
     if (!info?.isFile()) return false;
     if (!info.size && !venuePageRisk(join(roots.venueDir, NODE_FILE))) {
+      if (await fileExists(join(roots.stateDir, TRADING_ENV_FILE))) return true;
       if (!(await venueFile(roots))) return false;
       return await readRecoveryDatabase(
         roots,

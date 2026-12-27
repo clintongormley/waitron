@@ -4,7 +4,7 @@ import * as setup from "../test/start-again-held-fixture.js";
 import { checkpointed } from "../test/damaged-database.js";
 import { unchangedVenue, foreignWal, foreignHotJournal } from "../test/foreign-journal.js";
 import { dirname, join } from "node:path";
-import { FIRST_SETUP_FILE, TLS_JOINED_FILE } from "@waitron/store";
+import { FIRST_SETUP_FILE, TRADING_ENV_FILE, TLS_JOINED_FILE } from "@waitron/store";
 import { openVenueDatabase } from "@waitron/db";
 import { classifyBootFailure } from "./boot-failure.js";
 import { readRestoreFlow, updateRestoreFlow } from "./restore-flow.js";
@@ -410,6 +410,8 @@ it("continues an interrupted first creation with an empty node file", async () =
   db.close();
   await writeFile(join(f.roots.venueDir, "node.db"), "");
   expect((await resolveFirstSetupEntry(f.roots, {})).kind).toBe("normal");
+  await writeFile(join(f.roots.stateDir, TRADING_ENV_FILE), "WAITRON_NODE_ID=existing");
+  expect((await resolveFirstSetupEntry(f.roots, {})).kind).toBe("resolution");
 });
 
 it("keeps a joined box off the sales page unless the venue identifies it as main", async () => {

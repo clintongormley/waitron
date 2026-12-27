@@ -34,13 +34,13 @@ The replacement’s backup leaves out sales this box made between the replacemen
 
 ## When setup stops or Waitron cannot open your restaurant’s data {#interrupted-setup}
 
-Reload the tab you used for setup. If you see **Stop this setup**, choose **Cancel** to let the other person continue. Stopping ends their setup and restarts the box. Choose **Reconnect** when it comes back.
-
-If setup stopped before it finished, choose **Start again**. After the restart you can set up a new restaurant or restore a backup.
-
 If Waitron cannot open the restaurant’s data, choose **Recover from backup** and have the backup’s master key ready. You may lose sales made after that backup. Without a backup, choose **Set up again** to enter the restaurant’s details from scratch.
 
 Both choices set the old files aside on the box. Anyone who can open this page can start the move without a password. If asked, confirm only when any replacement box is switched off for good.
+
+Reload the tab you used for setup. If you see **Stop this setup**, choose **Cancel** to let the other person continue. Stopping ends their setup and restarts the box. Choose **Reconnect** when it comes back.
+
+If setup stopped before it finished, choose **Start again**. After the restart you can set up a new restaurant or restore a backup.
 
 If a Start again was cut off and the box then finds files that Start again did not create, such as
 a venue copied from a backup, the box does not start. If its page lists the files, it also asks,

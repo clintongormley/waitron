@@ -34,13 +34,13 @@ La copia del servidor de sustitución deja fuera las ventas que este servidor re
 
 ## Si se interrumpe la configuración o Waitron no puede abrir los datos de tu restaurante {#interrupted-setup}
 
-Vuelve a cargar la pestaña que usaste para la configuración. Si ves **Detener esta configuración**, elige **Cancelar** para que la otra persona pueda continuar. Si la detienes, termina su configuración y el servidor se reinicia. Pulsa **Reconectar** cuando vuelva a arrancar.
-
-Si la configuración se detuvo antes de terminar, elige **Empezar de nuevo**. Tras el reinicio podrás configurar un restaurante nuevo o restaurar una copia.
-
 Si Waitron no puede abrir los datos del restaurante, elige **Recuperar desde una copia** y ten a mano la clave maestra de la copia. Puedes perder las ventas posteriores a esa copia. Si no tienes una copia, elige **Configurar de nuevo** para introducir los datos desde cero.
 
 Ambas opciones apartan los archivos anteriores en el servidor. Cualquiera que pueda abrir esta página puede iniciar el traslado sin contraseña. Si se te pide confirmación, confirma solo si el servidor de sustitución, de haberlo, está apagado definitivamente.
+
+Vuelve a cargar la pestaña que usaste para la configuración. Si ves **Detener esta configuración**, elige **Cancelar** para que la otra persona pueda continuar. Si la detienes, termina su configuración y el servidor se reinicia. Pulsa **Reconectar** cuando vuelva a arrancar.
+
+Si la configuración se detuvo antes de terminar, elige **Empezar de nuevo**. Tras el reinicio podrás configurar un restaurante nuevo o restaurar una copia.
 
 Si un «Empezar de nuevo» se interrumpió y después el servidor encuentra archivos que «Empezar de
 nuevo» no creó, como un local copiado desde una copia de seguridad, el servidor no arranca. Si su

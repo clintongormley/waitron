@@ -53,13 +53,13 @@ antiga que Waitron aparta. Conserva-la si hi pot haver vendes d’aquell períod
 
 ## Si s’interromp la configuració o Waitron no pot obrir les dades del teu restaurant {#interrupted-setup}
 
-Torna a carregar la pestanya que has fet servir per configurar el servidor. Si veus **Para la configuració**, tria **Cancel·la** perquè l’altra persona puga continuar. Si l’atures, s’acaba la seua configuració i el servidor es reinicia. Tria **Torna a connectar** quan arranque.
-
-Si la configuració s’ha aturat abans d’acabar, tria **Torna a començar**. Després del reinici podràs configurar un restaurant nou o restaurar una còpia.
-
 Si Waitron no pot obrir les dades del restaurant, tria **Recupera una còpia de seguretat** i tingues a mà la clau mestra de la còpia. Pots perdre les vendes posteriors a la còpia. Si no tens cap còpia, tria **Torna a configurar** per introduir les dades des de zero.
 
 Totes dues opcions aparten els fitxers anteriors al servidor. Qualsevol persona que puga obrir esta pàgina pot iniciar el trasllat sense contrasenya. Si et demana confirmació, confirma només si el servidor de substitució, si n’hi ha, està apagat definitivament.
+
+Torna a carregar la pestanya que has fet servir per configurar el servidor. Si veus **Para la configuració**, tria **Cancel·la** perquè l’altra persona puga continuar. Si l’atures, s’acaba la seua configuració i el servidor es reinicia. Tria **Torna a connectar** quan arranque.
+
+Si la configuració s’ha aturat abans d’acabar, tria **Torna a començar**. Després del reinici podràs configurar un restaurant nou o restaurar una còpia.
 
 Si s’interromp **Torna a començar** i el servidor troba fitxers que esta operació no ha creat, com ara un local copiat
 d’una còpia de seguretat, el servidor no arranca. Si la pàgina mostra els fitxers, també et demana, per la connexió
