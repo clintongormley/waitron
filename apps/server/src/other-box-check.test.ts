@@ -113,6 +113,7 @@ const cases: [string, keyof typeof nothing, (stateDir: string) => Promise<unknow
     "changeUnfinished",
     (dir) => state(dir, "replaced-reset.json"),
   ],
+  ["a swap to live is unfinished", "changeUnfinished", (dir) => state(dir, "go-live/swap.json")],
   ["a restore is unfinished", "changeUnfinished", (dir) => state(dir, "flows/restore/record.json")],
   [
     "it is not the primary",

@@ -59,6 +59,10 @@ export const SPARE_FOLLOW_DIR = `${SCRATCH_DIR}/spare-follow`;
 export const TAX_OFFICE_DOWNLOADS_DIR = `${SCRATCH_DIR}/tax-office`;
 export const BACKUP_DOWNLOAD_DIR = `${SCRATCH_DIR}/backup-download`;
 export const GO_LIVE_BUILD_DIR = `${SCRATCH_DIR}/go-live`;
+export const GO_LIVE_DIR = "go-live";
+export const GO_LIVE_SWAP_FILE = "go-live/swap.json";
+export const GO_LIVE_NEW_DIR = "go-live/live";
+export const GO_LIVE_PRACTICE_DIR = "go-live/practice";
 export const RESTORE_STAGING_DIR = "scratch/restore";
 export const BACKUP_STAGING_DIR = "scratch/backup";
 export const STREAM_RESTORE_PREFIX = "stream-restore-";
@@ -235,6 +239,13 @@ export const STATE_LAYOUT: readonly StateEntry[] = [
     kind: "folder",
     reset: "deleted",
     why: "Temporary working copies.",
+  },
+  {
+    name: GO_LIVE_DIR,
+    backup: { exclude: "Practice's data, and a live restaurant that has not opened." },
+    kind: "folder",
+    reset: "deleted",
+    why: "A swap between practice and live must be finished by the next start.",
   },
   {
     name: SETUP_CLOCK_STEP_FILE,

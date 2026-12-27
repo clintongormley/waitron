@@ -12,6 +12,9 @@ import {
   RESTORE_DISK_ROOT_FILE,
   RESTORE_FLOW_STAGING_PREFIX,
   SCRATCH_DIR,
+  GO_LIVE_BUILD_DIR,
+  GO_LIVE_NEW_DIR,
+  GO_LIVE_PRACTICE_DIR,
   ENVIRONMENT_RECOVERY_MOVE_FILE,
   REPLACED_RESET_FILE,
   BACKUP_ROOM_NOTE_FILE,
@@ -189,10 +192,17 @@ async function discardDiskRoots(stateDir: string): Promise<void> {
     },
   );
   const staged = scratchIsDirectory ? await fs.readdir(scratch, { withFileTypes: true }) : [];
-  const roots = [join(stateDir, DISK_ROOT_DIR), join(stateDir, RESTORE_DISK_ROOT_FILE)];
+  const roots = [
+    join(stateDir, DISK_ROOT_DIR),
+    join(stateDir, RESTORE_DISK_ROOT_FILE),
+    join(stateDir, GO_LIVE_NEW_DIR, DISK_ROOT_DIR),
+    join(stateDir, GO_LIVE_PRACTICE_DIR, DISK_ROOT_DIR),
+  ];
   const stagingPrefix = basename(RESTORE_FLOW_STAGING_PREFIX);
+  const goLiveBuild = basename(GO_LIVE_BUILD_DIR);
   for (const entry of staged) {
-    if (!entry.isDirectory() || !entry.name.startsWith(stagingPrefix)) continue;
+    if (!entry.isDirectory()) continue;
+    if (!entry.name.startsWith(stagingPrefix) && entry.name !== goLiveBuild) continue;
     const root = join(scratch, entry.name, DISK_ROOT_DIR);
     roots.push(root, stagedPath(root));
   }

@@ -1388,6 +1388,37 @@ describe("waitron-restore restore, the venue folder", () => {
     },
   );
 
+  it("refuses while a swap to live is unfinished, and still restores again before a first start", async () => {
+    const stateDir = await mkdtemp(join(tmpdir(), "waitron-restore-swap-"));
+    onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
+    await publishRestoreFlow(
+      stateDir,
+      { version: 1, phase: "first-start", request: {} },
+      async () => {},
+    );
+    const artifactPath = await makeArtifact(stateDir);
+    const out: string[] = [];
+    const release = vi.fn();
+    const restore = vi.fn(async () => {});
+    const run = () =>
+      runRestore({
+        argv: ["restore", artifactPath],
+        env: { WAITRON_BACKUP_RECOVERY_KEY: RECOVERY_KEY, WAITRON_STATE_DIR: stateDir },
+        lockVenue: async () => ({ release }),
+        out: (line) => out.push(line),
+        restore,
+      });
+    expect(await run()).toBe(0);
+    expect(restore).toHaveBeenCalledOnce();
+    release.mockClear();
+    await mkdir(join(stateDir, "go-live"));
+    await writeFile(join(stateDir, "go-live/swap.json"), "unreadable");
+    expect(await run()).toBe(1);
+    expect(out.at(-1)).toBe("restore failed: go_live.swap_unfinished");
+    expect(restore).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalledOnce();
+  });
+
   const IN_USE =
     "restore failed: provisioning.database_in_use — another process, usually the Waitron server, is using this venue folder; stop it first (docker compose stop app)";
 
