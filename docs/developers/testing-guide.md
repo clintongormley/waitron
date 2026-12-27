@@ -942,6 +942,12 @@ On 21 December 2026 the A2160 reviewer logged timer steps in
 during `userEvent.click` in 27 of 30 runs. One run failed the check a millisecond before
 the two-minute deadline. With the button's own `.click()`, 60 of 60 runs passed.
 
+The step is 50 ms of fake time for every 50 ms the click takes: `advanceFakeTimersWhilePending`
+in `@vitest/browser` 5.1.2's `dist/context.js`. So a test passes on a quick machine and fails on a
+slow one. On 27 December 2026 a guest menu retry test failed that way in CI, where its click took
+51 ms. With Chromium slowed twelve times (`Emulation.setCPUThrottlingRate`) it failed 20 of 20 runs,
+and passed 20 of 20 with the button's own `.click()`.
+
 ## Browser connection timeouts
 
 On Vitest 5.1.2 (21 December 2026), `pnpm exec vitest run src/dashboard/hours-view.test.ts`
