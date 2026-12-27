@@ -93,7 +93,13 @@ it.each([
   ["en-GB", ["Made", "Made by", "Pack number", "Master key", "Backup key"], "Box key"],
   [
     "es-ES",
-    ["Hecho", "Hecho por", "Número del paquete", "Clave maestra", "Clave de las copias"],
+    [
+      es["recovery_pack.row.made"],
+      es["recovery_pack.row.maker"],
+      es["recovery_pack.row.number"],
+      "Clave maestra",
+      "Clave de las copias",
+    ],
     "Clave del servidor",
   ],
 ] as const)(
@@ -137,7 +143,7 @@ it.each([
 
 it.each([
   ["en-GB", "Keys", "Make a new master key"],
-  ["es-ES", "Claves", "Crear una clave maestra nueva"],
+  ["es-ES", es["backup_check.keys"], es["recovery_pack.make_master_key"]],
 ] as const)("names Keys and Make a new master key in %s", async (locale, heading, make) => {
   setLocale(locale);
   const el = await mount(stubApi(STATES["up to date"]));
@@ -1193,7 +1199,7 @@ it("the line about the copies comes when the backup settings change and goes aft
 
 it.each([
   ["en-GB", "Print"],
-  ["es-ES", "Imprimir"],
+  ["es-ES", es["backup.front.print"]],
 ] as const)("the card's button reads Print (%s)", async (locale, words) => {
   setLocale(locale);
   const el = await mount(stubApi(STATES["up to date"]));
