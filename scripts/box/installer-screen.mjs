@@ -17,7 +17,7 @@ export function installerScreen(
   const asking = stage === "not-locked";
   const search = network === null ? null : networkStatus(network);
   // The search says "hotspot" even on a box whose Wi-Fi never opened.
-  const unopened = asking && search?.stage === "hotspot" && !hotspotActive;
+  const unopened = search?.stage === "hotspot" && !hotspotActive;
   const failed = stage === "booting" && bootFailed;
   const disk = state.target?.recognised ?? null;
   // Early removal stops the policy before it updates the stick flag.

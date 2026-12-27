@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createNetworkState, nextNetworkStep } from "./installer-network.mjs";
 import { installerScreen } from "./installer-screen.mjs";
+import { installerPage } from "./installer-page.mts";
+import { words } from "./i18n/installer-page.mjs";
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import { MICROSOFT_RESERVED_TYPE, WAITRON_LAYOUTS } from "./disk-state.mjs";
@@ -3281,7 +3283,7 @@ describe("the local installer screen", () => {
       network = nextNetworkStep(network, { atMs: 60000, ...event }).state;
     const events = [observed(survey([blankDisk()])), ramReady(AT)];
     const finding = last(play(events)).state;
-    expect(installerScreen(finding, network).network).toEqual({
+    expect(installerScreen(finding, network, { hotspotActive: true }).network).toEqual({
       stage: "hotspot",
       failure: "join-failed",
     });
@@ -3289,6 +3291,16 @@ describe("the local installer screen", () => {
       stage: "clock",
       network: null,
     });
+  });
+
+  it("asks only for a cable while the installer's Wi-Fi is due but not open", () => {
+    const { state } = last(play([observed(survey([blankDisk()])), ramReady(AT)]));
+    const due = { kind: "tick", atMs: 60_000 };
+    const network = nextNetworkStep(createNetworkState({ atMs: 0 }), due).state;
+    const html = installerPage(installerScreen(state, network, { hotspotActive: false }));
+    const t = words("es-ES");
+    expect(html).toContain(`<h1>${t("waitingInternet")}</h1><p class="how">${t("cable")}</p>`);
+    expect(html).not.toContain('<div class="code">');
   });
 
   it("distinguishes Windows disks with a keyboard from a blank disk without one", () => {
