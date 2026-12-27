@@ -15,6 +15,7 @@ export const expected = {
     added: "Editor engadiute ao rol Responsable o 13 nov. 2026 13:00 CET.",
   },
   replaced: {
+    "gl-ES": "Corner Bistro: este servidor foi substituído",
     "ca-ES": "Corner Bistro: aquest servidor s’ha substituït",
     "ca-ES-valencia": "Corner Bistro: este servidor s’ha substituït",
   },
@@ -31,3 +32,5 @@ export const expected = {
   pin: "Ha canviat el teu PIN de Waitron",
   pinText: "Alex ha canviat el teu PIN a Corner Bistro el 13 de nov. 2026 13:00 CET.",
 };
+
+export const fullDiskSubject = "o disco do servidor está cheo";

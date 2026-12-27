@@ -1,15 +1,13 @@
-import { mailTime } from "./mail-time.js";
+import { roleMembershipEmail } from "@waitron/ui-core/email";
 import { noticeEmail, readNoticeLogo } from "./text-email.js";
 import type { MailLogo } from "./mail-brand.js";
 import { mailPreference } from "./manager-email-recipients.js";
-import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { shownRoleName } from "@waitron/shared";
 import { cloudEmailLocale, cloudNoticeLabel } from "./cloud-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
 import { persons, readVenue } from "@waitron/db";
 import { eq } from "drizzle-orm";
 import { readCustomRoleNames, type BuiltInRoleKey } from "@waitron/identity";
-import { ROLE_MEMBERSHIP_EMAIL_WORDS } from "./i18n/role-membership-email.js";
 
 interface RoleMembershipWords {
   locale: string;
@@ -55,21 +53,16 @@ export function roleMembershipMail(deps: {
     },
     async compose(words, mail) {
       const timeZone = await deps.readTimeZone();
-      const copy = mailWords(ROLE_MEMBERSHIP_EMAIL_WORDS, mailLanguage(words.locale));
       const role = shownRoleName(
         { builtInKey: words.builtInKey, name: words.roleName },
         words.customRoles,
         words.locale,
       ).label;
-      const when = mailTime(words.at, words.locale, timeZone);
       return {
         ...(await noticeEmail(
           words.venue,
           words.locale,
-          {
-            subject: copy[words.change].subject(role),
-            text: copy[words.change].text(words.editorName, role, when),
-          },
+          roleMembershipEmail(words, role, timeZone),
           words.logo,
         )),
         staffNotice: {

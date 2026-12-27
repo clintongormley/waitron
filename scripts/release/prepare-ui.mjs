@@ -229,7 +229,7 @@ See the [source guide](https://github.com/${source.repository}/tree/${source.com
 `
         : `# @waitron-io/ui-core
 
-Use these shared account controls in a registry consumer. Release ${releaseVersion} comes from @waitron/ui-core@${source.version} at ${source.commit}. Waitron itself keeps its workspace imports.
+Use the shared account controls and import email wording and layouts from \`@waitron-io/ui-core/email\`. Release ${releaseVersion} comes from @waitron/ui-core@${source.version} at ${source.commit}. Waitron itself keeps its workspace imports.
 
 \`\`\`ts
 import "@waitron-io/ui-core/components/wt-input";

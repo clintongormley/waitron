@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxEmailMessage } from "../box-alert-email.js";
+import { boxEmailMessage } from "../../email.js";
 
 it.each([
   ["ca-ES", "aquest", "servei", "desar"],
@@ -144,4 +144,88 @@ it.each([
     ["backup.archives_deleted", { count: 1, date: day, lastDate: day }],
   ] as const)
     expect(boxEmailMessage(code, language, "Corner Bistro", facts).text).toContain(date);
+});
+
+it("keeps the recorded offset in Galician stop notices", () => {
+  const message = boxEmailMessage("start.unplanned_stop", "gl-ES", "Bistro", {
+    lastRunningAt: "2026-12-27T23:15:00Z",
+    lastRunningOffsetMinutes: 60,
+  });
+  expect(message.subject).toBe("Bistro: o servidor detívose sen aviso");
+  expect(message.text).toContain("28/12/2026 00:15");
+});
+
+it.each([
+  ["start.shutdown_paused", "shutdown paused"],
+  ["start.shutdown_upload_stalled", "backup upload stalled"],
+  ["fiscal.filing_warning", "tax agency may not have some invoices"],
+] as const)("names the reason for %s in the subject", (code, reason) => {
+  expect(boxEmailMessage(code, "en", "Bar").subject).toContain(reason);
+});
+
+it.each([
+  [
+    { source: "staff", device: "West", direction: "forward" },
+    "till West, confirmed by Ana, a staff member: moved forward",
+  ],
+  [{ source: "staff", direction: "back" }, "a till, confirmed by Ana, a staff member: moved back"],
+  [{ source: "setup" }, "setup or restore page, by Ana"],
+  [{ source: "setup", person: undefined }, "setup or restore page:"],
+  [{ source: "staff", unverified: true }, "could not confirm the change"],
+] as const)("describes the clock correction from %j", (params, phrase) => {
+  expect(
+    boxEmailMessage("clock.corrected", "en", "Bar", { person: "Ana", ...params }).text,
+  ).toContain(phrase);
+});
+
+it("names the person who set the clock during setup in both regional versions", () => {
+  for (const language of ["ca-ES", "ca-ES-valencia"] as const)
+    expect(
+      boxEmailMessage("clock.corrected", language, "Bar", { source: "setup", person: "Ana" }).text,
+    ).toContain("per part d’Ana");
+});
+
+it("distinguishes the failed upgrade from the version running again", () => {
+  expect(
+    boxEmailMessage("upgrade.rolled_back", "en", "Bar", { fromVersion: "1.2", toVersion: "1.3" })
+      .text,
+  ).toContain("upgrade to 1.3 did not complete. The box is back on 1.2");
+});
+
+it("names the person who downloaded a backup", () => {
+  expect(boxEmailMessage("backup.downloaded", "en", "Bar", { editorName: "Ann" }).text).toContain(
+    "Ann downloaded a backup",
+  );
+});
+
+it.each([
+  ["storage.disk_full", "es", "su botón Liberar"],
+  ["venue.bank_account_changed", "gl-ES", "Axustes do local → Negocio"],
+  ["start.shutdown_upload_stalled", "gl-ES", "enviar a última copia"],
+  ["start.selling_unconfirmed", "gl-ES", "localización das copias de seguridade"],
+  ["clock.corrected", "gl-ES", "coa hora dun punto de venda, confirmada por Ana"],
+] as const)("uses the dashboard wording for %s in %s", (code, language, phrase) => {
+  expect(boxEmailMessage(code, language, "Bar", { source: "staff", person: "Ana" }).text).toContain(
+    phrase,
+  );
+});
+
+it("explains a backup shortfall when both amounts round to 2 GB", () => {
+  for (const [language, phrase] of [
+    ["en", "less free space"],
+    ["es", "menos espacio libre del que necesita la copia (alrededor de"],
+    ["ca-ES", "menys espai lliure del que necessita la còpia (al voltant de"],
+    ["ca-ES-valencia", "menys espai lliure del que necessita la còpia (al voltant de"],
+    ["gl-ES", "menos espazo libre do que precisa a copia de seguridade (arredor de"],
+  ] as const) {
+    const message = (availableBytes: number) =>
+      boxEmailMessage("backup.run_stopped", language, "Bistro", {
+        neededBytes: 2_000_000_000,
+        availableBytes,
+      }).text;
+    const rounded = message(1_960_000_000);
+    expect(rounded).toContain(phrase);
+    expect(rounded.match(/2/g)).toHaveLength(1);
+    expect(message(1_000_000_000)).toMatch(/2.*1/);
+  }
 });

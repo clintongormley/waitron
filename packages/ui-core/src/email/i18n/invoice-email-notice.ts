@@ -1,3 +1,5 @@
+import { mailWords } from "./mail-words.js";
+
 /** The invoice notice the help guide describes (`guide/<language>/data-protection.md#invoice-notice`). */
 export interface InvoiceEmailNoticeWords {
   readonly purpose: string;
@@ -7,7 +9,10 @@ export interface InvoiceEmailNoticeWords {
   readonly contact: string;
 }
 
-export const INVOICE_EMAIL_NOTICE_WORDS: Record<"en" | "es" | "ca-ES", InvoiceEmailNoticeWords> & {
+export const INVOICE_EMAIL_NOTICE_WORDS: Record<
+  "en" | "es" | "gl-ES" | "ca-ES",
+  InvoiceEmailNoticeWords
+> & {
   "ca-ES-valencia": Partial<InvoiceEmailNoticeWords>;
 } = {
   en: {
@@ -28,6 +33,15 @@ export const INVOICE_EMAIL_NOTICE_WORDS: Record<"en" | "es" | "ca-ES", InvoiceEm
       "Si las sugerencias de dirección estaban activadas, Waitron Cloud pudo enviar a Google Maps la dirección que escribió el personal y la sugerencia que eligió, si eligió alguna.",
     contact: "Derechos y más información: {contacts}",
   },
+  "gl-ES": {
+    purpose:
+      "Protección de datos. {venue} usa o teu nome, número fiscal e domicilio para emitir esta factura e cumprir as súas obrigas fiscais.",
+    purposeWithRecord:
+      "Protección de datos. {venue} usa o teu nome, número fiscal e domicilio para emitir esta factura e cumprir as súas obrigas fiscais, entre elas enviar á Axencia Tributaria un rexistro da factura co teu nome e número fiscal.",
+    addressSearch:
+      "Se estaban activadas as suxestións de enderezos, é posible que Waitron Cloud enviase a Google Maps o enderezo que escribiu o persoal e a suxestión que escollese, de ser o caso.",
+    contact: "Dereitos e máis información en {contacts}",
+  },
   "ca-ES": {
     purpose:
       "Protecció de dades. {venue} tracta el vostre nom, el vostre NIF i la vostra adreça per emetre aquesta factura i complir les obligacions fiscals.",
@@ -46,3 +60,46 @@ export const INVOICE_EMAIL_NOTICE_WORDS: Record<"en" | "es" | "ca-ES", InvoiceEm
       "Si els suggeriments d’adreces estaven activats, és possible que Waitron Cloud enviara a Google Maps l’adreça que va escriure el personal i el suggeriment que va triar, si en va triar cap.",
   },
 };
+
+export interface InvoiceEmailPrivacy {
+  privacyNoticeUrl: string | null;
+  privacyEmail: string | null;
+  /** The sale has a filed tax record, which the box sends to the tax authority. */
+  taxRecord: boolean;
+}
+
+export function invoicePrivacyNotice(locale: string, venue: string, privacy: InvoiceEmailPrivacy) {
+  const contacts = [privacy.privacyEmail, privacy.privacyNoticeUrl].filter(
+    (contact): contact is string => contact !== null,
+  );
+  if (contacts.length === 0) return undefined;
+  const language =
+    locale === "gl-ES" || locale === "ca-ES" || locale === "ca-ES-valencia"
+      ? locale
+      : locale.split("-")[0] === "en"
+        ? "en"
+        : "es";
+  const words = mailWords(INVOICE_EMAIL_NOTICE_WORDS, language);
+  const [before, after] = words.contact.split("{contacts}");
+  return {
+    noticeLanguage: language,
+    notice: [
+      (privacy.taxRecord ? words.purposeWithRecord : words.purpose).replace("{venue}", () => venue),
+      "\n",
+      words.addressSearch,
+      "\n",
+      before!,
+      ...contacts.flatMap((label, index) => [
+        ...(index ? [", "] : []),
+        {
+          label,
+          url:
+            label === privacy.privacyEmail
+              ? "mailto:" + encodeURIComponent(label).replace("%40", "@")
+              : label,
+        },
+      ]),
+      after!,
+    ],
+  };
+}

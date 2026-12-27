@@ -288,8 +288,11 @@ export function formatZoneName(
     : name;
 }
 
-export function formatNumericMinute(instant: Date, locale: string): string {
-  const timeZone = browserTimeZone();
+export function formatNumericMinute(
+  instant: Date,
+  locale: string,
+  timeZone = browserTimeZone(),
+): string {
   if (fallbackLanguage(locale, Intl.DateTimeFormat) === "eu") {
     const { day, time } = calendarMinute(instant, timeZone);
     return day.replaceAll("-", "/") + " " + time;

@@ -1,10 +1,7 @@
-import { formatAbsoluteDate } from "@waitron/shared";
-import { catalanTemplate } from "./i18n/catalan-mail.js";
+import { attendanceEmail, type RegionalMailLocale } from "@waitron/ui-core/email";
 import { noticeEmail, readNoticeLogo } from "./text-email.js";
 import type { MailLogo } from "./mail-brand.js";
 import { mailPreference } from "./manager-email-recipients.js";
-import { fillTemplate } from "./fill-template.js";
-import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import { eq } from "drizzle-orm";
 import { MAIL_LIFETIME_MS, readMail, readVenue, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
@@ -17,14 +14,13 @@ import {
   retireObsoleteRotaQuestions,
 } from "@waitron/workforce";
 import { reconcileAttendanceDay } from "./attendance-discovery.js";
-import { ATTENDANCE_EMAIL_WORDS } from "./i18n/attendance-email.js";
 import { cloudEmailLocale } from "./cloud-email.js";
 import type { RetryCache } from "./paid-mail-retry.js";
 import type { MailKindOwner, MailMessage } from "./mail-sender.js";
 
 export interface AttendanceReminder {
   locale: "en" | "es";
-  regionalLocale?: RegionalMailLocale;
+  regionalLocale?: RegionalMailLocale | "gl-ES";
   businessDay: string;
   venueName: string;
   missingKinds: readonly ("in" | "out")[];
@@ -33,17 +29,9 @@ export function attendanceReminderMessage(
   { locale, regionalLocale, businessDay, venueName, missingKinds }: AttendanceReminder,
   cloud?: { timeZone: string; expiresAt: string },
 ): MailMessage {
-  const copy = mailWords(ATTENDANCE_EMAIL_WORDS, regionalLocale ?? locale);
   const missing = missingKinds.length === 2 ? "both" : missingKinds[0] === "in" ? "in" : "out";
-  const words = { in: copy.missingIn, out: copy.missingOut, both: copy.missingBoth };
-  const values = {
-    businessDay: formatAbsoluteDate(businessDay, regionalLocale ?? locale),
-    venueName,
-    missing: words[missing],
-  };
   return {
-    subject: fillTemplate(copy.subject, values),
-    text: fillTemplate(regionalLocale ? catalanTemplate(copy.text, values) : copy.text, values),
+    ...attendanceEmail(regionalLocale ?? locale, businessDay, venueName, missing),
     ...(cloud && {
       staffNotice: {
         class: "attendance_question",
@@ -93,12 +81,13 @@ export function attendanceReminderMail(deps: {
     missingKinds: AttendanceReminder["missingKinds"],
   ): Promise<{ recipient: string; prepared: Prepared }> {
     const venue = await readVenue(tx);
-    const { language, regionalLocale } = mailPreference(deps.venueLanguage, current.person.locale);
+    const { language, localLanguage } = mailPreference(deps.venueLanguage, current.person.locale);
     return {
       recipient: current.person.email!.trim(),
       prepared: {
         locale: language,
-        regionalLocale,
+        regionalLocale:
+          localLanguage === "en" || localLanguage === "es" ? undefined : localLanguage,
         businessDay: current.day.businessDay,
         logo: await readNoticeLogo(tx),
         venueName: venue.name,

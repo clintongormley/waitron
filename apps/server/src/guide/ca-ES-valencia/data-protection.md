@@ -105,7 +105,7 @@ _correu electrònic de privacitat_, _adreça de la pàgina de privacitat_.
 
 Quan Waitron envia una factura completa per correu, hi inclou l’avís amb la raó social i el correu i
 la pàgina de la targeta **Privacitat**. Si fas servir un servidor de correu propi, l’avís seguix
-l’idioma de la factura en anglés, català i valencià. Per als altres idiomes apareix en castellà.
+l’idioma de la factura en anglés, català, valencià i gallec. Per als altres idiomes apareix en castellà.
 Només esmenta l’Agència Tributària si el servidor li envia el registre de la factura. Inclou la
 frase condicional sobre els suggeriments d’adreces. Si no has indicat ni el correu ni la pàgina, el
 missatge no inclou cap avís. Com que arriba després de recollir les dades, mostra també l’avís on

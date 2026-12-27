@@ -1,7 +1,27 @@
+import {
+  boxEmailMessage,
+  BOX_EMAIL_WORDS,
+  INCIDENT_EMAIL_CODES,
+  BACKUP_REFUSED_EMAIL_CODE,
+  UPGRADE_ROLLBACK_EMAIL_CODE,
+  BANK_ACCOUNT_CHANGED_EMAIL_CODE,
+  BACKUP_DOWNLOADED_EMAIL_CODE,
+  type BoxEmailCode,
+  type IncidentEmailCode,
+  type BoxAlertCode as EmailCode,
+} from "@waitron/ui-core/email";
+export {
+  boxEmailMessage,
+  INCIDENT_EMAIL_CODES,
+  BACKUP_REFUSED_EMAIL_CODE,
+  BANK_ACCOUNT_CHANGED_EMAIL_CODE,
+  BACKUP_DOWNLOADED_EMAIL_CODE,
+  type BoxEmailCode,
+  type IncidentEmailCode,
+  type BoxAlertCode,
+} from "@waitron/ui-core/email";
 import type { MailLogo } from "./mail-brand.js";
-import { noticeEmail, readNoticeLogo, type NoticeDetails } from "./text-email.js";
-import { catalanTemplate } from "./i18n/catalan-mail.js";
-import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
+import { noticeEmail, readNoticeLogo } from "./text-email.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { KeyRing } from "@waitron/credentials";
@@ -16,46 +36,22 @@ import {
   type Database,
 } from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
-import { formatAbsoluteDate, formatBytes, formatDuration } from "@waitron/shared";
+import type { OutputLanguage } from "@waitron/shared";
 import type { BackupOutcomeHolder } from "./alert-sources.js";
-import {
-  backupEmailWords,
-  createBackupWatch,
-  type BackupEmailFacts,
-  type BackupReads,
-} from "./backup-stopped-email.js";
+import { createBackupWatch, type BackupReads } from "./backup-stopped-email.js";
 import type { LastOfferedUpgrade } from "./box-host-client.js";
 import { isCloudBoxAlert, isPaidCloudBoxAlert } from "./cloud-email.js";
 import type { DiskFullState } from "./disk-full-state.js";
 import { resolveEmailDeliveryIn, type EmailDelivery } from "./email-delivery.js";
-import { fillTemplate } from "./fill-template.js";
 import type { FreeSpaceState } from "./free-space-watch.js";
-import {
-  BACKUP_DELETED_EMAIL_WORDS,
-  BACKUP_DOWNLOADED_EMAIL_WORDS,
-  BANK_ACCOUNT_CHANGED_EMAIL_WORDS,
-  BACKUP_REFUSED_EMAIL_WORDS,
-  BOX_EMAIL_WORDS,
-  FILING_WARNING_WORDS,
-  CLOCK_CORRECTED_EMAIL_WORDS,
-  REPLACED_EMAIL_WORDS,
-  SELLING_UNCONFIRMED_EMAIL_WORDS,
-  SHUTDOWN_PAUSED_EMAIL_WORDS,
-  SHUTDOWN_UPLOAD_STALLED_EMAIL_WORDS,
-  UNPLANNED_STOP_EMAIL_WORDS,
-  UPGRADE_ROLLBACK_EMAIL_WORDS,
-} from "./i18n/box-emails.js";
 import type { Logger } from "./logger.js";
-import { receiptDateTimeNumeric } from "./receipt-dates.js";
 import {
-  readManagerEmailRecipients,
+  readStaffEmailRecipients,
   type ManagerEmailRecipient,
 } from "./manager-email-recipients.js";
 import type { StaffNoticesRead } from "./staff-notices.js";
 import type { TextEmailOutcome, TextEmailSender } from "./text-email.js";
 import type { JobDefinition } from "./job-runner.js";
-
-export type BoxEmailCode = keyof typeof BOX_EMAIL_WORDS;
 
 /** The codes the duty reads from the stop and the warning. */
 export const STORAGE_EMAIL_CODES = ["storage.space_low", "storage.disk_full"] as const;
@@ -64,48 +60,12 @@ export function isBoxEmailCode(code: string): code is BoxEmailCode {
   return Object.hasOwn(BOX_EMAIL_WORDS, code);
 }
 
-/** The alerts the duty emails while they stay open, read from the incidents table; a
- * `clock.corrected` one is emailed even once handled, see `createBoxEmailDuty`'s `remember`. */
-export const INCIDENT_EMAIL_CODES = [
-  "backup.archives_deleted",
-  "clock.corrected",
-  "start.unplanned_stop",
-  "start.shutdown_paused",
-  "start.shutdown_upload_stalled",
-  "start.selling_unconfirmed",
-  "start.replaced",
-] as const;
-
-export type IncidentEmailCode = (typeof INCIDENT_EMAIL_CODES)[number];
-
 export interface EmailedIncident {
   readonly id: string;
   readonly code: IncidentEmailCode;
   readonly params: Readonly<Record<string, unknown>>;
 }
 
-/** Emailed once for each unbroken string of backup runs whose `runStopped` names
- * `backup.staging_space_low` that one of its checks sees. */
-export const BACKUP_REFUSED_EMAIL_CODE = "backup.run_stopped";
-
-const UPGRADE_ROLLBACK_EMAIL_CODE = "upgrade.rolled_back";
-
-/** Queued by `queueBankAccountChangedMail`, outside the duty's episodes. */
-export const BANK_ACCOUNT_CHANGED_EMAIL_CODE = "venue.bank_account_changed";
-
-/** Queued by `queueBackupDownloadedMail`, for holders of `node.manage` only. */
-export const BACKUP_DOWNLOADED_EMAIL_CODE = "backup.downloaded";
-
-export type BoxAlertCode =
-  | "fiscal.filing_warning"
-  | BoxEmailCode
-  | IncidentEmailCode
-  | typeof BACKUP_REFUSED_EMAIL_CODE
-  | BackupEmailFacts["code"]
-  | typeof UPGRADE_ROLLBACK_EMAIL_CODE
-  | typeof BANK_ACCOUNT_CHANGED_EMAIL_CODE
-  | typeof BACKUP_DOWNLOADED_EMAIL_CODE;
-type EmailCode = BoxAlertCode;
 export const boxAlertMailKey = (episodeId: string, personId: string) =>
   `alert:${episodeId}:${personId}`;
 
@@ -117,173 +77,6 @@ export function transientBoxAlertMail() {
     isNull(outgoingMail.finishedAt),
     sql`coalesce(json_extract(${outgoingMail.params}, '$.code'), '') not in (${UPGRADE_ROLLBACK_EMAIL_CODE}, ${BANK_ACCOUNT_CHANGED_EMAIL_CODE}, ${BACKUP_DOWNLOADED_EMAIL_CODE}, ${"backup.overdue"}, ${"backup.resumed"})`,
   );
-}
-
-/** Each time placeholder and the param holding the offset it is written in. */
-const TIME_PLACEHOLDERS = {
-  clockAt: "offsetMinutes",
-  before: "beforeOffsetMinutes",
-  after: "afterOffsetMinutes",
-  changedAt: "changedAtOffset",
-  downloadedAt: "downloadedAtOffset",
-  lastRunningAt: "lastRunningOffsetMinutes",
-} as const;
-
-/** A code's subject and text, with the slots only that code fills in `values`. */
-function wordsFor(
-  code: EmailCode,
-  language: "en" | "es" | RegionalMailLocale | "gl-ES",
-  params?: Readonly<Record<string, unknown>>,
-): { subject: string; text: string; values?: Record<string, string>; details?: NoticeDetails } {
-  if (code === "fiscal.filing_warning") return FILING_WARNING_WORDS[language];
-  if (language === "gl-ES") language = "es";
-  const locale = language === "es" ? "es-ES" : language === "en" ? "en-GB" : language;
-  if (code === "start.shutdown_paused") return mailWords(SHUTDOWN_PAUSED_EMAIL_WORDS, language);
-  if (code === "start.shutdown_upload_stalled")
-    return mailWords(SHUTDOWN_UPLOAD_STALLED_EMAIL_WORDS, language);
-  if (code === "start.unplanned_stop") return mailWords(UNPLANNED_STOP_EMAIL_WORDS, language);
-  if (code === "start.selling_unconfirmed")
-    return mailWords(SELLING_UNCONFIRMED_EMAIL_WORDS, language);
-  if (code === "start.replaced") return mailWords(REPLACED_EMAIL_WORDS, language);
-  if (code === "backup.archives_deleted") {
-    const words = mailWords(BACKUP_DELETED_EMAIL_WORDS, language);
-    const count = params?.["count"];
-    const day = (name: string) => {
-      const value = params?.[name];
-      return typeof value === "string" ? formatAbsoluteDate(value, locale) : "";
-    };
-    const template =
-      params?.["severalDays"] === true ? words.severalDays : count === 1 ? words.one : words.text;
-    return {
-      subject: words.subject,
-      text: template,
-      values: { count: String(count), date: day("date"), lastDate: day("lastDate") },
-    };
-  }
-  if (code === BACKUP_REFUSED_EMAIL_CODE) {
-    const words = mailWords(BACKUP_REFUSED_EMAIL_WORDS, language);
-    return {
-      subject: words.subject,
-      text: words.text,
-      values: {
-        needed: formatBytes(params?.["neededBytes"], language),
-        available: formatBytes(params?.["availableBytes"], language),
-      },
-    };
-  }
-  if (code === "backup.overdue" || code === "backup.resumed")
-    return backupEmailWords({ code, ...params } as BackupEmailFacts, language, locale);
-  if (code === UPGRADE_ROLLBACK_EMAIL_CODE) {
-    return {
-      ...mailWords(UPGRADE_ROLLBACK_EMAIL_WORDS, language),
-      values: {
-        fromVersion: String(params?.["fromVersion"] ?? ""),
-        toVersion: String(params?.["toVersion"] ?? ""),
-      },
-    };
-  }
-  if (code === BACKUP_DOWNLOADED_EMAIL_CODE)
-    return {
-      ...mailWords(BACKUP_DOWNLOADED_EMAIL_WORDS, language),
-      values: { editorName: String(params?.["editorName"] ?? "") },
-    };
-  if (code === BANK_ACCOUNT_CHANGED_EMAIL_CODE) {
-    const words = mailWords(BANK_ACCOUNT_CHANGED_EMAIL_WORDS, language);
-    const account = (name: string) => {
-      const value = params?.[name];
-      return typeof value === "string" ? value : words.none;
-    };
-    const editor = params?.["editorName"];
-    const editorName = typeof editor === "string" ? editor.trim() : "";
-    const body = editorName ? words.changed : words.changedWithoutName;
-    const previousAccount = account("previousAccount");
-    const newAccount = account("newAccount");
-    return {
-      subject: words.subject,
-      details: {
-        body,
-        rows: [
-          [
-            fillTemplate(words.previous, { previousAccount: "" }).trim().replace(/:$/, ""),
-            previousAccount,
-          ],
-          [fillTemplate(words.current, { newAccount: "" }).trim().replace(/:$/, ""), newAccount],
-        ],
-        notice: [words.check],
-      },
-      text: [`${body}\n`, words.previous, `${words.current}\n`, words.check].join("\n"),
-      values: {
-        editorName,
-        previousAccount,
-        newAccount,
-      },
-    };
-  }
-  if (code === "clock.corrected") {
-    const words = mailWords(CLOCK_CORRECTED_EMAIL_WORDS, language);
-    const direction = params?.["direction"];
-    const step = fillTemplate(
-      direction === "forward" ? words.forward : direction === "back" ? words.back : words.moved,
-      { duration: formatDuration(params?.["stepMs"], locale) },
-    );
-    const name = params?.["person"];
-    const person = typeof name === "string" ? name : "—";
-    const source = params?.["source"];
-    let subject: string = words.subject;
-    let text: string = words.admin;
-    const values: Record<string, string> = { step, person };
-    if (params?.["unverified"] === true) {
-      subject = words.unverifiedSubject;
-      text = words.unverified;
-    } else if (source === "staff") {
-      const device = params?.["device"];
-      values["till"] =
-        typeof device === "string" ? fillTemplate(words.namedTill, { device }) : words.unnamedTill;
-      text = words.staff;
-    } else if (source === "setup") {
-      values["person"] =
-        typeof name === "string"
-          ? fillTemplate(
-              language === "ca-ES" || language === "ca-ES-valencia"
-                ? catalanTemplate(words.setupPerson, { name })
-                : words.setupPerson,
-              { name },
-            )
-          : "";
-      text = words.setup;
-    }
-    return { subject, text, values };
-  }
-  return mailWords(BOX_EMAIL_WORDS[code], language);
-}
-
-export function boxEmailMessage(
-  code: EmailCode,
-  language: "en" | "es" | RegionalMailLocale | "gl-ES",
-  venue: string,
-  params?: Readonly<Record<string, unknown>>,
-): { subject: string; text: string; details?: NoticeDetails } {
-  const words = wordsFor(code, language, params);
-  const values: Record<string, string> = { ...words.values };
-  for (const [name, offsetName] of Object.entries(TIME_PLACEHOLDERS)) {
-    const at = params?.[name];
-    const offset = params?.[offsetName];
-    if (typeof at === "string" && typeof offset === "number")
-      values[name] = receiptDateTimeNumeric(at, "en-GB", offset);
-  }
-  const slots = { venue, ...values };
-  const render = (template: string) =>
-    fillTemplate(
-      language === "ca-ES" || language === "ca-ES-valencia"
-        ? catalanTemplate(template, values)
-        : template,
-      slots,
-    );
-  return {
-    subject: render(words.subject),
-    text: render(words.text),
-    ...(words.details && { details: { ...words.details, body: render(words.details.body) } }),
-  };
 }
 
 /** The open alerts of `INCIDENT_EMAIL_CODES`, oldest first, read in one write-lock turn with no
@@ -306,7 +99,7 @@ export const BOX_EMAIL_CHECK_MS = 60_000;
 export interface BoxEmailContext {
   readonly venue: string;
   readonly logo?: MailLogo;
-  readonly recipients: readonly ManagerEmailRecipient[];
+  readonly recipients: readonly (ManagerEmailRecipient & { localLanguage?: OutputLanguage })[];
   readonly delivery: EmailDelivery;
 }
 
@@ -327,7 +120,15 @@ export async function readBoxEmailContext(
     return {
       ...(logo && { logo }),
       venue: (await readVenue(db)).name,
-      recipients: await readManagerEmailRecipients(db, deps.venueLanguage),
+      recipients: (await readStaffEmailRecipients(db, deps.venueLanguage, "system.manage")).map(
+        ({ personId, email, language, regionalLocale, localLanguage }) => ({
+          personId,
+          email,
+          language,
+          ...(regionalLocale && { regionalLocale }),
+          ...(localLanguage === "gl-ES" && { localLanguage }),
+        }),
+      ),
       delivery: await resolveEmailDeliveryIn(db, deps.ring, deps.practiceMode, deps.captureOnly),
     };
   });
@@ -461,7 +262,7 @@ export function createBoxEmailDuty(deps: {
       if (stopped) return;
       let outcome: TextEmailOutcome;
       try {
-        const language = recipient.regionalLocale ?? recipient.language;
+        const language = recipient.localLanguage ?? recipient.regionalLocale ?? recipient.language;
         const words = boxEmailMessage(episode.code, language, ctx.venue, episode.params);
         const message = await noticeEmail(ctx.venue, language, words, ctx.logo, deps.log);
         if (stopped) return;

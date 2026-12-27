@@ -1,16 +1,13 @@
 import { readdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { SETUP_PLACEHOLDER_HTML } from "../setup-api.js";
 import { renderTrustPage } from "../trust-page.js";
 import { holderStalledText } from "./recovery-page.js";
 
 // The Waitron machine is "the box" in English and "servidor" in Spanish, never "equipo" (owner,
-// 2026-11-22). Weaker than its name: it reads every export of the tables in this folder (calling a
-// function export with placeholder arguments, and skipping one that throws), the trust page's and
-// the setup placeholder's visible text; not other pages written inline, nor log lines and
-// command-line output.
+// 2026-11-22). Weaker than its name: it walks the tables here and in ui-core/src/email/i18n,
+// skips functions that throw on placeholder arguments and checks the visible text of the trust
+// page and setup placeholder. It misses other inline pages, logs and command-line output.
 const OTHER_SERVERS = [
   /\b(mail|SMTP|time)[- ]servers?\b/gi,
   /\bthe Servers page\b/g,
@@ -26,13 +23,16 @@ const OTHER_SPARE_NAMES = /\bservidor (en espera|de recanvi)\b|\bstandby\b/i;
 const tables: Record<string, Record<string, unknown>> = {};
 
 beforeAll(async () => {
-  const here = dirname(fileURLToPath(import.meta.url));
-  for (const file of readdirSync(here).sort())
-    if (file.endsWith(".ts") && !file.endsWith(".test.ts"))
-      tables[`./${file}`] = (await import(`./${file.replace(/\.ts$/, ".js")}`)) as Record<
-        string,
-        unknown
-      >;
+  for (const [prefix, folder] of Object.entries({
+    "./": new URL("./", import.meta.url),
+    "email/": new URL("../../../../packages/ui-core/src/email/i18n/", import.meta.url),
+  }))
+    for (const file of readdirSync(folder).sort())
+      if (file.endsWith(".ts") && !file.endsWith(".test.ts"))
+        tables[prefix + file] = (await import(new URL(file, folder).href)) as Record<
+          string,
+          unknown
+        >;
 });
 
 function collect(value: unknown, path: string, out: [string, string][], depth = 0): void {
@@ -110,6 +110,14 @@ describe("the server's pages' word for the Waitron machine", () => {
       "./start-again-page.ts:START_AGAIN_PAGE_WORDS",
       "./start-clock-waiting.ts:START_CLOCK_WAITING_WORDS",
       "./box-emails.ts:BOX_EMAIL_WORDS",
+      "email/account-email.ts:ACCOUNT_EMAIL_WORDS",
+      "email/backup.ts:BACKUP_STOPPED_EMAIL_WORDS",
+      "email/attendance-email.ts:ATTENDANCE_EMAIL_WORDS",
+      "email/monthly-hours-email.ts:MONTHLY_HOURS_EMAIL_WORDS",
+      "email/role-membership-email.ts:ROLE_MEMBERSHIP_EMAIL_WORDS",
+      "email/security-change-email.ts:SECURITY_CHANGE_EMAIL_WORDS",
+      "email/email-changed-email.ts:EMAIL_CHANGED_WORDS",
+      "email/invoice-email-notice.ts:INVOICE_EMAIL_NOTICE_WORDS",
       "./trust-page.ts:NOT_SET_UP_WORDS",
       "./connection-bootstrap-page.ts:CONNECTION_TEXT",
       "setup:SETUP_PLACEHOLDER_HTML",

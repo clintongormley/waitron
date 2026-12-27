@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { WAITRON_DEFAULTS } from "./theme/waitron.js";
-import { renderEmail } from "./email.js";
+import { certificateReminderEmail, dailyReportEmail, renderEmail, renderNotice } from "./email.js";
 
 const facts = {
   language: "en-GB",
@@ -151,4 +151,83 @@ it("keeps the bank label in one piece next to a named account on a phone", () =>
   } finally {
     phone.remove();
   }
+});
+
+it("shows a notice heading without the sender and keeps the action address in plain text", () => {
+  const subject = "Bistro: backups stopped";
+  const { html, text } = renderNotice(WAITRON_DEFAULTS, {
+    sender: "Bistro",
+    language: "en-GB",
+    subject,
+    text: "Last backup on Monday.",
+    details: { body: "Backups stopped.", rows: [["Last backup", "Monday"]], notice: [] },
+    action: { label: "Open Backups", url: "https://example.org/backup" },
+  });
+  expect(html).toMatch(
+    /<h3[^>]*>Backups stopped<\/h3>.*Backups stopped\..*Last backup<\/th>.*Monday<\/td>.*>Open Backups<\/a>/s,
+  );
+  expect(text).toBe("Last backup on Monday.\n\nOpen Backups: https://example.org/backup");
+});
+
+it("puts missing orders and the remaining count between the daily total and rows", () => {
+  const { subject, text, html } = dailyReportEmail(WAITRON_DEFAULTS, {
+    sender: "Main room",
+    locale: "en-GB",
+    businessDay: "2026-10-12",
+    salesUrl: "https://box.test/report",
+    totals: {
+      billsClosed: { count: 1, total: "12.00" },
+      gross: "12.00",
+      received: "10.00",
+      tips: "1.00",
+      deferredPayments: "2.00",
+    },
+    stuckOrders: { numbers: [1, 4, 12, 42], more: 3 },
+  });
+  expect(subject).toBe("Sales & takings · 12 Oct 2026");
+  expect(html).toContain('lang="en-GB"');
+  for (const body of [text, html]) {
+    expect(body).toMatch(
+      /€12\.00.*close orders 1, 4, 12, 42 and 3 more.*Bills closed.*1 · €12\.00/s,
+    );
+  }
+});
+
+it("distinguishes a certificate due today from one already expired on the same date", () => {
+  const date = "2026-10-25";
+  expect(certificateReminderEmail("en", { stage: "due", date, daysLeft: 0 }).subject).toBe(
+    "AEAT certificate expires today (25 Oct 2026)",
+  );
+  expect(certificateReminderEmail("en", { stage: "expired", date }).subject).toBe(
+    "AEAT certificate expired on 25 Oct 2026",
+  );
+});
+
+it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+  "keeps the expiry date and counts down only future days in %s",
+  (language) => {
+    const date = "2026-10-25";
+    const due = (daysLeft: number) =>
+      certificateReminderEmail(language, { stage: "due", date, daysLeft });
+    const today = due(0);
+    const expired = certificateReminderEmail(language, { stage: "expired", date });
+    for (const days of [1, 14]) {
+      const reminder = due(days);
+      expect(reminder.text).toContain(" " + days + " ");
+      expect(reminder.subject).not.toBe(today.subject);
+      expect(reminder.subject).not.toBe(expired.subject);
+    }
+    expect(today.subject).not.toBe(expired.subject);
+    for (const reminder of [today, expired]) {
+      expect(reminder.text).toContain(reminder.subject);
+      expect(reminder.subject).toMatch(/25 .+ 2026/);
+      expect(reminder.text).not.toContain(" 0 ");
+    }
+  },
+);
+
+it("keeps waiting page links and internal helpers out of the email entry point", async () => {
+  const api = await import("./email.js");
+  for (const key of ["REPLACED_PAGE_WORDS", "backupEmailWords", "ATTENDANCE_EMAIL_WORDS"])
+    expect(api).not.toHaveProperty(key);
 });

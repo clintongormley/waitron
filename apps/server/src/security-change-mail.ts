@@ -1,21 +1,17 @@
-import { mailTime } from "./mail-time.js";
+import { securityChangeEmail, type SecurityChange } from "@waitron/ui-core/email";
 import { noticeEmail, readNoticeLogo } from "./text-email.js";
 import type { MailLogo } from "./mail-brand.js";
 import { mailPreference } from "./manager-email-recipients.js";
-import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { persons, readVenue } from "@waitron/db";
 import { eq } from "drizzle-orm";
 import { cloudEmailLocale, cloudNoticeLabel } from "./cloud-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
-import { SECURITY_CHANGE_EMAIL_WORDS } from "./i18n/security-change-email.js";
 
 interface SecurityChangeWords {
   locale: string;
   logo: MailLogo | null;
   venue: string;
-  facts:
-    | { change: keyof typeof SECURITY_CHANGE_EMAIL_WORDS.en.changes }
-    | { change: "pin_changed_by_manager"; editorName: string };
+  facts: SecurityChange;
 }
 
 export function securityChangeMail(deps: {
@@ -54,40 +50,19 @@ export function securityChangeMail(deps: {
         timeZone,
         expiresAt: mail.notAfter,
       };
-      if (change === "pin_changed_by_manager") {
-        const language = mailLanguage(words.locale);
-        const copy = mailWords(SECURITY_CHANGE_EMAIL_WORDS, language).managerPin;
-        const dateLocale = language === "en" ? "en-GB" : words.locale;
-        const when = mailTime(mail.queuedAt, dateLocale, timeZone);
-        return {
-          ...(await noticeEmail(
-            words.venue,
-            words.locale,
-            { subject: copy.subject, text: copy.text(words.facts.editorName, words.venue, when) },
-            words.logo,
-          )),
-          staffNotice: {
-            ...notice,
-            facts: {
-              change,
-              editorName: cloudNoticeLabel(words.facts.editorName),
-              at: mail.queuedAt,
-            },
-          },
-        };
-      }
-      const copy = mailWords(SECURITY_CHANGE_EMAIL_WORDS, mailLanguage(words.locale));
-      const when = mailTime(mail.queuedAt, words.locale, timeZone);
       return {
         ...(await noticeEmail(
           words.venue,
           words.locale,
-          { subject: copy.subject, text: copy.text(words.venue, copy.changes[change], when) },
+          securityChangeEmail(words.locale, words.venue, mail.queuedAt, timeZone, words.facts),
           words.logo,
         )),
         staffNotice: {
           ...notice,
-          facts: { change, at: mail.queuedAt },
+          facts:
+            change === "pin_changed_by_manager"
+              ? { change, editorName: cloudNoticeLabel(words.facts.editorName), at: mail.queuedAt }
+              : { change, at: mail.queuedAt },
         },
       };
     },

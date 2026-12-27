@@ -1,3 +1,4 @@
+import { roundedShortfall } from "@waitron/shared/src/i18n/disk-space.js";
 import {
   alertMessage as registeredMessage,
   alertWords,
@@ -11,6 +12,8 @@ import {
   SETTLE_OVERPAID,
 } from "./alert-messages.js";
 
+import { currentLocale, t } from "./t.js";
+
 export { hasAlertMessage } from "@waitron/dashboard-kit";
 
 registerAlertMessages(ALERT_MESSAGES);
@@ -21,6 +24,15 @@ export function alertMessage(
   params: Readonly<Record<string, unknown>>,
   locale?: string,
 ) {
+  if (code === "backup.run_stopped" && params.spaceLow === true) {
+    const reason = roundedShortfall(
+      "backup",
+      params.neededBytes,
+      params.availableBytes,
+      locale ?? currentLocale(),
+    );
+    if (reason) return `${t("backup.fault.disk_low.first", locale)}. ${reason}`;
+  }
   const message = registeredMessage(code, params, locale);
   if (code !== "bill.overpaid") return message;
   return [

@@ -52,3 +52,20 @@ export const regionalWarnings = [
   ["es", "Puede que estos totales no incluyan"],
   ["ca-ES-valencia", "Pot ser que estos totals no incloguen"],
 ] as const;
+
+export const galicianMonthly = {
+  subject: "Revisa as horas de xaneiro de 2026",
+  text: "Hai 1 incidencia pendente. As horas de xaneiro de 2026 péchanse o 5 feb. 2026 00:00 CET.\n\nAbre Horas\nhttps://box.test/hours",
+};
+
+export const galicianAttendance = {
+  subject: "Fichaxes pendentes: 5 xan. 2026",
+  text: "O 5 xan. 2026, en Madrid, faltouche fichar a saída. Corrixe as horas a próxima vez que fiches a entrada.",
+};
+
+export const galicianBackups = {
+  link: "Abre Copias de seguridade",
+  place: "Almacenamento fóra do servidor",
+  "backup.overdue": "unha copia de seguridade deixou de funcionar",
+  "backup.resumed": "unha copia de seguridade volve funcionar",
+};

@@ -22,7 +22,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer, seedVenue } from "@waitron/db/testing/seed.js";
 import { loadKeyRing, deleteCredential } from "@waitron/credentials";
 import { FULL_INVOICE_DOCUMENT_FIXTURE as fixture } from "./testing/full-invoice-fixture.js";
-import { INVOICE_EMAIL_NOTICE_WORDS } from "./i18n/invoice-email-notice.js";
+import { INVOICE_EMAIL_NOTICE_WORDS } from "@waitron/ui-core/email";
 import { receiptDateTime } from "./receipt-dates.js";
 import { resolveInvoiceEmailDelivery } from "./email-delivery.js";
 import { smtpMailOutcome } from "./mail-sender.js";
@@ -281,25 +281,21 @@ it.each(["F2", "F1", "R5"] as const)(
   },
 );
 
-it.each([
-  ["en-GB", "Invoice FF/1 · TEST DOCUMENT", "DUPLICATE"],
-  ["es-ES", "Factura FF/1 · DOCUMENTO DE PRUEBA", "DUPLICADO"],
-  ["ca-ES", "Factura FF/1 · PROVA", "DUPLICAT"],
-  ["ca-ES-valencia", "Factura FF/1 · PROVA", "DUPLICAT"],
-  ["gl-ES", "Factura FF/1 · PROBA", "DUPLICADO"],
-  ["eu-ES", "Faktura FF/1 · PROBA", "BIKOIZKARIA"],
-])("says a %s practice invoice is practice, before the copy mark", async (locale, marked, copy) => {
-  const practice = { ...fixture, invoiceLocale: locale, simulated: true };
-  for (const [duplicate, caption] of [
-    [false, marked],
-    [true, `${marked} · ${copy}`],
-  ] as const) {
-    const message = await composeInvoiceEmail({ document: { ...practice, duplicate } });
-    expect(message.subject).toBe(caption);
-    expect(message.text?.split("\n")[1]).toBe(caption);
-    expect(message.html).toContain(`>${caption.slice(caption.indexOf(" · ") + 3)}</span></h3>`);
-  }
-});
+it.each([["eu-ES", "Faktura FF/1 · PROBA", "BIKOIZKARIA"]])(
+  "says a %s practice invoice is practice, before the copy mark",
+  async (locale, marked, copy) => {
+    const practice = { ...fixture, invoiceLocale: locale, simulated: true };
+    for (const [duplicate, caption] of [
+      [false, marked],
+      [true, `${marked} · ${copy}`],
+    ] as const) {
+      const message = await composeInvoiceEmail({ document: { ...practice, duplicate } });
+      expect(message.subject).toBe(caption);
+      expect(message.text?.split("\n")[1]).toBe(caption);
+      expect(message.html).toContain(`>${caption.slice(caption.indexOf(" · ") + 3)}</span></h3>`);
+    }
+  },
+);
 
 it("leaves the email of a live restaurant unmarked", async () => {
   for (const live of [{}, { simulated: false }]) {
@@ -1127,17 +1123,4 @@ describe("readInvoiceEmailPrivacy reads the privacy facts", () => {
     ).toEqual(expected);
     expect(asked).toEqual([saleId]);
   });
-});
-
-it.each([
-  ["ca-ES", "1.50", "1,50 €"],
-  ["ca-ES-valencia", "11.20", "11,20 €"],
-  ["ca-ES", "19.69", "19,69 €"],
-  ["ca-ES", "1500.00", "1.500,00 €"],
-  ["ca-ES", "1000000.00", "1.000.000,00 €"],
-])("shows the amount on its own line for %s and %s", async (invoiceLocale, total, amount) => {
-  const message = await composeInvoiceEmail({
-    document: { ...fixture, invoiceLocale, result: { ...fixture.result, total } },
-  });
-  expect(message.text).toBe("La Buena\nFactura FF/1\nTotal\n" + amount);
 });

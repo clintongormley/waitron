@@ -1,3 +1,4 @@
+import { collectionReadyEmail } from "@waitron/ui-core/email";
 import { WtDeleteDialog } from "@waitron/ui-core/components/wt-delete-dialog";
 import { WtLozenge } from "@waitron/ui-core/components/wt-lozenge";
 import { WtBanner } from "@waitron/ui-core/components/wt-banner";
@@ -158,3 +159,8 @@ document.body.dataset.recent = core.formatRecentMinute("2026-12-23T23:30:00Z", "
 });
 back.remove();
 document.body.dataset.ready = "true";
+
+const ready = collectionReadyEmail("ca-ES-valencia", "es", 42, "Bistro");
+if (ready.mail.language !== "ca-ES-valencia" || ready.mail.highlight.value !== "42") {
+  throw new Error("The collection email lost its language or order number");
+}

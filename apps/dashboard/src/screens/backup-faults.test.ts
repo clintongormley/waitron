@@ -832,3 +832,17 @@ describe("in all five languages", () => {
     }
   });
 });
+
+it("explains the shortfall under Failed when both sizes read 2 GB", () => {
+  const low = STATES["disk-low"];
+  const alerts = [
+    alert("backup.run_stopped", {
+      ...low.alerts[0]!.params,
+      neededBytes: 2_000_000_000,
+      availableBytes: 1_960_000_000,
+    }),
+  ];
+  expect(front({ ...low, alerts }).scheduled?.reason).toBe(
+    "There is less free space than the backup needs (about 2 GB).",
+  );
+});

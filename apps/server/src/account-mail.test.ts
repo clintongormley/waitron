@@ -30,7 +30,7 @@ import {
   confirmOwnEmailChange,
   hashPassword,
 } from "@waitron/identity";
-import { ACCOUNT_EMAIL_WORDS } from "./i18n/account-email.js";
+import { ACCOUNT_EMAIL_WORDS } from "@waitron/ui-core/email";
 import { accountActionMail } from "./account-mail.js";
 import { runMailPass, type MailSenderDeps } from "./mail-sender.js";
 

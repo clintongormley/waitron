@@ -1,3 +1,4 @@
+import { roundedShortfall } from "./i18n/disk-space.js";
 import { describe, expect, it } from "vitest";
 import { formatBytes } from "./bytes-format.js";
 
@@ -50,4 +51,15 @@ describe("formatBytes", () => {
       expect(formatBytes(value, "en")).toBe("—");
     }
   });
+});
+
+it("reports only a real shortfall hidden by rounding", () => {
+  const reason = (free: unknown, needed: unknown) => roundedShortfall("backup", needed, free, "en");
+  expect(reason(1_960_000_000, 2e9)).toContain("backup needs (about 2 GB)");
+  expect(roundedShortfall("file", 2e9, 1_960_000_000, "es")).toContain("archivo");
+  expect(reason(1e9, 2e9)).toBeUndefined();
+  expect(reason(2e9, 2e9)).toBeUndefined();
+  expect(reason(2e9, 1_960_000_000)).toBeUndefined();
+  expect(reason(undefined, 2e9)).toBeUndefined();
+  expect(reason(1e9, undefined)).toBeUndefined();
 });

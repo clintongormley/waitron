@@ -1,3 +1,4 @@
+import { galicianBackups } from "./testing/i18n/report-mail-expected-words.js";
 import { FILING_WARNING_WORDS } from "./i18n/box-emails.js";
 import { setMailLogo } from "./testing/mail-logo.js";
 import * as brand from "./mail-brand.js";
@@ -492,6 +493,7 @@ it("cancels an alert email left from an earlier alert episode", async () => {
 it.each([
   ["ca-ES", "ca-ES-valencia", "ca-ES"],
   ["ca-ES-valencia", "es", "ca-ES-valencia"],
+  ["gl-ES", "es", "gl-ES"],
   [null, "ca-ES", "ca-ES"],
   ["fr-FR", "ca-ES-valencia", "ca-ES-valencia"],
   ["es-ES", "ca-ES", "es-ES"],
@@ -609,3 +611,20 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     );
   },
 );
+
+it.each([
+  ["backup.overdue", overdue],
+  ["backup.resumed", resumed],
+] as const)("uses the manager's Galician for %s and its button", async (code, params) => {
+  await suite.db
+    .update(persons)
+    .set(withFoldedPersonChanges({ locale: "gl-ES" }))
+    .where(eq(persons.id, personId));
+  await queue(code, { incident: false, params });
+  await runMailPass(deps);
+  const message = vi.mocked(deps.send!).mock.calls[0]![1];
+  expect(message.html).toContain('lang="gl-ES"');
+  expect(message.html).toContain(">" + galicianBackups.link + "</a>");
+  expect(message.subject).toBe("Corner Bistro: " + galicianBackups[code]);
+  expect(message.text).toContain(galicianBackups.place);
+});

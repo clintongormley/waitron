@@ -1,3 +1,4 @@
+import { roundedShortfall } from "@waitron/shared/src/i18n/disk-space.js";
 import { basqueSignInAndShell } from "./strings/sign-in-shell-eu.js";
 import { billSettlementMessages } from "@waitron/ui";
 import {
@@ -4883,9 +4884,12 @@ export function codeMessage(
       .replace("{seconds}", String(params.seconds));
   }
   if (code === "tax_office.space_low")
-    return registeredCodeMessage(code, locale)
-      .replace("{free}", formatBytes(params?.freeBytes, locale))
-      .replace("{needed}", formatBytes(params?.neededBytes, locale));
+    return (
+      roundedShortfall("file", params?.neededBytes, params?.freeBytes, locale) ??
+      registeredCodeMessage(code, locale)
+        .replace("{free}", formatBytes(params?.freeBytes, locale))
+        .replace("{needed}", formatBytes(params?.neededBytes, locale))
+    );
   if (code === "tax_office.space_ran_out")
     return registeredCodeMessage(code, locale).replace(
       "{written}",

@@ -13,6 +13,13 @@ export const ATTENDANCE_EMAIL_WORDS = {
     subject: "Fichajes pendientes: {businessDay}",
     text: "El {businessDay}, en {venueName}, faltó {missing}. Corrige las horas en tu próximo fichaje de entrada.",
   },
+  "gl-ES": {
+    missingBoth: "fichar a entrada e a saída",
+    missingIn: "fichar a entrada",
+    missingOut: "fichar a saída",
+    subject: "Fichaxes pendentes: {businessDay}",
+    text: "O {businessDay}, en {venueName}, faltouche {missing}. Corrixe as horas a próxima vez que fiches a entrada.",
+  },
   "ca-ES": {
     missingBoth: "fitxar ni l’entrada ni la sortida",
     missingIn: "fitxar l’entrada",

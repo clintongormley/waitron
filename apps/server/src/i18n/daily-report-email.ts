@@ -1,17 +1,8 @@
+import { REPORT_MAIL_WORDS } from "@waitron/ui-core/email";
+
 const catalan = {
+  ...REPORT_MAIL_WORDS["ca-ES"],
   title: "Vendes i cobraments",
-  stuckOrder: (n: number) =>
-    `El servidor no ha pogut tancar la comanda ${n} al final de la jornada. Pot ser que aquests totals no incloguin una part de la comanda o la comanda sencera.`,
-  stuckOrders: (list: string) =>
-    `El servidor no ha pogut tancar les comandes ${list} al final de la jornada. Pot ser que aquests totals no incloguin una part de les comandes o les comandes senceres.`,
-  more: (n: number) => `${n} més`,
-  received: "Pagaments rebuts",
-  deferred: "Pagaments ajornats",
-  tips: "Propines",
-  billsClosed: "Comptes tancats",
-  gross: "Total amb IVA",
-  mailTitle: "Vendes i cobraments",
-  fullReport: "Mostra l’informe complet",
   sales: "Vendes",
   corrections: "Rectificatius",
   voids: "Anul·lacions",
@@ -40,16 +31,8 @@ const catalan = {
 
 export const DAILY_REPORT_EMAIL_WORDS = {
   en: {
+    ...REPORT_MAIL_WORDS.en,
     title: "Sales & takings",
-    stuckOrder: (n: number) =>
-      `The box could not close order ${n} at the end of the day. These totals may leave out some or all of it.`,
-    stuckOrders: (list: string) =>
-      `The box could not close orders ${list} at the end of the day. These totals may leave out some or all of them.`,
-    more: (n: number) => `${n} more`,
-    received: "Payments received",
-    deferred: "Deferred payments",
-    tips: "Tips",
-    billsClosed: "Bills closed",
     sales: "Sales",
     corrections: "Correctives",
     voids: "Voids",
@@ -60,15 +43,12 @@ export const DAILY_REPORT_EMAIL_WORDS = {
     refunded: "Refunded",
     base: "Taxable base",
     tax: "VAT",
-    gross: "Total including VAT",
     noDepartment: "No department",
     topSellers: "Top sellers",
     drawerCloses: "Drawer closes",
     openFloats: "Open waiter floats",
     drawerCounted: "Counted",
     drawerDifference: "Difference",
-    mailTitle: "Sales & takings",
-    fullReport: "View full report",
     methods: {
       cash: "Cash",
       card: "Card",
@@ -79,16 +59,8 @@ export const DAILY_REPORT_EMAIL_WORDS = {
     },
   },
   "gl-ES": {
+    ...REPORT_MAIL_WORDS["gl-ES"],
     title: "Vendas e cobramentos",
-    stuckOrder: (n: number) =>
-      `O servidor non puido pechar o pedido ${n} ao final do día. Pode que estes totais non inclúan unha parte do pedido ou o pedido enteiro.`,
-    stuckOrders: (list: string) =>
-      `O servidor non puido pechar os pedidos ${list} ao final do día. Pode que estes totais non inclúan unha parte dos pedidos ou os pedidos enteiros.`,
-    more: (n: number) => `${n} máis`,
-    received: "Pagamentos recibidos",
-    deferred: "Pagamentos aprazados",
-    tips: "Propinas",
-    billsClosed: "Contas pechadas",
     sales: "Vendas",
     corrections: "Rectificacións",
     voids: "Anulacións",
@@ -99,15 +71,12 @@ export const DAILY_REPORT_EMAIL_WORDS = {
     refunded: "Devolto",
     base: "Base impoñible",
     tax: "IVE",
-    gross: "Total con IVE",
     noDepartment: "Sen departamento",
     topSellers: "Máis vendidos",
     drawerCloses: "Peches de caixón",
     openFloats: "Fondos de cambio do persoal pendentes",
     drawerCounted: "Contado",
     drawerDifference: "Diferenza",
-    mailTitle: "Vendas e cobramentos",
-    fullReport: "Ver informe completo",
     methods: {
       cash: "Efectivo",
       card: "Tarxeta",
@@ -118,16 +87,8 @@ export const DAILY_REPORT_EMAIL_WORDS = {
     },
   },
   es: {
+    ...REPORT_MAIL_WORDS.es,
     title: "Ventas y cobros",
-    stuckOrder: (n: number) =>
-      `El servidor no pudo cerrar el pedido ${n} al final del día. Puede que estos totales no incluyan una parte del pedido o el pedido entero.`,
-    stuckOrders: (list: string) =>
-      `El servidor no pudo cerrar los pedidos ${list} al final del día. Puede que estos totales no incluyan una parte de los pedidos o los pedidos enteros.`,
-    more: (n: number) => `${n} más`,
-    received: "Pagos recibidos",
-    deferred: "Pagos aplazados",
-    tips: "Propinas",
-    billsClosed: "Cuentas cerradas",
     sales: "Ventas",
     corrections: "Rectificativos",
     voids: "Anulaciones",
@@ -138,15 +99,12 @@ export const DAILY_REPORT_EMAIL_WORDS = {
     refunded: "Reembolsado",
     base: "Base imponible",
     tax: "IVA",
-    gross: "Total con IVA",
     noDepartment: "Sin departamento",
     topSellers: "Más vendidos",
     drawerCloses: "Cierres de caja",
     openFloats: "Fondos de cambio del personal pendientes",
     drawerCounted: "Recuento",
     drawerDifference: "Diferencia",
-    mailTitle: "Ventas y recaudación",
-    fullReport: "Ver informe completo",
     methods: {
       cash: "Efectivo",
       card: "Tarjeta",
@@ -159,10 +117,6 @@ export const DAILY_REPORT_EMAIL_WORDS = {
   "ca-ES": catalan,
   "ca-ES-valencia": {
     ...catalan,
-    stuckOrder: (n: number) =>
-      `El servidor no ha pogut tancar la comanda ${n} al final de la jornada. Pot ser que estos totals no incloguen una part de la comanda o la comanda sencera.`,
-    stuckOrders: (list: string) =>
-      `El servidor no ha pogut tancar les comandes ${list} al final de la jornada. Pot ser que estos totals no incloguen una part de les comandes o les comandes senceres.`,
-    more: (n: number) => `${n} més`,
+    ...REPORT_MAIL_WORDS["ca-ES-valencia"],
   },
 } as const;

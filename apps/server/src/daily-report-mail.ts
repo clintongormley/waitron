@@ -1,6 +1,5 @@
-import { renderEmail } from "@waitron/ui-core/email";
+import { dailyReportEmail } from "@waitron/ui-core/email";
 import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
-import { moneySpacing } from "./receipt-money.js";
 import { readNoticeLogo, noticeImage } from "./text-email.js";
 import type { MailLogo } from "./mail-brand.js";
 import {
@@ -12,19 +11,11 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { computeDailyClose, resolveVenueClock } from "@waitron/reporting";
-import {
-  businessDayAt,
-  conjunctionList,
-  formatAbsoluteDate,
-  formatMoney,
-  nodeId,
-  type OutputLanguage,
-} from "@waitron/shared";
+import { businessDayAt, nodeId, type OutputLanguage } from "@waitron/shared";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { readStaffEmailRecipients } from "./manager-email-recipients.js";
 import { openStuckBills } from "./overpaid-bills.js";
 import { summariseClosures } from "./daily-sales-figures.js";
-import { DAILY_REPORT_EMAIL_WORDS } from "./i18n/daily-report-email.js";
 import { cloudEmailLocale } from "./cloud-email.js";
 import type { ClaimedMail, MailKindOwner } from "./mail-sender.js";
 
@@ -130,49 +121,29 @@ export function dailyReportMail(deps: {
       };
     },
     async compose({ logo, language, localLanguage, venue, timeZone, stuckOrders, facts }, mail) {
-      const { businessDay, salesUrl, totals } = facts;
-      const copy = DAILY_REPORT_EMAIL_WORDS[localLanguage];
       const orders = [...stuckOrders].sort((a, b) => a - b);
       const numbers = orders.slice(0, 4);
       const more = orders.length - numbers.length;
-      const names = numbers.map(String);
-      if (more) names.push(copy.more(more));
-      const money = (amount: string) =>
-        moneySpacing(formatMoney(amount, localLanguage), localLanguage);
-      const day = formatAbsoluteDate(businessDay, localLanguage);
+      const report = numbers.length ? { ...facts, stuckOrders: { numbers, more } } : facts;
       const image = await noticeImage(logo);
-      const subject = `${copy.mailTitle} · ${day}`;
       return {
-        subject,
+        ...dailyReportEmail(SERVER_THEME_DEFAULTS, {
+          ...report,
+          sender: venue,
+          locale:
+            localLanguage === "en" || localLanguage === "es"
+              ? cloudEmailLocale(localLanguage)
+              : localLanguage,
+          logo: image?.size,
+        }),
         staffNotice: {
           class: "daily_report",
           displayName: venue,
           locale: cloudEmailLocale(language),
           timeZone,
           expiresAt: mail.notAfter,
-          facts: numbers.length ? { ...facts, stuckOrders: { numbers, more } } : facts,
+          facts: report,
         },
-        ...renderEmail(SERVER_THEME_DEFAULTS, {
-          sender: venue,
-          language: localLanguage,
-          title: copy.mailTitle,
-          subtitle: day,
-          ...(image && { logo: image.size }),
-          highlight: { label: copy.gross, value: money(totals.gross) },
-          body:
-            orders.length > 1
-              ? copy.stuckOrders(
-                  conjunctionList(names, localLanguage === "en" ? "en-GB" : localLanguage),
-                )
-              : orders.map(copy.stuckOrder).join(""),
-          rows: [
-            [copy.billsClosed, `${totals.billsClosed.count} · ${money(totals.billsClosed.total)}`],
-            [copy.received, money(totals.received)],
-            [copy.tips, money(totals.tips)],
-            [copy.deferred, money(totals.deferredPayments)],
-          ],
-          action: { label: copy.fullReport, url: salesUrl },
-        }),
         ...(image && { attachments: [image.attachment] }),
       };
     },

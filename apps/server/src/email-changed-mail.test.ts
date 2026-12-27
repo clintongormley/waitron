@@ -4,7 +4,7 @@ import { seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { expect, it, vi } from "vitest";
-import { EMAIL_CHANGED_WORDS } from "./i18n/email-changed-email.js";
+import { EMAIL_CHANGED_WORDS } from "@waitron/ui-core/email";
 import { emailChangedMail } from "./email-changed-mail.js";
 import { runMailPass } from "./mail-sender.js";
 

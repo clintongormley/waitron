@@ -12,7 +12,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { SECURITY_CHANGE_EMAIL_WORDS } from "./i18n/security-change-email.js";
+import { SECURITY_CHANGE_EMAIL_WORDS } from "@waitron/ui-core/email";
 import { securityChangeMail } from "./security-change-mail.js";
 import { runMailPass } from "./mail-sender.js";
 

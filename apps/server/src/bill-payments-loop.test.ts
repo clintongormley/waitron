@@ -1670,6 +1670,23 @@ it.each([
   expect(message.html).toContain(label + " &amp; " + order!.orderNumber);
 });
 
+it("keeps Valencian in Ready on the box while Cloud still gets Catalan", async () => {
+  const { rows, pass } = await collectionSender();
+  await pass(30000);
+  const message = await collectionReadyMail().compose(
+    {
+      orderNumber: 42,
+      language: "ca-ES-valencia",
+      displayName: "Sea & Sky",
+      timeZone: "Europe/Madrid",
+      logo: null,
+    },
+    (await rows())[0]!,
+  );
+  expect(message.html).toContain('<html lang="ca-ES-valencia">');
+  expect(message.staffNotice).toMatchObject({ locale: "ca", facts: { orderNumber: 42 } });
+});
+
 it("shows the Ready number and venue without an order link in Galician", async () => {
   const { rows, pass } = await collectionSender();
   await pass(30000);

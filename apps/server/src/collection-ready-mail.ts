@@ -1,7 +1,7 @@
 import { readContentLanguages } from "@waitron/menu";
 import { guestMessage, GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import type { Logger } from "./logger.js";
-import { renderEmail } from "@waitron/ui-core/email";
+import { collectionReadyEmail, renderEmail } from "@waitron/ui-core/email";
 import { readThemeLogo, mailLogo, type MailLogo } from "./mail-brand.js";
 import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
 import type { MailKindOwner } from "./mail-sender.js";
@@ -22,7 +22,6 @@ import {
 import {
   businessDayAt,
   businessDayBounds,
-  guestMenuWords,
   contentLanguageCode,
   canHandOverCounterOrder,
   waitingOrderReady,
@@ -167,26 +166,27 @@ export function collectionReadyMail(log?: Logger): MailKindOwner<ReadyNotice> {
       { defaultLanguage, message, logo, orderNumber, language, displayName, timeZone },
       mail,
     ) {
-      const words = guestMenuWords(language, defaultLanguage ?? "en");
-      const subject =
-        message ?? words.text.collectionReady!.replace("{number}", String(orderNumber));
+      const ready = collectionReadyEmail(
+        language,
+        defaultLanguage ?? "en",
+        orderNumber,
+        displayName,
+        message,
+      );
       const image = logo && (await mailLogo(logo).catch(() => undefined));
       const { html } = renderEmail(SERVER_THEME_DEFAULTS, {
-        sender: displayName,
-        language: message ? language : words.language,
-        title: message ?? words.text.orderReady!,
-        highlight: { label: words.text.yourNumber!, value: String(orderNumber) },
+        ...ready.mail,
         ...(image && { logo: image.size }),
       });
       return {
-        subject,
+        subject: ready.subject,
         html,
         ...(image && { attachments: [image.attachment] }),
-        text: subject + "\n" + displayName,
+        text: ready.text,
         staffNotice: {
           class: "collection_ready",
           displayName,
-          locale: words.language,
+          locale: ready.menuLanguage,
           timeZone,
           expiresAt: mail.notAfter,
           facts: { orderNumber },

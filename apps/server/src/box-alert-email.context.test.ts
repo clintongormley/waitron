@@ -35,3 +35,19 @@ describe("readBoxEmailContext", () => {
     expect(practice.delivery.mode).toBe("local_capture");
   });
 });
+
+it("keeps a Galician preference for direct alerts", async () => {
+  await seedVenue(suite.db, { name: "Corner Bistro" });
+  await seedPersons(suite.db, {
+    displayName: "Admin",
+    role: "admin",
+    email: "admin@example.test",
+    locale: "gl-ES",
+  });
+  const context = await readBoxEmailContext(suite.db, {
+    ring,
+    venueLanguage: "es",
+    practiceMode: true,
+  });
+  expect(context.recipients[0]).toMatchObject({ localLanguage: "gl-ES" });
+});
