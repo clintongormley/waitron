@@ -1765,3 +1765,26 @@ it.each(["F/1", "R/1"])(
     expect(await named(spare, issued)).toEqual([`N${invoice} corrects ${invoice}`]);
   },
 );
+
+it("refunds against the serving receipt when both boxes deducted the same deposit", async () => {
+  const { venue, offerFor } = await provisionAdvanceVenue(first.db);
+  await stampDeployment(first.db, "preproduction");
+  const table = advanceBills(() => ({ venue, offerFor }));
+  const billId = await table.seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+  const deposit = await table.advance(billId, "22.00");
+  const spare = await takeOver(venue, "N", undefined, true);
+  await table.payRest(billId, "49.50");
+  const serving = advanceBills(() => ({ venue: spare, offerFor }));
+  await serving.payRest(billId, "49.50");
+  const final = await serving.restId(billId);
+  await comesBack(venue, spare);
+  const third = await takeOver(spare, "M");
+  for (const box of [spare, third]) {
+    const rows = await inTx(box, (tx) =>
+      readAccountantInvoices(tx, { range: { from: "2026-01-01", to: "2099-12-31" } }),
+    );
+    expect.soft(rows.find((row) => row.id === deposit)?.advance?.takenOffBy).toBe("NS/1");
+  }
+  await serving.giveBack(final, "55.00");
+  expect(await serving.correctivesAgainst(final)).toHaveLength(1);
+});
