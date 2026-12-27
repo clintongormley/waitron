@@ -39,10 +39,13 @@ it("follows a guide link without consuming the Back step that closes an underlyi
   await ready;
   const page = frame.contentDocument!;
   page.body.innerHTML = '<a href="/help/en/printers#paper"><strong>Paper</strong></a>';
-  const before = history.length;
+  const navigations: string[] = [];
+  page.defaultView!.navigation.addEventListener("navigate", (event) => {
+    navigations.push(event.navigationType);
+  });
   const loaded = new Promise((resolve) => frame.addEventListener("load", resolve, { once: true }));
   page.querySelector("strong")!.click();
   await loaded;
   expect(frame.contentWindow!.location.hash).toBe("#paper");
-  expect(history.length).toBe(before);
+  expect(navigations).toEqual(["replace"]);
 });
