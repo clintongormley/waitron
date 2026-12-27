@@ -4,10 +4,10 @@ import { baseStyles, visuallyHiddenStyles } from "@waitron/ui/src/base-styles.js
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
+import { codeSquare, codeSquareStyles } from "@waitron/ui/src/code-square.js";
 import { CopyFeedback } from "@waitron/ui/src/copy-feedback.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { focusOrder } from "./guest-table.js";
 
 /** Call waiter and Share QR code: one line while both fit, else one under the other. */
@@ -28,32 +28,14 @@ export class GuestBillShare extends LitElement {
   static override styles = [
     baseStyles,
     formMessageStyles,
+    codeSquareStyles,
     css`
       :host,
-      .shared,
       .foot {
         display: grid;
       }
-      .shared {
-        justify-items: center;
-        gap: var(--wt-space-3);
+      .code-square {
         margin-block: var(--wt-space-4) var(--wt-space-2);
-        text-align: center;
-      }
-      strong {
-        font-size: var(--wt-font-size-lg);
-        overflow-wrap: anywhere;
-      }
-      .code {
-        display: grid;
-        place-items: center;
-        inline-size: min(272px, 100%, max(96px, 100dvh - 224px));
-        aspect-ratio: 1;
-        border-radius: var(--wt-radius-md);
-        overflow: hidden;
-      }
-      .code svg {
-        inline-size: 100%;
       }
       /* The gap gives the red line all of its 12 px below; the sheet's padding, 12 of its 16 above. */
       .foot {
@@ -161,18 +143,12 @@ export class GuestBillShare extends LitElement {
               name-detail=${about}
               @wt-step-sheet-dismiss=${() => this.#close()}
             >
-              <div class="shared">
-                <strong>${about}</strong>
-                ${
-                  code === null
-                    ? nothing
-                    : code === undefined
-                      ? html`<div class="code"><wt-spinner label=${label}></wt-spinner></div>`
-                      : html`<div class="code" role="img" aria-label=${label}>
-                          ${unsafeHTML(code)}
-                        </div>`
-                }
-              </div>
+              ${codeSquare({
+                name: about,
+                label,
+                code,
+                loading: html`<wt-spinner label=${label}></wt-spinner>`,
+              })}
               ${this.#foot()}
             </wt-step-sheet>`
           : nothing

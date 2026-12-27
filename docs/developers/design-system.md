@@ -2340,6 +2340,15 @@ last copy went. It draws nothing: the screen supplies the button, the words, the
 `apps/dashboard/src/widgets/menu-online-save.ts` uses it with two targets, the menu's link and its
 embed code, and `apps/customer-menu/src/guest-bill-share.ts` with none.
 
+### A code to scan
+
+`codeSquare({ name, label, code, loading })` (`packages/ui/src/code-square.ts`) draws `name` in bold
+and the code under it, at most 272 px wide. Add `codeSquareStyles` to the screen's styles.
+
+- `code` is `qrSvg`'s drawing. While it is `undefined` the square holds `loading`; when it is `null`
+  only the name is drawn, and the screen says what failed.
+- `label` is read aloud in place of the drawing.
+
 ### Help mode
 
 Help mode is one app-wide switch that shows or hides the help badges. It lives in
