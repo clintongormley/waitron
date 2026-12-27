@@ -1,4 +1,4 @@
-import type { SetupApi } from "../api/client.js";
+import type { SetupApi, SetupStatus } from "../api/client.js";
 import type { FirstSetupResolutionSnapshot, FirstSetupStatus } from "../api/first-setup-types.js";
 import { unreadableSetupReply } from "../first-setup-reply-words.js";
 
@@ -35,21 +35,28 @@ export async function sendRecovery(
 
 export async function waitForRecovery(api: SetupApi, current: () => boolean) {
   const deadline = performance.now() + 60_000;
+  let stopped = false;
   while (current() && performance.now() < deadline) {
     const first = await api
       .firstSetupStatus(undefined, AbortSignal.timeout(3000))
       .catch(() => undefined);
     if (unclaimed(first)) return current();
+    stopped = first?.resolution === true;
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  return false;
+  return stopped && current() ? "stopped" : false;
 }
 
 import { html, nothing, type LitElement } from "lit";
 import { tickListStyles } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
 import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
-import { focusOldBoxQuestion, oldBoxQuestion, oldBoxStyles } from "./old-box-question.js";
+import {
+  focusOldBoxQuestion,
+  oldBoxQuestion,
+  oldBoxStyles,
+  revealUnansweredTick,
+} from "./old-box-question.js";
 import type { ApiError } from "../api/client.js";
 
 export class SetupRecovery {
@@ -65,7 +72,7 @@ export class SetupRecovery {
     api: SetupApi,
     inspection: FirstSetupResolutionSnapshot,
     sales: boolean,
-    arrive: (screen: "role" | "mode" | "connection") => void,
+    arrive: (screen: "role" | "mode" | "connection" | "retry", status?: SetupStatus) => void,
   ) {
     const words = initialOwnerWords(currentLocale());
     const update = () => host.requestUpdate();
@@ -74,7 +81,10 @@ export class SetupRecovery {
       if (this.phase === "sending" || this.phase === "waiting") return;
       if (this.successor !== undefined && !this.checked) {
         this.invalid = true;
-        return update();
+        update();
+        await host.updateComplete;
+        host.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")?.focus();
+        return revealUnansweredTick(host.shadowRoot!);
       }
       this.destination = target;
       if (this.phase !== "offline") {
@@ -91,6 +101,7 @@ export class SetupRecovery {
           );
         } catch (error) {
           const { code, params } = error as ApiError;
+          if (code === "setup.attempt_conflict") return arrive("retry");
           if (code === "setup.connection_insecure") return arrive("connection");
           this.phase = code === "storage.disk_full" ? "full" : "failed";
           if (code === "restore.successor_unconfirmed") {
@@ -107,13 +118,20 @@ export class SetupRecovery {
       }
       this.phase = "waiting";
       update();
-      if (await waitForRecovery(api, current)) {
+      const result = await waitForRecovery(api, current);
+      if (result === "stopped") {
         sessionStorage.removeItem(recoveryDestination);
-        arrive(target);
-      } else {
-        this.phase = "offline";
-        update();
+        return arrive("retry");
       }
+      const status =
+        result && (await api.getStatus(AbortSignal.timeout(3000)).catch(() => undefined));
+      if (!current()) return;
+      if (status) {
+        sessionStorage.removeItem(recoveryDestination);
+        return arrive(target, status);
+      }
+      this.phase = "offline";
+      update();
     };
     const offline = this.phase === "offline";
     const full = this.phase === "full";
@@ -140,7 +158,7 @@ export class SetupRecovery {
                   <p>${sales ? words.withoutBackup : words.startOptions}</p>
                   ${oldBoxQuestion({
                     successorNodeId: this.successor,
-                    reason: words.otherBox,
+                    reason: sales ? words.otherBox : null,
                     liveSince: undefined,
                     liveUnknown: false,
                     checked: this.checked,
@@ -158,18 +176,21 @@ export class SetupRecovery {
           : html`<wt-form-actions .error=${error}>
               ${
                 offline || full
-                  ? html`<wt-button data-test="retry-recovery" @click=${() => run(this.destination)}
+                  ? html`<wt-button
+                      variant="primary"
+                      data-test="retry-recovery"
+                      @click=${() => run(this.destination)}
                       >${t("connect.try_again")}</wt-button
                     >`
                   : html` <wt-button
                         data-test="start-again"
                         slot=${sales ? "cancel" : ""}
                         variant=${sales ? "ghost" : "primary"}
-                        ?disabled=${sending}
+                        ?disabled=${sending || this.invalid}
                         @click=${() => run("mode")}
                         >${sales ? words.setupAgain : words.startAgain}</wt-button
                       >
-                      ${sales ? html`<wt-button data-test="recover-backup" ?disabled=${sending} @click=${() => run("role")}>${words.recoverBackup}</wt-button>` : nothing}`
+                      ${sales ? html`<wt-button variant="primary" data-test="recover-backup" ?disabled=${sending || this.invalid} @click=${() => run("role")}>${words.recoverBackup}</wt-button>` : nothing}`
               }
             </wt-form-actions>`
       }

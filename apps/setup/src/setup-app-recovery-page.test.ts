@@ -101,14 +101,30 @@ async function stopped(mayHaveSales: boolean, refusal?: string, unavailable = ()
   const { api, requests } = wizardApi({
     claimed: true,
     intercept(path) {
+      if (path.endsWith("/resolution") && refusal === "inspection")
+        return Response.json({ error: { code: "storage.disk_full" } }, { status: 507 });
+      if (restarted && path === "/setup-api/status")
+        return Response.json({
+          provisioned: false,
+          environment: "preproduction",
+          developmentMode: true,
+          needs: ["venue"],
+        });
       if (path.endsWith("/first-setup/status"))
         return Response.json(
           restarted
             ? { claimed: false }
-            : { claimed: true, resolution: true, mayHaveSales, moveUnavailable: unavailable() },
+            : {
+                claimed: true,
+                resolution: true,
+                mayHaveSales,
+                moveUnavailable: unavailable(),
+                diskFull: refusal === "full",
+              },
         );
       if (path.endsWith("/recover")) {
         if (refusal) {
+          if (refusal === "lost") throw new TypeError("lost");
           const code = refusal;
           refusal = undefined;
           return Response.json(
@@ -137,6 +153,7 @@ it.each([false, true])(
       sales ? "Sales made after the last backup" : "Setup stopped before it finished",
     );
     expect(!!q(el, "recover-backup")).toBe(sales);
+    if (sales) expect(q(el, "recover-backup")!.getAttribute("variant")).toBe("primary");
     expect(
       el.shadowRoot!.querySelector("wt-input[type=password], input[type=password]"),
     ).toBeNull();
@@ -153,6 +170,7 @@ it.each([false, true])(
       await userEvent.click(choose.shadowRoot!.querySelector("button")!);
       await expect.poll(() => q(el, "screen-restore")).not.toBeNull();
     }
+    expect(requests.filter((r) => r.path === "/setup-api/status")).toHaveLength(2);
     const sent = requests.find(({ path }) => path.endsWith("/recover"))!;
     expect(sent.headers.has("X-Waitron-Setup-Owner")).toBe(false);
     expect(sent.body).toEqual({
@@ -172,9 +190,11 @@ it("requires the replacement tick before setting up again", async () => {
   const { el, host, requests } = await stopped(true, "restore.successor_unconfirmed");
   await click(el, "start-again");
   await expect.poll(() => q(el, "successor-heading")).not.toBeNull();
-  expect(shown(el)).not.toContain("Another box took over from this one.");
+  expect(shown(el)).toContain("This box may hold invoices that no other box has.");
   await click(el, "start-again");
   expect(requests.filter(({ path }) => path.endsWith("/recover"))).toHaveLength(1);
+  expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("input[type=checkbox]"));
+  expect(q(el, "recover-backup")!.hasAttribute("disabled")).toBe(true);
   await expectNoA11yViolations(host);
   el.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
   await click(el, "start-again");
@@ -188,6 +208,7 @@ it("explains a full disk and lets the person try again", async () => {
   const { el } = await stopped(false, "storage.disk_full");
   await click(el, "start-again");
   await expect.poll(() => shown(el)).toContain("disk is full");
+  expect(q(el, "retry-recovery")!.getAttribute("variant")).toBe("primary");
   await click(el, "retry-recovery");
   await expect.poll(() => q(el, "screen-mode")).not.toBeNull();
 });
@@ -200,6 +221,10 @@ it("opens connection help when the stopped box refuses an insecure request", asy
       () => q(el, "screen-connection")?.shadowRoot?.querySelector("[data-test=trust-help]") ?? null,
     )
     .not.toBeNull();
+  expect(
+    q(el, "screen-connection")?.shadowRoot?.querySelector("wt-form-actions")?.shadowRoot
+      ?.textContent,
+  ).toContain("Setup needs a secure connection");
 });
 
 it("offers only Retry until the box can check its files", async () => {
@@ -212,4 +237,28 @@ it("offers only Retry until the box can check its files", async () => {
   await expect.poll(() => q(el, "recover-backup")).not.toBeNull();
   expect(q(el, "start-again")).not.toBeNull();
   expect(requests.some((r) => r.path.endsWith("/recover"))).toBe(false);
+});
+
+it("asks without mentioning invoices before any sale", async () => {
+  const { el } = await stopped(false, "restore.successor_unconfirmed");
+  await click(el, "start-again");
+  await expect.poll(() => q(el, "successor-heading")).not.toBeNull();
+  expect(q(el, "successor-reason")).toBeNull();
+  expect(q(el, "successor-heading")!.hasAttribute("aria-describedby")).toBe(false);
+});
+it.each(["full", "inspection"])("shows disk full before a choice (%s)", async (failure) => {
+  const { el } = await stopped(false, failure, () => failure === "full");
+  expect(shown(el)).toContain("Setup stopped before it finished");
+  expect(shown(el)).toContain("disk is full");
+  expect(q(el, "start-again")).toBeNull();
+});
+it("offers a fresh choice if a lost request never reached the box", async () => {
+  const { el, requests } = await stopped(true, "lost");
+  const now = performance.now();
+  using clock = vi.spyOn(performance, "now");
+  await click(el, "start-again");
+  await expect.poll(() => shown(el)).toContain("restarting");
+  clock.mockReturnValue(now + 65000);
+  await expect.poll(() => q(el, "recover-backup"), { timeout: 4000 }).not.toBeNull();
+  expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
 });

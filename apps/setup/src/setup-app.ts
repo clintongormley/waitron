@@ -2940,13 +2940,25 @@ export class SetupApp extends LitElement {
   #renderFirstOwner(): TemplateResult {
     const t = initialOwnerWords(currentLocale());
     const sales = this.#firstSession?.mayHaveSales;
-    if (sales !== undefined && this.#firstSession?.moveUnavailable)
+    if (sales !== undefined && (this.#firstSession?.moveUnavailable || !this.firstInspection))
       return html`<section data-test="screen-first-owner">
         <h1>${sales ? t.restaurantClosed : t.setupStopped}</h1>
-        ${failedRead(t.statusUnreadable, () => this.#reconnectFirstSetup())}
+        ${failedRead(this.#firstSession?.diskFull ? say("shell.configuration.disk_full")() : (this.firstOwnerError?.() ?? t.statusUnreadable), () => this.#reconnectFirstSetup())}
       </section>`;
-    if (sales !== undefined && this.firstInspection)
-      return this.#recovery.render(this, this.api, this.firstInspection, sales, (screen) => {
+    const inspectionAtStop = this.firstInspection;
+    if (sales !== undefined && inspectionAtStop)
+      return this.#recovery.render(this, this.api, inspectionAtStop, sales, (screen, box) => {
+        if (screen === "retry") {
+          this.#recovery = new SetupRecovery();
+          void this.#reconnectFirstSetup();
+          return;
+        }
+        if (box) this.#applyStatus(box);
+        if (screen === "connection")
+          this.connectionFailure = {
+            message: say("shell.connection.provision_secure"),
+            canRetry: true,
+          };
         void this.#firstSession?.dispose();
         this.#firstSession = this.firstInspection = undefined;
         this.#recovery = new SetupRecovery();

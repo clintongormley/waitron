@@ -54,6 +54,7 @@ export interface FirstSetupStatus {
   resolution?: boolean;
   mayHaveSales?: boolean;
   moveUnavailable?: boolean;
+  diskFull?: boolean;
   state?: FirstSetupState;
 }
 export interface FirstSetupInspection {

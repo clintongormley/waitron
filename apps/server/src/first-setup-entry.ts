@@ -339,7 +339,7 @@ async function resolutionApp(
         claimed: true,
         resolution: true,
         ...(await actions
-          .recoveryStatus()
+          .recoveryStatus(() => lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs))
           .catch(() => ({ mayHaveSales: true, moveUnavailable: true }))),
       },
       200,

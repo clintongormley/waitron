@@ -153,6 +153,7 @@ export class FirstSetupSession {
   #keyRefused = false;
   #mayHaveSales?: boolean;
   moveUnavailable = false;
+  diskFull = false;
   #releases = new Set<() => void>();
   #lockTasks: Promise<void>[] = [];
   #attemptLock?: string;
@@ -413,6 +414,7 @@ export class FirstSetupSession {
             return undefined;
           });
         current();
+        this.diskFull = result?.diskFull === true;
         this.moveUnavailable = result?.moveUnavailable === true;
         this.#mayHaveSales =
           result?.resolution === true ? result.mayHaveSales !== false : undefined;
@@ -431,6 +433,7 @@ export class FirstSetupSession {
       }
       const result = await this.#api.firstSetupStatus();
       current();
+      this.diskFull = result.diskFull === true;
       this.moveUnavailable = result.moveUnavailable === true;
       this.#mayHaveSales = result.resolution === true ? result.mayHaveSales !== false : undefined;
       if (typeof result.claimed !== "boolean" || result.conflict || result.state !== undefined)

@@ -41,6 +41,7 @@ import {
   type SetupDatabaseHoldings,
   type SetupDatabaseRead,
 } from "./first-setup-database-holdings.js";
+import { fullDiskFailure } from "./boot-failure.js";
 import { SetupDatabaseReadFailed } from "./setup-database-read-failed.js";
 import type { Logger } from "./logger.js";
 
@@ -487,12 +488,22 @@ export function createFirstSetupResolutionActions(
         }),
       );
     },
-    recoveryStatus: () =>
+    recoveryStatus: (free: () => Promise<number | null>) =>
       host.resolution.withVenueExclusion(() =>
         host.coordinator.run(async () => {
-          // The source only selects the name in the confirmation question.
-          await inspectSetupMove(roots, "");
-          return { mayHaveSales: await mayHaveSales() };
+          const sales = await mayHaveSales();
+          try {
+            // The source only selects the name in the confirmation question.
+            await inspectSetupMove(roots, "");
+            return { mayHaveSales: sales };
+          } catch (error) {
+            const failure = error instanceof SetupDatabaseReadFailed ? error.failure : error;
+            return {
+              mayHaveSales: sales,
+              moveUnavailable: true,
+              diskFull: fullDiskFailure(failure, await free().catch(() => null)),
+            };
+          }
         }),
       ),
     startAgainSummary(request: StartAgainSummaryRequest): Promise<StartAgainSummary> {

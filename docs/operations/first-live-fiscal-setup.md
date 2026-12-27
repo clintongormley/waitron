@@ -73,59 +73,19 @@ changing your details. If the reply was lost, check the attempt before starting 
 (`apps/setup/src/setup-app-first-fiscal.test.ts`, “keeps recovery after a lost reply even
 when Reconnect sees publication”).
 
-Use **Reconnect** to inspect the attempt. If you see **Start again** and **Recover from backup**,
-check the limits below before choosing either. Preserve the state and
-venue folders when the page reports an uncertain or conflicting outcome. Do not delete records to
-get past a refusal. On the ordinary setup server, either button first asks to stop the setup: the
-stop deletes nothing and restarts the box into the repair page, which alone deletes.
+If you see **Stop this setup**, choose **Cancel** to let the other person continue. Stopping ends
+their attempt and restarts the box. It keeps the files. Choose **Reconnect** after the restart.
 
-**Start again** asks for no password: anyone who can open the repair page can use it and see what it shows — what the setup
-reached and whether the setup database could be read. Pressing it
-makes the box check what it would delete, and the page shows that before anything is deleted. The
-box refuses, in the page's words, when the setup already finished, or when the setup database
-holds an invoice or another record Waitron never deletes; when it cannot confirm that
-deleting is safe, the page says so and does not offer it. If part of the setup database cannot be
-read, the page says "The previous setup process was unsuccessful." without "No invoice was sent to
-AEAT.", because the box may not have been able to check that database for invoices, and Start again
-still deletes it. If a Start again is cut off, for example by a power cut, the next start finishes it, or
-refuses with a page that says what to do. If that page lists files Start again did not create,
-such as a venue copied from a backup, it offers **Keep everything and stop** or **Move these files
-aside and finish Start again**, behind the administrator password you chose during setup. If the
-attempt's recovery-key record is damaged, pressing **Start again** shows "This setup's
-recovery-key record is damaged and cannot be read." above what Start again deletes; you can still
-choose **Cancel**.
+On the stopped setup page, **Start again** opens the choice of a new setup or a restore after the
+box restarts. If Waitron cannot open the restaurant’s data, choose **Recover from backup** or
+**Set up again**. [Check what you can recover](hour-recovery.md#recover-while-first-setup-is-blocked)
+before you choose. Keep the state and venue folders intact if the outcome is uncertain.
 
-If the setup record’s bytes cannot be parsed as JSON, **Start again** and **Recover from backup** can show a separate warning after a full database read finds no sales or fiscal records. The warning says that Waitron cannot tell whether the setup reached AEAT. Confirming deletes the database, including any menu or staff rows; **Cancel** keeps everything. A missing, unreadable or oversized record, readable JSON with an invalid setup envelope, or unreadable or missing database stays refused. Saved trading settings, any node row, documents and outside evidence also keep their refusals. A setup that has activated and retains its box row therefore still cannot use this way out. If deletion is interrupted, the existing finisher resumes fingerprinted unchanged files; changed files produce an explanation without a Move choice because no readable setup record can identify an administrator.
-
-When the venue database is missing, the box cannot check whether the attempt filed anything to
-AEAT or made a sale. Pressing **Start again**
-says so, lists what the attempt's own record says it reached — whether it did not start, started
-or finished activation — and offers **Recover from backup** there too. Start again then asks you to tick "Nothing was filed to AEAT and nothing was
-sold." If the setup already finished, the box refuses instead, with "This setup already finished,
-so deleting it is not offered." **Reconnect** remains available. If the attempt's
-recovery-key record is damaged, the page also says "This setup's recovery-key record is damaged and
-cannot be read." above what Start again deletes, and you can still choose **Cancel**.
-
-If setup saved trading settings and stopped while publishing, you can use this confirmation when
-the settings identify this box and the venue write-ahead log is missing or empty. The log can
-still hold committed records after the database is lost.
-
-If a file cannot be deleted, or the disk fills part-way through, the page says "Deletion
-interrupted. Reload the page to continue.", the box restarts, and the next start tries the deletion
-again.
-
-**Recover from backup** is offered wherever Start again is, asks for no password either, is
-refused in the same cases, and runs the same deletion. Its confirmation says "Recover from backup
-first deletes what was entered in the setup that stopped part way. No invoice was sent to AEAT.
-Then you choose the backup." After the box restarts, **Reconnect** opens "Join or recover an
-existing restaurant", where the [ordinary restore](hour-recovery.md) opens the same check page for a
-backup file, your backup location or Waitron Cloud. Choose **Review backup**, check the business
-and the three statements, then choose **Restore backup**. After Start again, **Reconnect** opens "Set up this box"
-instead. A reload before Reconnect forgets which was chosen and opens the page's first
-screen; if that asks "Is this page secure?", choose **Join or recover** there.
-Secure-connection repair is available:
-choose **Set up secure connection** on the repair page and follow the
+Anyone who can reach the stopped page over a secure connection can start recovery without a
+password. The box asks about a replacement before moving the old files aside. Confirm only if
+any replacement is switched off for good. If you see **Set up secure connection**, follow the
 [connection repair procedure](../../apps/server/README.md#repairing-the-secure-connection).
+
 A732's proposed fresh-workspace action and recovery desk were withdrawn by the owner on
 21 October 2026. Promotion's browser screen and complete venue-copy adoption remain separate work.
 

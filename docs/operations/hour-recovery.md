@@ -107,20 +107,14 @@ other venues so that only one fresh setup or recovery runs at a time.
 
 ## Recover while first setup is blocked
 
-On the interrupted-setup repair page, choose **Recover from backup**, tick "Delete the old attempt
-and recover from a backup." (with the venue database missing, "Nothing was filed to AEAT and nothing
-was sold.") and choose **Recover from backup** again. The box deletes the failed setup exactly as
-Start again does, and restarts. Press **Reconnect**: the page opens "Join or recover an existing
-restaurant". Choose the copy there, then follow [Check the selected copy](#check-the-selected-copy)
-above and [Start the restore](#start-the-restore) below. If the page is reloaded before
-Reconnect, it opens its first screen; if that asks "Is this page secure?", choose **Join or recover**
-there.
+If Waitron cannot open the restaurant’s data, choose **Recover from backup**. Have the backup’s
+master key ready. You may lose sales made after that backup. **Set up again** opens a fresh setup
+instead. If setup stopped before the restaurant could trade, choose **Start again**.
 
-Recover from backup is not offered where Start again is not, including when the setup's own record
-cannot be read. The bilingual
-[backup recovery guide](../../apps/server/src/guide/en/backup-recovery.md) walks through the
-controls. It is served with the other guides during normal operation; the repair-only listener does
-not link to or serve those guides.
+Confirm only if any replacement box is switched off for good. The box sets its old files aside and
+restarts. After **Start again**, choose **Join or recover**. After **Recover from backup**, the page
+opens that choice of recovery sources for you. Choose your copy and follow
+[Check the selected copy](#check-the-selected-copy) and [Start the restore](#start-the-restore).
 
 ## Start the restore
 

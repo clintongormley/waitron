@@ -240,7 +240,7 @@ it.each([
 });
 
 it("paints the first owner's secure connection link with the brand text colour", async () => {
-  const { app } = await mount({ claimed: true });
+  const { app } = await mount({ claimed: true, resolution: false });
   const owner = await screen(app, "first-owner");
   app.style.setProperty("--wt-color-primary-text", "rgb(7, 8, 9)");
   const link = owner.querySelector<HTMLAnchorElement>("[data-test=secure-connection]")!;

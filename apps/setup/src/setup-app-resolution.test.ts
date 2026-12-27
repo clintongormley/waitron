@@ -228,7 +228,7 @@ it.each([
   },
 );
 
-it("offers no Start again while the setup cannot be read, and Reconnect reads it again", async () => {
+it("offers no Start again while the setup cannot be read, and Retry reads it again", async () => {
   let reads = 0;
   const { app } = await mount({
     intercept(path) {
@@ -237,7 +237,7 @@ it("offers no Start again while the setup cannot be read, and Reconnect reads it
     },
   });
   expect(q(app, "start-again")).toBeNull();
-  await click(app, "reconnect-first");
+  app.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await expect.poll(() => q(app, "start-again")).not.toBeNull();
   expect(reads).toBe(2);
 });

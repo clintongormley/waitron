@@ -570,7 +570,16 @@ it.each([
         using copy = vi.spyOn(copies, "copyVenueFiles");
         const check = () => entry.app.request("https://box.test/setup-api/first-setup/status");
         copy.mockRejectedValueOnce(new Error("read failed"));
-        expect(await (await check()).json()).toMatchObject({ moveUnavailable: true });
+        expect(await (await check()).json()).toMatchObject({
+          moveUnavailable: true,
+          mayHaveSales: false,
+        });
+        copy.mockRejectedValueOnce(Object.assign(new Error("full"), { code: "ENOSPC" }));
+        expect(await (await check()).json()).toMatchObject({
+          moveUnavailable: true,
+          mayHaveSales: false,
+          diskFull: scenario === "full",
+        });
         expect(await (await check()).json()).toEqual({
           claimed: true,
           resolution: true,
