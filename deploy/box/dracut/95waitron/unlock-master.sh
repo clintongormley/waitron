@@ -7,6 +7,7 @@ waitron_master_unlock() (
     printf '\033[2J\033[3J\033[H'
   }
   disk_failure() {
+    stty -echo 2>/dev/null || :
     clear_console
     printf 'Waitron\nWaitron no puede abrir el disco. / Waitron cannot open the disk.\n'
     sleep infinity
@@ -26,7 +27,10 @@ waitron_master_unlock() (
     'Waitron needs the master key to start.' 'Está en tu paquete de recuperación.' \
     'It is in your recovery pack.'
   while :; do
-    typed=$(systemd-ask-password --timeout=0 --emoji=no --echo=yes 'Clave maestra / Master key:') || disk_failure
+    typed=$(systemd-ask-password --timeout=0 --emoji=no --echo=yes 'Clave maestra / Master key:') || {
+      clear_console
+      exit 1
+    }
     clear_console
     if ! master=$(printf '%s\n' "$typed" | awk -f "$decoder"); then
       unset typed master
@@ -37,13 +41,13 @@ waitron_master_unlock() (
       openssl pkeyutl -kdf HKDF -kdflen 32 -pkeyopt digest:SHA256 -pkeyopt_passin hexkey:stdin 2>/dev/null \
         -pkeyopt salt:waitron.master-key.v1 -pkeyopt info:disk-root | od -An -tx1 -v | tr -d ' \n')
     unset typed master
-    [ "${#root}" -eq 64 ] || disk_failure
+    [ "${#root}" -eq 64 ] || exit 1
     for slot in $slots; do
       disk_key=$(printf '%s\n' "$root" |
         openssl pkeyutl -kdf HKDF -kdflen 32 -pkeyopt digest:SHA256 -pkeyopt_passin hexkey:stdin 2>/dev/null \
           -pkeyopt "info:disk.${slot#*:}" | od -An -tx1 -v | tr -d ' \n' |
         tr '0123456789abcdef' 'cbdefghijklnrtuv' | fold -w 8 | paste -s -d - -)
-      [ "${#disk_key}" -eq 71 ] || disk_failure
+      [ "${#disk_key}" -eq 71 ] || exit 1
       result=0
       printf '%s' "$disk_key" | cryptsetup open --type luks --key-slot "${slot%%:*}" \
         --key-file - "$device" waitron-data 2>/dev/null || result=$?
@@ -51,7 +55,7 @@ waitron_master_unlock() (
       case "$result" in
         0) exit 0 ;;
         2) ;;
-        *) disk_failure ;;
+        *) exit 1 ;;
       esac
     done
     unset root

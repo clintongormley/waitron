@@ -963,7 +963,7 @@ const masterHeader = {
   },
 };
 
-function runConsole(codes, header = JSON.stringify(masterHeader)) {
+function runConsole(codes, header = JSON.stringify(masterHeader), refusal = 2) {
   return spawnSync(
     "bash",
     [
@@ -981,7 +981,8 @@ function runConsole(codes, header = JSON.stringify(masterHeader)) {
         printf '%s\n' "$HEADER"
       elif [ "$*" = 'open --type luks --key-slot 3 --key-file - fixture waitron-data' ]; then
         [ "$(cat)" = 'rdflcfut-rvdkftbg-unechrdh-rulfbgbu-vfgefjrn-blijtfjd-etfvccjl-lcvgukvj' ] && return 0
-        return 2
+        echo "tool diagnostic" >&2
+        return "$REFUSAL"
       else
         return 44
       fi
@@ -995,8 +996,8 @@ function runConsole(codes, header = JSON.stringify(masterHeader)) {
       join(masterConsole, "..", "decode-master-key.awk"),
     ],
     {
-      env: { ...process.env, HEADER: header },
-      input: `${codes.join("\n")}\n`,
+      env: { ...process.env, HEADER: header, REFUSAL: String(refusal) },
+      input: codes.length ? `${codes.join("\n")}\n` : "",
       encoding: "utf8",
       timeout: 5000,
     },
@@ -1041,5 +1042,18 @@ it.each([
       "Waitron\nWaitron no puede abrir el disco. / Waitron cannot open the disk.\nsleep infinity\n",
   );
   expect(child.status).toBe(45);
+  expect(child.stderr).toBe("");
+});
+
+it("clears a cancelled key entry without claiming the disk cannot open", () => {
+  const child = runConsole([]);
+  expect(child.status).toBe(1);
+  expect(child.stdout.endsWith("Master key:" + clearConsole)).toBe(true);
+});
+
+it("returns to the startup hook for a tool failure instead of declaring the disk unusable", () => {
+  const child = runConsole([wrongMaster], undefined, 4);
+  expect(child.status).toBe(1);
+  expect(child.stdout.endsWith("Master key:" + clearConsole)).toBe(true);
   expect(child.stderr).toBe("");
 });

@@ -358,6 +358,15 @@ async function installedRun() {
   }
 }
 
+function readyDisk(serial) {
+  return serial
+    .split(/\r?\n/)
+    .map((line) => rigLine(`${line}\n`, "B3_DISK_START:"))
+    .filter((text) => text !== undefined)
+    .map((text) => JSON.parse(text))
+    .find((record) => record.action === "ready");
+}
+
 async function installedDiskRun(stick, tpmRoot, startTpm) {
   const output = dirname(stick);
   const target = join(runDir, "target.img");
@@ -582,9 +591,10 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
       const key = Buffer.from(parsed.key).toString("hex");
       const enrol = `import { changeDiskMasterSlot } from "/opt/waitron-host/box/disk-start.mjs";
         import { execFileSync } from "node:child_process";
+        import { tagCommand } from "/opt/waitron-host/box/name-tag-host.mjs";
         await changeDiskMasterSlot({boxId:"00000000-0000-4000-8000-000000000001",
           masterKeyId:"0000000000000001",diskKey:"${key}",retire:false,currentMasterKeyId:null},
-          {run:(cmd,args)=>execFileSync(cmd,args,{encoding:"utf8"})});
+          {run:tagCommand({remainingMs:()=>60000})});
         execFileSync("sync"); console.log("B3_ENROLLED:yes");`;
       observedUnit += `ExecStartPost=/bin/sh -ec 'echo ${Buffer.from(enrol).toString("base64")} | base64 -d | node --input-type=module'\n`;
     }
@@ -919,10 +929,10 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
     if (caseName === "preboot-local") {
       const enrol = await boot("enrol", false, "B3_ENROLLED:", 1500000);
       await enrol.stop();
-      const keyboard = await boot("keyboard", false, "B3_DISK_START:", 1500000);
+      const keyboard = await boot("keyboard", false, 'B3_DISK_START:{"action":"ready"', 1500000);
       try {
-        const disk = JSON.parse(rigLine(keyboard.serial, "B3_DISK_START:"));
-        if (disk.openedBy !== "master" || disk.action !== "ready" || disk.emptyPassword !== false)
+        const disk = readyDisk(keyboard.serial);
+        if (disk?.openedBy !== "master" || disk.emptyPassword !== false)
           throw new Error("The keyboard did not open the installed disk");
         if (/222a5at7|kqgtvbzm/i.test(keyboard.serial.replaceAll(" ", "")))
           throw new Error("Test key on serial");
@@ -1188,12 +1198,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
           !exact.test(firmware)
         )
           throw new Error("returned firmware entry, ESP, loader or BootOrder mismatch");
-        const disk = serial
-          .split(/\r?\n/)
-          .map((line) => rigLine(`${line}\n`, "B3_DISK_START:"))
-          .filter((text) => text !== undefined)
-          .map((text) => JSON.parse(text))
-          .find((record) => record.action === "ready");
+        const disk = readyDisk(serial);
         if (
           disk?.action !== "ready" ||
           disk.openedBy !== "chip" ||
