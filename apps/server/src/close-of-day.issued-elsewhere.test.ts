@@ -335,35 +335,22 @@ it.each([
   },
 );
 
-// Nothing on this box can tell at the close that the old box issued a receipt.
 it.each([
-  ["printed", "all sent", false, 3000, "60.00"],
-  ["printed", "a dish on hold", true, 2000, "50.00"],
-  ["paid", "all sent", false, 3000, "60.00"],
-  ["paid", "a dish on hold", true, 2000, "50.00"],
+  // Nothing on this box can tell at the close that the old box issued a receipt.
+  ["printed", "after", "all sent", false, 3000, "60.00"],
+  ["printed", "after", "a dish on hold", true, 2000, "50.00"],
+  ["paid", "after", "all sent", false, 3000, "60.00"],
+  ["paid", "after", "a dish on hold", true, 2000, "50.00"],
+  ["nothing", "before", "all sent", false, 3000, "30.00"],
+  ["nothing", "before", "a dish on hold", true, 2000, "20.00"],
 ] as const)(
-  "issues a second receipt for a bill the old box %s after the last copy, %s, when the first comes back after the close",
-  async (after, _, held, filed, holds) => {
+  "issues its own receipt for a bill the old box left %s after the last copy, its records back %s the close: %s",
+  async (after, returned, _, held, filed, holds) => {
     const { old, now, billId } = await noReceiptAtTheSwitch(held, after);
+    if (returned === "before") await comesBack(old, now);
 
     expect(await (await closeDay(now)).pass()).toBeNull();
-    await comesBack(old, now);
-
-    expect(filedHereFor(now, billId)).toEqual([filed]);
-    expect(await agencyHolds(now)).toBe(holds);
-  },
-);
-
-it.each([
-  ["all sent", false, 3000, "30.00"],
-  ["a dish on hold", true, 2000, "20.00"],
-] as const)(
-  "still closes a bill, %s, on which the old box did nothing after the last copy, its records back",
-  async (_, held, filed, holds) => {
-    const { old, now, billId } = await noReceiptAtTheSwitch(held, "nothing");
-    await comesBack(old, now);
-
-    expect(await (await closeDay(now)).pass()).toBeNull();
+    if (returned === "after") await comesBack(old, now);
 
     expect(filedHereFor(now, billId)).toEqual([filed]);
     expect(await agencyHolds(now)).toBe(holds);

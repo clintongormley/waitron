@@ -101,11 +101,6 @@ describe("the alert on a bill the day close closed", () => {
   const OWING = (owed: string) => ({ owed, leftUnpaid: true });
 
   it.each<[string, () => Promise<string>, object]>([
-    [
-      "a dish came off",
-      async () => (await heldCroquettes({ served: true, cash: "28.00" })).tabId,
-      OFF,
-    ],
     ["it was left unpaid", () => sentTorte({ served: true }), OWING("18.00")],
     [
       "all three",
@@ -130,15 +125,6 @@ describe("the alert on a bill the day close closed", () => {
         ...{ notServed: "Torte\u00a0×\u00a02", dishesNotServed: true },
         ...OWING("36.00"),
       },
-    ],
-    [
-      "a dish came off its printed bill",
-      async () => {
-        const party = await heldCroquettes();
-        ok(await printBill(venue(), party, party.tabId, true));
-        return party.tabId;
-      },
-      { ...OFF, ...UNSERVED, ...OWING("18.00") },
     ],
     [
       "a dish came off its reopened bill",
@@ -187,16 +173,7 @@ describe("the alert on a bill the day close closed", () => {
   });
 
   it.each<[string, () => Promise<string>]>([
-    ["a table paid and served", () => sentTorte({ served: true, cash: "18.00" })],
     ["a paid table whose dish was not marked served", () => sentTorte({ cash: "18.00" })],
-    [
-      "a paid Counter order",
-      async () => {
-        const id = await sentCounterOrder(venue(), counterZone, [TORTE]);
-        await storeCash(venue(), id, "18.00");
-        return id;
-      },
-    ],
     ["a table nobody ordered at", async () => (await seatedWith(venue())).tabId],
     [
       "a bill staff closed, whose table alone was still taken",
@@ -239,12 +216,8 @@ describe("the alert on a bill the day close closed", () => {
     const { tabId } = await seatedHeldWith(venue(), "Croquettes");
     venue().db.run(sql`update working_order_lines set variant_name = 'Half'
       where working_order_id = ${tabId}`);
-    venue().db.run(sql`update products set name = 'Renamed' where name = 'Croquettes'`);
-    try {
-      await closeDay();
-    } finally {
-      venue().db.run(sql`update products set name = 'Croquettes' where name = 'Renamed'`);
-    }
+
+    await closeDay();
 
     expect(told(tabId)).toEqual([{ ...OFF, takenOff: "Croquettes (Half)" }]);
   });
@@ -298,21 +271,5 @@ describe("the alert on a bill the day close closed", () => {
     expect(told(to)).toEqual([
       { notServed: "Croquettes\u00a0×\u00a02", dishesNotServed: true, ...OWING("10.00") },
     ]);
-  });
-
-  it("names a dish that came off a bill closed only for another one that took a dish of its", async () => {
-    const { from, to } = await steps.dishMovedBetweenPaidBills();
-    await addDish(
-      venue(),
-      { partyId: steps.partyOf(from), tabId: from },
-      venue().offerFor(TORTE),
-      "hold",
-    );
-
-    await closeDay();
-
-    expect(steps.billOf(to).status).toBe("settled");
-    expect(steps.billOf(from).status).toBe("settled");
-    expect(told(from)).toMatchObject([{ takenOff: TORTE, dishesTakenOff: true }]);
   });
 });

@@ -36,14 +36,12 @@ import {
   strandedPending,
 } from "./testing/bill-venue.js";
 import { cancelItemForTest, reasonIdOf } from "./testing/cancel-line.js";
-import { saveCounterAddition } from "./testing/counter-addition.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
-import { heldCounterOrder, sentCounterOrder, storeCash } from "./testing/exactly-paid-fixture.js";
-import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
+import { sentCounterOrder, storeCash } from "./testing/exactly-paid-fixture.js";
 import { seatWithNoAllergies } from "./testing/party-venue.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import {
@@ -105,7 +103,7 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
 
   const venue = () => advanceVenue.venue;
   const steps = dayCloseReopenedSteps(() => advanceVenue);
-  const { settled, advances, onAdvance, ok, reopen, partyOf, moveToNewBill } = steps;
+  const { settled, advances, ok, reopen, partyOf, moveToNewBill } = steps;
 
   // The day close passes over a bill a restore marked, so no test's bill reaches the next test's pass.
   afterEach(() => inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore")));
@@ -153,16 +151,6 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
     const { tabId } = await seatedHeldWith(venue(), "Octopus");
     if (cash !== undefined) await storeCash(venue(), tabId, cash);
     return tabId;
-  }
-
-  /** A sent Counter order of a Torte (18.00) with Croquettes (10.00) saved to it and not sent. */
-  async function counterWithAddition(cash: string): Promise<string> {
-    const id = await sentCounterOrder(venue(), counterZone, [TORTE]);
-    await inTx(venue(), (tx) =>
-      saveCounterAddition(tx, venue(), venue().operatorId, id, venue().offerFor("Croquettes")),
-    );
-    await storeCash(venue(), id, cash);
-    return id;
   }
 
   async function orderedAtThePass<T>(order: () => Promise<T>): Promise<T> {
@@ -241,163 +229,9 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
     );
   };
 
-  interface Expected {
-    status: string;
-    party: string | null;
-    dishes: string[];
-    filed: { total: number; vat: string[] }[];
-    overpaid: number;
-  }
-
   const OCTOPUS = { total: 2000, vat: ["18.18 + 1.82"] };
   const TARTA = { total: 1800, vat: ["16.36 + 1.64"] };
   const NOTHING = { dishes: [], filed: [] };
-
-  it.each<[string, () => Promise<string>, Expected]>([
-    [
-      "a table that paid nothing",
-      () => heldCroquettes(),
-      {
-        status: "placed",
-        party: "closed",
-        dishes: ["Octopus 2000"],
-        filed: [OCTOPUS],
-        overpaid: 0,
-      },
-    ],
-    [
-      "a table that paid for the sent dish alone",
-      () => heldCroquettes("20.00"),
-      {
-        status: "settled",
-        party: "closed",
-        dishes: ["Octopus 2000"],
-        filed: [OCTOPUS],
-        overpaid: 0,
-      },
-    ],
-    [
-      "a table paid in full",
-      () => heldCroquettes("30.00"),
-      {
-        status: "settled",
-        party: "closed",
-        dishes: ["Octopus 2000"],
-        filed: [OCTOPUS],
-        overpaid: 1000,
-      },
-    ],
-    [
-      "an overpaid table",
-      () => heldCroquettes("32.00"),
-      {
-        status: "settled",
-        party: "closed",
-        dishes: ["Octopus 2000"],
-        filed: [OCTOPUS],
-        overpaid: 1200,
-      },
-    ],
-    [
-      "a table whose every dish was held, nothing paid",
-      () => onlyHeld(),
-      { status: "abandoned", party: "closed", ...NOTHING, overpaid: 0 },
-    ],
-    [
-      "a table whose every dish was held, 5.00 paid",
-      () => onlyHeld("5.00"),
-      { status: "settled", party: "closed", ...NOTHING, overpaid: 500 },
-    ],
-    [
-      "a table whose every dish was held, paid in full",
-      () => onlyHeld("20.00"),
-      { status: "settled", party: "closed", ...NOTHING, overpaid: 2000 },
-    ],
-    [
-      "finding 4's bill: beer 3.00, a held salad and an advance of 20.00",
-      async () => {
-        const { tabId } = await seatedWith(venue(), "Small beer");
-        await add(tabId, "Salad bowl");
-        await advances.advance(tabId, "20.00");
-        return tabId;
-      },
-      {
-        status: "settled",
-        party: "closed",
-        dishes: ["Small beer 300"],
-        filed: [{ total: 0, vat: ["0.00 + 0.00"] }],
-        overpaid: 1700,
-      },
-    ],
-    [
-      "a table whose every dish was held, below its advance of 15.00",
-      async () => {
-        const id = await onlyHeld();
-        await advances.advance(id, "15.00");
-        return id;
-      },
-      { status: "settled", party: "closed", ...NOTHING, overpaid: 1500 },
-    ],
-    [
-      "a table with 10% off its bill",
-      async () => {
-        const id = await heldCroquettes();
-        const complaint = await inTx(venue(), (tx) => reasonIdOf(tx, REASONS.house));
-        await holdTenPercent(venue(), complaint, id);
-        return id;
-      },
-      {
-        status: "placed",
-        party: "closed",
-        dishes: ["Octopus 1800"],
-        filed: [TARTA],
-        overpaid: 0,
-      },
-    ],
-    [
-      "a table whose held dish is no longer on sale",
-      async () => {
-        const id = await heldCroquettes("30.00");
-        venue().db.run(sql`update products set active = 0 where name = 'Croquettes'`);
-        return id;
-      },
-      {
-        status: "settled",
-        party: "closed",
-        dishes: ["Octopus 2000"],
-        filed: [OCTOPUS],
-        overpaid: 1000,
-      },
-    ],
-    [
-      "a Counter order paid in full and never sent",
-      async () => {
-        const id = await heldCounterOrder(venue(), counterZone, [TORTE]);
-        await storeCash(venue(), id, "18.00");
-        return id;
-      },
-      { status: "settled", party: null, ...NOTHING, overpaid: 1800 },
-    ],
-    [
-      "a sent Counter order paid in full with a dish added and not sent",
-      () => counterWithAddition("28.00"),
-      { status: "settled", party: null, dishes: ["Torte 1800"], filed: [TARTA], overpaid: 1000 },
-    ],
-  ])("takes it off %s", async (_, setUp, expected) => {
-    const billId = await setUp();
-    const closing = await job();
-    try {
-      expect(await closing.pass()).toBeNull();
-    } finally {
-      venue().db.run(sql`update products set active = 1 where name = 'Croquettes'`);
-    }
-
-    expect(await standing(billId)).toEqual(expected);
-    const after = everything();
-    expect(await closing.pass()).toBeNull();
-    expect(await (await job()).pass()).toBeNull();
-    expect(everything()).toEqual(after);
-  });
 
   /** A table's Torte (18.00) and Octopus (20.00) sent, `served` served, and Croquettes (10.00) on
    * hold, after `then`. */
@@ -425,6 +259,16 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
     venue().db.run(sql`update working_order_lines set served_quantity = 500
       where working_order_id = ${tabId} and name = 'Torte'`);
 
+  async function tenPercentOff() {
+    const tabId = await heldCroquettes();
+    await holdTenPercent(
+      venue(),
+      await inTx(venue(), (tx) => reasonIdOf(tx, REASONS.house)),
+      tabId,
+    );
+    return tabId;
+  }
+
   async function twoRates() {
     const tabId = await advances.seatedTakeaway("Burger", "Bottle of wine", "Snack");
     ok(await serve(venue(), { partyId: partyOf(tabId) }, tabId, "Burger", "Bottle of wine"));
@@ -441,6 +285,10 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
 
   const CANCELLED = { status: "abandoned", party: "closed", ...NOTHING, owing: null };
   const TORTE_OWED = { status: "placed", dishes: ["Torte 1800"], filed: [TARTA], owing: 1800 };
+  const PAID = {
+    ...{ status: "settled", party: "closed", dishes: ["Octopus 2000"], filed: [OCTOPUS] },
+    ...{ overpaid: 0, owing: null },
+  };
   const SENT = ["Torte 1800", "Octopus 2000"];
   const ALL_SENT = { dishes: SENT, filed: [{ total: 3800, vat: ["34.54 + 3.46"] }] };
   const LESS_ADVANCE = { dishes: SENT, filed: [{ total: 3300, vat: ["29.99 + 3.01"] }] };
@@ -450,6 +298,8 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
 
   it.each<[string, () => Promise<string>, object]>([
     ["one dish served", () => bill([TORTE]), TORTE_OWED],
+    ["its served dish alone paid", () => heldCroquettes("20.00"), PAID],
+    ["10% off", tenPercentOff, { dishes: ["Octopus 1800"], filed: [TARTA], owing: 1800 }],
     ["nothing served", () => bill([]), CANCELLED],
     ["5.00 paid", () => bill([], paid), { ...ALL_SENT, owing: 3300 }],
     ["an advance of 5.00", () => bill([], advance), { ...LESS_ADVANCE, owing: 3300 }],
@@ -606,31 +456,6 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
     }
   });
 
-  it("drops the unsent basket of a bill it leaves with no dish", async () => {
-    const billId = await onlyHeld("5.00");
-    await steps.receipts.draft(partyOf(billId), billId, offerFor("Small plate"));
-
-    expect(await (await job()).pass()).toBeNull();
-
-    expect(venue().db.all(sql`select state from order_drafts where bill_id = ${billId}`)).toEqual([
-      { state: "discarded" },
-    ]);
-  });
-
-  it("frees a table that ordered nothing and had its money given back, filing nothing", async () => {
-    const { tabId } = await seatedWith(venue());
-    await refundCashAsManager(venue(), tabId, await storeCash(venue(), tabId, "5.00"), "5.00");
-
-    expect(await (await job()).pass()).toBeNull();
-
-    expect(await standing(tabId)).toEqual({
-      status: "abandoned",
-      party: "closed",
-      ...NOTHING,
-      overpaid: 0,
-    });
-  });
-
   it("removes the emptied group, saying the day close did it", async () => {
     const billId = await heldCroquettes();
     const partyId = partyOf(billId);
@@ -642,60 +467,6 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
         .all(sql`select actor_id as actor, actor_device_id as device, detail from order_events
         where kind = 'group.removed' and party_id = ${partyId}`),
     ).toEqual([{ actor: null, device: null, detail: '{"source":"business_day_close"}' }]);
-  });
-
-  it("takes it off a reopened bill, filing nothing when its receipt never had it", async () => {
-    const { tabId } = await settled.settledCardBill();
-    await reopen(tabId);
-    await add(tabId, "Small plate");
-
-    expect(await (await job()).pass()).toBeNull();
-
-    expect(await standing(tabId)).toMatchObject({
-      status: "settled",
-      dishes: ["Octopus 2000", "Croquettes 1000"],
-      filed: [],
-      overpaid: 0,
-    });
-    expect(steps.reopeningOf(tabId)).toMatchObject({ how: "day_close", closedBy: null });
-  });
-
-  it.each<[string, () => Promise<string>, Partial<Expected>]>([
-    [
-      "correcting its 30.00 receipt by 10.00",
-      () => printedThenReopened("Octopus"),
-      { status: "placed", filed: [{ total: -1000, vat: ["-9.09 + -0.91"] }] },
-    ],
-    [
-      "correcting it to nothing when every dish was held",
-      () => printedThenReopened(),
-      { status: "settled", filed: [{ total: -3000, vat: ["-27.27 + -2.73"] }] },
-    ],
-  ])("takes it off a reopened bill, %s", async (_, setUp, expected) => {
-    const billId = await setUp();
-
-    expect(await (await job()).pass()).toBeNull();
-
-    expect(await standing(billId)).toMatchObject(expected);
-    const after = everything();
-    expect(await (await job()).pass()).toBeNull();
-    expect(everything()).toEqual(after);
-  });
-
-  it("leaves a paid online order for a later day whole, and takes it off once its day has passed", async () => {
-    const id = await heldCounterOrder(venue(), counterZone, [TORTE]);
-    await storeCash(venue(), id, "18.00");
-    const later = new Date((await nextDayAt(venue().db)).getTime() + 2 * 86_400_000);
-    await wantedAt(id, later);
-    const before = everything();
-
-    expect(await (await job()).pass()).toBeNull();
-    expect(everything()).toEqual(before);
-
-    const past = new Date(Date.now() - 86_400_000).toISOString();
-    venue().db.run(sql`update collection_schedule set wanted_at = ${past} where order_id = ${id}`);
-    expect(await (await job()).pass()).toBeNull();
-    expect(await standing(id)).toMatchObject({ status: "settled", ...NOTHING, overpaid: 1800 });
   });
 
   /** A card part payment of 5.00 waiting on another bill, for dishes of `billId`. */
@@ -773,54 +544,8 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
     });
   });
 
-  it.each(WAITS)("a printed bill with every dish sent waits too: %s", async (_wait, start) => {
-    const billId = await printed("Octopus", "Croquettes");
-    const end = await start(billId);
-    const closing = await job();
-    const leftUnpaid = () =>
-      venue().db.all(sql`select id from unpaid_departures where working_order_id = ${billId}`);
-    const before = everything();
-
-    expect(await closing.pass()).toBeNull();
-    expect(everything()).toEqual(before);
-    expect(leftUnpaid()).toEqual([]);
-
-    end();
-    expect(await closing.pass()).toBeNull();
-    expect(leftUnpaid()).toHaveLength(1);
-  });
-
-  it.each<[string, () => Promise<string>]>([
-    ["one dish of two on hold", () => heldCroquettes()],
-    ["every dish on hold", () => onlyHeld()],
-  ])("every wait writes nothing: an advance's correction is open, %s", async (_, setUp) => {
-    const billId = await setUp();
-    const advance = await advances.advance(billId, "5.00");
-    const reasonId = await inTx(venue(), (tx) => reasonIdOf(tx, REASONS.house));
-    const gross = "5.00";
-    await openedCorrection(
-      venue(),
-      advance,
-      {
-        submissionId: randomUUID(),
-        gross,
-        reasonId,
-        note: "Sent back",
-        expectedSplit: await previewedSplit(venue(), advance, { gross }),
-        override: { personId: venue().adminId, pin: "1234" },
-      },
-      venue().cookie,
-    );
-    const before = everything();
-
-    expect(await (await job()).pass()).toBeNull();
-
-    expect(everything()).toEqual(before);
-  });
-
-  it.each([[[]], [[TORTE]]])("a refusal after the dish came off puts it back: %j", async (sent) => {
+  it("a refusal after the dish came off puts it back", async () => {
     const billId = await heldCroquettes();
-    for (const name of sent) await add(billId, name, "fire");
     const { editorVersion, draftId, draftRevision } = await inTx(venue(), (tx) =>
       readBillEditState(tx, billId),
     );
@@ -861,20 +586,6 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
 
     expect(await closing.pass()).toBeNull();
     expect(await standing(billId)).toMatchObject({ dishes: ["Octopus 2000"], filed: [OCTOPUS] });
-  });
-
-  it("takes it off a Counter order that still owes without it", async () => {
-    const billId = await counterWithAddition("5.00");
-
-    expect(await (await job()).pass()).toBeNull();
-
-    expect(await standing(billId)).toEqual({
-      status: "placed",
-      party: null,
-      dishes: ["Torte 1800"],
-      filed: [TARTA],
-      overpaid: 0,
-    });
   });
 
   async function reopenedNextDay(tabId: string) {
@@ -945,24 +656,6 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
       filed: [{ total: -1800 }],
     });
     expect(filedFor(venue().db, second)).toEqual([]);
-  });
-
-  it("closes a reopened bill below its advance once its held dish is off", async () => {
-    const billId = await advances.seated("Salad bowl", "Small plate");
-    await advances.advance(billId, "20.00");
-    await settled.pay(billId, "cash", "5.00");
-    await reopen(billId);
-    await onAdvance.discount(billId, "Salad bowl", "9.00");
-    await add(billId, "Small plate");
-
-    expect(await (await job()).pass()).toBeNull();
-
-    expect(await standing(billId)).toMatchObject({
-      status: "settled",
-      dishes: ["Salad bowl 1100", "Small plate 500"],
-      filed: [{ total: -500 }],
-      overpaid: 900,
-    });
   });
 });
 

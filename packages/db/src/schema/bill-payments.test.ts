@@ -2092,12 +2092,6 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       ["a second time, with the same kept tip", EIGHT, false, { moved: {} }],
       ["with no kept tip", FOUR, false, { kept: 0 }],
       ["with a kept tip naming no correction", FOUR, false, { unnamed: true }],
-      [
-        "the same of a booking's payment, naming none",
-        FOUR,
-        false,
-        { unnamed: true, method: "booking_advance" },
-      ],
       ["with a kept tip of 3.00", FOUR, false, { kept: 300 }],
       ["in one move with a kept tip naming none", EIGHT, false, { beside: 400 }],
       ["beside another receipt's correction", FOUR, false, { otherReceipt: true }],

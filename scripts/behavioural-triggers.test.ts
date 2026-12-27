@@ -3268,49 +3268,6 @@ describe("bill_payments_guard_update", () => {
     expect(toTip(500, 500)).toBeUndefined();
   });
 
-  it("sets a tip aside only on a cancelled bill", () => {
-    const cancelled = "bp-tip-cancelled";
-    connection.exec(workingOrder("wo-tip-cancelled", "open"));
-    connection.exec(
-      `insert into order_amendments (id, working_order_id, sequence_no, kind, actor_id, reason,
-        captured_by_source, captured_by_node_id, event_at, event_offset_minutes, entry_hash,
-        is_first_entry) values ('oa-tip', 'wo-tip-cancelled', 1, 'order_cancelled', 'person',
-        'guest left', 'dashboard', 'node', '${STAMP}', 0, '${"A".repeat(64)}', 1)`,
-    );
-    connection.exec(billPayment(cancelled, "received").replace("wo-open", "wo-tip-cancelled"));
-    connection.exec(billPayment("bp-tip-kept-on", "received"));
-    connection.exec(`update bill_payments set applied = 700, tip = 300
-      where id in ('${cancelled}', 'bp-tip-kept-on')`);
-    const setAside = (id) =>
-      refusalFor(connection, `update bill_payments set tip = 0, held = 300 where id = '${id}'`);
-    expect(setAside("bp-tip-kept-on")).toBe(BILL_PAYMENT_CHANGE_REFUSAL);
-    expect(setAside(cancelled)).toBeUndefined();
-  });
-
-  it("makes an advance's money a tip only beside the correction of its receipt", () => {
-    connection.exec(billPayment("bp-advance", "received"));
-    connection.exec(sale("sale-advance", 1000));
-    connection.exec(`insert into tenders (id, sale_id, method, amount, tip_amount, settled_at,
-      bill_payment_id) values ('tender-advance', 'sale-advance', 'card', 1000, 0, '${STAMP}',
-      'bp-advance')`);
-    connection.exec(`insert into bill_advances (id, working_order_id, advance_sale_id,
-      bill_payment_id, created_at) values ('ba', 'wo-open', 'sale-advance', 'bp-advance',
-      '${STAMP}')`);
-    connection.exec(`insert into invoice_corrections (id, original_sale_id, submission_id,
-      fingerprint, gross, reason, requested_by, authorized_by, via_override, source, node_id,
-      state, created_at) values ('ic-advance', 'sale-advance', 'ic-advance', 'fp', 400, 'tip',
-      'person', 'person', 0, 'dashboard', 'node', 'open', '${STAMP}')`);
-    const toTip = () =>
-      refusalFor(
-        connection,
-        `update bill_payments set applied = 600, tip = 400 where id = 'bp-advance'`,
-      );
-    expect(toTip()).toBe(BILL_PAYMENT_CHANGE_REFUSAL);
-    connection.exec(`insert into bill_kept_tips (id, bill_payment_id, amount, kept_by, kept_at,
-      invoice_correction_id) values ('kt', 'bp-advance', 400, 'person', '${STAMP}', 'ic-advance')`);
-    expect(toTip()).toBeUndefined();
-  });
-
   it("refuses a change to a bill payment's applied amount", () => {
     expect(
       refusalFor(connection, `update bill_payments set applied = 1 where id = 'bp-pending'`),

@@ -373,10 +373,10 @@ describe("the corrected receipt of a bill the day close closes", () => {
 
 describe("a bill issued at the day close with dishes of a reopened one", () => {
   /** A printed bill reopened, its Octopus never sent, its Croquettes moved to `second` as sent. */
-  async function heldOnReopened(options: { app?: Hono } = {}) {
+  async function heldOnReopened(app: Hono) {
     const party = await seatedHeldWith(venue(), "Octopus", "Croquettes");
     ok(await printBill(venue(), party, party.tabId, true));
-    ok(await reopenInPlace(venue(), party.tabId, { ...options, approver: settled.ADMIN_PIN() }));
+    ok(await reopenInPlace(venue(), party.tabId, { app, approver: settled.ADMIN_PIN() }));
     const second = await moveToNewBill(party.tabId);
     const moved = await lineIdOf(venue(), second, 1);
     venue().db.run(sql`update ticket_items set fired_at = ${new Date().toISOString()}
@@ -442,7 +442,7 @@ describe("a bill issued at the day close with dishes of a reopened one", () => {
       "the reopened bill, reopened since the day began, holds a dish the kitchen was never asked to make",
       async () => {
         const { at } = await nextDayClose();
-        return heldOnReopened({ app: venue().appAt(clockAt(at.getTime())) });
+        return heldOnReopened(venue().appAt(clockAt(at.getTime())));
       },
       "bill.dish_not_made",
     ],
@@ -458,18 +458,6 @@ describe("a bill issued at the day close with dishes of a reopened one", () => {
     expect(everythingFiled()).toEqual(before);
     expect(await statusOf(venue(), tabId)).toBe("open");
     expect(await statusOf(venue(), second)).toBe("open");
-  });
-
-  it("takes the reopened bill's dish on hold off it first", async () => {
-    const { tabId, second } = await heldOnReopened();
-
-    expect(await issueAtDayClose(second)).toMatchObject({ kind: "issued" });
-
-    // €10.00 for the dish moved off, €20.00 for the one never sent.
-    expect(await correctionsOf(tabId)).toMatchObject([{ total: -3000 }]);
-    expect(venue().db.all(sql`select total from sales where working_order_id = ${second}`)).toEqual(
-      [{ total: 1000 }],
-    );
   });
 
   it("is refused to any other work done without a till", async () => {

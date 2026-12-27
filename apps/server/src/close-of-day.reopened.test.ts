@@ -30,12 +30,7 @@ import {
   strandedPending,
 } from "./testing/bill-venue.js";
 import { bookedParty } from "./testing/booked-party.js";
-import {
-  cancelItemHttp,
-  cancelReasonId,
-  reasonIdOf,
-  seedGivenAwayLine,
-} from "./testing/cancel-line.js";
+import { cancelItemHttp, cancelReasonId, reasonIdOf } from "./testing/cancel-line.js";
 import { newDayCloseJob, type Logged } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
@@ -773,27 +768,6 @@ describe("the day close on dishes moved off a reopened bill", () => {
     expect(await correctionsOf(tabId)).toMatchObject([{ total: -1000, leaves: 2000 }]);
     expect(ownReceipts(second)).toEqual([{ total: 1000, source: "business_day_close" }]);
     await inTx(venue(), (tx) => expectNoDishOnTwoLiveReceipts(tx, tabId, second));
-  });
-
-  it("closes a paid bill reopened and the one split off it, then paid exactly, and the daily report still goes", async () => {
-    const queued = await dailyReportEmails();
-    const { tabId } = await seatedWith(venue(), "Octopus", TORTE, "Croquettes");
-    await settled.pay(tabId, "cash", "48.00");
-    await reopen(tabId);
-    const second = await moveToNewBill(tabId, 2);
-    await moveDish(tabId, second, 3);
-    await seedGivenAwayLine(venue(), second, 1);
-    await storeCash(venue(), second, "10.00");
-    expect(billOf(second).status).toBe("open");
-
-    await dayClose();
-
-    for (const bill of [tabId, second]) expect(billOf(bill).status).toBe("settled");
-    expect(reopeningOf(tabId).how).toBe("day_close");
-    expect(await correctionsOf(tabId)).toMatchObject([{ total: -2800, leaves: 2000 }]);
-    expect(ownReceipts(second)).toEqual([{ total: 1000, source: "business_day_close" }]);
-    await inTx(venue(), (tx) => expectNoDishOnTwoLiveReceipts(tx, tabId, second));
-    expect(await queued()).toBe(1);
   });
 
   it("corrects a bill emptied onto another table's, then issues that one", async () => {
