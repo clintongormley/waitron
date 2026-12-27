@@ -1620,7 +1620,7 @@ describe("issueBillAtClose", () => {
       expect(dishAlerts(party.tabId)).toEqual([{ off: "Croquettes 1.000" }]);
     });
 
-    it("charges a dish the waiter asked for that the pass has not released, raising no alert", async () => {
+    it("charges a dish the waiter asked for that the pass has not released, taking nothing off", async () => {
       const id = await torteAtThePass();
       expect(
         venue.db.all(sql`select t.fired_at as fired, t.requested_at is not null as requested
@@ -1635,7 +1635,7 @@ describe("issueBillAtClose", () => {
       expect(dishAlerts(id)).toEqual([{ off: null }]);
     });
 
-    it("comes off without charging or naming a dish left in the basket", async () => {
+    it("comes off without charging a dish left in the basket, which is named too", async () => {
       const party = await seatedWithOneHeld(venue, ["Croquettes"], "Croquettes");
       await storeCash(venue, party.tabId, "20.00");
       await basket(party);
@@ -1671,7 +1671,7 @@ describe("issueBillAtClose", () => {
       expect(dishAlerts(id)).toEqual([{ off: "Torte 1.000, Croquettes 1.000" }]);
     });
 
-    it("raises no alert for a paid bill whose dishes were all sent and marked served", async () => {
+    it("takes nothing off a paid bill whose dishes were all sent and marked served", async () => {
       const party = await seatedWith(venue, TORTE);
       const { tabId } = party;
       expect((await serve(venue, party, tabId)).status).toBe(200);

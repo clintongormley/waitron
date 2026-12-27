@@ -4,7 +4,7 @@ import { incidents, orderEvents, readVenueClock, type Transaction } from "@waitr
 import { validatedRangeWindow } from "@waitron/reporting";
 import { addDay, addDecimal, AppError, businessDayAt, decimal } from "@waitron/shared";
 import { BY_DAY_CLOSE } from "./by-day-close.js";
-import type { TakenOffDish } from "./closed-by-box.js";
+import { BILL_CLOSED, type TakenOffDish } from "./closed-by-box.js";
 import { isAlertRefused } from "./dish-not-sent-alert.js";
 import type { SaleOriginConfig } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -30,7 +30,7 @@ export async function recordClosedByBox(
 ): Promise<void> {
   const detectedAt = clock.now().instant;
   await tx.insert(orderEvents).values({
-    kind: "bill.closed",
+    kind: BILL_CLOSED,
     at: detectedAt.toISOString(),
     fromOrderId: billId,
     detail: { ...BY_DAY_CLOSE, takenOff: foldAlike(takenOff) },

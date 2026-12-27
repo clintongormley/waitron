@@ -3,6 +3,9 @@ import { orderEvents, readVenueClock, type Transaction } from "@waitron/db";
 import { businessDayAt, type Decimal } from "@waitron/shared";
 import type { StaffUnit } from "./staff-unit-names.js";
 
+/** The day close's line in the history of a bill it closed. */
+export const BILL_CLOSED = "bill.closed";
+
 /** Dishes alike in all that is shown of them, taken off a bill by the day close. */
 export interface TakenOffDish extends Partial<StaffUnit> {
   name: string;
@@ -29,7 +32,7 @@ export async function readTakenOffByBox(tx: Transaction, billId: string): Promis
   const closes = await tx
     .select({ at: orderEvents.at, detail: orderEvents.detail })
     .from(orderEvents)
-    .where(and(eq(orderEvents.fromOrderId, billId), eq(orderEvents.kind, "bill.closed")))
+    .where(and(eq(orderEvents.fromOrderId, billId), eq(orderEvents.kind, BILL_CLOSED)))
     .orderBy(asc(orderEvents.at), sql`${orderEvents}.rowid`);
   if (closes.length === 0) return [];
   const clock = await readVenueClock(tx);
