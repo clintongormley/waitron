@@ -2037,6 +2037,8 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       tip?: number;
       state?: "discarded";
       otherReceipt?: true;
+      /** The correction is of another payment's advance. */
+      otherAdvance?: true;
       /** A move of the first 4.00 made before the kept tip `then`, if any, and the change. */
       moved?: { then?: number };
     };
@@ -2062,11 +2064,26 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       await suite.db
         .insert(billAdvances)
         .values({ workingOrderId, advanceSaleId: receipt, billPaymentId: payment });
+      let corrected = receipt;
+      if (made.otherReceipt) corrected = await tenderFor(null);
+      if (made.otherAdvance) {
+        const other = await receivedPayment({
+          workingOrderId,
+          method: "cash",
+          applied: 2000,
+          tip: 0,
+          tendered: 2000,
+        });
+        corrected = await tenderFor(other, 2000);
+        await suite.db
+          .insert(billAdvances)
+          .values({ workingOrderId, advanceSaleId: corrected, billPaymentId: other });
+      }
       const [correction] = await suite.db
         .insert(invoiceCorrections)
         .values({
           ...DASHBOARD,
-          originalSaleId: made.otherReceipt ? await tenderFor(null) : receipt,
+          originalSaleId: corrected,
           submissionId: newId(),
           fingerprint: "fingerprint",
           gross: 400,
@@ -2095,6 +2112,7 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       ["with a kept tip of 3.00", FOUR, false, { kept: 300 }],
       ["in one move with a kept tip naming none", EIGHT, false, { beside: 400 }],
       ["beside another receipt's correction", FOUR, false, { otherReceipt: true }],
+      ["beside another payment's advance's correction", FOUR, false, { otherAdvance: true }],
       ["beside a correction already ended", FOUR, false, { state: "discarded" }],
       ["and part of the money lost", "applied = 1500, tip = 400", false, {}],
     ])("an advance's money made a tip %s", async (_name, change, allowed, made) => {
