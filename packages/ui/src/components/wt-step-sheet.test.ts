@@ -350,6 +350,14 @@ it("keeps a slotted heading above the rows as they scroll, and closes for a swip
   expect(reasons).toEqual(["swipe"]);
 });
 
+it("closes for a swipe down from the empty part of the bar beside the handle", async () => {
+  const el = await openSheet();
+  let closes = 0;
+  el.addEventListener("wt-step-sheet-dismiss", () => closes++);
+  dragFromHeading(el, 0, 60, el.shadowRoot!.querySelector(".grip")!);
+  expect(closes).toBe(1);
+});
+
 it("leaves a swipe on the sheet of a menu in its heading to that menu", async () => {
   const el = await openSheet(
     "",

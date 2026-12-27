@@ -52,7 +52,7 @@ export function openSheetAround(menu: Element): WtStepSheet | undefined {
 
 /** Whether `node`, inside `area`, is drawn in a sheet opened from there, such as a menu's own. */
 export function inOwnSheet(node: Node, area: Node): boolean {
-  for (let at = renderedParent(node); at && at !== area; at = renderedParent(at))
+  for (let at: Node | null = node; at && at !== area; at = renderedParent(at))
     if ((at as Element).localName === "wt-step-sheet") return true;
   return false;
 }
