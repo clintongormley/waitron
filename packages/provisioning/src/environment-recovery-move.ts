@@ -53,6 +53,7 @@ import {
   type SetAsideIo,
 } from "./first-setup-start-again-set-aside.js";
 import type { StartAgainUnit } from "./first-setup-start-again-leftovers.js";
+import { setAsideUnreadablePreparations } from "./module-preparation-state.js";
 import "./errors.js";
 
 type Roots = { stateDir: string; venueDir: string };
@@ -304,6 +305,7 @@ async function beginMove(given: Roots, io: SetAsideIo, purpose: "environment" | 
   await workingSecrets(roots.stateDir, pieces);
   const setAside = setAsideDestinations(`${Date.now()}-${randomUUID()}`);
   await prepareSetAside(roots, pieces.map(unit), setAside, io);
+  if (purpose === "setup") await setAsideUnreadablePreparations(roots.stateDir);
   const record: Move = { version: 1, roots, pieces, setAside };
   await writeFileDurable(
     join(roots.stateDir, ENVIRONMENT_RECOVERY_MOVE_FILE),

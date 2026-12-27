@@ -16,7 +16,7 @@ import {
 } from "../test/hour-recovery-host.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { recoverySelectPastWaits } from "./testing/hour-test-clock.js";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -32,6 +32,7 @@ import { ALL_MODULES } from "@waitron/composition";
 import { moveSetupFiles } from "./restore-handover.js";
 import {
   finishEnvironmentMove,
+  START_AGAIN_SET_ASIDE_DIR,
   createFirstSetupCoordinator,
   readModulePreparationHistory,
 } from "@waitron/provisioning";
@@ -998,4 +999,26 @@ it("refuses a locally spent minute after setup Move but permits a fresh minute",
   await expect(recoverySelectPastWaits(clock, service, { onBox: true })).resolves.toMatchObject({
     identity: "0CNVJ",
   });
+});
+
+it("setup Move saves an unreadable names file away from the next preparation", async () => {
+  const f = await host();
+  await f.selectPastWaits();
+  const name = "fiscal-verifactu.json";
+  await writeFile(join(f.roots.stateDir, "module-records", name), "{broken");
+  const hold = await lockVenueDatabase(f.roots.venueDir);
+  try {
+    await moveSetupFiles(f.roots, node.nodeId);
+    await finishEnvironmentMove(f.roots.stateDir);
+  } finally {
+    hold.release();
+  }
+  expect(await readModulePreparationHistory(f.roots, binding.module)).toEqual([]);
+  const saved = join(f.roots.stateDir, START_AGAIN_SET_ASIDE_DIR);
+  const copy = (await readdir(saved, { recursive: true })).find((file) =>
+    file.endsWith("/" + name),
+  );
+  expect(await readFile(join(saved, copy!), "utf8")).toBe("{broken");
+  clock.set(Date.parse("2026-10-16T14:40:00Z"));
+  await expect(f.selectPastWaits()).resolves.toMatchObject({ identity: "0CNVJ" });
 });

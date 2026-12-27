@@ -1,3 +1,5 @@
+import { join } from "node:path";
+import { setAsideUnreadableModuleRecord } from "./first-setup-start-again-set-aside.js";
 import { MODULE_RECORDS_DIR } from "@waitron/store";
 import { isDeepStrictEqual } from "node:util";
 import { AppError, isAppError } from "@waitron/shared";
@@ -63,6 +65,20 @@ async function readPrepared(stateDir: string, module: string): Promise<Revision[
     throw new AppError("setup.attempt_invalid", {}, { reason: `${name} cannot be read` });
   }
 }
+export async function setAsideUnreadablePreparations(stateDir: string) {
+  for (const module of await moduleRecordNames(stateDir)) {
+    try {
+      await readPrepared(stateDir, module);
+    } catch (error) {
+      if (!isAppError(error)) throw error;
+      await setAsideUnreadableModuleRecord(
+        stateDir,
+        join(stateDir, MODULE_RECORDS_DIR, module + ".json"),
+      );
+    }
+  }
+}
+
 async function readStateFile(stateDir: string): Promise<File> {
   const revisions: Revision[] = [];
   for (const module of await moduleRecordNames(stateDir))
