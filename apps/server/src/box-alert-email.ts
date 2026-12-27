@@ -177,8 +177,9 @@ export function createBoxEmailDuty(deps: {
   paidCloudRelayEnabled?: () => Promise<boolean>;
   send: TextEmailSender;
   isPrimary: () => boolean;
-  /** While true, `backup.overdue`, `backup.resumed`, `storage.space_low` and the filing warning
-   * wait. The rest never do: `clock.unusable` says that no sale can be recorded. */
+  /** While true, `storage.space_low` and the filing warning wait, and so do `backup.overdue` and
+   * `backup.resumed` unless a waiting one must be cancelled. The rest never do: `clock.unusable`
+   * says that no sale can be recorded. */
   quiet?: () => boolean;
   log: Logger;
 }): { check(): Promise<void>; halt(): void; remember: (incident: EmailedIncident) => void } {

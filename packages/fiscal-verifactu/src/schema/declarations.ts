@@ -3,8 +3,9 @@ import { check } from "drizzle-orm/sqlite-core";
 import { label, table, ts } from "@waitron/db";
 
 /**
- * The declaración responsable text of each release version this venue has run. `first_started_at`
- * is the box's own, unconfirmed reading and orders nothing. Declared `appendOnly()` in
+ * The declaración responsable text of each release version this venue has run, except one that an
+ * automatic upgrade went back from. `first_started_at` is the box's own, unconfirmed reading and
+ * orders nothing. Declared `appendOnly()` in
  * `../classification.ts`.
  */
 export const declaracionesResponsables = table(

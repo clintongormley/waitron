@@ -693,9 +693,10 @@ stays on the new version if a record changed since the copy, if it cannot compar
 server is running and only parts that were already not healthy before the upgrade are not healthy now.
 When devices were last seen, their battery readings, the sealed copy of the settings, the counter that
 Litestream keeps in the database for the bucket copy and the declaration that a release keeps at its first
-start do not count as changes. For the first ten minutes
-after a start, the box puts off the daily tidy-up, the backup record with its two emails, and the emails about
-low disk space and invoices that the tax agency may not have.
+start do not count as changes. For the first ten minutes after a start, the box puts off the daily tidy-up,
+the backup record with its two emails, and the emails about low disk space and invoices that the tax agency
+may not have. It does not put off the backup record when an email about a stopped backup is still waiting
+and is no longer true: it cancels that email, and then the box stays on the new version.
 
 The JSON result says `none`, `deferred`, `deferred-at-stop`, `rolled-back`, `not-opened` or `upgraded`.
 `not-opened` means that the new version did not open and the box stays on it. Every result except `none`

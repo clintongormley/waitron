@@ -1331,6 +1331,10 @@ versions this box has run, each opening its own text. Because the table lives in
 database, it travels with the backups and the bucket copy. This is the one part that adds a
 migration (slice 5).
 
+**2026-12-27 (A950):** when an automatic upgrade goes back because the new version did not open, the
+declaration that version had just stored goes with it (owner, 2026-12-27;
+[plan](../plans/2026-12-27-a-a950-go-back-writes.md)).
+
 ## 8. Guards
 
 - **Records and declaration agree.** A test builds a sale record and the declaration for the same

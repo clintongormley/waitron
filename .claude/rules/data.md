@@ -260,15 +260,15 @@ are relative to this file.
 - **Work that a start does by itself writes no row in `venue.db` or `node.db` while an overnight
   upgrade may still go back (up to three minutes to open, then the comparison), unless
   `scripts/box/upgrades/copy.mjs` already lets that column or table differ: the box goes back only
-  when nothing else changed. The alert after an unplanned stop is the known exception: after it, the
-  box stays.** Never add to those lists to make room for a write. Two entries are there because they
-  are not the venue's records: `_litestream_seq` is the bucket copy program's own counter, and
-  `declaraciones_responsables` gains a version's own declaration, which comes back with that
-  version. A write of ours waits instead (`START_QUIET_MS`, `apps/server/src/job-runner.ts`), unless
-  it is an email about something that stops sales. Cost: housekeeping ran one second after every
-  start, so a venue with old rows could not have gone back. Guard:
-  `apps/server/src/upgrade-go-back.test.ts`, weaker than the rule: one venue, watched for a few
-  seconds. Why: [plan](../../docs/superpowers/plans/2026-12-27-a-a950-go-back.md) and [the
+  when nothing else changed. Known exceptions, after which the box stays: the alert after an
+  unplanned stop; `clock.unusable`, emailed at once because no sale can be recorded; and cancelling an
+  alert email left waiting from before the start.** Never add to those lists to make room for a write. Two exceptions:
+  `_litestream_seq` is the bucket copy program's own counter, and `declaraciones_responsables` may
+  gain rows, because the owner let a version that never opened take its own declaration with it
+  (2026-12-27). A write that every start would repeat waits instead (`START_QUIET_MS`,
+  `apps/server/src/job-runner.ts`). Cost: housekeeping ran one second after every
+  start, so a venue with old rows could not have gone back. Guard: `apps/server/src/upgrade-go-back.test.ts`,
+  weaker than the rule: one venue, watched for a few seconds. Why: [plan](../../docs/superpowers/plans/2026-12-27-a-a950-go-back.md) and [the
   writes](../../docs/superpowers/plans/2026-12-27-a-a950-go-back-writes.md).
 - **Backup/restore staging, stream/entry restore working folders, setup-holdings copies and node
   snapshots use `<state>/scratch/`, made only while the process holds the venue folder (except the
