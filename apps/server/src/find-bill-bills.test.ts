@@ -44,7 +44,7 @@ import {
 } from "./testing/order-venue.js";
 import { combineParties } from "./testing/table-action-fixture.js";
 import { closingEditsForTest, partyRevision } from "./testing/party-close-fixture.js";
-import { inTx, refundsSeenOn, seatedWith, send } from "./testing/bill-venue.js";
+import { inTx, refundsSeenOn, seatedWith, send, strandedPending } from "./testing/bill-venue.js";
 import { CANCEL_REASON, cancelItemRequest, reasonIdOf } from "./testing/cancel-line.js";
 
 import { outstandingOf } from "./bill-payment-money.js";
@@ -317,6 +317,12 @@ describe("Find Bills SQL paging", () => {
     }
   });
 
+  async function openBills(filter = "") {
+    const page = await send(venue.app, venue.cookie, "GET", "/api/transactions?type=open" + filter);
+    expect(page.status).toBe(200);
+    return page.json;
+  }
+
   it("Open prices a table with only unsent dishes and omits a seated empty table", async () => {
     await seatedWith(venue);
     const seated = await seatedWith(venue);
@@ -325,32 +331,14 @@ describe("Find Bills SQL paging", () => {
         billId: seated.tabId,
         draftId: null,
         revision: 0,
-        lines: [
-          {
-            menuItemId: venue.offerFor("Small beer"),
-            variantId: null,
-            menuVersionId: null,
-            options: [],
-            extras: [],
-            note: null,
-            quantity: "3",
-            courseId: null,
-            noMerge: false,
-          },
-        ],
+        lines: [{ menuItemId: venue.offerFor("Small beer"), quantity: "3" }],
       }),
     );
-    expect(await send(venue.app, venue.cookie, "GET", "/api/transactions?type=open")).toMatchObject(
-      {
-        status: 200,
-        json: {
-          total: 1,
-          rows: [
-            { bill: { partyId: seated.partyId, total: "9.00", stillOwed: "9.00", unsent: true } },
-          ],
-        },
-      },
-    );
+    const page = await openBills();
+    expect(page.total).toBe(1);
+    expect(page.rows).toMatchObject([
+      { bill: { partyId: seated.partyId, total: "9.00", stillOwed: "9.00", unsent: true } },
+    ]);
   });
 
   it("keeps an open draft outside Find a bill while the current order count includes it", async () => {
@@ -562,16 +550,8 @@ describe("Find Bills SQL paging", () => {
       },
       venue.cookie,
     );
-    expect(
-      (
-        await send(
-          venue.app,
-          venue.cookie,
-          "GET",
-          "/api/transactions?type=open&staffId=" + venue.operatorId,
-        )
-      ).json.rows,
-    ).toContainEqual(
+    const page = await openBills("&staffId=" + venue.operatorId);
+    expect(page.rows).toContainEqual(
       expect.objectContaining({
         correction: expect.objectContaining({ id: correctionId, saleId: sale!.id }),
       }),
@@ -720,24 +700,14 @@ describe("Find Bills SQL paging", () => {
 
     const found = await list();
     expect(found.rows.map((r) => r.workingOrderId)).toEqual([paid]);
-    expect(await send(venue.app, venue.cookie, "GET", "/api/transactions?type=open")).toMatchObject(
-      {
-        status: 200,
-        json: {
-          total: 2,
-          rows: expect.arrayContaining([
-            expect.objectContaining({
-              bill: expect.objectContaining({ workingOrderId: deferredBill, deferred: true }),
-            }),
-            expect.objectContaining({
-              bill: expect.objectContaining({
-                workingOrderId: paid,
-                state: "paid-not-handed-over",
-              }),
-            }),
-          ]),
-        },
-      },
+    const page = await openBills();
+    expect(page.total).toBe(2);
+    const bills = (page.rows as { bill: unknown }[]).map(({ bill }) => bill);
+    expect(bills).toContainEqual(
+      expect.objectContaining({ workingOrderId: deferredBill, deferred: true }),
+    );
+    expect(bills).toContainEqual(
+      expect.objectContaining({ workingOrderId: paid, state: "paid-not-handed-over" }),
     );
   });
   it("derives net applied payments, tips and completed refunds from the same balance facts", async () => {
@@ -772,7 +742,21 @@ describe("Find Bills SQL paging", () => {
       expect(row.stillOwed).toBe(outstandingOf(balance.total, payments.received.get(id)));
     });
   });
-  it("finds a selected bill’s debt while its table stays open for another bill", async () => {
+  it("opens a grouped table at the restored card even when a newer bill has no payment", async () => {
+    const first = await joinedBills();
+    await strandedPending(venue, first.tabId, 100);
+    await inTx(venue, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({ beforeRestore: true, openedAt: "2025-01-01T00:00:00.000Z" })
+        .where(eq(workingOrders.id, first.tabId)),
+    );
+    expect((await openBills()).rows).toMatchObject([
+      { bill: { workingOrderId: first.tabId, total: "21.00" } },
+    ]);
+  });
+
+  async function joinedBills() {
     const first = await seatedWith(venue, "Small beer");
     const second = await seatedWith(venue, TORTE);
     await inTx(venue, async (tx) => {
@@ -791,14 +775,13 @@ describe("Find Bills SQL paging", () => {
         operatorId: venue.operatorId,
       }),
     );
-    expect(
-      await send(venue.app, venue.cookie, "GET", "/api/transactions?type=open&q=Riley"),
-    ).toMatchObject({
-      status: 200,
-      json: {
-        total: 1,
-        rows: [{ bill: { partyId: first.partyId, total: "21.00", stillOwed: "21.00" } }],
-      },
+    return first;
+  }
+  it("finds a selected bill’s debt while its table stays open for another bill", async () => {
+    const first = await joinedBills();
+    expect(await openBills("&q=Riley")).toMatchObject({
+      total: 1,
+      rows: [{ bill: { partyId: first.partyId, total: "21.00", stillOwed: "21.00" } }],
     });
     const response = await send(
       venue.app,
@@ -1113,9 +1096,9 @@ describe("Find Bills SQL paging", () => {
         state: "pending",
       });
     });
-    expect(
-      (await send(venue.app, venue.cookie, "GET", "/api/transactions?type=open")).json.rows,
-    ).toContainEqual(expect.objectContaining({ refundBillId: id, amount: "4.00" }));
+    expect((await openBills()).rows).toContainEqual(
+      expect.objectContaining({ refundBillId: id, amount: "4.00" }),
+    );
     const row = await inTx(venue, (tx) => readFindBill(tx, id));
     expect(row).toMatchObject({
       total: "18.00",

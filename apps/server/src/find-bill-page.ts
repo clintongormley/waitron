@@ -29,10 +29,11 @@ export async function readOpenPage(
   inZones: OrderZoneCondition | undefined,
   now: Date,
   canAnswer: boolean,
+  canConfirm: boolean,
   hits?: CustomerSearchHits,
   found?: FoundSales,
 ) {
-  const bills = await openCandidates(tx, inZones, now, canAnswer);
+  const bills = await openCandidates(tx, inZones, now, canAnswer, canConfirm);
   for (const bill of bills) {
     if (!bill.unsent || !bill.partyId) continue;
     try {
@@ -68,8 +69,12 @@ export async function readOpenPage(
     if (query.staffId && !group.some((b) => b.staff.some((s) => s.id === query.staffId))) return [];
     const sum = (field: "total" | "paid" | "stillOwed") =>
       centsToDecimal(group.reduce((n, b) => n + stringToCents(b[field]), 0));
+    const { restored, ...newest } = group[0]!;
     const bill = {
-      ...group[0]!,
+      ...newest,
+      workingOrderId: restored
+        ? newest.workingOrderId
+        : (group.find((b) => b.restored) ?? newest).workingOrderId,
       total: sum("total"),
       paid: sum("paid"),
       stillOwed: sum("stillOwed"),

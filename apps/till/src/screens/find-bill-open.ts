@@ -1,3 +1,4 @@
+import { readyToHandOver } from "../state/counter-ready.js";
 import type { BillRefunds } from "./till-bill-refund.js";
 import type { BillRow } from "../api/find-bill-types.js";
 import type { FoundBillOpening } from "./found-bill-opening.js";
@@ -68,4 +69,18 @@ export function selectBill(
   const refresh = () => h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
   if (!timeZone || !h.copiedBills().collection(row, timeZone, refresh))
     void opening.onFindBillOpen(row.workingOrderId);
+}
+
+export function openReadyOrder(h: FoundBillOpeningHost, row: BillRow) {
+  const view = h.renderRoot().querySelector("till-find-bill-screen");
+  const order = view?.snapshot?.orders.find((o) => o.id === row.workingOrderId);
+  if (!view || !order || !row.zoneId || !readyToHandOver(order)) return false;
+  view.dispatchEvent(
+    new CustomEvent("open-parked", {
+      bubbles: true,
+      composed: true,
+      detail: { id: row.workingOrderId, zoneId: row.zoneId, placed: true, ready: true },
+    }),
+  );
+  return true;
 }

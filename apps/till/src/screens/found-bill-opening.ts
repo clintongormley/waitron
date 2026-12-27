@@ -1,4 +1,4 @@
-import { openParty, billSnapshot, selectBill, type BillSources } from "./find-bill-open.js";
+import * as bills from "./find-bill-open.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import * as collection from "./found-bill-refresh.js";
 import { closedBillHistory } from "../widgets/bill-payments-list.js";
@@ -548,10 +548,10 @@ export class FoundBillOpening {
     this.host.setErrorKey(undefined);
   }
 
-  findBillBody(...sources: BillSources): TemplateResult | typeof nothing {
+  findBillBody(...sources: bills.BillSources): TemplateResult | typeof nothing {
     if (this.host.drill?.kind !== "find-bill" && this.host.historicalReceipt === null)
       return nothing;
-    const snapshot = billSnapshot(this.host, sources);
+    const snapshot = bills.billSnapshot(this.host, sources);
     return html`<till-find-bill-screen
       .capabilities=${this.host.capabilities()}
       .permissions=${this.host.permissions()}
@@ -566,7 +566,7 @@ export class FoundBillOpening {
           snapshot.payments(event.detail);
       }}
       @find-bill-open=${(event: CustomEvent<{ row: BillRow; timeZone?: string }>) =>
-        selectBill(this.host, this, event.detail)}
+        bills.selectBill(this.host, this, event.detail)}
       @give-back-signed-out=${() => void this.host.onLogout()}
       @find-bill-back=${() => this.host.leaveFindBill()}
       @find-transaction-open=${(event: CustomEvent<TransactionOpen>) => void this.#onFindTransactionOpen(event)}
@@ -704,12 +704,14 @@ export class FoundBillOpening {
       }
       if (row.pendingReader || owingTableBill(row))
         return await collection.openBillPay(h, row, session);
-      if (row.partyId !== null) return await openParty(h, row.partyId, current);
+      if (row.partyId !== null) return await bills.openParty(h, row.partyId, current);
       if (row.state === "paid-not-handed-over") {
         if (await collection.checkClosedPayment(h, workingOrderId, current)) return;
         return await showPaid();
       }
       if (row.orderStatus === "placed" && !h.paymentSent(row.workingOrderId) && h.paymentsPaused())
+        return;
+      if (row.orderStatus === "placed" && !reopened && !paymentRead && bills.openReadyOrder(h, row))
         return;
       await h.leave().coordinator.request({
         scopes: [h.basketOwner],

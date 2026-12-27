@@ -1894,6 +1894,53 @@ describe("A737 Find a bill page", () => {
     },
   );
 
+  it("checks a ready placed bill before opening it for handover", async () => {
+    const row = billRow({
+      orderStatus: "placed",
+      zoneId: "zone-counter",
+      tables: [],
+      state: "unpaid",
+      paid: "0.00",
+    });
+    const getFindBill = vi.fn().mockResolvedValue(row);
+    const { view, el } = await open({
+      getFindBill,
+      listTransactions: vi.fn().mockResolvedValue(openPage([row])),
+    });
+    const handover = vi.fn((event: Event) => event.stopPropagation());
+    view.addEventListener("open-parked", handover);
+    Object.assign(el, {
+      counterWaiting: [
+        {
+          id: row.workingOrderId,
+          orderNumber: 42,
+          items: [],
+          label: null,
+          status: "placed",
+          openedAt: row.openedAt,
+          settledAt: null,
+          readyAt: row.openedAt,
+          zoneId: row.zoneId,
+          collectedAt: null,
+          total: row.total,
+          counts: { ordered: 1, unsent: 0, held: 0, waiting: 0, ready: 0 },
+          canHandOver: false,
+          serviceMode: "ticket_then_pay",
+          movableDishes: [],
+        },
+      ],
+    });
+    await flush(el);
+    await chooseBill(view);
+    await vi.waitFor(() => expect(handover).toHaveBeenCalledOnce());
+    expect(getFindBill).toHaveBeenCalledBefore(handover);
+    expect((handover.mock.calls[0]![0] as CustomEvent).detail).toMatchObject({
+      id: row.workingOrderId,
+      placed: true,
+      ready: true,
+    });
+  });
+
   it("a placed uninvoiced counter order opens the existing collection stage", async () => {
     const retrievePlacedOrder = vi.fn().mockResolvedValue({
       zoneId: null,

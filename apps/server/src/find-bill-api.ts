@@ -133,6 +133,9 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
                 inZones,
                 now,
                 !session.visit && profileAllows(session.device, "take-orders"),
+                !session.visit &&
+                  profileAllows(session.device, "integrated-card-payment") &&
+                  holds(await readPersonAuthority(tx, session.personId), "payment.take"),
                 hits,
                 found,
               )

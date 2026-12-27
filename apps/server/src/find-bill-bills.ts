@@ -309,17 +309,19 @@ export async function openCandidates(
   inZones: OrderZoneCondition | undefined,
   now: Date,
   canAnswer: boolean,
+  canConfirm: boolean,
 ) {
   const relation = findBillsRelation(await readPendingOff(tx), inZones, undefined, canAnswer, true);
   const { rows } = await tx.execute<
     RawBill & {
+      restored: number;
       settled_at: string | null;
       deferred: number;
       owner: string | null;
       owner_name: string | null;
     }
   >(sql`${relation}
-    select ${selection}, ss.settled_at, d.owner_id as owner, p.display_name as owner_name,
+    select ${selection}, ${canConfirm ? exists(restoredCards(tx, sql`r.id`)) : sql`0`} as restored, ss.settled_at, d.owner_id as owner, p.display_name as owner_name,
       exists(select 1 from deferred_closures dc where dc.working_order_id = r.id) as deferred
     from bills r
     left join sale_settlements ss on ss.sale_id = r.sale_id
@@ -334,6 +336,7 @@ export async function openCandidates(
       bill.staff.push({ id: owner, name: owner_name });
     return {
       ...bill,
+      restored: !!rows[i]!.restored,
       settledAt: rows[i]!.settled_at,
       unsent: owner !== null,
       deferred: deferred === 1,
