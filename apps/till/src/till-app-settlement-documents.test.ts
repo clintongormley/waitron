@@ -1,7 +1,7 @@
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { drawn } from "../test/drawn.js";
 import { appRefusal, appRefusals } from "../test/order-refusal.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { onTestFinished, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OWED_RECEIPT_WAIT_MS, SIGN_OUT_ANSWER_WAIT_MS, TillApp } from "./till-app.js";
 import { cleanupWidgets, mountWidget, segmentedButton } from "./widgets/test-helpers.js";
 import { page, userEvent } from "vitest/browser";
@@ -52,6 +52,57 @@ afterEach(() => {
   localStorage.removeItem("waitron.lastOperator.till-dev");
   setLocale(originalLocale);
 });
+
+it.each(["New sale", "Back", "open bill", "Tables"])(
+  "after a table payment with %s",
+  async (exit) => {
+    const key = "waitron.orderStart." + JSON.stringify([location.origin, "till-dev"]);
+    localStorage.setItem(key, JSON.stringify({ start: exit === "Tables" ? "floor" : "menu" }));
+    onTestFinished(() => localStorage.removeItem(key));
+    const getPartyBills = vi.fn().mockResolvedValue([billOf()]);
+    const recordSale = vi.fn(async () => {
+      getPartyBills.mockResolvedValue([
+        billOf({ status: "settled", outstanding: "0.00", hasPayments: true }),
+        ...(exit === "open bill"
+          ? [billOf({ workingOrderId: "other", billNumber: 2, outstanding: "0.00", total: "0.00" })]
+          : []),
+      ]);
+      return {
+        ...invoiceOf("120.00"),
+        invoiceType: "F2",
+        payment: paymentOf({ applied: "120.00", tendered: "120.00" }),
+      };
+    });
+    const api = closingApi({ recordSale, getPartyBills });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await payAtTable(el);
+    const paid = documents(el)!.shadowRoot!.querySelector("till-paid-screen")!;
+    const main = paid.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!;
+    if (exit === "open bill" || exit === "Tables") {
+      expect(main.textContent?.trim()).toBe("Back to 4");
+      return;
+    }
+    expect(main.textContent?.trim()).toBe("New sale");
+    if (exit === "Back") {
+      await userEvent.keyboard("{Escape}");
+      await flush(el);
+      expect(documents(el)).toBeNull();
+      expect(tableOrder(el).activeTableId).toBe("t4");
+    } else {
+      await userEvent.click(main);
+      const order = () => el.shadowRoot!.querySelector("till-counter-screen");
+      await vi.waitFor(() =>
+        expect(order()?.shadowRoot?.querySelector("till-menu-browser")?.checkVisibility()).toBe(
+          true,
+        ),
+      );
+      expect(order()!.store.unplaced).toBe(true);
+      expect(order()!.store.lines).toHaveLength(0);
+    }
+    expect(recordSale).toHaveBeenCalledOnce();
+    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", OWED_PRINT);
+  },
+);
 
 it("emails an F2 receipt only after Send and offers paper as a copy afterwards", async () => {
   const status: InvoiceDeliveryStatus = {

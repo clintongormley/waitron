@@ -643,12 +643,15 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         : t(this.newSale ? "action.new_sale" : "action.back");
     const backToCounter = () => this.#close({ counter: true });
     const close = () => (counter === undefined ? this.#close() : this.#close({ done: true }));
+    const newSale = this.paidTable?.newSale;
     const nextLabel = continuingItems
       ? t("paid.items_next_guest")
       : counter !== undefined
         ? t("paid.counter_back")
         : next === undefined
-          ? (this.paidTable?.backLabel ?? back)
+          ? newSale
+            ? t("action.new_sale")
+            : (this.paidTable?.backLabel ?? back)
           : fill(t("paid.pay_bill"), { bill: billLabel(next) });
     const owedNext = next === undefined || continuingItems ? null : payOf(next);
     const tableBalance =
@@ -677,7 +680,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       .payRest=${check ? t("bill_pay.recheck") : billsUnconfirmed ? null : (itemView?.rest ?? null)}
       .backToTable=${billsUnconfirmed || continuingItems || next !== undefined ? back : null}
       .slip=${counted && (!received || counted.id !== this.countedSlipId) ? null : (this.paymentSlip ?? null)}
-      @paid-next=${() => (counter !== undefined && !continuingItems ? backToCounter() : this.#close(continuingItems ? { way: "items" } : next?.workingOrderId))}
+      @paid-next=${() => (newSale ? this.#close({ done: true }) : counter !== undefined && !continuingItems ? backToCounter() : this.#close(continuingItems ? { way: "items" } : next?.workingOrderId))}
       @paid-rest=${() => (check ? this.#earlier.check(check.submissionId) : this.#close({ way: "whole" }))}
       @paid-back=${close}
       @keydown=${(event: KeyboardEvent) => {

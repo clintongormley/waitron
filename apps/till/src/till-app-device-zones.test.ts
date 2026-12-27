@@ -3987,11 +3987,12 @@ describe("a handheld's zones", () => {
     expect(screen.store.lines).toHaveLength(1);
   });
 
-  async function saveStart(start: "menu" | "floor") {
+  async function saveStart(start: "menu" | "floor", counters = ["shop"]) {
     cleanUpOrderStart();
-    const chosen = selection(["shop", "room", "garden"], "room");
+    const chosen = selection([...counters, "room", "garden"], "room");
     const first = await mount(chosen);
     const menu = await openTillMore(shell(first.el), "phone");
+    expect(menu.querySelector('[data-start="menu"]')).toBeTruthy();
     await userEvent.click(menu.querySelector<HTMLElement>(`[data-start="${start}"]`)!);
     cleanupWidgets();
     return chosen;
@@ -4042,6 +4043,8 @@ describe("a handheld's zones", () => {
 
   it.each([
     ["menu", true, true, "stay"],
+    ["menu", true, false, "seating only"],
+    ["menu", false, false, "no default"],
     ["menu", false, false, "stay"],
     ["floor", true, false, "stay"],
     ["floor", false, true, "stay"],
@@ -4056,7 +4059,10 @@ describe("a handheld's zones", () => {
     async (start, phone, repriced, visit) => {
       await pageAt(phone ? 390 : 1180, phone ? 844 : 820);
       onTestFinished(resetPage);
-      const chosen = await saveStart(start);
+      const chosen = await saveStart(
+        start,
+        visit === "seating only" ? [] : visit === "no default" ? ["bar", "shop"] : undefined,
+      );
       const { el, api } = phone
         ? await mountHandheld(chosen, "phone-portrait", {}, ["payment.take"])
         : await mount(chosen, {}, {}, ["payment.take"]);
@@ -7672,8 +7678,8 @@ it("the device start choice opens the saved counter menu at sign-in within the s
   );
   cleanupWidgets();
   const limited = await mount(selection(["room"], "room"));
-  expect(counter(limited.el)).toBeNull();
-  expect(limited.api.listZoneOffers).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(counter(limited.el)?.selectedServiceZoneId).toBe("room"));
+  expect(limited.api.listZoneOffers.mock.calls.map(([id]) => id)).toEqual(["room"]);
 });
 
 it("the device start choice does not make a sole counter the default when another joins", async () => {

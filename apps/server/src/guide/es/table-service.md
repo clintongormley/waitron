@@ -1953,16 +1953,18 @@ Marca **Mostrar** en cada zona que quieras, elige la que **Abre primero** y toca
 Tu elección tiene prioridad sobre la zona inicial del perfil. Si no has elegido ninguna y el perfil
 tampoco, entras en **Mesas** si hay zonas de mesas o en el primer **Mostrador** si solo hay mostradores.
 
-Si tomas un pedido tras otro en el mostrador, abre **Más** → **Este dispositivo** y elige
+Si tomas un pedido tras otro, abre **Más** → **Este dispositivo** y elige
 **Carta** en **Empezar en**. Si hay varios mostradores, toca **Mostrador para pedidos con nombre**
 y elige el que usas. Si solo hay uno, se elige automáticamente. Al iniciar sesión y después de
 enviar o terminar de cobrar un pedido de mostrador, se abre la carta para otro pedido.
 Elige **Mesas** si prefieres ver la lista del mostrador después de cada pedido.
 
+Puedes elegir **Carta** aunque no tengas mostrador. Con **Carta** elegida, tras cobrar la última
+cuenta de una mesa, toca **Nueva venta** para empezar otro pedido o usa la flecha para volver a
+la mesa.
+
 Si [empiezas sin mesa](table-service.md#order-first) y envías el pedido a una mesa donde
 se cobra después, **Carta** abre un pedido vacío y **Mesas** muestra la zona de esa mesa.
-Esta opción se aplica si tienes mostrador y seleccionas una opción en **Empezar en**. Si abres primero
-la mesa, sigues trabajando como siempre.
 
 Elige el mostrador por su nombre en **Mostradores**, en **Todas las zonas**. También puedes guardar un
 mostrador como la zona que **Abre primero**. En **Listos para entregar**, toca **Entregado** cuando

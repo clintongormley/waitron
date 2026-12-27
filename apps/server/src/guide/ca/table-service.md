@@ -1869,16 +1869,18 @@ zona que vulguis, tria la que **S’obre primer** i toca **Desa**. La teva tria 
 sobre la zona inicial del perfil. Si no n’hi ha cap de configurada, s’obre **Taules** si hi ha zones de taula,
 o el primer **Taulell** si només hi ha zones de taulell.
 
-Si prens una comanda rere l’altra al taulell, obre **Més** → **Aquest dispositiu** i tria **Carta**
+Si prens una comanda rere l’altra, obre **Més** → **Aquest dispositiu** i tria **Carta**
 a **Comença a**. Si hi ha més d’un taulell, toca **Taulell per a comandes amb nom** i tria el que
 fas servir. Si només n’hi ha un, la caixa el tria automàticament. Quan inicies la sessió i cada
 vegada que envies o acabes de cobrar una comanda de taulell, s’obre la carta per a una nova comanda.
 Si prefereixes veure la llista del taulell després de cada comanda, tria **Taules**.
 
+Pots triar **Carta** encara que no tinguis taulell. Amb **Carta** triada, després de cobrar
+l’últim compte d’una taula, toca **Nova venda** per començar una altra comanda o fes servir la
+fletxa per tornar a la taula.
+
 Si [comences sense taula](table-service.md#order-first) i envies la comanda a una taula on es paga
-després, **Carta** obre una comanda buida i **Taules** mostra la zona de la taula. Això s’aplica
-si tens un taulell i has triat una opció a **Comença a**. Si obres primer la taula, continues
-treballant com sempre.
+després, **Carta** obre una comanda buida i **Taules** mostra la zona de la taula.
 
 Tria un taulell pel nom al selector de zones de Taules. També pots desar un taulell com a zona que
 **S’obre primer**. A **A punt per lliurar**, toca **Lliurada** quan un client reculli una comanda pagada.
