@@ -119,6 +119,24 @@ export abstract class TillStartup extends LitElement {
   protected abstract set errorKey(value: CounterError | undefined);
   abstract startNewOrder(counter?: string): void;
 
+  #initialMenu?: () => void;
+
+  protected readonly cancelInitialMenu = () => {
+    this.#initialMenu = undefined;
+  };
+
+  protected openInitialMenuWhenReady(): void {
+    if (!this.#initialMenu || !this.deviceId || this.router?.noBoxAnswering) return;
+    if (this.router?.statuses().every((server) => server.state === "unknown")) return;
+    const counters = this.startup.deviceNavigation()?.counterZoneIds;
+    const onlyParks = this.startup.handheld() && !counters?.length;
+    const lists = this.startup.counterListRefresh;
+    if (lists.ordersReadFailed || !(onlyParks ? lists.parksRead : lists.ordersRead)) return;
+    const open = this.#initialMenu;
+    this.cancelInitialMenu();
+    open();
+  }
+
   @property({ attribute: false }) api: TillApi = new TillApi();
   @property({ attribute: false }) router?: ServerRouter;
   smallScreen: boolean | undefined;
@@ -623,15 +641,15 @@ export abstract class TillStartup extends LitElement {
     if (!switched && addressedTable === undefined) this.startup.navigation.restoreDestination();
     const initialTab = this.activeTabKey;
     const initialDrill = this.drill;
+    this.cancelInitialMenu();
     if (tableToResume === undefined && addressedTable === undefined && this.drill === undefined) {
       const menu = !offerLoadFailed && !invalidTable && !this.startingScreen;
-      const { start, counter } = this.startup.deviceSettings.orderStart();
-      if (menu && start === "menu") this.startNewOrder(counter);
-      else if (menu && !this.deviceId && this.#pendingBoot) {
+      const { start } = this.startup.deviceSettings.orderStart();
+      if (menu && (start === "menu" || (!this.deviceId && this.#pendingBoot))) {
         const address = location.href;
         const choices = this.startup.zoneChoices;
         const generation = this.bootGeneration;
-        void this.#pendingBoot.then(() => {
+        this.#initialMenu = () => {
           if (
             replaced() ||
             generation !== this.bootGeneration ||
@@ -647,7 +665,7 @@ export abstract class TillStartup extends LitElement {
             return;
           const saved = this.startup.deviceSettings.orderStart();
           if (saved.start === "menu") this.startNewOrder(saved.counter);
-        });
+        };
       } else this.startup.openStartingScreen();
     }
     const needsFloor =

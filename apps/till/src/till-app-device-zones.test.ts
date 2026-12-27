@@ -1,3 +1,4 @@
+import { doneness } from "../test/dish-options.js";
 import { bill as lunchBill, daily } from "../test/set-menu-widgets.js";
 import { asPage } from "../test/page-layout.js";
 import { TableDraftSend } from "./screens/table-draft-send.js";
@@ -4082,6 +4083,79 @@ describe("a handheld's zones", () => {
     await el.updateComplete;
     expect(appRefusal(el)?.textContent).toContain("Someone else changed this order.");
     expect(screen.store.lines).toHaveLength(1);
+  });
+
+  it.each([390, 1180])("opens Menu despite a failed list at %i px", async (width) => {
+    await pageAt(width, 844);
+    onTestFinished(resetPage);
+    const chosen = selection(["bar"], "bar");
+    const api = { listWorkingOrders: vi.fn().mockRejectedValue(new TypeError("offline")) };
+    const { el } =
+      width === 390 ? await mountHandheld(chosen, "phone-portrait", api) : await mount(chosen, api);
+    await vi.waitFor(() => expect(counter(el)?.ordersReadFailed).toBe(true));
+    await navigate(el, "Menu");
+    await expect.element(page.getByText("Coffee", { exact: true })).toBeVisible();
+  });
+
+  it("waits for the first list before opening Menu and leaves a new order alone on a later failed list", async () => {
+    localStorage.removeItem(startKey);
+    const read = deferred<never[]>();
+    const listWorkingOrders = vi.fn(() => read.promise);
+    const { el } = await mount(selection(["bar"], "bar"), { listWorkingOrders });
+    await vi.waitFor(() => expect(listWorkingOrders).toHaveBeenCalled());
+    await new Promise<void>((done) => requestAnimationFrame(() => done()));
+    expect(counter(el)?.shadowRoot?.querySelector("till-counter-floor")).toBeTruthy();
+    read.resolve([]);
+    const coffee = page.getByText("Coffee", { exact: true });
+    await expect.element(coffee).toBeVisible();
+    listWorkingOrders.mockRejectedValue(new TypeError("offline"));
+    counter(el)!.refreshFloorOrders!();
+    await vi.waitFor(() => expect(counter(el)?.ordersReadFailed).toBe(true));
+    await expect.element(coffee).toBeVisible();
+  });
+
+  it("keeps dish options open after a failed list refresh", async () => {
+    localStorage.removeItem(startKey);
+    const listWorkingOrders = vi.fn().mockResolvedValue([]);
+    const menu = zoneOffers("bar");
+    Object.assign(menu.offers[0]!, { offeredModifiers: [doneness] });
+    const { el } = await mount(selection(["bar"], "bar"), {
+      listWorkingOrders,
+      listZoneOffers: vi.fn().mockResolvedValue(menu),
+      listDefaultZoneOffers: vi.fn().mockResolvedValue(menu),
+    });
+    await page.getByText("Coffee", { exact: true }).click({ timeout: 2000 });
+    const picker = () =>
+      counter(el)
+        ?.shadowRoot?.querySelector("till-menu-browser")
+        ?.shadowRoot?.querySelector("till-modifier-picker");
+    await vi.waitFor(() => expect(picker()).toBeTruthy());
+    const opened = picker();
+    listWorkingOrders.mockRejectedValue(new TypeError("offline"));
+    counter(el)!.refreshFloorOrders!();
+    await vi.waitFor(() => expect(counter(el)?.ordersReadFailed).toBe(true));
+    expect(picker()).toBe(opened);
+  });
+
+  it("offers Try again for a failed list on a room-only phone", async () => {
+    await pageAt(390, 844);
+    onTestFinished(resetPage);
+    localStorage.removeItem(startKey);
+    const listWorkingOrders = vi.fn().mockRejectedValue(new TypeError("offline"));
+    const { el } = await mountHandheld(selection(["room"], "room"), "phone-portrait", {
+      listWorkingOrders,
+    });
+    const retry = () =>
+      el.shadowRoot!.querySelector<HTMLElement>(
+        "[data-refresh-notice][data-active] [data-refresh-retry]",
+      );
+    await vi.waitFor(() => expect(retry()).toBeTruthy());
+    expect(floor(el)?.checkVisibility()).toBe(true);
+    listWorkingOrders.mockResolvedValue([]);
+    const attempts = listWorkingOrders.mock.calls.length;
+    await userEvent.click(retry()!, { timeout: 1500 });
+    await vi.waitFor(() => expect(listWorkingOrders.mock.calls.length).toBeGreaterThan(attempts));
+    await expect.element(page.getByText("Coffee", { exact: true })).toBeVisible();
   });
 
   async function saveStart(start: "menu" | "floor", counters = ["shop"]) {

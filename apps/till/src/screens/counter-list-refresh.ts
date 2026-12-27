@@ -68,6 +68,10 @@ export class CounterListRefresh {
     return this.#counterListsAnswered.size === 2;
   }
 
+  get parksRead(): boolean {
+    return this.#counterListsAnswered.has("held");
+  }
+
   get ordersReadFailed(): boolean {
     return this.#refreshRetries.held !== undefined || this.#refreshRetries.waiting !== undefined;
   }

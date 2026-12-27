@@ -2568,6 +2568,7 @@ export class TillApp extends TillStartup {
   });
 
   override updated(changed: PropertyValues): void {
+    this.openInitialMenuWhenReady();
     this.#tableReads.afterWindowChange(changed);
     const floorChanged = changed.has("floorAllZones") || changed.has("activeTabKey");
     if (floorChanged && this.activeTabKey === "floor") tabs.rememberAllZones(this.floorAllZones);
@@ -2720,7 +2721,6 @@ export class TillApp extends TillStartup {
   #refreshAfterWrite(list: RefreshList, messageKey: StringKey): Promise<void> {
     return this.#counterListRefresh.refreshAfterWrite(list, messageKey);
   }
-
   #refreshListsAfterWrite(
     session: number,
     reads: readonly (readonly [RefreshList, StringKey])[],
@@ -2731,7 +2731,6 @@ export class TillApp extends TillStartup {
   #tableMenuActive(): boolean {
     return !this.tableOpening && this.#orderScreenShown();
   }
-
   #orderScreenShown(): boolean {
     return this.drill?.kind === "table-order" || this.#activeTab() === this.#tableOrderTabKey();
   }
@@ -2744,7 +2743,6 @@ export class TillApp extends TillStartup {
   #handheld(): boolean {
     return this.formFactor === "phone-portrait";
   }
-
   #canOpenCounterZone(zoneId: string, history = false, order?: Event | "new"): boolean {
     if (!this.#deviceSettings.deviceZoneAllows(zoneId)) return false;
     const nav = this.#deviceNavigation();
@@ -6597,6 +6595,8 @@ export class TillApp extends TillStartup {
                     ? keyed(
                         currentLocale(),
                         html`<till-shell
+                          @pointerdown=${this.cancelInitialMenu}
+                          @keydown=${this.cancelInitialMenu}
                           .modeLabel=${label}
                           .formFactor=${shellFormFactor}
                           .activeScreen=${signingIn ? openingScreen : this.activeTabKey}
