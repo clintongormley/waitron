@@ -501,17 +501,17 @@ describe("mountWorkforceApi — publish", () => {
 });
 
 describe("mountWorkforceApi — swap + absence approvals", () => {
-  async function seedAcceptedSwap(paused = false): Promise<string> {
+  async function seedAcceptedSwap(paused = false, day = "2054-03-16"): Promise<string> {
     return withTransaction(suite.db, async (tx) => {
-      const versionId = await seedRosterWeek(tx, "2026-03-16");
+      const versionId = await seedRosterWeek(tx, day);
       const [shift] = await tx
         .insert(shifts)
         .values({
           rosterVersionId: versionId,
           personId,
-          startsAt: "2026-03-16T09:00:00Z",
+          startsAt: `${day}T09:00:00Z`,
           startsOffsetMinutes: 0,
-          endsAt: "2026-03-16T13:00:00Z",
+          endsAt: `${day}T13:00:00Z`,
           endsOffsetMinutes: 0,
         })
         .returning({ id: shifts.id });
@@ -550,6 +550,16 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
     const rows = (await res.json()) as { id: string; status: string }[];
     expect(rows.map((r) => r.id)).toContain(swapId);
     expect(rows.every((r) => r.status === "accepted")).toBe(true);
+  });
+
+  it("refuses approval after the shift starts but still allows rejection", async () => {
+    const id = await seedAcceptedSwap(false, "2026-03-16");
+    const decide = (decision: string) =>
+      send(mountApp(), "POST", `/management-api/swaps/${id}/decide`, { body: { decision } });
+    const res = await decide("approved");
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: { code: "swap.started" } });
+    expect((await decide("rejected")).status).toBe(204);
   });
 
   it("POST /management-api/swaps/:id/decide approves an accepted swap (204)", async () => {

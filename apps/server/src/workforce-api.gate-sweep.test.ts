@@ -2,7 +2,7 @@ import { seedRosterWeek } from "@waitron/workforce/test/fixtures.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { nowIso, withTransaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -199,7 +199,13 @@ describe("Workforce API — the schedule.manage gates, the decider columns, plan
     );
   });
 
-  it("a manager decides a swap and an absence — the decider columns come back through the route", async () => {
+  it("a manager decides a swap and an absence — the decider columns come back through the route", async ({
+    onTestFinished,
+  }) => {
+    vi.setSystemTime(new Date("2026-01-01T10:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const a = await setupVenue();
     const swapA = await seedAcceptedSwap(a.personId);
     const absA = await seedRequestedAbsence(a.personId);

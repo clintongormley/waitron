@@ -4,8 +4,9 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { AppError } from "@waitron/shared";
 import { sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { acceptSwap, decideSwap, listPendingSwaps, requestSwap } from "./shift-swaps.js";
+import { listSwapsForPerson } from "./schedule-reads.js";
 import { WorkforceBackend } from "./clocking.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import {
@@ -56,6 +57,13 @@ async function twoPeopleAndAShift(period?: string): Promise<{
   return { requester, toPerson, fromShift, rosterVersionId };
 }
 
+beforeEach(() => {
+  vi.setSystemTime(new Date("2025-12-01T10:00:00Z"));
+  return () => {
+    vi.useRealTimers();
+  };
+});
+
 describe("requestSwap", () => {
   it("creates a requested swap for a give-away (no return shift)", async () => {
     const { requester, toPerson, fromShift, rosterVersionId } =
@@ -96,6 +104,89 @@ describe("requestSwap", () => {
       sql`select to_shift_id from shift_swaps where id = ${swapId}`,
     );
     expect(rows.rows[0]!.to_shift_id).toBe(returnShift);
+    const otherOffer = await insertShiftSwap(suite.db, {
+      requestedByPersonId: requester,
+      fromShiftId: fromShift,
+      toPersonId: toPerson,
+      status: "accepted",
+    });
+    const rival = await insertShiftSwap(suite.db, {
+      requestedByPersonId: toPerson,
+      fromShiftId: returnShift,
+      toPersonId: requester,
+    });
+    await run((tx) => acceptSwap(tx, { swapId, acceptingPersonId: toPerson }));
+    await run((tx) =>
+      decideSwap(tx, { swapId, decision: "approved", decidedByPersonId: requester }),
+    );
+    const owners = await suite.db.execute(sql`
+      select person_id from shifts where roster_version_id = ${rosterVersionId} order by starts_at`);
+    expect(owners.rows).toEqual([{ person_id: toPerson }, { person_id: requester }]);
+    expect(
+      (
+        await suite.db.execute(
+          sql`select id from shift_swaps where id in (${rival}, ${otherOffer})`,
+        )
+      ).rows,
+    ).toEqual([]);
+  });
+
+  it("checks the earlier return shift at every step and refuses a changed owner", async () => {
+    const { requester, toPerson, fromShift, rosterVersionId } =
+      await twoPeopleAndAShift("2026-06-02");
+    const startsAt = "2026-06-01T09:00:00Z";
+    const toShiftId = await insertDraftShift(suite.db, {
+      personId: toPerson,
+      rosterVersionId,
+      startsAt,
+      endsAt: "2026-06-01T17:00:00Z",
+    });
+    await run((tx) => new WorkforceBackend().publishRoster(tx, { versionId: rosterVersionId }));
+    const offer = () =>
+      run((tx) =>
+        requestSwap(tx, {
+          requestedByPersonId: requester,
+          fromShiftId: fromShift,
+          toPersonId: toPerson,
+          toShiftId,
+        }),
+      );
+    const swapId = await offer();
+    const accept = () => run((tx) => acceptSwap(tx, { swapId, acceptingPersonId: toPerson }));
+    const approve = () =>
+      run((tx) => decideSwap(tx, { swapId, decision: "approved", decidedByPersonId: requester }));
+    const disable = (id: string) =>
+      suite.db.execute(sql`update persons set status = 'suspended' where id = ${id}`);
+    const enable = (id: string) =>
+      suite.db.execute(sql`update persons set status = 'active' where id = ${id}`);
+    await disable(toPerson);
+    await expect(offer()).rejects.toMatchObject({ code: "swap.suspended" });
+    await expect(accept()).rejects.toMatchObject({ code: "swap.suspended" });
+    await enable(toPerson);
+    const before = Date.parse(startsAt) - 1;
+    vi.setSystemTime(new Date(startsAt));
+    await expect(offer()).rejects.toMatchObject({ code: "swap.started" });
+    await expect(accept()).rejects.toMatchObject({ code: "swap.started" });
+    vi.setSystemTime(before);
+    await accept();
+    vi.setSystemTime(new Date(startsAt));
+    expect.soft((await run(listPendingSwaps)).map(({ id }) => id)).not.toContain(swapId);
+    for (const personId of [requester, toPerson]) {
+      expect.soft(await run((tx) => listSwapsForPerson(tx, { personId }))).toEqual([]);
+    }
+    await expect(approve()).rejects.toMatchObject({ code: "swap.started" });
+    vi.setSystemTime(before);
+    for (const id of [requester, toPerson]) {
+      await disable(id);
+      await expect(approve()).rejects.toMatchObject({ code: "swap.suspended" });
+      await enable(id);
+    }
+    await suite.db.execute(sql`update shifts set person_id = ${requester} where id = ${toShiftId}`);
+    await expect(approve()).rejects.toMatchObject({ code: "swap.not_found" });
+    expect(
+      (await suite.db.execute(sql`select person_id from shifts where id = ${fromShift}`)).rows,
+    ).toEqual([{ person_id: requester }]);
+    expect((await run(listPendingSwaps)).some((row) => row.id === swapId)).toBe(true);
   });
 
   it("refuses new offers for the draft, its published original and a superseded shift", async () => {

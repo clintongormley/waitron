@@ -280,6 +280,8 @@ it("has a sentence for each staff self-service code (my-schedule portal)", () =>
   for (const code of [
     "swap.not_permitted",
     "swap.return_shift_not_owned",
+    "swap.started",
+    "swap.suspended",
     "swap.not_acceptable",
     "absence.overlaps",
     "absence.invalid",

@@ -1,6 +1,6 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helpers.js";
 import { MyScheduleScreen, scheduleWindow } from "./my-schedule-screen.js";
@@ -104,6 +104,10 @@ function mount(api: DashboardApi): Promise<{ el: MyScheduleScreen }> {
   return mountWidget<MyScheduleScreen>("dashboard-my-schedule-screen", { api, myPersonId: "me" });
 }
 
+beforeEach(() => {
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-05-01T10:00:00Z"));
+  return () => clock.mockRestore();
+});
 afterEach(cleanupWidgets);
 
 describe("scheduleWindow", () => {
@@ -213,8 +217,25 @@ describe("my-schedule-screen", () => {
     expect(api.getStaffRoster).toHaveBeenCalledTimes(1);
   });
 
+  it("stops accepting and offering a selected shift when it starts", async () => {
+    const api = stubApi();
+    const { el } = await mount(api);
+    await flush(el);
+    selectValue(el, "cover-shift", "s1");
+    vi.mocked(Date.now).mockReturnValue(Date.parse(shifts[0]!.startsAt));
+    selectValue(el, "cover-colleague", "col1");
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelector("[data-test=accept-sw-offered]")).toBeNull();
+    root.querySelector<HTMLElement>("[data-test=cover-submit]")!.click();
+    await flush(el);
+    expect(api.requestSwap).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["swap.shift_unavailable", [{ ...offeredToMe, fromShift: null }]],
+    ["swap.started", []],
+    ["swap.not_acceptable", []],
     ["swap.not_found", []],
   ] as const)("refreshes a stale offer after %s", async (code, refreshed) => {
     const api = stubApi({
@@ -579,7 +600,13 @@ describe("my-schedule-screen fields", () => {
     el.shadowRoot!.querySelector(`wt-combobox[name=${name}]`) as Combobox | null;
 
   it("picks the shift to offer and the colleague from labelled dropdowns, a dash while none is chosen", async () => {
-    const api = stubApi();
+    const started = {
+      ...shifts[0]!,
+      id: "started",
+      startsAt: "2026-05-01T10:00:00Z",
+      endsAt: "2026-05-01T17:00:00Z",
+    };
+    const api = stubApi({ listMyShifts: vi.fn().mockResolvedValue([started, ...shifts]) });
     const { el } = await mount(api);
     await flush(el);
 

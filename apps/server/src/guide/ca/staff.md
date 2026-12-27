@@ -381,6 +381,8 @@ En un dia especial, una data que segueix la seva temporada mostra el personal de
 
 Quan les dates especials tenen inicis de jornada diferents, fes servir l’escala horària al costat de cada data. **Copia a…** conserva les hores dels teus blocs. Si un bloc travessa l’inici de la jornada en una data seleccionada, treu aquesta data de la selecció i pinta-la per separat.
 
+Ofereix, accepta i aprova el canvi abans que comenci el torn. Quan l’aproves, el quadrant publicat assigna el torn a qui l’ha acceptat. Les altres ofertes per a aquest torn desapareixen.
+
 Abans d’aprovar un canvi de torn, obre **Equip → Aprovacions** i comprova la data i les hores de cada
 torn de la sol·licitud. Un torn que acaba l’endemà mostra **(+1)** al costat de l’hora de final.
 Pots veure les mateixes hores abans d’acceptar una oferta a **El meu horari**, a la caixa o al tauler.

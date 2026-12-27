@@ -3,7 +3,7 @@ import { builtInRoleForTest, seedPersons } from "@waitron/identity/test/person-r
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { withTransaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -257,7 +257,13 @@ async function send(
 }
 
 describe("Me API — the identity property: the session's person, never the body's", () => {
-  it("files a swap as the SESSION's person, never the body's — even when the body names someone else", async () => {
+  it("files a swap as the SESSION's person, never the body's — even when the body names someone else", async ({
+    onTestFinished,
+  }) => {
+    vi.setSystemTime(new Date("2026-01-01T10:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     // P is signed in; the body names Q as `requestedByPersonId`. A route that read the body would
     // file as Q, and `requestSwap`'s ownership guard would refuse, since the offered shift is P's.
     await setupVenue();

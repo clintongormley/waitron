@@ -4,7 +4,7 @@ import type { AbsenceKind, AbsenceStatus } from "./schema/absences.js";
 import type { rosterVersionStatus } from "./schema/roster-versions.js";
 import { shiftSwaps, type ShiftSwapStatus } from "./schema/shift-swaps.js";
 import { shiftLocalDate } from "./shift-local-date.js";
-import { selectSwapShifts, swapIsPaused, type ShiftTiming } from "./shift-swaps.js";
+import { selectSwapShifts, swapIsPaused, visibleSwaps, type ShiftTiming } from "./shift-swaps.js";
 
 // "A staff member sees only their own rows" is enforced by these `person_id` predicates and by the
 // route passing the session's person — never by the database.
@@ -125,7 +125,7 @@ export async function listSwapsForPerson(
       ),
     )
     .orderBy(desc(shiftSwaps.createdAt));
-  return rows.map((row) => {
+  return visibleSwaps(rows).map((row) => {
     const { swap, fromShift, toShift, fromRosterStatus, toRosterStatus } = row;
     const decided = swap.status === "approved" || swap.status === "rejected";
     return {

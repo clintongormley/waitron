@@ -1,5 +1,5 @@
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CORE_MIGRATIONS, newId, withTransaction, type Transaction } from "@waitron/db";
 import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
@@ -107,7 +107,11 @@ describe("planned attendance shifts", () => {
       },
     ]);
   });
-  it("swap approval does not pretend to reassign the source shift", async () => {
+  it("swap approval assigns the planned shift to the recipient", async ({ onTestFinished }) => {
+    vi.setSystemTime(new Date("2026-01-05T08:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const published = await version("published");
     const id = await shift(published, "2026-01-05T09:00:00.000Z", "2026-01-05T17:00:00.000Z");
     const swap = await run((tx) =>
@@ -122,6 +126,6 @@ describe("planned attendance shifts", () => {
     await run((tx) =>
       decideSwap(tx, { swapId: swap, decision: "approved", decidedByPersonId: carol }),
     );
-    expect((await planned()).map((s) => [s.id, s.personId])).toEqual([[id, anna]]);
+    expect((await planned()).map((s) => [s.id, s.personId])).toEqual([[id, beth]]);
   });
 });

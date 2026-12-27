@@ -393,6 +393,8 @@ En un día especial, las fechas que siguen su temporada muestran los bloques de 
 
 Si las fechas especiales tienen distintos inicios de jornada, usa la escala horaria junto a cada fecha. **Copiar a…** conserva las horas de los bloques. Si un bloque cruza el inicio de la jornada en una fecha seleccionada, quita esa fecha de la selección y píntala por separado.
 
+Ofrece, acepta y aprueba el cambio antes de que empiece el turno. Cuando lo apruebas, el cuadrante publicado asigna el turno a quien lo aceptó. Las demás ofertas de ese turno desaparecen.
+
 Antes de aprobar un cambio de turno, abre **Aprobaciones** en el panel y comprueba la fecha y el
 horario de cada turno de la solicitud. Si un turno termina al día siguiente, verás **(+1)** junto a
 la hora de fin.

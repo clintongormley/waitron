@@ -4,7 +4,7 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { formatDateRange } from "@waitron/shared";
-import { formatScheduledShift, hasSwapShiftTimes } from "@waitron/dashboard-modules";
+import { formatScheduledShift, hasFutureSwapShifts } from "@waitron/dashboard-modules";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -191,6 +191,18 @@ export class MyScheduleScreen extends LitElement {
     };
   }
 
+  override willUpdate(): void {
+    if (
+      this.coverShiftId &&
+      this.shifts?.some(
+        (shift) => shift.id === this.coverShiftId && Date.parse(shift.startsAt) <= Date.now(),
+      )
+    ) {
+      this.coverShiftId = "";
+      this.#coverScope?.changed();
+    }
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     this.#coverScope = draftScopeFor<CoverDraft>(this, {
@@ -345,7 +357,7 @@ export class MyScheduleScreen extends LitElement {
       async (error) => {
         const code = codeOf(error);
         this.noticeCode = code;
-        if (code === "swap.shift_unavailable" || code === "swap.not_found") {
+        if (code.startsWith("swap.")) {
           await this.#loadLists().catch(() => {});
         }
       },
@@ -542,7 +554,7 @@ export class MyScheduleScreen extends LitElement {
       swap.direction === "offered_to_me" &&
       swap.status === "requested" &&
       !swap.paused &&
-      hasSwapShiftTimes(swap);
+      hasFutureSwapShifts(swap);
     return html`<li data-test=${`swap-${swap.id}`}>
       <div>
         ${other} ·
@@ -578,7 +590,8 @@ export class MyScheduleScreen extends LitElement {
   }
 
   #coverSection(): TemplateResult {
-    const shifts = this.shifts ?? [];
+    const now = Date.now();
+    const shifts = (this.shifts ?? []).filter((shift) => Date.parse(shift.startsAt) > now);
     const colleagues = this.#colleagues();
     const submit = saveActionState(this.#coverScope);
     const checks = this.#coverChecks();

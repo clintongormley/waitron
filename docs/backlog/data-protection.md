@@ -136,8 +136,8 @@ by the answers):
   [Text and our reading](../compliance/research/2026-11-06-adviser-privacy.md#record-exemption-2026-11-25);
   the questions for the specialist are P11 of the
   [curated list](../compliance/2026-11-06-adviser-questions.md#for-the-privacy-specialist).
-- **A swap in the download carries no shift** (S2b decision 8), kept by the watcher 2026-11-24, not asked: approving a
-  swap moves no shift, so the shift stays its giver's and the taker's copy shows the swap with no time.
+- **A swap in the download carries no shift** (S2b decision 8, watcher 2026-11-24).
+  Approval changes who works the published shift. The swap entry still omits the hours.
 - **Measure the working-time, actions and adjustments parts, and the copy of a customer's data,
   on a box.** The PDF renders on the thread that serves sales, which is why the box's figure
   matters. Measure the working-time read and PDF on a box.
