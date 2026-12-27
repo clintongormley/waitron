@@ -116,7 +116,7 @@ export function createCloudClientServices({
     | undefined;
   async function staffEmailPairing() {
     const state = await read();
-    return state?.environment === "test" && registrationOf(state) ? state : undefined;
+    return registrationOf(state) ? state : undefined;
   }
   function requireSamePairing(
     latest: SavedCloudState | undefined,
@@ -197,9 +197,8 @@ export function createCloudClientServices({
     async emailRelayEnabled() {
       const state = await read();
       return (
-        state?.environment === "test" &&
-        (state.emailRelayEnabled === true ||
-          (!state.lifecycle?.revoked && state.paidEmailRelayEnabled === true))
+        state?.emailRelayEnabled === true ||
+        (!state?.lifecycle?.revoked && state?.paidEmailRelayEnabled === true)
       );
     },
     async paidEmailRelayEnabled() {
@@ -208,7 +207,7 @@ export function createCloudClientServices({
     },
     async emailRelay(signal?: AbortSignal) {
       const before = await read();
-      if (!before?.view?.registration || before.environment !== "test") return null;
+      if (!before?.view?.registration) return null;
       let grant: CloudEmailGrant | null;
       let used: SavedCloudState;
       try {

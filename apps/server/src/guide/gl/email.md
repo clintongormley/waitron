@@ -29,7 +29,7 @@ proba servidores que admitan usuario e contrasinal. Se o teu acepta correo sen i
 usa un con autenticación durante a configuración. Logo cambia ao teu en
 **Sistema → Correo electrónico**, onde podes deixar **Usa autenticación** sen marcar.
 Podes omitir o servidor de correo en desenvolvemento ou se
-iniciaches sesión en Waitron Cloud en **Prepara o teu restaurante**. Un servidor de proba conectado
+iniciaches sesión en Waitron Cloud en **Prepara o teu restaurante**. Un servidor conectado
 a Cloud envía os correos a través de Cloud mentres non teña un servidor de correo propio.
 Ao gardar o teu propio servidor de correo, as invitacións e as mensaxes para restablecer
 o contrasinal chegan a caixas de entrada reais. Consulta en **Sistema → Correo electrónico**
@@ -66,7 +66,7 @@ adicional. Garda os dous correos á vez.
 En **Sistema → Correo electrónico**, activa **Envía o informe diario por correo**,
 escolle os destinatarios e garda os cambios. Cada persoa precisa un enderezo de correo
 na súa conta e acceso a **Vendas e cobramentos**. Configura un servidor de correo nesa
-mesma páxina ou conecta un servidor de proba a Waitron Cloud.
+mesma páxina ou conecta o servidor a Waitron Cloud.
 
 Tras o peche automático, o correo amosa os totais da última xornada comercial rematada.
 Se unha conta non se pode pechar, o correo sae igualmente, máis ou menos unha hora despois de rematar a
@@ -79,14 +79,14 @@ Para consultar un día anterior, abre **Vendas e cobramentos** e escolle o día.
 Escolle unha impresora e preme **Imprime as vendas por categoría** ou, se podes exportar
 informes, escolle **Descarga para a asesoría (XLSX)**.
 
-## Correo da conta a través de Cloud de proba {#cloud-account-email}
+## Correo da conta a través de Cloud {#cloud-account-email}
 
 As invitacións, as mensaxes para restablecer contrasinais e os códigos para cambiar
-o enderezo usan o servidor de correo gardado. Se o deixas en branco nun servidor de proba
+o enderezo usan o servidor de correo gardado. Se o deixas en branco nun servidor
 conectado a Cloud, Cloud envía esas mensaxes, e **Sistema → Correo electrónico** di que Waitron
 Cloud envía os teus correos.
 
-Nun servidor configurado para envíos de proba á Axencia Tributaria, as persoas responsables
+Nun servidor en produción ou configurado para envíos de proba á Axencia Tributaria, as persoas responsables
 con enderezo de correo poden recibir recordatorios da caducidade do certificado a través
 de Cloud se o servidor está conectado e non ten servidor de correo.
 
@@ -162,11 +162,10 @@ Con **Xestiona servidores** (o rol Administrador teno por defecto), escolle
 os axustes. Ao retirar o servidor tamén borras os datos de acceso gardados. Se volves
 configuralo, introdúceos de novo.
 
-Nun servidor de produción, conserva un servidor de correo para enviar tíckets,
-avisos de pedidos listos para recoller, o informe diario
-e os recordatorios mensuais de horas. Para substituílo, escolle **Cambia o servidor de correo**.
-Nun servidor de proba conectado a Cloud, Cloud envía entón
-[os teus correos](email.md#cloud-account-email). As vendas continúan.
+Para substituílo por outro, escolle **Cambia o servidor de correo**.
+Nun servidor conectado a Cloud, Cloud envía entón [os teus correos](email.md#cloud-account-email).
+Nun servidor de produción ou de proba sen conexión con Cloud, deixan de enviarse por correo os tíckets,
+os avisos de pedidos listos para recoller, o informe diario e os recordatorios mensuais de horas. As vendas continúan.
 Nun servidor de desenvolvemento sen conexión con Cloud, consulta a caixa de entrada de proba.
 Se os axustes non se volven cargar tras retirar o servidor de correo, tenta cargalos de novo.
 O servidor de correo xa se retirou.

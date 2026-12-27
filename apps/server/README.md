@@ -496,7 +496,7 @@ Password-reset, invitation and email-change messages are queued and sent by the 
 
 Outside development, Demo captures account email, reminders and alerts in Mailpit even when an SMTP relay is saved. Sign in as an admin and open the
 **Email inbox** link in the dashboard's top bar to read a message and follow its account link.
-Prepare and Live use the saved SMTP relay. Without one, a Prepare box connected to Cloud sends
+Prepare and Live use the saved SMTP relay. Without one, a box connected to Cloud sends
 through Cloud; otherwise account email is unavailable. Development
 boxes use the saved relay for account email when present and capture it otherwise. The inbox is served through Waitron's authenticated API;
 Mailpit's own ports bind to the box loopback only.

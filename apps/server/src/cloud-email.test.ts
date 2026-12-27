@@ -150,15 +150,27 @@ it.each([
   },
 );
 
-it("learns nothing about email from the refresh of a live box", async () => {
+it("learns from the refresh of a live box whether Cloud sends its emails", async () => {
   const f = await installationFixture(undefined, {
     emailConfiguration: true,
     environment: "production",
   });
   try {
-    f.patch({ emailRelay: { version: 1, grant: { ...grant(), paid: true } } });
-    await f.client.refresh();
-    expect(await f.client.emailRelayEnabled()).toBe(false);
+    const on = { ...grant(), paid: true };
+    for (const [answer, sends] of [
+      [on, true],
+      [{ ...on, enabled: false }, false],
+      [on, true],
+      [null, false],
+    ] as const) {
+      f.patch({ emailRelay: { version: 1, grant: answer } });
+      await f.client.refresh();
+      expect(await f.client.emailRelayEnabled()).toBe(sends);
+      expect(await f.client.paidEmailRelayEnabled()).toBe(sends);
+    }
+    f.patch({ emailRelay: { version: 1, grant: grant() } });
+    expect(await f.client.emailRelay()).not.toBeNull();
+    expect(await f.client.emailRelayEnabled()).toBe(true);
     expect(await f.client.paidEmailRelayEnabled()).toBe(false);
   } finally {
     await f.close();
@@ -1235,41 +1247,59 @@ it("retries a lease failure before submission instead of claiming uncertain deli
   }
 });
 
-it("keeps production Cloud out of both discovery and submission", async () => {
-  const f = await installationFixture(undefined, {
-    environment: "production",
-    emailConfiguration: true,
-    email: async (v, _s, _req, res) => {
-      res.end(
-        JSON.stringify({
-          version: 1,
-          messageId: v[4],
-          state: "accepted",
-          statusRevision: 1,
-          expiresAt: new Date(Date.now() + 3600000).toISOString(),
-          reason: null,
-        }),
-      );
-    },
-  });
-  try {
-    await f.client.refresh();
-    const before = f.requests.length;
-    f.patch({ emailRelay: { version: 1, grant: grant() } });
-    expect(await f.client.emailRelay()).toBeNull();
-    const saved = JSON.parse(
-      await readFile(join(f.stateDir, "cloud/connection.json"), "utf8"),
-    ) as SavedCloudState;
-    expect(await sendCloudEmail(saved, grant(), randomUUID(), message())).toEqual({
+it.each(["revoked", "replaced"] as const)(
+  "sends for a live box through Cloud until its connection is %s",
+  async (end) => {
+    const f = await installationFixture(undefined, {
+      environment: "production",
+      emailConfiguration: true,
+      email: async (v, _s, _req, res) => {
+        res.end(
+          JSON.stringify({
+            version: 1,
+            messageId: v[4],
+            state: "accepted",
+            statusRevision: 1,
+            expiresAt: new Date(Date.now() + 3600000).toISOString(),
+            reason: null,
+          }),
+        );
+      },
+    });
+    const submitted = () => f.requests.filter((v) => v[2] === "email-submit").length;
+    const saved = async (): Promise<SavedCloudState> =>
+      JSON.parse(await readFile(join(f.stateDir, "cloud/connection.json"), "utf8"));
+    const refused = {
       status: "rejected",
       failureCode: "mail.relay_refused",
       serverRefused: true,
-    });
-    expect(f.requests).toHaveLength(before);
-  } finally {
-    await f.close();
-  }
-});
+    };
+    try {
+      const authority = { ...grant(), paid: true };
+      f.patch({ emailRelay: { version: 1, grant: { ...authority, enabled: false } } });
+      expect(await f.client.emailRelay()).toBeNull();
+      f.patch({ emailRelay: { version: 1, grant: authority } });
+      expect(await f.client.emailRelay()).toEqual(authority);
+      expect(await f.client.sendEmail(authority, randomUUID(), message())).toEqual({
+        status: "sent",
+      });
+      expect(submitted()).toBe(1);
+      if (end === "revoked") f.revoke();
+      else f.replaceByLiveBox();
+      await f.client.refresh();
+      expect((await saved()).lifecycle).toMatchObject({ revoked: true });
+      await expect(f.client.emailRelay()).rejects.toMatchObject({ code: "cloud.not_configured" });
+      expect(await f.client.paidEmailRelayEnabled()).toBe(false);
+      expect(await f.client.sendEmail(authority, randomUUID(), message())).toEqual(refused);
+      expect(await sendCloudEmail(await saved(), authority, randomUUID(), message())).toEqual(
+        refused,
+      );
+      expect(submitted()).toBe(1);
+    } finally {
+      await f.close();
+    }
+  },
+);
 
 it("ends queued Cloud delivery within the mail claim even without a caller stop", async () => {
   const id = randomUUID(),

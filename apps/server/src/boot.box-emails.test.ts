@@ -18,7 +18,7 @@ import { verifactuCertificates } from "@waitron/fiscal-verifactu/src/schema/inde
 import { CLOUD_CONNECTION_FILE, SETUP_CLOCK_STEP_FILE } from "@waitron/store";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   type Transaction,
@@ -47,6 +47,8 @@ import type { StartedServer, StartServerSeams } from "./boot.js";
 import { createErrorBoundary, MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { ALL_MODULES } from "./modules.js";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
+import { queueDailyReportMail } from "./daily-report-mail.js";
+import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { boxEmailMessage, type createBoxEmailDuty } from "./box-alert-email.js";
 import type { DiskFullState } from "./disk-full-state.js";
 import type { TextEmailSender } from "./text-email.js";
@@ -728,12 +730,15 @@ describe("the running server's notice and email checks", () => {
     }
   });
 
-  it.each(["prepare", "repair", "dev", "demo"] as const)(
+  it.each(["prepare", "live", "repair", "dev", "demo"] as const)(
     "uses the same paid routing check in %s mode and gives saved SMTP priority",
     async (mode) => {
       const venue = await setupVenue(suite.db);
       const booted: Booted = {};
-      const f = await installationFixture(undefined, { emailConfiguration: true });
+      const f = await installationFixture(undefined, {
+        emailConfiguration: true,
+        environment: mode === "live" ? "production" : "test",
+      });
       const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(f.options.origin);
       const ring = loadKeyRing({
         WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 5).toString("base64"),
@@ -762,21 +767,24 @@ describe("the running server's notice and email checks", () => {
         await bootServer(
           booted,
           venue,
-          { intent: mode === "demo" ? "demo" : "prepare", development: mode === "dev" },
+          {
+            intent: mode === "demo" || mode === "live" ? mode : "prepare",
+            development: mode === "dev",
+          },
           undefined,
           {},
           { origin: f.options.origin, stateDir: f.stateDir },
         );
         const mail = holder.mail!;
         expect(await mail.paidRelayAllowed?.(mail.db)).toBe(
-          mode === "prepare" || mode === "repair",
+          mode === "prepare" || mode === "live" || mode === "repair",
         );
         if (mode !== "repair") {
           const inbox = await fetch(`http://127.0.0.1:${httpPort()}/management-api/email`, {
             headers: { cookie: venue.managerCookie },
           });
           expect(inbox.status).toBe(200);
-          const inboxMode = mode === "prepare" ? "cloud" : "local_capture";
+          const inboxMode = mode === "prepare" || mode === "live" ? "cloud" : "local_capture";
           expect(await inbox.json()).toEqual({ mode: inboxMode, count: 0, messages: [] });
         }
         await withTransaction(suite.db, (tx) =>
@@ -786,6 +794,109 @@ describe("the running server's notice and email checks", () => {
           }),
         );
         expect(await mail.paidRelayAllowed?.(mail.db)).toBe(false);
+      } finally {
+        await shutDown(booted);
+        origin.mockRestore();
+        await f.close();
+      }
+    },
+  );
+
+  it.each(["on", "own server", "off", "revoked"] as const)(
+    "routes a live box's invitation and daily report with Cloud %s",
+    async (cloud) => {
+      const venue = await setupVenue(suite.db);
+      const booted: Booted = {};
+      const submitted: Record<string, unknown>[] = [];
+      const f = await installationFixture(undefined, {
+        environment: "production",
+        emailConfiguration: true,
+        managementOrigin: "http://localhost:5191",
+        email: async (v, _saved, _req, res) => {
+          const body = JSON.parse(String(v[7]));
+          submitted.push(body);
+          res.end(
+            JSON.stringify({
+              version: 1,
+              messageId: v[4],
+              state: "accepted",
+              statusRevision: 1,
+              expiresAt: body.expiresAt,
+              reason: null,
+            }),
+          );
+        },
+      });
+      const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(f.options.origin);
+      try {
+        const invited = randomUUID();
+        await seedPersons(suite.db, {
+          id: invited,
+          displayName: "New colleague",
+          email: "invited@example.test",
+          status: "pending",
+        });
+        const [admin] = await suite.db
+          .select({ id: persons.id })
+          .from(persons)
+          .where(eq(persons.email, "owner@example.test"));
+        await withTransaction(suite.db, async (tx) => {
+          await saveCloudVenueId(tx, f.venueId);
+          await saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, {
+            doc: { enabled: true, recipientIds: [admin!.id] },
+            expectedRevision: 0,
+            personId: null,
+          });
+          await queueAccountMail(tx, { personId: invited, purpose: "invitation" });
+          await queueDailyReportMail(tx, "2026-12-26", new Date());
+          if (cloud === "own server")
+            await saveSmtpForTest(
+              tx,
+              loadKeyRing({
+                WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 5).toString("base64"),
+                WAITRON_CREDENTIALS_KEY_VERSION: "1",
+              }),
+              { url: "smtp://smtp.example.test:2525", from: "venue@example.test" },
+            );
+        });
+        const grant = {
+          id: randomUUID(),
+          revision: 1,
+          enabled: cloud !== "off",
+          paid: true,
+          expiresAt: "9999-12-31T23:59:59.999Z",
+        };
+        f.patch({ emailRelay: { version: 1, grant } });
+        await f.client.refresh();
+        if (cloud === "revoked") f.revoke();
+        holder.pauseMail = true;
+        const box = { origin: f.options.origin, stateDir: f.stateDir };
+        await bootServer(booted, venue, { intent: "live", development: false }, undefined, {}, box);
+        await holder.cloudPass;
+        const asked = f.requests.length;
+        for (let pass = 0; pass < 3; pass++) await runMailPass(holder.mail!);
+        const rows = await suite.db
+          .select({ kind: outgoingMail.kind, status: outgoingMail.status })
+          .from(outgoingMail)
+          .where(inArray(outgoingMail.kind, ["account_action", "daily_report"]))
+          .orderBy(outgoingMail.kind);
+        const sent = cloud === "on" || cloud === "own server" ? "sent" : "pending";
+        expect(rows).toEqual([
+          { kind: "account_action", status: sent },
+          { kind: "daily_report", status: sent },
+        ]);
+        expect(submitted.map((body) => [body.class, body.recipient]).sort()).toEqual(
+          cloud === "on"
+            ? [
+                ["daily_report", "owner@example.test"],
+                ["invitation", "invited@example.test"],
+              ]
+            : [],
+        );
+        expect(holder.sent.map(({ recipient }) => recipient).sort()).toEqual(
+          cloud === "own server" ? ["invited@example.test", "owner@example.test"] : [],
+        );
+        if (cloud === "own server") expect(f.requests).toHaveLength(asked);
       } finally {
         await shutDown(booted);
         origin.mockRestore();

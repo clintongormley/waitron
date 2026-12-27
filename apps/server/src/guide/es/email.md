@@ -24,7 +24,7 @@ y envía una prueba a la dirección del administrador. La configuración solo pr
 correo que ofrezca inicio de sesión con nombre de usuario y contraseña. Si el tuyo acepta correo sin
 iniciar sesión, usa durante la configuración uno que lo ofrezca y cámbialo después por el tuyo en **Sistema → Correo**, donde **Usar
 autenticación** puede quedar desactivado. Puedes omitir el servidor en desarrollo o si
-has iniciado sesión en Waitron Cloud en **Prepara tu restaurante**. Un servidor de pruebas conectado a
+has iniciado sesión en Waitron Cloud en **Prepara tu restaurante**. Un servidor conectado a
 Cloud envía sus correos a través de Cloud mientras no tenga un servidor de correo propio.
 Si usas tu propio servidor, al guardarlo las invitaciones y los códigos para restablecer
 contraseñas llegan a buzones reales. Consulta **Sistema → Correo** para ver cómo se envían las
@@ -60,8 +60,8 @@ adicional. Guarda los dos correos a la vez.
 
 En **Sistema → Correo**, activa **Enviar el informe diario por correo**, elige los destinatarios
 y guarda. Cada destinatario necesita una dirección de correo en su cuenta y acceso a **Ventas y
-recaudación**. Configura un servidor de correo en la misma página o conecta un
-servidor de pruebas a Waitron Cloud.
+recaudación**. Configura un servidor de correo en la misma página o conecta
+el servidor a Waitron Cloud.
 
 Después del cierre automático, el correo muestra los totales del último día de actividad terminado.
 Si una cuenta no se puede cerrar, el correo sale igualmente, más o menos una hora después de terminar el
@@ -74,14 +74,14 @@ Para consultar un día anterior, abre **Ventas y recaudación** y selecciona la 
 impresora y pulsa **Imprimir ventas por categoría**, o pulsa **Descargar para tu gestor (XLSX)**
 si puedes exportar informes.
 
-## Correo de cuentas a través de Cloud de prueba {#cloud-account-email}
+## Correo de cuentas a través de Cloud {#cloud-account-email}
 
 Tu servidor de correo guardado envía las invitaciones, los correos para restablecer contraseñas y
 los códigos de cambio de correo. Si dejas en blanco el servidor de correo en un servidor
-de pruebas conectado a Cloud, Cloud envía esos mensajes, y **Sistema → Correo** dice que Waitron
+conectado a Cloud, Cloud envía esos mensajes, y **Sistema → Correo** dice que Waitron
 Cloud envía tus correos.
 
-En un servidor configurado para enviar registros fiscales de prueba, los encargados con correo
+En un servidor en producción o configurado para enviar registros fiscales de prueba, los encargados con correo
 electrónico pueden recibir recordatorios de caducidad del certificado a través de Cloud
 si el servidor está conectado y no tiene un servidor de correo.
 
@@ -154,9 +154,8 @@ Con **Gestionar servidores** (Admin de forma predeterminada), elige **Quitar ser
 **Cancelar** conserva los ajustes. Al quitar el servidor también se borran sus datos de acceso; introdúcelos de nuevo
 si lo configuras más adelante.
 
-En un servidor de producción, conserva un servidor de correo para enviar recibos,
-avisos de pedidos listos para recoger, el informe diario
-y los recordatorios mensuales de Horas. Elige **Cambiar servidor de correo** para sustituirlo. En un
-servidor de pruebas conectado a Cloud, Cloud envía entonces [tus correos](email.md#cloud-account-email). Las ventas
-continúan. En un servidor de desarrollo sin conexión con Cloud, consulta el buzón de prueba. Si los
+Para sustituirlo por otro, elige **Cambiar servidor de correo**. En un servidor conectado a Cloud,
+Cloud envía entonces [tus correos](email.md#cloud-account-email). En un servidor de producción o de
+pruebas sin conexión con Cloud, dejan de enviarse por correo los recibos, los avisos de pedidos listos
+para recoger, el informe diario y los recordatorios mensuales de Horas. Las ventas continúan. En un servidor de desarrollo sin conexión con Cloud, consulta el buzón de prueba. Si los
 ajustes no se cargan tras quitar el servidor, vuelve a cargarlos. El servidor ya se ha quitado.

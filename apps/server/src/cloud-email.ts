@@ -55,7 +55,6 @@ export function readCloudEmailGrant(value: unknown): CloudEmailGrant | null {
 }
 
 export function rememberPaidEmailConfiguration(state: SavedCloudState, reply: unknown): void {
-  if (state.environment !== "test") return;
   let paid: boolean;
   try {
     paid =
@@ -581,7 +580,6 @@ async function sendCloudMail(
   const paid = requiresPaidGrant(message);
   if (
     !state.view?.registration ||
-    state.environment !== "test" ||
     state.lifecycle?.revoked ||
     !state.lifecycle?.lease ||
     (paid && (!grant.enabled || grant.paid !== true)) ||

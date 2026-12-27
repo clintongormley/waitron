@@ -493,7 +493,7 @@ lleno; los demás correos esperan a que vuelva a haber espacio. Un disco lleno a
 se le libera parte del espacio sigue casi sin espacio, así que quien no recibió el correo de
 disco lleno recibe en su lugar el de poco espacio. Un reinicio mientras el disco o la
 hora siguen con problemas, o mientras sigue sin haber espacio para una copia, puede enviar el mismo
-correo otra vez. En Preparación, un servidor
+correo otra vez. Un servidor
 conectado a Cloud y sin servidor de correo propio puede enviar alertas por falta de espacio, copias de
 seguridad, actualizaciones revertidas y correcciones del reloj.
 Añade tu propio servidor de correo en **Sistema → Correo** para recibir alertas por disco lleno o

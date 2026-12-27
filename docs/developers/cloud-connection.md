@@ -212,7 +212,9 @@ it makes the venue. It then reads its signed `configuration` from Cloud, stating
 origin, because Cloud refuses a box's email until it holds that address. Every regular refresh's
 `configuration` states it too. The reply to Provision says
 in `cloudEmail` whether Cloud sends, `false` when Cloud cannot be reached, and setup's last page shows
-it. Nothing has to be enabled: Cloud sends for a connected test box that has no mail server of its own.
+it. Nothing has to be enabled: Cloud sends for a connected box, practice or live, that has no mail server of its own. A Live setup
+has no Cloud sign-in outside development, so it still requires a mail server, and so does going live,
+which starts only once practice is disconnected from Cloud.
 
 The page names the box by its short name, such as `box-cfac`. The box keeps those four characters in
 its state file `setup-box-name`. Saving a Prepare or Demo venue makes a node identifier that starts
