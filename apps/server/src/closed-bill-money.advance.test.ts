@@ -1,3 +1,4 @@
+import { listOrdersTablePage } from "./orders-list.js";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -46,6 +47,14 @@ it("counts an advance taken off a bill once, so €20 ahead and €30 by card pa
     outstanding: "0.00",
     overpaid: "0.00",
   });
+  const page = await inTx(venue(), (tx) =>
+    listOrdersTablePage(
+      tx,
+      { status: "all", scope: "all", dates: "any", credited: false, limit: 50, ids: [billId] },
+      { page: 0, sortKey: "total", sortDirection: "ascending" },
+    ),
+  );
+  expect(page.rows[0]!.total).toBe("50.00");
   const [ahead, byCard] = balance.payments;
   expect(ahead!.move).toEqual({ refusal: "bill.advance_not_moved" });
   expect(byCard!.move).toEqual({ refusal: "bill.payment_settled" });

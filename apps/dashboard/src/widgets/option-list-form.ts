@@ -663,7 +663,7 @@ export class OptionListForm extends LitElement {
             label.available
               ? nothing
               : html`<wt-lozenge data-test=${`label-${index}-unavailable`}
-                  >${t("options.unavailable")}</wt-lozenge
+                  >${t("product.unavailable_badge")}</wt-lozenge
                 >`
           }
         </div>

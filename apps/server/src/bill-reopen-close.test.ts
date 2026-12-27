@@ -1,3 +1,4 @@
+import { readVisibleOrder } from "./orders-detail.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -407,6 +408,9 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     const receiptId = await ownSale(party.tabId);
     await reopen(party.tabId);
     await order(party, "Octopus");
+    expect((await inTx(venue, (tx) => readVisibleOrder(tx, party.tabId, "all"))).total).toBe(
+      "48.00",
+    );
     const was = { filed: filed(), jobs: await jobs() };
 
     ok(await close(party.tabId, "print"));

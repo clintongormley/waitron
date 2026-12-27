@@ -400,7 +400,7 @@ it("refuses a list with no staff name, beside the name field", async () => {
   expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
 });
 
-it("shows each option as text with a Default radio, an Unavailable lozenge only when it is off, and a menu of actions", async () => {
+it("shows each option as text with a Default radio, a Sold out lozenge only when it is off, and a menu of actions", async () => {
   const { el } = await mount({
     value: { ...cooked, labels: [...cooked.labels, { ...wellDone, available: false }] },
   });
@@ -422,7 +422,7 @@ it("shows each option as text with a Default radio, an Unavailable lozenge only 
         el.shadowRoot!.querySelector(`[data-test="label-${index}-unavailable"]`)?.tagName ?? null,
     ),
   ).toEqual([null, null, "WT-LOZENGE"]);
-  expect(text(el, "label-2-unavailable")).toBe(t("options.unavailable"));
+  expect(text(el, "label-2-unavailable")).toBe(t("product.unavailable_badge"));
   expect(checkedDefault(el)).toEqual([1]);
   expect(radio(el, 2).disabled).toBe(true);
   expect(radio(el, 0).getAttribute("aria-label")).toBe(`${t("options.default")}: Rare`);
@@ -1991,7 +1991,7 @@ it.each([
   },
 );
 
-it("puts an option's Unavailable badge 8 px after its name, or flush under a wrapping name, without making the name's line taller", async () => {
+it("puts an option's Sold out badge 8 px after its name, or flush under a wrapping name, without making the name's line taller", async () => {
   const width = window.innerWidth,
     height = window.innerHeight;
   await page.viewport(1280, 844);

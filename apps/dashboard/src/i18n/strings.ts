@@ -1096,7 +1096,6 @@ export const en = {
   "options.new_option_hint": "Type a name and press Enter",
   "options.edit_option": "Edit option",
   "options.option_actions": "Option actions",
-  "options.unavailable": "Unavailable",
   "options.edit_unavailable": "This option is no longer available.",
   "options.customer_names": "Customer-facing names",
   "options.reorder": "Drag to reorder",
@@ -1628,7 +1627,7 @@ export const en = {
   "help.products.variants":
     "Versions of this product, such as sizes, each with its own name. A variant without a price sells at the product's. Once a menu with an active variant is published, the till sells only the variants.",
   "help.products.availability":
-    "Unavailable: its Available switch is off, so the tills stop selling it within seconds, without publishing.",
+    "Sold out: its Available switch is off, so the tills stop selling it within seconds, without publishing.",
   // Theme choice. light/dark/device also name the icon-only buttons in the account menu.
   "theme.label": "Theme",
   "theme.light": "Light",
@@ -6702,7 +6701,6 @@ export const es: Record<StringKey, string> = {
   "options.new_option_hint": "Escribe un nombre y pulsa Intro",
   "options.edit_option": "Editar opción",
   "options.option_actions": "Acciones de la opción",
-  "options.unavailable": "No disponible",
   "options.edit_unavailable": "Esta opción ya no está disponible.",
   "options.customer_names": "Nombres para el cliente",
   "options.reorder": "Arrastrar para reordenar",
@@ -7246,7 +7244,7 @@ export const es: Record<StringKey, string> = {
   "help.products.variants":
     "Versiones de este producto, como tamaños, cada una con su nombre. Una variante sin precio se vende al del producto. Al publicar una carta con una variante activa, la caja solo vende las variantes.",
   "help.products.availability":
-    "No disponible: su interruptor Disponible está apagado, así que la caja deja de venderlo en segundos, sin publicar.",
+    "Agotado: su interruptor Disponible está apagado, así que la caja deja de venderlo en segundos, sin publicar.",
   "theme.label": "Tema",
   "theme.light": "Claro",
   "theme.dark": "Oscuro",

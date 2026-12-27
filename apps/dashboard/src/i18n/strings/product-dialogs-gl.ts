@@ -91,7 +91,6 @@ export const galicianProductDialogs = {
   "options.new_option_hint": "Escribe un nome e preme Intro",
   "options.option_actions": "Accións da opción",
   "options.reorder": "Arrastra para cambiar a orde",
-  "options.unavailable": "Non dispoñible",
   "units.create": "Engade unha unidade",
   "units.edit": "Edita a unidade",
   "units.for_guests": "Nos tíckets e na carta",

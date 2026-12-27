@@ -44,7 +44,7 @@ import {
   readInvoiceDeliveries,
   type PrinterOffer,
 } from "./invoice-delivery-status.js";
-import { refundsOfPayments } from "./closed-bill-money.js";
+import { deductedBySql, givenBackSql, refundsOfPayments } from "./closed-bill-money.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { storedRecipientIdentifier } from "./invoice-selection.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
@@ -97,6 +97,8 @@ export interface OrderInvoice extends OrderInvoiceReference {
   };
   taxpayerDomicile?: string;
   total: Decimal;
+  orderAmount?: Decimal;
+  givenBack?: true;
   rungBy: string | null;
   closedByBox?: true;
 }
@@ -208,7 +210,15 @@ export async function readVisibleOrder(
 ): Promise<OrderRow> {
   const { rows } = await listOrders(
     tx,
-    { status: "all", dates: "any", credited: false, limit: 1, ids: [id], scope },
+    {
+      status: "all",
+      dates: "any",
+      credited: false,
+      limit: 1,
+      ids: [id],
+      scope,
+      displayOrderTotal: true,
+    },
     off,
   );
   const row = rows[0];
@@ -523,6 +533,7 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
       code: invoiceSeries.code,
       issuedAt: sales.issuedAt,
       total: sales.total,
+      deducted: deductedBySql(sql`${sales}.id`).mapWith(Number),
       rungBy: persons.displayName,
       source: sales.source,
       operatorId: sales.operatorId,
@@ -539,7 +550,9 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
       code: invoiceSeries.code,
       issuedAt: sales.issuedAt,
       total: sales.total,
+      deducted: deductedBySql(sql`${sales}.id`).mapWith(Number),
       rungBy: persons.displayName,
+      givenBack: givenBackSql(sql`${sales}`),
       replacesOriginal: sales.replacesOriginal,
       invoiceType: invoiceTypeSql(),
     })
@@ -582,6 +595,7 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
         : {}),
       ...invoiceReference(invoice),
       total: centsToDecimal(invoice.total),
+      ...(invoice.deducted && { orderAmount: centsToDecimal(invoice.total + invoice.deducted) }),
       rungBy: invoice.rungBy,
       ...(invoice.source === "business_day_close" && invoice.operatorId === null
         ? { closedByBox: true as const }
@@ -596,10 +610,12 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
     })),
     ...corrections.map((invoice): OrderInvoice => ({
       kind: "corrective",
+      ...(invoice.givenBack ? { givenBack: true as const } : {}),
       ...(cancelling.has(invoice.id) ? { cancellation: true as const } : {}),
       invoiceType: invoice.invoiceType,
       ...invoiceReference(invoice),
       total: centsToDecimal(invoice.total),
+      ...(invoice.deducted && { orderAmount: centsToDecimal(invoice.total + invoice.deducted) }),
       rungBy: invoice.rungBy,
     })),
   ];

@@ -1149,17 +1149,15 @@ describe("product-list", () => {
     });
     const count = () => root.querySelector('[data-test="count-d"]')!.textContent;
     expect(count()).toContain("3 products · 1 sold out");
-    expect(root.querySelector('[data-test="count-root"]')!.textContent).not.toContain(
-      "unavailable",
-    );
+    expect(root.querySelector('[data-test="count-root"]')!.textContent).not.toContain("sold out");
     await openRow(el, "folder:d");
-    expect(count()).not.toContain("unavailable");
+    expect(count()).not.toContain("sold out");
     const label = root.querySelector('[data-row-key="a"] [data-test="variant-count"]');
     expect(label?.textContent).toContain("1 variant · 1 sold out");
     expect(table.isExpanded("folder:d")).toBe(true);
   });
 
-  it("shows a neutral Unavailable badge with text", async () => {
+  it("shows a neutral Sold out badge with text", async () => {
     const { el } = await mountWidget<ProductList>("dashboard-product-list", {
       products: [
         product({ id: "a-on", name: "A", active: true }),
@@ -1176,7 +1174,7 @@ describe("product-list", () => {
     expect(badges[0]!.textContent!.trim().length).toBeGreaterThan(0);
   });
 
-  it("puts the Unavailable badge 8 px after the name without lowering the name's line on desktop", async () => {
+  it("puts the Sold out badge 8 px after the name without lowering the name's line on desktop", async () => {
     await page.viewport(1440, 844);
     const { el, root } = await mountTree({
       view: "list",
@@ -1211,7 +1209,7 @@ describe("product-list", () => {
     }
   });
 
-  it("starts a wrapped Unavailable badge flush under a long name in a narrow desktop column, clear of it", async () => {
+  it("starts a wrapped Sold out badge flush under a long name in a narrow desktop column, clear of it", async () => {
     await page.viewport(1440, 844);
     const { el, root, table } = await mountTree({
       view: "tree",
@@ -1970,7 +1968,7 @@ describe("product-list", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("shows a red Unavailable badge in the wide List", async () => {
+  it("shows a red Sold out badge in the wide List", async () => {
     const { root } = await mountTree({
       view: "list",
       products: [product({ id: "ham", name: "Cabrales", available: false })],

@@ -1,3 +1,5 @@
+import { readOrderDetail } from "./orders-detail.js";
+import { listOrdersTablePage } from "./orders-list.js";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { eq, sql } from "drizzle-orm";
@@ -252,6 +254,20 @@ describe("Find a bill's Bills tab after Give money back, with and without a depo
     const balance = await inTx(venue(), (tx) => readBillBalance(tx, billId, { now: new Date() }));
     expect([row.total, row.paid, row.stillOwed]).toEqual(figures);
     expect(balance.received).toBe(figures[1]);
+    const page = await inTx(venue(), (tx) =>
+      listOrdersTablePage(
+        tx,
+        { status: "all", scope: "all", dates: "any", credited: false, limit: 50, ids: [billId] },
+        { page: 0, sortKey: "total", sortDirection: "ascending" },
+      ),
+    );
+    const detail = await inTx(venue(), (tx) => readOrderDetail(tx, billId, "all", false));
+    const original = detail.invoices[0]!;
+    const corrections = detail.invoices.filter((invoice) => invoice.kind === "corrective");
+    expect(corrections.length).toBeGreaterThan(0);
+    for (const invoice of corrections) expect(invoice.givenBack).toBe(true);
+    expect(original.orderAmount ?? original.total).toBe(figures[0]);
+    expect([page.rows[0]!.total, balance.total]).toEqual([figures[1], figures[1]]);
   });
 });
 

@@ -580,8 +580,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   tablet in portrait. Safari is untested: there is no Apple device. [Detail](backlog/till.md#check-the-till-above-a-tablets-own-keyboard-again-left-open-by-a1563-typing-on-the-till-with-a-keyboard-3986)
 
 - **A1569. Dish information and sold-out wording on the till.** Nothing on an available dish's tile
-  shows that holding it opens the window. Staff see **Sold out** on the till and **Unavailable** on
-  the dashboard. On hold until the device screens are reviewed (owner, 2026-11-24).
+  shows that holding it opens the window. On hold until the device screens are reviewed (owner, 2026-11-24).
   [Detail](backlog/till.md#a1569-dish-information-and-sold-out-wording-on-the-till)
 
 - **A803. Bills and tables: one portion per order line, one bill switcher, one picker (owner,

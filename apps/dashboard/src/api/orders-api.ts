@@ -208,6 +208,8 @@ export interface OrderDetailDto {
     taxpayerDomicile?: string;
     issuedAt: string;
     total: string;
+    orderAmount?: string;
+    givenBack?: true;
     rungBy: string | null;
     closedByBox?: true;
   })[];

@@ -218,6 +218,7 @@ describe("Orders routes", () => {
     ["staff=nobody", "staff"],
     [`table=${"x".repeat(101)}`, "table"],
     [`q=${"x".repeat(101)}`, "q"],
+    [`counterLabel=${"x".repeat(101)}`, "counterLabel"],
     ["limit=0", "limit"],
     ["limit=201", "limit"],
     ["after=2026-03-01_x", "after"],

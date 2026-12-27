@@ -139,7 +139,7 @@ describe("one row for each visit", () => {
         id: other,
         part: "past",
         customer: { name: "Acme SL", detail: REISSUE_CUSTOMER.taxId },
-        order: { total: "9.00", credited: "in_part" },
+        order: { total: "6.00", credited: "in_part" },
         booking: null,
       },
     ]);

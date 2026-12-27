@@ -250,7 +250,7 @@ it("shows the bill's items, invoices, payments, party, departure and copies", as
   });
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Soup"));
   const words = el.shadowRoot!.textContent!;
-  expect(words.replace(/\s/g, "")).toContain("Original€30.00Refund−\u2060€15.00Total€15.00");
+  expect(words.replace(/\s/g, "")).toContain("Original€30.00Difference−\u2060€15.00Total€15.00");
   for (const value of [
     "Soup (Large)",
     "Ana",
@@ -1785,10 +1785,15 @@ async function shownGuest(shown: Partial<OrderDetailDto>, theme?: Theme) {
 
 it("shows the original and the refund above the corrected total", async () => {
   const { root } = await shownGuest({
-    invoices: [{ ...detail.invoices[0]!, total: "45.00" }, detail.invoices[1]!],
+    invoices: [
+      { ...detail.invoices[0]!, total: "10.00", orderAmount: "30.00" },
+      { ...detail.invoices[1]!, total: "20.00", number: "R/1" },
+      { ...detail.invoices[1]!, total: "-5.00", number: "R/3" },
+      { ...detail.invoices[1]!, givenBack: true },
+    ],
   });
   expect(root.querySelector(".payments")!.textContent!.replace(/\s/g, "")).toContain(
-    "Original€45.00Refund−\u2060€15.00Total€30.00",
+    "Original€30.00Increase€20.00Difference−\u2060€5.00Refund−\u2060€15.00Total€30.00",
   );
 });
 

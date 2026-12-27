@@ -1,3 +1,5 @@
+import { listedWithoutOrder } from "./sale-originals.js";
+import { deductedBySql } from "./closed-bill-money.js";
 import type { BusinessDayClock } from "@waitron/shared";
 import { and, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
@@ -54,6 +56,7 @@ export interface OrderListFilter {
   table?: string;
   search?: string;
   counterLabel?: string;
+  displayOrderTotal?: boolean;
   limit: number;
   after?: OrderCursor;
   /** Reads only the bills and the sales without one that these ids name. */
@@ -91,6 +94,7 @@ export interface OrderRow {
   correctives: string[];
   status: OrderStatus;
   credited: "in_full" | "in_part" | null;
+  /** Dashboard order views include corrections and deposits. Receipt reports keep the issued amount. */
   total: Decimal;
   stillOwed: Decimal | null;
   staff: { id: string; name: string | null }[];
@@ -145,6 +149,11 @@ const BILL_STATUS = sql`case
   else 'cancelled' end`;
 
 const CORRECTIONS = sql`cast(coalesce((select sum(c.total) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}), 0) as text)`;
+// An advance reduces the final receipt, not the order. A correction can reverse that deduction.
+const ORDER_TOTAL = sql`case when r.sale_id is null or r.status = 'open' then cast(r.lines_total as integer)
+    else cast(r.sale_total as integer) + ${deductedBySql(sql`r.sale_id`)}
+      + coalesce((select sum(c.total + ${deductedBySql(sql`c.id`)}) from sales c
+          where ${correctivesOf(sql`c`, sql`r.sale_id`)}), 0) end`;
 const CREDITED = sql`exists (select 1 from sales c where ${correctivesOf(sql`c`, sql`r.sale_id`)})`;
 
 /** The statuses that only an `open` or `placed` bill can have (BILL_STATUS above). */
@@ -174,14 +183,7 @@ function billScope(filter: OrderListFilter): SQL {
   return LIVE_FILTERS.includes(filter.status) ? sql` and wo.status in ('open', 'placed')` : sql``;
 }
 
-/** Whether `sale`, an alias or table of `sales`, is listed on its own: it has no order, and is
- * neither a correction, a receipt's credit nor the full invoice a receipt was made. */
-export function listedWithoutOrder(sale: SQL): SQL {
-  return sql`${sale}.working_order_id is null and ${sale}.corrects_sale_id is null
-    and ${sale}.credits_sale_id is null
-    and not exists (select 1 from sale_reissues ri indexed by sale_reissues_invoice_key
-      where ri.invoice_sale_id = ${sale}.id)`;
-}
+export { listedWithoutOrder };
 
 const amongIds = ({ ids }: OrderListFilter, id: SQL): SQL =>
   ids === undefined ? sql`` : sql` and ${id} in ${idSet(ids)}`;
@@ -242,6 +244,7 @@ interface RawRow extends Record<string, unknown> {
   invoice_number: number | null;
   counterparty_tax_id: string | null;
   sale_total: string | null;
+  order_total?: number;
   lines_total: string;
   corrections: string;
   operator_id: string | null;
@@ -395,13 +398,14 @@ function whereOf(clauses: SQL[]): SQL {
  * and each skipped when the page has nothing to ask.
  */
 export function ordersPageSql(filter: OrderListFilter, off: PendingOff): SQL {
+  const amount = filter.displayOrderTotal ? sql`, ${ORDER_TOTAL} as order_total` : sql``;
   const clauses = filterClauses(filter);
   const words = wordSearch(filter);
   if (words === undefined) {
     if (filter.after !== undefined) clauses.push(cursorClause(filter.after, false));
     return sql`
     with r as (${rowsSql(filter, off)})
-    select r.*, ${CREDITED} as credited
+    select r.*, ${CREDITED} as credited${amount}
     from r where ${whereOf(clauses)}
     order by r.at desc, r.id desc
     limit ${filter.limit + 1}`;
@@ -416,7 +420,7 @@ export function ordersPageSql(filter: OrderListFilter, off: PendingOff): SQL {
       select r.*, ${ordersWordRank(words, filter.counterLabel)} as search_rank
       from base r where ${whereOf(clauses)}
     )
-    select r.*, ${CREDITED} as credited
+    select r.*, ${CREDITED} as credited${amount}
     from ranked r where ${whereOf(rankedClauses)}
     order by r.search_rank, r.at desc, r.id desc
     limit ${filter.limit + 1}`;
@@ -479,9 +483,9 @@ export function ordersTableSql(
     "": sql``,
     opened: sql`r.at ${direction},`,
     invoice: sql`r.invoice_number is null, r.series_code collate nocase ${direction}, r.invoice_number ${direction},`,
-    total: sql`cast(coalesce(r.sale_total, r.lines_total) as integer) + cast(r.corrections as integer) ${direction},`,
+    total: sql`order_total ${direction},`,
   };
-  return sql`${matches} select r.*, ${CREDITED} as credited from matched r
+  return sql`${matches} select r.*, ${CREDITED} as credited, ${ORDER_TOTAL} as order_total from matched r
     order by ${words === undefined ? sql`` : sql`r.search_rank,`}
       ${sorts[request.sortKey]} r.at desc, r.id desc
     limit ${DEFAULT_ORDER_PAGE_SIZE} offset ${request.page * DEFAULT_ORDER_PAGE_SIZE}`;
@@ -502,18 +506,14 @@ export async function listOrdersTablePage(
     ordersTableSql(filter, { ...request, page }, false, off),
   );
   return {
-    rows: await hydrateOrderRows(tx, raw, "net"),
+    rows: await hydrateOrderRows(tx, raw),
     total,
     page,
     pageSize: DEFAULT_ORDER_PAGE_SIZE,
   };
 }
 
-async function hydrateOrderRows(
-  tx: Transaction,
-  raw: RawRow[],
-  amount: "original" | "net" = "original",
-): Promise<OrderRow[]> {
+async function hydrateOrderRows(tx: Transaction, raw: RawRow[]): Promise<OrderRow[]> {
   const bills = raw.filter((row) => row.kind === "bill");
   const owing = bills.filter((row) => OWING.includes(row.status));
   // Awaited in turn: they share one transaction (CLAUDE.md §3).
@@ -583,7 +583,7 @@ async function hydrateOrderRows(
       status: row.status,
       credited:
         row.credited === 1 ? (compareDecimal(net, ZERO) === 0 ? "in_full" : "in_part") : null,
-      total: amount === "net" ? net : total,
+      total: row.order_total === undefined ? total : centsToDecimal(row.order_total),
       stillOwed: owed !== null && compareDecimal(owed, ZERO) > 0 ? owed : null,
       staff:
         row.kind === "sale"

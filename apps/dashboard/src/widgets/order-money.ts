@@ -310,14 +310,22 @@ export function corrections(detail: OrderDetailDto, balance: OrderMoney | null) 
   const credits = detail.invoices.filter((invoice) => invoice.kind === "corrective");
   if (!original || !credits.length) return nothing;
   const locale = currentLocale();
-  const refund = credits.reduce(
-    (sum, credit) => addDecimal(sum, decimal(credit.total)),
-    decimal("0"),
-  );
+  const before = original.orderAmount ?? original.total;
+  const changes = credits.map((credit) => decimal(credit.orderAmount ?? credit.total));
+  const total = changes.reduce((sum, change) => addDecimal(sum, change), decimal(before));
   return html`<dl class="balance">
-    <div>${ui.billTotalPair(t("orders.detail.designation_original"), original.total, locale)}</div>
-    <div>${ui.billTotalPair(t("copied_bills.diff.refund"), refund, locale)}</div>
-    ${balance ? nothing : html`<div>${ui.billTotalPair(t("orders.col.total"), addDecimal(decimal(original.total), refund), locale)}</div>`}
+    <div>${ui.billTotalPair(t("orders.detail.designation_original"), before, locale)}</div>
+    ${changes.map((change, index) => {
+      const sign = compareDecimal(change, decimal("0"));
+      const key =
+        sign > 0
+          ? "menus.increase"
+          : sign < 0 && credits[index]!.givenBack
+            ? "copied_bills.diff.refund"
+            : "hours.total_difference";
+      return html`<div>${ui.billTotalPair(t(key), change, locale)}</div>`;
+    })}
+    ${balance ? nothing : html`<div>${ui.billTotalPair(t("orders.col.total"), total, locale)}</div>`}
   </dl>`;
 }
 
