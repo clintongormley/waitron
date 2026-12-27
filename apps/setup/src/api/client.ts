@@ -1021,12 +1021,13 @@ export class SetupApi {
     return this.#request("/setup-api/first-setup/offerings", "POST", { fiscalTerritory });
   }
 
-  firstSetupStatus(owner?: FirstSetupOwner): Promise<FirstSetupStatus> {
+  firstSetupStatus(owner?: FirstSetupOwner, signal?: AbortSignal): Promise<FirstSetupStatus> {
     return this.#request(
       "/setup-api/first-setup/status",
       "GET",
       undefined,
       owner === undefined ? {} : firstSetupHeaders(owner),
+      signal,
     );
   }
 
