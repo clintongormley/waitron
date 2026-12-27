@@ -366,7 +366,13 @@ it.each([
     1,
     "10.00",
   ],
-  ["was never asked for", sql`bill_payment_id = null`, 1, "10.00"],
+  [
+    "was never asked for",
+    sql`bill_payment_id = null, state = 'failed', settled_at = null, resolution_outcome = 'failed',
+      resolution_cancelled_at_provider = 0, resolved_at = ${NOON}`,
+    1,
+    "10.00",
+  ],
 ])(
   "a late €10.00 card stays with the sale the day close files when the €30.00 one %s",
   async (_name, set, confirmed, received) => {
