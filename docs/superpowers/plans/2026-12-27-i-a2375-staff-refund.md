@@ -14,13 +14,13 @@ Keep table-checkout.ts’s Paid page, foot bar and formatMoney. Group customer n
 
 ## Phone payment
 
-**27 December, watcher 14:41, 14:48 and 15:04.** Check the whole basket first. If it fails, check each dish. Count only the phone’s dishes. With no chargeable food left, send nothing and hold the whole charge including the tip. On the reserved bill, refuse staff Send with order.payment_in_flight until payment succeeds or cancellation finishes, even after staff ask to cancel. Show the decision once the order answer arrives, with translated names and weights. Omit the first list unless sent. The amount shown stays as it was at confirmation, even after Refund.
+**27 December, watcher 14:41, 14:48, 15:04 and 15:13.** Check the whole basket first. If it fails, check each dish. Count only the phone’s dishes. With no chargeable food left, send nothing and hold the whole charge including the tip. On the reserved bill, refuse staff draft changes and Send with order.payment_in_flight until payment succeeds or cancellation finishes, even after staff ask to cancel. Show the decision once the order answer arrives, with translated names and weights. Omit the first list unless sent. The amount shown stays as it was at confirmation, even after Refund.
 
 - [ ] In completeBillPayment, including recovery and manager confirmation, identify the phone’s own order with approvedCheckout. In guest-pay-first-settlement.ts check each dish against the current period, menu, choices, extras and stored line’s payable flag. Keep the agreed price across republication. Remove a guest’s incomplete set in full. For automatic groups remove only missing dishes with deleteDishes, then regroupBills. Save rejected names and quantities once in serviceCommands under a dedicated fixed ID per bill.
 - [ ] If any remain, receive the charge with its tip and move the meal excess to held before settlement. Send the remaining dishes and email one receipt. Otherwise receive the whole charge as meal with zero tip, then hold all of it in the same transaction (core.sql:161–187). Clear the request as unavailable and call settleEmptyBill without ending the visit. No sale, email or ticket.
 - [ ] Date bill.overpaid from confirmation and omit the day-close label here. Show the original charge, sent and unavailable lists and actual amount held on reload. With nothing sent show Order not sent and Back to menu. No automatic return or schema change.
 
-Start with guest-payment.test.ts for republishing, lost confirmation, deleted dishes, both set cases, replay and staff takeover. Check €30 food plus €3 tip with €20 missing gives a €10 receipt, €3 tip and €20 held. With nothing left, one Refund returns €33. Check the alert and its removal in bill-overpaid.test.ts. Test lists and reload in customer-menu-app.test.ts. Lane L reads the built payment and deadline changes. Lane P checks the pictures.
+Start with guest-send.test.ts for republishing, lost confirmation, deleted dishes, both set cases, replay and staff takeover. Check €30 food plus €3 tip with €20 missing gives a €10 receipt, €3 tip and €20 held. With nothing left, one Refund returns €33. Check the alert and its removal in guest-send.test.ts. Test lists and reload in customer-menu-app.test.ts. Lane L reads the built payment and deadline changes. Lane P checks the pictures.
 
 ```
 Land-check:
@@ -32,12 +32,14 @@ files:
 - apps/server/src/order-group-submission.ts
 - apps/server/src/working-order-edit-state.ts
 - apps/server/src/online-payment.ts
-- apps/server/src/customer-menu-public.ts
+- apps/server/src/online-payment-result.ts
+- apps/server/src/copied-bill-answer.ts
+- apps/customer-menu/src/customer-menu-*.ts
+- apps/customer-menu/src/main.ts
+- apps/customer-menu/src/guest-table-send.ts
 - apps/server/src/overpaid-bill*.ts
 - apps/server/src/find-bill-transactions.ts
 - apps/customer-menu/src/*checkout*.ts
-- apps/customer-menu/src/customer-menu-app.test.ts
-- apps/server/src/bill-overpaid.test.ts
 - packages/shared/src/i18n/guest-menu.ts
 - docs/superpowers/plans/2026-12-27-i-a2375-*.md
 ```

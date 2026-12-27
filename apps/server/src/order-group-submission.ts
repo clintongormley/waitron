@@ -187,7 +187,7 @@ export async function placeGroups(
     throw new AppError("management.request_invalid", { field: "expectedEdit.billId" });
   await requireBillOfParty(tx, partyId, tabId);
   await refuseEarlierDaysDish(tx, cfg, tabId);
-  await refusePaymentInFlight(tx, [tabId], input.intent ? undefined : "staff-send");
+  await refusePaymentInFlight(tx, [tabId], input.intent ? undefined : "fixed-online-allowed");
   await requireBillEditor(tx, tabId, operatorId, expectedEdit);
   return writeGroups(tx, cfg, partyId, tabId, input, operatorId, routing, attendance, beforeOutput);
 }

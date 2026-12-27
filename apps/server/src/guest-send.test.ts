@@ -2401,7 +2401,7 @@ it.each(["0.00", "1.00"])(
 );
 
 it.each(["paid", "cancelled"])(
-  "pauses staff Send until the phone payment is %s",
+  "pauses staff drafts and Send until the phone payment is %s",
   async (result) => {
     const { visit, v, pay, recover, paymentDeps, provider } = await approvedCheckout(false, true);
     expect(await pay(visit.pass)).toMatchObject({ payment: { amount: "31.00" } });
@@ -2412,6 +2412,16 @@ it.each(["paid", "cancelled"])(
     await db.update(floorZones).set({ tablePayFirst: false });
     const send = () => submit(v, partyId, [{ release: "fire", lines: [line(v, "beer")] }]);
     await expect(send()).rejects.toMatchObject({ code: "order.payment_in_flight" });
+    await expect(
+      inTx((tx) =>
+        saveDraftForTest(tx, partyId, ALEX, {
+          billId: workingOrderId,
+          draftId: null,
+          revision: 0,
+          lines: [line(v, "beer")],
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "order.payment_in_flight" });
     paymentDeps.clock = clockAt(at.getTime() + 60000);
     if (result === "paid") {
       await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));

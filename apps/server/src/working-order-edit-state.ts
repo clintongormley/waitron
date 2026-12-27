@@ -1,3 +1,4 @@
+import { approvedCheckout } from "./guest-approved-checkout.js";
 import { guestControlsPayment } from "./guest-reservations.js";
 import type { AllergyPatch } from "@waitron/module";
 import type { ClosedZoneConfirmation } from "@waitron/module";
@@ -312,7 +313,7 @@ export async function refuseRefundInProgress(
 export async function refusePaymentInFlight(
   tx: Transaction,
   orderIds: readonly string[],
-  mode?: "fixed-online-allowed" | "staff-send",
+  mode?: "fixed-online-allowed",
 ): Promise<void> {
   await refuseRefundInProgress(tx, orderIds);
   await refusePendingPartPayment(tx, orderIds, "open", mode);
@@ -323,7 +324,7 @@ export async function refusePendingPartPayment(
   tx: Transaction,
   orderIds: readonly string[],
   orders: "open" | "any",
-  mode?: "fixed-online-allowed" | "staff-send",
+  mode?: "fixed-online-allowed",
 ): Promise<void> {
   const [pending] = await tx
     .select({ workingOrderId: billPayments.workingOrderId })
@@ -337,6 +338,7 @@ export async function refusePendingPartPayment(
           or(
             isNull(billPayments.phoneId),
             ne(billPayments.kind, "contribution"),
+            isNotNull(approvedCheckout),
             exists(
               tx
                 .select()
@@ -345,7 +347,7 @@ export async function refusePendingPartPayment(
                   and(
                     eq(guestTableOrders.acceptedBillId, billPayments.workingOrderId),
                     isNotNull(guestTableOrders.pending),
-                    mode === "staff-send" ? undefined : guestControlsPayment,
+                    guestControlsPayment,
                   ),
                 ),
             ),
