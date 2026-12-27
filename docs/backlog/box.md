@@ -16,6 +16,8 @@ The image still needs the service installed and enabled and the choice of Dashbo
 or till. Before enabling it, start the browser empty and restart it on the serving
 main box after someone uses the screen and leaves it idle for ten minutes. Keep
 the configured management address and remove Google sign-in on this screen.
+When enabling the screen, update Going live and Servers in all five guide languages
+together. Show the code and number address only once the code uses this box’s number.
 Before enabling it, check touch-only return from Dashboard links, including email approval
 and printing the recovery pack. In the Debian guest both hid the Dashboard until Ctrl+W.
 Check the guide on the first physical display too. The guest showed the Dashboard again

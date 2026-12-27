@@ -100,6 +100,8 @@ it("keeps the display through network changes and restart, then opens Dashboard"
     expect((await server.request("/box-screen")).status).toBe(404);
     await updated("This box is being set up");
     expect(await text()).toContain("10.0.0.2");
+    expect(await page.locator(".address").innerText()).toBe("10.0.0.2");
+    expect(await text()).not.toContain("waitron.local");
     server = app;
     ips.mockRestore();
     await updated("Set up this box from a phone or computer");

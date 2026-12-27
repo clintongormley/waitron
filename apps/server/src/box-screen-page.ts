@@ -11,7 +11,6 @@ import type { ServerConfig } from "./config.js";
 import { boxPageAnswer, renderBoxPage } from "./guide-pages.js";
 import { BOX_SCREEN } from "./i18n/box-screen-page.js";
 import type { VenueNameState } from "./mdns.js";
-import { ownAddressFor } from "./trust-page.js";
 import { WAITING_HEADER } from "./waiting-page.js";
 
 const STYLE = `
@@ -75,7 +74,7 @@ export function mountBoxScreen(
   }
 
   async function content() {
-    const { qrTarget, ipUrls } = buildReachInfo({
+    const { qrTarget } = buildReachInfo({
       hostname: BOX_HOSTNAME,
       secure: false,
       port: 80,
@@ -84,9 +83,10 @@ export function mountBoxScreen(
     if (!qrTarget)
       return `<div class="screen alone"><div>${heading(BOX_SCREEN.offline)}</div></div>`;
     const ip = new URL(qrTarget).hostname;
-    const address = ownAddressFor(name(), ipUrls, ip)
-      ? `<p class="address">${ip}</p>`
-      : `<p class="address">${BOX_HOSTNAME}</p><p class="second">${ip}</p>`;
+    const address =
+      name() !== "no-other-box"
+        ? `<p class="address">${ip}</p>`
+        : `<p class="address">${BOX_HOSTNAME}</p><p class="second">${ip}</p>`;
     const title = heading((await held()) ? BOX_SCREEN.busy : BOX_SCREEN.invite);
     const [es, en] = BOX_SCREEN.how;
     return `<div class="screen"><div>${title}<p class="how">${es}<span lang="en">${en}</span></p>${address}</div><div class="code">${qrSvg(qrTarget + "/setup/trust")}</div></div>`;
