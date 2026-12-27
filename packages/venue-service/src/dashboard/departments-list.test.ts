@@ -256,7 +256,7 @@ describe("department list", () => {
     expect(Math.abs(middle(control) - name)).toBeLessThanOrEqual(3);
   });
   it.each([1280, 390])(
-    "keeps the department band and highlights every clickable cell on hover (%i px)",
+    "uses a standard row and highlights every clickable cell on hover (%i px)",
     async (width) => {
       await viewport(width);
       const el = await setup();
@@ -267,7 +267,14 @@ describe("department list", () => {
       await commands.parkPointer();
       onTestFinished(() => commands.parkPointer());
       const rest = backgrounds();
-      expect(new Set(rest).size).toBe(1);
+      expect(rest).toEqual(
+        [...zone.closest("tr")!.querySelectorAll("td")].map(
+          (cell) => getComputedStyle(cell).backgroundColor,
+        ),
+      );
+      expect(
+        getComputedStyle(departmentCells[0]!.querySelector("[part~=item-name]")!).fontWeight,
+      ).toBe(getComputedStyle(zone.querySelector("[part~=item-name]")!).fontWeight);
       await userEvent.hover(zone);
       const active = getComputedStyle(zone).backgroundColor;
       expect(rest[0]).not.toBe(active);
@@ -372,7 +379,7 @@ describe("department list", () => {
       }
     },
   );
-  it.each([390, 732])("aligns the department band and zone rows (%i px)", async (width) => {
+  it.each([390, 732])("uses standard phone row spacing (%i px)", async (width) => {
     await viewport(width);
     const el = await setup({
       ...model,
@@ -391,13 +398,13 @@ describe("department list", () => {
       ],
     });
     expect(table(el).hasAttribute("phone-rows")).toBe(true);
-    const band = find(el, '[data-row-key="department:d1"] td')!;
-    expect(getComputedStyle(band)).toMatchObject({
-      paddingBlockStart: "8px",
-      paddingBlockEnd: "8px",
+    const department = find(el, '[data-row-key="department:d1"] td')!;
+    expect(getComputedStyle(department)).toMatchObject({
+      paddingBlockStart: "12px",
+      paddingBlockEnd: "12px",
     });
-    const name = band.querySelector('[part~="department-name"]')!;
-    expect(getComputedStyle(name)).toMatchObject({ fontSize: "15px", lineHeight: "21px" });
+    const name = department.querySelector('[part~="item-name"]')!;
+    expect(getComputedStyle(name)).toMatchObject({ fontSize: "14px", lineHeight: "normal" });
     const zone = find(el, '[data-row-key="zone:z1"]')!;
     const cap = parseFloat(getComputedStyle(el).getPropertyValue("--wt-cell-name-max-width"));
     expect(name.getBoundingClientRect().width).toBeGreaterThan(cap);
@@ -422,7 +429,7 @@ describe("department list", () => {
     });
     host.style.width = "244px";
     await vi.waitFor(() => expect(table(el).hasAttribute("phone-rows")).toBe(true));
-    const band = find(el, '[data-row-key="department:d1"]')!;
+    const department = find(el, '[data-row-key="department:d1"]')!;
     const zone = find(el, '[data-row-key="zone:z1"]')!;
     const linkDrop = (row: Element) => {
       const note = row.querySelector('[part="setup-issue"]')!.getBoundingClientRect();
@@ -431,11 +438,11 @@ describe("department list", () => {
       expect(link.top - note.top).toBeGreaterThan(10);
       return link.top - note.top;
     };
-    expect(linkDrop(band)).toBeCloseTo(linkDrop(zone), 0);
+    expect(linkDrop(department)).toBeCloseTo(linkDrop(zone), 0);
     const lineHeight = (row: Element, part: string) =>
       getComputedStyle(row.querySelector(`[part~="${part}"]`)!).lineHeight;
-    expect(lineHeight(band, "setup-issue")).toBe(lineHeight(zone, "setup-issue"));
-    expect(lineHeight(band, "department-name")).toBe("21px");
+    expect(lineHeight(department, "setup-issue")).toBe(lineHeight(zone, "setup-issue"));
+    expect(lineHeight(department, "item-name")).toBe(lineHeight(zone, "item-name"));
   });
   it("keeps every phone menu's keyboard outline in the card and uncovered", async () => {
     await viewport(390);
@@ -863,7 +870,7 @@ it("the Spanish empty department list says why it has no rows", async () => {
 it("retains alphabetical department sorting without changing the supplied display order", async () => {
   const el = await setup();
   const names = () =>
-    rows(el).map((row) => row.querySelector("[part~=department-name]")!.textContent!.trim());
+    rows(el).map((row) => row.querySelector("[part~=item-name]")!.textContent!.trim());
   expect(names()).toEqual(["Restaurant and bar", "Deli"]);
   const sort = table(el).shadowRoot!.querySelector<HTMLButtonElement>('[data-sort="name"]')!;
   expect(sort).not.toBeNull();

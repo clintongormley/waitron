@@ -25,7 +25,6 @@ import {
 import { format } from "./hours-view.js";
 import { t } from "./strings.js";
 import { zonePath } from "./zone-paths.js";
-import { phoneDepartmentBandStyles } from "./phone-department-band.styles.js";
 import { periodsPath, specialDayPainterPath } from "./opening-hours-paths.js";
 
 export type DepartmentZoneRow =
@@ -89,12 +88,6 @@ export class DepartmentsList extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
-      wt-data-table::part(department-cell) {
-        --wt-table-row-background: var(--wt-color-bg);
-      }
-      wt-data-table::part(department-name) {
-        font-weight: var(--wt-font-weight-bold);
-      }
       wt-data-table::part(row-name) {
         display: flex;
         align-items: flex-start;
@@ -149,11 +142,7 @@ export class DepartmentsList extends LitElement {
         --wt-action-text-align: start;
         margin-block: calc(-1 * var(--wt-space-1));
       }
-      ${phoneDepartmentBandStyles}
       wt-data-table[phone-rows]::part(row-menu) {
-        margin-block-start: calc(-1 * var(--wt-space-2));
-      }
-      wt-data-table[phone-rows]::part(zone-menu) {
         margin-block: calc(-1 * var(--wt-space-1));
       }
       wt-data-table[phone-rows]::part(item-name),
@@ -270,10 +259,7 @@ export class DepartmentsList extends LitElement {
     );
   }
   #nameLine(row: DepartmentZoneRow, notes: unknown = nothing) {
-    const name = html`<span
-      part=${row.kind === "department" ? "item-name department-name" : "item-name"}
-      >${row.name}</span
-    >`;
+    const name = html`<span part="item-name">${row.name}</span>`;
     return html`<span part="row-name"><span part="name-notes">${name}${notes}</span></span>`;
   }
   #notes(row: DepartmentZoneRow) {
@@ -309,7 +295,7 @@ export class DepartmentsList extends LitElement {
     const department = row.kind === "department";
     const detail = department ? { departmentId: row.id } : { zoneId: row.id };
     return html`<wt-row-actions
-      part=${department ? "row-menu" : "row-menu zone-menu"}
+      part="row-menu"
       data-zone-id=${department ? nothing : row.id}
       label=${`${row.name}: ${t("venue.actions")}`}
     >
@@ -427,7 +413,6 @@ export class DepartmentsList extends LitElement {
         top-aligned
         .rowCollapsible=${() => false}
         .rowKeepsChildOrder=${() => true}
-        .rowCellParts=${(row: DepartmentZoneRow) => (row.kind === "department" ? "department-cell" : "")}
         .rowClick=${(row: DepartmentZoneRow, opener: HTMLElement) => this.#open(row, opener)}
         .rowHref=${rowHref}
         .rowLinkDraggable=${(row: DepartmentZoneRow) => row.kind === "department"}

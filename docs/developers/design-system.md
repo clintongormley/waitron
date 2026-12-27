@@ -1667,9 +1667,7 @@ table with an Edit item opens on a row click. The controls listed by `rowActivat
 opens its own help. `rowHref`
 makes the activator one named link; Enter and a plain click call `rowClick` with that link as the
 opener. Set `rowLinkDraggable` to `false` when every row has its own drag or hold action.
-For a mixed list, pass a function that returns `false` only for those rows. For example,
-`(row) => row.kind === "department"` lets you drag a department link to another tab
-while zones keep their reorder grip.
+For a mixed list, pass a function that returns `false` only for those rows.
 
 For a list where links open the records, put `rowLinkColumn(label)` last in the column list.
 The label names the column for assistive technology. The column stays out of the column chooser. The pinned cell
