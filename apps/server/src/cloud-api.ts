@@ -29,7 +29,7 @@ import { sentFromThisOrigin } from "./own-page.js";
 import { cloudSignInId, readCloudSignInReturn } from "./cloud-sign-in.js";
 import type { CloudReplacement } from "./cloud-replacement.js";
 import "./errors.js";
-import { readEmergencyPeople } from "./cloud-emergency-people.js";
+import { readEmergencyPeople, readOutsideDashboardPeople } from "./cloud-emergency-people.js";
 export interface CloudApiDeps {
   db: Database;
   connection?: CloudConnection;
@@ -289,6 +289,25 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
     c.header("Cache-Control", "no-store");
     await next();
   });
+  app.get("/management-api/cloud/outside-dashboard/people", (c) =>
+    run(c, log, async () => {
+      c.header("Cache-Control", "no-store");
+      primary();
+      const people = await withPassiveManagementRead(() =>
+        withTransaction(deps.db, async (tx) => {
+          const actor = await authorizeManager(tx, {
+            managementSessionId: requireManagementSession(c),
+            permission: "system.manage",
+          });
+          if (!actor.authority.admin)
+            throw new AppError("authorization.not_permitted", { permission: "admin" });
+          return readOutsideDashboardPeople(tx, actor.authorizedBy);
+        }),
+      );
+      primary();
+      return c.json(people);
+    }),
+  );
   app.get("/management-api/cloud/emergency/people", (c) =>
     run(c, log, async () => {
       primary();
