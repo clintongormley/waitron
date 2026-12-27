@@ -10,6 +10,9 @@ lane on the owner's instruction, in two commands: `pnpm release prepare` writes 
 and `pnpm release tag` puts the version's name (a git tag, `v0.1.0`) on the release branch tip once that pull
 request has landed. Use `main` for new releases and a protected maintenance branch for an older release line.
 
+**Publish no version until the rehearsal `upgrade-goes-back` has passed in the emulator (A950).** Nothing is
+signed or published yet (owner, 2026-12-27). Remove this paragraph in the change that brings that result.
+
 ## The declaration's item d)
 
 Version 0.1.0's declaration uses the earlier draft of item d), which lists what the system is made
