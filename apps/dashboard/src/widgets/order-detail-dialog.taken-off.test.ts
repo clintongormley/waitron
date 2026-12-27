@@ -65,11 +65,12 @@ afterEach(() => {
   setLocale("es-ES");
 });
 
-it("lists the dishes the box took off, a section a night, and hides the empty sections", async () => {
+it("lists the dishes the box took off, a section a night, hiding the empty sections only then", async () => {
   expect(await sections()).toEqual([FIRST, SECOND]);
+  expect(await sections({ takenOffByBox: [] })).toEqual([["Items"], ["Invoices"], ["Payments"]]);
 });
 
-it("puts them after Items, and keeps Items, Invoices and Payments that hold something", async () => {
+it("puts them after Items, and keeps Items, Invoices and Payments that hold something, or a discount alone", async () => {
   const { at } = NIGHTS[0]!;
   const held: Partial<OrderDetailDto> = {
     lines: [
@@ -88,15 +89,8 @@ it("puts them after Items, and keeps Items, Invoices and Payments that hold some
   };
   const headings = (await sections(held)).map(([heading]) => heading);
   expect(headings).toEqual(["Items", FIRST[0], SECOND[0], "Invoices", "Payments"]);
-});
-
-it("keeps Items for a discount alone", async () => {
   const discounts = [{ reasonName: "Regular", takes: "1.00" }] as OrderDetailDto["discounts"];
   expect((await sections({ discounts }))[0]![0]).toBe("Items");
-});
-
-it("keeps the empty sections of an order the box took nothing off", async () => {
-  expect(await sections({ takenOffByBox: [] })).toEqual([["Items"], ["Invoices"], ["Payments"]]);
 });
 
 it.each([

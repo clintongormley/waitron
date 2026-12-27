@@ -1,7 +1,8 @@
 import type { Transaction } from "@waitron/db";
 import { centsToDecimal, thousandthsToDecimal } from "@waitron/shared";
-import { readRows } from "./adjustment-rows.js";
+import { familyOf, readRows } from "./adjustment-rows.js";
 import { voidTargetOf } from "./adjustments-apply.js";
+import { readHeldBillDiscounts, targetOf } from "./bill-discounts-read.js";
 import { BY_DAY_CLOSE } from "./by-day-close.js";
 import type { TakenOffDish } from "./closed-by-box.js";
 import { unservedDishes } from "./meal-end.js";
@@ -37,22 +38,25 @@ export async function cancelHeldDishes(
   if (off.size === 0) return [];
   const rows = await readRows(tx, billId);
   const dishes = rows.filter(({ id }) => off.has(id));
+  const { bill, worked } = await readHeldBillDiscounts(tx, billId);
+  const stoodAt = new Map(rows.map(({ id, lineTotal }) => [id, [{ total: lineTotal }]]));
+  for (const { id, lines } of worked.discounts) {
+    const held = bill!.held.get(id)!;
+    if (held.origin === "bill_share" || targetOf(held).kind === "bill") continue;
+    for (const { lineId, rows: left } of lines) stoodAt.set(lineId, left);
+  }
   const targets = dishes.map(voidTargetOf);
   const options = { allowBelowAdvances: true, kitchenTold: true };
   await withSentOrderOpen(tx, billId, () =>
     removePortions(tx, cfg, billId, targets, BY_DAY_CLOSE, undefined, false, "VOID", options),
   );
-  return dishes.map(({ id, name, variantName, quantity, setMenuLineId }) => {
-    const { unitName, hardwareUnit } = unserved.find(({ lineId }) => lineId === id) ?? {};
-    const charged = rows.filter((row) => row.id === id || row.parentLineId === id);
-    return {
-      ...{ name, variantName, quantity: thousandthsToDecimal(quantity) },
-      ...(unitName && { unitName }),
-      ...(hardwareUnit && { hardwareUnit }),
-      total:
-        setMenuLineId === null
-          ? centsToDecimal(charged.reduce((sum, { lineTotal }) => sum + lineTotal, 0))
-          : null,
-    };
+  return dishes.map((dish) => {
+    const { unitName, hardwareUnit } = unserved.find(({ lineId }) => lineId === dish.id) ?? {};
+    const { name, variantName, setMenuLineId } = dish;
+    const quantity = thousandthsToDecimal(dish.quantity);
+    const prices = familyOf(dish, rows).flatMap(({ id }) => stoodAt.get(id)!);
+    const cents = prices.reduce((sum, { total }) => sum + total, 0);
+    const total = setMenuLineId === null ? centsToDecimal(cents) : null;
+    return { name, variantName, quantity, unitName, hardwareUnit, total };
   });
 }

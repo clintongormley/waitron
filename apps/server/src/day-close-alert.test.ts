@@ -7,6 +7,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addDay, businessDayAt, businessDayBounds } from "@waitron/shared";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { readOrderDetail } from "./orders-detail.js";
+import { keptClosedByBox } from "./closed-by-box.js";
 import { listOrdersTablePage, type OrderListFilter } from "./orders-list.js";
 import { addDish, seatedWithOneHeld } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
@@ -81,7 +82,7 @@ describe("the bills the day close closed", () => {
         tx,
         {
           ...{ status: "all", credited: false, limit: 50, scope: "all" },
-          ...{ dates, closedByBox: true, ...also },
+          ...{ ...keptClosedByBox(dates), ...also },
         },
         { page: 0, sortKey: "", sortDirection: "descending" },
       ),
@@ -109,18 +110,20 @@ describe("the bills the day close closed", () => {
     (await inTx(venue(), (tx) => offerProducts(tx, { zone: "counter", orderStart: "counter" })))
       .zoneId;
 
-  const typed = (party: { partyId: string; tabId: string }) =>
-    receipts.draft(party.partyId, party.tabId, venue().offerFor(TORTE));
+  /** Types a dish in the bill's basket; the bill. */
+  async function typed({ partyId, tabId }: { partyId: string; tabId: string }) {
+    await receipts.draft(partyId, tabId, venue().offerFor(TORTE));
+    return tabId;
+  }
 
-  /** The till refuses a basket on a printed or paid bill, so one typed at another table is moved to it. */
-  async function moveBasketTo(party: { partyId: string; tabId: string }) {
-    const other = await seatedWith(venue());
-    await typed(other);
-    venue().db.run(sql`update order_drafts set party_id = ${party.partyId},
-      bill_id = ${party.tabId} where bill_id = ${other.tabId}`);
-    venue().db.run(sql`update working_orders
-      set editor_id = iif(id = ${party.tabId}, ${venue().operatorId}, null)
-      where id in (${party.tabId}, ${other.tabId})`);
+  /** Reopens `party`'s bill of two dishes, moves its Croquettes to a new bill and types a dish; paying
+   * the new bill closes the first again, its basket kept. */
+  async function closedWithBasket<P extends { partyId: string; tabId: string }>(party: P) {
+    await reopen(party.tabId);
+    const moved = await steps.moveToNewBill(party.tabId);
+    await typed(party);
+    await takeContribution(venue(), moved, "10.00");
+    return party;
   }
 
   async function sentTorte({ served = false, cash = "" } = {}) {
@@ -134,20 +137,20 @@ describe("the bills the day close closed", () => {
     ["paid in full", async () => (await sentTorte({ cash: "18.00" })).tabId, "paid", []],
     [
       "printed, with a basket alone to take off",
-      async () => {
-        const party = await sentTorte({ served: true });
-        ok(await printBill(venue(), party, party.tabId));
-        await moveBasketTo(party);
-        return party.tabId;
-      },
+      async () => (await closedWithBasket(await steps.printedUnpaid())).tabId,
       "left_without_paying",
       [off(TORTE, "1", null)],
     ],
     [
-      "cancelled, its like dishes in one line",
-      async () => (await seatedHeldWith(venue(), "Croquettes", TORTE, "Croquettes")).tabId,
+      "cancelled, its like dishes in one line, another discounted and then the whole bill",
+      async () => {
+        const { tabId } = await seatedHeldWith(venue(), "Croquettes", TORTE, "Croquettes");
+        ok(await settled.discountDish(tabId, TORTE, "4.00"));
+        ok(await settled.billDiscount(tabId, "3.00"));
+        return tabId;
+      },
       "cancelled",
-      [off("Croquettes", "2", "20.00"), off(TORTE, "1", "18.00")],
+      [off("Croquettes", "2", "20.00"), off(TORTE, "1", "14.00")],
     ],
     [
       "cancelled, a size sold by weight",
@@ -164,11 +167,7 @@ describe("the bills the day close closed", () => {
     ],
     [
       "cancelled, with only a basket",
-      async () => {
-        const party = await seatedWith(venue());
-        await typed(party);
-        return party.tabId;
-      },
+      async () => typed(await seatedWith(venue())),
       "cancelled",
       [off(TORTE, "1", null)],
     ],
@@ -189,8 +188,7 @@ describe("the bills the day close closed", () => {
         ok(await serve(venue(), party, party.tabId, TORTE));
         ok(await printBill(venue(), party, party.tabId, true));
         await reopen(party.tabId);
-        await typed(party);
-        return party.tabId;
+        return typed(party);
       },
       "left_without_paying",
       [off("Croquettes", "1", "10.00"), off(TORTE, "1", null)],
@@ -248,9 +246,12 @@ describe("the bills the day close closed", () => {
     expect(await numbersFor(night)).toEqual([]);
   });
 
-  it("include one staff closed whose basket is dropped when its table is freed, still paid as staff left it", async () => {
-    const party = await settled.settledCardBill();
-    await moveBasketTo(party);
+  it.each(["paid", "unpaid"])("include one staff left %s, its basket dropped", async (end) => {
+    const party = await closedWithBasket(await settled.settledCardBill());
+    if (end === "unpaid") {
+      ok(await settled.refund(party.tabId, party.cardId, "15.00"));
+      ok(await settled.leaveUnpaid(party.partyId, party.tabId));
+    }
     const detail = () => inTx(venue(), (tx) => readOrderDetail(tx, party.tabId, "all", false));
     const before = await detail();
 
@@ -293,20 +294,21 @@ describe("the bills the day close closed", () => {
   });
 
   it("have an alert for each night, and a bill closed on two is found on both", async () => {
-    const other = await sentTorte({ served: true });
     const party = await seatedWithOneHeld(venue(), [TORTE], "Croquettes");
     await storeCash(venue(), party.tabId, "18.00");
+    const other = await sentTorte({ served: true });
     const first = await closeDay();
     await reopen(party.tabId);
     venue().db.run(sql`update parties set state = 'open', closed_at = null
       where id = ${party.partyId}`);
     await addDish(venue(), party, venue().offerFor("Octopus"), "hold");
+    const last = await sentTorte({ served: true });
     const second = await closeDay({ later: 1 });
 
     expect(await numbersFor(first.night)).toEqual([{ businessDay: first.night, count: 2 }]);
-    expect(await numbersFor(second.night)).toEqual([{ businessDay: second.night, count: 1 }]);
+    expect(await numbersFor(second.night)).toEqual([{ businessDay: second.night, count: 2 }]);
     expect(await idsFor(first.night)).toEqual([other.tabId, party.tabId].sort());
-    expect(await idsFor(second.night)).toEqual([party.tabId]);
+    expect(await idsFor(second.night)).toEqual([last.tabId, party.tabId].sort());
     expect((await listed("any")).filter(({ id }) => id === party.tabId)).toHaveLength(1);
     expect(await listed(second.night, { status: "cancelled" })).toEqual([]);
     expect(await takenOff(party.tabId)).toEqual([

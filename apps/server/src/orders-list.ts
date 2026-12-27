@@ -10,7 +10,6 @@ import { holds, persons, type PersonAuthority } from "@waitron/identity";
 import { currentBusinessDay, validatedRangeWindow } from "@waitron/reporting";
 import {
   AppError,
-  addDay,
   addDecimal,
   centsToDecimal,
   compareDecimal,
@@ -18,7 +17,6 @@ import {
 } from "@waitron/shared";
 import type { Decimal } from "@waitron/shared";
 import { FILTER_TEXT_MAX } from "./find-bill-query.js";
-import { billsClosedByBox } from "./closed-by-box.js";
 import { idSet } from "./find-bill-transactions.js";
 import { outstandingOf } from "./bill-payment-money.js";
 import { readPaymentsByBill, stillOwedOf } from "./bill-payment-rows.js";
@@ -55,8 +53,6 @@ export interface OrderListFilter {
   status: OrderStatusFilter;
   dates: "any" | ({ from: string; to: string } & BusinessDayClock);
   credited: boolean;
-  /** Keeps the bills the day close closed; `dates` are then the business days whose end it was. */
-  closedByBox?: boolean;
   staffId?: string;
   table?: string;
   search?: string;
@@ -121,7 +117,7 @@ const OWING: readonly OrderStatus[] = ["open", "waiting_for_payment", "left_with
 /** An abandoned bill with no lines and no entry in its order log leaves no order to show, unless
  * the box closed it at the end of the day. */
 const LISTED_BILL = sql`(wo.status <> 'abandoned'
-  or wo.id in (${billsClosedByBox()})
+  or exists (select 1 from order_events e where e.from_order_id = wo.id and e.kind = 'bill.closed')
   or exists (select 1 from order_amendments oa where oa.working_order_id = wo.id)
   or exists (select 1 from working_order_lines l where l.working_order_id = wo.id))`;
 
@@ -356,21 +352,18 @@ function filterClauses(filter: OrderListFilter): SQL[] {
   if (filter.status === "unpaid")
     clauses.push(sql`r.status in ('waiting_for_payment', 'left_without_paying')`);
   else if (filter.status !== "all") clauses.push(sql`r.status = ${filter.status}`);
-  const closed = filter.closedByBox === true;
-  let within: Parameters<typeof billsClosedByBox>[0];
   if (filter.dates !== "any") {
     const { from, to, timeZone, dayCutover, cutoverChanges } = filter.dates;
-    within = validatedRangeWindow({
-      // A day's close runs in the business day after it.
-      fromBusinessDay: closed ? addDay(from, 1) : from,
-      toBusinessDay: closed ? addDay(to, 1) : to,
-      timeZone,
-      dayCutover,
-      cutoverChanges,
-    });
+    clauses.push(
+      validatedRangeWindow({
+        fromBusinessDay: from,
+        toBusinessDay: to,
+        timeZone,
+        dayCutover,
+        cutoverChanges,
+      })(sql`r.at`),
+    );
   }
-  if (closed) clauses.push(sql`(r.kind = 'bill' and r.id in (${billsClosedByBox(within)}))`);
-  else if (within !== undefined) clauses.push(within(sql`r.at`));
   if (filter.credited) clauses.push(CREDITED);
   if (filter.staffId !== undefined) clauses.push(staffClause(filter.staffId));
   if (filter.table !== undefined) clauses.push(tableClause(filter.table));

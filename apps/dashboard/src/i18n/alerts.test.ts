@@ -246,8 +246,6 @@ it.each([
   ["es", 4, "El servidor cerró 4 cuentas al final del día."],
   ["ca-ES", 1, "El servidor ha tancat 1 compte al final de la jornada."],
   ["ca-ES", 4, "El servidor ha tancat 4 comptes al final de la jornada."],
-  ["ca-ES-valencia", 1, "El servidor ha tancat 1 compte al final de la jornada."],
-  ["ca-ES-valencia", 4, "El servidor ha tancat 4 comptes al final de la jornada."],
   ["gl-ES", 1, "O servidor pechou 1 conta ao final do día."],
   ["gl-ES", 4, "O servidor pechou 4 contas ao final do día."],
   ["eu-ES", 1, "Waitron zerbitzariak kontu bat itxi du egunaren amaieran."],

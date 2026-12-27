@@ -1,10 +1,9 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { recordIncidentOnce } from "@waitron/core";
 import { incidents, orderEvents, readVenueClock, type Transaction } from "@waitron/db";
-import { validatedRangeWindow } from "@waitron/reporting";
 import { addDay, addDecimal, AppError, businessDayAt, decimal } from "@waitron/shared";
 import { BY_DAY_CLOSE } from "./by-day-close.js";
-import { BILL_CLOSED, type TakenOffDish } from "./closed-by-box.js";
+import { BILL_CLOSED, billsClosedByBox, type TakenOffDish } from "./closed-by-box.js";
 import { isAlertRefused } from "./dish-not-sent-alert.js";
 import type { SaleOriginConfig } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -36,13 +35,11 @@ export async function recordClosedByBox(
     detail: { ...BY_DAY_CLOSE, takenOff: foldAlike(takenOff) },
   });
   const venueClock = await readVenueClock(tx);
-  const today = businessDayAt(venueClock, detectedAt);
-  const businessDay = addDay(today, -1);
-  const night = { fromBusinessDay: today, toBusinessDay: today, ...venueClock };
-  const { count, first } = tx.get<{ count: number; first: string }>(sql`
-    select count(distinct from_order_id) as count, from_order_id as first, min(rowid)
-    from order_events where kind = 'bill.closed'
-      and ${validatedRangeWindow(night)(sql`at`)}`)!;
+  const businessDay = addDay(businessDayAt(venueClock, detectedAt), -1);
+  const night = { from: businessDay, to: businessDay, ...venueClock };
+  const { count } = tx.get<{ count: number }>(
+    sql`select count(distinct from_order_id) as count from (${billsClosedByBox(night)})`,
+  )!;
   const error = new AppError(CODE, { businessDay, count });
   try {
     const open = await tx
@@ -58,8 +55,11 @@ export async function recordClosedByBox(
       .returning({ id: incidents.id });
     if (open.length === 0)
       await recordIncidentOnce(tx, {
-        ...{ origin, workingOrderId: first, error, detectedAt },
+        origin,
+        workingOrderId: billId,
+        error,
         severity: "warning",
+        detectedAt,
       });
   } catch (refused) {
     if (!isAlertRefused(refused)) throw refused;

@@ -239,16 +239,13 @@ describe("Orders routes", () => {
   it("lists the bills the box closed, from the last night that ended when no dates are given", async () => {
     const bill = await placedIssuedBill(venue, "Small beer");
     const now = new Date();
-    for (const [minutes, name] of [
-      [1, "Torte"],
-      [0, "Hake"],
-    ] as const)
-      await venue.db.insert(orderEvents).values({
-        kind: "bill.closed",
-        at: new Date(now.getTime() - minutes).toISOString(),
-        fromOrderId: bill,
-        detail: { source: "business_day_close", takenOff: [{ name }] },
-      });
+    const closed = (earlier: number, name: string) => ({
+      kind: "bill.closed" as const,
+      at: new Date(now.getTime() - earlier).toISOString(),
+      fromOrderId: bill,
+      detail: { source: "business_day_close", takenOff: [{ name }] },
+    });
+    await venue.db.insert(orderEvents).values([closed(1, "Torte"), closed(0, "Hake")]);
     const today = businessDayAt(await inTx(venue, readVenueClock), now);
     const night = addDay(today, -1);
     const of = async (query: string) => (await get(venue.supervisorDashboard, query)).json;
