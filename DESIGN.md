@@ -2553,8 +2553,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   cannot be read, the failed-load panel sits above the button, "don't charge" is off on those
   dishes, and the charge can still be kept; an answer that changes no "don't charge" choice leaves
   the panel there (lane P's reads 1 and 2; not an owner decision). (Built in #6969.) An unsent dish
-  is a plain line, "Not sent to the kitchen · take it off the bill"; a held dish with a kitchen
-  ticket says only "Take it off the bill" (the watcher, 22 Dec 2026 15:19; not an owner decision).
+  is a plain line, "Not sent to the kitchen · take it off the bill"; on a device that does
+  not hand orders over, a held dish with a kitchen ticket says only "Take it off the bill" (the
+  watcher, 22 Dec 2026 15:19; not an owner decision).
   Where the charge must stay, the dish reads "Cancel, still charge" as text; if it was sent and its
   start is unknown, "Has the kitchen started it?" comes first, with the required star, for a free or
   already refunded dish too (the watcher, 22 Dec 2026 14:13; not an owner decision). A till that
@@ -2584,12 +2585,29 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   bill", still ticked (lane P's read 1, #7004; A2335, A2353). Not owner decisions. A corrected
   receipt that can be neither printed nor emailed never stops "Cancel and refund"; it is listed
   under Alerts (owner, 22 Dec 2026, "No, take the money"). Finish table is one sheet, titled "Finish
-  Table 7" in bold with ✕, in the middle of the screen on a tablet or till (built in #6856). One
-  Reason row covers every dish. It shows the reason's name and an arrow, starts on the venue's Not
-  served reason where it has one, and carries the required star; with none chosen it says "Choose a
-  reason" in regular weight. It opens "Why?" inside the sheet, with the current reason ticked (the
-  star and the tick: the watcher, 22 Dec 2026 21:09; not an owner decision). A reason that needs a
-  note opens "Add a few words", with the refund button still under it (`c11`, without its counter
+  Table 7" in bold with ✕, in the middle of the screen on a tablet or till (built in #6856). Where a
+  listed dish can be marked served, and the device's profile hands orders over, **Mark sent dishes
+  served** («Marcar enviados como servidos») stands once, outlined, first on the sheet, 12 px under
+  the title row and above every bill's dishes. It marks the sent dishes of all the listed bills
+  served and closes the sheet. The bill that was open stays open, with the "Octopus · Served" bar
+  and Undo for five seconds, and staff press Finish table again. A dish on hold or not sent stays as
+  it is, and on such a device its line says so: "Still on hold · take it off the bill" («Aún en
+  espera · quitarlo de la cuenta») or "Not sent to the kitchen · take it off the bill" («Sin enviar
+  a cocina · quitarlo de la cuenta»). A sent dish with no kitchen station says "Take it off the
+  bill". While it is serving, the button keeps its place and its look with the spinner on it, and
+  "Cancel and refund" is grey with no spinner. While "Cancel and refund" is being sent, while the
+  reasons load, or when an earlier Finish has no answer, the button stays in its place, grey. A
+  refusal keeps the sheet open, with the red line above "Cancel and refund"; when someone else
+  changed the table or the box did not answer, the sheet closes, the table is read again and the
+  order shows the message. A changed answer, reason or note is asked about before the sheet closes.
+  The button is not on the Reason, note or approval steps (the button and the Served bar: the
+  watcher, 27 Dec 2026 04:54 and 05:16; the line for a dish on hold: lane P's read 1, cleared by the
+  watcher 05:26; its place: lane P's drawing; the spinner: lane P's read 1; A2492, #7455; not
+  owner decisions). One Reason row covers every dish. It shows the reason's name and an arrow, starts
+  on the venue's Not served reason where it has one, and carries the required star; with none chosen
+  it says "Choose a reason" in regular weight. It opens "Why?" inside the sheet, with the
+  current reason ticked (the star and the tick: the watcher, 22 Dec 2026 21:09; not an owner
+  decision). A reason that needs a note opens "Add a few words", with the refund button still under it (`c11`, without its counter
   link) and 16 px between the note box and the line above the button; Back returns to the dishes.
   Nothing in the sheet sends the food to the counter (owner, 24 Dec 2026, "Then we can remove it
   entirely from the cancel order workflow"; frame 4 of
