@@ -106,3 +106,12 @@ it("disables personal browser features and developer tools on the shared display
     URLBlocklist: ["*"],
   });
 });
+
+it("blocks browser printing, downloads and file pickers on the box", () => {
+  const policy = JSON.parse(readFileSync("deploy/box/waitron-screen.json", "utf8"));
+  expect(policy).toMatchObject({
+    PrintingEnabled: false,
+    DownloadRestrictions: 3,
+    AllowFileSelectionDialogs: false,
+  });
+});

@@ -967,16 +967,21 @@ box must move to Debian 14 within months of its release; how is §17's first ent
 
 ## 9. The box's screen (the owner's, §18 Q2 and Q3)
 
-Every box carries the full-screen browser and shows it whenever a screen is plugged in. Chromium
-runs under `cage`, which shows one application full-screen and lets the person do nothing outside
-it (P50). Picture 5 and picture 7.
+**27 December 2026, A2481.** At 00:55 the owner answered “Yes, phone or computer (Recommended)”
+when asked where to do first setup (`desk/done/a2481-setup-on-box-screen.md`, quoted in
+lane F’s questions). This replaces the earlier directions to open the wizard on the box after
+restart. The watcher cleared labwc in place of Cage at 00:55 and the file restrictions at 01:01.
+Earlier references to Cage for this session describe the October design.
 
-**What the screen shows:**
+Every box carries Chromium under labwc. When you plug in a screen, you see Waitron full screen.
 
-1. **Before setup:** the setup wizard, without a setup code. After same-box Prepare-to-Live
-   cutover it opens fresh Live setup with saved configuration ready (§12). No local-screen
-   marker grants setup authority or access to the retained disk key.
-2. **After setup: the dashboard** (`/manage`), at its sign-in page. A spare box's screen (A947)
+1. **Before setup** you see the address and a code to scan with your phone. The code opens
+   `http://<box IP>/setup/trust`. You can also type the number address, or `waitron.local`
+   when the box shows it. If the box has no network connection, you see only the request to
+   connect it. While someone holds setup, the address and code stay visible with a message
+   that setup is in progress. This also applies after Prepare-to-Live cutover (§12).
+   No screen marker grants setup authority or access to the retained disk key.
+2. **After setup** the screen opens the Dashboard sign-in page. A spare box's screen (A947)
    follows the same setting, and also shows A947's switch page while the main box is silent
    (A947 §6.6, `docs/superpowers/specs/2026-10-21-a947-two-box-failover-design.md:905-906`).
 3. **Once the box is told to: the till.** Each box has a setting, **«Pantalla de este equipo:
@@ -1021,21 +1026,15 @@ has no way to the dashboard today, and the dashboard none back to the till
   the dashboard's usual 30 minutes (`packages/identity/src/management-session.ts:12-13`), and
   returns to the till's PIN screen. **My call.**
 
-**One window, no tabs.** Chromium's `--kiosk` keeps the window full-screen and refuses to leave it,
-so no tab strip, address bar or close button shows, and it skips the "Restore pages?" bubble after a
-power cut (P49). In Chromium's source the lock on keyboard shortcuts such as a new tab or window
-belongs to a different switch (P49), so **we expect** a page that opens a new window, or a person
-with a keyboard pressing Ctrl+N, to get one, and `cage` to show it maximised and alone (P50) — no
-source says so outright; slice 3 checks it. Waitron's pages on the box
-are meant to open nothing in a new window (the till's guide already opens inside the page,
-`apps/till/src/widgets/guide-sheet.ts:105`); slice 3 checks every link
-on the box's screen and what Ctrl+N, Ctrl+T and Ctrl+W do. The box also passes
-`--hide-crash-restore-bubble`, which works outside ChromeOS despite its description (P49).
+**One window, no tabs.** In lane F’s Debian 13 trial, Ctrl+N exposed the address bar under
+Cage (A2481, `receipts/a2481/guest-31728e6/after.png`). Use labwc to intercept shortcuts for
+new tabs and windows (`deploy/box/waitron-screen.xml`). Start Chromium with `--kiosk` and
+`--hide-crash-restore-bubble`. Disable browser printing, downloads and file selection on
+this screen. Keep Waitron’s own printer actions.
 
-**If Chromium exits or crashes**, `cage` exits with it (P50), and the box's screen service, set to
-restart always with a pause of a few seconds and no limit on restarts (P53), starts it again on the
-screen's configured start page — the setup wizard, the dashboard or the till. Closing the only
-window with Ctrl+W does the same.
+**If Chromium exits or crashes**, end the labwc session and restart the screen service after
+three seconds, with no limit on restarts. Closing the window with Ctrl+W also takes you back
+to the current start page.
 
 The hardware notes' other traps (`docs/superpowers/specs/2026-09-18-handheld-and-till-hardware-decisions.md:188-198`)
 stay slice 3's: Chromium's own certificate store must trust the box's certificate authority, which
