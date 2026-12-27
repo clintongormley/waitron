@@ -211,6 +211,27 @@ it("says each once: a receipt paid on both boxes, a double sale, and a card char
   expect(codes).toEqual([differs, "bill.corrected_twice", differs]);
 });
 
+it.each<[string, boolean]>([
+  ["both old boxes' sales stand", false],
+  ["no sale stands", true],
+])("says a card charge three boxes counted once: %s", async (_name, allOff) => {
+  const first = await provisionOldBox(main.db);
+  const id = await table(first);
+  await capturedPendingPayment(first.venue, id, 3000);
+  const second = await takeOverOnCopy(first);
+  const third = await takeOverOnCopy(second, "M");
+  for (const box of [first, second, third]) {
+    await charge(box, id);
+    if (!allOff && box !== third) continue;
+    await takeOff(box, id);
+    if (box !== first) await answerNotPaid(box, id);
+    expect((await on(box).onAdvance.close(id)).status).toBe(200);
+  }
+  await returnedTo(third, first);
+  const alert = allOff ? { code: "handover.payment_difference" } : both(id, "A/1", "NS/1");
+  expect(await told(second, third)).toEqual([alert]);
+});
+
 it("still offers money back once every dish is off, where the old box had taken part of it", async () => {
   const old = await provisionOldBox(main.db);
   const id = await table(old);

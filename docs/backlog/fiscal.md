@@ -1216,8 +1216,9 @@ lane L's trials against the stand-in agency and the plan's reader:
   covered both receipts. The old box's receipt does not say which: 10.00 of cash it took before printing did not come
   back with it. A rule that hid the offer also hid that 10.00, so it was taken out in review.
 - **The double-sale alert is silent when one of the two receipts was already cancelled or down to 0.00** at the check.
-  If a return is cut between the old box's receipt and its cancellation, the alert can come first, and stays until
-  somebody marks it handled (read, not run).
+  If the check runs between the return of the old box's receipt and of its correction to 0.00, the alert comes first and
+  stays until somebody marks it handled (run). Where one receipt is left, "The boxes recorded different payments after a
+  switch." comes once for each bill whose payments differ, without naming it.
 - **A double correction cannot be put right** with today's buttons.
 - **A double sale can be put right only from this box's receipt.** The old box's came back without its dishes. Two
   cases are not finished: when this box split the bill, each of its receipts must be cancelled, and the alert names
@@ -1227,7 +1228,8 @@ lane L's trials against the stand-in agency and the plan's reader:
   customer while the old one gave money back. The sentence is still true.
 - **There is one alert for each receipt, not each bill.** A bill with a deposit can raise two.
 - **With three boxes**, a second doubled refund is silent once the first alert was marked handled.
-- **Silent:** one box cancels a receipt and the other corrects it; both cancel it (A2485); only part of a bill was
+- **Silent:** two earlier boxes sold the bill and this box did not (60.00 where 30.00 is right); one box cancels a
+  receipt and the other corrects it; both cancel it (A2485); only part of a bill was
   split off and sold there, and the whole bill here; an advance was taken on both and the bill is still open; the old
   box gave 12.00 back and filed no correction; both swapped a dish for one of the same price at the same VAT rate, where
   the agency's total is right.

@@ -36,13 +36,16 @@ export const correctedByBothBoxes = (tx: Transaction) =>
 export const SOLD_BY_BOTH = sql`returned_sale_bills back
   join sales own on own.working_order_id = back.working_order_id`;
 
-/** Another box's sales of bills both sold, whose payments differ and which no alert names: one of the
- * two sales was voided or corrected to 0.00 before the check. */
+/** One of another box's sales for each bill both sold, whose payments differ, where no alert speaks
+ * of the bill: too few of its sales still stood at the check. */
 export const differsUnsaid = (tx: Transaction) =>
   tx.all<{ id: string }>(sql`
-    select d.sale_id as id from handover_payment_differences d cross join ${SOLD_BY_BOTH}
+    select min(d.sale_id) as id from handover_payment_differences d cross join ${SOLD_BY_BOTH}
     where back.sale_id = d.sale_id and not exists (select 1 from incidents i
-      where i.sale_id = d.sale_id and i.code in ('bill.corrected_twice', 'handover.payment_difference'))`);
+      where i.code in ('bill.corrected_twice', 'handover.payment_difference')
+        and i.sale_id in (select said.sale_id from returned_sale_bills said
+          where said.working_order_id = back.working_order_id))
+    group by back.working_order_id`);
 
 /** A credit and its invoice are one issue. Rank before excluding handled alerts so
  * handling one document cannot change which invoice the others name. */
