@@ -1,4 +1,4 @@
-import { endFinishedSetup } from "@waitron/provisioning";
+import { endFinishedSetup, readGoLiveSwap } from "@waitron/provisioning";
 import { endFinishedTlsRepair } from "./box-tls-repair.js";
 import { LOGS_DIR, venueDirOf } from "@waitron/store";
 import {
@@ -203,8 +203,8 @@ async function releaseSpareToStart(deps: EntryDeps): Promise<void> {
  *    read-only; the recovery level still precedes ordinary database opens.
  * 2. The failure counter is written before ordinary boot's first step, never only in a failure handler:
  *    a boot that hangs never throws, and would restart-loop without ever reaching the page.
- * 3. Apart from a finished move of the box's files, it clears only from the stayed-up callback —
- *    `startServer` resolved, the server's
+ * 3. Apart from a finished environment move or way back to practice, it clears only from the
+ *    stayed-up callback — `startServer` resolved, the server's
  *    `fullyStarted` (present on a box that answered while it waited for its peers) settled, and the
  *    process then survived `STAYED_UP_MS`. Clearing on "started" alone would let a module throwing
  *    seconds in reset the counter on every attempt. A restart this start's own server asks for
@@ -823,6 +823,11 @@ async function runAdmittedEntry(
       await (deps.clearRestoreSecretFiles ?? clearRestoreSecretFiles)(deps.stateDir, deps.log);
 
       env = await deps.loadBoxEnv(deps.baseEnv, deps.stateDir);
+      // A server this start was run beside may have saved a swap since the first look.
+      const swap = await readGoLiveSwap(deps.stateDir);
+      const swapped = swap?.to === "live" ? swap.liveNodeId : swap?.practiceNodeId;
+      if (swap !== null && readVariable(env, "WAITRON_NODE_ID") !== swapped)
+        throw new AppError("go_live.swap_unfinished", {});
       await refuseUnactivatedEmergencyCopy(
         deps.venueDir,
         isUnset(readVariable(env, "WAITRON_NODE_ID"))

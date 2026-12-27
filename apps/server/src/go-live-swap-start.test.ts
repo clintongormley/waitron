@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { masterKeyId } from "@waitron/credentials";
 import { lockVenueDatabase } from "@waitron/db";
 import { incomingPieces, writeGoLiveSwap, type GoLiveSwap } from "@waitron/provisioning";
+import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { loadBoxEnv } from "./box-env.js";
@@ -145,21 +146,26 @@ it("starts practice and deletes a live build that no swap file names, once it ca
 });
 
 it.each([
-  { lock: "granted", first: ["live"], page: "" },
-  { lock: "refused", first: [], page: "provisioning.database_in_use" },
-])("never starts practice once a server saves live, its lock then $lock", async (row) => {
-  const { start, there, write } = await box();
+  { look: "finds the build", started: ["live"], failed: undefined },
+  { look: "is refused the folder", started: [], failed: "go_live.swap_unfinished" },
+  { look: "finds no build", started: [], failed: "go_live.swap_unfinished" },
+])("never starts practice once a server saves live as the first look $look", async (row) => {
+  const { start, at, there, write } = await box();
+  const late = row.look === "finds no build";
+  if (late) await fs.rename(at(NEW), at("built"));
   const lockVenue = async (database: string) => {
     if (there("go-live/swap.json")) return lockVenueDatabase(database);
+    if (late) await fs.rename(at("built"), at(NEW));
     await write("live");
-    if (row.lock === "refused") throw new AppError("provisioning.database_in_use", { database });
+    if (row.look === "is refused the folder")
+      throw new AppError("provisioning.database_in_use", { database });
     return lockVenueDatabase(database);
   };
+  const startServer = vi.fn<EntryDeps["startServer"]>(async () => ({ close: async () => {} }));
 
-  const { started, html = "" } = await start({ lockVenue });
-  expect(started).toEqual(row.first);
-  expect(html).toContain(row.page);
-  expect(there(`${NEW}/venue/venue.db`)).toBe(row.lock === "refused");
+  const failed = await start({ lockVenue, startServer }).then(() => undefined, codeOf);
+  expect(startServer.mock.calls.map(([env]) => env.WAITRON_NODE_ID)).toEqual(row.started);
+  expect(failed).toBe(row.failed);
   expect((await start()).started).toEqual(["live"]);
 });
 

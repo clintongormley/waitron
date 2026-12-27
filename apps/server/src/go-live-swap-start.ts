@@ -47,11 +47,13 @@ async function readSwap(deps: EntryDeps): Promise<GoLiveSwap | null> {
   const build = join(deps.stateDir, GO_LIVE_NEW_DIR);
   const swap = await readGoLiveSwap(deps.stateDir);
   if (swap !== null || (await lstat(build).catch(ignoreMissing)) === undefined) return swap;
-  const hold = await (deps.lockVenue ?? lockVenueDatabase)(deps.venueDir);
+  const kept = warned(deps, "go_live.build_not_deleted");
+  // `runEntry` looks again under its own lock.
+  const hold = await (deps.lockVenue ?? lockVenueDatabase)(deps.venueDir).catch(kept);
+  if (hold === undefined) return null;
   try {
     // A server this start was run beside may have written the file before it let the folder go.
     const written = await readGoLiveSwap(deps.stateDir);
-    const kept = warned(deps, "go_live.build_not_deleted");
     if (written === null) await rm(build, { recursive: true }).catch(kept);
     return written;
   } finally {

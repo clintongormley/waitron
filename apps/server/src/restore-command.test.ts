@@ -1411,10 +1411,18 @@ describe("waitron-restore restore, the venue folder", () => {
     expect(await run()).toBe(0);
     expect(restore).toHaveBeenCalledOnce();
     await mkdir(join(stateDir, "go-live/practice"), { recursive: true });
+    const swap = {
+      ...{ version: 1, to: "live", practiceNodeId: "practice", liveNodeId: "live" },
+      incoming: [
+        { root: "venue", path: "venue.db" },
+        { root: "venue", path: "node.db" },
+        { root: "state", path: "trading.env" },
+      ],
+    };
     // Practice's files set aside with no swap file: that was lost.
     for (const found of ["go-live/swap.json", "go-live/practice/backup.env"]) {
       release.mockClear();
-      await writeFile(join(stateDir, found), "unreadable");
+      await writeFile(join(stateDir, found), JSON.stringify(swap));
       expect(await run(), found).toBe(1);
       expect(out.at(-1)).toBe("restore failed: go_live.swap_unfinished");
       expect(restore).toHaveBeenCalledOnce();

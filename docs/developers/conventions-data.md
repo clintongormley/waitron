@@ -3825,9 +3825,10 @@ without one clash on `recovery.json.tmp` and crash, which is not the failure bei
 
 The lock orders the writes; it does not decide what a refused start's undo takes off. For that,
 `recovery.json` carries `clears`, how many times the count has been cleared, and every clear (the
-stayed-up clear, the recovery page's retry or a finished move of the box's files) moves it on by one.
-An undo whose own count was made before the latest clear takes nothing off, because the clear already removed it; without that, a
-start refused after a clear took off the failure a later start had counted
+stayed-up clear, the recovery page's retry, a finished environment move or a finished way back to
+practice) moves it on by one.
+An undo whose own count was made before the latest clear takes nothing off, because the clear already
+removed it; without that, a start refused after a clear took off the failure a later start had counted
 (`apps/server/src/recovery-state.ts`, `withoutAttempt`). The undo-after-clear race in the same file runs that
 schedule once, with the lock, in separate processes; against the code before `clears` existed it
 ended with a count of 0 where 1 is right.
@@ -7919,6 +7920,8 @@ write that makes the box live. The next start moves the files, before the server
 - With no swap file a start deletes `go-live/live/` and runs practice, unless files are in
   `go-live/practice/`: then the swap file was lost, and the start moves and deletes nothing. The
   failed-start page then offers only **Try again**, as it does for a swap file it cannot read.
+- Once it holds the venue folder, the start looks again, and ends if a swap was saved meanwhile, so
+  that the next start finishes it.
 - After the way back the start deletes live's disk key file, the swap file and `go-live/`.
 
 Tests: `apps/server/src/go-live-swap.boot.test.ts` starts the real server as live, as practice again
