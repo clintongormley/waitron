@@ -26,7 +26,7 @@ import {
   workingOrders,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
-import { AppError, centsToDecimal, compareDecimal, decimal, decimalToCents } from "@waitron/shared";
+import { AppError, centsToDecimal, compareDecimal, decimal } from "@waitron/shared";
 import type { Decimal, Dining, SaleOrigin } from "@waitron/shared";
 import { refuseOtherDining } from "./order-dining.js";
 import { readPaymentsSettings, recordManualCardPayment } from "@waitron/payments";
@@ -67,6 +67,7 @@ import type { AttendanceRecorder } from "./attendance-capture.js";
 import type { Logger } from "./logger.js";
 import { refuseForDiskStop } from "./disk-full-state.js";
 import {
+  storeBillPayment,
   type HeldMoney,
   paysOff,
   readHeld,
@@ -792,32 +793,20 @@ export async function beginBillPayment(
   await requireEconomicWrite(tx, cfg, deps.admission);
   if (state === "pending") await prepareIssueClock(tx, cfg, pinnedAt(deps.clock, reading));
   const float = req.method === "cash" ? await openWaiterFloat(tx, operator.personId) : undefined;
-  const [payment] = await tx
-    .insert(billPayments)
-    .values({
-      workingOrderId,
-      submissionId: req.submissionId,
-      fingerprint: print,
-      kind: req.kind,
-      shareOf: req.kind === "share" ? req.shareOf! : null,
-      method: req.method,
-      applied: decimalToCents(allocation.applied),
-      tip: decimalToCents(allocation.tip),
-      tendered: req.method === "cash" ? decimalToCents(decimal(req.tendered!)) : null,
-      ownReceipt: req.ownReceipt === true,
-      ...ownInvoice,
-      state,
-      requestedBy: operator.personId,
-      waiterFloatId: float?.id,
-      source: cfg.origin.source,
-      deviceId: cfg.origin.deviceId,
-      receivedAt: state === "received" ? reading.instant.toISOString() : null,
-    })
-    .returning();
-  await captureBillPaymentAttendance(tx, payment!, attendance, {
+  const payment = await storeBillPayment(tx, req, allocation, {
+    workingOrderId,
+    fingerprint: print,
+    state,
+    requestedBy: operator.personId,
+    waiterFloatId: float?.id,
+    ...cfg.origin,
+    receivedAt: state === "received" ? reading.instant.toISOString() : null,
+    ...ownInvoice,
+  });
+  await captureBillPaymentAttendance(tx, payment, attendance, {
     at: reading.instant.toISOString(),
   });
-  return { payment: payment!, figures, reading };
+  return { payment, figures, reading };
 }
 
 async function captureBillPaymentAttendance(

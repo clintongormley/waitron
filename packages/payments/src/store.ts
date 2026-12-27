@@ -87,9 +87,12 @@ type CustomerPayment = Pick<
   billPaymentId: string;
 };
 
+export type CapturedOrigin =
+  DeviceOrigin | { readonly source: "demo_seed"; readonly deviceId: null };
+
 async function insertPayment(
   tx: Transaction,
-  params: Omit<NewPayment, "origin"> & { origin: DeviceOrigin | CustomerPayment["origin"] },
+  params: Omit<NewPayment, "origin"> & { origin: CapturedOrigin | CustomerPayment["origin"] },
   state: PaymentState,
   settledAt: string | null,
 ): Promise<void> {
@@ -119,7 +122,7 @@ async function insertPayment(
 
 export async function insertCapturedPayment(
   tx: Transaction,
-  params: NewPayment & { settledAt: Date },
+  params: Omit<NewPayment, "origin"> & { origin: CapturedOrigin; settledAt: Date },
 ): Promise<void> {
   await insertPayment(tx, params, "captured", params.settledAt.toISOString());
 }

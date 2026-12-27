@@ -1,8 +1,12 @@
+import type { BillPaymentAsk } from "./bill-payment-types.js";
+import type { InvoiceChoiceColumns } from "./working-order-invoice.js";
 import type { SettleSaleTender } from "@waitron/core";
 import { billPayments, refunds as refundRows, type Transaction, billAdvances } from "@waitron/db";
 import { findPaymentsByBillPayments, associatePaymentWithSale } from "@waitron/payments";
 import {
   type Decimal,
+  decimalToCents,
+  decimal,
   centsToDecimal,
   sumDecimals,
   compareDecimal,
@@ -34,6 +38,38 @@ import "./errors.js";
 
 export type PaymentRow = typeof billPayments.$inferSelect;
 export type RefundRow = typeof refundRows.$inferSelect;
+
+export async function storeBillPayment(
+  tx: Transaction,
+  req: BillPaymentAsk & { submissionId: string; ownReceipt?: boolean },
+  allocation: { applied: Decimal; tip: Decimal },
+  fields: Pick<
+    typeof billPayments.$inferInsert,
+    | "workingOrderId"
+    | "fingerprint"
+    | "requestedBy"
+    | "waiterFloatId"
+    | "source"
+    | "deviceId"
+    | "createdAt"
+  > & { state: "received" | "pending"; receivedAt: string | null } & Partial<InvoiceChoiceColumns>,
+): Promise<PaymentRow> {
+  const [payment] = await tx
+    .insert(billPayments)
+    .values({
+      ...fields,
+      submissionId: req.submissionId,
+      kind: req.kind,
+      shareOf: req.kind === "share" ? req.shareOf! : null,
+      method: req.method,
+      applied: decimalToCents(allocation.applied),
+      tip: decimalToCents(allocation.tip),
+      tendered: req.method === "cash" ? decimalToCents(decimal(req.tendered!)) : null,
+      ownReceipt: req.ownReceipt === true,
+    })
+    .returning();
+  return payment!;
+}
 
 export function canChooseReaderPayment(
   payment: PaymentRow,

@@ -26,11 +26,14 @@ import {
   centsToDecimal,
   compareDecimal,
   decimal,
+  decimalToCents,
   nodeId as brandNodeId,
   rawCentsToDecimal,
   saleId as brandSaleId,
   thousandthsToDecimal,
 } from "@waitron/shared";
+import { OLD_BOX_DATA_WORDS } from "../../src/i18n/old-box-data.js";
+import { readRefundableTenders } from "../../src/tender-refund-balance.js";
 import { listOrders } from "../../src/orders-list.js";
 import { readOrderDetail } from "../../src/orders-detail.js";
 import { nodeBackend, seedSales } from "./seed-sales.js";
@@ -287,6 +290,7 @@ describe("seedSales", () => {
       decimal("0.00"),
     );
     expect(compareDecimal(billed, sold)).toBe(0);
+    expect(compareDecimal(read.close.cash.tenderTotal, sold)).toBe(0);
   });
 
   it("shows each demo order's dishes on the Orders screen as its invoice lists them", async () => {
@@ -325,12 +329,62 @@ describe("seedSales", () => {
           .from(saleLines)
           .where(eq(saleLines.saleId, row.saleId!))
           .orderBy(saleLines.lineNo);
+        const cards = detail.payments.filter((p) => p.method === "card");
+        if (cards.length) {
+          const tenders = await readRefundableTenders(tx, row.saleId!);
+          expect(tenders.filter((t) => t.method === "card")).toMatchObject(
+            cards.map((p) => ({ manual: true, appliedRemaining: p.applied })),
+          );
+        }
         orders.push({ row, detail, filed });
       }
       return orders;
     });
 
     expect(read.length).toBe(count);
+    const histories = read.map(({ detail }) => detail.payments);
+    expect(histories.every((payments) => payments.length > 0)).toBe(true);
+    expect(histories.some(([only, next]) => only?.method === "cash" && !next)).toBe(true);
+    expect(histories.some(([only, next]) => only?.method === "card" && !next)).toBe(true);
+    expect(
+      histories
+        .filter((payments) => payments.every((p) => p.refunds.length === 0))
+        .map((payments) => payments.map((p) => p.method).sort()),
+    ).toContainEqual(["card", "cash"]);
+    expect(
+      suite.db.all(sql`
+      select t.id from tenders t join sales s on s.id = t.sale_id
+      left join bill_payments p on p.id = t.bill_payment_id
+      left join payments c on c.bill_payment_id = p.id
+      where p.id is null or p.working_order_id <> s.working_order_id
+        or p.method <> t.method or p.received_at <> s.issued_at or p.created_at <> s.issued_at
+        or p.applied <> t.amount
+        or (t.method = 'card' and (c.sale_id is not s.id or c.source <> 'demo_seed'
+          or c.amount <> p.applied or c.settled_at is not s.issued_at))
+    `),
+    ).toEqual([]);
+    expect(suite.db.all(sql`select id from drawer_entries`)).toEqual([]);
+    expect(
+      suite.db.all(sql`
+      select r.id from refunds r join bill_payments p on p.id = r.bill_payment_id
+      join sales s on s.working_order_id = p.working_order_id
+      where r.completed_at is not s.issued_at
+    `),
+    ).toEqual([]);
+    const returns = histories.flat().flatMap((payment) => payment.refunds);
+    expect(returns).toMatchObject([
+      { method: "cash", state: "completed", reason: OLD_BOX_DATA_WORDS.es.paymentKinds.refund },
+    ]);
+    expect(decimalToCents(returns[0]!.applied)).toBeGreaterThan(0);
+    for (const { row, detail } of read) {
+      let kept = 0;
+      for (const payment of detail.payments) {
+        expect(payment.state).toBe("received");
+        kept += decimalToCents(payment.applied);
+        for (const refund of payment.refunds) kept -= decimalToCents(refund.applied);
+      }
+      expect(kept).toBe(decimalToCents(row.total));
+    }
     for (const { row, detail, filed } of read) {
       expect({ kind: row.kind, status: row.status }).toEqual({ kind: "bill", status: "paid" });
       expect(filed.length).toBeGreaterThan(0);

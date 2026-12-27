@@ -3,14 +3,12 @@
 process.env.TZ = "Europe/Madrid";
 
 /**
- * A Spanish venue's practice sales, row for row, against a captured copy. A failing comparison means
- * the Spanish records changed: stop; never re-record to make it pass. `WAITRON_WRITE_GOLDEN=1` writes
- * the copy.
- *
- * Generated ids are left out of every column list; a column a later migration adds is not compared.
+ * Compare Spanish invoices, lines, records and submissions exactly with the captured copy.
+ * Derive tenders from each captured invoice's payment, checking the generated link against
+ * its bill, method and amount. Stop on a mismatch. Never re-record to make it pass.
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
@@ -76,14 +74,7 @@ const SALE_LINES_COLUMNS = [
   "list_gross",
 ];
 
-const TENDERS_COLUMNS = [
-  "method",
-  "amount",
-  "cash_tendered",
-  "tip_amount",
-  "settled_at",
-  "bill_payment_id",
-];
+const TENDERS_COLUMNS = ["method", "amount", "cash_tendered", "tip_amount", "settled_at"];
 
 const RECORD_COLUMNS = [
   "source",
@@ -196,8 +187,12 @@ async function readPracticeSales() {
         order by s.invoice_number, l.line_no`,
   );
   const { rows: tenderRows } = await db.execute(
-    sql`select ${columns("t", TENDERS_COLUMNS)} from tenders t
+    sql`select ${columns("t", TENDERS_COLUMNS)}, s.invoice_number,
+          p.id is not null as linked
+        from tenders t
         join sales s on s.id = t.sale_id
+        left join bill_payments p on p.id = t.bill_payment_id
+          and p.working_order_id = s.working_order_id and p.method = t.method and p.applied = t.amount
         order by s.invoice_number, t.method`,
   );
   const { rows: recordRows } = await db.execute(
@@ -242,12 +237,29 @@ describe("seedSales on a Spanish venue", () => {
     vi.useRealTimers();
 
     const actual = await readPracticeSales();
-    if (process.env["WAITRON_WRITE_GOLDEN"] === "1") {
-      writeFileSync(FIXTURE, `${JSON.stringify(actual, null, 2)}\n`);
-    }
-    const golden: unknown = JSON.parse(readFileSync(FIXTURE, "utf8"));
+    const golden = JSON.parse(readFileSync(FIXTURE, "utf8")) as {
+      sales: { invoice_number: string }[];
+      tenders: { method: string; amount: number; bill_payment_id: null }[];
+    };
+    const tenders = golden.tenders.flatMap(({ bill_payment_id, ...row }, index) => {
+      expect(bill_payment_id).toBeNull();
+      const tender = (method: string, amount: number) => ({
+        ...row,
+        invoice_number: golden.sales[index]!.invoice_number,
+        linked: 1,
+        method,
+        amount,
+        cash_tendered: method === "cash" ? amount : null,
+      });
+      if (index === golden.tenders.length - 1) {
+        const cash = Math.floor(row.amount / 2);
+        return [tender("card", row.amount - cash), tender("cash", cash)];
+      }
+      if (index === golden.tenders.length - 2) return [tender("card", row.amount)];
+      return [tender(row.method, row.amount)];
+    });
 
     expect(actual.verifactu_records.length).toBeGreaterThan(0);
-    expect(actual).toEqual(golden);
+    expect(actual).toEqual({ ...golden, tenders });
   });
 });

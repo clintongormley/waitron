@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import type { Decimal, DeviceOrigin, NodeId } from "@waitron/shared";
+import type { Decimal, NodeId } from "@waitron/shared";
 import type { Transaction } from "@waitron/db";
 import { insertCapturedPayment, recordRefund } from "./store.js";
-import type { PaymentRow } from "./store.js";
+import type { CapturedOrigin, PaymentRow } from "./store.js";
 import type { OtherCardMachineDestination } from "./settings.js";
 
 /**
@@ -15,8 +15,7 @@ export const MANUAL_PROVIDER = "manual";
 
 export interface ManualCardPaymentParams {
   requestedBy?: string;
-  /** The device the card payment was keyed on. */
-  origin: DeviceOrigin;
+  origin: CapturedOrigin;
   workingOrderId: string;
   /** The box that recorded the card payment: its collection owner. */
   nodeId: NodeId;
