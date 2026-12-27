@@ -193,7 +193,11 @@ refusal %s returns to the check page asking for that key at once, its words unde
 
 ### From your backup location or Waitron Cloud
 
-A second review downloads the copy again. The page does this automatically when the box asks
+When you review a copy from your backup location again, the box downloads it again.
+For Waitron Cloud, the box can reuse the encrypted file while approval lasts. It checks
+with Cloud and verifies the file again before using it.
+
+The page repeats the review automatically when the box asks
 about the old box or its replacement, cannot reserve a minute, or needs another key for a
 location. Check the question before trying again. Only the same copy keeps the three ticks.
 If the copy changes during the countdown, the page returns to the location or Cloud details

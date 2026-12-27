@@ -1278,6 +1278,34 @@ describe("the approved Cloud download", () => {
     },
   );
 
+  it.each(["offline", "busy"])(
+    "keeps the file through one failed status check (%s)",
+    async (fault) => {
+      const { f, client } = await reviewed();
+      if (fault === "offline") f.fetchImpl.mockRejectedValueOnce(new Error("offline"));
+      else f.fetchImpl.mockResolvedValueOnce(new Response(null, { status: 503 }));
+      await expect(client.status()).rejects.toMatchObject(cloudUnavailable);
+      await client.restore(async (request) => {
+        expect(await readFile(request.artifactPath, "utf8")).toBe("archive");
+      }, point.id);
+      expect(f.options.download).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("keeps verified bytes when Review asks again for the master key", async () => {
+    const f = await fixture();
+    const client = createCloudRecoveryClient(f.options);
+    await client.start();
+    await client.select(point.id, point.venueId);
+    await expect(
+      client.preview(async () => {
+        throw new Error("wrong key");
+      }, point.id),
+    ).rejects.toThrow("wrong key");
+    await client.restore(async () => {}, point.id);
+    expect(f.options.download).toHaveBeenCalledOnce();
+  });
+
   it("drops the reviewed archive when reopening setup shows approval is pending", async () => {
     const { client, file } = await reviewed();
     expect((await client.start()).state).toBe("awaiting_owner");
@@ -1287,9 +1315,15 @@ describe("the approved Cloud download", () => {
   it("removes an idle download at the Cloud operation deadline", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     try {
-      const { file } = await reviewed();
+      const f = await fixture();
+      const client = createCloudRecoveryClient(f.options);
+      const operationExpiresAt = new Date(Date.now() + 600_000).toISOString();
+      f.rewrite = (_action, result) => ({ ...result, operationExpiresAt });
+      await client.start();
+      await client.select(point.id, point.venueId);
+      const file = await client.preview(async (request) => request.artifactPath, point.id);
       expect(await readFile(file, "utf8")).toBe("archive");
-      await vi.advanceTimersByTimeAsync(60 * 60_000 + 1);
+      await vi.advanceTimersByTimeAsync(600_001);
       await vi.waitFor(async () => {
         await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
       });

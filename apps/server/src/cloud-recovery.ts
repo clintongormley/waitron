@@ -47,6 +47,7 @@ const record = (value: unknown): value is Record<string, unknown> =>
 const validDate = (value: unknown): value is string =>
   typeof value === "string" && Number.isFinite(Date.parse(value));
 class ExpiredRequest extends Error {}
+class ConnectionFailure extends Error {}
 class SelectionRequired extends Error {}
 type SelectionNotice = "stale" | "fixed" | "approve_again";
 class SelectionRefusal extends Error {
@@ -249,10 +250,12 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
   async function locked<T>(fn: () => Promise<T>): Promise<T> {
     if (active) refuseLocally();
     active = true;
+    const prior = held;
     try {
       return await fn();
     } catch (error) {
-      await discard();
+      if (error instanceof ConnectionFailure) return unavailable();
+      if (held === prior) await discard().catch(() => {});
       throw error;
     } finally {
       active = false;
@@ -402,7 +405,10 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
       });
     let result: unknown;
     try {
-      const response = await (action === "select" ? send().catch(send) : send());
+      const response = await (action === "select" ? send().catch(send) : send()).catch(() => {
+        throw new ConnectionFailure();
+      });
+      if (response.status >= 500) throw new ConnectionFailure();
       if (response.status === 410 && (choosing || action === "status" || action === "info"))
         throw new ExpiredRequest();
       if (!response.ok && !choosing && !checkingInitialChoice) unavailable();
@@ -430,6 +436,7 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
       if (state.version === 2 && (!record(result) || result.version !== 2)) unavailable();
     } catch (error) {
       if (
+        error instanceof ConnectionFailure ||
         error instanceof ExpiredRequest ||
         error instanceof SelectionRequired ||
         error instanceof SelectionRefusal
@@ -568,10 +575,9 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
   async function withSelectedArchive<T>(
     expectedPointId: string,
     use: (request: ArchiveFileRestoreRequest, state: SavedState) => Promise<T>,
-    keep = false,
     stop?: AbortSignal,
   ): Promise<T> {
-    stop?.throwIfAborted();
+    if (stop?.aborted) unavailable();
     const state = await readForSetup();
     if (!state || state.phase) refuseLocally();
     const current = await statusOf(state, "status");
@@ -620,6 +626,7 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
     held = undefined;
     clearTimeout(previous?.timer);
     let scratch = previous?.scratch;
+    let deadline = 0;
     try {
       if (!scratch) {
         try {
@@ -637,7 +644,7 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
         if (options.download) await options.download(grant, destination);
         else await downloadArchive(grant, destination, options.storageCa, stop);
       }
-      stop?.throwIfAborted();
+      if (stop?.aborted) unavailable();
       const artifactPath = join(scratch, "archive");
       if (
         (await stat(artifactPath)).size !== p.size ||
@@ -654,8 +661,9 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
         unavailable();
       checkedVerification(state, after, p);
       assertCurrent(state);
-      stop?.throwIfAborted();
-      const value = await use(
+      if (stop?.aborted) unavailable();
+      deadline = Date.parse(after.operationExpiresAt);
+      return await use(
         {
           kind: "archive-file",
           artifactPath,
@@ -666,19 +674,15 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
         },
         state,
       );
-      if (keep && verification) {
-        stop?.throwIfAborted();
-        const until = Math.min(Date.parse(after.operationExpiresAt), Date.now() + 60 * 60_000);
-        if (until > Date.now()) {
-          const timer = setTimeout(() => {
-            if (held?.timer === timer) void discard().catch(() => {});
-          }, until - Date.now()).unref();
-          held = { scratch, requestId: state.requestId, point: p, verification, until, timer };
-          scratch = undefined;
-        }
-      }
-      return value;
     } finally {
+      if (scratch && verification && !stop?.aborted && !state.phase && deadline > Date.now()) {
+        const until = Math.min(deadline, Date.now() + 60 * 60_000);
+        const timer = setTimeout(() => {
+          if (held?.timer === timer) void discard().catch(() => {});
+        }, until - Date.now()).unref();
+        held = { scratch, requestId: state.requestId, point: p, verification, until, timer };
+        scratch = undefined;
+      }
       if (scratch !== undefined) await rm(scratch, { recursive: true, force: true });
     }
   }
@@ -796,9 +800,7 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
       expectedPointId: string,
       stop?: AbortSignal,
     ): Promise<T> {
-      return locked(() =>
-        withSelectedArchive(expectedPointId, (request) => review(request), true, stop),
-      );
+      return locked(() => withSelectedArchive(expectedPointId, (request) => review(request), stop));
     },
     async restore(
       stage: (request: ArchiveFileRestoreRequest) => Promise<void>,
