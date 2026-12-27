@@ -167,7 +167,7 @@ async function liveDeps(
   };
 }
 const asked = (personId: string, over: Partial<GoLiveRequest> = {}): GoLiveRequest => ({
-  ...{ personId, sessionId: SESSIONS.ana, venue: pageVenue(practiceRequest()) },
+  ...{ personId, sessionId: SESSIONS.ann, venue: pageVenue(practiceRequest()) },
   ...{ aeatCert: CERTIFICATE, email: EMAIL, ...over },
 });
 const { signal } = new AbortController();
@@ -325,7 +325,7 @@ it("the box keeps the first four characters of its id, and the person keeps thei
     const person = (from: Database) =>
       rowsIn(from, "persons").find(({ id }) => id === practice.administrator)!;
     expect(person(db).display_name).toBe(person(source.db).display_name);
-    expect(rowsIn(db, "dashboard_sessions").map(({ id }) => id)).toEqual([SESSIONS.ana]);
+    expect(rowsIn(db, "dashboard_sessions").map(({ id }) => id)).toEqual([SESSIONS.ann]);
   });
 });
 
