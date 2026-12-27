@@ -111,7 +111,7 @@ export async function restoreTabPage(
   const counter = host.renderRoot.querySelector("till-counter-screen");
   if (counter?.wide && read("till-pane") === "menu")
     navigation.writeUrl({ "till-pane": counter.counterFloor ? "basket" : null }, true);
-  // Finish both phone steps before clearing the order. A room start needs its unplaced basket to stay mounted.
+  // Skip the empty basket step too, so browser Back cannot reopen it.
   if (counter?.afterMenu) {
     if (read("till-pane") === "basket") return counter.returnToOverview();
     const leave = counter.afterMenu;

@@ -1361,8 +1361,8 @@ unha copia ou abrilo con **Factura completa**. Anota os pratos novos noutra cont
 Co teclado, preme Intro para abrir a lista, usa as frechas arriba e abaixo para chegar a unha
 conta e preme Intro para vela. Inicio e Fin lévante á primeira e á última opción. Esc pecha a lista.
 
-Se tes a carta aberta nun dispositivo de man, toca primeiro **Pedido**. Toca a icona da casa na
-parte superior do pedido para volver a Mesas ou ao Mostrador se abriches alí o pedido.
+Se tes a carta aberta nun dispositivo de man, toca primeiro **Pedido**. Toca a frecha ao lado
+do título do pedido para abrir a sala da mesa ou volver á lista do mostrador.
 
 Toca **⋮** e logo o nome da mesa na primeira fila para abrir o menú da mesa. Na cabeceira verás
 a mesa e a hora á que sentou o grupo. **Comensais** indica cantos son e **Ponlle un nome ao grupo**

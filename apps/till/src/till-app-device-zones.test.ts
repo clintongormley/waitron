@@ -8239,6 +8239,7 @@ it.each([["shop"], ["bar", "shop"]])(
       expect(counter(el)?.shadowRoot?.querySelector("till-menu-switcher")).toBeTruthy(),
     );
     await slidIn(counter(el)!.shadowRoot!.querySelector("[data-menu-sheet]")!);
+    const menuIndex = navigationGuardFor(window)!.position.index;
     const arrow = counter(el)!
       .shadowRoot!.querySelector("till-menu-switcher")!
       .shadowRoot!.querySelector(
@@ -8256,6 +8257,7 @@ it.each([["shop"], ["bar", "shop"]])(
       ).toBeTruthy(),
     );
     await expect.poll(() => location.pathname).not.toContain("/pane/");
+    await expect.poll(() => navigationGuardFor(window)!.position.index).toBe(menuIndex - 2);
     expect(parkOrder).not.toHaveBeenCalled();
   },
 );

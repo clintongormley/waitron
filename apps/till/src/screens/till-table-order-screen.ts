@@ -401,7 +401,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) canAnswerWarnings = false;
   @property({ attribute: false }) answeringWarnings: ReadonlySet<string> = new Set();
   @property({ attribute: false }) activeTableId?: string;
-  /** The floor's zones, whose service mode decides whether a free table there may take guests. */
+  @property({ attribute: false }) returnRoom?: Pick<FloorZone, "id" | "name">;
   @property({ attribute: false }) zones: FloorZone[] = [];
   /** The area Move this bill's counter destination puts the bill in; empty when the till has none
    * or has not read it. */

@@ -45,13 +45,14 @@ export interface TopBarOptions extends TableOrderActionWindowOptions {
 }
 
 export function roomBack(host: TopBarOptions["host"]) {
-  const place = host.orderingAllowed ? host.zoneName : "";
-  return orderBack(place, host.busy || host.sendPending || host.sendingTender !== null, () =>
+  const room = host.returnRoom;
+  const blocked = () => host.busy || host.sendPending || host.sendingTender !== null;
+  return orderBack(room?.name ?? "", blocked(), () =>
     host.dispatchEvent(
       new CustomEvent("order-to-room", {
         bubbles: true,
         composed: true,
-        detail: { zone: place ? host.zoneId : undefined },
+        detail: { zone: room?.id, blocked },
       }),
     ),
   );

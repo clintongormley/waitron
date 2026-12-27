@@ -1,6 +1,8 @@
+import { deviceZonesFixture } from "../test/device-zones.js";
 import { expectRefusal } from "../test/order-refusal.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
-import type { PartyAllergyRead } from "@waitron/module";
+import { holdNext } from "../test/clock-app.js";
+import type { AllergySendTarget, PartyAllergyRead } from "@waitron/module";
 import { navigationGuardFor } from "@waitron/ui";
 import { actionSheetPart, slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -1394,13 +1396,30 @@ describe("till-app: every window over a phone's order takes one history step", (
     expect([earlierOnPage!.open, laterOnPage!.open]).toEqual([false, true]);
   });
 
-  it("moving the guests from the move window stays at the new table, and Back lands on no window step", async () => {
+  it.each(["Back", "Arrow"])("after moving guests, %s leaves the new table", async (exit) => {
     let moved = false;
+    const across = exit === "Arrow";
+    const destination = () => ({
+      ...table("t7", "7", moved ? party({ tableIds: ["t7"] }) : null),
+      zoneId: across ? "z2" : "z1",
+    });
     const shown = await orderOnPhone({
+      ...(across && {
+        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1", "z2"])),
+        listZones: vi.fn().mockResolvedValue(
+          ["Dining room", "Terrace"].map((name, i) => ({
+            id: "z" + (i + 1),
+            name,
+            displayOrder: i,
+            active: true,
+            serviceMode: "table_tab",
+          })),
+        ),
+      }),
       getTablesState: vi.fn(async () =>
         moved
-          ? [table("t4", "4", null), table("t7", "7", party({ tableIds: ["t7"] }))]
-          : [table("t4", "4", party()), table("t7", "7", null)],
+          ? [table("t4", "4", null), destination()]
+          : [table("t4", "4", party()), destination()],
       ),
       moveGuests: vi.fn(async () => {
         moved = true;
@@ -1422,7 +1441,10 @@ describe("till-app: every window over a phone's order takes one history step", (
     expect(shownTable()).toBe("t7");
     expect(tableOrder(el)).not.toBeNull();
     expect(location.pathname).toMatch(/\/table\/t7\/bill\/wo-4$/);
-    await pressBack(el);
+    if (across) {
+      await page.getByRole("button", { name: "Back to Terrace" }).click({ timeout: 2000 });
+      await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/z2");
+    } else await pressBack(el);
     await expect.poll(() => guard().hasPendingNavigation).toBe(false);
     await flush(el, 6);
     expect(windowSteps()).toBe(0);
@@ -1729,4 +1751,22 @@ it("returns from a direct bill link to the room without a preceding floor visit"
   await pressRoomArrow(tableOrder(el)!);
   await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/z1");
   await expect.poll(() => floor(el)?.selectedZoneId).toBe("z1");
+});
+
+it("Send during the room arrow's save keeps the order open and sends once", async () => {
+  const save = holdNext(server.saveDraft);
+  const { el, order } = await orderOnPhone({
+    previewPartyAllergy: vi.fn(async (_id: string, target: AllergySendTarget) =>
+      allergyView("none", target),
+    ),
+  });
+  await pressRoomArrow(order);
+  await save.asked;
+  pastEarlyPress();
+  await userEvent.click(
+    order.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
+  );
+  save.release();
+  await expect.poll(() => server.submitDraft.mock.calls.length).toBe(1);
+  expect(tableOrder(el)).toBe(order);
 });

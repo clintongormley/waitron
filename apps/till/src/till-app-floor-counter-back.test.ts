@@ -1103,3 +1103,25 @@ it("the Menu arrow skips the empty basket and Back reaches the preceding floor",
   await settledAt(before.index, before.pathname);
   expect(floor(el)).toBeTruthy();
 });
+
+it("disables both counter arrows while the order is busy", async () => {
+  const { el } = await onPhone("counter");
+  await startCounterBasket(el);
+  const screen = counter(el)!;
+  await showCounterMenu(screen);
+  const root = screen.shadowRoot!;
+  const arrows = () => [
+    root
+      .querySelector("till-basket")!
+      .shadowRoot!.querySelector("[data-order-top-bar]")!
+      .shadowRoot!.querySelector("wt-button")!.disabled,
+    root.querySelector("till-menu-switcher")!.shadowRoot!.querySelector("wt-icon-button")!.disabled,
+  ];
+  await expect.poll(arrows).toEqual([false, false]);
+  for (const key of ["busy", "orderInFlight", "payHeld"] as const) {
+    screen[key] = true;
+    await expect.poll(arrows).toEqual([true, true]);
+    screen[key] = false;
+    await expect.poll(arrows).toEqual([false, false]);
+  }
+});

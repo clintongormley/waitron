@@ -32,6 +32,13 @@ export class TillScreenBodies {
     this.#paidBill = tablePaidBill(options);
     this.counterPaidBill = new CounterPaidBill(options);
   }
+  #returnRoom() {
+    const { bill, deviceSettings } = this.options;
+    const id = this.options.barFloor().find((table) => table.id === bill.activeTableId)?.zoneId;
+    if (!id || !deviceSettings().deviceZoneAllows(id)) return undefined;
+    return this.options.zones().find((zone) => zone.id === id);
+  }
+
   #handOverQuestion() {
     const row = this.options.basketPaidInPart();
     const handOver = this.options.handOver;
@@ -308,6 +315,7 @@ export class TillScreenBodies {
       .setMenuCopies=${this.options.placement.menuOffers.tableSetMenuCopies()}
       .nextRoundMenu=${this.options.placement.menuOffers.nextRoundMenu}
       .ownSetMenuOffer=${this.options.placement.menuOffers.ownTableSetMenuOffer}
+      .returnRoom=${this.#returnRoom()}
       .activeTableId=${this.options.bill.activeTableId}
       .loading=${this.options.bill.tableOpening}
       .openingTable=${this.options.barFloor().find(({ id }) => id === this.options.openingTableId())}
@@ -448,6 +456,7 @@ export class TillScreenBodies {
           .setMenuCopies=${this.options.placement.menuOffers.tableSetMenuCopies()}
           .nextRoundMenu=${this.options.placement.menuOffers.nextRoundMenu}
           .ownSetMenuOffer=${this.options.placement.menuOffers.ownTableSetMenuOffer}
+          .returnRoom=${this.#returnRoom()}
           .activeTableId=${this.options.bill.activeTableId}
           .loading=${this.options.bill.tableOpening}
           .openingTable=${this.options.barFloor().find(({ id }) => id === this.options.openingTableId())}

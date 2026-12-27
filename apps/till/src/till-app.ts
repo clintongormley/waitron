@@ -5456,7 +5456,6 @@ export class TillApp extends TillStartup {
     return typeof said === "string" ? { code: "draft_unsaved", text: said } : null;
   }
 
-  /** The basket lets order `billId` go, unless it holds another order or one still being sent. */
   #releaseCounterOrder(billId: string): void {
     if (this.#counterOrderInFlight() || this.#store.id !== billId) return;
     this.#stationChoices.dismiss();
@@ -6416,10 +6415,11 @@ export class TillApp extends TillStartup {
               },
             ),
           )}
-        @order-to-room=${({ detail }: CustomEvent<{ zone?: string }>) =>
+        @order-to-room=${({ detail }: CustomEvent<{ zone?: string; blocked(): boolean }>) =>
           this.#requestLeave(async () => {
             const visit = this.#orderVisit;
-            if (!(await this.#tableDraftFlow.flushForFloor()) || visit !== this.#orderVisit) return;
+            const saved = await this.#tableDraftFlow.flushForFloor();
+            if (!saved || visit !== this.#orderVisit || detail.blocked()) return;
             this.billsMode = false;
             this.#leaveTable(detail.zone);
             if (!detail.zone)

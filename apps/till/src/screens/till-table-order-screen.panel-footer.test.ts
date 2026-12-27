@@ -383,7 +383,7 @@ describe("A803 no tab panel", () => {
     const bar = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-top-bar"]>(
       "wt-top-bar[data-order-top-bar]",
     )!;
-    el.zoneName = "Dining room";
+    el.returnRoom = { id: "z1", name: "Dining room" };
     await el.updateComplete;
     expect(bar.backLabel).toBe("Back to Dining room");
     const arrow = bar.shadowRoot!.querySelector("wt-button")!;
