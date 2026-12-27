@@ -64,7 +64,7 @@ it("leaves a refused reset in the dialog with the reason and lets the operator t
   });
 });
 
-it("offers a manual setup link when the restarted box still has not opened setup", async () => {
+it("keeps waiting without a manual link during a slow restart", async () => {
   const setupUrl = "/setup";
   const send = vi.fn<DashboardApi["resetThisBox"]>().mockResolvedValue({ setupUrl });
   const { el, root, field, confirm } = await mount(send);
@@ -86,7 +86,10 @@ it("offers a manual setup link when the restarted box still has not opened setup
     "/setup-api/status",
     expect.objectContaining({ cache: "no-store" }),
   );
-  expect(root.querySelector("a")?.getAttribute("href")).toBe(setupUrl);
+  expect(root.querySelector("[role=status]")?.textContent?.trim()).toBe(
+    "The box is taking longer than expected.",
+  );
+  expect(root.querySelector("a")).toBeNull();
   expect(root.querySelector("wt-input")).toBeNull();
   expect(send).toHaveBeenCalledTimes(1);
 });
@@ -108,7 +111,9 @@ it.each([
 
 it("shows the approved certificate warning and stops on Enter", async () => {
   const { root, field, el } = await mount();
-  expect(root.textContent).toContain("The box keeps its certificate. It restarts and opens Setup.");
+  expect(root.textContent).toContain(
+    "The box keeps its certificate. It restarts, ready to be set up again.",
+  );
   await page.elementLocator(field.shadowRoot!.querySelector("input")!).fill("reset");
   const closed = vi.fn();
   el.addEventListener("wt-close", closed);

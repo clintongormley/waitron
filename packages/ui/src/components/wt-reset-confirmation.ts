@@ -80,13 +80,19 @@ async function setupIsReady(signal: AbortSignal): Promise<boolean> {
   return response.ok && (await response.json())?.provisioned === false;
 }
 
-export async function waitForSetup(signal: AbortSignal, setupUrl: string) {
-  const deadline = performance.now() + 60_000;
-  while (!signal.aborted && performance.now() < deadline) {
-    if (await setupIsReady(signal).catch(() => false)) {
-      if (!signal.aborted) window.location.assign(setupUrl);
-      return;
+export async function waitForSetup(signal: AbortSignal, setupUrl: string, onSlow?: () => void) {
+  const timer = setTimeout(() => {
+    if (!signal.aborted) onSlow?.();
+  }, 60_000);
+  try {
+    while (!signal.aborted) {
+      if (await setupIsReady(signal).catch(() => false)) {
+        if (!signal.aborted) window.location.assign(setupUrl);
+        return;
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, 1000));
     }
-    await new Promise<void>((resolve) => setTimeout(resolve, 1000));
+  } finally {
+    clearTimeout(timer);
   }
 }

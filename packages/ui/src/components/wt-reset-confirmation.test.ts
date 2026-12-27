@@ -181,16 +181,21 @@ describe("waiting for Setup after a reset", () => {
     );
   });
 
-  it("gives up after a minute without opening Setup", async () => {
+  it("reports a slow restart after a minute and keeps asking until Setup is ready", async () => {
     question.mockImplementation(async () => answer({ provisioned: true }));
-    let done = false;
-    const waiting = waitForSetup(new AbortController().signal, SETUP).then(() => (done = true));
+    const slow = vi.fn();
+    const waiting = waitForSetup(new AbortController().signal, SETUP, slow);
     await vi.advanceTimersByTimeAsync(59_999);
-    expect(done).toBe(false);
-    await vi.advanceTimersByTimeAsync(1);
-    await waiting;
+    expect(slow).not.toHaveBeenCalled();
     expect(question).toHaveBeenCalledTimes(60);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(slow).toHaveBeenCalledOnce();
     expect(opened).toEqual([]);
+    question.mockResolvedValueOnce(answer({ provisioned: false }));
+    await vi.advanceTimersByTimeAsync(1000);
+    await waiting;
+    expect(opened).toEqual([SETUP]);
+    expect(slow).toHaveBeenCalledOnce();
   });
 
   it("asks nothing more once the person has left", async () => {

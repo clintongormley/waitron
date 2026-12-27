@@ -96,8 +96,9 @@ export class ResetThisBoxDialog extends LitElement {
       this.#draft?.commit(this.word);
       this.setupUrl = resetDestination(setupUrl, location.origin);
       this.waiting = true;
-      await waitForSetup(signal, this.setupUrl);
-      this.waiting = false;
+      await waitForSetup(signal, this.setupUrl, () => {
+        this.waiting = false;
+      });
     } catch (error) {
       if (signal.aborted) return;
       const code = codeOf(error);
@@ -121,9 +122,8 @@ export class ResetThisBoxDialog extends LitElement {
       ${
         this.setupUrl
           ? html`<p role="status">
-                ${t(this.waiting ? "servers.self_reset_wait" : "servers.self_reset_timeout")}
-              </p>
-              ${this.waiting ? nothing : html`<a href=${this.setupUrl}>${t("servers.self_reset_open")}</a>`}`
+              ${t(this.waiting ? "servers.self_reset_wait" : "servers.self_reset_timeout")}
+            </p>`
           : resetConfirmation({
               t,
               word: this.word,

@@ -3,7 +3,7 @@ import { page } from "vitest/browser";
 import { RESET_BOX } from "@waitron/shared";
 import { t } from "./i18n/t.js";
 
-it("boots the recovery control, allows retry after a lost reply and offers setup after a slow restart", async () => {
+it("boots the recovery control, allows retry after a lost reply and keeps waiting during a slow restart", async () => {
   const host = document.createElement("setup-recovery-reset");
   host.lang = "en-GB";
   document.body.append(host);
@@ -38,7 +38,7 @@ it("boots the recovery control, allows retry after a lost reply and offers setup
     expect(host.querySelector("a")).toBeNull();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(host.textContent).toContain(RESET_BOX.en["servers.self_reset_timeout"]);
-    expect(host.querySelector("a")?.getAttribute("href")).toBe("/");
+    expect(host.querySelector("a")).toBeNull();
   } finally {
     host.remove();
     listeners.abort();
