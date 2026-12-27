@@ -43,8 +43,9 @@ export class WtSelectingHeader extends LitElement {
         gap: var(--wt-space-2);
         height: calc(var(--wt-tap-min) + var(--wt-space-3));
         padding: 0 var(--wt-space-4) 0 var(--wt-space-3);
-        background: var(--wt-color-text);
-        color: var(--wt-color-surface);
+        /* The colour of a ticked dish on the till's order. */
+        background: var(--wt-color-surface-lifted);
+        color: var(--wt-color-text);
       }
 
       .chosen {
@@ -60,7 +61,7 @@ export class WtSelectingHeader extends LitElement {
       .title {
         flex: 1;
         min-width: 0;
-        font-size: var(--wt-font-size-lg);
+        font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-bold);
       }
 
@@ -70,15 +71,11 @@ export class WtSelectingHeader extends LitElement {
 
       wt-button {
         flex: none;
-        --wt-action-text: var(--wt-color-surface);
-        --wt-action-border: var(--wt-field-line-width) solid currentColor;
-        --wt-action-border-color: currentColor;
-        --wt-action-radius: var(--wt-radius-md);
-        --wt-action-padding: 0 var(--wt-space-3);
-        --wt-focus-ring: var(
-          --pointer-focus-ring,
-          var(--wt-field-line-width-active) solid var(--wt-color-surface)
-        );
+      }
+
+      wt-button[part="cancel"] {
+        --wt-action-text: var(--wt-color-primary-text);
+        --wt-action-padding: 0 var(--wt-space-1) 0 var(--wt-space-2);
       }
 
       :host([layout="dashboard"][open]) {
@@ -88,14 +85,18 @@ export class WtSelectingHeader extends LitElement {
         z-index: 4;
         flex-wrap: wrap;
         align-items: start;
+        gap: var(--wt-space-1);
         block-size: auto;
         margin-block-end: var(--wt-space-3);
-        padding: var(--wt-space-2) var(--wt-space-3);
+        padding: var(--wt-space-1);
         border-radius: var(--wt-radius-md);
+        background: var(--wt-color-row-selected);
+        /* Rows passing under a stuck bar would show in its rounded corners. */
+        box-shadow: 0 0 0 var(--wt-space-1) var(--wt-form-actions-surface, var(--wt-color-bg));
       }
 
       :host([layout="dashboard"][open]:not([data-compact])) .actions {
-        margin-inline-start: var(--wt-space-2);
+        margin-inline-start: var(--wt-space-1);
       }
 
       /* Centres the count on Cancel, and on the first line of actions when they wrap. */
@@ -107,7 +108,11 @@ export class WtSelectingHeader extends LitElement {
         flex: 0 1 auto;
         display: grid;
         font-variant-numeric: tabular-nums;
-        overflow-wrap: anywhere;
+      }
+
+      .counted,
+      .out-of-sight {
+        white-space: nowrap;
       }
 
       .title[data-width-label] > span,
@@ -118,6 +123,7 @@ export class WtSelectingHeader extends LitElement {
       .title[data-width-label]::after {
         content: attr(data-width-label);
         visibility: hidden;
+        white-space: nowrap;
       }
 
       .actions {
@@ -149,6 +155,7 @@ export class WtSelectingHeader extends LitElement {
         inline-size: var(--wt-tap-min);
         block-size: var(--wt-tap-min);
         cursor: pointer;
+        margin-inline: calc((var(--wt-space-5) - var(--wt-tap-min)) / 2 + var(--wt-space-2));
       }
 
       /* The drawn box starts level with Cancel above it. */
@@ -171,53 +178,46 @@ export class WtSelectingHeader extends LitElement {
         opacity: var(--wt-opacity-disabled);
       }
 
-      /* The bar's own ink: the tick box's usual edge is under 3 to 1 on the bar. */
       .all .tick-box {
-        border-color: currentColor;
         pointer-events: none;
       }
 
+      .all .tick-box:not([data-ticked]) {
+        background: var(--wt-color-surface);
+      }
+
       .all input:focus-visible + .tick-box {
-        outline: var(--pointer-focus-ring, var(--wt-field-line-width-active) solid currentColor);
+        outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
 
-      .actions > wt-button[variant="danger"] {
-        --wt-action-danger-text: var(--wt-color-surface);
-        --wt-action-border: var(--wt-field-line-width) solid transparent;
-      }
-
-      .actions > wt-button[variant="danger"][disabled]:not([loading]) {
-        --wt-action-danger-text: var(--wt-color-on-danger-disabled);
-      }
-
-      .actions > wt-button:not([variant="danger"]),
-      wt-row-actions::part(trigger) {
-        --wt-action-border-color: var(--wt-color-border);
-        --wt-action-border: var(--wt-field-line-width) solid var(--wt-action-border-color);
-      }
-
-      .actions > wt-button[variant="secondary"] {
-        --wt-action-background: transparent;
-      }
-
-      /* Loading replaces this padding with wt-button's spinner and its gap; keep them in step. */
-      .actions > wt-button[data-can-load]:not([loading]) {
+      /* At rest, an action's sides hold what a running one shows between narrower sides: the
+         spinner and its gap. */
+      .actions > wt-button {
+        --running-side: calc(var(--wt-space-1) + var(--wt-field-line-width));
         --wt-action-padding: 0
-          calc(
-            var(--wt-space-3) +
-              (var(--wt-font-size-lg) + var(--wt-space-2) + var(--wt-space-1) / 2) / 2
-          );
+          calc(var(--running-side) + (var(--wt-font-size-lg) + var(--wt-space-1)) / 2);
+      }
+
+      .actions > wt-button[loading] {
+        --wt-action-padding: 0 var(--running-side);
+      }
+
+      .actions > wt-button[loading]::part(button) {
+        gap: var(--wt-space-1);
+      }
+
+      .actions > wt-button[variant="danger"] {
+        --wt-action-background: var(--wt-color-surface);
+        --wt-action-hover: var(--wt-color-surface);
+        --wt-action-danger-text: var(--wt-color-danger);
+        --wt-action-border: var(--wt-field-line-width) solid var(--wt-color-danger);
+        --wt-action-disabled-opacity: 0.7;
       }
 
       wt-row-actions::part(trigger) {
-        color: var(--wt-color-surface);
-        border: var(--wt-action-border);
-        --wt-action-native-icon-color: var(--wt-color-surface);
-        --wt-focus-ring: var(
-          --pointer-focus-ring,
-          var(--wt-field-line-width-active) solid var(--wt-color-surface)
-        );
+        background: var(--wt-color-surface);
+        border: var(--wt-field-line-width) solid var(--wt-color-border);
       }
 
       ${actionChoiceStyles}
@@ -251,7 +251,6 @@ export class WtSelectingHeader extends LitElement {
   @property({ attribute: "more-label" }) moreLabel = "";
   @property({ attribute: false }) countWidthLabel = "";
   @property({ attribute: false }) actions: readonly SelectingAction[] = [];
-  @property({ type: Boolean, attribute: "empty-selection" }) emptySelection = false;
   @property({ type: Boolean, attribute: "cancel-disabled" }) cancelDisabled = false;
   /** Names the tick box for all; without it the dashboard layout has no box. */
   @property({ attribute: "select-all-label" }) selectAllLabel = "";
@@ -384,14 +383,7 @@ export class WtSelectingHeader extends LitElement {
           html`<wt-button
             data-test=${action.id}
             ?data-destructive=${action.destructive}
-            ?data-can-load=${action.loading !== undefined}
-            variant=${
-              action.destructive
-                ? action.disabled && !action.loading && !this.emptySelection
-                  ? "secondary"
-                  : "danger"
-                : "ghost"
-            }
+            variant=${action.destructive ? "danger" : "secondary"}
             .disabled=${Boolean(action.disabled && (action.destructive || !action.loading))}
             .loading=${action.loading ?? false}
             @click=${(event: Event) => this.activate(event, action)}
@@ -485,9 +477,24 @@ export class WtSelectingHeader extends LitElement {
         part="count"
         class=${this.open ? "title" : "visually-hidden"}
         data-width-label=${this.countWidthLabel || nothing}
-        ><span>${this.open ? this.label : ""}</span></span
+        >${this.open ? this.renderCount() : nothing}</span
       >
     </div>`;
+  }
+
+  /** The label's first word, the words after it, and what follows the comma: the only place the
+   * number may take a second line. */
+  private renderCount() {
+    const comma = this.label.indexOf(", ");
+    const counted = comma < 0 ? this.label : this.label.slice(0, comma + 1);
+    const outOfSight = comma < 0 ? "" : this.label.slice(comma + 2);
+    const [first = ""] = counted.match(/^\S*/)!;
+    return html`<span
+      ><span class="counted"
+        ><span class="first">${first}</span
+        ><span class="rest">${counted.slice(first.length)}</span></span
+      >${outOfSight ? html` <span class="out-of-sight">${outOfSight}</span>` : nothing}</span
+    >`;
   }
 
   override render() {

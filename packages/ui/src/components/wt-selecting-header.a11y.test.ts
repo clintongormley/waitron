@@ -7,6 +7,23 @@ import "./wt-selecting-header.js";
 
 afterEach(cleanup);
 
+/** The WCAG ratio of two opaque CSS colours, read back from what the browser paints. */
+function contrast(a: string, b: string): number {
+  const canvas = new OffscreenCanvas(1, 1).getContext("2d")!;
+  const [high, low] = [a, b]
+    .map((colour) => {
+      canvas.fillStyle = colour;
+      canvas.fillRect(0, 0, 1, 1);
+      const [red, green, blue] = [...canvas.getImageData(0, 0, 1, 1).data].map((channel) => {
+        const share = channel / 255;
+        return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
+    })
+    .sort((one, other) => other - one);
+  return (high! + 0.05) / (low! + 0.05);
+}
+
 describe.each(["light", "dark"] as const)("wt-selecting-header a11y (%s theme)", (theme) => {
   test("closed", async () => {
     await mountThemed('<wt-selecting-header label="3 selected" cancel-label="Cancel">', theme);
@@ -62,4 +79,36 @@ describe.each(["light", "dark"] as const)("wt-selecting-header a11y (%s theme)",
     await header.updateComplete;
     await expectNoA11yViolations(host);
   });
+
+  test.each(["till", "dashboard"])(
+    "the %s bar's edges, rings and words stand out from what is behind them",
+    async (layout) => {
+      const header = (await mountThemed(
+        `<wt-selecting-header layout="${layout}" open label="3 selected" cancel-label="Cancel">`,
+        theme,
+      )) as WtSelectingHeader;
+      Object.assign(header, { selectAllLabel: "Select all", selectableCount: 3 });
+      header.actions = [{ id: "delete", label: "Delete", destructive: true }];
+      await header.updateComplete;
+      const bar = getComputedStyle(header).backgroundColor;
+      const button = (selector: string) =>
+        getComputedStyle(
+          header
+            .shadowRoot!.querySelector(selector)!
+            .shadowRoot!.querySelector<HTMLElement>("button")!,
+        );
+      const count = getComputedStyle(header.shadowRoot!.querySelector('[role="status"]')!);
+      expect(contrast(count.color, bar)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(button('[part="cancel"]').color, bar)).toBeGreaterThanOrEqual(4.5);
+      header.focusCancel();
+      expect(contrast(button('[part="cancel"]').outlineColor, bar)).toBeGreaterThanOrEqual(3);
+      if (layout === "till") return;
+      const remove = button('[data-test="delete"]');
+      expect(contrast(remove.color, remove.backgroundColor)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(remove.borderTopColor, bar)).toBeGreaterThanOrEqual(3);
+      const box = getComputedStyle(header.shadowRoot!.querySelector(".tick-box")!);
+      expect(contrast(box.borderTopColor, bar)).toBeGreaterThanOrEqual(3);
+      expect(contrast(box.borderTopColor, box.backgroundColor)).toBeGreaterThanOrEqual(3);
+    },
+  );
 });

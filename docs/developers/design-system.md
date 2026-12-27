@@ -2103,8 +2103,7 @@ Use the dashboard layout of `wt-selecting-header` directly below Search. Keep th
 open it when you enter Select mode. Pass the count, Cancel and More actions labels in the current
 language. Use `cancel-accessible-label` when another Cancel on the page has a different purpose.
 Cancel is at the left and a destructive action at the right edge.
-Pass action IDs, labels and any destructive, disabled or loading states. Set `empty-selection` at
-zero so an unavailable destructive action keeps its danger colour. Handle `wt-selecting-action`
+Pass action IDs, labels and any destructive, disabled or loading states. Handle `wt-selecting-action`
 using its `detail.action` ID. `focusAction(id)` focuses that action's button; Units calls it before
 opening its destination picker so the dialog can return focus to Move to… on browsers that leave
 focus where it was after a click.

@@ -182,7 +182,6 @@ export function productSelectionBar(options: {
     layout="dashboard"
     .open=${options.selecting}
     .label=${label}
-    .emptySelection=${options.count === 0}
     .countWidthLabel=${countOf("folders.selected", Math.max(2, options.count))}
     .cancelLabel=${t("action.cancel")}
     .moreLabel=${t("action.more_actions")}

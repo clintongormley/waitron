@@ -2497,7 +2497,6 @@ export class MenusScreen extends LitElement {
       layout="dashboard"
       .open=${this.structureSelecting}
       .label=${countOf("folders.selected", count)}
-      .emptySelection=${count === 0}
       .cancelLabel=${t("action.cancel")}
       .cancelAccessibleLabel=${t("menus.cancel_selection")}
       .cancelDisabled=${busy}
