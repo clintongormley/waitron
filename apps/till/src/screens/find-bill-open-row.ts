@@ -1,4 +1,4 @@
-import { mapLook } from "../state/floor-look.js";
+import { mapLook, TAB_KINDS } from "../state/floor-look.js";
 import { counterDishSummary, counterBalance } from "../widgets/counter-floor-row.js";
 import { readyToHandOver } from "../state/counter-ready.js";
 import type { BillSnapshot } from "./find-bill-open.js";
@@ -67,7 +67,7 @@ export function openRow(
     if (b.countedPending) return t("bill_pay.counted_pending");
     if (b.collectionStatus === "left_without_paying") return t("find_bill.left");
     if (job)
-      return html`<span data-mark=${look?.top ?? nothing}
+      return html`<span data-mark=${look?.top && TAB_KINDS.has(look.top) ? look.top : nothing}
         >${[job.text, job.time].filter(Boolean).join(" ")}</span
       >`;
     if (ready) return t("find_page.ready");

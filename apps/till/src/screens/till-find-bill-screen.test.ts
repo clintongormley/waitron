@@ -317,6 +317,26 @@ it("counts a search only once its own answer arrives, never while it waits or af
   );
   await vi.waitFor(() => expect(topBar(el).subtitle).toBe("2 found"));
 });
+it("keeps Held grey and draws a hollow dashed ring for clearing", async () => {
+  await pageAt(390, 844);
+  const rows = [
+    billRow({ partyId: "v-2", tables: ["2"] }),
+    billRow({ partyId: "v-3", workingOrderId: "wo-3", tables: ["3"] }),
+  ];
+  const { el } = await mount(findBillApi(async () => json(openPage(rows))));
+  const table = { ...openTable, pendingToServe: 0 };
+  const tables = [
+    { ...table, signals: [{ kind: "held", count: 2 }] },
+    { ...table, id: "t3", party: { ...table.party, id: "v-3" }, condition: "needs_clearing" },
+  ];
+  Object.assign(el, { snapshot: { tables, orders: [] } });
+  const [held, clearing] = await ready(el);
+  expect(words(held)).toContain(t("floor.job_held"));
+  expect.soft(held!.querySelector("[data-mark]")).toBeNull();
+  const ring = getComputedStyle(clearing!.querySelector('[data-mark="clearing"]')!, "::before");
+  expect.soft(ring.outlineStyle).toBe("dashed");
+  expect(ring.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+});
 it("shows the floor job and the counter dishes, and opens a ready order for handover", async () => {
   const table = billRow({ partyId: "v-2" });
   const counter = billRow({ workingOrderId: "wo-1", orderStatus: "placed", tables: [] });

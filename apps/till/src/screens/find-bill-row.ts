@@ -295,6 +295,10 @@ export const findBillRowStyles = css`
     margin-inline-end: var(--wt-space-1);
     background: currentColor;
   }
+  :is([data-mark="clearing"], [data-mark="moving"])::before {
+    background: transparent;
+    outline: var(--floor-mark-outline);
+  }
   .sale.tip {
     grid-template-columns: minmax(0, 1fr) auto;
   }
