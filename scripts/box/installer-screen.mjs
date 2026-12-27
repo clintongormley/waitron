@@ -23,14 +23,20 @@ export function installerScreen(
     stage: failed ? "refused" : stage,
     disk: disk === "bitlocker" ? "windows" : disk,
     keyboardConnected,
+    showStopKey:
+      keyboardConnected &&
+      (stage === "erase-countdown" || (stage === "waitron-found" && hardware === null)),
     usbPresent,
     hardware,
     stopReason: failed ? "boot-failed" : stopReason,
-    ...(stopReason === "sequence-invalid" && {
+    ...((stopReason === "write-failed" || stopReason === "sequence-invalid") && {
       writingStarted: state.refusal?.writingStarted !== false,
     }),
     releaseVersion,
-    remainingMs: state.deadlineMs === null ? null : Math.max(0, state.deadlineMs - state.atMs),
+    remainingSeconds:
+      state.deadlineMs === null
+        ? null
+        : Math.max(0, Math.ceil((state.deadlineMs - state.atMs) / 1000)),
     returnNotice: returning
       ? { tag: state.target?.venueTag ?? null, reinstallBlockedBy: hardware }
       : null,

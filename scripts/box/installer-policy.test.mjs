@@ -1895,6 +1895,15 @@ describe("a result answers only the request that asked for it", () => {
 describe("the 60 seconds before an unattended erase", () => {
   it("Windows disk, ram-ready, online, clock set, verified at 1000 → wait with deadline 61000; tick at 60999 → wait; tick at 61000 → write-owned-target with the internal disk id", () => {
     const decisions = play([...TO_VERIFIED, tick(60_999), tick(61_000)]);
+    const local = { keyboardConnected: true };
+    expect(installerScreen(decisions[5].state, null, local)).toMatchObject({
+      remainingSeconds: 1,
+      showStopKey: true,
+    });
+    expect(installerScreen(decisions[6].state, null, local)).toMatchObject({
+      remainingSeconds: null,
+      showStopKey: false,
+    });
     expect(decisions[4]).toEqual({
       action: "wait",
       diskId: null,
@@ -2224,6 +2233,7 @@ describe("guard 2: no final restart while the stick is in (Review Focus 4)", () 
         refusal: { reason: "write-failed", hardware: null, releaseVersion: null },
       },
     });
+    expect(installerScreen(decisions[6].state).writingStarted).toBe(true);
     expect(decisions.slice(7).map((d) => d.action)).toEqual(["wait", "wait", "wait"]);
   });
 
@@ -2878,6 +2888,10 @@ describe("minimum installation disk size", () => {
     const seen = { ...waitronSeen(SANTET), sizeBytes };
     const [found, boot] = play([seen, tick(16_000)]);
     expect(installerStatus(found.state).hardware).toBe(reason);
+    expect(installerScreen(found.state, null, { keyboardConnected: true })).toMatchObject({
+      showStopKey: false,
+      returnNotice: { reinstallBlockedBy: reason },
+    });
     expect(boot.action).toBe("boot-installed");
     const stopped = last(play([seen, key(5000), submit("Bar Santet", 6000)]));
     expect(installerStatus(stopped.state)).toMatchObject({
@@ -3010,20 +3024,22 @@ describe("the local installer screen", () => {
       hardware: "secure-boot-off",
       releaseVersion: null,
       removal: null,
-      remainingMs: 15000,
+      remainingSeconds: 15,
+      showStopKey: false,
       network: null,
       returnNotice: { tag, reinstallBlockedBy: "secure-boot-off" },
     });
+    expect(screen([waitronSeen()], { keyboardConnected: true }).showStopKey).toBe(true);
     const paused = [...events, key(2000)];
     expect(screen([...paused, tick(3000)])).toMatchObject({
       stage: "reinstall-screen",
-      remainingMs: 119000,
+      remainingSeconds: 119,
       returnNotice: { tag, reinstallBlockedBy: "secure-boot-off" },
     });
     expect(screen([...paused, tick(122000)])).toMatchObject({
       stage: "booting",
       returnNotice: null,
-      remainingMs: null,
+      remainingSeconds: null,
     });
     expect(installerStatus(found)).not.toHaveProperty("returnNotice");
   });
@@ -3061,7 +3077,8 @@ describe("the local installer screen", () => {
     const countdown = [observed(survey([blankDisk()]), null, 0), ...TO_VERIFIED.slice(1)];
     expect(screen(countdown)).toMatchObject({
       stage: "erase-countdown",
-      remainingMs: 60000,
+      remainingSeconds: 60,
+      showStopKey: false,
       removal: "allowed",
     });
     const removed = [...countdown, usbRemoved(2000)];
