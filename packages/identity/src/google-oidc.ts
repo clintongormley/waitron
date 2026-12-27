@@ -6,7 +6,7 @@ import { and, eq, gt, inArray, lte } from "drizzle-orm";
 import { isUniqueViolation, signInChallenges, persons, withFoldedPersonChanges } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
-import { startManagementSession } from "./management-session.js";
+import { dashboardAddress, startManagementSession } from "./management-session.js";
 import type { ManagementSession } from "./management-session.js";
 import { verifyOwnCredentials } from "./profile.js";
 
@@ -92,6 +92,7 @@ export async function claimGoogleState(
   tx: Transaction,
   input: { state: string; now?: Date },
 ): Promise<GoogleOidcClaim> {
+  if (dashboardAddress() !== null) throw new AppError("google.invalid", {});
   const rows = await tx
     .delete(signInChallenges)
     .where(
@@ -147,6 +148,7 @@ export async function loginWithGoogle(
   tx: Transaction,
   input: { subject: string },
 ): Promise<ManagementSession> {
+  if (dashboardAddress() !== null) throw new AppError("google.invalid", {});
   const [person] = await tx
     .select({ id: persons.id, status: persons.status, totpSecret: persons.totpSecret })
     .from(persons)

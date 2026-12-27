@@ -10,6 +10,7 @@ export const webauthnCredentials = table(
   "webauthn_credentials",
   {
     id: id("id").primaryKey().$defaultFn(newId),
+    outsideAddress: label("outside_address"),
     personId: id("person_id").notNull(),
     /** The credential id the authenticator returned, base64url. */
     credentialId: label("credential_id").notNull(),

@@ -29,7 +29,7 @@ function passkeyCredential(id = "cred-abc"): PublicKeyCredential {
   } as PublicKeyCredential;
 }
 
-const PASSKEY = { id: "pk1", name: null, createdAt: "", lastUsedAt: null, provider: null };
+const PASSKEY = { id: "pk1", createdAt: "", lastUsedAt: null, worksHere: true, provider: null };
 
 function profile(overrides: Partial<OwnProfile> = {}): OwnProfile {
   return {
@@ -304,6 +304,12 @@ describe("the ways in", () => {
     api.getProfile.mockResolvedValue(profile());
     api.liveData.invalidate([{ type: "persons" }]);
     await vi.waitFor(() => expect(passkeyButton()).toBeNull());
+    expect(field(root, "current-password")).not.toBeNull();
+  });
+
+  it("keeps password confirmation when the only passkey belongs to another address", async () => {
+    const { root } = await mount(profile({ passkeys: [{ ...PASSKEY, worksHere: false }] }));
+    expect(root.querySelector("[data-test=use-passkey]")).toBeNull();
     expect(field(root, "current-password")).not.toBeNull();
   });
 

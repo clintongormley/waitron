@@ -8,11 +8,12 @@ import { loginEmailKey, persons } from "@waitron/db";
 import { normalizeEmail } from "./email.js";
 import { foldForUniqueness } from "./fold.js";
 import { hashPassword, verifyPassword } from "./verify-password.js";
-import { verifyTotp } from "./totp.js";
-import { consumeRecoveryCode } from "./mfa.js";
+import { totpStep, generateTotpSecret } from "./totp.js";
+import { consumeRecoveryCode, matchesRecoveryCode } from "./mfa.js";
 import type { Permission } from "./permissions.js";
 import { holds, type PersonAuthority } from "./authority.js";
 import {
+  dashboardAddress,
   resolveManagementSession,
   startManagementSession,
   type ManagementSession,
@@ -29,6 +30,8 @@ const PERSON_LOGIN_COLUMNS = {
   status: persons.status,
   passwordHash: persons.passwordHash,
   totpSecret: persons.totpSecret,
+  lastLoginStep: persons.lastLoginStep,
+  outsideFailures: persons.outsideFailures,
 };
 // Extracted so `PersonLoginRow` is INFERRED from the query, keeping `status` the column's literal
 // union rather than a widened `string`.
@@ -107,6 +110,7 @@ async function completeManagerLogin(
     checked?: SecretCheck;
   },
   person: PersonLoginRow | undefined,
+  purpose: "dashboard" | "confirmation",
   missingFactorCode: "totp.required" | "password.invalid",
 ): Promise<ManagementSession> {
   const personId = person?.id ?? null;
@@ -134,8 +138,11 @@ async function completeManagerLogin(
       throw new AppError(missingFactorCode, {}, { reason: "missing_code" });
     }
     const secret = openText(input.totpKeyRing, "totp", person.totpSecret);
+    const step =
+      input.totp !== undefined && secret !== null ? totpStep(input.totp, secret.value) : null;
     const totpOk =
-      input.totp !== undefined && secret !== null && verifyTotp(input.totp, secret.value);
+      step !== null && (purpose === "confirmation" || step > (person.lastLoginStep ?? -1));
+    if (totpOk && purpose === "dashboard") await recordStep(tx, person.id, step);
     const recoveryOk =
       !totpOk &&
       input.recoveryCode !== undefined &&
@@ -166,9 +173,10 @@ export async function loginManager(
     /** From {@link checkManagerPassword}, taken before the transaction opened. */
     checked?: SecretCheck;
   },
+  purpose: "dashboard" | "confirmation" = "dashboard",
 ): Promise<ManagementSession> {
   const person = await findPersonLogin(tx, { email: input.email });
-  return completeManagerLogin(tx, input, person, "totp.required");
+  return completeManagerLogin(tx, input, person, purpose, "totp.required");
 }
 
 export async function loginManagerById(
@@ -189,6 +197,7 @@ export async function loginManagerById(
     tx,
     input,
     person,
+    "confirmation",
     input.askForCode ? "totp.required" : "password.invalid",
   );
 }
@@ -207,4 +216,98 @@ export async function authorizeManager(
     throw new AppError("authorization.not_permitted", { permission: args.permission });
   }
   return { authorizedBy: personId, authority };
+}
+
+const DUMMY_SECRET = generateTotpSecret();
+const WINDOW_MS = 15 * 60 * 1000;
+
+export function outsideLoginBlocked(failures: PersonLoginRow["outsideFailures"], now: number) {
+  // A later deadline was set before the clock moved back.
+  return (
+    failures != null &&
+    !Array.isArray(failures) &&
+    failures.until > now &&
+    failures.until <= now + WINDOW_MS
+  );
+}
+
+async function recordStep(tx: Transaction, id: string, step: number) {
+  await tx.update(persons).set({ lastLoginStep: step }).where(eq(persons.id, id));
+}
+
+// Return null so the caller commits a failed second proof before sending password.invalid.
+export async function loginOutsideManager(
+  tx: Transaction,
+  input: Parameters<typeof loginManager>[1] & { checked: SecretCheck },
+) {
+  const person = await findPersonLogin(tx, { email: input.email });
+  const matches = trustedVerdict(
+    input.checked,
+    person?.id ?? null,
+    input.password,
+    person?.passwordHash ?? DUMMY,
+  );
+  if (!(await outsideProof(tx, person, input, matches === true, true)) || !person) return null;
+  return startManagementSession(tx, { method: "password", personId: person.id });
+}
+
+type OutsideProof = { totpKeyRing: KeyRing; totp?: string; recoveryCode?: string };
+
+export async function outsideResetProof(
+  tx: Transaction,
+  input: OutsideProof & { email: string },
+  matchedId: string | undefined,
+  consume: boolean,
+) {
+  const person = await findPersonLogin(tx, { email: input.email });
+  return outsideProof(
+    tx,
+    person,
+    input,
+    matchedId !== undefined && person?.id === matchedId,
+    consume,
+  );
+}
+
+async function outsideProof(
+  tx: Transaction,
+  person: PersonLoginRow | undefined,
+  input: OutsideProof,
+  matches: boolean,
+  consume: boolean,
+) {
+  const secret = person?.totpSecret ? openText(input.totpKeyRing, "totp", person.totpSecret) : null;
+  const token = input.totp ?? "";
+  const shaped = /^[0-9]{6}$/.test(token);
+  const step = totpStep(shaped ? token : "000000", secret?.value ?? DUMMY_SECRET);
+  const recovery = await matchesRecoveryCode(tx, person?.id ?? "", input.recoveryCode ?? "");
+  if (!matches || person?.status !== "active" || !person.totpSecret || dashboardAddress() === null)
+    return false;
+  const now = Date.now();
+  const failures = person.outsideFailures ?? [];
+  if (outsideLoginBlocked(failures, now)) return false;
+  if (
+    !input.recoveryCode &&
+    secret &&
+    shaped &&
+    step !== null &&
+    step > (person.lastLoginStep ?? -1)
+  ) {
+    if (consume) await recordStep(tx, person.id, step);
+  } else if (
+    token !== "" ||
+    !recovery ||
+    !input.recoveryCode ||
+    (consume && !(await consumeRecoveryCode(tx, person.id, input.recoveryCode)))
+  ) {
+    const recent = Array.isArray(failures)
+      ? failures.filter((time) => time > now - WINDOW_MS && time <= now)
+      : [];
+    await tx
+      .update(persons)
+      .set({ outsideFailures: recent.length >= 4 ? { until: now + WINDOW_MS } : [...recent, now] })
+      .where(eq(persons.id, person.id));
+    return false;
+  }
+  return true;
 }

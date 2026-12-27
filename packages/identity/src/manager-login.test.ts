@@ -1,3 +1,13 @@
+import { scrypt, timingSafeEqual } from "node:crypto";
+import { verifySync } from "otplib";
+import {
+  checkTemporaryPassword,
+  completeDashboardPasswordReset,
+  completeInvitationByCode,
+  issueAccountAction,
+} from "./account-action.js";
+import { replaceRecoveryCodes } from "./mfa.js";
+import { withOutsideDashboard } from "./management-session.js";
 import { sealText } from "@waitron/credentials";
 import { CORE_MIGRATIONS, withTransaction, dashboardSessions, persons } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
@@ -16,6 +26,8 @@ import {
 } from "../test/fixtures.js";
 import {
   authorizeManager,
+  loginOutsideManager,
+  checkManagerPassword,
   loginManager,
   loginManagerById,
   personIdForLoginEmail,
@@ -30,6 +42,33 @@ vi.mock("./verify-password.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./verify-password.js")>();
   return { ...actual, verifyPassword: vi.fn(actual.verifyPassword) };
 });
+
+vi.mock("node:crypto", async (original) => {
+  const crypto = await original<typeof import("node:crypto")>();
+  return {
+    ...crypto,
+    scrypt: vi.fn(crypto.scrypt),
+    timingSafeEqual: vi.fn(crypto.timingSafeEqual),
+  };
+});
+vi.mock("otplib", async (original) => {
+  const otp = await original<typeof import("otplib")>();
+  return { ...otp, verifySync: vi.fn(otp.verifySync) };
+});
+
+async function checkedWork<T>(attempt: () => Promise<T>) {
+  vi.mocked(scrypt).mockClear();
+  vi.mocked(verifySync).mockClear();
+  vi.mocked(timingSafeEqual).mockClear();
+  const result = await attempt();
+  expect(scrypt).toHaveBeenCalledTimes(1);
+  expect(verifySync).toHaveBeenCalledTimes(1);
+  // Recovery hashes are compared as 64 hex characters, password and reset digests as raw bytes.
+  expect(vi.mocked(timingSafeEqual).mock.calls.filter(([a]) => a.byteLength === 64)).toHaveLength(
+    10,
+  );
+  return result;
+}
 
 const suite = useVenueDb({
   resetPerTest: false,
@@ -635,4 +674,225 @@ describe("authorizeManager", () => {
     );
     expect(await lastSeen()).not.toBe(aged);
   });
+});
+
+async function outside(input: Omit<LoginAttempt, "personId">) {
+  const checked = await checkManagerPassword(suite.db, input, input.password);
+  return withOutsideDashboard("staff.example", () =>
+    run((tx) => loginOutsideManager(tx, { ...input, checked, totpKeyRing: TOTP_KEY_RING })),
+  );
+}
+
+describe("outside password sign-in", () => {
+  it("requires both proofs and runs one password check for every refusal", async () => {
+    for (const [cause, attempt] of Object.entries(await refusalCauses())) {
+      vi.mocked(verifyPassword).mockClear();
+      expect(await checkedWork(() => outside(attempt)), cause).toBeNull();
+      expect(verifyPassword, cause).toHaveBeenCalledTimes(1);
+    }
+    const email = "no-factor@x.com";
+    await seedManager(suite.db, { email });
+    expect(await outside({ email, password: "correct horse" })).toBeNull();
+  });
+
+  it.each([
+    ["authenticator", true],
+    ["authenticator", false],
+    ["recovery", true],
+    ["recovery", false],
+  ] as const)("spends a concurrent %s proof once, outside first %s", async (kind, first) => {
+    const email = kind + "-" + String(first) + "@x.com";
+    const personId = await seedManager(suite.db, { email });
+    const secret = await withAuthenticator(personId);
+    const proof =
+      kind === "authenticator"
+        ? { totp: generateSync({ secret }) }
+        : { recoveryCode: (await run((tx) => replaceRecoveryCodes(tx, personId)))[0]! };
+    const input = { email, password: "correct horse", ...proof, totpKeyRing: TOTP_KEY_RING };
+    const check = () => checkManagerPassword(suite.db, input, input.password);
+    const [home, away] = await Promise.all([check(), check()]);
+    const local = () => run((tx) => loginManager(tx, { ...input, checked: home }));
+    const remote = () =>
+      withOutsideDashboard("staff.example", () =>
+        run((tx) => loginOutsideManager(tx, { ...input, checked: away })),
+      );
+    if (first) {
+      const [winner, refusal] = await Promise.all([remote(), codeOf(local)]);
+      expect(winner?.personId).toBe(personId);
+      expect(refusal).toBe("password.invalid");
+    } else {
+      const [winner, refusal] = await Promise.all([local(), remote()]);
+      expect(winner.personId).toBe(personId);
+      expect(refusal).toBeNull();
+    }
+  });
+
+  it.each([4, 5])("ignores %i failures from before a backward clock correction", async (count) => {
+    const email = "clock-" + String(count) + "@x.com";
+    const personId = await seedManager(suite.db, { email });
+    await withAuthenticator(personId);
+    const [recoveryCode] = await run((tx) => replaceRecoveryCodes(tx, personId));
+    const input = { email, password: "correct horse" };
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 86400000);
+    try {
+      for (let i = 0; i < count; i++) expect(await outside(input)).toBeNull();
+    } finally {
+      clock.mockRestore();
+    }
+    expect(await outside(input)).toBeNull();
+    expect((await outside({ ...input, recoveryCode }))?.personId).toBe(personId);
+  });
+
+  it("counts only recent second-proof failures across spellings and never prolongs a block", async () => {
+    const email = "limit@x.com";
+    const personId = await seedManager(suite.db, { email });
+    await withAuthenticator(personId);
+    const codes = await run((tx) => replaceRecoveryCodes(tx, personId));
+    const input = { email, password: "correct horse" };
+    const start = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+    try {
+      await outside(input);
+      clock.mockReturnValue(start + 900000);
+      await outside({ ...input, password: "wrong" });
+      await Promise.all(
+        Array.from({ length: 4 }, () => outside({ ...input, email: " LIMIT@X.COM " })),
+      );
+      expect((await outside({ ...input, recoveryCode: codes[0] }))?.personId).toBe(personId);
+      expect(await outside({ ...input, recoveryCode: codes[0] })).toBeNull();
+      clock.mockReturnValue(start + 1799999);
+      expect(await checkedWork(() => outside({ ...input, recoveryCode: codes[1] }))).toBeNull();
+      expect(
+        (
+          await run((tx) =>
+            loginManager(tx, { ...input, recoveryCode: codes[2], totpKeyRing: TOTP_KEY_RING }),
+          )
+        ).personId,
+      ).toBe(personId);
+      clock.mockReturnValue(start + 1800000);
+      expect((await outside({ ...input, recoveryCode: codes[1] }))?.personId).toBe(personId);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+});
+
+it("does not allow two outside guesses in one attempt or spend either code on refusal", async () => {
+  const email = "two@x.com";
+  const personId = await seedManager(suite.db, { email });
+  const secret = await withAuthenticator(personId);
+  const [recoveryCode] = await run((tx) => replaceRecoveryCodes(tx, personId));
+  const input = { email, password: "correct horse" };
+  const totp = generateSync({ secret });
+  expect(await outside({ ...input, totp, recoveryCode })).toBeNull();
+  expect((await outside({ ...input, totp }))?.personId).toBe(personId);
+  const attempts = await Promise.all([
+    outside({ ...input, recoveryCode }),
+    run((tx) => loginManager(tx, { ...input, recoveryCode, totpKeyRing: TOTP_KEY_RING })).catch(
+      (error: unknown) => {
+        expect(error).toMatchObject({ code: "password.invalid" });
+        return null;
+      },
+    ),
+  ]);
+  expect(attempts.filter(Boolean)).toHaveLength(1);
+});
+
+async function temporary(email: string) {
+  const personId = await seedManager(suite.db, { email });
+  const secret = await withAuthenticator(personId);
+  const [recoveryCode] = await run((tx) => replaceRecoveryCodes(tx, personId));
+  const keyRing = TOTP_KEY_RING;
+  const { code } = await run((tx) =>
+    issueAccountAction(tx, { personId, keyRing, purpose: "password_reset" }),
+  );
+  const input = { email, code, keyRing };
+  const save = (proof: { totp?: string; recoveryCode?: string }) =>
+    withOutsideDashboard("staff.example", () =>
+      completeDashboardPasswordReset(suite.db, {
+        ...input,
+        ...proof,
+        password: "replacement password",
+      }),
+    );
+  return { personId, secret, recoveryCode, input, save };
+}
+
+it.each(["totp", "recovery"])("checks without spending %s and rechecks at Save", async (kind) => {
+  const { personId, secret, recoveryCode, input, save } = await temporary(kind + "-reset@x.com");
+  const proof = kind === "totp" ? { totp: generateSync({ secret }) } : { recoveryCode };
+  const check = () =>
+    withOutsideDashboard("staff.example", () =>
+      checkTemporaryPassword(suite.db, { ...input, ...proof }),
+    );
+  expect(await checkedWork(check)).toBe("password_reset");
+  expect(await checkedWork(() => save({}))).toBeNull();
+  expect(await checkedWork(check)).toBe("password_reset");
+  expect((await checkedWork(() => save(proof)))?.personId).toBe(personId);
+  expect(
+    await outside({ email: input.email, password: "replacement password", ...proof }),
+  ).toBeNull();
+});
+
+it("shares the outside limit across checks, saves and login without blocking local reset", async () => {
+  const { recoveryCode, input, save } = await temporary("shared-limit@x.com");
+  const check = (code: string, recovery?: string) =>
+    withOutsideDashboard("staff.example", () =>
+      checkTemporaryPassword(suite.db, { ...input, code, recoveryCode: recovery }),
+    );
+  for (let i = 0; i < 5; i++)
+    expect(await check(input.code === "000000" ? "111111" : "000000")).toBeNull();
+  expect(await check(input.code, recoveryCode)).toBe("password_reset");
+  for (let i = 0; i < 3; i++) expect(await check(input.code)).toBeNull();
+  expect(await checkedWork(() => save({}))).toBeNull();
+  const login = { email: input.email, password: "correct horse" };
+  expect(await outside(login)).toBeNull();
+  expect(await outside({ ...login, recoveryCode })).toBeNull();
+  expect(await checkedWork(() => check(input.code, recoveryCode))).toBeNull();
+  expect(await checkedWork(() => save({ recoveryCode }))).toBeNull();
+  expect(await checkTemporaryPassword(suite.db, input)).toBe("password_reset");
+});
+
+it("leaves invitations for local use", async () => {
+  const email = "invite-only@x.com";
+  const personId = await seedManager(suite.db, { email });
+  const keyRing = TOTP_KEY_RING;
+  await run((tx) => tx.update(persons).set({ status: "pending" }).where(eq(persons.id, personId)));
+  const { code } = await run((tx) =>
+    issueAccountAction(tx, { personId, keyRing, purpose: "invitation" }),
+  );
+  const input = { email, code, keyRing };
+  await withOutsideDashboard("staff.example", async () => {
+    expect(await checkTemporaryPassword(suite.db, input)).toBeNull();
+    expect(
+      await run((tx) =>
+        completeInvitationByCode(tx, { ...input, password: "replacement password", pin: "1234" }),
+      ),
+    ).toBeNull();
+  });
+  expect(await checkTemporaryPassword(suite.db, input)).toBe("invitation");
+});
+
+it("lets a local write through while four outside reset passwords are hashing", async () => {
+  const personId = await seedManager(suite.db, { email: "local-write@x.com" });
+  vi.mocked(scrypt).mockClear();
+  const attempts = Array.from({ length: 4 }, (_, i) =>
+    withOutsideDashboard("staff.example", () =>
+      completeDashboardPasswordReset(suite.db, {
+        email: "unknown-" + i + "@x.com",
+        code: "000000",
+        password: "replacement password",
+        keyRing: TOTP_KEY_RING,
+      }),
+    ),
+  );
+  expect(scrypt).toHaveBeenCalledTimes(4);
+  const local = run(async (tx) => {
+    await tx.update(persons).set({ status: "suspended" }).where(eq(persons.id, personId));
+    return "local";
+  });
+  const first = await Promise.race([local, ...attempts]);
+  await local;
+  expect(await Promise.all(attempts)).toEqual([null, null, null, null]);
+  expect(first).toBe("local");
 });

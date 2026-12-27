@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7cc25671-dcf1-4e51-8571-1460e8f1baa6",
+  "id": "5a65fb43-e7fa-40da-a44e-70b9cf793fe3",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -14452,6 +14452,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "outside_address": {
+          "name": "outside_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "token_hash": {
           "name": "token_hash",
           "type": "text",
@@ -14844,6 +14851,27 @@
           "notNull": false,
           "autoincrement": false
         },
+        "outside_failures": {
+          "name": "outside_failures",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_login_step": {
+          "name": "last_login_step",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "outside_passkey_offers": {
+          "name": "outside_passkey_offers",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "passkey_offered_at": {
           "name": "passkey_offered_at",
           "type": "text",
@@ -15169,6 +15197,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "outside_address": {
+          "name": "outside_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "person_id": {
           "name": "person_id",
           "type": "text",
@@ -15483,6 +15518,13 @@
           "type": "text",
           "primaryKey": true,
           "notNull": true,
+          "autoincrement": false
+        },
+        "outside_address": {
+          "name": "outside_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "person_id": {

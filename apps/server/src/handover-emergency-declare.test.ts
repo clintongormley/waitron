@@ -46,7 +46,8 @@ import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-a
 import { placeFirstCopy } from "./spare-copy-placement.js";
 import { readNodeIdentityKey } from "./node-identity.js";
 import { SWITCH_PROOF_COOKIE, makeSwitchProof } from "./handover-switch-proof.js";
-import { TOTP_KEY_RING } from "./testing/authenticator.js";
+import { generateSync } from "otplib";
+import { enrolAuthenticator, TOTP_KEY_RING } from "./testing/authenticator.js";
 import { confineTo } from "./testing/session-holding.js";
 import { boxHostnameFor } from "./box-name.js";
 import { mintBoxAuthority, startBoxServer } from "./testing/box-authority.js";
@@ -484,6 +485,23 @@ it.each(["https", "password", "operation", "source"])(
     ).rejects.toMatchObject({ code: "ENOENT" });
   },
 );
+
+it("accepts one administrator authenticator code from preview through emergency declaration", async () => {
+  const secret = await enrolAuthenticator(placed.venue, ADMIN, TOTP_KEY_RING);
+  const signIn = { ...request.signIn, totp: generateSync({ secret }) };
+  const s = service();
+  const shown = await s.post({ signIn }, true, "preview");
+  expect(shown.status).toBe(200);
+  const declared = await s.post({ ...request, signIn, expectedCopy: shown.body.copy });
+  expect(declared.body.error).toBeUndefined();
+  expect(declared.body.declaration?.body.lastCopy).toEqual(shown.body.copy);
+  expect(
+    await placed.venue
+      .select({ step: persons.lastLoginStep })
+      .from(persons)
+      .where(eq(persons.id, ADMIN)),
+  ).toEqual([{ step: null }]);
+});
 
 it("previews the checked spare copy without recording a declaration", async () => {
   const s = service();

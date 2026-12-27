@@ -7,6 +7,7 @@ export const dashboardSessions = table(
   "dashboard_sessions",
   {
     id: id("id").primaryKey().$defaultFn(newId),
+    outsideAddress: label("outside_address"),
     tokenHash: label("token_hash").notNull(),
     personId: id("person_id").notNull(),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),

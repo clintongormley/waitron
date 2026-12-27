@@ -23,6 +23,7 @@ export async function insertSignInChallenge(
     personId: string | null;
     lifetimeMs: number;
     now?: Date;
+    outsideAddress?: string | null;
     challenge?: string;
     stateHash?: string;
     nonce?: string;

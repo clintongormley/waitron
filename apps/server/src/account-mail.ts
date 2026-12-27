@@ -1,5 +1,6 @@
 import type { Logger } from "./logger.js";
-import { readSettings, VENUE_SETTINGS } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { outgoingMail, readSettings, VENUE_SETTINGS } from "@waitron/db";
 import { readThemeLogo, mailLogo, type MailLogo } from "./mail-brand.js";
 import { mailPreference } from "./manager-email-recipients.js";
 import type { KeyRing } from "@waitron/credentials";
@@ -46,6 +47,11 @@ export function accountActionMail(deps: {
         { keyRing: deps.keyRing, now },
       );
       if (issued === null) return null;
+      if (params.outsideReset)
+        await tx
+          .update(outgoingMail)
+          .set({ params: { ...mail.params, issuedActionId: issued.id } })
+          .where(eq(outgoingMail.id, mail.id));
       const roles =
         issued.purpose === "invitation"
           ? await readPersonAccessRoles(tx, mail.personId!, issued.locale ?? deps.venueLocale)

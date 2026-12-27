@@ -162,7 +162,7 @@ export const BOX_TABLES: Readonly<Record<string, readonly string[]>> = {
     id provider provider_ref name held_by_device_id prints_own_slip_automatically created_at
     disabled_at unpaired_at deleted_at`),
   dashboard_sessions: columns(`
-    id token_hash person_id created_at last_seen_at ended_at proved_at proof_method`),
+    id token_hash person_id created_at last_seen_at ended_at proved_at proof_method outside_address`),
   device_approved_profiles: columns(`device_id device_profile_id starting_zone_id zone_ids`),
   devices: columns(`
     id device_profile_id receipt_printer_id payment_slip_printer_id cash_drawer_printer_id
@@ -180,7 +180,7 @@ export const BOX_TABLES: Readonly<Record<string, readonly string[]>> = {
     staff_role_id department_id station_id created_at`),
   venue_credentials: columns(`purpose ciphertext iv auth_tag key_version updated_at`),
   webauthn_credentials: columns(`
-    id person_id credential_id public_key counter transports aaguid created_at last_used_at`),
+    id person_id credential_id public_key counter transports aaguid created_at last_used_at outside_address`),
 };
 
 /** The columns a same-box copy brings of those the file leaves out of a table it carries. */
@@ -189,7 +189,8 @@ export const BOX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   dining_tables: columns(`order_code_generation order_code_hash`),
   floor_zones: columns(`order_device_id`),
   persons: columns(`
-    pin_hash password_hash totp_secret email_verified_at google_subject passkey_offered_at`),
+    pin_hash password_hash totp_secret email_verified_at google_subject passkey_offered_at
+    outside_passkey_offers outside_failures last_login_step`),
   printers: columns(`poll_token_hash agent_id held_by_device_id held_at`),
 };
 

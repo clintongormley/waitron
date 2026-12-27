@@ -39,11 +39,22 @@ const CLASSIFIED: Record<string, { readonly in: string[]; readonly out: string[]
       "email_folded",
       "pending_email_folded",
       "google_subject",
+      "outside_passkey_offers",
+      "outside_failures",
+      "last_login_step",
     ],
   },
   webauthn_credentials: {
     in: ["aaguid", "created_at", "last_used_at"],
-    out: ["id", "person_id", "credential_id", "public_key", "counter", "transports"],
+    out: [
+      "id",
+      "person_id",
+      "credential_id",
+      "public_key",
+      "counter",
+      "transports",
+      "outside_address",
+    ],
   },
   recovery_codes: {
     in: ["used_at"],
@@ -56,6 +67,7 @@ const CLASSIFIED: Record<string, { readonly in: string[]; readonly out: string[]
   dashboard_sessions: {
     in: [],
     out: [
+      "outside_address",
       "id",
       "person_id",
       "token_hash",
@@ -73,6 +85,7 @@ const CLASSIFIED: Record<string, { readonly in: string[]; readonly out: string[]
   sign_in_challenges: {
     in: ["created_at", "expires_at"],
     out: [
+      "outside_address",
       "id",
       "person_id",
       "kind",

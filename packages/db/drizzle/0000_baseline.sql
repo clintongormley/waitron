@@ -2214,6 +2214,7 @@ CREATE TABLE `account_actions` (
 CREATE INDEX `account_actions_person_idx` ON `account_actions` (`person_id`,`purpose`);--> statement-breakpoint
 CREATE TABLE `dashboard_sessions` (
 	`id` text PRIMARY KEY NOT NULL,
+	`outside_address` text,
 	`token_hash` text NOT NULL,
 	`person_id` text NOT NULL,
 	`created_at` text NOT NULL,
@@ -2272,6 +2273,9 @@ CREATE TABLE `persons` (
 	`password_hash` text,
 	`totp_secret` text,
 	`locale` text,
+	`outside_failures` text,
+	`last_login_step` integer,
+	`outside_passkey_offers` text,
 	`passkey_offered_at` text,
 	`email` text,
 	`email_folded` text,
@@ -2327,6 +2331,7 @@ CREATE UNIQUE INDEX `roles_name_folded_uq` ON `roles` (`name_folded`) WHERE "rol
 CREATE TABLE `sign_in_challenges` (
 	`id` text PRIMARY KEY NOT NULL,
 	`kind` text NOT NULL,
+	`outside_address` text,
 	`person_id` text,
 	`challenge` text,
 	`state_hash` text,
@@ -2395,6 +2400,7 @@ CREATE INDEX `till_sessions_open_idx` ON `till_sessions` (`device_id`);--> state
 CREATE UNIQUE INDEX `till_sessions_token_hash_uq` ON `till_sessions` (`token_hash`);--> statement-breakpoint
 CREATE TABLE `webauthn_credentials` (
 	`id` text PRIMARY KEY NOT NULL,
+	`outside_address` text,
 	`person_id` text NOT NULL,
 	`credential_id` text NOT NULL,
 	`public_key` text NOT NULL,

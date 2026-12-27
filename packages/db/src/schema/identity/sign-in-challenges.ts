@@ -17,6 +17,7 @@ export const signInChallenges = table(
   {
     id: id("id").primaryKey().$defaultFn(randomUUID),
     kind: signInChallengeKind("kind").notNull(),
+    outsideAddress: label("outside_address"),
     personId: id("person_id"),
     challenge: label("challenge"),
     stateHash: label("state_hash"),

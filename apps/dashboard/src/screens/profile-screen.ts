@@ -792,6 +792,7 @@ export class ProfileScreen extends LitElement {
           </div>
         </div>
       `;
+    const canConfirm = p.hasPassword || p.passkeys.some((key) => key.worksHere);
     return html`
       <wt-tabs
         label=${t("profile.title")}
@@ -808,10 +809,10 @@ export class ProfileScreen extends LitElement {
             <div class="text">
               <span class="field-label">${t("login.password")}</span>
               ${p.hasPassword ? html`<span class="field-value">${t("profile.password_set")}</span>` : nothing}
-              ${!p.hasPassword && p.passkeys.length === 0 ? html`<span class="field-meta">${t("profile.password_recovery")}</span>` : nothing}
+              ${!canConfirm ? html`<span class="field-meta">${t("profile.password_recovery")}</span>` : nothing}
             </div>
             ${
-              p.hasPassword || p.passkeys.length > 0
+              canConfirm
                 ? html`<wt-button
                     data-test="change-password"
                     class="card-action accent-primary"

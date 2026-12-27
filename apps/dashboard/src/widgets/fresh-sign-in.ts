@@ -106,7 +106,10 @@ export class FreshSignIn extends LitElement {
     const own = this.profile;
     return own === null
       ? null
-      : { password: own.hasPassword, passkey: !this.passwordOnly && own.passkeys.length > 0 };
+      : {
+          password: own.hasPassword,
+          passkey: !this.passwordOnly && own.passkeys.some((key) => key.worksHere),
+        };
   }
 
   get recoveryEmail(): string | null {

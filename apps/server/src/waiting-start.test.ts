@@ -23,6 +23,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   beginOwnTotpEnrollment,
   finishOwnTotpEnrollment,
+  loginManager,
   persons,
   startManagementSession,
   webauthnCredentials,
@@ -1099,7 +1100,16 @@ describe("the waiting start", () => {
       expect(askedPage).not.toContain('id="carry-on-message"');
       expect((await post({ ...ADMIN, totp: " ", ...BOTH })).status).toBe(400);
       await stillWaiting();
-      const answer = await post({ ...ADMIN, totp: generateSync({ secret }), ...BOTH });
+      const totp = generateSync({ secret });
+      await withTransaction(suite.db, (tx) =>
+        loginManager(tx, {
+          email: ADMIN.email,
+          password: ADMIN.password,
+          totp,
+          totpKeyRing: TOTP_KEY_RING,
+        }),
+      );
+      const answer = await post({ ...ADMIN, totp, ...BOTH });
       expect(answer.status).toBe(200);
       expect(await h.waiting.ended).toEqual({ kind: "carried-on" });
       expect(await events()).toHaveLength(1);

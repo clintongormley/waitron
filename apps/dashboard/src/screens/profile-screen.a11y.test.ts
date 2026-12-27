@@ -27,6 +27,7 @@ function stubApi(): DashboardApi {
           name: null,
           createdAt: "2026-09-09T12:00:00Z",
           lastUsedAt: "2026-09-28T08:30:00Z",
+          worksHere: true,
           provider: "Google Password Manager",
         },
         {
@@ -34,6 +35,7 @@ function stubApi(): DashboardApi {
           name: "Spare key",
           createdAt: "2026-09-10T12:00:00Z",
           lastUsedAt: null,
+          worksHere: true,
           provider: null,
         },
       ],

@@ -246,6 +246,7 @@ it("holds back Google's and a passkey's Remove while a passkey is being added", 
     name: null,
     createdAt: "2026-09-09T12:00:00Z",
     lastUsedAt: null,
+    worksHere: true,
     provider: null,
   };
   const { el } = await mount(

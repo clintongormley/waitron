@@ -98,6 +98,7 @@ it("stamps created_at and expires_at from one now", async () => {
   expect(await suite.db.select().from(signInChallenges)).toEqual([
     {
       id,
+      outsideAddress: null,
       kind: "passkey_login",
       personId: null,
       challenge: "new",

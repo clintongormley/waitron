@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import { recoveryCodes } from "@waitron/db";
@@ -38,4 +38,19 @@ export async function consumeRecoveryCode(
     )
     .returning({ id: recoveryCodes.id });
   return used.length === 1;
+}
+
+export async function matchesRecoveryCode(tx: Transaction, personId: string, code: string) {
+  const rows = await tx
+    .select({ hash: recoveryCodes.codeHash })
+    .from(recoveryCodes)
+    .where(and(eq(recoveryCodes.personId, personId), isNull(recoveryCodes.usedAt)));
+  const candidate = Buffer.from(recoveryHash(code));
+  let found = false;
+  for (let i = 0; i < RECOVERY_CODE_COUNT; i++) {
+    const hash = rows[i]?.hash;
+    const same = timingSafeEqual(candidate, Buffer.from(hash ?? "0".repeat(64)));
+    if (same && hash !== undefined) found = true;
+  }
+  return found;
 }

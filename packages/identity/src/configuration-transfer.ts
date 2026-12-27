@@ -15,6 +15,9 @@ export const IDENTITY_CONFIGURATION_TRANSFER = {
         // `email_folded` stay because their own values do.
         "pending_email_folded",
         "passkey_offered_at",
+        "outside_passkey_offers",
+        "outside_failures",
+        "last_login_step",
       ],
     },
     { name: "roles" },

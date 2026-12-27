@@ -70,6 +70,7 @@ export {
 export {
   checkManagerPassword,
   loginManager,
+  loginOutsideManager,
   loginManagerById,
   authorizeManager,
   foldedLoginEmail,
@@ -145,6 +146,7 @@ export {
   ACCOUNT_ACTION_CODE_ATTEMPTS,
   ACCOUNT_ACTION_CODE_TTL_MS,
   completePasswordResetByCode,
+  completeDashboardPasswordReset,
   completeInvitationByCode,
   completePinRecoveryByCode,
   checkPinRecoveryCode,
@@ -203,7 +205,12 @@ export { IDENTITY_PERSONAL_DATA } from "./personal-data.js";
 // Side-effect only: keeps errors.ts's augmentation reachable from the public barrel
 // (scripts/errors-reachable.test.ts).
 import "./errors.js";
-export { withInspectorAdmitted, withPassiveManagementRead } from "./management-session.js";
+export {
+  withOutsideDashboard,
+  endOutsideManagementSessions,
+  withInspectorAdmitted,
+  withPassiveManagementRead,
+} from "./management-session.js";
 export { IDENTITY_CHANGE_SOURCES } from "./classification.js";
 export { IDENTITY_BACKUP_VERIFICATION } from "./backup-verification.js";
 
