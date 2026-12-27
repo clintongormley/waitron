@@ -303,11 +303,8 @@ describe("the email window that closes a paid bill", () => {
     [false, "Email corrected receipt"],
     [true, "Email corrected invoice"],
   ])("asks to email a correction, its last address filled in (invoice: %s)", async (full, word) => {
-    const { el, asked } = await mountClose({
-      full,
-      correction: full ? "invoice" : "receipt",
-      address: "ana@example.com",
-    });
+    const correction = full ? "invoice" : "receipt";
+    const { el, asked } = await mountClose({ full, correction, address: "ana@example.com" });
     expect(send(el).textContent!.trim()).toBe(word);
     send(el).click();
     expect(asked.send.mock.calls).toEqual([["ana@example.com"]]);

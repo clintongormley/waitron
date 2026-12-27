@@ -58,14 +58,14 @@ export async function requirePaymentTaker(
   assertTakesRequest(session.device, request);
 }
 
-/** Refuses a close of a Counter order whose request names no revision, or one other than the
- * order's. A table bill's is not read: `requireOrderBillEditor` checks its edit state instead. */
+/** Refuses a close whose request names a revision other than the order's, or, for a Counter order,
+ * none. A table bill's may name none, as the till's close of a first bill does. */
 export function requireSeenRevision(
   workingOrderId: string,
   order: { partyId: string | null; revision: number },
   seen: number | undefined,
 ): void {
-  if (order.partyId !== null) return;
+  if (seen === undefined && order.partyId !== null) return;
   if (seen === undefined) throw invalid("revision");
   if (seen !== order.revision)
     throw new AppError("working_order.out_of_date", { workingOrderId, revision: order.revision });

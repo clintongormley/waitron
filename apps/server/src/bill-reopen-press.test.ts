@@ -33,6 +33,7 @@ import {
 } from "./testing/reopened-settle-venue.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import {
+  billRevisionOf,
   lastSaleRowid,
   printed,
   reopenInPlace,
@@ -204,10 +205,12 @@ describe("the button on a reopened bill that owes nothing", () => {
     });
   });
 
-  it("pressed twice, files once and emails once, also after a lost answer", async () => {
+  it("pressed twice, files once and emails once, also after a lost answer, and never closes a later reopening", async () => {
     const { tabId } = await exactlyPaid();
+    const revision = await billRevisionOf(venue(), tabId);
     const [first, second] = [randomUUID(), randomUUID()].map((submissionId) => ({
       submissionId,
+      revision,
       receipt: TO_CHOSEN,
     }));
     let answers: Answer[] = [];
@@ -223,6 +226,12 @@ describe("the button on a reopened bill that owes nothing", () => {
     for (const answer of answers) expect(correctionIn(answer)).toEqual(emailed);
     expect(await emailedTo(id)).toEqual([{ recipient: CHOSEN }]);
     expect(printersOf(id)).toEqual([]);
+
+    ok(await reopenInPlace(venue(), tabId));
+    const late = { status: 409, json: { code: "working_order.out_of_date" } };
+    expect(await press(tabId, first, emailing())).toMatchObject(late);
+    expect(await statusOf(venue(), tabId)).toBe("open");
+    ok(await press(tabId, { ...first, revision: await billRevisionOf(venue(), tabId) }));
   });
 
   it("dates the correction of a bill reopened yesterday the day of the press", async () => {
@@ -246,9 +255,8 @@ describe("the button on a reopened bill that owes nothing", () => {
   it("files nothing for a bill with no changes, which the till is told apart from a changed one", async () => {
     const options = async (billId: string) => {
       const url = `/api/invoice-delivery-options?orderId=${billId}`;
-      const { correctionDue, nothingToCorrect } = (
-        await send(venue().app, venue().cookie, "GET", url)
-      ).json;
+      const { json } = await send(venue().app, venue().cookie, "GET", url);
+      const { correctionDue, nothingToCorrect } = json;
       return { correctionDue, nothingToCorrect };
     };
     const { tabId } = await settledCardBill();
@@ -354,12 +362,13 @@ describe("the button on a reopened bill it may not close", () => {
   const cardWaits = <B extends { tabId: string }>(bill: B) =>
     strandedPending(venue(), bill.tabId, 100);
   /** Gives `amount` back on the card, whose answer never comes. */
-  async function refundWaits(bill: { tabId: string; cardId: string }, amount: string, all?: true) {
+  async function refundWaits(bill: { tabId: string; cardId: string }, amount: string, all = false) {
+    const more = all ? { overpaid: true as const } : {};
     venue().card.scriptNextRefund({
       made: false,
       answer: { kind: "uncertain", reason: "timeout" },
     });
-    expect(await refund(bill.tabId, bill.cardId, amount, all && { overpaid: true })).toMatchObject({
+    expect(await refund(bill.tabId, bill.cardId, amount, more)).toMatchObject({
       status: 200,
       json: { refund: { state: "pending" } },
     });
@@ -381,22 +390,16 @@ describe("the button on a reopened bill it may not close", () => {
     expect(await filedBy(async () => ok(await press(bill.tabId)))).toEqual([-3000]);
   });
 
-  it("every dish cancelled, a refund waiting: refused, nothing filed", async () => {
-    const bill = await emptied(await settledCardBill());
-    await refundWaits(bill, "30.00", true);
-    await refused(bill.tabId, { status: 409, json: { code: "bill.refund_in_progress" } });
-  });
-
-  it("nothing changed, a card waiting: refused", async () => {
-    const bill = await unchanged();
-    await cardWaits(bill);
-    await refused(bill.tabId, { status: 409, json: { code: "order.payment_in_flight" } });
-  });
-
-  it("nothing changed, a refund waiting: refused", async () => {
-    const bill = await unchanged();
-    await refundWaits(bill, "10.00");
-    await refused(bill.tabId, { status: 409, json: { code: "bill.refund_in_progress" } });
+  it.each([
+    ["every dish cancelled, a refund", "30.00"],
+    ["nothing changed, a refund", "10.00"],
+    ["nothing changed, a card", undefined],
+  ])("%s waiting: refused, nothing filed", async (_, back) => {
+    const all = back === "30.00";
+    const bill = await (all ? emptied(await settledCardBill()) : unchanged());
+    await (back ? refundWaits(bill, back, all) : cardWaits(bill));
+    const code = back ? "bill.refund_in_progress" : "order.payment_in_flight";
+    await refused(bill.tabId, { status: 409, json: { code } });
   });
 
   it("is refused while it still owes or is overpaid", async () => {
@@ -426,19 +429,17 @@ describe("the button on a reopened bill it may not close", () => {
 
   it("refuses a receipt choice it cannot read", async () => {
     const { tabId } = await exactlyPaid();
-    for (const [receipt, field] of [
-      [null, "receipt"],
-      [{ medium: "a4" }, "receipt.medium"],
-      [{ medium: "email", recipient: "chosen@example" }, "receipt.recipient"],
-    ] as const)
-      expect(
-        await filedBy(async () => {
-          expect(await press(tabId, { receipt })).toMatchObject({
-            status: 400,
-            json: { code: "management.request_invalid", params: { field } },
-          });
-        }),
-      ).toEqual([]);
+    const filed = await filedBy(async () => {
+      for (const [receipt, field] of [
+        [null, "receipt"],
+        [{ medium: "a4" }, "receipt.medium"],
+        [{ medium: "email", recipient: "chosen@example" }, "receipt.recipient"],
+      ] as const) {
+        const json = { code: "management.request_invalid", params: { field } };
+        expect(await press(tabId, { receipt })).toMatchObject({ status: 400, json });
+      }
+    });
+    expect(filed).toEqual([]);
     expect(await statusOf(venue(), tabId)).toBe("open");
   });
 

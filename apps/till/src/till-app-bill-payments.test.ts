@@ -10489,10 +10489,8 @@ describe("till-app: giving back a bill payment", () => {
     foot()[0]!.click();
     foot()[0]!.click();
     await expect.poll(off).toEqual([true, true]);
-    reply.resolve({
-      ...ticket,
-      correction: { saleId: "sale-2", fullInvoice: false, way: "printed" },
-    });
+    const correction = { saleId: "sale-2", fullInvoice: false, way: "printed" as const };
+    reply.resolve({ ...ticket, correction });
     await flush(el);
     expect(closeZeroBill.mock.calls).toEqual([
       ["wo-4", expect.objectContaining({ receipt: { medium: "print" } })],
@@ -10567,7 +10565,7 @@ describe("till-app: giving back a bill payment", () => {
       expect(JSON.parse(String(writes[0]![1]!.body))).toEqual({
         kind: "contribution",
         ...(takesCash ? { method: "cash", tendered: "0.00" } : { method: "card", entry: "reader" }),
-        receipt: { medium: "print" },
+        ...{ receipt: { medium: "print" }, revision: 0 },
         amount: "0.00",
         applied: "0.00",
         tip: "0.00",

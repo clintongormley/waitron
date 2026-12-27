@@ -345,18 +345,24 @@ describe("a reopened bill with nothing owed", () => {
     await expect.poll(() => foot(el).map((button) => button.disabled)).toEqual([false, false]);
   });
 
-  it("closes with one press, the box printing its one document", async () => {
+  it("closes with one press, the box printing its one document, once read again when it had changed", async () => {
     const requestEmailDelivery = vi.fn();
     const { el, api, box } = await openPaid({
       bill: { reopened: true },
       api: { ...due, requestEmailDelivery },
     });
     closesWith("printed", api, box);
+    box.revision = 7;
+    vi.mocked(api.closeZeroBill).mockRejectedValueOnce({ code: "working_order.out_of_date" });
+    press(el, "print");
+    await expect.poll(() => tableOrder(el).bills[0]!.revision).toBe(7);
+    await expect.poll(() => foot(el).map((button) => button.disabled)).toEqual([false, false]);
     press(el, "print");
     press(el, "print");
     await expect.poll(() => words(el)).toEqual(["Finish table"]);
-    const sent = vi.mocked(api.closeZeroBill).mock.calls.map(([, { receipt }]) => receipt);
-    expect(sent).toEqual([{ medium: "print" }]);
+    const sent = vi.mocked(api.closeZeroBill).mock.calls.map(([, asked]) => asked);
+    const receipt = { medium: "print" };
+    expect(sent).toMatchObject([0, 7].map((revision) => ({ revision, receipt })));
     expect(api.printReceipt).not.toHaveBeenCalled();
     expect(requestEmailDelivery).not.toHaveBeenCalled();
     expect(documentWindow(el)).toBeUndefined();

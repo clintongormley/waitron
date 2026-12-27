@@ -237,10 +237,14 @@ async function closePaidBill(
     if (reopened) {
       // The box delivers a correction itself as it files it.
       if (!live()) return undefined;
-      if (!correction || correction.way === "emailed") return { ticket };
+      if (!correction) return { ticket };
       const reason = full ? "invoice.corrective_not_delivered" : "paid.receipt_not_sent";
-      if (correction.way === "printed")
-        return way === "email" ? { ticket, undelivered: said(reason) } : { ticket };
+      const { way: went, recipient: to = recipient } = correction;
+      const elsewhere = went === "printed" || to.toLowerCase() !== recipient.toLowerCase();
+      if (went === "emailed" && way === "print")
+        return undelivered("unsent", "table.row_not_printed");
+      if (went === "printed" || went === "emailed")
+        return way === "email" && elsewhere ? { ticket, undelivered: said(reason) } : { ticket };
       return way !== "email" && !hasPrinter(till, undefined)
         ? unassigned()
         : undelivered("unsent", reason);
@@ -328,12 +332,7 @@ export class PaidBillClose {
   }
 
   /** The ways offered, neither when the document can go no way, and whether they are greyed. */
-  buttons(billId: string): {
-    print: boolean;
-    email: boolean;
-    waiting: boolean;
-    correction?: NonNullable<ReturnType<typeof correctionOf>>;
-  } {
+  buttons(billId: string) {
     const { options, busy } = this.#open(billId);
     const waiting = busy || options === undefined;
     const correction = correctionOf(this.till, billId, options);

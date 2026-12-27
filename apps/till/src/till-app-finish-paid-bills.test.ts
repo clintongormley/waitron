@@ -324,21 +324,26 @@ describe("a reopened bill with nothing owed", () => {
     expect(log).toEqual([]);
   });
 
-  it("whose correction no printer took is said on the floor", async () => {
-    const { el, api, box, log } = await openBox([again], {
-      equipment: noPrinter,
-      api: options(due()),
-    });
-    vi.mocked(api.closeZeroBill).mockImplementation(async (id) => {
-      box.billFor(id).status = "settled";
-      const correction = { saleId: "sale-2", fullInvoice: false, way: "listed" as const };
-      return { ...invoiceOf("40.50"), correction };
-    });
-    await finish(el);
-    await expect.poll(() => log).toEqual(["finish"]);
-    await expect.poll(() => text(appRefusal(el))).toBe(NO_PRINTER);
-    expect(api.printReceipt).not.toHaveBeenCalled();
-  });
+  it.each([
+    [false, noPrinter, true, NO_PRINTER],
+    [true, undefined, true, "Invoice correction not delivered."],
+    [true, undefined, false, "Invoice correction not delivered."],
+  ])(
+    "whose correction did not go is said on the floor (%s)",
+    async (fullInvoice, equipment, prints, words) => {
+      const setup = { equipment, prints, api: options(due()) };
+      const { el, api, box, log } = await openBox([again], setup);
+      vi.mocked(api.closeZeroBill).mockImplementation(async (id) => {
+        box.billFor(id).status = "settled";
+        const correction = { saleId: "sale-2", fullInvoice, way: "listed" as const };
+        return { ...invoiceOf("40.50"), correction };
+      });
+      await finish(el);
+      await expect.poll(() => log).toEqual(["finish"]);
+      await expect.poll(() => text(appRefusal(el))).toBe(words);
+      expect(api.printReceipt).not.toHaveBeenCalled();
+    },
+  );
 
   it("is printed by the box alone when its close is found done only later", async () => {
     const { el, api, box, log } = await openBox([again, second], { api: options(due()) });

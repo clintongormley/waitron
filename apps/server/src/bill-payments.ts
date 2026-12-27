@@ -367,10 +367,12 @@ async function closedBill(
   tx: Transaction,
   deps: BillPaymentDeps,
   cfg: DeviceRequestConfig,
-  balance: BillBalance,
+  workingOrderId: string,
+  now: Date | null,
 ): Promise<SettledBill> {
-  const ticket = await readBillTicket(deps.backend, tx, cfg, balance.workingOrderId);
-  const correction = await readClosingCorrection(tx, balance.workingOrderId);
+  const balance = await readBillBalance(tx, workingOrderId, { now });
+  const ticket = await readBillTicket(deps.backend, tx, cfg, workingOrderId);
+  const correction = await readClosingCorrection(tx, workingOrderId);
   return { ...settledBill(balance, ticket), ...(correction && { correction }) };
 }
 
@@ -384,7 +386,7 @@ async function closeZeroBillIn(
   balance: BillBalance,
   diskFull: boolean,
 ): Promise<SettledBill> {
-  if (balance.status === "settled") return closedBill(tx, deps, cfg, balance);
+  if (balance.status === "settled") return closedBill(tx, deps, cfg, workingOrderId, null);
 
   const payable = await requirePayableBill(tx, workingOrderId);
   requireSeenRevision(workingOrderId, payable, req.revision);
@@ -410,10 +412,7 @@ async function closeZeroBillIn(
     },
   );
   if (invoice === null) {
-    if (closedReopened) {
-      const closed = await readBillBalance(tx, workingOrderId, { now: reading.instant });
-      return closedBill(tx, deps, cfg, closed);
-    }
+    if (closedReopened) return closedBill(tx, deps, cfg, workingOrderId, reading.instant);
     throw new AppError("bill.nothing_outstanding", { workingOrderId });
   }
   await captureWholePayment(
@@ -725,10 +724,8 @@ export async function beginBillPayment(
           ),
         };
       }
-      if (closedReopened) {
-        const closed = await readBillBalance(tx, workingOrderId, { now: reading.instant });
-        return { settled: await closedBill(tx, deps, cfg, closed) };
-      }
+      if (closedReopened)
+        return { settled: await closedBill(tx, deps, cfg, workingOrderId, reading.instant) };
     }
     throw new AppError("bill.payments_received", { workingOrderId });
   }

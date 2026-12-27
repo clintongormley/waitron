@@ -149,7 +149,7 @@ type WholeBillTender = Omit<
   BillPaymentRequest,
   "kind" | "shareOf" | "amount" | "submissionId" | "applied" | "tip"
 > & {
-  /** The Counter order's revision the screen showed when 0.00 closes it. */
+  /** The revision the screen showed of the Counter order or reopened bill 0.00 closes. */
   revision?: number;
   /** How a reopened bill's correction goes when 0.00 closes it; absent, as its last receipt did. */
   receipt?: RefundReceiptChoice;
@@ -736,6 +736,7 @@ export class TillApi extends FindBillApi {
       tender.receiptLanguage,
       tender.shownInvoice,
       tender.receipt,
+      tender.revision,
       basket === undefined ? null : basketFields,
     ]);
     const pending = this.#unansweredWholeBills.get(id);
@@ -792,12 +793,14 @@ export class TillApi extends FindBillApi {
     if (request === undefined) {
       const balance = await this.getBillBalance(id);
       if (person !== (this.#personSource?.() ?? null)) throw { code: SESSION_PERSON_REFUSAL };
+      const settled = balance.status === "settled";
+      // Sent when it names a receipt: the box answers what became of the correction, filing nothing.
       // A send of its own that got no answer may be what settled it.
-      if (balance.status === "settled" && (options.owed === undefined || pending !== undefined))
+      if (settled && !tender.receipt && (options.owed === undefined || pending !== undefined))
         return { outcome: "settled", balance, invoice: await this.getFiledTicket(id) };
       if (options.owed !== undefined && balance.status !== status)
         throw { code: "bill.allocation_changed", workingOrderId: id };
-      if (balance.status !== status)
+      if (balance.status !== status && !(settled && tender.receipt))
         throw {
           code: status === "placed" ? "working_order.not_placed" : "working_order.not_open",
           workingOrderId: id,

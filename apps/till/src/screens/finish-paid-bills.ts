@@ -85,7 +85,8 @@ export async function finishOpensOn(
 /** A document of a bill Finish closed that did not go, and why when the till knows. */
 export interface Undelivered {
   session: number;
-  full: boolean;
+  /** What says so of a full invoice or its correction; false for a receipt. */
+  full: StringKey | false;
   why?: StringKey | undefined;
 }
 
@@ -102,16 +103,13 @@ export function sayUndelivered(
   if (receipts.length > 0)
     said.push(receipts.length > 1 ? "paid.receipts_failed" : "paid.receipt_failed");
   said.push(receipts[0]?.why);
-  if (invoice) said.push("invoice.not_delivered", receipts.length > 0 ? undefined : invoice.why);
+  said.push(...theirs.map(({ full }) => full || undefined));
+  if (receipts.length === 0) said.push(invoice?.why);
   const undelivered = [...new Set(said.filter((key) => key !== undefined))];
   if (undelivered.length > 0) host.errorKey = { undelivered, after: host.readError() };
 }
 
-export function paidBillRows(
-  app: PaidBillsApp,
-  bills: readonly PartyBill[],
-  balances: Balances = new Map(),
-) {
+export function paidBillRows(app: PaidBillsApp, bills: readonly PartyBill[], balances: Balances) {
   const till = tablePaidBillTill(app);
   return bills.map((bill) => {
     const id = bill.workingOrderId;
@@ -160,8 +158,9 @@ export async function closePaidBills(
         closed: (_, ticket, failed) => {
           closed = true;
           const full = ticket.correction?.fullInvoice ?? deliversAsFullInvoice(ticket);
+          const what = `invoice.${ticket.correction ? "corrective_" : ""}not_delivered` as const;
           if (failed || said !== undefined)
-            undelivered.push({ session, full, why: failed?.reason });
+            undelivered.push({ session, full: full && what, why: failed?.reason });
         },
       },
     );

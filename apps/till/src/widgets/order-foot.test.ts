@@ -294,20 +294,13 @@ describe("the foot of a bill with nothing left to pay", () => {
     [{ print: false }, [["email", "Email receipt", "primary"]]],
     [{ email: false }, [["print", "Print receipt", "primary"]]],
     [{ print: false, email: false }, [["close", "Close bill", "primary"]]],
-    [
-      { correction: "receipt" },
+    ...["receipt", "invoice"].map((correction): [object, string[][]] => [
+      { correction },
       [
-        ["print", "Print corrected receipt", "primary"],
-        ["email", "Email corrected receipt", "secondary"],
+        ["print", `Print corrected ${correction}`, "primary"],
+        ["email", `Email corrected ${correction}`, "secondary"],
       ],
-    ],
-    [
-      { correction: "invoice" },
-      [
-        ["print", "Print corrected invoice", "primary"],
-        ["email", "Email corrected invoice", "secondary"],
-      ],
-    ],
+    ]),
     [{ correction: "receipt", print: false }, [["email", "Email corrected receipt", "primary"]]],
     [{ correction: "receipt", print: false, email: false }, [["close", "Close bill", "primary"]]],
     [

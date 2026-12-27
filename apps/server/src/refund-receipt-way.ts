@@ -81,10 +81,7 @@ export async function readClosingCorrection(
 }
 
 /** {@link readClosingCorrection}'s, when it was only listed under Alerts. */
-export async function readListedCorrection(
-  tx: Transaction,
-  billId: string,
-): Promise<{ fullInvoice: boolean; saleId: string } | undefined> {
+export async function readListedCorrection(tx: Transaction, billId: string) {
   const correction = await readClosingCorrection(tx, billId);
   if (correction?.way !== "listed") return undefined;
   return { fullInvoice: correction.fullInvoice, saleId: correction.saleId };

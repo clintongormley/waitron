@@ -39,7 +39,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 function wholeBillReplies(
-  status: "open" | "placed",
+  status: "open" | "placed" | "settled",
   outstanding: string,
   payment: object = { outcome: "received", invoice: { invoiceNumber: "A/7" } },
   firstPaymentAnswer?: () => Response,
@@ -2585,27 +2585,35 @@ describe("TillApi", () => {
     throw new TypeError("lost");
   };
 
-  it("sends the correction's chosen way, answers what became of it, and repeats a close that got no answer", async () => {
-    const correction = { saleId: "sale-2", fullInvoice: false, way: "listed" };
-    const settled = { outcome: "settled", invoice: { invoiceNumber: "A/7" }, correction };
-    const fetchStub = wholeBillReplies("open", "0.00", settled, lost);
-    const api = new TillApi("", fetchStub);
-    await expect(api.closeZeroBill("wo1", asShown)).rejects.toThrow("lost");
-    expect(await api.closeZeroBill("wo1", asShown)).toEqual({ invoiceNumber: "A/7", correction });
-    const [first, again] = postedBodies(fetchStub);
-    expect(first).toMatchObject({ receipt: { medium: "print" } });
-    expect(again).toEqual(first);
-    expect(fetchStub.mock.calls.filter(([, init]) => init.method === "GET")).toHaveLength(1);
-  });
+  it.each(["open", "settled"] as const)(
+    "sends the correction's chosen way, answers what became of it, and repeats a close that got no answer (%s)",
+    async (status) => {
+      const correction = { saleId: "sale-2", fullInvoice: false, way: "listed" };
+      const settled = { outcome: "settled", invoice: { invoiceNumber: "A/7" }, correction };
+      const fetchStub = wholeBillReplies(status, "0.00", settled, lost);
+      const api = new TillApi("", fetchStub);
+      await expect(api.closeZeroBill("wo1", asShown)).rejects.toThrow("lost");
+      expect(await api.closeZeroBill("wo1", asShown)).toEqual({ invoiceNumber: "A/7", correction });
+      const [first, again] = postedBodies(fetchStub);
+      expect(first).toMatchObject({ receipt: { medium: "print" } });
+      expect(again).toEqual(first);
+      expect(fetchStub.mock.calls.filter(([, init]) => init.method === "GET")).toHaveLength(1);
+    },
+  );
 
-  it("does not repeat a printed close that got no answer when staff then ask for email", async () => {
-    const fetchStub = wholeBillReplies("open", "0.00", { outcome: "settled", invoice: {} }, lost);
-    const api = new TillApi("", fetchStub);
-    await expect(api.closeZeroBill("wo1", asShown)).rejects.toThrow("lost");
-    const receipt = { medium: "email", recipient: "ana@example.com" } as const;
-    await api.closeZeroBill("wo1", { ...asShown, receipt });
-    expect(postedBodies(fetchStub)[1]).toMatchObject({ receipt });
-  });
+  it.each([
+    { receipt: { medium: "email", recipient: "ana@example.com" } },
+    { revision: 8 },
+  ] as const)(
+    "does not repeat a printed close that got no answer when staff then ask for %j",
+    async (asked) => {
+      const fetchStub = wholeBillReplies("open", "0.00", { outcome: "settled", invoice: {} }, lost);
+      const api = new TillApi("", fetchStub);
+      await expect(api.closeZeroBill("wo1", asShown)).rejects.toThrow("lost");
+      await api.closeZeroBill("wo1", { ...asShown, ...asked });
+      expect(postedBodies(fetchStub)[1]).toMatchObject(asked);
+    },
+  );
 
   it("sends only an explicit zero close when Pay's saved bill now owes money", async () => {
     const error = { code: "management.request_invalid", params: { field: "amount" } };

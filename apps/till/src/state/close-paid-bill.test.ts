@@ -801,7 +801,8 @@ describe("a reopened bill", () => {
   it.each(["print", "email"] as const)(
     "one %s press sends one close, and the till sends no document",
     async (way) => {
-      const answer = way === "print" ? { way: "printed" } : { way: "emailed", recipient: ANA };
+      const answer =
+        way === "print" ? { way: "printed" } : { way: "emailed", recipient: "Ana@Example.com" };
       const till = setUp({ reopened: 1, options: due, api: filed(corrected(answer)) });
       await (way === "print" ? press(till) : email(till));
       expect(sentReceipt(till)).toEqual([
@@ -844,6 +845,7 @@ describe("a reopened bill", () => {
       { fullInvoice: true },
       { why: "Invoice correction not delivered", closed: "unsent" },
     ],
+    ["another till emailed", {}, { way: "emailed" }, { why: "Not printed", closed: "unsent" }],
   ])("says so of a correction %s, and prints it by its sale", async (_, setup, over, said) => {
     const api = filed(corrected({ way: "listed", ...over }));
     const till = setUp({ reopened: 1, options: due, ...setup, api });
@@ -870,12 +872,13 @@ describe("a reopened bill", () => {
   });
 
   it.each([
-    [false, "Receipt not sent"],
-    [true, "Invoice correction not delivered"],
+    [false, "Receipt not sent", { way: "printed" }],
+    [true, "Invoice correction not delivered", { way: "printed" }],
+    [false, "Receipt not sent", { way: "emailed", recipient: "bea@example.com" }],
   ])(
-    "says an email the box printed instead was not sent, and offers no print (full invoice: %s)",
-    async (fullInvoice, why) => {
-      const api = filed(corrected({ way: "printed", fullInvoice }));
+    "says an email did not go to its address, and offers no print (full invoice: %s, %s, %j)",
+    async (fullInvoice, why, went) => {
+      const api = filed(corrected({ ...went, fullInvoice }));
       const till = setUp({ reopened: 1, options: due, api });
       await email(till);
       expect(undelivered(till)).toMatchObject({ refunded: "Bill closed.", correction: true, why });
