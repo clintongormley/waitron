@@ -233,6 +233,14 @@ export class AccountApi extends VenueApi {
   // The server takes the acting person from the session, never from the request
   // (`apps/server/src/me-api.ts`).
 
+  async getPhoneHost(): Promise<string | null> {
+    const { phoneHost } = await this.#request<{ phoneHost: string | null }>(
+      "/management-api/session/me?phone=1",
+      "GET",
+    );
+    return phoneHost;
+  }
+
   getMe(options?: RequestOptions): Promise<{
     tradingAdmission?: TradingAdmissionView;
     personId: string;

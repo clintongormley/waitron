@@ -1,3 +1,5 @@
+import { capturePhoneLink } from "@waitron/ui/src/open-on-phone.js";
+import { PHONE_HEADING, PHONE_NETWORK } from "@waitron/shared/src/i18n/link-labels.js";
 import "@waitron/ui/src/guide-sheet.js";
 import { captureGuideLink } from "@waitron/ui/src/guide-page-href.js";
 import "./widgets/recovery-pack-dialog.js";
@@ -80,8 +82,8 @@ import "@waitron/ui/src/components/wt-help-switch.js";
 import "@waitron/ui/src/components/wt-powered-by.js";
 import "@waitron/ui/src/components/wt-venue-logo.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
-import { currentLocale, setLocale, t, fill } from "./i18n/t.js";
-import { codeOf } from "./i18n/codes.js";
+import { currentLocale, pickLocale, setLocale, t, fill } from "./i18n/t.js";
+import { codeOf, codeMessage } from "./i18n/codes.js";
 import {
   applyVenueTheme,
   DialogEntryHistory,
@@ -1170,9 +1172,16 @@ export class DashboardApp extends LitElement {
 
   #guideOpener?: HTMLElement;
 
-  readonly #openGuide = (event: Event): void => {
+  readonly #openBoxLink = (event: Event): void => {
     const guide = captureGuideLink(event);
-    if (!guide) return;
+    if (!guide)
+      return capturePhoneLink(event, {
+        heading: pickLocale(PHONE_HEADING),
+        network: pickLocale(PHONE_NETWORK),
+        close: t("action.close"),
+        error: codeMessage("unknown"),
+        readHost: () => this.api.getPhoneHost(),
+      });
     this.#guideOpener = guide.opener;
     this.guideUrl = guide.href;
   };
@@ -1200,7 +1209,8 @@ export class DashboardApp extends LitElement {
       // The address still works for this page when tab storage is unavailable.
     }
     if (document.documentElement.hasAttribute(guides)) {
-      for (const type of ["click", "auxclick"]) this.addEventListener(type, this.#openGuide, true);
+      for (const type of ["click", "auxclick"])
+        this.addEventListener(type, this.#openBoxLink, true);
     }
     this.#releaseAppLinks = captureAppLinks(this, isDashboardPath);
     window.addEventListener("waitron-session-invalid", this.#onSessionInvalid);
@@ -1224,7 +1234,8 @@ export class DashboardApp extends LitElement {
     this.liveUpdates?.stop();
     this.#breakpoint?.removeEventListener("change", this.#onBreakpointChange);
     this.#breakpoint = undefined;
-    for (const type of ["click", "auxclick"]) this.removeEventListener(type, this.#openGuide, true);
+    for (const type of ["click", "auxclick"])
+      this.removeEventListener(type, this.#openBoxLink, true);
     this.#releaseAppLinks?.();
     this.#releaseAppLinks = undefined;
     window.removeEventListener("waitron-session-invalid", this.#onSessionInvalid);

@@ -1,0 +1,81 @@
+import { html, nothing, render } from "lit";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
+import { qrSvg } from "@waitron/shared/src/qr.js";
+
+interface PhoneWindow {
+  heading: string;
+  network: string;
+  close: string;
+  error: string;
+  readHost: () => Promise<string | null>;
+}
+
+export function capturePhoneLink(event: Event, options: PhoneWindow): void {
+  if (event instanceof MouseEvent && event.type === "auxclick" && event.button !== 1) return;
+  const link = event
+    .composedPath()
+    .find(
+      (node): node is HTMLAnchorElement =>
+        node instanceof HTMLAnchorElement && node.matches('a[target="_blank"][href]'),
+    );
+  if (!link || !["http:", "https:"].includes(link.protocol)) return;
+  event.preventDefault();
+  openOnPhone(options, link, new URL(link.href));
+}
+
+export function openOnPhone(options: PhoneWindow, opener: HTMLElement, url: URL): void {
+  if (document.querySelector("[data-phone-dialog]")) return;
+  const own = url.origin === location.origin;
+  const address = () => {
+    return html` ${own ? options.network : nothing}
+      <div
+        role="img"
+        aria-label=${opener.textContent?.trim() || options.heading}
+        style="display:flex;width:var(--wt-authenticator-qr-size);max-width:100%;margin:var(--wt-space-4) auto"
+      >
+        ${unsafeHTML(qrSvg(url.href))}
+      </div>
+      <p style="margin:0;overflow-wrap:anywhere">${url.href}</p>`;
+  };
+  const host = document.createElement("div");
+  host.dataset.phoneDialog = "";
+  document.body.append(host);
+  const show = (body: unknown, error = "") =>
+    render(
+      html`<wt-dialog
+        open
+        .opener=${opener}
+        heading=${options.heading}
+        @wt-close=${() => host.remove()}
+      >
+        <div
+          style="inline-size:var(--wt-till-form-column-width);max-inline-size:100%;text-align:center"
+        >
+          ${body}
+        </div>
+        <wt-form-actions slot="footer" .error=${error}>
+          <wt-button
+            slot="cancel"
+            variant="secondary"
+            @click=${() => host.querySelector("wt-dialog")!.requestClose("cancel")}
+            >${options.close}</wt-button
+          >
+        </wt-form-actions>
+      </wt-dialog>`,
+      host,
+    );
+
+  if (!own) return void show(address());
+  url.hash = "";
+  for (const key of ["login", "purpose", "token", "recovery-pack"]) url.searchParams.delete(key);
+  show(html`<wt-spinner label=${options.heading}></wt-spinner>`);
+  void options
+    .readHost()
+    .catch(() => null)
+    .then((ip) => {
+      if (!host.isConnected) return;
+      if (!ip) return show(nothing, options.error);
+      url.hostname = ip;
+      show(address());
+    });
+}

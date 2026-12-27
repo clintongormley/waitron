@@ -219,6 +219,19 @@ async function insertAbsence(personId: string, startsOn: string, endsOn: string)
 }
 
 describe("mountMeApi — whoami", () => {
+  it("reads the first permitted address afresh only for a phone link", async () => {
+    const addresses = vi.fn(() => ["100.64.1.1", "192.168.1.2", "10.0.0.8"]);
+    const app = mountApp({ boxAddresses: addresses });
+    const headers = { cookie: await cookieFor(me) };
+    const read = async (query = "") =>
+      (await send(app, "GET", "/management-api/session/me" + query, headers)).json();
+    expect(await read()).not.toHaveProperty("phoneHost");
+    expect(addresses).not.toHaveBeenCalled();
+    expect(await read("?phone=1")).toHaveProperty("phoneHost", "192.168.1.2");
+    addresses.mockReturnValue(["100.64.1.1"]);
+    expect(await read("?phone=1")).toHaveProperty("phoneHost", null);
+  });
+
   it.each([false, true])("reports actual card simulation: %s", async (simulatedCardPayments) => {
     const res = await send(
       mountApp({ simulatedCardPayments }),

@@ -1,3 +1,4 @@
+import { isPermittedLeafIpv4 } from "./self-signed-cert.js";
 import type { KeyRing } from "@waitron/credentials";
 import { admitsInspector } from "./inspector-admission.js";
 import type { WaitronModule } from "@waitron/module";
@@ -58,6 +59,7 @@ import type { EmailDelivery } from "./email-delivery.js";
 
 export interface MeApiDeps {
   db: Database;
+  boxAddresses?: () => string[];
   readTradingAdmission?: () => TradingAdmissionView;
   describeShifts?: WaitronModule["describeShifts"];
   /** The language the dashboard defaults to before a signed-in person's own preference is known. */
@@ -382,6 +384,10 @@ export function mountMeApi(app: Hono, deps: MeApiDeps, log: Logger): void {
         ...(deps.readTradingAdmission === undefined
           ? {}
           : { tradingAdmission: deps.readTradingAdmission() }),
+        phoneHost:
+          c.req.query("phone") === "1"
+            ? (deps.boxAddresses?.().find(isPermittedLeafIpv4) ?? null)
+            : undefined,
         personId,
         displayName,
         roleIds: authority.roleIds,

@@ -868,11 +868,7 @@ async function bootServer(
       }
     : undefined;
   const cloudVenue = cloudVenueSettings(() => db);
-  // The addresses this box tells the LAN to reach it on: the leaf's IP SANs, discovery's URLs and the
-  // mDNS answers all read this one resolver.
-  //
-  // It does NOT keep them agreeing over time: the leaf is minted once and reused (except on the first
-  // start after a restore, `rebuild-first-start.ts`), while discovery and mDNS resolve per request.
+  // Discovery and mDNS resolve on demand. The certificate keeps the addresses it was issued for.
   // Changing `WAITRON_BOX_ADDRESSES` on a box that already holds `<stateDir>/tls/server.pem` moves the
   // QR and mDNS answers to an address the certificate does not cover. Set it on the FIRST boot of a
   // state dir, or discard the `tls/` files to re-mint.
@@ -2086,6 +2082,7 @@ async function bootServer(
       app,
       {
         db,
+        boxAddresses,
         venueLocale,
         onboardingIntent: config.onboardingIntent,
         modules: enabledAtStart.map((module) => module.name),
@@ -3150,6 +3147,7 @@ async function bootServer(
     app,
     {
       db,
+      boxAddresses,
       describeShifts,
       readTradingAdmission: () => tradingAdmission.snapshot(),
       venueLocale,

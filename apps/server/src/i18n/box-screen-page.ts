@@ -1,37 +1,39 @@
+import { PHONE_NETWORK } from "@waitron/shared/src/i18n/link-labels.js";
+
 export const BOX_SCREEN = {
   "es-ES": {
     invite: "Configura este servidor desde un teléfono o un ordenador",
-    how: "En la misma red, escanea el código o abre:",
+    how: PHONE_NETWORK.es,
     offline: "Conecta este servidor a la red",
     busy: "Se está configurando este servidor",
   },
   "en-GB": {
     invite: "Set up this box from a phone or computer",
-    how: "On the same network, scan the code or open:",
+    how: PHONE_NETWORK.en,
     offline: "Connect this box to the network",
     busy: "This box is being set up",
   },
   "ca-ES": {
     invite: "Configura aquest servidor des d’un telèfon o un ordinador",
-    how: "A la mateixa xarxa, escaneja el codi o obre:",
+    how: PHONE_NETWORK["ca-ES"],
     offline: "Connecta aquest servidor a la xarxa",
     busy: "S’està configurant aquest servidor",
   },
   "ca-ES-valencia": {
     invite: "Configura este servidor des d’un telèfon o un ordinador",
-    how: "En la mateixa xarxa, escaneja el codi o obri:",
+    how: PHONE_NETWORK["ca-ES-valencia"],
     offline: "Connecta este servidor a la xarxa",
     busy: "S’està configurant este servidor",
   },
   "gl-ES": {
     invite: "Configura este servidor desde un teléfono ou un ordenador",
-    how: "Na mesma rede, escanea o código ou abre:",
+    how: PHONE_NETWORK["gl-ES"],
     offline: "Conecta este servidor á rede",
     busy: "Estase configurando este servidor",
   },
   "eu-ES": {
     invite: "Konfiguratu Waitron zerbitzari hau telefono edo ordenagailu batetik",
-    how: "Sare berean, eskaneatu kodea edo ireki:",
+    how: PHONE_NETWORK["eu-ES"],
     offline: "Konektatu Waitron zerbitzari hau sarera",
     busy: "Waitron zerbitzari hau konfiguratzen",
   },

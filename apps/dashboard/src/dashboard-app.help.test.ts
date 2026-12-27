@@ -1,3 +1,4 @@
+import { qrSvg } from "@waitron/shared/src/qr.js";
 import { guideStrings } from "@waitron/ui/src/i18n/guide-strings.js";
 import { guideHref } from "./help-guide.js";
 import "./screens/email-settings-panel.js";
@@ -10,7 +11,7 @@ import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./widgets/t
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { DashboardApp } from "./dashboard-app.js";
-import type { DashboardApi } from "./api/client.js";
+import { DashboardApi } from "./api/client.js";
 import type { PersonSummary } from "./api/staff-api.js";
 import type { AlertView } from "./api/servers-api.js";
 
@@ -730,6 +731,10 @@ it.each([true, false])(
     const url = location.href;
     link.href = "https://example.test/help/en/products";
     expect(guideClick(link)).toBe(false);
+    if (!local) {
+      link.target = "_blank";
+      expect(guideClick(link)).toBe(false);
+    }
     for (const [key, target] of [
       ["email.set-up", "_self"],
       ["box-status.network", "_blank"],
@@ -890,4 +895,54 @@ it("keeps a guide on the new Dashboard after following the old box's handover li
   again.el.shadowRoot!.prepend(link);
   expect(guideClick(link)).toBe(true);
   expect(document.documentElement.hasAttribute("data-box-guides")).toBe(true);
+});
+
+it("keeps outside links intact and retries the serving box address after handover", async () => {
+  history.replaceState(null, "", "/#box-guides");
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ phoneHost: null }))
+    .mockResolvedValueOnce(Response.json({ phoneHost: "192.168.3.8" }));
+  const client = new DashboardApi("", fetcher);
+  const { el } = await signedIn({ getPhoneHost: () => client.getPhoneHost() });
+  const link = document.createElement("a");
+  link.textContent = "Account";
+  link.target = "_blank";
+  link.href = "https://example.test/account?language=en#contact";
+  el.shadowRoot!.prepend(link);
+  const dialog = () => document.querySelector<HTMLElement>("[data-phone-dialog]")!;
+  const close = async () => {
+    dialog().querySelector<HTMLElement>("wt-button")!.click();
+    await flush(el);
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+  };
+  expect(guideClick(link, 2)).toBe(false);
+  for (const button of [0, 1]) {
+    expect(guideClick(link, button)).toBe(true);
+    await flush(el);
+    expect(dialog().querySelector("p")?.textContent).toBe(link.href);
+    expect(dialog().textContent).not.toContain("same network");
+    await close();
+  }
+  expect(fetcher).not.toHaveBeenCalled();
+  link.href = "/venue-operations/view/zones?from=2026-12-01&recovery-pack=make#box-guides";
+  expect(guideClick(link)).toBe(true);
+  await flush(el);
+  expect(dialog().querySelector("wt-form-actions")).toHaveProperty("error", codeMessage("unknown"));
+  await close();
+  expect(guideClick(link)).toBe(true);
+  await flush(el);
+  expect(fetcher).toHaveBeenLastCalledWith(
+    "/management-api/session/me?phone=1",
+    expect.objectContaining({ credentials: "include" }),
+  );
+  const destination = new URL("/venue-operations/view/zones?from=2026-12-01", location.href);
+  destination.hostname = "192.168.3.8";
+  expect(dialog().querySelector("p")?.textContent).toBe(destination.href);
+  expect(dialog().textContent).toContain("same network");
+  const expected = new DOMParser().parseFromString(qrSvg(destination.href), "image/svg+xml");
+  expect(dialog().querySelector("svg path")?.getAttribute("d")).toBe(
+    expected.querySelector("path")!.getAttribute("d"),
+  );
+  await close();
 });
