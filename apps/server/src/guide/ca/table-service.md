@@ -350,9 +350,9 @@ sobre, de més antigues a més recents, sigui quin sigui el dia en què es van f
 
 Per trobar imports pagats de més, tria **Tipus** i després **Pagat de més**.
 La cerca inclou totes les dates. Obre la fila **Propina** per veure qui la va registrar i quan.
-Tria **Retorna** per veure com pots retornar els diners.
+Tria **Retorna** per veure com pots retornar els diners. Per retornar menys, introdueix un import més petit a **Import per retornar**.
 Si està disponible, **Efectiu** ja està seleccionat. Tria una targeta per veure quant hi pots retornar. Pots retornar diners a una sola targeta cada vegada.
-Si la propina era de 3 € en efectiu i 2 € amb targeta, pots retornar 5 € en efectiu o 2 € a la targeta.
+Si la propina era de 3 € en efectiu i 2 € amb targeta, pots retornar fins a 5 € en efectiu o fins a 2 € a la targeta.
 Per retornar efectiu necessites **Fes devolucions en efectiu** o el PIN d’algú que tingui aquest permís,
 fins i tot el mateix dia. L’historial conserva tant la propina com la devolució.
 
@@ -2089,7 +2089,7 @@ Si els clients han pagat 5,00 € de més i els volen deixar de propina, tria **
 Es registren els 5,00 € sencers, tant si han pagat en efectiu com amb targeta o de totes dues maneres.
 Ho pots fer encara que el local hagi desactivat les propines en cobrar.
 
-Quan vegis la confirmació de devolució d’un compte reobert que suma 0,00 €, tria **Efectiu** o **Targeta**
+Després de la devolució d’un compte reobert que suma 0,00 €, tria **Efectiu** o **Targeta**
 i **Confirma el cobrament** de 0,00 € per tancar-lo.
 
 **Un tiquet o una factura propis.** Quan un client paga una part d’un compte que encara no té factura,
@@ -2315,8 +2315,8 @@ Si al compte hi ha pagaments de diverses empreses, Waitron tria quin es retorna.
 **Conserva la diferència.** Si el pagament de la reserva supera l’import pendent del compte, el local pot
 haver acordat amb l’empresa que es quedarà tot l’import. Tria **Conserva la diferència**. Et cal
 **Emet rebuts i factures rectificatius**. Si no tens el permís, tria algú que el tingui i demana-li
-que introdueixi el seu PIN. Waitron només descompta l’import pendent del compte, n’emet una factura
-de 0,00 € de seguida i tanca el compte, encara que l’àpat no s’hagi acabat. Tot el que demanin més tard
+que introdueixi el seu PIN. Waitron només descompta l’import pendent del compte, n’emet la factura
+de seguida i tanca el compte, encara que l’àpat no s’hagi acabat. Tot el que demanin més tard
 anirà en un compte nou. Si en un compte hi ha plats encara pendents d’enviar a la cuina, continua obert i el que
 demanin més tard s’hi afegeix. La diferència es queda a la factura de l’empresa i Waitron no la
 retorna. No pots conservar la diferència mentre un altre compte del mateix grup sigui obert o estigui imprès, ni

@@ -400,10 +400,10 @@ imprimilo ou envialo por correo electrónico. Se non se cobrou, comproba canto l
 pagar ao cliente antes de cobrar.
 
 Para atopar os importes pagados de máis, escolle **Tipo** e logo **Pago de máis**. A busca abrangue todas as datas. Abre a fila **Propina** para ver quen
-deixou a propina e cando. Escolle **Devolve** para ver como podes devolver os cartos.
+deixou a propina e cando. Escolle **Devolve** para ver como podes devolver os cartos. Para devolver menos, introduce un importe menor en **Importe que se devolve**.
 Se está dispoñible, **Efectivo** xa está seleccionado. Escolle unha tarxeta para ver canto podes devolverlle. Podes devolver cartos a unha soa tarxeta de cada vez.
-Se foron 3 € en efectivo e 2 € con tarxeta, podes devolver 5 € en
-efectivo ou 2 € á tarxeta. Para devolver cartos en efectivo cómpre o permiso **Fai devolucións
+Se foron 3 € en efectivo e 2 € con tarxeta, podes devolver ata 5 € en
+efectivo ou ata 2 € á tarxeta. Para devolver cartos en efectivo cómpre o permiso **Fai devolucións
 en efectivo** ou o PIN de quen o teña, mesmo no día do pagamento. No historial quedan tanto
 a propina orixinal como a devolución.
 
@@ -2261,7 +2261,7 @@ Se os comensais pagaron 5,00 € de máis e queren deixalos de propina, escolle
 Quedan de propina os 5,00 € enteiros, tanto se pagaron en efectivo como con tarxeta ou das dúas
 formas. Podes facelo mesmo se o local desactivou as propinas no momento de cobrar.
 
-Cando vexas a confirmación da devolución nunha conta reaberta que suma 0,00 €, escolle **Efectivo** ou
+Despois da devolución nunha conta reaberta que suma 0,00 €, escolle **Efectivo** ou
 **Tarxeta** e **Confirma o pagamento** de 0,00 € para pechala.
 
 **Un tícket ou unha factura propios.** Cando un cliente paga parte dunha conta que aínda non
@@ -2510,7 +2510,7 @@ Se na conta hai pagamentos de varias empresas, Waitron escolle cal devolver. Par
 local acordase coa empresa quedar co pagamento enteiro. Escolle **Conserva a diferenza**.
 Precisas o permiso **Emite tíckets e facturas rectificativas**. Se non o tes, escolle alguén
 que o teña e pídelle que introduza o PIN. Waitron desconta só o que queda por pagar, emite
-decontado a factura da conta por 0,00 € e pecha a conta, aínda que esteades a media comida.
+decontado a factura da conta e pecha a conta, aínda que esteades a media comida.
 O que se pida despois vai nunha conta nova. Se na conta aínda hai pratos sen enviar á cociña,
 segue aberta e o que se pida despois vai nela. A diferenza queda na factura da empresa e
 Waitron non a devolve. Non podes conservar a diferenza se hai outra conta aberta ou impresa do

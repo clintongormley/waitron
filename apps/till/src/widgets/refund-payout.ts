@@ -30,7 +30,7 @@ export function refundText(amount: string, method?: RefundDestination["method"])
   return fill(t(key), { amount });
 }
 
-/** What stays to refund, its room kept while that is nothing, so typing never moves a key. */
+/** What stays to refund, its room kept while that is nothing, so this line never moves the keys. */
 export function leftToRefund(left: string | null) {
   const some = left !== null && !isZeroDecimal(decimal(left));
   const amount = formatMoney(left ?? "0", currentLocale());

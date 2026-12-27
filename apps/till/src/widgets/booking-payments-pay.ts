@@ -269,7 +269,7 @@ export class BookingTakeOff {
       body: html`<div class="take-off" data-take-off>
         <p class="take-off-question" data-keep-question>
           ${fill(t(`bill_pay.${refund ? "refund" : "keep"}_question${unsent}`), {
-            zero: money(comesTo),
+            total: money(comesTo),
             left: money(staying),
             difference: money(difference),
             number: payment.invoiceNumber,

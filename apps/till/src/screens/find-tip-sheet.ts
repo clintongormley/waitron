@@ -533,7 +533,7 @@ export function tipSheet(
         ? []
         : payouts(row, balance, selected, amount, !!refund.drawer.request.drawer);
     const giving = parts.length ? sumOf(parts.map((part) => part.amount)) : null;
-    // The rest of a kept tip stays as the tip; the rest of an overpayment still has to go back.
+    // The rest of a kept tip stays as the tip; the rest of an overpayment is still overpaid.
     const due = undecided ? total : amount;
     const left = giving && due && subtractDecimal(decimal(due), giving);
     const invalid = refund.feedback.attempted && amount === null;

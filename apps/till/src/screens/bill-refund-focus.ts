@@ -1,7 +1,7 @@
 import type { LitElement } from "lit";
 import { scrollAreaOf } from "../widgets/row-text.js";
 
-/** Only View payments, at the order's end, says what a refund did. */
+/** Scrolls the order to its end, where View payments lists the refund. */
 export async function showOrderEnd(host: LitElement): Promise<void> {
   await host.updateComplete;
   const order = host.renderRoot.querySelector("till-table-order-screen, till-counter-screen");

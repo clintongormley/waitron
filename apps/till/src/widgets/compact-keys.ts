@@ -27,11 +27,10 @@ export function compactKeys(host: ReactiveControllerHost): MediaQueryController 
  * body still scrolls with compact keys, it is scrolled so the keypad's last row ends above the
  * buttons, with as much of the body's padding under it as is left over its heading but never less
  * than a quarter of it, whenever its contents change size. Compact keys do not go back while the
- * window keeps its size; a resized window measures again from full-size keys. Choosing from a
- * dropdown scrolls to the keys again, since the dropdown took focus and may have scrolled them away.
- * A dialog does so when its amount takes focus. A form sheet keeps the first rows in view on opening,
- * unless only the space around them is hidden by scrolling to the keys, and scrolls to the keys when
- * the amount or keypad takes focus.
+ * window keeps its size; a resized window measures again from full-size keys. In a dialog, choosing
+ * from a dropdown or focusing the amount scrolls to the keys again. A form sheet keeps the first
+ * rows in view on opening, unless only the space around them is hidden by scrolling to the keys,
+ * and scrolls to the keys when the amount or keypad takes focus.
  */
 export class DialogKeysFit implements ReactiveController {
   readonly #host: LitElement;

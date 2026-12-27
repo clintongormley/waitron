@@ -355,9 +355,9 @@ check how much the guest still owes before taking payment.
 
 To find money paid over the bill total, choose **Any kind**, then **Overpaid**.
 This searches all dates. Open the **Tip** row to see who kept it and when.
-Choose **Refund** to see where the money can go.
+Choose **Refund** to see where the money can go. To refund less, type a smaller amount in **Amount to refund**.
 When available, **Cash** is already selected. Choose a card to see how much can go back to it. A card refund goes to one card at a time.
-If the tip was €3 in cash and €2 by card, you can refund €5 in cash or €2 to the card.
+If the tip was €3 in cash and €2 by card, you can refund up to €5 in cash or up to €2 to the card.
 A cash refund needs **Give cash refunds** or the PIN of someone who has it, even on the same day.
 The original tip and the refund both stay in the history.
 
@@ -2081,7 +2081,7 @@ If the guests paid €5.00 too much and want to leave it as a tip, choose **Keep
 This keeps all €5.00, whether they paid in cash, by card or both. You can do this even when
 the venue has turned off tips at payment.
 
-When you see the refund confirmation on a reopened bill that comes to €0.00, choose **Cash** or **Card**
+After you refund a reopened bill that comes to €0.00, choose **Cash** or **Card**
 and **Confirm payment** for €0.00 to close it.
 
 **A receipt or invoice of their own.** When a guest pays part of a bill that has no invoice yet,
@@ -2306,7 +2306,7 @@ open **View payments** and choose **Refund** beside that company's payment.
 have agreed with the company to keep the whole payment. Choose **Keep the difference**. You need
 **Issue corrective receipts and invoices**; if you do not have it, choose someone who does and ask
 them to enter their PIN. Waitron takes off only what the bill still owes, issues the bill's invoice
-at once for €0.00 and closes the bill, even in the middle of the meal: anything ordered afterwards
+at once and closes the bill, even in the middle of the meal: anything ordered afterwards
 goes on a new bill. A bill that still holds dishes not yet sent to the kitchen stays open, and what
 is ordered afterwards goes on it. The difference stays on the company's own invoice, and Waitron does not refund
 it. You cannot keep the difference while another bill of the same party is open or printed, or

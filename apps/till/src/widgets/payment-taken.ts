@@ -239,8 +239,8 @@ export function refundNow(
   return { ...refunded, state, refusalReason, returned };
 }
 
-/** What the bill's payments do not say of a refund: nothing of one that is done, unless the box
- * emailed an address staff did not see. */
+/** What the order and Pay say of a refund: nothing once it is done, unless the box emailed an
+ * address staff did not see. */
 export function refundLeftToSay(
   refunded: RefundNotice,
   balance: BillBalance | null | undefined,
