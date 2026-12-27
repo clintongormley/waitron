@@ -1341,7 +1341,9 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
 - A Counter order holding money closes the same way; an unpaid one is cancelled, unless a dish was cancelled
   with its charge kept, which is charged. This replaces A2369's rule that one still owing stays open. One sent and then moved to a table keeps all its dishes, which the database does not let go:
   with none served it is cancelled whole, and with any served it is charged for all of them.
-- A bill staff cancelled while it held the guest's money closes, and the money is listed.
+- A bill staff cancelled while it held the guest's money closes, and the money is listed. Its card tip is listed
+  with it and goes back in the same refund, so the day it was paid no longer counts it as a tip. An extra staff kept as a
+  tip stays out. Once that day's report is written, the tip stays a tip, so that the report does not change.
 - The table is freed once all its bills are done with.
 - One alert a night says how many bills the box closed, and **See the bills** opens them in Orders (the link and Orders:
   the owner, 27 December, 00:52). A bill's details list the dishes taken off, on a cancelled bill too, and the filter

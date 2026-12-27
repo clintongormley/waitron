@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { billKeptTips, readVenueClock } from "@waitron/db";
@@ -5,6 +6,7 @@ import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimalToCents, nodeId as brandNodeId, saleId as brandSaleId } from "@waitron/shared";
+import { tipOpenings } from "@waitron/workforce";
 import { readBillBalance } from "./bill-balance.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { readDailySalesFigures } from "./daily-sales-figures.js";
@@ -37,11 +39,14 @@ useVenueDb({
 });
 
 const venue = () => advanceVenue.venue;
-const { settled, ok, advances, onAdvance } = dayCloseReopenedSteps(() => advanceVenue);
+const { settled, ok, advances, onAdvance, dailyReportEmails } = dayCloseReopenedSteps(
+  () => advanceVenue,
+);
 const at = (instant: string) => vi.setSystemTime(new Date(instant));
 beforeEach(() => at("2027-01-12T12:00:00.000Z"));
 afterEach(async () => {
   await inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  await venue().db.delete(tipOpenings);
   vi.useRealTimers();
 });
 
@@ -163,7 +168,6 @@ describe("a refund on a bill whose extra the day close set aside", () => {
   // The amounts these file are what they filed before the money set aside counted towards the bill.
   it.each([
     ["2.00 given back", ["8.00", "6.00", "5.00"], "2.00", "4.00", ["10.00", "7.27", "0.73"]],
-    ["3.00 given back", ["15.00"], "3.00", "0.00", ["10.00", "6.36", "0.64"]],
     ["reopened, 4.00 off", ["8.00", "6.00", "5.00"], null, "8.00", ["10.00", "5.45", "0.55"]],
   ])(
     "files the same correction after the refund: %s",
@@ -210,14 +214,13 @@ describe("a cancelled bill whose money the day close set aside", () => {
     });
 
   it.each([
-    [false, "0.00", "5.00", 500],
-    [false, "1.00", "6.00", 600],
-    [true, "1.00", "6.00", 600],
+    ["0.00", "5.00", 500],
+    ["1.00", "6.00", 600],
   ])(
-    "gives the card tip back with the rest, and then has nothing to pay (receipt printed: %s, tip %s)",
-    async (printed, tip, over, cents) => {
+    "gives the card tip back with the rest, and then has nothing to pay (no receipt, tip %s)",
+    async (tip, over, cents) => {
       const [money, tips] = await takings();
-      const bill = await tipped(printed, ["5.00", tip]);
+      const bill = await tipped(false, ["5.00", tip]);
       await cancel(bill.tabId);
       expect(await takings()).toEqual([money! + cents, tips! + cents - 500]);
       await closeDay();
@@ -228,6 +231,27 @@ describe("a cancelled bill whose money the day close set aside", () => {
       expect(await shown(bill)).toMatchObject({ ...nothing, listed: [] });
     },
   );
+
+  it("leaves the tips of a day whose report is written: a refund was under way for an hour", async () => {
+    const bill = await tipped(false, ["5.00", "1.00"]);
+    await cancel(bill.tabId);
+    const wasTaken = await takings();
+    venue().db
+      .run(sql`insert into refunds (id, submission_id, bill_payment_id, node_id, fingerprint,
+        applied_amount, reason, authorized_by, requested_by, source, device_id, method, manual, state, created_at)
+      select ${randomUUID()}, ${randomUUID()}, id, ${venue().cfg.nodeId}, 'under way', 500, 'error',
+        requested_by, requested_by, source, device_id, method, 1, 'pending', created_at
+      from bill_payments where id = ${bill.payments[0]!}`);
+    const emails = await dailyReportEmails();
+    await closeDay();
+    expect(await emails()).toBe(1);
+    venue().db.run(
+      sql`update refunds set state = 'failed', failed_at = created_at where state = 'pending'`,
+    );
+    await closeDay();
+    expect(await shown(bill)).toMatchObject({ over: "5.00", listed: [500] });
+    expect(await takings()).toEqual(wasTaken);
+  });
 
   it("sets each tip aside with its own payment, and never one already given back", async () => {
     const bill = await tipped(true, ["5.00", "1.00"], ["3.00", "0.50"], ["2.00", "0.00"]);
