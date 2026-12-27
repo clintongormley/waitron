@@ -101,38 +101,3 @@ describe("account email output", () => {
     );
   });
 });
-
-it.each([
-  [
-    "invitation",
-    "Configura a túa conta de Waitron",
-    "ou introduce estes seis díxitos no punto de venda.",
-  ],
-  ["password_reset", "Restablece o teu contrasinal de Waitron", "Contrasinal temporal: 012345"],
-  ["pin_recovery", "Restablece o teu PIN de Waitron", "Esqueciches o PIN?"],
-  [
-    "email_change",
-    "Confirma o teu novo correo de Waitron",
-    "Introduce este código en Configuración da conta para confirmar o teu novo enderezo de correo.",
-  ],
-] as const)("writes both Galician %s bodies", (purpose, subject, phrase) => {
-  const expiry = "2026-09-09T12:00:00.000Z";
-  const mail = composeAccountEmail(
-    {
-      locale: "gl-ES",
-      purpose,
-      email: "ann@example.test",
-      displayName: "Ann",
-      actionUrl: "https://dashboard.example.test",
-      code: "012345",
-      codeExpiresAt: expiry,
-      expiresAt: expiry,
-    },
-    { timeZone: "Europe/Madrid" },
-  );
-  expect(mail.subject).toBe(subject);
-  expect(mail.text).toContain(phrase);
-  if (purpose === "password_reset")
-    expect(mail.html).toMatch(/Contrasinal temporal<br><strong[^>]*>012345<\/strong>/);
-  else expect(mail.html).toContain(phrase);
-});

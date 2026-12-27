@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxEmailMessage } from "@waitron/ui-core/email";
+import { boxEmailMessage } from "../../email.js";
 
 it.each([
   ["ca-ES", "aquest", "servei", "desar"],
@@ -153,4 +153,47 @@ it("keeps the recorded offset in Galician stop notices", () => {
   });
   expect(message.subject).toBe("Bistro: o servidor parou sen previo aviso");
   expect(message.text).toContain("28/12/2026 00:15");
+});
+
+it.each([
+  ["start.shutdown_paused", "shutdown paused"],
+  ["start.shutdown_upload_stalled", "backup upload stalled"],
+  ["fiscal.filing_warning", "tax agency may not have some invoices"],
+] as const)("names the reason for %s in the subject", (code, reason) => {
+  expect(boxEmailMessage(code, "en", "Bar").subject).toContain(reason);
+});
+
+it.each([
+  [
+    { source: "staff", device: "West", direction: "forward" },
+    "till West, confirmed by Ana, a staff member: moved forward",
+  ],
+  [{ source: "staff", direction: "back" }, "a till, confirmed by Ana, a staff member: moved back"],
+  [{ source: "setup" }, "setup or restore page, by Ana"],
+  [{ source: "setup", person: undefined }, "setup or restore page:"],
+  [{ source: "staff", unverified: true }, "could not confirm the change"],
+] as const)("describes the clock correction from %j", (params, phrase) => {
+  expect(
+    boxEmailMessage("clock.corrected", "en", "Bar", { person: "Ana", ...params }).text,
+  ).toContain(phrase);
+});
+
+it("names the person who set the clock during setup in both regional versions", () => {
+  for (const language of ["ca-ES", "ca-ES-valencia"] as const)
+    expect(
+      boxEmailMessage("clock.corrected", language, "Bar", { source: "setup", person: "Ana" }).text,
+    ).toContain("per part d’Ana");
+});
+
+it("distinguishes the failed upgrade from the version running again", () => {
+  expect(
+    boxEmailMessage("upgrade.rolled_back", "en", "Bar", { fromVersion: "1.2", toVersion: "1.3" })
+      .text,
+  ).toContain("upgrade to 1.3 did not complete. The box is back on 1.2");
+});
+
+it("names the person who downloaded a backup", () => {
+  expect(boxEmailMessage("backup.downloaded", "en", "Bar", { editorName: "Ann" }).text).toContain(
+    "Ann downloaded a backup",
+  );
 });

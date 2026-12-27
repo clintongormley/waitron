@@ -63,17 +63,6 @@ export const galicianAttendance = {
   text: "O 5 xan. 2026, en Madrid, faltouche fichar a saída. Corrixe as horas a próxima vez que fiches a entrada.",
 };
 
-export function galicianNotice(venue: string, record: boolean, contacts: string) {
-  const filing = record
-    ? ", entre elas enviar á Axencia Tributaria un rexistro da factura co teu nome e número fiscal"
-    : "";
-  return [
-    `Protección de datos. ${venue} usa o teu nome, número fiscal e domicilio para emitir esta factura e cumprir as súas obrigas fiscais${filing}.`,
-    "Se estaban activadas as suxestións de enderezos, é posible que Waitron Cloud enviase a Google Maps o enderezo que escribiu o persoal e a suxestión que escollese, de ser o caso.",
-    "Dereitos e máis información en " + contacts,
-  ].join("\n");
-}
-
 export const galicianBackups = {
   link: "Abrir Copias de seguridade",
   place: "Almacenamento fóra do servidor",

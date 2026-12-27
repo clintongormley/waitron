@@ -1,9 +1,9 @@
-import { SERVER_THEME_DEFAULTS } from "../theme-defaults.js";
-import { shownRoleName } from "@waitron/shared";
-import * as email from "@waitron/ui-core/email";
+import { WAITRON_DEFAULTS } from "../../theme/waitron.js";
+import { shownRoleName } from "@waitron/shared/src/i18n/person-list-labels.js";
+import * as email from "../../email.js";
 import { fillTemplate } from "../fill-template.js";
 import { describe, expect, it } from "vitest";
-import { boxEmailMessage } from "../box-alert-email.js";
+import { boxEmailMessage } from "../box-alert.js";
 import { mailWords } from "./mail-words.js";
 
 it.each([
@@ -125,7 +125,7 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
     const editorName = "Ann";
     const timeZone = "Europe/Madrid";
     const invitation = email.accountEmail(
-      SERVER_THEME_DEFAULTS,
+      WAITRON_DEFAULTS,
       {
         locale,
         purpose: "invitation",
