@@ -7,6 +7,8 @@ administrador pot reiniciar Waitron des d’aquí. Per llegir el registre, obre 
 
 ## Com obrir la pàgina {#open}
 
+A la pantalla del servidor, el tauler mostra **Obre-ho al telèfon** quan deses o tries un fitxer o imprimeixes des del navegador. Connecta el telèfon a la mateixa xarxa, escaneja el codi, inicia la sessió i repeteix l’acció al telèfon. Per obrir un enllaç extern, només cal escanejar el codi. Les impressores de Waitron imprimeixen com sempre.
+
 Obre **Sistema → Estat del servidor**, just a sobre de **Diagnòstics**. Només veuràs la pàgina
 si pots gestionar el sistema. S’actualitza aproximadament cada 15 segons. La pots deixar oberta,
 però les actualitzacions automàtiques no compten com a activitat i la sessió pot caducar.

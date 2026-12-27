@@ -7,6 +7,8 @@ an alert says to. To read the box's log, use **Diagnostics** instead.
 
 ## Open the page {#open}
 
+On the box’s own screen, the dashboard shows **Open on your phone** when you save or choose a file or print from the browser. Connect your phone to the same network, scan the code, sign in and repeat the action on your phone. For an outside link, just scan the code. Waitron printers still print as usual.
+
 To keep a file about a problem in the dashboard, choose the speech-bubble button with an exclamation mark
 in the top banner (**Report a problem**). You can use it before signing in too. Open the dashboard
 over HTTPS if the button is missing.

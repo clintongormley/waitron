@@ -4,6 +4,8 @@ Abre **Copias de seguridade** no panel para escoller onde gardar as copias e pre
 
 ## Paquete de recuperación {#recovery-pack}
 
+Se ves un código na pantalla do servidor, escanéao cun teléfono conectado á mesma rede. Inicia sesión e abre **Paquete de recuperación** no teléfono. Escanear o código non crea ningún paquete nin unha chave mestra nova.
+
 Se non gardaches o paquete durante a configuración, inicia sesión no panel como administrador. Se o servidor non ten constancia de que se gardase o paquete, escolle **Crea unha chave mestra nova**. Descarga ou imprime o paquete ou copia a chave. Se escolles **Detén**, a sesión segue aberta e o panel volve ofrecer o paquete a próxima vez que un administrador inicie sesión.
 
 En **Copias de seguridade**, abre **Paquete de recuperación** e escolle **Imprime**. Escribe a túa chave mestra, volve escoller **Imprime o paquete de recuperación** e volve identificarte se se che pide. Usa **Descarga o PDF** ou **Abre para imprimir** e imprime o paquete dúas veces. Garda cada un baixo chave nun lugar distinto, fóra do servidor: se perdes o servidor e un dos paquetes, o outro segue abrindo as túas copias.

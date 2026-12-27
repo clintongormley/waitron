@@ -7,6 +7,8 @@ un responsable ou un administrador pode facelo aquí. Para ler o rexistro de act
 
 ## Abre a páxina {#open}
 
+Na pantalla do servidor, o panel mostra **Abrir no teléfono** cando gardas ou escolles un ficheiro ou imprimes desde o navegador. Conecta o teléfono á mesma rede, escanea o código, inicia sesión e repite a acción no teléfono. Para abrir unha ligazón externa, abonda con escanear o código. As impresoras de Waitron seguen imprimindo coma sempre.
+
 Para gardar un ficheiro sobre un problema no panel, preme a icona de conversa cun signo de exclamación
 na barra superior (**Informa dun problema**). Tamén podes facelo antes de iniciar sesión.
 Se non ves o botón, abre o panel por HTTPS.

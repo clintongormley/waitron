@@ -483,6 +483,10 @@ the address carries `#box-guides` so the guide still opens in the sheet. Dashboa
 It shows the phone code for the full outside address. For a local page it asks the signed-in
 session for the first permitted IPv4 address, even when the box serving Dashboard has changed.
 The marker grants no permissions.
+On that Dashboard, browser printing, downloads and file selection also open the phone window.
+Divert before preparing files or making a master key. The recovery pack code opens Backups
+without starting a new pack. Replacement sign-in codes stay on screen to copy by hand.
+Keep Waitron printer jobs on their normal path.
 Without either marker each link keeps its usual target. See `apps/server/src/spa-api.test.ts` and `apps/dashboard/src/dashboard-app.help.test.ts`.
 
 A till opens a guide in a sheet over the till,

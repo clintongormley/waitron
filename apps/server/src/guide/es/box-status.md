@@ -8,6 +8,8 @@ registro del servidor, usa **Diagnóstico**.
 
 ## Abre la página {#open}
 
+En la pantalla del servidor, el panel muestra **Abrir en el teléfono** al guardar o elegir un archivo o imprimir desde el navegador. Conecta el teléfono a la misma red, escanea el código, inicia sesión y repite la acción en el teléfono. Para abrir un enlace externo, basta con escanear el código. Las impresoras de Waitron siguen imprimiendo como siempre.
+
 Para guardar un archivo sobre un problema del panel, elige el botón con un bocadillo y un signo de exclamación
 en la barra superior (**Informar de un problema**). También puedes hacerlo antes de iniciar sesión.
 Abre el panel por HTTPS si no aparece el botón.

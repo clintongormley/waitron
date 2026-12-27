@@ -2434,6 +2434,20 @@ Set `heading` to replace the guide title. On `guide-close`, clear the address or
 sheet and focus the opener. In a browser running on the box itself, Dashboard, Setup and handover call `captureGuideLink` for a click or a middle click. It cancels navigation for local guide links and returns the address and the control to focus on close.
 The till uses `till-guide-sheet` to track the open dialog and follow language changes.
 
+**Open on your phone.** On the box’s Dashboard, call `registerPhoneActions` from
+`@waitron/ui/src/open-on-phone.js` with a function that supplies the translated heading,
+network line, Close label, error and `readHost`. Call the returned function on disconnect.
+Give local guides first choice of clicks, then pass the rest to `capturePhoneLink` for file
+inputs, download links and links that open a new tab.
+
+For a button, call `divertToPhone(destination)` from `@waitron/ui/src/phone-action.js`
+before doing any work. It dispatches `wt-open-on-phone` on the document and returns true
+when the listener cancels the event. Stop there. Omit the destination for the current page.
+Pass a page the person can reopen after signing in, with no secrets or instructions to run
+an action. For the offer after sign-in, `openOnPhone(options, opener, url)` takes an
+`intro` and `shortAddress` in the options. The short address shows only the origin in
+text while the code keeps the page path.
+
 **A tab.** Set `help` on a `wt-tabs` item with `text` and `label`. To link to the guide, also set
 `guideHref` and `guideLabel`. The badge sits after the label and any warning triangle. Its reserved space
 keeps it clear of the next tab. The underline keeps the usual padding on both sides of its label.
