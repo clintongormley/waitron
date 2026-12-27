@@ -1304,8 +1304,8 @@ names those. Limits:
   would do: the old box made the full invoice while the bill was open here. One it made while the bill was
   closed here closes once reopened, because its dishes come back (A2443), unless they were too many to send.
   With a dish still on it, closing such a bill unchanged files nothing and the agency keeps 32.00; with any
-  other change the close is refused and the bill stays open; from the next day nothing closes it and no alert
-  says so. What works instead: close it unchanged, give the overpaid 10.00 back, then the rest through **Give
+  other change the close is refused and the bill stays open; from the next day nothing closes it, and the
+  alert for bills the day close could not close names it until it is closed. What works instead: close it unchanged, give the overpaid 10.00 back, then the rest through **Give
   money back**. **Print** with nothing changed is refused there
   too (`invoice_delivery.receipt_invalid`); the unchanged close that sends nothing works. A cure that files a
   further change right was tried and adds about 40 lines, but files goodwill given here twice.
