@@ -7,7 +7,7 @@
   Reuse `storage-host.mjs:29–53,129` for bounded commands and the flat parent list.
   Leave USB mounting and the emulator's serial and device restrictions alone.
 - `rg -n 'attachment|classifyDisk|attachmentUnclear' scripts/box` — pass all observations to
-  `classifyDisk` through `nextInstallerStep` in tests. Keep selection in policy. Preboot also
+  `classifyDisk` through `nextInstallerStep` in the policy suite. Keep selection in policy. Preboot also
   checks external copies (`preboot.mjs:72`).
 - `rg -n 'installerReturn|installerNameNotice|waitronStart|bootnext' scripts/box deploy/box` —
   `install-dev.sh:20` calls the return command. It reads the notice before waiting and checks
@@ -21,7 +21,7 @@ ships here. K keeps the emulator selector (virtio remains unknown) and the image
 For the installer alone, add installer-inventory, installer-drive and storage-host beside
 disk-state in box/ (all .mjs). Keep host-protocol, name-tag, wifi-boot-copy, wifi-record,
 disk-key and upgrades/contracts there as in build.sh. Leave installed storage/ alone.
-K confirmation pending on packaging, result and boot source after copying to memory.
+K confirmed packaging and the call on 27 December at 00:58. Pass the resolved boot partition before removal.
 
 ## Build and checks
 
@@ -52,10 +52,10 @@ commands. Use only regular files and links under `mktemp -d`.
   for eMMC. Use `lsblk` transport and USB ancestry to detect external drives.
   Check lsblk RM and HOTPLUG and sysfs ancestry. Test SD as external and hot-plug
   NVMe or external PCI ancestry as never internal. Keep conflicting or unclear evidence
-  unknown. Skip full blank comparisons on installer and external drives in installer-drive
-  (unproved blank stays unknown). Row 14 runs slow candidate comparisons separately. Check `disk-none` for stick and external
-  only, `disk-multiple` for two internal or internal plus unknown, and `confirm-erase` for
-  a lone unclear blank or Windows drive (`installer-policy.mjs:193–237`).
+  unknown. Skip devices without a sysfs device link and eMMC boot and RPMB areas.
+  Two sticks sharing a single id stop the survey. Only internal drives get the full comparison,
+  outside the small probe deadline (installer-drive.test.mjs). Row 13 runs it separately.
+  Check all four attachments in installer-policy.test.mjs (watcher 01:02 on 27 December).
 - [ ] **return — One boot after 15 seconds.** Extend the existing timing cases with importOriginal for the helper.
   In `installer-return.mjs` use `partitionPath(target, 1)` for both failing `p1` cases.
   Assert silence from firmware through 14,999 ms, then exact EFI partition and loader,
@@ -74,6 +74,8 @@ files:
 - docs/backlog/box.md
 - docs/superpowers/plans/2026-12-27-a2479-drive-inventory.md
 - scripts/box/installer-drive.mjs
+- scripts/box/installer-drive.test.mjs
+- scripts/box/installer-policy.test.mjs
 - scripts/box/installer-inventory.mjs
 - scripts/box/installer-inventory.test.mjs
 - scripts/box/installer-name-notice.mjs

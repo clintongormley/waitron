@@ -443,8 +443,11 @@ Plan one multi-platform application image with arm64 smoke, and an arm64 install
 
 The [release check](../superpowers/plans/2026-12-26-k-b3-release-check.md) needs the download and write steps to pass the same checked bytes through to the drive. The publisher still needs to sign and publish the installer document with the disk.
 
-A2479 adds `scripts/box/installer-drive.mjs` to identify one supplied drive. Listing the real
-drives, reading their name tags and connecting the reader to the installer remain open.
+A2479's `scripts/box/installer-inventory.mjs` lists drives and checks each drive's identity.
+Two sticks sharing a single identifier stop the survey. The return command understands NVMe
+and eMMC partition names. Packaging and calling the inventory, connecting name tags and
+checking a physical stick remain open. Row 13 must run the survey in a separate process
+because comparing a whole internal drive with zeroes can take minutes.
 For row 13, keep unattended erase limited to blank drives and Windows (including BitLocker).
 The other-system label still requires the erase word, even if a lost partition entry leaves
 FAT and Linux partitions visible (watcher, 27 December 2026 at 00:35, A2479).

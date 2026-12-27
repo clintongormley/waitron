@@ -2788,3 +2788,15 @@ describe("whole runs", () => {
       });
     });
 });
+
+it("ignores the stick and an external drive while counting internal and unclear drives", () => {
+  const extra = externalDisk();
+  expect(play([observed(survey([extra]))])).toEqual([refused("disk-none", null)]);
+  expect(
+    play([
+      observed(
+        survey([extra, blankDisk(), windowsDisk({ diskId: SECOND_ID, attachment: "unknown" })]),
+      ),
+    ]),
+  ).toEqual([refused("disk-multiple", null)]);
+});

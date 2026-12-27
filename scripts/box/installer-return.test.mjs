@@ -8,7 +8,10 @@ import { installerReturn } from "./installer-return.mjs";
 import { installerNameNotice } from "./installer-name-notice.mjs";
 import { INSTALLER_WORDS } from "./i18n/installer.mjs";
 
-vi.mock("./installer-name-notice.mjs", () => ({ installerNameNotice: vi.fn() }));
+vi.mock("./installer-name-notice.mjs", async (importOriginal) => ({
+  ...(await importOriginal()),
+  installerNameNotice: vi.fn(),
+}));
 vi.mock("node:child_process", () => ({ execFileSync: vi.fn() }));
 const guid = "1764b79f-2a5b-4430-a72c-614275564f09";
 // Captured efibootmgr 18 output: B3-17 source guest, 11 November 2026.
@@ -76,32 +79,39 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("starts the installed disk after fifteen silent seconds, without changing boot order", async () => {
-  const f = fixture();
-  f.input.pause();
-  const done = installerReturn("/dev/vdb", f);
-  await vi.advanceTimersByTimeAsync(14999);
-  expect(f.calls).toEqual([]);
-  expect(f.text).toContain("Press any key to pause");
-  expect(f.text).toContain(INSTALLER_WORDS.es.countdown);
-  expect(f.text).toContain(INSTALLER_WORDS.es.notice.replace("{name}", "Harbour Restaurant Ltd"));
-  expect(f.text.split("\n")).toContain(
-    "Starting the installed box in 15 seconds. Press any key to pause.",
-  );
-  await vi.advanceTimersByTimeAsync(1);
-  await done;
-  expect(f.calls).toEqual([
-    ["sfdisk", "--json", "/dev/vdb"],
-    ["efibootmgr", "-v"],
-    ["efibootmgr", "--bootnext", "0004"],
-    ["efibootmgr", "-v"],
-    ["systemctl", "reboot", "--no-block"],
-  ]);
-  expect(f.input.isRaw).toBe(false);
-  expect(f.input.listenerCount("data")).toBe(0);
-  expect(f.input.isPaused()).toBe(true);
-  expect(vi.getTimerCount()).toBe(0);
-});
+it.each([
+  ["/dev/vdb", "/dev/vdb1"],
+  ["/dev/nvme0n1", "/dev/nvme0n1p1"],
+  ["/dev/mmcblk0", "/dev/mmcblk0p1"],
+])(
+  "starts %s on the installed disk after fifteen silent seconds, without changing boot order",
+  async (target, node) => {
+    const f = fixture({ node });
+    f.input.pause();
+    const done = installerReturn(target, f);
+    await vi.advanceTimersByTimeAsync(14999);
+    expect(f.calls).toEqual([]);
+    expect(f.text).toContain("Press any key to pause");
+    expect(f.text).toContain(INSTALLER_WORDS.es.countdown);
+    expect(f.text).toContain(INSTALLER_WORDS.es.notice.replace("{name}", "Harbour Restaurant Ltd"));
+    expect(f.text.split("\n")).toContain(
+      "Starting the installed box in 15 seconds. Press any key to pause.",
+    );
+    await vi.advanceTimersByTimeAsync(1);
+    await done;
+    expect(f.calls).toEqual([
+      ["sfdisk", "--json", target],
+      ["efibootmgr", "-v"],
+      ["efibootmgr", "--bootnext", "0004"],
+      ["efibootmgr", "-v"],
+      ["systemctl", "reboot", "--no-block"],
+    ]);
+    expect(f.input.isRaw).toBe(false);
+    expect(f.input.listenerCount("data")).toBe(0);
+    expect(f.input.isPaused()).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  },
+);
 
 it("discards buffered keys and resets a two-minute idle return after each new chunk", async () => {
   const f = fixture();
@@ -228,6 +238,7 @@ it.each([
   );
   expect(f.text).toContain("Cannot start the installed box");
   expect(f.text).toContain(INSTALLER_WORDS.es.failed);
+  if (options.node) expect(f.calls.some(([cmd]) => cmd === "efibootmgr")).toBe(false);
   expect(f.calls.filter(([command]) => command === "systemctl")).toHaveLength(
     options.fail === "systemctl" ? 1 : 0,
   );

@@ -1,3 +1,4 @@
+import { storageCommand } from "./storage-host.mjs";
 import { openSync, closeSync, unlinkSync } from "node:fs";
 import { Buffer } from "node:buffer";
 import { execFileSync } from "node:child_process";
@@ -64,7 +65,7 @@ function drive(parts = [], label = "gpt", missing = false) {
   }
   function read() {
     writeFileSync(path, bytes);
-    const result = readInstallerDrive({ path, diskId, attachment: "internal" }, run, dir);
+    const result = readInstallerDrive({ path, diskId, attachment: "internal" }, run, dir, run);
     expect(readFileSync(path).equals(bytes)).toBe(true);
     return result;
   }
@@ -243,4 +244,23 @@ it("requires the erase word when the Waitron partition entry is lost", () => {
     action: "confirm-erase",
     state: { phase: "awaiting-erase-word" },
   });
+});
+
+it("keeps the short probe deadline off the full comparison", () => {
+  const { row, dir, bytes } = drive();
+  writeFileSync(row.path, bytes);
+  const probe = storageCommand({
+    exec(command, args, options) {
+      if (command === "lsblk") return JSON.stringify({ blockdevices: [row] });
+      if (command === "blkid") throw Object.assign(new Error(), { status: 2 });
+      throw new Error("comparison given " + options.timeout + " ms");
+    },
+  });
+  expect(
+    readInstallerDrive(
+      { path: row.path, diskId: "ata-example", attachment: "internal" },
+      probe,
+      dir,
+    ).contents,
+  ).toBe("blank");
 });

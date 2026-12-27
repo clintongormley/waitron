@@ -106,8 +106,10 @@ function inspect(fd, path, row, run, compare, disk) {
   if (!PTTYPE) {
     disk.table = "none";
     // A missing signature alone says nothing about data after the first blocks.
-    if (disk.whole.content === "none")
+    if (disk.whole.content === "none") {
+      requireKnown(disk.attachment === "internal");
       compare("cmp", ["-s", "-n", String(size), path, "/dev/zero"]);
+    }
     return false;
   }
   requireKnown(["gpt", "dos"].includes(PTTYPE) && disk.whole.content === "none");
@@ -154,7 +156,12 @@ function inspect(fd, path, row, run, compare, disk) {
 }
 
 /** Run in a separate process from the download and controls. A full blank check can take minutes. */
-export function readInstallerDrive({ path, diskId, attachment }, run, byId = "/dev/disk/by-id") {
+export function readInstallerDrive(
+  { path, diskId, attachment },
+  run,
+  byId = "/dev/disk/by-id",
+  compare = execFileSync,
+) {
   const unknown = {
     diskId,
     attachment,
@@ -165,7 +172,6 @@ export function readInstallerDrive({ path, diskId, attachment }, run, byId = "/d
   };
   checkDisk(unknown);
   requireKnown(realpathSync(join(byId, diskId)) === path);
-  const compare = run ?? execFileSync;
   run ??= storageCommand();
   let maker = null,
     model = null,

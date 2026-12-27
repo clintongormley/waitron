@@ -15,6 +15,7 @@ const token = {
   live: false,
 };
 function reader({
+  node = partition.node,
   marked = true,
   type = partition.type,
   diagnostic = "",
@@ -26,12 +27,16 @@ function reader({
       return JSON.stringify({
         partitiontable: {
           label: "gpt",
-          partitions: [{}, {}, { ...partition, type, name: marked ? "waitron-box" : "other" }],
+          partitions: [
+            {},
+            {},
+            { ...partition, node, type, name: marked ? "waitron-box" : "other" },
+          ],
         },
       });
     expect(command).toBe("cryptsetup");
     expect(args).toContain("--disable-locks");
-    expect(args.at(-1)).toBe("/dev/vdb3");
+    expect(args.at(-1)).toBe(node);
     if (failed) throw new Error("unreadable");
     return args.includes("--debug")
       ? `Version: 2\nSubsystem: waitron-box-1\n${diagnostic}`
@@ -80,4 +85,23 @@ it("retains the checked Live marking for the warning", async () => {
   expect(
     await installerNameNotice(target, reader({ tokens: { 2: { ...token, live: true } } })),
   ).toEqual({ tag: { name: token.name, live: true } });
+});
+
+it.each([
+  ["/dev/nvme0n1", "/dev/nvme0n1p3"],
+  ["/dev/mmcblk0", "/dev/mmcblk0p3"],
+  ["/dev/sda", "/dev/sda3"],
+])("reads the tag on %s", async (disk, node) => {
+  expect(await installerNameNotice(disk, reader({ node }))).toEqual({
+    tag: { name: token.name, live: false },
+  });
+});
+it.each([
+  ["/dev/nvme0n1", "/dev/nvme0n13"],
+  ["/dev/mmcblk0", "/dev/mmcblk1p3"],
+  ["/dev/loop0", "/dev/loop0p3"],
+])("refuses a wrong or unsupported partition on %s before reading headers", async (disk, node) => {
+  const run = reader({ node });
+  expect(await installerNameNotice(disk, run)).toBeNull();
+  expect(run).toHaveBeenCalledTimes(1);
 });
