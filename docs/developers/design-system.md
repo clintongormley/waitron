@@ -2128,6 +2128,8 @@ When the line is still too long with everything folded, or with its only action,
 fit. The label's first word and what follows the comma are never cut. The status region keeps the full words for a screen
 reader. If there is still too little room, an only action's words take more than one line, broken
 inside a word where a whole one does not fit, with a hyphen where the browser knows the language.
+Where only a few letters of large text would fit beside the number, that action takes a line of its
+own below, at the right edge.
 While a folded action runs, a spinner takes the place of the More actions dots. Guard: `packages/ui/src/components/wt-selecting-header.folding.test.ts`,
 weaker than the rule: it checks named widths, labels and text sizes in Chromium.
 

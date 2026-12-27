@@ -193,7 +193,12 @@ export class WtSelectingHeader extends LitElement {
       }
 
       /* Too long even with everything folded: the word after the number's first word is cut, then an
-         only button's words take more than one line. */
+         only button's words take more than one line, then that button takes a line of its own. */
+      :host([data-tight]) {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+
       :host([data-tight]) :is(.chosen, .title) {
         flex: 1;
         min-inline-size: auto;
@@ -224,7 +229,7 @@ export class WtSelectingHeader extends LitElement {
 
       :host([data-tight]) .rest {
         /* A basis, not a least width: that would hold the room even once this has left the line. */
-        flex: 1 1 var(--wt-space-5);
+        flex: 1 1 max(var(--wt-space-5), 1em);
         contain: inline-size;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -238,6 +243,17 @@ export class WtSelectingHeader extends LitElement {
 
       :host([data-tight]) :is(.actions, .actions > [data-test]) {
         flex: 0 1 auto;
+      }
+
+      /* It takes the room its words need before the number does, and leaves the line where a few
+         letters of large text would not fit. */
+      :host([data-tight]) .actions:not([data-folded]) {
+        flex: 9999 0 calc(4 * var(--wt-font-size-md));
+        max-inline-size: max-content;
+      }
+
+      :host([data-tight]) .actions:not(:has(*)) {
+        display: none;
       }
 
       .all {

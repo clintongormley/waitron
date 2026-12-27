@@ -13,17 +13,20 @@ export const fourActions: readonly SelectingAction[] = [
 ];
 
 /** An open dashboard bar in a pane `width` px wide, once it has folded; `state` replaces any of
- * its properties before it is first drawn open. */
+ * its properties before it is first drawn open. A test that names which actions fold at a width
+ * draws in `PHONE_FONT`: CI's own font is wider. */
 export async function selectionBar(
   width: number,
   state: Partial<WtSelectingHeader> = {},
   theme?: Theme,
+  fontFamily?: string,
 ): Promise<WtSelectingHeader> {
   const el = (await mountThemed(
     '<wt-selecting-header layout="dashboard">',
     theme,
   )) as WtSelectingHeader;
   el.parentElement!.style.inlineSize = `${width}px`;
+  if (fontFamily) el.parentElement!.style.setProperty("--wt-font-family", fontFamily);
   Object.assign(el, {
     label: "2 selected",
     cancelLabel: "Cancel",

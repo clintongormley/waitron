@@ -5006,6 +5006,13 @@ describe("the Structure tree", () => {
         (box) => box.dataset.test !== "select-all",
       );
 
+    /** Room for both actions in the bar, whatever font the page draws in. */
+    async function withoutMore(): Promise<void> {
+      const { innerWidth, innerHeight } = window;
+      onTestFinished(() => page.viewport(innerWidth, innerHeight));
+      await page.viewport(1280, 844);
+    }
+
     async function pressSelect(el: MenusScreen): Promise<void> {
       selectToggle(el).click();
       await settleStructure(el);
@@ -5023,6 +5030,7 @@ describe("the Structure tree", () => {
     }
 
     it("holds Select and its Move, Remove and Cancel actions until Structure Save finishes", async () => {
+      await withoutMore();
       const pending = deferred<{ dropped: [] }>();
       const client = api({ saveMenuStructure: vi.fn(() => pending.promise) });
       const el = await mountLunch(client);
@@ -5061,7 +5069,10 @@ describe("the Structure tree", () => {
       "shows on a phone what stands beside a named More and what is under it, in %s",
       async (locale, more, beside, under) => {
         await at([390, 844], locale, async () => {
+          const font = await loadPhoneFont();
+          onTestFinished(() => void document.fonts.delete(font));
           const el = await mountLunch();
+          el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
           await pressSelect(el);
           await tick(el, "m-burger");
           const header = el.shadowRoot!.querySelector("wt-selecting-header")!;
@@ -5084,7 +5095,8 @@ describe("the Structure tree", () => {
         const before = left();
         await tick(el, "m-drinks");
         expect(text(q(el, '[data-test="selected-count"]'))).toBe("2 seleccionados");
-        expect(left()).toBe(before);
+        // Chromium rounds each piece of text up to a 64th of a pixel.
+        expect(Math.abs(left() - before)).toBeLessThan(0.05);
       });
     });
 
@@ -5147,6 +5159,7 @@ describe("the Structure tree", () => {
     });
 
     it("offers Select as the only mode icon button; pressed, rows carry boxes and the bar shows", async () => {
+      await withoutMore();
       const el = await mountLunch();
       const toggle = selectToggle(el);
       expect(toggle.localName).toBe("button");
@@ -6148,6 +6161,7 @@ describe("the Structure tree", () => {
       });
 
       it("sits before Remove, disabled until something is selected and an ordinary button throughout", async () => {
+        await withoutMore();
         const el = await mountLunch();
         await pressSelect(el);
         expect(moveButton(el).nextElementSibling).toBe(removeButton(el));

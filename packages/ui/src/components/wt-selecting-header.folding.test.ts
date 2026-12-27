@@ -70,11 +70,16 @@ describe("the bar's height", () => {
         expect(drawn(el)).toHaveLength(5);
         const height = el.getBoundingClientRect().height;
         if (percent === 100) expect(height).toBe(52);
-        for (const width of [1290, 910, 575, 420]) {
-          await resize(el, width);
+        for (const count of [5, 4, 3, 2, 1]) {
+          const width = await narrowest(
+            el,
+            () => drawn(el).length >= count && !el.hasAttribute("data-tight"),
+            100,
+            3600,
+          );
+          expect(drawn(el)).toHaveLength(count);
           expect(el.getBoundingClientRect().height, `${label} at ${width}`).toBe(height);
         }
-        expect(drawn(el)).not.toContain("delete");
       }
     },
   );
@@ -234,7 +239,8 @@ describe("what folds", () => {
         el.label = `2 seleccionados${tail}`;
         await el.updateComplete;
         expect(drawn(el)).toHaveLength(count);
-        expect(place(el, '[data-test="move"]').left).toBe(before);
+        // Chromium rounds each piece of text up to a 64th of a pixel.
+        expect(Math.abs(place(el, '[data-test="move"]').left - before)).toBeLessThan(0.05);
         el.label = `1 seleccionado${tail}`;
         await el.updateComplete;
       }
@@ -373,39 +379,89 @@ describe("a bar too tight for its number", () => {
       expect(right, selector).toBeLessThanOrEqual(to + 0.05);
     }
     const last = place(el, ".actions > :not([inert])");
-    expect(last.left - place(el, '[part="count"]').right).toBeGreaterThanOrEqual(8 - 0.05);
+    const count = place(el, '[part="count"]');
+    if (last.top < count.bottom) expect(last.left - count.right).toBeGreaterThanOrEqual(8 - 0.05);
+    else expect(last.left).toBeGreaterThanOrEqual(el.getBoundingClientRect().left + 4);
     expect(last.right).toBeLessThanOrEqual(el.getBoundingClientRect().right - 4 + 0.05);
     expect(el.scrollWidth).toBe(el.clientWidth);
   };
 
+  /** The number's first word, the dots and what follows the comma, each on one line. */
+  const dotted = (el: Element) => {
+    const [first, rest] = [place(el, ".first"), place(el, ".rest")];
+    const outOfSight = el.shadowRoot!.querySelector(".out-of-sight");
+    return (
+      rest.top === first.top &&
+      (!outOfSight || outOfSight.getBoundingClientRect().height === first.height)
+    );
+  };
+
   it.each([
-    ["one action", find, 340],
-    ["one action and a hidden row", { ...find, label: "500 seleccionades, 1 oculta" }, 340],
-    ["a number written as a word", { ...find, label: "Bat hautatutakoak, bat ezkutuan" }, 380],
-    ["More alone", { label: "500 seleccionados, 12 ocultos" }, 230],
-  ] as const)(
-    "cuts only the word after the number with … beside %s",
-    async (_name, state, width) => {
-      const el = await bar(900, state);
-      expect(cut(el, ".rest")).toBe(false);
-      const first = place(el, ".first").width;
+    ["one action", find],
+    ["one action and a hidden row", { ...find, label: "500 seleccionades, 1 oculta" }],
+    ["a number written as a word", { ...find, label: "Bat hautatutakoak, bat ezkutuan" }],
+    ["More alone", { label: "500 seleccionados, 12 ocultos" }],
+  ] as const)("cuts only the word after the number with … beside %s", async (_name, state) => {
+    const el = await bar(900, state);
+    expect(cut(el, ".rest")).toBe(false);
+    const first = place(el, ".first").width;
+    const loose = await narrowest(el, () => !el.hasAttribute("data-tight"));
+    expect(cut(el, ".rest")).toBe(false);
+    const tightest = await narrowest(el, () => dotted(el), 100, loose - 2);
+    expect(loose - tightest).toBeGreaterThan(20);
+    for (const width of [loose - 2, tightest]) {
       await resize(el, width);
       expect(el.hasAttribute("data-tight")).toBe(true);
+      expect(dotted(el)).toBe(true);
       expect(cut(el, ".rest")).toBe(true);
       expect(getComputedStyle(part(el, ".rest")).textOverflow).toBe("ellipsis");
       expect(place(el, ".first").width).toBe(first);
-      expect(place(el, ".rest").top).toBe(place(el, ".first").top);
       expectWhole(el);
       expect(part(el, '[role="status"]').textContent!.trim()).toBe(state.label);
       expect(el.getBoundingClientRect().height).toBe(52);
-      await narrowest(el, () => !el.hasAttribute("data-tight"));
-      expect(cut(el, ".rest")).toBe(false);
+    }
+  });
+
+  it.each([100, 150, 200, 300])(
+    "draws the dots whole or not at all at %i percent",
+    async (percent) => {
+      textAt(percent);
+      const el = await bar(3600, find);
+      const dots = document.createElement("span");
+      dots.textContent = "…";
+      dots.style.position = "absolute";
+      part(el, ".first").append(dots);
+      const { width } = dots.getBoundingClientRect();
+      dots.remove();
+      await narrowest(el, () => dotted(el), 100, 3600);
+      expect(el.hasAttribute("data-tight")).toBe(true);
+      expect(place(el, ".rest").width).toBeGreaterThanOrEqual(width);
     },
   );
+
+  it("gives an only button a line of its own where a few letters would not fit beside the number", async () => {
+    textAt(200);
+    const el = await bar(900, { ...find, label: "500 seleccionades, 1 oculta" });
+    const under = () => place(el, ".actions").top >= place(el, ".chosen").bottom;
+    const button = () => place(el, '[data-test="download"]');
+    const whole = button();
+    const beside = await narrowest(el, () => !under());
+    expect(button().width).toBeGreaterThanOrEqual(4 * 28);
+    expect(button().width).toBeLessThan(whole.width);
+    await resize(el, beside - 1);
+    expect(under()).toBe(true);
+    expect(button().width).toBe(whole.width);
+    expect(button().height).toBe(whole.height);
+    expect(button().right).toBe(el.getBoundingClientRect().right - 4);
+    expect(place(el, '[part="cancel"]').left).toBe(el.getBoundingClientRect().left + 4);
+    await frames(3);
+    expect(under()).toBe(true);
+  });
 
   it.each([
     ["Catalan", find],
     ["Spanish", { ...find, label: "500 seleccionadas", cancelLabel: "Cancelar" }],
+    ["Catalan beside a hidden row", { ...find, label: "500 seleccionades, 1 oculta" }],
     ["More beside a hidden row", { label: "500 seleccionados, 12 ocultos" }],
   ] as const)("keeps everything in a phone's bar with larger text: %s", async (_name, state) => {
     for (const percent of [130, 150, 200]) {
@@ -434,7 +490,6 @@ describe("a bar too tight for its number", () => {
       expectWhole(el);
       expect(el.hasAttribute("data-tight")).toBe(true);
       const dots = place(el, ".rest").top === place(el, ".first").top;
-      if (dots) expect(place(el, ".rest").width).toBeGreaterThanOrEqual(30);
       const drawnNow = button();
       if (dots) expect(drawnNow, `${narrow} px`).toEqual([width, height]);
       else broken++;

@@ -243,7 +243,8 @@ describe("units-screen", () => {
       lefts.push(moveAction(dialog).getBoundingClientRect().left);
     }
     expect(bar.label).toBe("2 seleccionados");
-    expect(lefts[1]).toBe(lefts[0]);
+    // Chromium rounds each piece of text up to a 64th of a pixel.
+    expect(Math.abs(lefts[1]! - lefts[0]!)).toBeLessThan(0.05);
   });
 
   it("clears a filled Products search before Escape cancels the ticks", async () => {

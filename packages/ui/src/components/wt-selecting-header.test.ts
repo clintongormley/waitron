@@ -1,6 +1,13 @@
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, frames, mount, mountInShadowRoot } from "../test-helpers.js";
+import {
+  cleanup,
+  frames,
+  loadPhoneFont,
+  mount,
+  mountInShadowRoot,
+  PHONE_FONT,
+} from "../test-helpers.js";
 import { mountThemed } from "../a11y-helpers.js";
 import {
   fourActions,
@@ -13,6 +20,10 @@ import {
 import type { SelectingAction, WtSelectingHeader } from "./wt-selecting-header.js";
 import "./wt-selecting-header.js";
 
+beforeAll(async () => {
+  const font = await loadPhoneFont();
+  return () => void document.fonts.delete(font);
+});
 afterEach(cleanup);
 
 const region = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[role="status"]')!;
@@ -132,6 +143,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
         selectableCount: 3,
       },
       theme,
+      PHONE_FONT,
     );
     for (const control of [
       () => inner(el, '[part="cancel"]'),
@@ -341,14 +353,16 @@ describe("the number", () => {
       return el.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2) === rest;
     };
     expect(restIsDrawn()).toBe(true);
-    for (const width of [180, 120]) {
+    const drawn: boolean[] = [];
+    for (let width = 180; width >= 100; width -= 5) {
       el.parentElement!.style.inlineSize = `${width}px`;
       await pastObserversLook();
       expect(place(el, '[part="count"]').height).toBe(height);
       expect(place(el, ".first").top).toBeGreaterThanOrEqual(place(el, '[part="count"]').top);
       expect(place(el, ".first").bottom).toBeLessThanOrEqual(place(el, '[part="count"]').bottom);
+      drawn.push(restIsDrawn());
     }
-    expect(restIsDrawn()).toBe(false);
+    expect(drawn).toContain(false);
   });
 });
 
@@ -823,12 +837,12 @@ describe("the tick box for all", () => {
 
 describe("folding and unfolding", () => {
   const openAt = (width: number, selectAllLabel: string) =>
-    selectionBar(width, {
-      actions: fourActions,
-      selectAllLabel,
-      selectedCount: 1,
-      selectableCount: 3,
-    });
+    selectionBar(
+      width,
+      { actions: fourActions, selectAllLabel, selectedCount: 1, selectableCount: 3 },
+      undefined,
+      PHONE_FONT,
+    );
   const cross = async (el: WtSelectingHeader, width: number) => {
     const folds = width === 350;
     expect(isFolded(el)).toBe(!folds);

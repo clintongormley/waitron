@@ -4,7 +4,12 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { registerIcons } from "@waitron/ui";
-import { chooseOption, chooseOptions } from "@waitron/ui/src/test-helpers.js";
+import {
+  chooseOption,
+  chooseOptions,
+  loadPhoneFont,
+  PHONE_FONT,
+} from "@waitron/ui/src/test-helpers.js";
 import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import {
@@ -5438,7 +5443,10 @@ it("at phone width fits the selection bar on one line between Search and the row
     height = window.innerHeight;
   await page.viewport(390, 640);
   try {
+    const font = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(font));
     const el = await mountBrowser();
+    el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
     await vi.waitFor(() => expect(viewControl(el).slot).toBe("above-table"));
     await selectKeys(el, ["bread"]);
     const table = await tableOf(el);
