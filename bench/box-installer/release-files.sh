@@ -1,7 +1,7 @@
 #!/bin/bash
 # bash release-files.sh <copy of the source> <inputs folder>: builds the app as release 0.0.2, as the
-# publish job does, and writes <inputs folder>/release-0.0.2.tar. WAITRON_PRODUCER_* must be set, and
-# this checkout's packages installed.
+# publish job does, and writes <inputs folder>/release-0.0.2.tar. The producer's three
+# variables below must be set, and this checkout's packages installed.
 set -euo pipefail
 source="$(cd "$1" && pwd)" inputs="$2" version=0.0.2
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
