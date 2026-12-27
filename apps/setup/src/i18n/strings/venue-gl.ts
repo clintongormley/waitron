@@ -4,22 +4,17 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "email.required": "Envía unha mensaxe de proba aceptada antes de completar a configuración.",
   "email.heading": "Configura o correo electrónico",
   "email.cloud_checking":
-    "Comprobando o correo do persoal en Cloud… Se continúas agora, a configuración usará o teu servidor de correo.",
+    "Comprobando o correo de Cloud… Se continúas agora, a configuración usará o teu servidor de correo.",
   "email.cloud_expired": "A túa sesión de Cloud xa non está dispoñible aquí.",
-  "email.cloud_failed": "O servidor non puido comprobar o correo do persoal en Cloud.",
-  "email.cloud_imported":
-    "O correo do persoal en Cloud non está dispoñible ao importar unha configuración.",
+  "email.cloud_failed": "O servidor non puido comprobar o correo de Cloud.",
+  "email.cloud_imported": "O correo de Cloud non está dispoñible ao importar unha configuración.",
   "email.cloud_not_configured": "Non se pode iniciar sesión en Cloud neste servidor.",
   "email.cloud_signed_out":
-    "Inicia sesión en Waitron Cloud para ver se pode enviar o correo do persoal ou configura o teu servidor de correo abaixo. O paso de inicio de sesión devólvete aos datos do local.",
-  "email.cloud_unavailable":
-    "O correo do persoal en Cloud non está dispoñible durante esta configuración.",
+    "Inicia sesión en Waitron Cloud para ver se pode enviar os teus correos ou configura o teu servidor de correo abaixo. O paso de inicio de sesión devólvete aos datos do local.",
+  "email.cloud_unavailable": "O correo de Cloud non está dispoñible durante esta configuración.",
   "email.cloud_wrong_address":
     "O inicio de sesión en Cloud do servidor en {address} non se pode usar neste enderezo.",
   "email.cloud_sign_in": "Inicia sesión en Waitron Cloud",
-  "email.cloud_staff_email": "Envía o correo do persoal a través de Waitron Cloud",
-  "email.cloud_staff_email_detail":
-    "Para usar Cloud para as invitacións ao persoal, os códigos para restablecer contrasinais, os códigos de cambio de correo e algúns avisos, deixa en branco o servidor, o correo do remitente, o nome de usuario e o contrasinal. Se configuras o teu propio servidor de correo, Waitron usarao para esas mensaxes.",
   "email.intro": "Envía unha mensaxe de proba a {recipient} antes de continuar.",
   "email.intro_optional":
     "Para engadir o teu propio servidor de correo, introduce os seus axustes e envía unha mensaxe de proba a {recipient}.",

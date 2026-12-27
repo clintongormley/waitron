@@ -150,7 +150,6 @@ export interface ProvisionBody {
   /** Omitted, not `null`, when no certificate is expected: the server refuses any value it is sent. */
   aeatCert?: AeatCertDraft;
   email?: EmailSettingsDraft;
-  cloudStaffEmail?: boolean;
   errorReportsEnabled?: boolean;
 }
 
@@ -161,7 +160,8 @@ export interface ProvisionResult {
   /** The venue's new master key as printed, and its name; answered once, never stored here. */
   masterKey?: string;
   masterKeyName?: string;
-  cloudStaffEmailUnavailable?: true;
+  /** Whether Cloud sends; answered only when setup was given no mail server. */
+  cloudEmail?: boolean;
   /** This box's own address, which its label's QR opens. */
   contactUrl?: string;
 }

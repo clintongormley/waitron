@@ -30,7 +30,6 @@ import { fieldStyles, helpLinkStyles, introStyles, pairStyles } from "../form-st
 type Field = keyof EmailSettingsDraft;
 const fields = ["server", "port", "encryption", "user", "password", "from"] as const;
 type Values = Record<Field, string>;
-type EmailDraft = Values & { staffEmail: boolean };
 const cloudStaffEmailMessage = {
   checking: "email.cloud_checking",
   expired: "email.cloud_expired",
@@ -66,17 +65,6 @@ export class SetupEmailScreen extends LitElement {
       .email-check wt-placeholder {
         block-size: var(--wt-tap-min);
       }
-      .cloud-choice {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        min-block-size: var(--wt-tap-min);
-        cursor: pointer;
-      }
-      .cloud-choice input {
-        accent-color: var(--wt-color-primary);
-        margin: 0;
-      }
       .cloud-detail {
         margin: 0 0 var(--wt-space-4);
       }
@@ -90,7 +78,6 @@ export class SetupEmailScreen extends LitElement {
   @property({ attribute: false }) cloudStaffEmailCheck?: CloudStaffEmailCheck;
   @property() cloudSignInAddress = "";
   @property({ attribute: false }) retryCloudStaffEmail?: () => void;
-  @property({ type: Boolean }) cloudStaffEmail = false;
   @property() adminEmail = "";
   @property() mode: "live" | "prepare" = "live";
   @property() backScreen: "venue" | "cert" = "venue";
@@ -103,7 +90,6 @@ export class SetupEmailScreen extends LitElement {
     password: "",
     from: "",
   };
-  @state() private staffEmail = false;
   #feedback = new FormFeedback(this);
   @state() private running = false;
   @state() private outcome?: "accepted" | "failed" | SmtpTestCode;
@@ -113,8 +99,8 @@ export class SetupEmailScreen extends LitElement {
   #generation = 0;
   #revision = 0;
   #accepted?: { revision: number; recipient: string };
-  #baseline?: EmailDraft;
-  #scope?: DraftScope<EmailDraft>;
+  #baseline?: Values;
+  #scope?: DraftScope<Values>;
 
   constructor() {
     super();
@@ -140,18 +126,16 @@ export class SetupEmailScreen extends LitElement {
       if (this.email) this.values = { ...this.email, port: String(this.email.port) };
       if (this.email && this.acceptedOnEntry)
         this.#accepted = { revision: this.#revision, recipient: this.adminEmail };
-      this.staffEmail = this.cloudStaffEmail;
-      this.#baseline = { ...this.values, staffEmail: this.staffEmail };
+      this.#baseline = { ...this.values };
     }
     if (this.isConnected && !this.#scope) {
       this.#scope = draftScopeFor(this, {
         id: this,
-        current: () => ({ ...this.values, staffEmail: this.staffEmail }),
+        current: () => this.values,
         snapshot: (value) => ({ ...value }),
-        equal: (a, b) => a.staffEmail === b.staffEmail && fields.every((key) => a[key] === b[key]),
-        restore: ({ staffEmail, ...values }) => {
+        equal: (a, b) => fields.every((key) => a[key] === b[key]),
+        restore: (values) => {
           this.values = values;
-          this.staffEmail = staffEmail;
           this.#invalidate();
           this.#feedback.reset();
         },
@@ -188,7 +172,6 @@ export class SetupEmailScreen extends LitElement {
     const { server, from, user, password } = this.values;
     return (
       this.cloudStaffEmailCheck === "available" &&
-      this.staffEmail &&
       !server.trim() &&
       !from.trim() &&
       !user &&
@@ -271,11 +254,8 @@ export class SetupEmailScreen extends LitElement {
     if (!this.isConnected || !this.#canContinue()) return;
     dispatchSetupPatch(this, {
       email: this.#canSkipMailServer() ? undefined : this.#settings(),
-      ...((this.cloudStaffEmailCheck === "available" || this.cloudStaffEmail) && {
-        cloudStaffEmail: this.cloudStaffEmailCheck !== "unavailable" && this.staffEmail,
-      }),
     });
-    this.#baseline = { ...this.values, staffEmail: this.staffEmail };
+    this.#baseline = { ...this.values };
     this.#scope?.commit(this.#baseline);
     dispatchSetupGoto(this, "review");
   }
@@ -361,27 +341,6 @@ export class SetupEmailScreen extends LitElement {
               @click=${() => dispatchSetupGoto(this, "cloud-sign-in")}
               >${t("email.cloud_sign_in")}</wt-button
             >`
-          : nothing
-      }
-      ${
-        cloudCheck === "available"
-          ? html`<label class="cloud-choice" for="cloud-staff-email">
-                <input
-                  id="cloud-staff-email"
-                  name="cloud-staff-email"
-                  type="checkbox"
-                  aria-describedby="cloud-staff-email-detail"
-                  .checked=${this.staffEmail}
-                  @change=${(event: Event) => {
-                    this.staffEmail = (event.currentTarget as HTMLInputElement).checked;
-                    this.#scope?.changed();
-                  }}
-                />
-                ${t("email.cloud_staff_email")}
-              </label>
-              <p class="cloud-detail" id="cloud-staff-email-detail">
-                ${t("email.cloud_staff_email_detail")}
-              </p>`
           : nothing
       }
       ${this.#field("server", errors)}

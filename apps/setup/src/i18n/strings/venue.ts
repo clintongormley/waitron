@@ -3,21 +3,17 @@
 export const venueEn = {
   "email.required": "Send an accepted test message before completing setup.",
   "email.heading": "Set up email",
-  "email.cloud_checking":
-    "Checking Cloud staff email… If you continue now, setup uses your mail server.",
+  "email.cloud_checking": "Checking Cloud email… If you continue now, setup uses your mail server.",
   "email.cloud_expired": "Your Cloud sign-in is no longer available here.",
-  "email.cloud_failed": "The box could not check Cloud staff email.",
-  "email.cloud_imported": "Cloud staff email is unavailable when you import a configuration.",
+  "email.cloud_failed": "The box could not check Cloud email.",
+  "email.cloud_imported": "Cloud email is unavailable when you import a configuration.",
   "email.cloud_not_configured": "Cloud sign-in is unavailable on this box.",
   "email.cloud_signed_out":
-    "Sign in to see if Waitron Cloud can send staff email, or set up your mail server below. The Cloud sign-in step takes you back to the venue details.",
-  "email.cloud_unavailable": "Cloud staff email is unavailable for this setup.",
+    "Sign in to see if Waitron Cloud can send your emails, or set up your mail server below. The Cloud sign-in step takes you back to the venue details.",
+  "email.cloud_unavailable": "Cloud email is unavailable for this setup.",
   "email.cloud_wrong_address":
     "Cloud sign-in for the box at {address} cannot be used at this address.",
   "email.cloud_sign_in": "Sign in to Waitron Cloud",
-  "email.cloud_staff_email": "Send staff email through Waitron Cloud",
-  "email.cloud_staff_email_detail":
-    "To use Cloud for staff invitations, password resets, email-change codes and selected notices, leave the mail server, sender email, username and password blank. If you set up your own mail server, Waitron uses it for those messages.",
   "email.intro": "Send a test message to {recipient} before continuing.",
   "email.intro_optional":
     "To add your own mail server, enter its settings and send a test message to {recipient}.",
@@ -265,22 +261,17 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.required": "Envía un mensaje de prueba aceptado antes de completar la configuración.",
   "email.heading": "Configura el correo electrónico",
   "email.cloud_checking":
-    "Comprobando el correo del personal en Cloud… Si continúas ahora, la configuración usará tu servidor de correo.",
+    "Comprobando el correo de Cloud… Si continúas ahora, la configuración usará tu servidor de correo.",
   "email.cloud_expired": "Tu sesión de Cloud ya no está disponible aquí.",
-  "email.cloud_failed": "El servidor no ha podido comprobar el correo del personal en Cloud.",
-  "email.cloud_imported":
-    "El correo del personal en Cloud no está disponible al importar una configuración.",
+  "email.cloud_failed": "El servidor no ha podido comprobar el correo de Cloud.",
+  "email.cloud_imported": "El correo de Cloud no está disponible al importar una configuración.",
   "email.cloud_not_configured": "No se puede iniciar sesión en Cloud en este servidor.",
   "email.cloud_signed_out":
-    "Inicia sesión en Waitron Cloud para ver si puede enviar el correo del personal o configura tu servidor de correo abajo. El paso de inicio de sesión te devuelve a los datos del local.",
-  "email.cloud_unavailable":
-    "El correo del personal en Cloud no está disponible durante esta configuración.",
+    "Inicia sesión en Waitron Cloud para ver si puede enviar tus correos o configura tu servidor de correo abajo. El paso de inicio de sesión te devuelve a los datos del local.",
+  "email.cloud_unavailable": "El correo de Cloud no está disponible durante esta configuración.",
   "email.cloud_wrong_address":
     "El inicio de sesión en Cloud del servidor en {address} no se puede usar en esta dirección.",
   "email.cloud_sign_in": "Iniciar sesión en Waitron Cloud",
-  "email.cloud_staff_email": "Enviar el correo del personal a través de Waitron Cloud",
-  "email.cloud_staff_email_detail":
-    "Para usar Cloud para las invitaciones al personal, los códigos para restablecer contraseñas, los códigos de cambio de correo y algunos avisos, deja en blanco el servidor, el correo del remitente, el nombre de usuario y la contraseña. Si configuras tu propio servidor de correo, Waitron lo usa para esos mensajes.",
   "email.intro": "Envía un mensaje de prueba a {recipient} antes de continuar.",
   "email.intro_optional":
     "Para añadir tu propio servidor de correo, introduce sus ajustes y envía un mensaje de prueba a {recipient}.",
@@ -531,22 +522,17 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
     "Abans d’acabar la configuració, envia un missatge de prova que el servidor de correu accepti.",
   "email.heading": "Configura el correu electrònic",
   "email.cloud_checking":
-    "S’està comprovant el correu del personal a Cloud… Si continues ara, es farà servir el teu servidor de correu.",
+    "S’està comprovant el correu de Cloud… Si continues ara, es farà servir el teu servidor de correu.",
   "email.cloud_expired": "La sessió de Cloud ha deixat d’estar disponible.",
-  "email.cloud_failed": "El servidor no ha pogut comprovar el correu del personal a Cloud.",
-  "email.cloud_imported":
-    "El correu del personal a Cloud no està disponible quan importes una configuració.",
+  "email.cloud_failed": "El servidor no ha pogut comprovar el correu de Cloud.",
+  "email.cloud_imported": "El correu de Cloud no està disponible quan importes una configuració.",
   "email.cloud_not_configured": "El servidor no admet l’inici de sessió a Cloud.",
   "email.cloud_signed_out":
-    "Inicia sessió a Waitron Cloud per veure si pot enviar el correu del personal. En fer-ho tornaràs a les dades del local. També pots configurar el teu servidor de correu més avall.",
-  "email.cloud_unavailable":
-    "El correu del personal a Cloud no està disponible durant la configuració.",
+    "Inicia sessió a Waitron Cloud per veure si pot enviar els teus correus. En fer-ho tornaràs a les dades del local. També pots configurar el teu servidor de correu més avall.",
+  "email.cloud_unavailable": "El correu de Cloud no està disponible durant la configuració.",
   "email.cloud_wrong_address":
     "L’inici de sessió a Cloud del servidor a {address} no es pot fer servir en aquesta adreça.",
   "email.cloud_sign_in": "Inicia sessió a Waitron Cloud",
-  "email.cloud_staff_email": "Envia el correu del personal a través de Waitron Cloud",
-  "email.cloud_staff_email_detail":
-    "Si vols enviar per Cloud les invitacions al personal, els missatges de restabliment de contrasenya, els codis de canvi d’adreça electrònica i alguns avisos, deixa en blanc el servidor de correu, l’adreça del remitent, el nom d’usuari i la contrasenya. Si configures el teu servidor de correu, Waitron l’utilitzarà per als missatges indicats.",
   "email.intro": "Envia un missatge de prova a {recipient} abans de continuar.",
   "email.intro_optional":
     "Si vols afegir el teu servidor de correu, indica’n els paràmetres i envia un missatge de prova a {recipient}.",

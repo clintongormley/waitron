@@ -1671,15 +1671,14 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
     await tick();
   });
 
-  it("continues Prepare with local mail when the bound Cloud choice is refused", async () => {
-    const app = new Hono();
-    const { deps, calls } = makeDeps({ devMode: false });
+  const cloudSetup = (
+    deps: SetupDeps,
+    publishSetupSignIn: NonNullable<SetupDeps["cloudSignIn"]>["connection"]["publishSetupSignIn"],
+    status: () => "available" | "expired" = () => "available",
+  ) => {
     const tab = randomUUID();
     const session = randomBytes(32).toString("base64url");
-    const publishSetupSignIn = vi.fn(async () => {
-      expect(calls.at(-1)).toBe("persistTrading");
-      return false;
-    });
+    const app = new Hono();
     mountSetup(
       app,
       {
@@ -1688,7 +1687,7 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
           origin: "https://box.test",
           connection: {
             setupAddressLookup: async () => ({ available: false }),
-            setupStaffEmailStatus: async () => ({ status: "unavailable" }),
+            setupStaffEmailStatus: async () => ({ status: status() }),
             readSetupAdmin: async () => {
               throw new Error("no held administrator");
             },
@@ -1702,42 +1701,92 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
       },
       noopLog,
     );
-    const result = await postProvision(
-      app,
-      { ...prepareBody(), cloudStaffEmail: true, prepareCloudSignIn: true },
-      {
-        origin: "https://box.test",
-        cookie: "__Host-waitron-setup-cloud=" + session,
-        "x-waitron-setup-cloud-tab": tab,
-      },
+    return {
+      binding: { kind: "setup", tab, session },
+      send: (body: object) =>
+        postProvision(app, body, {
+          origin: "https://box.test",
+          cookie: "__Host-waitron-setup-cloud=" + session,
+          "x-waitron-setup-cloud-tab": tab,
+        }),
+    };
+  };
+
+  it.each([
+    ["answers that it sends", async () => true, true],
+    ["answers that it does not send", async () => false, false],
+    ["cannot be reached", () => Promise.reject(new Error("no answer")), false],
+  ])(
+    "leaves the mail server blank for a practice setup signed in to a Cloud that %s",
+    async (_cloud, answer, cloudEmail) => {
+      const { deps, persistTrading, calls } = makeDeps({ devMode: false });
+      const publish = vi.fn(answer);
+      const { binding, send } = cloudSetup(deps, publish);
+
+      const result = await send({
+        ...prepareBody(),
+        email: undefined,
+        prepareCloudSignIn: true,
+      });
+
+      expect(result.status).toBe(200);
+      expect(await result.json()).toMatchObject({ provisioned: true, cloudEmail });
+      expect(persistTrading).toHaveBeenCalledOnce();
+      expect(calls).not.toContain("sealCredential");
+      expect(publish).toHaveBeenCalledExactlyOnceWith(binding, NODE_ID, true);
+      await tick();
+    },
+  );
+
+  it.each([
+    ["not signed in to Cloud", {}, "available"],
+    ["whose Cloud sign-in has ended", { prepareCloudSignIn: true }, "expired"],
+  ] as const)("asks a practice setup %s for a mail server", async (_state, body, status) => {
+    const { deps, provisionRequests } = makeDeps({ devMode: false });
+    const { send } = cloudSetup(
+      deps,
+      async () => true,
+      () => status,
     );
-    expect(result.status).toBe(200);
-    expect(publishSetupSignIn).toHaveBeenCalledExactlyOnceWith(
-      { kind: "setup", tab, session },
-      NODE_ID,
-      true,
-    );
-    expect(await result.json()).toMatchObject({
-      provisioned: true,
-      cloudStaffEmailUnavailable: true,
+
+    const result = await send({ ...prepareBody(), email: undefined, ...body });
+
+    expect(result.status).toBe(400);
+    expect(await result.json()).toEqual({
+      error: { code: "setup.email_required", params: { field: "email" } },
     });
-    await tick();
+    expect(provisionRequests).toEqual([]);
   });
 
-  it("provisions without a mail server when Cloud staff email is selected in Prepare", async () => {
-    const app = new Hono();
-    const { deps } = makeDeps({ devMode: false });
-    mountSetup(app, deps, noopLog);
-    const body = { ...prepareBody(), email: undefined, cloudStaffEmail: true };
+  it("finishes a practice setup whose Cloud sign-in ended after the venue was written", async () => {
+    const stateDir = mkdtempSync(join(tmpdir(), "waitron-setup-resume-"));
+    try {
+      const establishIdentity = vi.fn(async () => {});
+      establishIdentity.mockRejectedValueOnce(new Error("interrupted"));
+      const { deps, provision } = makeDeps({
+        devMode: false,
+        establishIdentity,
+        operations: createSetupOperationStore(stateDir),
+      });
+      let status: "available" | "expired" = "available";
+      const { send } = cloudSetup(
+        deps,
+        async () => undefined,
+        () => status,
+      );
+      const body = { ...prepareBody(), email: undefined, prepareCloudSignIn: true };
 
-    const result = await postProvision(app, body);
+      expect((await send(body)).status).toBe(500);
+      status = "expired";
+      const resumed = await send(body);
 
-    expect(result.status).toBe(200);
-    expect(await result.json()).toMatchObject({
-      provisioned: true,
-      cloudStaffEmailUnavailable: true,
-    });
-    await tick();
+      expect(resumed.status).toBe(200);
+      expect(await resumed.json()).toMatchObject({ provisioned: true, cloudEmail: false });
+      expect(provision).toHaveBeenCalledOnce();
+      await tick();
+    } finally {
+      rmSync(stateDir, { recursive: true, force: true });
+    }
   });
 
   it("provisions Prepare in preproduction and persists the distinct preparation intent", async () => {

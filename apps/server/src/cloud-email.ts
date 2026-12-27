@@ -77,9 +77,6 @@ async function emailExchange(
   operationId: string,
   body: string,
   signal?: AbortSignal,
-  endpoint = action === "configuration"
-    ? "/api/installations/configuration"
-    : "/v1/installations/email/" + action.slice(6),
   issuedAt?: number,
   content?: DetachedEmailContent,
 ) {
@@ -95,6 +92,10 @@ async function emailExchange(
   };
   const requestBody = JSON.stringify(envelope);
   if (content && Buffer.byteLength(requestBody) > 1536 * 1024) throw emailRequestTooLarge;
+  const endpoint =
+    action === "configuration"
+      ? "/api/installations/configuration"
+      : "/v1/installations/email/" + action.slice(6);
   const response = await fetch(state.origin + endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -268,37 +269,6 @@ export async function fetchPaidMailFailures(
     },
     grant: typedRetry ? readGrant(reply.emailRelay) : null,
   };
-}
-
-export async function requestSetupCloudEmailGrant(
-  state: CloudInstallationCredentials,
-  requestId: string,
-  signal = AbortSignal.timeout(8000),
-): Promise<boolean> {
-  try {
-    const { response, value } = await emailExchange(
-      state,
-      "configuration",
-      randomUUID(),
-      JSON.stringify({
-        purpose: "waitron-cloud-setup-email-consent-v1",
-        requestId,
-        consent: true,
-        consentVersion: "local-v1",
-      }),
-      AbortSignal.any([signal, AbortSignal.timeout(4000)]),
-      "/api/pairing/email-grant",
-    );
-    if (response.ok) return readCloudEmailGrant(record(value) && value.emailRelay) !== null;
-    if (response.status < 500) return false;
-  } catch {
-    // Cloud may have saved the choice before the reply was lost.
-  }
-  try {
-    return (await fetchCloudEmailGrant(state, signal)) !== null;
-  } catch {
-    return false;
-  }
 }
 
 interface CloudEmailDetails {
@@ -694,7 +664,6 @@ async function sendCloudMail(
         submit ? messageId : randomUUID(),
         body,
         stop,
-        undefined,
         issuedAt,
         submit && content
           ? { ...content, ...(logo && { logo: logo.toString("base64") }) }

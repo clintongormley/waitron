@@ -36,8 +36,9 @@ export const finishEn = {
   "reset.reload": "Reload",
 
   "done.heading": "Setup complete",
-  "done.cloud_staff_email_unavailable": "Waitron Cloud staff email could not be confirmed.",
-  "done.cloud_staff_email_link": "Open System → Email",
+  "done.cloud_email_on": "Waitron Cloud sends your emails.",
+  "done.cloud_email_off": "Waitron Cloud email is unavailable.",
+  "done.cloud_email_link": "Open System → Email",
   "done.cloud_connected.connecting": "Connecting to Waitron Cloud…",
   "done.cloud_connected.yes": "Connected to Waitron Cloud.",
   "done.cloud_connected.no": "Could not connect to Waitron Cloud.",
@@ -168,9 +169,9 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "reset.reload": "Recargar",
 
   "done.heading": "Configuración completada",
-  "done.cloud_staff_email_unavailable":
-    "No se ha podido confirmar el correo del personal de Waitron Cloud.",
-  "done.cloud_staff_email_link": "Abrir Sistema → Correo",
+  "done.cloud_email_on": "Waitron Cloud envía tus correos.",
+  "done.cloud_email_off": "El correo de Waitron Cloud no está disponible.",
+  "done.cloud_email_link": "Abrir Sistema → Correo",
   "done.cloud_connected.connecting": "Conectando con Waitron Cloud…",
   "done.cloud_connected.yes": "Conectado a Waitron Cloud.",
   "done.cloud_connected.no": "No se ha podido conectar con Waitron Cloud.",
@@ -306,9 +307,9 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "reset.reload": "Torna a carregar",
 
   "done.heading": "Configuració completada",
-  "done.cloud_staff_email_unavailable":
-    "No s’ha pogut confirmar el correu del personal de Waitron Cloud.",
-  "done.cloud_staff_email_link": "Obre Sistema → Correu",
+  "done.cloud_email_on": "Waitron Cloud envia els teus correus.",
+  "done.cloud_email_off": "El correu de Waitron Cloud no està disponible.",
+  "done.cloud_email_link": "Obre Sistema → Correu",
   "done.cloud_connected.connecting": "S’està connectant amb Waitron Cloud…",
   "done.cloud_connected.yes": "Connectat a Waitron Cloud.",
   "done.cloud_connected.no": "No s’ha pogut connectar amb Waitron Cloud.",
@@ -433,9 +434,7 @@ export const finishValencia = {
   "reset.find_address":
     "En la pàgina Servidors del servidor principal, la fila d’este servidor mostra esta adreça:",
   "reset.submit": "Restablix este servidor",
-  "done.cloud_staff_email_unavailable":
-    "No s’ha pogut confirmar el correu del personal de Waitron Cloud.",
-  "done.cloud_staff_email_link": "Obri Sistema → Correu",
+  "done.cloud_email_link": "Obri Sistema → Correu",
   "done.restored_open":
     "Potser el servidor ja està a punt. Obri’l ací; el navegador et pot tornar a avisar. Si no s’obri, torna-ho a provar d’ací a uns minuts.",
   "done.restored_not_found":

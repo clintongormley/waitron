@@ -34,9 +34,9 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "reset.busy": "Restablecendo…",
   "reset.reload": "Volve cargar",
   "done.heading": "Configuración completada",
-  "done.cloud_staff_email_unavailable":
-    "Non se puido confirmar o correo electrónico do persoal de Waitron Cloud.",
-  "done.cloud_staff_email_link": "Abre Sistema → Correo",
+  "done.cloud_email_on": "Waitron Cloud envía os teus correos.",
+  "done.cloud_email_off": "O correo de Waitron Cloud non está dispoñible.",
+  "done.cloud_email_link": "Abre Sistema → Correo",
   "done.cloud_connected.connecting": "Conectando con Waitron Cloud…",
   "done.cloud_connected.yes": "Conectado a Waitron Cloud.",
   "done.cloud_connected.no": "Non se puido conectar con Waitron Cloud.",

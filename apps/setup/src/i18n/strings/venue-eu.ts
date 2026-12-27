@@ -5,20 +5,17 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
     "Konfigurazioa amaitu aurretik, bidali proba-mezu bat eta ziurtatu posta-zerbitzariak onartu duela.",
   "email.heading": "Konfiguratu posta elektronikoa",
   "email.cloud_checking":
-    "Langileentzako Cloud posta egiaztatzen… Orain jarraituz gero, zure posta-zerbitzaria erabiliko da.",
+    "Cloud posta egiaztatzen… Orain jarraituz gero, zure posta-zerbitzaria erabiliko da.",
   "email.cloud_expired": "Cloud zerbitzuko saioa jada ez dago erabilgarri hemen.",
-  "email.cloud_failed": "Waitron zerbitzariak ezin izan du langileentzako Cloud posta egiaztatu.",
-  "email.cloud_imported": "Konfigurazioa inportatzean ezin da langileentzako Cloud posta erabili.",
+  "email.cloud_failed": "Waitron zerbitzariak ezin izan du Cloud posta egiaztatu.",
+  "email.cloud_imported": "Konfigurazioa inportatzean ezin da Cloud posta erabili.",
   "email.cloud_not_configured": "Waitron zerbitzari honetan ezin da saioa hasi Cloud zerbitzuan.",
   "email.cloud_signed_out":
-    "Hasi saioa Waitron Cloud zerbitzuak langileei mezuak bidal diezazkiekeen ikusteko, edo konfiguratu zure posta-zerbitzaria behean. Cloud zerbitzuan saioa hasteko urratsak lokalaren datuetara eramango zaitu berriro.",
-  "email.cloud_unavailable": "Langileentzako Cloud posta ez dago erabilgarri konfigurazio honetan.",
+    "Hasi saioa Waitron Cloud zerbitzuak zure mezuak bidal ditzakeen ikusteko, edo konfiguratu zure posta-zerbitzaria behean. Cloud zerbitzuan saioa hasteko urratsak lokalaren datuetara eramango zaitu berriro.",
+  "email.cloud_unavailable": "Cloud posta ez dago erabilgarri konfigurazio honetan.",
   "email.cloud_wrong_address":
     "Ezin da hemen erabili {address} helbideko Waitron zerbitzariaren Cloud saioa.",
   "email.cloud_sign_in": "Hasi saioa Waitron Cloud zerbitzuan",
-  "email.cloud_staff_email": "Bidali langileentzako mezuak Waitron Cloud bidez",
-  "email.cloud_staff_email_detail":
-    "Langileentzako gonbidapenak, pasahitza berrezartzeko mezuak, helbide elektronikoa aldatzeko kodeak eta hautatutako abisuak Cloud bidez bidaltzeko, utzi hutsik posta-zerbitzaria, igorlearen helbide elektronikoa, erabiltzaile-izena eta pasahitza. Zure posta-zerbitzaria konfiguratzen baduzu, Waitronek hura erabiliko du mezu horiek bidaltzeko.",
   "email.intro": "Jarraitu aurretik, bidali proba-mezu bat helbide honetara: {recipient}.",
   "email.intro_optional":
     "Zure posta-zerbitzaria gehitzeko, sartu ezarpenak eta bidali proba-mezu bat helbide honetara: {recipient}.",
