@@ -624,7 +624,7 @@ export class OrdersApi extends FloorApi {
     await this.#request<void>(`/api/orders/${orderId}/reprint`, "POST", {});
   }
   /**
-   * Credit a printed table bill's ticket in full and put its dishes on a new open bill →
+   * Credit a printed bill's ticket in full and put its dishes on a new open bill →
    * `POST /api/working-orders/:id/split-after-print`, which asks no approver. Rejects
    * `bill.not_at_table`, `bill.left_unpaid`, `bill.not_issued`
    * and `bill.unserved_dishes` (`dishes`, as `meal_end.unserved_dishes` lists them,
@@ -635,7 +635,7 @@ export class OrdersApi extends FloorApi {
    * `adjustment.no_longer_applies` (`discounts`) when an amount off would be cut down to what is
    * left. A new bill whose payments cover it exactly is already paid, its receipt issued: the
    * answer then carries that receipt as `invoice`. `to` takes the new bill to a table or the
-   * counter, which a bill left unpaid needs once its party has closed; it is refused as Move bill
+   * counter, which a bill read with `partyClosed` needs; it is refused as Move bill
    * refuses its place.
    */
   splitAfterPrint(

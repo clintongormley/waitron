@@ -35,7 +35,6 @@ export interface PayRefusal {
   invoiceNumber?: string;
   /** An `advance.taken_off_final_invoice`'s: the bill is not fully paid. */
   finalNotFullyPaid?: true;
-  /** An `advance.taken_off_final_invoice`'s: the bill is a table's and is not fully paid. */
   reopenBill?: true;
   /** An `invoice_correction.own_money_left`'s or `advance_money_left`'s: what the payments the
    * refund waits for still hold. */

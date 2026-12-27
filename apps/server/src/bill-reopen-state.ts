@@ -7,7 +7,7 @@ import "./errors.js";
 
 /**
  * Whether a Reopen bill request names a table or the counter for the reopened bill, which a bill
- * left unpaid needs once its party has closed and any other bill refuses. `"either"` asks only
+ * {@link leftUnpaidPartyClosed} admits needs and any other bill refuses. `"either"` asks only
  * whether the bill can be reopened at its own table or onto one of those.
  */
 export type ReopenPlace = "named" | "unnamed" | "either";
@@ -25,9 +25,7 @@ export async function billReopenRefusal(
   invoiceId: SaleId | undefined,
   place: ReopenPlace,
 ): Promise<AppError | undefined> {
-  const leftClosed =
-    (place !== "either" || partyId === null) &&
-    (await leftUnpaidPartyClosed(tx, workingOrderId, partyId));
+  const leftClosed = await leftUnpaidPartyClosed(tx, workingOrderId, partyId);
   if (partyId === null && !leftClosed) return new AppError("bill.not_at_table", { workingOrderId });
   if (place === "unnamed" && leftClosed)
     return new AppError("bill.left_unpaid", { workingOrderId });
@@ -56,10 +54,6 @@ export async function leftUnpaidPartyClosed(
     .where(eq(unpaidDepartures.workingOrderId, workingOrderId));
   return Boolean(departure?.closed);
 }
-
-/** {@link soldElsewhere} for the bill `billId`. */
-export const isSoldElsewhere = (tx: Transaction, billId: string): boolean =>
-  Boolean(tx.get<{ sold: number }>(sql`select ${soldElsewhere(billId)} as sold`)!.sold);
 
 /** Whether an unpaid departure was recorded for the bill. */
 export async function isLeftUnpaid(tx: Transaction, billId: string): Promise<boolean> {

@@ -921,7 +921,7 @@ export async function leaveParty(
  * none when the bill is paid. Only a bill that `takesOrders` is refused a
  * zone closed to new orders: a presented bill takes no new order.
  */
-async function adoptZone(
+export async function adoptZone(
   tx: Transaction,
   cfg: TradingContext,
   billId: string,

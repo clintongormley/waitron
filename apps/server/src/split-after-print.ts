@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import {
   newId,
   insertInChunks,
@@ -17,7 +17,7 @@ import { refuseDiscountsCutDown } from "./bill-discounts-crystallise.js";
 import { readBillEditState } from "./bill-editing.js";
 import { readBillExcess } from "./bill-payment-rows.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
-import { billReopenRefusal, isSoldElsewhere } from "./bill-reopen-state.js";
+import { billReopenRefusal } from "./bill-reopen-state.js";
 import { creditWholeInvoice, type IssuedInvoice } from "./cancel-credit.js";
 import { copyAllergyWorkingTicks } from "./kitchen-allergy.js";
 import { readSplitOrderLabel } from "./receipt-order.js";
@@ -30,12 +30,13 @@ import {
 } from "./line-service-cancel.js";
 import { unservedDishes, type UnservedBillDish } from "./meal-end.js";
 import type { BillEditExpected } from "./order-drafts.js";
-import { moveBill, type MoveTarget, type OtherPartyRead } from "./move-bill.js";
+import { adoptZone, moveBill, type MoveTarget, type OtherPartyRead } from "./move-bill.js";
 import { bumpPartyRevision } from "./parties.js";
 import { carryBillSetMenuCopies } from "./set-menu-bill.js";
 import { carryOrderedPeriods } from "./ordered-periods.js";
 import { atListPrice, giveDiscountsAgain, removedLineIds } from "./split-after-print-discounts.js";
 import { carryReceivedPayments, refuseSplitMoney } from "./split-after-print-money.js";
+import { soldElsewhere } from "./taken-over-correction.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import {
   abandonPlacedOrder,
@@ -118,8 +119,8 @@ export async function refuseReopen(
   const placed = await lockPlacedOrder(tx, deps, cfg, id, read);
   const refused = await refuseSplitBill(tx, id, placed.partyId, placed.invoice, placeNamed);
   await refuseSplitMoney(tx, id);
-  // The old box's receipt holds the dishes of a double left unpaid, whatever was marked here.
-  const covered = placeNamed && isSoldElsewhere(tx, id);
+  // Where another box's receipt for the bill stands, dishes not marked served here do not stop it.
+  const covered = placeNamed && tx.get(sql`select 1 where ${soldElsewhere(id)}`) !== undefined;
   return { ...refused, unserved: covered ? [] : await refuseUnservedDishes(tx, id, stop) };
 }
 
@@ -219,9 +220,13 @@ export async function reopenOnto(
   { to, read, expectedEdits, zoneConfirmation }: ReopenDestination,
 ): Promise<SplitAfterPrint> {
   const reopened = await reopenToSplitIn(tx, deps, cfg, id, operator, { stop, placeNamed: true });
-  // A Counter order's copy is at the counter already.
-  if (reopened.party === null && "counter" in to)
+  // A Counter order's copy is at the counter already: only its zone can change.
+  if (reopened.party === null && "counter" in to) {
+    const { zoneId } = to.counter;
+    if (zoneId !== null)
+      await adoptZone(tx, cfg, reopened.billId, zoneId, { takesOrders: true, zoneConfirmation });
     return reopenedAnswer(tx, deps, cfg, reopened, operator.personId);
+  }
   await moveBill(
     tx,
     cfg,

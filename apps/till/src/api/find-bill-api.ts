@@ -104,8 +104,7 @@ export interface BillLookupRow {
   receiptSaleId?: string | undefined;
   /** What a close as a deferred payment repeats, set only while the bill is offered that way. */
   deferred?: FoundDeferredOffer | undefined;
-  /** Set only while Reopen bill is offered: the bill was left unpaid at a table whose party has
-   * since closed, so the reopened bill needs a table or the counter. `customer` is the legal name
+  /** Set only while Reopen bill is offered: the server sent `partyClosed`. `customer` is the legal name
    * a full invoice names, which the question names; null on a receipt never made one. */
   reopenElsewhere?: { customer: string | null } | undefined;
 }

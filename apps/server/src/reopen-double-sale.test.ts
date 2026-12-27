@@ -5,6 +5,7 @@ import { invoiceSeries, readVenueClock, saleVoids } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose, computeVatReturn } from "@waitron/reporting";
+import { createServiceZone, VENUE_SERVICE } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
@@ -273,6 +274,7 @@ it.each(both("a dish forgotten", {}))("reopens again: %s", async (_name, bill) =
   expect(await reported(now)).toEqual({ ...RIGHT, sales: 50, vat: 50 });
   expect(await offered(now, next)).toBe(true);
   await emptied(now, await reopened(now, next));
+  await nextDayCloses(now);
   expect(await agency()).toBe("30.00");
 });
 
@@ -326,6 +328,18 @@ it("names Reopen bill where the deposit on a Counter order sold twice is refunde
     code: "advance.taken_off_final_invoice",
     params: { reopenBill: true },
   });
+});
+
+it("takes a Counter order to the counter staff choose", async () => {
+  const { now, id } = await soldTwice({ counter: true });
+  const { zoneId } = now.venue;
+  const terrace = await inTx(now.venue, async (tx) => {
+    const { departmentId } = await VENUE_SERVICE.resolveZoneContext(tx, zoneId);
+    return createServiceZone(tx, { name: "Terrace counter", departmentId });
+  });
+  const next = await reopened(now, id, { counter: { zoneId: terrace.id } });
+  const placed = await inTx(now.venue, (tx) => VENUE_SERVICE.findOrderContext(tx, next));
+  expect(placed?.zoneId).toBe(terrace.id);
 });
 
 it("records a Counter order's reopening once, refusing a second press", async () => {

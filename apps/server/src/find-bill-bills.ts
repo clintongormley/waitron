@@ -430,8 +430,6 @@ export async function restoredCardIds(tx: Transaction, billId: string): Promise<
   return rows.map(({ id }) => id);
 }
 
-/** One bill, with `partyClosed` when its guests left it unpaid and its party has since closed: the
- * one bill Reopen bill takes onto a table or the counter. */
 export async function readFindBill(
   tx: Transaction,
   workingOrderId: string,

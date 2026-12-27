@@ -897,7 +897,7 @@ declare module "@waitron/shared" {
      * correct both (`refuseUncorrectableAdvance`). `invoiceNumber` is `finalSaleId`'s own number, or
      * that of the full invoice it was since made; its own payments still hold `finalMoneyLeft`.
      * While its bill is not fully paid, that is what has been paid on it so far, and `reopenBill`
-     * marks a table's bill, `finalNotFullyPaid` any other with something paid on it. */
+     * marks one Reopen bill takes, `finalNotFullyPaid` any other with something paid on it. */
     "advance.taken_off_final_invoice": {
       saleId: string;
       finalSaleId: string;
@@ -985,7 +985,7 @@ declare module "@waitron/shared" {
      * its amounts across VAT rates or takes off a payment on account they were counted against. */
     "bill.receipt_not_reducible": { workingOrderId: string };
     /** Reopen bill refuses a bill its party left without paying; `/split-after-print` only once
-     * that party has closed and the request names no table or counter to reopen it at. */
+     * `leftUnpaidPartyClosed` admits it and the request names no table or counter for it. */
     "bill.left_unpaid": { workingOrderId: string };
     /** The bill is open, was abandoned or holds no receipt, so there is nothing to reopen. */
     "bill.not_closed": { workingOrderId: string };
