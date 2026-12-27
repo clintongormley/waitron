@@ -153,6 +153,10 @@ const copy = (
   action: BackupAction | null = null,
 ): StreamFault => ({ trouble, line, reason, action });
 
+function stoppedCopyReason(reason: unknown, spare: "" | "_spare"): string {
+  return why(`stream_stopped${spare}`, { cause: listed("bucket_copy_stop", reason) });
+}
+
 /** What each continuous-copy alert says, in the order the first line prefers them. */
 const STREAM_FAULTS: Readonly<
   Record<
@@ -166,7 +170,7 @@ const STREAM_FAULTS: Readonly<
       : copy(
           "stopped",
           first(`stream_stopped${spare}`),
-          why(`stream_stopped${spare}`, { cause: listed("bucket_copy_stop", reason) }),
+          stoppedCopyReason(reason, spare),
           canRetry ? "restart_copy" : null,
         ),
   "backup.stream_refused": ({ reason }, spare) =>
@@ -203,6 +207,23 @@ const STREAM_FAULTS: Readonly<
         : why("stream_behind"),
     ),
 };
+
+export function continuousDetail(stream: StreamSettingsView, behind?: AlertView) {
+  const { status } = stream;
+  const spare = spareOf(status);
+  const failure = streamFailureAlert(status);
+  const alert =
+    failure ??
+    (status.state === "paused"
+      ? { code: "backup.stream_paused", params: {} }
+      : (status.state === "streaming" || status.state === "opening") &&
+          behind &&
+          spareOf(behind.params) === spare
+        ? behind
+        : undefined);
+  const fault = alert && STREAM_FAULTS[alert.code]?.(alert.params, spare, canRetryStream(status));
+  return { failure, fault, starting: continuousRow(stream, fault).word === "starting" };
+}
 
 /** Neither running nor meant to be: a stopped or refused copy is a fault, not a missing copy. */
 function noContinuousCopy({ status }: StreamSettingsView): boolean {

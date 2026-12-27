@@ -1,3 +1,5 @@
+import type { AlertView } from "../api/servers-api.js";
+import { turnOffActions, turnOffStyles } from "./backup-turn-off.js";
 import {
   BUCKET_FIELDS,
   missingBucketField,
@@ -208,9 +210,11 @@ export class BackupScreen extends LitElement {
     pageTitleStyles,
     parentLinkStyles,
     copyRowStyles,
+    turnOffStyles,
     backupScreenStyles,
   ];
 
+  @property({ attribute: false }) behind?: AlertView;
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canManage = false;
   @property({ type: Boolean }) canDownload = false;
@@ -908,8 +912,9 @@ export class BackupScreen extends LitElement {
   }
 
   #renderStream(): TemplateResult {
-    return html`<div class="card">
+    return html`<div class="page">
       <dashboard-stream-settings
+        .behind=${this.behind}
         .api=${this.api}
         .openRequested=${this.#asked === "continuous"}
         @stream-permission-refused=${(event: CustomEvent<{ refused: boolean }>) => (this.streamPermissionRefused = event.detail.refused)}
@@ -1375,30 +1380,15 @@ export class BackupScreen extends LitElement {
           ? html`<p role="note" data-test="turn-off-explain">${t("backup.turn_off.explain")}</p>`
           : nothing
       }
-      <div class="turn-off-actions">
-        ${
-          armed
-            ? html`<wt-button
-                variant="ghost"
-                data-test="turn-off-cancel"
-                ?disabled=${this.submitting}
-                @click=${() => {
-                  this.turnOffArmed = false;
-                  this.#button("turn-off")!.focus({ preventScroll: true });
-                }}
-                >${t("backup.turn_off.cancel")}</wt-button
-              >`
-            : nothing
-        }
-        <wt-button
-          variant=${armed ? "danger" : "ghost"}
-          data-armed=${armed ? "true" : nothing}
-          data-test="turn-off"
-          ?disabled=${this.submitting}
-          @click=${() => void this.#turnOff()}
-          >${t(armed ? "backup.turn_off.confirm" : "backup.turn_off.button")}</wt-button
-        >
-      </div>
+      ${turnOffActions({
+        armed,
+        disabled: this.submitting,
+        label: t(armed ? "backup.turn_off.confirm" : "backup.turn_off.button"),
+        cancel: () => {
+          this.turnOffArmed = false;
+        },
+        press: () => void this.#turnOff(),
+      })}
     `;
   }
 }

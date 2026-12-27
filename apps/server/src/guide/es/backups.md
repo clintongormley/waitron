@@ -70,10 +70,10 @@ Conserva las claves y los paquetes antiguos de las copias que aún guardes. Cons
 
 Demostración no ofrece esta copia.
 
-En **Copias de seguridad**, elige **Configurar** bajo **Copia continua sin configurar** e introduce los datos de conexión de la ubicación de la copia de seguridad. Elige **Probar** y después **Guardar y activar**. Revisa **Última copia confirmada** y **Cambios que aún no están en la ubicación de la copia de seguridad** para saber cómo de reciente es tu copia.
+En **Copias de seguridad**, elige **Configurar** bajo **Copia continua sin configurar** e introduce los datos de conexión de la ubicación de la copia de seguridad. Elige **Probar** y después **Guardar y activar**. Revisa **Última copia confirmada** y **Cambios por copiar** para saber cómo de reciente es tu copia.
 
-Usa **Cambiar la ubicación de la copia de seguridad** para actualizar la conexión. Si necesitas restaurar la copia en otro servidor, sigue [Elige tu copia](backup-recovery.md#source).
+Usa **Cambiar la ubicación** para actualizar la conexión. Si necesitas restaurar la copia en otro servidor, sigue [Elige tu copia](backup-recovery.md#source).
 
-Si la copia se detiene, lee el motivo en la primera parte de **Copias de seguridad**. Si aparece **Volver a iniciar la copia**, vuelve a intentarlo con los ajustes guardados. Si la carpeta contiene una copia que Waitron no puede usar, elige una carpeta sin usar en **Cambiar la ubicación de la copia de seguridad**.
+Si la copia se detiene, lee el motivo en la primera parte de **Copias de seguridad**. Si aparece **Volver a iniciar la copia**, vuelve a intentarlo con los ajustes guardados. Si la carpeta contiene una copia que Waitron no puede usar, elige una carpeta sin usar en **Cambiar la ubicación**.
 
-Si la ubicación de la copia de seguridad indica que otro servidor puede estar guardando la copia, usa **Cambiar la ubicación de la copia de seguridad** solo si sabes que este servidor atiende al local. Si la ubicación de la copia de seguridad indica que otro servidor puede haber tomado el relevo, la copia seguirá detenida aunque reinicies el servidor. Elige una carpeta nueva solo si sabes que este servidor atiende al local. Si otro servidor sustituyó a este, apaga este servidor.
+Si la ubicación de la copia de seguridad indica que otro servidor puede estar guardando la copia, usa **Cambiar la ubicación** solo si sabes que este servidor atiende al local. Si la ubicación de la copia de seguridad indica que otro servidor puede haber tomado el relevo, la copia seguirá detenida aunque reinicies el servidor. Elige una carpeta nueva solo si sabes que este servidor atiende al local. Si otro servidor sustituyó a este, apaga este servidor.

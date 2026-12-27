@@ -6,7 +6,7 @@ Scheduled backups and the continuous copy each use the folder you choose, with n
 
 Once scheduled backups are on, choose **Back up now** on **Backups** to make a copy at your saved destinations. Watch the status on that page for the result. It counts as one of your saved copies, so with a limit of two, two manual backups replace the older copies.
 
-Use a continuous-copy folder that holds no other stream's copy. When Waitron says the folder holds a copy it cannot use, choose **Change backup location** and enter a different folder.
+Use a continuous-copy folder that holds no other stream's copy. When Waitron says the folder holds a copy it cannot use, choose **Change location** and enter a different folder.
 
 You can share an archive folder between boxes: each box removes only its own backups. After a restore, choose a new folder if you want to keep all previous copies for good, because the restored box can remove them after 90 days, or sooner if you change how many backups to keep or how old they may be. Waitron leaves other boxes’ archives and files it does not recognise alone; manage those files yourself when you need more room.
 
@@ -211,7 +211,7 @@ nothing either; to replace the saved settings, choose the destinations again and
 your backup encryption keys and existing backup files.
 
 If the continuous copy says its settings could not be used safely, open **Continuous copy** in
-**Backups** and choose **Change backup location**. Correct the fields it marks. **Test** checks access, safe writes and encryption without changing settings.
+**Backups** and choose **Change location**. Correct the fields it marks. **Test** checks access, safe writes and encryption without changing settings.
 It reads a test file with the right key and checks that a wrong key or no key fails.
 If the provider lets you read the file without the right key, choose another provider.
 **Test** also tells you if your provider’s settings block customer-supplied encryption keys.

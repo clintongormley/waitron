@@ -2288,16 +2288,16 @@ export const ALERT_WORDS: Readonly<
   bucket_copy_refusal: {
     words: {
       pointer_changed: {
-        en: "Another box may be writing this venue's copy to the same backup location. Use “Change backup location” in Backups only if you know this box is serving the venue.",
-        es: "Puede que otro servidor esté guardando la copia de este local en la misma ubicación de la copia de seguridad. Usa «Cambiar la ubicación de la copia de seguridad» en Copias de seguridad solo si sabes que este servidor atiende al local.",
+        en: "Another box may be writing this venue's copy to the same backup location. Use “Change location” in Backups only if you know this box is serving the venue.",
+        es: "Puede que otro servidor esté guardando la copia de este local en la misma ubicación de la copia de seguridad. Usa «Cambiar la ubicación» en Copias de seguridad solo si sabes que este servidor atiende al local.",
         "eu-ES":
-          "Baliteke beste Waitron zerbitzari bat lokal honetako kopia segurtasun-kopien kokapen berean idazten aritzea. Erabili «Aldatu segurtasun-kopien kokapena» Segurtasun-kopiak atalean soilik ziur bazaude lokalak zerbitzari hau erabiltzen duela.",
+          "Baliteke beste Waitron zerbitzari bat lokal honetako kopia segurtasun-kopien kokapen berean idazten aritzea. Erabili «Aldatu kokapena» Segurtasun-kopiak atalean soilik ziur bazaude lokalak zerbitzari hau erabiltzen duela.",
         "gl-ES":
-          "Pode que outro servidor estea a gardar a copia deste local na mesma localización das copias de seguridade. Usa «Cambia a localización das copias de seguridade», en «Copias de seguridade», só se sabes que este servidor é o que atende o local.",
+          "Pode que outro servidor estea a gardar a copia deste local na mesma localización das copias de seguridade. Usa «Cambia a localización», en «Copias de seguridade», só se sabes que este servidor é o que atende o local.",
         "ca-ES":
-          "Un altre servidor pot estar desant la còpia d’aquest local a la mateixa ubicació de la còpia de seguretat. Fes servir «Canvia la ubicació de la còpia de seguretat» a Còpies de seguretat només si saps que aquest servidor dona servei al local.",
+          "Un altre servidor pot estar desant la còpia d’aquest local a la mateixa ubicació de la còpia de seguretat. Fes servir «Canvia la ubicació» a Còpies de seguretat només si saps que aquest servidor dona servei al local.",
         "ca-ES-valencia":
-          "Un altre servidor pot estar guardant la còpia d’este local a la mateixa ubicació de la còpia de seguretat. Fes servir «Canvia la ubicació de la còpia de seguretat» a Còpies de seguretat només si saps que este servidor dona servei al local.",
+          "Un altre servidor pot estar guardant la còpia d’este local a la mateixa ubicació de la còpia de seguretat. Fes servir «Canvia la ubicació» a Còpies de seguretat només si saps que este servidor dona servei al local.",
       },
       pointer_newer_term: COPY_NEWER_CLAIM,
     },

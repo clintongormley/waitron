@@ -1830,6 +1830,14 @@ describe("the pages behind Backups", () => {
   const shownCards = (el: BackupScreen) =>
     [...new Set(Object.values(CARDS))].filter((selector) => q(el, selector) !== null);
 
+  it("gives continuous copy the scheduled page width", async () => {
+    const [width, height] = [innerWidth, innerHeight];
+    onTestFinished(() => page.viewport(width, height));
+    await page.viewport(1280, 800);
+    const el = await mountAt("/backup/view/continuous");
+    expect(q(el, CARDS.continuous)!.getBoundingClientRect().width).toBe(704);
+  });
+
   it.each([
     ["scheduled", "Scheduled backup"],
     ["continuous", "Continuous copy"],

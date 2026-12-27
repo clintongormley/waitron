@@ -70,10 +70,10 @@ Conserva les claus i els paquets anteriors de les còpies que encara tens. Consu
 
 La demostració no oferix esta còpia.
 
-A **Còpies de seguretat**, tria **Configura** sota **Còpia contínua sense configurar** i escriu les dades de connexió de la ubicació de la còpia de seguretat. Tria **Prova** i després **Guarda i activa**. Consulta **Última còpia confirmada** i **Canvis que encara no estan en la ubicació de la còpia de seguretat** per saber fins a quin punt està al dia la còpia.
+A **Còpies de seguretat**, tria **Configura** sota **Còpia contínua sense configurar** i escriu les dades de connexió de la ubicació de la còpia de seguretat. Tria **Prova** i després **Guarda i activa**. Consulta **Última còpia confirmada** i **Canvis pendents de copiar** per saber fins a quin punt està al dia la còpia.
 
-Tria **Canvia la ubicació de la còpia de seguretat** per actualitzar la connexió. Per restaurar la còpia en un altre servidor, consulta [Tria la còpia](backup-recovery.md#source).
+Tria **Canvia la ubicació** per actualitzar la connexió. Per restaurar la còpia en un altre servidor, consulta [Tria la còpia](backup-recovery.md#source).
 
-Si la còpia s’atura, llig el motiu a la primera part de **Còpies de seguretat**. Si veus **Torna a iniciar la còpia**, tria esta opció per tornar-ho a provar amb la configuració guardada. Si la carpeta conté una còpia que Waitron no pot utilitzar, tria una carpeta sense utilitzar a **Canvia la ubicació de la còpia de seguretat**.
+Si la còpia s’atura, llig el motiu a la primera part de **Còpies de seguretat**. Si veus **Torna a iniciar la còpia**, tria esta opció per tornar-ho a provar amb la configuració guardada. Si la carpeta conté una còpia que Waitron no pot utilitzar, tria una carpeta sense utilitzar a **Canvia la ubicació**.
 
-Si la ubicació de la còpia de seguretat indica que un altre servidor podria estar escrivint la còpia, utilitza **Canvia la ubicació de la còpia de seguretat** només si saps del cert que este servidor dona servici al local. Si indica que un altre servidor podria haver assumit la còpia, reiniciar este servidor no farà que es reprenga. Tria una carpeta nova només si saps del cert que este servidor dona servici al local. Apaga este servidor si un altre ja l’ha substituït.
+Si la ubicació de la còpia de seguretat indica que un altre servidor podria estar escrivint la còpia, utilitza **Canvia la ubicació** només si saps del cert que este servidor dona servici al local. Si indica que un altre servidor podria haver assumit la còpia, reiniciar este servidor no farà que es reprenga. Tria una carpeta nova només si saps del cert que este servidor dona servici al local. Apaga este servidor si un altre ja l’ha substituït.

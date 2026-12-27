@@ -3331,22 +3331,19 @@ export const en = {
   "backup.weekday.sat": "Sat",
   "backup.weekday.sun": "Sun",
   "stream.settings_load_error": "The backup location settings could not be loaded.",
-  "stream.explanation":
-    "The box sends every change to your backup location, S3-compatible storage you own, within seconds. If the box is lost, a new one can be rebuilt from it with the recovery pack.",
   "stream.not_primary": "Only the main box sends the copy to your backup location.",
   "stream.settings_incomplete": "The saved backup location settings are incomplete.",
   "stream.status.state": "Continuous copy",
   "stream.state.opening": "Starting",
   "stream.state.streaming": "On",
-  "stream.state.paused": "Paused — your backup location cannot be reached",
+  "stream.paused": "Paused",
+  "stream.behind": "Behind",
   "stream.state.not_running": "Not running",
-  "stream.status.lag": "Changes not yet in your backup location",
+  "stream.status.lag": "Changes still to copy",
   "stream.status.lag_none": "None",
   "stream.status.lag_under_minute": "Under a minute waiting",
   "stream.status.lag_minutes": "{minutes} min waiting",
   "stream.status.last": "Last confirmed copy",
-  "stream.status.never": "None yet",
-  "stream.status.bucket_check": "Backup location check",
   "stream.form.endpoint": "Endpoint (leave blank for Amazon S3)",
   "stream.form.region": "Region",
   "stream.form.bucket": "Bucket name",
@@ -3364,7 +3361,7 @@ export const en = {
   "stream.form.test": "Test",
   "stream.form.save": "Save and turn on",
   "stream.form.encryption_setting":
-    "Save can allow customer-supplied encryption keys in your backup location’s settings. That change remains if a later check fails.",
+    "Saving may change your storage’s settings, even if the check then fails.",
   "stream.form.cancel": "Cancel",
   "stream.form.test_passed":
     "Your backup location passed the access, safe-write and encryption checks.",
@@ -3376,7 +3373,8 @@ export const en = {
   "stream.field.check": "Check this value.",
   "stream.error.recovery_key_too_short":
     "The backup key this box holds is too short, so the continuous copy cannot use it.",
-  "stream.change": "Change backup location",
+  "stream.location": "Backup location",
+  "stream.stopped": "Stopped",
   "stream.turn_off": "Turn off",
   "stream.restart": "Start the copy again",
   "stream.turn_off_confirm": "Turn off this copy?",
@@ -9000,8 +8998,6 @@ export const es: Record<StringKey, string> = {
   "backup.weekday.sun": "Dom",
   "stream.settings_load_error":
     "No se ha podido cargar la configuración de la ubicación de la copia de seguridad.",
-  "stream.explanation":
-    "El servidor envía cada cambio a tu ubicación de la copia de seguridad, un almacenamiento compatible con S3 que es tuyo, en segundos. Si el servidor se pierde, se puede reconstruir otro desde ella con el paquete de recuperación.",
   "stream.not_primary":
     "Solo el servidor principal envía la copia a tu ubicación de la copia de seguridad.",
   "stream.settings_incomplete":
@@ -9009,15 +9005,14 @@ export const es: Record<StringKey, string> = {
   "stream.status.state": "Copia continua",
   "stream.state.opening": "Iniciando",
   "stream.state.streaming": "Activada",
-  "stream.state.paused": "En pausa: no se puede acceder a la ubicación de la copia de seguridad",
+  "stream.paused": "En pausa",
+  "stream.behind": "Con retraso",
   "stream.state.not_running": "No está en marcha",
-  "stream.status.lag": "Cambios que aún no están en la ubicación de la copia de seguridad",
+  "stream.status.lag": "Cambios por copiar",
   "stream.status.lag_none": "Ninguno",
   "stream.status.lag_under_minute": "Menos de un minuto de espera",
   "stream.status.lag_minutes": "{minutes} min de espera",
   "stream.status.last": "Última copia confirmada",
-  "stream.status.never": "Ninguna todavía",
-  "stream.status.bucket_check": "Comprobación de la ubicación de la copia de seguridad",
   "stream.form.endpoint": "Punto de enlace (déjalo vacío para Amazon S3)",
   "stream.form.region": "Región",
   "stream.form.bucket": "Nombre del bucket",
@@ -9035,7 +9030,7 @@ export const es: Record<StringKey, string> = {
   "stream.form.test": "Probar",
   "stream.form.save": "Guardar y activar",
   "stream.form.encryption_setting":
-    "Guardar puede permitir claves de cifrado proporcionadas por el cliente en los ajustes de la ubicación de la copia de seguridad. Ese cambio se mantiene si una comprobación posterior falla.",
+    "Guardar puede cambiar los ajustes de tu almacenamiento, aunque luego falle la comprobación.",
   "stream.form.cancel": "Cancelar",
   "stream.form.test_passed":
     "La ubicación de la copia de seguridad ha superado las comprobaciones de acceso, escritura segura y cifrado.",
@@ -9047,7 +9042,8 @@ export const es: Record<StringKey, string> = {
   "stream.field.check": "Revisa este valor.",
   "stream.error.recovery_key_too_short":
     "La clave de las copias de este servidor es demasiado corta, así que la copia continua no puede usarla.",
-  "stream.change": "Cambiar la ubicación de la copia de seguridad",
+  "stream.location": "Ubicación de la copia de seguridad",
+  "stream.stopped": "Detenida",
   "stream.turn_off": "Desactivar",
   "stream.restart": "Volver a iniciar la copia",
   "stream.turn_off_confirm": "¿Desactivar esta copia?",

@@ -218,8 +218,6 @@ export const galicianBackups = {
   "backup.weekday.sun": "Dom",
   "stream.settings_load_error":
     "Non se puido cargar a configuración da localización das copias de seguridade.",
-  "stream.explanation":
-    "O servidor envía cada cambio en poucos segundos á túa localización das copias de seguridade, un almacenamento compatible con S3 que che pertence. Se perdes o servidor, podes reconstruílo noutro co paquete de recuperación.",
   "stream.not_primary":
     "Só o servidor principal envía a copia á túa localización das copias de seguridade.",
   "stream.settings_incomplete":
@@ -227,15 +225,14 @@ export const galicianBackups = {
   "stream.status.state": "Copia continua",
   "stream.state.opening": "Iniciando",
   "stream.state.streaming": "Activada",
-  "stream.state.paused": "En pausa · non se pode acceder á localización das copias de seguridade",
+  "stream.paused": "En pausa",
+  "stream.behind": "Con atraso",
   "stream.state.not_running": "Detida",
-  "stream.status.lag": "Cambios pendentes na localización das copias de seguridade",
+  "stream.status.lag": "Cambios por copiar",
   "stream.status.lag_none": "Ningún",
   "stream.status.lag_under_minute": "Menos dun minuto de espera",
   "stream.status.lag_minutes": "{minutes} min de espera",
   "stream.status.last": "Última copia confirmada",
-  "stream.status.never": "Aínda ningunha",
-  "stream.status.bucket_check": "Comprobación da localización das copias de seguridade",
   "stream.form.endpoint": "Enderezo (en branco para Amazon S3)",
   "stream.form.region": "Rexión",
   "stream.form.bucket": "Nome do depósito",
@@ -253,7 +250,7 @@ export const galicianBackups = {
   "stream.form.test": "Proba",
   "stream.form.save": "Garda e activa",
   "stream.form.encryption_setting":
-    "Ao gardar, é posible que se permita usar chaves de cifrado propias na configuración da localización das copias de seguridade. O cambio mantense se falla unha comprobación posterior.",
+    "Gardar pode cambiar os axustes do teu almacenamento, aínda que despois falle a comprobación.",
   "stream.form.cancel": "Cancela",
   "stream.form.test_passed":
     "A localización das copias de seguridade superou as comprobacións de acceso, escritura segura e cifrado.",
@@ -265,7 +262,8 @@ export const galicianBackups = {
   "stream.field.check": "Comproba este valor.",
   "stream.error.recovery_key_too_short":
     "A chave das copias de seguridade deste servidor é demasiado curta para a copia continua.",
-  "stream.change": "Cambia a localización das copias de seguridade",
+  "stream.location": "Localización das copias de seguridade",
+  "stream.stopped": "Detida",
   "stream.turn_off": "Desactiva",
   "stream.restart": "Volve iniciar a copia",
   "stream.turn_off_confirm": "Queres desactivar esta copia?",
