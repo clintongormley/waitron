@@ -2,13 +2,16 @@ import { and, eq, not } from "drizzle-orm";
 import {
   correctionTargetFor,
   leftAtEachRate,
+  restate,
   returnedCredit,
+  sameFigures,
   type StandingCredit,
 } from "@waitron/core";
 import { removedLine, workingOrderLines, type Transaction } from "@waitron/db";
 import { AppError, decimalToCents, hasCode, isAppError } from "@waitron/shared";
 import { readBillAdvances } from "./bill-advances.js";
 import { advancesTakenOff } from "./bill-payment-rows.js";
+import type { ReopenedBillChange } from "./bill-reopen-change.js";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { readReturnedCorrections } from "./returned-corrections.js";
 import "./errors.js";
@@ -45,6 +48,17 @@ export async function leftWithEveryDishOff(
   )
     throw new AppError("bill.overpaid", { workingOrderId: billId });
   return left;
+}
+
+/** `change`, or nothing to file when the bill's receipt holds it already: one box corrected the
+ * receipt and the other made it a full invoice. Refused when they differ and it holds another. */
+export async function notOnReceipt(tx: Transaction, billId: string, change: ReopenedBillChange) {
+  const receipt = await leftAtEachRate(tx, (await readOrderInvoice(tx, billId))!.id);
+  const full = await leftAtEachRate(tx, change.correctsSaleId);
+  if (!change.changed || sameFigures(receipt, full)) return change;
+  const dishes = restate(full, { total: change.total, vatBreakdown: change.split });
+  if (sameFigures(receipt, dishes)) return { ...change, changed: false };
+  throw new AppError("bill.changed_on_both_boxes", { workingOrderId: billId });
 }
 
 /** Refuses the close that just filed for `billId` when, with every dish off, its receipt still

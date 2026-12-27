@@ -85,6 +85,8 @@ async function paid42(old: AdvanceVenue): Promise<string> {
   on(old).ok(await on(old).advances.cash(id, "42.00"));
   return id;
 }
+const toFull: Do = async ({ venue }, id) =>
+  makeFullInvoice(venue.app, venue.cookie, await saleOf(venue, id));
 const TEN = (box: AdvanceVenue, id: string) => offAndPrinted(box, id, [2]);
 /** The box that took over from one holding a bill of `setUp`: the old one did `there` to it after
  * the last copy, this one `before` before the old one's records came back. */
@@ -408,9 +410,6 @@ describe("a bill whose receipt another box corrected, every dish taken off here 
     await nothingLeft(now, id);
   });
 
-  const toFull: Do = async ({ venue }, id) =>
-    makeFullInvoice(venue.app, venue.cookie, await saleOf(venue, id));
-
   it("refuses a full invoice made here before the old box's correction came back", async () => {
     const { now, id } = await switched({ before: toFull });
     expect(totals(now)).toEqual([4200, -4200, 4200, -1000]);
@@ -571,5 +570,83 @@ describe("a bill whose receipt another box corrected, every dish taken off here 
     });
     await offAndPrinted(now, id);
     await nothingLeft(now, id);
+  });
+});
+
+describe("a receipt the old box made a full invoice while this box took 10.00 off it (#7443)", () => {
+  const agencyHolds = async (box: AdvanceVenue) => {
+    const agency = standInAgency();
+    await agency.file(box);
+    return agency.holds(box);
+  };
+  const closeUnchanged = async (box: AdvanceVenue, id: string) =>
+    on(box).ok(await on(box).onAdvance.close(id, "unchanged"));
+  const closeAgain = async (box: AdvanceVenue, id: string) => {
+    await on(box).reopen(id);
+    await closeUnchanged(box, id);
+  };
+
+  it("files nothing more however often it is reopened and closed unchanged", async () => {
+    const { now, id } = await switched({ there: toFull, before: TEN });
+    const filed = [4200, -1000, -4200, 4200];
+    expect(totals(now)).toEqual(filed);
+    await on(now).reopen(id);
+    expect(await correctionDue(now, id)).toBeUndefined();
+    await print(now, id);
+    if (!isOpen(now, id)) await on(now).reopen(id);
+    await closeUnchanged(now, id);
+    await closeAgain(now, id);
+    expect(totals(now)).toEqual(filed);
+    expect(await agencyHolds(now)).toBe("32.00");
+  });
+
+  it("refuses a further change, which would file the 10.00 again", async () => {
+    const { now, id } = await switched({ there: toFull, before: TEN });
+    await closeAgain(now, id);
+    await takeOff(now, id, [3]);
+    expect(await correctionDue(now, id)).toBeUndefined();
+    await refused(now, id);
+    expect(await agencyHolds(now)).toBe("32.00");
+  });
+
+  it("refuses the dish charged again at the price that came off", async () => {
+    const { now, id } = await switched({ there: toFull, before: TEN });
+    await on(now).reopen(id);
+    const other = await on(now).advances.seated("Wine");
+    now.venue.db.run(sql`update working_order_lines set working_order_id = ${id},
+      line_no = line_no + 10 where working_order_id = ${other}`);
+    await refused(now, id);
+  });
+
+  it("files nothing when staff take off what the old box had, on a full invoice made here", async () => {
+    const { now, id } = await switched({ before: toFull });
+    await takeOff(now, id, [2]);
+    await closeUnchanged(now, id);
+    expect(totals(now)).toEqual([4200, -4200, 4200, -1000]);
+    expect(await agencyHolds(now)).toBe("32.00");
+  });
+
+  it("files the 10.00 once when the full invoice was here before it came off", async () => {
+    const { old, now, id } = await switched({ there: toFull });
+    await TEN(now, id);
+    await comesBack(old, now);
+    await closeAgain(now, id);
+    expect(totals(now)).toEqual([4200, -4200, 4200, -1000]);
+    await offAndPrinted(now, id, [3]);
+    expect(totals(now).slice(4)).toEqual([-600]);
+    expect(await agencyHolds(now)).toBe("26.00");
+  });
+
+  it("changes nothing on one box: a correction before the full invoice, and one after", async () => {
+    const box = await provisionOldBox(main.db);
+    const id = await paid42(box);
+    await TEN(box, id);
+    await toFull(box, id);
+    await closeAgain(box, id);
+    expect(totals(box)).toEqual([4200, -1000, -3200, 3200]);
+    await offAndPrinted(box, id, [3]);
+    await closeAgain(box, id);
+    expect(totals(box).slice(4)).toEqual([-600]);
+    expect(await agencyHolds(box)).toBe("26.00");
   });
 });

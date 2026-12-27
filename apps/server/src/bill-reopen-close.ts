@@ -60,6 +60,7 @@ import { correctiveReceiptPrints, deliverPartialCorrective } from "./partial-cor
 import { bumpPartyRevision } from "./parties.js";
 import {
   leftWithEveryDishOff,
+  notOnReceipt,
   refusedClose,
   refuseSomethingLeft,
 } from "./bill-changed-on-both-boxes.js";
@@ -113,9 +114,8 @@ export interface SourceClosing {
  * `how` files what there is, or nothing. A `closing` function is asked before anything is filed.
  * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`), and so is
  * one whose dishes come to less than its advances (`bill.overpaid`), except at the day close. A bill holding no dish files
- * a whole credit of its invoice, and one another box corrected too, with every dish off, what is
- * left of it or nothing ({@link leftWithEveryDishOff}); with a dish on it such a bill can be refused
- * `bill.changed_on_both_boxes`. Every other reopened bill {@link reopenedSources} finds closes first
+ * a whole credit of its invoice, or what {@link leftWithEveryDishOff} says; what both boxes changed
+ * can refuse it (`bill.changed_on_both_boxes`). Other bills {@link reopenedSources} finds close first
  * ({@link closeReopenedSourcesFirst}), but those in `closingAbove`.
  *
  * Filing and closing are one transaction: core cannot tell a correction already filed under an
@@ -158,9 +158,9 @@ export async function closeReopenedBill(
   // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
   const change =
     left === null && (await holdsADish(tx, billId))
-      ? await changeSinceLastClose(tx, deps, cfg, billId, { asked: sources.asked }).catch(
-          refusedClose(tx, billId),
-        )
+      ? await changeSinceLastClose(tx, deps, cfg, billId, { asked: sources.asked })
+          .then((priced) => notOnReceipt(tx, billId, priced))
+          .catch(refusedClose(tx, billId))
       : null;
   const changed = change?.changed ?? left?.vatBreakdown.length !== 0;
   const how = typeof closing === "function" ? await closing(changed) : closing;
