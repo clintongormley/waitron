@@ -143,7 +143,7 @@ it("shows the approved dishes in Current orders only until the bill has them", a
   };
   expect(await current(partyId)).toMatchObject({
     waitingForPayment: [
-      { submissionId: orderId, tableId, lines: [{ name: "Octopus", quantity: 1 }] },
+      { submissionId: orderId, tableId, cents: 2000, lines: [{ name: "Octopus", quantity: 1 }] },
     ],
     groups: [],
     ungrouped: [],

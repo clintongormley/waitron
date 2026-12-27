@@ -684,6 +684,7 @@ it("shows approved phone dishes only until Current orders replaces them with bil
         {
           tableId: "t4",
           submissionId: "phone1",
+          cents: 3450,
           lines: [
             {
               name: "Octopus",
@@ -706,6 +707,33 @@ it("shows approved phone dishes only until Current orders replaces them with bil
   expect(waiting()?.textContent).toContain("Waiting for payment");
   for (const word of ["2", "Octopus", "Large", "Grilled", "Lemon", money("34.50")])
     expect(waiting()?.textContent).toContain(word);
+  expect(waiting()?.querySelector(".row-name")?.textContent).toContain(
+    "Octopus (Large)\u00a0×\u00a02",
+  );
+  const heading = waiting()!.querySelector("wt-course-heading")!;
+  for (const open of [false, true]) {
+    emit(heading, "wt-toggle", { open });
+    await screen.updateComplete;
+    expect(!!waiting()?.querySelector(".sent-row")).toBe(open);
+  }
+  const root = screen.shadowRoot!;
+  expect(root.querySelector("till-basket")?.checkVisibility()).toBeFalsy();
+  screen.lines = [];
+  for (const status of ["open", "settled"] as const) {
+    screen.bills = [
+      billOf({ status, outstanding: "0.00", total: status === "open" ? "0.00" : "120.00" }),
+    ];
+    await screen.updateComplete;
+    expect(waiting()?.querySelector("wt-button")).toBeNull();
+    expect(root.querySelector('[data-foot="pay"]')?.textContent).toContain(money("34.50"));
+    expect(root.querySelector('[data-foot="send"]')?.getAttribute("variant")).toBe("secondary");
+  }
+  const action = vi.fn((event: Event) => event.stopPropagation());
+  screen.addEventListener("pay-guest-order", action);
+  root.querySelector<HTMLElement>('[data-foot="pay"]')!.click();
+  expect(action).toHaveBeenCalledWith(
+    expect.objectContaining({ detail: screen.currentOrders!.waitingForPayment![0] }),
+  );
   screen.currentOrders = { ...screen.currentOrders!, waitingForPayment: [] };
   await screen.updateComplete;
   expect(waiting()).toBeNull();
@@ -754,14 +782,18 @@ it("opens only the waiting phone bill and keeps cash blocked until cancellation"
       ungrouped: [],
       waitingForPayment: payGuestOrder.mock.calls.length
         ? []
-        : [{ tableId: "t4", submissionId: "phone1", lines: [] }],
+        : [{ tableId: "t4", submissionId: "phone1", cents: 3450, lines: [] }],
     }),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   const screen = await openTable(el);
   expect(screen.orderId).toBe("wo-4");
   const pay = screen.shadowRoot!.querySelector<HTMLElement>("[data-waiting-order] wt-button");
-  expect(pay?.textContent?.trim()).toBe("Pay");
+  expect(pay?.getAttribute("variant")).toBe("secondary");
+  expect(pay?.textContent).toContain(money("34.50"));
+  expect(screen.shadowRoot!.querySelector('[data-foot="pay"]')?.textContent).toContain(
+    money("120.00"),
+  );
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   pay!.click();
   await flush(el, 12);

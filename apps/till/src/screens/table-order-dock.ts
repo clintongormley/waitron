@@ -4,7 +4,7 @@ import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { TableOrderPaySummary } from "./till-table-order-pay-summary.js";
 import type { TableOrderDraftDishes } from "./till-table-order-draft-dishes.js";
 import { renderCloseEmailDialog } from "../widgets/invoice-email-dialog.js";
-import { paidTableFoot, tableOrderFoot } from "./table-order-foot-options.js";
+import { paidTableFoot, tableOrderFoot, waitingFoot } from "./table-order-foot-options.js";
 
 function dockSize(dock: HTMLElement, height: number, beside: boolean): void {
   const size = Math.ceil(height);
@@ -106,7 +106,8 @@ export class TableOrderDock {
     const { paidBill, orderId } = this.screen;
     const closes = this.options.pay().closesBill(draft);
     const balanceAtFoot = draft !== null || this.options.pay().footPays();
-    const hasFoot = balanceAtFoot || paid !== undefined || closes;
+    const hasFoot =
+      balanceAtFoot || paid !== undefined || closes || !!waitingFoot(this.screen, false);
     const docked = sent || hasFoot || finishRefusal !== nothing || this.screen.servedUndoPending;
     const sendHelp = draft !== null && !this.screen.tablePayFirst && draft.lineCount > 0;
     return {
@@ -158,6 +159,7 @@ export class TableOrderDock {
       sendable: (line) => this.options.dishes().draftSendable(line),
       sendDisabled: (draft) => this.options.dishes().sendAllDisabled(draft),
       sendLoading: (draft) => this.options.dishes().sendLoading(draft),
+      onGuestPay: (order) => this.options.dispatch("pay-guest-order", order),
       onFinish: () => this.options.dispatch("finish-table", {}),
       onSend: () => store !== null && this.options.dishes().submitArrangement(store, false),
     });

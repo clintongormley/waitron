@@ -42,7 +42,7 @@ export function approvalTables(tableId: string) {
 export async function waitingForPayment(tx: Transaction, partyId: string, now: number) {
   const { submissionId, tableId, pending, acceptedBillId } = guestTableOrders;
   const rows = await tx
-    .select({ submissionId, tableId, pending })
+    .select({ submissionId, tableId, pending, cents: guestTableOrders.cents })
     .from(guestTableOrders)
     .innerJoin(partyTables, eq(partyTables.tableId, tableId))
     .where(
@@ -63,6 +63,7 @@ export async function waitingForPayment(tx: Transaction, partyId: string, now: n
       waiting.push({
         submissionId: row.submissionId,
         tableId: row.tableId,
+        cents: row.cents,
         lines: row.pending.details.lines,
       });
   return waiting;

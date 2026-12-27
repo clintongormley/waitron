@@ -147,7 +147,7 @@ export interface CurrentOrderGroup {
 export interface CurrentOrders {
   waitingForPayment?: Pick<
     Extract<import("./floor-api.js").GuestOrder, { alert: boolean }>,
-    "tableId" | "submissionId" | "lines"
+    "tableId" | "submissionId" | "lines" | "cents"
   >[];
   courseLateness?: {
     workingOrderId: string;

@@ -135,7 +135,20 @@ export function guestApproval(
       ${reasons.includes("cents") ? html`<div><strong>${previous.cents ? fill(t("table.more_money"), { before: money(previous.cents), now: money(order.cents) }) : fill(t("table.this_money"), { now: money(order.cents) })}</strong></div>` : nothing}
       ${allergies.length ? html`<div data-allergy>${fill(t("allergy.guest_line"), { who: t("allergy.allergic_to"), list: allergies.map((code) => allergenName(code, locale).toLocaleLowerCase(locale)).join(", ") })}</div>` : nothing}
     </div>
-    <div ${ref(showMoreDishes())}>${guestDishes(order.lines, allergies)}</div>
+    <div ${ref(showMoreDishes())}>
+      ${order.lines.map((line) => {
+        const matches = allergies.filter((code) => Object.hasOwn(line.allergens, code));
+        return html`<div class="review-line">
+          ${rowQuantity(quantityText(String(line.quantity)), false)}
+          <div>
+            ${staffPresentationName({ name: line.name, variantName: line.variant })}
+            ${rowMore([...line.extras.map(({ name, quantity }) => sentExtraText({ name, perDish: quantity })), ...line.options])}
+            ${matches.length ? html`<div data-allergy>${containsList(line.allergens, matches)}</div>` : nothing}
+          </div>
+          <span>${line.price === null ? nothing : formatMoney(line.price, locale)}</span>
+        </div>`;
+      })}
+    </div>
     <wt-form-actions slot="footer" .error=${error}>
       <dl slot="above">${billTotalPair(t("table.this_order"), centsToDecimal(order.cents))}</dl>
       ${
@@ -161,23 +174,4 @@ export function guestApproval(
       }
     </wt-form-actions></wt-dialog
   >`;
-}
-
-export function guestDishes(
-  lines: Extract<GuestOrder, { alert: boolean }>["lines"],
-  allergies: string[] = [],
-) {
-  const locale = currentLocale();
-  return lines.map((line) => {
-    const matches = allergies.filter((code) => Object.hasOwn(line.allergens, code));
-    return html`<div class="review-line">
-      ${rowQuantity(quantityText(String(line.quantity)), false)}
-      <div>
-        ${staffPresentationName({ name: line.name, variantName: line.variant })}
-        ${rowMore([...line.extras.map(({ name, quantity }) => sentExtraText({ name, perDish: quantity })), ...line.options])}
-        ${matches.length ? html`<div data-allergy>${containsList(line.allergens, matches)}</div>` : nothing}
-      </div>
-      <span>${line.price === null ? nothing : formatMoney(line.price, locale)}</span>
-    </div>`;
-  });
 }
