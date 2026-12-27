@@ -14,7 +14,6 @@ import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { unknownAfterRefusalBeforeRoute } from "../state/sale-refusals.js";
 import { html, nothing, type LitElement } from "lit";
 import { compareDecimal, decimal, isZeroDecimal, subtractDecimal, toScale } from "@waitron/shared";
-import type { PartyBill } from "../api/floor-api.js";
 import type { DeviceEquipment, StaffMember } from "../api/device-session-api.js";
 import type { TillApi } from "../api/client.js";
 import type {
@@ -37,7 +36,6 @@ import {
   refundOffered,
 } from "../state/bill-payment.js";
 import {
-  billNumberLabel,
   overpaidOf,
   owing,
   refundNeedsApproval,
@@ -55,6 +53,7 @@ import { readInvoiceDeliveryOptions } from "./invoice-details-view.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
 import {
   deliverAfterRefund,
+  keepPayers,
   readRefundAuthorizers,
   refundIn,
   refundMessage,
@@ -72,41 +71,6 @@ import {
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import type { DeviceSheetSource } from "../widgets/pay-device-sheet.js";
 import "../widgets/bill-refund-dialog.js";
-
-export interface BillRefundRefusal {
-  excess: string;
-  billId?: string;
-  bill?: string;
-  split?: true;
-}
-
-interface BillRefundRefusalHost {
-  readonly activeTabId: string | undefined;
-  readonly partyBills: readonly PartyBill[];
-  set errorKey(value: CounterError | undefined);
-  requestLeave(proceed: () => void | Promise<void>): void;
-  switchBill(billId: string): Promise<void>;
-  refund(excess: string): Promise<true | void>;
-}
-
-export function refundFromRefusal(
-  host: BillRefundRefusalHost,
-  { excess, billId, bill, split }: BillRefundRefusal,
-): void {
-  if (billId === undefined || billId === host.activeTabId) {
-    void host.refund(excess);
-    return;
-  }
-  if (!host.partyBills.some((listed) => listed.workingOrderId === billId)) {
-    const label = bill ?? billNumberLabel({ billNumber: null });
-    host.errorKey = split === true ? { splitGone: label } : { refundGone: label };
-    return;
-  }
-  host.requestLeave(async () => {
-    await host.switchBill(billId);
-    if (host.activeTabId === billId) await host.refund(excess);
-  });
-}
 
 function refundsApplied(payment: BillPaymentView, status: BillBalance["status"]): boolean {
   return (
@@ -264,6 +228,7 @@ export function renderBillRefunding(view: {
   billLabel: string | undefined;
   panelInset: number;
   takesCash: boolean;
+  noDrawer: boolean;
   mayPrint: boolean;
   equipment: DeviceEquipment | null;
   deviceSheet: DeviceSheetSource;
@@ -319,6 +284,7 @@ export function renderBillRefunding(view: {
       }}
       .overpaid=${overpaid && { ...overpaid, bill, excessOnly }}
       .takesCash=${view.takesCash}
+      .noDrawer=${view.noDrawer}
       .receiptOffer=${refundReceiptOffer(view)}
       .devices=${view.deviceSheet.devices(overpaid ? 0 : view.panelInset)}
       @pay-equipment-pick=${view.deviceSheet.pick}
@@ -340,7 +306,7 @@ export function renderBillRefunding(view: {
         ? null
         : html`<till-supervisor-override-dialog
             data-refund-approval
-            .reason=${open.asked?.cashInstead || refundParts(open, "approval").some(({ payment }) => payment.method === "booking_advance") ? t("refund_payout.pin") : undefined}
+            .reason=${open.asked?.cashInstead || open.asked?.outside || refundParts(open, "approval").some(({ payment }) => payment.method === "booking_advance") ? t("refund_payout.pin") : undefined}
             .authorizers=${view.approvers}
             .error=${view.approverError}
             @override-confirm=${view.approve}
@@ -381,6 +347,7 @@ export interface RefundHost {
   label(open: BillRefunding): string | undefined;
   panelInset(open: BillRefunding): number;
   takesCash(): boolean;
+  noDrawer(): boolean;
   equipment(): DeviceEquipment | null;
   readonly deviceSheet: DeviceSheetSource;
   hasLeftCounterOrder(id: string, session: number): boolean;
@@ -475,6 +442,7 @@ export class BillRefunds {
         billLabel: this.app.label(open),
         panelInset: this.app.panelInset(open),
         takesCash: this.app.takesCash(),
+        noDrawer: this.app.noDrawer(),
         mayPrint: this.actions.mayPrintReceipt,
         equipment: this.app.equipment(),
         deviceSheet: this.app.deviceSheet,
@@ -825,7 +793,8 @@ export class BillRefunds {
         ? { ...keyed, unconfirmed: true }
         : keyed;
     const turn = ++this.#refundSends;
-    this.#sentFrom = { id: open.id, balance: this.#balanceOf(open) };
+    const prior = this.#balanceOf(open);
+    this.#sentFrom = { id: open.id, balance: prior };
     const session = this.actions.operatorSession;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     let noAnswer = false;
@@ -854,7 +823,7 @@ export class BillRefunds {
         },
       );
       settle();
-      return result;
+      return { ...result, balance: keepPayers(result.balance, prior) };
     } catch (error) {
       const unconfirmed = settle(error);
       let lost: { read: BillBalance | undefined } | undefined;

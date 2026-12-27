@@ -432,6 +432,11 @@ export interface BillPaymentView extends OutsideCardDetails {
   kind: "contribution" | "share";
   shareOf: number | null;
   method: "cash" | "card" | "booking_advance";
+  /** Cash that entered no drawer and no waiter's float. */
+  uncountedCash?: true;
+  /** Who made a booking's payment. One without an invoice's customer is named only by
+   * `getBillBalance`. */
+  payer?: string;
   stopRequested?: true;
   entry: "manual" | "reader" | "online" | null;
   applied: string;
@@ -574,7 +579,7 @@ export interface BillRefundRequest {
   override?: { personId: string; pin: string };
   manualConfirmed?: boolean;
   cashInstead?: true;
-  /** A booking's money, given back without a till; Waitron only records it. */
+  /** Money given back without a till; Waitron only records it. */
   outside?: true;
   /** How the corrected receipt goes; absent leaves it to the box. */
   receipt?: RefundReceiptChoice;

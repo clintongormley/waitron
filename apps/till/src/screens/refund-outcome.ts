@@ -258,6 +258,17 @@ export async function readRefundAuthorizers(
   }
 }
 
+/** `next` with the names `prior` gave to bookings' payments: a refund's answer does not name a
+ * booking's contact. */
+export function keepPayers(next: BillBalance, prior: BillBalance | null): BillBalance {
+  const named = new Map(prior?.payments.map(({ id, payer }) => [id, payer]));
+  const payments = next.payments.map((paid) => ({
+    ...paid,
+    payer: paid.payer ?? named.get(paid.id),
+  }));
+  return { ...next, payments };
+}
+
 export function refundParts(open: BillRefunding, purpose: "approval" | "send") {
   const request = open.asked!;
   const offers = open.live?.balance.refundDestinations?.overpaid;
@@ -293,7 +304,12 @@ export function refundParts(open: BillRefunding, purpose: "approval" | "send") {
 export function refundApproval(sending: BillRefunding, permissions: readonly string[]) {
   return missingRefundRight(
     refundParts(sending, "approval").map(({ payment, request }) =>
-      refundNeed(payment, request.cashInstead === true, !isZeroDecimal(decimal(request.tipAmount))),
+      refundNeed(
+        payment,
+        request.cashInstead === true,
+        !isZeroDecimal(decimal(request.tipAmount)),
+        request.outside,
+      ),
     ),
     permissions,
   );

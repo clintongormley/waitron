@@ -463,6 +463,8 @@ export const galicianCorrections = {
   "invoice_correction.split": "IVE {rate}\u00a0%: base {base}, IVE {tax}",
   "receipt.error": "Non se puido imprimir o tícket.",
   "refund_payout.no_drawer": "Este dispositivo non ten ningún caixón asignado.",
+  "refund_payout.paid_guests": "Pagado polos comensais",
+  "refund_payout.paid_booking": "Pagado por {payer}",
   "refund_payout.pin": "Introduce un PIN con permiso para facer devolucións en efectivo",
   "reprint.error": "Non se puido volver imprimir o tícket.",
   "settlement.closing_no_printer":

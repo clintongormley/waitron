@@ -62,6 +62,7 @@ class RefundLeaveApp extends LitElement {
       !this.overpaid || this.opened
         ? html`<till-bill-refund-dialog
             .payment=${payment}
+            .takesCash=${true}
             .suggested=${this.suggested}
             .overpaid=${this.overpaid ? { excess: "10.00", bill: "Bill 1", payments: [payment] } : undefined}
             .reasons=${reasons}

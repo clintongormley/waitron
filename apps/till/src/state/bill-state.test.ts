@@ -695,6 +695,10 @@ it("requires Give cash refunds only when a same-day cash refund includes the kep
     refundNeeds: { inCash: "payment.take", tipInCash: "sale.refund" },
   });
   expect(refundNeed(payment, false, true)).toBe("sale.refund");
+  expect([false, true].map((outside) => refundNeed(payment, false, false, outside))).toEqual([
+    "payment.take",
+    "sale.refund",
+  ]);
   expect(refundNeedsApproval(payment, false, ["payment.take"], true)).toBe(true);
   expect(refundNeedsApproval(payment, false, ["sale.refund"], true)).toBe(false);
   expect(refundNeedsApproval(payment, false, ["payment.take"], false)).toBe(false);

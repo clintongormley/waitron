@@ -50,7 +50,7 @@ import { clockTime, currentLocale, fill, refusedOnBill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView, RefundDestination } from "../api/payments-api.js";
 import { refundFooter } from "./give-back-lines.js";
-import { BillRefundWays } from "./bill-refund-ways.js";
+import { BillRefundWays, refundWayStyles } from "./bill-refund-ways.js";
 import {
   cashPayoutRefusal,
   leftToRefund,
@@ -109,6 +109,7 @@ export class TillBillRefundDialog extends LitElement {
     baseStyles,
     paymentTakenStyles,
     wayLinesStyles,
+    refundWayStyles,
     firstReadNoticeStyles,
     billRefundSheetTitleStyles,
     payNoticeStyles,
@@ -148,6 +149,9 @@ export class TillBillRefundDialog extends LitElement {
           gap: var(--wt-space-2);
           margin-block-end: var(--wt-space-1);
         }
+        wt-dialog .body[data-compact] [data-cash-field] {
+          gap: var(--wt-space-1);
+        }
         wt-dialog .body[data-compact] wt-choice-tile {
           margin-block-end: 0;
         }
@@ -167,7 +171,7 @@ export class TillBillRefundDialog extends LitElement {
 
       .payment-options {
         display: grid;
-        gap: var(--wt-space-2);
+        gap: var(--wt-space-1);
       }
 
       .payment-options p {
@@ -247,6 +251,7 @@ export class TillBillRefundDialog extends LitElement {
   @property() billId = "";
   @property({ type: Boolean }) terminal = false;
   @property({ type: Boolean }) takesCash = false;
+  @property({ type: Boolean }) noDrawer = false;
   @property({ attribute: false }) refusal: DialogRefusal | null = null;
   @property({ type: Boolean }) busy = false;
   /** The dialog opens on this amount when the payment can give that part of itself. */
@@ -556,12 +561,7 @@ export class TillBillRefundDialog extends LitElement {
 
   #nextStep(): TemplateResult | typeof nothing {
     const approval = this.#approval();
-    if (
-      this.#ways.cashPayout() ||
-      (this.takesCash && this.payment.method === "card" && this.payment.entry !== "manual")
-    )
-      return nothing;
-    if (this.payment.entry !== "manual") return nothing;
+    if (this.payment.entry !== "manual" || this.#ways.way !== "card") return nothing;
     const key = approval ? "bill_refund.terminal_next" : "bill_refund.terminal_next_no_pin";
     return html`<p class="muted" data-refund-next>${t(key)}</p>`;
   }
@@ -826,15 +826,11 @@ export class TillBillRefundDialog extends LitElement {
             this.isConnected && this.active && !this.busy ? this.retryReasons?.() : undefined,
         });
     const amount = this.#amountEntry(errors.get("amount"));
+    this.#drawer.uncounted = this.#ways.uncounted(giving ?? this.#most());
     const drawer = this.#drawer.field(this.busy || this.drawerLocked, this.#feedback.attempted);
     const fields = html`${this.overpaid ? amount.field : nothing} ${reason}
-    ${
-      this.overpaid?.destinations ||
-      (this.payment.method !== "cash" && (this.takesCash || this.#ways.way === "outside_waitron"))
-        ? this.#ways.render(giving ?? this.#most(), drawer)
-        : drawer
-    }
-    ${this.#delivery.render()} ${this.overpaid?.destinations ? nothing : this.#nextStep()}
+    ${this.#ways.render(giving ?? this.#most(), drawer)} ${this.#delivery.render()}
+    ${this.overpaid?.destinations ? nothing : this.#nextStep()}
     ${this.overpaid ? nothing : amount.field}${amount.pad}`;
     const noCash = this.overpaid?.destinations && !this.#ways.offers().length;
     const actions = html`<wt-form-actions
