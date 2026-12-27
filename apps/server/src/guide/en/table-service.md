@@ -680,6 +680,9 @@ a way this device does not take, the sheet says **This device cannot refund this
 ## Finish a paid table with food still to come {#finish-paid-table}
 
 Choose **Finish table** to see all the unserved dishes on paid bills together, grouped by bill.
+If you’ve served all the listed dishes sent to the kitchen, choose **Mark sent dishes served**.
+This covers every bill and leaves unsent dishes alone. Choose **Finish table** again.
+
 To cancel them, answer the kitchen questions. Tap **Reason** if you want to change the reason
 for all of them. The kitchen's cancellation slip follows the
 [station's grouping setting](kitchen-service.md#identical-dishes).

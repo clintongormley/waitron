@@ -244,3 +244,25 @@ it("a start reason deleted while another becomes the start reason takes the new 
   expect(form.shadowRoot!.querySelector("wt-menu-row")!.value).toBe("Other");
   expect(unload()).toBe(false);
 });
+
+it("asks before serving with an edited answer and serves only on Discard", async () => {
+  const { app, form } = await mount();
+  let calls = 0;
+  form.serveSent = async () => {
+    calls++;
+  };
+  await answer(form);
+  const serve = form.shadowRoot!.querySelector<HTMLElement>("[data-mark-served]");
+  expect(serve?.textContent?.trim()).toBe(t("meal_end.mark_served"));
+  serve!.click();
+  const q = await question(app);
+  expect(q.open).toBe(true);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+  await expect.poll(() => q.open).toBe(false);
+  expect(calls).toBe(0);
+  expect(unload()).toBe(true);
+  serve!.click();
+  await question(app);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+  await expect.poll(() => calls).toBe(1);
+});

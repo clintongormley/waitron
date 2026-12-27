@@ -86,6 +86,9 @@ export class TillFinishTableDialog extends LitElement {
       .body:not(:has(> [data-row-choice]:last-child)) {
         padding-block-end: var(--wt-space-4);
       }
+      [data-mark-served] {
+        margin-block-start: var(--wt-space-3);
+      }
       .note-heading {
         ${menuSheetHeadingStyles}
         padding-inline: 0;
@@ -591,6 +594,12 @@ export class TillFinishTableDialog extends LitElement {
       }),
     );
   }
+  async #serve(): Promise<void> {
+    if (this.confirmationLocked || !(await this.#beforeClose("navigation"))) return;
+    if (this.isConnected && this.active && !this.confirmationLocked && !this.#busy())
+      await this.serveSent?.();
+  }
+
   async #close(reason: WtStepSheetDismissReason): Promise<void> {
     if (this.approval) {
       if (this.busy) return;
@@ -696,6 +705,16 @@ export class TillFinishTableDialog extends LitElement {
                   input: (note) => this.#set({ note }),
                 })}`
             : html`
+                ${
+                  this.serveSent
+                    ? html`<wt-button
+                        data-mark-served
+                        .disabled=${locked}
+                        @click=${() => void this.#serve()}
+                        >${t("meal_end.mark_served")}</wt-button
+                      >`
+                    : nothing
+                }
                 ${Array.from(new Set(this.dishes.map((dish) => dish.billId)), (id) => {
                   const bill = this.bills.find((row) => row.workingOrderId === id);
                   const rows = this.dishes.filter((dish) => dish.billId === id);

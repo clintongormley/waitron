@@ -689,6 +689,9 @@ emplenada, com s’explica en [Retorna diners des d’un tiquet](table-service.m
 ## Tanca una taula pagada amb plats pendents {#finish-paid-table}
 
 Tria **Tanca la taula** per a vore els plats sense servir dels comptes pagats, agrupats per compte.
+Si ja has servit tots els plats de la llista enviats a cuina, tria **Marca com a servits els plats enviats**.
+S’aplica a tots els comptes i no afecta els plats sense enviar. Torna a triar **Tanca la taula**.
+
 Per a cancel·lar-los, respon les preguntes de cuina i toca **Motiu** si vols canviar el motiu de tots els plats.
 El tiquet de cancel·lació de la cuina seguix
 l’[ajust d’agrupació de l’estació](kitchen-service.md#identical-dishes).

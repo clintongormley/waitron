@@ -756,6 +756,9 @@ datos xa cubertos, como se explica en [Devolver diñeiro desde un tícket](table
 ## Rematar unha mesa pagada con pratos por servir {#finish-paid-table}
 
 Escolle **Pecha a mesa** para ver os pratos sen servir das contas pagadas, agrupados por conta.
+Se xa serviches todos os pratos da lista enviados á cociña, escolle **Marca como servidos os pratos enviados**.
+Aplícase a todas as contas e non afecta os pratos sen enviar. Volve escoller **Pecha a mesa**.
+
 Para cancelalos, responde as preguntas da cociña e toca **Motivo** se queres cambiar o motivo para todos.
 O aviso de cancelación para a cociña segue a
 [configuración de agrupación da estación](kitchen-service.md#identical-dishes).
