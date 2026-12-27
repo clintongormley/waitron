@@ -1,4 +1,5 @@
 import { outsideCookie } from "./testing/fresh-management-sign-in.js";
+import * as cloudApi from "./cloud-api.js";
 import * as management from "./management-api.js";
 import * as menuView from "./customer-menu-public-view.js";
 import { guestOrderHost } from "../scripts/a1751/guest-order-host.js";
@@ -195,6 +196,7 @@ async function expectGuestBoot(
   const control = await mkdtemp("/tmp/wt-menu-");
   const guest = join(control, "customer-menu.sock");
   const staff = join(control, "staff.sock");
+  const cloud = vi.spyOn(cloudApi, "mountCloudApi");
   const dashboard = vi.spyOn(management, "mountManagementApi");
   const view = vi.spyOn(menuView, "createPublicMenuView");
   const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(f.options.origin);
@@ -271,6 +273,7 @@ async function expectGuestBoot(
       WAITRON_ENV: environment,
       WAITRON_MANAGEMENT_RP_ID: "box.example.test",
       WAITRON_MANAGEMENT_ORIGIN: "https://box.example.test",
+      ...(!guestConfigured && { WAITRON_DASHBOARD_APP_DIR: root }),
       WAITRON_CUSTOMER_MENU_APP_DIR: root,
       WAITRON_CUSTOMER_MENU_SOCKET: guestConfigured ? guest : "",
       WAITRON_STAFF_SOCKET: staff,
@@ -287,7 +290,28 @@ async function expectGuestBoot(
       await install();
       const client = cloudClient.createCloudConnection({ ...f.options, nodeId: venue.cfg.nodeId });
       await client.setOutsideDashboard(true, async () => {});
-      await onCertificate!(new AbortController().signal);
+      const check = cloud.mock.calls.at(-1)![1].checkOutsideDashboard;
+      expect(check).toBeTypeOf("function");
+      let attempts = 0;
+      const probe = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+        if (String(url) !== `https://${hostname}/`) throw new Error("Unexpected address");
+        if (init?.redirect !== "error") throw new Error("Redirects must be refused");
+        if (++attempts === 1) throw new Error("Tunnel starting");
+        if (attempts === 3)
+          await new Promise((_, reject) =>
+            init?.signal?.addEventListener("abort", () => reject(new Error("Timed out"))),
+          );
+        const result =
+          attempts === 2 ? await read("/", init.method, {}, undefined, staff) : { status: 503 };
+        return new Response(null, { status: result.status ?? 500 });
+      });
+      try {
+        await check!(hostname);
+        expect(attempts).toBe(2);
+        await expect(check!(hostname)).rejects.toMatchObject({ code: "cloud.tunnel_unavailable" });
+      } finally {
+        probe.mockRestore();
+      }
       expect((await stat(staff)).isSocket()).toBe(true);
       await expect(stat(guest)).rejects.toMatchObject({ code: "ENOENT" });
       return;
@@ -317,17 +341,18 @@ async function expectGuestBoot(
     expect((await stat(guest).catch(() => undefined))?.isSocket()).toBe(true);
     if (production) await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
     else expect((await stat(staff)).isSocket()).toBe(true);
-    const read = (
+    function read(
       path = "/en/menu/lunch",
       method = "GET",
       headers: Record<string, string> = {},
       payload?: string,
-    ) =>
-      new Promise<{ status: number | undefined; body: string }>((resolve, reject) => {
+      socketPath = guest,
+    ) {
+      return new Promise<{ status: number | undefined; body: string }>((resolve, reject) => {
         const req = request(
           {
             method,
-            socketPath: guest,
+            socketPath,
             path,
             servername: hostname,
             ca: chain.caCertPem,
@@ -346,6 +371,7 @@ async function expectGuestBoot(
           .setTimeout(4000, () => req.destroy(new Error("Guest menu timed out")))
           .end(payload);
       });
+    }
     expect(await read()).toMatchObject({
       status: 200,
       body: expect.stringContaining(
@@ -474,6 +500,7 @@ async function expectGuestBoot(
   } finally {
     await running?.close();
     job.mockRestore();
+    cloud.mockRestore();
     dashboard.mockRestore();
     view.mockRestore();
     origin.mockRestore();

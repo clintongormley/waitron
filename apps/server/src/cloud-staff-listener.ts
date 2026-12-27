@@ -1,3 +1,5 @@
+import { AppError } from "@waitron/shared";
+import { setTimeout as delay } from "node:timers/promises";
 import type { Hono, MiddlewareHandler } from "hono";
 import type { CloudConnection } from "./cloud-client.js";
 import { startStaffListener } from "./cloud-remote.js";
@@ -38,6 +40,20 @@ export function cloudStaffListener(
       );
   }
   return {
+    async checkOutsideDashboard(hostname: string) {
+      await refresh();
+      // The tunnel discovers the new socket on a two-second poll.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt) await delay(1100);
+        const response = await fetch(`https://${hostname}/`, {
+          method: "HEAD",
+          redirect: "error",
+          signal: AbortSignal.timeout(2000),
+        }).catch(() => undefined);
+        if (response?.status === 200 && (await outsideHostname()) === hostname) return;
+      }
+      throw new AppError("cloud.tunnel_unavailable", {});
+    },
     refresh,
     outsideHostname,
     close: async () => {
