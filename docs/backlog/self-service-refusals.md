@@ -587,6 +587,8 @@ confirmed payment evidence.
 
 ### Setup readiness refusal
 
+_2026-12-26, A1159. Normal setup supplies Reset, backup location preview and restore, and restart (apps/server/src/boot-setup.ts:275,304–305,405). The omitted Reset callback in the test server does not establish a missing service on a box. Cloud recovery depends on the configured origin (lines 120–128)._
+
 Message: `shell.not_ready`. Fix: [setup-readiness](#setup-readiness).
 
 _2026-12-06, A1879: the message now says only that the box is not ready yet._
@@ -738,7 +740,7 @@ Start again (former A1158) and Recover from backup still have no warned way out 
 
 ### setup-readiness
 
-**Setup and backup recovery must distinguish waiting from missing capability.** Separate absent callbacks/services and incompatible or refused retained artifacts from temporary work; offer a supported source, image or recovery choice and any required sign-in there.
+**Setup and backup recovery must distinguish waiting from missing capability.** Distinguish unavailable Cloud recovery and incompatible or refused retained artifacts from temporary work; offer a supported source, image or recovery choice and any required sign-in there.
 
 ### sign-in
 

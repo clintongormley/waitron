@@ -190,6 +190,24 @@ const files = (snapshot: Record<string, string>) =>
     .filter((path) => !path.endsWith("/"))
     .sort();
 
+it.each([false, true])(
+  "preserves interrupted restores on reset with setAside=%s",
+  async (setAside) => {
+    const { root, deps } = await box(true, setAside);
+    const previous = ".venue.db-replaced-Ab12Cd";
+    await mkdir(join(deps.venueDir, previous));
+    const restoreFiles = [previous + "/venue.db", "venue.db.incoming", "node.db.incoming"];
+    for (const file of restoreFiles) await writeFile(join(deps.venueDir, file), file);
+    await expect(finishReplacedReset(deps)).resolves.toBe(true);
+    const stems = await newSetAside(root);
+    expect(stems).toHaveLength(setAside ? 1 : 0);
+    const saved = setAside
+      ? join(deps.stateDir, "records/set-aside", stems[0]!, "venue")
+      : deps.venueDir;
+    for (const file of restoreFiles) expect(await readFile(join(saved, file), "utf8")).toBe(file);
+  },
+);
+
 describe("finishReplacedReset without set-aside", () => {
   it("removes exactly the shared list, each database's -journal included, and the marker", async () => {
     const { root, deps } = await box(true);

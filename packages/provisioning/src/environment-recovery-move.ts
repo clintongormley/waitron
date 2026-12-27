@@ -22,6 +22,8 @@ import {
   TLS_JOINED_FILE,
   STREAM_RESTORE_PREFIX,
   RESTORE_ENTRY_PREFIX,
+  INCOMING_SUFFIX,
+  REPLACED_DATABASE_PREFIX,
   VENUE_WAL_FILE,
   VENUE_FILE,
   SHM_SUFFIX,
@@ -91,6 +93,9 @@ const STATE = [
     ...FIRST_SETUP_HOST_FILES,
   ]),
 ].filter((name) => !KEEP.has(name));
+const incoming = [VENUE_FILE, NODE_FILE].map((name) => name + INCOMING_SUFFIX);
+const replacedFolder = (name: string) =>
+  name.startsWith(REPLACED_DATABASE_PREFIX) && !name.includes("/") && !name.includes("\\");
 const staging = (name: string) =>
   [STREAM_RESTORE_PREFIX, RESTORE_ENTRY_PREFIX].some(
     (prefix) => name.startsWith(prefix) && !name.includes("/") && !name.includes("\\"),
@@ -115,7 +120,7 @@ const unit = (piece: Piece): StartAgainUnit => ({
 export const environmentMovePiecePath = (roots: Roots, piece: Piece) =>
   join(piece.root === "state" ? roots.stateDir : roots.venueDir, piece.path);
 
-/** What the Move sets aside, in its order: each present piece of the venue's and the state's lists. */
+/** Shared with the replaced box’s deletion list. Interrupted restores belong only to Move. */
 export async function environmentMoveInventory(roots: Roots): Promise<Piece[]> {
   const state = [...STATE, ...(await fs.readdir(roots.stateDir)).filter(staging)];
   if (await present(join(roots.stateDir, TLS_JOINED_FILE), realIo)) state.push(TLS_DIR);
@@ -194,6 +199,13 @@ export async function beginEnvironmentMove(given: Roots, io: SetAsideIo = realIo
   const pieces = (await environmentMoveInventory(roots)).filter(
     (piece) => piece.root !== "state" || piece.path !== DISK_ROOT_DIR,
   );
+  for (const entry of await fs.readdir(roots.venueDir, { withFileTypes: true })) {
+    if (
+      (entry.isDirectory() && replacedFolder(entry.name)) ||
+      (entry.isFile() && incoming.includes(entry.name))
+    )
+      pieces.push({ root: "venue", path: entry.name });
+  }
   const setAside = setAsideDestinations(`${Date.now()}-${randomUUID()}`);
   await prepareSetAside(roots, pieces.map(unit), setAside, io);
   const record: Move = { version: 1, roots, pieces, setAside };
@@ -235,7 +247,10 @@ function parse(value: unknown): Move {
       typeof piece !== "object" ||
       typeof piece.path !== "string" ||
       !(
-        (piece.root === "venue" && VENUE.includes(piece.path)) ||
+        (piece.root === "venue" &&
+          (VENUE.includes(piece.path) ||
+            incoming.includes(piece.path) ||
+            replacedFolder(piece.path))) ||
         (piece.root === "state" &&
           (STATE.includes(piece.path) || piece.path === TLS_DIR || staging(piece.path)))
       )
