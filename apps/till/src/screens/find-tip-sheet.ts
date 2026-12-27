@@ -540,14 +540,17 @@ export function tipSheet(
   const total = undecided ? own : remainingTip(row);
   const chosen = refund?.choice;
   // A refund under way, or waiting for a PIN, keeps the way it was pressed with.
-  if (chosen && !step && !blocked && !refund.busy && !refund.approval)
-    refund.choice =
+  if (chosen && !step && !blocked && !refund.busy && !refund.approval) {
+    const next =
       offers.find(
         ({ available, method, paymentId }) =>
           available &&
           method === chosen.method &&
           (method !== "card" || paymentId === chosen.paymentId),
       ) ?? openingWay(offers, payments);
+    if (next) refund.choice = next;
+    else refund.choose();
+  }
   const selected = refund?.choice;
   if (refund && balance && total && selected && !step && !blocked) {
     const cash = selected.method === "cash";
