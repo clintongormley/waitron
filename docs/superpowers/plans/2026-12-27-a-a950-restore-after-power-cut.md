@@ -41,7 +41,7 @@ The test is about 120 lines, over the 60 asked for, because it has to observe ev
 ```
 Land-check:
 product: 3-15
-tests: 30-125
+tests: 30-130
 files:
 - scripts/box/upgrades/host.mjs
 - scripts/box/upgrades/host.test.mjs
