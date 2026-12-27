@@ -2553,8 +2553,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   cannot be read, the failed-load panel sits above the button, "don't charge" is off on those
   dishes, and the charge can still be kept; an answer that changes no "don't charge" choice leaves
   the panel there (lane P's reads 1 and 2; not an owner decision). (Built in #6969.) An unsent dish
-  is a plain line, "Not sent to the kitchen · take it off the bill"; a held dish with a kitchen
-  ticket says only "Take it off the bill" (the watcher, 22 Dec 2026 15:19; not an owner decision).
+  is a plain line, "Not sent to the kitchen · take it off the bill"; on a device that does
+  not hand orders over, a held dish with a kitchen ticket says only "Take it off the bill" (the
+  watcher, 22 Dec 2026 15:19; not an owner decision).
   Where the charge must stay, the dish reads "Cancel, still charge" as text; if it was sent and its
   start is unknown, "Has the kitchen started it?" comes first, with the required star, for a free or
   already refunded dish too (the watcher, 22 Dec 2026 14:13; not an owner decision). A till that
@@ -2604,9 +2605,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   watcher 05:26; its place: lane P's drawing; the spinner: lane P's read 1; A2492, #7455; not
   owner decisions). One Reason row covers every dish. It shows the reason's name and an arrow, starts
   on the venue's Not served reason where it has one, and carries the required star; with none chosen
-  it says "Choose a reason" in regular weight. It opens "Why?" inside the sheet, with the current reason ticked (the
-  star and the tick: the watcher, 22 Dec 2026 21:09; not an owner decision). A reason that needs a
-  note opens "Add a few words", with the refund button still under it (`c11`, without its counter
+  it says "Choose a reason" in regular weight. It opens "Why?" inside the sheet, with the
+  current reason ticked (the star and the tick: the watcher, 22 Dec 2026 21:09; not an owner
+  decision). A reason that needs a note opens "Add a few words", with the refund button still under it (`c11`, without its counter
   link) and 16 px between the note box and the line above the button; Back returns to the dishes.
   Nothing in the sheet sends the food to the counter (owner, 24 Dec 2026, "Then we can remove it
   entirely from the cancel order workflow"; frame 4 of
