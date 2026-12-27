@@ -8,7 +8,7 @@ import type { ReturnRecordsDeps } from "./return-records.js";
 import "./errors.js";
 
 type Why = "hours" | "clock" | "differs" | undefined;
-type Stop = { nodeId: string; since: Date; why: Why };
+type Stop = { nodeId: string; since: Date; why: Why; missed?: boolean };
 
 /** The returns this box is refusing, one for each part a box sends. Kept in memory, so a refusal
  * that rolls its batch back cannot take the alert with it. */
@@ -47,15 +47,17 @@ export async function watchReturn(
   try {
     const { accounted, reply } = await receive(sender);
     const last = body.index === (body.count as number) - 1;
-    // The old box sends nothing past a batch not accounted for. After the last of its own, every
-    // invoice is here all the same; of an earlier box's, a correction was held back. It does step
-    // over an earlier box's record clash, so a last batch that goes in clears that stop.
-    done = last && (accounted || !others);
+    // A later invoice can arrive before an earlier payment fits. Only a fresh pass clears that gap.
+    const missed = !others && body.index !== 0 && stops.get(key)?.missed;
+    done = last && accounted && !missed;
     if (done) {
       stops.delete(key);
       // Earlier boxes go first. A later batch can succeed despite an earlier invoice clash.
       if (!others && !stops.has(`${source} others`)) stops.refusedInvoices?.delete(source);
-    } else if (!accounted) refused(others ? undefined : "differs");
+    } else if (!accounted) {
+      refused(others ? undefined : "differs");
+      if (!others) stops.get(key)!.missed = true;
+    } else if (body.index === 0 && stops.has(key)) stops.get(key)!.missed = false;
     return await reply();
   } catch (error) {
     if (!done && !passesByItself(error))

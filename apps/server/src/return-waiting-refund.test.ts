@@ -470,19 +470,32 @@ it.each(["paid", "reopened", "reopened without refund", "split refund"])(
     for (let n = 0; n < 2; n++) {
       const result = await pass();
       const received = filedBy(spare, old.cfg.nodeId);
-      expect({ result, count: received.length }).toEqual({ result: "confirmed", count: 26 });
+      const waiting = !paidHere && n === 0;
+      expect({ result, count: received.length }).toEqual({
+        result: waiting ? "clash" : "confirmed",
+        count: 26,
+      });
       expect(received).toEqual(invoices);
-      expect(await stopped(spare, stops)).toEqual([]);
+      expect(await stopped(spare, stops)).toMatchObject(
+        waiting ? [{ params: { differs: true } }] : [],
+      );
       const told = (await inTx(spare, listOpenIncidents)).map(({ code }) => code);
+      expect(told).not.toContain("handover.payment_difference");
+      if (!paidHere) {
+        expect(await alerts()).toEqual([]);
+        expect(payments()).toEqual(waiting ? [] : [{ method: "card", amount: 3700 }]);
+        expect(refundsOn(spare)).toEqual(
+          waiting || local === "reopened without refund"
+            ? []
+            : [{ state: "pending", amount: 1200 }],
+        );
+        if (waiting) ok(await printReopened(spare, billId));
+        else expect(told.includes("bill.returned_refund_uncorrected")).toBe(local === "reopened");
+        continue;
+      }
       expect(told).not.toContain("bill.returned_refund_uncorrected");
       expect(payments()).toEqual(before);
       expect(refundsOn(spare)).toEqual([]);
-      if (local === "reopened without refund") {
-        expect(told).toContain("handover.payment_difference");
-        if (n === 0) ok(await printReopened(spare, billId));
-        continue;
-      }
-      if (paidHere) expect(told).not.toContain("handover.payment_difference");
       if (n === 0) {
         const rows = await alerts();
         expect(rows).toMatchObject([
@@ -511,7 +524,6 @@ it.each(["paid", "reopened", "reopened without refund", "split refund"])(
         }
         const handled = { id: rows[0]!.id, personId: null, handledAt: new Date() };
         await inTx(spare, (tx) => markIncidentHandled(tx, handled));
-        if (local === "reopened") ok(await printReopened(spare, billId));
       } else expect(await alerts()).toEqual([]);
     }
   },

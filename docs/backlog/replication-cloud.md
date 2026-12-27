@@ -336,8 +336,8 @@ blocks it. If the refund failed here but completed there,
 the accountant can compare the two outcomes in Payment differences when the invoice records match. The excess alert does not cover that difference.
 If the receiving box lacks a refund made before settlement and the payment is refunded twice
 after an emergency switch, the alert may show too little or never appear.
-If both boxes have a pending refund for the same card charge, later batches wait for the local
-refund to settle and the old box to retry.
+If both boxes have a pending refund for the same charge, confirmation can still wait for the local
+refund to settle. A signed answer that leaves money unresolved no longer stops later batches from that box.
 
 A return takes a bill in any state the old box left it in while a card refund waited (A2467).
 If the main box never held the bill, it is stored as settled, with no dishes. Still open (run,
@@ -358,8 +358,10 @@ If the main box never held the bill, it is stored as settled, with no dishes. St
   the spare kept its own payment and recorded both amounts in Alerts. In the split refund test
   the alert showed €37 taken, €5 returned and €7 still waiting. All 26 invoices arrived
   in the server test. In these cases the spare still lacks the old payment and refund.
-  When staff had the bill
-  reopened and no refund was pending, the payment went to Payment differences.
+  When staff had only reopened the bill, all 26 invoices arrived while confirmation waited.
+  After staff closed the bill, a retry stored the €37 payment and a second charge was refused.
+  If the second box dies before the first returns its records, the third received only 18 of 26
+  in Lane L’s test on 27 December.
 - Both invoices and 101 cash payments arrived in the fiscal package test. Both boxes need to
   understand packed payments for that case. The 256 KiB limit and the 100-row limit on the packed batch still apply.
 - A refund waiting on a payment not yet on a receipt, as on a part-paid bill, does not come back.

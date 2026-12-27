@@ -1945,7 +1945,7 @@ it("says the working hours are waiting, and the invoices are not, when only an e
   expect(await box.alerts()).toMatchObject([{ params: { box: "Node Source", hours: true } }]);
 });
 
-it("shows the alert when the boxes' payments differ and later invoices are still to come", async () => {
+it("shows the alert when the boxes' payments differ even after later invoices arrive", async () => {
   const box = await returning();
   const receive = fiscalSeat.receive.bind(fiscalSeat);
   let answers = 0;
@@ -1954,6 +1954,7 @@ it("shows the alert when the boxes' payments differ and later invoices are still
     .mockImplementation(async (...args) => (await receive(...args)) && answers++ > 0);
   onTestFinished(() => spy.mockRestore());
   expect(await box.pass()).toBe("clash");
+  expect(box.records()).toBe(2);
   expect(await box.alerts()).toMatchObject([{ params: { differs: true, hours: false } }]);
   expect(await box.pass()).toBe("confirmed");
   expect(await box.alerts()).toEqual([]);

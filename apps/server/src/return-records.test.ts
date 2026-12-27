@@ -463,7 +463,7 @@ it("distinguishes a signed unaccounted batch from a request refusal", async () =
   accounted = false;
   const app = destination();
   expect(await send(async (url, init) => app.request(String(url), init))).toBe("clash");
-  expect(received).toEqual(["first"]);
+  expect(received).toEqual(["first", "second"]);
 });
 
 it("waits for the active exchange to end before shutdown and starts no later batch", async () => {
@@ -504,7 +504,7 @@ it("waits for the active exchange to end before shutdown and starts no later bat
   expect(duty.state()).not.toBe("confirmed");
 });
 
-it("ends the duty after a signed clash without scheduling another receiver pass", async () => {
+it("schedules another pass after a signed clash", async () => {
   accounted = false;
   const app = destination();
   const pause = vi.spyOn(loop, "realSleep");
@@ -521,8 +521,8 @@ it("ends the duty after a signed clash without scheduling another receiver pass"
   try {
     await vi.waitFor(() => expect(duty.state()).toBe("clash"));
     await duty.stop();
-    expect(received).toEqual(["first"]);
-    expect(pause).not.toHaveBeenCalled();
+    expect(received).toEqual(["first", "second"]);
+    expect(pause).toHaveBeenCalledWith(30_000, expect.any(AbortSignal));
   } finally {
     await duty.stop();
     pause.mockRestore();
@@ -1045,7 +1045,7 @@ it("moves its takeover only to return_pending while a return is unaccounted", as
   const app = destination();
   const states: unknown[] = [];
   expect(await sendWatchingState(app, states)).toBe("clash");
-  expect(states).toEqual(["return_pending"]);
+  expect(states).toEqual(["return_pending", "return_pending"]);
   expect(await suite.db.select().from(database.handoverReturnBatches)).toEqual([]);
 });
 
@@ -1536,7 +1536,7 @@ it("answers a held confirmation's records' clash as a clash, and an unreachable 
   accounted = false;
   received = [];
   expect(await send(through)).toBe("clash");
-  expect(received).toEqual(["first"]);
+  expect(received).toEqual(["first", "second"]);
 });
 
 async function chartNaming(primary: string, term: number) {

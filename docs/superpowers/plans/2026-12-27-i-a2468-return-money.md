@@ -18,13 +18,17 @@ Lane I queue and watcher, 27 Dec 06:28–07:00. Stack on #7443. Lane L reviewed 
 
 - [ ] **101 cash payments, both invoices arrive.** Replace the sender error in `handover-return.test.ts:1438` with a round trip. Only when a sale exceeds the row limit, use `returned-money.ts` to pack its payments as JSON text. Keep the refusal if even dropping optional dishes cannot fit it. Refuse batches over 100 outer rows or 256 KiB before checking links and unpacking once. Accept ordinary tender rows when the field is absent. Upgrade both boxes for packed payments. No version check.
 - [ ] **Both took €37 with a refund pending.** Replace the expected stop at line 431. Keep the local €37, set aside the old box’s payment and refund and name the bill in one alert. Return twice. Expect all 26 invoices once each, including the last eight.
-- [ ] **Emergency switches only.** Set aside conflicting payments with a pending refund, including its card charge. A bill reopened here also goes aside through Payment differences. Keep ordinary returns strict. Skip only its money in the comparison. Keep fiscal and storage refusals. Before confirming, save “A/1: the other box took €37 and was giving back €12” with the amounts in the alert. Reuse `returned-refund-alert.ts:26–34` including the handled check. Verify restart, Mark handled then retry, all five languages and Go to Orders. Lane P reads the wording. The watcher at 08:08 cleared the retry after a credit, showing €5 finished beside €7 still waiting, and keeping set-aside payments out on resend even after Mark handled. Check all three figures in the alert. The watcher at 08:24 cleared Lane P’s second wording and the new part 1 limits. Exclude payments and completed refunds already held here. Name the receipt or invoice and show only the refund when the payment is already here.
+- [ ] **Emergency switches only.** Set aside conflicting payments with a pending refund, including its card charge. Watcher 27 December 09:24 supersedes the earlier direction on reopened bills. When the bill is only open here, keep the return unfinished and retry after 30 seconds. After a signed answer leaves money unresolved, send the remaining batches from that box and keep the alert until a complete pass. Keep earlier boxes on their current path. Keep ordinary returns strict. Skip only its money in the comparison. Keep fiscal and storage refusals. Before confirming, save “A/1: the other box took €37 and was giving back €12” with the amounts in the alert. Reuse `returned-refund-alert.ts:26–34` including the handled check. Verify restart, Mark handled then retry, all five languages and Go to Orders. Lane P reads the wording. The watcher at 08:08 cleared the retry after a credit, showing €5 finished beside €7 still waiting, and keeping set-aside payments out on resend even after Mark handled. Check all three figures in the alert. The watcher at 08:24 cleared Lane P’s second wording and the new part 1 limits. Exclude payments and completed refunds already held here. Name the receipt or invoice and show only the refund when the payment is already here.
 
 ```text
 Land-check:
 product: 70-225
 tests: 100-255
 files:
+- apps/server/src/return-records.ts
+- apps/server/src/return-stop-alert.ts
+- apps/server/src/return-records.test.ts
+- apps/server/src/return-records.real.test.ts
 - packages/fiscal-verifactu/src/handover-return.ts
 - packages/fiscal-verifactu/src/returned-money.ts
 - packages/fiscal-verifactu/src/returned-refund-alert.ts

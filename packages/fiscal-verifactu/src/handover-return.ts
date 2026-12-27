@@ -696,13 +696,12 @@ async function storeBatch(
         !triggerRaised(error, POST_SETTLEMENT_REFUSAL)
       )
         throw error;
-      if (recordDifference && comparison?.eligible && !refundClash) {
+      if (triggerRaised(error, REOPENED_BILL_PAYMENT_REFUSAL)) saleRowsDiffer = true;
+      else if (recordDifference && comparison?.eligible && !refundClash) {
         await rejectGroup();
       } else if (
         comparison?.original &&
-        (comparison.own.tenders.length ||
-          comparison.own.settlements.length ||
-          triggerRaised(error, REOPENED_BILL_PAYMENT_REFUSAL)) &&
+        (comparison.own.tenders.length || comparison.own.settlements.length) &&
         (await reportConflict(tx, sale, comparison.incoming, now, matchesReturn))
       )
         setAside.add(String(sale.id));
