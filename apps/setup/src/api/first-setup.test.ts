@@ -193,3 +193,20 @@ it("stops a first setup by posting exactly the snapshot to the stop route", asyn
     },
   ]);
 });
+
+it("posts the inspected attempt, sales warning and separate confirmation to recovery", async () => {
+  const { api, requests } = transport();
+  const snapshot = { inspectionId: "a".repeat(64), revision: null, ownerGeneration: null };
+  await api.recoverFirstSetup(snapshot, true, false);
+  expect(requests).toEqual([
+    {
+      url: "https://box.test/setup-api/first-setup/resolution/recover",
+      init: {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...snapshot, mayHaveSales: true, confirmed: false }),
+      },
+    },
+  ]);
+});

@@ -52,6 +52,7 @@ export interface FirstSetupStatus {
   claimed: boolean;
   conflict?: boolean;
   resolution?: boolean;
+  mayHaveSales?: boolean;
   state?: FirstSetupState;
 }
 export interface FirstSetupInspection {

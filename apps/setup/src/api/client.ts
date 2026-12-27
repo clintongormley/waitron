@@ -1057,6 +1057,18 @@ export class SetupApi {
     return this.#request("/setup-api/first-setup/resolution/start-again/summary", "POST", snapshot);
   }
 
+  recoverFirstSetup(
+    snapshot: FirstSetupResolutionSnapshot,
+    mayHaveSales: boolean,
+    confirmed: boolean,
+  ): Promise<{ restarting: true }> {
+    return this.#request("/setup-api/first-setup/resolution/recover", "POST", {
+      ...snapshot,
+      mayHaveSales,
+      confirmed,
+    });
+  }
+
   stopFirstSetup(snapshot: FirstSetupResolutionSnapshot): Promise<{ restarting: true }> {
     return this.#request("/setup-api/first-setup/resolution/stop", "POST", snapshot);
   }
