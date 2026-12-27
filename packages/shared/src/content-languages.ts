@@ -173,7 +173,7 @@ export function contentLanguageDisplayName(
 ): string {
   const name = languageDisplayName(tag, locale, standalone, presentation);
   if (!isRegionalContentLanguage(tag)) {
-    return tag === locale && name === tag
+    return tag === locale && presentation === undefined
       ? (SUPPORTED_LOCALES.find(({ code }) => code === tag)?.label ?? name)
       : name;
   }

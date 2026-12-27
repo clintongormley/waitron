@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { SUPPORTED_LOCALES } from "./locales.js";
 import { capitaliseFirst } from "./capitalise.js";
 import {
   contentLanguageCode,
@@ -237,6 +238,11 @@ const presentation = {
 
 describe("Valencian content language", () => {
   const valencian = "ca-ES-valencia";
+  it("uses the native menu name only when naming Valencian in itself", () => {
+    const native = SUPPORTED_LOCALES.find(({ code }) => code === valencian)!;
+    expect(contentLanguageDisplayName(valencian, valencian)).toBe(native.label);
+    expect(contentLanguageDisplayName(valencian, "en", presentation)).toBe("Valencian");
+  });
   it("keeps the canonical Valencian variant apart from Catalan", () => {
     expect(contentLanguageCode(valencian)).toBe(valencian);
     expect(contentLanguageCode("CA-es-VALENCIA-u-nu-latn")).toBe(valencian);
