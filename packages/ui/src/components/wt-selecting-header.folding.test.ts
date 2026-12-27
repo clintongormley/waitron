@@ -11,7 +11,7 @@ afterEach(() => {
 
 const spanish = {
   cancelLabel: "Cancelar",
-  moreLabel: "Más acciones",
+  moreLabel: "More actions",
   label: "2 seleccionados",
   countWidthLabel: "2 seleccionados",
 };
@@ -19,7 +19,7 @@ const spanishProducts: SelectingAction[] = [
   { id: "move", label: "Mover a…" },
   { id: "available", label: "Marcar como disponible" },
   { id: "unavailable", label: "Marcar como no disponible" },
-  { id: "vat", label: "Cambiar el IVA para llevar" },
+  { id: "vat", label: "Cambiar la tasa para llevar" },
   { id: "delete", label: "Eliminar", destructive: true },
 ];
 
@@ -184,7 +184,7 @@ describe("what folds", () => {
 
   it("draws Delete last under More, in red, below a line that only parts it from other actions", async () => {
     const el = await bar(420);
-    await page.getByRole("button", { name: "Más acciones" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
     const remove = page.getByRole("menuitem", { name: "Eliminar" }).element();
     const menu = remove.parentElement!;
     expect(menu.lastElementChild).toBe(remove);
@@ -255,7 +255,7 @@ describe("what folds", () => {
     const el = await bar(560);
     const before = drawn(el);
     expect(before).toContain("⋮");
-    await page.getByRole("button", { name: "Más acciones" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
     const english = ["Move", "On", "Off", "VAT", "Delete"];
     Object.assign(el, {
       cancelLabel: "Cancel",
@@ -275,7 +275,7 @@ describe("what folds", () => {
 
   it("keeps More open when the language changes and actions stay under it", async () => {
     const el = await bar(420);
-    await page.getByRole("button", { name: "Más acciones" }).click();
+    await page.getByRole("button", { name: "More actions" }).click();
     el.actions = el.actions.map((action) => ({ ...action, label: `${action.label} ya` }));
     await el.updateComplete;
     await expect.element(page.getByRole("menuitem", { name: "Eliminar ya" })).toBeVisible();
@@ -494,7 +494,7 @@ it("sends Delete chosen under More once, gives More the focus back, and keeps it
   const el = await bar(420);
   const heard = vi.fn();
   el.addEventListener("wt-selecting-action", (event) => heard((event as CustomEvent).detail));
-  const trigger = page.getByRole("button", { name: "Más acciones" });
+  const trigger = page.getByRole("button", { name: "More actions" });
   await trigger.click();
   await page.getByRole("menuitem", { name: "Eliminar" }).click();
   expect(heard.mock.calls).toEqual([[{ action: "delete" }]]);

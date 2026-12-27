@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { countOf } from "../widgets/count-text.js";
-import { fill, setLocale, t, type StringKey } from "./t.js";
+import type { StringKey } from "./strings.js";
+import { fill, setLocale, t } from "./t.js";
 
 afterEach(() => setLocale("en"));
 
