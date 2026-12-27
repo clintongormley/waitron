@@ -2,8 +2,8 @@
 
 ## Reuse search
 
-- **Preparation due or started while paying?** Keep the order unchanged. Stop checkout, return any extra charge to its card and file nothing for the attempt.
-- Traced `apps/server/src/collection-cancel*.ts`. Reuse the private key, Cancel deadline and replay checks. Cancellation credits everything. For edits extend staff’s `bill-reopen.ts` → `bill-reopen-change.ts` → `bill-reopen-close.ts`. Table edits (`guest-dish.ts`) exclude paid dishes.
+- **If preparation starts or falls due while paying, keep the order unchanged.** Stop checkout, return any extra charge to its card and file nothing for the attempt.
+- Traced `apps/server/src/collection-cancel*.ts`. Reuse the order key, deadline and replay checks. For edits extend staff’s `bill-reopen.ts` → `bill-reopen-change.ts` → `bill-reopen-close.ts`. Table edits (`guest-dish.ts`) exclude paid dishes.
 
 ## Current design
 
@@ -11,32 +11,36 @@
 
 ## Pieces used
 
-- `git show feat/g-a2510-guest-order` (dbff1bbf88), `apps/customer-menu/src/`. Extend `collection-received.ts` and `guest-table.ts` rows, totals and history. Keep `formatClockTime`, `formatMoney`, × 1 and `customer-menu-dish.ts`’s tappable `editDishRow` (“Change Burger”, pencil/spinner). No hint or gap.
+- `git show feat/g-a2510-guest-order` (dbff1bbf88), `apps/customer-menu/src/`. Extend `collection-received.ts` and `guest-table.ts` rows, totals and history. Keep `formatClockTime`, `formatMoney`, × 1 and `customer-menu-dish.ts`’s tappable `editDishRow` (“Change Burger”, pencil/spinner). No hint.
 - `guest-basket.ts` keeps choices, stepper, Save/Remove, `guest-amount.ts` weights and `guest-set-menu.ts` sets. Stage edits and **Add dishes** locally. Reuse `main.ts`’s `formMessage`, `wt-foot-button-bar` and `wt-button`. Undo all, Confirm or Pay. Empty invokes Cancel confirmation. At cutoff discard edits and restore Back to menu.
 
 ## What the guest authorises alone
 
-1. **Preview and final write** (`customer-menu-public.ts`, new `collection-edit.ts`). Recheck key, revision, receipt, price and trading clock before `prepare_at`, cancellation or early release. Preserve prices on unchanged dishes. Check additions and changed choices for sold out, combined maximum, routing and kitchen capacity at the booked time. Count this order once (`guest-order.ts`, `collection-times.ts`).
-2. **More** (`collection-checkout.ts`, `online-payment*.ts`, `bill-payments-loop.ts`). Save one pending SumUp payment per order with draft, revision and request ID. Start its timeout at checkout. Declines allow retry. Expiry changes nothing. Verify reference, currency and cents. Return any unapplied charge.
-3. **Confirm or verified payment.** In one transaction reopen, apply dishes, link extra payment to the original sale or reserve returns (`excessShares`, `bill-refunds.ts`), close and queue email to the original address. Keep settlement and its original payment intact. Exclude removals from kitchen and bag slip (`collection-release.ts`). Roll back on refusal. Send returns afterwards. Failure leaves the reduction standing and refund due. After restart check unknown outcomes, alert staff and retry only confirmed shortfalls.
+1. In `customer-menu-public.ts` and new `collection-edit.ts`, extend `previewReopenedBill` (undo every write). Repeat inside the final transaction. Verify the signed order key, revision, receipt, price and trading clock before `prepare_at`, early release or cancellation. Preserve unchanged prices. Check additions and changed choices for sold out, combined maximum, routing and kitchen capacity at the booked time, counting the order once (`guest-order.ts`, `collection-times.ts`).
+2. **More than the box holds.** Charge only the shortfall. In `collection-checkout.ts`, `online-payment*.ts` and `bill-payments-loop.ts`, keep one pending SumUp payment with draft, revision and request ID. End it at checkout timeout or preparation, whichever comes first. Decline or expiry leaves the order intact. Verify reference, currency and cents. Record a received bill payment without a new tender or settlement. Link its card row to the sale. Return rejected charges through the same bill refunds below. Keep existing recovery for charges after checkout release.
+3. **Confirm or verified payment.** Reopen, apply dishes, reserve returns, close and queue email together. Roll back on refusal. Use the original recipient only (`partial-corrective.ts`, not the staff sender fallback). Exclude removals from kitchen and bag slip (`collection-release.ts`). Send returns after commit via `excessShares` and `bill-refunds.ts`. If one fails, keep the edit and show the debt (`bill.overpaid`). Reconcile uncertain returns before another payment or return, including after restart. Honour timely cancellation while awaiting the result. Retry only the unpaid balance.
 
-**Independent examples in euros.** Assumed takeaway rates, base + VAT rounded per line (`packages/menu/src/pricing.ts:221–242`).
+## What gets filed
 
-| Receipt | Card | Lemonade 21% | Other 10% | Filed |
+Independent examples in euros. Assume one €6 lemonade line and one €28.50 food line. Base + VAT per line (`packages/menu/src/pricing.ts:221–242`).
+
+| Receipt | Card | Lemonade 21% | Food and coffee 10% | Filed |
 |---|---:|---:|---:|---:|
 | Original F2 | +34.50 | 4.96 + 1.04 | 25.91 + 2.59 | 34.50 |
 | One fewer lemonade | −3.00 | 2.48 + 0.52 | 25.91 + 2.59 | 31.50 |
-| Add cortado | +2.00 | 4.96 + 1.04 | 27.73 + 2.77 | 36.50 |
+| Add coffee | +2.00 | 4.96 + 1.04 | 27.73 + 2.77 | 36.50 |
 
-`recordCorrection` stores the difference. For each example file one corrected receipt (R5/S), replacing 30.87 + 3.63 with the new totals above (`packages/fiscal-verifactu/src/restatement-record.ts:76–86`). Email via `partial-corrective.ts`. `sale-payments.ts` counts both payments less completed returns. Correct the original against its latest version each time. Equal price saves immediately, including changed lines or VAT. **For the watcher** — after a correction by differences, staff’s path files only the difference (`bill-reopen-change.test.ts:562`, `core.sql:1012`). Resolve the single-receipt gap before building. No new fiscal rule.
+Store −2.48 base and −0.52 VAT or +1.82 and +0.18. File one corrected receipt (R5/S) replacing 30.87 + 3.63. A same-price dish swap files a zero change immediately. After a failed €3 return, adding coffee costs nothing further and leaves €1 due back. Cancelling instead returns €34.50 against a €31.50 credit.
 
-## Proposed database changes · lane L reads first
+**Watcher decision before build.** After a correction by differences, the box cannot restate the receipt (`core.sql:1025`, `bill-reopen-change.test.ts:562`). Recommend checking `correction-restatement.ts` before checkout and using the existing staff difference document where needed. Hiding edits would narrow the owner's request.
 
-- `packages/db/src/schema/` and `packages/db/triggers/core.sql`. Freeze drafts in `bill_payments_guard_update`. Distinguish guests from staff and day close in `bill_reopenings_reopener_ck` (`bill-reopenings.ts:104`) and `line_service_cancellations_actor_ck`. Bind request, latest receipt, payment/refund IDs and VAT changes immutably in `bill_reopenings_check_insert` and `bill_reopenings_guard_update`.
-- Extend `correction-reopening.ts`, `sales_customer_original_ck` and `sales_customer_correction_insert` (612–659) only for that guest reopening and matching amounts by rate. Extend `refunds_actor_ck`, `refunds_guard_update` and `invoice_correction_refunds_require_sale_refund` for linked guest card returns. Replace cancellation’s single-payment checks in `collection-cancel*.ts` and SQL. Count each remaining balance once in `invoice-correction-legs.ts`, `closed-bill-money.ts` and `correction-approval.ts`. After coffee, refund 34.50 and 2.00 before filing −36.50 (R5/I), zeroing each rate.
-- `packages/payments/src/store.ts:1075` expects confirmed checkout release. Extend `payments_customer_claim_ck`, `payments_guard_update` and SumUp’s `reconciler.ts` to claim an unapplied edit charge once without a sale link. **Rebuild core and payments starting databases. Reset venues. Do not plan to carry old data forward.**
+## Database proposal for lane L
 
-**Future build** · 1,200–1,800 product lines, 1,400–2,100 test lines. Test first in `behavioural-triggers`, `collection-view`, `bill-payments-loop`, `bill-reopen-change` and `customer-menu-app` for forged links, limits, cutoff races, restart, replay, repeat edits, failed refunds, VAT, email and kitchen contents. No table changes or reorder. Watcher takes this to the owner, who lands it.
+- Rebuild the core starting database and reset venues. In `packages/db/src/schema/`, add nullable `guest_edit_id` to reopenings and service cancellations. In `bill_reopenings_reopener_ck` and `line_service_cancellations_actor_ck`, require exactly one of person, day close or guest edit. Guests have no staff authoriser or closer, close by email and remove only unstarted dishes. Pass the guest explicitly through `openCheckedBill`, `deleteDishes` and `correction-reopening.ts`.
+- In `packages/db/triggers/core.sql`, freeze drafts in `bill_payments_guard_update`. Bind the request to order, version, payment or refund IDs and VAT figures in `bill_reopenings_check_insert` and `bill_reopenings_guard_update`. Extend `sales_customer_original_ck` and `sales_customer_correction_insert` (612–659) only for matching guest corrections. Allow automatic reissue only against that verified first correction (`record-correction.ts:700`).
+- Extend `refunds_actor_ck` and `refunds_guard_update` for linked guest card payments. Cancel edited orders by reopening to zero (`fileWholeCredit`), preserving the cancellation timestamp. After coffee, credit −36.50 (R5/I) and return 34.50 and 2.00 separately. Leave unedited cancellation unchanged.
+
+Future stages, tests first (1,200–1,800 product and 1,400–2,100 test lines plus generated database files). Check authority and VAT in database and `bill-reopen-change` tests, limits, replay, restart, returns, email and kitchen in `collection-view` and `bill-payments-loop`, then edits in `customer-menu-app`. Add a dated §5 note. Lane P owns DESIGN.md. No table changes. Lane L reviews before the owner decides.
 
 ```text
 Land-check:
