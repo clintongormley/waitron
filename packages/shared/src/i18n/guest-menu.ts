@@ -36,6 +36,8 @@ afterCourse|After {course}|Después de {course}|Després de {course}|Despois de 
 discount|Discount|Descuento|Descompte|Desconto
 emptyBill|Nothing ordered yet|Aún no se ha pedido nada|Encara no s’ha demanat res|Aínda non se pediu nada
 inSet|In {set}|En {set}|Dins de {set}|En {set}
+cancelledFree|Cancelled|Cancelado|Cancel·lat|Cancelado
+toReturn|To be returned|Por devolver|Per retornar|Por devolver
 cancelled|Cancelled, charged|Cancelado, se cobra|Cancel·lat, es cobra|Cancelado, cóbrase
 cancelledCount|{n} cancelled, charged|Cancelaciones con cargo: {n}|Cancel·lacions amb càrrec: {n}|Cancelacións con cargo: {n}
 dish.held|Later|Más tarde|Més tard|Máis tarde
@@ -140,11 +142,8 @@ confirmCancel|Yes, cancel order|Sí, cancelar pedido|Sí, cancel·la la comanda|
 cancelQuestion|Cancel this order?|¿Cancelar este pedido?|Vols cancel·lar aquesta comanda?|Cancelar este pedido?
 cancelFailed|The order could not be cancelled.|No se ha podido cancelar el pedido.|No s’ha pogut cancel·lar la comanda.|Non se puido cancelar o pedido.
 cannotCancel|This order can no longer be cancelled.|Ya no se puede cancelar este pedido.|Ja no es pot cancel·lar aquesta comanda.|Xa non se pode cancelar este pedido.
-restaurantReturned|{price} returned by the restaurant|El restaurante te ha devuelto {price}|El restaurant t’ha retornat {price}|O restaurante devolveuche {price}
 cardReturn|{price} refunded to your card|Se han devuelto {price} a tu tarjeta|S’han retornat {price} a la teva targeta|Devolvéronse {price} á túa tarxeta
 callRestaurant|Call {phone}|Llamar al {phone}|Truca al {phone}|Chamar ao {phone}
-restaurantReturnRest|The restaurant will return the rest of your money.|El restaurante te devolverá el resto del dinero.|El restaurant et tornarà la resta dels diners.|O restaurante devolverache o resto dos cartos.
-restaurantReturn|The restaurant will return your money.|El restaurante te devolverá el dinero.|El restaurant et tornarà els diners.|O restaurante devolverache os cartos.
 orderCancelled|Order cancelled|Pedido cancelado|Comanda cancel·lada|Pedido cancelado
 statusUnavailable|Order status unavailable|Estado del pedido no disponible|Estat de la comanda no disponible|Estado do pedido non dispoñible
 paymentUnconfirmed|Payment unconfirmed|Pago sin confirmar|Pagament sense confirmar|Pagamento sen confirmar
@@ -160,9 +159,6 @@ orderReady|Your order is ready|Tu pedido está listo|La teva comanda està a pun
 orderCollected|Your order has been collected|Tu pedido se ha recogido|La teva comanda s’ha recollit|O teu pedido foi recollido
 ready|Ready|Listo|A punt|Listo
 map|Map|Mapa|Mapa|Mapa
-oneDish|1 dish|1 plato|1 plat|1 prato
-dishes|{count} dishes|{count} platos|{count} plats|{count} pratos
-paidTotal|{price} paid|{price} pagados|{price} pagats|{price} pagados
 payTotal|Pay {price}|Pagar {price}|Paga {price}|Pagar {price}
 chooseTime|Choose a time|Elige una hora|Tria una hora|Escolle unha hora
 collectNow|Now|Ahora|Ara|Agora

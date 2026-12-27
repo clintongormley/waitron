@@ -1,7 +1,10 @@
 import { formatClockTime, formatMoney, type guestMenuWords } from "@waitron/shared";
-import { html, nothing } from "lit";
+import { css, html, LitElement, nothing, type TemplateResult } from "lit";
+import { customElement, property } from "lit/decorators.js";
+import { customerMenuPageStyles } from "./customer-menu-page-styles.js";
+import { orderDishes, orderPayments, type OrderDish, type OrderMoney } from "./guest-table.js";
 
-export interface OrderView {
+export interface OrderView extends OrderMoney {
   language: string;
   progress?: "received" | "preparing" | "ready" | "collected";
   state: string;
@@ -14,8 +17,40 @@ export interface OrderView {
   number: number | null;
   readyAt: string;
   venue: { name: string; address: string };
-  dishes: { quantity: number; unit?: string }[];
+  dishes: OrderDish[];
   paid: string;
+}
+
+@customElement("collection-details")
+export class CollectionDetails extends LitElement {
+  static override styles = [
+    customerMenuPageStyles,
+    css`
+      .guest-order {
+        text-align: start;
+        margin-block-end: var(--wt-space-4);
+      }
+      [slot="order"] .order-line {
+        grid-auto-rows: auto;
+      }
+    `,
+  ];
+  @property({ attribute: false }) rows?: TemplateResult;
+  override render() {
+    return html`<div slot="order" class="guest-order">${this.rows}</div>`;
+  }
+}
+
+function details(order: OrderView, language: string, text: Record<string, string>) {
+  const cancelled = order.state === "cancelled";
+  const money = (value: string) => formatMoney(value, language);
+  return html`<collection-details
+    .rows=${html`
+      ${orderDishes(order.dishes, language, money, undefined, cancelled)}
+      ${order.cancelledDishes ? orderDishes(order.cancelledDishes, language, money, text.cancelledFree, cancelled) : nothing}
+      ${orderPayments(cancelled ? { ...order, total: "0.00" } : order, language, text.toReturn!)}
+    `}
+  ></collection-details>`;
 }
 
 function orderHeading(title: string, label: string, number: number | null) {
@@ -35,10 +70,6 @@ export function receivedOrder(
   language: string,
   text: ReturnType<typeof guestMenuWords>["text"],
 ) {
-  const count = order.dishes.reduce(
-    (sum, dish) => sum + (dish.unit === undefined ? dish.quantity : 1),
-    0,
-  );
   const steps = ["received", "preparing", "ready"];
   const current = order.progress ?? "received";
   const completed = current === "collected" ? steps.length : steps.indexOf(current);
@@ -57,10 +88,7 @@ export function receivedOrder(
       ${steps.map((step, index) => html`<li ?data-complete=${index < completed} aria-current=${step === current ? "step" : nothing}>${text[step]}</li>`)}
     </ol>
     ${address ? html`<div>${address}<a href=${"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(address)} rel="noreferrer" target="_blank">${text.map}</a></div>` : ""}
-    <div>
-      ${count === 1 ? text.oneDish : text.dishes!.replace("{count}", String(count))}
-      <span>${text.paidTotal!.replace("{price}", formatMoney(order.paid, language))}</span>
-    </div>`;
+    ${details(order, language, text)}`;
 }
 
 export async function focusCancel(panel: HTMLElement) {
@@ -84,14 +112,8 @@ export function cancelledOrder(
   back: () => void,
 ) {
   const phone = order.refundDeclined?.phone;
-  const returned = (amount: string | null, message: string) =>
-    amount ? html`<p>${message.replace("{price}", formatMoney(amount, language))}</p>` : nothing;
   return html`${orderHeading(text.orderCancelled!, text.yourNumber!, order.number)}
-    <section role="status">
-      ${returned(order.refunded, text.cardReturn!)}
-      ${returned(order.refundedCash, text.restaurantReturned!)}
-      ${order.refundDeclined ? html`<p>${order.refunded || order.refundedCash ? text.restaurantReturnRest : text.restaurantReturn}</p>` : nothing}
-    </section>
+    ${order.number == null ? nothing : details(order, language, text)}
     <wt-foot-button-bar class="cancel-actions">
       ${callRestaurant(phone, text.callRestaurant!)}
       <wt-button @click=${back}>${text.backToMenu}</wt-button>

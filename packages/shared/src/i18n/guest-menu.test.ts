@@ -91,3 +91,15 @@ it("leaves an unknown menu address out of the report link", () => {
     "https://cloud.example/report#lang=es",
   );
 });
+
+it.each([
+  ["en", "Cancelled", "To be returned"],
+  ["es", "Cancelado", "Por devolver"],
+  ["ca", "Cancel·lat", "Per retornar"],
+  ["gl", "Cancelado", "Por devolver"],
+])("distinguishes a free cancellation from a charged one in %s", (language, cancelled, due) => {
+  const { text } = guestMenuWords(language, "en");
+  expect(text.cancelledFree).toBe(cancelled);
+  expect(text.cancelledFree).not.toBe(text.cancelled);
+  expect(text.toReturn).toBe(due);
+});

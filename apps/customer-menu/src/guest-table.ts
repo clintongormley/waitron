@@ -2,7 +2,8 @@ export { DishProgress } from "./guest-dish.js";
 export type { DishRequest, DishEdit, DishResult } from "./guest-dish.js";
 import { sendDish, type DishRequest, type DishResult, type SavedDish } from "./guest-dish.js";
 import { awaitingChoice, clearChoice, ownName, chooseOwn, billKey } from "./guest-first-order.js";
-import { billPayBalance } from "@waitron/ui/src/bill-money/balance.js";
+import { paymentHistory, type DisplayPayment } from "@waitron/ui/src/bill-money/history.js";
+import { billPayBalance, paidOnBill } from "@waitron/ui/src/bill-money/balance.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { amountParts, dishText } from "./customer-menu-dish.js";
 import "./guest-bill-share.js";
@@ -11,13 +12,44 @@ import "@waitron/ui/src/components/wt-tabs.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
-import { stringToCents, type guestMenuWords, type HardwareUnit } from "@waitron/shared";
+import {
+  centsToDecimal,
+  stringToCents,
+  type guestMenuWords,
+  type HardwareUnit,
+} from "@waitron/shared";
 
 interface BillLabel {
   billId: string;
   number: number;
   name: string | null;
 }
+export interface OrderDish {
+  name: string;
+  quantity: number;
+  choices: string[];
+  unit?: string;
+  hardwareUnit?: HardwareUnit;
+  price: string;
+}
+
+export interface OrderMoney {
+  total: string;
+  paid?: string;
+  waiting?: string;
+  owed?: string;
+  history?: {
+    total?: string;
+    reduction?: string;
+    tips: string;
+    timeZone: string;
+    payments: DisplayPayment[];
+  };
+  cancelledDishes?: OrderDish[];
+}
+
+type TableBalance = BillLabel & OrderMoney;
+
 export interface GuestTable {
   table: { name: string; area: string };
   bills: (BillLabel & { paid?: boolean })[];
@@ -32,7 +64,7 @@ export interface GuestTable {
   callFailed?: string;
   sending?: string;
   ordering: { state: string; bookedFor?: string | null };
-  bill?: BillLabel & {
+  bill?: TableBalance & {
     /** The key of a link that opens this bill on another phone. */
     link?: string;
     payments?: import("./table-checkout.js").PhonePayment[];
@@ -50,10 +82,6 @@ export interface GuestTable {
       tip: { percent: number } | { amount: string } | null;
       tipsPaid: string;
     } | null;
-    owed?: string;
-    paid?: string;
-    waiting?: string;
-    total: string;
     discount: string;
     setMenus: { id: string; name: string; price: string }[];
     courses: {
@@ -462,7 +490,12 @@ export function tableTabs(
 }
 
 function emptyBill(bill: NonNullable<GuestTable["bill"]>) {
-  return !bill.setMenus.length && !bill.courses.some((course) => course.dishes.length);
+  return (
+    !bill.cancelledDishes?.length &&
+    !bill.history?.payments.length &&
+    !bill.setMenus.length &&
+    !bill.courses.some((course) => course.dishes.length)
+  );
 }
 
 export function visibleTable(table?: GuestTable) {
@@ -473,6 +506,54 @@ export function visibleTable(table?: GuestTable) {
     bill: undefined,
     bills: table.bills.filter((item) => item.billId !== bill.billId),
   };
+}
+
+export function orderDishes(
+  dishes: OrderDish[],
+  language: string,
+  money: (value: string) => string,
+  cancelled?: string,
+  hidePrices = false,
+) {
+  return html`<ul role="list">
+    ${dishes.map(
+      (dish) =>
+        html`<li class="order-line">
+          <div>
+            <span>${dishText(dish, language)}</span>
+            ${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
+          </div>
+          ${
+            hidePrices
+              ? nothing
+              : html`<div class="dish-state">
+                  <span>${money(dish.price)}</span>
+                  ${cancelled ? html`<wt-lozenge lang=${language} wrap tone="neutral">${cancelled}</wt-lozenge>` : nothing}
+                </div>`
+          }
+        </li>`,
+    )}
+  </ul>`;
+}
+
+export function orderPayments(bill: OrderMoney, language: string, toReturn: string) {
+  const { history } = bill;
+  const balance = {
+    total: history?.total ?? bill.total,
+    received: bill.paid ?? "0.00",
+    reserved: bill.waiting ?? "0.00",
+    outstanding: bill.owed ?? "0.00",
+    tips: history?.tips ?? "0.00",
+    alreadyRefunded: history?.reduction,
+    payments: history?.payments ?? [],
+  };
+  const overpaid = centsToDecimal(
+    stringToCents(paidOnBill(balance)) - stringToCents(balance.total) - stringToCents(balance.tips),
+  );
+  return html`<section class="payments" lang=${language}>
+    ${billPayBalance({ ...balance, overpaid }, language, toReturn)}
+    ${paymentHistory(balance, language, history?.timeZone)}
+  </section>`;
 }
 
 export function billRows(
@@ -519,29 +600,14 @@ export function billRows(
         </ul>
       `,
     )}
+    ${bill.cancelledDishes ? orderDishes(bill.cancelledDishes, language, money, text.cancelledFree) : nothing}
     ${bill.setMenus.map((set) => html`<div class="order-summary"><span>${set.name}</span><span>${money(set.price)}</span></div>`)}
     ${bill.discount !== "0.00" ? html`<div class="order-summary"><span lang=${language}>${text.discount}</span><span>${money("-" + bill.discount)}</span></div>` : nothing}
     ${
       empty
         ? html`<span lang=${language}>${text.emptyBill}</span>`
-        : bill.paid &&
-            bill.waiting &&
-            bill.owed &&
-            (Number(bill.paid) > 0 || Number(bill.waiting) > 0)
-          ? html`<section class="payments" lang=${language}>
-              ${billPayBalance(
-                {
-                  total: bill.total,
-                  received: bill.paid,
-                  reserved: bill.waiting,
-                  outstanding: bill.owed,
-                  tips: "0.00",
-                  // This phone's rows cannot account for the whole table.
-                  payments: [],
-                },
-                language,
-              )}
-            </section>`
+        : bill.history?.payments.length || Number(bill.paid) > 0 || Number(bill.waiting) > 0
+          ? orderPayments(bill, language, text.toReturn!)
           : html`<strong class="order-summary"
               ><span lang=${language}>${text.orderTotal}</span
               ><span>${money(bill.total)}</span></strong

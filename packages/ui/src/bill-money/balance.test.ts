@@ -135,3 +135,9 @@ it("shows a net tip even without individual payment rows", () => {
     show({ ...bill, tips: "1.25" }).querySelector("[data-pay-tip-total] dd")?.textContent,
   ).toBe("€1.25");
 });
+
+it("labels the amount owed to a guest in the guest's words", () => {
+  const root = document.createElement("section");
+  render(ui.billPayBalance({ ...bill, overpaid: "19.00" }, "en-GB", "To be returned"), root);
+  expect(root.querySelector("[data-pay-overpaid] dt")?.textContent).toBe("To be returned");
+});
