@@ -1,14 +1,14 @@
 // The till's help-mode texts, kept apart from `strings.ts`. English is the source of truth and `helpEs`
 // is typed `Record<HelpKey, string>`, so a key added without its Spanish sibling fails typecheck.
 import { staffCatalogueText } from "@waitron/shared";
+import { guideStrings } from "@waitron/ui/src/i18n/guide-strings.js";
 import { currentLocale } from "./t.js";
 
 export const helpEn = {
   "help.label": "Help",
   "help.badge_label": "Help: {part}",
   "help.guide_link": "Read more in the guide",
-  "help.guide_title": "Guide",
-  "help.guide_close": "Close",
+  ...guideStrings["en-GB"],
   "help.deferred_close":
     "For a customer who pays the bill later, outside Waitron. Confirming closes the bill for good with its invoice, and records no further payment. A payment the bill already holds is kept. On the dashboard's Sales & takings page, choose Download for accountant (XLSX) to find these bills on their own sheet.",
   "help.payment":
@@ -56,8 +56,7 @@ export const helpEs: Record<HelpKey, string> = {
   "help.label": "Ayuda",
   "help.badge_label": "Ayuda: {part}",
   "help.guide_link": "Más información en la guía",
-  "help.guide_title": "Guía",
-  "help.guide_close": "Cerrar",
+  ...guideStrings["es-ES"],
   "help.deferred_close":
     "Para un cliente que paga la cuenta más tarde, fuera de Waitron. Al confirmar, la cuenta se cierra definitivamente con su factura y no se registra ningún otro pago. Un pago que la cuenta ya tenga se conserva. En la página Ventas y recaudación del panel, elige Descargar para tu gestor (XLSX) para ver estas cuentas en su propia hoja.",
   "help.payment":
@@ -134,8 +133,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.label": "Ajuda",
     "help.badge_label": "Ajuda: {part}",
     "help.guide_link": "Més informació a la guia",
-    "help.guide_title": "Guia",
-    "help.guide_close": "Tanca",
+    ...guideStrings["ca-ES"],
     "help.floor.tables_map":
       "Toca una taula lliure per fer-hi seure els comensals o una d’ocupada per tornar a la comanda. Mantén premuda una taula i deixa-la anar per veure’n els detalls. Mantén-la premuda i arrossega-la per moure-la només avui. Si hi diu Pren nota o Passa per la taula, toca Ajorna 5 min als detalls per tornar-hi més tard. A Passa per la taula, toca Revisada quan ja hagis vist els comensals.",
     "help.floor.tables_map_view":
@@ -226,8 +224,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.label": "Laguntza",
     "help.badge_label": "Laguntza: {part}",
     "help.guide_link": "Irakurri gehiago gidan",
-    "help.guide_title": "Gida",
-    "help.guide_close": "Itxi",
+    ...guideStrings["eu-ES"],
   },
   "gl-ES": {
     "help.more.equipment":
@@ -237,8 +234,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.label": "Axuda",
     "help.badge_label": "Axuda: {part}",
     "help.guide_link": "Máis información na guía",
-    "help.guide_title": "Guía",
-    "help.guide_close": "Pecha",
+    ...guideStrings["gl-ES"],
     "help.deferred_close":
       "Para clientes que pagan máis tarde, fóra de Waitron. Ao confirmar, a conta queda pechada definitivamente coa súa factura e non se rexistrará ningún outro pagamento. Os pagamentos xa feitos mantéñense. No panel, abre «Vendas e cobramentos» e escolle «Descarga para a asesoría (XLSX)». Estas contas teñen a súa propia folla.",
     "help.payment":

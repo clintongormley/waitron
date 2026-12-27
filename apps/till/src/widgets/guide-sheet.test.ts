@@ -541,3 +541,16 @@ it.each([390, 1024])(
     expect(row.querySelector('[slot="cancel"]')).toBe(row.querySelector("wt-button"));
   },
 );
+
+it("opens a guide in the supplied language outside the till", async () => {
+  setLocale("en");
+  const sheet = document.createElement("waitron-guide-sheet");
+  Object.assign(sheet, { locale: "es-ES", href: HREF });
+  document.body.append(sheet);
+  onTestFinished(() => sheet.remove());
+  await sheet.updateComplete;
+  expect(sheet.shadowRoot?.querySelector("iframe")?.title).toBe(helpEs["help.guide_title"]);
+  expect(sheet.shadowRoot?.querySelector("wt-button")?.textContent?.trim()).toBe(
+    helpEs["help.guide_close"],
+  );
+});
