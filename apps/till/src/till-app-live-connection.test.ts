@@ -227,6 +227,22 @@ it("starts with the till identity before sign-in, adds transfers with the person
   expect(stream.reads.at(-1)!.signal?.aborted).toBe(true);
 });
 
+function expectKitchenTypes(requested: readonly string[]) {
+  const types = new Set(requested);
+  expect(types).toEqual(new Set([...TILL_LIVE_TYPES.station!, ...TILL_LIVE_TYPES.menu!]));
+  for (const type of [
+    "staff_roles",
+    "person_staff_roles",
+    "bill_payments",
+    "refunds",
+    "sales",
+    "tenders",
+    "invoice_deliveries",
+    "outgoing_mail",
+  ])
+    expect(types.has(type), type).toBe(false);
+}
+
 async function kitchenDisplay(
   kind: "station" | "pass" | "pass_monitor",
   read: ReturnType<typeof vi.fn>,
@@ -248,19 +264,7 @@ async function kitchenDisplay(
   });
   await flush(el);
   expect(stream.reads).toHaveLength(1);
-  const types = new Set(stream.reads[0]!.types);
-  expect(types).toEqual(new Set([...TILL_LIVE_TYPES.station!, ...TILL_LIVE_TYPES.menu!]));
-  for (const type of [
-    "staff_roles",
-    "person_staff_roles",
-    "bill_payments",
-    "refunds",
-    "sales",
-    "tenders",
-    "invoice_deliveries",
-    "outgoing_mail",
-  ])
-    expect(types.has(type), type).toBe(false);
+  expectKitchenTypes(stream.reads[0]!.types);
   return { el, stream };
 }
 
@@ -285,12 +289,13 @@ it("changes subscriptions when the same device switches between till and kitchen
   setup.mockResolvedValue(till("kds"));
   emit(lock(el)!, "kitchen-screen-changed");
   await flush(el);
-  expect(stream.reads.at(-1)!.types).not.toContain("bill_payments");
-  expect(stream.reads.at(-1)!.types).toContain("ticket_items");
+  expect(stream.reads.at(-2)!.signal?.aborted).toBe(true);
+  expectKitchenTypes(stream.reads.at(-1)!.types);
   identity.mockResolvedValue(pos);
   setup.mockResolvedValue(till("pos"));
   emit(el.shadowRoot!.querySelector("till-station-screen")!, "kitchen-screen-changed");
   await flush(el);
+  expect(stream.reads.at(-2)!.signal?.aborted).toBe(true);
   expect(stream.reads.at(-1)!.types).toContain("bill_payments");
 });
 
