@@ -715,6 +715,8 @@ export async function readFacts(
   const money = moneyAvailability(usableHere);
   const invoice = await correctionTargetLines(tx, saleId, includeDishDetails);
   const { lines: filed, toLine } = invoice;
+  if (filed.length === 0 && waits.correction?.code === "sale.correction_history_unusable")
+    waits.correction = { code: "give_back.items_missing", params: {} };
   const { cancelled, cancelIds, members, partOf, free, filedBack, portionAmounts } =
     await cancelsAndFreeByLine(tx, saleId, toLine, {
       filedLegs: correctable.fullInvoice && correctable.lines !== null,

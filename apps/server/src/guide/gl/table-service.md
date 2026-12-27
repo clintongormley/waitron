@@ -822,6 +822,8 @@ desa mesa. Ao cobrar, envíanse os pratos en espera.
 
 ## Devolver diñeiro desde un tícket {#give-money-back}
 
+Se Waitron indica que faltan os artigos do tícket ou da factura, non pode rexistrar a devolución. Non entregues os cartos en efectivo.
+
 Nun tícket anterior, escolle **Devolución**. En **Que se devolve?** tes tres opcións.
 
 - **Pratos**. Marca un prato servido para aplicarlle un desconto. Onde vexas **−** e **+**, úsaos

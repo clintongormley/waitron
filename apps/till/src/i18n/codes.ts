@@ -1217,6 +1217,16 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "Els plats seleccionats no consten en el tiquet.",
     "gl-ES": "Os pratos escollidos non figuran neste tícket.",
   },
+  "give_back.items_missing": {
+    en: "The items on this receipt or invoice are missing, so the refund cannot be recorded.",
+    es: "Faltan los artículos de este ticket o factura, así que no se puede registrar la devolución.",
+    "ca-ES": "Falten els articles d’aquest tiquet o factura i no es pot registrar la devolució.",
+    "ca-ES-valencia":
+      "Falten els articles d’este tiquet o factura i no es pot registrar la devolució.",
+    "gl-ES":
+      "Faltan os artigos deste tícket ou factura, polo que non se pode rexistrar a devolución.",
+    "eu-ES": "Tiket edo faktura honetako artikuluak falta dira eta ezin da itzulketa erregistratu.",
+  },
   "sale.correction_history_unusable": {
     "eu-ES":
       "Ezin dira tiket edo faktura honen aurreko zuzenketak irakurri eta ezin da eskatu duzuna egin.",

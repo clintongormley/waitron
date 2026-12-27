@@ -1792,3 +1792,40 @@ it("refunds against the serving receipt when both boxes deducted the same deposi
   await serving.giveBack(final, "55.00");
   expect(await serving.correctivesAgainst(final)).toHaveLength(1);
 });
+
+it("names missing invoice items even when the original receipt has its dishes", async () => {
+  const venue = await preparedVenue();
+  const billId = await tabWith(venue, "Steak");
+  await sale.payPart(venue, billId, { cash: "25.00" });
+  const saleId = await sale.saleOf(venue, billId);
+  const spare = await takeOver(venue, "N", undefined, true);
+  const request = sale.ask("goodwill", "5.00", { way: "cash" });
+  const body = await sale.giveBackBody(spare, spare.cookie, saleId, request, await comp(spare));
+  const { invoiceSaleId } = await sale.makeFullInvoice(venue.app, venue.cookie, saleId);
+  const source = venue.cfg.nodeId;
+  const snapshot = await inTx(venue, (tx) => returns.readReturnedOriginals(tx, source));
+  const invoice = snapshot.sales.find((row) => row.id === invoiceSaleId)!;
+  invoice.lines = String(invoice.lines).padEnd(256 * 1024);
+  for (const batch of returns.makeReturnedBatches(snapshot))
+    expect(
+      await inTx(spare, (tx) => returns.receiveReturnedOriginals(tx, source, batch, new Date())),
+    ).toMatchObject({ complete: true });
+  const url = `/api/transactions/${saleId}/give-back`;
+  const reason = { code: "give_back.items_missing", params: {} };
+  const effects = () => [
+    spare.db.all(sql`select * from refunds`),
+    spare.db.all(sql`select id from verifactu_records`),
+  ];
+  const before = effects();
+  expect.soft(await send(spare.app, spare.cookie, "GET", url)).toMatchObject({
+    status: 200,
+    json: { lines: [], choices: { goodwill: { available: false, reason } } },
+  });
+  expect
+    .soft(await send(spare.app, spare.cookie, "POST", `${url}/preview`, request))
+    .toEqual({ status: 409, json: reason });
+  expect
+    .soft(await send(spare.app, spare.cookie, "POST", url, { ...body, override: manager(spare) }))
+    .toEqual({ status: 409, json: reason });
+  expect(effects()).toEqual(before);
+});

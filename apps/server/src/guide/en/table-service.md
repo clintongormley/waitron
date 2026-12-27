@@ -743,6 +743,8 @@ sends the waiting dishes.
 
 ## Refund from a receipt {#give-money-back}
 
+If Waitron says the items on the receipt or invoice are missing, it cannot record the refund. Do not hand over the cash.
+
 On a past receipt, choose **Refund**. **What is the refund for?** offers three choices.
 
 - **Dishes**. Tick a served dish to discount it. Where **−** and **+** appear, use them to

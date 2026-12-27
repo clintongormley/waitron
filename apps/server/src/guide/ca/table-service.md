@@ -742,6 +742,8 @@ envia els plats pendents.
 
 ## Retorna diners des d’un tiquet {#give-money-back}
 
+Si Waitron indica que falten els articles del tiquet o la factura, no pot registrar la devolució. No lliuris els diners en efectiu.
+
 En un tiquet anterior, tria **Devolució**. **Què es retorna?** ofereix tres opcions.
 
 - **Plats**. Marca un plat servit per fer-hi un descompte. Quan apareguin **−** i **+**, fes-los servir per

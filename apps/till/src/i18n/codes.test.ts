@@ -2334,3 +2334,16 @@ it("explains why a float refund needs a drawer even on a till that can choose on
     "This refund was not made: cash taken into a waiter’s float can only be refunded from a drawer.",
   );
 });
+
+it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+  "distinguishes missing items from unreadable corrections in %s",
+  (locale) => {
+    const message = codeMessage("give_back.items_missing", locale);
+    expect(message).not.toBe(codeMessage("unknown", locale));
+    expect(message).not.toBe(codeMessage("sale.correction_history_unusable", locale));
+    if (locale === "en")
+      expect(message).toBe(
+        "The items on this receipt or invoice are missing, so the refund cannot be recorded.",
+      );
+  },
+);

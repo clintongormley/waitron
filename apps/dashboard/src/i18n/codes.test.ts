@@ -1797,3 +1797,16 @@ it.each([
     expect(message).not.toBe(codeMessage(code, "en"));
   }
 });
+
+it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+  "distinguishes missing items from unreadable corrections in %s",
+  (locale) => {
+    const message = codeMessage("give_back.items_missing", locale);
+    expect(message).not.toBe(codeMessage("unknown", locale));
+    expect(message).not.toBe(codeMessage("sale.correction_history_unusable", locale));
+    if (locale === "en")
+      expect(message).toBe(
+        "The items on this receipt or invoice are missing, so the refund cannot be recorded.",
+      );
+  },
+);
