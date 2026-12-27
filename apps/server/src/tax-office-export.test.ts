@@ -1337,8 +1337,10 @@ describe("the month's CSV and README", () => {
       const readme = TAX_OFFICE_EXPORT_WORDS[language].readme(args);
       expect(readme).toContain("(XLSX)");
       if (language === "en") {
-        expect(readme).toContain("correct the customer’s details repeats the amount");
-        expect(readme).toContain("Download for accountant (XLSX)");
+        expect(readme).toContain(
+          "amounts can repeat, for example when an invoice is reissued to correct the customer’s details",
+        );
+        expect(readme).toContain("Download for accountant (XLSX)” in Sales & takings");
       }
     },
   );
