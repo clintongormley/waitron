@@ -2524,6 +2524,7 @@ describe("the editor's model", () => {
       name: "Restaurant",
       active: true,
       runningPeriodId: periods.noon,
+      runningPeriodEndsAt: "16:00",
       zones: [
         {
           id: v.bar,
@@ -3134,6 +3135,18 @@ describe("department service periods", () => {
         }
       });
     }
+  });
+
+  it("reports the actual end of the current service and drops it during the gap", async () => {
+    const v = await timed();
+    await saveDay(v, CHRISTMAS, { paint: [slot(v.periods.brunch, "11:00", "14:30")] });
+    const ends = async (date: string, time: string) => {
+      const model = await scoped((tx) => readOpeningHoursModel(tx, madrid(date, time)));
+      return model.departments.find(({ id }) => id === v.restaurant)?.runningPeriodEndsAt;
+    };
+    expect(await ends(MONDAY, "12:00")).toBe("16:00");
+    expect(await ends(CHRISTMAS, "12:00")).toBe("14:30");
+    expect(await ends(MONDAY, "16:00")).toBeUndefined();
   });
 
   it("gives the opening-hours editor the venue clock for special-date notes", async () => {

@@ -913,13 +913,18 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
   const zoneOrder = new Map(zones.map(({ id }, index) => [id, index]));
   const plan =
     moment === null ? undefined : await readDayPlan(tx, [moment.businessDay], seasonList);
-  const runningPeriods = new Map<string, string | null>();
+  const runningPeriods = new Map<
+    string,
+    { runningPeriodId: string | null; runningPeriodEndsAt?: string }
+  >();
   if (plan !== undefined) {
-    for (const { id } of departmentRows)
-      runningPeriods.set(
-        id,
-        (await resolveDepartmentService(tx, id, at, { clock, plan })).periodId,
-      );
+    for (const { id } of departmentRows) {
+      const { periodId, keepOpen } = await resolveDepartmentService(tx, id, at, { clock, plan });
+      runningPeriods.set(id, {
+        runningPeriodId: periodId,
+        ...(keepOpen?.running ? { runningPeriodEndsAt: keepOpen.endsAt } : {}),
+      });
+    }
   }
   return {
     ...status,
@@ -936,7 +941,7 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
       const shape = (week: ServiceRange[][]) => week.map((slots, weekday) => ({ weekday, slots }));
       return {
         ...department,
-        runningPeriodId: runningPeriods.get(department.id) ?? null,
+        ...(runningPeriods.get(department.id) ?? { runningPeriodId: null }),
         zones: zones
           .filter((zone) => zone.departmentId === department.id)
           .map(({ id, name, seasonWeeks }) => ({ id, name, seasonWeeks })),
