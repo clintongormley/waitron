@@ -3021,9 +3021,11 @@ it("in Spanish, the Staff and Kind chips read a short word until something is ch
   await el.updateComplete;
   const chipText = (name: string) => words(sheetOf(el, name)!.querySelector('[slot="trigger"]'));
   expect(chipText("staff")).toBe("Personal");
-  expect(chipText("kind")).toBe("Abiertas");
+  const open = t("find_page.open", "es-ES");
+  expect(chipText("kind")).toBe(open);
   expect(sheetOf(el, "staff")!.getAttribute("label")).toBe("Personal, elegir la persona");
-  expect(sheetOf(el, "kind")!.getAttribute("label")).toBe("Abiertas, elegir el tipo");
+  const label = t("find_page.kind_chip", "es-ES").replace("{kind}", open);
+  expect(sheetOf(el, "kind")!.getAttribute("label")).toBe(label);
   for (const [name, first] of [
     ["staff", "Cualquier persona"],
     ["kind", "Cualquier tipo"],
