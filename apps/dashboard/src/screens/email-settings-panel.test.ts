@@ -391,6 +391,12 @@ it.each([
   const dialog = await askToRemove(el);
   const text = dialog.shadowRoot!.textContent!;
   expect(text).toContain("Waitron will no longer send email through this mail server.");
+  // A development box keeps its emails in the test inbox, so they do not stop there.
+  expect(
+    text.includes(
+      "Unless Waitron Cloud sends them, your emails stop, including receipts and invoices.",
+    ),
+  ).toBe(mode !== "local_capture");
   expect(text).not.toContain("Stop");
   expect(dialog.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Remove the mail server?");
   expect(dialog.shadowRoot!.querySelector("[data-irreversible]")!.textContent).toBe(

@@ -296,7 +296,10 @@ export class EmailSettingsPanel extends LitElement {
         .copy=${{
           heading: t("email.settings.remove_question"),
           summary: () => ({
-            sentence: t("email.settings.remove_effect"),
+            sentence: [
+              t("email.settings.remove_effect"),
+              ...(this.view?.mode === "local_capture" ? [] : [t("email.settings.remove_stops")]),
+            ].join(" "),
             paragraphs: [
               html`<a href=${guideHref("email.remove")}>${t("email.settings.remove_help")}</a>`,
             ],

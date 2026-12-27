@@ -29,7 +29,7 @@ export const basqueEmail = {
   "email.daily_report.load_error": "Ezin izan da eguneroko txostenaren konfigurazioa kargatu.",
   "email.message_load_failed": "Ezin izan da mezua kargatu.",
   "email.pause.notice":
-    "Waitron Cloudek ordainpeko posta eten du azkenaldian mezu gehiegi itzuli edo zabor-postatzat markatu direlako. Etenaldiak dirauen bitartean ezin du ordainpeko mezurik bidali, hala nola fakturak eta eguneroko salmenta-txostenak.",
+    "Waitron Cloudek mezu batzuen bidalketa eten du azkenaldian mezu gehiegi itzuli edo zabor-postatzat markatu direlako. Etenaldiak dirauen bitartean ezin ditu zenbait mezu bidali, hala nola fakturak eta eguneroko salmenta-txostenak.",
   "email.pause.review":
     "Berrikusi beheko entrega-hutsak eta hautatu «Jarraitu bidaltzen». Blokeatutako helbideek blokeatuta jarraituko dute.",
   "email.pause.operator":
@@ -37,7 +37,7 @@ export const basqueEmail = {
   "email.pause.resume": "Jarraitu bidaltzen",
   "email.pause.resumed": "Waitron Cloud berriro hasi da bidaltzen.",
   "email.pause.failed": "Waitron Cloudek ezin izan dio bidalketari berriro ekin.",
-  "email.retry.paused": "Waitron Cloudek ordainpeko posta eten du. Ez da mezua bidali.",
+  "email.retry.paused": "Waitron Cloudek mezu mota hau eten du. Ez da mezua bidali.",
   "email.failures.title": "Ezin izan da entregatu",
   "email.failures.no_address": "Helbidea ez dago erabilgarri",
   "email.failures.empty": "Ez da entrega-hutsik izan azken 31 egunetan.",
@@ -91,6 +91,8 @@ export const basqueEmail = {
     "Posta-zerbitzari bat gordetzean, gonbidapenak eta pasahitza berrezartzeko mezuak hartzaileen sarrera-ontzietara bidaliko dira.",
   "email.settings.remove_effect":
     "Waitronek ez du aurrerantzean mezurik bidaliko posta-zerbitzari honen bidez.",
+  "email.settings.remove_stops":
+    "Waitron Cloudek bidaltzen ez baditu, zure mezu elektronikoak ez dira gehiago bidaliko, tiketak eta fakturak barne.",
   "email.settings.change": "Aldatu posta-zerbitzaria",
   "email.settings.set_up": "Konfiguratu posta-zerbitzaria",
   "email.settings.unavailable": "Ezin da fakturarik posta elektronikoz bidali.",

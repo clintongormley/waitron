@@ -14,6 +14,7 @@ export const venueEn = {
   "email.cloud_wrong_address":
     "Cloud sign-in for the box at {address} cannot be used at this address.",
   "email.cloud_sign_in": "Sign in to Waitron Cloud",
+  "email.cloud_blank": "Leave the mail server blank to send your emails through Waitron Cloud.",
   "email.intro": "Send a test message to {recipient} before continuing.",
   "email.intro_optional":
     "To add your own mail server, enter its settings and send a test message to {recipient}.",
@@ -272,6 +273,8 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.cloud_wrong_address":
     "El inicio de sesión en Cloud del servidor en {address} no se puede usar en esta dirección.",
   "email.cloud_sign_in": "Iniciar sesión en Waitron Cloud",
+  "email.cloud_blank":
+    "Deja en blanco el servidor de correo para enviar tus correos a través de Waitron Cloud.",
   "email.intro": "Envía un mensaje de prueba a {recipient} antes de continuar.",
   "email.intro_optional":
     "Para añadir tu propio servidor de correo, introduce sus ajustes y envía un mensaje de prueba a {recipient}.",
@@ -533,6 +536,8 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "email.cloud_wrong_address":
     "L’inici de sessió a Cloud del servidor a {address} no es pot fer servir en aquesta adreça.",
   "email.cloud_sign_in": "Inicia sessió a Waitron Cloud",
+  "email.cloud_blank":
+    "Deixa en blanc el servidor de correu per enviar els teus correus a través de Waitron Cloud.",
   "email.intro": "Envia un missatge de prova a {recipient} abans de continuar.",
   "email.intro_optional":
     "Si vols afegir el teu servidor de correu, indica’n els paràmetres i envia un missatge de prova a {recipient}.",
@@ -786,6 +791,8 @@ export const venueValencia = {
     "Escriu i confirma una contrasenya d’exportació, tria on guardar el fitxer i acaba l’assistent. Tria més avall el fitxer .pfx o .p12 que has guardat i escriu la contrasenya d’exportació.",
   "cert_help.mac.step3":
     "Escriu i confirma una contrasenya d’exportació. Tria més avall el fitxer .p12 que has guardat i escriu la contrasenya.",
+  "email.cloud_blank":
+    "Deixa en blanc el servidor de correu per a enviar els teus correus a través de Waitron Cloud.",
   "email.cloud_wrong_address":
     "L’inici de sessió a Cloud del servidor en {address} no es pot usar en esta adreça.",
   "email.required":

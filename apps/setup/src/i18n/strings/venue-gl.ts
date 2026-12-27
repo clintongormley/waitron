@@ -15,6 +15,8 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "email.cloud_wrong_address":
     "O inicio de sesión en Cloud do servidor en {address} non se pode usar neste enderezo.",
   "email.cloud_sign_in": "Inicia sesión en Waitron Cloud",
+  "email.cloud_blank":
+    "Deixa en branco o servidor de correo para enviar os teus correos a través de Waitron Cloud.",
   "email.intro": "Envía unha mensaxe de proba a {recipient} antes de continuar.",
   "email.intro_optional":
     "Para engadir o teu propio servidor de correo, introduce os seus axustes e envía unha mensaxe de proba a {recipient}.",

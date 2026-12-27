@@ -13,7 +13,7 @@ export const galicianEmail = {
   "email.daily_report.load_error": "Non se puido cargar a configuración do informe diario.",
   "email.message_load_failed": "Non se puido cargar a mensaxe.",
   "email.pause.notice":
-    "Waitron Cloud puxo en pausa o correo de pago porque se devolveron demasiadas mensaxes recentes ou se marcaron como correo lixo. Durante a pausa non pode enviar correos de pago, como facturas e informes diarios de vendas.",
+    "Waitron Cloud puxo en pausa algúns correos porque se devolveron demasiadas mensaxes recentes ou se marcaron como correo lixo. Durante a pausa non pode enviar correos como facturas e informes diarios de vendas.",
   "email.pause.review":
     "Revisa os fallos de entrega de abaixo e escolle «Retoma o envío». Os enderezos bloqueados seguirán bloqueados.",
   "email.pause.operator":
@@ -21,7 +21,7 @@ export const galicianEmail = {
   "email.pause.resume": "Retoma o envío",
   "email.pause.resumed": "Waitron Cloud retomou o envío.",
   "email.pause.failed": "Waitron Cloud non puido retomar o envío.",
-  "email.retry.paused": "Waitron Cloud puxo en pausa o correo de pago. O correo non se enviou.",
+  "email.retry.paused": "Waitron Cloud puxo en pausa este tipo de correo. O correo non se enviou.",
   "email.failures.title": "Non se puido entregar",
   "email.failures.no_address": "Enderezo non dispoñible",
   "email.failures.empty": "Non houbo fallos de entrega nos últimos 31 días.",
@@ -89,6 +89,8 @@ export const galicianEmail = {
   "email.settings.prepare_save":
     "Ao gardar un servidor de correo, as invitacións e os correos para restablecer contrasinais enviaranse ás caixas de entrada dos destinatarios.",
   "email.settings.remove_effect": "Waitron deixará de enviar correos con este servidor de correo.",
+  "email.settings.remove_stops":
+    "Se Waitron Cloud non os envía, os teus correos deixarán de saír, incluídos os tíckets e as facturas.",
   "email.settings.change": "Cambia o servidor de correo",
   "email.settings.set_up": "Configura o servidor de correo",
   "email.settings.unavailable": "Non se poden enviar facturas por correo.",

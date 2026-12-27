@@ -1720,7 +1720,11 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
     "leaves the mail server blank for a practice setup signed in to a Cloud that %s",
     async (_cloud, answer, cloudEmail) => {
       const { deps, persistTrading, calls } = makeDeps({ devMode: false });
-      const publish = vi.fn(answer);
+      let doneBeforePublish: string | undefined;
+      const publish = vi.fn(() => {
+        doneBeforePublish = calls.at(-1);
+        return answer();
+      });
       const { binding, send } = cloudSetup(deps, publish);
 
       const result = await send({
@@ -1734,6 +1738,7 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
       expect(persistTrading).toHaveBeenCalledOnce();
       expect(calls).not.toContain("sealCredential");
       expect(publish).toHaveBeenCalledExactlyOnceWith(binding, NODE_ID, true);
+      expect(doneBeforePublish).toBe("persistTrading");
       await tick();
     },
   );

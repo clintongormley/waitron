@@ -342,7 +342,7 @@ it.each(["resumed", "changed", "operator", "failed"] as const)(
     const resume = page.getByRole("button", { name: "Resume sending" });
     await expect.element(resume).toBeVisible();
     expect(q(el, ".pause")?.textContent).toMatch(
-      /bounced or were reported as spam.*paid emails such as invoices and daily sales reports/,
+      /bounced or were reported as spam.*cannot send emails such as invoices and daily sales reports/,
     );
     expect(q(el, ".pause")?.textContent).toContain("Blocked addresses stay blocked.");
     await resume.click();
@@ -419,7 +419,7 @@ it.each([
     null,
   ],
   ["refused", "Waitron Cloud did not queue the email.", null],
-  ["paused", "Waitron Cloud has paused paid email. The email was not sent.", null],
+  ["paused", "Waitron Cloud has paused this kind of email. The email was not sent.", null],
   ["allowance_exhausted", "This venue has used its email allowance in Waitron Cloud.", null],
 ] as const)(
   "shows the %s typed retry reply (%j, delay %s)",

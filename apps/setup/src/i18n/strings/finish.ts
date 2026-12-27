@@ -309,7 +309,7 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.heading": "Configuració completada",
   "done.cloud_email_on": "Waitron Cloud envia els teus correus.",
   "done.cloud_email_off": "El correu de Waitron Cloud no està disponible.",
-  "done.cloud_email_link": "Obre Sistema → Correu",
+  "done.cloud_email_link": "Obre Sistema → Correu electrònic",
   "done.cloud_connected.connecting": "S’està connectant amb Waitron Cloud…",
   "done.cloud_connected.yes": "Connectat a Waitron Cloud.",
   "done.cloud_connected.no": "No s’ha pogut connectar amb Waitron Cloud.",
@@ -434,7 +434,7 @@ export const finishValencia = {
   "reset.find_address":
     "En la pàgina Servidors del servidor principal, la fila d’este servidor mostra esta adreça:",
   "reset.submit": "Restablix este servidor",
-  "done.cloud_email_link": "Obri Sistema → Correu",
+  "done.cloud_email_link": "Obri Sistema → Correu electrònic",
   "done.restored_open":
     "Potser el servidor ja està a punt. Obri’l ací; el navegador et pot tornar a avisar. Si no s’obri, torna-ho a provar d’ací a uns minuts.",
   "done.restored_not_found":

@@ -126,8 +126,10 @@ import type { MirrorBundle } from "./mirror-bundle.js";
 import { PAIR_BUNDLE_FIELDS } from "./testing/pair-bundle.js";
 import { backupArchiveKey } from "./backup-keys.js";
 import { stageRestoreRequest } from "./restore-request.js";
+import { createCloudConnection } from "./cloud-client.js";
 
 vi.mock("./restore-request.js", { spy: true });
+vi.mock("./cloud-client.js", { spy: true });
 
 vi.mock("@hono/node-server", async () => {
   const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
@@ -1489,6 +1491,32 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
       await rm(venue.directory, { recursive: true, force: true });
     }
   });
+
+  it("gives setup's Cloud connection the box's own address", async () => {
+    beforeServerStarts();
+    const venue = await freshVenue();
+    try {
+      vi.mocked(createCloudConnection).mockClear();
+      await withSetupBoot(
+        venue.directory,
+        {
+          WAITRON_MANAGEMENT_ORIGIN: "https://waitron.local",
+          WAITRON_CLOUD_ORIGIN: "https://cloud.example.test",
+        },
+        async () => {
+          expect(createCloudConnection).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+              origin: "https://cloud.example.test",
+              managementOrigin: "https://waitron.local",
+            }),
+          );
+        },
+      );
+    } finally {
+      await venue.store.close();
+      await rm(venue.directory, { recursive: true, force: true });
+    }
+  }, 120_000);
 
   it("saves a practice venue under the name its setup page showed, on the label too", async () => {
     beforeServerStarts();

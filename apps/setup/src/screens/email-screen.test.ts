@@ -85,8 +85,18 @@ describe("wizard Email step", () => {
         false,
       );
     expect(el.shadowRoot!.querySelector("[role=status]")).toBeNull();
+    const intro = () =>
+      [...el.shadowRoot!.querySelectorAll(".intro")].map((line) => line.textContent!.trim());
+    expect(intro()).toEqual([
+      "Leave the mail server blank to send your emails through Waitron Cloud.",
+      "To add your own mail server, enter its settings and send a test message to admin@example.com.",
+    ]);
 
     await change(el, "server", "smtp.example.com");
+    expect(intro()).toEqual([
+      "Leave the mail server blank to send your emails through Waitron Cloud.",
+      "Send a test message to admin@example.com before continuing.",
+    ]);
     expect(button(el, "next").disabled).toBe(true);
     await change(el, "server", "");
 
@@ -105,6 +115,7 @@ describe("wizard Email step", () => {
         cloudStaffEmailCheck,
       });
       expect(button(el, "next").disabled).toBe(true);
+      expect(el.shadowRoot!.textContent).not.toContain("Leave the mail server blank");
       expect(el.shadowRoot!.querySelector("[data-test=server]")!.hasAttribute("required")).toBe(
         true,
       );

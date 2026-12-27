@@ -85,7 +85,7 @@ cloud/owner-recovery/refuse cloud/refresh cloud/remote-access cloud/replacement/
 cloud/replacement/prepare cloud/replacement/reissue cloud/revoke cloud/sign-in/return
 cloud/sign-in/start cloud/start content-suggestions/jobs courses customers/copy customers/find
 device-profiles device-profiles/:id/copy diagnostics/verbosity email/failures/:messageId/retry
-email/failures/resume email/settings/cloud/check email/settings/cloud/enable email/settings/test
+email/failures/resume email/settings/test
 fiscal-certificate fiscal-certificate/diagnose fiscal-outbox/retry fiscal-records/remedy
 folders/delete folders/move images me/attendance/commands me/schedule/absences me/schedule/swaps
 me/schedule/swaps/:swapId/accept menus menus/:id/customer-style menus/:id/delete

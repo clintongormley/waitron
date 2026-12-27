@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { applyTokens, type WtAddressLookup } from "@waitron/ui";
+import { type WtAddressLookup } from "@waitron/ui";
 import { userEvent } from "vitest/browser";
 import { venue, wizardApi } from "../test/first-setup-browser.js";
 import { es } from "./i18n/strings.js";
@@ -451,12 +451,10 @@ it("shows a pending Cloud email check and retries a failed answer independently 
   let next = firstCheck;
   const { screen, mayContinue, status } = await openCloudEmailStep(() => next);
   const root = screen("email")!.shadowRoot!;
-  await expect.poll(() => root.querySelector("#cloud-email-status wt-placeholder")).not.toBeNull();
-  expect(root.querySelectorAll("#cloud-email-status wt-placeholder")).toHaveLength(1);
-  applyTokens(app!);
-  const shape = root.querySelector("#cloud-email-status wt-placeholder")!;
-  const sentence = root.querySelector("#cloud-email-status .cloud-detail")!;
-  expect(sentence.getBoundingClientRect().top - shape.getBoundingClientRect().bottom).toBe(8);
+  await expect
+    .poll(() => root.querySelector("#cloud-email-status [data-stage=placeholder]"))
+    .not.toBeNull();
+  expect(root.querySelector("#cloud-email-status wt-placeholder")).toBeNull();
   expect(status()).toContain(
     "Checking Cloud email… If you continue now, setup uses your mail server.",
   );
@@ -582,10 +580,28 @@ it.each([
 });
 
 it("says nothing about Cloud email on the last page of a setup with its own mail server", async () => {
-  const { screen } = await openCloudEmailStep();
+  const mail = {
+    server: "smtp.example.test",
+    port: 587,
+    encryption: "starttls",
+    user: "venue",
+    password: "secret",
+    from: "venue@example.test",
+  } as const;
+  const { screen, requests, button, mayContinue } = await openCloudEmailStep();
+  dispatchSetupPatch(screen("email")!, { email: mail });
   dispatchSetupGoto(screen("email")!, "review");
   await expect.poll(() => screen("review")).not.toBeNull();
+  dispatchSetupGoto(screen("review")!, "email");
+  await expect.poll(() => screen("email")).not.toBeNull();
+  await userEvent.click(button("test"));
+  await expect.poll(mayContinue).toBe(true);
+  await userEvent.click(button("next"));
+  await expect.poll(() => screen("review")).not.toBeNull();
   dispatchProvisionRequested(screen("review")!);
+  await expect
+    .poll(() => requests.find(({ path }) => path === "/setup-api/provision")?.body)
+    .toMatchObject({ email: mail, prepareCloudSignIn: true });
   await expect.poll(() => screen("done")?.shadowRoot?.querySelector("h1")).toBeTruthy();
   expect(screen("done")!.shadowRoot!.querySelector('[data-test="cloud-email"]')).toBeNull();
 });

@@ -58,13 +58,6 @@ export class SetupEmailScreen extends LitElement {
       :host {
         display: block;
       }
-      .email-check {
-        margin-block-end: var(--wt-space-2);
-      }
-      .email-check,
-      .email-check wt-placeholder {
-        block-size: var(--wt-tap-min);
-      }
       .cloud-detail {
         margin: 0 0 var(--wt-space-4);
       }
@@ -298,6 +291,7 @@ export class SetupEmailScreen extends LitElement {
     const cloudCheck = this.cloudStaffEmailCheck;
     const signIn = { address: this.cloudSignInAddress };
     return html`<h1>${t("email.heading")}</h1>
+      ${cloudCheck === "available" ? html`<p class="intro">${t("email.cloud_blank")}</p>` : nothing}
       <p class="intro">
         ${format(skipMailServer ? "email.intro_optional" : "email.intro", {
           recipient: this.adminEmail,
@@ -311,10 +305,7 @@ export class SetupEmailScreen extends LitElement {
       >
         ${
           cloudCheck === "checking"
-            ? html`<div class="email-check">
-                  ${this.#loading.view === "quiet" ? nothing : html`<wt-placeholder></wt-placeholder>`}
-                </div>
-                ${waitingRead(this.#loading)}
+            ? html`${waitingRead(this.#loading)}
                 <p class="cloud-detail">${t(cloudStaffEmailMessage.checking)}</p>`
             : cloudCheck === "failed" || cloudCheck === "unreachable"
               ? failedRead(

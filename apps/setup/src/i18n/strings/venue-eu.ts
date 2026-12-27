@@ -16,6 +16,8 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "email.cloud_wrong_address":
     "Ezin da hemen erabili {address} helbideko Waitron zerbitzariaren Cloud saioa.",
   "email.cloud_sign_in": "Hasi saioa Waitron Cloud zerbitzuan",
+  "email.cloud_blank":
+    "Utzi hutsik posta-zerbitzaria zure mezu elektronikoak Waitron Clouden bidez bidaltzeko.",
   "email.intro": "Jarraitu aurretik, bidali proba-mezu bat helbide honetara: {recipient}.",
   "email.intro_optional":
     "Zure posta-zerbitzaria gehitzeko, sartu ezarpenak eta bidali proba-mezu bat helbide honetara: {recipient}.",
