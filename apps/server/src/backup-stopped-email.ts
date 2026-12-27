@@ -96,12 +96,13 @@ async function readTold(db: Database | Transaction) {
  * (`backup.destination_overdue` in `backup-alert-errors.ts`) or the settings be unusable; their
  * storage is read only when an email looks due. The first email is queued only once a backup has
  * failed, or the settings could not be used, since this start. The continuous copy fails and is
- * back by the rules in `noteCopy`.
+ * back by the rules in `noteCopy`. While `quiet`, each look is kept in memory only.
  */
 export function createBackupWatch(
   deps: BackupReads & {
     db: Database;
     isPrimary: () => boolean;
+    quiet: () => boolean;
     /** Nobody while no email can be sent. */
     recipients: () => Promise<readonly ManagerEmailRecipient[]>;
   },
@@ -207,6 +208,7 @@ export function createBackupWatch(
       place.failingSince ??= failedAt(id);
       if (place.lastGood !== undefined || place.failingSince !== undefined) places[id] = place;
     }
+    if (deps.quiet()) return;
 
     const olderThan = (at: string, ms: number) => now.getTime() - Date.parse(at) > ms;
     let mails = await readTold(deps.db);

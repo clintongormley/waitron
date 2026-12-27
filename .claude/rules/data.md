@@ -262,10 +262,13 @@ are relative to this file.
   `scripts/box/upgrades/copy.mjs` already lets that column or table differ: the box goes back only
   when nothing else changed. The alert after an unplanned stop is the known exception: after it, the
   box stays.** Never add to those
-  lists to make room for a write. Cost: housekeeping ran one second after every start, so a venue with
+  lists to make room for a write. `_litestream_seq` is there because it is not the venue's record: it
+  is the bucket copy program's own counter. A write of ours waits instead (`START_QUIET_MS`,
+  `apps/server/src/job-runner.ts`), unless it is an email about something that stops sales. Cost: housekeeping ran one second after every start, so a venue with
   old rows could not have gone back. Guard: `apps/server/src/upgrade-go-back.test.ts`, weaker than the
   rule: one venue, watched for a few seconds. Why:
-  [plan](../../docs/superpowers/plans/2026-12-27-a-a950-go-back.md).
+  [plan](../../docs/superpowers/plans/2026-12-27-a-a950-go-back.md) and
+  [the writes](../../docs/superpowers/plans/2026-12-27-a-a950-go-back-writes.md).
 - **Backup/restore staging, stream/entry restore working folders, setup-holdings copies and node
   snapshots use `<state>/scratch/`, made only while the process holds the venue folder (except the
   copy a Go live swap's check reads, A2370); every start

@@ -128,7 +128,8 @@ used the installed command to build and check a candidate on a standalone Debian
 virtual box. A signed numbered release-to-release upgrade and physical-box qualification remain open.
 
 **27 December.** A box goes back by itself when a version installed at night does not open and nothing was
-written since ([plan](../superpowers/plans/2026-12-27-a-a950-go-back.md);
+written since ([plan](../superpowers/plans/2026-12-27-a-a950-go-back.md) and
+[what a start writes by itself](../superpowers/plans/2026-12-27-a-a950-go-back-writes.md);
 [when it stays](../../deploy/README.md#rehearsing-an-offered-install)). Still open: the rehearsal
 `upgrade-goes-back` in the emulator, before which no version is published, and the whole path on a real box
 with a signed offer. After a power cut while Restore puts the old data back, the box can refuse with "paired

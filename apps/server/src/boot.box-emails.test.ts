@@ -19,12 +19,13 @@ import { CLOUD_CONNECTION_FILE, SETUP_CLOCK_STEP_FILE } from "@waitron/store";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   type Transaction,
   enqueueMail,
   incidents,
   outgoingMail,
+  readSettings,
   saveSettings,
   stampDeployment,
   withTransaction,
@@ -1732,6 +1733,10 @@ describe("the running server's notice and email checks", () => {
         backupStatus: { configured: true, destinations: [{ id: "bucket", stale: true }] },
       } as never);
       const subjects = () => holder.sent.map((message) => message.subject);
+      const written = async () => [
+        await readSettings(suite.db, BACKUP_WATCH),
+        await suite.db.select().from(outgoingMail),
+      ];
       const { subject: stopped } = boxEmailMessage("backup.overdue", "es", name, {
         failing: [],
         others: [],
@@ -1740,7 +1745,14 @@ describe("the running server's notice and email checks", () => {
         working: [],
         failing: [],
       });
+      const before = await written();
       recordBackupOutcome(holder.outcomes!, "bucket", false, ago(0));
+      await tick();
+      await tick();
+      expect(await written()).toEqual(before);
+      const steady = performance.now.bind(performance);
+      const later = vi.spyOn(performance, "now").mockImplementation(() => steady() + 10 * 60_000);
+      onTestFinished(() => later.mockRestore());
       await tick();
       await tick();
       await vi.waitFor(() => expect(subjects()).toEqual([stopped]), { timeout: 5_000 });

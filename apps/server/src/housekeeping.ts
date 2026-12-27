@@ -15,7 +15,7 @@ import type { BusinessDayClock } from "@waitron/shared";
 import { nextFireMs } from "./backup-schedule.js";
 import { printJobInTrouble } from "./print-job-trouble.js";
 import type { Logger } from "./logger.js";
-import type { JobDefinition } from "./job-runner.js";
+import { START_QUIET_MS, type JobDefinition } from "./job-runner.js";
 
 export const HOUSEKEEPING_BATCH = 100;
 
@@ -164,8 +164,7 @@ export function housekeepingJob(deps: {
   return {
     name: "housekeeping",
     applies: deps.isPrimary,
-    // An upgrade goes back only while these rows are unchanged; a start has three minutes to open.
-    firstPassAfterMs: 10 * 60_000,
+    firstPassAfterMs: START_QUIET_MS,
     minSleepMs: 60000,
     maxSleepMs: deps.maxWaitMs,
     backoff: { firstMs: 60000, maxMs: 3600000 },

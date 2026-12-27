@@ -177,6 +177,9 @@ export function createBoxEmailDuty(deps: {
   paidCloudRelayEnabled?: () => Promise<boolean>;
   send: TextEmailSender;
   isPrimary: () => boolean;
+  /** While true, `backup.overdue`, `backup.resumed`, `storage.space_low` and the filing warning
+   * wait. The rest never do: `clock.unusable` says that no sale can be recorded. */
+  quiet?: () => boolean;
   log: Logger;
 }): { check(): Promise<void>; halt(): void; remember: (incident: EmailedIncident) => void } {
   let filingSince: number | undefined;
@@ -190,12 +193,14 @@ export function createBoxEmailDuty(deps: {
       if (codeOf(error) !== "cloud.state_invalid") throw error;
       return false;
     })) ?? false;
+  const quiet = deps.quiet ?? (() => false);
   const checkBackups =
     deps.backupReads &&
     createBackupWatch({
       ...deps.backupReads,
       db: deps.db,
       isPrimary: () => !stopped && deps.isPrimary(),
+      quiet,
       recipients: async () => {
         const { delivery, recipients } = await deps.context();
         if (recipients.length === 0) return [];
@@ -313,7 +318,7 @@ export function createBoxEmailDuty(deps: {
       if (!low) {
         episodes.delete("storage.disk_full");
         episodes.delete("storage.space_low");
-      } else {
+      } else if (!quiet()) {
         due.push({
           episode: begin("storage.space_low", "storage.space_low"),
           toldAlready: episodes.get("storage.disk_full")?.sentTo,
@@ -328,7 +333,8 @@ export function createBoxEmailDuty(deps: {
         // A shutdown pause can wake the job before the next minute check.
         const now = deps.now().getTime();
         filingSince = Math.min(previousFiling ?? now, now);
-        if (now - filingSince >= BOX_EMAIL_CHECK_MS) due.push({ episode: begin(filing, filing) });
+        if (now - filingSince >= BOX_EMAIL_CHECK_MS && !quiet())
+          due.push({ episode: begin(filing, filing) });
       } else if (warn === false) episodes.delete(filing);
       const stoppedRun = deps.backupStopped();
       const refusal = stoppedRun?.code === "backup.staging_space_low" ? stoppedRun : undefined;

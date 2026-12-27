@@ -59,6 +59,7 @@ let outcomes: BackupOutcomeHolder;
 let duty: ReturnType<typeof createBoxEmailDuty>;
 let mail: Parameters<typeof runMailPass>[0];
 let primary: boolean;
+let quiet: boolean;
 let nodeId: string;
 let installedAt: Date | null;
 
@@ -118,6 +119,7 @@ async function start(): Promise<void> {
     }),
     send: async () => "sent",
     isPrimary,
+    quiet: () => quiet,
     log: (level, event, fields) => {
       if (event === "box_email.check_failed") throw new Error(JSON.stringify(fields) + level);
     },
@@ -229,6 +231,7 @@ beforeEach(async () => {
   readSpare = async () => null;
   isOverdue = (stored) => now.getTime() - stored > BACKUP_STALE_AFTER_MS;
   primary = true;
+  quiet = false;
   nodeId = "node-1";
   installedAt = null;
   await seedVenue(suite.db, { name: VENUE });
@@ -622,6 +625,40 @@ it("writes once for each run that stored, and nothing between", async () => {
   expect((await readSettings(suite.db, BACKUP_WATCH)).revision).toBe(1);
   await run({ primary: "ok", bucket: "ok" });
   expect((await readSettings(suite.db, BACKUP_WATCH)).revision).toBe(2);
+});
+
+it("saves and emails nothing just after a start, and forgets nothing it saw meanwhile", async () => {
+  const saved = () => readSettings(suite.db, BACKUP_WATCH);
+  await run({ bucket: "ok" });
+  const before = await saved();
+  await off(3 * DAY);
+  quiet = true;
+  await run({ bucket: "fails" });
+  await on(DAY + HOUR);
+  expect([await saved(), await rows(), statusReads]).toEqual([before, [], 0]);
+  quiet = false;
+  await on(60_000);
+  expect(subjects()).toEqual([STOPPED]);
+
+  await off(HOUR);
+  quiet = true;
+  const told = await saved();
+  const at = now.toISOString();
+  // The continuous copy is good at one look only.
+  const view = { state: "streaming", reason: null, bucketProblem: null };
+  stream = { ...view, lagMs: 0 } as never;
+  await run({ bucket: "ok" });
+  const good = now.toISOString();
+  stream = { ...view, lagMs: DAY } as never;
+  await on(60_000);
+  expect([await saved(), (await rows()).length]).toEqual([told, 1]);
+  quiet = false;
+  await on(60_000);
+  expect(subjects()).toEqual([STOPPED, BACK]);
+  expect((await saved()).doc.places).toEqual({
+    bucket: { lastGood: at },
+    stream: { lastGood: good },
+  });
 });
 
 it("saves a good backup when the spare box cannot be read", async () => {

@@ -132,6 +132,7 @@ function duty({ startedAt = at(0) } = {}) {
     backupStopped: undefined as BackupOutcomeHolder["runStopped"],
     lastOfferedUpgrade: null as LastOfferedUpgrade | null,
     primary: true,
+    quiet: false,
   };
   const context = vi.fn(async (): Promise<BoxEmailContext> => ({
     venue: VENUE,
@@ -170,6 +171,7 @@ function duty({ startedAt = at(0) } = {}) {
     send: (message) =>
       send(message).then((outcome) => (outcome === "uncertain" ? "unknown" : outcome)),
     isPrimary: () => state.primary,
+    quiet: () => state.quiet,
     intervalMs: BOX_EMAIL_CHECK_MS,
     log,
     timer: (ms, fn) => {
@@ -1541,6 +1543,36 @@ it("queues one filing warning per manager until a successful check clears it", a
   expect(d.sent()).toHaveLength(2);
   await d.tick();
   expect(d.sent()).toHaveLength(4);
+});
+
+it("holds only what a start would tell again, and tells it later if it still stands", async () => {
+  const d = duty();
+  const codes = async () => (await d.rows()).map(({ params }) => params.code);
+  d.state.recipients = [BEN];
+  d.state.quiet = true;
+  d.state.lowSince = at(0);
+  d.filingWarning.mockResolvedValue(true);
+  await d.check();
+  await d.check();
+  expect(await codes()).toEqual([]);
+  // What stops sales, and an alert that is emailed only once, go at once.
+  d.state.notices = { notices: [notice("clock.unusable")], unavailable: [] };
+  d.state.incidents = [{ id: "replaced", code: "start.replaced", params: {} }];
+  await d.check();
+  expect((await codes()).sort()).toEqual(["clock.unusable", "start.replaced"]);
+  d.state.diskSince = at(3);
+  await d.check();
+  expect(d.sent()).toEqual([expected("storage.disk_full", BEN)]);
+  d.state.diskSince = null;
+  d.state.lowSince = null;
+  await d.check();
+  d.state.quiet = false;
+  await d.check();
+  await d.check();
+  expect((await codes()).slice(2)).toEqual(["fiscal.filing_warning"]);
+  d.state.lowSince = at(6);
+  await d.check();
+  expect((await codes()).slice(3)).toEqual(["storage.space_low"]);
 });
 
 it("cancels a pending filing warning on recovery and skips Cloud-only delivery", async () => {

@@ -6237,8 +6237,12 @@ days count from the first failure. `backup.resumed` follows when a backup is sto
 people whose first email went out or may have. The `backup_watch` settings document holds each destination's last good
 backup, first failure and the emails that named it. It is saved in the transaction that queues an
 email, after each run that stored a backup, at a first failure, and when a place is removed or
-backups are switched off. It names the box and its installation, so a new installation (a restore on
-a box that files records, or a change of producer) or another box id starts afresh. Both codes are
+backups are switched off. For the first ten minutes after a start (`START_QUIET_MS`) none of this is
+saved or queued: the looks go on, and the first one afterwards saves and emails what still holds. The
+`storage.space_low` and filing warning emails wait as long, because their episodes live in memory and
+every start would tell them again; one that ends within the ten minutes is never emailed.
+`clock.unusable` is told again too, but goes at once: no sale can be recorded. The document names
+the box and its installation, so a new installation (a restore on a box that files records, or a change of producer) or another box id starts afresh. Both codes are
 left out of `transientBoxAlertMail`, so a waiting email survives a restart. Unsent, a
 `backup.overdue` email lapses after a day and a new one replaces it (after a restart, once a backup
 fails again); a backup stored first cancels
