@@ -1197,6 +1197,25 @@ review of #5763):
 €4.42 change. The [29 September question about replacing the invoice](../compliance/asesor-questions.md)
 is separate.
 
+**A bill both boxes filed, put right with Reopen bill (A2529, cleared by the watcher, 27 December 2026).** The guests
+paid 30.00 on the old box after an emergency switch, and this box, told **Not paid**, left the same bill unpaid at its
+day close: 60.00 filed for a 30.00 meal. Once the old box's records are back, staff reopen this box's bill from
+**Find a bill** onto a free table and cancel its dishes together, which leaves 30.00. It works for a table's bill and
+a Counter order. `apps/server/src/reopen-double-sale.test.ts` holds the cases. The limits:
+
+- **Stopping half way.** With a 20.00 dish forgotten, the next day close leaves the agency, the daily report and the
+  VAT return at 50.00. Takings are right at 30.00. The alert says only what was left unpaid. Reopen bill is offered again.
+- **The agency refused the old box's receipt.** It then holds only this box's 30.00, and taking the dishes off leaves
+  0.00. The refusal is kept in the Spanish fiscal package, which the general code cannot ask. The refusal has its own
+  alert, and the guide says not to reopen the bill then.
+- **A deposit with its own receipt** moves to the new bill, whose dishes cannot go below it. A 20.00 dish with a 10.00
+  deposit goes back to 30.00 at the day close, where 20.00 is right. A discount that brings the dish to 10.00 ends it
+  at 20.00.
+- **Three boxes.** With only the first box's records back, the third box's own receipt is put right. If the second box
+  filed one too, that one stays, and the third box cannot undo it (read, not run).
+- **Reopened before the old box's records are back,** a table's bill offers the 10.00 paid before the switch back until
+  they arrive. A Counter order cannot be reopened until then.
+
 **What the alerts for two boxes' papers leave out (A2469, lane L's choice, cleared by the watcher, 27 December
 2026).** It replaces A2428's rule, which spoke only of a shared refund. When an old box's records come back after an
 emergency switch, Alerts now says "Receipt A/1 was corrected on more than one box." or "Two boxes issued A/1 and NS/1
