@@ -7,7 +7,7 @@ import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import { tickBox, tickBoxStyles } from "../tick-box.js";
 import type { WtButton } from "./wt-button.js";
 import "./wt-button.js";
-import { actionChoiceStyles, type WtRowActions } from "./wt-row-actions.js";
+import { actionChoiceStyles, actionDividerStyles, type WtRowActions } from "./wt-row-actions.js";
 import "./wt-spinner.js";
 
 export interface SelectingAction {
@@ -25,7 +25,19 @@ export function selectionEscape(event: KeyboardEvent, cancel: () => void): void 
   cancel();
 }
 
-const isCompact = (contentWidth: number): boolean => contentWidth <= 640;
+/** A label's counted words with their comma, and what follows it: the only place the number may
+ * take a second line. */
+const splitLabel = (label: string): [counted: string, outOfSight: string] => {
+  const comma = label.indexOf(", ");
+  return comma < 0 ? [label, ""] : [label.slice(0, comma + 1), label.slice(comma + 2)];
+};
+
+// Computed widths, unlike getBoundingClientRect, ignore ancestor transforms.
+const pixels = (style: CSSStyleDeclaration, ...names: string[]): number =>
+  names.reduce((sum, name) => sum + parseFloat(style.getPropertyValue(name)), 0);
+const widthOf = (el: Element): number => pixels(getComputedStyle(el), "width");
+const marginsOf = (el: Element): number =>
+  pixels(getComputedStyle(el), "margin-left", "margin-right");
 
 @customElement("wt-selecting-header")
 export class WtSelectingHeader extends LitElement {
@@ -61,6 +73,10 @@ export class WtSelectingHeader extends LitElement {
       .title {
         flex: 1;
         min-width: 0;
+      }
+
+      .title,
+      .words {
         font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-bold);
       }
@@ -83,8 +99,6 @@ export class WtSelectingHeader extends LitElement {
         inset-block-start: 0;
         /* Stay above the table's sticky headings and pinned action cells when the pane scrolls. */
         z-index: 4;
-        flex-wrap: wrap;
-        align-items: start;
         gap: var(--wt-space-1);
         block-size: auto;
         margin-block-end: var(--wt-space-3);
@@ -95,24 +109,25 @@ export class WtSelectingHeader extends LitElement {
         box-shadow: 0 0 0 var(--wt-space-1) var(--wt-form-actions-surface, var(--wt-color-bg));
       }
 
-      :host([layout="dashboard"][open]:not([data-compact])) .actions {
-        margin-inline-start: var(--wt-space-1);
-      }
-
-      /* Centres the count on Cancel, and on the first line of actions when they wrap. */
-      :host([layout="dashboard"][open]) .chosen {
-        min-block-size: var(--wt-tap-min);
-      }
-
       :host([layout="dashboard"]) .title {
         flex: 0 1 auto;
         display: grid;
+        align-content: center;
+      }
+
+      :host([layout="dashboard"]) :is(.title, .words) {
         font-variant-numeric: tabular-nums;
+      }
+
+      /* The bar's height never depends on what is folded: a page whose scroll bar came and went
+         with it would fold and unfold for ever. */
+      :host([layout="dashboard"]) .title:has(.out-of-sight) {
+        min-block-size: 2lh;
       }
 
       .counted,
       .out-of-sight {
-        white-space: nowrap;
+        text-wrap: nowrap;
       }
 
       .title[data-width-label] > span,
@@ -122,29 +137,49 @@ export class WtSelectingHeader extends LitElement {
 
       .title[data-width-label]::after {
         content: attr(data-width-label);
+        min-inline-size: 0;
+        overflow: clip;
         visibility: hidden;
-        white-space: nowrap;
+        text-wrap: nowrap;
       }
 
       .actions {
         display: flex;
-        flex: 1;
-        flex-wrap: wrap;
+        flex: 1 0 auto;
+        align-items: center;
         gap: var(--wt-space-2);
-        min-inline-size: 0;
+        margin-inline-start: var(--wt-space-1);
       }
 
-      :host([layout="dashboard"][data-compact][open]) {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-      }
-
-      :host([data-compact]) :is(.chosen, .actions):last-child {
-        grid-column: 1 / -1;
+      .actions[data-folded] {
+        justify-content: flex-end;
       }
 
       .actions > [data-destructive] {
         margin-inline-start: auto;
+      }
+
+      /* Parked at the bar's right edge: measured at its full width, and never widens the page. */
+      .actions > [inert],
+      .words {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-end: 0;
+        inline-size: max-content;
+        visibility: hidden;
+      }
+
+      .words {
+        display: grid;
+        text-wrap: nowrap;
+      }
+
+      .words::before {
+        content: attr(data-counted);
+      }
+
+      .words::after {
+        content: attr(data-out-of-sight);
       }
 
       .all {
@@ -156,11 +191,6 @@ export class WtSelectingHeader extends LitElement {
         block-size: var(--wt-tap-min);
         cursor: pointer;
         margin-inline: calc((var(--wt-space-5) - var(--wt-tap-min)) / 2 + var(--wt-space-2));
-      }
-
-      /* The drawn box starts level with Cancel above it. */
-      :host([data-compact]) .all {
-        margin-inline-start: calc((var(--wt-space-5) - var(--wt-tap-min)) / 2);
       }
 
       .all input {
@@ -215,6 +245,12 @@ export class WtSelectingHeader extends LitElement {
         --wt-action-disabled-opacity: 0.7;
       }
 
+      /* With very large text its icon stands taller than the other buttons, which must not show in
+         the bar's height. */
+      wt-row-actions {
+        margin-block: calc(-1 * var(--wt-space-1));
+      }
+
       wt-row-actions::part(trigger) {
         background: var(--wt-color-surface);
         border: var(--wt-field-line-width) solid var(--wt-color-border);
@@ -226,9 +262,17 @@ export class WtSelectingHeader extends LitElement {
         background: var(--wt-color-field-fill);
       }
 
+      [data-row-choice][data-destructive] {
+        color: var(--wt-color-danger);
+      }
+
       [data-row-choice]:disabled {
         color: var(--wt-color-text-muted);
         cursor: not-allowed;
+      }
+
+      hr {
+        ${actionDividerStyles}
       }
 
       @media (forced-colors: active) {
@@ -257,75 +301,144 @@ export class WtSelectingHeader extends LitElement {
   @property({ type: Number, attribute: "selected-count" }) selectedCount = 0;
   /** Every row that can be ticked, loaded or not. A greyed row does not count. */
   @property({ type: Number, attribute: "selectable-count" }) selectableCount = 0;
-  @state() private compact = false;
+  /** How many ordinary actions stand in the bar; the rest, and every destructive one, are under
+   * More. Infinity while nothing is folded. */
+  @state() private kept = Infinity;
 
-  #focusBeforeCrossing: HTMLElement | null = null;
-  #widthFrame = 0;
-  readonly #width = new ResizeObserver(() => {
-    cancelAnimationFrame(this.#widthFrame);
-    this.#widthFrame = requestAnimationFrame(() => (this.compact = this.#fitsCompact()));
-  });
+  #held: HTMLElement | null = null;
+  #folded: Promise<void> = Promise.resolve();
+  readonly #widths = new ResizeObserver(() => this.#fold());
+  #watched = new Set<Element>();
 
-  // Opening and the observer's frame both measure here, so a frame queued earlier cannot disagree.
-  // clientWidth, like the observer's content box, ignores ancestor transforms; it is rounded to a
-  // whole pixel. A hidden bar measures 0 wide, which says nothing about the pane it will be shown
-  // in, so it keeps the layout it last had.
-  #fitsCompact(): boolean {
-    if (this.clientWidth === 0) return this.compact;
-    const style = getComputedStyle(this);
-    return isCompact(
-      this.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
-    );
+  get #folds(): boolean {
+    return this.open && this.layout === "dashboard";
   }
 
-  override willUpdate(changed: PropertyValues<this>): void {
-    if (
-      (changed.has("open") || changed.has("layout")) &&
-      this.open &&
-      this.layout === "dashboard"
-    ) {
-      // Reflect [open] now, before this update would, so the bar has its open padding when it is measured.
-      this.toggleAttribute("open", true);
-      this.compact = this.#fitsCompact();
+  get #ordered(): SelectingAction[] {
+    return [
+      ...this.actions.filter((action) => !action.destructive),
+      ...this.actions.filter((action) => action.destructive),
+    ];
+  }
+
+  get #buttons(): WtButton[] {
+    return [...this.renderRoot.querySelectorAll<WtButton>(".actions > wt-button")];
+  }
+
+  get #more(): WtRowActions | null {
+    return this.renderRoot.querySelector("wt-row-actions");
+  }
+
+  override willUpdate(): void {
+    this.#held ??= (this.shadowRoot?.activeElement ?? null) as HTMLElement | null;
+  }
+
+  override updated(changed: PropertyValues): void {
+    const before = changed.get("kept") as number | undefined;
+    if (before !== undefined) void this.#keepFocus(before);
+    // What is folded changes no width. Looking again after folding would hang the page if it did.
+    if (before !== undefined && changed.size === 1) this.#held = null;
+    else if (this.#folds) this.#folded = this.#foldOnceDrawn();
+    else {
+      this.#held = null;
+      this.#watch([]);
+      this.removeAttribute("data-tight");
     }
-    if ((changed as PropertyValues).has("compact"))
-      this.#focusBeforeCrossing = this.shadowRoot!.activeElement as HTMLElement | null;
   }
 
-  override updated(): void {
-    if (this.layout === "dashboard" && this.open) this.#width.observe(this);
-    else this.#width.unobserve(this);
-    this.toggleAttribute("data-compact", this.layout === "dashboard" && this.compact);
-    const held = this.#focusBeforeCrossing;
-    this.#focusBeforeCrossing = null;
-    if (held) void this.#keepFocus(held);
+  /** Resolves once the bar has folded, so a page that waits for it measures and focuses its final
+   * layout. */
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const settled = await super.getUpdateComplete();
+    const folded = this.#folded;
+    await folded;
+    return this.isUpdatePending || folded !== this.#folded ? this.getUpdateComplete() : settled;
   }
 
-  /** Moving a part, or folding an action into More or out of it, drops the focus it held. */
-  async #keepFocus(held: HTMLElement): Promise<void> {
-    const target = held.isConnected ? held : this.#standInFor(held);
+  async #foldOnceDrawn(): Promise<void> {
+    const controls = this.renderRoot.querySelectorAll<LitElement>("wt-button, wt-row-actions");
+    await Promise.all([...controls].map((control) => control.updateComplete));
+    // It may have closed meanwhile.
+    if (this.isUpdatePending || !this.isConnected || !this.#folds) return;
+    this.#fold();
+    if (!this.isUpdatePending) this.#held = null;
+    this.#watch([this, ...controls, ...this.renderRoot.querySelectorAll(".words")]);
+  }
+
+  /** Leaves alone what is watched already: watching it anew reports it once more, and inside the
+   * observer's own turn the browser calls that a loop. */
+  #watch(parts: Element[]): void {
+    const now = new Set(parts);
+    for (const part of this.#watched) if (!now.has(part)) this.#widths.unobserve(part);
+    for (const part of now) if (!this.#watched.has(part)) this.#widths.observe(part);
+    this.#watched = now;
+  }
+
+  /** Every part is in the page at its full width whatever is folded, so one look decides. */
+  #fold(): void {
+    // A hidden bar says nothing about the pane it will be shown in, so it keeps what it had.
+    if (this.isUpdatePending || !this.clientWidth) return;
+    const find = (selector: string) => this.renderRoot.querySelector(selector)!;
+    const style = getComputedStyle(this);
+    const gap = pixels(style, "column-gap");
+    const all = this.renderRoot.querySelector(".all");
+    const room =
+      pixels(style, "width") -
+      pixels(style, "padding-left", "padding-right") -
+      widthOf(find('[part="cancel"]')) -
+      gap -
+      (all ? widthOf(all) + marginsOf(all) : 0) -
+      marginsOf(find(".title")) -
+      gap -
+      marginsOf(find(".actions"));
+    const [now = 0, ...reserved] = [...this.renderRoot.querySelectorAll(".words")].map(widthOf);
+    const between = pixels(getComputedStyle(find(".actions")), "column-gap");
+    const buttons = this.#buttons.map(widthOf);
+    const more = this.#more && widthOf(this.#more);
+    const fits = (kept: number, number: number): boolean => {
+      const shown = buttons.slice(0, kept);
+      if (kept !== Infinity) shown.push(more!);
+      const actions = shown.reduce((sum, width) => sum + width + between, -between);
+      // Widths come in 64ths of a pixel, so a sum that just fits can come out a little over.
+      return number + actions <= room + 0.05;
+    };
+    const choices = [Infinity];
+    if (more !== null) {
+      const ordinary = this.actions.filter((action) => !action.destructive).length;
+      for (let kept = Math.max(ordinary - 1, 0); kept >= 0; kept--) choices.push(kept);
+    }
+    const last = choices.at(-1)!;
+    this.kept = choices.find((kept) => fits(kept, Math.max(now, ...reserved))) ?? last;
+    this.toggleAttribute("data-tight", !fits(last, now));
+  }
+
+  /** Folding an action into More, or out of it, takes the focus its control held. */
+  async #keepFocus(before: number): Promise<void> {
+    const held = this.#held;
+    if (!held || (held.isConnected && !held.inert)) return;
+    const buttons = this.#buttons;
+    const own = this.#ordered.findIndex(({ id }) => id === held.dataset.test);
+    const target = [
+      buttons[own],
+      this.#more,
+      ...buttons.slice(before),
+      this.renderRoot.querySelector<WtButton>('[part="cancel"]'),
+    ].find((control) => control && !control.inert && !control.disabled);
+    if (!target) return;
+    if (target !== this.#more) this.#more?.hide();
     // A control drawn in this update cannot take focus until it has drawn itself.
-    if (target instanceof LitElement) await target.updateComplete;
-    if (document.activeElement === document.body) target?.focus({ preventScroll: true });
+    await target.updateComplete;
+    if (this.shadowRoot!.activeElement === held || document.activeElement === document.body)
+      target.focus({ preventScroll: true });
   }
 
-  #standInFor(gone: HTMLElement): HTMLElement | undefined {
-    const unfolded = this.actions.filter((action) => !action.destructive).slice(1);
-    const ids = this.compact ? [] : [gone.dataset.test ?? "", ...unfolded.map(({ id }) => id)];
-    return (
-      [
-        ...ids.map((id) => `wt-button[data-test="${CSS.escape(id)}"]`),
-        "wt-row-actions",
-        '[part="cancel"]',
-      ]
-        .map((selector) => this.renderRoot.querySelector<WtButton | WtRowActions>(selector))
-        .find((control) => control && !control.disabled) ?? undefined
-    );
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) this.requestUpdate();
   }
 
   override disconnectedCallback(): void {
-    this.#width.disconnect();
-    cancelAnimationFrame(this.#widthFrame);
+    this.#watch([]);
     super.disconnectedCallback();
   }
 
@@ -372,58 +485,56 @@ export class WtSelectingHeader extends LitElement {
   }
 
   private renderActions() {
-    const ordinary = this.actions.filter((action) => !action.destructive);
-    const direct = this.compact ? ordinary.slice(0, 1) : ordinary;
-    const overflow = this.compact ? ordinary.slice(1) : [];
-    const buttons = (actions: readonly SelectingAction[]) =>
-      repeat(
-        actions,
-        (action) => action.id,
-        (action) =>
-          html`<wt-button
-            data-test=${action.id}
-            ?data-destructive=${action.destructive}
-            variant=${action.destructive ? "danger" : "secondary"}
-            .disabled=${Boolean(action.disabled && (action.destructive || !action.loading))}
-            .loading=${action.loading ?? false}
-            @click=${(event: Event) => this.activate(event, action)}
-            >${action.label}</wt-button
-          >`,
-      );
-    return html`<div class="actions">
-      ${buttons(direct)}
+    const ordered = this.#ordered;
+    const folded = ordered.slice(this.kept);
+    const button = (action: SelectingAction, index: number) =>
+      html`<wt-button
+        data-test=${index < this.kept ? action.id : nothing}
+        ?inert=${index >= this.kept}
+        ?data-destructive=${action.destructive}
+        variant=${action.destructive ? "danger" : "secondary"}
+        .disabled=${Boolean(action.disabled && (action.destructive || !action.loading))}
+        .loading=${action.loading ?? false}
+        @click=${(event: Event) => this.activate(event, action)}
+        >${action.label}</wt-button
+      >`;
+    const choice = (action: SelectingAction, index: number) =>
+      html`${
+          action.destructive && index > 0 && !folded[index - 1]!.destructive
+            ? html`<hr />`
+            : nothing
+        }<button
+          data-row-choice
+          type="button"
+          role="menuitem"
+          tabindex="-1"
+          data-test=${action.id}
+          ?data-destructive=${action.destructive}
+          ?disabled=${action.disabled || action.loading}
+          aria-busy=${action.loading ? "true" : nothing}
+          @click=${(event: Event) => this.activate(event, action)}
+        >
+          ${action.label}${action.loading ? html`<wt-spinner decorative></wt-spinner>` : nothing}
+        </button>`;
+    const id = (action: SelectingAction) => action.id;
+    return html`<div class="actions" ?data-folded=${folded.length > 0}>
+      ${repeat(ordered, id, button)}
       ${
-        overflow.length
+        ordered.length > 1
           ? html`<wt-row-actions
+              ?inert=${folded.length === 0}
               .label=${this.moreLabel}
-              .disabled=${overflow.every((action) => action.disabled && !action.loading)}
+              .disabled=${folded.every((action) => action.disabled && !action.loading)}
             >
               ${
-                overflow.some((action) => action.loading)
+                folded.some((action) => action.loading)
                   ? html`<wt-spinner slot="badge" decorative></wt-spinner>`
                   : nothing
               }
-              <div role="menu" aria-label=${this.moreLabel}>
-                ${overflow.map(
-                  (action) =>
-                    html`<button
-                      data-row-choice
-                      type="button"
-                      role="menuitem"
-                      tabindex="-1"
-                      data-test=${action.id}
-                      ?disabled=${action.disabled || action.loading}
-                      aria-busy=${action.loading ? "true" : nothing}
-                      @click=${(event: Event) => this.activate(event, action)}
-                    >
-                      ${action.label}${action.loading ? html`<wt-spinner decorative></wt-spinner>` : nothing}
-                    </button>`,
-                )}
-              </div>
+              <div role="menu" aria-label=${this.moreLabel}>${repeat(folded, id, choice)}</div>
             </wt-row-actions>`
           : nothing
       }
-      ${buttons(this.actions.filter((action) => action.destructive))}
     </div>`;
   }
 
@@ -471,23 +582,31 @@ export class WtSelectingHeader extends LitElement {
   private renderChosen(withAll: boolean) {
     // The status region stays mounted while closed, so a screen reader already watches it when
     // the first count arrives; text inserted together with a new live region is often not read.
+    const comma = this.label.indexOf(", ");
+    const reserved =
+      this.countWidthLabel && this.countWidthLabel + (comma < 0 ? "" : this.label.slice(comma));
+    const measured = this.#folds ? [this.label, reserved] : [];
     return html`<div class="chosen">
       ${withAll ? this.renderAll() : nothing}<span
         role="status"
         part="count"
         class=${this.open ? "title" : "visually-hidden"}
-        data-width-label=${this.countWidthLabel || nothing}
+        data-width-label=${reserved || nothing}
         >${this.open ? this.renderCount() : nothing}</span
-      >
+      >${measured.map((label) => {
+        const [counted, outOfSight] = splitLabel(label);
+        return html`<span
+          class="words"
+          aria-hidden="true"
+          data-counted=${counted}
+          data-out-of-sight=${outOfSight}
+        ></span>`;
+      })}
     </div>`;
   }
 
-  /** The label's first word, the words after it, and what follows the comma: the only place the
-   * number may take a second line. */
   private renderCount() {
-    const comma = this.label.indexOf(", ");
-    const counted = comma < 0 ? this.label : this.label.slice(0, comma + 1);
-    const outOfSight = comma < 0 ? "" : this.label.slice(comma + 2);
+    const [counted, outOfSight] = splitLabel(this.label);
     const [first = ""] = counted.match(/^\S*/)!;
     return html`<span
       ><span class="counted"
@@ -498,24 +617,10 @@ export class WtSelectingHeader extends LitElement {
   }
 
   override render() {
-    const dashboard = this.open && this.layout === "dashboard";
-    const withAll = dashboard && this.selectAllLabel !== "";
-    const parts = [
-      ...(this.open ? ["cancel"] : []),
-      // With a box, the narrow bar keeps the box in the row nearest the list's own boxes.
-      ...(withAll && this.compact ? ["actions", "chosen"] : ["chosen"]),
-      ...(dashboard && !(withAll && this.compact) ? ["actions"] : []),
-    ];
-    return repeat(
-      parts,
-      (part) => part,
-      (part) =>
-        part === "cancel"
-          ? this.renderCancel()
-          : part === "actions"
-            ? this.renderActions()
-            : this.renderChosen(withAll),
-    );
+    const withAll = this.#folds && this.selectAllLabel !== "";
+    return html`${this.open ? this.renderCancel() : nothing}${this.renderChosen(withAll)}${
+      this.#folds ? this.renderActions() : nothing
+    }`;
   }
 }
 

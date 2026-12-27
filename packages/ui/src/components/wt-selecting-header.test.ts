@@ -50,6 +50,7 @@ const colour = (el: Element, token: string) =>
 const inner = (el: Element, selector: string) =>
   el.shadowRoot!.querySelector(selector)!.shadowRoot!.querySelector("button")!;
 const clear = "rgba(0, 0, 0, 0)";
+const isFolded = (el: Element) => el.shadowRoot!.querySelector(".actions[data-folded]") !== null;
 
 describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (theme) => {
   it.each([
@@ -82,7 +83,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
 
   it("draws ordinary white buttons, and Delete in red words and a red line", async () => {
     const el = await dashboardBar(theme);
-    el.parentElement!.style.inlineSize = "350px";
+    el.parentElement!.style.inlineSize = "900px";
     el.actions = [
       { id: "move", label: "Move to…" },
       { id: "available", label: "Mark available" },
@@ -98,10 +99,13 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     const ordinary = [colour(el, "text"), surface, colour(el, "border"), "1px"];
     const red = [colour(el, "danger"), surface, colour(el, "danger"), "1px"];
     expect(paint(inner(el, '[data-test="move"]'))).toEqual(ordinary);
-    expect(paint(inner(el, "wt-row-actions"))).toEqual(ordinary);
     expect(paint(inner(el, '[data-test="delete"]'))).toEqual(red);
     await page.getByRole("button", { name: "Delete" }).hover();
     expect(paint(inner(el, '[data-test="delete"]'))).toEqual(red);
+    el.parentElement!.style.inlineSize = "350px";
+    await pastObserversLook();
+    expect(paint(inner(el, '[data-test="move"]'))).toEqual(ordinary);
+    expect(paint(inner(el, "wt-row-actions:not([inert])"))).toEqual(ordinary);
   });
 
   it("fades a Delete that cannot be pressed to 0.7, whether or not anything is ticked", async () => {
@@ -133,9 +137,9 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     await el.updateComplete;
     for (const control of [
       () => inner(el, '[part="cancel"]'),
+      () => el.shadowRoot!.querySelector(".tick-box")!,
       () => inner(el, '[data-test="move"]'),
       () => inner(el, "wt-row-actions"),
-      () => el.shadowRoot!.querySelector(".tick-box")!,
     ]) {
       await userEvent.tab();
       const ring = getComputedStyle(control());
@@ -154,7 +158,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
   });
 });
 
-it("puts secondary actions under More at phone width and sends the chosen action once", async () => {
+it("puts Delete and what else does not fit under More, and sends the chosen action once", async () => {
   const el = (await mount(
     '<wt-selecting-header layout="dashboard" open label="2 selected" cancel-label="Cancel" more-label="More actions">',
   )) as WtSelectingHeader;
@@ -177,18 +181,18 @@ it("puts secondary actions under More at phone width and sends the chosen action
   expect(dots.shadowRoot!.querySelector("svg path")).not.toBeNull();
   expect(getComputedStyle(dots).color).toBe(getComputedStyle(trigger).color);
   expect(page.getByRole("button", { name: "Mark available" }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Delete" }).query()).toBeNull();
   const move = page.getByRole("button", { name: "Move to…" }).element();
-  const remove = page.getByRole("button", { name: "Delete" }).element();
   const exit = page.getByRole("button", { name: "Cancel" }).element();
-  const count = region(el).getBoundingClientRect();
-  expect(exit.getBoundingClientRect().top).toBeLessThan(count.bottom);
-  expect(move.getBoundingClientRect().top).toBeGreaterThanOrEqual(count.bottom);
-  expect(remove.getBoundingClientRect().left).toBeGreaterThan(move.getBoundingClientRect().left);
+  expect(move.getBoundingClientRect().top).toBe(exit.getBoundingClientRect().top);
+  expect(trigger.getBoundingClientRect().left).toBeGreaterThan(move.getBoundingClientRect().right);
+  expect(trigger.getBoundingClientRect().top).toBe(exit.getBoundingClientRect().top);
   await page.getByRole("button", { name: "Move to…" }).click();
   expect(move.matches(":focus")).toBe(true);
   expect(activated).toEqual([{ action: "move" }]);
-  el.focusAction("delete");
-  expect(remove.matches(":focus")).toBe(true);
+  el.focusCancel();
+  el.focusAction("move");
+  expect(move.matches(":focus")).toBe(true);
   expect(activated).toEqual([{ action: "move" }]);
   await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Mark available" }).click();
@@ -216,28 +220,19 @@ it("puts secondary actions under More at phone width and sends the chosen action
   expect(page.getByRole("button", { name: "More actions" }).query()).toBeNull();
 });
 
-it("opens in a narrow pane already in its two-row layout, with no frame drawn wide first", async () => {
-  const el = (await mount(
-    '<wt-selecting-header layout="dashboard" label="2 selected" cancel-label="Cancel" more-label="More actions">',
-  )) as WtSelectingHeader;
-  el.parentElement!.style.inlineSize = "378px";
-  el.actions = [
-    { id: "move", label: "Move to…" },
-    { id: "delete", label: "Delete", destructive: true },
-  ];
+it("opens in a narrow pane already folded, with no frame drawn wide first", async () => {
+  const el = await dashboardBar();
+  el.parentElement!.style.inlineSize = "250px";
   el.open = true;
   await el.updateComplete;
-  expect(el.hasAttribute("data-compact")).toBe(true);
+  expect(isFolded(el)).toBe(true);
+  const changes = foldChanges(el);
   await pastObserversLook();
-  expect(el.hasAttribute("data-compact")).toBe(true);
-  const count = region(el).getBoundingClientRect();
-  const exit = page.getByRole("button", { name: "Cancel" }).element();
-  const move = page.getByRole("button", { name: "Move to…" }).element();
-  expect(exit.getBoundingClientRect().top).toBeLessThan(count.bottom);
-  expect(move.getBoundingClientRect().top).toBeGreaterThanOrEqual(count.bottom);
+  expect(changes()).toEqual([]);
+  expect(place(el, "wt-row-actions").top).toBe(place(el, '[part="cancel"]').top);
 });
 
-it("opens in a wide pane on one row straight away", async () => {
+it("opens in a wide pane with everything in the bar straight away", async () => {
   const el = (await mount(
     '<wt-selecting-header layout="dashboard" label="2 selected" cancel-label="Cancel" more-label="More actions">',
   )) as WtSelectingHeader;
@@ -248,9 +243,9 @@ it("opens in a wide pane on one row straight away", async () => {
   ];
   el.open = true;
   await el.updateComplete;
-  expect(el.hasAttribute("data-compact")).toBe(false);
+  expect(isFolded(el)).toBe(false);
   await pastObserversLook();
-  expect(el.hasAttribute("data-compact")).toBe(false);
+  expect(isFolded(el)).toBe(false);
   const count = region(el).getBoundingClientRect();
   const move = page.getByRole("button", { name: "Move to…" }).element();
   expect(move.getBoundingClientRect().top).toBeLessThan(count.bottom);
@@ -268,104 +263,89 @@ const dashboardBar = async (theme?: "light" | "dark"): Promise<WtSelectingHeader
   return el;
 };
 
-/** Every change to `data-compact` from now on, as the value it changed to. */
-const compactChanges = (el: Element): (() => boolean[]) => {
+/** Every change to what is folded from now on, as whether anything then was. */
+const foldChanges = (el: Element): (() => boolean[]) => {
   const seen: boolean[] = [];
-  const watch = new MutationObserver((records) => {
-    for (const record of records)
-      seen.push((record.target as Element).hasAttribute("data-compact"));
-  });
-  watch.observe(el, { attributeFilter: ["data-compact"] });
+  const watch = new MutationObserver((records) => seen.push(...records.map(() => isFolded(el))));
+  watch.observe(el.shadowRoot!, { attributeFilter: ["inert"], subtree: true });
   return () => {
-    for (const record of watch.takeRecords())
-      seen.push((record.target as Element).hasAttribute("data-compact"));
+    seen.push(...watch.takeRecords().map(() => isFolded(el)));
     watch.disconnect();
     return seen;
   };
 };
 
-/** The inline padding the open bar draws, read from the same tokens its style uses. */
-const openInlinePadding = (el: Element): number => {
-  const probe = document.createElement("div");
-  probe.style.padding = "0 var(--wt-space-1)";
-  el.parentElement!.append(probe);
-  const { paddingLeft, paddingRight } = getComputedStyle(probe);
-  probe.remove();
-  return parseFloat(paddingLeft) + parseFloat(paddingRight);
-};
-
-it.each([
-  [
-    "630 px of room for its contents, under the cutoff only once its padding is taken off",
-    630,
-    true,
-  ],
-  ["exactly 640 px of room for its contents", 640, true],
-  ["641 px of room for its contents", 641, false],
-])("opens in its final layout with %s", async (_, content, compact) => {
+it("folds by its unscaled width in a pane drawn at three quarters of its size", async () => {
   const el = await dashboardBar();
-  el.parentElement!.style.inlineSize = `${content + openInlinePadding(el)}px`;
+  el.parentElement!.style.inlineSize = "900px";
   el.open = true;
   await el.updateComplete;
-  expect(el.hasAttribute("data-compact")).toBe(compact);
-  await pastObserversLook();
-  expect(el.hasAttribute("data-compact")).toBe(compact);
+  // The least room that holds everything, from what stands to either side of the free room.
+  const free = place(el, '[data-test="delete"]').left - place(el, '[data-test="move"]').right - 8;
+  const least = Math.ceil(900 - free);
+  for (const [width, folds] of [
+    [least, false],
+    [least - 1, true],
+  ] as const) {
+    el.open = false;
+    el.parentElement!.style.cssText = `inline-size: ${width}px; transform: scale(0.75)`;
+    await el.updateComplete;
+    el.open = true;
+    await el.updateComplete;
+    expect(isFolded(el), `${width} px`).toBe(folds);
+    const changes = foldChanges(el);
+    await pastObserversLook();
+    expect(changes()).toEqual([]);
+  }
 });
 
-it("opens in an 800 px pane scaled to 600 px on screen on one row, as its unscaled width calls for", async () => {
-  const el = await dashboardBar();
-  el.parentElement!.style.cssText = "inline-size: 800px; transform: scale(0.75)";
-  el.open = true;
-  await el.updateComplete;
-  expect(el.hasAttribute("data-compact")).toBe(false);
-  const changes = compactChanges(el);
-  await pastObserversLook();
-  expect(changes()).toEqual([]);
-});
-
-it("takes its two-row layout as soon as an open till bar in a narrow pane becomes a dashboard bar", async () => {
+it("folds as soon as an open till bar in a narrow pane becomes a dashboard bar", async () => {
   const el = (await mount(
     '<wt-selecting-header open label="2 selected" cancel-label="Cancel" more-label="More actions">',
   )) as WtSelectingHeader;
-  el.parentElement!.style.inlineSize = "378px";
+  el.parentElement!.style.inlineSize = "250px";
+  el.actions = [
+    { id: "move", label: "Move to…" },
+    { id: "delete", label: "Delete", destructive: true },
+  ];
   el.layout = "dashboard";
   await el.updateComplete;
-  expect(el.hasAttribute("data-compact")).toBe(true);
+  expect(isFolded(el)).toBe(true);
   await pastObserversLook();
-  expect(el.hasAttribute("data-compact")).toBe(true);
+  expect(isFolded(el)).toBe(true);
 });
 
-it("opened while its pane is hidden, draws one row throughout once shown in a wide pane", async () => {
+it("opened while its pane is hidden, draws everything in the bar throughout once shown in a wide pane", async () => {
   const el = await dashboardBar();
   el.parentElement!.style.cssText = "inline-size: 900px; display: none";
   el.open = true;
   await el.updateComplete;
   await pastObserversLook();
-  const changes = compactChanges(el);
+  const changes = foldChanges(el);
   el.parentElement!.style.display = "";
   await pastObserversLook();
   expect(changes()).toEqual([]);
-  expect(el.hasAttribute("data-compact")).toBe(false);
+  expect(isFolded(el)).toBe(false);
 });
 
-it("open in a narrow pane that is hidden and shown again, keeps its two rows throughout", async () => {
+it("open in a narrow pane that is hidden and shown again, stays folded throughout", async () => {
   const el = await dashboardBar();
-  el.parentElement!.style.inlineSize = "378px";
+  el.parentElement!.style.inlineSize = "250px";
   el.open = true;
   await el.updateComplete;
   await pastObserversLook();
-  const changes = compactChanges(el);
+  const changes = foldChanges(el);
   el.parentElement!.style.display = "none";
   await pastObserversLook();
   el.parentElement!.style.display = "";
   await pastObserversLook();
   expect(changes()).toEqual([]);
-  expect(el.hasAttribute("data-compact")).toBe(true);
+  expect(isFolded(el)).toBe(true);
 });
 
-it("reopened in a wide pane, stays on one row even though it was narrow just before it closed", async () => {
+it("reopened in a wide pane, has nothing folded even though it was narrow just before it closed", async () => {
   const el = await dashboardBar();
-  el.parentElement!.style.inlineSize = "378px";
+  el.parentElement!.style.inlineSize = "250px";
   el.open = true;
   await el.updateComplete;
   // Resolves just after the bar's own observer has seen the narrow width and queued its next-frame look.
@@ -381,8 +361,8 @@ it("reopened in a wide pane, stays on one row even though it was narrow just bef
   el.parentElement!.style.inlineSize = "900px";
   el.open = true;
   await el.updateComplete;
-  expect(el.hasAttribute("data-compact")).toBe(false);
-  const changes = compactChanges(el);
+  expect(isFolded(el)).toBe(false);
+  const changes = foldChanges(el);
   await pastObserversLook();
   expect(changes()).toEqual([]);
 });
@@ -406,7 +386,7 @@ it("disables More while there are no selected rows", async () => {
   el.open = true;
   await el.updateComplete;
   await expect.element(page.getByRole("button", { name: "More actions" })).toBeDisabled();
-  await expect.element(page.getByRole("button", { name: "Delete" })).toBeDisabled();
+  await expect.element(page.getByRole("button", { name: "Move to…" })).toBeDisabled();
 });
 
 describe("the number", () => {
@@ -672,7 +652,7 @@ it("lets the count take its own label's width where the screen reserves none", a
   expect(region(el).getBoundingClientRect().width).toBeGreaterThan(narrow);
 });
 
-it("keeps focus on Delete when the bar narrows to phone width and More replaces Mark available", async () => {
+it("moves focus from Delete to More when the bar narrows to phone width", async () => {
   const el = (await mount(
     '<wt-selecting-header layout="dashboard" open label="2 selected" cancel-label="Cancel" more-label="More actions">',
   )) as WtSelectingHeader;
@@ -682,7 +662,7 @@ it("keeps focus on Delete when the bar narrows to phone width and More replaces 
     { id: "available", label: "Mark available" },
     { id: "delete", label: "Delete", destructive: true },
   ];
-  await vi.waitFor(() => expect(el.hasAttribute("data-compact")).toBe(false));
+  await vi.waitFor(() => expect(isFolded(el)).toBe(false));
   await el.updateComplete;
   el.focusAction("delete");
   expect(el.focusedAction()).toBe("delete");
@@ -691,7 +671,9 @@ it("keeps focus on Delete when the bar narrows to phone width and More replaces 
     expect(page.getByRole("button", { name: "More actions" }).query()).not.toBeNull(),
   );
   expect(page.getByRole("button", { name: "Mark available" }).query()).toBeNull();
-  expect(el.focusedAction()).toBe("delete");
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("wt-row-actions")),
+  );
 });
 
 it("draws each desktop action once in order, and keeps a running one reachable by Tab and the same width", async () => {
@@ -709,7 +691,7 @@ it("draws each desktop action once in order, and keeps a running one reachable b
     { id: "delete", label: "Delete", destructive: true, ...state.delete },
   ];
   el.actions = actions({});
-  await vi.waitFor(() => expect(el.hasAttribute("data-compact")).toBe(false));
+  await vi.waitFor(() => expect(isFolded(el)).toBe(false));
   await el.updateComplete;
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true }).element() as HTMLButtonElement;
@@ -763,6 +745,7 @@ it("keeps More enabled at phone width while it holds a running action, lists onl
   expect(items.map((item) => [item.textContent!.trim(), item.disabled])).toEqual([
     ["Mark available", true],
     ["Mark unavailable", true],
+    ["Delete", false],
   ]);
   await userEvent.keyboard("{Escape}");
 
@@ -785,7 +768,7 @@ it("puts Cancel before the count in the till's bar", async () => {
 });
 
 it.each([350, 900])(
-  "keeps Cancel at the left and Delete at the right edge at %i px, away from the other actions",
+  "keeps Cancel at the left, and Delete or the More that holds it at the right edge, at %i px",
   async (width) => {
     const el = await dashboardBar();
     el.parentElement!.style.inlineSize = `${width}px`;
@@ -797,10 +780,13 @@ it.each([350, 900])(
     el.open = true;
     await el.updateComplete;
     const bar = el.getBoundingClientRect();
-    const last = width === 350 ? "wt-row-actions" : '[data-test="available"]';
+    const [before, last] =
+      width === 350
+        ? ['[data-test="move"]', "wt-row-actions"]
+        : ['[data-test="available"]', '[data-test="delete"]'];
     expect(place(el, '[part="cancel"]').left).toBe(bar.left + 4);
-    expect(place(el, '[data-test="delete"]').right).toBeCloseTo(bar.right - 4);
-    expect(place(el, '[data-test="delete"]').left).toBeGreaterThan(place(el, last).right + 8);
+    expect(place(el, last).right).toBeCloseTo(bar.right - 4);
+    expect(place(el, last).left).toBeGreaterThanOrEqual(place(el, before).right + 8);
     expect(box(el)).toBeNull();
   },
 );
@@ -852,7 +838,7 @@ describe("the tick box for all", () => {
     expect(box(el).checked).toBe(false);
   });
 
-  it("stands before the count on one row when wide, and on a phone under Cancel and Delete", async () => {
+  it("stands between Cancel and the count, wide and on a phone", async () => {
     const { el } = await withBox(1, 3);
     const order = async () => {
       const seen: string[] = [];
@@ -864,18 +850,15 @@ describe("the tick box for all", () => {
       }
       return seen;
     };
-    expect(place(el, ".all").left).toBeGreaterThan(place(el, '[part="cancel"]').right);
-    expect(place(el, '[part="count"]').left - place(el, ".tick-box").right).toBeCloseTo(8);
-    expect(await order()).toEqual(["Cancel", "box", "Delete"]);
     const status = region(el);
-
-    el.parentElement!.style.inlineSize = "350px";
-    await vi.waitFor(() => expect(el.hasAttribute("data-compact")).toBe(true));
-    await el.updateComplete;
-    expect(place(el, '[data-test="delete"]').top).toBe(place(el, '[part="cancel"]').top);
-    expect(place(el, ".all").top).toBeGreaterThanOrEqual(place(el, '[part="cancel"]').bottom);
-    expect(place(el, ".tick-box").left).toBe(place(el, '[part="cancel"]').left);
-    expect(await order()).toEqual(["Cancel", "Delete", "box"]);
+    for (const width of [900, 350]) {
+      el.parentElement!.style.inlineSize = `${width}px`;
+      await pastObserversLook();
+      expect(place(el, ".tick-box").left).toBeGreaterThan(place(el, '[part="cancel"]').right);
+      expect(place(el, '[part="count"]').left - place(el, ".tick-box").right).toBeCloseTo(8);
+      expect(place(el, ".all").top).toBe(place(el, '[part="cancel"]').top);
+      expect(await order()).toEqual(["Cancel", "box", "Delete"]);
+    }
     expect(region(el)).toBe(status);
   });
 
@@ -923,7 +906,7 @@ describe("the tick box for all", () => {
   });
 });
 
-describe("crossing between one row and two", () => {
+describe("folding and unfolding", () => {
   const openAt = async (width: number, selectAllLabel: string) => {
     const el = await dashboardBar();
     el.parentElement!.style.inlineSize = `${width}px`;
@@ -938,10 +921,10 @@ describe("crossing between one row and two", () => {
     return el;
   };
   const cross = async (el: WtSelectingHeader, width: number) => {
-    const compact = width === 350;
-    expect(el.hasAttribute("data-compact")).toBe(!compact);
+    const folds = width === 350;
+    expect(isFolded(el)).toBe(!folds);
     el.parentElement!.style.inlineSize = `${width}px`;
-    await vi.waitFor(() => expect(el.hasAttribute("data-compact")).toBe(compact));
+    await vi.waitFor(() => expect(isFolded(el)).toBe(folds));
     await frames(2);
   };
   const part = (el: Element, selector: string) =>
@@ -952,10 +935,8 @@ describe("crossing between one row and two", () => {
   const kept: [name: string, selector: string, selectAllLabel: string][] = [
     ["Cancel", '[part="cancel"]', ""],
     ["the first action", action("move"), ""],
-    ["Delete", action("delete"), ""],
     ["Cancel, beside a tick box", '[part="cancel"]', "Select all"],
     ["the first action, beside a tick box", action("move"), "Select all"],
-    ["Delete, beside a tick box", action("delete"), "Select all"],
     ["the tick box", '[name="select-all"]', "Select all"],
   ];
   it.each(
@@ -973,18 +954,16 @@ describe("crossing between one row and two", () => {
   });
 
   it.each([
-    ["More when an action folds into it", {}, more],
-    ["Cancel when More cannot be pressed", { disabled: true }, '[part="cancel"]'],
-  ])("hands focus to %s", async (_name, state, target) => {
+    ["More when an action folds into it", "available", {}, more],
+    ["More when Delete folds into it", "delete", {}, more],
+    ["Cancel when More cannot be pressed", "available", { disabled: true }, '[part="cancel"]'],
+  ])("hands focus to %s", async (_name, from, state, target) => {
     const el = await openAt(900, "Select all");
-    part(el, action("available")).focus();
-    el.actions = el.actions.map((each) =>
-      each.id.endsWith("available") ? { ...each, ...state } : each,
-    );
+    part(el, action(from)).focus();
     // In the same turn as the crossing, before the disabled action could lose focus by itself.
-    (el as unknown as { compact: boolean }).compact = true;
+    el.actions = el.actions.map((each) => ({ ...each, ...state }));
     el.parentElement!.style.inlineSize = "350px";
-    await vi.waitFor(() => expect(part(el, more)).not.toBeNull());
+    await vi.waitFor(() => expect(isFolded(el)).toBe(true));
     await frames(2);
     expect(el.shadowRoot!.activeElement).toBe(part(el, target));
   });
@@ -992,6 +971,7 @@ describe("crossing between one row and two", () => {
   it.each([
     ["the first action out of the menu", [], action("available")],
     ["the next one when that is disabled", ["available"], action("unavailable")],
+    ["Delete when only that can be pressed", ["available", "unavailable"], action("delete")],
   ])("hands focus from More to %s when widening", async (_name, disabled: string[], target) => {
     const el = await openAt(350, "Select all");
     el.actions = el.actions.map((each) => ({ ...each, disabled: disabled.includes(each.id) }));
@@ -1007,11 +987,10 @@ describe("crossing between one row and two", () => {
     part(el, more).focus();
     el.actions = el.actions.map((each) => ({
       ...each,
-      disabled: each.id.endsWith("available"),
+      disabled: each.id !== "move",
     }));
-    (el as unknown as { compact: boolean }).compact = false;
     el.parentElement!.style.inlineSize = "900px";
-    await vi.waitFor(() => expect(part(el, more)).toBeNull());
+    await vi.waitFor(() => expect(isFolded(el)).toBe(false));
     await frames(2);
     expect(el.shadowRoot!.activeElement).toBe(part(el, '[part="cancel"]'));
   });
@@ -1024,6 +1003,19 @@ describe("crossing between one row and two", () => {
     expect(el.shadowRoot!.activeElement).toBe(choice);
     await cross(el, 900);
     expect(el.shadowRoot!.activeElement).toBe(part(el, action("unavailable")));
+  });
+
+  it("closes More and follows an open menu's choice that comes out while others stay", async () => {
+    const el = await openAt(350, "");
+    await page.getByRole("button", { name: "More actions" }).click();
+    const choice = page.getByRole("menuitem", { name: "Mark available" }).element();
+    (choice as HTMLElement).focus();
+    el.parentElement!.style.inlineSize = "480px";
+    await vi.waitFor(() => expect(part(el, action("available"))).not.toBeNull());
+    await frames(2);
+    expect(isFolded(el)).toBe(true);
+    expect(el.shadowRoot!.activeElement).toBe(part(el, action("available")));
+    expect(page.getByRole("menuitem").query()).toBeNull();
   });
 
   it.each([
@@ -1040,33 +1032,4 @@ describe("crossing between one row and two", () => {
     await cross(el, from);
     expect(document.activeElement).toBe(document.body);
   });
-});
-
-it.each([
-  ["wide, with no tick box", 900, ""],
-  ["wide", 900, "Select all"],
-  ["on a phone", 350, "Select all"],
-])("keeps Cancel level with the first line of actions that wrap, %s", async (_, width, all) => {
-  const el = await dashboardBar();
-  el.parentElement!.style.inlineSize = `${width}px`;
-  el.actions = [
-    { id: "move", label: "Move to another category…" },
-    { id: "available", label: "Mark as available for sale everywhere" },
-    { id: "unavailable", label: "Mark as not available for sale anywhere" },
-    { id: "delete", label: "Delete for good and all", destructive: true },
-  ];
-  Object.assign(el, {
-    open: true,
-    label: "1234 products selected",
-    selectAllLabel: all,
-    selectableCount: 2000,
-  });
-  await el.updateComplete;
-  const exit = place(el, '[part="cancel"]');
-  expect(place(el, '[data-test="move"]').top).toBe(exit.top);
-  expect(place(el, '[data-test="delete"]').top).toBeGreaterThanOrEqual(exit.bottom);
-  if (width === 900) {
-    const count = place(el, '[part="count"]');
-    expect((count.top + count.bottom) / 2).toBeCloseTo((exit.top + exit.bottom) / 2);
-  }
 });

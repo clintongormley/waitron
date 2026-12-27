@@ -75,7 +75,6 @@ describe.each(["light", "dark"] as const)("wt-selecting-header a11y (%s theme)",
     });
     header.actions = [{ id: "delete", label: "Delete", destructive: true, disabled: !selected }];
     header.style.inlineSize = `${width}px`;
-    await vi.waitFor(() => expect(header.hasAttribute("data-compact")).toBe(width === 350));
     await header.updateComplete;
     await expectNoA11yViolations(host);
   });
