@@ -414,6 +414,9 @@ Os dispositivos nunca axustan por si sós o reloxo do servidor.
 
 O servidor envía un correo a quen pode xestionar o sistema e ten enderezo de correo nos seguintes casos.
 
+- Pode que falten facturas na Axencia Tributaria. Precisas un servidor de correo propio para
+  recibir este aviso. Se o servidor se reinicia, podes recibir o aviso outra vez ou perder un que
+  estaba pendente de envío.
 - Quedan uns 2 GB libres ou menos despois de eliminar as copias antigas que pode eliminar.
 - O disco está cheo e non se pode gardar nada.
 - O reloxo marca unha data anterior ao 28 de outubro de 2024 e non se pode rexistrar ningunha venda.

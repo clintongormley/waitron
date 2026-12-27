@@ -46,3 +46,11 @@ files:
 - packages/fiscal-verifactu/src/submission-alerts.ts
 - packages/fiscal-verifactu/src/submission-alerts.test.ts
 - packages/fiscal-verifactu/src/refused-correction.test.ts
+
+## 27 December 2026 · Build decisions
+
+The watcher waived the Lane L read and cleared the simpler restart option at 03:13.
+The minute check remembers the warning in memory, like other temporary box warnings.
+A restart can repeat it or cancel a pending send. The five box-status guides describe
+that limit. Cloud delivery remains in docs/backlog/box.md. Lane P supplied the words
+and the watcher cleared the Open Alerts button and plain link at 03:25.

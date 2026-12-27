@@ -10,7 +10,7 @@ import type { HeardHoldings } from "./old-box-holdings.js";
 import { startResetOrderDuty } from "./reset-order-duty.js";
 import { readReplacedResetPhase } from "./replaced-reset.js";
 import { mountReturnRecordsApi } from "./return-records-api.js";
-import { refusedInvoices, returnStopAlertSource, type ReturnStops } from "./return-stop-alert.js";
+import { returnStopAlertSource, type ReturnStops } from "./return-stop-alert.js";
 import { mountResetOrderApi } from "./reset-order-api.js";
 import { CLOUD_STAFF_CERT_FILE, SERVER_PEM_FILE, TAX_OFFICE_DOWNLOADS_DIR } from "@waitron/store";
 import {
@@ -284,6 +284,7 @@ import {
   readBoxEmailContext,
   readOpenEmailedIncidents,
   createBoxEmailDuty,
+  filingWarning,
   boxAlertMailJob,
   transientBoxAlertMail,
 } from "./box-alert-email.js";
@@ -3437,14 +3438,9 @@ async function bootServer(
   const upgradeResultCache = createTtlCache<LastOfferedUpgrade | null>({ ttlMs: 60_000, now });
   const readLastOfferedUpgrade = () =>
     upgradeResultCache.get("result", async () => (await hostClient.lastOfferedUpgrade?.()) ?? null);
+  const fiscalOutbox = enabledFiscal.outbox;
   const boxEmails = createBoxEmailDuty({
-    filingWarning: async () => {
-      const read = enabledFiscal.outbox?.needsAttention;
-      if (!filesRecords() || !read) return false;
-      return db.withWriteLock(
-        async () => (await read(db, node.nodeId)) || (await refusedInvoices(db, returnStops)),
-      );
-    },
+    filingWarning: filingWarning(db, node.nodeId, filesRecords, fiscalOutbox, returnStops),
     db,
     now,
     disk: diskFull,
@@ -3703,7 +3699,6 @@ async function bootServer(
     { disk: diskFull, space: freeSpace },
     enabledAtStart,
   );
-  const fiscalOutbox = enabledFiscal.outbox;
   mountBoxHealthApi(
     app,
     {

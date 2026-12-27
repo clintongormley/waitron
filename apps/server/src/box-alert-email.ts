@@ -1,3 +1,6 @@
+import type { FiscalOutboxSeat } from "@waitron/fiscal";
+import type { NodeId } from "@waitron/shared";
+import { refusedInvoices, type ReturnStops } from "./return-stop-alert.js";
 import type { MailLogo } from "./mail-brand.js";
 import { noticeEmail, readNoticeLogo, type NoticeDetails } from "./text-email.js";
 import { catalanTemplate } from "./i18n/catalan-mail.js";
@@ -362,8 +365,8 @@ export function createBoxEmailDuty(deps: {
   now: () => Date;
   disk: Pick<DiskFullState, "since">;
   space: Pick<FreeSpaceState, "current">;
-  /** The enabled modules' notices, read in turns. */
   filingWarning?: () => Promise<boolean>;
+  /** The enabled modules' notices, read in turns. */
   moduleNotices: () => Promise<StaffNoticesRead>;
   emailedIncidents: () => Promise<readonly EmailedIncident[]>;
   /** The backup run's memory of its last stop. */
@@ -729,5 +732,21 @@ export function boxAlertMailJob(
     async onStop() {
       duty.halt();
     },
+  };
+}
+
+export function filingWarning(
+  db: Database,
+  nodeId: NodeId,
+  filesRecords: () => boolean,
+  outbox: FiscalOutboxSeat | undefined,
+  stops: ReturnStops,
+) {
+  return async () => {
+    const read = outbox?.needsAttention;
+    if (!filesRecords() || !read) return false;
+    return db.withWriteLock(
+      async () => (await read(db, nodeId)) || (await refusedInvoices(db, stops)),
+    );
   };
 }
