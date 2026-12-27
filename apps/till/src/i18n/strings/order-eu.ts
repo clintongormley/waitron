@@ -321,6 +321,7 @@ export const basqueOrderEntry = {
   "table.actions_title": "Mahaiko ekintzak",
   "table.at_the_pass": "Pasean",
   "table.awaiting_payment": "Ordaintzeko",
+  "table.no_longer_awaiting_payment": "Eskaera hau jada ez dago ordaintzeko zain.",
   "table.being_paid_on": "Kobratzen ari dira ({bill})",
   "table.bill_actions": "Kontuko ekintzak",
   "table.bill_credited":

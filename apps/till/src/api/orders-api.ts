@@ -309,6 +309,11 @@ export class OrdersApi extends FloorApi {
     super(request);
     this.#request = request;
   }
+  payGuestOrder(tableId: string, submissionId: string): Promise<{ billId: string }> {
+    return this.#request(`/api/tables/${encodeURIComponent(tableId)}/guest-job/pay`, "POST", {
+      submissionId,
+    });
+  }
   getKitchenNote(scope: KitchenNoteScope, options: ReadOptions = {}): Promise<KitchenNoteSnapshot> {
     const path =
       "partyId" in scope

@@ -140,7 +140,12 @@ export function tableRow(
 ): TemplateResult {
   const { table, kind, name, marks } = job;
   const notSent = kind !== "phone-order" && showsNotSent({ kind, marks });
-  return html`<li class="floor-job" data-job=${kind} data-job-table=${table.id}>
+  return html`<li
+    class="floor-job"
+    data-job=${kind}
+    ?data-guest-payment=${!!table.guestPayment}
+    data-job-table=${table.id}
+  >
     <button
       class="floor-job-open floor-job-table"
       data-floor-table=${table.id}
@@ -323,6 +328,16 @@ function otherRows({ other, orders }: Jobs, actions: ListActions, now: number) {
           (job) => job.key,
           (job) => {
             const { table, kind, name: label } = job;
+            const details = [
+              ...(job.guestJobs?.map(
+                (extra) =>
+                  html` <div class="floor-job-answers floor-job-guest">
+                    <span class="floor-job-words">${jobWords(extra)}</span>
+                    ${guestAnswer(extra, actions)}
+                  </div>`,
+              ) ?? []),
+              ...(extras.get(job) ?? []),
+            ];
             if (kind === "reserved" && table.nextReservation?.due) {
               return tableRow(
                 job,
@@ -335,7 +350,7 @@ function otherRows({ other, orders }: Jobs, actions: ListActions, now: number) {
                       () => actions.moveBooking!.open(table),
                       actions.offline,
                     ),
-                extras.get(job),
+                details,
               );
             }
             const warning = kind === "table-warning" ? tableWarning(table.signals) : undefined;
@@ -365,16 +380,7 @@ function otherRows({ other, orders }: Jobs, actions: ListActions, now: number) {
                           table.movableDeliveries?.length
                         ? actionFor(t("floor.move_delivery"), () => actions.moveDelivery!(table))
                         : guestAnswer(job, actions);
-            return tableRow(job, actions, button, [
-              ...(job.guestJobs?.map(
-                (extra) =>
-                  html` <div class="floor-job-answers floor-job-guest">
-                    <span class="floor-job-words">${jobWords(extra)}</span>
-                    ${guestAnswer(extra, actions)}
-                  </div>`,
-              ) ?? []),
-              ...(extras.get(job) ?? []),
-            ]);
+            return tableRow(job, actions, button, details);
           },
         )}
       </ul> `;
@@ -571,7 +577,7 @@ export const floorJobListStyles = css`
   .floor-job[data-job="bill"] {
     --job-color: var(--wt-color-table-bill);
   }
-  .floor-job[data-job="nothing-needed"],
+  .floor-job[data-job="nothing-needed"]:not([data-guest-payment]),
   .floor-job:is([data-job="not-sent"], [data-job="delivery"], [data-transfer-job]) {
     --job-color: var(--wt-color-table-seated);
   }

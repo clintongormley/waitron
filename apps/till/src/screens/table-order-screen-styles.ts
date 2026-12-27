@@ -1,3 +1,4 @@
+import { sentRowStyles } from "../widgets/sent-row.js";
 import { tableWarningBandStyles } from "../widgets/table-status.js";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { css, unsafeCSS } from "lit";
@@ -134,7 +135,11 @@ export const tableOrderScreenStyles = css`
     ${visuallyHiddenStyles}
   }
 
-  .screen.columns:has(till-sent-orders:not([data-empty]), [data-sent-fallback])
+  .screen.columns:has(
+      till-sent-orders:not([data-empty]),
+      [data-sent-fallback],
+      [data-waiting-order]
+    )
     :is(.draft-pane, .order-dock) {
     background: var(--wt-color-bg);
   }
@@ -375,12 +380,28 @@ export const tableOrderScreenStyles = css`
     display: none;
   }
 
+  [data-waiting-order] {
+    --sent-row-bleed: var(--order-pane-inset);
+  }
+  [data-waiting-order] > wt-course-heading {
+    margin-inline: calc(-1 * var(--order-pane-inset));
+  }
+  [data-waiting-order] > wt-button {
+    margin-block-start: var(--wt-space-2);
+  }
+  [data-waiting-order] .sent-row {
+    color: var(--wt-color-text);
+  }
+  [data-waiting-order] .sent-row-open {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
   .order-dishes {
     display: contents;
   }
 
   .order-dishes:has(
-      > [data-sent-orders] > :is(till-sent-orders:not([data-empty]), [data-sent-fallback])
+      > [data-sent-orders]
+        > :is(till-sent-orders:not([data-empty]), [data-sent-fallback], [data-waiting-order])
     )
     .round-bar
     > till-basket {
@@ -484,6 +505,7 @@ export const tableOrderScreenStyles = css`
 `;
 
 export const tableOrderStyleSheets = [
+  sentRowStyles,
   orderLayoutStyles,
   orderFootStyles,
   priceWasStyles,

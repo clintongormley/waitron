@@ -1,3 +1,9 @@
+import { recentTableOrders } from "./guest-approval.js";
+import { createTable } from "./testing/live-table.js";
+import { requestCheckoutCancellation } from "./online-payment-result.js";
+import { VENUE_SERVICE } from "./modules.js";
+import { placeTableOrder, tableOrderStatus } from "./guest-send.js";
+import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { requirePartyClosingEdits } from "./party-close.js";
 import { listAdjustmentReasons } from "@waitron/adjustments";
@@ -23,7 +29,19 @@ import { randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { eq } from "drizzle-orm";
-import { billPayments, deviceProfiles, floorZones, products, workingOrderLines } from "@waitron/db";
+import {
+  parties,
+  partyTables,
+  ticketItems,
+  kitchenStations,
+  sales,
+  printJobs,
+  billPayments,
+  deviceProfiles,
+  floorZones,
+  products,
+  workingOrderLines,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
@@ -35,6 +53,7 @@ import {
   strandedPending,
   takeContribution,
   refundAsManager,
+  partyRevisionOf,
   provisionBillVenue,
   seatedWith,
   takeCashContribution,
@@ -52,6 +71,257 @@ import "./errors.js";
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
+});
+
+async function readyToPay() {
+  const db = suite.db;
+  const venue = await provisionBillVenue(db, { printReceipts: true });
+  await db.update(floorZones).set({ tableOrdering: "once_seated", tablePayFirst: true });
+  const { partyId, tableId, tabId: billId } = await seatedWith(venue);
+  const { ring, pass } = await scanTable(db, tableId);
+  await setPhonePaymentForTest(db, true, ring);
+  const { menus } = await inTx(venue, (tx) => VENUE_SERVICE.listZoneOffers(tx, venue.zoneId));
+  const orderId = randomUUID();
+  const deps = {
+    db,
+    cfg: venue.cfg,
+    ring,
+    now: () => new Date(),
+    serving: () => true,
+    payFirstAvailable: async () => true,
+    clock: venue.clock,
+    backend: venue.backend,
+    admission: testTradingAdmission(),
+    invoiceEmailAvailable: async () => true,
+  };
+  expect(
+    await placeTableOrder(deps, pass, {
+      submissionId: orderId,
+      table: { bill: { billId }, party: null },
+      menuVersionId: menus[0]!.versionId,
+      expectedTotal: "20.00",
+      dishes: [
+        {
+          key: "a",
+          kind: "dish",
+          menuItemId: venue.offerFor("Octopus"),
+          quantity: 1,
+          variantId: null,
+          options: [],
+          extras: [],
+        },
+      ],
+    }),
+  ).toEqual({ state: "pay", submissionId: orderId });
+  const { write, provider, origin, press } = phoneCheckout(
+    venue,
+    ring,
+    { orderId },
+    "20.00",
+    "1.00",
+  );
+  return {
+    db,
+    venue,
+    deps,
+    orderId,
+    billId,
+    pass,
+    partyId,
+    tableId,
+    write,
+    provider,
+    origin,
+    press,
+  };
+}
+
+it("shows the approved dishes in Current orders only until the bill has them", async () => {
+  const { venue, partyId, orderId, tableId, write, pass, press, origin } = await readyToPay();
+  const current = async (id: string) => {
+    const reply = await send(venue.app, venue.cookie, "GET", `/api/parties/${id}/current-orders`);
+    expect(reply.status).toBe(200);
+    return reply.json;
+  };
+  expect(await current(partyId)).toMatchObject({
+    waitingForPayment: [
+      { submissionId: orderId, tableId, cents: 2000, lines: [{ name: "Octopus", quantity: 1 }] },
+    ],
+    groups: [],
+    ungrouped: [],
+  });
+  expect(await current((await seatedWith(venue)).partyId)).not.toHaveProperty("waitingForPayment");
+  await write(pass, press, origin);
+  const billed = await current(partyId);
+  expect(billed).not.toHaveProperty("waitingForPayment");
+  expect(billed).toMatchObject({ groups: [], ungrouped: [{ name: "Octopus", released: false }] });
+});
+
+it("shows payment instead of asking for the order at either joined table", async () => {
+  const { db, venue, partyId, tableId, write, pass, press, origin } = await readyToPay();
+  const other = await inTx(venue, (tx) => createTable(tx, { label: "Door", zoneId: venue.zoneId }));
+  await db.insert(partyTables).values({ partyId, tableId: other.id });
+  const control = await seatedWith(venue);
+  await db.update(parties).set({ openedAt: new Date(Date.now() - 600_000).toISOString() });
+  const warning = expect.objectContaining({ kind: "no_order_yet" });
+  for (const guestPayment of ["waiting", "online"]) {
+    if (guestPayment === "online") await write(pass, press, origin);
+    const reply = await send(venue.app, venue.cookie, "GET", "/api/tables/state");
+    if (!Array.isArray(reply.json)) throw new Error("Expected tables");
+    const rows = new Map(reply.json.map((row) => [row.id, row]));
+    expect(rows.get(control.tableId).signals).toContainEqual(warning);
+    for (const id of [tableId, other.id]) {
+      expect(rows.get(id).signals).not.toContainEqual(warning);
+      expect(rows.get(id).guestPayment).toBe(guestPayment);
+    }
+  }
+});
+
+it.each(["till", "phone"])(
+  "keeps one dish on the same bill when %s starts Pay first",
+  async (first) => {
+    const { db, venue, deps, orderId, billId, pass, tableId, write, origin, press, provider } =
+      await readyToPay();
+    const app = venue.appWith({ guestRing: deps.ring });
+    const till = () =>
+      send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
+        submissionId: orderId,
+      });
+    const floor = async () => {
+      const reply = await send(app, venue.cookie, "GET", "/api/tables/state");
+      expect(reply.status).toBe(200);
+      if (!Array.isArray(reply.json)) throw new Error("Expected tables");
+      return reply.json.find((row: { id: string }) => row.id === tableId);
+    };
+    expect(await floor()).toMatchObject({ guestPayment: "waiting" });
+    const expected = { status: 200, json: { billId } };
+    if (first === "till") expect(await till()).toEqual(expected);
+    await write(pass, press, origin);
+    expect(await till()).toEqual(expected);
+    expect(await till()).toEqual(expected);
+    expect(await floor()).toMatchObject({ guestPayment: "online" });
+    expect(await tableOrderStatus(deps, pass, orderId)).toEqual({
+      state: "bill",
+      submissionId: orderId,
+      billId,
+    });
+    expect(await db.select().from(workingOrderLines)).toMatchObject([{ workingOrderId: billId }]);
+    expect(await db.select().from(billPayments)).toMatchObject([{ state: "pending" }]);
+    const [payment] = await db.select().from(payments);
+    await requestCheckoutCancellation(db, payment!.id, venue.clock.now().instant);
+    expect(
+      await settlePendingBillPayments({ ...deps, onlineProvider: async () => provider }),
+    ).toMatchObject({ failed: 1, errors: [] });
+    expect(await db.select().from(workingOrderLines)).toMatchObject([{ workingOrderId: billId }]);
+    expect(await floor()).not.toHaveProperty("guestPayment");
+    expect(await db.select().from(ticketItems)).toEqual([]);
+    expect(await cashPayment(venue, venue.cookie, billId, "20.00")).toMatchObject({ status: 200 });
+    expect(await db.select().from(ticketItems)).toHaveLength(1);
+  },
+);
+
+it.each([true, false])("moves the party with online checkout active: %s", async (online) => {
+  const { venue, deps, orderId, billId, partyId, tableId, write, pass, press, origin } =
+    await readyToPay();
+  const first = online ? await write(pass, press, origin) : null;
+  const other = await inTx(venue, (tx) => createTable(tx, { label: "Door", zoneId: venue.zoneId }));
+  const app = venue.appWith({ guestRing: deps.ring });
+  const moved = await send(app, venue.cookie, "POST", `/api/parties/${partyId}/move`, {
+    toTableId: other.id,
+    expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, billId))],
+    expectedPartyRevision: await partyRevisionOf(venue, billId),
+    otherPartyId: null,
+  });
+  expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+  if (online) {
+    expect(first).toMatchObject({
+      payment: { paymentId: expect.any(String), payUrl: expect.any(String) },
+    });
+    expect(await write(pass, press, origin)).toEqual(first);
+  }
+  const floor = await send(app, venue.cookie, "GET", "/api/tables/state");
+  if (!Array.isArray(floor.json)) throw new Error("Expected tables");
+  const rows = new Map(floor.json.map((row) => [row.id, row]));
+  if (online) expect(rows.get(other.id)).toMatchObject({ guestPayment: "online" });
+  else expect(rows.get(other.id)).not.toHaveProperty("guestPayment");
+  expect(rows.get(tableId)).not.toHaveProperty("guestPayment");
+  const stale = await send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
+    submissionId: orderId,
+  });
+  if (online) expect(stale).toMatchObject({ status: 410 });
+  else expect(stale).toMatchObject({ status: 409, json: { code: "order.not_waiting" } });
+});
+
+it("counts a staff takeover for ten minutes and permits a dish during a fixed phone payment", async () => {
+  const { venue, deps, tableId, partyId, orderId, billId, pass } = await readyToPay();
+  const app = venue.appWith({ guestRing: deps.ring });
+  expect(
+    await send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
+      submissionId: orderId,
+    }),
+  ).toMatchObject({ status: 200 });
+  const count = (minutes: number) =>
+    inTx(venue, async (tx) =>
+      recentTableOrders(tx, tableId, new Date(Date.now() + minutes * 60000)),
+    );
+  expect(await count(1)).toEqual({ dishes: 1, cents: 2000 });
+  expect.soft(await count(10)).toEqual({ dishes: 0, cents: 0 });
+  const { write, press, origin } = phoneCheckout(venue, deps.ring, { billId }, "5.00", "0.00");
+  const table = { ...press.table, what: { kind: "amount" } } as const;
+  expect(await write(pass, { ...press, table }, origin)).toMatchObject({
+    payment: { state: "waiting" },
+  });
+  const saved = await send(app, venue.cookie, "PUT", `/api/parties/${partyId}/drafts`, {
+    expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+    billId,
+    draftId: null,
+    revision: 0,
+    lines: [{ menuItemId: venue.offerFor("Octopus"), quantity: "1" }],
+  });
+  expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+});
+
+it("staff cash after stopping checkout finishes the phone order only on full payment", async () => {
+  const { db, venue, deps, orderId, billId, pass, write, provider, origin, press } =
+    await readyToPay();
+  const { submissionId } = press;
+  await write(pass, press, origin);
+  const stop = await venue.app.request(
+    `/api/working-orders/${billId}/payments/${submissionId}/cancel`,
+    { method: "POST", headers: { cookie: venue.cookie } },
+  );
+  expect(await stop.json()).toEqual({ outcome: "requested" });
+  expect(
+    await settlePendingBillPayments({ ...deps, onlineProvider: async () => provider }),
+  ).toMatchObject({ failed: 1, errors: [] });
+  await takeCashContribution(venue, billId, "5.00");
+  expect(await tableOrderStatus(deps, pass, orderId)).toEqual({
+    state: "bill",
+    submissionId: orderId,
+    billId,
+  });
+  expect(await db.select().from(ticketItems)).toEqual([]);
+  expect(await db.select().from(sales)).toEqual([]);
+  expect(await cashPayment(venue, venue.cookie, billId, "15.00")).toMatchObject({ status: 200 });
+  const issued = await db.select().from(sales);
+  expect(issued).toMatchObject([{ workingOrderId: billId, total: 2000 }]);
+  expect(
+    await send(venue.app, venue.cookie, "POST", `/api/sales/${billId}/receipt`, {}),
+  ).toMatchObject({ status: 200 });
+  expect(await db.select().from(printJobs).where(eq(printJobs.saleId, issued[0]!.id))).toHaveLength(
+    1,
+  );
+  expect(await db.select().from(ticketItems)).toMatchObject([
+    {
+      workingOrderLineId: (await db.select().from(workingOrderLines).get())!.id,
+      firedAt: expect.any(String),
+    },
+  ]);
+  expect(await tableOrderStatus(deps, pass, orderId)).toEqual({
+    state: "sent",
+    submissionId: orderId,
+    billId,
+  });
 });
 
 it("two phones press Everything after a waiter takes cash", async () => {
@@ -144,6 +414,24 @@ async function checkout(toBill = "20.00", tip = "0.00", ...extra: string[]) {
   const payer = await scanTable(db, tableId);
   await setPhonePaymentForTest(db, true, payer.ring);
 
+  return {
+    db,
+    venue,
+    tableId,
+    billId,
+    partyId,
+    payer,
+    ...phoneCheckout(venue, payer.ring, { billId }, toBill, tip),
+  };
+}
+
+function phoneCheckout<T extends { billId: string } | { orderId: string }>(
+  venue: Awaited<ReturnType<typeof provisionBillVenue>>,
+  ring: Awaited<ReturnType<typeof scanTable>>["ring"],
+  target: T,
+  toBill: string,
+  tip: string,
+) {
   const page = {
     state: "pending" as const,
     checkoutId: randomUUID(),
@@ -152,48 +440,36 @@ async function checkout(toBill = "20.00", tip = "0.00", ...extra: string[]) {
   };
   const initiate = vi.fn(async () => page);
   const emailReady = vi.fn(async () => true);
+  const provider = {
+    provider: "sumup" as const,
+    initiate,
+    lookup: async () => page,
+    cancel: async () => "cancelled" as const,
+  };
   const write = collectionPaymentWriter(
     {
-      db,
+      db: venue.db,
       cfg: venue.cfg,
       backend: venue.backend,
       clock: venue.clock,
       admission: testTradingAdmission(),
       invoiceEmailAvailable: emailReady,
     },
-    payer.ring,
-    {
-      provider: "sumup",
-      initiate,
-      lookup: async () => page,
-      cancel: async () => "cancelled",
-    },
+    ring,
+    provider,
   );
   const origin = "https://example.org";
   const press = {
     submissionId: randomUUID(),
     table: {
-      billId,
+      ...target,
       what: { kind: "everything" },
       toBill,
       tip,
       receipt: { kind: "email", email: "first@example.org", language: "en" },
     },
   } as const;
-  return {
-    db,
-    venue,
-    tableId,
-    billId,
-    partyId,
-    payer,
-    write,
-    origin,
-    press,
-    page,
-    initiate,
-    emailReady,
-  };
+  return { write, origin, press, page, initiate, emailReady, provider };
 }
 
 it.each([
@@ -889,4 +1165,34 @@ it("refuses phone payment after a reopened bill is printed again", async () => {
     error: { code: "bill.closed" },
   });
   expect(initiate).not.toHaveBeenCalled();
+});
+
+it("never labels an unreleased dish Sent even if staff took cash while the station was closed", async () => {
+  const { db, venue, deps, orderId, billId, pass, tableId } = await readyToPay();
+  const app = venue.appWith({ guestRing: deps.ring });
+  expect(
+    await send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
+      submissionId: orderId,
+    }),
+  ).toMatchObject({ status: 200 });
+  const bill = () =>
+    inTx(venue, (tx) =>
+      guestBillBalance(
+        tx,
+        { billId, number: 1, name: null },
+        venue.clock.now().instant,
+        venue.zoneId,
+      ),
+    );
+  const courses = [{ dishes: [{ state: "not_started", canChange: false }] }];
+  expect(await bill()).toMatchObject({ courses, owed: "20.00" });
+  await db.update(kitchenStations).set({ active: false });
+  expect(await cashPayment(venue, venue.cookie, billId, "20.00")).toMatchObject({ status: 200 });
+  expect(await tableOrderStatus(deps, pass, orderId)).toEqual({
+    state: "paid",
+    submissionId: orderId,
+    billId,
+  });
+  expect(await bill()).toMatchObject({ courses, paid: "20.00" });
+  expect(await db.select().from(ticketItems)).toEqual([]);
 });

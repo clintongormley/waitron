@@ -464,7 +464,7 @@ async function guestCourses(
           [setMenu ?? "", ...parts.map((part) => part.id)].some((id) => net.has(id))) && {
           discounted: true as const,
         }),
-        state,
+        state: state === "sent" && line.sentAt === null ? "not_started" : state,
         mine: line.mine === true,
         canChange,
         moveTo: canChange ? destinations : [],

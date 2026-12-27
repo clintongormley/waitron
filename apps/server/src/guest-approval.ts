@@ -1,8 +1,15 @@
-import { abandonUnusedSeat, awaitingReview } from "./guest-reservations.js";
+import { abandonUnusedSeat, awaitingReview, guestControlsPayment } from "./guest-reservations.js";
 import { VENUE_SERVICE } from "./modules.js";
 import type { DeviceBinding } from "./device-session.js";
 import { endedGuestVisit } from "./guest-visit.js";
-import { diningTables, floorZones, guestTableOrders, type Transaction } from "@waitron/db";
+import {
+  billPayments,
+  partyTables,
+  diningTables,
+  floorZones,
+  guestTableOrders,
+  type Transaction,
+} from "@waitron/db";
 import { type SQL, isNull, sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
 
 export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
@@ -13,7 +20,7 @@ export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
     where ((sent_at > ${cutoff} and sent_at <= ${at.toISOString()})
            or (sent_at is null and pending is not null
                and pending ->> '$.approved' = 1
-               and (accepted_bill_id is not null
+               and ((accepted_bill_id is not null and ${guestControlsPayment})
                     or (pending ->> '$.details.arrivedAt' > ${cutoff}
                         and pending ->> '$.details.arrivedAt' <= ${at.toISOString()}))))
       and table_id in ${approvalTables(tableId)}`)!;
@@ -30,6 +37,70 @@ export function approvalTables(tableId: string) {
     select joined.table_id from party_tables current
     join party_tables joined on joined.party_id = current.party_id
     where current.table_id = ${tableId} and current.left_at is null and joined.left_at is null)`;
+}
+
+export async function waitingForPayment(tx: Transaction, partyId: string, now: number) {
+  const { submissionId, tableId, pending, acceptedBillId } = guestTableOrders;
+  const rows = await tx
+    .select({ submissionId, tableId, pending, cents: guestTableOrders.cents })
+    .from(guestTableOrders)
+    .innerJoin(partyTables, eq(partyTables.tableId, tableId))
+    .where(
+      and(
+        eq(partyTables.partyId, partyId),
+        isNull(partyTables.leftAt),
+        isNull(acceptedBillId),
+        isNotNull(pending),
+      ),
+    );
+  const waiting = [];
+  for (const row of rows)
+    if (
+      row.pending?.approved &&
+      row.pending.partyId === partyId &&
+      !(await endedGuestVisit(tx, row.pending.visit, now))
+    )
+      waiting.push({
+        submissionId: row.submissionId,
+        tableId: row.tableId,
+        cents: row.cents,
+        lines: row.pending.details.lines,
+      });
+  return waiting;
+}
+
+export async function floorGuestPayments(tx: Transaction, seated: Set<string>, now: number) {
+  const { pending, acceptedBillId } = guestTableOrders;
+  const rows = await tx
+    .select({ pending, acceptedBillId, phone: billPayments.phoneId })
+    .from(guestTableOrders)
+    .leftJoin(
+      billPayments,
+      and(
+        eq(billPayments.workingOrderId, acceptedBillId),
+        eq(billPayments.state, "pending"),
+        isNotNull(billPayments.phoneId),
+      ),
+    )
+    .where(
+      and(
+        inArray(sql`${pending} ->> '$.partyId'`, [...seated]),
+        isNull(guestTableOrders.sentAt),
+        isNotNull(pending),
+      ),
+    );
+  const states = new Map<string, "waiting" | "online">();
+  for (const row of rows) {
+    if (!row.pending?.approved || !row.pending.partyId) continue;
+    if (row.phone) states.set(row.pending.partyId, "online");
+    else if (
+      !row.acceptedBillId &&
+      !states.has(row.pending.partyId) &&
+      !(await endedGuestVisit(tx, row.pending.visit, now))
+    )
+      states.set(row.pending.partyId, "waiting");
+  }
+  return states;
 }
 
 export async function waitingAt(tx: Transaction, ids: readonly string[], now: Date) {
@@ -72,7 +143,6 @@ export async function closeEndedOrders(tx: Transaction, at: Date, tableId?: stri
 
 export async function endGuestOrders(tx: Transaction, scope: SQL | undefined, checkVisitAt?: Date) {
   const orders = guestTableOrders;
-  // A reserved round belongs to payment recovery even after the phone loses access.
   const rows = await tx
     .select({ id: orders.submissionId, pending: orders.pending })
     .from(orders)

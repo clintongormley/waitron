@@ -1,5 +1,5 @@
 import type { TemplateResult } from "lit";
-import { compareDecimal, decimal } from "@waitron/shared";
+import { centsToDecimal, compareDecimal, decimal } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrders } from "../api/kitchen-api.js";
 import { emptyOpenBill } from "../state/bill-state.js";
@@ -26,6 +26,7 @@ export function openingTablePane(
     screen.billLinesState === "failed" ||
     (screen.embedded && screen.activeTableId === undefined) ||
     (screen.billLinesState === "ready" && screen.lines.length > 0) ||
+    screen.currentOrders?.waitingForPayment?.length ||
     hasSentDishes(screen.currentOrders, screen.orderId) ||
     (screen.billDraftReady &&
       ((draft?.lineCount ?? 0) > 0 ||
@@ -39,6 +40,7 @@ export function openingTablePane(
 
 export function paidTableFoot(screen: TillTableOrderScreen, draft: WorkingOrderStore | null) {
   if (
+    screen.currentOrders?.waitingForPayment?.length ||
     screen.party?.state !== "open" ||
     !screen.billDraftReady ||
     screen.currentOrders === null ||
@@ -71,6 +73,14 @@ export function paidTableFoot(screen: TillTableOrderScreen, draft: WorkingOrderS
   return { emptyBillId: empty[0]?.workingOrderId };
 }
 
+export function waitingFoot(screen: TillTableOrderScreen, hasDraft: boolean) {
+  const orders = screen.currentOrders?.waitingForPayment;
+  if (!orders?.length || hasDraft) return;
+  const bill = screen.bills.find((b) => b.workingOrderId === screen.orderId);
+  if (bill && compareDecimal(decimal(bill.outstanding), decimal("0")) !== 0) return;
+  return { order: orders.length === 1 && screen.canPayGuestOrder ? orders[0] : undefined };
+}
+
 interface TableOrderFootControls {
   finish: boolean;
   closes: OrderFoot["closes"];
@@ -87,6 +97,7 @@ interface TableOrderFootControls {
   sendable(line: OrderLine): boolean;
   sendDisabled(draft: WorkingOrderStore): boolean;
   sendLoading(draft: WorkingOrderStore): boolean;
+  onGuestPay(order: NonNullable<CurrentOrders["waitingForPayment"]>[number]): void;
   onFinish(): void;
   onPay(): void;
   onSend(): void;
@@ -97,6 +108,20 @@ export function tableOrderFoot(
   store: WorkingOrderStore | null,
   controls: TableOrderFootControls,
 ): TemplateResult {
+  const waiting = waitingFoot(screen, !!store?.lineCount);
+  if (waiting && !controls.closes) {
+    const { order } = waiting;
+    return renderOrderFoot({
+      message: screen.footRefusals,
+      payAmount: order ? centsToDecimal(order.cents) : null,
+      payDisabled: screen.busy || screen.newBillBusy || screen.currentOrdersUnread,
+      payLoading: !!order && screen.payingGuestOrder === order.submissionId,
+      payPrimary: true,
+      onPay: () => order && controls.onGuestPay(order),
+      sendCount: 0,
+      onSend: controls.onSend,
+    });
+  }
   if (controls.finish || controls.closes)
     return renderOrderFoot({
       payAmount: null,

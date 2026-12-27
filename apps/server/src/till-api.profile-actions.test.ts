@@ -564,6 +564,12 @@ type RouteGroup = {
 // Action cases name their behavioral receipt; the inventory walk checks the declared device proof.
 const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
   {
+    proof: "matching request (source)",
+    actions: ["take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
+    basis: 'This file: "refuses guest Pay without a payment action or permission"',
+    routes: ["POST /api/tables/:id/guest-job/pay"],
+  },
+  {
     proof: "session device (source)",
     actions: ["take-orders", "take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
     basis:
@@ -1736,6 +1742,20 @@ describe("the person's permission and the profile's action are both needed", () 
     } finally {
       await suite.db.update(floorZones).set({ tablePayFirst: false }).where(zone);
     }
+  });
+
+  it("refuses guest Pay without a payment action or permission", async () => {
+    const pay = async (cookie: string) => {
+      const result = await send(cookie, "POST", `/api/tables/${id}/guest-job/pay`, {
+        submissionId: id,
+      });
+      return { status: result.status, error: result.body.error };
+    };
+    expect(await pay((await signIn(["take-orders"])).cookie)).toEqual(forbidden("pay"));
+    expect(await pay((await withoutPaymentPermission()).cookie)).toEqual({
+      status: 403,
+      error: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+    });
   });
 
   it("asks the person for Take payments before reopening a printed bill on a till that takes payments but not orders", async () => {

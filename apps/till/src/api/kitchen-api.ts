@@ -145,6 +145,10 @@ export interface CurrentOrderGroup {
 }
 /** What the party has ordered and what is known of it, groups in sequence. */
 export interface CurrentOrders {
+  waitingForPayment?: Pick<
+    Extract<import("./floor-api.js").GuestOrder, { alert: boolean }>,
+    "tableId" | "submissionId" | "lines" | "cents"
+  >[];
   courseLateness?: {
     workingOrderId: string;
     groupId: string | null;

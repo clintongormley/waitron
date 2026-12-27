@@ -895,7 +895,7 @@ function showMenu(
                 page.showBasket();
                 return;
               }
-              const completed = decision.state === "sent" || decision.state === "paid";
+              const completed = ["sent", "paid", "bill"].includes(decision.state);
               if (decision.state === "refused") {
                 current()?.resolveOrder?.(undefined, decision.reason ?? "orderRejected");
                 return;
@@ -907,7 +907,9 @@ function showMenu(
                   : decision.state !== "declined"
                     ? "orderNotSent"
                     : "table.declined";
-              current()?.resolveOrder?.(decision.state === "paid" ? undefined : message);
+              current()?.resolveOrder?.(
+                completed && decision.state !== "sent" ? undefined : message,
+              );
             } catch (error) {
               if (error instanceof Response && (error.status === 401 || error.status === 410)) {
                 ended = true;

@@ -331,6 +331,7 @@ export interface FloorAnswer {
 }
 
 export interface TableState {
+  guestPayment?: "waiting" | "online";
   id: string;
   label: string;
   /** The table's saved short name, else its full name. */

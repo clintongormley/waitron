@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import { deferred } from "../test/clock-app.js";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, mountWidget, quantityButton } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { setLocale, t } from "./i18n/t.js";
@@ -6,6 +8,8 @@ import { liveReadFixture } from "../test/live-connection.js";
 import type { TillApi } from "./api/client.js";
 import {
   balanceOf,
+  bill120,
+  cardPaymentOf,
   billOf,
   dialog,
   flush,
@@ -666,4 +670,230 @@ it("keeps a handheld's earlier card watched after the next guest's preview and a
   );
   expect(dialog(el)!.asked?.choice).toEqual({ kind: "contribution", amount: "10" });
   expect(takeBillPayment).toHaveBeenCalledOnce();
+});
+
+function waitingApi(overrides: Record<string, unknown> = {}) {
+  return stubApi({
+    ...overrides,
+    readCurrentOrders: vi.fn().mockResolvedValue({
+      revision: 3,
+      hasGroups: false,
+      nextDisplayNumber: 1,
+      retainedCourses: [],
+      reminder: null,
+      groups: [],
+      ungrouped: [],
+      waitingForPayment: [
+        {
+          tableId: "t4",
+          submissionId: "phone1",
+          cents: 3450,
+          lines: [
+            {
+              name: "Octopus",
+              variant: "Large",
+              quantity: 2,
+              options: ["Grilled"],
+              extras: [{ name: "Lemon", quantity: 1 }],
+              allergens: {},
+              price: "34.50",
+            },
+          ],
+        },
+      ],
+    }),
+  });
+}
+
+it.each(["empty", "free"])("keeps waiting Pay beside the %s bill", async (kind) => {
+  const api = waitingApi({
+    getPartyBills: async () => [billOf({ total: "0.00", outstanding: "0.00" })],
+    getBillBalance: async () => balanceOf({ total: "0.00", outstanding: "0.00" }),
+    getTabLines: async () => ({
+      revision: 0,
+      lines: kind === "empty" ? [] : [line({ lineNo: 1, name: "Water", unitPriceGross: "0.00" })],
+    }),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const screen = await openTable(el);
+  const root = screen.shadowRoot!;
+  if (kind === "empty") {
+    expect(root.querySelector("till-tender-pay")?.checkVisibility()).toBeFalsy();
+    expect(root.querySelector('[data-foot="pay"]')?.textContent).toContain(money("34.50"));
+  } else {
+    expect.soft(root.querySelector('[data-foot="close-print"]')).toBeTruthy();
+    expect(root.querySelector("[data-waiting-order] wt-button")?.textContent).toContain(
+      money("34.50"),
+    );
+  }
+});
+
+it("uses the Valencian refusal for a withdrawn order", () => {
+  expect(t("table.no_longer_awaiting_payment", "ca-ES-valencia")).not.toBe(
+    t("table.no_longer_awaiting_payment", "ca-ES"),
+  );
+});
+
+it("shows approved phone dishes only until Current orders replaces them with bill lines", async () => {
+  const api = waitingApi();
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const screen = await openTable(el);
+  expect(screen.currentOrders).toMatchObject({ revision: 3 });
+  const waiting = () => screen.shadowRoot!.querySelector("[data-waiting-order]");
+  expect(waiting()?.textContent).toContain("Waiting for payment");
+  for (const word of ["2", "Octopus", "Large", "Grilled", "Lemon", money("34.50")])
+    expect(waiting()?.textContent).toContain(word);
+  expect(waiting()?.querySelector(".row-name")?.textContent).toContain(
+    "Octopus (Large)\u00a0×\u00a02",
+  );
+  const heading = waiting()!.querySelector("wt-course-heading")!;
+  for (const open of [false, true]) {
+    emit(heading, "wt-toggle", { open });
+    await screen.updateComplete;
+    expect(!!waiting()?.querySelector(".sent-row")).toBe(open);
+  }
+  const root = screen.shadowRoot!;
+  expect(root.querySelector("till-basket")?.checkVisibility()).toBeFalsy();
+  const row = waiting()!.querySelector(".sent-row")!;
+  const bounds = row.getBoundingClientRect();
+  expect
+    .soft(row.querySelector(".row-name")!.getBoundingClientRect().left - bounds.left)
+    .toBeGreaterThan(30);
+  expect
+    .soft(bounds.right - row.querySelector(".row-price")!.getBoundingClientRect().right)
+    .toBeGreaterThan(40);
+  screen.lines = [];
+  for (const status of ["open", "settled"] as const) {
+    screen.bills = [
+      billOf({ status, outstanding: "0.00", total: status === "open" ? "0.00" : "120.00" }),
+    ];
+    await screen.updateComplete;
+    expect(waiting()?.querySelector("wt-button")).toBeNull();
+    expect(root.querySelector('[data-foot="pay"]')?.textContent).toContain(money("34.50"));
+    expect(root.querySelector('[data-foot="send"]')?.getAttribute("variant")).toBe("secondary");
+  }
+  const action = vi.fn((event: Event) => event.stopPropagation());
+  screen.addEventListener("pay-guest-order", action);
+  root.querySelector<HTMLElement>('[data-foot="pay"]')!.click();
+  expect(action).toHaveBeenCalledWith(
+    expect.objectContaining({ detail: screen.currentOrders!.waitingForPayment![0] }),
+  );
+  screen.currentOrders = { ...screen.currentOrders!, waitingForPayment: [] };
+  await screen.updateComplete;
+  expect(waiting()).toBeNull();
+});
+
+it("opens only the waiting phone bill and keeps cash blocked until cancellation", async () => {
+  const guest = { workingOrderId: "wo-9", total: "34.50", outstanding: "34.50" };
+  const withdrawn = deferred<never>();
+  const payGuestOrder = vi
+    .fn()
+    .mockReturnValueOnce(withdrawn.promise)
+    .mockResolvedValue({ billId: guest.workingOrderId });
+  const cancelBillReaderPayment = vi.fn().mockResolvedValue({ outcome: "requested" });
+  const held = balanceOf({
+    ...guest,
+    reserved: guest.total,
+    outstanding: "0.00",
+    payments: [
+      cardPaymentOf({
+        state: "pending",
+        applied: guest.total,
+        entry: "online",
+        submissionId: "checkout",
+      }),
+    ],
+  });
+  const getBillBalance = vi.fn(async (id: string) => (id === "wo-9" ? held : balanceOf()));
+  const api = stubApi({
+    payGuestOrder,
+    cancelBillReaderPayment,
+    getBillBalance,
+    getTabLines: async (id: string) => ({
+      revision: 0,
+      lines:
+        id === "wo-9"
+          ? [line({ lineNo: 1, name: "Octopus", unitPriceGross: guest.total })]
+          : bill120,
+    }),
+    getPartyBills: async () =>
+      payGuestOrder.mock.calls.length > 1
+        ? [billOf(), billOf({ ...guest, billNumber: 2 })]
+        : [billOf()],
+    readCurrentOrders: async () => ({
+      revision: 3,
+      hasGroups: false,
+      nextDisplayNumber: 1,
+      retainedCourses: [],
+      reminder: null,
+      groups: [],
+      ungrouped: [],
+      waitingForPayment:
+        payGuestOrder.mock.calls.length > 1
+          ? []
+          : [{ tableId: "t4", submissionId: "phone1", cents: 3450, lines: [] }],
+    }),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const screen = await openTable(el);
+  expect(screen.orderId).toBe("wo-4");
+  const pay = screen.shadowRoot!.querySelector<HTMLElement>("[data-waiting-order] wt-button");
+  expect(pay?.getAttribute("variant")).toBe("secondary");
+  expect(pay?.textContent).toContain(money("34.50"));
+  expect(screen.shadowRoot!.querySelector('[data-foot="pay"]')?.textContent).toContain(
+    money("120.00"),
+  );
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  pay!.click();
+  await flush(el, 12);
+  expect.soft(pay!.hasAttribute("loading")).toBe(true);
+  withdrawn.reject({ code: "order.not_waiting" });
+  await flush(el, 12);
+  expect(screen.shadowRoot!.textContent).toContain("This order is no longer waiting for payment.");
+  expect(dialog(el)).toBeNull();
+  pay!.click();
+  await flush(el, 12);
+  expect(payGuestOrder).toHaveBeenCalledWith("t4", "phone1");
+  expect(screen.orderId).toBe("wo-9");
+  expect(screen.lines.map((item) => item.name)).toEqual(["Octopus"]);
+  expect(dialog(el)?.balance).toEqual(held);
+  expect(cancelBillReaderPayment).not.toHaveBeenCalled();
+  inDialog(el, "[data-quiet-pay-cash]")!.click();
+  await flush(el);
+  expect(dialog(el)?.shadowRoot?.querySelector("wt-form-actions")?.error).toContain(
+    "This bill is being paid online.",
+  );
+  inDialog(el, "[data-cancel-online]")!.click();
+  await flush(el);
+  expect(cancelBillReaderPayment).toHaveBeenCalledWith(
+    "wo-9",
+    "checkout",
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  );
+  const cash = () =>
+    dialog(el)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "[data-quiet-pay-cash]",
+    );
+  expect(cash()?.unavailable).toBe(true);
+  expect(dialog(el)?.balance?.reserved).toBe("34.50");
+  getBillBalance.mockResolvedValue(balanceOf(guest));
+  await vi.advanceTimersByTimeAsync(10_000);
+  await flush(el);
+  expect(dialog(el)?.balance?.outstanding).toBe("34.50");
+  expect(cash()?.unavailable).toBe(false);
+  expect(inDialog(el, "[data-cancel-online]")).toBeNull();
+});
+
+it("aligns the waiting heading with the wide order pane", async () => {
+  const viewport = { width: innerWidth, height: innerHeight };
+  onTestFinished(() => page.viewport(viewport.width, viewport.height));
+  await page.viewport(1100, 900);
+  const { el } = await mountWidget<TillApp>("till-app", { api: waitingApi() });
+  const screen = await openTable(el);
+  const pane = screen.shadowRoot!.querySelector<HTMLElement>(".columns .draft-pane")!;
+  const heading = pane.querySelector("[data-waiting-order] wt-course-heading")!;
+  expect(heading.getBoundingClientRect().left).toBeCloseTo(
+    pane.getBoundingClientRect().left + pane.clientLeft,
+    0,
+  );
 });

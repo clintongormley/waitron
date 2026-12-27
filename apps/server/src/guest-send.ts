@@ -556,15 +556,40 @@ async function placeQuoted(
   );
 }
 
+export function payGuestOrder(
+  deps: TableDeps,
+  tableId: string,
+  submissionId: string,
+  checkRoom: (tx: Transaction) => Promise<void>,
+) {
+  return tableAnswer(() =>
+    withTransaction(deps.db, async (tx) => {
+      await checkRoom(tx);
+      const key = and(
+        eq(guestTableOrders.tableId, tableId),
+        eq(guestTableOrders.submissionId, submissionId),
+      );
+      const row = await tx.select().from(guestTableOrders).where(key).get();
+      if (!row?.pending?.approved) refuse(409, "order.not_waiting", {});
+      const pass = await visitPass(tx, deps.ring, row.pending.visit);
+      const billId = await reserveApprovedOrder(tx, deps, pass, submissionId, tableId);
+      await tx.update(guestTableOrders).set({ reason: "staff" }).where(key);
+      return { billId };
+    }),
+  );
+}
+
 export async function reserveApprovedOrder(
   tx: Transaction,
   deps: TableDeps,
   pass: string,
   submissionId: string,
+  tillTableId?: string,
 ) {
   const at = deps.now();
   const { visit, key, row } = await senderOrder(tx, deps, pass, submissionId, at);
   if (!row.pending?.approved) refuse(409, "order.not_waiting", {});
+  if (tillTableId && visit.tableId !== tillTableId) refuse(410, "visit.ended", {});
   if (row.acceptedBillId) return row.acceptedBillId;
   const { partyId, body } = row.pending;
   if (!partyId || visit.partyId !== partyId || visit.tableId !== row.tableId)
@@ -686,6 +711,8 @@ async function visitOrder(
   const now = deps.now();
   const { key, row } = await senderOrder(tx, deps, pass, submissionId, now);
   if (row.pending?.approved) {
+    if (row.reason === "staff" && row.acceptedBillId)
+      return { state: "bill", submissionId, billId: row.acceptedBillId } as const;
     if (!withdraw || !approved || row.acceptedBillId)
       return { state: "pay", submissionId } as const;
     await abandonUnusedSeat(tx, row.pending);

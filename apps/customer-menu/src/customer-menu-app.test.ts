@@ -7557,3 +7557,59 @@ it("returns from the payment page to a shared bill", async () => {
   await expect.element(sharedCard()).toBeVisible();
   expect(calls).not.toContain("/_order/api/visits");
 });
+
+it("shows the ordinary bill after staff take over, then Paid on reload without claiming Sent", async () => {
+  const { key, read, respond, show, order } = await payFirstBasket();
+  let paid = false;
+  read.mockImplementation(async (url, init) => {
+    const reply = await respond(url, init);
+    if (order.state === "bill" && url === "/_order/api/orders/" + order.submissionId)
+      return Response.json({ ...order, billId: "first" });
+    if (url !== "/_order/api/table/first" || order.state !== "bill") return reply;
+    const table = await reply.json();
+    const dish = {
+      ...shareableDish,
+      lineId: "line",
+      quantity: 1,
+      cancelledQuantity: 0,
+      extras: [],
+      choices: [],
+      options: [],
+      price: "7.00",
+      setMenu: null,
+      state: "not_started",
+    };
+    return Response.json({
+      ...table,
+      phonePayment: true,
+      bill: {
+        ...table.bill,
+        total: "7.00",
+        paid: paid ? "7.00" : "0.00",
+        owed: paid ? "0.00" : "7.00",
+        waiting: "0.00",
+        payments: [],
+        tips: null,
+        courses: [{ courseId: null, name: "", after: null, dishes: [dish] }],
+      },
+    });
+  });
+  await show(true);
+  await page.getByRole("button", { name: "Send order" }).click();
+  const change = page.getByRole("button", { name: "Change order" });
+  await expect.element(change).toBeVisible();
+  order.state = "bill";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => sessionStorage.getItem(key), { timeout: 1500 }).toBeNull();
+  await expect.element(page.getByText("Not started")).toBeVisible();
+  expect(change.query()).toBeNull();
+  expect(page.getByText("Sent", { exact: true }).query()).toBeNull();
+  await page.getByRole("button", { name: "Pay €7.00" }).click();
+  await expect.element(page.getByRole("button", { name: "Everything €7.00" })).toBeVisible();
+  paid = true;
+  reloadBasket();
+  await page.getByRole("tab", { name: "Our order" }).click();
+  await expect.element(page.getByText("Paid", { exact: true })).toBeVisible();
+  expect(page.getByText("Sent", { exact: true }).query()).toBeNull();
+  expect(page.getByRole("button", { name: /^Pay/ }).query()).toBeNull();
+});

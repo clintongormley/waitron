@@ -1,8 +1,18 @@
-import { decimal, multiplyDecimal, type BillSetMenuState, type Decimal } from "@waitron/shared";
+import { sentCells } from "../widgets/sent-row.js";
+import { waitingFoot } from "./table-order-foot-options.js";
+import {
+  staffPresentationName,
+  centsToDecimal,
+  formatMoney,
+  decimal,
+  multiplyDecimal,
+  type BillSetMenuState,
+  type Decimal,
+} from "@waitron/shared";
 import { html, nothing, type TemplateResult } from "lit";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { OrderGroup, TabLine } from "../api/kitchen-api.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { listedGross } from "../state/adjust-target.js";
 import { billLabel, shownBills } from "../state/bill-state.js";
 import { heldGroupNames } from "../state/fire-group-name.js";
@@ -16,7 +26,7 @@ import {
   dishAndExtraLineIds,
   type BillDiscountsView,
 } from "../widgets/bill-discount-row.js";
-import { dishQuantityText, storedExtraLabel } from "../widgets/dish-format.js";
+import { dishQuantityText, sentExtraText, storedExtraLabel } from "../widgets/dish-format.js";
 import { optionAnswers } from "../widgets/option-snapshot.js";
 import { allergyMark } from "../widgets/party-allergy-mark.js";
 import { lineTotal } from "../widgets/price-was.js";
@@ -30,6 +40,7 @@ import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { TableOrderSentDishes } from "./till-table-order-sent-dishes.js";
 
 interface SentViewOptions {
+  closesBill(): boolean;
   readonly host: TillTableOrderScreen;
   readonly sent: TableOrderSentDishes;
   readonly allergy: DishSources["allergy"];
@@ -50,6 +61,7 @@ interface SentViewOptions {
 
 export class TableOrderSentView {
   // Switching between service and drafting replaces the sent list within the same bill visit.
+  readonly #folded = new Set<string>();
   readonly #courseCompletion = new CourseCompletion();
 
   constructor(private readonly options: SentViewOptions) {}
@@ -68,6 +80,52 @@ export class TableOrderSentView {
           : nothing
       }
       ${host.currentOrders === null ? this.#sentFallback() : nothing}
+      ${host.currentOrders?.waitingForPayment?.map(
+        (order) =>
+          html`<section data-waiting-order=${order.submissionId}>
+            <wt-course-heading
+              level="3"
+              .expanded=${!this.#folded.has(order.submissionId)}
+              @wt-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+                if (event.detail.open) this.#folded.delete(order.submissionId);
+                else this.#folded.add(order.submissionId);
+                host.requestUpdate();
+              }}
+              >${t("table.awaiting_payment")}</wt-course-heading
+            >
+            ${
+              this.#folded.has(order.submissionId)
+                ? nothing
+                : order.lines.map((line) => {
+                    const name = staffPresentationName({
+                      name: line.name,
+                      variantName: line.variant,
+                    });
+                    return html`<div class="sent-row">
+                      <div class="sent-row-open">
+                        ${sentCells(name, dishQuantityText(name, String(line.quantity)), [...line.extras.map(({ name, quantity }) => sentExtraText({ name, perDish: quantity })), ...line.options])}
+                        <span class="row-price"
+                          >${line.price === null ? nothing : formatMoney(line.price, currentLocale())}</span
+                        >
+                      </div>
+                    </div>`;
+                  })
+            }
+            ${
+              host.canPayGuestOrder &&
+              (!waitingFoot(host, hasDraft)?.order || this.options.closesBill())
+                ? html`<wt-button
+                    variant="secondary"
+                    .loading=${host.payingGuestOrder === order.submissionId}
+                    ?disabled=${host.busy || host.newBillBusy || host.currentOrdersUnread}
+                    @click=${() => this.options.dispatch("pay-guest-order", order)}
+                    >${t("action.pay")}
+                    ${formatMoney(centsToDecimal(order.cents), currentLocale())}</wt-button
+                  >`
+                : nothing
+            }
+          </section>`,
+      )}
       <till-sent-orders
         .courseCompletion=${this.#courseCompletion}
         .sentPicks=${host.sentSelection.picks}
