@@ -1139,12 +1139,15 @@ at the next start, a power cut waits a minute, a restart does not wait.
 [A1418 design](../superpowers/specs/2026-11-07-a1418-box-stop-intent-design.md), approved 2026-11-07.
 A restored box now takes a term above the pointer and the generations it can read in its backup
 bucket. A solo box that verifies the replacement’s newer copy stops selling and filing.
-After an unexpected stop, a main box without a peer to wait for checks its configured bucket for
-up to a minute and emails managers if it starts without confirmation. The
-till shows when the box is checking its backup. The
-[remaining slices](../superpowers/plans/2026-11-26-h-a1418-box-stop-intent.md) cover more
-shutdown choices and checking for replacement through Cloud. Other evidence that a box was replaced
-still needs a decision.
+After an unexpected stop, a main box without a peer to wait for gives its configured backup location
+and active Live Cloud connection one minute between them. It emails managers if it starts still
+waiting. A solo box also stops on a higher membership term signed by its own key and returned by
+Cloud after a confirmed restore. Both boxes can sell until proof arrives, possibly indefinitely
+offline, disconnected, paired by code or on older versions. A phone payment may have no local sale,
+a reader payment may have no printed receipt, and cash taken since the copy, unsent invoices and
+unprinted kitchen tickets may be on the old box alone.
+The [remaining slices](../superpowers/plans/2026-11-26-h-a1418-box-stop-intent.md) cover more
+shutdown choices. Other evidence that a box was replaced still needs a decision.
 A1557 (2026-11-20) added [the shared backup operation](../../apps/server/src/backup-supervisor.ts)
 for scheduled and manual backups. A standalone main box that does not send backups to Waitron Cloud can save
 and check a final copy at every saved backup destination before it records the next-start hold.

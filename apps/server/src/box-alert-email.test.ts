@@ -98,14 +98,18 @@ describe("the full-disk email", () => {
 });
 
 it.each([
-  ["en", "Corner Bistro: the box started without backup confirmation", "from your backup location"],
+  [
+    "en",
+    "Corner Bistro: the box could not confirm it was still the main box",
+    "after waiting a minute",
+  ],
   [
     "es",
-    "Corner Bistro: el servidor arrancó sin confirmación de la copia",
-    "en la ubicación de la copia de seguridad",
+    "Corner Bistro: el servidor no pudo confirmar que seguía siendo el principal",
+    "tras esperar un minuto",
   ],
 ] as const)(
-  "explains why trading resumed after the bucket wait in %s",
+  "explains why trading resumed after the replacement check in %s",
   (language, subject, text) => {
     const message = boxEmailMessage("start.selling_unconfirmed", language, "Corner Bistro");
     expect(message.subject).toBe(subject);

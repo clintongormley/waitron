@@ -16,10 +16,10 @@ import { readBoxAddresses } from "./restricted-page.js";
 import type { StartPeerCheckOutcome } from "./start-peer-check.js";
 import {
   readNewerBucketMain,
-  type BucketReplacement,
   type StartupBucketAnswer,
   type StreamHostDeps,
 } from "./stream-host.js";
+import type { Replacement } from "./cloud-startup.js";
 import { startWaiting, WAIT_RECHECK_MS } from "./waiting-start.js";
 
 const INITIAL_BUCKET_ASK_MS = 5_000;
@@ -140,7 +140,7 @@ export function openStartupWait(deps: WaitingDeps, wait: Wait) {
 
 export async function waitForStartupBucket(
   deps: WaitingDeps,
-  read: (signal: AbortSignal) => Promise<StartupBucketAnswer>,
+  read: (signal: AbortSignal) => Promise<StartupBucketAnswer | Replacement>,
   announceWaiting: (server: ReturnType<typeof startWaiting>["server"]) => void,
   waitMs = BUCKET_WAIT_MS,
 ) {
@@ -148,7 +148,7 @@ export async function waitForStartupBucket(
   const first = await read(AbortSignal.any([deadline, AbortSignal.timeout(INITIAL_BUCKET_ASK_MS)]));
   if (first !== "silent" || deadline.aborted) return { answer: first };
 
-  let replacement: BucketReplacement | undefined;
+  let replacement: Replacement | undefined;
   const waiting = openStartupWait(deps, {
     kind: "bucket",
     deadline,

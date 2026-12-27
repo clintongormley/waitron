@@ -171,7 +171,7 @@ presentación e os casos existentes.
 Se ves **Este servidor xa non é o principal**, agarda a que o punto de venda pase ao servidor
 principal e téntao de novo. Se xa cobraches unha tarxeta no datáfono, fai primeiro a devolución nel.
 
-Se ves **O servidor está a comprobar a súa copia de seguranza antes de aceptar vendas** ou
+Se ves **O servidor está a comprobar se segue a ser o principal** ou
 **Agora mesmo ningún servidor acepta vendas**, deixa aberto o punto de venda.
 
 ## Gardar un informe sobre un problema {#problem-report}

@@ -202,7 +202,7 @@ it.each([
   ["storage.disk_full", "es", "su botón Liberar"],
   ["venue.bank_account_changed", "gl-ES", "Axustes do local → Negocio"],
   ["start.shutdown_upload_stalled", "gl-ES", "enviar a última copia"],
-  ["start.selling_unconfirmed", "gl-ES", "localización das copias de seguridade"],
+  ["start.selling_unconfirmed", "gl-ES", "seguía a ser o servidor principal"],
   ["clock.corrected", "gl-ES", "coa hora dun punto de venda, confirmada por Ana"],
 ] as const)("uses the dashboard wording for %s in %s", (code, language, phrase) => {
   expect(boxEmailMessage(code, language, "Bar", { source: "staff", person: "Ana" }).text).toContain(

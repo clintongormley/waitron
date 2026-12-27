@@ -1,3 +1,6 @@
+import { stepDownForReplacement, type StepDownDeps } from "./handover-stepdown.js";
+import type { Replacement } from "./cloud-startup.js";
+import { writeReplacementMark } from "./stop-mark.js";
 import type { KeyRing } from "@waitron/credentials";
 import { readNodeMembership, withTransaction, type Database } from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
@@ -116,4 +119,36 @@ export async function mountReplacementHold(deps: {
       maxSleepMs: 5000,
     }),
   );
+}
+
+export function replacementStop(
+  deps: StepDownDeps,
+  stateDir: string,
+  health: HealthState,
+  mdns: { stop(): Promise<void> },
+  closing: AbortSignal,
+) {
+  let stopping: Promise<void> | undefined;
+  return (evidence: Replacement) => {
+    if (stopping) return stopping;
+    health.takesNoSales = true;
+    void mdns.stop().catch(() => {});
+    // The gate has already stopped the workers. Keep the verified evidence across write failures.
+    const persist = () =>
+      stepDownForReplacement(deps, () => writeReplacementMark(stateDir, evidence)).catch(
+        (error: unknown) => {
+          deps.log("warn", "server.replacement_mark_failed", { errorCode: codeOf(error) });
+          const retry = setTimeout(() => {
+            if (!closing.aborted) {
+              stopping = persist();
+              void stopping.catch(() => {});
+            }
+          }, 1000);
+          retry.unref();
+          throw error;
+        },
+      );
+    stopping = persist();
+    return stopping;
+  };
 }

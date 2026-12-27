@@ -173,7 +173,7 @@ Cuando la caja diga **Este servidor ya no es el servidor principal**, espera a q
 servidor principal y vuelve a intentarlo. Si ya has cobrado con tarjeta en el datáfono, devuelve
 antes el importe ahí.
 
-Si la caja dice **El servidor está comprobando su copia de seguridad antes de aceptar ventas**
+Si la caja dice **El servidor está comprobando si sigue siendo el principal**
 o **Ningún servidor acepta ventas ahora mismo**, déjala abierta.
 
 ## Guarda un informe sobre un problema {#problem-report}

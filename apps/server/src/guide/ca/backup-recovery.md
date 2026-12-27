@@ -31,6 +31,10 @@ Si falla la creació d’una clau nova mentre Waitron prepara el disc, conserva 
 
 El servidor de substitució és ara el principal del local. Deixa aquest servidor apagat.
 
+Deixa apagat el servidor anterior fins i tot després de confirmar la substitució a Waitron Cloud. Tots dos poden acceptar vendes fins que l’anterior verifiqui la substitució. Pot ser que no ho arribi a saber mai si continua sense connexió, el desvincules, vincules el nou amb un codi o algun dels dos fa servir una versió anterior.
+
+Revisa els pagaments abans de tornar a cobrar. Un client pot haver pagat amb el mòbil sense que la venda consti al servidor anterior. El datàfon pot haver cobrat sense que s’imprimeixi el rebut. Revisa els registres del servidor anterior per si hi ha cobraments en efectiu posteriors a la còpia, factures sense enviar o comandes sense imprimir.
+
 Per tornar a treballar amb aquest servidor, conserva la còpia més recent del servidor de substitució i apaga’l. En
 aquest servidor, atura el servei de Waitron i executa l’ordre de restauració de l’apartat sobre les ordres de l’operador (`bin-restore.js`) de la
 guia d’instal·lació. Fes servir les credencials que permeten obrir la còpia triada i autoritzar la restauració. Quan

@@ -370,6 +370,33 @@ it("restarts an interrupted registration import without changing the proposed ke
   expect((await f.connection.status()).registration).toEqual(registration);
 });
 
+it("includes the restored list in Live prepare and reissue signatures only", async () => {
+  const f = await fixture("reported", undefined, "production");
+  const list = {
+    body: {
+      term: 2,
+      nodes: [{ nodeId, contactUrl: "https://box", standing: "serving-primary" as const }],
+    },
+    signerNodeId: nodeId,
+    signature: "signature",
+    endorsements: [],
+  };
+  const client = createCloudReplacement({
+    ...f.options,
+    connection: f.connection,
+    readMembership: async () => list,
+  });
+  await client.prepare();
+  await client.check();
+  await client.reissue();
+  const encoded = Buffer.from(JSON.stringify(list)).toString("base64url");
+  expect(f.requests.map(({ action, payload }) => [action, ...payload.slice(9)])).toEqual([
+    ["prepare", encoded],
+    ["status"],
+    ["reissue", encoded],
+  ]);
+});
+
 it("reuses production keys after restart and refuses a test completion", async () => {
   const f = await fixture("reported", undefined, "production");
   const options = { ...f.options, connection: f.connection };

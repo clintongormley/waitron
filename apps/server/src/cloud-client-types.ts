@@ -52,6 +52,7 @@ export interface CloudConnectionOptions {
   };
   validateEmergencySpare?: (spare: EmergencySpare) => Promise<boolean>;
   onEmergencySpareRefused?: () => void;
+  onReplacementChart?: (chart: unknown, state: CloudInstallationCredentials) => Promise<void>;
   onEmergencyChart?: (chart: unknown) => Promise<boolean>;
   onEmergencyHintsError?: (error: unknown) => void;
   stateDir: string;

@@ -80,7 +80,7 @@ the installation private key; copying a lease does not grant access. Background 
 never extends your management login. Choose **Refresh status** to check immediately.
 
 A Cloud outage keeps the last known configuration and shows that status is unavailable.
-Pending requests are saved before sending, so a restart can recover a renewal or stop
+The startup replacement check sends a separate renewal without changing the saved lease or pending request. Regular pending requests are saved before sending, so a restart can recover a renewal or stop
 request whose response was lost. Outside a Cloud Demo, a revoked installation gets a new identity
 only when someone chooses **Connect again** on the primary. That
 rechecks the person's permission, the primary role and the sign-in confirmation, sets aside a
@@ -90,6 +90,13 @@ request. A test or Demo box forgets the id and names no venue, so Cloud adds the
 A Prepare box that can sign in makes the new key and waits for **Sign in to Waitron Cloud** instead
 of pairing by code. Remote access stays off if it was off; on a production box it starts off either
 way.
+
+For a Live restore, prepare and reissue append the signed membership list to the signed request
+when available. Status keeps nine elements. After the owner confirms the restore, Cloud can return
+that list as `replacementChart` on a revoked reply to the previous registration
+([Cloud contract](https://github.com/waitron-io/waitron-cloud/blob/ed82f4a67fade51c423fae8519c5b7f7bfc286cc/docs/waitron-integration-contract.md#L552-L558)).
+The [replacement check](conventions-data.md#a-solo-box-stays-stopped-when-it-verifies-a-replacement)
+uses the list. The flag alone only changes the Cloud notice.
 
 When another box has connected in a production box's place, Cloud answers the replaced box's
 `renew`, `configuration`, `report` and `revoke` requests with `403 revoked` and `wentLive: true`,

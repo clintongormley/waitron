@@ -4022,6 +4022,14 @@ when it verifies with the box’s own signing key. The bucket and backup-file re
 evidence. The backup-file case runs the first start and pointer publisher with a simulated full-copy
 upload.
 
+On a Live box, a revoked reply to renewal, configuration, reporting or revocation can carry a
+signed list from a confirmed Cloud restore. Check the registration and key again, require this
+box’s own signature, a higher term and a local list with no other box except evicted ones.
+Do not install the returned list. The startup renewal runs alongside the backup check within the
+same minute. Either source can stop the box. A planned restart skips the wait and the regular Cloud
+worker checks while serving. A box that has already saved a revocation stops asking.
+See `cloud-installation.replaced.test.ts` and the solo Live cases in `boot.stop-mark.test.ts`.
+
 On a start without a restart mark, `boot.ts` also asks the configured bucket before starting sales
 or filing when the peer check has no peer it counts. The first ask and rechecks share a 60-second
 deadline. The S3 client cancels an unfinished read at the deadline.

@@ -20,6 +20,8 @@ import {
   type CloudCaptureMetadata,
 } from "./cloud-backup.js";
 import {
+  checkedCloudOptions,
+  startupReplacement,
   installationClient,
   pendingRequest,
   readCloudInstallation,
@@ -166,7 +168,8 @@ export async function discardHeldSetupAdmin(stateDir: string): Promise<void> {
 const connectionTurns = new Map<string | symbol, Promise<void>>();
 
 /** One server process owns a node state directory. */
-export function createCloudConnection(options: CloudConnectionOptions) {
+export function createCloudConnection(input: CloudConnectionOptions) {
+  const options = checkedCloudOptions(input, read);
   const path = join(resolve(options.stateDir), CLOUD_CONNECTION_FILE);
   let heldEmergencyHints: SavedEmergencyHints | undefined;
   function readHints(state: SavedCloudState): SavedEmergencyHints | undefined {
@@ -464,6 +467,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
   const statusOf = async (state: SavedCloudState | CloudSignInState | undefined) =>
     state?.version === 2 ? project(state) : signInStatus(state);
   return {
+    startupReplacement: (signal: AbortSignal) => startupReplacement(read, signal),
     async plannedHandoverSource() {
       const state = await read();
       const registration = state?.view?.registration;

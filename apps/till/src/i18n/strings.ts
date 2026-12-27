@@ -3163,7 +3163,7 @@ export const en = {
   "basket.blocked.server": "Not available now",
   // Server status
   "server.waiting_sales": "No box is taking sales right now.",
-  "server.checking_backup": "The box is checking its backup before taking sales.",
+  "server.checking_backup": "The box is checking whether it is still the main box.",
   "server.cover.waiting.heading": "No box is taking sales",
   "server.cover.bucket.heading": "The box is starting up",
   "server.cover.bucket.description": "The till carries on as soon as it is ready.",
@@ -6379,8 +6379,7 @@ export const es: Record<StringKey, string> = {
   "basket.blocked.unit": "La cantidad ya no encaja con su unidad",
   "basket.blocked.server": "No disponible ahora",
   "server.waiting_sales": "Ningún servidor acepta ventas ahora mismo.",
-  "server.checking_backup":
-    "El servidor está comprobando su copia de seguridad antes de aceptar ventas.",
+  "server.checking_backup": "El servidor está comprobando si sigue siendo el principal.",
   "server.cover.waiting.heading": "Ningún servidor acepta ventas",
   "server.cover.bucket.heading": "El servidor se está iniciando",
   "server.cover.bucket.description": "La caja continúa en cuanto esté listo.",

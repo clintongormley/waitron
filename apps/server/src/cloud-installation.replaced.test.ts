@@ -1,7 +1,7 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 import type { MachineHandler } from "../test/cloud-fixture.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { createCloudConnection } from "./cloud-client.js";
@@ -151,4 +151,50 @@ it("drops the mark and keeps the venue number once the box takes its place back"
   } finally {
     await f.close();
   }
+});
+
+async function live() {
+  const f = await fixture();
+  onTestFinished(() => f.close());
+  const file = join(f.stateDir, "cloud/connection.json");
+  const { saved } = f;
+  const seen: unknown[] = [];
+  const client = createCloudConnection({
+    ...f.options,
+    onReplacementChart: async (chart) => {
+      seen.push([chart, (await saved()).lifecycle?.revoked === true]);
+    },
+  });
+  return { ...f, client, seen, saved, file };
+}
+
+it.each(["renew", "configuration", "report", "revoke"])(
+  "checks a Live %s proof before saving lost access",
+  async (action) => {
+    const f = await live();
+    if (action !== "renew") await f.client.refresh();
+    f.replaceByLiveBox("proof");
+    if (action === "report")
+      await f.client.report([{ service: "remote_access", health: "healthy", failure: null }]);
+    else if (action === "revoke") await f.client.revoke(async () => {});
+    else await f.client.refresh();
+    expect(f.requests.at(-1)?.[2]).toBe(action);
+    expect(f.seen).toEqual([["proof", false]]);
+    expect((await f.saved()).lifecycle.revoked).toBe(true);
+  },
+);
+
+it("discards a late replacement reply after a fresh registration", async () => {
+  const f = await live();
+  const id = randomUUID();
+  f.delay(async () => {
+    const next = await f.saved();
+    next.view.registration.installationId = id;
+    delete next.lifecycle;
+    await writeFile(f.file, JSON.stringify(next));
+  });
+  f.replaceByLiveBox("old");
+  await expect(f.client.refresh()).rejects.toMatchObject({ code: "cloud.binding_conflict" });
+  expect(f.seen).toEqual([]);
+  expect((await f.saved()).view.registration.installationId).toBe(id);
 });

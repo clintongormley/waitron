@@ -394,7 +394,11 @@ export function installationClient<T extends CloudInstallationCredentials>(
   save: (state: T) => Promise<void>,
   callbacks?: Pick<
     CloudConnectionOptions,
-    "managementOrigin" | "onEmergencyChart" | "validateEmergencySpare" | "onEmergencySpareRefused"
+    | "managementOrigin"
+    | "onReplacementChart"
+    | "onEmergencyChart"
+    | "validateEmergencySpare"
+    | "onEmergencySpareRefused"
   >,
   applyConfiguration?: (state: T, reply: unknown) => void,
 ) {
@@ -442,6 +446,7 @@ export function installationClient<T extends CloudInstallationCredentials>(
         p = c.pending!;
       }
     }
+    let checkingReplacement = false;
     if (p.action === "tunnel-provision") delete c.tunnelPlanRequired;
     try {
       const response = await postCloudInstallation(state, p.action, p, signal);
@@ -483,6 +488,11 @@ export function installationClient<T extends CloudInstallationCredentials>(
               if (c.revoked) return;
             }
             unavailable();
+          }
+          if (state.environment === "production" && "replacementChart" in value) {
+            checkingReplacement = true;
+            await callbacks?.onReplacementChart?.(value.replacementChart, state);
+            checkingReplacement = false;
           }
           if (state.environment === "test" && onEmergencyChart && "emergencyChart" in value) {
             // The retired lease is unusable while a failed local write awaits a retry.
@@ -531,6 +541,7 @@ export function installationClient<T extends CloudInstallationCredentials>(
       if (p.action === "configuration") applyConfiguration?.(state, value);
       await save(state);
     } catch (error) {
+      if (checkingReplacement) throw error;
       if (p.action !== "tunnel-provision") c.unavailable = true;
       await save(state);
       if (error instanceof AppError) throw error;
@@ -653,4 +664,44 @@ export function installationClient<T extends CloudInstallationCredentials>(
       await exchange(signal);
     },
   };
+}
+
+type ReadConnection = () => Promise<CloudInstallationCredentials | undefined>;
+
+async function checkCurrent(read: ReadConnection, state: CloudInstallationCredentials) {
+  const current = await read();
+  if (
+    !current ||
+    current.lifecycle?.revoked ||
+    current.publicKey !== state.publicKey ||
+    current.view?.registration?.installationId !== state.view?.registration?.installationId
+  )
+    throw new AppError("cloud.binding_conflict", {});
+}
+
+export function checkedCloudOptions(
+  input: CloudConnectionOptions,
+  read: ReadConnection,
+): CloudConnectionOptions {
+  return {
+    ...input,
+    async onReplacementChart(chart, state) {
+      await checkCurrent(read, state);
+      await input.onReplacementChart?.(chart, state);
+    },
+  };
+}
+
+// The regular worker owns the saved lease and pending operation. A startup probe writes neither.
+export async function startupReplacement(read: ReadConnection, signal: AbortSignal) {
+  const state = await read();
+  if (state?.environment !== "production" || !state.view?.registration || state.lifecycle?.revoked)
+    return;
+  const reply = await postCloudInstallation(state, "renew", pendingRequest("renew"), signal);
+  if (reply.status >= 500) unavailable();
+  const value = await readInstallationReply(reply);
+  if (reply.status === 403 && object(value) && value.error === "revoked") {
+    await checkCurrent(read, state);
+    return value.replacementChart;
+  }
 }

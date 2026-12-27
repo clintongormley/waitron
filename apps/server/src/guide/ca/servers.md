@@ -419,13 +419,9 @@ l’altre podria haver pres el relleu. El títol de la pàgina indica quin servi
 mostra l’adreça. Mentrestant no accepta vendes ni envia registres a Hisenda. Ho torna a intentar
 cada 15 segons. Quan l’altre respon, arrenca normalment o t’avisa que l’altre ha pres el relleu.
 
-## Mentre espera la ubicació de la còpia de seguretat {#waiting-for-bucket}
+## Comprovació del servidor principal {#waiting-for-bucket}
 
-Després d’un tall de llum o d’una avaria, el principal pot quedar a l’espera de la ubicació
-de la còpia de seguretat. Dona-li fins a un minut per comprovar si un altre servidor l’ha substituït.
-Si la ubicació no respon o no es pot verificar la còpia trobada, encara que sigui més recent,
-al cap d’un minut arrenca i envia un correu als responsables. Si ja has traslladat el servei,
-fes servir el substitut i deixa aquest apagat.
+Després d’un tall de llum o una fallada, dona al servidor principal fins a un minut per consultar la ubicació de la còpia de seguretat o Waitron Cloud. Si encara espera alguna resposta, s’engega i avisa els responsables per correu. Si ja has traslladat el servei, fes servir el servidor nou i deixa apagat l’anterior.
 
 ## Continua com a servidor principal {#carry-on}
 

@@ -1,4 +1,6 @@
 import { isLiveCopyId } from "./cloud-restore-request.js";
+import { EMERGENCY_CHART_MAX_BYTES } from "@waitron/contract";
+import type { SignedMembershipDocument } from "@waitron/membership";
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 import { mkdirDurable, syncFolderHolding, writeFileDurable } from "@waitron/provisioning";
 import {
@@ -60,6 +62,7 @@ export interface ReplacementOptions {
   environment: DeploymentEnvironment;
   nodeId: string;
   connection: CloudConnection;
+  readMembership?: () => Promise<SignedMembershipDocument | null>;
   fetch?: typeof fetch;
 }
 function conflict(): never {
@@ -303,6 +306,10 @@ export function createCloudReplacement(options: ReplacementOptions) {
   ) {
     const { saved, proof } = await candidate(action === "reissue", overUnreadable);
     const sent = saved.reissued && !saved.view ? "reissue" : action;
+    const chart =
+      environment === "production" && sent !== "status" ? await options.readMembership?.() : null;
+    const proofBytes = chart && Buffer.from(JSON.stringify(chart));
+    if (proofBytes && proofBytes.length > EMERGENCY_CHART_MAX_BYTES) unavailable();
     const bytes = Buffer.from(
       JSON.stringify([
         "waitron-cloud-replacement-v2",
@@ -314,6 +321,7 @@ export function createCloudReplacement(options: ReplacementOptions) {
         saved.publicKey,
         saved.peerPublicKey,
         Date.now(),
+        ...(proofBytes ? [proofBytes.toString("base64url")] : []),
       ]),
     );
     let value: unknown;

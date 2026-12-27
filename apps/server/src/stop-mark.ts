@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { errnoOf } from "./errno.js";
 import { mkdirDurable, syncFolderHolding, writeFileDurable } from "./fs-atomic.js";
 import type { Logger } from "./logger.js";
-import type { BucketReplacement } from "./stream-host.js";
+import type { Replacement } from "./cloud-startup.js";
 
 const MARK = { version: 1, mark: "restart" };
 
@@ -24,7 +24,7 @@ export async function clearRestartMark(stateDir: string): Promise<void> {
   await clearMark(join(stateDir, STOP_MARK_FILE));
 }
 
-export function writeReplacementMark(stateDir: string, evidence: BucketReplacement): Promise<void> {
+export function writeReplacementMark(stateDir: string, evidence: Replacement): Promise<void> {
   return writeFileDurable(join(stateDir, REPLACED_FILE), JSON.stringify(evidence), 0o600);
 }
 

@@ -22,6 +22,10 @@ Se falla a creación dunha chave nova mentres Waitron prepara o disco, conserva 
 
 O servidor de substitución é agora o principal do teu local. Deixa este servidor apagado.
 
+Deixa apagado o servidor anterior mesmo despois de confirmar a substitución en Waitron Cloud. Os dous poden aceptar vendas ata que o anterior verifique a substitución. Pode que nunca chegue a sabelo se segue sen conexión, o desvinculas, vinculas o novo cun código ou algún usa unha versión anterior.
+
+Revisa os pagamentos antes de volver cobrar. Un cliente pode ter pagado co móbil sen que a venda figure no servidor anterior. O datáfono pode ter cobrado sen que se imprima o recibo. Revisa os rexistros do servidor anterior por se hai cobros en efectivo posteriores á copia, facturas sen enviar ou comandas sen imprimir.
+
 Para volver prestar servizo con este servidor, conserva a última copia de seguridade do servidor de substitución e apágao. Neste servidor, detén o servizo de Waitron e executa o comando de restauración da sección sobre os comandos do operador (`bin-restore.js`) da guía de instalación. Usa as credenciais que abren e autorizan a copia seleccionada. Volve iniciar o servizo cando o comando remate correctamente.
 
 Se se interrompe o comando de restauración, volve executalo antes de iniciar o servizo.
