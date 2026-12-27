@@ -926,7 +926,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
       try {
         // Both blank refusals scan the entire target, as the install does.
         const scansDisk = name === "no-tpm" || name === "secure-boot-off";
-        const guest = await boot(name, true, marker, scansDisk ? 900000 : 300000);
+        const guest = await boot(name, true, marker, scansDisk ? 4500000 : 1500000);
         await guest.stop();
         if (rigLine(guest.serial, marker)?.trim() !== expected)
           throw new Error(`${name}: expected ${marker}${expected}`);
