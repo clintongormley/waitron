@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { noOrderWarning } from "../../test/table-warning.js";
+import { noOrderWarning, toCorrect } from "../../test/table-warning.js";
 import { readyCount } from "../state/floor-look.js";
 import { setLocale } from "../i18n/t.js";
 import "./table-status.js";
@@ -344,4 +344,10 @@ it("keeps each guest answer below Forgotten on the order", async () => {
       b.getAttribute("aria-label")?.replace(/\s+/g, " "),
     ),
   ).toEqual(["On my way · Calling · just now", "OK · Allergy alert", "OK · Sat down · 2 guests"]);
+});
+
+it("leaves a receipt to correct off the order's own band", async () => {
+  const p = party();
+  const { el } = await mountBand({ party: p, tables: [row(p, { signals: [toCorrect()] })] });
+  expect(band(el)).toBeNull();
 });

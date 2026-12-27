@@ -9,6 +9,7 @@ import {
 import { setLocale, t } from "../i18n/t.js";
 import "./till-floor-screen.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
+import { toCorrect } from "../../test/table-warning.js";
 import type { TillSeatDialog } from "../widgets/seat-dialog.js";
 import type { TableState, TableParty, TableToday } from "../api/floor-api.js";
 
@@ -432,6 +433,30 @@ describe("till-floor-screen: a table's unsent orders", () => {
       expect(await trayMark(el)).toBe(
         "Unsent: Bill 1 · Alex has an unsent order: 2 items, Bill 2 · Sam has an unsent order: 2 items",
       );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("marks a colleague's reopened bill by itself once its minute passes", async () => {
+    const reopenedAt = "2026-10-26T12:00:00Z";
+    const row = { ...seated({ signals: [toCorrect({ reopenedAt })] }), floorPerson: "p-sam" };
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    try {
+      vi.setSystemTime(Date.parse(reopenedAt) + 59_000);
+      const el = await mountFloor([row]);
+      expect(floorJobRows(el, "t4")).toEqual([]);
+      await vi.advanceTimersByTimeAsync(2_000);
+      await el.updateComplete;
+      expect(floorJobRows(el, "t4")).toMatchObject([
+        { job: "to-correct", words: "Receipt to correct" },
+      ]);
+      const probe = el.parentElement!.appendChild(document.createElement("span"));
+      probe.style.color = "var(--wt-color-warning)";
+      expect(
+        getComputedStyle(el.shadowRoot!.querySelector('.floor-job[data-job="to-correct"]')!)
+          .borderInlineStartColor,
+      ).toBe(getComputedStyle(probe).color);
     } finally {
       vi.useRealTimers();
     }

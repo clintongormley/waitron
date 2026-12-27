@@ -1,6 +1,8 @@
 import { cancelledRefundAmount } from "../state/bill-payment.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { CurrentOrders } from "../api/kitchen-api.js";
+import { TO_CORRECT_WORDS } from "../state/floor-look.js";
+import { shownToCorrect } from "../state/table-precedence.js";
 import { orderAlert } from "../state/order-alerts.js";
 import { alertWords } from "../widgets/order-alert.js";
 import { orderBillSheet, orderBillSheetStyles, billActionRow } from "./order-bill-sheet.js";
@@ -141,12 +143,17 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
     const cardsTakeAll = onScreen
       ? options.shownCardsTakeAll
       : payOf(bill) === null && !unsentUnpriced(bill, party);
+    if (bill.reopened && owed === formatMoney(decimal("0"), currentLocale()))
+      return t("table.bill_reopened");
     return owed === undefined && cardsTakeAll && owing(bill) && !bill.cancelled
       ? t("bill_pay.reserved")
       : owed;
   };
   const tables = tablesLabel(party.tableIds, options.tables) || party.displayName;
   const heading = `${t("table.bills_title")} · ${tables}`;
+  const now = Date.now();
+  const row = options.tables.find((table) => table.party?.id === party.id);
+  const toCorrect = row ? shownToCorrect({ ...row, floorPerson: options.personId }, now) : [];
   const marked = othersUnsent(bills, party, billId, options.personId);
   return html`<wt-row-actions
     slot="title"
@@ -173,6 +180,21 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
           ),
         );
         const course = options.orders?.retainedCourses.find((item) => item.id === wait?.courseId);
+        const correct = toCorrect.find((signal) => signal.billId === bill.workingOrderId);
+        const icon = wait
+          ? html`<wt-icon
+              data-wait=${wait.band}
+              name="floor-timer"
+              size="lg"
+              aria-hidden="true"
+            ></wt-icon>`
+          : correct &&
+            html`<wt-icon
+              data-to-correct
+              name="floor-bill"
+              size="lg"
+              aria-hidden="true"
+            ></wt-icon>`;
         return html`<button
           type="button"
           role="menuitemradio"
@@ -184,18 +206,14 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
           }}
         >
           ${
-            wait && bill.workingOrderId !== billId
-              ? html`<wt-icon
-                  data-wait=${wait.band}
-                  name="floor-timer"
-                  size="lg"
-                  aria-hidden="true"
-                ></wt-icon>`
+            icon && bill.workingOrderId !== billId
+              ? icon
               : html`<wt-icon data-row-check name="check" size="lg" aria-hidden="true"></wt-icon>`
           }
           <wt-menu-row label=${billLabel(bill)} .value=${owedBy(bill)} .check=${paidInFull(bill)}>
           </wt-menu-row>
-          ${wait ? alertWords(wait, Date.now(), course?.name) : nothing}
+          ${wait ? alertWords(wait, now, course?.name) : nothing}
+          ${correct ? html`<span data-to-correct>${t(TO_CORRECT_WORDS[correct.document])}</span>` : nothing}
           ${bill.workingOrderId === billId ? nothing : billUnsentDetails(bill, party, marked.includes(bill), options.personId)}
         </button>`;
       })}
@@ -319,6 +337,7 @@ export const billControlStyles = css`
     color: inherit;
   }
   .bill-switcher-menu [data-row-choice] [data-wait],
+  .bill-switcher-menu [data-row-choice] [data-to-correct],
   .bill-switcher-menu [data-course-alert] {
     color: var(--wt-color-warning);
     font-weight: var(--wt-font-weight-bold);
@@ -327,10 +346,16 @@ export const billControlStyles = css`
   .bill-switcher-menu [data-course-alert="forgotten"] {
     color: var(--wt-color-danger);
   }
-  .bill-switcher-menu :is(.bill-row-unsent, .bill-unsent-mark, [data-course-alert]) {
+  .bill-switcher-menu
+    :is(.bill-row-unsent, .bill-unsent-mark, [data-course-alert], span[data-to-correct]) {
     grid-column: 2;
     margin-inline: var(--wt-space-2) var(--wt-space-4);
     padding-block-end: var(--wt-space-1);
+  }
+  .bill-switcher-menu :is([data-course-alert], span[data-to-correct]) {
+    margin-inline-start: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+    margin-block-start: calc(-1 * var(--wt-space-2));
+    padding-block-end: var(--wt-space-3);
   }
   .table-menu-heading {
     padding: var(--wt-space-1) var(--wt-space-4);

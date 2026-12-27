@@ -370,6 +370,7 @@ export const catalanOrderEntry = {
   "table.bill_of_unnumbered_named": "{party} · Compte · {name}",
   "table.bill_overpaid": "{amount} pagats de més",
   "table.bill_paid": "Pagat",
+  "table.bill_reopened": "Reobert",
   "table.bill_paid_on_old_box":
     "{gone} es va pagar al servidor anterior i és tancat. Ara es mostra {shown}.",
   "table.bill_paid_on_old_box_unnumbered":

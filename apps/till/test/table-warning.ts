@@ -11,3 +11,17 @@ export function quietWarning(
 ): Extract<TableSignal, { kind: "quiet_table" }> {
   return { kind: "quiet_table", dueAt };
 }
+
+type ToCorrect = Extract<TableSignal, { kind: "to_correct" }>;
+
+/** Bill `wo-2`'s receipt to correct, reopened long ago by Alex. */
+export function toCorrect(over: Partial<ToCorrect> = {}): ToCorrect {
+  return {
+    kind: "to_correct",
+    billId: "wo-2",
+    document: "receipt",
+    reopenedBy: "p-alex",
+    reopenedAt: "2000-01-01T00:00:00.000Z",
+    ...over,
+  };
+}

@@ -27,7 +27,13 @@ import {
   warningWords,
   type TableWarning,
 } from "./table-signals.js";
-import { PRECEDENCE, notSentAt, tableStates, type TableStateKind } from "./table-precedence.js";
+import {
+  PRECEDENCE,
+  notSentAt,
+  shownToCorrect,
+  tableStates,
+  type TableStateKind,
+} from "./table-precedence.js";
 
 /** `tableStates` never gives `delivery` or `moving`; `mapKinds` adds them. */
 export type MapKind = TableStateKind | "delivery" | "moving";
@@ -85,6 +91,7 @@ export const FILL_OF: Partial<Record<MapKind, FloorMapFill>> = {
   "table-warning": "warning",
   delivery: "seated",
   "not-sent": "seated",
+  "to-correct": "warning",
   held: "calm",
   "nothing-needed": "calm",
 };
@@ -102,6 +109,7 @@ const FIXED_CUE: Partial<Record<MapKind, { icon: FloorCueIcon; text: StringKey }
   allergy: { icon: "floor-out", text: "allergy.alert" },
   bill: { icon: "floor-bill", text: "floor.cue_bill" },
   "not-sent": { icon: "floor-unsent", text: "floor.unsent_mark" },
+  "to-correct": { icon: "floor-bill", text: "floor.job_to_correct_short" },
   waiting: { icon: "floor-timer", text: "floor.job_waiting" },
   clearing: { icon: "floor-clear", text: "floor.cue_clear" },
   moving: { icon: "floor-move", text: "floor.cue_move" },
@@ -120,6 +128,19 @@ const FIXED_WORDS: Partial<Record<MapKind, StringKey>> = {
   "nothing-needed": "floor.nothing_needed",
   free: "floor.free",
 };
+
+export const TO_CORRECT_WORDS = {
+  receipt: "floor.job_receipt_to_correct",
+  invoice: "floor.job_invoice_to_correct",
+} as const satisfies Record<string, StringKey>;
+
+/** The short words, which fit either document, when both a receipt and an invoice need correcting. */
+function toCorrectWords(members: readonly TableState[], now: number): string {
+  const [document, other] = new Set(
+    members.flatMap((member) => shownToCorrect(member, now).map((signal) => signal.document)),
+  );
+  return t(other === undefined ? TO_CORRECT_WORDS[document!] : "floor.job_to_correct_short");
+}
 
 /** "2 ready", or "1 ready" for one. */
 export function readyText(n: number): string {
@@ -207,6 +228,8 @@ export function kindWords(kind: MapKind, members: readonly TableState[], now: nu
       return readyText(largestReady(members));
     case "table-warning":
       return warningWords(earliestWarning(members)!, now);
+    case "to-correct":
+      return toCorrectWords(members, now);
     case "delivery":
       return `${totalDeliveries(members)} ${t("floor.pending_delivery")}`;
     case "held": {
@@ -436,6 +459,8 @@ export function floorJob(
       return { text: t("floor.job_unavailable"), compact: t("floor.job_unavailable_short") };
     case "not-sent":
       return { text: t("floor.job_not_sent"), compact: t("floor.job_not_sent") };
+    case "to-correct":
+      return { text: toCorrectWords(members, now), compact: t("floor.job_to_correct_short") };
     default:
       return null;
   }
@@ -582,6 +607,8 @@ export function reminderClock(tables: readonly TableState[], now: number): strin
       const parts: string[] = [];
       const unsent = notSentAt(table);
       if (Number.isFinite(unsent) && unsent <= now) parts.push(`${table.id}:unsent`);
+      const correcting = shownToCorrect(table, now).length;
+      if (correcting > 0) parts.push(`${table.id}:correct:${correcting}`);
       const dueAt = reminderDueAt(table.party?.reminder);
       if (dueAt !== Number.POSITIVE_INFINITY)
         parts.push(

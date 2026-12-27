@@ -1,5 +1,5 @@
 import type { UnsentDraft } from "../api/drafts-api.js";
-import { worstBand, type TimingBand } from "@waitron/shared";
+import { worstBand, type TableSignal, type TimingBand } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import { reminderDueAt } from "./release-reminder.js";
 
@@ -19,6 +19,7 @@ export const PRECEDENCE = [
   "bill",
   "table-warning",
   "not-sent",
+  "to-correct",
   "waiting",
   "clearing",
   "held",
@@ -41,10 +42,31 @@ export type FloorTable = TableState & {
   ownUnsent?: boolean | undefined;
 };
 
+/** When work somebody left unfinished shows to `person`: their own at once, anyone else's a minute
+ * after `since`. */
+function markAt(person: string | undefined, workerId: string, since: string): number {
+  if (person === undefined || workerId === person) return -Infinity;
+  return Date.parse(since) + 60_000;
+}
+
 export function draftMarkAt(table: FloorTable, draft: UnsentDraft): number {
-  if (table.floorPerson === undefined || draft.ownerId === table.floorPerson)
-    return table.ownUnsent === false ? Infinity : -Infinity;
-  return Date.parse(draft.savedAt) + 60_000;
+  const at = markAt(table.floorPerson, draft.ownerId, draft.savedAt);
+  return at === -Infinity && table.ownUnsent === false ? Infinity : at;
+}
+
+type ToCorrect = Extract<TableSignal, { kind: "to_correct" }>;
+
+export function toCorrectAt(table: FloorTable, signal: ToCorrect): number {
+  return markAt(table.floorPerson, signal.reopenedBy, signal.reopenedAt);
+}
+
+export function toCorrectSignals(table: TableState): ToCorrect[] {
+  return table.signals.filter((signal) => signal.kind === "to_correct");
+}
+
+/** The table's reopened bills that show to the person looking at the floor at `now`. */
+export function shownToCorrect(table: FloorTable, now: number): ToCorrect[] {
+  return toCorrectSignals(table).filter((signal) => toCorrectAt(table, signal) <= now);
 }
 
 export function notSentAt(table: FloorTable): number {
@@ -70,6 +92,7 @@ export function tableStates(table: FloorTable, now: number): TableStateKind[] {
   if (has("ready") || table.readyToServe > 0) active.add("ready");
   if (has("no_order_yet") || has("quiet_table")) active.add("table-warning");
   if (notSentAt(table) <= now) active.add("not-sent");
+  if (shownToCorrect(table, now).length > 0) active.add("to-correct");
   if (band === "warm") active.add("waiting");
   if (table.condition === "needs_clearing") active.add("clearing");
   if (has("held") && !fire) active.add("held");
