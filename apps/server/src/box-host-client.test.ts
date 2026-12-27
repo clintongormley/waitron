@@ -96,9 +96,10 @@ describe("boxHostClient().upgradeStatus", () => {
     status: "rolled-back",
   };
 
-  it("asks for the last offered upgrade with a fixed request", async () => {
-    const h = await host(answer({ ok: true, result }));
-    expect((await boxHostClient({ socketPath: h.path }).upgradeStatus()).result).toEqual(result);
+  it.each([undefined, true, "yes"])("asks for the last upgrade: %j", async (notOpened) => {
+    const h = await host(answer({ ok: true, result: { ...result, notOpened } }));
+    const read = (await boxHostClient({ socketPath: h.path }).upgradeStatus()).result;
+    expect(read).toEqual(notOpened === true ? { ...result, notOpened } : result);
     expect(h.lines).toEqual(["upgrade.status"]);
   });
 

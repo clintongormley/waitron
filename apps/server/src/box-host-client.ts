@@ -45,6 +45,7 @@ export interface LastOfferedUpgrade {
   fromVersion: string;
   toVersion: string;
   status: "upgraded" | "rolled-back";
+  notOpened?: true;
 }
 
 /** An offered version this box has not installed, and the time it first saw one. */
@@ -306,7 +307,7 @@ export function boxHostClient(
       const value = response.reply.result;
       if (value === null || typeof value !== "object" || Array.isArray(value))
         return { result: null, waiting };
-      const { attemptId, finishedAt, fromVersion, toVersion, status } = value as Record<
+      const { attemptId, finishedAt, fromVersion, toVersion, status, notOpened } = value as Record<
         string,
         unknown
       >;
@@ -324,7 +325,8 @@ export function boxHostClient(
         (status !== "upgraded" && status !== "rolled-back")
       )
         return { result: null, waiting };
-      return { result: { attemptId, finishedAt, fromVersion, toVersion, status }, waiting };
+      const offered: LastOfferedUpgrade = { attemptId, finishedAt, fromVersion, toVersion, status };
+      return { result: notOpened === true ? { ...offered, notOpened } : offered, waiting };
     },
     async setClock({ targetMs, requester }) {
       const json = requesterJson(requester);

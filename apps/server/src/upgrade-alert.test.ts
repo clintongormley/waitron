@@ -13,6 +13,7 @@ const wentBack: UpgradeStatus["result"] = {
   toVersion: "1.2.3",
   status: "rolled-back",
 };
+const opened = { ...wentBack, toVersion: "1.2.2", status: "upgraded", notOpened: true } as const;
 const waitingFor = (days: number, version = "1.2.3"): WaitingUpgrade => ({
   version,
   since: new Date(NOW.getTime() - days * DAY_MS).toISOString(),
@@ -62,7 +63,17 @@ describe("upgradeAlertSource", () => {
   });
 
   it("says nothing about an upgrade that succeeded", async () => {
-    expect(await raised({ result: { ...wentBack, status: "upgraded" } })).toEqual([]);
+    expect(await raised({ result: { ...opened, notOpened: undefined } })).toEqual([]);
+  });
+
+  it("says for 14 days that the running version did not start properly at first", async () => {
+    const [until, code] = [Date.parse(opened.finishedAt) + 14 * DAY_MS, "upgrade.not_opened"];
+    const shared = { severity: "warning", since: opened.finishedAt, screen: "box-status" };
+    expect(await raised({ result: opened }, undefined, new Date(until - 1))).toEqual([
+      { ...shared, key: code, code, params: { runningVersion: "1.2.2" } },
+    ]);
+    expect(await codes({ result: opened }, undefined, new Date(until))).toEqual([]);
+    expect(await codes({ result: opened }, { bundled: true, version: "1.2.1" })).toEqual([]);
   });
 
   it.each(["1.2.3", "1.2.10"])("clears both alerts while %s runs", async (version) => {

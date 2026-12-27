@@ -122,6 +122,7 @@ async function saveOfferedResult(directory, marker, resultPath) {
       fromVersion,
       toVersion,
       status,
+      ...(status === "upgraded" && marker.serverNotOpened && { notOpened: true }),
     });
   } catch (error) {
     process.stderr.write(`could not save offered upgrade result: ${failureText(error)}\n`);
@@ -135,6 +136,11 @@ async function openOrGoBack(directory, host, marker, resultPath) {
   const opened = await host.open(candidate);
   if (opened === false) return marker;
   if (opened.length > 0) {
+    const serverNotOpened =
+      opened.includes("stopped") ||
+      (opened.includes("app") && marker.unhealthyBefore.every((part) => part === "print-agent"));
+    if (serverNotOpened) marker = { ...marker, serverNotOpened };
+    await record(directory, marker).catch(() => {}); // The start matters more.
     const written = () =>
       changeSinceCopy(marker.paths[0], join(directory, "copies", "0")).catch(failureText);
     let notOpened =

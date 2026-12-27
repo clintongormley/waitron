@@ -692,10 +692,13 @@ changes.
 
 The JSON result says `none`, `deferred`, `deferred-at-stop`, `rolled-back`, `not-opened` or `upgraded`.
 `not-opened` means that the new version did not open and the box stays on it. Every result except `none`
-and `upgraded` includes a reason. After `not-opened`, **Last offered upgrade** says that the box
-was upgraded, because it stays on the new version. If a copy fails partway, the result is `rolled-back`. If the installer cannot prepare or complete an attempt,
-it prints an error. Check **Last offered upgrade** in **Box status** for the most recent
-completed offered upgrade or rollback.
+and `upgraded` includes a reason. After `not-opened`, if the server itself did not start properly,
+**Last offered upgrade** and the bell say so for up to 14 days, once Waitron opens. After that, the
+row says that the box was upgraded. There is no warning if the server was already not healthy before
+the upgrade and is still running, or if only the print agent is not healthy; the row then says only
+that the box was upgraded. If a copy fails partway, the result is `rolled-back`. If the installer
+cannot prepare or complete an attempt, it prints an error. Check **Last offered upgrade** in **Box
+status** for the most recent completed offered upgrade or rollback.
 
 After a rollback, the box defers that version with `version-returned` and waits for a newer one. An
 upgrade cut off once Waitron is closing, or about to, also counts as a rollback if its checks had not ended.

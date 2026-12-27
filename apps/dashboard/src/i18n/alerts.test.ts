@@ -1638,11 +1638,15 @@ describe("an upgrade that went back or keeps waiting", () => {
     expect(alertMessage("upgrade.failed", params, "en")).toBe(
       "Waitron could not be upgraded to 1.3.0. This box still runs 1.2.2. A power cut can also cause this.",
     );
+    expect(alertMessage("upgrade.not_opened", params, "en")).toBe(
+      "This box now runs Waitron 1.2.2, which did not start properly at first.",
+    );
     for (const locale of ["es", "eu-ES", "gl-ES", "ca-ES", "ca-ES-valencia"]) {
       const text = alertMessage("upgrade.failed", params, locale);
       expect(text).toContain("1.3.0");
       expect(text).toContain("1.2.2");
       expect(text).not.toContain("This box");
+      expect(alertMessage("upgrade.not_opened", params, locale)).toMatch(/^(?!This ).*n 1\.2\.2/);
     }
   });
 
