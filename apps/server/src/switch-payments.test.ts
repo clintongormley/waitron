@@ -498,6 +498,19 @@ describe("Not paid on a bill whose card is on the old box's receipt", () => {
     return { copy, id: party.tabId, party };
   }
 
+  it("warns when a returned receipt takes the card off a bill printed here", async () => {
+    const { old, copy, party } = await addedDishOnOldBox(false);
+    await confirm(copy);
+    await answerNotPaid(copy, party.tabId);
+    await printed(copy.venue, party);
+    expect(await dueOn(copy, party.tabId)).toBe("10.00");
+    await back(old, copy);
+    expect(await dueOn(copy, party.tabId)).toBe("20.00");
+    expect(copy.venue.db.all(sql`select code from incidents`)).toEqual([
+      { code: "handover.payment_difference" },
+    ]);
+  });
+
   it("prints without moving the old card or counting its tip", async () => {
     const { copy, id, party } = await answeredNotPaid("records first");
     const balance = await getBillBalance(copy.venue, id, { now: new Date() });

@@ -10,6 +10,7 @@ import {
   type Database,
   type Transaction,
 } from "@waitron/db";
+import { findPaymentByBillPayment } from "@waitron/payments";
 import { codeOf } from "@waitron/server-kit";
 import { AppError, jobOrigin } from "@waitron/shared";
 import { readPendingOff } from "./bill-discounts-off-sql.js";
@@ -191,7 +192,8 @@ async function reconcilePayment(
         .where(and(eq(billPayments.workingOrderId, id), paidNoAdvance))
     : [];
   for (const p of payments) {
-    if (p.matches)
+    // Printing here can already have linked the card to this box's receipt.
+    if (p.matches && (await findPaymentByBillPayment(tx, p.id))?.saleId === null)
       await linkCardBillPayments(
         tx,
         rows.filter((row) => row.id === p.id),
