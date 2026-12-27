@@ -141,7 +141,7 @@ export async function composeInvoiceEmail({
         opening: cancellationOpening(
           locale,
           cancellation.number,
-          moneySpacing(formatMoney(cancellation.amount, locale), locale),
+          formatMoney(cancellation.amount, locale),
         ),
       }),
       ...(body && { body }),

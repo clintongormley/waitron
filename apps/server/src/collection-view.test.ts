@@ -393,6 +393,7 @@ it.each(["email", "disabled", "refused", "no printer"])(
     const [request] = await suite.db.select().from(invoiceCorrections);
     const file = () => fileCorrectionAutomatically(deps, request!.id, null);
     expect(await file()).toBe(false);
+    expect(request!.correctiveSaleId).toBeNull();
     const [original] = await suite.db.select().from(sales);
     confirm();
     const [printer] = await suite.db.select().from(printers);
@@ -445,7 +446,7 @@ it.each(["email", "disabled", "refused", "no printer"])(
       });
       const message = await owner.compose(row!, mail!);
       const sentence =
-        guestMenuWords("ca", "es").text.cardReturn!.replace("{price}", "25,00 €") + ".";
+        guestMenuWords("ca", "es").text.cardReturn!.replace("{price}", "25,00\u00a0€") + ".";
       expect(message.text).toContain(sentence);
       expect(message.staffNotice).not.toHaveProperty("facts.cancellation");
       const copy = await owner.compose({ ...row!, recipient: "copy@example.org" }, mail!);
@@ -816,23 +817,6 @@ async function paidThroughSumUp() {
   return { id, key, client, box, outside, give, ask, goodwill };
 }
 
-it("omits a cancellation from an earlier partial correction sent late", async () => {
-  const { id, box, goodwill } = await paidThroughSumUp();
-  const press = await goodwill(box());
-  expect(await press()).toMatchObject({ status: 200 });
-  const [partial] = await suite.db.select().from(invoiceCorrections);
-  expect(partial).toMatchObject({ state: "filed", gross: 500 });
-  await suite.db
-    .update(collectionSchedule)
-    .set({ cancelledAt: at("12:45").toISOString() })
-    .where(eq(collectionSchedule.orderId, id));
-  expect(
-    await withTransaction(suite.db, (tx) =>
-      collectionCancellation(tx, partial!.correctiveSaleId!, "sam@example.org"),
-    ),
-  ).toBeUndefined();
-});
-
 it("says the money is back when the guest presses again on the box that took over", async () => {
   const { venue } = lunch;
   const { id, client, box } = await paidThroughSumUp();
@@ -1029,6 +1013,33 @@ it("says nothing was returned after only an ordinary failure", async () => {
     expect(read.json).not.toHaveProperty("returned");
   }
 });
+
+it.each(["partial", "mixed"])(
+  "keeps the plain receipt when staff file a %s repayment",
+  async (kind) => {
+    const { client, box, give, ask } = await paidThroughSumUp();
+    client.scriptNextSendRefund({ httpStatus: 409 });
+    await box().cancel();
+    if (kind === "mixed") expect(await give("cash", "15.00")).toMatchObject({ status: 200 });
+    expect(await give("card", "10.00")).toMatchObject({ status: 200 });
+    const [request] = await suite.db.select().from(invoiceCorrections);
+    const url = `/api/invoice-corrections/${request!.id}`;
+    const preview = await ask("GET", url);
+    expect(preview.json.fileNow).toMatchObject({ gross: kind === "mixed" ? "25.00" : "10.00" });
+    const filed = await ask("POST", url + "/file", {
+      expectedSplit: (preview.json.fileNow as { vatBreakdown: unknown }).vatBreakdown,
+      override: { personId: lunch.venue.adminId, pin: "1234" },
+    });
+    expect(filed.status, JSON.stringify(filed.json)).toBe(200);
+    const [correction] = await suite.db.select().from(invoiceCorrections);
+    expect(correction).toMatchObject({ state: "filed" });
+    expect(
+      await withTransaction(suite.db, (tx) =>
+        collectionCancellation(tx, correction!.correctiveSaleId!, "sam@example.org"),
+      ),
+    ).toBeUndefined();
+  },
+);
 
 it("counts this box's own card refund apart from what SumUp's app returned", async () => {
   const { id, client, box, outside, give } = await paidThroughSumUp();

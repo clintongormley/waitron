@@ -12,15 +12,22 @@
 2. Pass one optional value (order number and amount going back) defined in shared code. After the sender, show “Your order 42 was cancelled.” and “€15.50 goes back to your card.” above the receipt in text and HTML, using the existing money formatter. Keep the subject, negative total, PDF and single delivery.
 3. Per the watcher (27 December 04:54), leave Cloud facts unchanged. Record in the PR and `docs/backlog/till.md` before switch-on that Cloud venues await D784 with lane E.
 
+**27 December, 04:59.** The watcher confirmed lane P’s wording in lane F’s questions.md. Use “Your order 42 was cancelled” and “€15.50 refunded to your card.” once the card refund is complete.
+
+**27 December, 06:01.** The watcher cleared the review fixes in lane E’s questions.md. Replace the exact reservation time check with the correction’s opening time at or after cancellation. Require this correction to bring the receipt to zero. Show only what went back on this correction, including any returned tip. Keep the amount together in the new sentence.
+
 **Checks.** Fail then pass with `--maxWorkers=2`. Exercise the mail read beside its existing refund fixtures in `collection-view.test.ts` (guest, replay, delayed partial, pending, failed then card, cash or mixed, different recipient) and `give-back.test.ts` (staff cancellation). In `invoice-email.test.ts` check both formats, Spanish and the unchanged receipt. Repeat the capture for Lane P and owner viewing before switch-on.
 
 ```
 Land-check:
-product: 45-110
-tests: 40-110
+product: 45-115
+tests: 40-145
 files:
 - apps/server/src/partial-corrective.ts
 - apps/server/src/give-back.test.ts
+- apps/server/src/bill-payments-loop.test.ts
+- apps/server/src/i18n/email-copy.test.ts
+- packages/ui-core/src/email.test.ts
 - packages/shared/src/guest-email.ts
 - packages/shared/src/index.ts
 - docs/backlog/till.md

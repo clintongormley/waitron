@@ -1,6 +1,7 @@
 import { readCorrectionLegs } from "./invoice-correction-legs.js";
 import {
   recordCorrection,
+  standsAtCents,
   type CorrectionPreview,
   type RecordCorrectionInput,
 } from "@waitron/core";
@@ -229,21 +230,29 @@ export async function collectionCancellation(
   )
     return;
   const [correction] = await tx
-    .select({ id: invoiceCorrections.id })
+    .select({
+      id: invoiceCorrections.id,
+      opened: invoiceCorrections.createdAt,
+      original: invoiceCorrections.originalSaleId,
+    })
     .from(invoiceCorrections)
     .where(eq(invoiceCorrections.correctiveSaleId, saleId));
-  if (!correction) return;
+  if (!correction || correction.opened < order.cancelledAt) return;
+  // A later repayment must not change the message on an earlier correction sent late.
+  if ((await standsAtCents(tx, brandSaleId(correction.original), brandSaleId(saleId))) !== 0)
+    return;
   const { refunds } = await readCorrectionLegs(tx, correction.id);
-  // Only the reservation shares the cancellation time. A later card retry can complete it.
-  if (!refunds.some((r) => r.createdAt === order.cancelledAt)) return;
   let amount = 0;
+  let tip = 0;
   for (const refund of refunds) {
     if (refund.state === "failed") continue;
     if (refund.state !== "completed" || refund.provider !== "sumup" || refund.method !== "card")
       return;
     amount += refund.appliedAmount;
+    tip += refund.tipAmount;
   }
-  if (amount === -order.total) return { number: order.number, amount: centsToDecimal(amount) };
+  if (amount === -order.total)
+    return { number: order.number, amount: centsToDecimal(amount + tip) };
 }
 
 /**

@@ -1,3 +1,4 @@
+import { cancellationOpening } from "./invoice-email-message.js";
 import { fillTemplate } from "../fill-template.js";
 import { describe, expect, it } from "vitest";
 import { ACCOUNT_EMAIL_WORDS } from "./account-email.js";
@@ -90,4 +91,15 @@ it.each([
     changedAtOffset: 60,
   });
   expect(text.split("\n")[0]).toBe(`${start} 09/11/2026 12:58.`);
+});
+
+it.each([
+  ["en-GB", "Your order 42 was cancelled", "X refunded to your card."],
+  ["es-ES", "Tu pedido 42 se ha cancelado", "Se han devuelto X a tu tarjeta."],
+  ["ca-ES", "La teva comanda 42 s’ha cancel·lat", "S’han retornat X a la teva targeta."],
+  ["ca-ES-valencia", "La teua comanda 42 s’ha cancel·lat", "S’han retornat X a la teua targeta."],
+  ["gl-ES", "O teu pedido 42 foi cancelado", "Devolvéronse X á túa tarxeta."],
+  ["eu-ES", "Zure 42. eskaera bertan behera utzi da", "X itzuli dira zure txartelera."],
+] as const)("names the cancelled order and the card refund in %s", (locale, title, sentence) => {
+  expect(cancellationOpening(locale, 42, "X")).toEqual({ title, sentence });
 });

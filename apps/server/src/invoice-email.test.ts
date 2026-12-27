@@ -476,7 +476,7 @@ describe("invoice SMTP transport", () => {
         cancellation: { number: 42, amount: decimal("2.00") },
       });
       const [sender, ...receipt] = body.split("\n");
-      const price = locale === "en-GB" ? "€2.00" : "2,00 €";
+      const price = locale === "en-GB" ? "€2.00" : "2,00\u00a0€";
       const sentence =
         guestMenuWords(locale, "es").text.cardReturn!.replace("{price}", price) + ".";
       const [name, heading, line, blank, ...rest] = message.text.split("\n");
