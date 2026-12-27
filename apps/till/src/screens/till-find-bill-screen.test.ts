@@ -4565,14 +4565,21 @@ it.each(tipActionCases)(
 );
 
 const manager = { personId: "manager", displayName: "Sam" };
+const completedTip = {
+  state: "completed",
+  appliedAmount: "0.00",
+  tipAmount: "2.00",
+  createdAt: "2026-12-01T21:42:00Z",
+  completedAt: "2026-12-01T21:42:00Z",
+};
 const amountField = (sheet: Element) =>
   sheet.querySelector<HTMLElementTagNameMap["wt-price-input"]>("wt-price-input[name=amount]");
 /** Opens a €5.00 kept tip, or an overpayment, held by `shares` and presses its refund, by `method`, to the end,
  * typing a smaller amount on the keypad first when given `keys`. */
 async function refundKeptTip(
   method: "card" | "cash",
-  shares: { paymentId: string; amount: string }[],
-  answer: (paymentId: string) => Response,
+  shares: { paymentId: string; amount: string; refunds?: object[] }[],
+  answer: (paymentId: string, request: { submissionId: string }) => Response,
   overpaid = false,
   drawers: { id: string; name: string }[] | null = null,
   keys = "",
@@ -4580,11 +4587,12 @@ async function refundKeptTip(
 ) {
   const keptAt = "2026-12-01T21:41:00Z";
   const { el, fetcher } = await mount(
-    findBillApi(async ({ pathname }) => {
+    findBillApi(async ({ pathname }, _signal, body) => {
       if (pathname.endsWith("options")) return json(billOptions);
       if (pathname === "/api/bills") return json(listPage([]));
       if (pathname === "/api/refund-authorizers") return json([manager]);
-      if (pathname.endsWith("/refunds")) return answer(pathname.split("/").at(-2)!);
+      if (pathname.endsWith("/refunds"))
+        return answer(pathname.split("/").at(-2)!, JSON.parse(String(body)));
       if (pathname.endsWith("/payments"))
         return json({
           total: "125.00",
@@ -4600,7 +4608,7 @@ async function refundKeptTip(
               {
                 method,
                 ...(shares.length === 1 ? { paymentId: shares[0]!.paymentId } : { shares }),
-                maximum: "5.00",
+                maximum: shares.reduce((sum, { amount }) => sum + Number(amount), 0).toFixed(2),
                 available: true,
                 reason: null,
               },
@@ -4609,7 +4617,7 @@ async function refundKeptTip(
                 : []),
             ],
           },
-          payments: shares.map(({ paymentId, amount }, i) => ({
+          payments: shares.map(({ paymentId, amount, refunds = [] }, i) => ({
             id: paymentId,
             method: paymentId === "cash" ? "cash" : "card",
             entry: "reader",
@@ -4618,7 +4626,7 @@ async function refundKeptTip(
             applied: i === 0 ? "125.00" : "0.00",
             tip: amount,
             keptTip: amount,
-            refunds: [],
+            refunds,
           })),
         });
       const tip = transactionRow({
@@ -4776,6 +4784,49 @@ it("asks for an amount up to the whole kept tip under its field, and offers no f
   await userEvent.click(button());
   await vi.waitFor(() => expect(sheet().querySelector("[data-lost]")).toBeTruthy());
   expect(amountField(sheet())).toBeNull();
+});
+
+it.each([
+  ["listed on the bill gets a new number", true, "3.00"],
+  ["not on the bill repeats its number", false, "5.00"],
+] as const)("after a lost answer, a tip refund %s", async (_, saved, left) => {
+  const held = { paymentId: "card", amount: "5.00", refunds: [] as { submissionId: string }[] };
+  const ids: string[] = [];
+  const { sheet } = await refundKeptTip(
+    "card",
+    [held],
+    (_paymentId, { submissionId }) => {
+      ids.push(submissionId);
+      const replayed = held.refunds.some((refund) => refund.submissionId === submissionId);
+      const reaches = saved || ids.length > 1;
+      if (reaches && !replayed) {
+        held.refunds.push({ submissionId, ...completedTip });
+        held.amount = (Number(held.amount) - 2).toFixed(2);
+      }
+      if (ids.length === 1) throw new TypeError("disconnected");
+      return json({ refund: { state: "completed" }, replayed });
+    },
+    false,
+    null,
+    "2",
+  );
+  const press = async (find: () => Element | null | undefined) => {
+    await vi.waitFor(() => expect(find()).toBeTruthy());
+    pastEarlyPress();
+    await userEvent.click(find()!);
+  };
+  await press(() => sheet().querySelector("[data-close]"));
+  await press(() =>
+    [...sheet().querySelectorAll("wt-button")].find((b) => words(b) === `Refund €${left}`),
+  );
+  await press(() =>
+    sheet().querySelector("till-numeric-pad")?.shadowRoot!.querySelector('[data-key="2"]'),
+  );
+  await press(() => sheet().querySelector("[data-refund-continue]"));
+  await vi.waitFor(() => expect(sheet().querySelector("[data-completed]")).toBeTruthy());
+  expect([ids.length, new Set(ids).size, held.refunds.length]).toEqual(
+    saved ? [2, 2, 2] : [2, 1, 1],
+  );
 });
 
 it("clears a vanished drawer when refunding an overpayment", async () => {
@@ -5096,6 +5147,7 @@ it.each(tipRefundScenarios)(
                         tip: mode === "ordinary" ? "8.00" : "2.00",
                       }),
               receivedAt: id === "older" ? "2026-12-01T21:40:00Z" : keptAt,
+              refunds: [],
             })),
           });
         if (offline && (failed || pathname.endsWith("/refunds")))

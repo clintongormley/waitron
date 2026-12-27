@@ -942,10 +942,10 @@ export class BillRefunds {
     }
     if (open.live && open.surface === "counter") {
       this.app.refreshCounter();
-      return showOrderEnd(this.app.element);
+      return showOrderEnd(this.app.element, open.live.current);
     }
     await this.app.rereadPayingOrder(open, result.balance);
-    if (current !== undefined) void showOrderEnd(this.app.element);
+    if (current !== undefined) void showOrderEnd(this.app.element, current);
     if (session !== this.actions.operatorSession) return;
     const listClosed =
       paying !== null && !paying.openingRefund && this.app.billPayingNow(paying.id) === null;

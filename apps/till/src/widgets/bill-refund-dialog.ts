@@ -41,7 +41,6 @@ import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { firstReadNoticeStyles } from "./first-read-notice.js";
 import type { FailedReadView } from "../state/first-read.js";
-import { choiceStackStyles } from "./choice-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
@@ -109,7 +108,6 @@ export class TillBillRefundDialog extends LitElement {
     typedAmountEntryStyles,
     baseStyles,
     paymentTakenStyles,
-    choiceStackStyles,
     wayLinesStyles,
     firstReadNoticeStyles,
     billRefundSheetTitleStyles,
@@ -165,33 +163,6 @@ export class TillBillRefundDialog extends LitElement {
 
       wt-step-sheet .choice {
         font-size: var(--wt-font-size-md);
-      }
-
-      wt-step-sheet .choice input[type="radio"] {
-        appearance: none;
-        box-sizing: border-box;
-        inline-size: calc(var(--wt-space-4) + var(--wt-space-1));
-        block-size: calc(var(--wt-space-4) + var(--wt-space-1));
-        margin: 0;
-        border: var(--wt-field-line-width-active) solid var(--wt-color-text-muted);
-        border-radius: var(--wt-radius-full);
-        background: transparent;
-      }
-
-      wt-step-sheet .choice input[type="radio"]:checked {
-        border-color: var(--wt-color-primary);
-        background: radial-gradient(circle, var(--wt-color-primary) 35%, transparent 36%);
-      }
-
-      wt-step-sheet .choice input[type="radio"]:focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
-      }
-
-      @media (forced-colors: active) {
-        wt-step-sheet .choice input[type="radio"] {
-          appearance: auto;
-        }
       }
 
       .payment-options {
@@ -343,6 +314,10 @@ export class TillBillRefundDialog extends LitElement {
   #baseline?: RefundDraft;
   #paymentId?: string;
   #appliedLimit: string | null = null;
+  /** The last excess offered. An issued bill no longer overpaid still opens on it, never on the
+   * whole payment. */
+  #excess: string | null = null;
+  #returned?: string;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
     !this.busy &&
     (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
@@ -436,6 +411,7 @@ export class TillBillRefundDialog extends LitElement {
       this.#baseline = undefined;
       this.#paymentId = this.payment.id;
       this.#appliedLimit = null;
+      this.#excess = null;
       this.typedAmountValue = null;
       this.reasonId = "";
       this.note = "";
@@ -452,7 +428,10 @@ export class TillBillRefundDialog extends LitElement {
       if (this.overpaid && this.refusal?.applied !== undefined)
         this.#appliedLimit = typedAmount(this.refusal.applied);
     }
-    if (changed.has("suggested") && this.overpaid?.destinations) {
+    if (this.overpaid) this.#excess = this.suggested;
+    const returned = this.overpaid?.destinations && this.previous?.amount;
+    if (returned && returned !== this.#returned) {
+      this.#returned = returned;
       this.typedAmountValue = null;
       this.#scope?.changed();
     }
@@ -509,7 +488,7 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #opensOn(): string {
-    if (this.overpaid) return this.suggested ?? "";
+    if (this.overpaid || this.#excess !== null) return this.#excess ?? "";
     return this.#canGivePart(this.suggested) ? this.suggested : this.#left().total;
   }
 

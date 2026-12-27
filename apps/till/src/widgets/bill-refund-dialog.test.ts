@@ -858,6 +858,48 @@ describe("till-bill-refund-dialog: how much and why", () => {
     },
   );
 
+  it("keeps an amount typed over a refreshed excess until part of this refund goes back", async () => {
+    const payment = paymentOf({ applied: "40.00" });
+    const cash = { method: "cash", maximum: "10.00", available: true, reason: null } as const;
+    const overpaid = { excess: "10.00", bill: "Bill 1", payments: [payment], destinations: [cash] };
+    const el = await mount({ payment, takesCash: true, suggested: "10.00", overpaid });
+    const asked = capture<RefundAsk>(el, "bill-refund-continue");
+    const set = (over: Partial<TillBillRefundDialog>) => {
+      Object.assign(el, over);
+      return el.updateComplete;
+    };
+    const left = (excess: string) => ({
+      suggested: excess,
+      overpaid: { ...overpaid, excess, destinations: [{ ...cash, maximum: excess }] },
+    });
+    const returned = {
+      method: "cash",
+      state: "completed",
+      terminal: false,
+      amount: "2.00",
+    } as const;
+    await type(el, "amount", "9");
+    await set(left("8.00"));
+    await click(el, "[data-refund-continue]");
+    expect(asked).toEqual([]);
+    expect(field(el, "amount")).toMatchObject({
+      value: "9",
+      error: t("bill_refund.amount_invalid").replace("{amount}", money("8.00")),
+    });
+    await type(el, "amount", "3");
+    await set(left("7.00"));
+    await click(el, "[data-refund-continue]");
+    expect(asked).toMatchObject([{ appliedAmount: "3.00", overpaid: true }]);
+
+    await set({ busy: true, ...left("1.00") });
+    await set({ busy: false, previous: returned });
+    expect(field(el, "amount")!.value).toBe("1.00");
+    await type(el, "amount", "0.50");
+    await set({ busy: true, previous: null });
+    await set({ busy: false, previous: { ...returned } });
+    expect(field(el, "amount")!.value).toBe("0.50");
+  });
+
   it("follows a payment another till refunds from, and keeps an amount typed over it", async () => {
     const el = await mount({ payment: cardWithTip });
     const asked = capture<RefundAsk>(el, "bill-refund-continue");

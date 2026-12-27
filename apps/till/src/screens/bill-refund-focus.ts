@@ -1,13 +1,13 @@
 import type { LitElement } from "lit";
 import { scrollAreaOf } from "../widgets/row-text.js";
 
-/** Scrolls the order to its end, where View payments lists the refund. */
-export async function showOrderEnd(host: LitElement): Promise<void> {
+/** Scrolls the order to its end, where View payments lists the refund, while `current` holds. */
+export async function showOrderEnd(host: LitElement, current: () => boolean): Promise<void> {
   await host.updateComplete;
   const order = host.renderRoot.querySelector("till-table-order-screen, till-counter-screen");
   await (order as LitElement | null)?.updateComplete;
   const payments = order?.shadowRoot?.querySelector("[data-view-payments]");
-  if (!payments?.checkVisibility()) return;
+  if (!current() || !payments?.checkVisibility()) return;
   const area = scrollAreaOf(payments);
   area.scrollTop = area.scrollHeight;
 }

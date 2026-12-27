@@ -140,7 +140,7 @@ export const resolvedDates = {
   to: "2026-10-15",
 };
 export function findBillApi(
-  answer?: (url: URL, signal?: AbortSignal | null) => Promise<Response>,
+  answer?: (url: URL, signal?: AbortSignal | null, body?: unknown) => Promise<Response>,
   corrections: unknown[] = [],
   waitingRefunds: unknown[] = [],
 ) {
@@ -149,7 +149,7 @@ export function findBillApi(
     if (parsed.pathname === "/api/refund-drawers") return json({ drawers: null });
     if (parsed.pathname === "/api/invoice-corrections")
       return json({ corrections, waitingRefunds });
-    if (answer) return answer(parsed, init?.signal);
+    if (answer) return answer(parsed, init?.signal, init?.body);
     return json(
       parsed.pathname.endsWith("options")
         ? billOptions

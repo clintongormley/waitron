@@ -17,6 +17,7 @@ import { giveBackStyles } from "../widgets/give-back-styles.js";
 import { type RefundEnding } from "../widgets/give-back-result.js";
 import { historyStyles } from "../widgets/bill-pay-dialog-styles.js";
 import { tipActionStyles, tipSheet, TipRefund } from "./find-tip-sheet.js";
+import { refundIn } from "./refund-outcome.js";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { TillApi } from "../api/client.js";
@@ -264,6 +265,8 @@ export class TillFindBillScreen extends LitElement {
     try {
       const balance = await this.api.getBillBalance(row.workingOrderId!, { signal });
       if (signal.aborted) return;
+      const unanswered = this.#retryTip.submission?.request.submissionId;
+      if (unanswered && refundIn(balance, unanswered)) this.#retryTip.submission = null;
       const refund = new TipRefund(
         this,
         this.api,

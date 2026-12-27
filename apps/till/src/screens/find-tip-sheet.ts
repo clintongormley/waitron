@@ -11,15 +11,9 @@ import {
 } from "../widgets/refund-payout.js";
 import { excessCanBeTip, overpaidActions } from "./bill-money-notice.js";
 import { codeMessage } from "../i18n/codes.js";
-import {
-  FormFeedback,
-  formMessage,
-  rememberRefundDrawer,
-  submitOnEnter,
-  terminalNotice,
-} from "@waitron/ui";
+import { formMessage, rememberRefundDrawer, submitOnEnter, terminalNotice } from "@waitron/ui";
 import { pressIfEnabled } from "../state/pad-keys.js";
-import { amountEntry } from "../widgets/till-amount-entry.js";
+import { amountEntry, AmountFeedback } from "../widgets/till-amount-entry.js";
 import { UPRIGHT_PHONE } from "../widgets/chooser-styles.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
@@ -129,7 +123,7 @@ export class TipRefund {
   }
   /** Null until the first key: till then the field holds the whole amount and the keypad replaces it. */
   typed: string | null = null;
-  readonly feedback: FormFeedback;
+  readonly feedback: AmountFeedback;
   type(amount: string) {
     if (this.busy) return;
     this.typed = amount;
@@ -188,7 +182,7 @@ export class TipRefund {
     public ending?: RefundEnding,
   ) {
     this.drawer = new RefundDrawer(host);
-    this.feedback = new FormFeedback(host);
+    this.feedback = new AmountFeedback(host);
     signal.addEventListener("abort", () => void this.drawer.load(), { once: true });
   }
   notice(): import("lit/directive.js").DirectiveResult {
@@ -240,7 +234,7 @@ export class TipRefund {
   start(parts: TipPayout[]) {
     if (this.busy) return;
     this.feedback.press();
-    if (!parts.length) return void this.feedback.focus(this.host.renderRoot);
+    if (!parts.length) return this.feedback.refuse(this.host.renderRoot);
     if (parts[0]!.cash && !this.drawer.valid(this.api)) return;
     this.#parts = parts;
     this.ending = undefined;
@@ -536,7 +530,7 @@ export function tipSheet(
     // The rest of a kept tip stays as the tip; the rest of an overpayment is still overpaid.
     const due = undecided ? total : amount;
     const left = giving && due && subtractDecimal(decimal(due), giving);
-    const invalid = refund.feedback.attempted && amount === null;
+    const error = refund.feedback.error(amount === null ? refundAmountInvalid(total) : "");
     const entry = amountEntry({
       name: "amount",
       label: t("bill_refund.amount"),
@@ -545,7 +539,7 @@ export function tipSheet(
       required: true,
       value: shown,
       padValue: refund.typed ?? "",
-      error: invalid ? refundAmountInvalid(total) : "",
+      error,
       disabled: refund.busy,
       change: (event) => {
         event.stopPropagation();
@@ -592,7 +586,7 @@ export function tipSheet(
               variant="primary"
               data-refund-continue
               .loading=${refund.busy || (cash && refund.drawer.loading)}
-              ?disabled=${refund.busy || invalid || (cash && refund.drawer.blocked())}
+              ?disabled=${refund.busy || !!error || (cash && refund.drawer.blocked())}
               ${ignoreEarlyPress()}
               @click=${() => refund.start(parts)}
               >${giving ? fill(t("bill_refund.continue"), { amount: money(giving) }) : t("bill_pay.refund")}</wt-button
