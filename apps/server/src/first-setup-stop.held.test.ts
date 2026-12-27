@@ -1,4 +1,4 @@
-import { readModuleRecord } from "@waitron/provisioning";
+import { START_AGAIN_SET_ASIDE_DIR, setAsideDestinations } from "@waitron/provisioning";
 import { heldSetup } from "../test/held-setup-database.js";
 import { readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
@@ -8,7 +8,6 @@ import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { afterEach, expect, it, vi } from "vitest";
 import { openVenueDatabase } from "@waitron/db";
-import { SCRATCH_DIR } from "@waitron/store";
 import { START_AGAIN_ROUTES } from "./setup-first-fiscal-api.js";
 import { mountSetup } from "./setup-api.js";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
@@ -20,7 +19,7 @@ vi.mock("./venue-private-copy.js", async (importOriginal) => {
   return {
     ...actual,
     copyVenueFiles: (...args: Parameters<typeof actual.copyVenueFiles>) => {
-      if (!copyFails.on) return actual.copyVenueFiles(...args);
+      if (!copyFails.on || args[3] === "node.db") return actual.copyVenueFiles(...args);
       copyFails.calls += 1;
       return Promise.reject(Object.assign(new Error("no space"), { code: "ENOSPC" }));
     },
@@ -104,7 +103,7 @@ it("a committed setup whose publication failed: the stop writes nothing and the 
   }
 });
 
-it("a committed setup held open with a pending write: when its database cannot be copied, the stop still restarts, and the repair page deletes it", async () => {
+it("a committed setup held open with a pending write: when its database cannot be copied, the stop still restarts, and recovery keeps the database", async () => {
   const f = await heldSetup({ status: "committed" });
   const held = await holdOpenWithPendingWrite(f.roots.venueDir);
   // A -journal sends the read to a private copy; a -wal alone is read in place.
@@ -122,7 +121,7 @@ it("a committed setup held open with a pending write: when its database cannot b
   expect(stopped.response.status, await stopped.response.clone().text()).toBe(200);
   expect(stopped.after).toEqual(stopped.before);
   expect(stopped.requestRestart).toHaveBeenCalledOnce();
-  await expectRepairPageDeletes(f);
+  await expectRepairPageKeeps(f);
   expect(copyFails.calls).toBe(1);
 });
 
@@ -167,7 +166,7 @@ it("a finished setup is refused, writes nothing and restarts nothing", async () 
   expect(requestRestart).not.toHaveBeenCalled();
 });
 
-it("a committed setup whose publication failed: then the repair entry serves Start again for it, and Start again deletes it", async () => {
+it("a committed setup whose publication failed: recovery keeps the database", async () => {
   const f = await heldSetup({ status: "committed" });
   expect((await resolveFirstSetupEntry(f.roots, {})).kind).toBe("resolution");
   const held = await holdOpenWithPendingWrite(f.roots.venueDir);
@@ -178,11 +177,11 @@ it("a committed setup whose publication failed: then the repair entry serves Sta
     await held.close();
   }
   expect(response.status, await response.clone().text()).toBe(200);
-  await expectRepairPageDeletes(f);
+  await expectRepairPageKeeps(f);
 });
 
-async function expectRepairPageDeletes(f: Awaited<ReturnType<typeof heldSetup>>) {
-  const admission = await resolveFirstSetupEntry(f.roots, {});
+async function expectRepairPageKeeps(f: Awaited<ReturnType<typeof heldSetup>>) {
+  const admission = await resolveFirstSetupEntry(f.roots, {}, vi.fn());
   if (admission.kind !== "resolution") throw new Error("Expected the repair entry");
   const socket = new TLSSocket(new Socket());
   try {
@@ -194,33 +193,30 @@ async function expectRepairPageDeletes(f: Awaited<ReturnType<typeof heldSetup>>)
       revision: number;
       ownerGeneration: number;
     };
-    for (const path of [START_AGAIN_ROUTES.summary.path, START_AGAIN_ROUTES.startAgain.path]) {
-      const answer = await admission.app.request(
-        `https://box.test${path}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ inspectionId, revision, ownerGeneration }),
-        },
-        { incoming: { socket } },
-      );
-      expect(answer.status, await answer.clone().text()).toBe(200);
-    }
+    const file = join(f.roots.venueDir, "venue.db");
+    const before = await readFile(file);
+    const answer = await admission.app.request(
+      "https://box.test/setup-api/first-setup/resolution/recover",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          inspectionId,
+          revision,
+          ownerGeneration,
+          mayHaveSales: false,
+          confirmed: true,
+        }),
+      },
+      { incoming: { socket } },
+    );
+    expect(answer.status, await answer.clone().text()).toBe(200);
+    const [folder] = await readdir(join(f.roots.stateDir, START_AGAIN_SET_ASIDE_DIR));
+    expect(
+      await readFile(join(f.roots.stateDir, setAsideDestinations(folder!).venue, "venue.db")),
+    ).toEqual(before);
+    await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
   } finally {
     socket.destroy();
   }
-  for (const dir of [f.roots.stateDir, f.roots.venueDir])
-    expect(
-      (await readdir(dir)).filter(
-        (name) =>
-          !name.endsWith(".lock") && (dir !== f.roots.stateDir || name !== "module-records"),
-      ),
-      dir,
-    ).toEqual(dir === f.roots.stateDir ? ["flows", SCRATCH_DIR] : []);
-  expect(await readdir(join(f.roots.stateDir, SCRATCH_DIR))).toEqual([]);
-  expect(await readModuleRecord(f.roots.stateDir, "fiscal-verifactu")).toEqual({
-    version: 1,
-    prepared: [],
-    retained: {},
-  });
 }

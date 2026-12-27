@@ -364,8 +364,6 @@ async function resolutionApp(
   const actions = createFirstSetupResolutionActions({ ...roots, host, log });
   mountFirstSetupResolutionApi(app, host, log, {
     recover: actions.recover,
-    startAgain: actions.startAgainFirstSetup,
-    summary: actions.startAgainSummary,
     freeSpace: () => lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs),
     ...(spare === undefined ? {} : { restartDeletesLogs: () => restartDeletesLogs(spare) }),
     ...(requestRestart === undefined ? {} : { requestRestart }),

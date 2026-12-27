@@ -16,9 +16,6 @@ import {
   LEFT_STATE,
 } from "../test/start-again-deleted.js";
 import { heldSetup } from "../test/held-setup-database.js";
-import { Socket } from "node:net";
-import { TLSSocket } from "node:tls";
-import { Hono } from "hono";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -29,7 +26,6 @@ import { applyMigrationSet } from "@waitron/db/testing/venue-db.js";
 import { manifestSets } from "@waitron/migrations";
 import { verifactuRecords } from "@waitron/fiscal-verifactu/src/schema/verifactu-records.js";
 import { TEST_MIGRATIONS } from "@waitron/fiscal-verifactu/test/migrations.js";
-import { mountFirstSetupResolutionApi } from "./setup-first-fiscal-api.js";
 
 it("in the held state, a damaged recovery-key record: the summary shows it, and Start again sent as the page sends it, acknowledging it, deletes the setup", async () => {
   const f = await heldSetup();
@@ -203,64 +199,4 @@ it("in the held state, a request answering no-current-master is refused setup.no
       }),
     { code: "setup.not_ready" },
   );
-});
-
-it("in the held state, the Start again route starts again over HTTPS with only the inspection ids", async () => {
-  const f = await heldSetup();
-  const startAgain = await askStartAgain(f);
-  const app = new Hono();
-  mountFirstSetupResolutionApi(app, f.host, () => {}, {
-    startAgain: startAgain.actions.startAgainFirstSetup,
-  });
-  const socket = new TLSSocket(new Socket());
-  try {
-    const response = await app.request(
-      "https://box.test/setup-api/first-setup/resolution/start-again",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(startAgain.ids),
-      },
-      { incoming: { socket } },
-    );
-    expect(await response.json()).toEqual({ restarting: true });
-    expect(response.status).toBe(200);
-  } finally {
-    socket.destroy();
-  }
-  await expectStartAgainDeleted(f.roots);
-  await noConfirmations(f);
-});
-
-it("in the held state, the Start again route answers a refusal HTTP 409 with its cause, and nothing changes", async () => {
-  const f = await heldSetup({ invoices: 1 });
-  const { ids, actions } = await withoutSignIn(f);
-  const app = new Hono();
-  mountFirstSetupResolutionApi(app, f.host, () => {}, {
-    startAgain: actions.startAgainFirstSetup,
-  });
-  const before = await snapshot(f);
-  const socket = new TLSSocket(new Socket());
-  try {
-    const response = await app.request(
-      "https://box.test/setup-api/first-setup/resolution/start-again",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(ids),
-      },
-      { incoming: { socket } },
-    );
-    expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({
-      error: { code: "setup.start_again_refused", params: { cause: "kept-records" } },
-    });
-  } finally {
-    socket.destroy();
-  }
-  expect(await snapshot(f)).toEqual(before);
 });

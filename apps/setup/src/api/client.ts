@@ -19,8 +19,6 @@ import type {
   FirstSetupProvisionBody,
   FirstSetupInspection,
   FirstSetupResolutionSnapshot,
-  StartAgainConfirm,
-  StartAgainSummary,
 } from "./first-setup-types.js";
 
 // Local copies of the server's JSON shapes: a runtime import of `@waitron/provisioning` would pull
@@ -1054,10 +1052,6 @@ export class SetupApi {
     return this.#request("/setup-api/first-setup/resolution", "GET");
   }
 
-  startAgainSummary(snapshot: FirstSetupResolutionSnapshot): Promise<StartAgainSummary> {
-    return this.#request("/setup-api/first-setup/resolution/start-again/summary", "POST", snapshot);
-  }
-
   recoverFirstSetup(
     snapshot: FirstSetupResolutionSnapshot,
     mayHaveSales: boolean,
@@ -1072,16 +1066,6 @@ export class SetupApi {
 
   stopFirstSetup(snapshot: FirstSetupResolutionSnapshot): Promise<{ restarting: true }> {
     return this.#request("/setup-api/first-setup/resolution/stop", "POST", snapshot);
-  }
-
-  startAgainFirstSetup(
-    snapshot: FirstSetupResolutionSnapshot,
-    confirm: StartAgainConfirm = {},
-  ): Promise<{ restarting: true }> {
-    return this.#request("/setup-api/first-setup/resolution/start-again", "POST", {
-      ...snapshot,
-      ...confirm,
-    });
   }
 
   firstSetupPreparation(

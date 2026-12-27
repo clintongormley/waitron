@@ -24,7 +24,6 @@ import {
   VENUE_FIELDS,
   validateVenueFields,
   venueFiscalSelection,
-  type StartAgainSummary,
   type VenueRequest,
 } from "@waitron/provisioning";
 import { codeOf, createErrorBoundary } from "@waitron/server-kit";
@@ -69,62 +68,6 @@ function invalid(): never {
   throw new AppError("setup.request_invalid", { field: "body" });
 }
 
-function registerAnswer(value: unknown): import("@waitron/provisioning").RegisterAnswer {
-  const raw = object(value);
-  let register: import("@waitron/provisioning").RegisterAnswer;
-  if (raw.kind === "no-current-master") {
-    exact(raw, ["kind", "confirmed"]);
-    if (raw.confirmed !== true) invalid();
-    register = { kind: "no-current-master", confirmed: true };
-  } else {
-    exact(raw, ["kind", "status", "custodian", "reference", "consultedAt"]);
-    if (
-      raw.kind !== "current-master" ||
-      typeof raw.status !== "string" ||
-      !["Consumed", "Not consumed", "Unknown"].includes(raw.status)
-    )
-      invalid();
-    register = {
-      kind: "current-master",
-      status: raw.status as "Consumed" | "Not consumed" | "Unknown",
-      custodian: text(raw.custodian),
-      reference: text(raw.reference),
-      consultedAt: text(raw.consultedAt),
-    };
-  }
-  return register;
-}
-
-function missingDatabaseConfirmation(value: unknown) {
-  const body = exact(value, ["nothingFiledOrSold", "shown"]);
-  if (body.nothingFiledOrSold !== true) invalid();
-  return { nothingFiledOrSold: true as const, shown: shownSummary(body.shown) };
-}
-function unreadableDatabaseConfirmation(value: unknown) {
-  const shown = shownSummary(exact(value, ["shown"]).shown);
-  if (shown.databaseUnreadable !== true) invalid();
-  return { shown };
-}
-function shownSummary(value: unknown): StartAgainSummary {
-  const shown = exact(value, ["reached"], ["recoveryRecordDamaged", "databaseUnreadable"]);
-  const damaged = Object.hasOwn(shown, "recoveryRecordDamaged");
-  const unreadable = Object.hasOwn(shown, "databaseUnreadable");
-  if (
-    (damaged && shown.recoveryRecordDamaged !== true) ||
-    (unreadable && shown.databaseUnreadable !== true) ||
-    !["unknown", "claimed", "named", "fiscal-started", "fiscal-finished"].includes(
-      shown.reached as string,
-    ) ||
-    (shown.reached === "unknown" && (damaged || unreadable))
-  )
-    invalid();
-  if (shown.reached === "unknown") return { reached: "unknown" };
-  return {
-    reached: shown.reached as Exclude<StartAgainSummary["reached"], "unknown">,
-    ...(damaged && { recoveryRecordDamaged: true as const }),
-    ...(unreadable && { databaseUnreadable: true as const }),
-  };
-}
 function assertHttps(c: Context) {
   if (!isSecure(c)) throw new AppError("setup.connection_insecure", {});
 }
@@ -180,9 +123,9 @@ function assertAttemptCounts(body: Record<string, unknown>, allowNull = false) {
   )
     invalid();
 }
-async function attemptReference(c: Context, allowNull = false) {
+async function attemptReference(c: Context) {
   const body = exact(await readFirstFiscalBody(c), ["inspectionId", "revision", "ownerGeneration"]);
-  assertAttemptCounts(body, allowNull);
+  assertAttemptCounts(body);
   return {
     inspectionId: text(body.inspectionId),
     revision: body.revision as number | null,
@@ -653,11 +596,8 @@ export function mountSetupFirstFiscalApi(
 }
 
 const RESOLUTION = "/setup-api/first-setup/resolution";
-/** The repair page's routes: inspection, the stop, and Start again's summary and request. */
 export const START_AGAIN_ROUTES = {
   inspect: { method: "GET", path: RESOLUTION },
-  summary: { method: "POST", path: `${RESOLUTION}/start-again/summary` },
-  startAgain: { method: "POST", path: `${RESOLUTION}/start-again` },
   stop: { method: "POST", path: `${RESOLUTION}/stop` },
 } as const;
 
@@ -667,12 +607,6 @@ export function mountFirstSetupResolutionApi(
   log: Logger,
   options: {
     recover?: ReturnType<typeof createFirstSetupResolutionActions>["recover"];
-    startAgain?: ReturnType<
-      typeof import("./first-setup-resolution.js").createFirstSetupResolutionActions
-    >["startAgainFirstSetup"];
-    summary?: ReturnType<
-      typeof import("./first-setup-resolution.js").createFirstSetupResolutionActions
-    >["startAgainSummary"];
     stop?: ReturnType<
       typeof import("./first-setup-resolution.js").createFirstSetupResolutionActions
     >["stopForStartAgain"];
@@ -774,22 +708,6 @@ export function mountFirstSetupResolutionApi(
         return c.json({ restarting: true });
       }),
     );
-  if (options.summary !== undefined)
-    app.post(START_AGAIN_ROUTES.summary.path, (c) =>
-      boundary(c, log, async () => {
-        assertFirstFiscalRequest(c);
-        assertHttps(c);
-        const reference = await attemptReference(c, true);
-        try {
-          return c.json(await diskFullOr(() => options.summary!(reference)));
-        } catch (error) {
-          // The next start tries to finish what an earlier Start again left.
-          if (error instanceof AppError && error.code === "setup.start_again_incomplete")
-            setTimeout(() => options.requestRestart?.(), 0);
-          throw error;
-        }
-      }),
-    );
   // A stop that restarted nothing would leave the setup stopped on the running server.
   if (options.stop !== undefined && options.requestRestart !== undefined) {
     const { stop, requestRestart } = options;
@@ -804,74 +722,4 @@ export function mountFirstSetupResolutionApi(
       }),
     );
   }
-  if (options.startAgain !== undefined)
-    app.post(START_AGAIN_ROUTES.startAgain.path, (c) =>
-      boundary(c, log, async () => {
-        assertFirstFiscalRequest(c);
-        assertHttps(c);
-        const rawBody = object(await readFirstFiscalBody(c));
-        const body = exact(rawBody, [
-          "inspectionId",
-          "revision",
-          "ownerGeneration",
-          ...(Object.hasOwn(rawBody, "register") ? ["register"] : []),
-          ...(Object.hasOwn(rawBody, "confirmDamagedSetupRecord")
-            ? ["confirmDamagedSetupRecord"]
-            : []),
-          ...(Object.hasOwn(rawBody, "confirmMissingDatabase") ? ["confirmMissingDatabase"] : []),
-          ...(Object.hasOwn(rawBody, "confirmUnreadableDatabase")
-            ? ["confirmUnreadableDatabase"]
-            : []),
-          ...(Object.hasOwn(rawBody, "recoveryRecordDamagedShown")
-            ? ["recoveryRecordDamagedShown"]
-            : []),
-        ]);
-        if (
-          Object.hasOwn(body, "recoveryRecordDamagedShown") &&
-          body.recoveryRecordDamagedShown !== true
-        )
-          invalid();
-        assertAttemptCounts(body, true);
-        const confirmDamagedSetupRecord = Object.hasOwn(body, "confirmDamagedSetupRecord")
-          ? { shown: shownSummary(exact(body.confirmDamagedSetupRecord, ["shown"]).shown) }
-          : undefined;
-        if (
-          confirmDamagedSetupRecord !== undefined &&
-          confirmDamagedSetupRecord.shown.reached !== "unknown"
-        )
-          invalid();
-        const register = Object.hasOwn(body, "register")
-          ? registerAnswer(body.register)
-          : undefined;
-        const confirmMissingDatabase = Object.hasOwn(body, "confirmMissingDatabase")
-          ? missingDatabaseConfirmation(body.confirmMissingDatabase)
-          : undefined;
-        const confirmUnreadableDatabase = Object.hasOwn(body, "confirmUnreadableDatabase")
-          ? unreadableDatabaseConfirmation(body.confirmUnreadableDatabase)
-          : undefined;
-        try {
-          await diskFullOr(() =>
-            options.startAgain!({
-              inspectionId: text(body.inspectionId),
-              revision: body.revision as number | null,
-              ownerGeneration: body.ownerGeneration as number | null,
-              register,
-              ...(confirmDamagedSetupRecord === undefined ? {} : { confirmDamagedSetupRecord }),
-              ...(confirmMissingDatabase === undefined ? {} : { confirmMissingDatabase }),
-              ...(confirmUnreadableDatabase === undefined ? {} : { confirmUnreadableDatabase }),
-              ...(Object.hasOwn(body, "recoveryRecordDamagedShown")
-                ? { recoveryRecordDamagedShown: true as const }
-                : {}),
-            }),
-          );
-        } catch (error) {
-          // The next start tries to finish what Start again left.
-          if (error instanceof AppError && error.code === "setup.start_again_incomplete")
-            setTimeout(() => options.requestRestart?.(), 0);
-          throw error;
-        }
-        setTimeout(() => options.requestRestart?.(), 0);
-        return c.json({ restarting: true });
-      }),
-    );
 }

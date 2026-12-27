@@ -1,8 +1,5 @@
 import { updateSetupFlowSection } from "@waitron/provisioning";
 import { heldSetup, type HeldSetupOptions } from "./held-setup-database.js";
-import { Socket } from "node:net";
-import { TLSSocket } from "node:tls";
-import { Hono } from "hono";
 import { randomUUID } from "node:crypto";
 import { access, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -15,7 +12,6 @@ import {
   createFirstSetupResolutionActions,
   type StartAgainFirstSetupRequest,
 } from "../src/first-setup-resolution.js";
-import { mountFirstSetupResolutionApi } from "../src/setup-first-fiscal-api.js";
 import {
   expectStartAgainDeleted,
   snapshot,
@@ -96,42 +92,15 @@ async function expectRefused(f: Held, refusal: object, { host }: { host?: Held["
   expect(await snapshot(f)).toEqual(before);
 }
 
-/** Asks for the summary through its route; answers the kept-records refusal's log reason. */
 async function keptRecordsLogReason(f: Held) {
   const { ids, actions } = await withoutSignIn(f);
-  const lines: { level: string; event: string; fields?: Record<string, unknown> }[] = [];
-  const app = new Hono();
-  mountFirstSetupResolutionApi(
-    app,
-    f.host,
-    (level, event, fields) => lines.push({ level, event, fields }),
-    {
-      summary: actions.startAgainSummary,
-    },
-  );
-  const socket = new TLSSocket(new Socket());
-  try {
-    const response = await app.request(
-      "https://box.test/setup-api/first-setup/resolution/start-again/summary",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(ids),
-      },
-      { incoming: { socket } },
-    );
-    expect(response.status).toBe(409);
-    expect(await response.json()).toEqual({
-      error: { code: "setup.start_again_refused", params: { cause: "kept-records" } },
-    });
-  } finally {
-    socket.destroy();
-  }
-  const refusal = lines.find((line) => line.event === "setup.start_again_refused");
-  expect(refusal?.level).toBe("warn");
-  return refusal?.fields?.logReason;
+  const failure = await actions.startAgainSummary(ids).catch((error: unknown) => error);
+  expect(failure).toMatchObject({
+    code: "setup.start_again_refused",
+    params: { cause: "kept-records" },
+  });
+  expect(JSON.stringify(failure)).not.toContain("kept=");
+  return (failure as Error & { reason: string }).reason;
 }
 
 /** Start again's `setup.not_ready`, with the cause the setup page words. */

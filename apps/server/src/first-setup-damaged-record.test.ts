@@ -9,11 +9,7 @@ import { invoiceTable, withoutSignIn } from "../test/start-again-held-fixture.js
 import { diskSnapshot, expectStartAgainDeleted } from "../test/start-again-deleted.js";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, it, vi } from "vitest";
-import { Hono } from "hono";
-import { Socket } from "node:net";
-import { TLSSocket } from "node:tls";
-import { mountFirstSetupResolutionApi } from "./setup-first-fiscal-api.js";
+import { expect, it } from "vitest";
 
 async function damaged(options: Parameters<typeof heldSetup>[0] = {}, keepNode = false) {
   return damageRecord(await heldSetup(options), keepNode);
@@ -88,89 +84,18 @@ it.each(["documents", "trading", "database", "missing-database", "outside", "nod
   },
 );
 
-it("the damaged-record routes admit null counters only for the flagged summary and confirmed wipe", async () => {
-  const f = await damaged();
-  const { ids, actions } = await withoutSignIn(f);
-  const app = new Hono();
-  const restart = vi.fn();
-  mountFirstSetupResolutionApi(app, f.host, () => {}, {
-    startAgain: actions.startAgainFirstSetup,
-    summary: actions.startAgainSummary,
-    stop: actions.stopForStartAgain,
-    requestRestart: restart,
-  });
-  const socket = new TLSSocket(new Socket());
-  const post = (route: string, body: unknown) =>
-    app.request(
-      `https://box.test/setup-api/first-setup/resolution/${route}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Origin: "https://box.test" },
-        body: JSON.stringify(body),
-      },
-      { incoming: { socket } },
-    );
-  try {
-    const before = await diskSnapshot(f.roots);
-    expect((await post("stop", ids)).status).toBe(400);
-    expect((await post("start-again/summary", { ...ids, revision: 1 })).status).toBe(400);
-    const summary = await post("start-again/summary", ids);
-    expect(summary.status).toBe(200);
-    expect(await summary.json()).toEqual({ reached: "unknown" });
-    for (const [extra, code] of [
-      [{}, "setup.attempt_conflict"],
-      [{ confirmDamagedSetupRecord: { shown: { reached: "named" } } }, "setup.request_invalid"],
-      [
-        { confirmDamagedSetupRecord: { shown: { reached: "unknown", databaseUnreadable: true } } },
-        "setup.request_invalid",
-      ],
-    ] as const) {
-      const refused = await post("start-again", { ...ids, ...extra });
-      expect(await refused.json()).toMatchObject({ error: { code } });
-      expect(await diskSnapshot(f.roots)).toEqual(before);
-    }
-    const wiped = await post("start-again", {
-      ...ids,
-      confirmDamagedSetupRecord: { shown: { reached: "unknown" } },
-    });
-    expect(wiped.status).toBe(200);
-    expect(await wiped.json()).toEqual({ restarting: true });
-    await vi.waitFor(() => expect(restart).toHaveBeenCalledOnce());
-    await expectStartAgainDeleted(f.roots);
-  } finally {
-    socket.destroy();
-  }
-});
-
 it("valid JSON with an invalid setup envelope stays refused through summary and wipe", async () => {
   const f = await damaged();
   await writeFile(join(f.roots.stateDir, "flows/setup/record.json"), "{}");
   const { ids, actions } = await withoutSignIn(f);
-  const app = new Hono();
-  mountFirstSetupResolutionApi(app, f.host, () => {}, {
-    startAgain: actions.startAgainFirstSetup,
-    summary: actions.startAgainSummary,
-  });
-  const socket = new TLSSocket(new Socket());
   const before = await diskSnapshot(f.roots);
-  try {
-    for (const route of ["start-again/summary", "start-again"]) {
-      const answer = await app.request(
-        `https://box.test/setup-api/first-setup/resolution/${route}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Origin: "https://box.test" },
-          body: JSON.stringify(ids),
-        },
-        { incoming: { socket } },
-      );
-      expect(answer.status).toBe(409);
-      expect(await answer.json()).toMatchObject({ error: { code: "setup.attempt_invalid" } });
-    }
-    expect(await diskSnapshot(f.roots)).toEqual(before);
-  } finally {
-    socket.destroy();
-  }
+  await expect(actions.startAgainSummary(ids)).rejects.toMatchObject({
+    code: "setup.attempt_invalid",
+  });
+  await expect(actions.startAgainFirstSetup(ids)).rejects.toMatchObject({
+    code: "setup.attempt_invalid",
+  });
+  expect(await diskSnapshot(f.roots)).toEqual(before);
 });
 
 it("changing damaged bytes after the summary refuses the stale confirmed wipe", async () => {

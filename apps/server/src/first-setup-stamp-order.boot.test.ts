@@ -8,7 +8,7 @@ import { AppError } from "@waitron/shared";
 import { emptyDrainResult } from "@waitron/fiscal";
 import { ownedHourSetup } from "../test/owned-hour-setup.js";
 import { request, PASSWORD } from "../test/first-fiscal.js";
-import { expectStartAgainDeleted } from "../test/start-again-deleted.js";
+import { setAsideStateFolders } from "@waitron/provisioning";
 import { startServerOrFirstSetupResolution } from "./node-entry.js";
 import * as moduleHost from "./module-operation-host.js";
 import * as readiness from "./fiscal-readiness.js";
@@ -184,12 +184,22 @@ it("a refused Live activation restarts on its original host and clears through S
     }
     await launch();
     const ids = await inspect();
-    expect((await post(START_AGAIN_ROUTES.summary.path, ids)).status).toBe(200);
-    expect((await post(START_AGAIN_ROUTES.startAgain.path, ids)).status).toBe(200);
+    const record = "flows/setup/record.json";
+    const before = await readFile(join(roots.stateDir, record));
+    expect(
+      (
+        await post("/setup-api/first-setup/resolution/recover", {
+          ...ids,
+          mayHaveSales: false,
+          confirmed: true,
+        })
+      ).status,
+    ).toBe(200);
     await vi.waitFor(() => expect(restart).toHaveBeenCalledTimes(2));
     await server!.close();
     server = undefined;
-    await expectStartAgainDeleted(roots);
+    const [saved] = await setAsideStateFolders(roots.stateDir);
+    expect(await readFile(join(saved!, record))).toEqual(before);
   } finally {
     await server?.close();
     await agent?.close();

@@ -47,17 +47,16 @@ defaults to finding the folders there. Running `dist/server.js` without that cop
 error as it starts, not silently.
 
 If your first setup is interrupted, direct and supervised startup can serve a restricted recovery
-API before ordinary database opens or staged restore/reset work. It offers inspection
-(`GET /setup-api/first-setup/resolution`), Start again's summary and Start again
-(`apps/server/src/first-setup-entry.ts`, `mountFirstSetupResolutionApi`). Start again runs
-over HTTPS only. It deletes the interrupted attempt and exits so its supervisor starts it again.
-It needs no password. With the venue database missing it needs a confirmation that nothing was
-filed or sold; with it partly unreadable, it needs the summary the page showed sent back unchanged.
-The ordinary setup server serves only the stop (`POST /setup-api/first-setup/resolution/stop`,
-`apps/server/src/setup-first-fiscal-api.ts`), over HTTPS: it refuses what Start again's summary
-would refuse, marks a setup still at its `claimed` or `consumption-intent` step abandoned, deletes
-nothing, and restarts the server, which then serves the repair page
-(`stopForStartAgain`, `apps/server/src/first-setup-resolution.ts`).
+API before ordinary database opens or staged restore/reset work. You can inspect the attempt
+with `GET /setup-api/first-setup/resolution`. The recovery page sends
+`POST /setup-api/first-setup/resolution/recover` over HTTPS. Anyone who can reach the page
+can confirm that any replacement box is permanently off. Recovery requires no sign-in.
+The box rechecks the attempt, sets the files aside and requests a restart
+(`apps/server/src/first-setup-entry.ts`, `apps/server/src/first-setup-resolution.ts`).
+
+On the ordinary setup server, **Stop** sends `POST /setup-api/first-setup/resolution/stop`
+over HTTPS. If accepted, it marks a setup still at its `claimed` or `consumption-intent` step
+abandoned and requests a restart. Stop itself leaves the files in place (`stopForStartAgain`).
 
 Ordinary boot failures exit non-zero, but not all of them reach stdout the same way. A port that will
 not bind logs a structured `server.listen_failed` JSON line (see ["Log events"](#log-events)) and

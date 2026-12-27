@@ -17,23 +17,12 @@ import {
   noConfirmations,
 } from "../test/start-again-deleted.js";
 import { heldSetup } from "../test/held-setup-database.js";
-import { Socket } from "node:net";
 import { DatabaseSync } from "node:sqlite";
-import { TLSSocket } from "node:tls";
-import { Hono } from "hono";
 import { access, rmdir, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, it, vi } from "vitest";
-import {
-  assertStartAgainAllowedOnDisk,
-  finishStartAgainDeletion,
-  firstSetupFrozenDigest,
-  startAgainMarkerFor,
-  writeStartAgainMarker,
-  readStartAgainMarker,
-} from "@waitron/provisioning";
+import { expect, it } from "vitest";
+import { finishStartAgainDeletion, readStartAgainMarker } from "@waitron/provisioning";
 import { createFirstSetupResolutionActions } from "./first-setup-resolution.js";
-import { mountFirstSetupResolutionApi } from "./setup-first-fiscal-api.js";
 
 import { foreignHotJournal } from "../test/foreign-journal.js";
 import { runStagedRestore } from "./restore-request.js";
@@ -215,43 +204,4 @@ it("a power cut during a held wipe: the next start finishes the deletion", async
   expect(await readStartAgainMarker(f.roots.venueDir)).not.toBeNull();
   await finishStartAgainDeletion(f.roots);
   await expectStartAgainDeleted(f.roots);
-});
-
-it("a deletion already marked: Start again answers setup.start_again_incomplete and the route asks for a restart", async () => {
-  const f = await heldSetup();
-  const state = (await f.host.store.read())!;
-  await writeStartAgainMarker(
-    f.roots,
-    await startAgainMarkerFor(
-      await assertStartAgainAllowedOnDisk(f.roots, { held: true, nodeId: state.frozen.nodeId }),
-      { attemptId: state.frozen.attemptId, frozenDigest: firstSetupFrozenDigest(state) },
-      { held: true },
-    ),
-  );
-  const { ids, actions } = await withoutSignIn(f);
-  const requestRestart = vi.fn();
-  const app = new Hono();
-  mountFirstSetupResolutionApi(app, f.host, () => {}, {
-    startAgain: actions.startAgainFirstSetup,
-    requestRestart,
-  });
-  const socket = new TLSSocket(new Socket());
-  try {
-    const response = await app.request(
-      "https://box.test/setup-api/first-setup/resolution/start-again",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(ids),
-      },
-      { incoming: { socket } },
-    );
-    expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({
-      error: { code: "setup.start_again_incomplete" },
-    });
-  } finally {
-    socket.destroy();
-  }
-  await vi.waitFor(() => expect(requestRestart).toHaveBeenCalledOnce());
 });

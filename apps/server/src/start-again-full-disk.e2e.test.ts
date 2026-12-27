@@ -9,14 +9,15 @@ import { join } from "node:path";
 import { TLSSocket } from "node:tls";
 import type { Hono } from "hono";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { SPARE_SPACE_FILE, openImmutable } from "@waitron/provisioning";
+import {
+  SPARE_SPACE_FILE,
+  openImmutable,
+  START_AGAIN_SET_ASIDE_DIR,
+  setAsideDestinations,
+} from "@waitron/provisioning";
 import { heldSetup } from "../test/held-setup-database.js";
 import { foreignHotJournal } from "../test/foreign-journal.js";
-import {
-  diskSnapshot,
-  expectStartAgainDeleted,
-  startAgainUnchanged,
-} from "../test/start-again-deleted.js";
+import { diskSnapshot, startAgainUnchanged } from "../test/start-again-deleted.js";
 import "./testing/hour-test-clock.js";
 import { loadBoxEnv } from "./box-env.js";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
@@ -74,7 +75,24 @@ const spareOption = (roots: { stateDir: string; venueDir: string }) => ({
 
 type Inspection = { inspectionId: string; revision: number; ownerGeneration: number };
 
-it("in the held state, on a full disk with the box's spare file, the spare is not released, and the summary and Start again answer 507 storage.disk_full, deleting nothing", async (ctx) => {
+async function recovery(app: Hono) {
+  const { inspectionId, revision, ownerGeneration } = (await (
+    await app.request(ROUTE, {}, tls())
+  ).json()) as Inspection;
+  const ids = { inspectionId, revision, ownerGeneration };
+  const body = JSON.stringify({ ...ids, mayHaveSales: false, confirmed: true });
+  const headers = { "Content-Type": "application/json" };
+  return () => app.request(ROUTE + "/recover", { method: "POST", headers, body }, tls());
+}
+
+async function savedVenue(stateDir: string) {
+  const [folder] = await readdir(join(stateDir, START_AGAIN_SET_ASIDE_DIR));
+  const saved = setAsideDestinations(folder!);
+  const venueDir = join(stateDir, saved.venue);
+  return (await diskSnapshot({ stateDir: join(stateDir, saved.state), venueDir })).venue;
+}
+
+it("on a full disk recovery answers 507 without releasing the spare or moving files", async (ctx) => {
   const small = needDisk(ctx);
   const f = await heldSetup();
   expect(realpathSync(f.roots.venueDir).startsWith(`${process.env.TMPDIR}/`)).toBe(true);
@@ -83,35 +101,18 @@ it("in the held state, on a full disk with the box's spare file, the spare is no
   const entry = await resolveFirstSetupEntry(
     f.roots,
     { WAITRON_ENV: "preproduction" },
-    undefined,
+    () => {},
     () => {},
     spareOption(f.roots),
   );
   if (entry.kind !== "resolution") throw new Error("repair app missing");
   small.fill();
   expect(small.free()).toBeLessThan(65_536);
-  const inspected = (await (await entry.app.request(ROUTE, {}, tls())).json()) as Inspection;
-  const ids = {
-    inspectionId: inspected.inspectionId,
-    revision: inspected.revision,
-    ownerGeneration: inspected.ownerGeneration,
-  };
+  const recover = await recovery(entry.app);
   const before = await diskSnapshot(f.roots);
-  const send = (path: string) =>
-    entry.app.request(
-      `${ROUTE}${path}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(ids),
-      },
-      tls(),
-    );
-  for (const path of ["/start-again/summary", "/start-again"]) {
-    const answer = await send(path);
-    expect(answer.status, path).toBe(507);
-    expect(await answer.json()).toMatchObject({ error: { code: "storage.disk_full" } });
-  }
+  const answer = await recover();
+  expect(answer.status, await answer.clone().text()).toBe(507);
+  expect(await answer.json()).toMatchObject({ error: { code: "storage.disk_full" } });
   expect(await diskSnapshot(f.roots)).toEqual(before);
   expect((await stat(spare)).size).toBe(SPARE_SPACE_BYTES);
 });
@@ -142,7 +143,7 @@ describe("on a full disk, a restart", () => {
     return { app: served[0]!, events: log.mock.calls.map((call) => call[1] as string), log };
   }
 
-  it("with the box's spare file, releases it and serves the repair page, whose summary and Start again finish", async (ctx) => {
+  it("with the box's spare file, releases it and serves the repair page, where recovery finishes", async (ctx) => {
     const small = needDisk(ctx);
     const f = await heldSetup();
     await writeRecoveryState(f.roots.stateDir, FRESH);
@@ -156,21 +157,11 @@ describe("on a full disk, a restart", () => {
     const status = await app.request("/setup-api/status", {}, tls());
     expect(status.status).toBe(200);
     expect(await status.json()).toMatchObject({ needs: ["first-setup-resolution"] });
-    const inspected = (await (await app.request(ROUTE, {}, tls())).json()) as Inspection;
-    const body = JSON.stringify({
-      inspectionId: inspected.inspectionId,
-      revision: inspected.revision,
-      ownerGeneration: inspected.ownerGeneration,
-    });
-    for (const path of ["/start-again/summary", "/start-again"]) {
-      const answer = await app.request(
-        `${ROUTE}${path}`,
-        { method: "POST", headers: { "Content-Type": "application/json" }, body },
-        tls(),
-      );
-      expect(answer.status, `${path}: ${await answer.clone().text()}`).toBe(200);
-    }
-    await expectStartAgainDeleted(f.roots);
+    const before = (await diskSnapshot(f.roots)).venue;
+    const recover = await recovery(app);
+    const answer = await recover();
+    expect(answer.status, await answer.clone().text()).toBe(200);
+    expect(await savedVenue(f.roots.stateDir)).toMatchObject(before);
     expect(
       (await readdir(f.roots.venueDir)).filter((name) => !/^venue\.(lock|holder)/.test(name)),
     ).toEqual([]);
@@ -190,26 +181,12 @@ describe("on a full disk, a restart", () => {
     const { app, events } = await restart(f.roots);
     expect(events).toContain("storage.spare_released");
     await expect(stat(spare)).rejects.toMatchObject({ code: "ENOENT" });
-    const inspected = (await (await app.request(ROUTE, {}, tls())).json()) as Inspection;
-    const body = JSON.stringify({
-      inspectionId: inspected.inspectionId,
-      revision: inspected.revision,
-      ownerGeneration: inspected.ownerGeneration,
-    });
-    const ask = (path: string) =>
-      app.request(
-        `${ROUTE}${path}`,
-        { method: "POST", headers: { "Content-Type": "application/json" }, body },
-        tls(),
-      );
-    return { f, ask };
+    return { f, app };
   }
 
-  // The read needs no disk space that grows with the database: a copy of these files (about
-  // 10 MiB) does not fit in the 8 MiB the spare gives back (A1379 P2-5).
-  it("with the box's spare file, the summary of a crashed setup database of about 10 MiB answers and leaves its folder unchanged, and Start again finishes", async (ctx) => {
+  it("with the spare released, inspects and sets aside a crashed setup larger than the spare", async (ctx) => {
     const small = needDisk(ctx);
-    const { f, ask } = await crashedOnFullDisk(small, {
+    const { f, app } = await crashedOnFullDisk(small, {
       databaseBytes: 2_950_000,
       walBytes: 3_000_000,
     });
@@ -220,20 +197,19 @@ describe("on a full disk, a restart", () => {
     expect(sizes.reduce((a, b) => a + b)).toBeGreaterThan(9.5 * 1024 * 1024);
     // Taken after the restart, which can itself write the -shm.
     const before = (await diskSnapshot(f.roots)).venue;
-    const summary = await ask("/start-again/summary");
-    expect(summary.status, await summary.clone().text()).toBe(200);
+    const recover = await recovery(app);
     expect((await diskSnapshot(f.roots)).venue).toEqual(before);
-    const startAgain = await ask("/start-again");
+    const startAgain = await recover();
     expect(startAgain.status, await startAgain.clone().text()).toBe(200);
-    await expectStartAgainDeleted(f.roots);
+    expect(await savedVenue(f.roots.stateDir)).toMatchObject(before);
     expect(
       (await readdir(f.roots.venueDir)).filter((name) => !/^venue\.(lock|holder)/.test(name)),
     ).toEqual([]);
   });
 
-  it("with the box's spare file, refuses the summary and Start again kept-records for a crashed setup database whose invoice is only in the -wal, and its folder is unchanged afterwards", async (ctx) => {
+  it("rejects a stale no-sales choice without changing a crashed database whose invoice is only in the -wal", async (ctx) => {
     const small = needDisk(ctx);
-    const { f, ask } = await crashedOnFullDisk(small, { walBytes: 100_000, invoices: 1 });
+    const { f, app } = await crashedOnFullDisk(small, { walBytes: 100_000, invoices: 1 });
     const venue = join(f.roots.venueDir, "venue.db");
     const mainFileAlone = openImmutable(venue);
     try {
@@ -245,13 +221,10 @@ describe("on a full disk, a restart", () => {
     }
     const before = await diskSnapshot(f.roots);
     const unchanged = await startAgainUnchanged(f.roots);
-    for (const path of ["/start-again/summary", "/start-again"]) {
-      const answer = await ask(path);
-      expect(answer.status, path).toBe(409);
-      expect(await answer.json()).toEqual({
-        error: { code: "setup.start_again_refused", params: { cause: "kept-records" } },
-      });
-    }
+    const recover = await recovery(app);
+    const answer = await recover();
+    expect(answer.status, await answer.clone().text()).toBe(409);
+    expect(await answer.json()).toMatchObject({ error: { code: "setup.attempt_conflict" } });
     await unchanged();
     expect((await diskSnapshot(f.roots)).venue).toEqual(before.venue);
   });
@@ -274,7 +247,7 @@ describe("on a full disk, a restart", () => {
   });
 });
 
-it("in the held state, a setup database read through a private copy on a full disk answers the summary 507 storage.disk_full, deleting nothing", async (ctx) => {
+it("when a journal copy no longer fits, recovery rejects the stale no-sales choice without moving files", async (ctx) => {
   const small = needDisk(ctx);
   // A -journal beside the database sends the read through a private copy in TMPDIR, on the small
   // disk.
@@ -283,31 +256,19 @@ it("in the held state, a setup database read through a private copy on a full di
   const entry = await resolveFirstSetupEntry(
     f.roots,
     { WAITRON_ENV: "preproduction" },
-    undefined,
+    () => {},
     () => {},
     spareOption(f.roots),
   );
   if (entry.kind !== "resolution") throw new Error("repair app missing");
-  const inspected = (await (await entry.app.request(ROUTE, {}, tls())).json()) as Inspection;
+  const recover = await recovery(entry.app);
   // Room for SQLite's own side files but not for the copy: with none at all the inspection's open
   // fails first, and that is already answered as a full disk.
   small.fill(1024 * 1024);
   expect(small.free()).toBeLessThan((await stat(join(f.roots.venueDir, "venue.db"))).size);
   const before = await diskSnapshot(f.roots);
-  const answer = await entry.app.request(
-    `${ROUTE}/start-again/summary`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        inspectionId: inspected.inspectionId,
-        revision: inspected.revision,
-        ownerGeneration: inspected.ownerGeneration,
-      }),
-    },
-    tls(),
-  );
-  expect(answer.status, await answer.clone().text()).toBe(507);
-  expect(await answer.json()).toMatchObject({ error: { code: "storage.disk_full" } });
+  const answer = await recover();
+  expect(answer.status, await answer.clone().text()).toBe(409);
+  expect(await answer.json()).toMatchObject({ error: { code: "setup.attempt_conflict" } });
   expect(await diskSnapshot(f.roots)).toEqual(before);
 });
