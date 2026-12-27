@@ -78,6 +78,8 @@ Coordinate with K before connecting its reader (K1), phone and memory loop. K’
 
 Date B3 §§1, 5 including 5.6, 7.3, 7.5, 7.7, 8, 13, 15 and 16 with the 27 Dec 2026 decision. PR 1 records the opening method in §7.3.
 
+*27 December, later: the pull request holds the page and the installer's decisions. No program on main runs the installer's screen yet, so the connection comes with that program (B3-REAL), together with the unchanged-disk checks and the two `installed-refusals` cases. What it must pass to the page is in [the box backlog](../../backlog/box.md).*
+
 Land-check:
 product: 160-320
 tests: 200-520
