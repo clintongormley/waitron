@@ -64,6 +64,7 @@ interface HarnessOptions {
   term?: number;
   streamId?: string;
   bucket?: BucketConfig;
+  cloud?: boolean;
   version?: string;
   sync?: (args: readonly string[], env: Readonly<Record<string, string>>) => FakeChild;
   versionExitCode?: number | null;
@@ -132,6 +133,7 @@ async function harness(options: HarnessOptions = {}) {
     venueDbPath,
     configDir: join(directory, "stream"),
     bucket: options.bucket ?? BUCKET,
+    cloud: options.cloud ?? false,
     streamKey: STREAM_KEY,
     streamId: options.streamId ?? VENUE,
     nodeId: NODE,
@@ -2621,6 +2623,24 @@ describe("freshness", () => {
       await vi.waitFor(() => expect(listingsOf(h, "0000")).toBe(tick + 1));
       expect(h.supervisor.status().lagMs).toBe(0);
     }
+  });
+
+  it("checks pending Cloud writes every five minutes and retries a failed read the next minute", async () => {
+    const h = await streaming({ cloud: true, bucketAheadMs: 30 * MINUTE });
+    h.commit();
+    for (let tick = 0; tick < 6; tick++) await h.clock.next();
+    await h.clock.asleep();
+    expect(listingsOf(h, "0000")).toBe(2);
+    h.store.down = true;
+    for (let tick = 0; tick < 5; tick++) await h.clock.next();
+    await vi.waitFor(() =>
+      expect(h.logs.some((line) => line.event === "stream.freshness_unreadable")).toBe(true),
+    );
+    h.store.down = false;
+    await h.clock.next();
+    await vi.waitFor(() => expect(listingsOf(h, "0000")).toBe(3));
+    for (let tick = 0; tick < 4; tick++) await h.clock.next();
+    expect(h.supervisor.status().lagMs).toBeGreaterThan(15 * MINUTE);
   });
 
   it("reads the bucket every ten minutes while no change waits", async () => {

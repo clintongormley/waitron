@@ -53,6 +53,7 @@ import {
   writeStreamSettings,
   type StreamHostDeps,
 } from "./stream-host.js";
+import { writeArchiveSettings } from "./archive-settings.js";
 import { BACKUP_SETTINGS } from "./backup-settings-document.js";
 import { LiveEvents } from "./live-api.js";
 import {
@@ -756,6 +757,63 @@ describe("the live copy's wiring", () => {
             signerPrivateKey: keys.privateKey,
           }),
         );
+      });
+
+      it("uses Cloud only after personal storage is removed and signs for the Cloud venue", async () => {
+        await withTransaction(db, (tx) =>
+          writeArchiveSettings(
+            tx,
+            RING,
+            {
+              enabled: true,
+              cloud: true,
+              destinations: [],
+              schedule: { kind: "wall-clock", days: "daily", at: "auto" },
+              retention: { count: 7, days: 30 },
+              destinationTimeoutMs: 900_000,
+            },
+            null,
+          ),
+        );
+        const store = new SwitchableStore(() => new Date());
+        const litestream = new FakeLitestream();
+        let now = Date.now();
+        const streamId = "cloud-venue";
+        const configureCloud = vi.fn(async () => ({
+          streamId,
+          bucket: { ...SETTINGS, bucket: "cloud-backups" },
+        }));
+        const rt = runtime({
+          spawn: litestream.spawn,
+          store,
+          configureCloud,
+          now: () => new Date(now),
+        });
+        try {
+          await rt.start();
+          await vi.waitFor(() => expect(litestream.running()).toBeDefined(), { timeout: 10000 });
+          expect(await readFile(litestream.running()!.args[2]!, "utf8")).toContain(
+            "s3://venue-copies/",
+          );
+          expect(configureCloud).not.toHaveBeenCalled();
+          now += 2000;
+          await rt.reload(() => withTransaction(db, (tx) => deleteStreamSettings(tx, null)));
+          await vi.waitFor(() => expect(litestream.running()).toBeDefined(), { timeout: 10000 });
+          expect(configureCloud).toHaveBeenCalledWith({
+            sourceNodeId: NODE_ID,
+            pointerSignerPublicKey: keys.publicKey,
+          });
+          expect(await readFile(litestream.running()!.args[2]!, "utf8")).toContain(
+            "s3://cloud-backups/",
+          );
+          store.upload(generationOf(rt.status()) + "/0000/0000000000000001-0000000000000001.ltx");
+          await vi.waitFor(() => expect(rt.status().state).toBe("streaming"), { timeout: 10000 });
+          const signed = (await readPointer(store, streamId))!.pointer;
+          expect(verifyPointer(signed, keys.publicKey)).toBe(true);
+          expect(signed.body.streamId).toBe(streamId);
+        } finally {
+          await rt.stop();
+        }
       });
 
       // The real reseal answers no_key for an unnumbered key: such a key names no master key.

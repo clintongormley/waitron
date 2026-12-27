@@ -105,6 +105,7 @@ export interface SupervisorDeps {
   /** A directory the supervisor may write Litestream's configuration into. */
   configDir: string;
   bucket: BucketConfig;
+  cloud?: boolean;
   streamKey: string;
   recovery?: BucketPointerRecovery;
   streamId: string;
@@ -706,7 +707,7 @@ export class StreamSupervisor {
         reading.cancel.abort();
         this.#noteUnreadable({ errorCode: "timeout" });
       }
-      if (this.#readCanWait() && now - lastReadAt < QUIET_READ_EVERY_MS) return;
+      if (now - lastReadAt < this.#readIntervalMs()) return;
       lastReadAt = now;
       const mine = { since: now, cancel: new AbortController() };
       reading = mine;
@@ -726,12 +727,10 @@ export class StreamSupervisor {
     }
   }
 
-  #readCanWait(): boolean {
-    return (
-      this.#commits.pending().length === 0 &&
-      this.#unreadableLoggedAt === null &&
-      this.#status.bucketProblem === null
-    );
+  #readIntervalMs(): number {
+    if (this.#unreadableLoggedAt !== null || this.#status.bucketProblem !== null) return 0;
+    if (this.#commits.pending().length === 0) return QUIET_READ_EVERY_MS;
+    return this.#deps.cloud ? 5 * 60_000 : 0;
   }
 
   /**

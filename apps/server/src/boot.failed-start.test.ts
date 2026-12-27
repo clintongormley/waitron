@@ -766,6 +766,38 @@ describe("a start that fails after the venue folder is opened gives the folder b
     60_000,
   );
 
+  it.each([true, false])(
+    "preserves the log through schema checks only with Cloud enabled (%s)",
+    async (enabled) => {
+      const dir = await seededVenueDir();
+      const ring = loadKeyRing(await tradingEnv(dir, await stateDir()));
+      const store = await openVenueDatabase(dir);
+      try {
+        await withTransaction(store.venue, (tx) =>
+          writeArchiveSettings(
+            tx,
+            ring,
+            {
+              enabled,
+              cloud: true,
+              destinations: [],
+              schedule: { kind: "wall-clock", days: "daily", at: "auto" },
+              retention: { count: 7, days: 30 },
+              destinationTimeoutMs: 900_000,
+            },
+            null,
+          ),
+        );
+      } finally {
+        await store.close({ keepVenueWal: true });
+      }
+      const log = join(dir, "venue.db-wal");
+      expect(existsSync(log)).toBe(true);
+      await assertNotAhead(dir, migrationsRoot);
+      expect(existsSync(log)).toBe(enabled);
+    },
+  );
+
   it("keeps the active backup log across the installed schema check", async () => {
     const dir = await seededVenueDir();
     const store = await openVenueDatabase(dir);

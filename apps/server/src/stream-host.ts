@@ -55,7 +55,7 @@ import { credentialField } from "./credentials.js";
 import { readNodeIdentityKey } from "./node-identity.js";
 import type { SealedStateOutcome } from "./sealed-state.js";
 import { deriveStreamKey } from "./stream-key.js";
-import { BACKUP_SETTINGS } from "./backup-settings-document.js";
+import { BACKUP_SETTINGS, cloudBackupEnabled } from "./backup-settings-document.js";
 import { fileBytes } from "./free-bytes.js";
 import "./errors.js";
 
@@ -290,6 +290,10 @@ interface PairTarget {
 }
 
 export interface StreamHostDeps {
+  configureCloud?: (source: {
+    sourceNodeId: string;
+    pointerSignerPublicKey: string;
+  }) => Promise<StreamSettings>;
   bus?: LiveEvents;
   db: Database;
   node: NodeDatabase;
@@ -446,14 +450,20 @@ export class StreamHost {
       this.#notStartedToSpare = link !== null;
       const target =
         link === null ? await readStreamSettings(db, ring) : await this.#pairTarget(link);
-      if (target === null) {
+      const configure = this.#deps.configureCloud;
+      if (
+        target === null &&
+        (!configure || !cloudBackupEnabled((await readSettings(db, BACKUP_SETTINGS)).doc))
+      ) {
         log("info", "stream.not_configured", {});
         return;
       }
       this.#place =
-        "pair" in target
-          ? target.pair.storeUrl
-          : JSON.stringify({ ...target.bucket, accessKeyId: "", secretAccessKey: "" });
+        target === null
+          ? undefined
+          : "pair" in target
+            ? target.pair.storeUrl
+            : JSON.stringify({ ...target.bucket, accessKeyId: "", secretAccessKey: "" });
       if (this.#deps.mayStream?.() === false) {
         log("warn", "stream.first_start_pending", {});
         this.#notStartedFor(FIRST_START_PENDING);
@@ -465,6 +475,7 @@ export class StreamHost {
         this.#notStartedFor("no_membership");
         return;
       }
+      if (target === null && !hasOnlyPrimary(membership, this.#deps.nodeId)) return;
       const superseded = () =>
         this.#stopped || this.#supervisor !== undefined || this.#reloadCount !== reloadCount;
       // The reseal reads the same file and answers for a key that cannot be read, so it runs first.
@@ -475,7 +486,11 @@ export class StreamHost {
       const recoveryKey = keyRead.key;
       if (superseded()) return;
       const numbered = recoveryKey?.numbered;
-      if (recoveryKey !== undefined && "bucket" in target && numbered === undefined) {
+      if (
+        recoveryKey !== undefined &&
+        (target === null || "bucket" in target) &&
+        numbered === undefined
+      ) {
         this.#notStartedFor("numbered_key_required");
         return;
       }
@@ -487,13 +502,71 @@ export class StreamHost {
         return;
       }
       const readSigningKey = () => readNodeIdentityKey(this.#deps.node, ring, this.#deps.nodeId);
-      const bucketSigningKey = "bucket" in target ? await readSigningKey() : undefined;
+      const bucketSigningKey =
+        target === null || "bucket" in target ? await readSigningKey() : undefined;
       // A supervisor still stopping may still have Litestream running; and a stop() or an
       // overlapping start() may land while this waits.
       await this.#retiring;
       this.#sentPointersLoaded ??= this.#loadSentPointers();
       await this.#sentPointersLoaded;
       if (superseded()) return;
+      const launch = async (bucket: BucketConfig, streamId: string, cloud: boolean) => {
+        const venueDbPath = join(this.#deps.venueDir, VENUE_FILE);
+        const supervisor = new StreamSupervisor({
+          preserveBucketProblemSince: this.#pipe !== undefined,
+          prepareShutdownSync: true,
+          litestreamBin: this.#deps.litestreamBin,
+          venueDbPath,
+          configDir: join(this.#deps.stateDir, STREAM_DIR),
+          bucket,
+          cloud,
+          streamKey: deriveStreamKey(recoveryKey.key, streamId),
+          streamId,
+          nodeId: this.#deps.nodeId,
+          term: membership.body.term,
+          sign: async (message) => signBytes(message, bucketSigningKey ?? (await readSigningKey())),
+          ...(bucketSigningKey === undefined || numbered === undefined
+            ? {}
+            : {
+                recovery: {
+                  signerPublicKey: nodeSigningPublicKey(bucketSigningKey),
+                  keyNumber: numbered.keyNumber,
+                  masterKeyId: numbered.masterKeyId,
+                },
+              }),
+          foldBack: () => db.checkpointTruncate(),
+          walBytes: () => fileBytes(`${venueDbPath}${WAL_SUFFIX}`),
+          walLimitBytes: this.#deps.walLimitBytes ?? DEFAULT_WAL_LIMIT_BYTES,
+          now: this.#deps.now,
+          log,
+          spawn: this.#deps.spawn,
+          store: this.#deps.store,
+          onCommit: (listener) => db.onCommit(listener),
+          sentPointers: this.#sentPointers,
+          onStateChange: () => this.#publish(),
+        });
+        this.#supervisor = supervisor;
+        await supervisor.start();
+        return supervisor;
+      };
+      if (target === null) {
+        // Waiting for Cloud here would hold up the other services during startup.
+        void configure!({
+          sourceNodeId: this.#deps.nodeId,
+          pointerSignerPublicKey: nodeSigningPublicKey(bucketSigningKey!),
+        })
+          .then(async ({ bucket, streamId }) => {
+            if (superseded() || !this.#deps.isPrimary()) return;
+            this.#place = JSON.stringify({ ...bucket, accessKeyId: "", secretAccessKey: "" });
+            await launch(bucket, streamId, true);
+          })
+          .catch((error: unknown) => {
+            if (superseded()) return;
+            log("error", "stream.start_failed", { errorCode: codeOf(error) });
+            this.#notStartedFor("start_failed");
+          });
+        return;
+      }
       let bucket: BucketConfig;
       if ("bucket" in target) {
         bucket = target.bucket;
@@ -515,41 +588,7 @@ export class StreamHost {
         this.#pairedTarget = link === null ? undefined : { link, term: membership.body.term };
         bucket = spareStoreBucket(pipe.loopbackUrl, pair.accessKeyId, pair.secretAccessKey);
       }
-      const venueDbPath = join(this.#deps.venueDir, VENUE_FILE);
-      const supervisor = new StreamSupervisor({
-        preserveBucketProblemSince: this.#pipe !== undefined,
-        prepareShutdownSync: true,
-        litestreamBin: this.#deps.litestreamBin,
-        venueDbPath,
-        configDir: join(this.#deps.stateDir, STREAM_DIR),
-        bucket,
-        streamKey: deriveStreamKey(recoveryKey.key, target.streamId),
-        streamId: target.streamId,
-        nodeId: this.#deps.nodeId,
-        term: membership.body.term,
-        sign: async (message) => signBytes(message, bucketSigningKey ?? (await readSigningKey())),
-        ...(bucketSigningKey === undefined || numbered === undefined
-          ? {}
-          : {
-              recovery: {
-                signerPublicKey: nodeSigningPublicKey(bucketSigningKey),
-                keyNumber: numbered.keyNumber,
-                masterKeyId: numbered.masterKeyId,
-              },
-            }),
-        foldBack: () => db.checkpointTruncate(),
-        walBytes: () => fileBytes(`${venueDbPath}${WAL_SUFFIX}`),
-        walLimitBytes: this.#deps.walLimitBytes ?? DEFAULT_WAL_LIMIT_BYTES,
-        now: this.#deps.now,
-        log,
-        spawn: this.#deps.spawn,
-        store: this.#deps.store,
-        onCommit: (listener) => db.onCommit(listener),
-        sentPointers: this.#sentPointers,
-        onStateChange: () => this.#publish(),
-      });
-      this.#supervisor = supervisor;
-      await supervisor.start();
+      const supervisor = await launch(bucket, target.streamId, false);
       if (this.#supervisor === supervisor && "bucket" in target)
         this.#directTarget = { settings: target, term: membership.body.term };
     } catch (error) {
@@ -664,6 +703,7 @@ export class StreamHost {
   }
 
   async suspend(): Promise<void> {
+    this.#reloadCount += 1;
     await this.#retire();
     this.#notStarted = undefined;
   }
