@@ -312,7 +312,7 @@ export async function refuseRefundInProgress(
 export async function refusePaymentInFlight(
   tx: Transaction,
   orderIds: readonly string[],
-  mode?: "fixed-online-allowed",
+  mode?: "fixed-online-allowed" | "staff-send",
 ): Promise<void> {
   await refuseRefundInProgress(tx, orderIds);
   await refusePendingPartPayment(tx, orderIds, "open", mode);
@@ -323,7 +323,7 @@ export async function refusePendingPartPayment(
   tx: Transaction,
   orderIds: readonly string[],
   orders: "open" | "any",
-  mode?: "fixed-online-allowed",
+  mode?: "fixed-online-allowed" | "staff-send",
 ): Promise<void> {
   const [pending] = await tx
     .select({ workingOrderId: billPayments.workingOrderId })
@@ -345,7 +345,7 @@ export async function refusePendingPartPayment(
                   and(
                     eq(guestTableOrders.acceptedBillId, billPayments.workingOrderId),
                     isNotNull(guestTableOrders.pending),
-                    guestControlsPayment,
+                    mode === "staff-send" ? undefined : guestControlsPayment,
                   ),
                 ),
             ),

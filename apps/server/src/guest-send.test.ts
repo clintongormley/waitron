@@ -2400,38 +2400,38 @@ it.each(["0.00", "1.00"])(
   },
 );
 
-it("keeps a staff dish owing when the phone dish sells out after Cancel payment", async () => {
-  const { visit, v, pay, recover, paymentDeps } = await approvedCheckout();
-  await pay(visit.pass);
-  const { workingOrderId, billPaymentId } = (await db.select().from(payments).get())!;
-  const order = (await db.select().from(guestTableOrders).get())!;
-  expect(await stopPhonePayment(paymentDeps, workingOrderId, billPaymentId!)).toBe("requested");
-  await db.update(floorZones).set({ tablePayFirst: false });
-  await submit(v, order.pending!.partyId!, [{ release: "fire", lines: [line(v, "cold")] }]);
-  await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
-  paymentDeps.clock = clockAt(at.getTime() + 60000);
-  expect(await recover()).toMatchObject({ received: 1, errors: [] });
-  expect
-    .soft(await db.select().from(billPayments))
-    .toMatchObject([{ applied: 0, held: 2300, tip: 0, receiptEmail: null }]);
-  expect
-    .soft(await db.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId)))
-    .toMatchObject([{ status: "open" }]);
-  expect(
-    await db
-      .select()
-      .from(workingOrderLines)
-      .where(eq(workingOrderLines.workingOrderId, workingOrderId)),
-  ).toMatchObject([{ productId: v.productId.cold, unitPriceGross: 800 }]);
-  expect
-    .soft(await inTx((tx) => tableSummary(ring)(tx, visit.pass, at, workingOrderId)))
-    .toMatchObject({ table: { bill: { owed: "8.00" } } });
-  await checkGuestHold(workingOrderId, "23.00", paymentDeps, v, "Steak");
-  expect(await inTx((tx) => tableSummary(ring)(tx, visit.pass, at, workingOrderId))).toMatchObject({
-    table: { bill: { owed: "8.00" } },
-  });
-  expect(await db.select().from(sales)).toEqual([]);
-});
+it.each(["paid", "cancelled"])(
+  "pauses staff Send until the phone payment is %s",
+  async (result) => {
+    const { visit, v, pay, recover, paymentDeps, provider } = await approvedCheckout(false, true);
+    expect(await pay(visit.pass)).toMatchObject({ payment: { amount: "31.00" } });
+    const { workingOrderId, billPaymentId } = (await db.select().from(payments).get())!;
+    const order = (await db.select().from(guestTableOrders).get())!;
+    const partyId = order.pending!.partyId!;
+    expect(await stopPhonePayment(paymentDeps, workingOrderId, billPaymentId!)).toBe("requested");
+    await db.update(floorZones).set({ tablePayFirst: false });
+    const send = () => submit(v, partyId, [{ release: "fire", lines: [line(v, "beer")] }]);
+    await expect(send()).rejects.toMatchObject({ code: "order.payment_in_flight" });
+    paymentDeps.clock = clockAt(at.getTime() + 60000);
+    if (result === "paid") {
+      await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
+      expect(await recover()).toMatchObject({ received: 1, errors: [] });
+      expect(await db.select().from(sales)).toMatchObject([{ total: 800 }]);
+      await checkGuestHold(workingOrderId, "22.00", paymentDeps, v, "Grilled sirloin");
+    } else {
+      expect(
+        await settlePendingBillPayments({ ...paymentDeps, onlineProvider: async () => provider }),
+      ).toMatchObject({ failed: 1, errors: [] });
+    }
+    await send();
+    expect(
+      await db
+        .select()
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.productId, v.productId.beer)),
+    ).toMatchObject([{ unitPriceGross: 300 }]);
+  },
+);
 
 it("keeps the weight of an unavailable weighed dish during payment", async () => {
   const { deps, id, visit, v, pay, recover } = await approvedCheckout(false, "weight");

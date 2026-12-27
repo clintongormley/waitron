@@ -1,6 +1,5 @@
 import {
   serviceCommands,
-  workingOrderLines,
   billPayments,
   diningTables,
   guestTableOrders,
@@ -8,12 +7,12 @@ import {
 } from "@waitron/db";
 import { and, eq, isNotNull } from "drizzle-orm";
 
-import { centsToDecimal, newCustomerText } from "@waitron/shared";
+import { centsToDecimal, decimalToCents, newCustomerText } from "@waitron/shared";
 import { canonicalJson, fingerprint } from "./parties.js";
 import { type StaffUnit } from "./staff-unit-names.js";
 import { guestLineNames, readGuestLanguage } from "./guest-line-names.js";
 import { readBillsSetMenus } from "./set-menu-bill.js";
-import { readTabLines } from "./stored-order-lines.js";
+import { readTabLines, storedOrderTotal } from "./stored-order-lines.js";
 import { oldPayments } from "./copied-bill-answer.js";
 import { approvedCheckout } from "./guest-approved-checkout.js";
 import { currentGuestMenu } from "./guest-table.js";
@@ -149,24 +148,12 @@ export async function unavailableCheckout(
     await regroupBills(tx, [checkout.bill]);
   };
   await remove(rejected);
-  const own = new Set(portions.flat().filter((id) => !rejected.includes(id)));
-  const w = workingOrderLines;
-  const rows = await tx
-    .select({ id: w.id, parent: w.parentLineId, set: w.setMenuLineId, total: w.lineTotal })
-    .from(w)
-    .where(eq(w.workingOrderId, checkout.bill));
-  for (const row of rows) if (own.has(row.id) && row.set) own.add(row.set);
-  let meal = 0;
-  let staff = false;
-  for (const row of rows) {
-    if (own.has(row.parent ?? row.id)) meal += row.total;
-    else staff = true;
-  }
+  const meal = decimalToCents(await storedOrderTotal(tx, checkout.bill));
   if (!meal && kept.length) {
-    await remove(portions.flat().filter((id) => own.has(id)));
+    await remove(portions.flat().filter((id) => !rejected.includes(id)));
     unavailable.push(...kept.splice(0));
   }
-  return { kept, unavailable, empty: meal === 0, staff, meal };
+  return { kept, unavailable, empty: meal === 0, meal };
 }
 
 type DishCount = Partial<StaffUnit> & { names: Record<string, string>; quantity: number };
@@ -225,7 +212,7 @@ export async function holdGuestCharge(
       .update(guestTableOrders)
       .set({ pending: null, reason: "order.changed" })
       .where(eq(guestTableOrders.acceptedBillId, bill));
-    if (!change.staff) await settleEmptyBill(tx, bill, payment.receivedAt!, false, log);
+    await settleEmptyBill(tx, bill, payment.receivedAt!, false, log);
   }
   return held!;
 }

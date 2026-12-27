@@ -14,7 +14,7 @@ Keep table-checkout.ts’s Paid page, foot bar and formatMoney. Group customer n
 
 ## Phone payment
 
-**27 December, watcher 14:41 and 14:48.** Check the whole basket first. If it fails, check each dish. Count only the phone’s dishes. With no chargeable food left, send nothing and hold the whole charge including the tip. Leave any dish staff added open and owing. Show the decision once the order answer arrives, with translated names and weights. Omit the first list unless sent. The amount shown stays as it was at confirmation, even after Refund.
+**27 December, watcher 14:41, 14:48 and 15:04.** Check the whole basket first. If it fails, check each dish. Count only the phone’s dishes. With no chargeable food left, send nothing and hold the whole charge including the tip. On the reserved bill, refuse staff Send with order.payment_in_flight until payment succeeds or cancellation finishes, even after staff ask to cancel. Show the decision once the order answer arrives, with translated names and weights. Omit the first list unless sent. The amount shown stays as it was at confirmation, even after Refund.
 
 - [ ] In completeBillPayment, including recovery and manager confirmation, identify the phone’s own order with approvedCheckout. In guest-pay-first-settlement.ts check each dish against the current period, menu, choices, extras and stored line’s payable flag. Keep the agreed price across republication. Remove a guest’s incomplete set in full. For automatic groups remove only missing dishes with deleteDishes, then regroupBills. Save rejected names and quantities once in serviceCommands under a dedicated fixed ID per bill.
 - [ ] If any remain, receive the charge with its tip and move the meal excess to held before settlement. Send the remaining dishes and email one receipt. Otherwise receive the whole charge as meal with zero tip, then hold all of it in the same transaction (core.sql:161–187). Clear the request as unavailable and call settleEmptyBill without ending the visit. No sale, email or ticket.
@@ -24,12 +24,13 @@ Start with guest-payment.test.ts for republishing, lost confirmation, deleted di
 
 ```
 Land-check:
-product: 220-400
-tests: 280-480
+product: 220-410
+tests: 280-500
 files:
 - apps/server/src/guest-*.ts
 - apps/server/src/bill-payment-settlement.ts
-- apps/server/src/bill-balance.ts
+- apps/server/src/order-group-submission.ts
+- apps/server/src/working-order-edit-state.ts
 - apps/server/src/online-payment.ts
 - apps/server/src/customer-menu-public.ts
 - apps/server/src/overpaid-bill*.ts

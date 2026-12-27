@@ -781,7 +781,6 @@ export async function completeBillPayment(
     : actual === undefined
       ? undefined
       : Math.min(pending!.applied, actual);
-  const change = await unavailableCheckout(tx, cfg, billPaymentId, deps.clock.now().instant);
   let remainingAfter: number | undefined;
   if (pending!.method === "card") {
     const { held, advances } = await readHeld(tx, [pending!.workingOrderId]);
@@ -793,10 +792,11 @@ export async function completeBillPayment(
     remainingAfter = decimalToCents(
       subtractDecimal(
         subtractDecimal(funds.total, funds.received),
-        centsToDecimal(change?.meal ?? applied ?? pending!.applied),
+        centsToDecimal(applied ?? pending!.applied),
       ),
     );
   }
+  const change = await unavailableCheckout(tx, cfg, billPaymentId, deps.clock.now().instant);
   let [payment] = await tx
     .update(billPayments)
     .set({
@@ -856,6 +856,7 @@ export async function completeBillPayment(
   if (items !== null) await issueHeldSource(tx, deps, takenAt, payment!, items.sourceId);
   return { payment: payment!, invoice: issued.invoice, meal: issued.figures?.meal };
 }
+// Pay for items creates the bill and its first payment together. Later payments cannot undo the move.
 async function itemsPaymentSource(
   tx: Transaction,
   payment: PaymentRow,

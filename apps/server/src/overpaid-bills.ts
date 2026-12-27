@@ -9,7 +9,6 @@ import { keptTipShares } from "./kept-tip-shares.js";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
 import {
   advanceExcessCentsSql,
-  heldCentsSql,
   keptOverInvoicedSql,
   wholeOverpaidSql,
 } from "./closed-bill-money.js";
@@ -55,7 +54,6 @@ export function overpaidRelation(open: string) {
     select wo.id as bill, coalesce(wo.settled_at, case when exists(select 1 from bill_payments
         where working_order_id = wo.id and held > 0) then br.settled_at_before end, wo.trusted_opened_at) as closed, s.source,
       case when wo.status = 'settled' then ${wholeOverpaidSql(sql`s.id`, sql`wo.id`)}
-        when wo.status = 'open' and s.id is null and ${guestHoldAt} is not null then ${heldCentsSql(sql`wo.id`)}
         else (select value ->> 'cents' from json_each(${open}) where value ->> 'id' = wo.id) end as cents
     from (select working_order_id from bill_payments where held > 0 and state = 'received'
       union select value ->> 'id' from json_each(${open})
