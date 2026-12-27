@@ -50,6 +50,8 @@ const CO_NAMERS: Readonly<Record<string, string>> = {
     "reads the live database; removes only the pending-adoption marker",
   "apps/server/src/first-setup-database-holdings.ts":
     "reads the live database; removes only its scratch folder",
+  "apps/server/src/go-live-swap-start.ts":
+    "reads the box's venue.db; removes only what is under the go-live folder",
   "apps/server/src/handover-capture.ts":
     "removes only its own unsigned final copy under the state folder's handover folder",
   "apps/server/src/handover-copy-from-backup.ts":

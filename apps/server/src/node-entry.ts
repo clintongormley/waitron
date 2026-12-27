@@ -252,8 +252,8 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
 
   // A wiping reset finishes its own Move without clearing recovery.json.
   const wiping = (await readReplacedResetMarker(deps.stateDir))?.phase === "wiping";
-  let environmentMoveError: AppError | undefined;
-  if (!wiping) ({ deps, environmentMoveError } = await resumeBoxMove(deps));
+  let moveError: AppError | undefined;
+  if (!wiping) ({ deps, moveError } = await resumeBoxMove(deps));
   const now = deps.now ?? (() => new Date());
   const floor = deps.freeSpaceFloor ?? START_FREE_SPACE_FLOOR;
   const cleanUp = {
@@ -314,7 +314,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
       if (!(error instanceof ArchiveFailure)) throw error;
       archiveFailure = error;
     }
-  else if (environmentMoveError === undefined)
+  else if (moveError === undefined)
     try {
       await runRemovedSpareReset(deps);
     } catch (error) {
@@ -327,13 +327,13 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
 
   const admission =
     (archiveFailure ? { kind: "full" as const, roots: deps } : undefined) ??
-    (environmentMoveError === undefined
+    (moveError === undefined
       ? undefined
       : {
           kind: "refused" as const,
-          code: "setup.environment_move_unfinished" as const,
+          code: moveError.code,
           roots: { stateDir: deps.stateDir, venueDir: deps.venueDir },
-          error: environmentMoveError,
+          error: moveError,
           survey: undefined,
           explained: undefined,
         }) ??
@@ -361,6 +361,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
     deps.log("warn", "config.unknown_variables", { unknown });
   }
   const transportPort = httpPortFrom(transportEnv);
+  const swapUnfinished = moveError?.code === "go_live.swap_unfinished";
   const transport: RecoveryServeOptions = {
     stateDir: admission.roots.stateDir,
     freeSpace: () =>
@@ -377,8 +378,13 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
     operatorTls:
       !isUnset(readVariable(transportEnv, "WAITRON_TLS_CERT_FILE")) ||
       !isUnset(readVariable(transportEnv, "WAITRON_TLS_KEY_FILE")),
-    notSetUp: isUnset(readVariable(transportEnv, "WAITRON_NODE_ID")),
+    // Either restaurant is set up, even while its files are out.
+    notSetUp: !swapUnfinished && isUnset(readVariable(transportEnv, "WAITRON_NODE_ID")),
   };
+  // A page must not replace or delete the files of an unfinished swap.
+  const onFinished = async () => (deps.exit ?? DEFAULT_EXIT)(0);
+  const restore =
+    swapUnfinished || archiveFailure ? {} : { restore: { roots: admission.roots, onFinished } };
   if (
     !(await stagedResetEmptiesTls(transport.stateDir)) &&
     (await needsConnectionBootstrap(transport, transportEnv))
@@ -414,14 +420,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
     const reason = short ? "reset.space" : "reset.archive_failed";
     await deps.serveRecovery(
       recoveryApp({
-        restore: archiveFailure
-          ? undefined
-          : {
-              roots: { stateDir: rooted.stateDir, venueDir: rooted.venueDir },
-              onFinished: async () => {
-                exit(0);
-              },
-            },
+        ...restore,
         state: reset
           ? { ...withFailureCode(current, reason, now()), level: "recovery" }
           : fullDiskAtStart(current, now()),
@@ -477,12 +476,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
     });
     await deps.serveRecovery(
       recoveryApp({
-        restore: {
-          roots: { stateDir: rooted.stateDir, venueDir: rooted.venueDir },
-          onFinished: async () => {
-            exit(0);
-          },
-        },
+        ...restore,
         state: refusedAtStart(await deps.readRecoveryState(rooted.stateDir), admission.code, now()),
         refusedAtStart: true,
         logDir,

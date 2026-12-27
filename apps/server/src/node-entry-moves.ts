@@ -1,5 +1,6 @@
 import { AppError, isAppError } from "@waitron/shared";
 import { errnoOf } from "./errno.js";
+import { resumeGoLiveSwap } from "./go-live-swap-start.js";
 import type { EntryDeps } from "./node-entry-deps.js";
 import { resumeEnvironmentRecovery } from "./recovery-environment.js";
 import "./errors.js";
@@ -7,8 +8,8 @@ import "./errors.js";
 /** Finishes a move of the box's files that an earlier start did not, before a database is opened. */
 export async function resumeBoxMove(
   deps: EntryDeps,
-): Promise<{ deps: EntryDeps; environmentMoveError: AppError | undefined }> {
-  let environmentMoveError: AppError | undefined;
+): Promise<{ deps: EntryDeps; moveError: AppError | undefined }> {
+  let moveError: AppError | undefined;
   try {
     const resumed = await resumeEnvironmentRecovery(deps);
     if (resumed !== null)
@@ -22,7 +23,7 @@ export async function resumeBoxMove(
         },
       };
   } catch (error) {
-    environmentMoveError = new AppError(
+    moveError = new AppError(
       "setup.environment_move_unfinished",
       {},
       {
@@ -30,5 +31,11 @@ export async function resumeBoxMove(
       },
     );
   }
-  return { deps, environmentMoveError };
+  if (moveError === undefined)
+    try {
+      await resumeGoLiveSwap(deps);
+    } catch (error) {
+      moveError = error as AppError;
+    }
+  return { deps, moveError };
 }
