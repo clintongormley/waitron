@@ -2748,6 +2748,14 @@ export const CODE_MESSAGES: Readonly<
     es: "Este turno ya ha empezado.",
     "gl-ES": "Esta quenda xa comezou.",
   },
+  "swap.on_leave": {
+    "eu-ES": "Pertsona honek lanetik kanpoko egun bat onartuta du egun horretan.",
+    "ca-ES": "Aquesta persona té una absència aprovada aquell dia.",
+    "ca-ES-valencia": "Esta persona té una absència aprovada eixe dia.",
+    en: "This person has approved time off that day.",
+    es: "Esta persona tiene una ausencia aprobada ese día.",
+    "gl-ES": "Esta persoa ten unha ausencia aprobada ese día.",
+  },
   "swap.suspended": {
     "eu-ES": "Pertsona honen kontua desgaituta dago.",
     "ca-ES": "El compte d’aquesta persona està desactivat.",

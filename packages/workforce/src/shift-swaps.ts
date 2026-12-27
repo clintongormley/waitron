@@ -165,7 +165,7 @@ export async function decideSwap(tx: Transaction, input: DecideSwapInput): Promi
       where a.status='approved'
         and ${shiftLocalDate} between a.starts_on and a.ends_on
       limit 1`);
-    if (rows.length) throw new AppError("swap.not_found", { swapId: input.swapId });
+    if (rows.length) throw new AppError("swap.on_leave", {});
     await tx.update(shifts).set({ personId: toPersonId }).where(eq(shifts.id, fromShiftId));
     if (toShiftId !== null) {
       await tx

@@ -557,6 +557,17 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
     expect(rows.every((r) => r.status === "accepted")).toBe(true);
   });
 
+  it("explains why a swap into approved leave conflicts", async () => {
+    const date = "2054-03-23";
+    const id = await seedAcceptedSwap(false, date);
+    await insertAbsence(suite.db, { personId, startsOn: date, endsOn: date, status: "approved" });
+    const res = await send(mountApp(), "POST", `/management-api/swaps/${id}/decide`, {
+      body: { decision: "approved" },
+    });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: { code: "swap.on_leave" } });
+  });
+
   it("refuses approval after the shift starts but still allows rejection", async () => {
     const id = await seedAcceptedSwap(false, "2026-03-16");
     const decide = (decision: string) =>

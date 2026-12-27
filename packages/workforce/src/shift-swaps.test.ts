@@ -486,7 +486,7 @@ describe("decideSwap", () => {
       await insertAbsence(suite.db, { personId, startsOn: date, endsOn: date, status: "approved" });
       const decide = (decision: "approved" | "rejected") =>
         run((tx) => decideSwap(tx, { swapId, decision, decidedByPersonId: null }));
-      await expect(decide("approved")).rejects.toMatchObject({ code: "swap.not_found" });
+      await expect(decide("approved")).rejects.toMatchObject({ code: "swap.on_leave" });
       await decide("rejected");
     },
   );
