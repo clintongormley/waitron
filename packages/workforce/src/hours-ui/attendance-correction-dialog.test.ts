@@ -1049,12 +1049,17 @@ describe("attendance correction Cancel", () => {
   });
 });
 
-async function departmentDialog() {
+async function departmentDialog(early = false) {
   const view = dayWithShifts();
   view.tipDepartments = [
     { id: "bar", name: "Bar" },
     { id: "deli", name: "Deli" },
   ];
+  if (early)
+    view.beforeCutover = {
+      end: Date.parse(view.record.entries[1]!.entry.eventAt),
+      departments: [view.tipDepartments[0]!],
+    };
   view.tipShifts = [0, 2].map((i) => ({
     entryId: "time-" + i,
     start: Date.parse(view.record.entries[i]!.entry.eventAt),
@@ -1064,6 +1069,11 @@ async function departmentDialog() {
   const { el } = await mount({ managerDay: { name: "Javier", view } });
   return { el, sent: watch(el) };
 }
+
+it("shows only the later shift's department field when the earlier trading day had one department", async () => {
+  const { el } = await departmentDialog(true);
+  expect(el.shadowRoot!.querySelectorAll("wt-combobox")).toHaveLength(1);
+});
 
 it("saves just the second shift's departments without asking the worker or requiring a reason", async () => {
   const { el, sent } = await departmentDialog();

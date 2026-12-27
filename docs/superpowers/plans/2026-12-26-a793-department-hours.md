@@ -75,6 +75,8 @@ files:
 
 ## PR 3b · Corrections
 
+**Watcher decision, 27 December 2026 at 00:58.** Keep the worker’s department choice when a manager adjusts the times. Use the same editor for added and requested shifts. Check splits against proposed times. If the worker refuses, count only the hours inside the accepted shift. Offer the departments for the shift’s trading day. Keep the existing storage.
+
 **Staff can supply a forgotten shift’s department, and managers can correct a whole shift or split it without changing clocked times.**
 
 - In Fix my hours, require an initially blank choice for a forgotten shift with several lists and no rota assignment. Carry the answer alongside the request and show it in Hours approval. A manager-added shift starts with the rota assignment, otherwise every applicable list.
@@ -87,8 +89,8 @@ files:
 
 ```text
 Land-check:
-product: 450-700
-tests: 500-700
+product: 450-950
+tests: 500-900
 files:
 - packages/workforce/src/*
 - packages/workforce/src/hours-ui/*
@@ -111,4 +113,4 @@ files:
 ```
 </details>
 
-After both branch reviews, the watcher cleared up to 960 product and 1,000 test lines for 3a on 26 December at 23:25. Both saved facts stay in 3a, along with the departments in the personal export and the fallback for missing days. The limit for 3b stays at 700. Count generated files separately. Rebuild workforce’s starting migration last in 3a and obtain the watcher’s reset turn. Update guides in five languages, cut anything outside the drawings or review findings before each final read, and obtain lane P’s picture pass before requesting landing.
+After both branch reviews, the watcher cleared up to 960 product and 1,000 test lines for 3a on 26 December at 23:25. Both saved facts stay in 3a, along with the departments in the personal export and the fallback for missing days. On 27 December at 00:58 the watcher cleared 950 product and 900 test lines for 3b. Count generated files separately. Rebuild workforce’s starting migration last in 3a and obtain the watcher’s reset turn. Update guides in five languages, cut anything outside the drawings or review findings before each final read, and obtain lane P’s picture pass before requesting landing.

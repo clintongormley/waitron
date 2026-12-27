@@ -1392,6 +1392,55 @@ it.each(["legacy", "published", "later"])("prep and late work, rota: %s", async 
   });
 });
 
+it("separates department choices before the trading day starts", async () => {
+  const date = "2026-01-05";
+  await event("clockIn", date + "T00:01:00Z");
+  await event("clockOut", date + "T01:00:00Z");
+  await shift();
+  await listWorker();
+  await f.run(async (tx) => {
+    await tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" });
+    await tx.insert(api.tipOpenings).values({ businessDay: "2026-01-04", departmentId: "deli" });
+  });
+  const day = await f.run((tx) =>
+    api.readAttendanceDay(tx, { personId: f.personId, date, manager: true }),
+  );
+  expect(day.tipShifts).toHaveLength(2);
+  expect(day.beforeCutover?.departments.map((d) => d.id)).toEqual(["deli"]);
+  expect(day.tipDepartments?.map((d) => d.id)).toContain("bar");
+});
+
+it("offers and accepts only departments from the saved trading day", async () => {
+  const { start } = await shift();
+  await listWorker();
+  const date = "2026-01-05";
+  await f.run(async (tx) => {
+    await tx.insert(departments).values([
+      { id: "bar", name: "Bar", tradingName: "Bar", active: false },
+      { id: "new", name: "New", tradingName: "New" },
+    ]);
+    await tx
+      .insert(api.tipOpenings)
+      .values(["bar", "deli"].map((departmentId) => ({ businessDay: date, departmentId })));
+  });
+  const scope = { personId: f.personId, date };
+  const day = await f.run((tx) => api.readAttendanceDay(tx, { ...scope, manager: true }));
+  expect.soft(day.tipDepartments?.map((d) => d.id)).toEqual(["bar", "deli"]);
+  const move = (id: string) =>
+    send(
+      {
+        ...scope,
+        action: "propose",
+        changes: [],
+        reason: "",
+        tipEdits: [{ entryId: start, changes: [{ at: 0, departments: [id] }] }],
+      },
+      f.manager,
+    );
+  await expect(move("new")).rejects.toMatchObject({ code: "correction.invalid" });
+  expect((await move("bar")).entryIds).toEqual([start]);
+});
+
 it("a manager splits departments without changing clock records or asking the worker", async () => {
   const { start } = await shift();
   await listWorker();

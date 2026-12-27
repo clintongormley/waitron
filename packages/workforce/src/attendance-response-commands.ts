@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
 import { persons, holds, readPersonAuthority } from "@waitron/identity";
-import { AppError, type Origin } from "@waitron/shared";
+import { businessDayAt, AppError, type Origin } from "@waitron/shared";
 import type {
   AttendanceChange,
   AttendanceCommand,
@@ -33,8 +33,12 @@ import {
 } from "./attendance-day-edit.js";
 import { openShiftEntriesAfterDay } from "./open-shift-context.js";
 import { tipAssignments } from "./schema/tip-sharing.js";
-import { departments, readVenueClock } from "@waitron/db";
-import { savedTipAssignments, saveTipAssignments } from "./tip-assignments.js";
+import { readVenueClock } from "@waitron/db";
+import {
+  correctionDepartments,
+  savedTipAssignments,
+  saveTipAssignments,
+} from "./tip-assignments.js";
 import { projectWorkSessions, type TimeEntryRecord } from "./projection.js";
 import { entryDate, recordInPeriod } from "./record-period.js";
 import { projectTimeRecord } from "./record-projection.js";
@@ -295,14 +299,7 @@ export async function executeAttendanceCommand(
             end: Date.parse(session.endedAt),
           });
       });
-      const active = new Set(
-        (
-          await tx
-            .select({ id: departments.id })
-            .from(departments)
-            .where(eq(departments.active, true))
-        ).map((d) => d.id),
-      );
+      const clock = await readVenueClock(tx);
       const existing = await savedTipAssignments(
         tx,
         payload.tipEdits.map((edit) => edit.entryId),
@@ -311,6 +308,8 @@ export async function executeAttendanceCommand(
         const shift = shifts.get(entryId);
         if (!shift || changes[0]?.at !== 0) invalid("departments");
         shifts.delete(entryId);
+        const day = businessDayAt(clock, new Date(shift.start));
+        const active = new Set((await correctionDepartments(tx, day)).map((d) => d.id));
         let previous = shift.start;
         for (const [index, { at, departments: ids }] of changes.entries()) {
           if (

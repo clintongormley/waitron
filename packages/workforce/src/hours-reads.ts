@@ -1,4 +1,9 @@
-import { forgottenShiftChoices, rotaAssignments, savedTipAssignments } from "./tip-assignments.js";
+import {
+  correctionDepartments,
+  forgottenShiftChoices,
+  rotaAssignments,
+  savedTipAssignments,
+} from "./tip-assignments.js";
 import { readVenueClock, departments as venueDepartments } from "@waitron/db";
 import { publishedShifts, type PersonShiftRow } from "./schedule-reads.js";
 import { tipMembers, tipOpenings } from "./schema/tip-sharing.js";
@@ -8,7 +13,7 @@ import { attendanceDays, attendanceQuestions } from "./schema/attendance.js";
 import { and, eq, gte, lt, asc, or, gt, isNull } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
-import { AppError, businessDayAt, type BusinessDayClock } from "@waitron/shared";
+import { AppError, businessDayAt, businessDayBounds, type BusinessDayClock } from "@waitron/shared";
 import type {
   AttendanceDayView,
   HoursDay,
@@ -399,12 +404,6 @@ export async function readAttendanceDay(
     return tipChoices.length ? { ...view, tipChoices } : view;
   }
   if (!view.record.sessions.length) return view;
-  const tipDepartments = await tx
-    .select({ id: venueDepartments.id, name: venueDepartments.name })
-    .from(venueDepartments)
-    .where(eq(venueDepartments.active, true))
-    .orderBy(asc(venueDepartments.name), asc(venueDepartments.id));
-  if (tipDepartments.length < 2) return view;
   const entries = view.record.entries.map(({ entry }) => entry);
   const clock = await readVenueClock(tx);
   const shifts: NonNullable<AttendanceDayView["tipShifts"]> = [];
@@ -419,6 +418,15 @@ export async function readAttendanceDay(
   });
   const days = shifts.map(({ start }) => businessDayAt(clock, new Date(start))).sort();
   if (!days.length) return view;
+  const tipDepartments = await correctionDepartments(tx, days.at(-1)!);
+  const beforeCutover =
+    days[0] === days.at(-1)
+      ? undefined
+      : {
+          end: Date.parse(businessDayBounds(clock, days[0]!).endAt),
+          departments: await correctionDepartments(tx, days[0]!),
+        };
+  if (tipDepartments.length < 2 && (beforeCutover?.departments.length ?? 0) < 2) return view;
   const resolve = await tipResolver(
     tx,
     { start: days[0]!, end: nextDate(days.at(-1)!) },
@@ -435,7 +443,7 @@ export async function readAttendanceDay(
       businessDayAt(clock, start),
     ).filter((change) => change.at < shift.end);
   }
-  return { ...view, tipDepartments, tipShifts: shifts };
+  return { ...view, tipDepartments, ...(beforeCutover && { beforeCutover }), tipShifts: shifts };
 }
 
 export async function readPersonalTipAssignments(

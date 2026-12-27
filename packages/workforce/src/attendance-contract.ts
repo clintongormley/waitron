@@ -122,6 +122,7 @@ interface TipEdit {
 export interface AttendanceDayView {
   tipChoices?: { start: number; end: number; departments: { id: string; name: string }[] }[];
   tipDepartments?: { id: string; name: string }[];
+  beforeCutover?: { end: number; departments: { id: string; name: string }[] };
   tipShifts?: (TipEdit & { start: number; end: number })[];
   personId: string;
   date: string;

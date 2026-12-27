@@ -1,7 +1,7 @@
 import { timeEntries } from "./schema/time-entries.js";
 import { shiftFor } from "./shift-for.js";
 import { listShiftsForPerson, type PersonShiftRow } from "./schedule-reads.js";
-import { tipAssignments, tipMembers } from "./schema/tip-sharing.js";
+import { tipAssignments, tipMembers, tipOpenings } from "./schema/tip-sharing.js";
 import { nextDate } from "./record-dates.js";
 import {
   addDay,
@@ -139,14 +139,35 @@ export async function saveTipAssignments(
   });
 }
 
-function listedDepartments(tx: Transaction, personId: string, from: string) {
+async function availableDepartments(tx: Transaction, day: string) {
+  const saved = await tx
+    .select({ id: tipOpenings.departmentId })
+    .from(tipOpenings)
+    .where(eq(tipOpenings.businessDay, day));
+  return saved.length
+    ? inArray(
+        departments.id,
+        saved.map((d) => d.id),
+      )
+    : eq(departments.active, true);
+}
+
+export async function correctionDepartments(tx: Transaction, day: string) {
+  return tx
+    .select({ id: departments.id, name: departments.name })
+    .from(departments)
+    .where(await availableDepartments(tx, day))
+    .orderBy(asc(departments.name), asc(departments.id));
+}
+
+async function listedDepartments(tx: Transaction, personId: string, from: string) {
   return tx
     .select({ id: departments.id, name: departments.name })
     .from(tipMembers)
     .innerJoin(departments, eq(departments.id, tipMembers.departmentId))
     .where(
       and(
-        eq(departments.active, true),
+        await availableDepartments(tx, from),
         eq(tipMembers.personId, personId),
         lte(tipMembers.from, from),
         or(isNull(tipMembers.until), gt(tipMembers.until, from)),

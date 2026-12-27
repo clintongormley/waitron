@@ -78,7 +78,12 @@ export function departmentFields(
   const id = originalEntry(entry, entries).entryId;
   const shift = draft.tips.find((s) => s.entryId === id);
   if (!shift) return nothing;
-  const options = view.tipDepartments.map(({ id, name }) => ({ value: id, label: name }));
+  const departments =
+    view.beforeCutover && shift.start < view.beforeCutover.end
+      ? view.beforeCutover.departments
+      : view.tipDepartments;
+  if (departments.length < 2) return nothing;
+  const options = departments.map(({ id, name }) => ({ value: id, label: name }));
   const zone = view.timeZone;
   const edit = (change: (rows: Shift["changes"]) => void) => {
     const tips = structuredClone(draft.tips!);
