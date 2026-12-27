@@ -64,7 +64,7 @@ interface Move {
   pieces: Piece[];
   setAside: { state: string; venue: string };
 }
-const KEEP = new Set([
+export const KEEP: ReadonlySet<string> = new Set([
   SPARE_SPACE_FILE,
   SPARE_SPACE_RELEASED_FILE,
   RECOVERY_LOCK_FILE,
@@ -163,7 +163,8 @@ export const unit = (piece: Piece): StartAgainUnit => ({
 export const environmentMovePiecePath = (roots: Roots, piece: Piece) =>
   join(piece.root === "state" ? roots.stateDir : roots.venueDir, piece.path);
 
-/** Shared with the replaced box’s deletion list. Interrupted restores belong only to Move. */
+/** Shared with the replaced box’s deletion list and the Go live swap. Interrupted restores belong
+ * only to Move. */
 export async function environmentMoveInventory(roots: Roots): Promise<Piece[]> {
   const state = [...STATE, ...(await fs.readdir(roots.stateDir)).filter(staging)];
   if (await present(join(roots.stateDir, TLS_JOINED_FILE), realIo)) state.push(TLS_DIR);

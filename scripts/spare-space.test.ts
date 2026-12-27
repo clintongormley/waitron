@@ -26,7 +26,6 @@ const NAMES: ReadonlyArray<{ pattern: RegExp; allowed: readonly string[] }> = [
       "apps/server/src/spare-space.ts",
       "packages/provisioning/src/index.ts",
       "packages/provisioning/src/environment-recovery-move.ts", // Names them only to leave them in place.
-      "packages/provisioning/src/go-live-swap.ts", // Names them only to leave them in place.
       "packages/store/src/state-layout.ts",
       "packages/handover/src/manifest.ts", // Declares names; writes nothing.
     ],
@@ -41,7 +40,6 @@ const NAMES: ReadonlyArray<{ pattern: RegExp; allowed: readonly string[] }> = [
       "apps/server/src/spare-space.ts",
       "packages/provisioning/src/index.ts",
       "packages/provisioning/src/environment-recovery-move.ts", // Names them only to leave them in place.
-      "packages/provisioning/src/go-live-swap.ts", // Names them only to leave them in place.
       "packages/store/src/state-layout.ts",
       "packages/handover/src/manifest.ts", // Declares names; writes nothing.
     ],

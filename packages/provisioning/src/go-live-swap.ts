@@ -6,23 +6,17 @@ import {
   BACKUP_ENV_FILE,
   DATABASE_FILES,
   DISK_ROOT_DIR,
-  ENVIRONMENT_RECOVERY_MOVE_FILE,
   GO_LIVE_DIR,
+  GO_LIVE_GONE_DIR,
   GO_LIVE_NEW_DIR,
   GO_LIVE_PRACTICE_DIR,
   GO_LIVE_SWAP_FILE,
   JOURNAL_SUFFIX,
-  LOGS_DIR,
   MODULE_RECORDS_DIR,
   NODE_FILE,
-  RECORDS_DIR,
-  RECOVERY_LOCK_FILE,
-  RECOVERY_STATE_FILE,
   SCRATCH_DIR,
   SECRETS_ENV_FILE,
   SHM_SUFFIX,
-  SPARE_SPACE_FILE,
-  SPARE_SPACE_RELEASED_FILE,
   STOP_MARK_FILE,
   TLS_DIR,
   TRADING_ENV_FILE,
@@ -34,6 +28,7 @@ import {
 import { readDurableHostJson } from "./durable-host-json.js";
 import { deleteBackupRoomNote } from "./backup-room-note-file.js";
 import {
+  KEEP,
   environmentMoveInventory,
   environmentMovePiecePath,
   present,
@@ -63,9 +58,8 @@ export interface GoLiveSwap {
 
 /** The entries of the state folder that no swap moves, in either direction. */
 const STAYS: ReadonlySet<string> = new Set([
-  ...[SECRETS_ENV_FILE, TLS_DIR, DISK_ROOT_DIR, SPARE_SPACE_FILE, SPARE_SPACE_RELEASED_FILE],
-  ...[RECOVERY_STATE_FILE, RECOVERY_LOCK_FILE, STOP_MARK_FILE, LOGS_DIR, RECORDS_DIR, SCRATCH_DIR],
-  ...[VENUE_DIR_NAME, ENVIRONMENT_RECOVERY_MOVE_FILE, GO_LIVE_DIR],
+  ...KEEP,
+  ...[SECRETS_ENV_FILE, TLS_DIR, DISK_ROOT_DIR, STOP_MARK_FILE, SCRATCH_DIR, GO_LIVE_DIR],
 ]);
 const NEEDED = [`venue/${VENUE_FILE}`, `venue/${NODE_FILE}`, `state/${TRADING_ENV_FILE}`];
 const FROM_LIVE = new Set([
@@ -75,18 +69,21 @@ const FROM_LIVE = new Set([
   `venue/${VENUE_LITESTREAM_DIR}`,
   ...[TRADING_ENV_FILE, BACKUP_ENV_FILE, MODULE_RECORDS_DIR].map((name) => `state/${name}`),
 ]);
-/** Live's own files after the way back to practice; the start empties `scratch`. */
-const GONE_DIR = `${SCRATCH_DIR}/gone-live`;
 const DISK_KEY = /^disk-root\/[0-9a-f]{16}$/;
 
 const nameOf = ({ root, path }: EnvironmentMovePiece) => `${root}/${path}`;
 const unfinished = (reason: string) => new AppError("go_live.swap_unfinished", {}, { reason });
 
+function sourceOf(stateDir: string, to: GoLiveSwap["to"]): Roots {
+  const from = join(stateDir, to === "live" ? GO_LIVE_NEW_DIR : GO_LIVE_PRACTICE_DIR);
+  return { stateDir: from, venueDir: join(from, VENUE_DIR_NAME) };
+}
+
 export async function incomingPieces(
   stateDir: string,
   to: GoLiveSwap["to"],
 ): Promise<EnvironmentMovePiece[]> {
-  const from = join(stateDir, to === "live" ? GO_LIVE_NEW_DIR : GO_LIVE_PRACTICE_DIR);
+  const { stateDir: from } = sourceOf(stateDir, to);
   const list = async (root: EnvironmentMovePiece["root"], folder: string, prefix = "") => {
     const names = await fs.readdir(join(from, folder)).catch((error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") return [];
@@ -175,8 +172,7 @@ export async function moveGoLivePieces(
   try {
     const roots = await canonicalFirstSetupRoots(given);
     // The lock wipes the heartbeat by which this start sees that the last server crashed.
-    const first = await stillWaiting(roots, swap, io).catch(() => undefined);
-    if (first?.length === 0) return;
+    if ((await stillWaiting(roots, swap, io)).length === 0) return;
     const hold = await lockVenueDatabase(roots.venueDir);
     try {
       await move(roots, swap, io);
@@ -189,18 +185,13 @@ export async function moveGoLivePieces(
   }
 }
 
-function sourceOf({ stateDir }: Roots, to: GoLiveSwap["to"]): Roots {
-  const from = join(stateDir, to === "live" ? GO_LIVE_NEW_DIR : GO_LIVE_PRACTICE_DIR);
-  return { stateDir: from, venueDir: join(from, VENUE_DIR_NAME) };
-}
-
 /** The pieces that have not come in yet, in order; refuses when one was lost. */
 async function stillWaiting(
   roots: Roots,
   swap: GoLiveSwap,
   io: SetAsideIo,
 ): Promise<EnvironmentMovePiece[]> {
-  const inside = sourceOf(roots, swap.to);
+  const inside = sourceOf(roots.stateDir, swap.to);
   const waiting: EnvironmentMovePiece[] = [];
   const lost: string[] = [];
   for (const piece of inOrder(swap.incoming)) {
@@ -223,7 +214,7 @@ async function move(roots: Roots, swap: GoLiveSwap, io: SetAsideIo): Promise<voi
   await writeGoLiveSwap(roots.stateDir, swap);
   await deleteBackupRoomNote(roots.stateDir);
   if (nameOf(waiting[0]!) === NEEDED[0]) {
-    const aside = swap.to === "live" ? GO_LIVE_PRACTICE_DIR : GONE_DIR;
+    const aside = swap.to === "live" ? GO_LIVE_PRACTICE_DIR : GO_LIVE_GONE_DIR;
     const out = await outgoingPieces(roots);
     const folders = await makeDestinationFolders(
       roots,
@@ -232,7 +223,7 @@ async function move(roots: Roots, swap: GoLiveSwap, io: SetAsideIo): Promise<voi
     );
     for (const piece of out) await movePiece(roots, folders, unit(piece), piece.path, io);
   }
-  const inside = sourceOf(roots, swap.to);
+  const inside = sourceOf(roots.stateDir, swap.to);
   const box = { state: roots.stateDir, venue: roots.venueDir };
   for (const piece of waiting) await movePiece(inside, box, unit(piece), piece.path, io);
 }

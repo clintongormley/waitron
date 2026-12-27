@@ -263,14 +263,16 @@ it("never overwrites a file put in a waiting piece's place", async () => {
 });
 
 it("still asks for the databases and trading.env once all is in, but not for side files", async () => {
-  const { tree, move, remove } = await box("live");
+  const { stateDir, put, tree, move, remove } = await box("live");
   await move();
   await remove("venue/venue.db-wal");
   const after = await tree();
   await move();
   expect(await tree()).toEqual(after);
   await remove("trading.env");
+  await put({ [HEARTBEAT]: "a crashed server's" });
   await expect(move()).rejects.toMatchObject({ reason: "missing state/trading.env" });
+  expect(await fs.readFile(join(stateDir, HEARTBEAT), "utf8")).toBe("a crashed server's");
 });
 
 it("refuses while another program holds the venue folder", async () => {

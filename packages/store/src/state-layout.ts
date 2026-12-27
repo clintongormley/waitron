@@ -59,6 +59,8 @@ export const SPARE_FOLLOW_DIR = `${SCRATCH_DIR}/spare-follow`;
 export const TAX_OFFICE_DOWNLOADS_DIR = `${SCRATCH_DIR}/tax-office`;
 export const BACKUP_DOWNLOAD_DIR = `${SCRATCH_DIR}/backup-download`;
 export const GO_LIVE_BUILD_DIR = `${SCRATCH_DIR}/go-live`;
+/** Live's own files after the way back to practice; the start empties `scratch`. */
+export const GO_LIVE_GONE_DIR = `${SCRATCH_DIR}/gone-live`;
 export const GO_LIVE_DIR = "go-live";
 export const GO_LIVE_SWAP_FILE = "go-live/swap.json";
 export const GO_LIVE_NEW_DIR = "go-live/live";
