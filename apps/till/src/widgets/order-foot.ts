@@ -52,11 +52,7 @@ type ClosingFoot = ReturnType<PaidBillClose["buttons"]> & {
 
 /** What the button closing a bill `way` says, `full` when the bill closes as a full invoice, and
  * `correction` what closing it again corrects. */
-export function closeWord(
-  way: CloseWay,
-  full: boolean,
-  correction?: ReturnType<PaidBillClose["buttons"]>["correction"],
-) {
+export function closeWord(way: CloseWay, full: boolean, correction?: ClosingFoot["correction"]) {
   if (correction === "unchanged") return "close_paid.no_changes";
   if (way === "close") return "deferred_close.close";
   if (correction) return `close_paid.${way}_corrected_${correction}` as const;
@@ -206,6 +202,10 @@ export const orderFootStyles = css`
   [data-table-choice] [data-foot][variant="primary"],
   [data-counter-choice] [data-foot]:last-of-type {
     flex-grow: 1.3;
+  }
+  /* Two lines for "Email corrected receipt" at 390 px in a font as wide as DejaVu Sans. */
+  [data-table-choice] [data-foot="close-email"] {
+    --wt-action-padding: 0 var(--wt-space-1);
   }
 
   [data-counter-order-foot] .help-anchor {
