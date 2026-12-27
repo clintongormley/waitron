@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { layoutA4Invoice } from "./invoice-layout.js";
-import { bookings } from "@waitron/bookings";
+import { bookings, BOOKINGS_CUSTOMERS } from "@waitron/bookings";
 import { saleLines, sales, tenders, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -363,6 +363,8 @@ describe("Booking payments waiting on the bill balance", () => {
       expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
       expect((await payByCard(billId, "20.00")).status).toBe(200);
       expect((await fixture.reopenInPlace(venue(), billId)).status).toBe(200);
+      const find = vi.spyOn(BOOKINGS_CUSTOMERS, "find");
+      onTestFinished(() => find.mockRestore());
       const read = await send(
         venue().app,
         venue().cookie,
@@ -373,8 +375,28 @@ describe("Booking payments waiting on the bill balance", () => {
       expect(booking).toMatchObject({ method: "booking_advance", payer });
       expect(guest).not.toHaveProperty("payer");
       expect(booking).not.toHaveProperty("uncountedCash");
+      expect(find).toHaveBeenCalledTimes(invoice === "full" ? 0 : 1);
     },
   );
+
+  it("names each of two bookings' payments on one bill by its own contact, asking for both at once", async () => {
+    const paid = (amount: string, contactName: string) =>
+      bookedParty(at, "Group menu", { quantity: "2", amount, contactName, invoice: "ticket" });
+    const [first, second] = [await paid("30.00", "Bo Li"), await paid("20.00", "Ada Roy")];
+    const saleIds = [second.advanceSaleId, first.advanceSaleId];
+    for (const saleId of saleIds) expect((await takeOff(first.billId, saleId)).status).toBe(200);
+    expect((await fixture.reopenInPlace(venue(), first.billId)).status).toBe(200);
+    const find = vi.spyOn(BOOKINGS_CUSTOMERS, "find");
+    onTestFinished(() => find.mockRestore());
+
+    const { payments } = await balanceOf(first.billId);
+
+    expect(payments).toMatchObject([
+      { applied: "20.00", payer: "Ada Roy" },
+      { applied: "30.00", payer: "Bo Li" },
+    ]);
+    expect(find.mock.calls.map(([, ids]) => [...ids].sort())).toEqual([[...saleIds].sort()]);
+  });
 
   it("reopening its printed bill carries the payment, and the reopened bill's invoice takes it off", async () => {
     const party = await bookedParty(at, "Set dinner");

@@ -226,12 +226,13 @@ export interface CustomerBookings {
   read(tx: Transaction, orderIds: readonly string[]): Promise<CustomerBooking[]>;
   /**
    * The bookings `ids` name, by their own id or by the id of a payment's sale, the earliest first,
-   * and which of `ids` are such sales. Any other id is ignored. It checks no permission.
+   * and by each of `ids` that is such a sale, its booking's id. Any other id is ignored. It checks
+   * no permission.
    */
   find(
     tx: Transaction,
     ids: readonly string[],
-  ): Promise<{ found: CustomerBooking[]; saleIds: string[] }>;
+  ): Promise<{ found: CustomerBooking[]; bookingOf: Map<string, string> }>;
   /**
    * Those `ids` name, as {@link find} reads them, that are still booked for the venue day `from`
    * (`YYYY-MM-DD`) or later, the earliest first. It checks no permission.

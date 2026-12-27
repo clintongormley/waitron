@@ -117,9 +117,12 @@ export async function bookingPayers(
   const payers = new Map<string, string>();
   if (saleIds.length === 0) return payers;
   const documents = await currentDocuments(tx, saleIds);
+  const unnamed = saleIds.filter((id) => documents.get(id)!.customer === null);
+  const booked = unnamed.length ? await customers?.find(tx, unnamed) : undefined;
   for (const id of saleIds) {
     const payer =
-      documents.get(id)!.customer ?? (await customers?.find(tx, [id]))?.found[0]?.contactName;
+      documents.get(id)!.customer ??
+      booked?.found.find((booking) => booking.id === booked.bookingOf.get(id))?.contactName;
     if (payer !== undefined) payers.set(id, payer);
   }
   return payers;
