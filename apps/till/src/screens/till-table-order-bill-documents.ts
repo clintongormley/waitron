@@ -163,7 +163,6 @@ export class TableOrderBillDocuments {
   #showsCode(shown: PartyBill): boolean {
     const { host } = this.options;
     return (
-      host.party !== null &&
       owing(shown) &&
       shown.cancelled !== true &&
       !shown.leftUnpaid &&
@@ -185,14 +184,11 @@ export class TableOrderBillDocuments {
     return html`<till-bill-code-sheet
       style=${styleMap(orderSheetPlacement(host.orderSheetInsets))}
       .api=${host.api}
-      .partyId=${host.party!.id}
+      .partyId=${shown.partyId}
       .billId=${shown.workingOrderId}
       .table=${host.tableHeading}
       .bill=${billLabel(shown)}
-      @wt-step-sheet-dismiss=${(event: Event) => {
-        event.stopPropagation();
-        this.#setCodeBill();
-      }}
+      @wt-step-sheet-dismiss=${() => this.#setCodeBill()}
     ></till-bill-code-sheet>`;
   }
 
