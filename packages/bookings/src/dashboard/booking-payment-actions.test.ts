@@ -60,6 +60,7 @@ const CORRECTIVE_NUMBER: Record<string, string> = {
 
 function stubApi(bookings: Booking[], overrides: Partial<BookingApi> = {}): BookingApi {
   return {
+    readPaymentDelivery: async () => ({ drawers: [] }),
     listTables: vi.fn().mockResolvedValue([]),
     listBookings: vi.fn().mockResolvedValue(bookings),
     markNoShow: vi.fn().mockResolvedValue(NOTHING_CREDITED),
@@ -136,7 +137,7 @@ describe("closing a booking that holds a waiting payment", () => {
     expect(api.markNoShow).toHaveBeenCalledWith("bk-acme", { payments: [] });
   });
 
-  it("no-show with one names the guest and the deposit, and offers Keep and Cash refund, then Back", async () => {
+  it("no-show with one names the guest and the deposit, and offers Keep and Refund, then Back", async () => {
     const api = stubApi([ACME]);
     const el = await mount(api);
     await click(el, "no-show-bk-acme");
@@ -144,7 +145,7 @@ describe("closing a booking that holds a waiting payment", () => {
     expect(open).not.toBeNull();
     expect(open.heading).toBe("Mark Acme SL as a no-show?");
     expect(open.textContent!.replace(/\s+/g, " ")).toContain("Acme SL paid a €40.00 deposit.");
-    expect(buttonNames(el)).toEqual(["Keep €40.00", "Cash refund €40.00", "Back"]);
+    expect(buttonNames(el)).toEqual(["Keep €40.00", "Refund €40.00…", "Back"]);
     expect(api.markNoShow).not.toHaveBeenCalled();
 
     await press(el, "Back");
@@ -174,20 +175,25 @@ describe("closing a booking that holds a waiting payment", () => {
     expect(es["action.back"]).toBe("Volver");
     expect(buttonNames(el)).toEqual([
       fill(es["payment.keep"]),
-      fill(es["payment.cash_refund"]),
+      fill(es["payment.refund_choice"]),
       es["action.back"],
     ]);
   });
 
   it.each([
     ["Keep €40.00", "keep"],
-    ["Cash refund €40.00", "give_back"],
+    ["Refund €40.00…", "give_back"],
   ] as const)("no-show sends the money choice pressed (%s)", async (name, deposit) => {
     const api = stubApi([ACME]);
     const el = await mount(api);
     await click(el, "no-show-bk-acme");
     await press(el, name);
-    expect(api.markNoShow).toHaveBeenCalledWith("bk-acme", { payments: [S4_NAMED], deposit });
+    if (deposit === "give_back") await press(el, "No-show and record refund");
+    expect(api.markNoShow).toHaveBeenCalledWith("bk-acme", {
+      payments: [S4_NAMED],
+      deposit,
+      ...(deposit === "give_back" ? { place: "outside_waitron" } : {}),
+    });
     expect(api.cancelBooking).not.toHaveBeenCalled();
     expect(openDialog(el)).toBeNull();
   });
@@ -225,7 +231,7 @@ describe("closing a booking that holds a waiting payment", () => {
     expect(text).toContain(sentence);
     expect(buttonNames(el)).toEqual([
       `Keep ${/€\d+\.\d\d/.exec(sentence)![0]}`,
-      `Cash refund ${/€\d+\.\d\d/.exec(sentence)![0]}`,
+      `Refund ${/€\d+\.\d\d/.exec(sentence)![0]}…`,
       "Back",
     ]);
   });
@@ -236,7 +242,7 @@ describe("closing a booking that holds a waiting payment", () => {
     const text = openDialog(el)!.textContent!.replace(/\s+/g, " ");
     expect(text).toContain("Acme SL paid a €40.00 deposit; €25.00 of it is left.");
     expect(text).not.toContain("paid a €25.00");
-    expect(buttonNames(el)).toEqual(["Keep €25.00", "Cash refund €25.00", "Back"]);
+    expect(buttonNames(el)).toEqual(["Keep €25.00", "Refund €25.00…", "Back"]);
   });
 
   it.each([
@@ -265,333 +271,26 @@ describe("closing a booking that holds a waiting payment", () => {
     );
   });
 
-  const quiet = (el: BookingsScreen) =>
-    openDialog(el)!.querySelector("p.quiet")?.textContent?.trim();
-  const FULL: BookingPayment = { ...ADVANCE, kind: "full", invoiceNumber: "F/2" };
-
-  it.each([
-    [
-      [{ ...S4, correctiveGoes: "email" as const }],
-      "The corrected receipt will be emailed to the customer.",
-    ],
-    [
-      [{ ...FULL, correctiveGoes: "email" as const }],
-      "The corrected invoice will be emailed to the customer.",
-    ],
-    [
-      [
-        { ...S4, correctiveGoes: "email" as const },
-        { ...ADVANCE, correctiveGoes: "email" as const },
-      ],
-      "The corrected receipt will be emailed to the customer.",
-    ],
-    [
-      [
-        { ...S4, correctiveGoes: "email" as const },
-        { ...FULL, correctiveGoes: "email" as const },
-      ],
-      "The corrected receipt and invoice will be emailed to the customer.",
-    ],
-  ])("says once how the corrected document reaches the guest (%#)", async (payments, line) => {
-    const el = await mount(stubApi([{ ...ACME, payments }]));
-    await click(el, "no-show-bk-acme");
-    expect(quiet(el)).toBe(line);
-    expect(openDialog(el)!.querySelectorAll("p")).toHaveLength(2);
-  });
-
-  it.each([[[S4]], [[FULL]], [[S4, FULL]]])(
-    "says nothing of a corrected document that neither prints nor is emailed (%#)",
-    async (payments) => {
-      const el = await mount(stubApi([{ ...ACME, payments }]));
-      await click(el, "no-show-bk-acme");
-      expect(openDialog(el)!.querySelectorAll("p")).toHaveLength(1);
-      expect(quiet(el)).toBeUndefined();
-      expect(openDialog(el)!.textContent).not.toContain("Find a bill");
-    },
-  );
-
   const BAR = { kind: "print", printer: "Bar receipts" } as const;
-  const OFFICE = { kind: "print", printer: "Office" } as const;
-  const quietLines = (el: BookingsScreen) =>
-    [...openDialog(el)!.querySelectorAll("p.quiet")].map((p) => p.textContent!.trim());
-
-  it.each([
-    [[{ ...S4, correctiveGoes: BAR }], ["The corrected receipt prints on Bar receipts."]],
-    [[{ ...FULL, correctiveGoes: OFFICE }], ["The corrected invoice prints on Office."]],
-    [
-      [
-        { ...S4, correctiveGoes: BAR },
-        { ...ADVANCE, correctiveGoes: BAR },
-      ],
-      ["The corrected receipt prints on Bar receipts."],
-    ],
-    [
-      [
-        { ...S4, correctiveGoes: BAR },
-        { ...FULL, correctiveGoes: OFFICE },
-      ],
-      ["The corrected receipt prints on Bar receipts.", "The corrected invoice prints on Office."],
-    ],
-    [
-      [
-        { ...S4, correctiveGoes: BAR },
-        { ...FULL, correctiveGoes: BAR },
-      ],
-      [
-        "The corrected receipt prints on Bar receipts.",
-        "The corrected invoice prints on Bar receipts.",
-      ],
-    ],
-    [
-      [
-        { ...FULL, correctiveGoes: BAR },
-        { ...S4, correctiveGoes: BAR },
-      ],
-      [
-        "The corrected receipt prints on Bar receipts.",
-        "The corrected invoice prints on Bar receipts.",
-      ],
-    ],
-    [[{ ...S4, correctiveGoes: BAR }, ADVANCE], ["A corrected receipt prints on Bar receipts."]],
-    [
-      [
-        { ...S4, correctiveGoes: "email" as const },
-        { ...FULL, correctiveGoes: OFFICE },
-      ],
-      [
-        "The corrected invoice prints on Office.",
-        "The corrected receipt will be emailed to the customer.",
-      ],
-    ],
-    [
-      [{ ...S4, correctiveGoes: "email" as const }, ADVANCE],
-      ["A corrected receipt will be emailed to the customer."],
-    ],
-    [
-      [
-        { ...S4, correctiveGoes: BAR },
-        { ...ADVANCE, correctiveGoes: "email" as const },
-      ],
-      [
-        "A corrected receipt prints on Bar receipts.",
-        "A corrected receipt will be emailed to the customer.",
-      ],
-    ],
-    [
-      [
-        { ...FULL, correctiveGoes: OFFICE },
-        { ...FULL, saleId: "sale-f3", documentSaleId: "sale-f3" },
-      ],
-      ["A corrected invoice prints on Office."],
-    ],
-    [
-      [
-        { ...S4, correctiveGoes: BAR },
-        ADVANCE,
-        { ...FULL, saleId: "sale-f3", documentSaleId: "sale-f3" },
-      ],
-      ["A corrected receipt prints on Bar receipts."],
-    ],
-    [
-      [
-        { ...FULL, saleId: "sale-f2", documentSaleId: "sale-f2", correctiveGoes: OFFICE },
-        ADVANCE,
-        { ...FULL, saleId: "sale-f3", documentSaleId: "sale-f3" },
-      ],
-      ["A corrected invoice prints on Office."],
-    ],
-    [
-      [{ ...S4, correctiveGoes: "email" as const }, FULL],
-      ["The corrected receipt will be emailed to the customer."],
-    ],
-    [
-      [
-        { ...S4, correctiveGoes: "email" as const },
-        { ...FULL, saleId: "sale-f3", documentSaleId: "sale-f3", correctiveGoes: OFFICE },
-        ADVANCE,
-      ],
-      [
-        "The corrected invoice prints on Office.",
-        "A corrected receipt will be emailed to the customer.",
-      ],
-    ],
-    [
-      [
-        { ...FULL, correctiveGoes: OFFICE },
-        { ...FULL, saleId: "sale-f3", documentSaleId: "sale-f3", correctiveGoes: "email" as const },
-      ],
-      [
-        "A corrected invoice prints on Office.",
-        "A corrected invoice will be emailed to the customer.",
-      ],
-    ],
-    [
-      [
-        { ...S4, correctiveGoes: BAR },
-        { ...FULL, saleId: "sale-f2", documentSaleId: "sale-f2", correctiveGoes: OFFICE },
-        { ...ADVANCE, correctiveGoes: "email" as const },
-        { ...FULL, saleId: "sale-f3", documentSaleId: "sale-f3", correctiveGoes: "email" as const },
-      ],
-      [
-        "A corrected receipt prints on Bar receipts.",
-        "A corrected invoice prints on Office.",
-        "A corrected receipt and a corrected invoice will be emailed to the customer.",
-      ],
-    ],
-    [
-      [
-        { ...S4, correctiveGoes: "email" as const },
-        { ...FULL, saleId: "sale-f2", documentSaleId: "sale-f2", correctiveGoes: "email" as const },
-        ADVANCE,
-      ],
-      ["A corrected receipt and the corrected invoice will be emailed to the customer."],
-    ],
-    [
-      [
-        { ...S4, correctiveGoes: "email" as const },
-        { ...FULL, saleId: "sale-f2", documentSaleId: "sale-f2", correctiveGoes: "email" as const },
-        { ...FULL, saleId: "sale-f3", documentSaleId: "sale-f3" },
-      ],
-      ["The corrected receipt and a corrected invoice will be emailed to the customer."],
-    ],
-    [
-      [
-        { ...S4, correctiveGoes: BAR },
-        { ...FULL, saleId: "sale-f2", documentSaleId: "sale-f2", correctiveGoes: "email" as const },
-        ADVANCE,
-      ],
-      [
-        "A corrected receipt prints on Bar receipts.",
-        "The corrected invoice will be emailed to the customer.",
-      ],
-    ],
-  ])(
-    "says on which printer a corrected document prints, one line per way (%#)",
-    async (payments, lines) => {
-      const el = await mount(stubApi([{ ...ACME, payments }]));
-      await click(el, "cancel-bk-acme");
-      expect(quietLines(el)).toEqual(lines);
-    },
-  );
-
-  it("names the printer in the person's language", async () => {
-    setLocale("es");
-    try {
-      const el = await mount(stubApi([{ ...ACME, payments: [{ ...S4, correctiveGoes: BAR }] }]));
-      await click(el, "no-show-bk-acme");
-      const { es, en } = BOOKINGS_STRINGS;
-      const line = es["payment.quiet_prints_ticket"].replace("{printer}", "Bar receipts");
-      expect(quietLines(el)).toEqual([line]);
-      expect(line).not.toBe(en["payment.quiet_prints_ticket"].replace("{printer}", "Bar receipts"));
-    } finally {
-      setLocale("en");
-    }
-  });
-
-  it("says the emailed corrected document in the person's language", async () => {
-    setLocale("es");
-    try {
-      const el = await mount(
-        stubApi([{ ...ACME, payments: [{ ...S4, correctiveGoes: "email" as const }] }]),
-      );
-      await click(el, "no-show-bk-acme");
-      const { es, en } = BOOKINGS_STRINGS;
-      expect(quietLines(el)).toEqual([es["payment.quiet_emailed_ticket"]]);
-      expect(es["payment.quiet_emailed_ticket"]).not.toBe(en["payment.quiet_emailed_ticket"]);
-    } finally {
-      setLocale("en");
-    }
-  });
-
-  it("says a corrected document in the person's language when another of its kind goes nowhere", async () => {
-    setLocale("es");
-    try {
-      const el = await mount(
-        stubApi([
-          {
-            ...ACME,
-            payments: [
-              { ...S4, correctiveGoes: BAR },
-              {
-                ...FULL,
-                saleId: "sale-f2",
-                documentSaleId: "sale-f2",
-                correctiveGoes: "email" as const,
-              },
-              ADVANCE,
-            ],
-          },
-        ]),
-      );
-      await click(el, "cancel-bk-acme");
-      const es = BOOKINGS_STRINGS.es;
-      expect(quietLines(el)).toEqual([
-        es["payment.quiet_prints_ticket_shared"].replace("{printer}", "Bar receipts"),
-        es["payment.quiet_emailed_full"],
-      ]);
-    } finally {
-      setLocale("en");
-    }
-  });
-
-  it("says the emailed receipt and invoice in the person's language when only another receipt goes nowhere", async () => {
-    setLocale("es");
-    try {
-      const el = await mount(
-        stubApi([
-          {
-            ...ACME,
-            payments: [
-              { ...S4, correctiveGoes: "email" as const },
-              {
-                ...FULL,
-                saleId: "sale-f2",
-                documentSaleId: "sale-f2",
-                correctiveGoes: "email" as const,
-              },
-              ADVANCE,
-            ],
-          },
-        ]),
-      );
-      await click(el, "cancel-bk-acme");
-      const es = BOOKINGS_STRINGS.es;
-      expect(quietLines(el)).toEqual([es["payment.quiet_emailed_both_shared_ticket"]]);
-      expect(es["payment.quiet_emailed_both_shared_ticket"]).not.toBe(
-        es["payment.quiet_emailed_both_shared"],
-      );
-    } finally {
-      setLocale("en");
-    }
-  });
-
-  it("says a corrected document in the person's language when its kind goes more than one way", async () => {
-    setLocale("es");
-    try {
-      const el = await mount(
-        stubApi([
-          {
-            ...ACME,
-            payments: [
-              { ...S4, correctiveGoes: BAR },
-              { ...ADVANCE, correctiveGoes: "email" as const },
-            ],
-          },
-        ]),
-      );
-      await click(el, "no-show-bk-acme");
-      const es = BOOKINGS_STRINGS.es;
-      expect(quietLines(el)).toEqual([
-        es["payment.quiet_prints_ticket_shared"].replace("{printer}", "Bar receipts"),
-        es["payment.quiet_emailed_ticket_shared"],
-      ]);
-      expect(es["payment.quiet_prints_ticket_shared"]).not.toBe(es["payment.quiet_prints_ticket"]);
-      expect(es["payment.quiet_emailed_ticket_shared"]).not.toBe(
-        es["payment.quiet_emailed_ticket"],
-      );
-    } finally {
-      setLocale("en");
-    }
+  it("goes back from a drawer choice without cancelling or refunding", async () => {
+    localStorage.removeItem("waitron-dashboard-document-printer:drawer");
+    const api = stubApi([ACME], {
+      readPaymentDelivery: vi.fn().mockResolvedValue({ drawers: [{ id: "bar", name: "Bar" }] }),
+    });
+    const el = await mount(api);
+    await click(el, "cancel-bk-acme");
+    await press(el, "Refund €40.00…");
+    const dialog = openDialog(el)!;
+    const field = dialog.querySelector("wt-combobox")!;
+    expect(field).not.toBeNull();
+    expect(field.matches(":focus-within")).toBe(true);
+    await press(el, "Cancel and refund €40.00");
+    expect(field.error).toBe("Choose where the money comes from.");
+    await press(el, "Back");
+    expect(dialog.querySelector(".answers wt-button:last-child")!.matches(":focus-within")).toBe(
+      true,
+    );
+    expect(api.cancelBooking).not.toHaveBeenCalled();
   });
 
   async function openThenRead(after: Booking): Promise<{ el: BookingsScreen; api: BookingApi }> {
@@ -601,7 +300,7 @@ describe("closing a booking that holds a waiting payment", () => {
     });
     const el = await mount(api);
     await click(el, "no-show-bk-acme");
-    expect(quietLines(el)).toEqual(["The corrected receipt prints on Bar receipts."]);
+    expect(openDialog(el)!.textContent).not.toContain("corrected receipt");
     vi.mocked(api.listBookings).mockResolvedValue([after]);
     liveData.invalidate([{ type: "settings.venue_printers" }]);
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
@@ -609,13 +308,13 @@ describe("closing a booking that holds a waiting payment", () => {
     return { el, api };
   }
 
-  it("an open dialog names the printer the venue now chooses once the list is read again", async () => {
+  it("an open dialog omits the printer the venue now chooses once the list is read again", async () => {
     const { el } = await openThenRead({
       ...ACME,
       payments: [{ ...S4, correctiveGoes: { kind: "print", printer: "Counter" } }],
     });
     expect(openDialog(el)).not.toBeNull();
-    expect(quietLines(el)).toEqual(["The corrected receipt prints on Counter."]);
+    expect(openDialog(el)!.textContent).not.toContain("corrected receipt");
   });
 
   it("an open dialog keeps the amounts the person was shown when the list read again changes them, and sends those", async () => {
@@ -623,7 +322,7 @@ describe("closing a booking that holds a waiting payment", () => {
       ...ACME,
       payments: [{ ...S4, left: "25.00", correctiveGoes: { kind: "print", printer: "Counter" } }],
     });
-    expect(buttonNames(el)).toEqual(["Keep €40.00", "Cash refund €40.00", "Back"]);
+    expect(buttonNames(el)).toEqual(["Keep €40.00", "Refund €40.00…", "Back"]);
     expect(openDialog(el)!.textContent!).not.toContain("€25.00");
     await press(el, "Keep €40.00");
     expect(api.markNoShow).toHaveBeenCalledWith("bk-acme", {
@@ -645,23 +344,25 @@ describe("closing a booking that holds a waiting payment", () => {
 
   it.each([
     ["Keep €40.00", "keep"],
-    ["Cash refund €40.00", "give_back"],
+    ["Refund €40.00…", "give_back"],
   ] as const)(
-    "cancel offers Keep and Cash refund, then Back, and sends the choice (%s)",
+    "cancel offers Keep and Refund, then Back, and sends the choice (%s)",
     async (name, deposit) => {
       const api = stubApi([ACME]);
       const el = await mount(api);
       await click(el, "cancel-bk-acme");
       expect(openDialog(el)!.heading).toBe("Cancel Acme SL's booking?");
-      expect(buttonNames(el)).toEqual(["Keep €40.00", "Cash refund €40.00", "Back"]);
+      expect(buttonNames(el)).toEqual(["Keep €40.00", "Refund €40.00…", "Back"]);
       expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
         "Acme SL paid a €40.00 deposit.",
       );
       expect(api.cancelBooking).not.toHaveBeenCalled();
       await press(el, name);
+      if (deposit === "give_back") await press(el, "Cancel and record refund");
       expect(api.cancelBooking).toHaveBeenCalledWith("bk-acme", {
         payments: [S4_NAMED],
         deposit,
+        ...(deposit === "give_back" ? { place: "outside_waitron" } : {}),
       });
       expect(openDialog(el)).toBeNull();
     },
@@ -707,7 +408,7 @@ describe("closing a booking that holds a waiting payment", () => {
       const actions = open.querySelector<WtFormActions>("wt-form-actions")!;
       expect((await formMessageOf(actions))?.textContent?.trim()).toBe(words);
       expect(el.shadowRoot!.querySelectorAll('wt-banner[role="alert"]')).toHaveLength(0);
-      expect(buttonNames(el)).toEqual(["Keep €40.00", "Cash refund €40.00", "Back"]);
+      expect(buttonNames(el)).toEqual(["Keep €40.00", "Refund €40.00…", "Back"]);
       expect(el.shadowRoot!.querySelector('[data-test="no-show-bk-acme"]')).not.toBeNull();
       expect(el.shadowRoot!.querySelector('[data-test="cancel-bk-acme"]')).not.toBeNull();
     },
@@ -727,11 +428,11 @@ describe("sending a choice", () => {
     const api = stubApi([ACME], { cancelBooking: pending() });
     const el = await mount(api);
     await click(el, "cancel-bk-acme");
-    await press(el, "Cash refund €40.00");
-    expect(button(el, "Cash refund €40.00").loading).toBe(true);
-    expect(button(el, "Cash refund €40.00").disabled).toBe(false);
-    expect(button(el, "Keep €40.00").loading).toBe(false);
-    expect(button(el, "Keep €40.00").disabled).toBe(true);
+    await press(el, "Refund €40.00…");
+    await press(el, "Cancel and record refund");
+    expect(button(el, "Cancel and record refund").loading).toBe(true);
+    expect(button(el, "Cancel and record refund").disabled).toBe(false);
+    expect(buttonNames(el)).not.toContain("Keep €40.00");
     expect(button(el, "Back").disabled).toBe(true);
   });
 
@@ -775,7 +476,8 @@ describe("sending a choice", () => {
     const el = await mount(api);
     expect(api.listBookings).toHaveBeenCalledOnce();
     await click(el, "cancel-bk-acme");
-    await press(el, "Cash refund €40.00");
+    await press(el, "Refund €40.00…");
+    await press(el, "Cancel and record refund");
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
     const actions = openDialog(el)!.querySelector<WtFormActions>("wt-form-actions")!;
     expect((await formMessageOf(actions))?.textContent?.trim()).toBe(
@@ -815,7 +517,8 @@ describe("sending a choice", () => {
       .mockResolvedValue([{ ...ACME, payments: [S5] }]);
     const el = await mount(api);
     await click(el, "cancel-bk-acme");
-    await press(el, "Cash refund €40.00");
+    await press(el, "Refund €40.00…");
+    await press(el, "Cancel and record refund");
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
     await vi.waitFor(() =>
       expect(openDialog(el)!.textContent!.replace(/\s+/g, " ")).toContain(
@@ -824,12 +527,14 @@ describe("sending a choice", () => {
     );
     expect(openDialog(el)!.textContent).not.toContain("€40.00");
     expect(await message(el)).toBe(changedWords);
-    expect(buttonNames(el)).toEqual(["Keep €60.00", "Cash refund €60.00", "Back"]);
+    expect(buttonNames(el)).toEqual(["Keep €60.00", "Refund €60.00…", "Back"]);
 
-    await press(el, "Cash refund €60.00");
+    await press(el, "Refund €60.00…");
+    await press(el, "Cancel and record refund");
     expect(cancelBooking).toHaveBeenLastCalledWith("bk-acme", {
       payments: [S5_NAMED],
       deposit: "give_back",
+      place: "outside_waitron",
     });
   });
 
@@ -1445,10 +1150,10 @@ describe("signing in for a permission the choice was refused", () => {
     )?.textContent?.trim();
 
   it.each([
-    ["Cash refund €40.00", "give_back"],
+    ["Cancel and record refund", "give_back"],
     ["Keep €40.00", "keep"],
   ] as const)(
-    "a refused Cash refund keeps both choices and Back under the refusal; %s then signs in and sends that choice",
+    "a refused refund keeps its step and Back under the refusal, %s then signs in and sends that choice",
     async (name, deposit) => {
       const cancelBooking = vi
         .fn()
@@ -1458,11 +1163,13 @@ describe("signing in for a permission the choice was refused", () => {
       const auth = continuation("signed-in");
       const el = await mount(api, auth);
       await click(el, "cancel-bk-acme");
-      await press(el, "Cash refund €40.00");
+      await press(el, "Refund €40.00…");
+      await press(el, "Cancel and record refund");
       expect(await refusalLine(el)).toBe("You don't have permission to do that.");
-      expect(buttonNames(el)).toEqual(["Keep €40.00", "Cash refund €40.00", "Back"]);
+      expect(buttonNames(el)).toEqual(["Back", "Cancel and record refund"]);
       expect(auth.signIn).not.toHaveBeenCalled();
 
+      if (deposit === "keep") await press(el, "Back");
       await press(el, name);
       await vi.waitFor(() => expect(cancelBooking).toHaveBeenCalledTimes(2));
       expect(auth.signIn).toHaveBeenCalledOnce();
@@ -1471,6 +1178,7 @@ describe("signing in for a permission the choice was refused", () => {
       expect(cancelBooking).toHaveBeenLastCalledWith("bk-acme", {
         payments: [S4_NAMED],
         deposit,
+        ...(deposit === "give_back" ? { place: "outside_waitron" } : {}),
       });
       await flush(el);
       expect(openDialog(el)).toBeNull();
@@ -1485,7 +1193,7 @@ describe("signing in for a permission the choice was refused", () => {
     await click(el, "no-show-bk-acme");
     await press(el, "Keep €40.00");
     expect(await refusalLine(el)).toBe("You don't have permission to do that.");
-    expect(buttonNames(el)).toEqual(["Keep €40.00", "Cash refund €40.00", "Back"]);
+    expect(buttonNames(el)).toEqual(["Keep €40.00", "Refund €40.00…", "Back"]);
 
     await press(el, "Keep €40.00");
     await vi.waitFor(() => expect(markNoShow).toHaveBeenCalledTimes(2));
@@ -1504,11 +1212,12 @@ describe("signing in for a permission the choice was refused", () => {
     const el = await mount(api, auth);
     await click(el, "cancel-bk-acme");
     await press(el, "Keep €40.00");
-    await press(el, "Cash refund €40.00");
+    await press(el, "Refund €40.00…");
+    await press(el, "Cancel and record refund");
     expect(auth.signIn).toHaveBeenCalledOnce();
     expect(api.cancelBooking).toHaveBeenCalledOnce();
     expect(await refusalLine(el)).toBe("You don't have permission to do that.");
-    expect(buttonNames(el)).toEqual(["Keep €40.00", "Cash refund €40.00", "Back"]);
+    expect(buttonNames(el)).toEqual(["Back", "Cancel and record refund"]);
   });
 
   function pendingSignIn() {
@@ -1547,15 +1256,17 @@ describe("signing in for a permission the choice was refused", () => {
     const { auth } = pendingSignIn();
     const el = await mount(api, auth);
     await click(el, "cancel-bk-acme");
-    await press(el, "Cash refund €40.00");
+    await press(el, "Refund €40.00…");
+    await press(el, "Cancel and record refund");
+    await press(el, "Back");
     await press(el, "Keep €40.00");
     expect(auth.signIn).toHaveBeenCalledOnce();
     expect(button(el, "Keep €40.00").loading).toBe(true);
-    expect(button(el, "Cash refund €40.00").disabled).toBe(true);
+    expect(button(el, "Refund €40.00…").disabled).toBe(true);
     expect(button(el, "Back").disabled).toBe(true);
 
     await press(el, "Keep €40.00");
-    await press(el, "Cash refund €40.00");
+    await press(el, "Refund €40.00…");
     expect(auth.signIn).toHaveBeenCalledOnce();
     expect(cancelBooking).toHaveBeenCalledOnce();
   });
@@ -1569,7 +1280,9 @@ describe("signing in for a permission the choice was refused", () => {
     const { auth, finish } = pendingSignIn();
     const el = await mount(api, auth);
     await click(el, "cancel-bk-acme");
-    await press(el, "Cash refund €40.00");
+    await press(el, "Refund €40.00…");
+    await press(el, "Cancel and record refund");
+    await press(el, "Back");
     await press(el, "Keep €40.00");
     const closes = vi.fn();
     dialog(el)!.addEventListener("wt-close", closes);
@@ -1605,7 +1318,9 @@ describe("signing in for a permission the choice was refused", () => {
     const refused = stubApi([ACME], { cancelBooking: vi.fn().mockRejectedValue(refusal) });
     const before = await mount(refused, first);
     await click(before, "cancel-bk-acme");
-    await press(before, "Cash refund €40.00");
+    await press(before, "Refund €40.00…");
+    await press(before, "Cancel and record refund");
+    await press(before, "Back");
     await press(before, "Keep €40.00");
     expect(carried).toBeDefined();
     cleanupWidgets();
@@ -1645,7 +1360,9 @@ describe("signing in for a permission the choice was refused", () => {
     });
     const before = await mount(refused, first);
     await click(before, "cancel-bk-acme");
-    await press(before, "Cash refund €40.00");
+    await press(before, "Refund €40.00…");
+    await press(before, "Cancel and record refund");
+    await press(before, "Back");
     await press(before, "Keep €40.00");
     expect(carried).toBeDefined();
     cleanupWidgets();
@@ -1670,7 +1387,7 @@ describe("signing in for a permission the choice was refused", () => {
     const el = await mount(api);
     await click(el, "no-show-bk-acme");
     await press(el, "Keep €40.00");
-    expect(buttonNames(el)).toEqual(["Keep €40.00", "Cash refund €40.00", "Back"]);
+    expect(buttonNames(el)).toEqual(["Keep €40.00", "Refund €40.00…", "Back"]);
     await press(el, "Keep €40.00");
     expect(api.markNoShow).toHaveBeenCalledTimes(2);
   });
@@ -1719,7 +1436,7 @@ describe("the money answers stacked over Back", () => {
     [390, "cancel-bk-acme", "es"],
     [390, "no-show-bk-acme", "en"],
   ] as const)(
-    "at %i px, %s (%s) lists Keep then Cash refund, outlined, one per line at the body's full width, and Back alone at the foot's left, before and after a refusal",
+    "at %i px, %s (%s) lists Keep then Refund, outlined, one per line at the body's full width, and Back alone at the foot's left, before and after a refusal",
     async (width, opener, language) => {
       const el = await openAt(width, opener, language);
       const words = BOOKINGS_STRINGS[language];
@@ -1733,7 +1450,7 @@ describe("the money answers stacked over Back", () => {
         const list = answers(el);
         expect(list.map((b) => b.textContent!.trim())).toEqual([
           words["payment.keep"].replace("{amount}", amount),
-          words["payment.cash_refund"].replace("{amount}", amount),
+          words["payment.refund_choice"].replace("{amount}", amount),
         ]);
         expect(list.map((b) => b.variant)).toEqual(["secondary", "secondary"]);
         const text = body(el);

@@ -39,5 +39,5 @@ export function paymentWays(over: Partial<PaymentDeliveryWays> = {}): PaymentDel
     printers: [{ id: "bar", name: "Bar", paper: "80mm", switchedOff: false }],
     startsOn: "bar",
   };
-  return { receipt: bar, invoice: bar, emailAvailable: true, ...over };
+  return { drawers: [], receipt: bar, invoice: bar, emailAvailable: true, ...over };
 }

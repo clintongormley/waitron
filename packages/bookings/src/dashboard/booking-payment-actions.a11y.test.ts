@@ -39,17 +39,18 @@ afterEach(cleanup);
 
 describe.each(["light", "dark"] as const)("Booking payment confirmations (%s)", (theme) => {
   it.each([
-    [390, "No-show", "Cash refund €40.00"],
-    [1280, "No-show", "Cash refund €40.00"],
-    [390, "Cancel booking", "Cash refund €40.00"],
-    [1280, "Cancel", "Cash refund €40.00"],
-    [390, "Refund €40.00 deposit…", "Cash refund €40.00"],
-    [1280, "Refund…", "Cash refund €40.00"],
+    [390, "No-show", "Refund €40.00…"],
+    [1280, "No-show", "Refund €40.00…"],
+    [390, "Cancel booking", "Refund €40.00…"],
+    [1280, "Cancel", "Refund €40.00…"],
+    [390, "Refund €40.00 deposit…", "Record €40.00 refunded"],
+    [1280, "Refund…", "Record €40.00 refunded"],
   ])("asks accessibly at %i px after %s", async (width, control, choice) => {
     await page.viewport(width, 900);
     const host = await mountThemed("<div></div>", theme);
     const el = document.createElement("dashboard-bookings-screen");
     el.api = {
+      readPaymentDelivery: async () => ({ drawers: [] }),
       listTables: async () => [],
       listBookings: async () => [booking],
     } as unknown as BookingApi;

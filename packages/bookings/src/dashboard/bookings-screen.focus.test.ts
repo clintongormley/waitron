@@ -66,6 +66,7 @@ async function flush(el: BookingsScreen): Promise<void> {
 
 function api(after: Booking, overrides: Partial<BookingApi> = {}): BookingApi {
   return {
+    readPaymentDelivery: async () => ({ drawers: [] }),
     listTables: vi.fn().mockResolvedValue([]),
     listBookings: vi.fn().mockResolvedValueOnce([ANA]).mockResolvedValue([after]),
     refundBookingPayment: vi.fn().mockResolvedValue(ANSWER),
@@ -117,7 +118,7 @@ describe("keyboard focus on a wide screen once the row's button has gone", () =>
       api: api({ ...ANA, payments: [REFUNDED] }),
     }).then(async ({ el }) => (await flush(el), el));
     await openFrom(el, "refund-payment-sale-s4");
-    await press(el, "Cash refund €40.00");
+    await press(el, "Record €40.00 refunded");
     await expectFocusKept(el, "refund-payment-sale-s4");
   });
 
@@ -133,7 +134,7 @@ describe("keyboard focus on a wide screen once the row's button has gone", () =>
       ),
     }).then(async ({ el }) => (await flush(el), el));
     await openFrom(el, "refund-payment-sale-s4");
-    await press(el, "Cash refund €40.00");
+    await press(el, "Record €40.00 refunded");
     await expectFocusKept(el, "refund-payment-sale-s4");
   });
 
@@ -147,7 +148,7 @@ describe("keyboard focus on a wide screen once the row's button has gone", () =>
       ),
     }).then(async ({ el }) => (await flush(el), el));
     await openFrom(el, "refund-payment-sale-s4");
-    await press(el, "Cash refund €40.00");
+    await press(el, "Record €40.00 refunded");
     await expectFocusKept(el, "refund-payment-sale-s4");
   });
 

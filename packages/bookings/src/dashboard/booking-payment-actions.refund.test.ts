@@ -69,6 +69,7 @@ const REFUNDED_S4: BookingPayment = {
 
 function stubApi(bookings: Booking[], overrides: Partial<BookingApi> = {}): BookingApi {
   return {
+    readPaymentDelivery: async () => ({ drawers: [] }),
     listTables: vi.fn().mockResolvedValue([]),
     listBookings: vi.fn().mockResolvedValue(bookings),
     refundBookingPayment: vi.fn().mockResolvedValue(NOTHING_EMAILED),
@@ -83,6 +84,7 @@ beforeEach(async () => {
   setLocale("en");
 });
 afterEach(() => {
+  localStorage.removeItem("waitron-dashboard-document-printer:drawer");
   cleanupWidgets();
   setLocale(locale);
 });
@@ -196,23 +198,24 @@ describe("Refund… on a booking's payment", () => {
 });
 
 describe("the refund dialog", () => {
-  it("names the deposit, says what to refund to whom, the quiet line, and has Back at the left and one teal Cash refund at the right", async () => {
+  it("names the deposit, says what to refund to whom, the outside source, and has Back at the left and one teal confirmation at the right", async () => {
     const el = await mount(stubApi([{ ...ANA, payments: [{ ...S4, correctiveGoes: "email" }] }]));
     await openRefund(el);
     const dialog = openDialog(el)!;
     expect(dialog.heading).toBe("Refund deposit");
     expect(dialog.getAttribute("size")).toBe("compact");
     expect(text(el)).toContain("Refund €40.00 to Ana Lopez.");
-    expect(text(el)).toContain("The corrected receipt will be emailed to the customer.");
+    expect(text(el)).not.toContain("The corrected receipt will be emailed to the customer.");
     expect(text(el)).not.toContain("Find a bill");
-    expect(names(el)).toEqual(["Back", "Cash refund €40.00"]);
+    expect(text(el)).toContain("Outside Waitron");
+    expect(names(el)).toEqual(["Back", "Record €40.00 refunded"]);
     const [back, cash] = buttons(el);
     expect(back!.getAttribute("slot")).toBe("cancel");
     expect(cash!.variant).toBe("primary");
     expect(cash!.getBoundingClientRect().left).toBeGreaterThan(back!.getBoundingClientRect().right);
   });
 
-  it("names an advance payment by its kind, with the printer its corrected invoice prints on", async () => {
+  it("names an advance payment by its kind, without a delivery explanation", async () => {
     const el = await mount(
       stubApi([
         { ...ANA, payments: [S4, { ...F3, correctiveGoes: { kind: "print", printer: "Office" } }] },
@@ -221,7 +224,7 @@ describe("the refund dialog", () => {
     await openRefund(el, "sale-f3");
     expect(openDialog(el)!.heading).toBe("Refund advance payment");
     expect(text(el)).toContain("Refund €1,000.00 to Ana Lopez.");
-    expect(text(el)).toContain("The corrected invoice prints on Office.");
+    expect(text(el)).not.toContain("The corrected invoice prints on Office.");
     expect(text(el)).not.toContain("€40.00");
   });
 
@@ -237,21 +240,26 @@ describe("the refund dialog", () => {
     );
     expect(names(el)).toEqual([
       words["action.back"],
-      words["payment.cash_refund"].replace("{amount}", amount),
+      words["payment.refund_outside"].replace("{amount}", amount),
     ]);
   });
 
   it("Cash refund sends what is left and the document number, then the row reads 'Refunded in cash'", async () => {
-    const api = stubApi([ANA]);
+    const api = stubApi([ANA], {
+      readPaymentDelivery: vi.fn().mockResolvedValue({ drawers: [{ id: "bar", name: "Bar" }] }),
+    });
     vi.mocked(api.listBookings)
       .mockResolvedValueOnce([ANA])
       .mockResolvedValue([{ ...ANA, payments: [REFUNDED_S4] }]);
     const el = await mount(api);
     await openRefund(el);
-    await press(el, "Cash refund €40.00");
+    await page.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Bar drawer" }).click();
+    await press(el, "Refund €40.00");
     expect(api.refundBookingPayment).toHaveBeenCalledExactlyOnceWith("bk-ana", "sale-s4", {
       amount: "40.00",
       invoiceNumber: "S/4",
+      place: "bar",
     });
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
     await vi.waitFor(() =>
@@ -267,11 +275,12 @@ describe("the refund dialog", () => {
     const el = await mount(api);
     await openRefund(el);
     expect(text(el)).toContain("Refund €25.00 to Ana Lopez.");
-    expect(names(el)).toEqual(["Back", "Cash refund €25.00"]);
-    await press(el, "Cash refund €25.00");
+    expect(names(el)).toEqual(["Back", "Record €25.00 refunded"]);
+    await press(el, "Record €25.00 refunded");
     expect(api.refundBookingPayment).toHaveBeenCalledWith("bk-ana", "sale-s4", {
       amount: "25.00",
       invoiceNumber: "S/4",
+      place: "outside_waitron",
     });
   });
 
@@ -290,16 +299,44 @@ describe("the refund dialog", () => {
     });
     const el = await mount(api);
     await openRefund(el);
-    await press(el, "Cash refund €40.00");
+    await press(el, "Record €40.00 refunded");
     const [back, cash] = buttons(el);
     expect(cash!.loading).toBe(true);
     expect(back!.disabled).toBe(true);
-    await press(el, "Cash refund €40.00");
+    await press(el, "Record €40.00 refunded");
     expect(api.refundBookingPayment).toHaveBeenCalledOnce();
   });
 });
 
 describe("a refund refused", () => {
+  it("clears a lost drawer and keeps Outside Waitron available", async () => {
+    const api = stubApi([ANA], {
+      readPaymentDelivery: vi
+        .fn()
+        .mockResolvedValue({ drawers: [{ id: "terrace", name: "Terrace" }] }),
+      refundBookingPayment: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "drawer.assignment_changed" })
+        .mockResolvedValue(NOTHING_EMAILED),
+    });
+    const el = await mount(api);
+    await openRefund(el);
+    await page.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Terrace drawer" }).click();
+    await press(el, "Refund €40.00");
+    const field = openDialog(el)!.querySelector("wt-combobox")!;
+    expect(field.value).toBe("");
+    expect(field.error).toBe("That drawer is unavailable.");
+    expect(field.options.map((option) => option.value)).toEqual(["none"]);
+    await page.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Outside Waitron" }).click();
+    await press(el, "Record €40.00 refunded");
+    expect(api.refundBookingPayment).toHaveBeenLastCalledWith("bk-ana", "sale-s4", {
+      amount: "40.00",
+      invoiceNumber: "S/4",
+      place: "outside_waitron",
+    });
+  });
   it("advance.not_waiting closes the dialog, shows the floating red box and reads the list again", async () => {
     const api = stubApi([ANA], {
       refundBookingPayment: vi.fn().mockRejectedValue({ code: "advance.not_waiting" }),
@@ -307,7 +344,7 @@ describe("a refund refused", () => {
     const el = await mount(api);
     expect(api.listBookings).toHaveBeenCalledOnce();
     await openRefund(el);
-    await press(el, "Cash refund €40.00");
+    await press(el, "Record €40.00 refunded");
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
     await flush(el);
@@ -335,18 +372,19 @@ describe("a refund refused", () => {
       .mockResolvedValue([{ ...ANA, payments: [{ ...S4, left: "25.00" }, S5] }]);
     const el = await mount(api);
     await openRefund(el);
-    await press(el, "Cash refund €40.00");
+    await press(el, "Record €40.00 refunded");
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
-    await vi.waitFor(() => expect(names(el)).toEqual(["Back", "Cash refund €25.00"]));
+    await vi.waitFor(() => expect(names(el)).toEqual(["Back", "Record €25.00 refunded"]));
     expect(text(el)).toContain("Refund €25.00 to Ana Lopez.");
     expect(text(el)).not.toContain("€60.00");
     expect(await refusalLine(el)).toBe(
       "This booking's payments changed after they were shown, so that change can't be made.",
     );
-    await press(el, "Cash refund €25.00");
+    await press(el, "Record €25.00 refunded");
     expect(refundBookingPayment).toHaveBeenLastCalledWith("bk-ana", "sale-s4", {
       amount: "25.00",
       invoiceNumber: "S/4",
+      place: "outside_waitron",
     });
   });
 
@@ -359,7 +397,7 @@ describe("a refund refused", () => {
       .mockResolvedValue([{ ...ANA, payments: [REFUNDED_S4, F3] }]);
     const el = await mount(api);
     await openRefund(el);
-    await press(el, "Cash refund €40.00");
+    await press(el, "Record €40.00 refunded");
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
     await vi.waitFor(() =>
       expect(listRefusal(el)?.message).toBe(
@@ -377,7 +415,7 @@ describe("a refund refused", () => {
       .mockResolvedValue([{ ...ANA, payments: [REFUNDED_S4] }]);
     const el = await mount(api);
     await openRefund(el);
-    await press(el, "Cash refund €40.00");
+    await press(el, "Record €40.00 refunded");
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
     await vi.waitFor(() => expect(listRefusal(el)).not.toBeNull());
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -413,18 +451,19 @@ describe("a refund refused", () => {
     };
     const el = await mount(stubApi([ANA], { refundBookingPayment }), auth);
     await openRefund(el);
-    await press(el, "Cash refund €40.00");
+    await press(el, "Record €40.00 refunded");
     expect(await refusalLine(el)).toBe("You don't have permission to do that.");
-    expect(names(el)).toEqual(["Back", "Cash refund €40.00"]);
+    expect(names(el)).toEqual(["Back", "Record €40.00 refunded"]);
     expect(signIn).not.toHaveBeenCalled();
 
-    await press(el, "Cash refund €40.00");
+    await press(el, "Record €40.00 refunded");
     await vi.waitFor(() => expect(refundBookingPayment).toHaveBeenCalledTimes(2));
     expect(signIn).toHaveBeenCalledOnce();
     expect(signIn.mock.calls[0]![0].permission).toBe("sale.rectify");
     expect(refundBookingPayment).toHaveBeenLastCalledWith("bk-ana", "sale-s4", {
       amount: "40.00",
       invoiceNumber: "S/4",
+      place: "outside_waitron",
     });
     await flush(el);
     expect(openDialog(el)).toBeNull();
@@ -436,7 +475,7 @@ describe("a refund's corrected receipt the dialog said is emailed", () => {
     const api = stubApi([{ ...ANA, payments: [{ ...S4, correctiveGoes: "email" }] }]);
     const el = await mount(api);
     await openRefund(el);
-    await press(el, "Cash refund €40.00");
+    await press(el, "Record €40.00 refunded");
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
     await flush(el);
@@ -451,7 +490,7 @@ describe("a refund's corrected receipt the dialog said is emailed", () => {
     });
     const el = await mount(api);
     await openRefund(el);
-    await press(el, "Cash refund €40.00");
+    await press(el, "Record €40.00 refunded");
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
     await flush(el);
     expect(listRefusal(el)).toBeNull();

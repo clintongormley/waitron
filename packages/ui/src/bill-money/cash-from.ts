@@ -50,7 +50,7 @@ export function cashFrom({
   const words = billMoneyWords(locale);
   const label = words[outsideWaitron ? "give_back.money_from" : "give_back.cash_from"];
   const last = words[outsideWaitron ? "tender.outside_waitron" : "give_back.no_drawer"];
-  if (outsideWaitron && !drawers.length)
+  if (outsideWaitron && !drawers.length && !unavailable)
     return html`<div>${label}</div>
       <div>${last}</div>`;
   const missing = words[outsideWaitron ? "give_back.choose_place" : "give_back.choose_drawer"];

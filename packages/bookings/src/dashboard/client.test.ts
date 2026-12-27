@@ -125,12 +125,13 @@ describe("BookingApi — bookings", () => {
     await api(fetchImpl as unknown as typeof fetch).cancelBooking("bk-1", {
       payments: named,
       deposit: "give_back",
+      place: "outside_waitron",
     });
     expect(fetchImpl).toHaveBeenCalledWith("/management-api/bookings/bk-1/cancel", {
       method: "POST",
       credentials: "include",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ payments: named, deposit: "give_back" }),
+      body: JSON.stringify({ payments: named, deposit: "give_back", place: "outside_waitron" }),
     });
   });
 
@@ -154,6 +155,7 @@ describe("BookingApi — bookings", () => {
     await expect(
       api(fetchImpl as unknown as typeof fetch).refundBookingPayment("bk-1", "s-1", {
         amount: "25.00",
+        place: "outside_waitron",
         invoiceNumber: "S/4",
       }),
     ).resolves.toEqual(answer);
@@ -161,7 +163,7 @@ describe("BookingApi — bookings", () => {
       method: "POST",
       credentials: "include",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ amount: "25.00", invoiceNumber: "S/4" }),
+      body: JSON.stringify({ amount: "25.00", place: "outside_waitron", invoiceNumber: "S/4" }),
     });
   });
 
