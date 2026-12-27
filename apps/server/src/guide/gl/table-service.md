@@ -1899,8 +1899,9 @@ Se atendes varias salas, toca **Mesas** para abrir **Todas as zonas**. En cada s
 tarefa máis urxente ou cantas mesas están libres. Toca unha sala para ver o plano ou a lista.
 Para retomar un pedido aparcado, tócao en **Aparcados**, debaixo das zonas.
 
-Toca **Contas** para ver as contas abertas agrupadas por sala. Debaixo das salas, busca os pedidos de mostrador pendentes de cobro en **Listos para entregar** ou **En preparación**.
-Ao final, **Aparcados** amosa os pedidos sen enviar. Toca unha conta para abrila ou **Busca unha conta** para buscar un
+Toca **Contas** para ver as contas abertas agrupadas por sala. Debaixo das salas, **Aparcados**
+amosa os pedidos sen enviar. En **En preparación** verás os pedidos de mostrador que enviaches
+e aínda non cobraches. Toca unha conta para abrila ou **Busca unha conta** para buscar un
 tícket. Toca **Mesas** para volver á lista de zonas.
 
 Cando vexas **Arrastra para ver máis mesas**, arrastra o plano para ver as demais.

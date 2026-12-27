@@ -138,7 +138,7 @@ al reimprimir.
 
 ## Reimprime el original y comprueba sus avisos {#reprints}
 
-Cuando la impresora vuelva a conectarse, comprueba si ya has servido o anulado los platos de las comandas que lleguen tarde. Una comanda ya enviada a la impresora aún puede imprimirse y puedes recibir una anulación sin la comanda original.
+Cuando la impresora vuelva a conectarse, comprueba si ya has servido o anulado los platos de las comandas que lleguen tarde. Una comanda ya enviada a la impresora aún puede imprimirse y puedes recibir por separado una anulación, un traslado, una nota del pedido o un cambio que Waitron no haya podido relacionar con una comanda.
 
 Una reimpresión repite el bloque de alergias original. No genera otro aviso de corrección, así que
 comprueba por separado los avisos pendientes de la estación. Dividir los platos entre cuentas

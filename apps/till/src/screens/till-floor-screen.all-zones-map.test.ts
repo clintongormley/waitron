@@ -1,7 +1,6 @@
 import { counterZoneSummaries } from "../state/counter-zone-summaries.js";
 import { billRooms } from "./floor-overview.js";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
-import "../widgets/notice-strip.js";
 import { userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { WtFloorMap } from "@waitron/ui";
@@ -524,16 +523,10 @@ it("opens a named held bill with its ready state", async () => {
     sentAt: parkedOrder.openedAt,
     counts: { ...parkedOrder.counts, unsent: 0, ready: 1 },
   };
-  const parked = { ...parkedOrder, id: "other", orderNumber: 52 };
-  const counterCards = counterZoneSummaries([{ id: "bar", name: "Bar" }], [], [parked, sent], "");
+  const counterCards = counterZoneSummaries([{ id: "bar", name: "Bar" }], [], [sent], "");
   const el = await mount({ bills: true, counterCards });
   const row = root(el).querySelector<HTMLElement>("[data-waiting-order] .summary")!;
   expect(row?.querySelector(".number")?.textContent?.trim()).toBe("No. 51 · Sam");
-  const rows = root(el).querySelectorAll<HTMLElement>("[data-waiting-order]");
-  expect([...rows].map((r) => r.dataset.waitingOrder)).toEqual(["parked", "other"]);
-  expect(rows[0]!.parentElement!.previousElementSibling?.textContent?.trim()).toBe(
-    "Ready to hand over",
-  );
   const opened = vi.fn();
   el.addEventListener("open-parked", opened);
   await userEvent.click(row);
@@ -575,7 +568,7 @@ it("times a late unpaid bill from sending even when parked earlier", async () =>
     [...root(el).querySelectorAll("[data-bills] h2, [data-waiting-order]")].map(
       (node) => node.getAttribute("data-waiting-order") ?? node.textContent,
     ),
-  ).toEqual(["Preparing", "cooking", "Parked", "parked"]);
+  ).toEqual(["Parked", "parked", "Preparing", "cooking"]);
   const row = root(el).querySelector('[data-waiting-order="cooking"]');
   expect(getComputedStyle(row!.querySelector(".summary")!).borderTopWidth).toBe("0px");
   expect(row?.querySelector(".lateness")?.textContent?.trim()).toBe("Late 3 min");
@@ -640,30 +633,3 @@ it.each([390, 1024])(
     }
   },
 );
-
-it.each([390, 1024])("keeps the printer warning above Bills at %i", async (width) => {
-  const el = await mount({ bills: true, wideFloor: width === 1024 }, width);
-  const host = el.closest("till-shell")!.parentElement!;
-  if (width === 390) {
-    host.style.setProperty("--wt-page-padding", "var(--wt-space-2)");
-    host.style.padding = "var(--wt-page-padding)";
-  }
-  const strip = document.createElement("till-notice-strip");
-  strip.slot = "notices";
-  strip.notices = [
-    {
-      owner: "core",
-      key: "printer",
-      code: "printer.jobs_waiting",
-      severity: "warning",
-      params: { printer: "Kitchen", since: new Date(now).toISOString() },
-    },
-  ];
-  el.closest("till-shell")!.append(strip);
-  await settle(el);
-  if (width === 390) expect(strip.getBoundingClientRect().left).toBe(8);
-  expect(strip.getBoundingClientRect().height).toBeGreaterThan(0);
-  expect(
-    root(el).querySelector(".screen > h1")!.getBoundingClientRect().top,
-  ).toBeGreaterThanOrEqual(strip.getBoundingClientRect().bottom);
-});

@@ -125,7 +125,7 @@ order: **GROUP 3 · STARTERS, MAINS**. A reprint shows them as they are when you
 
 ## Reprint the original, then check its notices {#reprints}
 
-When the printer reconnects, check late tickets against the dishes already served or cancelled. A ticket already sent to the printer can still print, and a cancellation can arrive on its own.
+When the printer reconnects, check late tickets against the dishes already served or cancelled. A ticket already sent to the printer can still print, and you may receive a cancellation, a move, an order note or an unmatched change without the original ticket.
 
 A reprint repeats the original allergy block. It does not issue another correction notice, so
 check the station's outstanding notices separately. Splitting dishes between bills keeps the

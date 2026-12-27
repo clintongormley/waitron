@@ -144,7 +144,7 @@ els que hi ha en aquell moment.
 
 ## Torna a imprimir l’original i revisa els avisos {#reprints}
 
-Quan la impressora es torne a connectar, comprova si ja has servit o anul·lat els plats de les comandes que arriben tard. Una comanda ja enviada a la impressora encara es pot imprimir i pots rebre una anul·lació sense la comanda original.
+Quan la impressora es torne a connectar, comprova si ja has servit o anul·lat els plats de les comandes que arriben tard. Una comanda ja enviada a la impressora encara es pot imprimir i pots rebre per separat una anul·lació, un trasllat, una nota de la comanda o un canvi que Waitron no haja pogut relacionar amb cap comanda.
 
 La reimpressió repetix el bloc d’al·lèrgies original. No genera cap altre avís de correcció.
 Revisa a part els avisos pendents de l’estació. Si repartixes plats entre comptes, cada còpia

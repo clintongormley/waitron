@@ -731,7 +731,7 @@ export async function enqueueFireCorrections(
       { kind: "FIRE CANCELLED" },
       undefined,
       false,
-      [...stations].map((stationId) => ({ ...printer, stationId })),
+      { jobId: id, printers: [...stations].map((stationId) => ({ ...printer, stationId })) },
     );
     await markHoldPaper(tx, items, stations);
     const group = dishes[0]!.group;
@@ -753,7 +753,7 @@ async function printCorrectionSlips(
   change: CorrectionChange,
   read?: PortionRead,
   stationGrouping = false,
-  originalPrinters?: Awaited<ReturnType<typeof printerMappings>>,
+  fire?: { jobId: string; printers: Awaited<ReturnType<typeof printerMappings>> },
 ): Promise<void> {
   const heldGroups = items.flatMap((item) => item.holdGroupId ?? []);
   if (heldGroups.length > 0) {
@@ -766,7 +766,7 @@ async function printCorrectionSlips(
   }
   const stationIds = [...new Set(items.map((i) => i.stationId))];
   if (stationIds.length === 0) return;
-  const mappingRows = originalPrinters ?? (await printerMappings(tx, stationIds));
+  const mappingRows = fire?.printers ?? (await printerMappings(tx, stationIds));
   if (mappingRows.length === 0) return;
 
   if (change.kind === "HOLD CHANGED" && change.direction === "added") {
@@ -816,19 +816,21 @@ async function printCorrectionSlips(
   // Identical whole portions with the same correction share one header.
   const whole = read?.whole ?? (await readWholePortionLines(tx, lineIds));
   const lines = kitchenPrintJobLines;
-  const sources = ["VOID", "RECALLED", "HOLD CANCELLED"].includes(change.kind)
-    ? await tx
-        .selectDistinct({
-          id: printJobs.id,
-          printer: printJobs.printerId,
-          station: kitchenPrintJobs.stationId,
-          line: lines.workingOrderLineId,
-        })
-        .from(lines)
-        .innerJoin(printJobs, eq(printJobs.id, lines.printJobId))
-        .innerJoin(kitchenPrintJobs, eq(kitchenPrintJobs.printJobId, lines.printJobId))
-        .where(inIds(lines.workingOrderLineId, lineIds))
-    : [];
+  const dishChange = change.kind === "ALLERGY" || change.kind === "HOLD CHANGED";
+  const sources =
+    dishChange || ["VOID", "RECALLED", "HOLD CANCELLED"].includes(change.kind)
+      ? await tx
+          .selectDistinct({
+            id: printJobs.id,
+            printer: printJobs.printerId,
+            station: kitchenPrintJobs.stationId,
+            line: lines.workingOrderLineId,
+          })
+          .from(lines)
+          .innerJoin(printJobs, eq(printJobs.id, lines.printJobId))
+          .innerJoin(kitchenPrintJobs, eq(kitchenPrintJobs.printJobId, lines.printJobId))
+          .where(inIds(lines.workingOrderLineId, lineIds))
+      : [];
   const slips: {
     ids: string[];
     stationId: string;
@@ -902,15 +904,19 @@ async function printCorrectionSlips(
         const matches = sources.filter(
           (s) => s.printer === printer.printerId && s.station === stationId && ids.includes(s.line),
         );
-        const sourceIds = ids.every((id) => matches.some((s) => s.line === id))
-          ? [...new Set(matches.map((s) => s.id))]
-          : undefined;
+        const sourceIds = fire
+          ? [fire.jobId]
+          : ids.every((id) => matches.some((s) => s.line === id))
+            ? [...new Set(matches.map((s) => s.id))]
+            : undefined;
         const { jobId } = await enqueuePrintJob(
           tx,
           printer.printerId,
           bytes,
           change.kind === "ALLERGY" ? "kitchen_notice" : null,
-          { reprintDocument: { ...document, sourceIds } },
+          {
+            reprintDocument: { ...document, sourceIds, changedLines: dishChange ? ids : undefined },
+          },
         );
         // A Reprint repeats the original allergy instructions. Only resending delivers the change.
         if (change.kind !== "ALLERGY") {

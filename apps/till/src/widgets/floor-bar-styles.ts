@@ -160,10 +160,8 @@ export const floorBarStyles = css`
     }
   }
   @media not all and ${unsafeCSS(LANDSCAPE_PHONE)} {
-    .shell:has(> [data-room-title]) {
-      margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
-    }
     .shell:has(> [data-room-title]) > .region {
+      margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
       margin-inline: calc(-1 * var(--wt-page-padding, 0px));
     }
   }

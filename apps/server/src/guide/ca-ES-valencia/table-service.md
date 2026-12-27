@@ -1874,8 +1874,8 @@ més urgent o quantes taules hi ha lliures. Toca una sala per a vore’n el plà
 reprendre una comanda aparcada, toca-la en **Aparcades**, davall de les zones.
 
 En una pantalla estreta, toca **Llista** en **Totes les zones** per a vore els comptes oberts
-agrupats per sala. Davall de les sales, busca les comandes de taulell pendents de cobrament a **A punt per lliurar** o **En preparació**.
-Al final, **Aparcades** mostra les comandes sense enviar. Toca un
+agrupats per sala. Davall de les sales, **Aparcades** mostra les comandes sense enviar. **En
+preparació** mostra les comandes de taulell que has enviat però que encara no has cobrat. Toca un
 compte per a obrir-lo, o toca **Busca un compte** per a buscar un tiquet. Toca **Plànol** en **Totes
 les zones** per a tornar a les files de zones.
 

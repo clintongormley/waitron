@@ -134,7 +134,7 @@ A cabeceira indica por orde as quendas dos pratos impresos debaixo dela, por exe
 
 ## Volver imprimir o orixinal e revisar os avisos {#reprints}
 
-Cando a impresora volva conectarse, comproba se xa serviches ou anulaches os pratos das comandas que cheguen tarde. Unha comanda xa enviada á impresora aínda pode imprimirse e podes recibir unha anulación sen a comanda orixinal.
+Cando a impresora volva conectarse, comproba se xa serviches ou anulaches os pratos das comandas que cheguen tarde. Unha comanda xa enviada á impresora aínda pode imprimirse e podes recibir por separado unha anulación, un traslado, unha nota do pedido ou un cambio que Waitron non puidese relacionar cunha comanda.
 
 Ao volver imprimir repítese o bloque orixinal de alerxias sen emitir outro aviso de corrección.
 Consulta por separado os avisos pendentes da estación. Ao repartir pratos entre contas, as

@@ -1,8 +1,14 @@
+import { mergeBills } from "./testing/bill-action-fixture.js";
+import { partyRevisionOfOrder } from "./parties.js";
+import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
 import { eq, inArray } from "drizzle-orm";
 import { beforeAll, expect, it } from "vitest";
 import { diningTables, printJobs, ticketItems } from "@waitron/db";
 import { setStationPrinting } from "./testing/station-printing.js";
-import { enqueueCorrectionSlips } from "./kitchen-ticket-corrections.js";
+import {
+  enqueueAllergyCorrectionSlips,
+  enqueueCorrectionSlips,
+} from "./kitchen-ticket-corrections.js";
 import { canResendPrintJob, reportPrintJob, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { createStation } from "./kitchen.js";
 import { attachPrinterToStation } from "./station-printers.js";
@@ -11,7 +17,7 @@ import { printJobInTrouble } from "./print-job-trouble.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { setupVenue, useSplitExtrasDb } from "./testing/split-extras-venue.js";
-import { openPartyTab, serveLine, splitPartyBill } from "./testing/serve-line.js";
+import { openPartyTab, serveLine, splitPartyBill, unserveLine } from "./testing/serve-line.js";
 import { cancelLine } from "./testing/cancel-line.js";
 import { addPrintAgent, claimJobs, receiptPrinter } from "./testing/venue-printing.js";
 import {
@@ -179,4 +185,58 @@ it("skips a cancelled HOLD with its unseen ticket", async () => {
   await asApp((tx) => cancelLine(tx, cfg, bill, 1));
   expect(await asApp(printJobsFor)).toHaveLength(2);
   expect(await pull()).toEqual([]);
+});
+
+it("hands out the requested reprint after the bills rejoin and both dishes are served", async () => {
+  const { order, cfg, pull } = await kitchen();
+  const bill = await order("2");
+  const copy = await asApp(async (tx) => {
+    await reprintOrderTickets(tx, cfg, bill);
+    const [, reprint] = await printJobsFor(tx);
+    const { billId } = await splitPartyBill(tx, cfg, bill, [{ lineNo: 2 }]);
+    await mergeBills(tx, cfg, bill, billId, {
+      expectedPartyRevision: (await partyRevisionOfOrder(tx, bill))!.revision,
+      operatorId: OPERATOR,
+    });
+    await serveLine(tx, cfg, bill, 1);
+    await serveLine(tx, cfg, bill, 2);
+    return reprint!.id;
+  });
+  const jobs = await pull();
+  expect(
+    await asApp(async (tx) => (await printJobsFor(tx)).find((j) => j.id === copy)?.status),
+  ).toBe("printing");
+  expect(jobs.map((job) => job.id)).toEqual([copy]);
+});
+
+it("ends finished tickets in the same batch even behind live work", async () => {
+  const { order, cfg, pull } = await kitchen();
+  await order();
+  const served = await order();
+  await asApp((tx) => serveLine(tx, cfg, served, 1));
+  const [live, finished] = await asApp(printJobsFor);
+  expect((await pull()).map((j) => j.id)).toEqual([live!.id]);
+  expect((await asApp(printJobsFor)).find((j) => j.id === finished!.id)?.status).toBe("failed");
+});
+
+it("keeps a live allergy correction after Undo Served even if the original was skipped", async () => {
+  const { order, cfg, pull } = await kitchen();
+  const bill = await order();
+  await asApp((tx) => serveLine(tx, cfg, bill, 1));
+  expect(await pull()).toEqual([]);
+  await asApp(async (tx) => {
+    await unserveLine(tx, cfg, bill, 1);
+    const [item] = await tx.select().from(ticketItems);
+    await enqueueAllergyCorrectionSlips(tx, cfg, bill, [
+      {
+        workingOrderLineId: item!.workingOrderLineId,
+        stationId: item!.stationId!,
+        quantity: 1000,
+        wasStarted: false,
+        allergyBlock: null,
+      },
+    ]);
+  });
+  const [, correction] = await asApp(printJobsFor);
+  expect((await pull()).map((j) => j.id)).toEqual([correction!.id]);
 });

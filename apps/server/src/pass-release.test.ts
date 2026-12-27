@@ -52,7 +52,8 @@ import { fireOrderLines } from "./working-order-kitchen-service.js";
 import { type OrderLinePatch } from "./working-order-edit-state.js";
 import { routingOnce } from "./working-order-kitchen-fire.js";
 import { markServed, unmarkServed } from "./working-order-serving.js";
-import { cancelItemForTest } from "./testing/cancel-line.js";
+import { addPrintAgent, claimJobs, receiptPrinter } from "./testing/venue-printing.js";
+import { cancelLine, cancelItemForTest } from "./testing/cancel-line.js";
 import { cancelItem } from "./line-cancel.js";
 import { readCancellationContext } from "./line-cancel-context.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -247,6 +248,24 @@ function thrown(attempt: () => unknown): unknown {
 }
 
 describe("A773 pass release: set and stamps", () => {
+  it("skips unseen Fire and Undo on both printers when the dish is cancelled", async () => {
+    const { venue, hot } = await hotAndCold();
+    const agent = await addPrintAgent({ db });
+    const copies = [await receiptPrinter({ db }), await receiptPrinter({ db })];
+    for (const { id } of copies)
+      await withTransaction(db, (tx) =>
+        attachPrinterToStation(tx, { stationId: venue.stations.grill, printerId: id }),
+      );
+    const fire = askOf((await toFire(hot))[0]!);
+    await release(venue, hot, fire);
+    await release(venue, hot, { ...fire, submissionId: randomUUID(), undoOf: fire.submissionId });
+    await withTransaction(db, (tx) => cancelLine(tx, venue.cfg, venue.party.tabId, 1));
+    for (const { id } of copies) {
+      expect((await printedAt(id)).length).toBeGreaterThanOrEqual(2);
+      expect((await claimJobs({ db }, agent, id)).map((j) => decodeTicket(j.payload))).toEqual([]);
+    }
+  });
+
   it("keeps the previous queue time and only this Fire's jobs on the box for Undo", async () => {
     const f = await hotAndCold();
     const ask = askOf((await toFire(f.hot))[0]!);
@@ -1126,6 +1145,19 @@ describe("A773 pass release: paper", () => {
       });
     return { v, p, first, change, jobs, notices, station, stationId, submit, printerId, before };
   }
+
+  it("skips a dish's allergy change with its unseen ticket and cancellation", async () => {
+    const { v, p, first, change, stationId } = await allergyOrder(false);
+    const { id } = await receiptPrinter({ db });
+    const agent = await addPrintAgent({ db });
+    await inTx(v, (tx) => attachPrinterToStation(tx, { stationId, printerId: id }));
+    const by = await passOn(v, "Every pass", null);
+    await release(v, by, askOf(await cardOf(by, first)));
+    await change(CURRENT.who, "New tools");
+    expect((await printedAt(id)).at(-1)).toContain("New tools");
+    await inTx(v, (tx) => cancelLine(tx, v.cfg, p.tabId, 1));
+    expect((await claimJobs({ db }, agent, id)).map((j) => decodeTicket(j.payload))).toEqual([]);
+  });
 
   it("sends an allergy edit to the HOLD printer while waiting for the pass and repeats it at Fire", async () => {
     const { v, p, first, change, notices, printerId } = await allergyOrder(true);
