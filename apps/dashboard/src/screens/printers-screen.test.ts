@@ -7515,7 +7515,7 @@ it("keeps the missing-agent explanation separate from the last successful print"
   });
   await flush(el);
   expect(timeSentence(q(el, "[data-test=printer-section-status] p"))).toEqual({
-    text: "Ningún agente de impresión la detecta. Último envío {time}.",
+    text: `Ningún agente de impresión la detecta. ${t("printers.list_last_printed")} {time}.`,
     at: lastPrintAt,
   });
 });
@@ -7574,7 +7574,9 @@ it("describes the named delivery failure and last success in sentences", async (
   await flush(el);
   const summary = q(el, "[data-test=printer-section-status]");
   expect(summary?.querySelector("h3")?.textContent?.trim()).toBe(t("printers.list_unreachable"));
-  expect(summary?.textContent).toMatch(/La impresora rechazó la conexión\s*\.\s*Último envío\s*\./);
+  expect(summary?.textContent?.replace(/\s*\.\s*/g, ". ")).toContain(
+    `La impresora rechazó la conexión. ${t("printers.list_last_printed")}.`,
+  );
   expect(
     [...summary!.querySelectorAll("wt-relative-time")].map((time) => time.getAttribute("datetime")),
   ).toEqual([lastDeliveryFailureAt, lastPrintAt]);
@@ -7603,7 +7605,7 @@ it("names the box in a working printer's last print and shows the compact paper 
   });
   await flush(el);
   expect(timeSentence(q(el, "[data-test=printer-section-status] p"))).toEqual({
-    text: "Último envío {time} a través del servidor.",
+    text: `${t("printers.list_last_printed")} {time} a través del servidor.`,
     at: lastPrintAt,
   });
   expect(q(el, "[data-test=printer-drawer]")?.previousElementSibling?.textContent?.trim()).toBe(
@@ -7789,7 +7791,7 @@ it("shows the elapsed time since the last send to a receipt printer", async () =
       ?.textContent,
   ).toBe("5 dic 2026 11:00");
   expect(timeSentence(shown!.querySelector("p")).text).toBe(
-    "Último envío {time} a través de Kitchen {time} agent.",
+    `${t("printers.list_last_printed")} {time} a través de Kitchen {time} agent.`,
   );
   expect(shown?.textContent).not.toContain("Bar agent");
 });
