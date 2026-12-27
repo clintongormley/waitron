@@ -63,10 +63,11 @@ export async function compareBackupTables(input: {
       added.some((name) => !Object.hasOwn(policy.addedColumns, name))
     )
       return false;
-    // Putting id first lets SQLite use the print_jobs primary-key index.
-    const orderColumns = columns.includes("id")
-      ? ["id", ...columns.filter((name) => name !== "id")]
-      : columns;
+    // Starting with the primary key lets SQLite read by its index instead of sorting whole rows.
+    // A checker may not run PRAGMA, so the key is found by name: any order gives the same answer.
+    const key = ["id", "hash"].find((name) => columns.includes(name));
+    const orderColumns =
+      key === undefined ? columns : [key, ...columns.filter((name) => name !== key)];
     // BINARY overrides a table's collation. Hex breaks SQLite's INTEGER/REAL numeric ties.
     const order = orderColumns
       .flatMap((name) => [`${ident(name)} collate binary`, `hex(${ident(name)}) collate binary`])

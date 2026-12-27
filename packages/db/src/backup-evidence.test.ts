@@ -740,6 +740,61 @@ describe("generated complete core preservation", () => {
   const before = useVenueDb({ migrations: [CORE_MIGRATIONS] });
   const after = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
+  it.each([
+    { table: "media_blobs", detail: "format", values: ["webp", "webp"] },
+    { table: "media_fonts", detail: "name", values: ["Lato", "Inter"] },
+  ])(
+    "reads $table in the order of its hash without sorting the bytes",
+    async ({ table, detail, values }) => {
+      const insert = (db: typeof before.db, hash: string, value: string, bytes: number[]) =>
+        db.run(
+          sql`insert into ${sql.raw(quote(table))} (hash, ${sql.raw(quote(detail))}, bytes) values (${hash}, ${value}, ${Buffer.from(bytes)})`,
+        );
+      const [first, second] = ["a".repeat(64), "b".repeat(64)];
+      const [one, two] = values as [string, string];
+      insert(before.db, first, one, [2]);
+      insert(before.db, second, two, [1]);
+      insert(after.db, second, two, [1]);
+      insert(after.db, first, one, [2]);
+
+      const plans: string[][] = [];
+      const explained = (db: typeof before.db, query: BackupQuery): BackupQuery => ({
+        rows(statement, parameters) {
+          if (statement.includes("order by"))
+            plans.push(
+              db
+                .all<{ detail: string }>(sql.raw(`explain query plan ${statement}`))
+                .map((step) => step.detail),
+            );
+          return query.rows(statement, parameters);
+        },
+      });
+      await queries(before.db, after.db, async (a, b) => {
+        const compare = () =>
+          compareBackupTables({
+            before: explained(before.db, a),
+            after: explained(after.db, b),
+            policies: [{ table, immutable: true, addedColumns: {} }],
+          });
+        expect(await compare()).toBe(true);
+        expect(plans).toHaveLength(2);
+        for (const plan of plans) {
+          expect(plan).not.toContainEqual(expect.stringContaining("TEMP B-TREE"));
+          expect(plan).toContainEqual(expect.stringContaining("USING INDEX"));
+        }
+        const restore = dropTriggers(after.db, table);
+        try {
+          after.db.run(
+            sql`update ${sql.raw(quote(table))} set bytes = x'03' where hash = ${second}`,
+          );
+          expect(await compare()).toBe(false);
+        } finally {
+          restore();
+        }
+      });
+    },
+  );
+
   it("checks every classified table and every captured column, including all append-only evidence", async () => {
     const restores: (() => void)[] = [];
     try {
