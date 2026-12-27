@@ -153,7 +153,9 @@ describe("account mail owner", () => {
     "requests Cloud resets in %s in Valencia",
     async (locale) => {
       await seedVenue(suite.db, { name: "Counter", province: "Valencia" });
-      await suite.db.run(sql`update persons set locale=${locale} where id=${personId}`);
+      await suite.db.run(
+        sql`update persons set locale=${locale}, display_name=${"A<lex>\u200d"} where id=${personId}`,
+      );
       const venueLocale = await readVenueLocale(suite.db);
       await queue();
       const sendCloudEmail = vi.fn(async () => ({ status: "sent" as const }));
@@ -171,7 +173,7 @@ describe("account mail owner", () => {
       expect(sendCloudEmail).toHaveBeenCalledExactlyOnceWith(
         expect.anything(),
         expect.anything(),
-        expect.objectContaining({ class: "password_reset", locale }),
+        expect.objectContaining({ class: "password_reset", locale, greetingName: "Alex" }),
         deps.signal,
       );
     },
@@ -202,8 +204,12 @@ describe("account mail owner", () => {
   it.each(["invitation", "password_reset", "pin_recovery", "sign_in"] as const)(
     "sends a %s through Cloud instead of capture",
     async (purpose) => {
-      if (purpose === "invitation")
+      await seedVenue(suite.db, { name: "Counter", province: "Valencia" });
+      if (purpose === "invitation") {
         await suite.db.run(sql`update persons set status='pending' where id=${personId}`);
+        await suite.db.insert(roles).values({ id: "bar", name: "Bar", nameFolded: "bar" });
+        await suite.db.insert(personRoles).values({ personId, roleId: "bar" });
+      }
       if (purpose === "pin_recovery")
         await withTransaction(suite.db, (tx) => replacePersonPin(tx, personId, hashPin("1234")));
       await queue(purpose);
@@ -239,7 +245,10 @@ describe("account mail owner", () => {
         ...(purpose === "pin_recovery" ? { purpose } : {}),
         ...(purpose === "sign_in" ? { purpose, dashboardOrigin: "https://entry.test:8443" } : {}),
         recipient: "person@example.test",
-        displayName: "Recipient",
+        displayName: "Counter",
+        greetingName: "Recipient",
+        ...(purpose === "invitation" ? { roles: ["staff"] } : {}),
+        ...(purpose === "password_reset" ? { dashboardOrigin: "https://box.test" } : {}),
         locale: "en-GB",
         timeZone: "Europe/Madrid",
         code: expect.stringMatching(
@@ -529,6 +538,7 @@ describe("account mail owner", () => {
           if ("facts" in payload) throw new Error("Expected an account link or code");
           expect(payload).toMatchObject({
             class: "email_change",
+            greetingName: "Recipient",
             recipient: "second@example.test",
             timeZone: "Europe/Madrid",
             locale: transport === "cloud" ? "es-ES" : "en-GB",

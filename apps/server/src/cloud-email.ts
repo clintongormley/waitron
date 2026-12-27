@@ -282,10 +282,12 @@ interface CloudEmailDetails {
   expiresAt: string;
 }
 
-export type CloudAccountEmail = CloudEmailDetails & { recipient: string } & (
+export type CloudAccountEmail = CloudEmailDetails & { recipient: string; greetingName?: string } & (
     | {
         class: "invitation" | "password_reset" | "email_change";
         purpose?: "pin_recovery";
+        roles?: BuiltInRoleKey[];
+        dashboardOrigin?: string;
         code?: string;
         codeExpiresAt?: string;
       }
