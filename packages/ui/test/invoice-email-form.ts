@@ -21,8 +21,9 @@ export async function mountInvoiceEmailForm(
   {
     open = true,
     withDrafts = false,
+    recipient,
     ask = async () => "keep" as const,
-  }: { open?: boolean; withDrafts?: boolean; ask?: ConfirmLeave } = {},
+  }: { open?: boolean; withDrafts?: boolean; recipient?: string; ask?: ConfirmLeave } = {},
 ) {
   const coordinator = withDrafts ? createLeaveCoordinator(ask, window) : undefined;
   if (coordinator) {
@@ -36,6 +37,7 @@ export async function mountInvoiceEmailForm(
   const form = document.createElement("wt-invoice-email-dialog");
   form.labels = emailLabels;
   form.open = open;
+  form.recipient = recipient;
   host.append(form);
   await form.updateComplete;
   const dialog = form.shadowRoot!.querySelector("wt-dialog")!;

@@ -59,6 +59,8 @@ export class WtInvoiceEmailDialog extends LitElement {
   /** Stacks the buttons on an upright phone, for a pair too long to stand side by side there. */
   @property({ type: Boolean, attribute: "stack-on-phone" }) stackOnPhone = false;
   @property({ attribute: false }) labels!: InvoiceEmailLabels;
+  /** The address already filled in when the window opens, ready to send as it is. */
+  @property({ attribute: false }) recipient?: string | undefined;
   @property({ attribute: false }) refusal?: EmailDialogRefusal;
   @property({ attribute: false }) send?: (recipient: string) => void;
 
@@ -116,7 +118,9 @@ export class WtInvoiceEmailDialog extends LitElement {
       },
     });
     this.#scope = scope;
-    scope.commit("");
+    const recipient = this.recipient ?? "";
+    if (changed.has("open")) this.value = recipient;
+    scope.commit(recipient);
     if (coordinator) {
       this.#beforeClose = async (reason) =>
         (await coordinator.request({ scopes: [scope.id], reason, proceed() {} })) === "proceeded";
@@ -141,9 +145,13 @@ export class WtInvoiceEmailDialog extends LitElement {
     if (this.refusal?.recipient || this.refusal?.clearOnEdit) this.#feedback.dismiss("refusal");
   }
 
+  #action(): ReturnType<typeof saveActionState> {
+    const filledIn = this.#scope && this.value.trim() !== "";
+    return filledIn ? { variant: "primary", unchanged: false } : saveActionState(this.#scope);
+  }
+
   #submit(): void {
-    if (!this.isConnected || !this.open || this.busy || saveActionState(this.#scope).unchanged)
-      return;
+    if (!this.isConnected || !this.open || this.busy || this.#action().unchanged) return;
     this.#feedback.press("refusal");
     const recipient = this.value.trim();
     if (!isValidEmail(recipient)) {
@@ -171,7 +179,7 @@ export class WtInvoiceEmailDialog extends LitElement {
       { recipient: fieldError, delivery: invalid ? undefined : refusal?.message },
       new Set(fieldError ? ["recipient"] : []),
     );
-    const action = saveActionState(this.#scope);
+    const action = this.#action();
     return html`<wt-dialog
       data-test="invoice-email-dialog"
       .open=${this.open}

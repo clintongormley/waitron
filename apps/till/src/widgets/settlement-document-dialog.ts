@@ -16,6 +16,7 @@ import {
   deliveryWords,
   deliversAsFullInvoice,
   originalEmailEnded,
+  originalMayHaveArrived,
 } from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
 import { clockTime, currentLocale, earlierCardDeclined, fill, t } from "../i18n/t.js";
@@ -302,18 +303,9 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     this.printDocument = "receipt";
   }
 
-  // The server's `owesOriginal` (apps/server/src/owed-receipts.ts) prints nothing at close beside
-  // any original attempt that may have arrived.
-  #originalMayHaveArrived(): boolean {
-    return (
-      this.deliveries?.history.some(
-        (attempt) => attempt.designation === "original" && attempt.status !== "failed",
-      ) === true
-    );
-  }
-
   #closingState(): "prints" | "switched-off" | "no-printer" | "not-allowed" | null {
-    if (this.receiptDesignation() !== "original" || this.#originalMayHaveArrived()) return null;
+    if (this.receiptDesignation() !== "original" || originalMayHaveArrived(this.deliveries))
+      return null;
     if (!this.canPrintReceipt) return "not-allowed";
     if (this.receiptEquipment === undefined) return null;
     const { resolved: printer, choices } = this.receiptEquipment;
@@ -392,7 +384,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     if (this.shadowRoot?.activeElement?.hasAttribute("data-check-pending"))
       void this.renderRoot.querySelector("till-paid-screen")?.focusBack({ preserveFocus: true });
     if (this.#tapped || !changed.has("result") || this.result === undefined) return;
-    const choice = this.result.invoiceType === "F1" ? "invoice" : "receipt";
+    const full = this.result.invoiceType === "F1" && !this.undelivered?.correction;
+    const choice = full ? "invoice" : "receipt";
     if (choice === this.choice) return;
     this.choice = choice;
     this.printDocument = choice;
@@ -822,7 +815,9 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     const { undelivered } = this;
     if (this.deliveryBusy) return;
     this.deliveryBusy = true;
-    const failed = await undelivered!.print!.send().catch(() => "failed");
+    const failed = await undelivered!
+      .print!.send(this.receiptEquipment?.resolved?.id)
+      .catch(() => "failed");
     if (this.undelivered !== undelivered) return;
     [this.deliveryBusy, this.printed] = [false, !failed];
     this.actionError = failed ? t("invoice.print_failed") : "";
@@ -840,13 +835,15 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   }
 
   /** After a close, a printer picked here answers that none was assigned. */
-  #closedParts({ closed, why }: NonNullable<SettlementDocument["undelivered"]>, full: boolean) {
-    if (closed === undefined)
-      return { why, controls: this.#printButton(this.undelivered?.print?.on) };
+  #closedParts(undelivered: NonNullable<SettlementDocument["undelivered"]>, invoice: boolean) {
+    const { closed, why, correction } = undelivered;
+    const full = invoice && !correction;
+    if (closed === undefined) return { why, controls: this.#printButton(undelivered.print?.on) };
     const status = this.originalReceiptPrint?.status;
     if (
-      this.#originalMayHaveArrived() ||
-      (status !== undefined && status !== "not_queued" && status !== "failed")
+      !correction &&
+      (originalMayHaveArrived(this.deliveries) ||
+        (status !== undefined && status !== "not_queued" && status !== "failed"))
     )
       return { why: "", controls: nothing };
     const printer = (full ? this.invoiceEquipment : this.receiptEquipment)?.resolved;

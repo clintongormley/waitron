@@ -314,6 +314,87 @@ it("closes and prints with one press, then offers Finish table", async () => {
   expect(documentWindow(el)).toBeUndefined();
 });
 
+describe("a reopened bill with nothing owed", () => {
+  const CORRECTED = ["Print corrected receipt", "Email corrected receipt"];
+  const corrects = (over: object) => ({
+    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], ...over }),
+  });
+  const due = corrects({ emailAvailable: true, correctionDue: { fullInvoice: false } });
+  const correction = { saleId: "sale-2", fullInvoice: false };
+
+  it("follows the box, reading it again after another till's change", async () => {
+    const stream = liveReadFixture();
+    const api = {
+      readLiveEvents: stream.read,
+      ...corrects({ emailAvailable: true, nothingToCorrect: true }),
+    };
+    const { el, box } = await openPaid({ bill: { reopened: true }, api });
+    expect(words(el)).toEqual(["Close, no changes"]);
+    stream.event("ready");
+    api.getInvoiceDeliveryOptions.mockResolvedValue({ emailAvailable: true, printers: [] });
+    box.revision++;
+    stream.event("change", '[{"type":"working_orders"}]');
+    await expect.poll(() => words(el)).toEqual(CORRECTED);
+    await expect.poll(() => foot(el).map((button) => button.disabled)).toEqual([false, false]);
+  });
+
+  it("closes with one press, the box printing its one document", async () => {
+    const requestEmailDelivery = vi.fn();
+    const { el, api, box } = await openPaid({
+      bill: { reopened: true },
+      api: { ...due, requestEmailDelivery },
+    });
+    vi.mocked(api.closeZeroBill).mockImplementation(async () => {
+      box.status = "settled";
+      return { ...invoiceOf("120.00"), correction: { ...correction, way: "printed" } };
+    });
+    press(el, "print");
+    press(el, "print");
+    await expect.poll(() => words(el)).toEqual(["Finish table"]);
+    const sent = vi.mocked(api.closeZeroBill).mock.calls.map(([, { receipt }]) => receipt);
+    expect(sent).toEqual([{ medium: "print" }]);
+    expect(api.printReceipt).not.toHaveBeenCalled();
+    expect(requestEmailDelivery).not.toHaveBeenCalled();
+    expect(documentWindow(el)).toBeUndefined();
+  });
+
+  it("opens the window that prints the correction no printer took, by its sale", async () => {
+    const reprintTransaction = vi.fn().mockResolvedValue(undefined);
+    const { el, api, box } = await openPaid({
+      bill: { reopened: true },
+      equipment: noPrinter,
+      api: {
+        ...due,
+        reprintTransaction,
+        setDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
+        getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "done" }),
+        getReceiptEmailDeliveries: vi.fn().mockResolvedValue(NOT_DELIVERED),
+      },
+    });
+    vi.mocked(api.closeZeroBill).mockImplementation(async () => {
+      box.status = "settled";
+      return { ...invoiceOf("120.00"), correction: { ...correction, way: "listed" } };
+    });
+    press(el, "print");
+    await expect
+      .poll(() => text(documentWindow(el)?.querySelector("[data-undelivered]")))
+      .toBe("No receipt printer is assigned to this device.");
+    const shown = documentWindow(el)!;
+    const picker = () => shown.querySelector<HTMLElement>("[data-test=invoice-printer-toggle]");
+    await expect.poll(() => text(picker())).toBe("Receipt printer: None");
+    picker()!.click();
+    await expect.poll(() => shown.querySelector("wt-combobox")).not.toBeNull();
+    await chooseOption(shown.querySelector("wt-combobox")!, BAR_PRINTER.id);
+    const print = () => shown.querySelector<HTMLElement>("[data-print-undelivered]");
+    await expect.poll(() => text(print())).toBe(`Print on ${BAR_PRINTER.name}`);
+    print()!.click();
+    await expect
+      .poll(() => reprintTransaction.mock.calls)
+      .toEqual([["sale-2", undefined, BAR_PRINTER.id]]);
+    expect(api.printReceipt).not.toHaveBeenCalled();
+  });
+});
+
 it("keeps the buttons greyed until the closed bill has been read again", async () => {
   const { el, api, box } = await openPaid();
   let answer!: () => void;

@@ -170,7 +170,7 @@ export class TableOrderPaySummary {
     return id !== undefined && this.#closing === id;
   }
 
-  /** An open bill with dishes, none in the basket, and nothing left to pay or give back: the foot closes it. */
+  /** An open bill with dishes, or reopened, none in the basket, and nothing left to pay or give back: the foot closes it. */
   #nothingLeft(draft: WorkingOrderStore | null): boolean {
     const { screen } = this;
     const bill = this.options.shownBill;
@@ -181,7 +181,7 @@ export class TableOrderPaySummary {
       bill !== undefined &&
       mayClosePaid(bill, this.balanceShown()) &&
       screen.billLinesState === "ready" &&
-      screen.lines.length > 0 &&
+      (screen.lines.length > 0 || bill.reopened === true) &&
       screen.billDraftReady &&
       screen.retainedDraft === null &&
       !this.billHasUnsent() &&

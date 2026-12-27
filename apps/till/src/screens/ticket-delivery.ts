@@ -23,6 +23,13 @@ export function originalEmailEnded(status: InvoiceDeliveryStatus | null | undefi
   );
 }
 
+// The server's `owesOriginal` (apps/server/src/owed-receipts.ts) prints nothing at close beside
+// any original attempt that may have arrived.
+export const originalMayHaveArrived = (status: InvoiceDeliveryStatus | null | undefined): boolean =>
+  status?.history.some(
+    ({ designation, status: ended }) => designation === "original" && ended !== "failed",
+  ) === true;
+
 export function invoiceDeliveryRefusalOf(error: unknown) {
   const { code, field } = (error ?? {}) as { code?: unknown; field?: unknown };
   return typeof code !== "string" ? {} : typeof field === "string" ? { code, field } : { code };

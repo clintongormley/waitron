@@ -457,6 +457,10 @@ export const galicianOrderEntry = {
   "table.finish_invoice_to_print": "Factura por imprimir",
   "table.finish_receipt_to_issue": "Tícket por emitir",
   "table.finish_invoice_to_issue": "Factura por emitir",
+  "table.finish_corrected_receipt_to_print": "Tícket corrixido por imprimir",
+  "table.finish_corrected_invoice_to_print": "Factura corrixida por imprimir",
+  "table.finish_corrected_receipt_to_issue": "Tícket corrixido por emitir",
+  "table.finish_corrected_invoice_to_issue": "Factura corrixida por emitir",
   "table.fire_group_body": "Envíase agora á estación: {summary}",
   "table.fire_group_title": "Queres enviar este grupo?",
   "table.flag_choices":

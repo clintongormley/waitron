@@ -50,9 +50,16 @@ type ClosingFoot = ReturnType<PaidBillClose["buttons"]> & {
   onPress(way: CloseWay): void;
 };
 
-/** What the button closing a bill `way` says, `full` when the bill closes as a full invoice. */
-export function closeWord(way: CloseWay, full: boolean) {
+/** What the button closing a bill `way` says, `full` when the bill closes as a full invoice, and
+ * `correction` what closing it again corrects. */
+export function closeWord(
+  way: CloseWay,
+  full: boolean,
+  correction?: ReturnType<PaidBillClose["buttons"]>["correction"],
+) {
+  if (correction === "unchanged") return "close_paid.no_changes";
   if (way === "close") return "deferred_close.close";
+  if (correction) return `close_paid.${way}_corrected_${correction}` as const;
   if (way === "print") return full ? "payment.print_invoice" : "action.print_receipt";
   return full ? "payment.email_invoice" : "payment.email_receipt";
 }
@@ -254,7 +261,7 @@ function closingButtons(closes: ClosingFoot, busy: boolean): TemplateResult {
   const ways = (["print", "email"] as const).filter((way) => closes[way]);
   const off = busy || closes.waiting;
   return html`${
-    ways.length === 0
+    ways.length === 0 && closes.correction !== "unchanged"
       ? html`<p slot="message" data-receipt-no-way>${t("payment.receipt_no_way")}</p>`
       : nothing
   }${(ways.length === 0 ? (["close"] as const) : ways).map(
@@ -264,7 +271,7 @@ function closingButtons(closes: ClosingFoot, busy: boolean): TemplateResult {
         variant=${n === 0 ? "primary" : "secondary"}
         .disabled=${off}
         @click=${() => !off && closes.onPress(way)}
-        >${t(closeWord(way, !!closes.invoice))}</wt-button
+        >${t(closeWord(way, !!closes.invoice, closes.correction))}</wt-button
       >`,
   )}`;
 }

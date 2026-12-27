@@ -76,8 +76,10 @@ export type SettlementDocument = {
   undelivered?: {
     refunded: string;
     why: string;
-    print?: { on?: string; send(): Promise<void> };
+    print?: { on?: string; send(printerId?: string): Promise<void> };
     closed?: "unassigned" | "unsent";
+    /** Set when a close's document is the correction of the receipt or invoice the window shows. */
+    correction?: true;
   };
   /** Set when the document follows a payment from Find a bill's window. */
   found?: true;

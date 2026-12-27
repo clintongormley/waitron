@@ -2956,6 +2956,37 @@ describe("after a close whose document has not gone out", () => {
     expect(send).toHaveBeenCalledOnce();
   });
 
+  it.each(["F1", "F2"] as const)(
+    "prints a correction on the printer picked, though its %s was printed",
+    async (invoiceType) => {
+      const send = vi.fn().mockResolvedValue(undefined);
+      const { el } = await closedWindow({
+        result: { ...invoiceOf("40.50"), invoiceType },
+        undelivered: {
+          ...{ refunded: "Bill closed.", why, closed: "unassigned", correction: true },
+          print: { send },
+        },
+        deliveries: {
+          ...undelivered()!,
+          originalCompleted: true,
+          history: [
+            {
+              ...{ id: "first", medium: "receipt", designation: "original", status: "sent" },
+              ...{ failureCode: null, personId: "p1", printerHold: null, lateSuccess: false },
+              requestedAt: "2026-11-11T12:00:00.000Z",
+              at: "2026-11-11T12:01:00.000Z",
+            },
+          ],
+        },
+      });
+      expect(parts(el).slice(0, 3)).toEqual(["Bill closed.", why, "Receipt printer: None"]);
+      el.receiptEquipment = roleOf("receipt", bar, [bar]);
+      await el.updateComplete;
+      printOn(el).click();
+      await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith("bar"));
+    },
+  );
+
   it("does not print while the printer picked is still being saved", async () => {
     const { el } = await closedWindow({
       receiptEquipment: roleOf("receipt", bar, [bar]),

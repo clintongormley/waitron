@@ -267,7 +267,9 @@ describe("the till invoice email dialog", () => {
 });
 
 describe("the email window that closes a paid bill", () => {
-  const step = (over: { refusal?: InvoiceEmailRefusal; full?: boolean } = {}) => ({
+  const step = (
+    over: Partial<Omit<NonNullable<CloseEmailFixture["step"]>, "send" | "cancel">> = {},
+  ) => ({
     busy: false,
     full: false,
     refusal: undefined,
@@ -296,6 +298,20 @@ describe("the email window that closes a paid bill", () => {
       expect(field(el).helpText).toBe("");
     },
   );
+
+  it.each([
+    [false, "Email corrected receipt"],
+    [true, "Email corrected invoice"],
+  ])("asks to email a correction, its last address filled in (invoice: %s)", async (full, word) => {
+    const { el, asked } = await mountClose({
+      full,
+      correction: full ? "invoice" : "receipt",
+      address: "ana@example.com",
+    });
+    expect(send(el).textContent!.trim()).toBe(word);
+    send(el).click();
+    expect(asked.send.mock.calls).toEqual([["ana@example.com"]]);
+  });
 
   it("hands over the address and Cancel, and tells no other listener", async () => {
     const { el, asked } = await mountClose();

@@ -581,6 +581,17 @@ export interface BillRefundRequest {
 }
 export type RefundReceiptChoice = { medium: "print" } | { medium: "email"; recipient: string };
 
+/** The correction 0.00 filed when it closed a reopened bill. */
+export type ClosingCorrection = {
+  saleId: string;
+  fullInvoice: boolean;
+  /** `listed` is under Alerts. */
+  way?: "printed" | "emailed" | "listed";
+  recipient?: string;
+};
+/** The bill's receipt, which `correction` can be later than. */
+export type ZeroCloseResult = TillSaleResult & { correction?: ClosingCorrection };
+
 export interface BillRefundResult {
   refund: BillRefundView;
   balance: BillBalance;

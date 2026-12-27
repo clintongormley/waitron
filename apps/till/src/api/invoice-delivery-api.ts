@@ -57,6 +57,8 @@ export interface InvoiceDeliveryOptions {
   emailNeedsReceiptContact: boolean;
   /** Present while closing the bill would file a correction of its receipt or full invoice. */
   correctionDue?: CorrectionDue;
+  /** Present while closing a reopened bill would file nothing. */
+  nothingToCorrect?: true;
 }
 export interface CorrectionDue {
   fullInvoice: boolean;

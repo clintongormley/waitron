@@ -294,6 +294,26 @@ describe("the foot of a bill with nothing left to pay", () => {
     [{ print: false }, [["email", "Email receipt", "primary"]]],
     [{ email: false }, [["print", "Print receipt", "primary"]]],
     [{ print: false, email: false }, [["close", "Close bill", "primary"]]],
+    [
+      { correction: "receipt" },
+      [
+        ["print", "Print corrected receipt", "primary"],
+        ["email", "Email corrected receipt", "secondary"],
+      ],
+    ],
+    [
+      { correction: "invoice" },
+      [
+        ["print", "Print corrected invoice", "primary"],
+        ["email", "Email corrected invoice", "secondary"],
+      ],
+    ],
+    [{ correction: "receipt", print: false }, [["email", "Email corrected receipt", "primary"]]],
+    [{ correction: "receipt", print: false, email: false }, [["close", "Close bill", "primary"]]],
+    [
+      { correction: "unchanged", print: false, email: false },
+      [["close", "Close, no changes", "primary"]],
+    ],
   ])("draws %o in place of Pay and Send", async (over, expected) => {
     const { el, closes } = await mountClosing(over);
     const drawn = buttons(el);
@@ -301,7 +321,7 @@ describe("the foot of a bill with nothing left to pay", () => {
       expected,
     );
     expect(said(el)?.textContent?.trim()).toBe(
-      expected[0]![0] === "close" ? "The receipt cannot be printed or emailed." : undefined,
+      expected[0]![1] === "Close bill" ? "The receipt cannot be printed or emailed." : undefined,
     );
     for (const b of drawn) await userEvent.click(b);
     expect(closes.onPress.mock.calls).toEqual(expected.map(([way]) => [way]));
@@ -336,4 +356,18 @@ describe("the foot of a bill with nothing left to pay", () => {
         expect(inner(b).scrollWidth).toBeLessThanOrEqual(inner(b).clientWidth);
     },
   );
+
+  it.each(
+    ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"].flatMap((locale) =>
+      ["receipt", "invoice"].map((correction) => [locale, correction]),
+    ),
+  )("fits the corrected pair at 390 in at most two lines each (%s, %s)", async (locale, what) => {
+    setLocale(locale);
+    await page.viewport(390, 844);
+    const { el } = await mountClosing({ correction: what });
+    for (const b of buttons(el)) {
+      expect(lines(b)).toBeLessThanOrEqual(2);
+      expect(inner(b).scrollWidth).toBeLessThanOrEqual(inner(b).clientWidth);
+    }
+  });
 });

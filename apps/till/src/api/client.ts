@@ -25,6 +25,9 @@ import type {
   ShownInvoice,
   Tender,
   PayOutcome,
+  ClosingCorrection,
+  RefundReceiptChoice,
+  ZeroCloseResult,
 } from "./payments-api.js";
 import type { LateSend } from "./drafts-api.js";
 import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "./invoice-delivery-api.js";
@@ -148,6 +151,8 @@ type WholeBillTender = Omit<
 > & {
   /** The Counter order's revision the screen showed when 0.00 closes it. */
   revision?: number;
+  /** How a reopened bill's correction goes when 0.00 closes it; absent, as its last receipt did. */
+  receipt?: RefundReceiptChoice;
 };
 
 type CounterPaymentEdit = {
@@ -195,7 +200,12 @@ type WholeCollectionArgs = [
 type WholeBillResult =
   | (BillPaymentResult & { noPaymentTaken?: true })
   | { outcome: "unknown"; invoice?: never }
-  | { outcome: "settled"; balance: BillBalance; invoice: TillSaleResult };
+  | {
+      outcome: "settled";
+      balance: BillBalance;
+      invoice: TillSaleResult;
+      correction?: ClosingCorrection;
+    };
 
 type InvoiceChoiceBody = Parameters<OrdersApi["setOrderInvoiceChoice"]>[1];
 
@@ -414,8 +424,9 @@ export class TillApi extends FindBillApi {
       | "shownInvoice"
       | "receiptLanguage"
       | "revision"
+      | "receipt"
     >,
-  ): Promise<TillSaleResult> {
+  ): Promise<ZeroCloseResult> {
     const result = await this.#payWholeBill(
       id,
       sent ? "placed" : "open",
@@ -425,7 +436,8 @@ export class TillApi extends FindBillApi {
       { closeZero: true },
     );
     if (result.invoice === undefined) throw { code: "bill.payments_received", workingOrderId: id };
-    return result.invoice;
+    const correction = result.outcome === "settled" ? result.correction : undefined;
+    return { ...result.invoice, ...(correction && { correction }) };
   }
 
   pendingSimulationOutcome(id: string): BillPaymentRequest["simulationOutcome"] {
@@ -723,6 +735,7 @@ export class TillApi extends FindBillApi {
       tender.simulationOutcome,
       tender.receiptLanguage,
       tender.shownInvoice,
+      tender.receipt,
       basket === undefined ? null : basketFields,
     ]);
     const pending = this.#unansweredWholeBills.get(id);

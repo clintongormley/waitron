@@ -24,6 +24,7 @@ export function openingTablePane(
 ): "order" | "menu" | undefined {
   if (
     bill?.status === "settled" ||
+    bill?.reopened ||
     screen.billLinesState === "failed" ||
     (screen.embedded && screen.activeTableId === undefined) ||
     (screen.billLinesState === "ready" && screen.lines.length > 0) ||

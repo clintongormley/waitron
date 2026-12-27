@@ -2574,6 +2574,47 @@ describe("TillApi", () => {
     expect(bodies[0]).not.toHaveProperty("sent");
   });
 
+  it("sends the correction's chosen way, answers what became of it, and repeats a close that got no answer", async () => {
+    const correction = { saleId: "sale-2", fullInvoice: false, way: "listed" };
+    const settled = { outcome: "settled", invoice: { invoiceNumber: "A/7" }, correction };
+    const fetchStub = wholeBillReplies("open", "0.00", settled, () => {
+      throw new TypeError("lost");
+    });
+    const api = new TillApi("", fetchStub);
+    const bill = {
+      method: "cash",
+      expectedEdit: null,
+      dining: "eat_in",
+      shownInvoice: null,
+      receipt: { medium: "print" },
+    } as const;
+    await expect(api.closeZeroBill("wo1", bill)).rejects.toThrow("lost");
+    expect(await api.closeZeroBill("wo1", bill)).toEqual({ invoiceNumber: "A/7", correction });
+    const [first, again] = postedBodies(fetchStub);
+    expect(first).toMatchObject({ receipt: { medium: "print" } });
+    expect(again).toEqual(first);
+    expect(fetchStub.mock.calls.filter(([, init]) => init.method === "GET")).toHaveLength(1);
+  });
+
+  it("does not repeat a printed close that got no answer when staff then ask for email", async () => {
+    const fetchStub = wholeBillReplies("open", "0.00", { outcome: "settled", invoice: {} }, () => {
+      throw new TypeError("lost");
+    });
+    const api = new TillApi("", fetchStub);
+    const bill = {
+      method: "cash",
+      expectedEdit: null,
+      dining: "eat_in",
+      shownInvoice: null,
+    } as const;
+    await expect(
+      api.closeZeroBill("wo1", { ...bill, receipt: { medium: "print" } }),
+    ).rejects.toThrow("lost");
+    const receipt = { medium: "email", recipient: "ana@example.com" } as const;
+    await api.closeZeroBill("wo1", { ...bill, receipt });
+    expect(postedBodies(fetchStub)[1]).toMatchObject({ receipt });
+  });
+
   it("sends only an explicit zero close when Pay's saved bill now owes money", async () => {
     const error = { code: "management.request_invalid", params: { field: "amount" } };
     const fetchStub = wholeBillReplies("open", "4.00", {}, () => jsonResponse({ error }, 400));

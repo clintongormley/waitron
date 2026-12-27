@@ -106,6 +106,11 @@ export function tablePaidBillTill(app: TillApp["viewOptions"]): PaidBillCloseTil
       dining: app.dining().tableBillDining(billId),
       shownInvoice: shownInvoiceFor(app.payInvoiceFacts(), billId),
     }),
+    reopened: (billId) => {
+      const row = bill.partyBills.find((each) => each.workingOrderId === billId);
+      if (!row?.reopened) return undefined;
+      return [row.revision, row.total, row.outstanding, row.overpaid].join();
+    },
     documentDelivery: () => app.documentDelivery(),
     shows: (billId) => bill.activeTabId === billId && bill.orderScreenShown(),
     say: (error) => (bill.errorKey = error),

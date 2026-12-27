@@ -63,12 +63,13 @@ export function renderInvoiceEmailDialog(
     open
     ?stack-on-phone=${closing !== undefined}
     .busy=${busy}
+    .recipient=${closing?.address}
     .labels=${{
       heading: t(copy ? "invoice.email_copy" : "invoice.email_send"),
       address: t("invoice.email"),
       ...(note ? { note } : {}),
       invalid: t("invoice.email_invalid"),
-      send: t(closing ? closeWord("email", closing.full) : "action.send"),
+      send: t(closing ? closeWord("email", closing.full, closing.correction) : "action.send"),
       cancel: t("action.cancel"),
     }}
     .refusal=${guard([refusal], () =>

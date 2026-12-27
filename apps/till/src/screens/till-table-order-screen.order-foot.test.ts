@@ -1282,11 +1282,23 @@ describe("the foot of an open bill with nothing left to pay", () => {
       { bills: [{ ...exact, total: "0.00", hasPayments: false }], draftStore: null },
     ],
     ["on a till that takes orders for a person who takes no payment", TAKES_ORDERS_ONLY],
+    [
+      "reopened and exactly paid, for a person who takes no payment",
+      { ...TAKES_ORDERS_ONLY, bills: [{ ...exact, reopened: true }] },
+    ],
+    [
+      "reopened with every dish cancelled",
+      {
+        bills: [{ ...exact, reopened: true, total: "0.00", hasPayments: false }],
+        billBalance: null,
+        lines: [],
+      },
+    ],
   ])("closes a bill %s in place of Pay and Send", async (_, over) => {
     const free = over.bills?.[0]?.total === "0.00";
     const { el, closing } = await mountPaid({
       ...over,
-      ...(free ? { billBalance: null, lines: [FREE_DISH] } : {}),
+      ...(free ? { billBalance: null, lines: over.lines ?? [FREE_DISH] } : {}),
     });
     expect(feet(el)).toEqual(PAIR);
     expect(el.shadowRoot!.querySelector("till-tender-pay")).toBeNull();
@@ -1326,7 +1338,14 @@ describe("the foot of an open bill with nothing left to pay", () => {
   });
 
   it.each<[string, Partial<TillTableOrderScreen>]>([
-    ["reopened", { bills: [{ ...exact, reopened: true }] }],
+    [
+      "reopened and still owing",
+      { bills: [{ ...exact, reopened: true, outstanding: "4.00" }], billBalance: null },
+    ],
+    [
+      "reopened and overpaid",
+      { bills: [{ ...exact, reopened: true, overpaid: "2.00" }], billBalance: null },
+    ],
     [
       "printed and waiting for payment",
       { bills: [{ ...exact, status: "placed", invoiceNumber: "A/1" }] },

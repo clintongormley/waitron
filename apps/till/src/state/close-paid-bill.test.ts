@@ -13,6 +13,7 @@ import { TillApi } from "../api/client.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import type { InvoiceDeliveryChoice } from "../api/invoice-delivery-api.js";
 import { setLocale } from "../i18n/t.js";
+import { errorText } from "../widgets/counter-error-message.js";
 import { TillDocumentDelivery } from "../screens/till-document-delivery.js";
 import { PaidBillClose, type PaidBillCloseTill } from "./close-paid-bill.js";
 import type { HeldInvoice } from "./held-invoice.js";
@@ -50,6 +51,9 @@ interface Setup {
   email?: boolean;
   invoice?: HeldInvoice | null;
   printers?: object[];
+  /** The bill's revision, when it is reopened. */
+  reopened?: number;
+  options?: object;
   api?: Record<string, unknown>;
   save?: (id: string, delivery: InvoiceDeliveryChoice) => Promise<void>;
 }
@@ -60,6 +64,8 @@ function setUp({
   email = true,
   invoice = null,
   printers = [],
+  reopened,
+  options,
   api: over = {},
   save = async () => {},
 }: Setup = {}) {
@@ -70,11 +76,13 @@ function setUp({
       printers,
       emailAvailable: email,
       emailNeedsReceiptContact: false,
+      ...options,
     }),
     closeZeroBill: vi.fn().mockResolvedValue(invoice === null ? receipt : fullInvoice),
     printReceipt: vi.fn().mockResolvedValue(undefined),
     requestEmailDelivery: vi.fn().mockResolvedValue({ status: "queued" }),
     getInvoiceDeliveries: vi.fn().mockResolvedValue({ history: [emailAttempt("queued")] }),
+    reprintTransaction: vi.fn().mockResolvedValue(undefined),
     getBillBalance: vi.fn().mockResolvedValue(balanceOf({ outstanding: "0.00" })),
     ...over,
   };
@@ -105,6 +113,7 @@ function setUp({
     receiptLimit: () => null,
     equipment: () => equipment,
     invoice: () => invoice,
+    reopened: () => reopened?.toString(),
     printDelivery: vi.fn(() => toOffice),
     saveDelivery: vi.fn(save),
     request: () => request,
@@ -122,6 +131,7 @@ function setUp({
     request,
     signOut: () => session++,
     leave: () => (shown = undefined),
+    revise: () => reopened!++,
     async ready() {
       flow.buttons(BILL);
       await expect.poll(() => flow.buttons(BILL).waiting).toBe(false);
@@ -728,4 +738,199 @@ describe("another change to the bill", () => {
     expect(till.say).not.toHaveBeenCalled();
     expect(till.refused).not.toHaveBeenCalled();
   });
+});
+
+describe("a reopened bill", () => {
+  const due = { correctionDue: { fullInvoice: false } };
+  const same = { nothingToCorrect: true };
+  /** What the box answers a close that filed `correction`, beside the earlier receipt. */
+  const filed = (correction?: object) => ({
+    closeZeroBill: vi.fn().mockResolvedValue({ ...receipt, ...(correction && { correction }) }),
+  });
+  const corrected = (over: object) => ({ saleId: "sale-2", fullInvoice: false, ...over });
+  const sentReceipt = ({ api }: Till) =>
+    api.closeZeroBill.mock.calls.map(([, bill]) => (bill as { receipt?: object }).receipt);
+  /** The till sent no document of its own. */
+  const sentNothing = ({ api, till }: Till) => {
+    expect(api.printReceipt).not.toHaveBeenCalled();
+    expect(api.requestEmailDelivery).not.toHaveBeenCalled();
+    expect(till.saveDelivery).not.toHaveBeenCalled();
+  };
+
+  it.each<[string, Setup, object]>([
+    ["a receipt", { options: due }, { print: true, email: true, correction: "receipt" }],
+    [
+      "a full invoice, on a till that may not print",
+      { options: { correctionDue: { fullInvoice: true } }, mayPrint: false },
+      { print: false, email: true, correction: "invoice" },
+    ],
+    ["nothing", { options: same }, { print: false, email: false, correction: "unchanged" }],
+    [
+      "what the box could not work out",
+      { invoice: acme(toOffice) },
+      { print: true, email: true, correction: "invoice" },
+    ],
+  ])("offers the buttons to correct %s, with no invoice line", async (_, setup, buttons) => {
+    const till = setUp({ reopened: 1, ...setup });
+    expect(await till.ready()).toEqual({ ...buttons, waiting: false });
+    const choices = { onChange() {}, onReceipt() {} };
+    expect(till.flow.closes(BILL, null, choices)).toMatchObject({ ...buttons, invoice: null });
+  });
+
+  it("a second change re-reads the button", async () => {
+    const till = setUp({ reopened: 1, options: same });
+    await till.ready();
+    till.api.getInvoiceDeliveryOptions.mockResolvedValue({ emailAvailable: true, ...due });
+    till.revise();
+    expect(till.flow.buttons(BILL).waiting).toBe(true);
+    expect(await till.ready()).toMatchObject({ print: true, correction: "receipt" });
+    expect(till.api.getInvoiceDeliveryOptions).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not show an answer read before the last change", async () => {
+    const early = deferred<object>();
+    const till = setUp({ reopened: 1, options: due });
+    till.api.getInvoiceDeliveryOptions.mockReturnValueOnce(early.promise);
+    till.flow.buttons(BILL);
+    till.revise();
+    await till.ready();
+    early.resolve({ emailAvailable: true, ...same });
+    await expect.poll(() => till.flow.buttons(BILL).correction).toBe("receipt");
+  });
+
+  it.each(["print", "email"] as const)(
+    "one %s press sends one close, and the till sends no document",
+    async (way) => {
+      const answer = way === "print" ? { way: "printed" } : { way: "emailed", recipient: ANA };
+      const till = setUp({ reopened: 1, options: due, api: filed(corrected(answer)) });
+      await (way === "print" ? press(till) : email(till));
+      expect(sentReceipt(till)).toEqual([
+        way === "print" ? { medium: "print" } : { medium: "email", recipient: ANA },
+      ]);
+      sentNothing(till);
+      expect(till.till.closed).toHaveBeenCalledOnce();
+      expect(undelivered(till)).toBeUndefined();
+      expect(till.till.say.mock.calls).toEqual([[undefined]]);
+    },
+  );
+
+  it("fills in the address the last receipt went to", async () => {
+    const options = { correctionDue: { fullInvoice: false, emailedTo: ANA } };
+    const till = setUp({ reopened: 1, options });
+    await till.ready();
+    await till.flow.press(BILL, "email");
+    expect(till.flow.emailStep(BILL)).toMatchObject({ address: ANA, correction: "receipt" });
+  });
+
+  it("closes with no receipt chosen when nothing changed, and says nothing", async () => {
+    const till = setUp({ reopened: 1, options: same, api: filed() });
+    await press(till, "close");
+    expect(sentReceipt(till)).toEqual([undefined]);
+    sentNothing(till);
+    expect(undelivered(till)).toBeUndefined();
+  });
+
+  it.each<[string, Setup, object, object]>([
+    [
+      "no printer took",
+      { equipment: noPrinter },
+      {},
+      { why: "No receipt printer is assigned to this device.", closed: "unassigned" },
+    ],
+    ["the box only listed", {}, {}, { why: "Receipt not sent", closed: "unsent" }],
+    [
+      "the box only listed, a full invoice's,",
+      {},
+      { fullInvoice: true },
+      { why: "Invoice correction not delivered", closed: "unsent" },
+    ],
+  ])("says so of a correction %s, and prints it by its sale", async (_, setup, over, said) => {
+    const api = filed(corrected({ way: "listed", ...over }));
+    const till = setUp({ reopened: 1, options: due, ...setup, api });
+    await press(till);
+    expect(undelivered(till)).toMatchObject({
+      refunded: "Bill closed.",
+      correction: true,
+      ...said,
+    });
+    sentNothing(till);
+    await undelivered(till)!.print!.send("printer-9");
+    expect(till.api.reprintTransaction.mock.calls).toEqual([["sale-2", undefined, "printer-9"]]);
+  });
+
+  it.each([
+    [false, "paid.receipt_not_sent"],
+    [true, "invoice.corrective_not_delivered"],
+  ])("only says so on a till that may not print (full invoice: %s)", async (fullInvoice, said) => {
+    const api = filed(corrected({ way: "listed", fullInvoice }));
+    const till = setUp({ reopened: 1, options: due, mayPrint: false, api });
+    await email(till);
+    expect(till.till.say.mock.calls.at(-1)).toEqual([said]);
+    expect(till.till.closed.mock.calls[0]![2]).toBeUndefined();
+  });
+
+  it("a lost answer files once, and says what became of the correction", async () => {
+    const till = setUp({
+      reopened: 1,
+      options: due,
+      equipment: noPrinter,
+      api: filed(corrected({ way: "listed" })),
+    });
+    till.api.closeZeroBill.mockRejectedValueOnce(new TypeError("lost"));
+    till.till.refused.mockResolvedValue(true);
+    await press(till);
+    const [first, again, ...more] = till.api.closeZeroBill.mock.calls;
+    expect(again).toEqual(first);
+    expect(more).toEqual([]);
+    expect(undelivered(till)).toMatchObject({ correction: true });
+  });
+
+  it.each<[string, object | undefined, number]>([
+    ["listed", corrected({ way: "listed" }), 1],
+    ["printed", corrected({ way: "printed" }), 0],
+    ["not needed", undefined, 0],
+  ])(
+    "closed by Finish table with its correction %s, sends no choice",
+    async (_, correction, said) => {
+      const till = setUp({ reopened: 1, equipment: noPrinter, api: filed(correction) });
+      await till.flow.closeAsSaved(BILL);
+      expect(sentReceipt(till)).toEqual([undefined]);
+      sentNothing(till);
+      expect(undelivered(till) ? 1 : 0).toBe(said);
+    },
+  );
+
+  it.each([
+    ["bill.nothing_outstanding", "Nothing is left to pay on this bill."],
+    [
+      "bill.refund_in_progress",
+      "A card refund on this bill is still waiting for the card provider.",
+    ],
+    ["bill.unsent_dishes", "This bill still has unsent dishes."],
+    ["clock.unconfirmed", "Can't be recorded: the box is waiting for its time to be confirmed."],
+    ["order.payment_in_flight", "This order already has a card payment in progress."],
+  ])("says the box's reason (%s)", async (code, words) => {
+    const closeZeroBill = vi.fn().mockRejectedValue({ code, status: 409 });
+    const till = setUp({ reopened: 1, options: due, api: { closeZeroBill } });
+    await press(till);
+    const [said] = till.till.say.mock.calls.at(-1)!;
+    expect(errorText(said, [], [])).toBe(words);
+    expect(till.till.refused).toHaveBeenCalledOnce();
+    expect(till.till.closed).not.toHaveBeenCalled();
+  });
+});
+
+it("reads the bill again when the question about allergies is cancelled, after another way was saved", async () => {
+  const unanswered = { code: "allergy.unanswered", status: 409, partyId: "v1" };
+  const till = setUp({
+    invoice: acme({ medium: "email", recipient: ANA }),
+    api: { closeZeroBill: vi.fn().mockRejectedValue(unanswered) },
+  });
+  till.till.allergy = () =>
+    ({ prepare: async () => null }) as unknown as ReturnType<PaidBillCloseTill["allergy"]>;
+  await press(till);
+  expect(till.till.saveDelivery).toHaveBeenCalledOnce();
+  expect(till.till.refused).toHaveBeenCalledOnce();
+  expect(till.till.say.mock.calls).toEqual([[undefined]]);
+  expect(till.till.closed).not.toHaveBeenCalled();
 });
