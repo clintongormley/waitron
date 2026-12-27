@@ -205,9 +205,9 @@ What still needs a person:
   any major but 26, so moving to 27 is a deliberate change.
 - **A Node pull request also moves the box's own Node.** `scripts/deploy-image-env.test.ts` fails until
   it does: [deploy/README.md](../../deploy/README.md) says which files.
-- **Dependabot reports new Node versions only.** When the image is rebuilt with Debian's fixes under
-  the same Node version, its name does not change and nothing tells us; the next release takes the
-  rebuild. Land a Node pull request promptly: until then, releases are built on the older version.
+- **Land Node updates promptly.** Dependabot covers version changes. The nightly
+  [base image check](ci-and-gates.md#released-base-images) follows the names in the latest
+  release. It misses rebuilds published only under a newer version.
 - **An alert whose fixed version no allowed release of its parent accepts gets no Dependabot
   PR.** Its security-update job fails with `security_update_not_possible`, as the `qs` one did on
   2026-09-27: `typed-rest-client` 2.3.1 pins `qs` 6.15.1 exactly, and `@stryker-mutator/core`

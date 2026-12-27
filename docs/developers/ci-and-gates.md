@@ -6937,3 +6937,19 @@ These excerpts are from `CLAUDE.md` at `ce8d3f6f1474733a701ab982996caa898d00b243
 ### Name-filtered test runs
 
 > A focused pass proves only those cases; CI supplies package-wide coverage.
+
+### Released base images
+
+The scheduled run of `image-apt-cache.yml` also checks the release GitHub marks Latest.
+Until there is one, the job exits quietly. It reads the build records of the app, print
+agent and tunnel and compares the recorded slim Node and Debian image digests with the
+current digests under those same names. A digest identifies an image index across platforms.
+A change alone tells you neither which platform changed nor whether it contains a security
+fix. If only the tunnel appears, check the app and print agent too. Their Node tag
+can stop changing when a new version comes out, leaving Debian fixes for the newer
+version. The check misses packages installed separately by the Dockerfiles.
+
+Look for **Waitron release base images changed** in GitHub issues. The job adds new
+differences as comments, dated when it first reports them. Close the issue after a new
+release. Closing it while a difference remains lets the next run open another issue.
+The check builds and publishes nothing.

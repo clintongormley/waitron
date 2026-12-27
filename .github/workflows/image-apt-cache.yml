@@ -69,3 +69,62 @@ jobs:
         with:
           path: ${{ runner.temp }}/image-apt
           key: ${{ steps.apt-key.outputs.key }}
+
+  base-images:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Report changes to released runtime bases
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! release=$(gh release view --json tagName --jq .tagName 2>&1); then
+            [[ $release == 'release not found' ]] && exit 0
+            echo "$release" >&2
+            exit 1
+          fi
+          changes=""
+          for image in waitron waitron-print-agent waitron-tunnel; do
+            ref="ghcr.io/$GH_REPO${image#waitron}:${release#v}"
+            base=$(docker buildx imagetools inspect "$ref" --format '{{json .Provenance}}' |
+              jq -er '.SLSA.buildDefinition.resolvedDependencies[] |
+                (.uri | split("?")[0] | sub("^pkg:docker/"; "") | sub("@"; ":")) as $name |
+                select($name | test("^(node:[0-9.]+-slim|debian:trixie-slim)$")) |
+                [$name, .digest.sha256] | @tsv')
+            read -r name old <<< "$base"
+            index=$(docker buildx imagetools inspect "$name" --format '{{.Manifest.Digest}}') ||
+              { echo "::error::Released base images not checked ($name lookup failed)" >&2; exit 1; }
+            [[ $old =~ ^[a-f0-9]{64}$ && $index =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "Invalid digest for $ref ($name)" >&2; exit 1; }
+            if [[ sha256:$old != "$index" ]]; then
+              changes+="$release $name $old → ${index#sha256:} $image"$'\n'
+            fi
+          done
+          [[ -n $changes ]] || exit 0
+          title="Waitron release base images changed"
+          number=$(gh api --paginate "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D" |
+            jq -sr --arg title "$title" 'add | map(select(.title == $title and (has("pull_request") | not)))[0].number // empty')
+          history=""
+          if [[ -n $number ]]; then
+            history=$(gh issue view "$number" --json body,comments --jq '.body, .comments[].body')
+          fi
+          grouped=$(awk 'NF { image=$NF; NF--; images[$0]=images[$0] (images[$0] ? ", " : "") image }
+            END { for (key in images) print key " for " images[key] }' <<< "$changes")
+          report=""
+          while IFS= read -r line; do
+            if [[ $history != *"$line"* ]]; then
+              report+="- $line"$'\n'
+            fi
+          done <<< "$grouped"
+          [[ -n $report ]] || exit 0
+          body="First seen $(date -u +%F) UTC. A Debian change for the tunnel may also affect the app and print agent even if their Node tag has stopped changing. Released and current base image digests:"$'\n\n'"$report"
+          if [[ -n $number ]]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"$'\nClose this once a newer release is out.'
+          fi
