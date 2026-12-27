@@ -172,7 +172,7 @@ copies.
 
 Keep earlier recovery packs. You may need one of their master keys to open a backup.
 
-On a test box restored from Waitron Cloud, if **Cloud services** says the saved reconnection
+On a box restored from Waitron Cloud, if **Cloud services** says the saved reconnection
 request cannot be read, choose **Get a fresh reconnection request**, then ask the Cloud owner to
 approve the new request in Cloud.
 
@@ -311,15 +311,15 @@ box did not issue then appear under **Invoices AEAT holds that this box did not 
 **Export these cases for your tax adviser** and give them the file. Do not enter those sales again:
 AEAT already has them.
 
-If the venue uses Waitron Cloud, connect the recovered box again:
+If the venue uses Waitron Cloud, connect the recovered box again in **System → Cloud services**.
 
-- In **System → Cloud services**, choose **Connect to Cloud** or **Sign in to Waitron Cloud**,
+- If **Request reconnection** appears, choose it, then **Open Cloud**. Ask the Cloud owner
+  to approve the request there with the code the box shows. Back on the box, choose **Check
+  reconnection**.
+- If the request has expired or you don’t see that button, choose **Connect to Cloud** or **Sign in to Waitron Cloud**,
   whichever appears.
 - If the box shows a code, choose **Open Cloud** and ask the Cloud owner to approve the request
   there. Back on the box, choose **Check connection** and then **Connect this venue**.
-- If **Request reconnection** appears instead, choose it, then **Open Cloud**. Ask the Cloud owner
-  to approve the request there with the code the box shows. Back on the box, choose **Check
-  reconnection**.
 - If remote access is off, choose **Turn on remote access**.
 
 ## An invoice conflict on a running box {#invoice-conflict}

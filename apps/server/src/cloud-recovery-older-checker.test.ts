@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { afterAll, afterEach, expect, it, vi } from "vitest";
-import { openVenueDatabase } from "@waitron/db";
+import { openVenueDatabase, readDeploymentEnvironment } from "@waitron/db";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { appliedSchemaVersion, manifestSets } from "@waitron/migrations";
 import { createFirstSetupCoordinator } from "@waitron/provisioning";
@@ -87,6 +87,7 @@ async function emptyBox(
   { file, request, verification }: Awaited<ReturnType<typeof checkedCopy>>,
   box: BackupVerificationTarget,
   migrationsRoot: string | null,
+  environment: "production" | "copy" = "production",
 ) {
   vi.mocked(targetRuntime.currentBackupVerificationTarget).mockReturnValue(box);
   const stateDir = await mkdtemp(join(scratch, "state-"));
@@ -110,7 +111,7 @@ async function emptyBox(
   const client = createCloudRecoveryClient({
     stateDir,
     origin: "https://cloud.example.test",
-    environment: "production",
+    environment,
     snapshotProtocol: 2,
     target: () => box,
     download: (_grant, path) => copyFile(file, path),
@@ -223,10 +224,24 @@ async function emptyBox(
         migrationsRoot,
         log: () => {},
         timeServiceSynchronised,
-        readEnvironment: async () => "production",
+        readEnvironment: async (fallback) =>
+          environment === "copy" ? (fallback ?? "preproduction") : environment,
       }),
   };
 }
+
+it("places a checked Live archive on a blank box with no configured environment", async () => {
+  const cloud = await emptyBox(await checkedCopy(today), boxDescription(null), null, "copy");
+  await cloud.choose();
+  await cloud.stage(await cloud.newInstallation());
+  expect(await cloud.restart()).toBe(true);
+  const store = await openVenueDatabase(cloud.venueDir);
+  try {
+    expect(await readDeploymentEnvironment(store.venue)).toBe("production");
+  } finally {
+    await store.close();
+  }
+});
 
 it.each([
   ["from another release with the same migrations", null, 0],

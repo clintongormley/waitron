@@ -1444,6 +1444,52 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
     }
   }, 120_000);
 
+  it.each([
+    ["", "copy"],
+    ["production", "production"],
+    ["preproduction", "preproduction"],
+  ])("records the Cloud restore mode with WAITRON_ENV set to '%s'", async (setting, expected) => {
+    beforeServerStarts();
+    const venue = await freshVenue();
+    const runtime = await import("./backup-verification-target.js");
+    const { recoveryVerificationTarget } =
+      await import("./testing/recovery-verification-target.js");
+    const target = vi
+      .spyOn(runtime, "currentBackupVerificationTarget")
+      .mockImplementation(recoveryVerificationTarget);
+    const fetchLocal = globalThis.fetch;
+    const sent = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation((input, init) =>
+        String(input).startsWith("https://cloud.example.test/")
+          ? Promise.resolve(new Response(null, { status: 503 }))
+          : fetchLocal(input, init),
+      );
+    try {
+      await withSetupBoot(
+        venue.directory,
+        {
+          WAITRON_ENV: setting,
+          WAITRON_MANAGEMENT_RP_ID: "dashboard.example.com",
+          WAITRON_MANAGEMENT_ORIGIN: "https://dashboard.example.com",
+          WAITRON_CLOUD_ORIGIN: "https://cloud.example.test",
+        },
+        async ({ post, stateDir }) => {
+          const reply = await post("/setup-api/cloud-recovery/start", { method: "POST" });
+          expect(reply.status).toBe(503);
+          expect(
+            JSON.parse(await readFile(join(stateDir, "cloud/recovery.json"), "utf8")).environment,
+          ).toBe(expected);
+        },
+      );
+    } finally {
+      sent.mockRestore();
+      target.mockRestore();
+      await venue.store.close();
+      await rm(venue.directory, { recursive: true, force: true });
+    }
+  });
+
   it("saves a practice venue under the name its setup page showed, on the label too", async () => {
     beforeServerStarts();
     const venue = await freshVenue();

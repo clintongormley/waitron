@@ -4,7 +4,7 @@ import { catalanSignInAndShell } from "./sign-in-shell.js";
 export const catalanCloudAndEmail = {
   "cloud.intro": "Després de restaurar una còpia, torna a connectar el local.",
   "cloud.replacement_intro":
-    "Torna a connectar aquest servidor de prova restaurat al seu local de Cloud.",
+    "Torna a connectar aquest servidor restaurat amb el seu restaurant a Cloud.",
   "cloud.replacement_request": "Sol·licita la reconnexió",
   "cloud.replacement_reissue": "Obtén una nova sol·licitud de reconnexió",
   "cloud.replacement_check": "Comprova la reconnexió",
@@ -331,7 +331,7 @@ export const valencianCloudAndEmail = {
   "cloud.open": "Obri Cloud",
   "cloud.replacement_reissue": "Obtín una nova sol·licitud de reconnexió",
   "cloud.replacement_intro":
-    "Torna a connectar este servidor de prova restaurat al seu local de Cloud.",
+    "Torna a connectar este servidor restaurat amb el seu restaurant en Cloud.",
   "cloud.replacement_warning":
     "Mantín fora de servei el servidor anterior. Després de l’aprovació, cal comprovar per separat l’accés a Cloud i les còpies de seguretat.",
   "cloud.replacement_waiting": "Esperant que el titular del compte de Cloud aprove la substitució.",

@@ -290,6 +290,21 @@ describe("runEntry", () => {
       await rm(stateDir, { recursive: true, force: true });
     }
   });
+  it.each([undefined, "", "dev", "preproduction"])(
+    "uses the verified Live copy only when WAITRON_ENV is unset (%s)",
+    async (setting) => {
+      const runStagedRestore = vi.fn<
+        NonNullable<Parameters<typeof runEntry>[0]["runStagedRestore"]>
+      >(async ({ readEnvironment }) => {
+        expect(await readEnvironment!("production")).toBe(setting ? "preproduction" : "production");
+        return true;
+      });
+      await runEntry(
+        deps({ loadBoxEnv: async (base) => ({ ...base, WAITRON_ENV: setting }), runStagedRestore }),
+      );
+      expect(runStagedRestore).toHaveBeenCalledOnce();
+    },
+  );
   it("uses the box's loaded production environment to place and mark a managed restore", async () => {
     const binding = { requestId: "request", pointId: "point" };
     const markRestored = vi.fn(async () => {});

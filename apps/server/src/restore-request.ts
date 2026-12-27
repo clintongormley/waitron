@@ -338,6 +338,10 @@ export async function stageRestoreRequest<R extends RestoreRequest<RestoreTarget
       assertSource(recoveryOperation, await archiveId());
     }
     const snapshot = await checkSnapshot();
+    if (snapshot && request.environment === "copy") {
+      if (!checked?.environment) cloudRecoveryUnavailable();
+      await snapshot.bindEnvironment(checked.environment);
+    }
     if (request.kind === "archive-file") request.signal?.throwIfAborted();
     await publishRestoreFlow(
       stateDir,
@@ -478,7 +482,7 @@ export interface StagedRestoreDeps {
   recoverySecret?: unknown;
   retireRestoreDiskKey?: RetireRestoreDiskKey;
   recoveryOperationPath?: string;
-  readEnvironment?: () => Promise<DeploymentEnvironment>;
+  readEnvironment?: (fallback?: DeploymentEnvironment) => Promise<DeploymentEnvironment>;
   onManagedCloudRestored?: (
     binding: { requestId: string; pointId: string },
     environment: DeploymentEnvironment,
@@ -641,7 +645,8 @@ async function runHeld(
   const environment: DeploymentEnvironment = marker.environment;
   if (
     marker.managedCloud !== undefined &&
-    environment !== ((await deps.readEnvironment?.()) ?? "preproduction")
+    environment !==
+      ((await deps.readEnvironment?.(snapshot ? environment : undefined)) ?? "preproduction")
   )
     cloudRecoveryUnavailable();
   const operation =

@@ -88,7 +88,7 @@ Se ves «Este servidor non pode restaurar esta copia», **Escolle outra copia** 
 
 Conserva os paquetes de recuperación anteriores. Pode que precises unha das súas chaves mestras para abrir unha copia.
 
-Nun servidor de probas restaurado desde Waitron Cloud, se **Servizos na nube** indica que non pode ler a solicitude de reconexión gardada, escolle **Obtén unha nova solicitude** e pídelle á persoa propietaria da conta de Cloud que aprobe alí a solicitude nova.
+Nun servidor restaurado desde Waitron Cloud, se **Servizos na nube** indica que non pode ler a solicitude de reconexión gardada, escolle **Obtén unha nova solicitude** e pídelle á persoa propietaria da conta de Cloud que aprobe alí a solicitude nova.
 
 ## Acredita o acceso á copia seleccionada {#proof}
 
@@ -151,11 +151,11 @@ Abre **Vendas e impostos → Envío á AEAT** e consulta [Posibles lagoas no his
 
 Cando o servidor teña conexión, comprobará os rexistros da AEAT. As facturas que a AEAT ten e que este servidor non emitiu aparecen en **Facturas que ten a AEAT e que non emitiu este servidor**. Escolle **Exporta estes casos para a asesoría fiscal** e entrégalle o ficheiro. Non volvas rexistrar esas vendas, porque a AEAT xa as ten.
 
-Se o local usa Waitron Cloud, volve conectar o servidor recuperado:
+Se o local usa Waitron Cloud, volve conectar o servidor recuperado en **Sistema → Servizos na nube**.
 
-- En **Sistema → Servizos na nube**, escolle **Conecta con Cloud** ou **Inicia sesión en Waitron Cloud**, a opción que apareza.
+- Se aparece **Solicita a reconexión**, escolle esa opción e despois **Abre Cloud**. Pídelle á persoa propietaria en Cloud que aprobe alí a solicitude co código que amosa o servidor. De volta no servidor, escolle **Comproba a reconexión**.
+- Se a solicitude caducou ou non ves ese botón, escolle **Conecta con Cloud** ou **Inicia sesión en Waitron Cloud**, a opción que apareza.
 - Se o servidor amosa un código, escolle **Abre Cloud** e pídelle á persoa propietaria en Cloud que aprobe alí a solicitude. De volta no servidor, escolle **Comproba a conexión** e despois **Conecta este local**.
-- Se no seu lugar aparece **Solicita a reconexión**, escolle esa opción e despois **Abre Cloud**. Pídelle á persoa propietaria en Cloud que aprobe alí a solicitude co código que amosa o servidor. De volta no servidor, escolle **Comproba a reconexión**.
 - Se o acceso remoto está desactivado, escolle **Activa o acceso remoto**.
 
 ## Un conflito de facturación nun servidor en marcha {#invoice-conflict}

@@ -1624,7 +1624,10 @@ The owner's four answers: no reserved
   before keeps it until a later start (`docs/developers/conventions-data.md`, "Every start takes
   the venue lock"); a box reset also deletes it (`wipe_box`, `deploy/waitron.sh`).
 
-- **Guided Cloud snapshot recovery for test venues is built.** Cloud approval alone does not
+- **Guided Cloud snapshot recovery (D793).** A blank box with no explicit environment uses
+  the checked snapshot’s environment. A restored primary offers **Connect to Cloud** while
+  reconnection awaits approval. The Cloud portal still needs to offer Live snapshots and the
+  full recovery by code still needs a rehearsal (D795). Cloud approval alone does not
   authorize trading or stop another server.
 
 - **Reading a credential does not re-check it against `PURPOSES` — owner decision 2026-09-15.**

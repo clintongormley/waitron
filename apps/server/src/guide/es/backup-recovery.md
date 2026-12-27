@@ -186,7 +186,7 @@ devuelve a la lista de copias.
 Conserva los paquetes de recuperación anteriores. Puede que necesites una de sus claves
 maestras para abrir una copia.
 
-En un servidor de prueba restaurado desde Waitron Cloud, si **Servicios Cloud** dice que no se puede
+En un servidor restaurado desde Waitron Cloud, si **Servicios Cloud** dice que no se puede
 leer la solicitud guardada de reconexión, elige **Obtener una nueva solicitud de reconexión** y pide
 al propietario de Cloud que apruebe la nueva solicitud en Cloud.
 
@@ -335,16 +335,16 @@ tiene y que este servidor no emitió aparecerán entonces en **Facturas que la
 AEAT tiene y este servidor no emitió**. Elige **Exportar estos casos para tu asesor fiscal** y
 entrégale el archivo. No vuelvas a registrar esas ventas: la AEAT ya las tiene.
 
-Si el local usa Waitron Cloud, vuelve a conectar el servidor recuperado:
+Si el local usa Waitron Cloud, vuelve a conectar el servidor recuperado en **Sistema → Servicios Cloud**.
 
-- En **Sistema → Servicios Cloud**, elige **Conectar con Cloud** o **Iniciar sesión en Waitron
+- Si aparece **Solicitar reconexión**, elige esa opción y después **Abrir Cloud**. Pide
+  al propietario de Cloud que apruebe allí la solicitud con el código que muestra el servidor. De
+  vuelta en el servidor, elige **Comprobar reconexión**.
+- Si la solicitud ha caducado o no ves ese botón, elige **Conectar con Cloud** o **Iniciar sesión en Waitron
   Cloud**, la opción que aparezca.
 - Si el servidor muestra un código, elige **Abrir Cloud** y pide al propietario de Cloud que
   apruebe allí la solicitud. De vuelta en el servidor, elige **Comprobar conexión** y después
   **Conectar este local**.
-- Si en su lugar aparece **Solicitar reconexión**, elige esa opción y después **Abrir Cloud**. Pide
-  al propietario de Cloud que apruebe allí la solicitud con el código que muestra el servidor. De
-  vuelta en el servidor, elige **Comprobar reconexión**.
 - Si el acceso remoto está desactivado, elige **Activar el acceso remoto**.
 
 ## Un conflicto de facturación en un servidor en marcha {#invoice-conflict}

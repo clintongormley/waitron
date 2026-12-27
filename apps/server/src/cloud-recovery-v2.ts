@@ -1,5 +1,7 @@
 import { MAX_CLOUD_ARCHIVE_BYTES } from "./cloud-backup-limits.js";
-import { CLOUD_RECOVERY_FILE } from "@waitron/store";
+import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
+import type { RestoreTarget } from "./restore-gate.js";
+import { CLOUD_DIR, CLOUD_RECOVERY_FILE } from "@waitron/store";
 import { createPrivateKey, createPublicKey } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -23,7 +25,7 @@ export interface SnapshotRecoveryVerification {
 }
 interface RecoveryIdentity {
   origin: string;
-  environment: DeploymentEnvironment;
+  environment: RestoreTarget;
   requestId: string;
   publicKey: string;
   privateKey: string;
@@ -173,7 +175,14 @@ export async function readSnapshotRecoveryBinding(
     managedCloud?: { requestId: string; pointId: string };
     snapshotVerification?: SnapshotRecoveryVerification;
   },
-): Promise<{ verification: SnapshotRecoveryVerification; publicKey: string } | undefined> {
+): Promise<
+  | {
+      verification: SnapshotRecoveryVerification;
+      publicKey: string;
+      bindEnvironment: (environment: DeploymentEnvironment) => Promise<void>;
+    }
+  | undefined
+> {
   if (input.snapshotVerification === undefined) {
     try {
       const path = join(stateDir, CLOUD_RECOVERY_FILE);
@@ -217,7 +226,14 @@ export async function readSnapshotRecoveryBinding(
   )
     cloudRecoveryUnavailable();
   assertRequestedByThisBuild(state.target);
-  return { verification, publicKey: state.publicKey };
+  return {
+    verification,
+    publicKey: state.publicKey,
+    async bindEnvironment(environment) {
+      if (state.environment !== "copy" || state.phase !== "staged") cloudRecoveryUnavailable();
+      await saveCloudRecoveryState(stateDir, { ...state, environment });
+    },
+  };
 }
 export function assertSnapshotRecoveryArchive(
   verification: SnapshotRecoveryVerification,
@@ -226,6 +242,12 @@ export function assertSnapshotRecoveryArchive(
 ): void {
   if (verification.archiveSha256 !== sha256 || verification.archiveBytes !== bytes)
     cloudRecoveryUnavailable();
+}
+export async function saveCloudRecoveryState(stateDir: string, value: SavedCloudRecoveryState) {
+  const raw = JSON.stringify(value);
+  if (value.version === 2 && Buffer.byteLength(raw) > 65536) cloudRecoveryUnavailable();
+  await mkdirDurable(join(stateDir, CLOUD_DIR), 0o700);
+  await writeFileDurable(join(stateDir, CLOUD_RECOVERY_FILE), raw, 0o600);
 }
 export async function readCloudRecoveryState(
   stateDir: string,
@@ -242,7 +264,8 @@ export async function readCloudRecoveryState(
       (value.version === 1 && Buffer.byteLength(raw) > 8192) ||
       typeof value.origin !== "string" ||
       (value.environment !== "preproduction" &&
-        (value.version !== 2 || value.environment !== "production")) ||
+        (value.version !== 2 ||
+          (value.environment !== "production" && value.environment !== "copy"))) ||
       !uuid(value.requestId) ||
       typeof value.code !== "string" ||
       !/^\d{8}$/.test(value.code) ||

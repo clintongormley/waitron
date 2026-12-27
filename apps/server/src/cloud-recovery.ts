@@ -1,6 +1,5 @@
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
-import { mkdirDurable, readRestoreFlowPhase, writeFileDurable } from "@waitron/provisioning";
-import { CLOUD_DIR, CLOUD_RECOVERY_FILE } from "@waitron/store";
+import { readRestoreFlowPhase } from "@waitron/provisioning";
 import { generateKeyPairSync, randomInt, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, open, rm, stat, type FileHandle } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
@@ -18,6 +17,7 @@ import {
   assertSnapshotRecoveryTarget,
   cloudRecoveryUnavailable as refuseLocally,
   readCloudRecoveryState,
+  saveCloudRecoveryState,
   readSnapshotRecoveryVerification,
   sameSnapshotRecoveryVerification,
   snapshotRecoveryTarget,
@@ -36,6 +36,7 @@ import { ARCHIVE_DOWNLOAD_PREFIX, RESTORE_STAGING_DIR } from "./restore-staging-
 import { readRestoreFlow } from "./restore-flow.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import type { DeploymentEnvironment } from "./config.js";
+import type { RestoreTarget } from "./restore-gate.js";
 import type { ArchiveFileRestoreRequest } from "./restore-request.js";
 import "./errors.js";
 
@@ -99,10 +100,10 @@ interface Grant {
   expiresAt: string;
   operationExpiresAt: string;
 }
-export interface CloudRecoveryOptions {
+export interface CloudRecoveryOptions<E extends RestoreTarget = DeploymentEnvironment> {
   stateDir: string;
   origin: string;
-  environment: DeploymentEnvironment;
+  environment: E;
   fetch?: typeof fetch;
   storageCa?: string;
   snapshotProtocol?: 2;
@@ -237,9 +238,10 @@ export interface CloudDownloadSlot {
   keep(file: CloudDownload): Promise<void>;
 }
 
-export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
-  if (options.environment === "production" && options.snapshotProtocol !== 2) refuseLocally();
-  const path = join(options.stateDir, CLOUD_RECOVERY_FILE);
+export function createCloudRecoveryClient<E extends RestoreTarget>(
+  options: CloudRecoveryOptions<E>,
+) {
+  if (options.environment !== "preproduction" && options.snapshotProtocol !== 2) refuseLocally();
   const fetchImpl = options.fetch ?? fetch;
   let slot: CloudDownloadSlot | undefined;
   async function discard() {
@@ -277,7 +279,11 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
   }
   async function read(): Promise<SavedState | undefined> {
     const state = await readCloudRecoveryState(options.stateDir);
-    if (state && (state.origin !== options.origin || state.environment !== options.environment))
+    if (
+      state &&
+      (state.origin !== options.origin ||
+        (options.environment !== "copy" && state.environment !== options.environment))
+    )
       refuseLocally();
     return state;
   }
@@ -288,16 +294,14 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
       if (phase === "unreadable") return refuseLocally();
       if (phase !== "staged" && phase !== "placing") {
         delete state.phase;
+        state.environment = options.environment;
         await save(state);
       }
     }
     return state;
   }
   async function save(value: SavedState) {
-    const raw = JSON.stringify(value);
-    if (value.version === 2 && Buffer.byteLength(raw) > 65536) refuseLocally();
-    await mkdirDurable(join(options.stateDir, CLOUD_DIR), 0o700);
-    await writeFileDurable(path, raw, 0o600);
+    await saveCloudRecoveryState(options.stateDir, value);
   }
   function fresh(): SavedState {
     const key = generateKeyPairSync("ed25519");
@@ -577,7 +581,7 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
   }
   async function withSelectedArchive<T>(
     expectedPointId: string,
-    use: (request: ArchiveFileRestoreRequest, state: SavedState) => Promise<T>,
+    use: (request: ArchiveFileRestoreRequest<E>, state: SavedState) => Promise<T>,
     stop?: AbortSignal,
   ): Promise<T> {
     if (stop?.aborted) unavailable();
@@ -673,7 +677,7 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
           kind: "archive-file",
           artifactPath,
           recoveryKey: grant.recoveryKey,
-          environment: state.environment,
+          environment: options.environment,
           managedCloud: { requestId: state.requestId, pointId: p.id },
           ...(verification === undefined ? {} : { snapshotVerification: verification }),
         },
@@ -813,14 +817,14 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
       });
     },
     async preview<T>(
-      review: (request: ArchiveFileRestoreRequest) => Promise<T>,
+      review: (request: ArchiveFileRestoreRequest<E>) => Promise<T>,
       expectedPointId: string,
       stop?: AbortSignal,
     ): Promise<T> {
       return locked(() => withSelectedArchive(expectedPointId, (request) => review(request), stop));
     },
     async restore(
-      stage: (request: ArchiveFileRestoreRequest) => Promise<void>,
+      stage: (request: ArchiveFileRestoreRequest<E>) => Promise<void>,
       expectedPointId: string,
     ): Promise<void> {
       return locked(() =>

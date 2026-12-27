@@ -1,3 +1,5 @@
+import type { ArchiveRequest } from "./restore-request.js";
+import type { RestoreTarget } from "./restore-gate.js";
 import { describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import { createHash } from "node:crypto";
@@ -39,7 +41,7 @@ function setup() {
     binding: vi.fn(async () => ({ requestId, pointId })),
     restore: vi.fn(
       async (
-        _stage: (request: import("./restore-request.js").RestoreRequest) => Promise<void>,
+        _stage: (request: ArchiveRequest<RestoreTarget>) => Promise<void>,
         _pointId: string,
       ) => {
         void _stage;

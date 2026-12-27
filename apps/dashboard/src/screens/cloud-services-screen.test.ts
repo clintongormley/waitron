@@ -270,12 +270,19 @@ it("offers restored server reconnection and a synchronous busy guard", async () 
       isPrimary: true,
       replacementEligible: true,
       replacement: null,
+      endingMenus: [{ menu: "Lunch", address: "lunch" }],
     });
   });
   const { el, host } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
     api,
   });
   await flush(el);
+  expect(el.shadowRoot!.querySelector("#connect")?.textContent).toContain(t("cloud.connect"));
+  const warning = el.shadowRoot!.querySelector("wt-banner")!;
+  expect(warning.textContent).toContain("/lunch");
+  expect(warning.getBoundingClientRect().bottom).toBeLessThan(
+    el.shadowRoot!.querySelector("#connect")!.getBoundingClientRect().top,
+  );
   click(el, "request-reconnection");
   click(el, "request-reconnection");
   expect(calls.filter((url) => url.endsWith("/replacement/prepare"))).toHaveLength(1);
@@ -296,6 +303,8 @@ it("offers restored server reconnection and a synchronous busy guard", async () 
   );
   await expect.poll(() => el.shadowRoot!.textContent).toContain("Waiting for the Cloud owner");
   expect(el.shadowRoot!.querySelector("#check-reconnection")).not.toBeNull();
+  click(el, "connect");
+  await expect.poll(() => calls).toContain("/management-api/cloud/start");
   await expectNoA11yViolations(host);
 });
 
@@ -385,19 +394,25 @@ it.each([
   });
   await expect.poll(() => el.shadowRoot!.querySelector("#check-reconnection")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("#request-reconnection")).toBeNull();
+  expect(el.shadowRoot!.querySelector("#connect")).not.toBeNull();
   click(el, "check-reconnection");
   await expect.poll(() => el.shadowRoot!.textContent).toContain("Cloud owner approved");
+  expect(el.shadowRoot!.querySelector("#connect")).toBeNull();
   expect(checks).toEqual([["/management-api/cloud/replacement/check", {}]]);
 });
 
 it("shows owner approval when registration import is still pending", async () => {
   setLocale("en");
+  const key = "waitron-cloud-sign-in-result";
+  onTestFinished(() => sessionStorage.removeItem(key));
+  sessionStorage.setItem(key, "cancelled");
   const api = new DashboardApi("", async () =>
     Response.json({
       state: "not_connected",
       code: "",
       configured: true,
       isPrimary: true,
+      sameTabSignIn: true,
       replacementEligible: true,
       replacementPending: true,
       replacement: {
@@ -410,6 +425,7 @@ it("shows owner approval when registration import is still pending", async () =>
   );
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
   await expect.poll(() => el.shadowRoot!.textContent).toContain("Cloud owner approved");
+  expect(el.shadowRoot!.textContent).not.toContain(t("cloud.sign_in_cancelled"));
   expect(el.shadowRoot!.textContent).not.toContain("Waiting for the Cloud owner");
   expect(el.shadowRoot!.querySelector("#check-reconnection")).not.toBeNull();
 });
@@ -442,7 +458,7 @@ it.each([
     .poll(() => el.shadowRoot!.querySelector("[data-test=cloud-error]")?.textContent?.trim())
     .toBe(message);
   expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
-  expect(el.shadowRoot!.querySelector("#connect")).toBeNull();
+  expect(el.shadowRoot!.querySelector("#connect")?.textContent?.trim()).toBe(t("cloud.connect"));
   expect(el.shadowRoot!.querySelector("#request-reconnection")).toBeNull();
   await expectNoA11yViolations(host);
 });
@@ -966,6 +982,26 @@ const awaitingCloud = {
 const isStatus = (url: unknown) => String(url).endsWith("/management-api/cloud/status");
 const cloudError = (el: CloudServicesScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=cloud-error]");
+
+it.each(["awaiting_cloud", "complete"])(
+  "leaves the unreadable reconnection request behind once Connect starts (%s)",
+  async (state) => {
+    const api = new DashboardApi("", async () =>
+      Response.json({
+        ...awaitingCloud,
+        state,
+        replacementError: "cloud.replacement_state_invalid",
+      }),
+    );
+    const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+    });
+    await expect
+      .poll(() => el.shadowRoot!.textContent)
+      .toContain(state === "complete" ? t("cloud.connected") : awaitingCloud.code);
+    expect(cloudError(el)).toBeNull();
+  },
+);
 
 it("fills in a screen opened while the server could not be reached once it answers again, and the message goes", async () => {
   setLocale("en");
@@ -1818,12 +1854,14 @@ it.each([
   await expect.poll(() => el.shadowRoot!.textContent).toContain(t("cloud.replacement_intro"));
   expect(el.shadowRoot!.textContent).toContain(t("cloud.not_primary"));
   expect(el.shadowRoot!.querySelector(`#${hiddenButton}`)).toBeNull();
+  expect(el.shadowRoot!.querySelector("#connect")).toBeNull();
 });
 
 it.each([
-  ["cancelled", "cloud.sign_in_cancelled"],
-  ["retry", "cloud.sign_in_retry"],
-] as const)("says the same-tab Cloud sign-in came back %s, once", async (result, wording) => {
+  ["cancelled", "cloud.sign_in_cancelled", false],
+  ["cancelled", "cloud.sign_in_cancelled", true],
+  ["retry", "cloud.sign_in_retry", false],
+] as const)("reports Cloud sign-in %s once (#%#)", async (result, wording, restored) => {
   setLocale("en");
   const key = "waitron-cloud-sign-in-result";
   onTestFinished(() => sessionStorage.removeItem(key));
@@ -1834,6 +1872,7 @@ it.each([
       code: "",
       configured: true,
       isPrimary: true,
+      replacementEligible: restored,
       sameTabSignIn: true,
     }),
   );

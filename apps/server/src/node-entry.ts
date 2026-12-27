@@ -742,8 +742,12 @@ async function runAdmittedEntry(
             retireRestoreDiskKey: restoreDiskHost(deps.baseEnv).retireRestoreDiskKey,
             recoverySecret: readVariable(deps.baseEnv, "WAITRON_MASTER_KEY"),
             recoveryOperationPath: readVariable(deps.baseEnv, "WAITRON_RECOVERY_OPERATION_FILE"),
-            readEnvironment: async () =>
-              deploymentEnvironment(await deps.loadBoxEnv(deps.baseEnv, deps.stateDir)),
+            readEnvironment: async (fallback = "preproduction") => {
+              const box = await deps.loadBoxEnv(deps.baseEnv, deps.stateDir);
+              return isUnset(readVariable(box, "WAITRON_ENV"))
+                ? fallback
+                : deploymentEnvironment(box);
+            },
             onManagedCloudRestored: async (binding, environment) => {
               if (recoveryOrigin)
                 await createCloudRecoveryClient({
@@ -845,7 +849,6 @@ async function runAdmittedEntry(
       await (deps.clearRestoreSecretFiles ?? clearRestoreSecretFiles)(deps.stateDir, deps.log);
 
       env = await deps.loadBoxEnv(deps.baseEnv, deps.stateDir);
-      // Ordering 9 in the doc comment above.
       await refuseUnactivatedEmergencyCopy(
         deps.venueDir,
         isUnset(readVariable(env, "WAITRON_NODE_ID"))
@@ -856,9 +859,7 @@ async function runAdmittedEntry(
       // query first touched the changed schema.
       await (deps.assertNotAhead ?? assertNotAhead)(deps.venueDir, migrationsRoot);
 
-      // The raw base env goes alongside the merged `env`: boot re-reads the box-env files on every
-      // backup reload and needs the unmerged base to tell a file-sourced value from an env-sourced
-      // one.
+      // Backup reloads need the unmerged base to distinguish file and process settings.
       server = await deps.startServer(env, deps.baseEnv, { previousStop });
     } finally {
       hold.release();
