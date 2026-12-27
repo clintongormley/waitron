@@ -59,10 +59,18 @@ export function createAccountActionRateLimiter(
 
 export function createOutsidePasswordQueue() {
   const turns = {};
+  const pending = new WeakSet<object>();
   let waiting = 0;
   return {
-    check<T>(work: () => Promise<T>) {
-      return inTurn(turns, "check", work);
+    async check<T>(work: () => Promise<T>, socket?: { destroyed: boolean }) {
+      if (!socket) return inTurn(turns, "check", work);
+      if (pending.has(socket)) return null;
+      pending.add(socket);
+      try {
+        return await inTurn(turns, "check", async () => (socket.destroyed ? null : work()));
+      } finally {
+        pending.delete(socket);
+      }
     },
     async refuse() {
       if (waiting >= 16) return false;

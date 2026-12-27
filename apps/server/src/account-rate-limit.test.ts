@@ -155,3 +155,22 @@ it("serialises checks, releases successes immediately and spaces the first sixte
     vi.useRealTimers();
   }
 });
+
+it("admits one outside check per connection and skips disconnected waiters", async () => {
+  const queue = createOutsidePasswordQueue();
+  const first = { destroyed: false };
+  const closed = { destroyed: false };
+  const checks: string[] = [];
+  const check = (socket: typeof first, name: string) =>
+    queue.check(async () => checks.push(name), socket);
+  const pending = [
+    check(first, "one"),
+    check(first, "duplicate"),
+    check(closed, "closed"),
+    check({ destroyed: false }, "other"),
+  ];
+  closed.destroyed = true;
+  await Promise.all(pending);
+  await check(first, "again");
+  expect(checks).toEqual(["one", "other", "again"]);
+});

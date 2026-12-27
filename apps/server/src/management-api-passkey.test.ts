@@ -781,3 +781,27 @@ it("replaces only the oldest outside login challenge when the box already holds 
     ...outside.slice(1).map((id) => ({ id, outside_address: "staff.example.test" })),
   ]);
 });
+
+it("replaces only this connection's oldest unfinished outside passkey login", async () => {
+  await setupVenue();
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(mountAppWithMe(), async () => origin);
+  const ask = async (socket: object) => {
+    const response = await staff.request(
+      origin + "/management-api/passkey/auth/options",
+      { method: "POST", headers: { origin } },
+      { incoming: { socket } },
+    );
+    expect(response.status).toBe(200);
+    return (await response.json()).challengeHandle as string;
+  };
+  const other = await ask({});
+  const socket = {};
+  const ids = [];
+  for (let i = 0; i < 5; i++) ids.push(await ask(socket));
+  expect(
+    suite.db.all(
+      sql`select id from sign_in_challenges where kind = 'passkey_login' order by rowid`,
+    ),
+  ).toEqual([other, ...ids.slice(1)].map((id) => ({ id })));
+});

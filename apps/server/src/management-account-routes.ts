@@ -1,3 +1,4 @@
+import { requestSocket } from "./encrypted-connection.js";
 import { getCookie, setCookie } from "hono/cookie";
 import { setTimeout as delay } from "node:timers/promises";
 import type { KeyRing } from "@waitron/credentials";
@@ -98,23 +99,25 @@ export function mountManagementAccountRoutes(
       };
       if (/^[0-9]{6}$/.test(password)) {
         if (remote) {
-          const changeRequired = await outside.check(() =>
-            checkTemporaryPassword(deps.db, {
-              email,
-              code: password,
-              keyRing: credentialKeyRing,
-              totp,
-              recoveryCode,
-              issueCookie: (value, expires) =>
-                setCookie(c, resetCookie, value, {
-                  expires,
-                  secure: true,
-                  httpOnly: true,
-                  path: "/",
-                  sameSite: "Strict",
-                }),
-              onRefusal,
-            }),
+          const changeRequired = await outside.check(
+            () =>
+              checkTemporaryPassword(deps.db, {
+                email,
+                code: password,
+                keyRing: credentialKeyRing,
+                totp,
+                recoveryCode,
+                issueCookie: (value, expires) =>
+                  setCookie(c, resetCookie, value, {
+                    expires,
+                    secure: true,
+                    httpOnly: true,
+                    path: "/",
+                    sameSite: "Strict",
+                  }),
+                onRefusal,
+              }),
+            requestSocket(c),
           );
           if (!changeRequired) return refuseOutside(c, reason);
           return c.json({ changeRequired });
@@ -157,7 +160,7 @@ export function mountManagementAccountRoutes(
       };
       let session;
       try {
-        session = await (remote ? outside.check(signIn) : signIn());
+        session = await (remote ? outside.check(signIn, requestSocket(c)) : signIn());
       } catch (error) {
         finishAttempt?.(
           isAppError(error) && error.code === "password.invalid" ? "invalid" : "error",
@@ -251,14 +254,16 @@ export function mountManagementAccountRoutes(
       const credentials = { email, code, password, keyRing: credentialKeyRing };
       let reason = "temporary_password_invalid";
       const completion = remote
-        ? await outside.check(() =>
-            completeDashboardPasswordReset(deps.db, {
-              ...credentials,
-              resetCookie: getCookie(c, resetCookie) ?? "",
-              onRefusal: (cause) => {
-                reason = cause;
-              },
-            }),
+        ? await outside.check(
+            () =>
+              completeDashboardPasswordReset(deps.db, {
+                ...credentials,
+                resetCookie: getCookie(c, resetCookie) ?? "",
+                onRefusal: (cause) => {
+                  reason = cause;
+                },
+              }),
+            requestSocket(c),
           )
         : typeof pin === "string" && purpose === "invitation"
           ? await withTransaction(deps.db, (tx) =>

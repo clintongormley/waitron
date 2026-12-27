@@ -1924,3 +1924,13 @@ it("limits signed-out reports separately from administrator printing", async () 
   expect((await report()).status).toBe(429);
   expect((await f.make(key)).status).toBe(200);
 });
+
+it("requires a current outside session to acknowledge a recovery pack remotely", async () => {
+  const f = fixture({ remote: true });
+  const { secret: masterKey } = await mintMasterKey(suite.db);
+  const url = "/api/backup/recovery-pack/used";
+  expect((await f.post(url, { masterKey }, { token: null })).status).toBe(401);
+  expect((await f.post(url, { masterKey })).status).toBe(401);
+  await suite.db.update(dashboardSessions).set({ outsideAddress: "staff.example.test" });
+  expect((await f.post(url, { masterKey })).status).toBe(204);
+});

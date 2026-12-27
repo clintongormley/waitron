@@ -221,7 +221,7 @@ export async function authorizeManager(
 const DUMMY_SECRET = generateTotpSecret();
 const WINDOW_MS = 15 * 60 * 1000;
 
-export function outsideLoginBlocked(failures: PersonLoginRow["outsideFailures"], now: number) {
+function outsideLoginBlocked(failures: PersonLoginRow["outsideFailures"], now: number) {
   // A later deadline was set before the clock moved back.
   return (
     failures != null &&

@@ -225,8 +225,8 @@ describe("signing in and checking a passkey", () => {
     });
   });
 
-  it.each([-1, 86400000])(
-    "honours the outside passkey deadline until expiry or clock correction (%i ms)",
+  it.each([900000, -1, 86400000])(
+    "accepts passkeys during a password block and after expiry or clock correction (%i ms)",
     async (offset) => {
       const personId = await seedPerson(suite.db, "admin");
       const address = "staff.example.org";
@@ -241,13 +241,11 @@ describe("signing in and checking a passkey", () => {
           .update(persons)
           .set({ outsideFailures: { until } })
           .where(eq(persons.id, personId));
-      await deadline(Date.now() + 900000);
-      const outside = () => withOutsideDashboard(address, () => login(remote));
-      expect(await codeOf(outside)).toBe("passkey.verification_failed");
-      expect(await sessionCount()).toBe(0);
-      expect((await login(local)).personId).toBe(personId);
       await deadline(Date.now() + offset);
+      const outside = () => withOutsideDashboard(address, () => login(remote));
       expect((await outside()).personId).toBe(personId);
+      expect(await sessionCount()).toBe(1);
+      expect((await login(local)).personId).toBe(personId);
     },
   );
 

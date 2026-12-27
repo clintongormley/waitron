@@ -1,4 +1,3 @@
-import { outsideLoginBlocked } from "./manager-login.js";
 import type { KeyRing } from "@waitron/credentials";
 import { insertSignInChallenge } from "./sign-in-challenges.js";
 import { queueSecurityChangeMail } from "./security-change-mail.js";
@@ -258,19 +257,25 @@ export async function finishPasskeyRegistration(
   return { credentialId: cred.id };
 }
 
+const outsideStarts = new WeakMap<object, string[]>();
+
 /**
  * A DISCOVERABLE (usernameless) login — no `allowCredentials`, so the person is resolved from the
  * returned credential on finish, and the stored challenge carries a null `personId`.
  */
 export async function beginPasskeyAuthentication(
   tx: Transaction,
-  input: { rpId: string },
+  input: { rpId: string; connection?: object | undefined },
 ): Promise<{ challengeHandle: string; options: PublicKeyCredentialRequestOptionsJSON }> {
   // The library default 'preferred' would let a device assert without UV and then fail verify.
   const options = await generateAuthenticationOptions({
     rpID: input.rpId,
     userVerification: "required",
   });
+  // Make room before the box-wide limit can displace a different connection's login.
+  const starts = input.connection && outsideStarts.get(input.connection);
+  if (starts?.length === 4)
+    await tx.delete(signInChallenges).where(eq(signInChallenges.id, starts[0]!));
   const challengeHandle = await insertSignInChallenge(tx, {
     kind: "passkey_login",
     personId: null,
@@ -278,6 +283,8 @@ export async function beginPasskeyAuthentication(
     outsideAddress: dashboardAddress(),
     lifetimeMs: CHALLENGE_TTL_MS,
   });
+  if (input.connection)
+    outsideStarts.set(input.connection, [...(starts ?? []).slice(-3), challengeHandle]);
   return { challengeHandle, options };
 }
 
@@ -307,7 +314,6 @@ async function verifyAssertion(
       counter: webauthnCredentials.counter,
       status: persons.status,
       totpSecret: persons.totpSecret,
-      outsideFailures: persons.outsideFailures,
     })
     .from(webauthnCredentials)
     .innerJoin(persons, eq(persons.id, webauthnCredentials.personId))
@@ -343,8 +349,6 @@ async function verifyAssertion(
     throw new AppError("passkey.verification_failed", {});
   }
   if (!verification.verified) throw new AppError("passkey.verification_failed", {});
-  if (dashboardAddress() !== null && outsideLoginBlocked(cred.outsideFailures, Date.now()))
-    throw new AppError("passkey.verification_failed", {});
   return {
     id: cred.id,
     personId: cred.personId,

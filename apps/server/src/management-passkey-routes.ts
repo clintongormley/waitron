@@ -1,3 +1,4 @@
+import { requestSocket } from "./encrypted-connection.js";
 import type { KeyRing } from "@waitron/credentials";
 import { withTransaction } from "@waitron/db";
 import {
@@ -111,7 +112,10 @@ export function mountManagementPasskeyRoutes(
     run(c, log, async () => {
       const site = passkeySite(c);
       const out = await withTransaction(deps.db, async (tx) => {
-        return beginPasskeyAuthentication(tx, { rpId: site.rpId });
+        return beginPasskeyAuthentication(tx, {
+          rpId: site.rpId,
+          connection: isRemoteStaffRequest(c) ? requestSocket(c) : undefined,
+        });
       });
       return c.json({ ...out, origin: site.origin });
     }),
