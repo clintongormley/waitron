@@ -1339,7 +1339,11 @@ describe.each([false, true])("reverse selection %s", (reverse) => {
           .select()
           .from(adjustments)
           .where(eq(adjustments.lineId, order.main));
-        expect(record).toMatchObject({ nominalValue: 1000, reduction: 1000 });
+        expect(record).toMatchObject({
+          lineListUnitPrice: 1000,
+          nominalValue: 1000,
+          reduction: 1000,
+        });
       }
     },
   );
@@ -1432,3 +1436,26 @@ it.each([false, true])(
     expect(await filedByRate(order)).toEqual({ "10.00": 1200 });
   },
 );
+
+it("records just one of two paid Waters when Sirloin also comes off", async () => {
+  const order = await quoteFor(
+    await dailyBill(dbOf.db, 0, 0, "23.00", { onlyServed: "Water", waters: "2" }),
+  );
+  const { soup, main, water } = order;
+  await checkFinish(order, [water.id, main, soup], [water.id, main], "15.00");
+  const rows = await order.venue.db
+    .select()
+    .from(adjustments)
+    .where(eq(adjustments.action, "cancel"));
+  expect(rows).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        lineId: water.id,
+        quantity: 1000,
+        reduction: 200,
+        nominalValue: 200,
+      }),
+      expect.objectContaining({ lineId: main, reduction: 1300, nominalValue: 500 }),
+    ]),
+  );
+});

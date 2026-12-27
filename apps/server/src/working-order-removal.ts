@@ -490,10 +490,7 @@ export async function cancellationShares(
       const row = rows.find((r) => r.id === id)!;
       if (quantity === row.quantity) deleted.add(id);
       else if (quantity > 0) {
-        const left = dishLeft(row, quantity);
-        resized.set(id, left);
-        const kept = keptExtrasOf(await readExtras(tx, id), row.quantity);
-        for (const extra of extrasAt(kept, left.remaining)) resized.set(extra.id, extra);
+        for (const part of await resizedDish(tx, row, quantity)) resized.set(part.id, part);
       }
     }
     let removed = 0;
@@ -651,6 +648,11 @@ function dishLeft(
     lineTotal: decimalToCents(grossLineTotal(centsToDecimal(target.unitPriceGross), remaining)),
   };
 }
+async function resizedDish(tx: Transaction, row: Parameters<typeof dishLeft>[0], off: number) {
+  const left = dishLeft(row, off);
+  const kept = keptExtrasOf(await readExtras(tx, row.id), row.quantity);
+  return [left, ...extrasAt(kept, left.remaining)];
+}
 /**
  * What {@link removeFromLine} would answer for `removed` of one target, or {@link removePortions}
  * for whole targets (`removed` null), writing nothing: by how much, in cents, working the bill's set menus out again would lower its total beyond the removed part's own charge.
@@ -667,10 +669,7 @@ export async function regroupDropOfRemoval(
     const deleted = new Set(ids);
     return regroupDropAfter(tx, tabId, { deleted, resized: new Map() });
   }
-  const target = targets[0]!;
-  const left = dishLeft(target, removed);
-  const kept = keptExtrasOf(await readExtras(tx, target.id), target.quantity);
-  const resized = [left, ...extrasAt(kept, left.remaining)];
+  const resized = await resizedDish(tx, targets[0]!, removed);
   return regroupDropAfter(tx, tabId, {
     deleted: new Set(),
     resized: new Map(resized.map(({ id, quantity, lineTotal }) => [id, { quantity, lineTotal }])),

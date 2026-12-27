@@ -16,12 +16,7 @@ import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import type { TradingContext } from "./trading-context.js";
 import { withWriteUndone } from "./undone-write.js";
-import {
-  runningShares,
-  regroupTogether,
-  type MenuRegroup,
-  removeFromLine,
-} from "./working-order-removal.js";
+import { runningShares, regroupTogether, removeFromLine } from "./working-order-removal.js";
 
 export async function previewFinish(
   tx: Transaction,
@@ -68,10 +63,7 @@ export async function previewFinish(
     await holdReceiptDiscountsAgain(tx, billId);
     const prices: Record<string, string | null> = {};
     let total = 0;
-    const takeOff = async (
-      { line, quantity }: (typeof dishes)[number],
-      menuRegroup?: MenuRegroup,
-    ) => {
+    const takeOff = async ({ line, quantity }: (typeof dishes)[number], last?: boolean) => {
       const row = (await readRows(tx, billId)).find((r) => r.id === line.id)!;
       await removeFromLine(
         tx,
@@ -83,7 +75,11 @@ export async function previewFinish(
         undefined,
         false,
         "VOID",
-        { allowBelowAdvances: true, kitchenTold: true, menuRegroup },
+        {
+          allowBelowAdvances: true,
+          kitchenTold: true,
+          menuRegroup: last === undefined ? undefined : { last },
+        },
       );
     };
     const remove = async (dish: (typeof dishes)[number]) => {
@@ -110,11 +106,8 @@ export async function previewFinish(
     const priceTogether = (chosen: typeof dishes) =>
       withWriteUndone(tx, async () => {
         const backs: number[] = [];
-        const together = await regroupTogether(
-          tx,
-          billId,
-          chosen.map((d) => d.line.id),
-        );
+        const ids = chosen.map((d) => d.line.id);
+        const together = await regroupTogether(tx, billId, ids);
         const cardPrices = async () => {
           for (const dish of chosen.slice(0, -1)) {
             await takeOff(dish);
@@ -123,7 +116,7 @@ export async function previewFinish(
         };
         if (together) {
           await withWriteUndone(tx, cardPrices);
-          for (const dish of chosen) await takeOff(dish, { last: dish === chosen.at(-1) });
+          for (const dish of chosen) await takeOff(dish, dish === chosen.at(-1));
         } else {
           await cardPrices();
           if (chosen.length) await takeOff(chosen.at(-1)!);

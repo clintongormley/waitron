@@ -855,25 +855,26 @@ export async function applyAdjustment(
           ? undefined
           : { recorder: attendance.recorder, at: attendance.clock.now().instant.toISOString() };
       // Earlier cancellations can release this dish at its own list price.
-      const nominalValue =
-        args.menuRegroup?.first === false
-          ? await withWriteUndone(tx, async () => {
-              await regroupBills(tx, [args.orderId]);
-              const rows = await readRows(tx, args.orderId);
-              return sumDecimals(
-                (plan.portions ?? [plan.line!]).flatMap((dish) => {
-                  const row = rows.find((r) => r.id === dish.id)!;
-                  const family = familyOf(row, rows);
-                  const kept = plan.removed === null ? 0 : row.quantity - plan.removed;
-                  const left = familyAt(family, kept);
-                  return family.map((r) => listValue(r, r.quantity - left.get(r.id)!));
-                }),
-              );
-            })
-          : plan.nominal;
+      const { line } = plan;
+      let listPrice = line?.list ?? line?.unit;
+      let nominalValue = plan.nominal;
+      if (args.menuRegroup?.first === false) {
+        const rows = await withWriteUndone(tx, async () => {
+          await regroupBills(tx, [args.orderId]);
+          return readRows(tx, args.orderId);
+        });
+        const released = (plan.portions ?? [line!]).map((d) => rows.find((r) => r.id === d.id)!);
+        listPrice = released[0]!.list ?? released[0]!.unit;
+        nominalValue = sumDecimals(
+          released.flatMap((row) => {
+            const family = familyOf(row, rows);
+            const left = familyAt(family, plan.removed === null ? 0 : row.quantity - plan.removed);
+            return family.map((r) => listValue(r, r.quantity - left.get(r.id)!));
+          }),
+        );
+      }
       // A cancel records the bill's whole drop, its set menus worked out again included (D24).
       const regrouped = await cancelPlanned(tx, cfg, args, plan, activity);
-      const { line } = plan;
       const afterAmount = subtractDecimal(plan.before, plan.reduction);
       const share = args.menuRegroup?.share;
       const reduction =
@@ -889,7 +890,7 @@ export async function applyAdjustment(
                 id: line.id,
                 name: staffPresentationName(line),
                 quantity: thousandthsToDecimal(line.quantity),
-                listUnitPriceGross: centsToDecimal(line.list ?? line.unit),
+                listUnitPriceGross: centsToDecimal(listPrice!),
                 creditedTo: line.creditedTo,
                 stage: plan.stage!,
               },
