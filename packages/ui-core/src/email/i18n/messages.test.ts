@@ -43,6 +43,7 @@ function messages(locale: (typeof locales)[number]) {
     today: due(0),
     tomorrow: due(1),
     expired: mail.certificateReminderEmail(language, { stage: "expired", date }),
+    filing: mail.boxEmailMessage("fiscal.filing_warning", language, sender),
     replaced: mail.boxEmailMessage("start.replaced", language, sender),
     receipt: mail.invoiceEmail(theme, {
       sender,
@@ -79,7 +80,45 @@ it.each(locales)("preserves the complete subject and plain message in %s", (loca
   }
 });
 
+it.each([
+  [" Ana ", "Ana changed the bank account shown on deferred-payment invoices"],
+  ["  ", "The bank account shown on deferred-payment invoices was changed"],
+])("shows the previous and current accounts for editor %j", (editorName, start) => {
+  const { subject, text, details } = mail.boxEmailMessage(
+    "venue.bank_account_changed",
+    "en",
+    "Bistro",
+    {
+      editorName,
+      changedAt: "2026-10-12T12:00:00Z",
+      changedAtOffset: 120,
+      previousAccount: "1234",
+      newAccount: "5678",
+    },
+  );
+  const body = start + " on 12/10/2026 14:00.";
+  const check =
+    "If you do not recognise this change, check it in Venue settings → Business before issuing any more invoices.";
+  expect(subject).toBe("Bistro: the bank account was changed");
+  expect(text).toBe(body + "\n\nBefore: 1234\nNow: 5678\n\n" + check);
+  expect(details).toEqual({
+    body,
+    rows: [
+      ["Before", "1234"],
+      ["Now", "5678"],
+    ],
+    notice: [check],
+  });
+});
+
 const expected = {
+  filing: [
+    "Bistro: the tax agency may not have some invoices\nSome invoices from Bistro may not be registered with the tax agency (AEAT). Check Alerts in the dashboard.",
+    "Bistro: puede que la Agencia Tributaria no tenga algunas facturas\nPuede que algunas facturas de Bistro no consten en la Agencia Tributaria (AEAT). Consulta Avisos en el panel de gestión.",
+    "Bistro: pot ser que l’Agència Tributària no tingui algunes factures\nPot ser que algunes factures de Bistro no constin a l’Agència Tributària (AEAT). Consulta Avisos al tauler.",
+    "Bistro: pot ser que l’Agència Tributària no tinga algunes factures\nPot ser que algunes factures de Bistro no consten a l’Agència Tributària (AEAT). Consulta Avisos al tauler.",
+    "Bistro: pode que a Axencia Tributaria non teña algunhas facturas\nPode que algunhas facturas de Bistro non consten na Axencia Tributaria (AEAT). Consulta Avisos no panel.",
+  ],
   invitation: [
     "Set up your Waitron account\nBistro\n\nHello Sam\nYour roles: Staff.\nTemporary password: 012345\nExpires: 12 Oct 2026 12:00 UTC\n\nEnter it in Password at https://box.test/account or enter these six digits on your till.\n\nIf you did not expect this email, you can ignore it.\n\nPrivacy notice\nhttps://box.test/privacy",
     "Configura tu cuenta de Waitron\nBistro\n\nHola, Sam\nTus roles: Empleado.\nContraseña temporal: 012345\nCaduca: 12 oct 2026 12:00 UTC\n\nIntrodúcela en el campo Contraseña en https://box.test/account o introduce estos seis dígitos en tu caja.\n\nSi no esperabas este correo, puedes ignorarlo.\n\nAviso de privacidad\nhttps://box.test/privacy",
