@@ -263,26 +263,35 @@ export class VenueDepartmentsShell extends LitElement {
       if (!row || row.active === false) return;
       dialog = { kind, row };
     }
-    const list = this.shadowRoot?.querySelector("departments-list");
+    const list =
+      event
+        .composedPath()
+        .find(
+          (node): node is HTMLElementTagNameMap["departments-list"] =>
+            node instanceof HTMLElement && node.localName === "departments-list",
+        ) ?? this.shadowRoot?.querySelector("departments-list");
     const table = list?.shadowRoot?.querySelector("wt-data-table");
     if (kind === "add-department")
       this.#opener =
         list?.shadowRoot?.querySelector<HTMLElement>("[data-test=add-department]") ?? undefined;
     else if (kind === "add-zone")
       this.#opener =
+        list?.shadowRoot?.querySelector<HTMLElement>(
+          `[data-test="add-zone-${CSS.escape(event.detail.departmentId ?? this.departmentId)}"]`,
+        ) ??
         table?.shadowRoot
           ?.querySelector<HTMLElement>(
             `[data-test="add-zone-${CSS.escape(event.detail.departmentId ?? this.departmentId)}"]`,
           )
           ?.closest("wt-row-actions")
-          ?.shadowRoot?.querySelector<HTMLButtonElement>("button") ?? undefined;
+          ?.shadowRoot?.querySelector<HTMLButtonElement>("button") ??
+        undefined;
     else if (kind === "add-to-department")
       this.#opener =
         list?.shadowRoot?.querySelector<HTMLElement>(
           `[data-test="add-zone-to-department-${CSS.escape(event.detail.zoneId!)}"]`,
         ) ?? undefined;
     else {
-      const table = list?.shadowRoot?.querySelector("wt-data-table");
       const key = kind;
       const action = kind.endsWith("department")
         ? table?.shadowRoot?.querySelector<HTMLElement>(
@@ -400,7 +409,7 @@ export class VenueDepartmentsShell extends LitElement {
     if (refreshed && this.#current(generation) && location.pathname === path) {
       if (dialog?.kind === "add-department" && event.detail.departmentId)
         await this.#navigate({ department: event.detail.departmentId, view: null, zone: null });
-      else if (event.detail.zoneId && this.departmentId) {
+      else if (event.detail.zoneId && this.departmentId && this.view === "zones") {
         const zone = this.model.zones.find(
           (row) => row.id === event.detail.zoneId && row.departmentId === this.departmentId,
         );
@@ -594,7 +603,6 @@ export class VenueDepartmentsShell extends LitElement {
         .model=${this.model}
         .receiptAvailable=${(row: { id: string; name: string }) => offersReceiptEditor(this.renderPanel?.("department-receipt", row))}
         @open-department=${this.#open}
-        @edit-zone=${this.#openZone}
         @edit-description=${this.#openDescription}
       >
         ${venueReadPanel(this.loadError ?? this.readFailure, this.retry)}
@@ -656,6 +664,7 @@ export class VenueDepartmentsShell extends LitElement {
         @add-to-department=${this.#openDialog}
         @delete-zone=${this.#openDialog}
         @saved=${this.#saved}
+        @edit-zone=${this.#openZone}
         @zone-change=${this.#openZone}
         ?inert=${this.busy}
       >

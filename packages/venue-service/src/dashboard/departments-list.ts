@@ -192,6 +192,7 @@ export class DepartmentsList extends LitElement {
         () => {},
       );
   }
+  @property({ attribute: false }) zonesFor?: string;
   @property({ attribute: false }) model?: VenueServiceView;
   @property({ attribute: false }) receiptAvailable?: (department: Department) => boolean;
 
@@ -334,27 +335,31 @@ export class DepartmentsList extends LitElement {
     const model = this.model;
     if (!model) return nothing;
     const compare = createLabelComparator(currentLocale());
-    const rows: DepartmentZoneRow[] = model.departments
-      .filter((row) => row.active)
-      .flatMap((department) => {
-        const zones = model.zones
-          .filter(
-            (zone) =>
-              zone.departmentId === department.id &&
-              zone.active !== false &&
-              model.floorZones.find((floor) => floor.id === zone.id)?.active !== false,
-          )
-          .sort((a, b) => compare(a.name, b.name))
-          .map((zone) => ({ ...zone, kind: "zone" as const }));
-        return [
-          {
-            ...department,
-            kind: "department" as const,
-            zoneNames: zones.map((zone) => zone.name).join(", "),
-          },
-          ...zones,
-        ];
-      });
+    const zonesFor = (id: string) =>
+      model.zones
+        .filter(
+          (zone) =>
+            zone.departmentId === id &&
+            zone.active !== false &&
+            model.floorZones.find((floor) => floor.id === zone.id)?.active !== false,
+        )
+        .sort((a, b) => compare(a.name, b.name))
+        .map((zone) => ({ ...zone, kind: "zone" as const }));
+    const rows: DepartmentZoneRow[] = this.zonesFor
+      ? zonesFor(this.zonesFor)
+      : model.departments
+          .filter((row) => row.active)
+          .flatMap((department) => {
+            const zones = zonesFor(department.id);
+            return [
+              {
+                ...department,
+                kind: "department" as const,
+                zoneNames: zones.map((zone) => zone.name).join(", "),
+              },
+              ...zones,
+            ];
+          });
     const columns: DataTableColumn<DepartmentZoneRow>[] = [
       {
         key: "name",
@@ -379,6 +384,38 @@ export class DepartmentsList extends LitElement {
         cell: (row) => this.#actions(row),
       },
     ];
+    const table = html`<wt-data-table
+      .viewKey=${this.zonesFor ? undefined : "waitron.venue.departments-zones"}
+      aria-label=${t(this.zonesFor ? "venue.list_zones" : "nav.departments_zones")}
+      .rows=${rows}
+      .columns=${this.zonesFor ? columns.filter(({ key }) => key === "name" || key === "actions") : columns}
+      .phoneRow=${(row: DepartmentZoneRow) => this.#phoneRow(row)}
+      .rowKey=${(row: DepartmentZoneRow) => `${row.kind}:${row.id}`}
+      .rowParent=${(row: DepartmentZoneRow) => (!this.zonesFor && row.kind === "zone" ? `department:${row.departmentId}` : null)}
+      hide-tree-spacer
+      top-aligned
+      .rowCollapsible=${() => false}
+      .rowKeepsChildOrder=${() => true}
+      .rowClick=${(row: DepartmentZoneRow, opener: HTMLElement) => this.#open(row, opener)}
+      .rowHref=${rowHref}
+      .rowLinkDraggable=${(row: DepartmentZoneRow) => row.kind === "department"}
+      .rowClickLabel=${(row: DepartmentZoneRow) => `${t("venue.edit")}: ${row.name}`}
+      .emptyMessage=${t(this.zonesFor ? "venue.no_department_zones" : "venue.no_departments")}
+      .noMatchesMessage=${tableNoMatches()}
+      ><slot name="row-refusal" slot="row-refusal"></slot
+    ></wt-data-table>`;
+    if (this.zonesFor)
+      return html` <div class="toolbar">
+          <h3>${t("venue.list_zones")}</h3>
+          <wt-button
+            variant="secondary"
+            icon="menu-add"
+            data-test=${`add-zone-${this.zonesFor}`}
+            @click=${() => this.#emit("add-zone", { departmentId: this.zonesFor! })}
+            >${t("venue.add_department_zone")}</wt-button
+          >
+        </div>
+        ${table}`;
     const unassigned = model.readiness
       .filter((issue) => issue.code === "zone.department_missing")
       .sort((a, b) => compare(a.zoneName, b.zoneName));
@@ -401,26 +438,7 @@ export class DepartmentsList extends LitElement {
           : nothing,
       )}
       ${model.departments.length > 0 && model.readiness.some((issue) => issue.code === "venue.department_missing") ? html`<p class="issue" data-test="no-enabled-department">${t("venue.no_enabled_department")}</p>` : nothing}
-      <wt-data-table
-        viewKey="waitron.venue.departments-zones"
-        aria-label=${t("nav.departments_zones")}
-        .rows=${rows}
-        .columns=${columns}
-        .phoneRow=${(row: DepartmentZoneRow) => this.#phoneRow(row)}
-        .rowKey=${(row: DepartmentZoneRow) => `${row.kind}:${row.id}`}
-        .rowParent=${(row: DepartmentZoneRow) => (row.kind === "zone" ? `department:${row.departmentId}` : null)}
-        hide-tree-spacer
-        top-aligned
-        .rowCollapsible=${() => false}
-        .rowKeepsChildOrder=${() => true}
-        .rowClick=${(row: DepartmentZoneRow, opener: HTMLElement) => this.#open(row, opener)}
-        .rowHref=${rowHref}
-        .rowLinkDraggable=${(row: DepartmentZoneRow) => row.kind === "department"}
-        .rowClickLabel=${(row: DepartmentZoneRow) => `${t("venue.edit")}: ${row.name}`}
-        .emptyMessage=${t("venue.no_departments")}
-        .noMatchesMessage=${tableNoMatches()}
-        ><slot name="row-refusal" slot="row-refusal"></slot
-      ></wt-data-table>
+      ${table}
       ${unassigned.length > 0 ? html`<p class="unassigned" data-test="unassigned-zones">${t("venue.zones_no_department")}: ${unassigned.map((issue, index) => html`${index > 0 ? ", " : nothing}${issue.zoneName}<wt-button variant="secondary" data-test=${`add-zone-to-department-${issue.zoneId}`} aria-label=${`${issue.zoneName}: ${t("venue.add_to_department")}`} @click=${() => this.#emit("add-to-department", { zoneId: issue.zoneId })}>${t("venue.add_to_department")}</wt-button>`)}</p>` : nothing}
     `;
   }

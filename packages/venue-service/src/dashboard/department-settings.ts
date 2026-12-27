@@ -35,6 +35,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-tabs.js";
 import "./service-settings-fields.js";
+import "./departments-list.js";
 import type { ServiceSettingsValue } from "./service-settings-fields.js";
 import type {
   DepartmentSettingsInput,
@@ -1055,6 +1056,7 @@ export class DepartmentSettings extends LitElement {
                   }}
                 ></wt-input>`
           }
+          ${disabled ? nothing : html`<departments-list .model=${this.model} .zonesFor=${row.id}></departments-list>`}
           <section aria-label=${t("venue.courses_and_kitchen")}>
             <h3>${t("venue.courses_and_kitchen")}</h3>
             <div>
