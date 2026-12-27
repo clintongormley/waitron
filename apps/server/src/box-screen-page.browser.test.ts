@@ -108,6 +108,12 @@ it("opens the waiting page when the restored server needs a peer before Dashboar
     await page.goto("https://waitron.local/box-screen");
     await page.waitForURL("https://waitron.local/", { timeout: 5000 });
     expect(await page.locator("main").innerText()).toContain("North");
+    await page.goto("https://waitron.local/#box-guides");
+    await page.route("https://waitron.local/", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<main>Dashboard</main>" }),
+    );
+    await page.getByText("Dashboard").waitFor({ timeout: 8000 });
+    expect(page.url()).toBe("https://waitron.local/#box-guides");
   } finally {
     await browser.close();
   }

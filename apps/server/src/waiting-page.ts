@@ -56,8 +56,11 @@ export function leaveWhenDone(destination: string): string {
   const ask = async () => {
     try {
       const response = await fetch(destination, { cache: "no-store", headers: { accept: "text/html" }, signal: AbortSignal.timeout(5000) });
-      if (response.ok && response.headers.get("${WAITING_HEADER.toLowerCase()}") === null)
+      if (response.ok && response.headers.get("${WAITING_HEADER.toLowerCase()}") === null) {
+        if (destination === "/" && location.pathname === "/" && location.hash === "#box-guides")
+          return location.reload();
         return location.replace(destination);
+      }
     } catch {}
     setTimeout(ask, 5000);
   };
