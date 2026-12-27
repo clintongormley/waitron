@@ -2358,6 +2358,17 @@ describe("asking before the disk is left not locked", () => {
       });
   });
 
+  it("the screen has the installer's Wi-Fi only once it is really open", () => {
+    const { state } = last(play([noChip()]));
+    const waiting = createNetworkState({ atMs: 0 });
+    const network = nextNetworkStep(waiting, { kind: "tick", atMs: 60_000 }).state;
+    const stage = (local, search = network) => installerScreen(state, search, local).network?.stage;
+    expect(stage({ hotspotActive: true })).toBe("hotspot");
+    expect(stage({ hotspotActive: false })).toBeUndefined();
+    expect(stage({})).toBeUndefined();
+    expect(stage({}, waiting)).toBe("probing");
+  });
+
   it("the status and the screen name the reason only while they ask", () => {
     const network = nextNetworkStep(createNetworkState({ atMs: 0 }), {
       kind: "tick",
@@ -2371,7 +2382,11 @@ describe("asking before the disk is left not locked", () => {
       go(4_000),
     ]).map(({ state }) => [
       installerStatus(state),
-      installerScreen(state, network.state, { keyboardConnected: true, address }),
+      installerScreen(state, network.state, {
+        keyboardConnected: true,
+        address,
+        hotspotActive: true,
+      }),
     ]);
     expect(asked[0]).toEqual({
       stage: "not-locked",

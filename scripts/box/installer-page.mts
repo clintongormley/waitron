@@ -29,6 +29,7 @@ main { inline-size: 100%; max-inline-size: none; padding: 5vh 5vw; display: grid
 .box-page-header { border: 0; margin: 0; padding: 0; }
 .box-page-header svg { inline-size: 15vw; }
 .box-languages { font-size: 1.25vw; gap: 1.6vw; align-items: center; }
+.box-languages button { min-width: var(--wt-tap-min); min-height: var(--wt-tap-min); }
 .box-languages kbd { font: inherit; color: var(--wt-color-text-muted); }
 .screen { display: grid; grid-template-columns: 1fr auto; gap: 5vw; align-items: center; }
 .screen.alone { grid-template-columns: minmax(0, 62vw); }
@@ -39,13 +40,13 @@ h1 { margin: 0; text-wrap: balance; font-size: 2.8vw; line-height: 1.25; font-we
 .stop > svg, .warn > svg { inline-size: 4vw; block-size: 4vw; display: block; margin-block-end: 1vw; }
 .box-form { max-width: none; font-size: 1.5vw; --wt-text-control-font-size: 1.5vw; }
 .box-form.recovery-actions, .box-form .recovery-actions { margin-block-start: 2.4vw; gap: 1vw; }
-.box-form button { min-height: 4vw; padding: .8vw 2vw; margin: 0; }
+.box-form button { min-height: max(var(--wt-tap-min), 4vw); padding: .8vw 2vw; margin: 0; }
 .code { background: var(--wt-color-paper); border-radius: var(--wt-radius-lg); padding: .5vw; }
 .code svg { display: block; inline-size: 24vw; block-size: auto; }
 `;
 const SMALL = `${BOX_FORM_STYLE}${SIGN}
 .box-languages { flex-wrap: wrap; font-size: .8125rem; row-gap: 0; }
-.box-languages button { min-height: var(--wt-tap-min); }
+.box-languages button { min-width: var(--wt-tap-min); min-height: var(--wt-tap-min); }
 h1 { overflow-wrap: anywhere; text-wrap: balance; }
 .how { font-size: 1rem; margin: 0 0 var(--wt-space-3); }
 .stop > svg, .warn > svg { inline-size: var(--wt-space-6); block-size: var(--wt-space-6); display: block; margin-block: var(--wt-space-2) 0; }
@@ -101,7 +102,7 @@ function content(s: Screen, code: string, input: boolean, phone: boolean) {
             ? p(t("goOnHotspot")) + p(`<b>Wi-Fi: ${installerSsid}</b>`)
             : s.address
               ? p(t("goOnPhone"))
-              : "";
+              : p(t("cable"));
       const reason = s.notLocked === "no-tpm" ? "noChip" : "noSecureBoot";
       return `<div class="warn">${warning}${h(t(reason))}${p(t("stolen"))}${next}</div>`;
     }
@@ -199,7 +200,9 @@ if (document.querySelector(".box-languages kbd")) document.addEventListener("key
  if (step) {
   event.preventDefault();
   const current = buttons.findIndex(b => b.lang === document.documentElement.lang);
-  choose(buttons[(current + step + buttons.length) % buttons.length]);
+  const next = buttons[(current + step + buttons.length) % buttons.length];
+  if (buttons.includes(document.activeElement)) next.focus();
+  choose(next);
  } else if (ownChoices) {
   if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
  } else if (panel.querySelector("button")) {
@@ -242,6 +245,7 @@ export function installerPage(
       )
       .join("") + controls;
   return renderBoxPage(first, "Waitron", body, phone ? SMALL : BIG, {
+    documentTitle: "Waitron",
     savedTheme: false,
     header,
     bodyEnd,

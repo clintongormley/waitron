@@ -147,10 +147,10 @@ describe("asking before the disk is left not locked", () => {
       ["continue", es("goOn")],
     ]);
     expect(html).not.toContain(code);
-    for (const key of ["goOnPhone", "goOnHotspot"]) expect(html).not.toContain(es(key));
+    for (const key of ["goOnPhone", "goOnHotspot", "cable"]) expect(html).not.toContain(es(key));
   });
 
-  it("without input shows the hotspot, else the address, else only the reason", () => {
+  it("without input shows the hotspot, else the address, else asks for a cable", () => {
     const hotspot = ask({ address, network: { stage: "hotspot" } });
     expect(hotspot).toContain(es("goOnHotspot"));
     expect(hotspot).toContain("Wi-Fi: Waitron-Instalar");
@@ -159,7 +159,11 @@ describe("asking before the disk is left not locked", () => {
     expect(cable).toContain(es("goOnPhone"));
     expect(cable).toContain(qrSvg(address));
     const neither = ask({ network: { stage: "probing" } });
+    expect(neither).toContain(
+      `<p class="how">${es("stolen")}</p><p class="how">${es("cable")}</p></div>`,
+    );
     expect(neither).not.toContain(code);
+    for (const html of [hotspot, cable]) expect(html).not.toContain(es("cable"));
     for (const key of ["goOnPhone", "goOnHotspot"]) expect(neither).not.toContain(es(key));
     for (const html of [hotspot, cable, neither]) expect(buttons(html)).toEqual([]);
   });
@@ -170,6 +174,7 @@ describe("asking before the disk is left not locked", () => {
       { phone: true, language: "eu-ES" },
     );
     expect(html).toContain('<html lang="eu-ES">');
+    expect(html).toContain("<title>Waitron</title>");
     expect(buttons(html)).toEqual([["continue", words("eu-ES")("goOn")]]);
     expect(html).toContain(
       'lang="eu-ES" data-label="' + languageLabel("eu-ES") + '" aria-pressed="true"',
@@ -177,7 +182,7 @@ describe("asking before the disk is left not locked", () => {
     expect(html).not.toContain("← →");
     expect(html).not.toContain(code);
     for (const lang of languages)
-      for (const key of ["cancel", "goOnPhone", "goOnHotspot"])
+      for (const key of ["cancel", "goOnPhone", "goOnHotspot", "cable"])
         expect(html).not.toContain(words(lang)(key));
   });
 

@@ -1,4 +1,4 @@
-import { chromium } from "playwright";
+import { chromium, type Page } from "playwright";
 import { expect, it } from "vitest";
 
 it("keeps the countdown and focus while changing language and sends one action per press", async () => {
@@ -88,7 +88,16 @@ it("sends each button's own choice once and ignores other keys, on the box and o
       return { page, sent, focused };
     };
 
+    const expectTapSizes = async (page: Page) => {
+      for (const button of await page.locator("button").all()) {
+        const { width, height } = (await button.boundingBox())!;
+        expect(width).toBeGreaterThanOrEqual(44);
+        expect(height).toBeGreaterThanOrEqual(44);
+      }
+    };
+
     const { page, sent, focused } = await open({});
+    await expectTapSizes(page);
     expect(await focused()).toBe("continue");
     for (const key of ["a", "Escape", "ArrowDown", "Shift", "5"]) await page.keyboard.press(key);
     expect(await sent()).toEqual([]);
@@ -128,6 +137,9 @@ it("sends each button's own choice once and ignores other keys, on the box and o
     expect(await language.count()).toBe(1);
     await page.reload();
     expect(await language.count()).toBe(1);
+    await page.keyboard.press("ArrowLeft");
+    expect(await page.locator('button[lang="eu-ES"]:focus').count()).toBe(1);
+    expect(await page.locator("html").getAttribute("lang")).toBe("eu-ES");
     shown = { stage: "erase-countdown", remainingSeconds: 60 };
     await page.reload();
     expect(await page.locator(".screen button:focus").count()).toBe(1);
@@ -146,8 +158,7 @@ it("sends each button's own choice once and ignores other keys, on the box and o
     expect(
       await phone.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
-    for (const button of await phone.page.locator("button").all())
-      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expectTapSizes(phone.page);
     await phone.page.reload();
     expect(await phone.page.locator("button:focus").count()).toBe(0);
   } finally {

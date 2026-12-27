@@ -4,17 +4,20 @@ import { installerStatus } from "./installer-policy.mjs";
 /** Local display only. The public status must never identify the venue.
  * @param {import("./installer-policy.mjs").InstallerState} state
  * @param {import("./installer-network.mjs").NetworkState|null} network for the current network search
- * @param {{keyboardConnected?:boolean, bootFailed?:boolean, address?:string|null}} local  address: where a phone on the same network opens the box's page
+ * @param {{keyboardConnected?:boolean, bootFailed?:boolean, address?:string|null, hotspotActive?:boolean}} local  address: where a phone on the same network opens the box's page; hotspotActive: the installer's Wi-Fi is really open
  */
 export function installerScreen(
   state,
   network = null,
-  { keyboardConnected = false, bootFailed = false, address = null } = {},
+  { keyboardConnected = false, bootFailed = false, address = null, hotspotActive = false } = {},
 ) {
   const { stage, hardware, notLocked, stopReason, releaseVersion, safeToRemove } =
     installerStatus(state);
   const returning = stage === "waitron-found" || stage === "reinstall-screen";
   const asking = stage === "not-locked";
+  const search = network === null ? null : networkStatus(network);
+  // The search says "hotspot" even on a box whose Wi-Fi never opened.
+  const unopened = asking && search?.stage === "hotspot" && !hotspotActive;
   const failed = stage === "booting" && bootFailed;
   const disk = state.target?.recognised ?? null;
   // Early removal stops the policy before it updates the stick flag.
@@ -45,7 +48,7 @@ export function installerScreen(
     returnNotice: returning
       ? { tag: state.target?.venueTag ?? null, reinstallBlockedBy: hardware }
       : null,
-    network: (asking || stage === "network") && network !== null ? networkStatus(network) : null,
+    network: (asking || stage === "network") && !unopened ? search : null,
     removal,
   };
 }
