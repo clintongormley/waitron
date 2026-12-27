@@ -40,7 +40,7 @@ import {
 } from "@waitron/shared";
 import { bodyId, invalid, object } from "./menu-request-fields.js";
 import { readFamilyBills } from "./party-close.js";
-import { partyFamily, insertPartyBill, requireBillOfParty, runServiceCommand } from "./parties.js";
+import { insertPartyBill, requireBillOfParty, runServiceCommand } from "./parties.js";
 import type { KeyRing } from "@waitron/credentials";
 import { answer, refuse, type CollectionDeps } from "./collection-send.js";
 import { currentGuestMenu, tableServiceHeader } from "./guest-table.js";
@@ -774,7 +774,7 @@ export async function tableApproval(
   if (!order.partyId) reasons.push("first");
   else if (order.noVisibleBills) {
     // Withdrawing a pay-first order can also leave an approved party without a visible bill.
-    const bills = await readFamilyBills(tx, await partyFamily(tx, order.partyId));
+    const bills = await readFamilyBills(tx, [order.partyId]);
     if (bills.some((bill) => bill.status === "settled")) reasons.push("first");
   }
   if (previous.dishes + dishes > doc.dishes) reasons.push("dishes");

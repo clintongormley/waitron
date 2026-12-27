@@ -1397,7 +1397,7 @@ it.each(["station", "limit"])(
   },
 );
 
-it.each(["served", "moved", "still waiting"])(
+it.each(["served", "moved", "still waiting", "joined"])(
   "seats new guests after the last bill is %s without sharing their bill",
   async (reason) => {
     const { v, seat, visit, body, sendFirst: start, deps } = await orderFixture();
@@ -1434,6 +1434,27 @@ it.each(["served", "moved", "still waiting"])(
         error: { code: "request.invalid", params: { field: "table.bill" } },
       });
       await inTx((tx) => recordTableSettlement(tx, seat.tabId));
+      if (reason === "joined") {
+        await db
+          .update(workingOrders)
+          .set({ status: "abandoned" })
+          .where(eq(workingOrders.id, destination.tabId));
+        const command = await billCommand(destination.partyId);
+        const expectedOtherPartyRevision = await revisionOf(seat.partyId);
+        await inTx((tx) =>
+          joinTables(tx, v.cfg, destination.partyId, seat.tableId, {
+            ...command,
+            otherPartyId: seat.partyId,
+            expectedOtherPartyRevision,
+          }),
+        );
+        const fresh = await scan(seat.tableId);
+        expect(fresh.partyId).toBe(destination.partyId);
+        expect(
+          await placeTableOrder({ ...deps, serving: () => true }, fresh.pass, start),
+        ).toMatchObject({ state: "waiting" });
+        return;
+      }
       if (reason === "still waiting") {
         const fresh = await scan(seat.tableId);
         expect.soft(await inTx((tx) => tableSummary(ring)(tx, fresh.pass, at))).toMatchObject({

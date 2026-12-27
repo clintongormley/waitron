@@ -111,7 +111,6 @@ export class TableCodesZoneDialog extends LitElement {
     return this.zone.devices.some((device) => device.id === id);
   }
 
-  // Any till is a deliberate choice. Keep it when saved, never infer it from other zones.
   #startsOn(mode: TableOrderingMode): string | null | undefined {
     const { mode: saved, deviceId } = this.#opened;
     const { devices } = this.zone;

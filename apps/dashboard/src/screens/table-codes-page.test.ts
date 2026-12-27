@@ -214,16 +214,13 @@ it("names where orders are accepted, and only when a zone is on", async () => {
   ]);
 });
 
-it.each([
-  ["disconnected", "on", "On"],
-  ["not_ready", "on", "On"],
-] as const)(
+it.each(["disconnected", "not_ready"] as const)(
   "a zone that is on needs Cloud and keeps its choice in small grey while the address is %s",
-  async (address, mode, label) => {
-    const { row, table } = await openPage(view([{ ...on, mode }, off], address));
+  async (address) => {
+    const { row, table } = await openPage(view([on, off], address));
     const choice = row("Dining room").querySelector('[part~="choice"]')!;
     expect(words(row("Dining room").querySelectorAll("td")[1]!)).toMatch(/^Needs Cloud/);
-    expect(words(choice)).toBe(label);
+    expect(words(choice)).toBe("On");
     expect(tone(row("Dining room"))).toBe("hollow");
     const style = getComputedStyle(choice);
     const status = getComputedStyle(choice.parentElement!);
@@ -234,6 +231,9 @@ it.each([
     await expect
       .poll(() => table.shadowRoot!.querySelector("[part=phone-row-end]")?.textContent)
       .toContain("Needs Cloud");
+    expect(words(row("Dining room").querySelector("[part=phone-row-detail]")!)).toBe(
+      "On · Orders to accept: Any till, alert after 90 seconds",
+    );
   },
 );
 
