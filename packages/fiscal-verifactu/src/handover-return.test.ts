@@ -14,6 +14,7 @@ import {
   diningTables,
   type Database,
   sales,
+  saleLines,
   saleReissues,
   saleSettlements,
   saleVoids,
@@ -3412,5 +3413,40 @@ it.each([900, 0, 800])(
     expect(receiver.db.all(sql`select * from sale_settlements`)).toEqual(batch.settlements);
     expect(receiver.db.all(sql`select * from tenders`)).toEqual(batch.tenders);
     expect(differences).toEqual([]);
+  },
+);
+
+it.each([100, 300])(
+  "returns all %i dish lines in issue order or just the records above 256 KiB",
+  async (count) => {
+    const source = await original("Source", 1, copyBase);
+    await insertInChunks(
+      suite.db,
+      saleLines,
+      Array.from({ length: count }, (_, i) => ({
+        saleId: source.saleId,
+        lineNo: count - i,
+        name: "Lunch",
+        descriptions: { en: "Lunch special ".repeat(20) },
+        quantity: 1000,
+        unitPrice: 0,
+        vatRate: 1000,
+        lineTotal: 0,
+      })),
+    );
+    const rows = suite.db.all(
+      sql`select * from sale_lines where sale_id = ${source.saleId} order by line_no`,
+    );
+    const snapshot = await withTransaction(suite.db, (tx) =>
+      readReturnedOriginals(tx, source.nodeId),
+    );
+    const lines = JSON.stringify(rows);
+    expect(snapshot.sales[0]!.lines === lines).toBe(true);
+    expect(Buffer.byteLength(JSON.stringify(snapshot)) > 256 * 1024).toBe(count === 300);
+    const batches = makeReturnedBatches(snapshot);
+    expect(batches).toHaveLength(1);
+    expect(batches[0]!.records).toEqual(snapshot.records);
+    expect(batches[0]!.sales[0]!.lines === (count === 100 ? lines : undefined)).toBe(true);
+    expect(Buffer.byteLength(JSON.stringify(batches[0]))).toBeLessThanOrEqual(256 * 1024);
   },
 );
