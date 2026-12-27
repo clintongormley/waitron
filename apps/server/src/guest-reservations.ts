@@ -99,11 +99,11 @@ export async function abandonUnusedSeat(
   if (abandoned) await bumpPartyRevision(tx, partyId);
 }
 
-export function unusedSeat(tx: Transaction, partyId: string) {
+export function unusedSeat(tx: Transaction, partyId: string, joinedBill?: string) {
   const bill = workingOrders;
   return and(
     eq(bill.partyId, partyId),
-    eq(bill.billNumber, 1),
+    joinedBill ? eq(bill.id, joinedBill) : eq(bill.billNumber, 1),
     isNull(bill.billName),
     notExists(
       tx

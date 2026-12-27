@@ -1,7 +1,8 @@
+import { endedGuestVisit } from "./guest-visit.js";
 import { perDatabase, claimLive } from "./live-in-process.js";
 import type { BillPaymentsLoopDeps } from "./bill-payments-loop.js";
 import { markIncidentHandled, recordIncidentOnce } from "@waitron/core";
-import { centsToDecimal } from "@waitron/shared";
+import { businessDayAt, centsToDecimal } from "@waitron/shared";
 import {
   and,
   eq,
@@ -22,6 +23,7 @@ import {
   type Transaction,
   withTransaction,
   guestTableOrders,
+  readVenueClock,
   collectionSchedule,
   billPayments,
   workingOrders,
@@ -191,12 +193,51 @@ function paymentDue(db: Database | Transaction, now: Date, paymentId?: string) {
   )!;
 }
 
+// A takeover changes who controls the bill, not which payment the guest already started.
+export async function linkApprovedPayment(tx: Transaction, orderId: string, paymentId: string) {
+  await tx
+    .update(guestTableOrders)
+    .set({ pending: sql`json_set(${guestTableOrders.pending}, '$.billPaymentId', ${paymentId})` })
+    .where(eq(guestTableOrders.submissionId, orderId));
+}
+
+export const approvedCheckout = sql`(select ${guestTableOrders.pending}
+  from ${guestTableOrders} where ${guestTableOrders.acceptedBillId} = ${billPayments.workingOrderId}
+  and ${guestTableOrders.pending} ->> '$.billPaymentId' = ${billPayments.id})`.mapWith(
+  guestTableOrders.pending,
+);
+
+export function stopTime({
+  createdAt,
+  approvedCheckout: approved,
+}: {
+  createdAt: string;
+  approvedCheckout: typeof guestTableOrders.$inferSelect.pending;
+}) {
+  if (approved) return null;
+  return new Date(Date.parse(createdAt) + ONLINE_PAYMENT_HOLD_MS).toISOString();
+}
+
 export async function onlinePaymentDue(
   db: Database | Transaction,
   workingOrderId: string,
   now: Date,
   paymentId?: string,
 ) {
+  if (paymentId) {
+    const [row] = await db
+      .select({ pending: approvedCheckout, createdAt: payments.createdAt })
+      .from(payments)
+      .innerJoin(billPayments, eq(payments.billPaymentId, billPayments.id))
+      .where(and(eq(payments.id, paymentId), eq(payments.workingOrderId, workingOrderId)));
+    if (row?.pending) {
+      const clock = await readVenueClock(db);
+      return (
+        businessDayAt(clock, new Date(row.createdAt)) !== businessDayAt(clock, now) ||
+        (await endedGuestVisit(db, row.pending.visit, now.getTime()))
+      );
+    }
+  }
   const [due] = await db
     .select({ id: workingOrders.id })
     .from(workingOrders)

@@ -2001,7 +2001,7 @@ it.each([true, false])(
   },
 );
 
-it.each(["Back", "timeout", "provider expiry"])(
+it.each(["Back", "visit end", "provider expiry"])(
   "releases the unpaid bill after confirmed cancellation or expiry on %s",
   async (action) => {
     const { visit, pay, paymentDeps, provider } = await approvedCheckout(
@@ -2013,7 +2013,7 @@ it.each(["Back", "timeout", "provider expiry"])(
       db.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId)).get();
     const order = () => db.select().from(guestTableOrders).get();
     const partyId = (await bill())!.partyId!;
-    const early = action !== "timeout";
+    const early = action !== "visit end";
     if (action === "Back") {
       expect(
         await refreshOnlinePayment(paymentDeps, undefined, workingOrderId, paymentRef, "back"),
@@ -2024,7 +2024,9 @@ it.each(["Back", "timeout", "provider expiry"])(
     const result = await settlePendingBillPayments({
       ...paymentDeps,
       clock: clockAt(
-        early ? at.getTime() + 1000 : Math.max(at.getTime(), Date.parse(createdAt)) + 600000,
+        early
+          ? at.getTime() + 1000
+          : Math.max(at.getTime(), Date.parse(createdAt)) + 12 * 60 * 60 * 1000,
       ),
       onlineProvider: async () => provider,
     });
@@ -2166,6 +2168,24 @@ it("keeps a waiter draft separate and refuses a new one during phone checkout", 
     receiptEmail: "guest@example.org",
   });
   await expect(draft(reserved)).rejects.toMatchObject({ code: "order.payment_in_flight" });
+});
+
+it("keeps the first approved order on its seating bill after a join", async () => {
+  const { deps, id, visit, table, v } = await waitingFirstOrder(true);
+  expect(await accept(deps, table.id, id)).toHaveProperty("state", "pay");
+  const otherPartyId = (await scan(table.id)).partyId!;
+  const seat = await seatFor(otherPartyId);
+  const { partyId } = await seated(v);
+  const command = await billCommand(partyId);
+  const expectedOtherPartyRevision = await revisionOf(otherPartyId);
+  await inTx((tx) =>
+    joinTables(tx, v.cfg, partyId, table.id, {
+      ...command,
+      otherPartyId,
+      expectedOtherPartyRevision,
+    }),
+  );
+  expect(await inTx((tx) => reserveApprovedOrder(tx, deps, visit.pass, id))).toBe(seat!.id);
 });
 
 it("reserves the approved dishes once on the seating bill for the sending phone only", async () => {

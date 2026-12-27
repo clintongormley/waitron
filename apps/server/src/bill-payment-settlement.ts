@@ -399,9 +399,16 @@ async function issueOrSettleWhenFullyPaid(
         (await wasReopened(tx, workingOrderId)))
     )
       requireTillSettlement(workingOrderId, cfg);
+    const settledAt =
+      options.refundCompletedAt !== undefined
+        ? new Date(options.refundCompletedAt)
+        : zero
+          ? deps.clock.now().instant
+          : new Date(lastReceipt!);
     const context = await VENUE_SERVICE.findOrderContext(tx, workingOrderId);
     if (context?.tablePayFirst === true) {
       const notSent = await releasePaidTableRound(tx, cfg, workingOrderId);
+      await completePaidGuestOrder(tx, workingOrderId, notSent ? null : settledAt.toISOString());
       await storePrepayMadeHere(tx, workingOrderId, [...(cfg.madeHereSink ?? [])]);
       if (notSent !== null)
         await raiseDishesNotSent(
@@ -414,12 +421,6 @@ async function issueOrSettleWhenFullyPaid(
           deps.log,
         );
     }
-    const settledAt =
-      options.refundCompletedAt !== undefined
-        ? new Date(options.refundCompletedAt)
-        : zero
-          ? deps.clock.now().instant
-          : new Date(lastReceipt!);
     await settleIssuedOrder(
       tx,
       { workingOrderId, saleId: issued.saleId, paid, paidInFull: true },

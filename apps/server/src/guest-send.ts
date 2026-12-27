@@ -1,3 +1,4 @@
+import { survivingParty } from "./party-allergy.js";
 import { ensureToday } from "./floor-today-store.js";
 import { unusedSeat, abandonUnusedSeat, awaitingReview } from "./guest-reservations.js";
 import { approvalTables, closeEndedOrders, recentTableOrders } from "./guest-approval.js";
@@ -467,10 +468,13 @@ export function acceptTableOrder(
         return checked;
       }
       if (checked.header.payFirst) {
-        const { partyId } = await prepareParty(tx, deps, checked, at);
+        const { partyId, billId } = await prepareParty(tx, deps, checked, at);
+        const seated = billId
+          ? { ...body, table: { ...object(body.table, "table"), bill: { billId } } }
+          : body;
         await tx
           .update(guestTableOrders)
-          .set({ pending: { ...row.pending, partyId, approved: true } })
+          .set({ pending: { ...row.pending, body: seated, partyId, approved: true } })
           .where(key);
         return { state: "pay", submissionId } as const;
       }
@@ -591,13 +595,20 @@ export async function reserveApprovedOrder(
   if (!row.pending?.approved) refuse(409, "order.not_waiting", {});
   if (tillTableId && visit.tableId !== tillTableId) refuse(410, "visit.ended", {});
   if (row.acceptedBillId) return row.acceptedBillId;
-  const { partyId, body } = row.pending;
+  const { body } = row.pending;
+  const partyId = row.pending.partyId && (await survivingParty(tx, row.pending.partyId));
   if (!partyId || visit.partyId !== partyId || visit.tableId !== row.tableId)
     refuse(410, "visit.ended", {});
+  // Joining renumbers the scanned party’s empty bill.
+  const selected = object(object(body.table, "table").bill, "table.bill");
+  const joinedBill =
+    partyId !== row.pending.partyId && "billId" in selected
+      ? bodyId(selected.billId, "billId")
+      : undefined;
   const seat = await tx
     .select({ id: workingOrders.id })
     .from(workingOrders)
-    .where(unusedSeat(tx, partyId))
+    .where(unusedSeat(tx, partyId, joinedBill))
     .get();
   const billId =
     seat?.id ??
