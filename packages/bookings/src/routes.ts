@@ -2,7 +2,7 @@ import "./errors.js";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { AppError, decimal, isValidEmail, type Decimal } from "@waitron/shared";
 import { withTransaction, type Database, type Transaction } from "@waitron/db";
-import { authorizeManager } from "@waitron/identity";
+import { authorizeManager, holds } from "@waitron/identity";
 import type {
   BookingDocumentDelivery,
   ConfirmedAdvance,
@@ -270,12 +270,16 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         db: Database,
         work: (tx: Transaction) => Promise<R>,
       ) => Promise<R> = withTransaction,
+      extraPermission?: "sale.refund",
     ): Promise<T> =>
       inTransaction(db, async (tx) => {
         const auth = await authorizeManager(tx, {
           managementSessionId: sessionId,
           permission: BOOKING_WRITE,
         });
+        if (extraPermission && !holds(auth.authority, extraPermission)) {
+          throw new AppError("authorization.not_permitted", { permission: extraPermission });
+        }
         return fn(tx, auth);
       });
 
@@ -439,6 +443,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
               personId: authorizedBy,
             }),
           core.bookingAdvances.withIssuance,
+          "sale.refund",
         );
         return c.json({ correctives });
       }),
@@ -469,6 +474,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
                 ...(deposit === undefined ? {} : { deposit }),
               }),
             core.bookingAdvances.withIssuance,
+            deposit === "give_back" ? "sale.refund" : undefined,
           );
           return c.json({ correctives });
         }),

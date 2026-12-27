@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { diningTables, withTransaction, type Database } from "@waitron/db";
@@ -1093,6 +1093,34 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
   }
 
   const sessionOf = (cookie: string) => cookie.split("=")[1]!;
+
+  it("a booking manager without sale.refund can keep a deposit but cannot return it", async () => {
+    const { app, core, id, saleId, payments, managerCookie, statusOf } = await paidBooking();
+    await withTransaction(suite.db, (tx) =>
+      removeBuiltInPermissionForTest(tx, "manager", "sale.refund"),
+    );
+    const base = `/management-api/bookings/${id}`;
+    const refund = { payments, deposit: "give_back", place: "outside_waitron" };
+    for (const [suffix, body] of [
+      [`payments/${saleId}/give-back`, { ...payments[0], place: "outside_waitron" }],
+      ["cancel", refund],
+      ["no-show", refund],
+    ] as const) {
+      const res = await send(app, "POST", `${base}/${suffix}`, managerCookie, body);
+      expect(res.status, suffix).toBe(403);
+      expect(await res.json()).toMatchObject({
+        error: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+      });
+    }
+    expect(core.credited).toEqual([]);
+    expect(await statusOf()).toBe("booked");
+    const kept = await send(app, "POST", `${base}/cancel`, managerCookie, {
+      payments,
+      deposit: "keep",
+    });
+    expect(kept.status).toBe(200);
+    expect(core.credited).toMatchObject([{ outcome: "kept" }]);
+  });
 
   it("no-show with keep credits the waiting payment as kept, for the signed-in manager, inside the seat's withIssuance", async () => {
     const { app, core, id, saleId, payments, filings, managerCookie, managerId, statusOf } =
