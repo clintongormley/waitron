@@ -3190,6 +3190,15 @@ export const SETTLE_OVERPAID = {
   },
 };
 
+export const INCLUDED_TIP = {
+  en: "That includes a {tip:money} tip.",
+  es: "Incluye {tip:money} de propina.",
+  "ca-ES": "Inclou {tip:money} de propina.",
+  "ca-ES-valencia": "Inclou {tip:money} de propina.",
+  "eu-ES": "{tip:money} eskupekoa barne.",
+  "gl-ES": "Inclúe {tip:money} de propina.",
+};
+
 export const TOOK = {
   en: "The old box took {taken:money}.",
   es: "El servidor anterior cobró {taken:money}.",

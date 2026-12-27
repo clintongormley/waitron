@@ -312,6 +312,7 @@ it("Only held orders open from missing money and only with Orders access", async
     },
   };
   const { el } = await mountRow({ alert });
+  expect(qa(el, "[data-money-line]")).toHaveLength(4);
   const links = () => qa(el, "[data-test=alert-go-to]");
   expect(links()).toHaveLength(0);
   el.canOpen = (screen) => screen === "orders";

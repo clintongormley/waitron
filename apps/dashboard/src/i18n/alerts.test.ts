@@ -2812,6 +2812,7 @@ it("Missing money in six languages names each payment and refund and counts omit
       refunded: false,
       receipt: "R/91",
       refundedCents: 1000,
+      tipCents: 200,
     },
     { ...entry, cents: 500, method: "cash", refunded: true },
   ];
@@ -2831,6 +2832,7 @@ it("Missing money in six languages names each payment and refund and counts omit
     expect(words).toMatch(/5[.,]00/);
     if (locale === "en") {
       expect(words).toContain("took €30.00");
+      expect(words).toContain("That includes a €2.00 tip.");
       expect(words).toContain("refunded €10.00");
       expect(words).toContain("Receipt R/91 already issued");
       expect(words).toContain("refunded €5.00");

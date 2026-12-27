@@ -81,6 +81,10 @@ export function renderAlertMessage(
 ) {
   if (caseLink === undefined) {
     const words = alertMessage(alert.code, alert.params);
+    if (alert.code === "bill.returned_payment_conflict" && Array.isArray(alert.params.lines)) {
+      const [heading, ...lines] = words.split("\n");
+      return html`${heading}${lines.map((line) => html`<span data-money-line style="display:block;margin-top:var(--wt-space-1)">${wholeTimes(line)}</span>`)}`;
+    }
     return words
       .split("\n")
       .flatMap((line, i) => (i ? [html`<br />`, ...wholeTimes(line)] : wholeTimes(line)));

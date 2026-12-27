@@ -697,6 +697,25 @@ it("250 payments leave later invoices intact and count every missing payment", a
   expect(oversized?.lines).toHaveLength(20);
 }, 60_000);
 
+it("separates tips in the missing payment and its refund", async () => {
+  const old = await oldBox();
+  const id = await tabWith(old, "Steak");
+  const spare = await takeOver(old);
+  const paid = await sale.payPart(old, id, { reader: "10.00" }, { tip: "2.00", addedTip: "2.00" });
+  ok(await refundAsManager(old, id, paid!, "10.00", { tip: "2.00" }));
+  expect(await (await returning(old, spare))()).toBe("confirmed");
+  expect(await moneyAlerts(spare)).toMatchObject([
+    {
+      params: {
+        lines: [
+          { cents: 1200, tipCents: 200, refunded: false },
+          { cents: 1200, tipCents: 200, refunded: true },
+        ],
+      },
+    },
+  ]);
+});
+
 it("Missing money includes an advance even when its receipt came back", async () => {
   const old = await oldBox();
   const id = await tabWith(old, "Octopus");

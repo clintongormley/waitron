@@ -9,6 +9,7 @@ import { readReceiptOrder } from "./receipt-order.js";
 
 type Payment = Record<"id" | "orderId" | "method" | "at", string> & {
   cents: number;
+  tipCents?: number;
   refundedCents?: number | null;
   receipt?: string | null;
 };
@@ -25,6 +26,7 @@ export async function returnMoney(tx: Transaction): Promise<Record<string, Canon
     )
     select b.id as id, b.working_order_id as orderId,
       case when b.receipted then b.held else b.applied + b.held + b.tip end as cents,
+      case when b.receipted then 0 else b.tip end as tipCents,
       b.method, b.received_at as at, 0 as refunded, i.code || '/' || s.invoice_number as receipt,
       (select sum(r.applied_amount + r.tip_amount) from refunds r
         where r.sale_id = a.advance_sale_id and r.state = 'completed') as refundedCents
@@ -32,7 +34,7 @@ export async function returnMoney(tx: Transaction): Promise<Record<string, Canon
       left join sales s on s.id = a.advance_sale_id left join invoice_series i on i.id = s.series_id
     where not b.receipted or b.held > 0
     union all
-    select r.id, b.working_order_id, r.applied_amount + r.tip_amount, r.method, r.completed_at, 1, null, null
+    select r.id, b.working_order_id, r.applied_amount + r.tip_amount, r.tip_amount, r.method, r.completed_at, 1, null, null
       from refunds r left join tenders t on t.id = r.tender_id
       left join bill_advances a on a.advance_sale_id = r.sale_id
       join unreturned b on b.id = coalesce(r.bill_payment_id, t.bill_payment_id, a.bill_payment_id)
@@ -103,6 +105,10 @@ export async function warnMissingMoney(tx: Transaction, value: unknown, now: Dat
           line.cents > 0 &&
           Number.isSafeInteger(line.orderNumber) &&
           (line.orderLabel === null || typeof line.orderLabel === "string") &&
+          (line.tipCents == null ||
+            (Number.isSafeInteger(line.tipCents) &&
+              line.tipCents >= 0 &&
+              line.tipCents <= line.cents)) &&
           (line.refundedCents == null ||
             (Number.isSafeInteger(line.refundedCents) && line.refundedCents >= 0)) &&
           (line.receipt == null || typeof line.receipt === "string") &&

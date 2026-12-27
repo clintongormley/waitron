@@ -7,6 +7,7 @@ import {
   registerAlertWords,
 } from "@waitron/dashboard-kit";
 import {
+  INCLUDED_TIP,
   RECEIPT_ISSUED,
   MISSING,
   MORE_MONEY,
@@ -42,15 +43,28 @@ export function alertMessage(
   if (code === "bill.returned_payment_conflict" && Array.isArray(params.lines)) {
     const l = locale ?? currentLocale();
     const rows = params.lines.map(
-      ({ orderNumber, orderLabel, at, cents, method, refunded, refundedCents, receipt }) => {
+      ({
+        orderNumber,
+        orderLabel,
+        at,
+        cents,
+        method,
+        refunded,
+        tipCents,
+        refundedCents,
+        receipt,
+      }) => {
         const amount = centsToDecimal(cents);
         const what = alertWords(refunded ? REFUNDED : TOOK, { taken: amount, finished: amount }, l);
         const how = t(method === "cash" ? "orders.detail.cash" : "orders.detail.card", l);
+        const tip = tipCents
+          ? " " + alertWords(INCLUDED_TIP, { tip: centsToDecimal(tipCents) }, l)
+          : "";
         const returned = refundedCents
           ? " " + alertWords(REFUNDED, { finished: centsToDecimal(refundedCents) }, l)
           : "";
         const issued = receipt ? " " + alertWords(RECEIPT_ISSUED, { invoice: receipt }, l) : "";
-        return `#${orderNumber} · ${orderLabel ?? t("orders.counter", l)} · ${formatRecentMinute(at, l)} · ${how} · ${what}${returned}${issued}`;
+        return `#${orderNumber} · ${orderLabel ?? t("orders.counter", l)} · ${formatRecentMinute(at, l)} · ${how} · ${what}${tip}${returned}${issued}`;
       },
     );
     if (params.overflow) rows.push(alertWords(MORE_MONEY, {}, l));
