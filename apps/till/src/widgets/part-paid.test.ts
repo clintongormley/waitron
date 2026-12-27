@@ -132,9 +132,10 @@ it("shows the original payment and change above the bill’s net payments, pendi
   expect(paid.receiptLine).toBe("Receipt at the end, with the bill");
   expect(paid.querySelector('[role="alert"]')?.textContent).toBe("Check the card payment");
   const buttons = paid.querySelectorAll<HTMLElement>("[data-check-pending]");
-  expect(buttons).toHaveLength(1);
+  expect(buttons).toHaveLength(2);
   buttons[0]!.click();
-  expect(checked).toEqual(["sub-card"]);
+  buttons[1]!.click();
+  expect(checked).toEqual(["sub-old", "sub-card"]);
   const box = paid.querySelector("dl");
   expect(
     Array.from(box?.querySelectorAll("dt, dd") ?? [], (cell) => cell.textContent?.trim()),

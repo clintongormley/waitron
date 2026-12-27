@@ -102,7 +102,7 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
           <dd>${amount}</dd>
         </div>
       </dl>
-      ${pendingRows({ ...paid, balance: { ...paid.balance, payments }, busy: false })}
+      ${pendingRows({ ...paid, busy: false })}
     </div>
   </till-paid-screen>`;
 }
