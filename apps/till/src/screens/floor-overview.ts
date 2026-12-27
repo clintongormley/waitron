@@ -242,6 +242,9 @@ export const floorOverviewStyles = css`
   }
   .floor-work {
     ${cardFrameStyles}
+    border-inline-end: 0;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
     min-block-size: 0;
     padding: 0;
     overflow-y: auto;

@@ -7389,6 +7389,12 @@ describe("a handheld's zones", () => {
       const work = () =>
         el.shadowRoot!.querySelector("till-floor-screen")?.shadowRoot?.querySelector(".floor-work");
       await vi.waitFor(() => expect(work()).toBeTruthy());
+      const frame = getComputedStyle(work()!);
+      expect([
+        frame.borderRightWidth,
+        frame.borderTopRightRadius,
+        frame.borderBottomRightRadius,
+      ]).toEqual(["0px", "0px", "0px"]);
       const panel = work()!.getBoundingClientRect();
       expect.soft([panel.left, panel.right]).toEqual([width - (width > height ? 420 : 400), width]);
       expect.soft(edges(), "Tables").toEqual(order);
