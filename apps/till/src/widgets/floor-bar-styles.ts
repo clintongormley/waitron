@@ -91,6 +91,9 @@ export const floorShellStyles = css`
     margin-inline-end: calc(-1 * var(--wt-page-padding, 0px));
     --order-bar-bleed: 0px;
   }
+  .page-notice ~ till-shell {
+    --wt-floor-heading-offset: 0px;
+  }
   till-shell:has(> till-floor-screen[data-floor-job-list]) {
     --wt-floor-job-list-margin: calc(-1 * var(--wt-page-padding, 0px));
   }
@@ -156,7 +159,7 @@ export const floorBarStyles = css`
   ${floorMenuLayerStyles}
   @media not all and ${unsafeCSS(LANDSCAPE_PHONE)} {
     .shell:has(> [data-room-title]) {
-      margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
+      margin-block-start: var(--wt-floor-heading-offset, calc(-1 * var(--wt-page-padding, 0px)));
     }
     .shell:has(> [data-room-title]) > .region {
       margin-inline: calc(-1 * var(--wt-page-padding, 0px));

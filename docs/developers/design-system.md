@@ -3643,8 +3643,8 @@ Counters come before seating areas at every width. Each zone opens from a
 `wt-choice-tile` row. Its hint shows the top alert or the free or ready count. Parked orders
 follow the zones and open by order and counter id. Pending transfers sit above the rows.
 Bills in the bottom bar opens the list for all zones. Pass a list renderer to `floorOverview` for each room.
-Use `billTableRow` on phones and `floorListCard` on wide tills. Unpaid sent Counter orders
-follow Parked under Preparing.
+Use `billTableRow` on phones and `floorListCard` on wide tills. Bills groups unpaid Counter orders
+under Ready to hand over, Preparing, then Parked.
 
 ### The order's sent rows (till)
 
@@ -3802,7 +3802,7 @@ replaces the plain title when the venue has a mode badge. Tests: `bill-pay-dialo
 
 ### The notice strip (till)
 
-On Bills and room pages the shell moves up into the page padding as a whole so the heading stays below the strip.
+On Bills and room pages, keep the heading below the strip. A page notice above the shell keeps its space.
 
 `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`) is app-owned, not a `wt-*`
 primitive. `till-shell` gives it the `notices` slot; the shell omits it on a kiosk or a station

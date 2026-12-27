@@ -1,3 +1,5 @@
+import "./till-floor-screen.js";
+import "../widgets/notice-strip.js";
 import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render, type nothing, type TemplateResult } from "lit";
@@ -17,7 +19,13 @@ import { renderShellServerNotice } from "../widgets/main-server-notice.js";
 import { serverConnectionNotice } from "../widgets/server-connection-notice.js";
 import { zoneReadNotice } from "./till-device-settings.js";
 import { renderRefreshNotice } from "./counter-refresh-notice.js";
-import { cleanupWidgets, pageAt, resetPage, tokenLength } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  pageAt,
+  resetPage,
+  staffNoticeIn,
+  tokenLength,
+} from "../widgets/test-helpers.js";
 import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { mount as mountTableOrder, showView } from "./till-table-order-screen.test-helpers.js";
 import { footerBill, footerParty } from "./till-table-order-screen.panel-footer.test-helpers.js";
@@ -413,3 +421,25 @@ it("keeps a held order's long name to the heading's one line at 390 px, cut at i
   expect(title().scrollWidth, "the name is cut").toBeGreaterThan(title().clientWidth);
   expect(title().textContent?.trim(), "the whole heading is still read").toBe(`No. 428 · ${name}`);
 });
+
+it.each([390, 1024])(
+  "keeps the update bar above the staff warning on Bills at %i px",
+  async (width) => {
+    await pageAt(width, 844);
+    const banner = drawn(updateBanner(() => {}));
+    const screen = Object.assign(document.createElement("till-floor-screen"), {
+      useFloorFooter: true,
+      tablesAnswered: true,
+      allZones: true,
+      bills: true,
+      wideFloor: width === 1024,
+    });
+    const shell = await inTill(screen, [banner]);
+    const strip = await staffNoticeIn(shell);
+    await frame();
+    expect(strip.getBoundingClientRect().height).toBeGreaterThan(0);
+    expect(strip.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      banner.getBoundingClientRect().bottom,
+    );
+  },
+);
