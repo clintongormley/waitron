@@ -661,14 +661,6 @@ export async function issueIfFullyPaid(
 ): Promise<TillSaleResult | null> {
   return (await issueWhenFullyPaid(tx, deps, cfg, workingOrderId, operatorId, options)).invoice;
 }
-/**
- * {@link issueIfFullyPaid} for a bill whose money has already moved but whose invoice was held
- * back, issued as recovery's completion would have issued it for the bill's latest received
- * payment that paid no advance: under that payment's device and person, dated by the latest
- * acceptance. Use the caller when a guest made that payment or all payments paid advances. An order
- * left unsent on the bill makes it wait: issuing would settle the bill under it, and its send would
- * then be refused.
- */
 export async function issueHeldBill(
   tx: Transaction,
   deps: TillSaleDeps,
@@ -677,6 +669,7 @@ export async function issueHeldBill(
   operatorId: string | undefined,
   options: Pick<IssueOptions, "paymentUnderWay"> = {},
 ): Promise<TillSaleResult | null> {
+  // Issuing would settle the bill before staff could send the waiting order.
   if (await billHasUnsent(tx, workingOrderId)) return null;
   const { rows, advanced } = await readPaymentRows(tx, [workingOrderId]);
   // Rows come in creation order (createdAt, then rowid), so of two received in the same
@@ -937,7 +930,6 @@ async function issueHeldSource(
   );
   if (invoice === null) await releaseWhenNothingOwed(tx, deps, payer, sourceId);
 }
-/** {@link putItemsBack}'s move, true when it moved the items. */
 async function movedItemsBack(
   tx: Transaction,
   cfg: TradingContext,
