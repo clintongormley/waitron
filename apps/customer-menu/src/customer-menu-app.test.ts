@@ -4488,6 +4488,39 @@ it("checks the seated guest's basket on opening and ignores an earlier price aft
   expect(checks).toHaveLength(2);
 });
 
+it("retries only the current seated basket after editing during a busy spell", async () => {
+  const busy = () => new Response(null, { status: 429, headers: { "Retry-After": "1" } });
+  let again = true;
+  const { checks, release, quote } = await seatedBasket({ askGuests: false }, undefined, [], () => {
+    if (again) {
+      again = false;
+      return busy();
+    }
+    return quote("14.00");
+  });
+  release(busy());
+  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Increase Roast pepper" }).click();
+  await expect.element(page.getByRole("alert")).toMatchTextContent("€14.00");
+  expect(checks.map((check) => JSON.parse(String(check.body)).dishes[0].quantity)).toEqual([
+    1, 2, 2,
+  ]);
+});
+
+it("drops the pending retry when the guest leaves the page", async () => {
+  const { checks, release } = await seatedBasket({ askGuests: false });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    release(new Response(null, { status: 429, headers: { "Retry-After": "1" } }));
+    await vi.advanceTimersByTimeAsync(1);
+    document.querySelector("customer-menu-page")!.remove();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(checks).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("checks again after a failed price check without placing an order", async () => {
   const { release, sends, checks } = await seatedBasket({ askGuests: false });
   release(new Response(null, { status: 503 }));

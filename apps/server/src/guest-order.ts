@@ -1,6 +1,6 @@
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { groupCollectionPrices } from "./collection-grouping.js";
-import { newId, type Database, type Transaction } from "@waitron/db";
+import { newId, type Transaction } from "@waitron/db";
 import { assertQuantityPrecision, readExtraSelections, readOptionSelections } from "@waitron/menu";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import {
@@ -18,7 +18,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import { SET_MENU_DRAFT_LINE } from "./set-menu-bill.js";
 import type { TradingContext } from "./trading-context.js";
 import type { TabRoundLine } from "./working-order-open.js";
-import { makersByLine, routingOnce, type PricingRouting } from "./working-order-kitchen-fire.js";
+import { makersByLine, type PricingRouting } from "./working-order-kitchen-fire.js";
 import { priceOrderLines } from "./working-order-pricing.js";
 
 export function only(row: Record<string, unknown>, fields: string[]) {
@@ -98,24 +98,6 @@ export function guestChoiceDifference(error: AppError, key: string | null) {
   return null;
 }
 
-export async function checkGuestBasket(
-  db: Database,
-  cfg: TradingContext,
-  zoneId: string,
-  value: unknown,
-  time?: Date,
-) {
-  const input = guestBasket(value);
-  return db.withReadTransaction(async (tx) => {
-    const at = time ?? new Date();
-    const menuId = await VENUE_SERVICE.resolveZoneMainMenu(tx, zoneId, at);
-    if (menuId === null) return refused("time_closed");
-    const offers = await VENUE_SERVICE.listZoneOffers(tx, zoneId, { at });
-    return (await quoteGuestBasket(tx, cfg, zoneId, input, menuId, offers, routingOnce(tx, at)))
-      .quote;
-  });
-}
-
 export async function quoteGuestBasket(
   tx: Transaction,
   cfg: TradingContext,
@@ -124,7 +106,7 @@ export async function quoteGuestBasket(
   menuId: string,
   offers: Awaited<ReturnType<typeof VENUE_SERVICE.listZoneOffers>>,
   routing: PricingRouting,
-  order?: true | AllergenMap,
+  order: true | AllergenMap,
 ) {
   const collection = order === true;
   const { menuVersionId, expectedTotal, lines } = input;
@@ -202,7 +184,7 @@ export async function quoteGuestBasket(
             if (extra?.available === false) return refused("sold_out", key);
           }
         }
-        if (requested === basketLines && order && !collection) {
+        if (requested === basketLines && !collection) {
           dishCount += takesExtras(unit) ? quantity : 1;
           staffLines.push({
             name: offer.name,
@@ -235,7 +217,7 @@ export async function quoteGuestBasket(
           }),
         });
       }
-      if (order && !collection) {
+      if (!collection) {
         const allergens = Object.keys(allergyClashes(canonicalAllergens(declarations), order));
         if (allergens.length) warnings.push({ key, allergens });
       }
@@ -354,8 +336,8 @@ export async function quoteGuestBasket(
     };
   }
 
-  const quote = await price(lines, basketLines, order !== undefined);
-  if (!order || !quote.differences.some((d) => d.what !== "price"))
+  const quote = await price(lines, basketLines, true);
+  if (!quote.differences.some((d) => d.what !== "price"))
     return { quote, requested: basketLines, staffLines, dishCount, courses };
 
   const differences: ReturnType<typeof refused>["differences"] = [];

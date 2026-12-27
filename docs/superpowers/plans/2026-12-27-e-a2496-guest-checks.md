@@ -19,22 +19,27 @@ Fail a focused test before fixing each gap. Remove only verified checks from the
 
 ## Results on 27 December
 
-The watcher cleared this plan at 06:28 and the one A1751 caller at 06:34. The full timing run stays open.
+The watcher cleared this plan at 06:28 and the one A1751 caller at 06:34. At 06:54 the watcher retired the preview-only checks after review showed that boot always supplies table visits. This supersedes step 1's preview exception. A1751 now gives each simulated phone its own visit. The full timing run stays open.
 
-- At `c75c3c0b3b`, the HTTPS test accepted a preview quote from a page with visits. On this branch the page gives out no pass and refuses a preview site's pass with 401. The preview site still quotes. In `guest-send.test.ts` the local server refused another table's bill and the next party's bill with 400, and the abandoned bill with 409. No order group was saved. A fresh scan checked the new bill.
+- At `c75c3c0b3b`, the HTTPS test accepted a preview quote from a page with visits. The HTTPS page now gives out no shared pass. A basket without a visit or collection details got 401. In `guest-send.test.ts` the local server refused another table's bill and the next party's bill with 400, and the abandoned bill with 409. No order group was saved. A fresh scan checked the new bill.
 - On the same listener one pass got 20 checks, then 429 on check and send. Another pass checked and sent. Replaying a table order returned the same reply and fired one line. A separate local run using the collection lunch fixture accepted 300 checks and 300 sends of the same unpaid order. The next requests got 429 with waits of 53 and 47 seconds respectively. One working order remained. These are box counts. The existing collection test also held two of each kind open and saw the third refused.
-- Cloud's `public-gate.ts` reads the body before forwarding it. At Cloud `508e6823c`, `node --test --test-name-pattern='phones that stall' test/public-gate.test.ts` held four uploads open and the upstream saw only the completed request. The watcher left the box's four-second limit alone.
-- Chromium failed to show “Order checked” after a simulated 429 before the change. It now retries after one second, keeps the basket when the requested wait is 61 seconds and shows the existing failure on 503. The server and browser checks ran separately.
+- Cloud's `public-gate.ts` reads the body before forwarding it. At Cloud `508e6823c`, `node --test --test-name-pattern='phones that stall' test/public-gate.test.ts` held four uploads open and the upstream saw only the completed request. In Claude’s direct HTTP experiment eight incomplete uploads on the box held all eight places. A ninth check got 429 and succeeded after 4.5 seconds. The watcher left the box's four-second limit alone.
+- Chromium failed to show “Order checked” after a simulated 429 before the change. It now retries after one second, keeps the basket when the requested wait is 61 seconds and shows the existing failure on 503. Editing a seated basket during the wait sent quantities 1, 2, 1, 2 before the review fix and 1, 2, 2 after it. Removing the page stopped the retry. A separate local HTTP run saw a timeout after 10 seconds. Claude saw the existing failure message in Chromium at 10.2 seconds.
 
 Land-check:
 product: 30-120
 tests: 100-270
 files:
 - apps/server/scripts/a1751/flood-measure.ts
+- apps/server/src/customer-menu-public-view.ts
+- apps/server/src/guest-order.ts
+- apps/server/src/guest-order.test.ts
 - apps/server/src/customer-menu-public.ts
 - apps/server/src/customer-menu-public.test.ts
 - apps/server/src/guest-send.test.ts
 - apps/server/src/boot.staff-name-switch.test.ts
+- apps/customer-menu/src/customer-menu-page.ts
+- apps/customer-menu/src/guest-basket.ts
 - apps/customer-menu/src/customer-menu-page-basket.ts
 - apps/customer-menu/src/collection-checkout.ts
 - apps/customer-menu/src/customer-menu-app.test.ts

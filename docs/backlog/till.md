@@ -109,6 +109,7 @@ redesign of the table screens.
 ## Before guests can order at a table or for collection (A508 and A509)
 
 On the test menu, guests seated by staff can review the total and send dishes to the kitchen.
+Show the cheaper set price on View order. With two sets available it showed €19.50 for Soup and Sirloin and €16 for hake until opening the basket brought them down to the till’s €18 and €14 (A2496, 27 December 2026).
 
 Run A1751 on a quiet machine with both guest routes before enabling orders (watcher, 23 December 2026, 08:45).
 Require valid windows, successful checks and sends, every Sale timing within its limit and no failed sales.
@@ -441,6 +442,10 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   60 px short of the right edge; "Finish table" on the table-title sheet runs edge to edge.
 
 ## Decisions and deliberate limits
+
+- **Slow guest uploads (A2496, watcher, 27 December 2026).** Keep the four-second limit on the box.
+  Guest ordering relies on Cloud reading the whole request before forwarding it. Eight incomplete
+  uploads sent directly to the box filled its eight places in the [local check](../superpowers/plans/2026-12-27-e-a2496-guest-checks.md#results-on-27-december).
 
 - **Copied collection orders (A2334, watcher, 24 December 2026).** If SumUp reports a previously expired checkout as paid after staff choose **Paid on the old box**, the payment check can raise an alert and refund the charge while the guest still sees the order as paid.
 

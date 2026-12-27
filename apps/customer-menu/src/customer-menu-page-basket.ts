@@ -150,6 +150,7 @@ export async function checkBasket(
   pass?: string,
   language?: string,
   send?: boolean,
+  current?: () => boolean,
 ): Promise<Quote | "sent"> {
   if (send && pass && language) {
     try {
@@ -165,12 +166,11 @@ export async function checkBasket(
       throw error;
     }
   }
-  const response = await postCollection(
-    "/_order/api/check",
-    JSON.stringify(body),
-    pass,
-    language ? { language, retryUntil: Infinity } : undefined,
-  );
+  const response = await postCollection("/_order/api/check", JSON.stringify(body), pass, {
+    language: language ?? "",
+    retryUntil: Infinity,
+    current,
+  });
   if (!response.ok) throw response;
   return (await response.json()) as Quote;
 }

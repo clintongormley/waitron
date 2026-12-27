@@ -953,10 +953,6 @@ it("shares an area's live read only after admission, apart from browsing traffic
         read,
         menu: async () => (await view.read()).menus.get("lunch")?.get("en"),
         visitor: { code: "garden", label: "Garden" },
-        check: async () => {
-          await live;
-          return { total: "14.00" };
-        },
       },
     },
     async (request) => {
@@ -972,18 +968,6 @@ it("shares an area's live read only after admission, apart from browsing traffic
   );
   expect((await ask(app, "/_order/api/live/" + crypto.randomUUID())).status).toBe(404);
   expect(read).not.toHaveBeenCalled();
-  const entry = await (await ask(app, "/_order/t/garden")).text();
-  const pass = /"pass":"([^"]+)"/.exec(entry)?.[1];
-  const check = () =>
-    app.request("/_order/api/check", {
-      method: "POST",
-      headers: {
-        Origin: origin,
-        Authorization: "Bearer " + pass,
-        "Content-Type": "application/json",
-      },
-      body: "{}",
-    });
   const pages = Array.from({ length: 8 }, () => ask(app, "/"));
   try {
     expect((await ask(app, "/")).status).toBe(429);
@@ -992,10 +976,7 @@ it("shares an area's live read only after admission, apart from browsing traffic
     await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
     const more = Array.from({ length: 6 }, () => ask(app, path));
     expect((await ask(app, path)).status).toBe(429);
-    const buyer = check();
-    expect((await check()).status).toBe(429);
     releaseLive();
-    expect(await (await buyer).json()).toEqual({ total: "14.00" });
     await Promise.all(more);
     for (const response of await Promise.all(polls)) {
       expect(response.headers.get("cache-control")).toBe("public, max-age=5");
@@ -1023,7 +1004,6 @@ async function collectionApp(venue?: { name: string }) {
     check: vi.fn(async (): Promise<object> => ({ total: "14.00" })),
     send: vi.fn<(...sent: unknown[]) => Promise<object>>(async () => ({ orderKey: "key" })),
   };
-  const tableCheck = vi.fn(async (): Promise<object> => ({ total: "9.00" }));
   let serving = true;
   const make = async (offered?: typeof collection) =>
     createCustomerMenuApp(
@@ -1036,7 +1016,6 @@ async function collectionApp(venue?: { name: string }) {
           read: async () => ({}),
           menu: async () => (await view.read()).menus.get("lunch")?.get("en"),
           visitor: { code: "garden", label: "Garden" },
-          check: tableCheck,
           collection: offered,
         },
       },
@@ -1046,7 +1025,7 @@ async function collectionApp(venue?: { name: string }) {
       async () => origin,
     );
   const app = await make(collection);
-  const pass = /"pass":"([^"]+)"/.exec(await (await ask(app, "/_order/t/garden")).text())![1]!;
+  expect(await (await ask(app, "/_order/t/garden")).text()).not.toContain('"pass":');
   const headers = { Origin: origin, "Content-Type": "application/json" };
   const post = (path: string, body: object | string, changes: Record<string, string> = {}) =>
     app.request("/_order/api/" + path, {
@@ -1056,7 +1035,7 @@ async function collectionApp(venue?: { name: string }) {
         typeof body === "string" || body instanceof ReadableStream ? body : JSON.stringify(body),
       duplex: "half",
     } as RequestInit);
-  return { app, make, collection, tableCheck, pass, post, stop: () => (serving = false) };
+  return { app, make, collection, post, stop: () => (serving = false) };
 }
 const dish = {
   ...{ kind: "dish", key: "a", quantity: 1, menuItemId: crypto.randomUUID(), variantId: null },
@@ -1113,8 +1092,8 @@ it("answers each wrong guest request with its own refusal, never reaching the ti
 });
 
 it("lets in a collection order or check only from the public site and in the right shape", async () => {
-  const { app, make, collection, tableCheck, pass, post } = await collectionApp();
-  const bearer = { Authorization: "Bearer " + pass };
+  const { app, make, collection, post } = await collectionApp();
+  const bearer = { Authorization: "Bearer invalid" };
   const invalid = (field: string) => ({ code: "request.invalid", params: { field } });
   const foreign = { code: "request.foreign", params: {} };
   const noPass = { code: "pass.invalid", params: {} };
@@ -1140,9 +1119,8 @@ it("lets in a collection order or check only from the public site and in the rig
     expect.soft(reply.headers.get("cache-control"), what).toBe("no-store");
   }
   expect((await ask(app, "/_order/api/orders")).status).toBe(405);
-  for (const used of [collection.check, collection.send, tableCheck])
-    expect(used).not.toHaveBeenCalled();
-  expect(await (await post("check", basket, bearer)).json()).toEqual({ total: "9.00" });
+  for (const used of [collection.check, collection.send]) expect(used).not.toHaveBeenCalled();
+  expect((await post("check", basket, bearer)).status).toBe(401);
   const box = await make();
   for (const path of ["orders", "live/collect"])
     expect((await box.request("/_order/api/" + path, { method: "POST" })).status).toBe(404);
@@ -1182,7 +1160,7 @@ it("passes on what a collection check or order answers, and the live times for f
 });
 
 it("works on two collection checks and two orders at once, and 300 of each a minute", async () => {
-  const { app, collection, tableCheck, pass, post } = await collectionApp();
+  const { app, collection, post } = await collectionApp();
   let time = performance.now();
   const clock = vi.spyOn(performance, "now").mockImplementation(() => time);
   let release!: () => void;
@@ -1192,8 +1170,6 @@ it("works on two collection checks and two orders at once, and 300 of each a min
     clock.mockRestore();
   });
   const stalled = [1, 2].map(() => post("orders", new ReadableStream()));
-  tableCheck.mockReturnValueOnce(held);
-  stalled.push(post("check", basket, { Authorization: "Bearer " + pass }));
   const refusedWith = async (reply: Response, seconds: string) => {
     expect(reply.status).toBe(429);
     expect(await reply.json()).toEqual({ error: { code: "limit.reached", params: {} } });

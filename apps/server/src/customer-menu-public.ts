@@ -230,7 +230,6 @@ type PublicView = Pick<
     openBill?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["openBill"];
     visitor?: { code: string; label: string } | undefined;
     read: () => Promise<object>;
-    check?: ((body: unknown) => Promise<object | CollectionRefusal>) | undefined;
     menu?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["menu"];
     collection?:
       | {
@@ -319,11 +318,6 @@ export function createCustomerMenuApp(
   const browsing = { active: 0, count: 0, windowUntil: 0 };
   const ordering = { ...browsing };
   const scripts = { ...browsing };
-  const pass =
-    view.ordering?.visitor && !view.ordering.visit && view.ordering.check
-      ? crypto.randomUUID()
-      : undefined;
-  const checks = { ...browsing };
   const collectionChecks = { ...browsing };
   const collectionOrders = { ...browsing };
   /** Takes a place, or says how many seconds until there may be one. */
@@ -369,12 +363,8 @@ export function createCustomerMenuApp(
     if (order && !isUuid(order[1]!)) return c.notFound();
     const withdraw = !!order?.[2];
     const orders = (collection || tableOrder) && pathname === "/_order/api/orders";
-    const checking = (collection || pass || tableOrder) && pathname === "/_order/api/check";
-    const tableCheck =
-      checking && pass && c.req.header("Authorization") === "Bearer " + pass
-        ? view.ordering?.check
-        : undefined;
-    const withoutPass = order || lineId || orders || (checking && !tableCheck);
+    const checking = (collection || tableOrder) && pathname === "/_order/api/check";
+    const withoutPass = order || lineId || orders || checking;
     const unavailable = () => {
       if (!paymentRoute && !withoutPass) return c.body(null, 503);
       c.header("Retry-After", "1");
@@ -450,28 +440,25 @@ export function createCustomerMenuApp(
     const query = url.includes("?");
     if (query && !orderRequest && !page) return c.notFound();
 
-    const limits = tableCheck
-      ? checks
-      : orderRequest
-        ? ordering
-        : view.ordering && asset?.endsWith(".js")
-          ? scripts
-          : browsing;
+    const limits = orderRequest
+      ? ordering
+      : view.ordering && asset?.endsWith(".js")
+        ? scripts
+        : browsing;
     const now = performance.now();
     if (now >= limits.windowUntil) {
-      limits.windowUntil = now + (tableCheck ? 60000 : 1000);
+      limits.windowUntil = now + 1000;
       limits.count = 0;
     }
     const busy = (seconds = 1) =>
       c.json({ error: { code: "limit.reached", params: {} } }, 429, {
         "Retry-After": String(seconds),
       });
-    if (tableCheck && checks.active) return busy();
     // Leave room for new menu visits even when several guests scroll through photos together.
     const share = photo ? 0.75 : 1;
     if (limits.active >= MAX_ACTIVE * share || limits.count >= MAX_PER_SECOND * share)
       return paymentRoute || withoutPass ? busy() : c.body(null, 429, { "Retry-After": "1" });
-    if (!tableCheck) limits.count++;
+    limits.count++;
     limits.active++;
 
     const redirect = (path: string) =>
@@ -618,14 +605,10 @@ export function createCustomerMenuApp(
         const invalid = (field: string) =>
           c.json({ error: { code: "request.invalid", params: { field } } }, 400);
         const type = c.req.header("Content-Type");
-        const signed = !visit && tableOrder && token && token !== pass;
+        const signed = !visit && tableOrder && token;
         if (signed && !(await view.ordering!.signedVisit!(token)))
           return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
-        if (tableCheck) {
-          if (type !== "application/json") return invalid("body");
-          if (checks.count >= 20) return busy();
-          checks.count++;
-        } else if (visit && type?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
+        if (visit && type?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
           return invalid("Content-Type");
         }
         const resultBody = await readOrderBody(65536);
@@ -651,7 +634,6 @@ export function createCustomerMenuApp(
         const named = object(body) ? body : {};
         if (!lineId && signed && (named.table === undefined || named.collection !== undefined))
           return invalid("table");
-        // The table page sends its check without naming a table.
         const forTable =
           !collection ||
           (named.collection === undefined && (checking || named.table !== undefined));
@@ -671,10 +653,7 @@ export function createCustomerMenuApp(
           );
           return serving() ? answered(result) : unavailable();
         }
-        if (forTable) {
-          if (!tableCheck) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
-          return answered(await tableCheck(body));
-        }
+        if (forTable) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
         const malformed = await collectionShape(body, !checking);
         if (malformed) return answered(malformed);
         const places = checking ? collectionChecks : collectionOrders;
@@ -769,7 +748,6 @@ export function createCustomerMenuApp(
             : {
                 place: table.zoneId,
                 label: table.visitor!.label,
-                pass,
                 visit: table.visit && true,
                 tablePay: table.visit && view.writePayment && view.readPayment && true,
               };

@@ -6,11 +6,10 @@ import {
   tableOrderStatus,
   withdrawTableOrder,
 } from "./guest-send.js";
-import { answer, checkCollection, placeCollectionOrder } from "./collection-send.js";
+import { checkCollection, placeCollectionOrder } from "./collection-send.js";
 import { addressLines } from "./venue-address.js";
 import { verifyOrderKey } from "./collection-key.js";
 import { collectionOrderView } from "./collection-view.js";
-import { checkGuestBasket } from "./guest-order.js";
 import type { TradingContext } from "./trading-context.js";
 import type { KeyRing } from "@waitron/credentials";
 import type { FloorAnnotator, TableRemoval } from "@waitron/module";
@@ -467,10 +466,6 @@ export function createPublicMenuView(
         zoneId: area.zoneId,
         visitor: area.visitor,
         environment: () => readDeploymentEnvironment(db),
-        check: cfg
-          ? (body: unknown) =>
-              answer(() => checkGuestBasket(db, cfg, area.zoneId, body, area.now()))
-          : undefined,
         collection:
           area.collection && cfg
             ? collectionRoutes(db, venueLocale, cfg, area.now, area.collection.ring)

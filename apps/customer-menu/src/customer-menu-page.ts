@@ -585,7 +585,10 @@ export class CustomerMenuPage extends LitElement {
   }
 
   protected override willUpdate(changed: Map<PropertyKey, unknown>) {
-    if (changed.get("withdrawAction") && !this.withdrawAction) this.#basket = undefined;
+    if (changed.get("withdrawAction") && !this.withdrawAction) {
+      this.#basket?.cancelCheck();
+      this.#basket = undefined;
+    }
     if (this.seatingRefused && orderBill(this.table, this.orderPass) && this.table?.bills.length)
       this.seatingRefused = false;
     if (!this.detail || !this.#basket) return;
@@ -693,6 +696,8 @@ export class CustomerMenuPage extends LitElement {
     const titleTag = this.standalone ? literal`h1` : literal`h2`;
     const subtitleTag = this.standalone ? literal`h2` : literal`h3`;
     const words = guestMenuWords(menu.language, this.defaultLanguage);
+    if (!this.place || !menu.ordering || this.#basket?.edition !== menu.ordering.edition)
+      this.#basket?.cancelCheck();
     if (!this.place || !menu.ordering) this.#basket = undefined;
     else if (this.#basket?.edition !== menu.ordering.edition) {
       if (this.#basket && menuChanged && !waitingOrder)

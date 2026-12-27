@@ -1,6 +1,3 @@
-import { guestBuild } from "./testing/guest-build.js";
-import { createCustomerMenuApp } from "./customer-menu-public.js";
-import { createPublicMenuView } from "./customer-menu-public-view.js";
 import * as management from "./management-api.js";
 import * as menuView from "./customer-menu-public-view.js";
 import { guestOrderHost } from "../scripts/a1751/guest-order-host.js";
@@ -387,40 +384,6 @@ async function expectGuestBoot(
       expect((await post(payload, { "Content-Type": "text/plain" })).status).toBe(400);
       expect((await post(payload.padEnd(65537))).status).toBe(413);
       expect((await post(payload.padEnd(65536))).status).toBe(401);
-      const preview = createPublicMenuView(
-        suite.db,
-        "en",
-        { zoneId: zone.id, visitor, now: () => new Date() },
-        venue.cfg,
-      );
-      try {
-        const app = createCustomerMenuApp(
-          await guestBuild(),
-          preview,
-          async () => true,
-          () => {},
-          undefined,
-          async () => headers.Origin,
-        );
-        const html = await (await app.request("/_order/t/" + visitor.code)).text();
-        const key = /"pass":"([^"]+)"/.exec(html)?.[1];
-        expect(key).toBeTruthy();
-        expect(key).not.toBe(visitor.code);
-        const auth = { Authorization: "Bearer " + key };
-        expect((await post(payload, auth)).status).toBe(401);
-        const previewCheck = (body: string) =>
-          app.request(check, {
-            method: "POST",
-            headers: { ...headers, ...auth },
-            body,
-          });
-        expect((await (await previewCheck("{}")).json()).error.code).toBe("request.invalid");
-        const quote = await previewCheck(payload.padEnd(65536));
-        expect(quote.status).toBe(200);
-        expect((await quote.json()).differences[0].what).toBe("time_closed");
-      } finally {
-        preview.close();
-      }
       const collection = { at: null, name: "Sam", email: "sam@example.org", language: "en" };
       const submissionId = crypto.randomUUID();
       const cancel = await read(

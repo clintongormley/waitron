@@ -307,7 +307,7 @@ const WINDOWS = () =>
       ];
 
 /** The customer listener answers: its socket exists and the menu page answers 200. */
-async function customerMenu(socketPath: string, seeded: Seeded) {
+async function customerMenu(socketPath: string, seeded: Seeded, phones: number) {
   for (let waited = 0; !existsSync(socketPath); waited++) {
     if (waited >= 60) throw new Error(`the customer menu socket ${socketPath} never appeared`);
     await sleep(1000);
@@ -331,6 +331,7 @@ async function customerMenu(socketPath: string, seeded: Seeded) {
     if (images.length !== seeded.dishes || dishes.length !== seeded.dishes)
       throw new Error(`the snapshot has ${dishes.length} dishes and ${images.length} photos`);
     let check: Check | undefined;
+    const passes: string[] = [];
     let collect: Check | undefined;
     let menuItemId: string | undefined;
     if (seeded.visitor) {
@@ -339,11 +340,15 @@ async function customerMenu(socketPath: string, seeded: Seeded) {
         menu: { ordering: { edition: string }; members: { menuItemId: string }[] };
       };
       menuItemId = data.menu.members[0]?.menuItemId;
-      const visit = await customer.get("/_order/api/visits", {
-        body: JSON.stringify({ tableCode: seeded.visitor.code }),
-      });
-      const pass = visit.status === 200 && JSON.parse(visit.body.toString("utf8")).pass;
-      if (!menuItemId || !pass) throw new Error("Missing guest dish or visitor pass");
+      if (!menuItemId) throw new Error("Missing guest dish");
+      for (let i = 0; i < phones; i++) {
+        const visit = await customer.get("/_order/api/visits", {
+          body: JSON.stringify({ tableCode: seeded.visitor.code }),
+        });
+        const pass = visit.status === 200 && JSON.parse(visit.body.toString("utf8")).pass;
+        if (!pass) throw new Error("Missing visitor pass");
+        passes.push(pass);
+      }
       const basket = {
         menuVersionId: data.menu.ordering.edition,
         expectedTotal: "5.00",
@@ -360,7 +365,7 @@ async function customerMenu(socketPath: string, seeded: Seeded) {
         ],
       };
       const tableOrder = { bill: { newBill: { name: null, knownSeated: false } }, party: null };
-      check = { pass, body: JSON.stringify({ ...basket, table: tableOrder }) };
+      check = { body: JSON.stringify({ ...basket, table: tableOrder }) };
       const live = await customer.get("/_order/api/live/collect");
       const now = live.status === 200 && JSON.parse(live.body.toString("utf8")).now;
       if (!now) throw new Error(`collection cannot be ordered now: it answered ${live.status}`);
@@ -369,7 +374,7 @@ async function customerMenu(socketPath: string, seeded: Seeded) {
       collect = { body: JSON.stringify({ ...basket, menuVersionId, collection }) };
     }
     const { zoneId } = seeded;
-    return { pagePath, snapshot, images, dishes, check, collect, menuItemId, zoneId };
+    return { pagePath, snapshot, images, dishes, check, passes, collect, menuItemId, zoneId };
   } finally {
     customer.close();
   }
@@ -457,7 +462,7 @@ async function windowStep(name: string, seededFile: string, socketPath: string, 
     ? BURST_WINDOW_S
     : seconds("FLOOD_MEASURE_WINDOW_S", 300);
   const clients = burst ? 1 : Math.floor(seconds("FLOOD_MEASURE_CLIENTS", 64));
-  const menu = await customerMenu(socketPath, seeded);
+  const menu = await customerMenu(socketPath, seeded, name.startsWith("flood") ? clients : 0);
 
   const seller = new Client(base, seeded.seller);
   await seller.request("POST", "/api/session", { personId: seeded.personId, pin: seeded.pin });
@@ -504,6 +509,7 @@ async function windowStep(name: string, seededFile: string, socketPath: string, 
       {
         target: control() ? { port } : { socketPath, hostname: seeded.hostname },
         requests,
+        passes: menu.passes,
         clients,
         ...(burst && { perMinute: BURST_PER_MINUTE }),
       },
@@ -574,6 +580,7 @@ interface Check {
   body: string;
 }
 interface FloodPlan {
+  passes: string[];
   target: Target;
   requests: { kind: string; path: string; check?: Check }[];
   clients: number;
@@ -646,14 +653,16 @@ async function flood(planFile: string, resultFile: string) {
   const took: NonNullable<FloodResult["took"]> = (result.took = {});
   let next = 0;
   let stopping = false;
-  const loop = async (once?: FloodPlan["requests"][number]) => {
+  const loop = async (once?: FloodPlan["requests"][number], pass?: string) => {
     do {
       const { kind, path, check: asked } = once ?? plan.requests[next++ % plan.requests.length]!;
       const id = kind === "order" ? crypto.randomUUID() : undefined;
       const check =
         id && asked
           ? { body: JSON.stringify({ ...JSON.parse(asked.body), submissionId: id }) }
-          : asked;
+          : kind === "check" && asked
+            ? { body: asked.body, pass }
+            : asked;
       if (id) orders[id] = "unanswered";
       const started = performance.now();
       try {
@@ -708,7 +717,7 @@ async function flood(planFile: string, resultFile: string) {
           onTime[request.kind] = (onTime[request.kind] ?? 0) + 1;
         void loop(request);
       }
-  } else for (let i = 0; i < plan.clients; i++) void loop();
+  } else for (let i = 0; i < plan.clients; i++) void loop(undefined, plan.passes[i]);
   await stopped;
   stopping = true;
   writeFileSync(resultFile, JSON.stringify(result));
