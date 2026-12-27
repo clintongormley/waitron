@@ -102,7 +102,7 @@ export interface BillRefundRequest {
   splitTotal?: number;
   skipOpening?: true;
   cashInstead?: boolean;
-  /** Some means Waitron has no part in gave the money back; a booking's payment only. */
+  /** Some means Waitron has no part in gave the money back. */
   outside?: true;
 }
 
@@ -335,13 +335,15 @@ async function readRefundSubject(
   const permission: RefundPermission | undefined =
     payment === undefined
       ? undefined
-      : refundNeedsOf(
-          // A booking may have paid by any means, so its cash back needs what a card's does.
-          payment.method === "cash" ? "cash" : "card",
-          provided?.provider === MANUAL_PROVIDER,
-          payment.receivedAt !== null && (await receivedOnEarlierDay(tx, payment.receivedAt, at)),
-          decimalToCents(decimal(req.tipAmount)) > 0,
-        )[cashInstead || payment.method !== "card" ? "inCash" : "toCard"];
+      : req.outside
+        ? "sale.refund"
+        : refundNeedsOf(
+            // A booking may have paid by any means, so its cash back needs what a card's does.
+            payment.method === "cash" ? "cash" : "card",
+            provided?.provider === MANUAL_PROVIDER,
+            payment.receivedAt !== null && (await receivedOnEarlierDay(tx, payment.receivedAt, at)),
+            decimalToCents(decimal(req.tipAmount)) > 0,
+          )[cashInstead || payment.method !== "card" ? "inCash" : "toCard"];
   return { found, provided, print, earlier, permission, advanceCorrectionId };
 }
 
@@ -420,6 +422,7 @@ export async function refundPayment(
           const cash = payment.method === "cash" || cashInstead;
           if (
             !allowed ||
+            req.outside ||
             (payment.method !== "cash" && payment.method !== "card") ||
             cash !== (req.drawer !== undefined) ||
             (cash && req.manualConfirmed)
@@ -505,9 +508,12 @@ export async function refundPayment(
         if (earlier.payment !== undefined) {
           throw new AppError("submission.id_reused", { submissionId: req.submissionId });
         }
-        if (cashInstead && (payment.method !== "card" || req.manualConfirmed === true))
+        if (
+          cashInstead &&
+          (payment.method !== "card" || req.manualConfirmed === true || req.outside)
+        )
           throw invalid("cashInstead");
-        if (req.outside && payment.method !== "booking_advance") throw invalid("outside");
+        if (req.outside && req.manualConfirmed === true) throw invalid("outside");
         await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
 
         const status = await requireRefundableBill(tx, workingOrderId, { closed: true });
@@ -683,15 +689,16 @@ export async function refundPayment(
         }
 
         const manual = provided?.provider === MANUAL_PROVIDER && req.manualConfirmed === true;
-        const connected = payment.method === "card" && !manual && !cashInstead;
+        const notToCard = cashInstead || (req.outside === true && payment.method === "card");
+        const connected = payment.method === "card" && !manual && !notToCard;
         const provider =
           connected && provided !== undefined
             ? await deps.refundProviderFor?.(provided.provider)
             : undefined;
-        if (connected || cashInstead) {
+        if (connected || notToCard) {
           if (provided === undefined || (connected && provider?.sendRefund === undefined))
             throw new AppError("bill.refund_unsupported", { paymentId });
-          const money = cashInstead && paymentReturned(tx, provided.provider, provided.paymentRef);
+          const money = notToCard && paymentReturned(tx, provided.provider, provided.paymentRef);
           if (money) throw new AppError("tender.refunded_elsewhere", { money });
           await assertReversible(tx, {
             provider: provided.provider,
@@ -702,7 +709,11 @@ export async function refundPayment(
         }
         const reserved = await insertRefundReservation(tx, cfg, {
           billPaymentId: paymentId,
-          method: payment.method === "card" && !cashInstead ? "card" : "cash",
+          method: req.outside
+            ? "outside_waitron"
+            : payment.method === "card" && !cashInstead
+              ? "card"
+              : "cash",
           submissionId: req.submissionId,
           fingerprint: print,
           appliedAmount: applied,

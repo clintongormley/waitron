@@ -1128,7 +1128,81 @@ describe("a refund of a booking's payment", () => {
     expect(await corrections(billId)).toEqual(["R5 S 18.90", "R1 I -6.00", "R1 S 2.00"]);
   });
 
-  it("is the only payment that can be recorded as given back outside Waitron", async () => {
+  it.each([
+    ...["cash", "reader", "keyed"].flatMap((by) =>
+      ["open", "closed", "reopened", "kept"].map((at) => [by, at] as const),
+    ),
+    ["own cash", "reopened"],
+    ["own reader", "reopened"],
+  ] as const)(
+    "records 8.00 of a guest's %s payment, on a bill %s, as given back outside Waitron, filing what cash does",
+    async (by, at) => {
+      const over = at === "closed" || at === "reopened";
+      const documents: unknown[] = [];
+      for (const way of ["cash", "outside"] as const) {
+        const billId = await bills.seated(...DISHES);
+        await pay(billId, [`${by} 26.70`, ...(at === "open" ? [] : ["cash 2.20"])]);
+        if (at !== "open") {
+          ok(await reopenInPlace(venue(), billId));
+          ok(await steps.billDiscount(billId, "8.00"));
+        }
+        if (at === "closed") await steps.closeReopenedByPrint(billId);
+        if (at === "kept") {
+          const keep = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
+          const ask = { submissionId: randomUUID(), overpaid: "8.00" };
+          ok(await send(venue().app, venue().cookie, "POST", keep, ask));
+        }
+        const [paid] = (await balanceOf(billId)).payments;
+        const press = (more: Parameters<typeof steps.refund>[3] = {}) =>
+          steps.refund(billId, paid!.id, at === "kept" ? "0.00" : "8.00", {
+            ...(over && { overpaid: true }),
+            ...(at === "kept" && { tip: "8.00", keptTip: true }),
+            ...(way === "outside" && { outside: true }),
+            ...(way === "cash" && !by.includes("cash") && { cashInstead: true }),
+            ...more,
+          });
+        const untouched = async () => [
+          await drawers(),
+          await venue().db.$count(drawerEntries),
+          venue().card.refundCalls.length,
+        ];
+        const before = await untouched();
+        if (way === "outside")
+          expect(await press({ withoutPin: true })).toMatchObject({
+            status: 403,
+            json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+          });
+        const submissionId = randomUUID();
+        const refunded = await press({ submissionId });
+        ok(refunded);
+        expect(
+          venue().db.get(sql`select method, state, manual, provider, applied_amount as applied,
+          tip_amount as tip from refunds order by rowid desc limit 1`),
+        ).toEqual({
+          method: way === "cash" ? "cash" : "outside_waitron",
+          state: "completed",
+          manual: 0,
+          provider: null,
+          applied: at === "kept" ? 0 : 800,
+          tip: at === "kept" ? 800 : 0,
+        });
+        if (way === "cash")
+          expect(await untouched()).toEqual([before[0]! + 1, before[1]! + 1, before[2]]);
+        else {
+          const again = await press({ submissionId });
+          expect(again.json).toMatchObject({ replayed: true, refund: refunded.json.refund });
+          expect(await untouched()).toEqual(before);
+        }
+        if (over) await closedHolding(billId, 2090);
+        documents.push(
+          at === "open" ? fiscalRecordCount(venue(), billId) : await corrections(billId),
+        );
+      }
+      expect(documents[1]).toEqual(documents[0]);
+    },
+  );
+
+  it("records a guest's payment as given back outside Waitron, but not as cash instead of a card too", async () => {
     const { billId, advances } = await booked(DISHES, ["10.00"]);
     const outside = { outside: true } as const;
     expect(await refund(billId, advances[0]!, "8.00", outside)).toMatchObject({
@@ -1143,7 +1217,6 @@ describe("a refund of a booking's payment", () => {
     });
     const cash = (await balanceOf(billId)).payments[2]!.id;
     const submissionId = randomUUID();
-    expect(await steps.refund(billId, cash, "1.00", outside)).toMatchObject(refused("outside"));
     ok(await steps.refund(billId, cash, "1.00", { submissionId }));
     expect(await steps.refund(billId, cash, "1.00", { ...outside, submissionId })).toMatchObject({
       status: 409,
@@ -1155,13 +1228,22 @@ describe("a refund of a booking's payment", () => {
     const before = [await drawers(), fiscalRecordCount(venue())];
     const [booking, ...guests] = (await balanceOf(billId)).payments;
     expect(guests).toHaveLength(3);
-    for (const { id } of guests)
-      expect(await refund(billId, id, "1.00", outside)).toMatchObject(refused("outside"));
+    for (const { id } of [booking!, ...guests])
+      expect(await refund(billId, id, "1.00", { ...outside, cashInstead: true })).toMatchObject(
+        refused("cashInstead"),
+      );
     expect(
-      await refund(billId, booking!.id, "1.00", { ...outside, cashInstead: true }),
-    ).toMatchObject(refused("cashInstead"));
+      await refund(billId, guests[2]!.id, "1.00", { ...outside, manualConfirmed: true }),
+    ).toMatchObject(refused("outside"));
     expect((await balanceOf(billId)).payments.flatMap(({ refunds }) => refunds)).toHaveLength(1);
     expect([await drawers(), fiscalRecordCount(venue())]).toEqual(before);
+    for (const { id } of guests) ok(await refund(billId, id, "1.00", outside));
+    expect((await balanceOf(billId)).payments.slice(1)).toMatchObject([
+      { refunds: [{ method: "outside_waitron" }] },
+      { refunds: [{}, { method: "outside_waitron" }] },
+      { refunds: [{ method: "outside_waitron" }] },
+    ]);
+    expect(await drawers()).toBe(before[0]);
   });
 
   it.each(["guest", "booking"])(

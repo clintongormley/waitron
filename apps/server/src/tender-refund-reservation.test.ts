@@ -956,6 +956,9 @@ it.each(["balance", "difference", "returned", "second", "other time"])(
     if (kind !== "balance") return;
     await finish();
     await expect(attempt("23.00", true)).rejects.toMatchObject(blocked);
+    await expect(
+      reserve(saleId, request(tenderId, { appliedAmount: "23.00", outside: true })),
+    ).rejects.toMatchObject(blocked);
     await expect(attempt("25.00")).rejects.toMatchObject({
       code: "tender.refund_exceeds_payment",
       params: { applied: "23.00" },

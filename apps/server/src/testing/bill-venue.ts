@@ -573,6 +573,7 @@ export function refundAsManager(
     drawer?: string;
     outside?: true;
     split?: true;
+    keptTip?: true;
   } = {},
 ): Promise<Answer> {
   return send(
@@ -593,6 +594,7 @@ export function refundAsManager(
       drawer: more.drawer,
       ...(more.outside ? { outside: true } : {}),
       ...(more.split ? { split: true } : {}),
+      ...(more.keptTip ? { keptTip: true } : {}),
     },
   );
 }
