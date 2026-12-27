@@ -2472,6 +2472,12 @@ marca os pratos pedidos desde ese móbil e só aparece se queda algún por pagar
 Con **Escoller pratos** comeza sen ningún prato marcado. Comproba co cliente
 o importe de **Continuar**.
 
+Para repartir a partes iguais o que queda, un cliente preme **Divide en partes iguais** no seu móbil
+e escolle cantas persoas son e que propina deixar. Quen prema despois **Divide en partes iguais** na
+mesa ve a súa parte e cantas persoas faltan por pagar. Se alguén chega ou marcha, ou a propina está
+mal, preme **Cambiar** nun móbil. Unha parte cobrada no punto de venda conta como unha persoa que xa
+pagou.
+
 ## Pechar unha conta sen nada por pagar {#close-paid-bill}
 
 Cando unha conta aberta con pratos suma 0,00 €, ou os comensais xa pagaron xusto o que suma, aparecen

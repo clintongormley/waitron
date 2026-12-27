@@ -2442,6 +2442,12 @@ marca els plats demanats des d’eixe mòbil i només apareix si en queda algun 
 Amb **Tria plats** comença sense cap plat marcat. Comprova amb el client
 l’import de **Continua**.
 
+Per a repartir a parts iguals el que queda, un client prem **Divideix a parts iguals** en el seu
+mòbil i tria quantes persones són i quina propina deixar. Qui prema després
+**Divideix a parts iguals** en la taula veu la seua part i quantes persones falten per pagar. Si algú
+arriba o se’n va, o la propina està malament, prem **Canvia** en un mòbil. Una part cobrada en la
+caixa compta com una persona que ja ha pagat.
+
 ## Tanca un compte sense res per pagar {#close-paid-bill}
 
 Quan un compte obert amb plats suma 0,00 €, o els clients ja han pagat exactament el que suma,
