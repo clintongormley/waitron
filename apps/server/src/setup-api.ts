@@ -228,7 +228,7 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
   app.all("/api/*", (c) => directError(c, log, "node.reset", 404, "debug"));
 
   if (deps.setupAppDir !== undefined) {
-    mountSetupSpa(app, deps.setupAppDir, log);
+    mountSetupSpa(app, deps.setupAppDir, log, true);
   } else {
     app.get("*", (c) =>
       c.html(SETUP_PLACEHOLDER_HTML, 200, { "Cache-Control": REVALIDATE_CACHE_CONTROL }),

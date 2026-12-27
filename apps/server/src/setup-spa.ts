@@ -3,7 +3,7 @@ import type { Logger } from "./logger.js";
 import { mountSpa } from "./spa-api.js";
 
 // Setup has no URL routes; browser navigation returns to the entry page without masking API failures.
-export function mountSetupSpa(app: Hono, root: string, log: Logger): void {
+export function mountSetupSpa(app: Hono, root: string, log: Logger, boxGuides = false): void {
   app.use("*", async (c, next) => {
     await next();
     const segments = c.req.path.split("/").filter(Boolean);
@@ -24,5 +24,5 @@ export function mountSetupSpa(app: Hono, root: string, log: Logger): void {
     if (c.res.status === 200) c.header("Content-Disposition", "attachment");
   });
   // Its join page starts and finishes adding this box to a venue, so no other site may frame it.
-  mountSpa(app, { root: root, basePath: "", frameSelfOnly: true }, log);
+  mountSpa(app, { root, boxGuides, basePath: "", frameSelfOnly: true }, log);
 }

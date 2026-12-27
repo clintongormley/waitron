@@ -40,5 +40,9 @@ export function mountHandoverPage(
     if (path.endsWith("/")) return c.redirect(path.slice(0, -1), 302);
     return next();
   });
-  mountSpa(app, { root: deps.root, basePath: "/handover", navigationPath: "/handover" }, log);
+  mountSpa(
+    app,
+    { root: deps.root, basePath: "/handover", navigationPath: "/handover", boxGuides: true },
+    log,
+  );
 }

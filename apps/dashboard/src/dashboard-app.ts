@@ -1,5 +1,5 @@
 import "@waitron/ui/src/guide-sheet.js";
-import { localGuideHref } from "@waitron/ui/src/guide-page-href.js";
+import { captureGuideLink } from "@waitron/ui/src/guide-page-href.js";
 import "./widgets/recovery-pack-dialog.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./widgets/dashboard-read-notice.js";
 import "./widgets/fresh-sign-in-dialog.js";
@@ -1163,21 +1163,10 @@ export class DashboardApp extends LitElement {
   #guideOpener?: HTMLElement;
 
   readonly #openGuide = (event: Event): void => {
-    if (event instanceof MouseEvent && event.type === "auxclick" && event.button !== 1) return;
-    const path = event.composedPath();
-    const badge = path.find(
-      (node) => node instanceof HTMLElement && node.localName === "wt-help-tooltip",
-    );
-    const link = path.find((node) => node instanceof HTMLAnchorElement);
-    if (!link) return;
-    const guide = localGuideHref(link.href);
+    const guide = captureGuideLink(event);
     if (!guide) return;
-    event.preventDefault();
-    this.#guideOpener =
-      badge instanceof HTMLElement
-        ? (badge.shadowRoot?.querySelector("button") ?? undefined)
-        : link;
-    this.guideUrl = guide;
+    this.#guideOpener = guide.opener;
+    this.guideUrl = guide.href;
   };
 
   #closeGuide(): void {

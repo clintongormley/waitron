@@ -38,6 +38,7 @@ import {
 } from "./testing/handover-placed-copy.js";
 import { NODE_MIGRATIONS } from "@waitron/node-db";
 import { beginHandover } from "./handover-store.js";
+import { mountGuidePages } from "./guide-pages.js";
 import { mountHandoverPage } from "./handover-page-mount.js";
 import { createHandoverGate } from "./handover-gate.js";
 import { stepDown } from "./handover-stepdown.js";
@@ -147,6 +148,8 @@ it("opens the built handover page and its relative assets, including after a rel
     "destination",
   );
   const app = new Hono();
+  mountGuidePages(app, {}, () => {});
+  let waitingReason: string | null = null;
   app.get(`/api/node/handover/${OP}`, (c) =>
     c.json({
       body: {
@@ -156,7 +159,7 @@ it("opens the built handover page and its relative assets, including after a rel
         scenario: "controlled",
         sourceNodeId: SOURCE,
         destinationNodeId: NODE,
-        waitingReason: null,
+        waitingReason,
         timeZone: "Europe/Madrid",
       },
     }),
@@ -178,8 +181,25 @@ it("opens the built handover page and its relative assets, including after a rel
     await page.getByRole("heading", { name: "Hand over the venue" }).waitFor();
     await page.getByText("Getting the latest copy from the main box", { exact: false }).waitFor();
     expect(failures).toEqual([]);
+    waitingReason = "handover.copy_check_failed";
+    const unexpected: string[] = [];
+    page.on("popup", () => unexpected.push("popup"));
+    page.on("request", (request) => {
+      if (request.url().includes("/setup-api/")) unexpected.push(request.url());
+    });
     await page.reload();
     await page.getByRole("heading", { name: "Hand over the venue" }).waitFor();
+    const link = page.locator('a[href="/help/en/servers#emergency"]');
+    await link.press("Enter");
+    const sheet = page.locator("waitron-guide-sheet");
+    const guide = sheet.frameLocator("iframe");
+    await guide.locator("#emergency").waitFor();
+    await guide.locator('a[href$="#switch-label"]').first().click();
+    await guide.locator("#switch-label").press("Escape");
+    await sheet.waitFor({ state: "detached" });
+    expect(page.url()).toBe(`${origin}/handover/${OP}`);
+    expect(await link.evaluate((a) => a.matches(":focus"))).toBe(true);
+    expect(unexpected).toEqual([]);
   } finally {
     await page.close();
     await new Promise<void>((done, reject) =>

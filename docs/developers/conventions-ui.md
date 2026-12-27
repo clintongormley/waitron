@@ -474,10 +474,10 @@ Use `helpBadge(key, part, { guide })` from `apps/till/src/widgets/help-badge.ts`
 the till. It uses `apps/till/src/help-guide.ts` to choose the section in the till's language
 and fills in `guide-href` and the words for “Read more in the guide”.
 
-In a browser running on the box itself, Dashboard opens local guide links in the same sheet as the till.
+In a browser running on the box itself, Dashboard, Setup and handover open local guide links in the same sheet as the till.
 Links to a guide inside the sheet replace the page in the frame so Back can still close the dialog underneath. The server marks
-Dashboard's index with `data-box-guides` when `requestProvenFromBox` recognises the loopback
-connection. The separate remote staff site stays unmarked. Without the marker each link keeps
+the entry pages for Dashboard, normal Setup and handover with `data-box-guides` when `requestProvenFromBox` recognises the loopback
+connection. The separate remote staff site and the initial setup resolution page stay unmarked. The waiting server serves the public guide pages too. Without the marker each link keeps
 its usual target. See `apps/server/src/spa-api.test.ts` and `apps/dashboard/src/dashboard-app.help.test.ts`.
 
 A till opens a guide in a sheet over the till,

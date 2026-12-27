@@ -8,6 +8,8 @@ import type { ServerType } from "@hono/node-server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Hono } from "hono";
 import { isAppError } from "@waitron/shared";
+import { mountSetup } from "./setup-api.js";
+import { mountSetupSpa } from "./setup-spa.js";
 import { createStaffApp } from "./cloud-remote.js";
 import type { Logger } from "./logger.js";
 import { assertBuiltApp, mountBuiltApps, mountSpa, safeResolve } from "./spa-api.js";
@@ -164,6 +166,26 @@ describe("mountSpa", () => {
     const res = await app.request("/assets");
     expect(res.status).toBe(404);
     expect(lines.some((l) => l.event === "spa.read_failed")).toBe(true);
+  });
+
+  it("marks normal Setup only on the box and preserves its language", async () => {
+    const root = join(import.meta.dirname, "../../setup");
+    const app = new Hono();
+    mountSetup(app, { environment: "preproduction", setupAppDir: root }, noopLog);
+    const first = new Hono();
+    mountSetupSpa(first, root, noopLog);
+    const from = (remoteAddress: string) => ({ incoming: { socket: { remoteAddress } } });
+    const local = from("127.0.0.1");
+    const html = { headers: { Accept: "text/html" } };
+    expect(await (await app.request("/", html, local)).text()).toContain(
+      '<html data-box-guides lang="en-GB">',
+    );
+    for (const res of [
+      await app.request("/", html),
+      await app.request("/", html, from("192.168.1.12")),
+      await first.request("/", html, local),
+    ])
+      expect(await res.text()).toContain('<html lang="en-GB">');
   });
 
   it("marks Dashboard pages only for the box's own browser", async () => {

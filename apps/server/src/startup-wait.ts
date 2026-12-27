@@ -4,6 +4,7 @@ import type { WaitronModule } from "@waitron/module";
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { closeListener } from "./close-listener.js";
 import type { ServerConfig } from "./config.js";
+import { mountGuidePages } from "./guide-pages.js";
 import { mountHandoverPage } from "./handover-page-mount.js";
 import { mountHandoverStatusApi } from "./handover-status-api.js";
 import type { HealthState } from "./health.js";
@@ -95,6 +96,7 @@ export function openStartupWait(deps: WaitingDeps, wait: Wait) {
           },
         }),
     routes: [
+      (app) => mountGuidePages(app, {}, log),
       (app) => mountPeerStatusApi(app, { db, node, ring, nodeId }, log),
       (app) => {
         mountHandoverStatusApi(app, { db, node, ring, nodeId }, log);
