@@ -25,6 +25,7 @@ export const BOX_ALERT_RETRY_DELAYS_MS: readonly number[] = [
   ...Array<number>(24).fill(3600000),
 ];
 export interface BoxAlertWords {
+  outsideOrigin?: string;
   logo: MailLogo | null;
   code: BoxAlertCode;
   regionalLocale?: RegionalMailLocale;
@@ -146,10 +147,11 @@ export function boxAlertMail(deps: {
   previousEpisodeMailIds: ReadonlySet<string>;
   venueLanguage: string;
   managementOrigin: string;
+  outsideHostname?: () => string | undefined;
   log: Logger;
 }): MailKindOwner<BoxAlertWords> {
   const logged = new Map<string, Set<string>>();
-  const backupsUrl = new URL("/backup", deps.managementOrigin).href;
+
   return {
     kind: "box_alert",
     deliveryRule: "notice",
@@ -164,6 +166,7 @@ export function boxAlertMail(deps: {
         mail.personId,
         deps.venueLanguage,
         code === BACKUP_DOWNLOADED_EMAIL_CODE ? "node.manage" : "system.manage",
+        deps.outsideHostname?.(),
       );
       if (!recipient) return null;
       let params: Readonly<Record<string, unknown>> | undefined;
@@ -191,6 +194,7 @@ export function boxAlertMail(deps: {
       return {
         recipient: recipient.email,
         prepared: {
+          outsideOrigin: recipient.outsideOrigin,
           code,
           language: recipient.language,
           regionalLocale: recipient.regionalLocale,
@@ -203,6 +207,8 @@ export function boxAlertMail(deps: {
       };
     },
     async compose(words, mail) {
+      const origin = words.outsideOrigin ?? deps.managementOrigin;
+      const backupsUrl = new URL("/backup", origin).href;
       const linked = words.code === "backup.overdue" || words.code === "backup.resumed";
       const params = linked ? { ...words.params, backupsUrl } : words.params;
       const facts = cloudFacts(words.code, params);
@@ -222,7 +228,7 @@ export function boxAlertMail(deps: {
               }
             : words.code === "fiscal.filing_warning"
               ? {
-                  url: new URL("/alerts", deps.managementOrigin).href,
+                  url: new URL("/alerts", origin).href,
                   label: FILING_WARNING_WORDS[language].link,
                 }
               : undefined,

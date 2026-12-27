@@ -62,6 +62,7 @@ export function dailyReportMail(deps: {
   venueLanguage: string;
   nodeId: string;
   managementOrigin: string;
+  outsideHostname?: () => string | undefined;
 }): MailKindOwner<PreparedReport> & {
   readRecipient(tx: Transaction, mail: ClaimedMail): Promise<{ email: string } | null>;
 } {
@@ -77,6 +78,7 @@ export function dailyReportMail(deps: {
       deps.venueLanguage,
       "report.view",
       personId,
+      deps.outsideHostname?.(),
     );
     return recipient ?? null;
   }
@@ -110,7 +112,10 @@ export function dailyReportMail(deps: {
               : [],
           facts: {
             businessDay,
-            salesUrl: new URL(`/sales/daily-report/${businessDay}`, deps.managementOrigin).href,
+            salesUrl: new URL(
+              `/sales/daily-report/${businessDay}`,
+              recipient.outsideOrigin ?? deps.managementOrigin,
+            ).href,
             totals: {
               ...summariseClosures(close),
               tips: close.cash.tipTotal,

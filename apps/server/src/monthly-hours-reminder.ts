@@ -57,6 +57,7 @@ export async function queueMonthlyHoursReminder(
 }
 
 interface PreparedReminder {
+  hoursUrl: string;
   logo: MailLogo | null;
   venue: string;
   language: "en" | "es";
@@ -67,6 +68,7 @@ interface PreparedReminder {
 
 export function monthlyHoursReminderMail(deps: {
   managementOrigin: string;
+  outsideHostname?: () => string | undefined;
   venueLanguage: string;
 }): MailKindOwner<PreparedReminder> & { readRetry: RetryRead<PreparedReminder> } {
   const readRetry: RetryRead<PreparedReminder> = async (tx, { personId, params }, now, cache) => {
@@ -76,6 +78,7 @@ export function monthlyHoursReminderMail(deps: {
       deps.venueLanguage,
       "workforce.correct",
       personId,
+      deps.outsideHostname?.(),
     );
     if (recipient === undefined) return null;
     const close = await nextMonthlyHoursClose(tx);
@@ -94,6 +97,7 @@ export function monthlyHoursReminderMail(deps: {
     return {
       recipient: recipient.email,
       prepared: {
+        hoursUrl: new URL("/hours", recipient.outsideOrigin ?? deps.managementOrigin).href,
         close,
         count,
         language: recipient.language,
@@ -103,7 +107,7 @@ export function monthlyHoursReminderMail(deps: {
       },
     };
   };
-  const hoursUrl = new URL("/hours", deps.managementOrigin).href;
+
   return {
     kind: "monthly_hours_reminder",
     deliveryRule: "venue_smtp",
@@ -111,7 +115,7 @@ export function monthlyHoursReminderMail(deps: {
     longestWaitMs: 600_000,
     claim: readRetry,
     readRetry,
-    async compose({ logo, close, count, language, regionalLocale, venue }, mail) {
+    async compose({ hoursUrl, logo, close, count, language, regionalLocale, venue }, mail) {
       const cloudLocale = language === "en" ? "en-GB" : "es-ES";
       const locale = regionalLocale ?? cloudLocale;
       const { subject, text, label } = monthlyHoursEmail(

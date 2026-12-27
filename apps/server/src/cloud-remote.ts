@@ -195,6 +195,7 @@ const outsideScreens = new Set([
   "prep-stations",
   "printers",
   "products",
+  "profile",
   "purchases",
   "rota",
   "sales",

@@ -1,10 +1,16 @@
 import type { OutputLanguage } from "@waitron/shared";
 import type { RegionalMailLocale } from "./i18n/mail-words.js";
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, exists, isNotNull, or, sql } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
-import { persons, listActivePersonsWithPermission, type Permission } from "@waitron/identity";
+import {
+  webauthnCredentials,
+  persons,
+  listActivePersonsWithPermission,
+  type Permission,
+} from "@waitron/identity";
 
 export interface ManagerEmailRecipient {
+  readonly outsideOrigin?: string;
   readonly personId: string;
   readonly email: string;
   readonly regionalLocale?: RegionalMailLocale;
@@ -16,6 +22,7 @@ export async function readStaffEmailRecipients(
   venueLanguage: string,
   permission: Permission | (string & {}),
   personId?: string,
+  outsideHostname?: string,
 ): Promise<(ManagerEmailRecipient & { displayName: string; localLanguage: OutputLanguage })[]> {
   const admitted = new Map(
     (await listActivePersonsWithPermission(tx, permission)).map(({ personId, displayName }) => [
@@ -23,9 +30,27 @@ export async function readStaffEmailRecipients(
       displayName,
     ]),
   );
+  const outside =
+    outsideHostname && personId
+      ? or(
+          isNotNull(persons.totpSecret),
+          exists(
+            tx
+              .select({ id: webauthnCredentials.id })
+              .from(webauthnCredentials)
+              .where(
+                and(
+                  eq(webauthnCredentials.personId, personId),
+                  eq(webauthnCredentials.outsideAddress, outsideHostname),
+                ),
+              ),
+          ),
+        )
+      : undefined;
   const people = await tx
     .select({
       id: persons.id,
+      ...(outside && { canSignInOutside: outside.mapWith(Boolean) }),
       email: persons.email,
       locale: persons.locale,
     })
@@ -42,6 +67,7 @@ export async function readStaffEmailRecipients(
     .filter((person) => admitted.has(person.id))
     .map((person) => ({
       personId: person.id,
+      ...(person.canSignInOutside && { outsideOrigin: `https://${outsideHostname}` }),
       displayName: admitted.get(person.id)!,
       email: person.email!.trim(),
       ...mailPreference(venueLanguage, person.locale),
@@ -68,9 +94,22 @@ export async function readManagerEmailRecipient(
   personId: string,
   venueLanguage: string,
   permission: Permission = "system.manage",
+  outsideHostname?: string,
 ): Promise<(ManagerEmailRecipient & { localLanguage: OutputLanguage }) | undefined> {
-  const [recipient] = await readStaffEmailRecipients(tx, venueLanguage, permission, personId);
-  return recipient && { ...managerRecipient(recipient), localLanguage: recipient.localLanguage };
+  const [recipient] = await readStaffEmailRecipients(
+    tx,
+    venueLanguage,
+    permission,
+    personId,
+    outsideHostname,
+  );
+  return (
+    recipient && {
+      ...managerRecipient(recipient),
+      ...(recipient.outsideOrigin && { outsideOrigin: recipient.outsideOrigin }),
+      localLanguage: recipient.localLanguage,
+    }
+  );
 }
 
 export function mailPreference(

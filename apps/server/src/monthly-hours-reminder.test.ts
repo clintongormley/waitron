@@ -55,7 +55,9 @@ it.each(["send", "resolved", "moved"])(
     });
     if (mode === "resolved") await runAttendancePass(deps);
 
+    let outside: string | undefined;
     const owner = monthlyHoursReminderMail({
+      outsideHostname: () => outside,
       venueLanguage: "es",
       managementOrigin: "https://box.test",
     });
@@ -89,6 +91,17 @@ it.each(["send", "resolved", "moved"])(
           /1 issue is open[\s\S]*5 Feb 2026 00:00 CET[\s\S]*\nOpen Hours\nhttps:\/\/box\.test\/hours/,
         ),
       });
+      await suite.db
+        .update(persons)
+        .set({ totpSecret: "sealed" })
+        .where(eq(persons.id, manager!.id));
+      outside = "staff.test";
+      const remote = await owner.claim(suite.db, mail, now);
+      if (!remote || !("prepared" in remote)) throw new Error("Missing reminder");
+      expect((await owner.compose(remote.prepared, mail)).text).toContain(
+        "https://staff.test/hours",
+      );
+      outside = undefined;
       for (const [deadline, expiry] of [
         ["2026-02-05T12:00:00.000Z", "2026-02-04T23:00:00.000Z"],
         ["2026-02-04T22:00:00.000Z", "2026-02-04T22:00:00.000Z"],
