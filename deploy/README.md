@@ -691,8 +691,9 @@ server stops, or after three minutes Docker does not call the server and the pri
 copy then fails Restore's check, nothing is put back, and each start tries the new version again. The box
 stays on the new version if a record changed since the copy, if it cannot compare the databases, or if the
 server is running and only parts that were already not healthy before the upgrade are not healthy now.
-When devices were last seen, their battery readings, the sealed copy of the settings and the counter that
-Litestream keeps in the database for the bucket copy do not count as changes. For the first ten minutes
+When devices were last seen, their battery readings, the sealed copy of the settings, the counter that
+Litestream keeps in the database for the bucket copy and the declaration that a release keeps at its first
+start do not count as changes. For the first ten minutes
 after a start, the box puts off the daily tidy-up, the backup record with its two emails, and the emails about
 low disk space and invoices that the tax agency may not have.
 

@@ -133,7 +133,7 @@ const CHANGES_BY_ITSELF = {
   dashboard_sessions: ["last_seen_at"],
 };
 const TABLES_CHANGING_BY_THEMSELVES =
-  /^(node_sealed_state|_litestream_seq|__drizzle_migrations.*)$/;
+  /^(declaraciones_responsables|node_sealed_state|_litestream_seq|__drizzle_migrations.*)$/;
 // Anything else that differs may be a sale, a filing or a payment.
 
 const quote = (name) => `"${name.replaceAll('"', '""')}"`;

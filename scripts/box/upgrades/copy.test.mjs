@@ -393,6 +393,13 @@ it("the bucket copy's own counter is not, its lock is", async () => {
   );
 });
 
+it("a declaration that a release keeps is not", async () => {
+  const { after, venue, takeCopy } = await databases();
+  change(venue, "create table declaraciones_responsables (version text primary key not null)");
+  await takeCopy();
+  expect(await after("insert into declaraciones_responsables values ('1.2.3')")).toBeNull();
+});
+
 it("sees a row still in the write-ahead file", async () => {
   const { live, copy, venue } = await databases();
   const server = new DatabaseSync(venue);
