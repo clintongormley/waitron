@@ -144,6 +144,10 @@ it("resumes a cut Move and refuses to overwrite a destination", async () => {
   const roots = await fixture();
   await put(join(roots.venueDir, "venue.db"), "database");
   await put(join(roots.stateDir, "secrets.env"), "ring");
+  await put(join(roots.venueDir, ".venue.db-replaced-Ab12Cd/venue.db"), "previous");
+  await put(join(roots.venueDir, "venue.db.incoming"), "incoming venue");
+  await put(join(roots.venueDir, "node.db.incoming"), "incoming node");
+  await put(join(roots.venueDir, ".venue.db-replaced-notes"), "operator");
   let moved = 0;
   await expect(
     beginEnvironmentMove(roots, {
@@ -158,6 +162,15 @@ it("resumes a cut Move and refuses to overwrite a destination", async () => {
   const result = await resumeEnvironmentMove(roots);
   expect(await fs.readFile(join(result!.folders.state, "secrets.env"), "utf8")).toBe("ring");
   expect(await fs.readFile(join(result!.folders.venue, "venue.db"), "utf8")).toBe("database");
+  const saved = result!.folders.venue;
+  expect(await fs.readFile(join(saved, ".venue.db-replaced-Ab12Cd/venue.db"), "utf8")).toBe(
+    "previous",
+  );
+  expect(await fs.readFile(join(saved, "venue.db.incoming"), "utf8")).toBe("incoming venue");
+  expect(await fs.readFile(join(saved, "node.db.incoming"), "utf8")).toBe("incoming node");
+  expect(await fs.readFile(join(roots.venueDir, ".venue.db-replaced-notes"), "utf8")).toBe(
+    "operator",
+  );
   await put(join(roots.venueDir, "venue.db"), "new source");
   await expect(resumeEnvironmentMove(roots)).rejects.toMatchObject({
     code: "setup.environment_move_unfinished",
@@ -180,3 +193,18 @@ it("refuses to move an unrelated venue file named in a damaged recovery record",
   });
   expect(await fs.readFile(notes, "utf8")).toBe("Keep these notes");
 });
+
+it.each([".venue.db-replaced-x/../notes.txt", ".venue.db-replaced-x\\notes.txt"])(
+  "refuses a restore folder with a path separator in the Move record: %s",
+  async (path) => {
+    const roots = await fixture();
+    const { setAside } = await beginEnvironmentMove(roots);
+    await put(
+      join(roots.stateDir, ENVIRONMENT_RECOVERY_MOVE_FILE),
+      JSON.stringify({ version: 1, roots, setAside, pieces: [{ root: "venue", path }] }),
+    );
+    await expect(resumeEnvironmentMove(roots)).rejects.toMatchObject({
+      code: "setup.environment_move_unfinished",
+    });
+  },
+);

@@ -6,6 +6,8 @@ import { root } from "../test/hour-recovery-host.js";
 import { ALL_MODULES } from "@waitron/composition";
 import { LOG_FILE_NAME, lockVenueDatabase, readVenueHolder } from "@waitron/db";
 import {
+  beginEnvironmentMove,
+  finishEnvironmentMove,
   chooseStartAgainLeftovers,
   readStartAgainMarker,
   START_AGAIN_CHOICES_DIR,
@@ -174,4 +176,28 @@ it("lifetime: a restore placement leaves the moved files, and a backup naming on
     }),
   ).rejects.toMatchObject({ code: "recovery.archive_path_unsafe" });
   expect(await kept(roots)).toEqual(before);
+});
+
+it("keeps an interrupted restore through an environment Move, a new setup claim and startup cleanup", async () => {
+  const roots = { stateDir: join(root, "state"), venueDir: join(root, "venue") };
+  const replaced = ".venue.db-replaced-Ab12Cd";
+  await mkdir(join(roots.venueDir, replaced), { recursive: true });
+  await writeFile(join(roots.venueDir, replaced, "venue.db"), "only old copy");
+  await writeFile(join(roots.venueDir, "venue.db.incoming"), "restoring venue");
+  await writeFile(join(roots.venueDir, "node.db.incoming"), "restoring node");
+  const hold = await lockVenueDatabase(roots.venueDir);
+  try {
+    const { folders } = await beginEnvironmentMove(roots);
+    await finishEnvironmentMove(roots.stateDir);
+    await claimed(roots);
+    await writeFile(join(roots.venueDir, "venue.db"), "new venue");
+    await clearReplacedDatabases(roots.venueDir, () => {});
+    expect(await readFile(join(folders.venue, replaced, "venue.db"), "utf8")).toBe("only old copy");
+    expect(await readFile(join(folders.venue, "venue.db.incoming"), "utf8")).toBe(
+      "restoring venue",
+    );
+    expect(await readFile(join(folders.venue, "node.db.incoming"), "utf8")).toBe("restoring node");
+  } finally {
+    hold.release();
+  }
 });

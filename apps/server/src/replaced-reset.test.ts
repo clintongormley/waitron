@@ -229,6 +229,16 @@ describe("finishReplacedReset without set-aside", () => {
     expect(await readdir(tunnelDir)).toEqual(["customer-menu.sock", "rotate-key", "staff.sock"]);
   });
 
+  it("leaves interrupted restore files out of the deletion list", async () => {
+    const { deps } = await box(true);
+    const previous = ".venue.db-replaced-Ab12Cd";
+    await mkdir(join(deps.venueDir, previous));
+    const files = [previous + "/venue.db", "venue.db.incoming", "node.db.incoming"];
+    for (const file of files) await writeFile(join(deps.venueDir, file), file);
+    await expect(finishReplacedReset(deps)).resolves.toBe(true);
+    for (const file of files) expect(await readFile(join(deps.venueDir, file), "utf8")).toBe(file);
+  });
+
   it("removes the marker last", async () => {
     const { deps } = await box(true);
 
