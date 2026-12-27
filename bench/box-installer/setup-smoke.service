@@ -10,4 +10,4 @@ StandardOutput=tty
 StandardError=tty
 TTYPath=/dev/console
 ExecStart=/bin/bash -ec 'echo @PAYLOAD@ | base64 -d | bash -e'
-TimeoutStartSec=600
+TimeoutStartSec=3600
