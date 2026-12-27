@@ -432,7 +432,7 @@ normalidad o, si el otro ha pasado a llevar el local, lo indica.
 
 ## Comprobando el servidor principal {#waiting-for-bucket}
 
-Tras un corte de luz o un fallo, dale al servidor principal hasta un minuto para consultar la ubicación de la copia de seguridad o Waitron Cloud. Si sigue esperando alguna respuesta, arranca y avisa por correo a los responsables. Si ya has trasladado el servicio, usa el servidor nuevo y deja apagado el anterior.
+Tras un corte de luz o un fallo, el servidor principal puede mostrar **Comprobando el servidor principal** hasta un minuto. Consulta la ubicación de la copia de seguridad y, si es un restaurante real conectado, también Waitron Cloud, para saber si otro servidor lo ha sustituido. Si alguno de los dos lo demuestra, el servidor sigue detenido y lo indica. Si alguno no da una respuesta válida, el servidor arranca pasado ese minuto y avisa por correo a los responsables. Si ya has trasladado el servicio, usa el servidor nuevo y deja apagado el anterior.
 
 ## Seguir como servidor principal {#carry-on}
 

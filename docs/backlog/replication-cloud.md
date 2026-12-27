@@ -1139,13 +1139,18 @@ at the next start, a power cut waits a minute, a restart does not wait.
 [A1418 design](../superpowers/specs/2026-11-07-a1418-box-stop-intent-design.md), approved 2026-11-07.
 A restored box now takes a term above the pointer and the generations it can read in its backup
 bucket. A solo box that verifies the replacement’s newer copy stops selling and filing.
-After an unexpected stop, a main box without a peer to wait for gives its configured backup location
+Outside a restore’s first start, a main box without a planned restart or a peer to wait for gives its backup location
 and active Live Cloud connection one minute between them. It emails managers if it starts still
 waiting. A solo box also stops on a higher membership term signed by its own key and returned by
 Cloud after a confirmed restore. Both boxes can sell until proof arrives, possibly indefinitely
 offline, disconnected, paired by code or on older versions. A phone payment may have no local sale,
 a reader payment may have no printed receipt, and cash taken since the copy, unsent invoices and
-unprinted kitchen tickets may be on the old box alone.
+unprinted kitchen tickets may be on the old box alone. Restoring the same copy twice can give both
+boxes the same term, so the first replacement may keep selling. Removing a spare after taking the
+copy can also raise the old box’s term to match the restored one.
+
+**A2550 (owner, 2026-12-28).** A replaced box stays stopped without a Carry on button. Restore the live backup to return service to it.
+
 The [remaining slices](../superpowers/plans/2026-11-26-h-a1418-box-stop-intent.md) cover more
 shutdown choices. Other evidence that a box was replaced still needs a decision.
 A1557 (2026-11-20) added [the shared backup operation](../../apps/server/src/backup-supervisor.ts)

@@ -64,7 +64,8 @@ export const catalanRecovery = {
   "recovery.manual_card": "Si ja s’ha fet un cobrament al datàfon, continua vigent.",
   "sale.unconfirmed": "El servidor no ha respost. Pot ser que la venda s’hagi fet.",
   "server.waiting_sales": "Ara mateix cap servidor no accepta vendes.",
-  "server.checking_backup": "El servidor comprova si encara és el principal.",
+  "server.checking_backup":
+    "El servidor comprova si encara és el principal abans d’acceptar vendes.",
   "server.cover.waiting.heading": "Cap servidor no accepta vendes",
   "server.cover.bucket.heading": "El servidor s’està iniciant",
   "server.cover.bucket.description": "La caixa continuarà quan el servidor estigui a punt.",
@@ -308,7 +309,8 @@ export const galicianRecovery = {
     "Fíxose o cobramento con tarxeta, pero non se rexistrou o pagamento.",
   "sale.unconfirmed": "O servidor non respondeu. Pode que a venda se completase.",
   "server.waiting_sales": "Agora mesmo ningún servidor acepta vendas.",
-  "server.checking_backup": "O servidor está a comprobar se segue a ser o principal.",
+  "server.checking_backup":
+    "O servidor está a comprobar se segue a ser o principal antes de aceptar vendas.",
   "server.cover.waiting.heading": "Ningún servidor acepta vendas",
   "server.cover.bucket.heading": "O servidor está a iniciarse",
   "server.cover.bucket.description": "O punto de venda continuará cando o servidor estea listo.",
@@ -479,7 +481,8 @@ export const basqueRecovery = {
   "bill_pay.charged_not_recorded": "Txartelean kobratu da, baina ordainketa ez da erregistratu.",
   "sale.unconfirmed": "Waitron zerbitzariak ez du erantzun. Baliteke salmenta burutu izana.",
   "server.waiting_sales": "Une honetan ez dago salmentak onartzen dituen Waitron zerbitzaririk.",
-  "server.checking_backup": "Waitron zerbitzaria oraindik nagusia den egiaztatzen ari da.",
+  "server.checking_backup":
+    "Waitron zerbitzaria oraindik nagusia den egiaztatzen ari da, salmentak onartu aurretik.",
   "server.cover.waiting.heading": "Waitron zerbitzari batek ere ez du salmentarik onartzen",
   "server.cover.bucket.heading": "Waitron zerbitzaria abiarazten ari da",
   "server.cover.bucket.description":

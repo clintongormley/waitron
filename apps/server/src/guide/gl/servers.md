@@ -179,7 +179,7 @@ Se un servidor arranca e non pode contactar co outro servidor do local, agarda s
 
 ## Comprobando o servidor principal {#waiting-for-bucket}
 
-Tras un corte de luz ou un fallo, dálle ao servidor principal ata un minuto para consultar a localización das copias de seguridade ou Waitron Cloud. Se aínda agarda algunha resposta, arranca e avisa os responsables por correo. Se xa trasladaches o servizo, usa o servidor novo e deixa apagado o anterior.
+Tras un corte de luz ou un fallo, o servidor principal pode mostrar **Comprobando o servidor principal** ata un minuto. Consulta a localización das copias de seguridade e, se é un restaurante real conectado, tamén Waitron Cloud para saber se outro servidor o substituíu. Se algunha resposta o confirma, o servidor segue parado e indícao. Se falta algunha resposta válida, arranca pasado o minuto e avisa os responsables por correo. Se xa trasladaches o servizo, usa o servidor novo e deixa apagado o anterior.
 
 ## Continúa como servidor principal {#carry-on}
 

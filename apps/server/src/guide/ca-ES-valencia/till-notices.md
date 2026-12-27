@@ -184,7 +184,7 @@ Quan la caixa diu **Este servidor ja no és el principal**, espera que la caixa 
 principal i torna-ho a provar. Si ja has cobrat una targeta al terminal, primer retorna-hi
 l’import.
 
-Si la caixa diu **El servidor comprova si encara és el principal** o
+Si la caixa diu **El servidor comprova si encara és el principal abans d’acceptar vendes** o
 **Ara mateix cap servidor no accepta vendes**, deixa-la oberta.
 
 ## Conserva un informe d’un problema {#problem-report}

@@ -112,6 +112,7 @@ it.each([
   "explains why trading resumed after the replacement check in %s",
   (language, subject, text) => {
     const message = boxEmailMessage("start.selling_unconfirmed", language, "Corner Bistro");
+    expect(message.text).toContain("Waitron Cloud");
     expect(message.subject).toBe(subject);
     expect(message.text).toContain(text);
   },

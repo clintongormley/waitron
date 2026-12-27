@@ -17,7 +17,9 @@
 
 ## D804 · Lane I questions.md, 27 December
 
-**22:38 decision** (1440–1445). An unsigned mistake could stop unrelated restaurants. The watcher chose L’s signed list and withdrew both reason and saved ID. **No forced reconnection.** Carrying on if the replacement was never used awaits the owner. Omit it.
+**22:38 decision** (1440–1445). An unsigned mistake could stop unrelated restaurants. The watcher chose L’s signed list and withdrew both reason and saved ID. **No forced reconnection.**
+
+**28 December, 00:46** (owner via the watcher, Lane I questions.md). No Carry on button. Restore the live backup to return service to this box.
 
 ## Waitron after F lands D804 on Cloud main · owner lands
 

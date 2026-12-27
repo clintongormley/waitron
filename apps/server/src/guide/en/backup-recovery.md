@@ -22,9 +22,9 @@ If making a new key fails while Waitron prepares the disk, keep both keys.
 
 The replacement is now your venue’s main box. Leave this box switched off.
 
-Keep the old box off even after you confirm the replacement in Waitron Cloud. Both boxes can take sales until the old one verifies the replacement. It may never hear about it if it stays offline, you disconnect it, you pair the new box by code or either box runs an older version.
+Keep the old box off even after you confirm the replacement in Waitron Cloud. Both boxes can take sales until the old one learns that it has been replaced and stops. It may never stop by itself if it stays offline, it has a spare box, you disconnect it, you pair the new box by code or either box runs an older version. If you restore the same backup on two boxes, the first may keep taking sales even after you confirm the second replacement.
 
-Check payments before charging anyone again. A guest may have paid by phone without a sale appearing on the old box. A card reader may have taken payment without a receipt printing. Check the old box’s records for cash taken since the copy, unsent invoices and unprinted kitchen tickets.
+Check payments before charging anyone again. A guest may have paid by phone without a sale appearing on the old box. A card reader may have taken payment without a receipt printing. Cash taken since the copy, unsent invoices and unprinted kitchen tickets may be only on the old box.
 
 To move service back to this box, keep the replacement’s latest backup and shut the replacement down. On this box, stop the Waitron service and run the restore command from the installation guide’s **The operator CLIs** section. Use the credentials that open and authorise the selected backup. Start the service again when the command succeeds.
 
