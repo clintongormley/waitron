@@ -4093,7 +4093,10 @@ describe("an open refund SumUp already made", () => {
 
 it("requires Cash from before paying the rest of an open correction and remembers the drawer", async () => {
   const api = fakeApi();
-  api.refundDrawers.mockResolvedValue([{ id: "bar", name: "Bar" }]);
+  api.refundDrawers.mockResolvedValue([
+    { id: "bar", name: "Bar" },
+    { id: "side", name: "Side" },
+  ]);
   const { el } = await mount(OPEN, api);
   press(el, "refund");
   await el.updateComplete;

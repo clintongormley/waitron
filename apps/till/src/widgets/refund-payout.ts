@@ -26,8 +26,8 @@ export function cashPayoutRefusal(code: string): string | undefined {
   return code === "drawer.no_printer" ? t("refund_payout.no_drawer") : undefined;
 }
 
-/** Whether the box refuses this device cash for a card payment: it has no drawer, and its profile may
- * not take the money from another. */
+/** Whether the box refuses this device cash for money that was not paid in cash: it has no drawer,
+ * and its profile may not take the money from another. */
 export const withoutDrawer = (
   equipment: Pick<DeviceEquipment, "drawerPrinterId"> | null | undefined,
   capabilities: readonly string[],
@@ -168,7 +168,8 @@ export class RefundDrawer {
       const drawers = await api.refundDrawers({ signal: read.signal });
       if (read.signal.aborted) return;
       this.drawers = drawers;
-      if (drawers && !unavailable) this.value = readRefundDrawer(drawers) ?? "";
+      if (drawers && !unavailable)
+        this.value = drawers.length === 1 ? drawers[0]!.id : (readRefundDrawer(drawers) ?? "");
     } catch {
       if (read.signal.aborted) return;
       this.failed = true;

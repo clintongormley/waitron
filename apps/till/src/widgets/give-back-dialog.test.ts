@@ -3397,7 +3397,10 @@ describe("sending", () => {
 
   it("requires Cash from before asking for a PIN and remembers a successful receipt refund", async () => {
     const api = fakeGiveBackApi();
-    api.refundDrawers.mockResolvedValue([{ id: "bar", name: "Bar" }]);
+    api.refundDrawers.mockResolvedValue([
+      { id: "bar", name: "Bar" },
+      { id: "side", name: "Side" },
+    ]);
     answering(api, { needs: ["sale.refund"] });
     const el = await press(api);
     await el.updateComplete;

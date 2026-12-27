@@ -30,10 +30,12 @@ function whoseMoney(
     );
     if (!from.length) return "";
     const booked = from.filter(({ method }) => method === "booking_advance");
+    const all = booked.length === from.length;
+    if (all && !booked.some((paid) => paid.payer)) return t("bill_pay.method_booking");
     const payer = [
       ...new Set(booked.map((paid) => paid.payer || t("bill_pay.method_booking"))),
     ].join(" · ");
-    if (booked.length === from.length) return fill(t("refund_payout.paid_booking"), { payer });
+    if (all) return fill(t("refund_payout.paid_booking"), { payer });
     return [t("refund_payout.paid_guests"), payer].filter(Boolean).join(" · ");
   });
   return (offer: RefundDestination) =>
@@ -47,8 +49,8 @@ export const uncountedCash = (
 ): boolean =>
   payoutParts(payments, cash, amount, "as-offered").every(({ payment }) => payment?.uncountedCash);
 
-/** The ways on a device whose cash back for a card payment the box refuses (`drawer.no_printer`):
- * Cash gives back only what was paid in cash, which goes back before a card's. */
+/** The ways on a device whose cash back for money that was not paid in cash the box refuses
+ * (`drawer.no_printer`): Cash gives back only what was paid in cash. */
 export function waysWithoutDrawer(
   offers: readonly RefundDestination[],
   payments: readonly Paid[],
@@ -56,12 +58,10 @@ export function waysWithoutDrawer(
   return offers.map((offer) => {
     if (offer.method !== "cash") return offer;
     const all = offer.shares ?? [{ paymentId: offer.paymentId!, amount: offer.maximum }];
-    const paidBy = (way: Paid["method"]) =>
-      all.filter((share) =>
-        payments.some(({ id, method }) => id === share.paymentId && method === way),
-      );
-    if (!paidBy("card").length) return offer;
-    const shares = paidBy("cash");
+    const shares = all.filter((share) =>
+      payments.some(({ id, method }) => id === share.paymentId && method === "cash"),
+    );
+    if (shares.length === all.length) return offer;
     if (!shares.length)
       return { ...offer, available: false, reason: { code: "drawer.no_printer" } };
     return { ...offer, shares, maximum: sumOf(shares.map(({ amount }) => amount)) };

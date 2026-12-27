@@ -156,7 +156,10 @@ describe("Refund the difference", () => {
     const refundDrawers = vi
       .fn<TillApi["refundDrawers"]>()
       .mockRejectedValueOnce(new Error("offline"))
-      .mockResolvedValue([{ id: "bar", name: "Bar" }]);
+      .mockResolvedValue([
+        { id: "bar", name: "Bar" },
+        { id: "side", name: "Side" },
+      ]);
     const { takeOff, find, said, press } = await openStep({ refundDrawers });
     takeOff
       .mockReset()

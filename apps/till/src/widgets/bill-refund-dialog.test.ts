@@ -252,7 +252,10 @@ it("requires Cash from before requesting approval and clears a vanished drawer",
   const drawerApi = {
     refundDrawers: vi
       .fn()
-      .mockResolvedValueOnce([{ id: "bar", name: "Bar" }])
+      .mockResolvedValueOnce([
+        { id: "bar", name: "Bar" },
+        { id: "side", name: "Side" },
+      ])
       .mockResolvedValueOnce([{ id: "side", name: "Side" }])
       .mockResolvedValue([]),
   };
@@ -435,12 +438,11 @@ describe("a booking's payment", () => {
     const seen = capture<RefundAsk>(el, "bill-refund-continue");
     await choose(el, "wrong");
     await click(el, '[data-way="cash"]');
-    expect(field(el, "drawer")?.label).toBe("Cash from");
+    expect(field(el, "drawer")).toMatchObject({ label: "Cash from", value: "bar" });
     const combo = root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       "wt-combobox[name=drawer]",
     )!;
     expect(combo.options.map((o) => o.value)).toEqual(["bar"]);
-    field(el, "drawer")!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
     await click(el, "[data-refund-continue]");
     expect(seen).toMatchObject([{ appliedAmount: "10.00", drawer: "bar" }]);
     expect(seen[0]).not.toHaveProperty("cashInstead");
@@ -778,6 +780,27 @@ describe("the overpaid refund's main button names only the amount", () => {
       "",
       { payment: guest, noDrawer: true, overpaid: cashAndCard },
       ["*Cash 5", "Card 3", "Outside Waitron 8"],
+    ],
+    [
+      "a booking's payment alone with no drawer",
+      "",
+      { payment: acme, takesCash: true, noDrawer: true },
+      ["-Cash 20", "This device has no cash drawer assigned.", "*Outside Waitron 20"],
+    ],
+    [
+      "cash and a booking's payment with no drawer",
+      "",
+      { payment: guest, noDrawer: true, overpaid: twoPeople },
+      ["*Cash 5 Paid by guests", "Outside Waitron 8 Paid by Acme SL"],
+    ],
+    [
+      "a booking's payment with no name",
+      "",
+      {
+        payment: guest,
+        overpaid: { ...(twoPeople as object), payments: [guest, booking] } as never,
+      },
+      ["*Cash 8 Paid by guests · Booking payment", "Outside Waitron 8 Booking payment"],
     ],
   ])("offers for %s %s", async (_, typed, props, expected) => {
     const overpaid = props.overpaid && { ...props.overpaid, excess: "8.00", bill: "Bill 1" };
