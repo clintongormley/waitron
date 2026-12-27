@@ -262,6 +262,7 @@ export { BACKUP_STOPPED_EMAIL_WORDS } from "./email/i18n/backup.js";
 export * from "./email/box-alert.js";
 export * from "./email/i18n/box-emails.js";
 
+export { certificateReminderEmail } from "./email/i18n/certificate-reminder.js";
 export { REPORT_MAIL_WORDS };
 
 export function dailyReportEmail(

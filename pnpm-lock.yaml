@@ -1242,6 +1242,9 @@ importers:
       '@waitron/ui':
         specifier: workspace:*
         version: link:../ui
+      '@waitron/ui-core':
+        specifier: workspace:*
+        version: link:../ui-core
       '@waitron/verifactu':
         specifier: ^0.4.0
         version: 0.4.0

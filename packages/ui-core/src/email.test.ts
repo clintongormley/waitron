@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { WAITRON_DEFAULTS } from "./theme/waitron.js";
-import { dailyReportEmail, renderEmail, renderNotice } from "./email.js";
+import { certificateReminderEmail, dailyReportEmail, renderEmail, renderNotice } from "./email.js";
 
 const facts = {
   language: "en-GB",
@@ -192,3 +192,36 @@ it("puts missing orders and the remaining count between the daily total and rows
     );
   }
 });
+
+it("distinguishes a certificate due today from one already expired on the same date", () => {
+  const date = "2026-10-25";
+  expect(certificateReminderEmail("en", { stage: "due", date, daysLeft: 0 }).subject).toBe(
+    "AEAT certificate expires today (25 Oct 2026)",
+  );
+  expect(certificateReminderEmail("en", { stage: "expired", date }).subject).toBe(
+    "AEAT certificate expired on 25 Oct 2026",
+  );
+});
+
+it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+  "keeps the expiry date and counts down only future days in %s",
+  (language) => {
+    const date = "2026-10-25";
+    const due = (daysLeft: number) =>
+      certificateReminderEmail(language, { stage: "due", date, daysLeft });
+    const today = due(0);
+    const expired = certificateReminderEmail(language, { stage: "expired", date });
+    for (const days of [1, 14]) {
+      const reminder = due(days);
+      expect(reminder.text).toContain(" " + days + " ");
+      expect(reminder.subject).not.toBe(today.subject);
+      expect(reminder.subject).not.toBe(expired.subject);
+    }
+    expect(today.subject).not.toBe(expired.subject);
+    for (const reminder of [today, expired]) {
+      expect(reminder.text).toContain(reminder.subject);
+      expect(reminder.subject).toMatch(/25 .+ 2026/);
+      expect(reminder.text).not.toContain(" 0 ");
+    }
+  },
+);
