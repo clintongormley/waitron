@@ -255,7 +255,9 @@ export async function clearReplacedDatabases(
   if (folders.length === 0) return;
   let saved: string | undefined;
   for (const folder of folders) {
-    if ((await readdir(join(venueDir, folder))).length > 0) {
+    // Only a successful read can rule out a saved database.
+    const files = await readdir(join(venueDir, folder)).catch(() => undefined);
+    if (files?.length !== 0) {
       saved = folder;
       break;
     }

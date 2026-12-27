@@ -2286,8 +2286,8 @@ try {
       const saved = await migratedVenue();
       dirs.push(saved.venueDir, saved.migrationsRoot);
       const previous = join(aside, "venue.db");
-      await cp(join(saved.venueDir, "venue.db"), previous);
-      const before = await readFile(previous);
+      const before = await readFile(join(saved.venueDir, "venue.db"));
+      await writeFile(previous, before);
       const current = join(venueDir, "venue.db");
       const bytes = Buffer.from(before);
       if (problem === "corrupt") {
@@ -2295,10 +2295,8 @@ try {
         const page = db.prepare("select rootpage from sqlite_schema where name = 'persons'").get()!;
         bytes[(Number(page.rootpage) - 1) * before.readUInt16BE(16)] = 0xff;
       }
-      await writeFile(
-        current,
-        problem === "short" ? "damaged database" : problem === "empty" ? "" : bytes,
-      );
+      const length = problem === "short" ? 16 : problem === "empty" ? 0 : bytes.length;
+      await writeFile(current, bytes.subarray(0, length));
       if (problem === "rollback") {
         using db = new DatabaseSync(current);
         db.exec("pragma journal_mode = delete");
@@ -2330,10 +2328,8 @@ try {
         await expect(runEntry(entry)).rejects.toMatchObject({ code: "restore.database_set_aside" });
         expect(entry.startServer).not.toHaveBeenCalled();
       } else {
-        if (problem === "timeout")
-          check.mockRejectedValueOnce(
-            new AppError("handover.copy_check_failed", { module: "core" }),
-          );
+        const timeout = new AppError("handover.copy_check_failed", { module: "core" });
+        if (problem === "timeout") check.mockRejectedValueOnce(timeout);
         await runEntry(entry);
         expect(entry.startServer).toHaveBeenCalledOnce();
         expect(entry.log).toHaveBeenCalledWith(
@@ -2346,9 +2342,8 @@ try {
       }
       expect((await readFile(previous)).equals(before)).toBe(true);
       if (problem === "timeout" || problem === "corrupt") {
-        expect(check).toHaveBeenCalledExactlyOnceWith(await realpath(current), {
-          limitMs: 120_000,
-        });
+        const file = await realpath(current);
+        expect(check).toHaveBeenCalledExactlyOnceWith(file, { limitMs: 120_000 });
       } else expect(check).not.toHaveBeenCalled();
     },
   );
@@ -2374,6 +2369,9 @@ try {
     expect(log).toHaveBeenCalledWith("info", "restore.db.aside_removed", { folder });
     vi.mocked(checkCopyIntegrity).mockClear();
     await runEntry(deps({ venueDir, lockVenue: undefined, clearReplacedDatabases: undefined }));
+    await mkdir(aside);
+    await runEntry(deps({ venueDir, lockVenue: undefined, clearReplacedDatabases: undefined }));
+    expect(existsSync(aside)).toBe(false);
     expect(checkCopyIntegrity).not.toHaveBeenCalled();
   });
 

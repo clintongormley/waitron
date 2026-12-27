@@ -1074,8 +1074,9 @@ command against it treat that entrypoint differently:
   `restore.db.aside_removed`.
   If the folder holds files and the current `venue.db` is missing, empty or has no tables,
   the box keeps the folder and refuses to start with
-  `restore.database_set_aside`, naming the folder in its output: move everything in it back into
-  the venue folder, or run the restore again. After a restore, the box also refuses to start with
+  `restore.database_set_aside`, naming the folder in its output. Run the restore again,
+  or move the current `venue.db` and any accompanying `-wal`, `-shm` and `-journal` files
+  together to a separate folder before moving the saved files back into the venue folder. After a restore, the box also refuses to start with
   `restore.membership_invalid` when the restored copy's list of machines is damaged (cannot be
   read, or is not shaped as a list of machines), or does not pass its signature check against the
   node keys in that same copy. A box that comes up fenced or as a mirror runs only the first of

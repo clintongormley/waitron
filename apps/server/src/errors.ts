@@ -2123,7 +2123,7 @@ declare module "@waitron/shared" {
      * Carries no filesystem error text, which can name paths. */
     "restore.placement_failed": { kept: "previous" } | { kept: "set_aside"; folder: string };
     /** A restore folder may hold the only copy when the current database is missing,
-     * irregular or empty. Refuse before opening SQLite can hide that condition. */
+     * irregular, zero bytes long or has no tables. Keep it until recovery or a new restore. */
     "restore.database_set_aside": { folder: string };
     /** The owner's bucket holds no current pointer to rebuild from. */
     "restore.stream_pointer_missing": Record<string, never>;

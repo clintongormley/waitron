@@ -2322,13 +2322,13 @@ describe("restoreDatabase keeps one whole database whatever step fails", () => {
 
 describe("clearReplacedDatabases", () => {
   useTempDirs("waitron-clear-");
+  beforeEach(async () => {
+    await mkdir(venueDir, { recursive: true });
+    using db = new DatabaseSync(join(venueDir, "venue.db"));
+    db.exec("pragma journal_mode = wal; create table venue_copy (marker text)");
+  });
 
   it("leaves a FILE whose name starts like a set-aside folder: no placement makes one", async () => {
-    await mkdir(venueDir, { recursive: true });
-    await writeFile(join(venueDir, "venue.db"), VENUE_BYTES);
-    const db = new DatabaseSync(join(venueDir, "venue.db"));
-    db.exec("pragma journal_mode = wal");
-    db.close();
     await writeFile(join(venueDir, ".venue.db-replaced-notes"), "an operator's file");
     await clearReplacedDatabases(venueDir, vi.fn());
     expect(await readFile(join(venueDir, ".venue.db-replaced-notes"), "utf8")).toBe(
@@ -2339,17 +2339,19 @@ describe("clearReplacedDatabases", () => {
   it("logs a folder it cannot remove and carries on to the next, rather than failing the start", async () => {
     await mkdir(join(venueDir, ".venue.db-replaced-first"), { recursive: true });
     await mkdir(join(venueDir, ".venue.db-replaced-second"), { recursive: true });
-    await writeFile(join(venueDir, "venue.db"), VENUE_BYTES);
-    const db = new DatabaseSync(join(venueDir, "venue.db"));
-    db.exec("pragma journal_mode = wal");
-    db.close();
     await writeFile(join(venueDir, ".venue.db-replaced-first", "venue.db"), "saved");
     const log = vi.fn<Logger>();
     const refused = Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
     const fsRm = vi.fn((path: string, options: { recursive?: boolean; force: boolean }) =>
       path.endsWith("first") ? Promise.reject(refused) : rm(path, options),
     );
-    await clearReplacedDatabases(venueDir, log, { rm: fsRm });
+    const first = join(venueDir, ".venue.db-replaced-first");
+    await chmod(first, 0o000);
+    try {
+      await clearReplacedDatabases(venueDir, log, { rm: fsRm });
+    } finally {
+      await chmod(first, 0o700);
+    }
     expect(existsSync(join(venueDir, ".venue.db-replaced-first"))).toBe(true);
     expect(existsSync(join(venueDir, ".venue.db-replaced-second"))).toBe(false);
     expect(log).toHaveBeenCalledWith("warn", "restore.db.aside_kept", {
