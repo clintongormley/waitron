@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { css, html, nothing, type ReactiveController, type ReactiveControllerHost } from "lit";
 import { formMessage, saveFile } from "@waitron/ui";
 import type { WtRowActions } from "@waitron/ui/src/components/wt-row-actions.js";
@@ -111,6 +112,7 @@ export class CustomerCopy implements ReactiveController {
 
   async #download(): Promise<void> {
     if (this.#downloading) return;
+    if (divertToPhone()) return;
     const run = ++this.#run;
     this.#downloading = true;
     this.#refused = undefined;

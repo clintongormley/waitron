@@ -1,3 +1,4 @@
+import { pressOnBox } from "../testing/phone-press.js";
 import { page } from "vitest/browser";
 import { withStaffPages } from "../testing/staff-page-fixture.js";
 import { accessRoleChoices } from "../testing/access-role-fixture.js";
@@ -184,6 +185,8 @@ describe("staff-screen: download their data", () => {
     const api = stubApi();
     const { el } = await mount(api);
     const saving = spyOnSaving();
+    pressOnBox(await item(el, "p1"));
+    expect(api.downloadPersonalData).not.toHaveBeenCalled();
     await press(el, "p1");
     expect(api.downloadPersonalData).toHaveBeenCalledExactlyOnceWith("p1");
     expect(saving.blobs).toHaveLength(1);

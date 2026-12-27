@@ -56,15 +56,22 @@ export function capturePhoneLink(event: Event, options: PhoneWindow): void {
   openOnPhone(options, link, new URL(link.href));
 }
 
+export function closePhoneWindow(): void {
+  document.querySelector("[data-phone-dialog]")?.remove();
+}
+
 export function openOnPhone(options: PhoneWindow, opener: HTMLElement, url: URL): void {
   if (document.querySelector("[data-phone-dialog]")) return;
+  const root = opener.getRootNode();
+  const action = root instanceof ShadowRoot && root.host.matches("wt-button") ? root.host : opener;
+  const labelText = action.matches("button, wt-button, a") ? action.textContent?.trim() : "";
   const own = url.origin === location.origin;
   const address = () => {
     const label = options.shortAddress ? url.origin : url.href;
     return html` ${own ? options.network : nothing}
       <div
         role="img"
-        aria-label=${opener.textContent?.trim() || options.heading}
+        aria-label=${action.getAttribute("aria-label") || labelText || options.heading}
         style="display:flex;width:var(--wt-authenticator-qr-size);max-width:100%;margin:var(--wt-space-4) auto"
       >
         ${unsafeHTML(qrSvg(url.href))}

@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { isBoxBrowser } from "@waitron/ui/src/box-browser.js";
 import { ProfileRead } from "./profile-read.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
@@ -591,6 +592,7 @@ export class ProfileScreen extends LitElement {
   }
   async #downloadDataCopy(): Promise<void> {
     if (this.downloading) return;
+    if (divertToPhone()) return;
     const download = ++this.#download;
     this.downloading = true;
     this.downloadError = "";

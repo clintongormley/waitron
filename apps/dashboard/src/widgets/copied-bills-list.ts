@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { centsToDecimal, formatMoney, formatRecentMinute } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -129,6 +130,7 @@ export class CopiedBillsList extends LitElement {
     if (this.#unreachable()) return this.#load();
   }
   async #download(): Promise<void> {
+    if (divertToPhone()) return;
     this.downloading = true;
     this.downloadError = null;
     try {

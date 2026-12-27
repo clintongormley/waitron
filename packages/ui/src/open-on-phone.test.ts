@@ -15,7 +15,6 @@ afterEach(() => {
 it("diverts browser downloads and printing into one phone window and returns focus", async ({
   onTestFinished,
 }) => {
-  const button = await mount("<button>Print</button>");
   onTestFinished(
     registerPhoneActions(() => ({
       heading: "Open on your phone",
@@ -25,7 +24,8 @@ it("diverts browser downloads and printing into one phone window and returns foc
       readHost: async () => "192.168.3.8",
     })),
   );
-  button.focus();
+  const action = await mount("<wt-button>Print label</wt-button>");
+  action.shadowRoot!.querySelector("button")!.focus();
   const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   const frames = document.querySelectorAll("iframe").length;
   printEquipmentLabel({ qr: "", code: "A", name: "Bar" }, vi.fn());
@@ -36,8 +36,9 @@ it("diverts browser downloads and printing into one phone window and returns foc
   const dialogs = document.querySelectorAll("[data-phone-dialog]");
   expect(dialogs).toHaveLength(1);
   expect(dialogs[0]!.querySelector("p")!.textContent).toContain("192.168.3.8");
-  await vi.waitFor(() => expect(document.activeElement).not.toBe(button));
+  expect(dialogs[0]!.querySelector('[role="img"]')!.getAttribute("aria-label")).toBe("Print label");
+  await vi.waitFor(() => expect(document.activeElement).not.toBe(action));
   dialogs[0]!.querySelector("wt-button")!.click();
   await vi.waitFor(() => expect(dialogs[0]!.isConnected).toBe(false));
-  await vi.waitFor(() => expect(document.activeElement).toBe(button));
+  await vi.waitFor(() => expect(document.activeElement).toBe(action));
 });

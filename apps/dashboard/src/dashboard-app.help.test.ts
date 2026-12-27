@@ -5,9 +5,15 @@ import { guideStrings } from "@waitron/ui/src/i18n/guide-strings.js";
 import { guideHref } from "./help-guide.js";
 import "./screens/email-settings-panel.js";
 import { withStaffPages } from "./testing/staff-page-fixture.js";
-import { currentHelpMode, setHelpMode, type WtHelpTooltip, type WtRowActions } from "@waitron/ui";
+import {
+  applyTokens,
+  currentHelpMode,
+  setHelpMode,
+  type WtHelpTooltip,
+  type WtRowActions,
+} from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
-import { afterEach, beforeEach, expect, it, vi, type MockInstance } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi, type MockInstance } from "vitest";
 import { LiveData, type DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
@@ -947,6 +953,35 @@ it("keeps outside links intact and retries the serving box address after handove
     expected.querySelector("path")!.getAttribute("d"),
   );
   await close();
+});
+
+it.each(["light", "dark"] as const)("checks the phone window in %s", async (theme) => {
+  const root = document.documentElement;
+  applyTokens(root);
+  root.setAttribute("data-theme", theme);
+  onTestFinished(() => {
+    root.removeAttribute("data-theme");
+    root.removeAttribute("data-wt-theme-root");
+  });
+  history.replaceState(null, "", "/#box-guides");
+  const { el } = await signedIn({ getPhoneHost: async () => "192.168.3.8" }, theme);
+  startBrowserDownload("/file");
+  await flush(el);
+  await expectNoA11yViolations(document.querySelector<HTMLElement>("[data-phone-dialog]")!);
+});
+
+it("closes the phone window when the session expires", async () => {
+  history.replaceState(null, "", "/#box-guides");
+  const { el } = await signedIn({ getPhoneHost: async () => "192.168.3.8" });
+  startBrowserDownload("/file");
+  await flush(el);
+  const dialog = document.querySelector("[data-phone-dialog]")!;
+  expect(dialog.isConnected).toBe(true);
+  window.dispatchEvent(
+    new CustomEvent("waitron-session-invalid", { detail: { code: "management_session.expired" } }),
+  );
+  await flush(el);
+  expect(dialog.isConnected).toBe(false);
 });
 
 it("diverts a browser download only while the box Dashboard is connected", async () => {

@@ -1,3 +1,4 @@
+import { pressOnBox } from "../testing/phone-press.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { formatVenueZone } from "@waitron/dashboard-kit";
@@ -291,6 +292,8 @@ it("downloads the spreadsheet, shows it is working, and says what failed when it
   });
   const alert = () => el.shadowRoot!.querySelector("[role=alert]");
   const button = el.shadowRoot!.querySelector<WtButton>("[data-test=download]")!;
+  pressOnBox(button);
+  expect(api.downloadCopiedBills).not.toHaveBeenCalled();
   await userEvent.click(button);
   await vi.waitFor(() => expect(alert()?.textContent?.trim()).toBe(codeMessage("report.failed")));
   expect(button.parentElement!.previousElementSibling).toBe(alert());

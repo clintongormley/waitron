@@ -1,5 +1,6 @@
 import {
   capturePhoneLink,
+  closePhoneWindow,
   openOnPhone,
   registerPhoneActions,
 } from "@waitron/ui/src/open-on-phone.js";
@@ -1246,6 +1247,7 @@ export class DashboardApp extends LitElement {
     this.#breakpoint = undefined;
     for (const type of ["click", "auxclick"])
       this.removeEventListener(type, this.#openBoxLink, true);
+    closePhoneWindow();
     this.#releasePhoneActions?.();
     this.#releaseAppLinks?.();
     this.#releaseAppLinks = undefined;
@@ -1398,6 +1400,7 @@ export class DashboardApp extends LitElement {
       this.#enabledModules.length !== me.modules.length ||
       this.#enabledModules.some((module) => !me.modules.includes(module));
     if (changedIdentity) {
+      closePhoneWindow();
       this.renderRoot.querySelector("dashboard-recovery-pack-dialog")?.dismiss();
       this.sessionEpoch.advance();
       this.#moduleAccountEpoch = this.sessionGeneration;
@@ -1723,6 +1726,7 @@ export class DashboardApp extends LitElement {
   #suspendIdentity(): void {
     this.guideUrl = "";
     this.#guideOpener = undefined;
+    closePhoneWindow();
     this.renderRoot.querySelector("dashboard-recovery-pack-dialog")?.dismiss();
     this.#closeSettingSearch();
     this.#moduleContexts.clear();

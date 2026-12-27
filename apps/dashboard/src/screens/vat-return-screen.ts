@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import "../widgets/handover-report-warning.js";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -149,6 +150,7 @@ export class VatReturnScreen extends LitElement {
 
   async #download(): Promise<void> {
     if (this.#waiting) return;
+    if (divertToPhone()) return;
     this.#feedback.press();
     this.#clearRefusals(["year", "period", "declarationType"]);
     if (this.declarationType === "") {
@@ -172,6 +174,7 @@ export class VatReturnScreen extends LitElement {
   /** Needs year and period only, so it leaves the declaration type and its mark alone. */
   async #downloadCorrections(): Promise<void> {
     if (this.#waiting) return;
+    if (divertToPhone()) return;
     this.#clearRefusals(["year", "period"]);
     const sent = { year: this.year, period: this.period };
     this.correctionsBusy = true;

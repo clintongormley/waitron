@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
   firstReadNotice,
@@ -1209,6 +1210,7 @@ export class FiscalFilingScreen extends LitElement {
 
   async #export(): Promise<void> {
     if (this.exporting) return;
+    if (divertToPhone()) return;
     this.exporting = true;
     this.exportError = "";
     try {

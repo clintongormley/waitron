@@ -167,6 +167,15 @@ it("freezes the opening activity and facts while description edits update the pr
   ).toBe(false);
 });
 
+it("keeps the problem preview without Download on the box", async ({ onTestFinished }) => {
+  document.documentElement.setAttribute("data-box-guides", "");
+  onTestFinished(() => document.documentElement.removeAttribute("data-box-guides"));
+  const { dialog } = await fixture();
+  await describeProblem(dialog, description);
+  expect(preview(dialog)).toContain(description);
+  expect(download(dialog)).toBeNull();
+});
+
 it("downloads exactly the visible file, releases its URL and makes no network or storage write", async () => {
   const { app, report, dialog } = await fixture();
   const underlying = underlyingDraft(app);
@@ -185,11 +194,6 @@ it("downloads exactly the visible file, releases its URL and makes no network or
   });
   vi.stubGlobal("fetch", fetch);
   const storage = vi.spyOn(Storage.prototype, "setItem");
-  document.addEventListener("wt-open-on-phone", (event) => event.preventDefault(), { once: true });
-  await userEvent.click(download(dialog));
-  expect(create).not.toHaveBeenCalled();
-  expect(dialog.open).toBe(true);
-  expect(preview(dialog)).toBe(visible);
   await userEvent.click(download(dialog));
   const url = create.mock.results[0]!.value as string;
   expect(await (create.mock.calls[0]![0] as Blob).text()).toBe(visible);

@@ -277,7 +277,8 @@ export class WtReportDialog extends LitElement {
     const delivery = this.delivery;
     const delivered = delivery === "sent" || delivery === "queued";
     const showSend = cloudCopy && saved && !delivered;
-    const threeButtons = local && (!saved || showSend);
+    const downloadable = !document.documentElement.hasAttribute("data-box-guides");
+    const threeButtons = downloadable && local && (!saved || showSend);
     const deliveryMessage =
       cloudCopy && delivered
         ? [
@@ -371,14 +372,18 @@ export class WtReportDialog extends LitElement {
               >`
             : nothing
         }
-        <wt-button
-          slot=${local ? "secondary" : ""}
-          data-download
-          variant=${ready && !local ? "primary" : "secondary"}
-          ?disabled=${!ready}
-          @click=${this.download}
-          >${c.download}</wt-button
-        >
+        ${
+          downloadable
+            ? html`<wt-button
+                slot=${local ? "secondary" : ""}
+                data-download
+                variant=${ready && !local ? "primary" : "secondary"}
+                ?disabled=${!ready}
+                @click=${this.download}
+                >${c.download}</wt-button
+              >`
+            : nothing
+        }
       </wt-form-actions>
     </wt-modal>`;
   }

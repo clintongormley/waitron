@@ -14386,6 +14386,14 @@ describe("the setup recovery pack at sign-in", () => {
     expect(dialog()?.shadowRoot?.querySelector("wt-master-key-box")).toBeNull();
   });
 
+  it("keeps the scanned Backups page through phone sign-in", async () => {
+    history.replaceState(null, "", "/backup/view/pack");
+    const { el, dialog } = await enter(true);
+    await expect.poll(() => dialog()?.isOpen).toBe(true);
+    expect(location.pathname).toBe("/backup/view/pack");
+    expect(el.shadowRoot!.querySelector("dashboard-backup-screen")).not.toBeNull();
+  });
+
   it("lets the administrator dismiss the offer without replacing a key or signing out", async () => {
     const { api, el, dialog } = await enter(true);
     await expect.poll(() => dialog()?.isOpen).toBe(true);
