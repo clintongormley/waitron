@@ -411,7 +411,10 @@ it.each<{ earlier: string; way?: Partial<RefundAsk>; left: string; tips: string 
 ])(
   "keeps the tip private when the provider already returned the whole payment (€1.00 of tip before: $earlier)",
   async ({ way, left, tips }) => {
-    const { tabId: billId } = await seatedWith(venue, "Croquettes");
+    // An open bill refuses a refund of the tip alone.
+    const billId = way
+      ? (await seatedWith(venue, "Croquettes")).tabId
+      : await bill("Octopus", "Croquettes");
     const card = await pay(billId, "card", "10.00", venue.cookie, "2.50");
     const tipBack = { applied: "0.00", tip: "1.00", ...way };
     if (way) expect((await refund(billId, card.id, tipBack)).answer).toMatchObject({ status: 200 });
