@@ -191,6 +191,10 @@ describe("quiet before an offered upgrade", () => {
   it.each([
     ["shutdown reported as failed", "rolled-back"],
     ["shutdown log replaced", "rolled-back"],
+    ["docker stop lost its connection", "rolled-back"],
+    ["stopped app unreadable", "rolled-back"],
+    ["shutdown log unreadable", "rolled-back"],
+    ["other services still running", "rolled-back"],
     ["busy venue", "deferred-at-stop"],
     ["stopped app", "deferred-at-stop"],
   ])(
@@ -207,7 +211,16 @@ describe("quiet before an offered upgrade", () => {
       const { link, offer } = await offerTrustFixture(box.root, "one");
       const resultPath = box.root + ".upgrade-result.json";
       onTestFinished(() => rm(resultPath, { force: true }));
+      let previous, lost;
       const run = async (file, args, ...rest) => {
+        const failing = {
+          "docker stop lost its connection": args[0] === "stop",
+          "stopped app unreadable": previous === "stop" && args[0] === "inspect",
+          "shutdown log unreadable": args[0] === "logs" && args.includes("256"),
+          "other services still running": args.includes("--profile") && args.includes("stop"),
+        }[scenario];
+        previous = args[0];
+        if (failing) throw (lost = new Error(scenario));
         if (file === "prepare-fixture")
           return { stdout: JSON.stringify({ compose: JSON.stringify(box.candidate) }) };
         if (file === "curl") return { stdout: offer(1, "1.2.3") };
@@ -225,6 +238,7 @@ describe("quiet before an offered upgrade", () => {
         { run },
       );
       expect(result.status).toBe(status);
+      if (lost) expect(result.reason).toBe(scenario);
       const saved = await readFile(resultPath, "utf8").catch((error) => error.code);
       if (status === "rolled-back")
         expect(JSON.parse(saved)).toMatchObject({ status, toVersion: "1.2.3" });
@@ -1139,24 +1153,27 @@ it("finishes cleanup while retaining the selected image's last in-use tag", asyn
   await expect(fs.access(directory)).rejects.toMatchObject({ code: "ENOENT" });
 });
 
-it("a cut while the finished attempt is deleted leaves its record", async () => {
-  const { recoverInstalledUpgrade } = await import("./host.mjs");
-  const { root, directory, fs, join, run, images, f } = await imageFixture();
-  const record = join(directory, "attempt.json");
-  const marker = { mode: "manual", phase: "committed", target: "old", copied: true };
-  await fs.writeFile(record, JSON.stringify({ ...marker, paths: f.paths, images }));
-  // A folder that cannot be emptied stops the deletion partway.
-  const stuck = join(directory, "stuck");
-  await fs.mkdir(stuck);
-  await fs.writeFile(join(stuck, "file"), "");
-  await fs.chmod(stuck, 0o500);
-  onTestFinished(() => fs.chmod(stuck, 0o700).catch(() => {}));
-  await expect(recoverInstalledUpgrade({ boxDirectory: root, run })).rejects.toThrow("EACCES");
-  expect(JSON.parse(await fs.readFile(record, "utf8")).phase).toBe("committed");
-  await fs.chmod(stuck, 0o700);
-  await recoverInstalledUpgrade({ boxDirectory: root, run });
-  await expect(fs.access(directory)).rejects.toMatchObject({ code: "ENOENT" });
-});
+it.skipIf(process.getuid?.() === 0)(
+  "a cut while the finished attempt is deleted leaves its record",
+  async () => {
+    const { recoverInstalledUpgrade } = await import("./host.mjs");
+    const { root, directory, fs, join, run, images, f } = await imageFixture();
+    const record = join(directory, "attempt.json");
+    const marker = { mode: "manual", phase: "committed", target: "old", copied: true };
+    await fs.writeFile(record, JSON.stringify({ ...marker, paths: f.paths, images }));
+    // A folder that cannot be emptied stops the deletion partway.
+    const stuck = join(directory, "stuck");
+    await fs.mkdir(stuck);
+    await fs.writeFile(join(stuck, "file"), "");
+    await fs.chmod(stuck, 0o500);
+    onTestFinished(() => fs.chmod(stuck, 0o700).catch(() => {}));
+    await expect(recoverInstalledUpgrade({ boxDirectory: root, run })).rejects.toThrow("EACCES");
+    expect(JSON.parse(await fs.readFile(record, "utf8")).phase).toBe("committed");
+    await fs.chmod(stuck, 0o700);
+    await recoverInstalledUpgrade({ boxDirectory: root, run });
+    await expect(fs.access(directory)).rejects.toMatchObject({ code: "ENOENT" });
+  },
+);
 
 it("retains the committed attempt and copies when the selected app exits before becoming healthy", async () => {
   const { recoverInstalledUpgrade } = await import("./host.mjs");

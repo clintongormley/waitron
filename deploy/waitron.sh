@@ -1062,10 +1062,10 @@ cmd_check_upgrade_window() (
   upgrade_cli check-upgrade-window
 )
 
-# 75 means "not now"; 1 is a failure.
+# waitron-upgrade.service does not count 75 as a failure.
 defer_upgrade_offer() {
   printf '{"status":"deferred","reason":"%s"}\n' "$1"
-  exit 75
+  exit "${2:-75}"
 }
 
 cmd_check_upgrade_offer() (
@@ -1082,7 +1082,7 @@ cmd_check_upgrade_offer() (
   current="$(installed_app_ref)" && is_release_tag "$current" \
     || defer_upgrade_offer installed-version-unavailable
   result="$(upgrade_cli "$verb" "${current#v}" "$RELEASE_TRUST" "$offer")" || status=$?
-  [ -n "$result" ] || defer_upgrade_offer offer-check-unavailable
+  [ -n "$result" ] || defer_upgrade_offer offer-check-unavailable 1
   printf '%s\n' "$result"
   exit "$status"
 )

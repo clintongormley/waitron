@@ -339,6 +339,7 @@ export async function recheckOfferedUpgrade(
   const offer = await selectOffer(boxDirectory, installedVersion, trustDirectory, () => bytes, run);
   if (offer.status === "deferred") throw new OfferedUpgradeDeferred(offer.reason);
   if (offer.version !== target) throw new OfferedUpgradeDeferred("offer-changed");
+  if (await wentBack(boxDirectory, target)) throw new OfferedUpgradeDeferred("version-returned");
   try {
     await checkUpgradeWindow(boxDirectory, run, true);
   } catch (error) {

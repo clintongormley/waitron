@@ -4845,7 +4845,7 @@ ${check}
       0,
     ],
     ["retained deferral", "v1.2.2", "1.2.2", '{"status":"deferred","reason":"fixture"}', 75],
-    ["missing CLI output", "v1.2.2", "1.2.2", "", 75],
+    ["missing CLI output", "v1.2.2", "1.2.2", "", 1],
   ])(
     "passes the installed version to the retained CLI for %s",
     (_name, ref, version, output, status) => {

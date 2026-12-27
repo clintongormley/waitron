@@ -316,8 +316,11 @@ it.each([
   ["1.2.4", "03:29:00", "offer-changed"],
   ["1.2.3", "03:30:01", "outside the offered upgrade start window"],
   ["1.2.3", "03:30:00", null],
+  ["1.2.3", "03:29:00", "version-returned"],
 ])("rechecks target %s at %s UTC while this attempt is preparing", async (target, time, reason) => {
   const f = await offerFixture();
+  if (reason === "version-returned")
+    await fs.writeFile(`${f.box}.upgrade-result.json`, JSON.stringify(wentBack));
   await f.check(f.offer(4, "1.2.3"));
   await fs.mkdir(join(`${f.box}.upgrades`, "preparing"), { recursive: true });
   await installVenueZone(f.state);

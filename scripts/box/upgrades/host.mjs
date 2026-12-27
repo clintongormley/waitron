@@ -25,13 +25,22 @@ const command = (file, args, input, options = {}) => {
   return result;
 };
 
-export async function stopUpgradeWriters({ run = command, compose, requireRunning = false }) {
+export async function stopUpgradeWriters({ run: ask = command, compose, requireRunning = false }) {
+  let stopping = false;
+  const run = async (...args) => {
+    try {
+      return await ask(...args);
+    } catch (error) {
+      throw stopping ? new FailedShutdown(error.message, { cause: error }) : error;
+    }
+  };
   const id = (await run("docker", [...compose, "ps", "-a", "-q", "app"])).stdout.trim();
   if (id) {
     const inspect = async () => JSON.parse((await run("docker", ["inspect", id])).stdout)[0].State;
     if ((await inspect()).Running) {
       const before = (await run("docker", ["logs", "--timestamps", "--tail", "1", id])).stdout;
       const cursor = before.trimEnd();
+      stopping = true;
       await run("docker", ["stop", "--time", "10", id]);
       const state = await inspect();
       const { stdout } = await run("docker", ["logs", "--timestamps", "--tail", "256", id]);
