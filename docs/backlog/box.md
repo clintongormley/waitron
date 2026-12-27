@@ -13,9 +13,9 @@ under Cage with Ctrl+N (A2481, 27 December 2026). Before setup, the launcher ope
 `/box-screen` with the address and a code to scan from a phone. A saved setup claim
 can keep the screen on “This box is being set up” after the phone closes the page.
 The image still needs the service installed and enabled and the choice of Dashboard
-or till. Before enabling it, start a fresh browser session on logout and expiry,
-allow the configured management origin and check guide links on the old box after
-handover to the new Dashboard.
+or till. Before enabling it, start the browser empty and restart it on the serving
+main box after someone uses the screen and leaves it idle for ten minutes. Keep
+the configured management address and remove Google sign-in on this screen.
 Before enabling it, check touch-only return from Dashboard links, including email approval
 and printing the recovery pack. In the Debian guest both hid the Dashboard until Ctrl+W.
 Check the guide on the first physical display too. The guest showed the Dashboard again
