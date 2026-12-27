@@ -6,7 +6,13 @@ import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { beforeEach, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
-import { deviceProfiles, devices, withTransaction, withFoldedPersonChanges } from "@waitron/db";
+import {
+  departments,
+  deviceProfiles,
+  devices,
+  withTransaction,
+  withFoldedPersonChanges,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
@@ -208,8 +214,13 @@ it("reads and approves another person's finished day from a manager's clock-only
   const lookups = await read("manager/lookups");
   expect(lookups.viewer).toEqual({ personId: managerId, canSelfApprove: false });
   expect(lookups.people).toContainEqual({ personId: venue.personId, displayName: "Anna" });
+  await suite.db.insert(departments).values([
+    { id: "bar", name: "Bar", tradingName: "Bar" },
+    { id: "deli", name: "Deli", tradingName: "Deli" },
+  ]);
   const day = await read(`manager/day?personId=${venue.personId}&date=2026-01-05`);
   expect(day).toMatchObject({
+    tipDepartments: [{ id: "bar" }, { name: "Clock venue" }, { id: "deli" }],
     personId: venue.personId,
     date: "2026-01-05",
     approval: { status: "pending", digest: expect.stringMatching(/^[A-F0-9]{64}$/) },

@@ -1392,23 +1392,28 @@ it.each(["legacy", "published", "later"])("prep and late work, rota: %s", async 
   });
 });
 
-it("separates department choices before the trading day starts", async () => {
-  const date = "2026-01-05";
-  await event("clockIn", date + "T00:01:00Z");
-  await event("clockOut", date + "T01:00:00Z");
-  await shift();
-  await listWorker();
-  await f.run(async (tx) => {
-    await tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" });
-    await tx.insert(api.tipOpenings).values({ businessDay: "2026-01-04", departmentId: "deli" });
-  });
-  const day = await f.run((tx) =>
-    api.readAttendanceDay(tx, { personId: f.personId, date, manager: true }),
-  );
-  expect(day.tipShifts).toHaveLength(2);
-  expect(day.beforeCutover?.departments.map((d) => d.id)).toEqual(["deli"]);
-  expect(day.tipDepartments?.map((d) => d.id)).toContain("bar");
-});
+it.each([0, 1, 2])(
+  "offers both trading days for proposed starts with %i recorded shifts",
+  async (count) => {
+    const date = "2026-01-05";
+    if (count === 2) {
+      await event("clockIn", date + "T00:01:00Z");
+      await event("clockOut", date + "T01:00:00Z");
+    }
+    await shift(count ? date : "2026-01-03");
+    await listWorker();
+    await f.run(async (tx) => {
+      await tx.insert(departments).values({ id: "bar", name: "Bar", tradingName: "Bar" });
+      await tx.insert(api.tipOpenings).values({ businessDay: "2026-01-04", departmentId: "deli" });
+    });
+    const day = await f.run((tx) =>
+      api.readAttendanceDay(tx, { personId: f.personId, date, manager: true }),
+    );
+    expect(day.tipShifts).toHaveLength(count);
+    expect(day.beforeCutover?.departments.map((d) => d.id)).toEqual(["deli"]);
+    expect(day.tipDepartments?.map((d) => d.id)).toContain("bar");
+  },
+);
 
 it("offers and accepts only departments from the saved trading day", async () => {
   const { start } = await shift();
@@ -1473,6 +1478,17 @@ it("a manager splits departments without changing clock records or asking the wo
     await expect(
       send(split(Date.parse(`2026-01-05T${hour}:00Z`)), f.manager),
     ).rejects.toMatchObject({ code: "correction.invalid", params: { reason: "departments" } });
+  const repeated = split(noon);
+  repeated.tipEdits[0]!.changes[1]!.departments = ["bar", "bar"];
+  for (const invalid of [
+    repeated,
+    { ...split(noon), date: "2026-01-06" },
+    { ...split(noon), replaces: newId() },
+  ])
+    await expect(send(invalid, f.manager)).rejects.toMatchObject({
+      code: "correction.invalid",
+      params: { reason: "departments" },
+    });
   expect((await send(split(noon), f.manager)).entryIds).toEqual([start]);
   const [assignment] = await f.run((tx) =>
     tx.select().from(api.tipAssignments).where(eq(api.tipAssignments.entryId, start)),
