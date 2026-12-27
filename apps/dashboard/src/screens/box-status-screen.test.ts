@@ -1445,8 +1445,58 @@ describe("dashboard-box-status-screen's layout", () => {
     return mounted;
   }
 
-  it("keeps the disk warning on its own line above Free on a phone", async () => {
-    const { el } = await mountAt(358, stubApi({}, health({}, { notLocked: true })));
+  it.each(["low", "spare", "backup", "unknown"])(
+    "puts Disk not locked last for %s",
+    async (state) => {
+      const low = "storage.space_low";
+      const params = { freeBytes: 1_800_000_000 };
+      const answer = health(
+        {
+          canFree: state !== "spare",
+          notices:
+            state === "low"
+              ? [{ key: low, code: low, severity: "warning", params, owner: "box" }]
+              : [],
+        },
+        {
+          notLocked: true,
+          freeBytes: state === "low" ? params.freeBytes : 18_000_000_000,
+          otherBytes: state === "low" ? 29_740_000_000 : 13_540_000_000,
+          reclaimable: { bytes: 45_000_000, backupRunning: state === "backup" },
+          ...(state === "unknown"
+            ? {
+                freeBytes: null,
+                totalBytes: null,
+                databaseBytes: null,
+                backupsBytes: null,
+                logBytes: null,
+                otherBytes: null,
+              }
+            : {}),
+        },
+      );
+      const alerts = state === "low" ? [alert(low, "box", { params })] : [];
+      const { el } = await mountAt(358, stubApi({}, answer, alerts));
+      const words = q(el, "[data-test=row-disk] .words")!;
+      expect(q(el, "[data-test=row-disk]")!.getAttribute("data-state")).toBe(
+        state === "low" ? "attention" : "ok",
+      );
+      if (state === "unknown") expect(words.querySelectorAll(".detail")).toHaveLength(1);
+      if (state === "low") expect(text(words)).toContain(alertMessage(low, params, "en"));
+      expect(text(words.lastElementChild)).toBe(
+        "Disk not locked: anybody who steals it can read everything on it.",
+      );
+    },
+  );
+
+  it("keeps Disk not locked on its own line above Free on a phone", async () => {
+    const { el } = await mountAt(
+      358,
+      stubApi(
+        {},
+        health({}, { notLocked: true, freeBytes: 18_000_000_000, otherBytes: 13_540_000_000 }),
+      ),
+    );
     const details = q(el, "[data-test=row-disk]")!.querySelectorAll(".detail");
     expect(details).toHaveLength(2);
     expect(text(details[1]!)).toBe(t("box_status.disk.not_locked"));

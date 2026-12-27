@@ -554,30 +554,6 @@ describe("boxStatusRows", () => {
     ).toBe(t("box_status.bucket.not_copying"));
   });
 
-  it("keeps disk status and appends the theft warning even without sizes", () => {
-    const warning = "Disk not locked: anybody who steals it can read everything on it.";
-    const { disk } = quietHealth();
-    const diskRow = (value: BoxHealth["disk"]) =>
-      row(boxStatusRows(quietHealth({ disk: value }), []).rows, "disk");
-    const measured = diskRow(disk);
-    expect(diskRow({ ...disk, notLocked: true })).toEqual({
-      ...measured,
-      details: [...measured.details, warning],
-    });
-    expect(
-      diskRow({
-        ...disk,
-        notLocked: true,
-        freeBytes: null,
-        totalBytes: null,
-        databaseBytes: null,
-        backupsBytes: null,
-        logBytes: null,
-        otherBytes: null,
-      }).details,
-    ).toEqual([warning]);
-  });
-
   it("words a box whose disk cannot be measured, with no details", () => {
     const { rows } = boxStatusRows(
       quietHealth({

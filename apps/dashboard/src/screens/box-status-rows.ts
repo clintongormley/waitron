@@ -456,13 +456,9 @@ function diskDetails(disk: BoxHealth["disk"]): string[] {
   const parts = sizes.flatMap(([key, bytes]) =>
     bytes === null ? [] : [fill(key, { size: fileSize(bytes) })],
   );
-  const details: string[] = [];
-  if (parts.length) {
-    const line = parts.join(" · ");
-    details.push(line.charAt(0).toLocaleUpperCase(locale) + line.slice(1));
-  }
-  if (disk.notLocked) details.push(t("box_status.disk.not_locked"));
-  return details;
+  if (parts.length === 0) return [];
+  const line = parts.join(" · ");
+  return [line.charAt(0).toLocaleUpperCase(locale) + line.slice(1)];
 }
 
 export function spareNeedsAttention(spare: SpareFollowView): boolean {

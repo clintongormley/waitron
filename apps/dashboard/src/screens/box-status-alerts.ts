@@ -43,11 +43,9 @@ export function renderBoxStatusAlertWords(row: PartRow, canOpen: (screen: string
 
   return html`<p class="line">${headline ?? wholeTimes(row.line)}</p>
     ${
-      row.id === "disk"
-        ? row.details.map((detail) => html`<p class="detail">${wholeTimes(detail)}</p>`)
-        : row.details.length === 0
-          ? nothing
-          : html`<p class="detail">${wholeTimes(row.details.join(" · "))}</p>`
+      row.details.length === 0
+        ? nothing
+        : html`<p class="detail">${wholeTimes(row.details.join(" · "))}</p>`
     }
     ${paragraphs}`;
 }
