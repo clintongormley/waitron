@@ -575,8 +575,8 @@ When you see **Cash from**, choose the drawer you’ll take the money from. It o
 expected cash falls by the full refund, even if the guest paid by card.
 If the printer for the drawer you choose is switched off, the drawer can open when you switch it back on.
 Your browser remembers the
-last drawer you used. If the money comes from elsewhere, choose **Not from a drawer**. Cash taken
-into a waiter’s float can only be refunded from a drawer.
+last drawer you used. If the money comes from elsewhere, choose **Outside Waitron** instead of
+**Cash**. Cash taken into a waiter’s float can be refunded in cash only from a drawer.
 
 Choose **Refund** with the amount shown. If you cannot approve refunds yourself, a supervisor or
 manager enters their PIN.
@@ -2379,7 +2379,7 @@ cash refunds**; if you do not have it, choose someone who does and ask them to e
 Waitron corrects the payment's own receipt or invoice, issues the bill's invoice and closes the
 bill. A bill that still holds dishes not yet sent to the kitchen stays open. If you refund in cash,
 hand the money over.
-When you see **Cash from**, choose the drawer you’ll take the money from, or **Not from a drawer**.
+When you see **Cash from**, choose the drawer you’ll take the money from.
 What the guests paid themselves is not refunded. You can
 do this while another bill of the same party is open.
 

@@ -918,7 +918,7 @@ it("explains why cash from a waiter's float needs a drawer", async () => {
   expect
     .soft(error())
     .toBe(
-      "This refund was not made: cash taken into a waiter’s float can only be refunded from a drawer.",
+      "This refund was not made: cash taken into a waiter’s float can be refunded in cash only from a drawer.",
     );
   root
     .querySelector("wt-combobox")!

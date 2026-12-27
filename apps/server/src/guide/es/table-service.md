@@ -600,8 +600,8 @@ efectivo previsto baja por el importe total de la devolución, aunque el cliente
 tarjeta.
 Si la impresora del cajón que eliges está desactivada, el cajón puede abrirse cuando vuelvas a activarla.
 El navegador recuerda el último cajón que usaste. Si el dinero viene de otro sitio, elige
-**No sale de un cajón**. El efectivo cobrado en el fondo de cambio de un camarero solo se puede
-devolver desde un cajón.
+**Fuera de Waitron** en vez de **Efectivo**. El efectivo cobrado en el fondo de cambio de un camarero
+se puede devolver en efectivo solo desde un cajón.
 
 Elige **Devolver** con el importe mostrado. Si no puedes aprobar devoluciones, un supervisor o
 encargado introduce su PIN.
@@ -2496,7 +2496,7 @@ devoluciones en efectivo**; si no lo tienes, elige a alguien que lo tenga y píd
 PIN. Waitron corrige el ticket o la factura del pago, emite la factura de la cuenta y cierra la
 cuenta. Una cuenta que aún tiene platos sin enviar a cocina sigue abierta. Si devuelves en efectivo,
 entrega el dinero.
-Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero o **No sale de un cajón**.
+Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero.
 Lo que pagaron los propios comensales no se devuelve.
 Puedes hacerlo aunque otra cuenta del mismo grupo esté abierta.
 

@@ -70,11 +70,13 @@ describe("Refund the difference", () => {
   it.each([
     [true, false, "outside_waitron", "Record €4.00 refunded"],
     [true, false, "cash", "Refund €4.00"],
+    [true, false, "cash", "Refund €4.00", "none"],
     [false, true, "outside_waitron", "Record €4.00 refunded"],
   ] as const)(
-    "takes cash %s, a round not sent %s: sends %s",
-    async (takesCash, unsentRound, way, label) => {
-      const { find, said, press, sent } = await openStep({ takesCash, unsentRound });
+    "takes cash %s, a round not sent %s: sends %s (%s, drawer %s)",
+    async (takesCash, unsentRound, way, label, drawer?: "none") => {
+      const refundDrawers = vi.fn(async () => (drawer ? [] : null));
+      const { find, said, press, sent } = await openStep({ takesCash, unsentRound, refundDrawers });
       expect(find("wt-top-bar")).toHaveProperty("heading", "Refund the difference");
       expect(said("[data-keep-question]")).toBe(
         `€4.00 is refunded and F/3 is corrected to €6.00. This bill will come to €0.00${unsentRound ? "" : " and close now"}.`,
@@ -88,9 +90,11 @@ describe("Refund the difference", () => {
       } else
         expect([said("[data-way]"), find('[data-way="cash"]')]).toEqual(["Outside Waitron", null]);
       expect(said("[data-take-off-refund]")).toBe(label);
+      expect(find("[name=drawer]")).toBeNull();
       await press("[data-take-off-refund]");
       await vi.waitFor(() => expect(find("[data-take-off]")).toBeNull());
-      expect(sent()).toEqual([["sale-f3", { expectedKept: "4.00", refundDifference: way }]]);
+      const asked = { expectedKept: "4.00", refundDifference: way, ...(drawer && { drawer }) };
+      expect(sent()).toEqual([["sale-f3", asked]]);
     },
   );
 

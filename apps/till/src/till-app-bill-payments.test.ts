@@ -11448,7 +11448,8 @@ describe("till-app: giving back a bill payment", () => {
 
   it("allows Cash from after an unanswered card refund", async () => {
     const refundBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-    const el = await askRefund({ refundBillPayment, refundDrawers: async () => [] }, readerCard);
+    const refundDrawers = async () => [{ id: "bar", name: "Bar" }];
+    const el = await askRefund({ refundBillPayment, refundDrawers }, readerCard);
     await expect
       .poll(() => inRefund(el, "wt-form-actions")?.error, { timeout: 5000 })
       .toBe(t("bill_refund.unconfirmed"));

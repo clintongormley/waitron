@@ -2333,7 +2333,7 @@ it("identifies which document a Basque advance refusal names", () => {
 
 it("explains why a float refund needs a drawer even on a till that can choose one", () => {
   expect(codeMessage("waiter_float.refund_at_till", "en")).toBe(
-    "This refund was not made: cash taken into a waiter’s float can only be refunded from a drawer.",
+    "This refund was not made: cash taken into a waiter’s float can be refunded in cash only from a drawer.",
   );
 });
 

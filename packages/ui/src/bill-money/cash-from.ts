@@ -36,6 +36,7 @@ export function cashFrom({
   attempted,
   unavailable,
   outsideWaitron = false,
+  drawersOnly,
   choose,
 }: {
   locale: string;
@@ -45,6 +46,7 @@ export function cashFrom({
   attempted: boolean;
   unavailable?: boolean;
   outsideWaitron?: boolean;
+  drawersOnly?: true;
   choose: (id: string) => void;
 }) {
   const words = billMoneyWords(locale);
@@ -58,7 +60,7 @@ export function cashFrom({
     value: id,
     label: fill(words["give_back.drawer"], { printer: name }),
   }));
-  options.push({ value: "none", label: last, fixed: true });
+  if (!drawersOnly) options.push({ value: "none", label: last, fixed: true });
   return html`<wt-combobox
     name="drawer"
     search="auto"

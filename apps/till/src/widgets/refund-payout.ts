@@ -133,8 +133,13 @@ export class RefundDrawer {
    * from. */
   uncounted = false;
 
+  /** Cash the box is told comes from no drawer, without asking staff. */
+  get #undrawn() {
+    return !!this.drawers && (this.uncounted || !this.drawers.length);
+  }
+
   get #unchosen() {
-    return !!this.drawers && !this.value && !this.uncounted;
+    return !!this.drawers && !this.value && !this.#undrawn;
   }
 
   blocked(attempted = this.attempted) {
@@ -173,13 +178,15 @@ export class RefundDrawer {
   }
 
   get request() {
-    const drawer = this.drawers && this.uncounted ? "none" : this.value;
+    const drawer = this.#undrawn ? "none" : this.value;
     return drawer ? { drawer } : {};
   }
 
   get error() {
     if (this.failed) return t("first_read.failed");
-    return this.unavailable && this.drawers === null ? t("give_back.drawer_unavailable") : "";
+    return this.unavailable && !this.loading && !this.drawers?.length
+      ? t("give_back.drawer_unavailable")
+      : "";
   }
 
   valid(api?: DrawerRead) {
@@ -193,7 +200,7 @@ export class RefundDrawer {
   }
 
   field(busy: boolean, attempted = this.attempted) {
-    if (this.drawers === null || this.uncounted) return undefined;
+    if (this.drawers === null || this.#undrawn) return undefined;
     if (!this.drawers) return html``;
     return cashFrom({
       locale: currentLocale(),
@@ -202,6 +209,7 @@ export class RefundDrawer {
       busy,
       attempted: attempted || this.unavailable,
       unavailable: this.unavailable,
+      drawersOnly: true,
       choose: (value) => {
         this.value = value;
         this.unavailable = false;

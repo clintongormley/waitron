@@ -3442,7 +3442,9 @@ async function refundKeptTip(
     }),
   );
   if (drawers)
-    vi.spyOn(el.api, "refundDrawers").mockResolvedValueOnce(drawers).mockResolvedValue([]);
+    vi.spyOn(el.api, "refundDrawers")
+      .mockResolvedValueOnce(drawers)
+      .mockResolvedValue([{ id: "side", name: "Side" }]);
   el.capabilities = ["take-cash", "integrated-card-payment"];
   if (given?.noDrawer) el.equipment = { roles: [], drawerPrinterId: null };
   await ready(el);
@@ -3493,11 +3495,12 @@ it("says what is left of a kept tip only when the way chosen cannot give what wa
   expect(sheet().querySelector("[data-left]")).toBeNull();
 });
 
+const bar = { id: "bar", name: "Bar" };
 it.each([640, 844, 800])("shows the amount and keys, unmoved, at %i px high", async (height) => {
   onTestFinished(resetPage);
   await pageAt(height === 800 ? 1280 : 390, height);
   const held = [{ paymentId: "card", amount: "5.00" }];
-  const { sheet } = await refundKeptTip("cash", held, () => json({}), true, [], "", true);
+  const { sheet } = await refundKeptTip("cash", held, () => json({}), true, [bar], "", true);
   await vi.waitFor(() => expect(sheet().querySelector("[name=drawer]")).toBeTruthy());
   const pad = sheet().querySelector("till-numeric-pad")!;
   const places = async () => {
@@ -3702,9 +3705,12 @@ it.each([
     expect(getComputedStyle(line).fontSize).toBe("14px");
 });
 
-it("asks no drawer for a kept tip whose cash was never counted", async () => {
-  const { sheet, fetcher } = await refundKeptTip("cash", both, () => json({}), true, [], "", {
-    payments: [{ uncountedCash: true }, {}],
+it.each([
+  ["whose cash was never counted", [bar], { uncountedCash: true }],
+  ["where no till uses a drawer", [], {}],
+])("asks no drawer for a kept tip %s", async (_, drawers, paid) => {
+  const { sheet, fetcher } = await refundKeptTip("cash", both, () => json({}), true, drawers, "", {
+    payments: [paid, {}],
     destinations: [offer("cash", "5.00", { paymentId: "cash" })],
   });
   pastEarlyPress();
@@ -3730,7 +3736,7 @@ it("clears a vanished drawer when refunding an overpayment", async () => {
     await vi.waitFor(() => expect(field()?.error).toBe("That drawer is unavailable."));
     await vi.waitFor(() => expect(field()?.matches(":focus-within")).toBe(true));
     expect(field()?.value).toBe("");
-    expect(field()?.options.map((o) => o.value)).toEqual(["none"]);
+    expect(field()?.options.map((o) => o.value)).toEqual(["side"]);
   } finally {
     localStorage.removeItem(key);
   }

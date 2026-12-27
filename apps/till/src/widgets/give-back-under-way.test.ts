@@ -4118,13 +4118,15 @@ it("requires Cash from before paying the rest of an open correction and remember
 it("clears a vanished drawer before retrying an open correction", async () => {
   localStorage.setItem("waitron-dashboard-document-printer:drawer", "bar");
   const api = fakeApi();
-  api.refundDrawers.mockResolvedValueOnce([{ id: "bar", name: "Bar" }]).mockResolvedValue([]);
+  api.refundDrawers
+    .mockResolvedValueOnce([{ id: "bar", name: "Bar" }])
+    .mockResolvedValue([{ id: "side", name: "Side" }]);
   api.giveInvoiceCorrectionCash.mockRejectedValueOnce(refused("drawer.assignment_changed"));
   const { el } = await mount(OPEN, api);
   press(el, "refund");
   const drawer = () =>
     root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=drawer]");
-  await vi.waitFor(() => expect(drawer()?.options.map((o) => o.value)).toEqual(["none"]));
+  await vi.waitFor(() => expect(drawer()?.options.map((o) => o.value)).toEqual(["side"]));
   expect(drawer()?.value).toBe("");
   expect(drawer()?.error).toBeTruthy();
   await vi.waitFor(() => expect(drawer()?.matches(":focus-within")).toBe(true));

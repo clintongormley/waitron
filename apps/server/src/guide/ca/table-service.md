@@ -571,8 +571,8 @@ l’efectiu previst baixa per l’import total de la devolució, encara que el c
 targeta.
 Si la impressora del calaix que tries està desactivada, el calaix es pot obrir quan la tornis a activar.
 El navegador recorda l’últim calaix que has fet servir. Si els diners venen d’un altre
-lloc, tria **No surt d’un calaix**. Els diners cobrats al fons de canvi d’un cambrer només es
-poden retornar des d’un calaix.
+lloc, tria **Fora de Waitron** en lloc d’**Efectiu**. Els diners cobrats al fons de canvi d’un cambrer
+es poden retornar en efectiu només des d’un calaix.
 
 Tria **Retorna** amb l’import que es mostra. Si no pots autoritzar devolucions, demana a un responsable o
 encarregat que introdueixi el seu PIN.
@@ -2389,7 +2389,7 @@ devolucions en efectiu**; si no tens el permís, tria algú que el tingui i dema
 el seu PIN. Waitron corregeix el tiquet o la factura del pagament, emet la factura del compte i tanca
 el compte. Un compte que encara té plats pendents d’enviar a la cuina continua obert. Si retornes en
 efectiu, dona els diners.
-Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners o **No surt d’un calaix**.
+Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners.
 El que han pagat els mateixos comensals no es
 retorna. Ho pots fer encara que un altre compte del mateix grup sigui obert.
 

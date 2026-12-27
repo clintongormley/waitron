@@ -3418,20 +3418,16 @@ describe("sending", () => {
     );
   });
 
-  it("clears a vanished receipt refund drawer and accepts a new choice", async () => {
+  it("says the receipt refund’s last drawer has gone, then refunds without one", async () => {
     localStorage.setItem("waitron-dashboard-document-printer:drawer", "bar");
     const api = fakeGiveBackApi();
     api.refundDrawers.mockResolvedValueOnce([{ id: "bar", name: "Bar" }]).mockResolvedValue([]);
     api.giveBack.mockRejectedValueOnce({ code: "drawer.assignment_changed", status: 409 });
     const el = await press(api);
     await vi.waitFor(() => expect(api.refundDrawers).toHaveBeenCalledTimes(2));
-    const drawer = root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      "wt-combobox[name=drawer]",
-    )!;
-    expect(drawer.value).toBe("");
-    expect(drawer.error).toBeTruthy();
-    drawer.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "none" } }));
-    await el.updateComplete;
+    await vi.waitFor(() => expect(bottom(el)).toContain("That drawer is unavailable."));
+    expect(root(el).querySelector("[name=drawer]")).toBeNull();
+    expect(api.giveBack).toHaveBeenCalledOnce();
     submit(el).click();
     await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledTimes(2));
     expect(sent(api, 1).drawer).toBe("none");

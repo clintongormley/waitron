@@ -365,15 +365,15 @@ export function fill(text: string, values: Record<string, string>): string {
 export const billSettlementMessages = {
   "waiter_float.refund_at_till": {
     "eu-ES":
-      "Ez da itzulketa egin. Zerbitzariaren diru-funtsean jasotako eskudirua tiradera batetik bakarrik itzul daiteke.",
-    en: "This refund was not made: cash taken into a waiter’s float can only be refunded from a drawer.",
-    es: "No se hizo la devolución: el efectivo cobrado en el fondo de cambio de un camarero solo se puede devolver desde un cajón.",
+      "Ez da itzulketa egin. Zerbitzariaren diru-funtsean jasotako eskudirua eskudirutan tiradera batetik bakarrik itzul daiteke.",
+    en: "This refund was not made: cash taken into a waiter’s float can be refunded in cash only from a drawer.",
+    es: "No se hizo la devolución: el efectivo cobrado en el fondo de cambio de un camarero se puede devolver en efectivo solo desde un cajón.",
     "ca-ES":
-      "No s’ha fet la devolució: els diners cobrats al fons de canvi d’un cambrer només es poden retornar des d’un calaix.",
+      "No s’ha fet la devolució: els diners cobrats al fons de canvi d’un cambrer es poden retornar en efectiu només des d’un calaix.",
     "ca-ES-valencia":
-      "No s’ha fet la devolució: els diners cobrats al fons de canvi d’un cambrer només es poden retornar des d’un calaix.",
+      "No s’ha fet la devolució: els diners cobrats al fons de canvi d’un cambrer es poden retornar en efectiu només des d’un calaix.",
     "gl-ES":
-      "Non se fixo a devolución: os cartos cobrados no fondo de cambio dun camareiro só se poden devolver desde un caixón.",
+      "Non se fixo a devolución: os cartos cobrados no fondo de cambio dun camareiro pódense devolver en efectivo só desde un caixón.",
   },
   "bill.not_overpaid": {
     "eu-ES": "Kontu honetan ez da guztizkoa baino gehiago ordaindu.",

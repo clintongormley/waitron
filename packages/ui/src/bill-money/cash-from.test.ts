@@ -84,6 +84,14 @@ it("requires a choice and offers cash outside a drawer last", async () => {
   draw("none");
   expect(field.error).toBe("");
   expect(field.value).toBe("none");
+  render(
+    ui.cashFrom({
+      ...{ locale: "en-GB", drawers, value: "", attempted: false, busy: false, choose },
+      drawersOnly: true,
+    }),
+    root,
+  );
+  expect(root.querySelector("wt-combobox")!.options.map((o) => o.value)).toEqual(["bar", "side"]);
 });
 
 it("offers Outside Waitron last for bookings and keeps the supplied drawer order", async () => {

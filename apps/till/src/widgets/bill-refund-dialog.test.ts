@@ -253,6 +253,7 @@ it("requires Cash from before requesting approval and clears a vanished drawer",
     refundDrawers: vi
       .fn()
       .mockResolvedValueOnce([{ id: "bar", name: "Bar" }])
+      .mockResolvedValueOnce([{ id: "side", name: "Side" }])
       .mockResolvedValue([]),
   };
   const el = await mount({ takesCash: true, drawerApi });
@@ -276,11 +277,17 @@ it("requires Cash from before requesting approval and clears a vanished drawer",
       root(el)
         .querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=drawer]")
         ?.options.map((o) => o.value),
-    ).toEqual(["none"]),
+    ).toEqual(["side"]),
   );
   expect(drawer().value).toBe("");
   expect(drawer().error).toBeTruthy();
   await vi.waitFor(() => expect(root(el).activeElement).toBe(drawer()));
+  el.refusal = { code: "drawer.assignment_changed" };
+  await vi.waitFor(() => expect(actions(el).error).toBe("That drawer is unavailable."));
+  expect(field(el, "drawer")).toBeNull();
+  expect(asks).toHaveLength(1);
+  await click(el, "[data-refund-continue]");
+  expect(asks[1]).toEqual({ ...asks[0], drawer: "none" });
   drawerApi.refundDrawers.mockResolvedValue(null);
   el.refusal = { code: "drawer.assignment_changed" };
   await vi.waitFor(() => expect(actions(el).error).toBe("That drawer is unavailable."));
@@ -294,7 +301,7 @@ it("keeps card refunds available if the drawer list fails and retries on Cash", 
       .fn()
       .mockRejectedValueOnce(new Error())
       .mockRejectedValueOnce(new Error())
-      .mockResolvedValue([]),
+      .mockResolvedValue([{ id: "bar", name: "Bar" }]),
   };
   const el = await mount({ payment: cardWithTip, takesCash: true, drawerApi });
   const asks = capture<RefundAsk>(el, "bill-refund-continue");
@@ -355,7 +362,7 @@ it("clears the float refusal on choosing a drawer", async () => {
   expect(actions(el).error).toBe("");
 });
 
-it("offers an explicit no-drawer choice for cash only", async () => {
+it("asks nothing for cash when no till uses a drawer, and tells the box so", async () => {
   const el = await mount({
     payment: cardWithTip,
     takesCash: true,
@@ -363,10 +370,7 @@ it("offers an explicit no-drawer choice for cash only", async () => {
   });
   const asks = capture<RefundAsk>(el, "bill-refund-continue");
   await choose(el, "twice");
-  const drawer = field(el, "drawer");
-  expect(drawer?.label).toBe("Cash from");
-  drawer!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "none" } }));
-  await el.updateComplete;
+  expect(field(el, "drawer")).toBeNull();
   await click(el, "[data-refund-continue]");
   expect(asks[0]).toMatchObject({ cashInstead: true, drawer: "none" });
   await click(el, '[data-way="pay-1"]');
@@ -435,10 +439,10 @@ describe("a booking's payment", () => {
     const combo = root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       "wt-combobox[name=drawer]",
     )!;
-    expect(combo.options.map((o) => o.value)).toEqual(["bar", "none"]);
-    field(el, "drawer")!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "none" } }));
+    expect(combo.options.map((o) => o.value)).toEqual(["bar"]);
+    field(el, "drawer")!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
     await click(el, "[data-refund-continue]");
-    expect(seen).toMatchObject([{ appliedAmount: "10.00", drawer: "none" }]);
+    expect(seen).toMatchObject([{ appliedAmount: "10.00", drawer: "bar" }]);
     expect(seen[0]).not.toHaveProperty("cashInstead");
   });
 

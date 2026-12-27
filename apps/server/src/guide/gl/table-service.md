@@ -640,9 +640,9 @@ Se a conta xa se pagou enteira e agora suma menos do que se pagou, **Devolve** d
 Se aparece **Orixe do efectivo**, escolle o caixón do que sacarás os cartos. Ábrese unha vez e o
 efectivo previsto baixa polo importe total da devolución, aínda que o cliente pagase con tarxeta.
 Se a impresora do caixón que escolles está desactivada, o caixón pode abrirse cando a volvas activar.
-O navegador lembra o último caixón que usaches. Se os cartos veñen doutro sitio, escolle **Non sae
-dun caixón**. Os cartos cobrados no fondo de cambio dun camareiro só se poden devolver desde un
-caixón.
+O navegador lembra o último caixón que usaches. Se os cartos veñen doutro sitio, escolle **Fóra
+de Waitron** en vez de **Efectivo**. Os cartos cobrados no fondo de cambio dun camareiro pódense
+devolver en efectivo só desde un caixón.
 
 Escolle **Devolve** co importe que aparece. Se non podes autorizar devolucións, unha persoa
 supervisora ou responsable introduce o seu PIN.
@@ -2580,7 +2580,7 @@ precisa. Escolle **Fóra de Waitron** se envías ti os cartos, ou **Efectivo**. 
 PIN. Waitron corrixe o tícket ou a factura do pagamento, emite a factura da conta e pecha a conta.
 Se na conta aínda hai pratos sen enviar á cociña, segue aberta. Se devolves en efectivo, entrega os
 cartos.
-Se aparece **Orixe do efectivo**, escolle o caixón do que sacarás os cartos ou **Non sae dun caixón**.
+Se aparece **Orixe do efectivo**, escolle o caixón do que sacarás os cartos.
 O que pagaron os propios comensais non se devolve. Podes facelo aínda
 que haxa outra conta aberta do mesmo grupo.
 
