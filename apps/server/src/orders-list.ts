@@ -532,7 +532,7 @@ async function hydrateOrderRows(tx: Transaction, raw: RawRow[]): Promise<OrderRo
   );
   const { received, money } = await readPaymentsByBill(
     tx,
-    owing.map((row) => row.id),
+    owing.filter((row) => !openTotals.has(row.id)).map((row) => row.id),
   );
   const correctives = await readCorrectiveNumbers(
     tx,
