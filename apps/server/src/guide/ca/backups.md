@@ -18,7 +18,7 @@ Revisa **Paquet de recuperació** a **Còpies de seguretat** després de canviar
 
 ## Comprova una còpia de seguretat {#check-a-backup}
 
-Abans que falli el servidor, comprova que tens la clau que necessites. A **Còpies de seguretat**, obre **Més** i entra a **Claus i comprovació**. Tria **Comprova una còpia de seguretat**, escriu la clau mestra i tria **Comprova la còpia**. El servidor comprova la còpia programada més recent de la carpeta o de l’emmagatzematge fora del servidor que has configurat. La pàgina mostra la data de l’última comprovació satisfactòria si s’ha fet en els últims 30 dies.
+Abans que falli el servidor, comprova que tens la clau que necessites. A **Còpies de seguretat**, obre **Més** i entra a **Claus i comprovació**. Tria **Comprova una còpia de seguretat**, escriu la clau mestra i tria **Comprova la còpia**. El servidor comprova la còpia programada més recent de la carpeta o de l’emmagatzematge fora del servidor que has configurat. La pàgina mostra la data de l’última comprovació satisfactòria si s’ha fet amb la clau mestra actual en els últims 30 dies.
 
 Si la còpia necessita una clau anterior, fes servir el paquet amb la clau que indica el missatge. Si no s’han pogut desxifrar els secrets de la còpia, tria **Crea una clau mestra nova** i repeteix la comprovació després de la pròxima còpia, o tria **Informa d’un problema**.
 

@@ -393,7 +393,10 @@ export const whyNotLoaded = (status: BackupStatusView): string =>
   `${loadedNoKey(status) ? noKeyLine(status) : first("settings_unusable")}.`;
 
 /** What the recovery pack's block asks for. */
-function packAction({ masterKey, latest }: RecoveryPackStatus, row: PackRow): Fault["action"] {
+export function packAction(
+  { masterKey, latest }: RecoveryPackStatus,
+  row: PackRow,
+): Fault["action"] {
   if (masterKey === null) return "make_master_key";
   return latest === null || row.badge ? "print_pack" : null;
 }

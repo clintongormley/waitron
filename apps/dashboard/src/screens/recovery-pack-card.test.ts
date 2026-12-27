@@ -65,7 +65,7 @@ it("stacks the two full-width key actions in order at 390 pixels", async () => {
   expect(getComputedStyle(inner).borderTopColor).not.toBe("rgba(0, 0, 0, 0)");
 });
 
-it("keeps desktop status labels and values side by side at the dashboard card's width", async () => {
+it("places desktop key names above their values at the dashboard card's width", async () => {
   const [width, height] = [innerWidth, innerHeight];
   onTestFinished(() => page.viewport(width, height));
   await page.viewport(1280, 700);
@@ -77,8 +77,8 @@ it("keeps desktop status labels and values side by side at the dashboard card's 
   expect(el.getBoundingClientRect().width).toBe(576);
   const label = el.shadowRoot!.querySelector("dt")!.getBoundingClientRect();
   const value = el.shadowRoot!.querySelector("dd")!.getBoundingClientRect();
-  expect(label.top).toBe(value.top);
-  expect(label.right).toBeLessThan(value.left);
+  expect(label.bottom).toBeLessThanOrEqual(value.top);
+  expect(label.left).toBe(value.left);
   const actions = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".key-actions wt-button")].map(
     (button) => button.getBoundingClientRect(),
   );
@@ -482,18 +482,19 @@ describe("reading the status", () => {
     expect(line(el)).toBe("");
   });
 
-  it("names the recovery pack when its read is refused, with room before the actions", async () => {
+  it("names the recovery pack when its read is refused, without offering Print", async () => {
     const api = stubApi(STATES["up to date"]);
     api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "server.internal" });
     const el = await mount(api);
     expect(failedWords(el)).toBe(t("recovery_pack.load_failed"));
     expect(en["recovery_pack.load_failed"]).toBe("The recovery pack could not be loaded.");
-    const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!.getBoundingClientRect();
-    const action = el.shadowRoot!.querySelector(".pack-actions wt-button")!.getBoundingClientRect();
-    expect(action.top - panel.bottom).toBeGreaterThanOrEqual(16);
+    expect.soft(el.shadowRoot!.querySelector(".box")).toBeNull();
+    el.section = "keys";
+    await settle(el);
+    expect(failedWords(el)).toBe(t("backup.status_load_error"));
   });
 
-  it("hides the last answer's rows after a read fails, and Make then hands the dialog no status", async () => {
+  it("hides stale rows and Print after a read fails", async () => {
     const api = stubApi(STATES["up to date"]);
     const el = await mount(api);
     expect(details(el)).toHaveLength(3);
@@ -502,13 +503,7 @@ describe("reading the status", () => {
     await settle(el);
     expect(el.shadowRoot!.querySelector("[data-test=pack-load-failed]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("dl, wt-menu-row")).toBeNull();
-    const make = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-      "wt-button[data-test=make-recovery-pack]",
-    )!;
-    expect(make.disabled).toBe(false);
-    const show = vi.spyOn(dialogOf(el), "show");
-    make.click();
-    expect(show).toHaveBeenCalledWith(null, "pack");
+    expect(el.shadowRoot!.querySelector("[data-test=make-recovery-pack]")).toBeNull();
   });
 
   it("re-reads when asked again while a read is out, ending on the later answer", async () => {
@@ -654,17 +649,26 @@ describe("making a pack", () => {
     expect(el.shadowRoot!.querySelector("wt-button[data-test=make-recovery-pack]")).not.toBeNull();
   });
 
-  it("offers no Make a new master key while the status is still being read", async () => {
-    const api = stubApi(STATES["up to date"]);
-    const slow = deferred<RecoveryPackStatus>();
-    api.getRecoveryPackStatus.mockReturnValue(slow.promise);
-    const el = await mount(api);
-    expect(el.shadowRoot!.querySelector("wt-button[data-test=make-master-key]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("wt-button[data-test=make-recovery-pack]")).not.toBeNull();
-    slow.resolve(STATES["up to date"]);
-    await settle(el);
-    expect(el.shadowRoot!.querySelector("wt-button[data-test=make-master-key]")).not.toBeNull();
-  });
+  it.each(["keys", "pack"] as const)(
+    "shows loading shapes without actions on %s",
+    async (section) => {
+      const api = stubApi(STATES["up to date"]);
+      const slow = deferred<RecoveryPackStatus>();
+      api.getRecoveryPackStatus.mockReturnValue(slow.promise);
+      const el = await mount(api);
+      el.section = section;
+      await expect
+        .poll(() => el.shadowRoot!.querySelector("wt-placeholder")?.checkVisibility())
+        .toBe(true);
+      expect(el.shadowRoot!.querySelector("wt-button[data-test=make-master-key]")).toBeNull();
+      expect(el.shadowRoot!.querySelector("wt-button[data-test=make-recovery-pack]")).toBeNull();
+      slow.resolve(STATES["up to date"]);
+      await settle(el);
+      expect(el.shadowRoot!.querySelector("wt-placeholder")).toBeNull();
+      const action = section === "keys" ? "make-master-key" : "make-recovery-pack";
+      expect(el.shadowRoot!.querySelector(`wt-button[data-test=${action}]`)).not.toBeNull();
+    },
+  );
 
   it("offers no Make a new master key when the status cannot be read, since nothing is known", async () => {
     const api = stubApi(STATES["up to date"]);
@@ -672,7 +676,7 @@ describe("making a pack", () => {
     const el = await mount(api);
     expect(el.shadowRoot!.querySelector("[data-test=pack-load-failed]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("wt-button[data-test=make-master-key]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("wt-button[data-test=make-recovery-pack]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-button[data-test=make-recovery-pack]")).toBeNull();
   });
 
   it("stops offering Make a new master key when a later read fails", async () => {
@@ -1077,7 +1081,7 @@ it.each([
       stubApi(status({ latest: latest(), masterKey: master, backupKey: old })),
     );
     expect(line(stale)).toContain(sentence);
-    expect(stale.shadowRoot!.querySelector("[data-test=key-status]")?.classList).toContain("warn");
+    expect(stale.shadowRoot!.querySelector("wt-banner")?.tone).toBe("warning");
     const current = await mount(stubApi(status({ latest: latest(), masterKey: master })));
     expect(line(current)).not.toContain(sentence);
     const noMaster = await mount(
@@ -1331,12 +1335,15 @@ it.each([
   },
 );
 
-it("names the older key and shows the date only after a successful archive check", async () => {
+it("names the older key but dates only a check with the current master key", async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-01T14:00:00Z") });
   onTestFinished(() => {
     vi.useRealTimers();
   });
-  const started = status({ canCheckBackup: true });
+  const started = status({
+    canCheckBackup: true,
+    masterKey: { name: "2026-11-24 · DFNW", pack: 4 },
+  });
   const api = stubApi(started);
   api.checkBackup
     .mockRejectedValueOnce({
@@ -1371,6 +1378,14 @@ it("names the older key and shows the date only after a successful archive check
     .poll(() => content.querySelector("[role=status]")?.textContent?.trim())
     .toBe("The backup made on 1 Dec 2026 03:00 opens with the master key.");
   expect(api.checkBackup).toHaveBeenLastCalledWith(key, expect.any(AbortSignal));
+  await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBeGreaterThan(1);
+  await settle(el);
+  expect(last()).toBeNull();
+  api.getRecoveryPackStatus.mockResolvedValue({
+    ...started,
+    lastBackupCheck: { at: "2026-12-01T15:00:00.000Z", keyName: "2026-11-24 · DFNW" },
+  });
+  el.reload();
   await expect.poll(() => last()?.value).toBe("1 Dec 2026");
   expect(last()?.label).toBe("Last backup check");
 });
@@ -1404,6 +1419,29 @@ describe("one section on its own page", () => {
     };
   }
 
+  it("keeps the Basque check date on one line on a phone", async () => {
+    setLocale("eu-ES");
+    const { root } = await show("keys");
+    (root.host as HTMLElement).style.width = "366px";
+    const date = root.querySelector("wt-menu-row")!.shadowRoot!.querySelector(".value")!;
+    const range = document.createRange();
+    range.selectNodeContents(date);
+    expect(range.getClientRects()).toHaveLength(1);
+  });
+
+  it.each([
+    [{}, "secondary"],
+    [{ copiesChanged: null }, "secondary"],
+    [{ copiesChanged: true }, "primary"],
+    [{ latest: null }, "primary"],
+  ] as const)(
+    "emphasises Print only for an absent or outdated pack %j",
+    async (overrides, variant) => {
+      const { root } = await show("pack", overrides);
+      expect(root.querySelector("wt-button")?.variant).toBe(variant);
+    },
+  );
+
   const KEY_ROWS = ["row-last-check", "row-master-key", "row-backup-key"];
   const KEY_BUTTONS = ["check-backup", "make-master-key", "change-backup-key"];
   it.each([
@@ -1425,7 +1463,7 @@ describe("one section on its own page", () => {
       "the keys with no master key",
       "keys",
       { masterKey: null },
-      KEY_ROWS,
+      ["row-master-key", "row-backup-key"],
       ["check-backup", "make-master-key"],
     ],
     ["the keys have the check and both keys", "keys", {}, KEY_ROWS, KEY_BUTTONS],
@@ -1486,9 +1524,19 @@ it("shows the new master key's pack above Keys while the status catches up", asy
   expect(words(first.querySelector("h2"))).toBe("Recovery pack");
   expect(first.querySelector("[data-test=download-pack]")).not.toBeNull();
   expect(details(el)).toEqual(["14 Oct 2026", "4"]);
-  read.resolve(status({ latest: latest({ madeAt: "2026-10-13T23:30:00Z", number: 4 }) }));
+  read.resolve(
+    status({
+      keep: { replacedAt: MADE_AT },
+      latest: latest({ madeAt: "2026-10-13T23:30:00Z", number: 4 }),
+    }),
+  );
   await settle(el);
   expect(details(el)).toEqual(["14 Oct 2026", "Marta Puig", "4"]);
+  expect(
+    first
+      .querySelector("[data-test=pack-ready]")!
+      .compareDocumentPosition(first.querySelector("[data-test=pack-keep]")!),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(el.shadowRoot!.querySelectorAll(".box")).toHaveLength(2);
 });
 it.each([

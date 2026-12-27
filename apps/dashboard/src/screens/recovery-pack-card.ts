@@ -2,6 +2,8 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, query, state } from "lit/decorators.js";
 import { baseStyles, cardFrameStyles, leaveCoordinatorFor, navigationGuardFor } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-banner.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 import type { DashboardApi } from "../api/client.js";
 import type { RecoveryPackStatus } from "../api/backup-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -19,7 +21,7 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 
 import "../widgets/status-dot.js";
-import { packRow } from "./backup-faults.js";
+import { packAction, packRow } from "./backup-faults.js";
 import { copyRowStyles, faultLine } from "./backup-copy-rows.js";
 
 type Status = RecoveryPackStatus;
@@ -49,6 +51,7 @@ export class RecoveryPackCard extends LitElement {
   static override styles = [
     baseStyles,
     dashboardReadNoticeStyles,
+    FirstListRead.styles,
     copyRowStyles,
     css`
       :host {
@@ -60,39 +63,25 @@ export class RecoveryPackCard extends LitElement {
         margin-block: 0 var(--wt-space-3);
       }
       p {
-        margin-block: 0 var(--wt-space-3);
-      }
-      .line {
         margin-block: 0 var(--wt-space-4);
-        padding: var(--wt-space-3) var(--wt-space-4);
-        border-inline-start: 3px solid var(--wt-color-primary);
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-surface-raised);
-        color: var(--wt-color-text);
       }
+      wt-banner,
       [data-test="pack-load-failed"] {
         margin-block-end: var(--wt-space-4);
       }
-      .line.warn {
-        border-inline-start-color: var(--wt-color-warning);
-      }
-      .line p {
+      wt-banner p {
         margin: 0;
       }
       [part="key-name"] {
         white-space: nowrap;
       }
-      .line p + p {
+      wt-banner p + p {
         margin-block-start: var(--wt-space-2);
       }
       dl {
         display: grid;
-        grid-template-columns: max-content 1fr;
-        gap: var(--wt-space-2) var(--wt-space-5);
+        gap: var(--wt-space-3);
         margin: 0 0 var(--wt-space-4);
-      }
-      dl > div {
-        display: contents;
       }
       dt {
         font-size: var(--wt-font-size-sm);
@@ -107,7 +96,7 @@ export class RecoveryPackCard extends LitElement {
       .actions {
         display: flex;
         flex-wrap: wrap;
-        gap: var(--wt-space-4);
+        gap: var(--wt-space-3);
         align-items: center;
         justify-content: flex-end;
       }
@@ -125,13 +114,6 @@ export class RecoveryPackCard extends LitElement {
         block-size: 100%;
       }
       @container (max-width: 480px) {
-        dl {
-          grid-template-columns: 1fr;
-          row-gap: var(--wt-space-1);
-        }
-        dd {
-          margin-block-end: var(--wt-space-2);
-        }
         .key-actions {
           display: grid;
           justify-content: stretch;
@@ -142,18 +124,17 @@ export class RecoveryPackCard extends LitElement {
       .rows > .entry:first-child::before {
         display: none;
       }
-      wt-menu-row::part(trailing) {
+      [data-test="row-maker"]::part(trailing) {
         white-space: normal;
         overflow-wrap: anywhere;
         min-inline-size: 0;
       }
       [data-test="pack-status"]:has(.rows) + *,
-      .rows + .actions,
-      .made {
-        margin-block-start: var(--wt-space-3);
+      .rows + .actions {
+        margin-block-start: var(--wt-space-1);
       }
-      .made .actions {
-        gap: var(--wt-space-3);
+      [data-test="pack-status"] > strong + .rows {
+        margin-block-end: 0;
       }
       a {
         text-decoration: none;
@@ -181,6 +162,10 @@ export class RecoveryPackCard extends LitElement {
   @query("dashboard-recovery-pack-dialog") private dialog!: RecoveryPackDialog | null;
   @query("dashboard-backup-key-dialog") private keyDialog!: BackupKeyDialog | null;
 
+  readonly #read = new FirstListRead(
+    this,
+    () => this.canManage && !this.status && !this.readError && !this.made,
+  );
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -345,7 +330,8 @@ export class RecoveryPackCard extends LitElement {
 
   override render(): TemplateResult | typeof nothing {
     if (!this.canManage) return nothing;
-    const pack = this.section !== "keys" || this.made !== null;
+    const status = this.readError ? null : this.status;
+    const pack = this.made !== null || (this.section !== "keys" && status !== null);
     const keys = this.section !== "pack";
     return html`<section
       aria-labelledby=${this.section === undefined ? "recovery-pack-title" : nothing}
@@ -354,9 +340,11 @@ export class RecoveryPackCard extends LitElement {
       ${
         this.readError
           ? html`<div data-test="pack-load-failed">
-              ${dashboardReadNotice(this.readError.error, () => this.#retryRead(), t("recovery_pack.load_failed"))}
+              ${dashboardReadNotice(this.readError.error, () => this.#retryRead(), t(this.section === "keys" ? "backup.status_load_error" : "recovery_pack.load_failed"))}
             </div>`
-          : nothing
+          : !status && !this.made
+            ? this.#read.render()
+            : nothing
       }
       ${
         pack
@@ -372,7 +360,7 @@ export class RecoveryPackCard extends LitElement {
                           ? this.#masterAction()
                           : html`<wt-button
                               data-test="make-recovery-pack"
-                              variant="primary"
+                              variant=${status && packAction(status, packRow(status)) === "print_pack" ? "primary" : "secondary"}
                               @click=${() => this.#make()}
                               >${t("backup.front.print")}</wt-button
                             >`
@@ -382,7 +370,7 @@ export class RecoveryPackCard extends LitElement {
             </div>`
           : nothing
       }
-      ${keys && this.status && !this.readError ? this.#keys(this.status) : nothing}
+      ${keys && status ? this.#keys(status) : nothing}
       <dashboard-recovery-pack-dialog
         .api=${this.api}
         @recovery-pack-made=${(event: CustomEvent<RecoveryPackMade>) => this.#madeOne(event.detail)}
@@ -442,6 +430,7 @@ export class RecoveryPackCard extends LitElement {
               </div>`
         }
       </div>
+      ${this.made ? html`<p data-test="pack-ready">${t("recovery_pack.ready")}</p>` : nothing}
       ${keepBefore ? html`<p data-test="pack-keep">${fill("backup.front.pack_keep", { date: this.#date(keepBefore) })}</p>` : nothing}`;
   }
 
@@ -455,7 +444,8 @@ export class RecoveryPackCard extends LitElement {
   }
 
   #keys(status: Status): TemplateResult {
-    const checked = status.lastBackupCheck;
+    const checked =
+      status.lastBackupCheck?.keyName === status.masterKey?.name ? status.lastBackupCheck : null;
     const oldMaster = status.masterKey !== null && status.backupKey?.fromCurrentMasterKey === false;
     return html` ${
         checked || status.canCheckBackup
@@ -500,10 +490,12 @@ export class RecoveryPackCard extends LitElement {
         </dl>
         ${
           status.backupsUseOlderKey || oldMaster
-            ? html`<div class="line warn" data-test="key-status">
-                ${status.backupsUseOlderKey ? html`<p>${t("recovery_pack.older_key")}</p>` : nothing}
-                ${oldMaster ? html`<p>${t("recovery_pack.backup_key_old_master_key")}</p>` : nothing}
-              </div>`
+            ? html`<wt-banner tone="warning" data-test="key-status"
+                ><div slot="message">
+                  ${status.backupsUseOlderKey ? html`<p>${t("recovery_pack.older_key")}</p>` : nothing}
+                  ${oldMaster ? html`<p>${t("recovery_pack.backup_key_old_master_key")}</p>` : nothing}
+                </div></wt-banner
+              >`
             : nothing
         }
         <div class="actions pack-actions key-actions">
@@ -543,7 +535,6 @@ export class RecoveryPackCard extends LitElement {
 
   #made(made: MadePack): TemplateResult {
     return html`<div class="made">
-      <p data-test="pack-ready">${t("recovery_pack.ready")}</p>
       <div class="actions">
         <a
           data-test="download-pack"

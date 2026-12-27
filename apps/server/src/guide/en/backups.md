@@ -18,7 +18,7 @@ Check **Recovery pack** in **Backups** after you change where your copies are ke
 
 ## Check a backup {#check-a-backup}
 
-Check that you have the key you need before the box fails. In **Backups**, open **More**, then **Keys and backup check**. Choose **Check a backup**, enter the master key and choose **Check the backup**. The box checks the newest scheduled backup in your configured folder or off-box storage. The page shows the date of the last successful check if it was in the past 30 days.
+Check that you have the key you need before the box fails. In **Backups**, open **More**, then **Keys and backup check**. Choose **Check a backup**, enter the master key and choose **Check the backup**. The box checks the newest scheduled backup in your configured folder or off-box storage. The page shows the date of the last successful check if it used the current master key and took place in the past 30 days.
 
 If the backup needs an older key, use the pack with the key shown in the message. If the backup's secrets did not open, choose **Make a new master key**, then check again after the next backup, or choose **Report a problem**.
 

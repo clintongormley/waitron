@@ -18,7 +18,7 @@ Revisa **Paquete de recuperación** en **Copias de seguridad** después de cambi
 
 ## Comprueba una copia {#check-a-backup}
 
-Comprueba que tienes la clave que necesitas antes de que falle el servidor. En **Copias de seguridad**, abre **Más** y entra en **Claves y comprobación**. Elige **Comprobar una copia**, introduce la clave maestra y elige **Comprobar la copia**. El servidor comprueba la copia programada más reciente de la carpeta o el almacenamiento fuera del servidor que hayas configurado para las copias. La página muestra la fecha de la última comprobación correcta si se hizo en los últimos 30 días.
+Comprueba que tienes la clave que necesitas antes de que falle el servidor. En **Copias de seguridad**, abre **Más** y entra en **Claves y comprobación**. Elige **Comprobar una copia**, introduce la clave maestra y elige **Comprobar la copia**. El servidor comprueba la copia programada más reciente de la carpeta o el almacenamiento fuera del servidor que hayas configurado para las copias. La página muestra la fecha de la última comprobación correcta si se hizo con la clave maestra actual en los últimos 30 días.
 
 Si la copia necesita una clave anterior, usa el paquete que contiene la clave indicada en el mensaje. Si no se abrieron los secretos de la copia, elige **Crear una clave maestra nueva** y vuelve a comprobarlo después de la próxima copia, o elige **Informar de un problema**.
 

@@ -18,7 +18,7 @@ Revisa **Paquete de recuperación** en **Copias de seguridade** despois de cambi
 
 ## Comproba unha copia de seguridade {#check-a-backup}
 
-Comproba que tes a chave que precisas antes de que falle o servidor. En **Copias de seguridade**, abre **Máis** e entra en **Chaves e comprobación**. Escolle **Comproba unha copia de seguridade**, introduce a chave mestra e escolle **Comproba a copia de seguridade**. O servidor comproba a copia programada máis recente do cartafol ou do almacenamento fóra do servidor que configuraches. A páxina amosa a data da última comprobación correcta se se fixo nos últimos 30 días.
+Comproba que tes a chave que precisas antes de que falle o servidor. En **Copias de seguridade**, abre **Máis** e entra en **Chaves e comprobación**. Escolle **Comproba unha copia de seguridade**, introduce a chave mestra e escolle **Comproba a copia de seguridade**. O servidor comproba a copia programada máis recente do cartafol ou do almacenamento fóra do servidor que configuraches. A páxina amosa a data da última comprobación correcta se se fixo coa chave mestra actual nos últimos 30 días.
 
 Se a copia precisa unha chave anterior, usa o paquete coa chave indicada na mensaxe. Se non se puideron abrir os datos secretos da copia, escolle **Crea unha chave mestra nova** e volve facer a comprobación despois da seguinte copia, ou escolle **Informa dun problema**.
 
