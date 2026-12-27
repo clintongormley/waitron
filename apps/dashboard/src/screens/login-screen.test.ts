@@ -302,6 +302,30 @@ describe("login-screen", () => {
     expect(await bottomOf(el)).toBe("");
   });
 
+  it.each([false, true])(
+    "offers password and passkey without Google on the box (remembered %s)",
+    async (remembered) => {
+      const agent = vi.spyOn(Navigator.prototype, "userAgent", "get").mockReturnValue("WaitronBox");
+      try {
+        if (remembered)
+          localStorage.setItem(
+            "waitron-login-preference",
+            JSON.stringify({ email: "saved@example.test", method: "google" }),
+          );
+        const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
+        await flush(el);
+        expect(el.shadowRoot!.querySelector("[data-test=google-login]")).toBeNull();
+        if (!remembered) await continueWithEmail(el);
+        await flush(el);
+        expect(el.shadowRoot!.querySelector("wt-input[name=password]")).not.toBeNull();
+        expect(el.shadowRoot!.querySelector("[data-test=passkey-login]")).not.toBeNull();
+        expect(el.shadowRoot!.querySelector("[data-test=google-login]")).toBeNull();
+      } finally {
+        agent.mockRestore();
+      }
+    },
+  );
+
   it("restores a remembered Google method without redirecting until clicked", async () => {
     localStorage.setItem(
       "waitron-login-preference",

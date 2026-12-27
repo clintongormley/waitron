@@ -393,8 +393,8 @@ export class LoginScreen extends LitElement {
         this.outside = outside === true;
         this.#configurationReady = true;
         if (!this.outside) this.dispatchEvent(new Event("local-login"));
-        this.googleConfigured = configured;
-        if (!configured && this.step === "google") this.#showPasswordStep();
+        this.googleConfigured = configured && navigator.userAgent !== "WaitronBox";
+        if (!this.googleConfigured && this.step === "google") this.#showPasswordStep();
         this.privacyNoticeUrl = privacyNoticeUrl ?? "";
       },
       (error: unknown) => {

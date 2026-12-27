@@ -14,5 +14,5 @@
   "IncognitoModeAvailability": 1,
   "ExtensionInstallBlocklist": ["*"],
   "URLBlocklist": ["*"],
-  "URLAllowlist": ["https://waitron.local:443", "https://.accounts.google.com:443"]
+  "URLAllowlist": ["https://waitron.local:443"]
 }

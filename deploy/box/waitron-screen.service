@@ -17,6 +17,7 @@ InaccessiblePaths=-/run/docker.sock -/run/waitron-box
 Environment=XKB_DEFAULT_LAYOUT=es
 ExecStartPre=+/usr/local/lib/waitron/waitron-screen-policy.sh /usr/local/lib/waitron/waitron-screen.json /etc/chromium/policies/managed/waitron-screen.json /opt/waitron/.env
 ExecStart=/usr/local/lib/waitron/waitron-screen.sh
+TemporaryFileSystem=/tmp:mode=1777,size=256M
 Restart=always
 RestartSec=3s
 

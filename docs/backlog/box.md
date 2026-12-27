@@ -13,9 +13,11 @@ under Cage with Ctrl+N (A2481, 27 December 2026). Before setup, the launcher ope
 `/box-screen` with the address and a code to scan from a phone. A saved setup claim
 can keep the screen on “This box is being set up” after the phone closes the page.
 The image still needs the service installed and enabled and the choice of Dashboard
-or till. Before enabling it, start the browser empty and restart it on the serving
-main box after someone uses the screen and leaves it idle for ten minutes. Keep
-the configured management address and remove Google sign-in on this screen.
+or till. Include `swayidle` when installing the service. The browser starts with an
+empty profile. On the serving main box it restarts after ten minutes without input
+if the box confirms it is serving. On an old box showing the new Dashboard after
+a switch, normal sign-in expiry applies until the next start. The box offers password
+and passkey sign-in. Google sign-in stays on personal devices.
 When enabling the screen, update Going live and Servers in all five guide languages
 together. Show the code and number address only once the code uses this box’s number.
 Before enabling it, check touch-only return from Dashboard links, including email approval
