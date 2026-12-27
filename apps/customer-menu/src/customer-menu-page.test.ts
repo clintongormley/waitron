@@ -258,6 +258,10 @@ describe("Customer menu page", () => {
       return range.getBoundingClientRect().right;
     };
     expect(Math.abs(right("€3.50") - right("€1.00"))).toBeLessThan(1);
+    expect(line.querySelector(".extra-name")!.getBoundingClientRect().top).toBeCloseTo(
+      line.querySelector(".extra-price")!.getBoundingClientRect().top,
+      0,
+    );
     expect(
       line.querySelector("wt-button")!.getBoundingClientRect().top -
         line.querySelectorAll(".extra-name")[1]!.getBoundingClientRect().bottom,

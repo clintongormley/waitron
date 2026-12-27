@@ -445,6 +445,7 @@ export const customerMenuPageStyles = [
       grid-auto-rows: auto;
     }
     .order-line .extra-name {
+      margin-top: 0;
       padding-inline-start: var(--wt-space-4);
       overflow-wrap: anywhere;
     }
