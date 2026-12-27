@@ -12,9 +12,12 @@ import { selectFiscalModule } from "@waitron/module";
 import { VENUE_FILE, WAL_SUFFIX, SHM_SUFFIX, JOURNAL_SUFFIX } from "@waitron/store";
 import { ALL_MODULES } from "./modules.js";
 import { writeModuleConfig } from "./module-config.js";
-
 import { expect, it, onTestFinished } from "vitest";
 import { readDiskSnapshot, readSnapshotVenue } from "./installer-disk-inspection.js";
+import { readdir, rename } from "node:fs/promises";
+import { encodeMasterKeyCode } from "@waitron/shared";
+import { diskKeyId } from "./disk-root.js";
+import { inspectDisk } from "./installer-disk-inspection.js";
 
 it("replays the filesystem log only on a memory snapshot and releases it after a failed read", async () => {
   const commands: string[] = [];
@@ -132,4 +135,90 @@ it("refuses a linked volume and a rollback journal", async () => {
   await mkdir(linked);
   await symlink(join(mount, "waitron_state"), join(linked, "waitron_state"));
   await expect(readSnapshotVenue(linked)).rejects.toThrow();
+});
+
+const master = new Uint8Array(16).fill(7);
+const uuid = randomUUID();
+const token = {
+  type: "waitron-master-key",
+  keyslots: ["1"],
+  boxId: randomUUID(),
+  masterKeyId: diskKeyId(master),
+};
+
+async function inspect(scenario: string) {
+  const root = await mkdtemp(join(tmpdir(), "disk-"));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const calls: string[] = [];
+  let secret: Uint8Array | undefined;
+  const command = async (name: string, args: string[], input?: Uint8Array) => {
+    calls.push([name, ...args].join(" "));
+    let stdout = "";
+    if (name === "losetup" && args.includes("--show"))
+      stdout = args.includes("--read-only") ? "/dev/loop3" : "/dev/loop4";
+    if (args[0] === "luksUUID") stdout = scenario === "changed" ? randomUUID() : uuid;
+    if (args[0] === "luksDump")
+      stdout = JSON.stringify({
+        tokens: scenario === "missing" ? {} : { 0: token },
+        keyslots: { 1: {} },
+      });
+    if (args[0] === "open") {
+      secret = input;
+      if (scenario === "wrong") return { status: 2, stdout: "" };
+      if (scenario === "io") return { status: 4, stdout: "" };
+    }
+    if (name === "stat") stdout = "tmpfs";
+    if (name === "blockdev") stdout = "491520";
+    if (name === "mount" && scenario === "ok") {
+      await prepare("production");
+      suite.db.all(sql`pragma wal_checkpoint(truncate)`);
+      const { mount } = await snapshot();
+      await rename(join(mount, "waitron_state"), join(args.at(-1)!, "waitron_state"));
+    }
+    if (name === "umount")
+      await rm(join(args[0]!, "waitron_state"), { recursive: true, force: true });
+    return { status: 0, stdout };
+  };
+  const result = await inspectDisk(
+    "/dev/vda",
+    uuid,
+    scenario === "invalid" ? "bad" : encodeMasterKeyCode(master),
+    command,
+    root,
+  );
+  expect(await readdir(root)).toEqual([]);
+  expect(calls.at(-1)).toBe("losetup -d /dev/loop3");
+  return { calls, result, secret };
+}
+
+it("opens only the selected read-only loop and releases both mappings before answering", async () => {
+  const { calls, result, secret } = await inspect("ok");
+  expect(result).toEqual({ status: "ok", lastSaleAt: null, unsentRecords: 0 });
+  expect(calls.slice(0, 3)).toEqual([
+    "losetup --read-only -f --show /dev/vda",
+    "cryptsetup luksUUID /dev/loop3",
+    "cryptsetup luksDump --dump-json-metadata /dev/loop3",
+  ]);
+  expect(calls[3]).toMatch(
+    /^cryptsetup open --readonly --key-slot 1 --key-file \/proc\/self\/fd\/3 \/dev\/loop3 waitron-inspect-\w+$/,
+  );
+  expect(secret).toEqual(new Uint8Array(71));
+  expect(calls.join(" ")).not.toContain(encodeMasterKeyCode(master));
+  expect(calls.at(-2)).toMatch(/^cryptsetup close waitron-inspect-/);
+});
+
+it.each([
+  ["changed", "unavailable"],
+  ["missing", "no-master-slot"],
+  ["invalid", "wrong-key"],
+  ["wrong", "wrong-key"],
+  ["io", "unavailable"],
+  ["unreadable", "unavailable"],
+])("reports %s and unwinds only acquired devices", async (scenario, expected) => {
+  const { calls, result } = await inspect(scenario!);
+  expect(result).toEqual({ status: expected });
+  expect(calls.some((c) => c.startsWith("cryptsetup open"))).toBe(
+    ["wrong", "io", "unreadable"].includes(scenario!),
+  );
+  expect(calls.some((c) => c.startsWith("cryptsetup close"))).toBe(scenario === "unreadable");
 });

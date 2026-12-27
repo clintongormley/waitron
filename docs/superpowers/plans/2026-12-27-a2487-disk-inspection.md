@@ -6,13 +6,13 @@
 - `rg 'openWalInPlace|copyVenueFiles|desc\(sales.issuedAt' apps/server/src` found `readRecoveryDatabase`, Start again’s private copy and Box status’s sale query. Reuse the recovery reader, skip the private copy on the writable snapshot and extract the query from `box-health.ts:110`.
 - `rg 'unsentNotices|pendingCount|readOutbox' packages/fiscal-verifactu/src` — share the notice count before its fault check. Retry skips blocked records. `pendingCount` covers one box’s pending records.
 
-## Lane L’s fiscal review before building
+## Fiscal count
 
-Ask lane L to confirm B3 records versus invoices, corrections as sales and treatment of rejections. Count waiting, sending, stopped and held across chains on a production disk even when filing is paused. Exclude both acceptance states and rejections. An attempt can precede delivery (drain.ts:613–615), so avoid “never sent”.
+The watcher settled the count on 27 December at 01:59 (lane G questions) and waived the lane L read. Count records, including two for one invoice. Count waiting, sending, stopped and held across chains on a production disk even when filing is paused. Exclude both acceptance states and rejections. An attempt can precede delivery (drain.ts:613–615), so avoid “never sent”.
 
 ## Tests first · one pull request
 
-The watcher cleared the startup guard, snapshot proof and Node handoff on 27 December at 01:21. For the remaining work, wait for lane L’s read. Then run each file alone with `pnpm --filter @waitron/<package> exec vitest run --maxWorkers=2 src/<file>`. See each case fail, implement and rerun.
+The watcher cleared the startup guard, snapshot proof and Node handoff on 27 December at 01:21. Run each file alone with `pnpm --filter @waitron/<package> exec vitest run --maxWorkers=2 src/<file>`. See each case fail, implement and rerun.
 
 - [ ] **fiscal-verifactu · staff-notices.test.ts** — “counts four of seven states without an incident”. Span two chains and include two records for one invoice. Expose the count through `FiscalOutboxSeat.countUnsent` in `contribution.ts` and `slot.ts`.
 - [ ] **server · installer-disk-inspection.test.ts** — “reads the newest correction and filing from the write-ahead log (WAL)”. Use `useVenueDb`. Show both answers change without the WAL. Test with and without `-shm` (shared memory). If absent beside a nonempty WAL, create `-shm` only on the snapshot before calling `openWalInPlace` (which refuses a missing file).
@@ -22,11 +22,11 @@ The watcher cleared the startup guard, snapshot proof and Node handoff on 27 Dec
 
 ## Row 12 · local inspection only
 
-Bundle installer-disk-inspection.ts with scripts/bundle-node.mjs (apps/server/package.json:17). Run the built command outside the checkout in a private guest. Lane K packs the bundle and the snapshot module with dmsetup. The reinstall step in row 13 runs `/opt/waitron-host/node/bin/node installer-disk-inspection.mjs <partition> <UUID>` with Node 26. It passes the selected partition and UUID, master key on stdin, and waits for cleanup on cancellation before restart. Return one JSON result. Keep the shared recipe and rig untouched.
+Run `pnpm --filter @waitron/server build:disk-inspection` for `dist/installer-disk-inspection.mjs` and its notices. Run the built command outside the checkout in a private guest. Lane K packs the bundle and the snapshot module with dmsetup. The reinstall step in row 13 runs `/opt/waitron-host/node/bin/node installer-disk-inspection.mjs <partition> <UUID>` with Node 26. It passes the selected partition and UUID, master key on stdin, and waits for cleanup on cancellation before restart. Return one JSON result. Keep the shared recipe and rig untouched.
 
 Recheck UUID, read slots and run cryptsetup open --readonly exclusively through a read-only loop device to prevent even header repair. Use decodeMasterKeyCode, diskKey, diskRecoveryKeyPassphrase and runDiskCommand’s private input. Distinguish no master slot from a failed unlock. Mount @volumes through a temporary dm-snapshot over the read-only mapping. Keep its writes in a private tmpfs file so Btrfs can replay its log. Refuse links and rollback journals. Unmount and release mappings before removing scratch files.
 
-Read both values together with `readRecoveryDatabase` on `waitron_state/_data/venue/venue.db`. Give row 13 only `lastSaleAt` (latest `sales.issued_at` including corrections, null if empty) and `unsentRecords` (use the saved environment and `fiscalSlot`, null for practice or no filing). Proposed JSON for the caller (field for the count subject to lane L’s answer): `{"status":"ok","lastSaleAt":null,"unsentRecords":0}`, `{"status":"no-master-slot"}`, `{"status":"wrong-key"}` or `{"status":"unavailable"}` for other failures. Always close, unmount, detach and clear secrets and copies. No screen, public status, erase, migration, filing or image changes.
+Read both values together with `readRecoveryDatabase` on `waitron_state/_data/venue/venue.db`. Give row 13 only `lastSaleAt` (latest `sales.issued_at` including corrections, null if empty) and `unsentRecords` (use the saved environment and `fiscalSlot`, null for practice or no filing). JSON for the caller: `{"status":"ok","lastSaleAt":null,"unsentRecords":0}`, `{"status":"no-master-slot"}`, `{"status":"wrong-key"}` or `{"status":"unavailable"}` for other failures. Always close, unmount, detach and clear secrets and copies. No screen, public status, erase, migration, filing or image changes.
 
 ```
 Land-check:

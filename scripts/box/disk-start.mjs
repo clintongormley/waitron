@@ -11,7 +11,7 @@ import { HOST_ROOT, createDiskRecoveryStore } from "./disk-key.mjs";
 const MASTER_TOKEN = "waitron-master-key";
 const DISK_SLOT = /^(?:[0-9]|[12][0-9]|3[01])$/;
 
-function masterSlotTokens(metadata) {
+export function masterSlotTokens(metadata) {
   const chipSlots = Object.values(metadata.tokens)
     .filter((token) => token.type === "systemd-tpm2")
     .flatMap((token) => token.keyslots);

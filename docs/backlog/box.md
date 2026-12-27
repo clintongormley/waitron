@@ -677,8 +677,8 @@ and the startup-fingerprint check before resealing; the real `cryptsetup`, obser
 boot-mount, certificate-file and listener adapters; joining Wi-Fi; the address fallback; the four
 preboot rig cases; and the key-memory measurements.
 PR 3 left for later, from its plan's "Out", among them: the installer's screens, words, `LEEME`, printed card
-and progress figures; typing the recovery key on the reinstall screen to see the disk's last sale
-and unsent records. A2488 adds the local inspection call. Packaging still needs to put the inspection command beside the caller and the installer loop needs to connect it to the screen. Other gaps include the real in-memory, stick, keyboard, clock, download, write and boot adapters,
+and progress figures; entering the master key on the reinstall screen to see the disk’s last sale
+and unsent records. A2488 calls the [read-only inspection command](../../apps/server/src/installer-disk-inspection.ts). Packaging still needs to put the inspection command beside the caller and the installer loop needs to connect it to the screen. Other gaps include the real in-memory, stick, keyboard, clock, download, write and boot adapters,
 the status page and the source-history floor on reinstall, still gated on A1042.
 
 **Installer Wi-Fi (A2480, row 9).** Connect `scripts/box/installer-wifi.mjs` to the remaining B3 work.

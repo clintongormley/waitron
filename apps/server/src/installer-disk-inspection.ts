@@ -1,3 +1,21 @@
+import { lstat, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { readDeploymentEnvironment } from "@waitron/db";
+import { enabledModules, fiscalSlot } from "@waitron/module";
+import { VENUE_FILE, WAL_SUFFIX, SHM_SUFFIX } from "@waitron/store";
+import { ALL_MODULES } from "./modules.js";
+import { readModuleConfig } from "./module-config.js";
+import { readRecoveryDatabase } from "./recovery-environment.js";
+import { lastSaleAt } from "./box-health.js";
+import { mkdir, mkdtemp, rm, rmdir } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { basename } from "node:path";
+import { diskKey } from "@waitron/credentials";
+import { decodeMasterKeyCode } from "@waitron/shared";
+import { diskKeyId } from "./disk-root.js";
+import { masterSlotTokens, runDiskCommand } from "../../../scripts/box/disk-start.mjs";
+import { diskRecoveryKeyPassphrase } from "../../../scripts/box/disk-recovery-key.mjs";
+
 type Run = (command: string, args: string[]) => Promise<string>;
 
 export async function readDiskSnapshot<T>(
@@ -45,16 +63,6 @@ export async function readDiskSnapshot<T>(
   }
 }
 
-import { lstat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { readDeploymentEnvironment } from "@waitron/db";
-import { enabledModules, fiscalSlot } from "@waitron/module";
-import { VENUE_FILE, WAL_SUFFIX, SHM_SUFFIX } from "@waitron/store";
-import { ALL_MODULES } from "./modules.js";
-import { readModuleConfig } from "./module-config.js";
-import { readRecoveryDatabase } from "./recovery-environment.js";
-import { lastSaleAt } from "./box-health.js";
-
 async function optionalFile(file: string) {
   return lstat(file).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return undefined;
@@ -84,4 +92,113 @@ export async function readSnapshotVenue(mount: string) {
       };
     },
   );
+}
+
+function unlockKey(code: string, slots: ReturnType<typeof masterSlotTokens>) {
+  let master: Uint8Array;
+  try {
+    master = decodeMasterKeyCode(code);
+  } catch {
+    return null;
+  }
+  let key: Uint8Array;
+  let slot: string;
+  try {
+    const id = diskKeyId(master);
+    const match = slots.find((s) => s.masterKeyId === id);
+    if (!match) return null;
+    key = diskKey(master, match.boxId);
+    slot = match.slot;
+  } finally {
+    master.fill(0);
+  }
+  const passphrase = diskRecoveryKeyPassphrase(key);
+  key.fill(0);
+  return { slot, passphrase };
+}
+
+async function inspectUnlocked(
+  run: Run,
+  command: typeof runDiskCommand,
+  loop: string,
+  root: string,
+  slot: string,
+  passphrase: Uint8Array,
+) {
+  try {
+    const scratch = await mkdtemp(join(root, "waitron-inspect-"));
+    const name = basename(scratch);
+    const mount = join(scratch, "volumes");
+    try {
+      await mkdir(mount);
+      const opened = await command(
+        "cryptsetup",
+        ["open", "--readonly", "--key-slot", slot, "--key-file", "/proc/self/fd/3", loop, name],
+        passphrase,
+      );
+      if (opened.status !== 0) return { status: opened.status === 2 ? "wrong-key" : "unavailable" };
+      try {
+        return {
+          status: "ok",
+          ...(await readDiskSnapshot(run, name, scratch, readSnapshotVenue)),
+        };
+      } finally {
+        await run("cryptsetup", ["close", name]);
+      }
+    } finally {
+      // Never recurse into a mount that might still be live.
+      await rm(join(scratch, "cow"), { force: true });
+      await rmdir(mount);
+      await rmdir(scratch);
+    }
+  } finally {
+    passphrase.fill(0);
+  }
+}
+
+export async function inspectDisk(
+  partition: string,
+  uuid: string,
+  code: string,
+  command = runDiskCommand,
+  root = "/run",
+) {
+  const run: Run = async (name, args) => {
+    const result = await command(name, args);
+    if (result.status !== 0) throw new Error("Inspection unavailable");
+    return result.stdout;
+  };
+  try {
+    if (!partition?.startsWith("/dev/") || !uuid) return { status: "unavailable" };
+    const loop = (await run("losetup", ["--read-only", "-f", "--show", partition])).trim();
+    try {
+      if ((await run("cryptsetup", ["luksUUID", loop])).trim() !== uuid)
+        return { status: "unavailable" };
+      const metadata = JSON.parse(
+        await run("cryptsetup", ["luksDump", "--dump-json-metadata", loop]),
+      ) as { keyslots: Record<string, unknown> };
+      const slots = masterSlotTokens(metadata).filter((s) =>
+        Object.hasOwn(metadata.keyslots, s.slot),
+      );
+      if (!slots.length) return { status: "no-master-slot" };
+      const key = unlockKey(code, slots);
+      if (!key) return { status: "wrong-key" };
+      return await inspectUnlocked(run, command, loop, root, key.slot, key.passphrase);
+    } finally {
+      await run("losetup", ["-d", loop]);
+    }
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
+if (import.meta.main) {
+  const input = readFileSync(0);
+  try {
+    console.log(
+      JSON.stringify(await inspectDisk(process.argv[2]!, process.argv[3]!, input.toString())),
+    );
+  } finally {
+    input.fill(0);
+  }
 }
