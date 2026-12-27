@@ -105,12 +105,10 @@ export const catalanCloudAndEmail = {
   "cloud.error_reports_turn_off": "Desactiva els informes d’errors",
   "cloud.remote_on": "Activat",
   "cloud.remote_off": "Desactivat",
-  "cloud.remote_help":
-    "Si ho desactives, es desconnectarà el personal que hi accedeix a distància, inclosa la teva sessió si fas servir l’adreça del personal. Tingues a mà l’adreça local per tornar-ho a activar. L’ús local i els altres serveis de Cloud continuen. Mantén l’accés remot activat si comparteixes cartes públiques.",
+  "cloud.remote_off_question": "Vols desactivar l’accés remot?",
+  "cloud.remote_help": "Ara fas servir aquesta adreça. El tauler es tancarà aquí.",
   "cloud.remote_menu_help":
-    "Si ho desactives, les cartes compartides deixaran d’estar en línia. L’ús local i els altres serveis de Cloud continuen. Per compartir les cartes també cal el certificat del servidor per a la carta dels clients.",
-  "cloud.remote_off_menu_help":
-    "Els codis QR impresos només obren la carta amb l’accés remot activat. Per compartir les cartes també cal el certificat del servidor per a la carta dels clients.",
+    "Els clients ja no podran obrir la carta des del mòbil ni fer-hi comandes, i els codis QR impresos deixaran de funcionar.",
   "cloud.remote_turn_on": "Activa l’accés remot",
   "cloud.remote_turn_off": "Desactiva l’accés remot",
   "cloud.expires": "El codi caduca",
@@ -360,10 +358,8 @@ export const valencianCloudAndEmail = {
     "Codis d’error, on s’han produït, la versió de Waitron, hores i recomptes, amb el registre d’este servidor a Cloud.",
   "cloud.remote_on": "Activat",
   "cloud.remote_off": "Desactivat",
-  "cloud.remote_help":
-    "Si ho desactives, es desconnectarà el personal que hi accedix a distància, inclosa la teua sessió si uses l’adreça del personal. Tingues a mà l’adreça local per tornar-ho a activar. L’ús local i els altres serveis de Cloud continuen. Mantín l’accés remot activat si compartixes cartes públiques.",
-  "cloud.remote_off_menu_help":
-    "Els codis QR impresos només obrin la carta amb l’accés remot activat. Per compartir les cartes també cal el certificat del servidor per a la carta dels clients.",
+  "cloud.remote_off_question": "Vols desactivar l’accés remot?",
+  "cloud.remote_help": "Ara uses esta adreça. El tauler es tancarà ací.",
   "cloud.not_configured": "Este servidor no està connectat a Waitron Cloud.",
   "cloud.not_primary": "Este servidor no és el servidor principal actiu del local.",
   "cloud.emergency_needs_authenticator":

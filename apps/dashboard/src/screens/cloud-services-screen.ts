@@ -901,13 +901,6 @@ export class CloudServicesScreen extends LitElement {
         ? html`<time datetime=${value}>${formatRecentMinute(value, currentLocale())}</time>`
         : t("cloud.never_contacted");
     const { remoteStatus, links } = serviceRows(s);
-    const remoteHelp = t(
-      s.environment !== "production"
-        ? "cloud.remote_help"
-        : s.remoteAccessEnabled
-          ? "cloud.remote_menu_help"
-          : "cloud.remote_off_menu_help",
-    );
     return html`<p class="first" role="status">
         <dashboard-status-dot tone=${tone}></dashboard-status-dot
         ><span>${t(`cloud.access_${state}`)}</span>
@@ -961,13 +954,15 @@ export class CloudServicesScreen extends LitElement {
                 id="remote-off-dialog"
                 size="compact"
                 .open=${this.confirmingRemoteOff}
-                heading=${t("cloud.remote_turn_off")}
+                heading=${t("cloud.remote_off_question")}
                 @wt-close=${(event: Event) => {
                   event.stopPropagation();
                   this.confirmingRemoteOff = false;
                 }}
               >
-                <p>${remoteHelp}</p>
+                <p>
+                  ${t("cloud.remote_menu_help")}${s.isRemote ? " " + t("cloud.remote_help") : nothing}
+                </p>
                 <wt-form-actions slot="footer">
                   <wt-button
                     slot="cancel"
@@ -984,7 +979,7 @@ export class CloudServicesScreen extends LitElement {
                         action: "remote-access",
                       });
                     }}
-                    >${t("cloud.remote_turn_off")}</wt-button
+                    >${t("cloud.turn_off")}</wt-button
                   >
                 </wt-form-actions>
               </wt-modal>

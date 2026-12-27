@@ -67,18 +67,25 @@ for (const [locale, on, off, theme] of [
       expect(
         el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent,
       ).toContain(on);
-      expect(el.shadowRoot!.textContent).toContain(
-        locale === "en"
-          ? "Turning this off takes shared customer menus offline."
-          : "Al desactivarlo, las cartas públicas dejan de estar disponibles en línea.",
-      );
-      expect(el.shadowRoot!.textContent).not.toContain(
-        locale === "en" ? "staff address" : "dirección del personal",
-      );
-      expect(el.shadowRoot!.textContent).not.toContain(t("cloud.remote_off_menu_help"));
       button()!.click();
       await el.updateComplete;
       expect(confirmationOpen()).toBe(true);
+      const dialog = el.shadowRoot!.querySelector("#remote-off-dialog")!;
+      expect(dialog.getAttribute("heading")).toBe(
+        locale === "en" ? "Turn off remote access?" : "¿Desactivar el acceso remoto?",
+      );
+      expect(dialog.textContent).toContain(
+        locale === "en" ? "printed QR codes" : "códigos QR impresos",
+      );
+      expect(dialog.textContent).toContain(
+        locale === "en"
+          ? "can no longer open the menu on their phones or place orders through it"
+          : "ya no podrán abrir la carta desde el móvil ni hacer pedidos a través de ella",
+      );
+      expect(dialog.textContent).not.toContain(t("cloud.remote_help"));
+      expect(dialog.querySelector("#remote-off-confirm")?.textContent?.trim()).toBe(
+        t("cloud.turn_off"),
+      );
       expect(writes).toEqual([]);
       el.shadowRoot!.querySelector<HTMLElement>("#remote-off-confirm")!.click();
       await expect
@@ -105,7 +112,7 @@ for (const [locale, on, off, theme] of [
       );
       expect(
         el.shadowRoot!.querySelector("[aria-labelledby=remote-access-heading]")!.textContent,
-      ).not.toContain(t("cloud.remote_off_menu_help"));
+      ).not.toContain(t("cloud.remote_menu_help"));
       expect(el.shadowRoot!.querySelector("#stop-access")).not.toBeNull();
       button()!.click();
       await expect.poll(() => writes.length).toBe(3);
@@ -351,6 +358,7 @@ it("asks before turning remote access off, and Cancel keeps it on, while turning
   el.shadowRoot!.querySelector<HTMLElement>("#remote-access")!.click();
   await expect.poll(() => dialog()?.open).toBe(true);
   expect(writes).toEqual([]);
+  expect(dialog()!.textContent).toContain(t("cloud.remote_menu_help"));
   expect(dialog()!.textContent).toContain(t("cloud.remote_help"));
   expect(dialog()!.getAttribute("size")).toBe("compact");
   const cancel = dialog()!.querySelector("wt-form-actions[slot=footer] > [slot=cancel]");

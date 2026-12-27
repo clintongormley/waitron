@@ -103,12 +103,10 @@ export const basqueCloudServices = {
   "cloud.error_reports_turn_off": "Desaktibatu errore-txostenak",
   "cloud.remote_on": "Aktibatuta",
   "cloud.remote_off": "Desaktibatuta",
-  "cloud.remote_help":
-    "Desaktibatzean, langileek urruneko sarbidea galduko dute, baita zuk ere langileen helbidea erabiltzen baduzu. Gorde helbide lokala berriro aktibatzeko. Erabilera lokalak eta Cloudeko gainerako zerbitzuek jarraituko dute. Karta publikoak partekatzen badituzu, mantendu urruneko sarbidea aktibo.",
+  "cloud.remote_off_question": "Urruneko sarbidea desaktibatu?",
+  "cloud.remote_help": "Helbide hau erabiltzen ari zara. Kontrol-panela hemen itxiko da.",
   "cloud.remote_menu_help":
-    "Desaktibatzean, partekatutako kartak ez dira sarean erabilgarri egongo. Erabilera lokalak eta Cloudeko gainerako zerbitzuek jarraituko dute. Kartak partekatzeko, Waitron zerbitzariaren karta publikoen ziurtagiria ere behar da.",
-  "cloud.remote_off_menu_help":
-    "Inprimatutako QR kodeek urruneko sarbidea aktibo dagoenean soilik irekitzen dute karta. Kartak partekatzeko, Waitron zerbitzariaren karta publikoen ziurtagiria ere behar da.",
+    "Bezeroek ezingo dute mugikorretik karta ireki edo haren bidez eskaerarik egin, eta inprimatutako QR kodeek ez dute funtzionatuko.",
   "cloud.remote_turn_on": "Aktibatu urruneko sarbidea",
   "cloud.remote_turn_off": "Desaktibatu urruneko sarbidea",
   "cloud.expires": "Kodea noiz iraungiko den",

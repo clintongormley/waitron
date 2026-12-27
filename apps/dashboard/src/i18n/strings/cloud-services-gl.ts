@@ -103,12 +103,10 @@ export const galicianCloudServices = {
   "cloud.error_reports_turn_off": "Desactiva os informes de erros",
   "cloud.remote_on": "Activo",
   "cloud.remote_off": "Desactivado",
-  "cloud.remote_help":
-    "Ao desactivalo, o persoal perderá o acceso remoto, ti tamén se usas o enderezo do persoal. Conserva o enderezo local para activalo de novo. O uso local e os demais servizos de Cloud continúan. Mantén activo o acceso remoto se compartes cartas públicas.",
+  "cloud.remote_off_question": "Desactivar o acceso remoto?",
+  "cloud.remote_help": "Estás a usar este enderezo. O panel pecharase aquí.",
   "cloud.remote_menu_help":
-    "Ao desactivalo, as cartas compartidas deixan de estar dispoñibles en liña. O uso local e os demais servizos de Cloud continúan. Para compartir cartas tamén cómpre o certificado de cartas públicas do servidor.",
-  "cloud.remote_off_menu_help":
-    "Os códigos QR impresos só abren a carta co acceso remoto activado. Para compartir cartas tamén cómpre o certificado de cartas públicas do servidor.",
+    "Os clientes xa non poderán abrir a carta desde o móbil nin facer pedidos a través dela, e os códigos QR impresos deixarán de funcionar.",
   "cloud.remote_turn_on": "Activa o acceso remoto",
   "cloud.remote_turn_off": "Desactiva o acceso remoto",
   "cloud.expires": "O código caduca",

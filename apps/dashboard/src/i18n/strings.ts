@@ -959,12 +959,10 @@ export const en = {
   "cloud.error_reports_turn_off": "Turn off error reports",
   "cloud.remote_on": "On",
   "cloud.remote_off": "Off",
-  "cloud.remote_help":
-    "Turning this off disconnects remote staff, including you if you use the staff address. Keep the local address available to turn it on again. Local use and your other Cloud services continue. Keep remote access on if you share public customer menus.",
+  "cloud.remote_off_question": "Turn off remote access?",
+  "cloud.remote_help": "You are using this address now. The Dashboard will close here.",
   "cloud.remote_menu_help":
-    "Turning this off takes shared customer menus offline. Local use and your other Cloud services continue. Sharing also needs the box’s guest menu certificate.",
-  "cloud.remote_off_menu_help":
-    "Printed QR codes open the menu only while remote access is on. Sharing also needs the box’s guest menu certificate.",
+    "Guests can no longer open the menu on their phones or place orders through it, and printed QR codes stop working.",
   "cloud.remote_turn_on": "Turn on remote access",
   "cloud.remote_turn_off": "Turn off remote access",
   "cloud.expires": "Code expires",
@@ -6551,12 +6549,10 @@ export const es: Record<StringKey, string> = {
   "cloud.error_reports_turn_off": "Desactivar los informes de errores",
   "cloud.remote_on": "Activado",
   "cloud.remote_off": "Desactivado",
-  "cloud.remote_help":
-    "Desactivarlo desconecta al personal remoto, incluido tú si usas la dirección del personal. Ten a mano la dirección local para volver a activarlo. El uso local y los demás servicios de Cloud continúan. Mantén el acceso remoto activado si compartes cartas públicas.",
+  "cloud.remote_off_question": "¿Desactivar el acceso remoto?",
+  "cloud.remote_help": "Estás usando esta dirección. El panel se cerrará aquí.",
   "cloud.remote_menu_help":
-    "Al desactivarlo, las cartas públicas dejan de estar disponibles en línea. El uso local y los demás servicios de Cloud continúan. Para compartir las cartas, también necesitas el certificado de carta pública del servidor.",
-  "cloud.remote_off_menu_help":
-    "Los códigos QR impresos solo abren la carta con el acceso remoto activado. Para compartir las cartas, también necesitas el certificado de carta pública del servidor.",
+    "Los clientes ya no podrán abrir la carta desde el móvil ni hacer pedidos a través de ella, y los códigos QR impresos dejarán de funcionar.",
   "cloud.remote_turn_on": "Activar el acceso remoto",
   "cloud.remote_turn_off": "Desactivar el acceso remoto",
   "cloud.expires": "El código caduca",
