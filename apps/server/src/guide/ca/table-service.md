@@ -225,7 +225,7 @@ Quan un client d’una taula necessiti una factura al seu nom, tria **Factura co
 introdueix el seu identificador, nom fiscal i adreça completa. Després tria **Fes servir la factura completa** abans d’imprimir el compte
 o de cobrar-ne el darrer pagament. Desar aquesta opció permet que el compte superi el límit de la factura simplificada. Quan cobres tot el compte de la taula
 o l’imprimeixes amb **Imprimeix el compte**, s’emet la factura. Si el registres com a impagat amb **Tanca sense
-cobrar**, també s’emet, amb l’import pendent. Si el compte continua obert, al final de la jornada Waitron espera que es resolguin els pagaments pendents, treu els plats que no s’han enviat a la cuina i emet la factura.
+cobrar**, també s’emet, amb l’import pendent. Si el compte continua obert, al final de la jornada Waitron espera que es resolguin els pagaments pendents, treu els plats que no cobrarà i emet la factura per la resta.
 
 Si ja has enviat una comanda del Taulell, obre-la a **Cerca un compte**. Si pots prendre comandes
 i encara no s’ha emès el tiquet, tria **Cobra** → **Tot el compte** → **Fes una factura completa**.
@@ -1368,9 +1368,17 @@ a **Reobre a**. El compte es torna a obrir allà. Al taulell s’obre com una co
 es cobra com qualsevol altra.
 
 Al final de la jornada, Waitron tanca els comptes oberts aquell dia i deixa lliures les taules. Fa el mateix amb les
-comandes del Taulell. Un plat que encara està en espera no s’ha enviat a la cuina, així que es treu del compte.
-Però si en una caixa ja s’ha cobrat tot l’import, el tiquet es va emetre en aquell moment i el plat hi continua. Envia abans els plats que encara vulguis servir, perquè a un compte d’un dia anterior
-no s’hi poden afegir més plats.
+comandes del Taulell. Els plats que cobra depenen del compte:
+
+- **Sense imprimir i sense cap pagament:** només hi queden els plats marcats com a servits i els que has
+  cancel·lat cobrant-los. Els altres es treuen, encara que s’hagin enviat a la cuina. Si no en queda cap, el
+  compte es cancel·la i no s’emet cap tiquet.
+- **Imprès, reobert o amb algun pagament:** hi queden tots els plats enviats a la cuina. Un plat que no s’ha
+  enviat, com ara un en espera, es treu. Però si en una caixa ja s’ha cobrat tot l’import, el tiquet es va emetre
+  en aquell moment i el plat hi continua.
+
+Abans d’aquella hora, marca els plats que has servit i envia els que encara vulguis servir: a un compte d’un dia
+anterior no s’hi poden afegir més plats.
 
 El que passa després depèn del compte:
 

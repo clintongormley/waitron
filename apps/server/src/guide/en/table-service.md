@@ -226,7 +226,7 @@ When a table customer needs an invoice in their name, choose **Full invoice** fo
 enter their identifier, legal name and complete address, then choose **Use full invoice**, before the bill is printed
 or takes its final payment. The saved choice lets the bill grow above the simplified-invoice limit. Paying the table bill in full
 or printing it with **Print the bill** issues the invoice; recording it unpaid with **Close without
-paying** also issues it, leaving the amount unpaid. If the bill is still open at day end, Waitron waits for pending payments, takes off any dish never sent to the kitchen, and then issues the invoice.
+paying** also issues it, leaving the amount unpaid. If the bill is still open at day end, Waitron waits for pending payments, takes off the dishes it doesn’t charge for, and then issues the invoice for the rest.
 
 For a Counter order you’ve already sent, open it in **Find a bill**. If you can take orders
 and no receipt has been issued, choose **Pay** → **Whole bill** → **Full invoice instead**.
@@ -1366,8 +1366,17 @@ table under **Reopen at**: the reopened bill goes there. On the counter it opens
 and is paid there like any other.
 
 At day end, Waitron closes the bills opened that day and frees their tables. It does the same with
-Counter orders. A dish still on hold was never sent to the kitchen, so it comes off. If a till has already
-taken the full amount, though, the receipt was issued then, and the dish stays on it. Send any dishes you still want before then, because a bill from an earlier day takes no more dishes.
+Counter orders. The dishes it charges for depend on the bill:
+
+- **Never printed, and with no money on it:** only the dishes marked as served stay, and any you cancelled but
+  still charged for. The others come off, even if they were sent to the kitchen. If none stays, the bill is
+  cancelled and no receipt is issued.
+- **Printed, reopened, or with a payment on it:** every dish sent to the kitchen stays. A dish never sent, such
+  as one on hold, comes off. If a till has already taken the full amount, though, the receipt was issued then,
+  and the dish stays on it.
+
+Before then, mark the dishes you have served and send any you still want: a bill from an earlier day takes no
+more dishes.
 
 What happens next depends on the bill:
 

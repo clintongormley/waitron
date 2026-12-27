@@ -237,7 +237,7 @@ la cuenta, introduce su identificador, su razón social y su dirección completa
 factura completa** antes de imprimir la cuenta o de su último pago. La elección guardada permite superar el límite de factura simplificada. Al cobrar toda
 la cuenta o al imprimirla con **Imprimir la cuenta** se emite la factura; al registrarla sin pagar con
 **Cerrar sin cobrar** también se emite y queda pendiente de pago. Si la cuenta sigue abierta,
-al terminar el día de trabajo, Waitron espera a que se resuelvan los pagos pendientes, quita los platos que no se enviaron a la cocina y emite la factura.
+al terminar el día de trabajo, Waitron espera a que se resuelvan los pagos pendientes, quita los platos que no va a cobrar y emite la factura por el resto.
 
 Si ya has enviado un pedido del mostrador, ábrelo en **Buscar cuenta**. Si puedes tomar pedidos
 y aún no se ha emitido el ticket, elige **Cobrar** → **Toda la cuenta** → **Factura completa en su lugar**.
@@ -1426,9 +1426,17 @@ una mesa libre u ocupada en **Reabrir en**: la cuenta reabierta pasa allí. En e
 como pedido de mostrador y se cobra allí como cualquier otro.
 
 Al terminar el día de trabajo, Waitron cierra las cuentas abiertas ese día y deja libres sus mesas. Hace lo mismo
-con los pedidos de mostrador. Un plato que sigue en espera no se envió a la cocina, así que se quita de la cuenta.
-Pero si en una caja ya se cobró todo el importe, el ticket se emitió en ese momento y el plato sigue en él. Envía antes los platos que aún quieras servir, porque a una cuenta de un día anterior
-no se le pueden añadir más.
+con los pedidos de mostrador. Los platos que cobra dependen de la cuenta:
+
+- **Sin imprimir y sin ningún pago:** solo quedan los platos marcados como servidos y los que cancelaste
+  cobrándolos. Los demás se quitan, aunque se hayan enviado a la cocina. Si no queda ninguno, la cuenta se
+  cancela y no se emite ningún ticket.
+- **Impresa, reabierta o con algún pago:** quedan todos los platos enviados a la cocina. Un plato que no se
+  envió, como uno en espera, se quita. Pero si en una caja ya se cobró todo el importe, el ticket se emitió en
+  ese momento y el plato sigue en él.
+
+Antes de esa hora, marca los platos que has servido y envía los que aún quieras servir: a una cuenta de un día
+anterior no se le pueden añadir más.
 
 Lo que pasa después depende de la cuenta:
 

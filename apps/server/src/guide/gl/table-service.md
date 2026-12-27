@@ -257,7 +257,7 @@ gardada a elección, a conta pode superar o límite da factura simplificada.
 
 Emites a factura ao cobrar toda a conta da mesa ou ao imprimila con **Imprime a conta**.
 Se escolles **Pecha sen cobrar**, tamén se emite a factura e o importe queda pendente de pagamento.
-Se a conta segue aberta, ao rematar a xornada Waitron agarda a que se resolvan os pagamentos pendentes, retira os pratos que non se enviaron á cociña e emite a factura.
+Se a conta segue aberta, ao rematar a xornada Waitron agarda a que se resolvan os pagamentos pendentes, retira os pratos que non vai cobrar e emite a factura polo resto.
 
 Se xa enviaches un pedido do Mostrador, ábreo en **Busca unha conta**. Se podes tomar pedidos
 e aínda non se emitiu o tícket, escolle **Cobra** → **Conta enteira** → **Usa unha factura completa**.
@@ -1485,8 +1485,16 @@ ou unha mesa libre ou ocupada. A conta reábrese alí. No Mostrador ábrese como
 e cóbrase coma calquera outro.
 
 Ao rematar o día de actividade, Waitron pecha as contas abertas ese día e deixa libres as súas mesas. Fai o mesmo cos
-pedidos de Mostrador. Un prato que segue en espera non se enviou á cociña, así que se retira da conta.
-Pero se nunha caixa xa se cobrou todo o importe, o tícket emitiuse nese momento e o prato segue nel. Envía antes os pratos que aínda queiras servir, porque a unha conta dun día anterior
+pedidos de Mostrador. Os pratos que cobra dependen da conta:
+
+- **Sen imprimir e sen ningún pagamento:** só quedan os pratos marcados como servidos e os que cancelaches
+  cobrándoos. Os demais retíranse, aínda que se enviasen á cociña. Se non queda ningún, a conta cancélase e non
+  se emite ningún tícket.
+- **Impresa, reaberta ou con algún pagamento:** quedan todos os pratos enviados á cociña. Un prato que non se
+  enviou, como un en espera, retírase. Pero se nunha caixa xa se cobrou todo o importe, o tícket emitiuse nese
+  momento e o prato segue nel.
+
+Antes desa hora, marca os pratos que serviches e envía os que aínda queiras servir: a unha conta dun día anterior
 non se lle poden engadir máis.
 
 O que pasa despois depende da conta:
