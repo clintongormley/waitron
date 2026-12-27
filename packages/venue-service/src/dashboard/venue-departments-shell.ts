@@ -278,14 +278,7 @@ export class VenueDepartmentsShell extends LitElement {
       this.#opener =
         list?.shadowRoot?.querySelector<HTMLElement>(
           `[data-test="add-zone-${CSS.escape(event.detail.departmentId ?? this.departmentId)}"]`,
-        ) ??
-        table?.shadowRoot
-          ?.querySelector<HTMLElement>(
-            `[data-test="add-zone-${CSS.escape(event.detail.departmentId ?? this.departmentId)}"]`,
-          )
-          ?.closest("wt-row-actions")
-          ?.shadowRoot?.querySelector<HTMLButtonElement>("button") ??
-        undefined;
+        ) ?? undefined;
     else if (kind === "add-to-department")
       this.#opener =
         list?.shadowRoot?.querySelector<HTMLElement>(

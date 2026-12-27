@@ -70,7 +70,7 @@ it("shows only the active zones of each department in its Zones cell", async () 
   await table.updateComplete;
   expect(names()).toEqual(["Bar, Terrace", "Other"]);
 });
-it("each row opens its own editor and department menus offer Edit, Add a zone and Delete", async () => {
+it("each row opens its own editor and department menus offer Edit and Delete", async () => {
   const { el, table } = await setup();
   const opened = vi.fn(),
     zone = vi.fn();
@@ -95,7 +95,7 @@ it("each row opens its own editor and department menus offer Edit, Add a zone an
   const menu = table.shadowRoot!.querySelector('[data-row-key="department:d1"] wt-row-actions')!;
   expect(
     [...menu.querySelectorAll("a[href], wt-button")].map((button) => button.textContent!.trim()),
-  ).toEqual(["Edit", "Add zone", "Delete…"]);
+  ).toEqual(["Edit", "Delete…"]);
   expect(menu.querySelector('[data-test="receipt-department-d1"]')).toBeNull();
   expect(
     [...menu.querySelectorAll("a")].map((link) => [link.textContent!.trim(), link.pathname]),

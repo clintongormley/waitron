@@ -152,12 +152,16 @@ it.each([
   expect(el.dialog!.kind).toBe(kind);
   expect("row" in el.dialog! && el.dialog!.row.id).toBe(id);
 });
-it("Add zone uses the originating department row", async () => {
-  const { shell } = await mount();
-  const { table } = await listTable(shell);
-  table.shadowRoot!.querySelector<HTMLElement>("[data-test=add-zone-d1]")!.click();
-  expect((await dialogs(shell)).dialog).toEqual({ kind: "add-zone", departmentId: "d1" });
-});
+async function detailsAddZone(shell: HTMLElementTagNameMap["venue-departments-shell"]) {
+  const form = await departmentForm(shell);
+  const list = form.shadowRoot!.querySelector("departments-list")!;
+  await list.updateComplete;
+  const action = list.shadowRoot!.querySelector<HTMLElement>("[data-test=add-zone-d1]")!;
+  await userEvent.click(action);
+  const el = await dialogs(shell);
+  expect(el.dialog).toEqual({ kind: "add-zone", departmentId: "d1" });
+  return { list, action, el };
+}
 it("unknown action ids do not open a dialog or write", async () => {
   const { shell, request } = await mount();
   const push = vi.spyOn(history, "pushState");
@@ -252,46 +256,34 @@ it("refresh completion retains a newer externally delivered model", async () => 
   expect(shell.model.departments[0]!.name).toBe("New live name");
 });
 
-it("Cancel returns focus to the real Add zone row-menu trigger", async () => {
-  const { shell } = await mount();
-  const { table } = await listTable(shell);
-  const action = table.shadowRoot!.querySelector<HTMLElement>("[data-test=add-zone-d1]")!;
-  const menu = action.closest("wt-row-actions")!;
-  await menu.updateComplete;
-  const opener = menu.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
-  action.click();
-  const el = await dialogs(shell);
+it("Cancel returns focus to Add zone on Details", async () => {
+  const { shell } = await mount("/venue-operations/department/d1");
+  const { list, action, el } = await detailsAddZone(shell);
   departmentCancel(el).click();
   await expect.poll(() => el.dialog).toBeUndefined();
-  await expect.poll(() => menu.shadowRoot!.activeElement).toBe(opener);
+  await expect.poll(() => list.shadowRoot!.activeElement).toBe(action);
 });
 it.each([0, 2])(
-  "adding a zone returns focus to its department menu with %i prior zones",
+  "adding a zone returns focus to Add zone on Details with %i prior zones",
   async (count) => {
     const model = view();
     model.zones = model.zones.slice(0, count);
     model.floorZones = model.floorZones.slice(0, count);
-    const { shell, loaded, request } = await mount(undefined, model);
-    const { table } = await listTable(shell);
-    const action = table.shadowRoot!.querySelector<HTMLElement>("[data-test=add-zone-d1]")!;
-    const menu = action.closest("wt-row-actions")!;
-    await menu.updateComplete;
-    const opener = menu.shadowRoot!.querySelector("button")!;
+    const { shell, loaded, request } = await mount("/venue-operations/department/d1", model);
     const next = structuredClone(model);
     next.zones.push({ ...view().zones[0]!, id: "new", name: "Garden" });
     next.floorZones.push({ id: "new", name: "Garden", active: true });
     loaded(next);
-    action.click();
-    const el = await dialogs(shell);
+    const { list, action, el } = await detailsAddZone(shell);
     await saveName(el, "Garden");
     await expect.poll(() => el.dialog).toBeUndefined();
     await expect.poll(() => shell.getAttribute("aria-busy")).toBe("false");
-    expect(location.pathname).toBe("/venue-operations");
+    expect(location.pathname).toBe("/venue-operations/department/d1");
     expect(shell.model.zones.find((row) => row.id === "new")!.name).toBe("Garden");
     expect(request.mock.calls.filter((call) => call[1] === "POST")).toEqual([
       ["/management-api/venue-service/zones", "POST", { name: "Garden", departmentId: "d1" }],
     ]);
-    await expect.poll(() => menu.shadowRoot!.activeElement).toBe(opener);
+    await expect.poll(() => list.shadowRoot!.activeElement).toBe(action);
   },
 );
 it.each(["cancel", "save"] as const)(

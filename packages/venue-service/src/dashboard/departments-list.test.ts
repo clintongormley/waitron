@@ -16,6 +16,7 @@ import "./departments-list.js";
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 
 type List = HTMLElement & {
+  zonesFor?: string;
   api: VenueServiceApi;
   model: VenueServiceView;
   updateComplete: Promise<unknown>;
@@ -733,6 +734,10 @@ describe("department list", () => {
       },
       true,
     );
+    if (eventName === "add-zone") {
+      el.zonesFor = "d1";
+      await el.updateComplete;
+    }
     const listener = vi.fn();
     document.addEventListener(eventName, listener);
     try {

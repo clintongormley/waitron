@@ -307,16 +307,6 @@ export class DepartmentsList extends LitElement {
         content: t("venue.edit"),
         open: () => this.#open(row),
       })}
-      ${
-        department
-          ? html`<wt-button
-              icon="menu-add"
-              data-test=${`add-zone-${row.id}`}
-              @click=${() => this.#emit("add-zone", detail)}
-              >${t("venue.add_department_zone")}</wt-button
-            >`
-          : nothing
-      }
       ${rowActionTail(true, [
         html`<wt-button
           icon="menu-delete"
