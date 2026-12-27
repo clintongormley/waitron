@@ -106,7 +106,7 @@ export function openRow(
     if (
       direct &&
       b.zoneId &&
-      snapshot?.canOpen?.(b.zoneId) !== false &&
+      snapshot?.canOpen(b.zoneId, b.workingOrderId) !== false &&
       !b.partyId &&
       !b.copiedCollection &&
       !b.collectionStatus &&

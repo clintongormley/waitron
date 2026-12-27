@@ -1929,18 +1929,21 @@ describe("A737 Find a bill page", () => {
         canHandOver: true,
         items: [{ name: "Coffee", quantity: "1", extras: [] }],
       };
+      const listCounterWaiting = vi.fn().mockResolvedValue([order]);
       const { view, el } = await open(
         {
           listTransactions: vi.fn().mockResolvedValue(openPage([row])),
-          listCounterWaiting: vi.fn().mockResolvedValue([order]),
+          listCounterWaiting,
           getTabLines: vi.fn().mockResolvedValue({ settled: true, lines: [] }),
         },
         false,
       );
+      listCounterWaiting.mockClear();
       Object.assign(el, { counterWaiting: [] });
       await flush(el);
       await chooseBill(view);
       await flush(el);
+      expect(listCounterWaiting).toHaveBeenCalledWith({ signal: expect.any(AbortSignal) });
       const root = counter(el)?.shadowRoot;
       if (deferred) {
         const preview = root
@@ -2014,6 +2017,15 @@ describe("A737 Find a bill page", () => {
     expect(location.pathname).toBe("/app/tabs/counter/zone/zone-counter/collect/bill-placed");
     expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
     expect(currentApi.collectOrder).not.toHaveBeenCalled();
+  });
+  it("opens a deferred document outside Counter", async () => {
+    const row = { ...billRow({ orderStatus: "settled" }), deferred: true };
+    const { view, el } = await open({
+      listTransactions: async () => openPage([row]),
+      getFiledTicket: vi.fn().mockResolvedValue(saleResult),
+    });
+    await chooseBill(view);
+    await vi.waitFor(() => expect(ticket(el)).toBeTruthy());
   });
   it("a paid waiting order opens its receipt without discarding the current basket or handing over", async () => {
     const result = {

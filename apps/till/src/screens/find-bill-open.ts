@@ -1,17 +1,16 @@
 import { readyToHandOver } from "../state/counter-ready.js";
 import type { BillRefunds } from "./till-bill-refund.js";
 import type { BillRow } from "../api/find-bill-types.js";
-import type { FoundBillOpening } from "./found-bill-opening.js";
+import type { FoundBillOpening, FoundBillOpeningHost } from "./found-bill-opening.js";
 import type { TableState } from "../api/floor-api.js";
 import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
-import type { FoundBillOpeningHost } from "./found-bill-opening.js";
 
 export interface BillSnapshot {
   tables: readonly TableState[];
   orders: (CounterWaitingOrder | HeldOrderSummary)[];
   live?: TillLiveConnection | undefined;
-  canOpen(zone: string): boolean;
+  canOpen(zone: string, id: string): boolean;
   refresh(): void;
   payments(billId: string): void;
 }
@@ -38,7 +37,7 @@ export type BillSources = [
   held: HeldOrderSummary[],
   refunds: BillRefunds,
   refreshCounter: () => void,
-  canOpen: (zone: string) => boolean,
+  canOpen: BillSnapshot["canOpen"],
 ];
 
 export function billSnapshot(
@@ -66,25 +65,19 @@ export function billSnapshot(
 export function selectBill(
   h: FoundBillOpeningHost,
   opening: FoundBillOpening,
-  { row, timeZone }: { row: BillRow; timeZone?: string },
+  { row, timeZone }: { row: BillRow & { deferred?: boolean }; timeZone?: string },
 ) {
   if (h.drill?.kind !== "find-bill" || h.findBillBusy()) return;
   const refresh = () => h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
   if (!timeZone || !h.copiedBills().collection(row, timeZone, refresh))
-    void opening.onFindBillOpen(row.workingOrderId);
+    void opening.onFindBillOpen(row.workingOrderId, row.deferred ? { paid: true } : undefined);
 }
 
 export function openReadyOrder(h: FoundBillOpeningHost, row: BillRow) {
   const view = h.renderRoot().querySelector("till-find-bill-screen");
   const order = view?.snapshot?.orders.find((o) => o.id === row.workingOrderId);
-  if (
-    !view ||
-    !order ||
-    !row.zoneId ||
-    !view.snapshot?.canOpen(row.zoneId) ||
-    !readyToHandOver(order)
-  )
-    return false;
+  if (!view || !order || !row.zoneId || !readyToHandOver(order)) return false;
+  if (!view.snapshot?.canOpen(row.zoneId, order.id)) return false;
   view.dispatchEvent(
     new CustomEvent("open-parked", {
       bubbles: true,
@@ -106,12 +99,12 @@ export async function showSettledCounter(
   if (!screen) return;
   await screen.updateComplete;
   if (!screen.counterWaiting.some((row) => row.id === id)) {
-    await lists.refreshWaiting();
+    await lists.refreshUntilNewest("waiting", () => !screen.isConnected || !screen.counterFloor);
     await host.updateComplete;
     await screen.updateComplete;
   }
   const order = screen.counterWaiting.find((row) => row.id === id);
-  if (!order || !screen.isConnected) return;
+  if (!order || !screen.isConnected || !screen.hasAttribute("data-counter-floor")) return;
   if (!order.closedDeferred) {
     screen.dispatchEvent(new CustomEvent("open-paid-order", { detail: { id } }));
     return;

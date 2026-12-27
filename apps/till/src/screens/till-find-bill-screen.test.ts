@@ -1,3 +1,4 @@
+import { liveConnectionFixture } from "../../test/live-connection.js";
 import { heldSummary, openTable } from "../../test/till-app-shared.js";
 import { deferred } from "../../test/clock-app.js";
 import { stalledRead } from "../../test/stalled-read.js";
@@ -317,10 +318,12 @@ it("shows the floor job and the counter dishes, and opens a ready order for hand
   const { el } = await mount(findBillApi(async () => json(openPage([table, counter]))));
   Object.assign(el, {
     snapshot: {
+      canOpen: (zone: string, id: string) => zone === "zone-1" && id === "wo-1",
       tables: [{ ...openTable, readyToServe: 1 }],
       orders: [
         {
           ...heldSummary,
+          unplaced: true,
           sentAt: heldSummary.openedAt,
           items: [{ name: "Coffee", quantity: "1" }],
         },
@@ -2015,6 +2018,8 @@ it("the chip says Today while the box answers for Today only", async () => {
   await choose(el, "any");
   await ready(el);
   expect(presetsAsked(fetcher).at(-1)).toBe("any");
+  await type(el, "");
+  await vi.waitFor(() => expect(requests(fetcher).at(-1)?.searchParams.get("type")).toBe("open"));
 });
 it.each([
   ["yesterday", "Yesterday"],
@@ -4439,9 +4444,11 @@ const bookingRows = (el: Screen) => [
 const headings = (el: Screen) => [...el.shadowRoot!.querySelectorAll(".order")].map(words);
 
 it("lists bookings to come above the bills, under Coming up and Past, and counts both", async () => {
+  let extra = false;
   const { el } = await searched(() => ({
     rows: [transactionRow({ amountMatch: null })],
     upcoming: [
+      ...(extra ? [upcomingBooking({ id: "new" })] : []),
       upcomingBooking(),
       upcomingBooking({ id: "booking-2", partySize: 1, tableName: null }),
     ],
@@ -4457,6 +4464,11 @@ it("lists bookings to come above the bills, under Coming up and Past, and counts
   );
   const weight = (node: Element) => getComputedStyle(node.querySelector(".place")!).fontWeight;
   expect(weight(bookingRows(el)[0]!)).toBe(weight(row(el)));
+  bookingRows(el)[0]!.focus();
+  extra = true;
+  el.readAgain();
+  await vi.waitFor(() => expect(bookingRows(el)).toHaveLength(3));
+  expect(el.shadowRoot!.activeElement).toBe(bookingRows(el)[1]);
 });
 
 it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
@@ -4580,14 +4592,9 @@ it("shows literal refund reasons and both whole Spanish refund rows at phone wid
 });
 
 it("keeps the active staff filter visible when Open no longer lists that person", async () => {
+  const open = { ...openPage([billRow()]), transactionStaff: [] };
   const { el } = await mount(
-    findBillApi(async (url) =>
-      json(
-        url.pathname.endsWith("options")
-          ? billOptions
-          : { ...openPage([billRow()]), transactionStaff: [] },
-      ),
-    ),
+    findBillApi(async (url) => json(url.pathname.endsWith("options") ? billOptions : open)),
   );
   await ready(el);
   await pick(el, "kind", "sale");
@@ -4608,10 +4615,24 @@ it("keeps the last answer after a failed poll and refreshes again", async () => 
         : json(openPage([billRow({ label: "Guest" + attempt })])),
     ),
   );
+  const live = liveConnectionFixture();
+  onTestFinished(() => live.connection.stop());
+  Object.assign(el, {
+    snapshot: { live: live.connection, refresh: vi.fn(), orders: [], tables: [] },
+  });
+  await el.updateComplete;
+  live.ready();
+  live.change("floor_zones");
   await ready(el);
   await vi.advanceTimersByTimeAsync(5000);
   await el.updateComplete;
   expect(shown(el)[0]?.textContent).toContain("Guest1");
   await vi.advanceTimersByTimeAsync(5000);
   await vi.waitFor(() => expect(shown(el)[0]?.textContent).toContain("Guest3"));
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(attempt).toBe(3);
+  live.change("floor_zones");
+  live.change("floor_zones");
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(attempt).toBe(4);
 });

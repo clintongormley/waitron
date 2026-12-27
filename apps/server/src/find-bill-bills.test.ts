@@ -693,6 +693,8 @@ describe("Find Bills SQL paging", () => {
     const kit = deferredCloseKit(venue, venue.counterZone);
     const deferredBill = await placedIssuedBill(venue, TORTE);
     await kit.close(await kit.requestFor(deferredBill, "18.00", null));
+    const url = `/api/sales/${deferredBill}?receiptPreview=1`;
+    expect((await send(venue.app, venue.cookie, "GET", url)).status).toBe(200);
     const paid = await placedIssuedBill(venue, "Croquettes");
     expect((await collect(venue, paid, "10.00")).status).toBe(200);
     expect(
@@ -1046,8 +1048,8 @@ describe("Find Bills SQL paging", () => {
       ),
     ).toEqual([ten, two, empty]);
   });
-  it("ignores pending, failed and declined payments and pending refunds in the received total", async () => {
-    const id = await parked(venue, TORTE);
+  it.each([true, false])("counts only received payments (table %s)", async (table) => {
+    const id = table ? (await seatedWith(venue, TORTE)).tabId : await parked(venue, TORTE);
     await inTx(venue, async (tx) => {
       const inserted = await tx
         .insert(billPayments)
@@ -1103,7 +1105,9 @@ describe("Find Bills SQL paging", () => {
     });
     const row = await inTx(venue, (tx) => readFindBill(tx, id));
     expect(await inTx(venue, (tx) => openRefunds(tx, () => sql`0`))).toEqual([]);
-    for (const filter of ["", "&q=" + row.orderNumber])
+    const filters = ["", "&q=" + row.orderNumber];
+    if (table) filters.push("&q=" + encodeURIComponent(row.tables[0]!));
+    for (const filter of filters)
       expect((await openBills(filter)).rows).toContainEqual(
         expect.objectContaining({ refundBillId: id, amount: "4.00", orderNumber: row.orderNumber }),
       );

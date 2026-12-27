@@ -216,7 +216,9 @@ export class TillFindBillScreen extends LitElement {
         return;
       changed = false;
       this.snapshot?.refresh();
-      void this.#reread(true, true);
+      void this.#reread(true, () => {
+        changed = true;
+      });
     }, 5000);
     this.#watch = {
       stop() {
@@ -500,7 +502,7 @@ export class TillFindBillScreen extends LitElement {
   }
   /** Reads every page shown before again, in turn, so a return to the screen keeps staff's place.
    * With `keepRows`, any rows shown stay until the last page answers or a page fails. */
-  async #reread(keepRows = false, background = false): Promise<void> {
+  async #reread(keepRows = false, background?: () => void): Promise<void> {
     if (!this.options || !this.active || !this.isConnected || this.#dateErrorField) return;
     const through =
       this.#refresh?.through ??
@@ -529,7 +531,7 @@ export class TillFindBillScreen extends LitElement {
       }
     } catch (error) {
       if (generation !== this.#generation || !this.active || !this.isConnected) return;
-      if (background && kept) return;
+      if (background && kept) return background();
       const later = read.length > 0;
       this.listError = {
         page: later ? "more" : "list",
@@ -641,6 +643,8 @@ export class TillFindBillScreen extends LitElement {
     event.stopPropagation();
     if (event.detail.value === this.search) return;
     this.search = event.detail.value;
+    if (!this.#searching && !this.chosenKind && this.dates.preset === "any")
+      this.dates = { preset: "unchosen" };
     this.#schedule(true);
   }
   get #shownPreset(): (typeof presets)[number] {
@@ -851,12 +855,15 @@ export class TillFindBillScreen extends LitElement {
           data-transactions
           ?data-other-days=${coming || this.rows.some((row) => showsAnotherDay(row, timeZone))}
         >
-          ${this.upcoming.map((booking) =>
-            upcomingBookingRow(booking, {
-              timeZone,
-              disabled,
-              open: () => (this.booking = booking.id),
-            }),
+          ${repeat(
+            this.upcoming,
+            (booking) => booking.id,
+            (booking) =>
+              upcomingBookingRow(booking, {
+                timeZone,
+                disabled,
+                open: () => (this.booking = booking.id),
+              }),
           )}
           ${bills && coming ? heading(this.#orderLabel()) : nothing}
           ${repeat(

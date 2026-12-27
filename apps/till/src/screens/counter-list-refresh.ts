@@ -116,17 +116,16 @@ export class CounterListRefresh {
     return this.refreshList(list, messageKey, TABLE_REQUEST_LIMIT_MS);
   }
 
-  /**
-   * The held list's {@link refreshAfterWrite}, read again while a newer read started meanwhile
-   * overtook it, so the rows installed when it returns come from a read made after the write,
-   * unless the last of its reads failed or `stop` says to give up.
-   */
-  async refreshHeldUntilNewest(stop: () => boolean): Promise<void> {
+  refreshHeldUntilNewest(stop: () => boolean) {
+    return this.refreshUntilNewest("held", stop);
+  }
+  /** A newer read can discard our answer before its own rows arrive. */
+  async refreshUntilNewest(list: RefreshList, stop: () => boolean) {
     let request: number;
     do {
-      request = this.#refreshGeneration.held + 1;
-      await this.refreshAfterWrite("held", "refresh.held");
-    } while (request !== this.#refreshGeneration.held && !stop());
+      request = this.#refreshGeneration[list] + 1;
+      await this.refreshAfterWrite(list, list === "held" ? "refresh.held" : "refresh.waiting");
+    } while (request !== this.#refreshGeneration[list] && !stop());
   }
 
   /**

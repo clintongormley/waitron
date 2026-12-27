@@ -69,18 +69,11 @@ describe("Find a bill list routes", () => {
   it("Open keeps old debts, narrows by staff and zone and uses only open staff options", async () => {
     const { tabId } = await departed(venue, TORTE);
     const other = await parkedBy(venue, venue.adminId, "Small beer");
-    expect(
-      await get(
-        "/api/transactions?type=open&preset=custom&from=2027-01-03&to=2027-01-03&staffId=" +
-          venue.operatorId,
-      ),
-    ).toMatchObject({
-      status: 200,
-      json: {
-        total: 1,
-        rows: [{ bill: { workingOrderId: tabId, collectionStatus: "left_without_paying" } }],
-      },
-    });
+    const date = "preset=custom&from=2027-01-03&to=2027-01-03";
+    const own = await get("/api/transactions?type=open&" + date + "&staffId=" + venue.operatorId);
+    expect(own.status).toBe(200);
+    const debt = { workingOrderId: tabId, collectionStatus: "left_without_paying" };
+    expect(own.json).toMatchObject({ total: 1, rows: [{ bill: debt }] });
     await restrict([venue.counterZone]);
     expect(await get("/api/transactions?type=open")).toMatchObject({
       status: 200,
@@ -104,28 +97,18 @@ describe("Find a bill list routes", () => {
     await parked(venue, "Small beer");
     const result = await get("/api/transactions?type=all&preset=any&q=18.00");
     expect(result).toMatchObject({ status: 200, json: { total: 2 } });
-    expect(result.json.rows).toEqual(
-      expect.arrayContaining(
-        [id, held].map((workingOrderId) =>
-          expect.objectContaining({ bill: expect.objectContaining({ workingOrderId }) }),
-        ),
-      ),
+    for (const workingOrderId of [id, held])
+      expect(result.json.rows).toContainEqual(
+        expect.objectContaining({ bill: expect.objectContaining({ workingOrderId }) }),
+      );
+    const body = { submissionId: randomUUID() };
+    const handover = await send(venue.app, venue.cookie, "POST", `/api/orders/${id}/collect`, body);
+    expect(handover.status).toBe(200);
+    const after = await get("/api/transactions?type=all&preset=any&q=18.00");
+    expect(after.json.total).toBe(2);
+    expect(after.json.rows).toContainEqual(
+      expect.objectContaining({ workingOrderId: id, type: "sale" }),
     );
-    expect(
-      (
-        await send(venue.app, venue.cookie, "POST", `/api/orders/${id}/collect`, {
-          submissionId: randomUUID(),
-        })
-      ).status,
-    ).toBe(200);
-    expect(await get("/api/transactions?type=all&preset=any&q=18.00")).toMatchObject({
-      json: {
-        total: 2,
-        rows: expect.arrayContaining([
-          expect.objectContaining({ workingOrderId: id, type: "sale" }),
-        ]),
-      },
-    });
   });
   it("returns the venue time zone for formatting both lists", async () => {
     await inTx(venue, async (tx) =>

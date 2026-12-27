@@ -6690,7 +6690,7 @@ export class TillApp extends TillStartup {
                           ${this.deviceMode ? nothing : this.#renderNoticeStrip()}
                           ${this.#transfers.renderQueue()} ${this.#renderDrawerDialog()}
                           ${this.#bodies.activeTabBody(openingScreen)}
-                          ${this.#opening.findBillBody(this.#box.live, this.counterWaiting, this.heldOrders, this.#refunds, this.#counterListRefresh.forFloor(counters), (zone) => this.#canOpenCounterZone(zone))}${this.#bodies.drillBody(onReceipt ? messages : nothing)}${this.#hoursApprovalBody()}
+                          ${this.#opening.findBillBody(this.#box.live, this.counterWaiting, this.heldOrders, this.#refunds, this.#counterListRefresh.forFloor(counters), (zone, id) => this.#canOpenCounterZone(zone, false, new CustomEvent("open-parked", { detail: { id } })))}${this.#bodies.drillBody(onReceipt ? messages : nothing)}${this.#hoursApprovalBody()}
                         </till-shell>`,
                       )
                     : signingIn

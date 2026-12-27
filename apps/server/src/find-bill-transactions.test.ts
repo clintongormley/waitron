@@ -376,15 +376,11 @@ describe("Find Transactions SQL paging", () => {
     expect((await list({ type: "corrective" })).rows.map((r) => r.saleId)).toEqual([replacement]);
   });
 
+  const all = (filter: string) =>
+    send(venue.app, venue.cookie, "GET", "/api/transactions?type=all&" + filter);
   it("lists a bill paid after issue by the day and time the money arrived", async () => {
     const earlier = await invoice({ issuedAt: "2026-10-12T11:00:00.000Z" });
-    const onDay = (day: string) =>
-      send(
-        venue.app,
-        venue.cookie,
-        "GET",
-        `/api/transactions?type=all&preset=custom&from=${day}&to=${day}`,
-      );
+    const onDay = (day: string) => all(`preset=custom&from=${day}&to=${day}`);
     expect(await onDay("2026-10-15")).toMatchObject({
       status: 200,
       json: { rows: [{ saleId: earlier, issuedAt: AT }] },
@@ -402,12 +398,7 @@ describe("Find Transactions SQL paging", () => {
     await inTx(venue, (tx) =>
       tx.update(workingOrders).set({ billName: "4125" }).where(eq(workingOrders.id, held)),
     );
-    const result = await send(
-      venue.app,
-      venue.cookie,
-      "GET",
-      "/api/transactions?type=all&preset=any&q=412",
-    );
+    const result = await all("preset=any&q=412");
     expect(result).toMatchObject({
       status: 200,
       json: { rows: [{ saleId: exact }, { bill: { workingOrderId: held } }, { saleId: prefix }] },
@@ -420,12 +411,7 @@ describe("Find Transactions SQL paging", () => {
     const held = await parked(venue, "Small beer");
     const rows = [];
     for (const page of [0, 1]) {
-      const result = await send(
-        venue.app,
-        venue.cookie,
-        "GET",
-        "/api/transactions?type=all&preset=any&page=" + page,
-      );
+      const result = await all("preset=any&page=" + page);
       expect(result).toMatchObject({ status: 200, json: { total: 52, page } });
       const part = result.json.rows as { transactionId: string }[];
       expect(part).toHaveLength(page === 0 ? 50 : 2);
