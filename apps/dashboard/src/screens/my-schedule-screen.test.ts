@@ -217,8 +217,25 @@ describe("my-schedule-screen", () => {
     expect(api.getStaffRoster).toHaveBeenCalledTimes(1);
   });
 
+  it("stops accepting and offering a selected shift when it starts", async () => {
+    const api = stubApi();
+    const { el } = await mount(api);
+    await flush(el);
+    selectValue(el, "cover-shift", "s1");
+    vi.mocked(Date.now).mockReturnValue(Date.parse(shifts[0]!.startsAt));
+    selectValue(el, "cover-colleague", "col1");
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelector("[data-test=accept-sw-offered]")).toBeNull();
+    root.querySelector<HTMLElement>("[data-test=cover-submit]")!.click();
+    await flush(el);
+    expect(api.requestSwap).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["swap.shift_unavailable", [{ ...offeredToMe, fromShift: null }]],
+    ["swap.started", []],
+    ["swap.changed", []],
     ["swap.not_found", []],
   ] as const)("refreshes a stale offer after %s", async (code, refreshed) => {
     const api = stubApi({

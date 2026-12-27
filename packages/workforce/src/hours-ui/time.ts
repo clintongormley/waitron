@@ -45,10 +45,15 @@ export function formatScheduledShift(shift: ShiftTiming, locale: string) {
   return { date: formatBusinessDate(day, locale), timeRange: rotaRangeLabel(shift, day) };
 }
 
-export function hasSwapShiftTimes(
+export function hasFutureSwapShifts(
   swap: Pick<PersonSwapRow, "fromShift" | "toShiftId" | "toShift">,
 ) {
-  return swap.fromShift !== null && (swap.toShiftId === null || swap.toShift !== null);
+  const now = Date.now();
+  return (
+    swap.fromShift != null &&
+    Date.parse(swap.fromShift.startsAt) > now &&
+    (swap.toShiftId === null || (swap.toShift != null && Date.parse(swap.toShift.startsAt) > now))
+  );
 }
 
 export function shortAttendanceTime(at: string, offset: number, workDate: string) {

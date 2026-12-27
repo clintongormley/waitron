@@ -39,7 +39,7 @@ export {
 export {
   attendanceDaySuffix,
   formatScheduledShift,
-  hasSwapShiftTimes,
+  hasFutureSwapShifts,
   shortAttendanceLabel,
   storedAttendanceTime,
 } from "@waitron/workforce/hours-time";

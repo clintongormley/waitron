@@ -228,8 +228,22 @@ describe("till-schedule-screen", () => {
     },
   );
 
+  it("stops accepting and offering a selected shift when it starts", async () => {
+    const api = stubApi();
+    const { el } = await mount(api);
+    await setSelect(el, 'wt-combobox[name="cover-shift"]', "s1");
+    vi.mocked(Date.now).mockReturnValue(Date.parse(shifts[0]!.startsAt));
+    await setSelect(el, 'wt-combobox[name="cover-colleague"]', "col1");
+    expect(root(el).querySelector("wt-button.accept")).toBeNull();
+    root(el).querySelector<HTMLElement>("wt-button.cover-submit")!.click();
+    await flush(el);
+    expect(api.requestSwap).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["swap.shift_unavailable", [{ ...swaps[0], toShift: null }]],
+    ["swap.started", []],
+    ["swap.changed", []],
     ["swap.not_found", []],
   ] as const)("refreshes a stale offer after %s", async (code, refreshed) => {
     const api = stubApi({

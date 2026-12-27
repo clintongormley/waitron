@@ -20,9 +20,9 @@ const staff: StaffMember[] = [
 ];
 const shift: MyShift = {
   id: "s1",
-  startsAt: "2026-05-04T09:00:00Z",
+  startsAt: "2054-05-04T09:00:00Z",
   startsOffsetMinutes: 0,
-  endsAt: "2026-05-04T17:00:00Z",
+  endsAt: "2054-05-04T17:00:00Z",
   endsOffsetMinutes: 0,
   description: "bar",
   rosterVersionId: "rota-week",

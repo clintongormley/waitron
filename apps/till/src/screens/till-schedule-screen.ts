@@ -2,7 +2,7 @@ import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusal-box.js";
 import { formatDateRange } from "@waitron/shared";
-import { formatScheduledShift, hasSwapShiftTimes } from "@waitron/workforce/hours-time";
+import { formatScheduledShift, hasFutureSwapShifts } from "@waitron/workforce/hours-time";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -280,6 +280,15 @@ export class TillScheduleScreen extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (
+      this.coverShiftId &&
+      this.shifts?.some(
+        (shift) => shift.id === this.coverShiftId && Date.parse(shift.startsAt) <= Date.now(),
+      )
+    ) {
+      this.coverShiftId = "";
+      this.#coverScope?.changed();
+    }
+    if (
       this.coverColleagueId !== "" &&
       (changed.has("staff") || changed.has("operatorPersonId")) &&
       !this.#colleagues().some((person) => person.personId === this.coverColleagueId)
@@ -391,7 +400,12 @@ export class TillScheduleScreen extends LitElement {
       async (error) => {
         const code = (error as { code?: string }).code ?? "server.internal";
         this.noticeCode = code;
-        if (code === "swap.shift_unavailable" || code === "swap.not_found") await this.#reload();
+        if (
+          ["swap.shift_unavailable", "swap.not_found", "swap.started", "swap.changed"].includes(
+            code,
+          )
+        )
+          await this.#reload();
       },
     );
   }
@@ -659,7 +673,7 @@ export class TillScheduleScreen extends LitElement {
                         }
                       </div>
                       ${
-                        !swap.paused && hasSwapShiftTimes(swap)
+                        !swap.paused && hasFutureSwapShifts(swap)
                           ? html`<wt-button
                               class="accept"
                               variant="primary"

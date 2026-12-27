@@ -103,6 +103,12 @@ describe("requestSwap", () => {
       sql`select to_shift_id from shift_swaps where id = ${swapId}`,
     );
     expect(rows.rows[0]!.to_shift_id).toBe(returnShift);
+    const otherOffer = await insertShiftSwap(suite.db, {
+      requestedByPersonId: requester,
+      fromShiftId: fromShift,
+      toPersonId: toPerson,
+      status: "accepted",
+    });
     const rival = await insertShiftSwap(suite.db, {
       requestedByPersonId: toPerson,
       fromShiftId: returnShift,
@@ -116,7 +122,11 @@ describe("requestSwap", () => {
       select person_id from shifts where roster_version_id = ${rosterVersionId} order by starts_at`);
     expect(owners.rows).toEqual([{ person_id: toPerson }, { person_id: requester }]);
     expect(
-      (await suite.db.execute(sql`select id from shift_swaps where id = ${rival}`)).rows,
+      (
+        await suite.db.execute(
+          sql`select id from shift_swaps where id in (${rival}, ${otherOffer})`,
+        )
+      ).rows,
     ).toEqual([]);
   });
 

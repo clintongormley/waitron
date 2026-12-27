@@ -31,9 +31,9 @@ beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 const shift: MyShift = {
   id: "shift-1",
-  startsAt: "2026-10-10T09:00:00Z",
+  startsAt: "2054-10-10T09:00:00Z",
   startsOffsetMinutes: 0,
-  endsAt: "2026-10-10T17:00:00Z",
+  endsAt: "2054-10-10T17:00:00Z",
   endsOffsetMinutes: 0,
   description: "bar",
   rosterVersionId: "rota-week",
@@ -448,6 +448,7 @@ it("accepting an offered swap does not cancel an unrelated time-off leave questi
         id: "offered",
         requestedByPersonId: "colleague",
         fromShiftId: "their-shift",
+        fromShift: shift,
         toPersonId: "me",
         toShiftId: null,
         status: "requested",
