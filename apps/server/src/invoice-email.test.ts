@@ -471,11 +471,6 @@ describe("invoice SMTP transport", () => {
       const message = await composeInvoiceEmail({
         document,
         cancellation: { number: 42, amount: decimal("2.00") },
-        cloud: { timeZone: "Europe/Madrid", expiresAt: "2026-12-29T12:00:00Z" },
-      });
-      expect(message.staffNotice).toMatchObject({
-        class: "invoice",
-        facts: { cancellation: { number: 42, amount: "2.00" } },
       });
       const [sender, ...receipt] = body.split("\n");
       const price = locale === "en-GB" ? "€2.00" : "2,00\u00a0€";

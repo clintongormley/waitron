@@ -83,6 +83,8 @@ files:
 - apps/server/src/monthly-hours-reminder*
 - apps/server/src/manager-email-recipients*
 - apps/server/src/bill-payments-loop.test.ts
+- apps/server/src/collection-view.test.ts
+- apps/server/src/guide/*/email.md
 - packages/ui-core/src/email/box-alert.ts
 - packages/ui-core/src/email/i18n/box-emails*.ts
 - docs/backlog.md

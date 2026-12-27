@@ -149,14 +149,14 @@ describe("account mail owner", () => {
     });
   });
 
-  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
-    "requests Cloud resets in %s in Valencia",
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES", null])(
+    "requests Cloud resets with staff preference %s",
     async (locale) => {
       await seedVenue(suite.db, { name: "Counter 👩‍🍳", province: "Valencia" });
       await suite.db.run(
         sql`update persons set locale=${locale}, display_name=${"A<lex>\u200d"} where id=${personId}`,
       );
-      const venueLocale = await readVenueLocale(suite.db);
+      const venueLocale = locale === null ? "ca-ES" : await readVenueLocale(suite.db);
       await queue();
       const sendCloudEmail = vi.fn(async () => ({ status: "sent" as const }));
       await runMailPass({
@@ -175,7 +175,7 @@ describe("account mail owner", () => {
         expect.anything(),
         expect.objectContaining({
           class: "password_reset",
-          locale,
+          locale: locale ?? "ca-ES",
           displayName: "Counter 👩🍳",
           greetingName: "Alex",
         }),

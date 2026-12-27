@@ -313,7 +313,9 @@ describe("boxEmailMessage for the box setting its clock", () => {
     for (const source of ["admin", "staff"]) {
       const text = message("en", { ...STEP, source, person: null }).text;
       expect(text).not.toContain("tax agency");
-      expect(text).toContain("—");
+      expect(text).toContain(
+        source === "admin" ? "set from a device:" : "a till, confirmed by a staff member:",
+      );
     }
   });
 

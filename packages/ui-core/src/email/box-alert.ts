@@ -185,15 +185,14 @@ function wordsFor(
         typeof device === "string" ? fillTemplate(words.namedTill, { device }) : words.unnamedTill;
       text = person ? words.staff : words.unnamedStaff;
     } else if (source === "setup") {
-      values["person"] =
-        typeof name === "string"
-          ? fillTemplate(
-              language === "ca-ES" || language === "ca-ES-valencia"
-                ? catalanTemplate(words.setupPerson, { name })
-                : words.setupPerson,
-              { name },
-            )
-          : "";
+      values["person"] = person
+        ? fillTemplate(
+            language === "ca-ES" || language === "ca-ES-valencia"
+              ? catalanTemplate(words.setupPerson, { name: person })
+              : words.setupPerson,
+            { name: person },
+          )
+        : "";
       text = words.setup;
     }
     return { subject, text, values };

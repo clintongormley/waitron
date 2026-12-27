@@ -67,7 +67,7 @@ their full text.
   On the Modules screen, both languages cover module names, filters, on/off controls, restart messages, Disconnect and the Stripe and SumUp connection forms.
   Check account and staff notices, reports, invoices and collection emails in all five languages with the Cloud provider.
   For Basque invoices the box still requests Spanish from Cloud and keeps the PDF in Basque. Request Basque once Cloud supports it.
-  Check the plain built-in role name when a venue role shares it. Cloud receives only the built-in key for that role.
+  Cloud invitations list only built-in roles. Check the plain built-in name when a venue role shares it.
   Update Cloud to the shared email release that handles clock corrections without a person's name.
   Check the built-in role notice in Access roles and both administrator-role refusals.
   Ask a Basque reader to check “Integratua” beside a same-name custom role and the distinction between “Gainbegiralea” and “Arduraduna” in the role picker.

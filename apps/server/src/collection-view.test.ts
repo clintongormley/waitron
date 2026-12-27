@@ -577,9 +577,14 @@ it.each(["email", "disabled", "refused", "no printer"])(
       const sentence =
         guestMenuWords("ca", "es").text.cardReturn!.replace("{price}", "25,00\u00a0€") + ".";
       expect(message.text).toContain(sentence);
-      expect(message.staffNotice).not.toHaveProperty("facts.cancellation");
+      expect(message.staffNotice).toMatchObject({
+        class: "invoice",
+        facts: { cancellation: { number: (await view(id)).number, amount: "25.00" } },
+      });
       const copy = await owner.compose({ ...row!, recipient: "copy@example.org" }, mail!);
       expect(copy.text).not.toContain(sentence);
+      expect(copy.staffNotice).toMatchObject({ class: "invoice" });
+      expect(copy.staffNotice).not.toHaveProperty("facts.cancellation");
     }
     const { rows } = await transactions();
     expect(rows.find((row) => row.type === "refund")).toMatchObject({
