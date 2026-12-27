@@ -246,8 +246,8 @@ export function tableOrders(
   const contents = html`${
     waiting
       ? html`<div class="order-waiting" aria-live="polite" lang=${words.language}>${message}</div>
-          ${unavailable ? html`<div class="paid-list"><strong>${unavailable}</strong><span>${names}</span></div>` : nothing}
-          ${price ? html`<strong>${price}</strong>` : nothing}
+          ${unavailable ? html`<div class="paid-list"><strong lang=${words.language}>${unavailable}</strong><span>${names}</span></div>` : nothing}
+          ${price ? html`<strong lang=${words.language}>${price}</strong>` : nothing}
           ${orderRows(waiting, words.text, page.menu!.language)}
           ${bill ? html`<h2 class="subheading order-summary" lang=${words.language}>${bill.name ?? words.text.billNumber!.replace("{n}", String(bill.number))}</h2>` : nothing}`
       : nothing

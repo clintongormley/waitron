@@ -4984,6 +4984,11 @@ it("closes direct Pay while staff review again and keeps the remaining dish thro
   await expect.element(article.getByText("No longer available"), { timeout: 800 }).toBeVisible();
   expect(article.element().querySelector(".paid-list")).toMatchTextContent("Roast pepper");
   await expect.element(article.getByText("The total has changed to €15.00.")).toBeVisible();
+  expect(article.getByText("No longer available").element()).toHaveAttribute("lang", "en");
+  expect(article.getByText("The total has changed to €15.00.").element()).toHaveAttribute(
+    "lang",
+    "en",
+  );
   expect(page.getByRole("textbox").query()).toBeNull();
   expect(page.getByRole("button", { name: /^Pay/ }).query()).toBeNull();
   await expect.element(article.getByText("€15.00", { exact: true })).toBeVisible();
