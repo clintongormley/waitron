@@ -2,6 +2,7 @@ import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   DEFAULT_CUSTOMER_MENU_PRINT,
+  SUPPORTED_LOCALES,
   contentLanguageDisplayName,
   guestMenuWords,
   formatMoney,
@@ -98,6 +99,18 @@ afterEach(async () => {
   document.documentElement.style.removeProperty("color-scheme");
   document.title = "";
   if (innerWidth !== viewport[0] || innerHeight !== viewport[1]) await page.viewport(...viewport);
+});
+
+it.each([
+  ["ca-ES-valencia", "VA"],
+  ["pt-BR", "PT"],
+])("shortens %s on the button and names Valencian in the list", (language, short) => {
+  const valencian = SUPPORTED_LOCALES.find(({ code }) => code === "ca-ES-valencia")!;
+  const main = openMenu("none", {}, { ...menu, language, languages: [valencian.code, "pt-BR"] });
+  const button = main.querySelector("summary")!;
+  expect.soft(button.textContent).toBe(short);
+  button.click();
+  expect(main.querySelector('a[hreflang="ca-ES-valencia"]')?.textContent).toBe(valencian.label);
 });
 
 it("reads the published snapshot into the page's main heading and language links", async () => {

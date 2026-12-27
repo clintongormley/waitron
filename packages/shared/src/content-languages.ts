@@ -1,5 +1,6 @@
 import { capitaliseFirst } from "./capitalise.js";
 import { AppError } from "./errors.js";
+import { SUPPORTED_LOCALES } from "./locales.js";
 
 export interface ContentLanguages {
   defaultLanguage: string;
@@ -171,7 +172,11 @@ export function contentLanguageDisplayName(
   standalone = true,
 ): string {
   const name = languageDisplayName(tag, locale, standalone, presentation);
-  if (!isRegionalContentLanguage(tag)) return name;
+  if (!isRegionalContentLanguage(tag)) {
+    return tag === locale && name === tag
+      ? (SUPPORTED_LOCALES.find(({ code }) => code === tag)?.label ?? name)
+      : name;
+  }
   const region = new Intl.Locale(tag).region;
   if (region === undefined) return name;
   return `${name} (${new Intl.DisplayNames([locale], { type: "region" }).of(region)})`;
