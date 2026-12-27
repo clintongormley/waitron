@@ -46,7 +46,8 @@ export async function unavailableCheckout(
     .from(billPayments)
     .where(and(eq(billPayments.id, id), eq(billPayments.source, "customer")))
     .get();
-  if (!checkout?.pending || oldPayments(tx, checkout.bill).some((p) => p.id === id)) return;
+  if (!checkout?.pending || oldPayments(tx, checkout.bill, "pending").some((p) => p.id === id))
+    return;
   const { body, visit } = checkout.pending;
   const basket = guestBasket({
     dishes: body.dishes,

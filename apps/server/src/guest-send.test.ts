@@ -5,9 +5,10 @@ import { refundPayment, type BillRefundDeps } from "./bill-refunds.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
+import { restoredCardIds } from "./find-bill-bills.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
-import { menuItems } from "@waitron/menu";
+import { addMember, addSetMenuDishes, createMenu, menuItems, requireMenuRoot } from "@waitron/menu";
 import { CheckoutCreationRefused, payments } from "@waitron/payments";
 import {
   refreshOnlinePayment,
@@ -81,6 +82,7 @@ import {
   floorResetTables,
   orderGroups,
   units,
+  products,
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
@@ -1898,15 +1900,25 @@ it("requires review when two phones together exceed the limit before either star
   ).toHaveProperty("state", "waiting");
 });
 
-async function approvedCheckout(expired = false, mixed = false) {
+async function approvedCheckout(
+  expired = false,
+  mixed: boolean | "chosen" | "automatic" | "cheap" = false,
+) {
   vi.useFakeTimers({ toFake: ["Date"], now: at });
   onTestFinished(() => void vi.useRealTimers());
   await FakeFiscalBackend.install(db);
-  const { deps, id, visit, table, v } = await waitingFirstOrder(
+  const {
+    deps,
+    id,
+    visit,
+    table,
+    v,
+    body: basket,
+  } = await waitingFirstOrder(
     true,
     orderFixture().then(async (fixture) => {
       const { body, v } = fixture;
-      if (mixed) {
+      if (mixed === true) {
         body.menuVersionId = await inTx(async (tx) => {
           await updateProduct(tx, v.productId.steak, { customerName: { es: "Grilled sirloin" } });
           return publishWorkingMenu(
@@ -1916,6 +1928,39 @@ async function approvedCheckout(expired = false, mixed = false) {
         });
         body.dishes.push({ ...body.dishes[0]!, key: "b", menuItemId: v.offer("cold") });
         body.expectedTotal = "30.00";
+      } else if (mixed) {
+        body.dishes.push({ ...body.dishes[0]!, key: "b", menuItemId: v.offer("cold") });
+        body.menuVersionId = await inTx(async (tx) => {
+          const full = (await VENUE_SERVICE.resolveZoneMainMenu(tx, v.zoneId, at))!;
+          const { id: menuId } = await createMenu(tx, {
+            kind: "set_menu",
+            name: "Lunch",
+            setPrice: mixed === "cheap" ? "20.00" : "25.00",
+          });
+          await addSetMenuDishes(
+            tx,
+            menuId,
+            [v.productId.cold, v.productId.steak].map((productId) => ({
+              productId,
+              excludedVariantIds: [],
+            })),
+          );
+          await addMember(tx, await requireMenuRoot(tx, full), { kind: "set_menu", menuId });
+          if (mixed === "chosen") {
+            const items = await tx.select().from(menuItems).where(eq(menuItems.menuId, menuId));
+            const picks = items.map(({ id }) => ({
+              menuItemId: id,
+              variantId: null,
+              options: [],
+              extras: [],
+            }));
+            Object.assign(body, {
+              dishes: [{ key: "lunch", kind: "set_menu", setMenuId: menuId, picks }],
+            });
+          }
+          return publishWorkingMenu(tx, full);
+        });
+        body.expectedTotal = mixed === "cheap" ? "20.00" : "25.00";
       }
       return fixture;
     }),
@@ -1968,7 +2013,7 @@ async function approvedCheckout(expired = false, mixed = false) {
         table: {
           orderId: id,
           what: { kind: "everything" },
-          toBill: mixed ? "30.00" : "22.00",
+          toBill: basket.expectedTotal,
           tip: "1.00",
           receipt: { kind: "email", email: "guest@example.org", language: "en" },
         },
@@ -2009,6 +2054,7 @@ it.each([false, true])(
       db.run(sql`insert into tenders (id,sale_id,method,amount,tip_amount,settled_at)
       values (${randomUUID()},${sale},'cash',500,0,${time})`);
     await db.insert(saleSettlements).values({ saleId: sale, settledAt: time });
+    await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
     expect(await recover()).toMatchObject({ received: 1, errors: [] });
     expect(await recover()).toMatchObject({ received: 0, errors: [] });
     if (manual) {
@@ -2060,6 +2106,8 @@ for (const marking of ["restore", "emergency_switch"] as const) {
       let paid = stage === "paid";
       if (paid) expect(await recover()).toMatchObject({ received: 1 });
       await inTx((tx) => leaveOpenBillsForStaffTx(tx, marking));
+      if (stage === "paying")
+        expect(await inTx((tx) => restoredCardIds(tx, order.acceptedBillId!))).toEqual([]);
       if (marking === "emergency_switch" && (stage === "paying" || stage === "expired")) {
         expect(await ticketsOf(partyId)).toEqual([]);
         expect(await db.select().from(sales)).toEqual([]);
@@ -2307,6 +2355,63 @@ async function checkGuestHold(
   expect(card.refundCalls).toMatchObject([{ amount }]);
   expect(await inTx((tx) => overpaidBillAlertSource().read({ tx, now: confirmed }))).toEqual([]);
 }
+
+it("settles when a cheap automatic set loses a course during payment", async () => {
+  const { visit, v, pay, recover } = await approvedCheckout(false, "cheap");
+  expect(await pay(visit.pass)).toMatchObject({ payment: { amount: "21.00" } });
+  const order = (await db.select().from(guestTableOrders).get())!;
+  await inTx((tx) => updateProduct(tx, v.productId.cold, { available: false }));
+  expect(await recover()).toMatchObject({ received: 1, errors: [] });
+  expect(await db.select().from(billPayments)).toMatchObject([
+    { state: "received", applied: 2000, held: 0, tip: 100 },
+  ]);
+  expect(await db.select().from(sales)).toMatchObject([{ total: 2000 }]);
+  const steak = await db
+    .select()
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.productId, v.productId.steak))
+    .get();
+  expect(await firedTicketLineIds(order.pending!.partyId!)).toEqual([steak!.id]);
+});
+
+it.each(["chosen", "automatic"] as const)(
+  "a %s set loses a course during payment",
+  async (kind) => {
+    const { visit, v, pay, recover } = await approvedCheckout(false, kind);
+    expect(await pay(visit.pass)).toMatchObject({ payment: { amount: "26.00" } });
+    const order = (await db.select().from(guestTableOrders).get())!;
+    await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
+    expect(await recover()).toMatchObject({ received: 1, errors: [] });
+    const whole = kind === "chosen";
+    expect(await db.select().from(billPayments)).toMatchObject([
+      whole ? { held: 2600, applied: 0, tip: 0 } : { held: 1700, applied: 800, tip: 100 },
+    ]);
+    expect(await db.select().from(sales)).toMatchObject(whole ? [] : [{ total: 800 }]);
+    expect(await firedTicketLineIds(order.pending!.partyId!)).toHaveLength(whole ? 0 : 1);
+  },
+);
+
+it.each(["period ends after", "stored product retired after"])(
+  "%s the guest starts paying",
+  async (reason) => {
+    const { visit, v, pay, recover, paymentDeps } = await approvedCheckout();
+    await pay(visit.pass);
+    if (reason === "period ends after") {
+      await db
+        .update(openingHours)
+        .set({ startsAt: "12:00", endsAt: "13:05" })
+        .where(eq(openingHours.kind, "period"));
+      paymentDeps.clock = clockAt(at.getTime() + 360000);
+    } else {
+      await db.update(products).set({ active: false }).where(eq(products.id, v.productId.steak));
+    }
+    expect(await recover()).toMatchObject({ received: 1, errors: [] });
+    expect(await db.select().from(billPayments)).toMatchObject([
+      { held: 2300, applied: 0, tip: 0 },
+    ]);
+    expect(await db.select().from(sales)).toEqual([]);
+  },
+);
 
 it("sends the surviving dish at the agreed price after a menu republication", async () => {
   const { visit, v, pay, recover, paymentDeps } = await approvedCheckout(false, true);

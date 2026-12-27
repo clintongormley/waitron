@@ -215,7 +215,11 @@ async function billRevision(tx: Transaction, billId: string): Promise<number> {
   return row!.revision;
 }
 
-export function oldPayments(tx: Transaction, billId?: string) {
+export function oldPayments(
+  tx: Transaction,
+  billId?: string,
+  state: "received" | "pending" = "received",
+) {
   const scope =
     billId === undefined
       ? sql`not exists (select 1 from handover_payment_differences d
@@ -233,7 +237,7 @@ export function oldPayments(tx: Transaction, billId?: string) {
   from working_orders w cross join bill_payments bp on bp.working_order_id=w.id
   cross join tenders t on t.bill_payment_id=bp.id
   cross join sales s on s.id=t.sale_id join handover_activations a on a.source_node_id=s.node_id
-  where ${scope} and bp.state='received'
+  where ${scope} and bp.state=${state}
     and w.before_restore=1 and w.status in ('open','placed')
     and not exists (select 1 from bill_reopenings br where br.working_order_id=w.id and br.closed_at is null)
     and (s.working_order_id=w.id or exists (select 1 from returned_sale_bills r
