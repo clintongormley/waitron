@@ -17,6 +17,7 @@ import { seedVenue } from "@waitron/db/testing/seed.js";
 import { startManagementSession } from "@waitron/identity";
 import {
   WORKFORCE_MIGRATIONS,
+  attendanceDays,
   absences,
   shiftSwaps,
   shifts,
@@ -659,6 +660,8 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
     expect(stale.status).toBe(409);
     expect(await stale.json()).toMatchObject({ error: { code: "absence.shifts_changed" } });
     expect((await decide("approved", await read())).status).toBe(204);
+    const days = await suite.db.select().from(attendanceDays);
+    expect(days.some((day) => day.businessDay === date)).toBe(true);
     expect((await decide("rejected")).status).toBe(404);
     const rejected = await seedRequestedAbsence();
     const url = `/management-api/absences/${rejected}/decide`;

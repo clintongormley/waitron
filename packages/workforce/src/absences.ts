@@ -1,3 +1,4 @@
+import { shiftLocalDate } from "./shift-local-date.js";
 import { isDeepStrictEqual } from "node:util";
 import { withdrawOpenSwaps, type ShiftTiming } from "./shift-swaps.js";
 import { sql } from "drizzle-orm";
@@ -62,17 +63,17 @@ async function affected(tx: Transaction, id: string) {
   const { rows } = await tx.execute<
     ShiftTiming & { id: string; version: string; status: string }
   >(sql`
-    select s.id, r.id as version, r.status, starts_at as startsAt, ends_at as endsAt,
+    select shifts.id, r.id as version, r.status, starts_at as startsAt, ends_at as endsAt,
       starts_offset_minutes as startsOffsetMinutes, ends_offset_minutes as endsOffsetMinutes
-    from absences a join shifts s on s.person_id=a.person_id
-    join roster_versions r on r.id=s.roster_version_id
+    from absences a join shifts on shifts.person_id=a.person_id
+    join roster_versions r on r.id=shifts.roster_version_id
     where a.id=${id} and r.status in ('published','draft')
-      and date(starts_at, starts_offset_minutes || ' minutes') between a.starts_on and a.ends_on
+      and ${shiftLocalDate} between a.starts_on and a.ends_on
     order by starts_at, ends_at, starts_offset_minutes, ends_offset_minutes`);
   const now = Date.now();
   const future = rows.filter((r) => Date.parse(r.startsAt) > now);
   const preview: { remove: ShiftTiming[]; keep: ShiftTiming[] } = { remove: [], keep: [] };
-  // A draft copy and its published shift describe one set of hours to cover.
+  // A draft and its published shift need one line when their hours match.
   const seen = new Set<string>();
   for (const { startsAt, endsAt, startsOffsetMinutes, endsOffsetMinutes } of rows) {
     const timing = { startsAt, endsAt, startsOffsetMinutes, endsOffsetMinutes };
@@ -159,8 +160,9 @@ export async function listPendingAbsences(tx: Transaction): Promise<PendingAbsen
     from absences
     where status = 'requested'
     order by absences.created_at`);
-  return Promise.all(
-    rows.map(async (r) => ({
+  const pending: PendingAbsenceRow[] = [];
+  for (const r of rows) {
+    pending.push({
       preview: (await affected(tx, r.id)).preview,
       id: r.id,
       personId: r.person_id,
@@ -170,6 +172,7 @@ export async function listPendingAbsences(tx: Transaction): Promise<PendingAbsen
       status: r.status,
       note: r.note,
       createdAt: r.created_at,
-    })),
-  );
+    });
+  }
+  return pending;
 }

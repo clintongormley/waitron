@@ -482,12 +482,8 @@ describe("decideSwap", () => {
         status: "accepted",
       });
       const date = side === "return" ? "2027-01-05" : "2027-01-04";
-      await insertAbsence(suite.db, {
-        personId: side === "return" ? requester : toPerson,
-        startsOn: date,
-        endsOn: date,
-        status: "approved",
-      });
+      const personId = side === "return" ? requester : toPerson;
+      await insertAbsence(suite.db, { personId, startsOn: date, endsOn: date, status: "approved" });
       const decide = (decision: "approved" | "rejected") =>
         run((tx) => decideSwap(tx, { swapId, decision, decidedByPersonId: null }));
       await expect(decide("approved")).rejects.toMatchObject({ code: "swap.not_found" });
