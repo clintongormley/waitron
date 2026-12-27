@@ -941,8 +941,13 @@ forms before release.
     with its unit: `Iberian ham 200 g`, `Hake 1 kg`
   - the bill the till shows a guest: `Jamón ibérico cortado 200 g`, `Lubina 1,25 kg`,
     `Pimientos de Padrón × 2`, and one counted dish or set menu by its name alone, `Tortilla`. The
-    amount is written in the bill's language. There is no amount column: names and discounts start
-    at the row's left edge, and a long name wraps. `200 g`, `1,25 kg` and `× 2` are never split
+    amount is written in the bill's language. There is no amount column: dish names and discounts
+    start at the row's left edge, and a long name wraps. Each extra has a row of its own under its
+    dish, 16 px in, with its amount over all the dishes on that row and its own price, `Bread × 4`.
+    The dish's price leaves its extras out. A set menu's dish at no extra cost shows no price above
+    its paid extras, and an extra's price has no plus (the extras: the watcher, 27 Dec 2026 14:19,
+    A2527, #7533; the 16 px and the missing plus are as built; not an owner decision).
+    `200 g`, `1,25 kg` and `× 2` are never split
     between two lines; a venue's own long unit can wrap. The amount after the dish: the owner, 25
     Dec 2026 09:43, "But on Aquí tiene su cuenta, i see the quantities are before the dish, unlike
     everywhere else". Each weighed dish has a row of its own, as on the receipt (not an owner
@@ -956,10 +961,11 @@ forms before release.
     discount's line. It is left out on a corrected receipt, and when that price times the amount,
     rounded to the cent, is not the amount printed. The price per kilogram: owner, 24 Dec 2026
     13:01; when it is left out: not an owner decision
-  - the guest's own phone: **Our order**, its extras included, **Choose dishes** and the names under
+  - the guest's own phone: **Our order**, **Choose dishes** and the names under
     **What I ordered** (#7213), a table order being sent, the extras and set-menu dishes in **Your
     order**, Order again, the collection payment page, and a set menu's course that takes several,
-    `Starter × 2`, on the printed menu too. An extra's count is for one dish. A course that takes
+    `Starter × 2`, on the printed menu too. An extra's count is for one dish, except on the bill
+    in **Our order**, where it is for all the dishes on its row. A course that takes
     several from a choice of two is in brackets, `(Dessert or Coffee) × 2`. In **Your order** a
     dish's own amount is its round count, between the name and the price; while the order is sent it
     is words after the name. The amount after the dish: the owner, 25 Dec 2026 09:43, as above, and
@@ -996,7 +1002,8 @@ forms before release.
 
   **Rule, extras and units on receipts and invoices:** an extra shows its total over its dishes, on
   the roll, on A4 and on a full invoice: two burgers with two cheese each read `Queso × 4` on a
-  receipt. One extra on one dish is its name alone on a simplified receipt. Screens and kitchen
+  receipt. One extra on one dish is its name alone on a simplified receipt. The bill the
+  till shows a guest and the bill in **Our order** show that total too. Other screens and kitchen
   paper show an extra's amount for one dish instead: a parked row of two Bocadillo, each with two
   Cheese, reads `Cheese × 2`. A venue's own counted unit prints with the amount (`Vino 2 bot`); only
   the built-in "each" unit, or a whole amount in a unit named like it, is written as a bare count.
@@ -1648,6 +1655,7 @@ file alone is in `docs/superpowers/specs/`.
 
 - **Use:** `wt-data-table` for every list and report: white rounded card, small grey headings, lines between rows, a bold Total row under a dark line. A column of numbers or money takes the table's `numeric: true` column option: heading and figures on the right, even-width digits (Products, Set menus and Menu Structure's Price; Orders' Total and Still owed; the Adjustment report, Invoices). Filters live in its Filters panel; each chosen one shows as a tag with ✕ and Clear all. A date filter is the one exception: `wt-date-range-filter`, its own chip at the front of the toolbar, naming the range and listing ready-made ranges and From / To; every other filter goes in the Filters panel, never beside it as a chip (`mockups/2026-12-02-report-tables/option-filters-A.png`). Every dashboard table shows its configured toolbar at every list size, including zero rows. Filters sits at the left, Search comes next, and the column chooser sits at the right; a phone list drawn one row per item drops the chooser (see List rows). The number of filters in use sits inside the Filters button, beside the funnel, in every table with the shared Filters button. Till one-choice filters: `choiceChip`.
 - **A report's figures:** a figure or table stands on its heading, column names and amounts, with no sentence beside it explaining how it was worked out (Do's and Don'ts).
+- **Top sellers (Overview, Sales & takings):** its amounts are headed **Net** («Neto»), the category table's word for amounts before VAT (the watcher, 27 Dec 2026 13:55; A2527, #7533; not an owner decision).
 - **By department (Overview, Sales & takings):** the department's name stays at the start while the table scrolls sideways, with a dividing line beside it only while there is more to scroll; the table's explanation is in the help bubble beside its heading.
 - **Owner decision, By department:** 11 Dec 2026 ([receipts](docs/developers/design-decisions.md#tables-and-their-filters)).
 - **Tips by person (Sales & takings):** Person first, staying at the start while the table scrolls sideways, then Tips, then one column per department in name order, with the hours small and grey under each amount. In a venue with one department, the columns are Person, Hours and Tips, with no Hours column when no row has hours; a venue with several shows the department's column, and no Hours column, even when only one of them has tips. No hours show under a tip given back on another day. "Not shared out" is the last row before Total. It has the same remembered column chooser as Tender by device: Hours, or any department, can be hidden; Person and Tips always show. Person stays first and the other columns can be moved. With only Person and Tips there is no chooser.
@@ -1820,6 +1828,10 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
   as drawn (Recommended)", 10 Dec 2026. The badge beside the name, and Take a float in Cash alongside
   the card under the name: the watcher, 16 Dec 2026 (#6216). The badge on Cash and Other card
   machine: the owner, 23 Dec 2026 12:08, "Yes, on those two pages (Recommended)" (A2305, #7008).
+- **Where the Dashboard's kept emails are:** a staff invitation kept on the box names the page as
+  the person sees it: **Email** in Preparation, **Email inbox** («Bandeja de correo») in Demo. In
+  Preparation the page search finds Email by either name (the watcher, 27 Dec 2026 13:55; A2527,
+  #7533; not an owner decision).
 - **You:** the person's row ends in an arrow and opens You: their name and email, then Department
   («Departamento») on its own, only while clocked in or on a break and on several departments' tips
   lists, then My hours and My schedule, then Change PIN, Language and Phone. Department opens a page
@@ -4316,7 +4328,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   title, one line per booking with a warning icon, worded as in the Seat window («La reserva de
   «Garcia» empieza en Table 12 a las 21:30.»); a joined table is named by its own saved name. The
   editor draws the box itself until a shared warning strip exists (the watcher, 20 Dec 2026 01:39;
-  A2109, #6486; not an owner decision).
+  A2109, #6486; not an owner decision). The editor stays open after Save. The button beside Save
+  says **Close** while nothing is unsaved and **Cancel** once something is (the watcher, 27 Dec 2026
+  13:55; A2527, #7533; not an owner decision).
 - **Calendar:** `mockups/2026-11-29-calendar-colour/` `q1b`, `q2`, `q3`, `q4`, `q4b`, `s2`, `s3`,
   `s4`, `h1`, `d1`, `m1`. Spec: `2026-11-29-calendar-redesign-design.md` §3. Approved 29 Nov. Its Year/Month/Week switch and painter rows take
   one-of-each round 10.
@@ -4887,13 +4901,18 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   table's menus. A set menu, and a dish ordered inside it with its choices and extras, take their
   names from the version of that set menu recorded on the bill, even after it changes or leaves the
   menu (the watcher, 23 Dec 2026 23:30 and 23:52; not an owner decision). A row is the name, then
-  the amount ("Water × 2", "Ham 350 g"; one counted dish is its name alone), its choices and extras
-  in grey under it, an extra with its count for one dish ("Medium, Bread × 2"), with the price level
-  with the name and the
-  kitchen's word under the price as a status badge: Not started, Sent, Being prepared, Ready or
+  the amount ("Water × 2", "Ham 350 g"; one counted dish is its name alone), its choices in grey
+  under it ("Medium"), with the price level with the name and the kitchen's word under the price as
+  a status badge. Each extra follows on a line of its own, 16 px in and grey, with its count or
+  weight over all the dishes on the row and its own price level with it ("Bread × 4",
+  "Butter 120 g"). The dish's price leaves its extras out. **Change** comes after the extras (the
+  extras: the watcher, 27 Dec 2026 14:19, A2527, #7533; not an owner decision). The kitchen's words
+  are Not started, Sent, Being prepared, Ready or
   Served, or Later when a dish waits and its course cannot say what it follows. A set menu's dish
   says "In Lunch special" («En Menú del día») in grey and shows no price, or a supplement as
-  "+€2.00"; the set follows the dishes with its one price. A cancelled dish that is still charged
+  "+€2.00"; a paid extra on it shows its own price without a plus, and a free one shows none (as
+  built; not an owner decision); the set follows the dishes with its one price. A cancelled
+  dish that is still charged
   keeps its price and says "Cancelled, charged" («Cancelado, se cobra») in place of the kitchen's
   word; when only part of a row is cancelled, "1 cancelled, charged" («Cancelaciones con cargo: 1»)
   shows above the kitchen's word. A cancelled dish that is not charged is not shown. Then
