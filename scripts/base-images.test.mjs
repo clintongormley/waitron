@@ -44,6 +44,7 @@ function run(env = {}, success = true) {
     env,
   });
   expect(result.status === 0, result.stderr).toBe(success);
+  if (env.DEBIAN === "fail") expect(result.stderr).toContain("not checked");
   return result.stdout.trim();
 }
 

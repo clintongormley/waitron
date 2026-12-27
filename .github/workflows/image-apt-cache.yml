@@ -98,7 +98,8 @@ jobs:
                 select($name | test("^(node:[0-9.]+-slim|debian:trixie-slim)$")) |
                 [$name, .digest.sha256] | @tsv')
             read -r name old <<< "$base"
-            index=$(docker buildx imagetools inspect "$name" --format '{{.Manifest.Digest}}')
+            index=$(docker buildx imagetools inspect "$name" --format '{{.Manifest.Digest}}') ||
+              { echo "::error::Released base images not checked ($name lookup failed)" >&2; exit 1; }
             [[ $old =~ ^[a-f0-9]{64}$ && $index =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "Invalid digest for $ref ($name)" >&2; exit 1; }
             if [[ sha256:$old != "$index" ]]; then
               changes+="$release $name $old → ${index#sha256:} $image"$'\n'
