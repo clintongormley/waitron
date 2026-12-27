@@ -130,7 +130,7 @@ export class TillModifierPicker extends LitElement {
   ];
 
   @property({ attribute: false }) product!: TillProduct;
-
+  /** The saved amount is the upper limit while this size is sold out. */
   @property() quantity = "1";
 
   /** Picks no offered list carries that the row keeps: those a Save keeps or, on a read-only row,
@@ -729,7 +729,7 @@ export class TillModifierPicker extends LitElement {
             this.recordedExtraLabel,
           )
         : html`${
-            raised
+            raised && !typesAmount
               ? html`<p class="refusal" role="alert">${t("basket.blocked.unavailable")}</p>`
               : nothing
           }
@@ -769,7 +769,7 @@ export class TillModifierPicker extends LitElement {
           ? undefined
           : adding
             ? this.#renderQuantityField()
-            : html`${typesAmount ? this.#renderQuantityField() : nothing}
+            : html`${typesAmount ? this.#renderQuantityField(raised) : nothing}
                 <slot name="line-details"></slot>${renderStaleExtras(stale)}
                 ${this.#renderRetainedExtras()}`,
       facts: adding
@@ -817,7 +817,7 @@ export class TillModifierPicker extends LitElement {
     });
   }
 
-  #renderQuantityField() {
+  #renderQuantityField(raised = false) {
     const product = this.#selectedProduct;
     const error =
       !this.feedback.attempted || !this.#quantityInvalid()
@@ -832,7 +832,7 @@ export class TillModifierPicker extends LitElement {
       inline: this.inline,
       value: typed ?? typedAmount(quantity, product),
       padValue: typed ?? "",
-      error,
+      error: raised ? t("basket.blocked.unavailable") : error,
       needsMinimum: this.feedback.attempted && this.#quantityBelowMinimum(),
       counts: this.#countsQuantity,
       onChange: (event, value) => this.#takeQuantity(event, value),

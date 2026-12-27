@@ -966,7 +966,12 @@ describe("editing a row through the dish options panel", () => {
     await basket.updateComplete;
     await picker.updateComplete;
     expect(save(picker)!.disabled).toBe(true);
-    expect(picker.shadowRoot!.textContent).toContain("Sold out");
+    if (kind === "weight") {
+      const field = picker.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+        'wt-price-input[name="quantity"]',
+      )!;
+      expect(field.error).toBe("Sold out");
+    } else expect(picker.shadowRoot!.textContent).toContain("Sold out");
   });
 
   it("the options for a sold-out dish allow fewer portions but no more", async () => {
