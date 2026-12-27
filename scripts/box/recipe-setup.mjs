@@ -129,10 +129,12 @@ export function installedFailures(expected, installedUuid, first, again) {
   return [...new Set(failures)];
 }
 
+// The console's login prompt has no line end, so a marker can stand right behind it.
 export function rigLine(serial, prefix) {
   return stripVTControlCharacters(serial)
     .split(/\r?\n/)
     .slice(0, -1)
+    .map((line) => line.replace(/^\S+ login: /, ""))
     .find((line) => line.startsWith(prefix))
     ?.slice(prefix.length);
 }
