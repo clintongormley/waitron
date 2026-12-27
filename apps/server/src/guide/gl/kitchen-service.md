@@ -134,14 +134,14 @@ A cabeceira indica por orde as quendas dos pratos impresos debaixo dela, por exe
 
 ## Volver imprimir o orixinal e revisar os avisos {#reprints}
 
-Cando a impresora volva conectarse, comproba se xa serviches ou anulaches os pratos das comandas que cheguen tarde. Unha comanda xa enviada á impresora aínda pode imprimirse e podes recibir por separado unha anulación, un traslado, unha nota do pedido ou un cambio que Waitron non puidese relacionar cunha comanda.
+Waitron non imprime unha comanda pendente cando todos os seus pratos xa se serviron ou anularon. Unha reimpresión que pidas si se imprime. Unha comanda xa enviada á impresora pode saír tarde, así que comproba se os seus pratos xa se serviron ou anularon. Unha anulación, un traslado, unha nota do pedido ou un cambio que Waitron non puidese relacionar cunha comanda pode imprimirse sen a comanda orixinal.
 
 Ao volver imprimir repítese o bloque orixinal de alerxias sen emitir outro aviso de corrección.
 Consulta por separado os avisos pendentes da estación. Ao repartir pratos entre contas, as
 indicacións do comensal consérvanse co traballo que lle queda á estación en cada conta.
 
-Na cabeceira verás a hora da reimpresión (`*** REIMPRESIÓN 15:20 ***`). A hora baixo o número
-de pedido segue sendo a do envío do primeiro prato. As dúas horas corresponden ao fuso horario do local.
+Na cabeceira verás a hora da reimpresión (`*** REIMPRESIÓN 15:20 ***`). A hora da dereita
+indica cando se enviou o primeiro prato. As dúas horas corresponden ao fuso horario do local.
 
 ## Manter os pratos á vista ata rematar o servizo {#service-lifetime}
 

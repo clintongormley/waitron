@@ -154,10 +154,7 @@ async function firedFromHold(
 
 const cancelledBurger = [
   "*** HOLD LIFTED ***",
-  "Grill",
-  "Split extras",
-  "Order 1",
-  LATER_CLOCK,
+  `Split extras · Order 1 · Grill`.padEnd(37) + LATER_CLOCK,
   "GROUP 1",
   "BURG × 1",
   "",
@@ -403,8 +400,8 @@ describe("A773 hold paper: extras off and moves", () => {
         expect(reprinted[0]![0]).toBe("*** REPRINT 13:10 ***");
         expect(reprinted[0]![1]).toBe("*** HOLD ***");
         expect(reprinted[0]!.filter((text) => text === "BURG × 1")).toHaveLength(1);
-        expect(reprinted[0]).toContain("13:00");
-        expect(reprinted[0]).not.toContain("13:05");
+        expect(reprinted[0]![2]).toBe("Split extras · Order 1 · Grill".padEnd(37) + "13:00");
+        expect(reprinted[0]!.join("\n")).not.toContain("13:05");
       }
       expect(after.fryer).toEqual(before.fryer);
       expect(
@@ -456,10 +453,7 @@ describe("A773 hold paper: extras off and moves", () => {
       const added = (name: string) => after[name]!.slice(before[name]!.length);
       const grill = [
         "*** HOLD CHANGED ***",
-        "Grill",
-        "Split extras",
-        "Order 1",
-        LATER_CLOCK,
+        `Split extras · Order 1 · Grill`.padEnd(37) + LATER_CLOCK,
         "GROUP 1",
         "BURG × 1",
         "  CANCEL: CHIPS",
@@ -467,10 +461,7 @@ describe("A773 hold paper: extras off and moves", () => {
       ];
       const fryer = [
         "*** HOLD LIFTED ***",
-        "Fryer",
-        "Split extras",
-        "Order 1",
-        LATER_CLOCK,
+        `Split extras · Order 1 · Fryer`.padEnd(37) + LATER_CLOCK,
         "GROUP 1",
         "CHIPS × 1",
         "  > for BURG at Grill",
@@ -630,10 +621,7 @@ describe("A773 hold paper: extras off and moves", () => {
 
   const holdSlip = (station: string, from: string) => [
     "*** HOLD ***",
-    station,
-    "Split extras",
-    "Order 1",
-    LATER_CLOCK,
+    `Split extras · Order 1 · ${station}`.padEnd(37) + LATER_CLOCK,
     `From ${from}`,
     "GROUP 1",
     "BURG × 1",
@@ -641,7 +629,7 @@ describe("A773 hold paper: extras off and moves", () => {
   ];
   const cancelledAt = (station: string) => [
     cancelledBurger[0]!,
-    station,
+    `Split extras · Order 1 · ${station}`.padEnd(37) + LATER_CLOCK,
     ...cancelledBurger.slice(2),
   ];
 
@@ -748,10 +736,7 @@ describe("A773 hold paper: edits", () => {
       const added = (name: string) => after[name]!.slice(before[name]!.length);
       const cut = [
         "*** HOLD LIFTED ***",
-        "Grill",
-        "Split extras",
-        "Order 1",
-        LATER_CLOCK,
+        `Split extras · Order 1 · Grill`.padEnd(37) + LATER_CLOCK,
         "GROUP 1",
         "BURG × 1",
         "",
@@ -839,10 +824,7 @@ describe("A773 hold paper: added work", () => {
 
   const changed = (station: string, ...lines: string[]) => [
     "*** HOLD CHANGED ***",
-    station,
-    "Split extras",
-    "Order 1",
-    LATER_CLOCK,
+    `Split extras · Order 1 · ${station}`.padEnd(37) + LATER_CLOCK,
     "GROUP 1",
     ...lines,
     "",
@@ -1343,10 +1325,7 @@ describe("A773 hold paper: cancels of a whole dish, and released work", () => {
       const grill = [...cancelledBurger.slice(0, -1), "  > with CHIPS from Fryer", ""];
       const fryer = [
         "*** HOLD LIFTED ***",
-        "Fryer",
-        "Split extras",
-        "Order 1",
-        LATER_CLOCK,
+        `Split extras · Order 1 · Fryer`.padEnd(37) + LATER_CLOCK,
         "GROUP 1",
         "CHIPS × 1",
         "  > for BURG at Grill",
@@ -1483,12 +1462,12 @@ describe("A773 hold paper: cancels of a whole dish, and released work", () => {
         const after = await slips(tx, venue);
         const added = (name: string) => after[name]!.slice(before[name]!.length);
         const word = "*** CANCELLED ***";
-        const head = ["Split extras", "Order 1", LATER_CLOCK];
-        const grill = [word, "Grill", ...head, "BURG × 1", "  > with CHIPS from Fryer", ""];
+        const head = (station: string) =>
+          `Split extras · Order 1 · ${station}`.padEnd(37) + LATER_CLOCK;
+        const grill = [word, head("Grill"), "BURG × 1", "  > with CHIPS from Fryer", ""];
         const fryer = [
           word,
-          "Fryer",
-          ...head,
+          head("Fryer"),
           "CHIPS × 1",
           "  > for BURG at Grill",
           "  Contains: Cereals containing gluten",

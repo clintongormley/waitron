@@ -74,7 +74,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { moveLinesToGroup } from "./testing/group-composition-fixture.js";
 import { joinTables, moveGuests, splitTable } from "./testing/table-action-fixture.js";
-import { printedLines } from "./testing/decode-ticket.js";
+import { movedSlip, printedLines, timedHeading } from "./testing/decode-ticket.js";
 import { setStationPrinting } from "./testing/station-printing.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { setCourseWarningMinutes } from "./testing/release-reminder.js";
@@ -1820,20 +1820,6 @@ async function printed(printerId: string): Promise<string[][]> {
   return jobs.map((job) => printedLines(job.payload));
 }
 
-/** A MOVED slip's printed lines, its time matched by shape. */
-function movedSlip(station: string, orderLine: string, from: string, to: string, dishes: string[]) {
-  return [
-    `*** ${words.moved} ***`,
-    station,
-    orderLine,
-    `${words.fromPlace}${from}`,
-    `${words.toPlace}${to}`,
-    expect.stringMatching(/^\d\d:\d\d$/),
-    ...dishes,
-    "",
-  ];
-}
-
 /**
  * Grill (Burger, Torte) and Pastry (Flan), each with its own printer, Pastry printing held work
  * when `holdPaper` and Grill when `grillHoldPaper`. A party at Table 5: Bill 1 keeps a fired water line and the held Flan; Bill 2 has a fired
@@ -1990,10 +1976,8 @@ describe("A803 waiting copy: kitchen paper", () => {
   ) {
     return [
       `*** ${words.fire} ***`,
+      timedHeading(`${table} · ${words.order} ${billNumber}`),
       station,
-      table,
-      `${words.order} ${billNumber}`,
-      expect.stringMatching(/^\d\d:\d\d$/),
       `${words.group} ${group} · DESSERTS`,
       dish,
       "",
@@ -2132,9 +2116,11 @@ describe("A803 waiting copy: kitchen paper", () => {
     const orderLine = await orderLineOf(t.bill2);
     const slips = (await printed(t.grill.printer))
       .slice(mark)
-      .filter((lines) => lines[0] === `*** ${words.moved} ***` && lines[2] === orderLine);
+      .filter(
+        (lines) => lines[0] === `*** ${words.moved} ***` && lines[1]?.startsWith(`${orderLine} · `),
+      );
     expect(slips).toHaveLength(1);
-    expect(slips[0]!.slice(6)).toEqual([
+    expect(slips[0]!.slice(4)).toEqual([
       "BURG × 1",
       words.hold,
       `${words.group} 2 · DESSERTS`,
@@ -2939,10 +2925,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       expect(await releaseCake(t)).toEqual([
         [
           `*** ${words.fire} ***`,
-          t.grill.name,
-          "",
-          await orderLineOf(t.bill2),
-          expect.stringMatching(/^\d\d:\d\d$/),
+          timedHeading(`${await orderLineOf(t.bill2)} · ${t.grill.name}`),
           "SLICE × 1",
           "",
         ],
@@ -2981,10 +2964,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       expect(await releaseCake(t)).toEqual([
         [
           `*** ${words.fire} ***`,
-          t.grill.name,
-          "",
-          await orderLineOf(t.bill2),
-          expect.stringMatching(/^\d\d:\d\d$/),
+          timedHeading(`${await orderLineOf(t.bill2)} · ${t.grill.name}`),
           "SLICE × 1",
           "",
         ],
@@ -3092,10 +3072,8 @@ describe("A803 waiting copy: kitchen paper", () => {
       ]);
       expect((await printed(t.pastry.printer)).slice(mark.pastry)).toEqual([
         [
+          timedHeading(`${table8} · ${await orderLineOf(t.bill2)}`),
           t.pastry.name,
-          table8,
-          await orderLineOf(t.bill2),
-          expect.stringMatching(/^\d\d:\d\d$/),
           `${words.group} 2 · DESSERTS`,
           "FLAN × 1",
           "",
@@ -3145,9 +3123,12 @@ describe("A803 waiting copy: kitchen paper", () => {
       const orderLine = await orderLineOf(t.bill2);
       const slips = (await printed(t.grill.printer))
         .slice(mark)
-        .filter((lines) => lines[0] === `*** ${words.moved} ***` && lines[2] === orderLine);
+        .filter(
+          (lines) =>
+            lines[0] === `*** ${words.moved} ***` && lines[1]?.startsWith(`${orderLine} · `),
+        );
       expect(slips).toHaveLength(1);
-      expect(slips[0]!.slice(6)).toEqual([
+      expect(slips[0]!.slice(4)).toEqual([
         "BURG × 1",
         words.hold,
         `${words.group} 2 · DESSERTS`,
@@ -3209,9 +3190,12 @@ describe("A803 waiting copy: kitchen paper", () => {
       const orderLine = await orderLineOf(t.bill2);
       const slips = (await printed(t.grill.printer))
         .slice(mark)
-        .filter((lines) => lines[0] === `*** ${words.moved} ***` && lines[2] === orderLine);
+        .filter(
+          (lines) =>
+            lines[0] === `*** ${words.moved} ***` && lines[1]?.startsWith(`${orderLine} · `),
+        );
       expect(slips).toHaveLength(1);
-      expect(slips[0]!.slice(6)).toEqual(["BURG × 1", ""]);
+      expect(slips[0]!.slice(4)).toEqual(["BURG × 1", ""]);
       await answerNoAllergies(partyId);
       const released = await releaseCake(t);
       expect(released).toEqual([expect.arrayContaining(["SLICE × 1"])]);

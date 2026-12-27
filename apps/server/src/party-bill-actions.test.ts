@@ -1395,11 +1395,9 @@ describe("sent work moved between a party's bills at two of its tables", () => {
     const tables = `Patio ${label}, Terrace ${label}`;
     return [
       "*** MOVIDO ***",
-      expect.any(String),
-      `Pedido ${numbers}`,
+      expect.stringMatching(new RegExp(`^Pedido ${numbers} · .+ +\\d\\d:\\d\\d$`)),
       `De: ${tables}`,
       `A:  ${tables}`,
-      expect.stringMatching(/^\d\d:\d\d$/),
       ...dishes,
       "",
     ];

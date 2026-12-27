@@ -274,10 +274,7 @@ describe("A773 requested lifecycle: alerts and slips", () => {
       const after = await allSlips(tx, venue);
       const head = [
         "*** HOLD CHANGED ***",
-        "Grill",
-        "Split extras",
-        "Order 1",
-        LATER_CLOCK,
+        `Split extras · Order 1 · Grill`.padEnd(37) + LATER_CLOCK,
         "GROUP 1",
       ];
       const pair = [

@@ -45,7 +45,7 @@ import { moveLinesToGroup, submitGroups } from "./testing/group-composition-fixt
 import { printingAlertSource } from "./alert-sources.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { JOBS_WAITING_MS, printersInTrouble } from "./print-job-trouble.js";
-import { printedLines } from "./testing/decode-ticket.js";
+import { printedLines, timedHeading } from "./testing/decode-ticket.js";
 import "./errors.js";
 import {
   mergeBills as mergeBillsCommand,
@@ -1041,7 +1041,6 @@ describe("the printer's alert counts what the table counts", () => {
 });
 
 describe("a failed HOLD ticket (service plan Task 6)", () => {
-  const TIME = expect.stringMatching(/^\d\d:\d\d$/);
   const REPRINTED = expect.stringMatching(/^\*\*\* REPRINT \d\d:\d\d \*\*\*$/);
 
   it("shows on Table 4 and on its station's card, as a failed fire ticket does", async () => {
@@ -1110,12 +1109,11 @@ describe("a failed HOLD ticket (service plan Task 6)", () => {
     const [, reprint] = await jobsAt(v.kitchenPrinterId);
     expect(reprint!.lines).toEqual([
       REPRINTED,
-      ...hold!.lines.slice(0, 4),
-      TIME,
+      ...hold!.lines.slice(0, 2),
       "GROUP 1",
       `${DISHES.burger.kitchen} × 2`,
     ]);
-    expect(hold!.lines.slice(5)).toEqual(["GROUP 1", `${DISHES.burger.kitchen} × 2`]);
+    expect(hold!.lines.slice(2)).toEqual(["GROUP 1", `${DISHES.burger.kitchen} × 2`]);
     expect(await problemsOf(table4.partyId)).toHaveLength(1);
 
     await setJob(reprint!.id, { status: "done" });
@@ -1141,7 +1139,9 @@ describe("a failed HOLD ticket (service plan Task 6)", () => {
 
     await inTx((tx) => reprintOrderTickets(tx, v.cfg, table4.tabId));
 
-    const head = (station: string) => [station, "Table 4", fire!.lines[2], TIME];
+    const head = (station: string) => [
+      timedHeading(`Table 4 · ${fire!.lines[0]!.split(" · ")[1]} · ${station}`),
+    ];
     const kitchenStationId = (await jobsAt(v.kitchenPrinterId)).slice(2);
     expect(kitchenStationId.map((job) => job.lines)).toEqual([
       [
@@ -1211,7 +1211,7 @@ describe("a failed HOLD ticket (service plan Task 6)", () => {
 
   // Fails if a reprint prints the reprint time under the order, or the first-fired dish's time
   // rather than the earliest, or the HOLD part takes the fired part's time.
-  it("A808 prints the reprint time in the heading and each part's original send time below the order", async () => {
+  it("A808 prints the reprint time in the heading and each part's original send time beside the order", async () => {
     const v = await holdingVenue();
     const table4 = await seated(v, "Table 4");
     const { groups } = await submit(v, table4.partyId, [
@@ -1256,20 +1256,12 @@ describe("a failed HOLD ticket (service plan Task 6)", () => {
     const lines = reprint!.lines;
     const heldAt = lines.lastIndexOf("*** REPRINT 15:20 ***");
     expect(heldAt).toBeGreaterThan(0);
-    expect(lines.slice(0, 5)).toEqual([
-      "*** REPRINT 15:20 ***",
-      "Kitchen",
-      "Table 4",
-      lines[3],
-      "14:05",
-    ]);
+    const title = `Table 4 · ${lines[1]!.split(" · ")[1]} · Kitchen`.padEnd(37);
+    expect(lines.slice(0, 2)).toEqual(["*** REPRINT 15:20 ***", title + "14:05"]);
     expect(lines.slice(heldAt)).toEqual([
       "*** REPRINT 15:20 ***",
       "*** HOLD ***",
-      "Kitchen",
-      "Table 4",
-      lines[3],
-      "14:10",
+      title + "14:10",
       "GROUP 2",
       `${DISHES.fish.kitchen} × 1`,
     ]);
@@ -1287,12 +1279,7 @@ describe("a failed HOLD ticket (service plan Task 6)", () => {
     await inTx((tx) => reprintOrderTickets(tx, v.cfg, table4.tabId));
 
     const [fire, reprint] = await jobsAt(v.kitchenPrinterId);
-    expect(reprint!.lines).toEqual([
-      REPRINTED,
-      ...fire!.lines.slice(0, 3),
-      TIME,
-      ...fire!.lines.slice(4),
-    ]);
+    expect(reprint!.lines).toEqual([REPRINTED, ...fire!.lines]);
     expect(fire!.lines.at(-1)).toBe(`${DISHES.burger.kitchen} × 1`);
   });
 
@@ -1312,12 +1299,7 @@ describe("a failed HOLD ticket (service plan Task 6)", () => {
     await inTx((tx) => reprintOrderTickets(tx, v.cfg, table4.tabId));
 
     const [, , reprint] = await jobsAt(v.kitchenPrinterId);
-    expect(reprint!.lines).toEqual([
-      REPRINTED,
-      ...hold!.lines.slice(1, 4),
-      TIME,
-      ...hold!.lines.slice(5),
-    ]);
+    expect(reprint!.lines).toEqual([REPRINTED, ...hold!.lines.slice(1)]);
     await setJob(reprint!.id, { status: "done" });
     expect(await problemsOf(table4.partyId)).toEqual([]);
   });
@@ -1346,21 +1328,17 @@ describe("a failed HOLD ticket (service plan Task 6)", () => {
     const reprint = (await jobsAt(v.kitchenPrinterId)).at(-1)!;
     // Both tables now seat the merged bill and the header names them together (spec decision 9);
     // their order is not this test's subject.
-    const table = expect.stringMatching(/^Table (4, Table 5|5, Table 4)$/);
+    const table = expect.stringMatching(
+      /^Table (4, Table 5|5, Table 4) · Order \d+ · Kitchen +\d\d:\d\d$/,
+    );
     expect(reprint.lines).toEqual([
       REPRINTED,
-      "Kitchen",
       table,
-      expect.any(String),
-      TIME,
       expect.stringMatching(/^GROUP 1 · Table (4, Table 5|5, Table 4)$/),
       `${DISHES.fish.kitchen} × 1`,
       REPRINTED,
       "*** HOLD ***",
-      "Kitchen",
       table,
-      expect.any(String),
-      TIME,
       "GROUP 1 · Table 4",
       `${DISHES.burger.kitchen} × 1`,
     ]);

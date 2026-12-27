@@ -830,9 +830,12 @@ describe("A773 requested lifecycle", () => {
       // A slip's table, order number and time differ between two parties.
       .map((job) => {
         const lines = printedLines(job.payload);
-        expect(lines).toContain(orderLine);
+        expect(lines.some((line) => line.split(" · ").includes(orderLine))).toBe(true);
         return lines.map((line) =>
-          line === orderLine || /^(M-[0-9a-f]{8}|\d\d:\d\d)$/.test(line) ? "<varies>" : line,
+          line
+            .replace(/^M-[0-9a-f]{8} · /, "")
+            .replace(orderLine, "<order>")
+            .replace(/ +\d\d:\d\d$/, ""),
         );
       });
     const byDish = KITCHEN.map((name) =>

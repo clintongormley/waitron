@@ -125,14 +125,14 @@ order: **GROUP 3 · STARTERS, MAINS**. A reprint shows them as they are when you
 
 ## Reprint the original, then check its notices {#reprints}
 
-When the printer reconnects, check late tickets against the dishes already served or cancelled. A ticket already sent to the printer can still print, and you may receive a cancellation, a move, an order note or an unmatched change without the original ticket.
+Waitron doesn't print a ticket still in the queue once every dish on it has been served or cancelled. A reprint you ask for still prints. A ticket already sent to the printer can come out late, so check whether its dishes have been served or cancelled. A cancellation, a move, an order note or a change Waitron couldn't match to a ticket can print without the original ticket.
 
 A reprint repeats the original allergy block. It does not issue another correction notice, so
 check the station's outstanding notices separately. Splitting dishes between bills keeps the
 copies with the resulting station work; it does not replace the guest's instructions.
 
-A reprint's heading shows when it was reprinted (`*** REPRINT 15:20 ***`). The time under the
-order number stays the time the first of its dishes was sent. Read both times in your venue's
+A reprint's heading shows when it was reprinted (`*** REPRINT 15:20 ***`). The time on the right
+shows when the first dish was sent. Read both times in your venue's
 time zone.
 
 ## Keep food visible until service ends {#service-lifetime}

@@ -51,7 +51,7 @@ import { attachPrinterToStation } from "../station-printers.js";
 import type { DeviceRequestConfig, TradingContext } from "../trading-context.js";
 import { createOpenOrder } from "../working-order-open.js";
 import { transferItems, cutParts, splitBill } from "./bill-action-fixture.js";
-import { printedLines } from "./decode-ticket.js";
+import { printedLines, timedHeading } from "./decode-ticket.js";
 import { floorLabelSuffix } from "./floor-label.js";
 import { moveLinesToGroup } from "./group-composition-fixture.js";
 import { submitGroups, placeGroupedRound } from "./group-submit-fixture.js";
@@ -547,8 +547,12 @@ export async function splitToCheck(
 export function ticketLines(ticket: string): string[] {
   return ticket.split("\n").filter((text) => text !== "");
 }
-/** What a kitchen ticket for this bill of the party prints under its mark: station, table, bill, time. */
 export async function billHead(v: Venue, s: Seated, billId: string): Promise<unknown[]> {
+  const { table, station } = await ticketNames(v, s);
+  return [timedHeading(`${table} · Order ${await billNumber(billId)} · ${station}`)];
+}
+
+export async function ticketNames(v: Venue, s: Seated) {
   const [station] = await db
     .select({ name: kitchenStations.name })
     .from(kitchenStations)
@@ -557,12 +561,7 @@ export async function billHead(v: Venue, s: Seated, billId: string): Promise<unk
     .select({ label: diningTables.label })
     .from(diningTables)
     .where(eq(diningTables.id, s.tableId));
-  return [
-    station!.name,
-    table!.label,
-    `Order ${await billNumber(billId)}`,
-    expect.stringMatching(/^\d\d:\d\d$/),
-  ];
+  return { station: station!.name, table: table!.label };
 }
 
 export async function billNumber(billId: string): Promise<number> {

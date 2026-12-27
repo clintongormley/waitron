@@ -221,7 +221,10 @@ async function jobsFrom(act: () => Promise<unknown>): Promise<string[][]> {
 const isMovedSlip = (lines: string[]) => lines.includes("*** MOVIDO ***");
 
 /** A MOVED slip's From and To lines, as its lines joined with spaces read them. */
-const fromTo = (from: string, to: string) => prepareText(`De: ${from} A:  ${to}`);
+const fromTo = (from: string, to: string) => {
+  const pair = prepareText(`De: ${from} · A: ${to}`);
+  return pair.length <= 42 ? pair : prepareText(`De: ${from} A:  ${to}`);
+};
 
 async function labelOf(tableId: string): Promise<string> {
   return (await tableRow(v, tableId)).label;
@@ -242,7 +245,7 @@ describe("a group renamed for today, as the kitchen sees it", () => {
       orderForParty(v, guests.partyId, ["Burger"], guests.tabId),
     );
     expect(tickets).toHaveLength(1);
-    expect(tickets[0]).toContain(prepareText(name));
+    expect(tickets[0]![0]!.split(" · ")[0]).toBe(prepareText(name));
     const counter3 = prepareText(await labelOf(table.c3!));
     expect(tickets[0]!.join(" ")).not.toContain(counter3);
   });

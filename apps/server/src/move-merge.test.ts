@@ -53,7 +53,7 @@ import { setStationPrinting } from "./testing/station-printing.js";
 
 import { placeGroupedRound, placeGroups } from "./testing/group-submit-fixture.js";
 import { attachPrinterToStation } from "./station-printers.js";
-import { printedLines } from "./testing/decode-ticket.js";
+import { movedSlip, printedLines, timedHeading } from "./testing/decode-ticket.js";
 import {
   OPERATOR,
   activeTablesOf,
@@ -466,8 +466,8 @@ describe("a table action tells the kitchen of every bill of the party", () => {
     const slips = (await printedBy(printerId))
       .slice(printed)
       .filter((slip) => slip.includes("*** MOVIDO ***"));
-    expect(slips.map((slip) => slip.split("\n").slice(3, 5))).toEqual([
-      ["De: Table 4, Table 5", "A:  Table 5"],
+    expect(slips.map((slip) => slip.split("\n").slice(2, 3))).toEqual([
+      ["De: Table 4, Table 5 · A: Table 5"],
     ]);
   });
 
@@ -642,16 +642,8 @@ describe("a MOVED slip per order per station", () => {
       moveGuests(tx, v.cfg, partyId, table12, { ...command, otherPartyId: null }),
     );
 
-    const slip = (orderNumber: number, dishes: string[], station: string) => [
-      "*** MOVIDO ***",
-      station,
-      `Pedido ${orderNumber} · Ann`,
-      "De: Table 11",
-      "A:  Table 12",
-      expect.stringMatching(/^\d\d:\d\d$/),
-      ...dishes,
-      "",
-    ];
+    const slip = (orderNumber: number, dishes: string[], station: string) =>
+      movedSlip(station, `Pedido ${orderNumber} · Ann`, "Table 11", "Table 12", dishes);
     const [dessertMove] = (
       await db.select().from(printJobs).where(eq(printJobs.printerId, desserts))
     ).slice(dessertsBefore);
@@ -692,7 +684,7 @@ describe("a MOVED slip per order per station", () => {
 
     const slips = (await printedBy(grill)).slice(before).map((text) => text.split("\n"));
     expect(slips).toHaveLength(1);
-    expect(slips[0]!.slice(6)).toEqual([
+    expect(slips[0]!.slice(3)).toEqual([
       "BURG × 1",
       `${kitchenTicketWords("es").group} 1`,
       "BURG × 1",
@@ -730,8 +722,12 @@ describe("a MOVED slip per order per station", () => {
     );
 
     const slips = (await printedBy(grill)).slice(before).map((text) => text.split("\n"));
-    expect(slips.map((lines) => lines.slice(0, 5))).toEqual([
-      ["*** MOVIDO ***", "Grill", `Pedido ${number} · Ann`, "De: Table 13", "A:  (mostrador)"],
+    expect(slips.map((lines) => lines.slice(0, 3))).toEqual([
+      [
+        "*** MOVIDO ***",
+        timedHeading(`Pedido ${number} · Ann · Grill`),
+        "De: Table 13 · A: (mostrador)",
+      ],
     ]);
   });
 
@@ -767,8 +763,12 @@ describe("a MOVED slip per order per station", () => {
     );
 
     const slips = (await printedBy(grill)).slice(before).map((text) => text.split("\n"));
-    expect(slips.map((lines) => lines.slice(0, 5))).toEqual([
-      ["*** MOVIDO ***", "Grill", `Pedido ${number} · Luke`, "De: Table 21", "A:  Table 22"],
+    expect(slips.map((lines) => lines.slice(0, 3))).toEqual([
+      [
+        "*** MOVIDO ***",
+        timedHeading(`Pedido ${number} · Luke · Grill`),
+        "De: Table 21 · A: Table 22",
+      ],
     ]);
   });
 });
@@ -854,7 +854,7 @@ describe("when a MOVED slip prints: a table or a place name lost (§3)", () => {
     );
 
     const slips = (await printedBy(grill)).slice(before).map((text) => text.split("\n"));
-    expect(slips.map((lines) => lines.slice(3, 5))).toEqual([
+    expect(slips.map((lines) => lines.slice(2, 4))).toEqual([
       ["De: Terrace (Table 77)", "A:  Terrace (Table 78)"],
     ]);
     // The first is the split's, on the same tables; the second the move's, the slip's To text.
@@ -877,20 +877,6 @@ async function numbersOf(billIds: string[]): Promise<Map<string, number>> {
 /** The jobs the printer was sent from `from` on, each as its printed lines. */
 async function slipsSince(printerId: string, from: number): Promise<string[][]> {
   return (await printedBy(printerId)).slice(from).map((text) => text.split("\n"));
-}
-
-/** A MOVED slip's printed lines, its time matched by shape. */
-function movedSlip(station: string, orderLine: string, from: string, to: string, dishes: string[]) {
-  return [
-    "*** MOVIDO ***",
-    station,
-    orderLine,
-    `De: ${from}`,
-    `A:  ${to}`,
-    expect.stringMatching(/^\d\d:\d\d$/),
-    ...dishes,
-    "",
-  ];
 }
 
 describe("when a MOVED slip prints: the dishes are on an order with another number (§3 (c))", () => {
@@ -1340,8 +1326,10 @@ describe("A803 split: what the kitchen is told", () => {
       const second = await v.table("Table 202");
       await join(v, partyId, second);
       const before = (await printedBy(grill)).length;
-      expect((await slipsSince(grill, 0))[0]).toContain("Table 201");
-      expect((await slipsSince(grill, 0))[0]).not.toContain("Table 201, Table 202");
+      expect((await slipsSince(grill, 0))[0]![0]!.split(" · ")[0].trimEnd()).toBe("Table 201");
+      expect((await slipsSince(grill, 0))[0]![0]!.split(" · ")[0].trimEnd()).not.toBe(
+        "Table 201, Table 202",
+      );
 
       await splitPicked(v, partyId, first, { wholeBillIds: [], loose: [] });
 
@@ -1385,7 +1373,9 @@ describe("A803 split: what the kitchen is told", () => {
       await join(v, partyId, await v.table("Table 204"));
       await orderForParty(v, partyId, ["Burger"], tabId);
       const before = (await printedBy(grill)).length;
-      expect((await slipsSince(grill, 0))[0]).toContain("Table 203, Table 204");
+      expect((await slipsSince(grill, 0))[0]![0]!.split(" · ")[0].trimEnd()).toBe(
+        "Table 203, Table 204",
+      );
 
       await splitPicked(v, partyId, first, { wholeBillIds: [], loose: [] });
 
@@ -1510,7 +1500,7 @@ describe("A803 split: what the kitchen is told", () => {
       await order(v, tabId, "Burger");
       await join(v, partyId, second);
       const before = (await printedBy(grill)).length;
-      expect((await slipsSince(grill, 0))[0]).toContain("Table 235");
+      expect((await slipsSince(grill, 0))[0]![0]!.split(" · ")[0].trimEnd()).toBe("Table 235");
 
       await splitPicked(v, partyId, first, { wholeBillIds: [], loose: [] });
 
@@ -1674,9 +1664,9 @@ describe("A803 split: what the kitchen is told", () => {
         );
       }
 
-      /** The last ticket printed has a line reading exactly `names`. */
+      /** The last ticket names exactly these tables. */
       async function lastTicketReads(grill: string, names: string) {
-        expect((await slipsSince(grill, 0)).at(-1)!).toContain(names);
+        expect((await slipsSince(grill, 0)).at(-1)![0]!.split(" · ")[0].trimEnd()).toBe(names);
       }
 
       /** Table `first` splits off `partyId` and its new party finishes, leaving the table free. */
@@ -2288,7 +2278,7 @@ describe("A803 split: what the kitchen is told", () => {
       const third = await v.table("Table 232");
       await group(v, "Terrace", [first, second]);
       await order(v, tabId, "Burger");
-      expect((await slipsSince(grill, 0))[0]).toContain("Terrace");
+      expect((await slipsSince(grill, 0))[0]![0]!.split(" · ")[0].trimEnd()).toBe("Terrace");
       await join(v, partyId, second);
       await join(v, partyId, third);
       const before = (await printedBy(grill)).length;
@@ -3048,7 +3038,7 @@ describe("a station's print-MOVED-slips choice", () => {
 
     expect(slips).toHaveLength(1);
     expect(slips[0]).toContain("*** MOVIDO ***");
-    expect(slips[0]).toContain("De: Table 21\nA:  Table 22\n");
+    expect(slips[0]).toContain("De: Table 21 · A: Table 22\n");
     expect(await noticesOf([tabId])).toEqual([
       { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 22" },
     ]);
@@ -3059,7 +3049,7 @@ describe("a station's print-MOVED-slips choice", () => {
 
     expect(slips).toHaveLength(1);
     expect(slips[0]).toContain("*** MOVIDO ***");
-    expect(slips[0]).toContain("De: Table 21\nA:  Table 22\n");
+    expect(slips[0]).toContain("De: Table 21 · A: Table 22\n");
   });
 
   it("off, a VOID still prints its correction slip", async () => {
