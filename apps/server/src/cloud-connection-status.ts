@@ -1,7 +1,7 @@
 import type { CloudConnectionStatus } from "./cloud-client.js";
 import type { CloudConnectionOptions, SavedCloudState } from "./cloud-client-types.js";
 import { projectCloudInstallation } from "./cloud-installation.js";
-import { remoteAccessEnabledFor } from "./cloud-tunnel.js";
+import { remoteAccessEnabledFor, remoteCertificateHostnameFrom } from "./cloud-tunnel.js";
 
 export function isCloudDemo(state: SavedCloudState): boolean {
   return state.demo === true || state.lifecycle?.view?.demoExpiresAt !== undefined;
@@ -13,6 +13,8 @@ export function projectCloudConnection(
 ): CloudConnectionStatus {
   const installation = projectCloudInstallation(state);
   const remoteAccessEnabled = remoteAccessEnabledFor(state);
+  const outsideDashboardEnabled =
+    remoteAccessEnabled && state.outsideDashboardNode === options.nodeId;
   const planRequired =
     remoteAccessEnabled &&
     installation?.state === "active" &&
@@ -40,8 +42,10 @@ export function projectCloudConnection(
           ...(isCloudDemo(state) ? { demo: true } : {}),
           remoteAccessEnabled,
           ...(options.nodeId && {
-            outsideDashboardEnabled:
-              remoteAccessEnabled && state.outsideDashboardNode === options.nodeId,
+            outsideDashboardEnabled,
+            ...(outsideDashboardEnabled && {
+              outsideDashboardHostname: remoteCertificateHostnameFrom(state),
+            }),
           }),
           ...(planRequired ? { remoteAccessPlanRequired: true } : {}),
           ...(installation?.state === "revoked" ? {} : { accountUrl: `${options.origin}/account` }),

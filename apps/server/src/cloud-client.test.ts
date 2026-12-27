@@ -103,6 +103,7 @@ it("keeps outside Dashboard access on only for the same box and clears it with R
     await client.refresh();
     await client.setRemoteAccess(true, allow);
     expect((await client.status()).outsideDashboardEnabled).toBe(false);
+    expect((await client.status()).outsideDashboardHostname).toBeUndefined();
     await expect(
       client.setOutsideDashboard(true, async () => {
         throw new Error("denied");
@@ -112,10 +113,11 @@ it("keeps outside Dashboard access on only for the same box and clears it with R
     await client.setOutsideDashboard(true, allow);
     const restarted = createCloudConnection(options);
     expect((await restarted.status()).outsideDashboardEnabled).toBe(true);
+    expect((await restarted.status()).outsideDashboardHostname).toBe(hostname);
     expect(await restarted.outsideHostname()).toBe(hostname);
-    expect(
-      await createCloudConnection({ ...options, nodeId: randomUUID() }).outsideHostname(),
-    ).toBeUndefined();
+    const replacement = createCloudConnection({ ...options, nodeId: randomUUID() });
+    expect((await replacement.status()).outsideDashboardHostname).toBeUndefined();
+    expect(await replacement.outsideHostname()).toBeUndefined();
     await restarted.setRemoteAccess(false, allow);
     await expect(restarted.setOutsideDashboard(true, allow)).rejects.toMatchObject({
       code: "cloud.not_configured",

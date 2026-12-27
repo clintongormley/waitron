@@ -57,6 +57,7 @@ export { loadCloudOrigin, loadCloudSignInCallback } from "./cloud-origin.js";
 
 export interface CloudConnectionStatus extends Partial<Omit<CloudPairingView, "state">> {
   outsideDashboardEnabled?: boolean;
+  outsideDashboardHostname?: string;
   remoteAccessEnabled?: boolean;
   sameTabSignIn?: true;
   demo?: true;
