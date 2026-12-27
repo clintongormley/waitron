@@ -85,3 +85,39 @@ it("requires a choice and offers cash outside a drawer last", async () => {
   expect(field.error).toBe("");
   expect(field.value).toBe("none");
 });
+
+it("offers Outside Waitron last for bookings and keeps the supplied drawer order", async () => {
+  const root = await mount("<section></section>");
+  const draw = (available: typeof drawers) =>
+    render(
+      ui.cashFrom({
+        locale: "en-GB",
+        drawers: available,
+        value: "",
+        attempted: true,
+        busy: false,
+        choose: vi.fn(),
+        outsideWaitron: true,
+      }),
+      root,
+    );
+  draw([...drawers].reverse());
+  const field = root.querySelector("wt-combobox")!;
+  expect(field.label).toBe("Where the money comes from");
+  expect(field.error).toBe("Choose where the money comes from.");
+  await field.updateComplete;
+  field.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
+  await field.updateComplete;
+  const rows = field.shadowRoot!.querySelectorAll('[role="option"]');
+  expect([...rows].map((row) => row.textContent!.trim())).toEqual([
+    "Side drawer",
+    "Bar drawer",
+    "Outside Waitron",
+  ]);
+  draw(drawers.slice(0, 1));
+  expect(field.options.map((option) => option.value)).toEqual(["bar", "none"]);
+  draw([]);
+  expect(root.querySelector("wt-combobox")).toBeNull();
+  expect(root.textContent).toContain("Where the money comes from");
+  expect(root.textContent).toContain("Outside Waitron");
+});
