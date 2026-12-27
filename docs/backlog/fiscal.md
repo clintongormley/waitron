@@ -1204,21 +1204,37 @@ _2026-12-26 (A2369): cancelling a dish, moving dishes, a discount or comp, and t
 €4.42 change. The [29 September question about replacing the invoice](../compliance/asesor-questions.md)
 is separate.
 
-**What the "corrected twice" alert leaves out on a reopened bill (A2428, lane L's choice, not an owner
-decision, 26 December 2026).** Nothing is said when:
+**What the alerts for two boxes' papers leave out (A2469, lane L's choice, cleared by the watcher, 27 December
+2026).** It replaces A2428's rule, which spoke only of a shared refund. When an old box's records come back after an
+emergency switch, Alerts now says "Receipt A/1 was corrected on more than one box." or "Two boxes issued A/1 and NS/1
+for the same sale." Every box still files at once and nothing is held. The limits, from
+lane L's trials against the stand-in agency and the plan's reader:
 
-- both boxes corrected the same dish but shared no refund: the alert's words would be false;
-- the shared part went back in cash, or by a card refund recorded by hand. The alert counts a refund only
-  when this box's `payment_refunds` has a row for it, matched by the card payment and the provider's
-  reference, if it has one, and neither names a provider payment;
-- a person confirmed by hand, on the same card payment, both the shared refund and one the old box sent alone;
-- the old box sold the dish again before it closed the bill, so its correction came to 0.00;
-- the old box's clock went back between asking for the refund and filing its correction. Times are compared
-  only where one box wrote both.
-
-It is wrong in one case: a person on the old box recorded the shared refund as failed, though the provider had
-made it, and sent another. Two refunds were then given back and each corrected once, but the alert says one was
-corrected twice.
+- **After a double sale is put right, the bill offers its money back, also where nobody overpaid.** Staff reopen this
+  box's bill, take every dish off and print. The agency then holds 30.00, which is right. The bill and the overpaid
+  list then offer the 30.00 this box took. That is right when the guest paid on both boxes, and wrong when one payment
+  covered both receipts. The old box's receipt does not say which: 10.00 of cash it took before printing did not come
+  back with it. A rule that hid the offer also hid that 10.00, so it was taken out in review.
+- **The double-sale alert is silent when one of the two receipts was already cancelled or down to 0.00** at the check.
+  If the check runs between the return of the old box's receipt and of its correction to 0.00, the alert comes first and
+  stays until somebody marks it handled (run). Where one receipt is left, "The boxes recorded different payments after a
+  switch." comes once for each bill whose payments differ, without naming it. If it came before this box issued its
+  receipt, the double-sale alert ends it.
+- **A double correction cannot be put right** with today's buttons.
+- **A double sale can be put right only from this box's receipt.** The old box's came back without its dishes. Two
+  cases are not finished: when this box split the bill, each of its receipts must be cancelled, and the alert names
+  one; when a 10.00 dish was taken off here only, 30.00 is the lowest the agency reaches, where 20.00 is right.
+- **A correction alert appears where nothing is wrong** when each box gave its own money back or took off a different
+  dish, when a third box did nothing while the first two corrected in turn, and when this box only changed the
+  customer while the old one gave money back. The sentence is still true.
+- **There is one alert for each receipt, not each bill.** A bill with a deposit can raise two.
+- **With three boxes**, a second doubled refund is silent once the first alert was marked handled.
+- **Silent:** two earlier boxes sold the bill and this box did not (60.00 where 30.00 is right); one box cancels a
+  receipt and the other corrects it; both cancel it (A2485); only part of a bill was
+  split off and sold there, and the whole bill here; an advance was taken on both and the bill is still open; the old
+  box gave 12.00 back and filed no correction; both swapped a dish for one of the same price at the same VAT rate, where
+  the agency's total is right.
+- **The order shows this box's receipt, not the old box's.** The alert names both, and Copied bills lists the old one.
 
 **A reopened bill the old box had already corrected closes only if nobody here changed its dishes or
 discounts: since the switch when it was open then, since this reopening when it was closed (A2463, the
@@ -1251,7 +1267,8 @@ stays open:
   last copy, closed once and reopened unchanged; a deposit's refund both boxes finished; a bill the old box
   closed and then made a full invoice.
 - When both boxes took the same 12.00 salad off a 37.00 bill, 12.00 is filed twice (A2469). The bill then
-  closes at 13.00 with 25.00 of food on it and offers 12.00 back again, with no alert.
+  closes at 13.00 with 25.00 of food on it and offers 12.00 back again. Alerts says the receipt was corrected on more
+  than one box.
 - Once closed, it takes no goodwill refund, full invoice or customer change on the main box.
 - On a third box, a bill still reopened when it took over, which only the first box had corrected, stays refused.
 - A bill staff had answered for as a copy before the switch stays refused here if it was changed between an
@@ -1374,9 +1391,9 @@ refused (`sale.correction_breakdown_invalid`)._
   card refund, still unanswered at the spare's last copy. The old box then completes it, corrects the bill and
   dies; the spare completes it too, and corrects the bill again once staff answer "Has this table paid?". When the old box's
   records come back late the agency holds −15.00 where 5.00 is right. The alert
-  `bill.corrected_twice` names the invoice and the 20.00._
-- _**One dish taken off on both boxes, on `main` too: the correction is filed twice and no alert says so.** To cover before PR 3-i-a of A1950 adds the
-  button that reopens a bill in place, but staff can meet it today: a card declined, or cancelled, in **Pay for items** leaves a printed bill
+  `bill.corrected_twice` names the receipt._
+- _**One dish taken off on both boxes, on `main` too: the correction is filed twice, and Alerts says so (A2469).** Staff can
+  meet it today: a card declined, or cancelled, in **Pay for items** leaves a printed bill
   reopened (run on `main`, 26 December 2026). Both boxes then take the same 10.00 dish off that 30.00 bill, and the old
   box's records come back late. Taking 20.00 in cash, or refunding 10.00, on this box leaves the agency with 10.00
   instead of 20.00._

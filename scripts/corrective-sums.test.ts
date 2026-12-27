@@ -135,16 +135,16 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
   },
   {
     file: "apps/server/src/taken-over-correction.ts",
-    fragment: "join sales own on own.id = filed.corrects_sale_id",
+    fragment:
+      "from sales k indexed by sales_corrects_idx join sales own on own.id = k.corrects_sale_id",
     lines: 1,
-    reason: "finds the document the serving box corrected, to name it in the alert",
+    reason: "finds the document a returned correction was filed against; it sums nothing",
   },
   {
     file: "apps/server/src/taken-over-correction.ts",
-    fragment:
-      "and not exists (select 1 ${returned} and k.corrects_sale_id = own.id), own.corrects_sale_id, own.id)",
+    fragment: "join sales n on n.id = iif(filed.corrects_sale_id = own.id, own.id, s.id)",
     lines: 1,
-    reason: "names the original when the two boxes corrected different replacements",
+    reason: "names the document both boxes corrected",
   },
   {
     file: "packages/core/src/correction-target.ts",

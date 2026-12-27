@@ -8,11 +8,16 @@ import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import { DEFAULT_SKIP_RETRY_MS, drain } from "@waitron/fiscal-verifactu/src/drain.js";
 import * as returns from "@waitron/fiscal-verifactu/src/handover-return.js";
 import * as records from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { jobOrigin } from "@waitron/shared";
 import { createFakeAeat } from "@waitron/verifactu/testing";
 import { readBillEditState } from "../bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "../bills-left-for-staff.js";
 import type { AdvanceVenue } from "./advance-bills.js";
 import { inTx, send } from "./bill-venue.js";
+import { billsSoldOnOldBox, closeBillsSoldOnOldBox } from "../copied-bill-return.js";
+import { recordReturnBatchTx } from "../return-completion.js";
+import { savePaymentDifference } from "../return-payment-differences.js";
+import { returnDigest } from "../return-records.js";
 import { provisionDayCloseVenue } from "./day-close-reopened-steps.js";
 import { billRevisionOf } from "./split-after-print-fixture.js";
 import { takeOver as recordSuccessor } from "./taken-over.js";
@@ -25,14 +30,18 @@ export async function provisionOldBox(db: Database): Promise<AdvanceVenue> {
 }
 
 /** The box that takes over from `from`, on a last copy made now; `from` can go on alone. */
-export async function takeOverOnCopy(from: AdvanceVenue): Promise<AdvanceVenue> {
+export async function takeOverOnCopy(from: AdvanceVenue, series = "N"): Promise<AdvanceVenue> {
   const folder = await mkdtemp(join(tmpdir(), "taken-over-"));
   onTestFinished(() => rm(folder, { recursive: true }));
   from.venue.db.run(sql`vacuum into ${join(folder, "venue.db")}`);
   const { venue: db, close } = await openVenueDatabase(folder);
   onTestFinished(close);
   const cfg = { ...from.venue.cfg };
-  await recordSuccessor({ ...from.venue, db, cfg }, { series: "N", standard: true });
+  const activatedAt = new Date().toISOString();
+  await recordSuccessor(
+    { ...from.venue, db, cfg },
+    { series, standard: true, scenario: "emergency", activatedAt },
+  );
   await withTransaction(db, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
   const environment = "preproduction";
   const { clock, appWith } = from.venue;
@@ -54,6 +63,36 @@ export async function comesBack(old: AdvanceVenue, to: AdvanceVenue): Promise<vo
     expect(
       await inTx(to.venue, (tx) => returns.receiveReturnedOriginals(tx, source, batch, new Date())),
     ).toMatchObject({ complete: true });
+}
+
+/** {@link comesBack} as the receiving route does it: what differs in the payments is kept, and a
+ * bill the old box sold closes by itself. Whether each batch was complete. */
+export async function returnedTo(to: AdvanceVenue, old: AdvanceVenue): Promise<boolean[]> {
+  const { db, cfg } = to.venue;
+  const source = old.venue.cfg.nodeId;
+  const [takeover] = db.all<{ id: string }>(
+    sql`select operation_id as id from handover_activations where source_node_id = ${source}`,
+  );
+  const originals = await inTx(old.venue, (tx) => returns.readReturnedOriginals(tx, source));
+  const batches = returns.makeReturnedBatches(originals);
+  const inventory = returnDigest(batches.length);
+  const complete: boolean[] = [];
+  for (const [index, batch] of batches.entries()) {
+    const now = new Date();
+    await inTx(to.venue, async (tx) => {
+      const recordDifference = (row: Parameters<typeof savePaymentDifference>[2]) =>
+        savePaymentDifference(tx, takeover!.id, row, now);
+      const own = { recordDifference };
+      const got = await returns.receiveReturnedOriginals(tx, source, batch, now, { own });
+      complete.push(got.complete);
+      const mark = { operationId: takeover!.id, inventory, index, count: batches.length };
+      if (got.complete) await recordReturnBatchTx(tx, { ...mark, digest: returnDigest(index) });
+      const origin = jobOrigin("handover_return");
+      const sold = await billsSoldOnOldBox(db, () => {});
+      await closeBillsSoldOnOldBox(tx, { ...cfg, origin }, sold, () => {});
+    });
+  }
+  return complete;
 }
 
 /** Staff answer "Has this table paid?" with no: service goes on at this box. */

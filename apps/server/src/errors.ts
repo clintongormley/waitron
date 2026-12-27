@@ -926,7 +926,7 @@ declare module "@waitron/shared" {
     "bill.collection_refunded_elsewhere": { orderId: string; orderNumber: number; amount: string };
     "bill.corrected_twice":
       | { orderId?: string; original: string; returned: string; standing: string }
-      | { invoice: string; amount: string; receipt: boolean; orderId?: string };
+      | { invoice: string; receipt: boolean; orderId?: string };
     /** An incident: refunds on `paymentId`, a bill payment or lone tender, exceed it by `amount`. */
     "bill.excess_refund": {
       paymentId: string;
