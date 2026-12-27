@@ -1,7 +1,29 @@
-import type { CloudConnectionStatus } from "./cloud-client.js";
-import type { CloudConnectionOptions, SavedCloudState } from "./cloud-client-types.js";
-import { projectCloudInstallation } from "./cloud-installation.js";
+import type {
+  CloudPairingView,
+  CloudConnectionOptions,
+  SavedCloudState,
+} from "./cloud-client-types.js";
+import { projectCloudInstallation, type CloudInstallationStatus } from "./cloud-installation.js";
 import { remoteAccessEnabledFor, remoteCertificateHostnameFrom } from "./cloud-tunnel.js";
+
+export interface CloudConnectionStatus extends Partial<Omit<CloudPairingView, "state">> {
+  outsideDashboardEnabled?: boolean;
+  outsideDashboardAddressAssigned?: boolean;
+  outsideDashboardHostname?: string;
+  remoteAccessEnabled?: boolean;
+  sameTabSignIn?: true;
+  demo?: true;
+  configured?: false;
+  remoteAccessPlanRequired?: true;
+  /** This connection takes over from the preparation box, and waits only for its last press. */
+  replacesPreparation?: true;
+  state: "not_connected" | "awaiting_cloud" | "awaiting_local" | "complete";
+  code: string;
+  installation?: CloudInstallationStatus;
+  openCloudUrl?: string;
+  signupUrl?: string;
+  accountUrl?: string;
+}
 
 export function isCloudDemo(state: SavedCloudState): boolean {
   return state.demo === true || state.lifecycle?.view?.demoExpiresAt !== undefined;

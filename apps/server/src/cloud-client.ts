@@ -12,7 +12,11 @@ import { createCloudClientSignIn } from "./cloud-client-sign-in.js";
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
 import { CLOUD_DIR, CLOUD_CONNECTION_FILE } from "@waitron/store";
-import { isCloudDemo, projectCloudConnection } from "./cloud-connection-status.js";
+import {
+  isCloudDemo,
+  projectCloudConnection,
+  type CloudConnectionStatus,
+} from "./cloud-connection-status.js";
 import { leaveEndedPairing, newPairing, pairingBytes, resumeGoLive } from "./cloud-pairing.js";
 import {
   reserveCloudCapture,
@@ -25,7 +29,6 @@ import {
   installationClient,
   pendingRequest,
   readCloudInstallation,
-  type CloudInstallationStatus,
   type CloudObservation,
 } from "./cloud-installation.js";
 import {
@@ -55,24 +58,7 @@ import type {
 import { customerMenuAdmitted, projectCustomerMenuCloudStatus } from "./cloud-customer-menu.js";
 export { loadCloudOrigin, loadCloudSignInCallback } from "./cloud-origin.js";
 
-export interface CloudConnectionStatus extends Partial<Omit<CloudPairingView, "state">> {
-  outsideDashboardEnabled?: boolean;
-  outsideDashboardAddressAssigned?: boolean;
-  outsideDashboardHostname?: string;
-  remoteAccessEnabled?: boolean;
-  sameTabSignIn?: true;
-  demo?: true;
-  configured?: false;
-  remoteAccessPlanRequired?: true;
-  /** This connection takes over from the preparation box, and waits only for its last press. */
-  replacesPreparation?: true;
-  state: "not_connected" | "awaiting_cloud" | "awaiting_local" | "complete";
-  code: string;
-  installation?: CloudInstallationStatus;
-  openCloudUrl?: string;
-  signupUrl?: string;
-  accountUrl?: string;
-}
+export type { CloudConnectionStatus } from "./cloud-connection-status.js";
 export interface CloudChoice {
   requestId: string;
   organisationId: string;
