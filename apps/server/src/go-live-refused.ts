@@ -1,6 +1,17 @@
 import { AppError } from "@waitron/shared";
 
-export type GoLiveRefusal = "work_folder" | "person_no_email" | "person_not_allowed";
+export type GoLiveRefusal =
+  | "work_folder"
+  | "person_no_email"
+  | "person_not_allowed"
+  | "not_preparation"
+  | "another_box"
+  | "change_unfinished"
+  | "business_day_waiting"
+  | "money_open"
+  | "time_not_synchronised"
+  | "space_low"
+  | "cloud_connected";
 
 declare module "@waitron/shared" {
   interface ErrorParams {

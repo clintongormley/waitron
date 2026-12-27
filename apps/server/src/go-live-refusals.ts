@@ -1,0 +1,142 @@
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
+import { and, eq, inArray, ne, notExists, sql } from "drizzle-orm";
+import {
+  billPayments,
+  persons,
+  readNodeMembership,
+  readVenueClock,
+  refunds,
+  tableExists,
+  type Database,
+  type VenueDatabase,
+} from "@waitron/db";
+import { holds, readPersonAuthority } from "@waitron/identity";
+import { readNodeModeRow } from "@waitron/node-db";
+import { IN_PROGRESS_PAYMENT_STATES, payments } from "@waitron/payments";
+import {
+  builtRelease,
+  businessDayAt,
+  splitBusinessDayChanges,
+  type BuiltRelease,
+} from "@waitron/shared";
+import { VENUE_FILE, WAL_SUFFIX } from "@waitron/store";
+import { joinedAnotherBox } from "./box-tls-install.js";
+import { cloudDisconnected } from "./cloud-archive-target.js";
+import type { CloudConnection } from "./cloud-client.js";
+import type { ServerConfig } from "./config.js";
+import { errnoOf } from "./errno.js";
+import { freeBytes, type Statfs } from "./free-bytes.js";
+import { refuseGoLive } from "./go-live-refused.js";
+import { hasOnlyPrimary } from "./membership-fence.js";
+import {
+  changeUnfinished,
+  notServingPrimary,
+  pairedOrHandingOver,
+  replacedOrHandedOver,
+} from "./other-box-check.js";
+import { refuseUnreleasedBuild } from "./release-check.js";
+import { START_FREE_SPACE_FLOOR } from "./start-space.js";
+
+export interface GoLiveRefusalDeps {
+  practice: Pick<VenueDatabase, "venue" | "node">;
+  practiceNodeId: string;
+  config: Pick<ServerConfig, "stateDir" | "venueDir" | "devMode" | "onboardingIntent">;
+  timeServiceSynchronised: () => Promise<boolean>;
+  cloud: Pick<CloudConnection, "status">;
+  now: () => Date;
+  /** Set only by a test. */
+  release?: BuiltRelease;
+  /** Set only by a test. */
+  statfs?: Statfs;
+}
+
+/** The person making the live restaurant, refused unless an active administrator with an email. */
+export async function personGoingLive(practice: Database, personId: string) {
+  const [person] = await practice.select().from(persons).where(eq(persons.id, personId));
+  if (
+    person?.status !== "active" ||
+    !holds(await readPersonAuthority(practice, personId), "system.manage")
+  )
+    refuseGoLive("person_not_allowed");
+  const { email } = person;
+  if (email === null) refuseGoLive("person_no_email");
+  return { ...person, email };
+}
+
+async function anotherBox(deps: GoLiveRefusalDeps): Promise<boolean> {
+  const { practice, practiceNodeId: nodeId, config } = deps;
+  const list = await readNodeMembership(practice.venue);
+  if (
+    (await replacedOrHandedOver(config.stateDir, nodeId)) ||
+    (await notServingPrimary(practice.node, nodeId)) ||
+    (await pairedOrHandingOver(practice.node, nodeId)) ||
+    (list !== null && !hasOnlyPrimary(list, nodeId))
+  )
+    return true;
+  // A spare that took over keeps this mark for good, so a stored list and role outrank it.
+  const known = list !== null && (await readNodeModeRow(practice.node, nodeId)) !== null;
+  return !known && (await joinedAnotherBox(config.stateDir));
+}
+
+/** Whether real money is on its way in or out. No money stands behind a simulated card. */
+export async function moneyOpen(db: Database): Promise<boolean> {
+  const simulator = "simulator";
+  const one = { one: sql`1` };
+  const pendingBill = eq(billPayments.state, "pending");
+  // The payments module may never have been installed.
+  const taken = await tableExists(db, "payments");
+  const simulated = db
+    .select(one)
+    .from(payments)
+    .where(and(eq(payments.billPaymentId, billPayments.id), eq(payments.provider, simulator)));
+  const bills = await db
+    .select(one)
+    .from(billPayments)
+    .where(taken ? and(pendingBill, notExists(simulated)) : pendingBill)
+    .limit(1);
+  const back = await db
+    .select(one)
+    .from(refunds)
+    .where(and(eq(refunds.state, "pending"), sql`${refunds.provider} is not ${simulator}`))
+    .limit(1);
+  if (bills.length + back.length > 0) return true;
+  if (!taken) return false;
+  const inProgress = inArray(payments.state, IN_PROGRESS_PAYMENT_STATES);
+  const charges = await db
+    .select(one)
+    .from(payments)
+    .where(and(inProgress, ne(payments.provider, simulator)))
+    .limit(1);
+  return charges.length > 0;
+}
+
+async function businessDayWaiting({ practice, now }: GoLiveRefusalDeps): Promise<boolean> {
+  const clock = await practice.venue.withReadTransaction((tx) => readVenueClock(tx));
+  return splitBusinessDayChanges(clock, businessDayAt(clock, now())).waiting.length > 0;
+}
+
+async function spaceLow({ config, statfs }: GoLiveRefusalDeps): Promise<boolean> {
+  const file = join(config.venueDir, VENUE_FILE);
+  const log = await stat(file + WAL_SUFFIX).catch((error: unknown) => {
+    if (errnoOf(error) === "ENOENT") return { size: 0 };
+    throw error;
+  });
+  const free = await freeBytes(config.stateDir, statfs);
+  return free !== null && free < START_FREE_SPACE_FLOOR + (await stat(file)).size + log.size;
+}
+
+/** Refuses what must not go live. Asked before the wait and again once practice has stopped. */
+export async function assertMayGoLive(deps: GoLiveRefusalDeps, personId: string): Promise<void> {
+  const { practice, config } = deps;
+  if (config.onboardingIntent !== "prepare" || config.devMode) refuseGoLive("not_preparation");
+  refuseUnreleasedBuild("production", deps.release ?? builtRelease());
+  await personGoingLive(practice.venue, personId);
+  if (await anotherBox(deps)) refuseGoLive("another_box");
+  if (await changeUnfinished(config.stateDir)) refuseGoLive("change_unfinished");
+  if (await businessDayWaiting(deps)) refuseGoLive("business_day_waiting");
+  if (await moneyOpen(practice.venue)) refuseGoLive("money_open");
+  if (!(await deps.timeServiceSynchronised())) refuseGoLive("time_not_synchronised");
+  if (!cloudDisconnected(await deps.cloud.status())) refuseGoLive("cloud_connected");
+  if (await spaceLow(deps)) refuseGoLive("space_low");
+}
