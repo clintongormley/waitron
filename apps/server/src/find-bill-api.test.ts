@@ -66,12 +66,60 @@ type Options = {
 };
 
 describe("Find a bill list routes", () => {
+  it("Open keeps old debts, narrows by staff and zone and uses only open staff options", async () => {
+    const { tabId } = await departed(venue, TORTE);
+    const other = await parkedBy(venue, venue.adminId, "Small beer");
+    const date = "preset=custom&from=2027-01-03&to=2027-01-03";
+    const own = await get("/api/transactions?type=open&" + date + "&staffId=" + venue.operatorId);
+    expect(own.status).toBe(200);
+    const debt = { workingOrderId: tabId, collectionStatus: "left_without_paying" };
+    expect(own.json).toMatchObject({ total: 1, rows: [{ bill: debt }] });
+    await restrict([venue.counterZone]);
+    expect(await get("/api/transactions?type=open")).toMatchObject({
+      status: 200,
+      json: {
+        total: 1,
+        rows: [{ bill: { workingOrderId: other } }],
+        transactionStaff: [{ id: venue.adminId }],
+      },
+    });
+  });
+  it("Any kind finds open amounts alongside receipts and counts a paid order awaiting handover once", async () => {
+    const id = await placedIssuedBill(venue, TORTE);
+    expect((await collect(venue, id, "18.00")).status).toBe(200);
+    const [settled] = venue.db.all<{ at: string }>(
+      sql`select settled_at as at from sale_settlements ss join sales s on ss.sale_id=s.id where s.working_order_id=${id}`,
+    );
+    expect(await get("/api/transactions?type=open")).toMatchObject({
+      json: { rows: [{ issuedAt: settled!.at }] },
+    });
+    const held = await parked(venue, TORTE);
+    await parked(venue, "Small beer");
+    const result = await get("/api/transactions?type=all&preset=any&q=18.00");
+    expect(result).toMatchObject({ status: 200, json: { total: 2 } });
+    for (const workingOrderId of [id, held])
+      expect(result.json.rows).toContainEqual(
+        expect.objectContaining({ bill: expect.objectContaining({ workingOrderId }) }),
+      );
+    const body = { submissionId: randomUUID() };
+    const handover = await send(venue.app, venue.cookie, "POST", `/api/orders/${id}/collect`, body);
+    expect(handover.status).toBe(200);
+    const after = await get("/api/transactions?type=all&preset=any&q=18.00");
+    expect(after.json.total).toBe(2);
+    expect(after.json.rows).toContainEqual(
+      expect.objectContaining({ workingOrderId: id, type: "sale" }),
+    );
+  });
   it("returns the venue time zone for formatting both lists", async () => {
     await inTx(venue, async (tx) =>
       tx.run(
         sql`update settings set doc = json_set(doc, '$.timeZone', ${"Pacific/Honolulu"}) where module = 'business_day'`,
       ),
     );
+    expect(await get("/api/transactions?type=open")).toMatchObject({
+      status: 200,
+      json: { timeZone: "Pacific/Honolulu" },
+    });
     expect(await get("/api/find-bill/options")).toMatchObject({
       status: 200,
       json: { timeZone: "Pacific/Honolulu" },

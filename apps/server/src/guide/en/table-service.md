@@ -330,8 +330,9 @@ If **Venue** loses the box connection, choose **Try again** to reload the affect
 Open **Find a bill** from **More** (☰). When [Bookings is on](modules.md#bookings-state), the till calls it
 **Find a bill or booking**, and when it is off, **Find a bill or receipt**.
 
-**Find a bill** lists finished sales, newest first, and opens on today's. Use the search field
-at the top to look up a guest's name, phone or email, a table, an order, receipt or invoice number, the
+**Open** shows bills from any day, newest first. Tap a table, a parked order, a counter order
+waiting for handover, an unpaid bill or a refund in progress. To include finished sales, type
+in the search field at the top. You can look up a guest's name, phone or email, a table, an order, receipt or invoice number, the
 last four digits of a card or an amount, such as 80.52. The name and phone on a booking work too.
 
 When you type, it looks at every date, and the button under the search reads **Any date**. To look at
@@ -341,10 +342,9 @@ choice stays when you type.
 A number finds the order, receipt or invoice with exactly that number first. If you type two digits or
 more, it also finds longer numbers that start with them: 118 finds order 1187.
 
-The other buttons under the search show one person's sales or one kind, such as refunds. Above the sales, a strip counts the bills guests left
-without paying and the counter orders not yet finished: tap it and choose one to open it. Refunds not
-yet finished, and card refunds still waiting for the card company, sit in a strip of their own above
-it, oldest first, whatever day they were made: tap it and choose one to carry on.
+Typing or choosing a date changes **Open** to **Any kind**. Clear the search and choose
+**Any date** to return to **Open**. If you picked a kind yourself, it stays selected.
+Use the staff button to see one person’s bills.
 
 After a restore, check with your card provider before you take a pending payment again.
 If the card shows **Record confirmed outcome**, choose it and select **Payment received**
@@ -353,7 +353,7 @@ name and enters their PIN. If the payment went through and the receipt still nee
 go out, open the receipt options on **Paid** to print or email it. If it didn't go through,
 check how much the guest still owes before taking payment.
 
-To find money paid over the bill total, choose **Any kind**, then **Overpaid**.
+To find money paid over the bill total, tap the kind button and choose **Overpaid**.
 This searches all dates. Open the **Tip** row to see who kept it and when.
 Choose **Refund** to see where the money can go. To refund less, type a smaller amount in **Amount to refund**.
 When available, **Cash** is already selected. Choose a card to see how much can go back to it. A card refund goes to one card at a time.
@@ -828,8 +828,7 @@ If the till has no receipt printer it can use, a receipt correction or cancellat
 the address the receipt was emailed to, when the box can send email. If it can go neither way, **Alerts** on the dashboard lists it until it is
 printed or emailed from **Find a bill**.
 
-If you close the window before all the money is refunded, tap the refunds strip at the top of
-**Find a bill** and look for the receipt there. If it is not there, the refund is waiting on this device: open
+If you close the window before all the money is refunded, look for the receipt under **Open** in **Find a bill**. If it is not there, the refund is waiting on this device: open
 **Refund** on the receipt again to carry on. If it is there, choose it in **Find a bill** to carry
 on:
 
@@ -1360,7 +1359,7 @@ at once, with **Undo**.
 The other bills keep their food, so you can still serve a paid guest’s dessert. If served dishes are
 recorded as unpaid on a bill that had no receipt yet, the receipt prints on this device. If the device cannot
 print receipts, it prints on the [department's receipt printer](printers.md#venue-printers). A full invoice goes the way chosen for it. If it cannot be printed or sent, **Alerts** on the dashboard lists it: print it from **Orders** there. When the guest comes back to pay, open the bill
-from the bills strip at the top of **Find a bill** and take the rest there. The table stays open while another bill needs closing
+under **Open** in **Find a bill** and take the rest there. The table stays open while another bill needs closing
 or paid food still needs serving. Serve the remaining food, then choose **Finish table** when
 everyone has finished.
 
@@ -1511,7 +1510,7 @@ Do not take it again: that charges them twice.
 ## Online orders for collection {#copied-collection}
 
 After an emergency switch or a restore, open **More → Find a bill**.
-Tap the strip of bills still open and choose the order under **Counter orders**. Check the payment in SumUp.
+Choose the order under **Open**. Check the payment in SumUp.
 
 - **Not paid**. The guest has ten minutes from pressing **Pay**. If that time has passed, the order ends. Check SumUp again after ten minutes because the guest may still pay on a page opened on the old box.
 - **Paid on the old box**. Check whether the kitchen already has the order. This box sends no kitchen ticket.
@@ -1949,7 +1948,7 @@ refunded, the alert says so and Waitron refuses **Cash**. If you refund the paym
 after the card refund has failed, the alert keeps showing the amount left until someone tries the
 card again.
 Until then, Waitron still accepts **Cash**.
-If a refund is already under way, open it from the refunds strip at the top of the list to finish it.
+If a refund is already under way, open it under **Open** to finish it.
 
 To pick up a colleague’s order, look under **Parked** here or in **All zones**.
 Check who parked it and how long ago,

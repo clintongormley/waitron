@@ -16,6 +16,7 @@ import {
   billRow,
   transactionRow,
   listPage,
+  openPage,
   resolvedDates,
 } from "../test/find-bill-fixtures.js";
 import { page, userEvent } from "vitest/browser";
@@ -114,9 +115,7 @@ describe("A737 Find a bill page", () => {
     return { el, counter, view: pageOf(el)! };
   }
   async function chooseBill(view: TillFindBillScreen) {
-    const strip = view.shadowRoot!.querySelector('[data-sheet="owed-strip"]')!;
-    await userEvent.click(strip.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
-    await userEvent.click(strip.querySelector<HTMLElement>("[data-bill]")!);
+    await userEvent.click(view.shadowRoot!.querySelector<HTMLElement>("[data-bill]")!);
   }
 
   it.each(["normal", "paid_on_old_box", "stale"])(
@@ -154,15 +153,13 @@ describe("A737 Find a bill page", () => {
       const answerCopiedBill = vi.fn().mockResolvedValue({});
       if (answer === "stale")
         answerCopiedBill.mockRejectedValue({ code: "working_order.out_of_date" });
-      const listBills = vi.fn().mockResolvedValue(listPage([row]));
-      const { el, view } = await open({ listBills, answerCopiedBill, getFindBill }, false);
+      const listTransactions = vi.fn().mockResolvedValue(openPage([row]));
+      const { el, view } = await open({ listTransactions, answerCopiedBill, getFindBill }, false);
       const dialog = () => el.shadowRoot!.querySelector("till-copied-bill-dialog")?.shadowRoot;
       const press = (key: string) =>
         userEvent.click(dialog()!.querySelector<HTMLElement>(`[data-copied-${key}]`)!);
       await expect.poll(() => view.shadowRoot!.querySelector("[data-bill]")).not.toBeNull();
-      expect(
-        view.shadowRoot!.querySelector("[data-bill] wt-menu-row")!.getAttribute("label"),
-      ).toContain("Lucy");
+      expect(view.shadowRoot!.querySelector("[data-bill]")!.textContent).toContain("Lucy");
       await chooseBill(view);
       await expect.poll(() => dialog()?.textContent).toContain("SumUp");
       expect(dialog()!.textContent).toContain(
@@ -188,7 +185,7 @@ describe("A737 Find a bill page", () => {
       expect(answerCopiedBill).not.toHaveBeenCalled();
       await chooseBill(view);
       await expect.poll(dialog).toBeTruthy();
-      listBills.mockResolvedValue(listPage([]));
+      listTransactions.mockResolvedValue(openPage([]));
       if (answer === "paid_on_old_box") {
         await press("paid");
         expect(dialog()!.textContent).toContain("Soup");
@@ -242,7 +239,7 @@ describe("A737 Find a bill page", () => {
       const { el } = await open(
         {
           getFindBill: vi.fn().mockRejectedValue({ code: "working_order.not_found" }),
-          listBills: vi.fn().mockResolvedValue(listPage([billRow()])),
+          listTransactions: vi.fn().mockResolvedValue(openPage([billRow()])),
         },
         false,
       );
@@ -291,7 +288,7 @@ describe("A737 Find a bill page", () => {
 
   it("Back closes Find a bill’s collection window and keeps the search and basket", async () => {
     const { el, counter, view } = await open({
-      listBills: vi.fn().mockResolvedValue(listPage([billRow()])),
+      listTransactions: vi.fn().mockResolvedValue(openPage([billRow()])),
       getFindBill: vi.fn().mockResolvedValue(billRow({ collectionStatus: "waiting_for_payment" })),
     });
     view.cardDecline = "Previous decline";
@@ -367,6 +364,35 @@ describe("A737 Find a bill page", () => {
       el.shadowRoot!.querySelector("till-find-bill-dialog")!.shadowRoot!.textContent,
     ).toContain("F/99");
   });
+  it.each(["clear", "move", "order"])(
+    "an open table uses the floor's %s action",
+    async (action) => {
+      const bill = billRow({ workingOrderId: "wo-7", partyId: "v-2", tables: ["2"] });
+      const table = {
+        ...openTable,
+        condition: action === "clear" ? "needs_clearing" : "free",
+        today: action === "move" ? { needsMoving: true } : null,
+      };
+      const { el, view } = await open(
+        {
+          getTablesState: vi.fn().mockResolvedValue([table]),
+          getFindBill: vi.fn().mockResolvedValue(bill),
+          listTransactions: vi.fn().mockResolvedValue(openPage([bill])),
+        },
+        false,
+      );
+      await chooseBill(view);
+      if (action === "order") await expect.poll(() => tableOrder(el)?.party?.id).toBe("v-2");
+      else
+        await expect
+          .poll(() =>
+            el
+              .shadowRoot!.querySelector("till-floor-screen")
+              ?.shadowRoot?.querySelector("[data-" + action + "-dialog]"),
+          )
+          .toBeTruthy();
+    },
+  );
   it("Find gate refuses a table bill it cannot collect without replacing the counter draft", async () => {
     const { el, view, counter } = await open({
       getFindBill: vi.fn().mockResolvedValue(billRow({ partyId: "departed-party" })),
@@ -768,7 +794,36 @@ describe("A737 Find a bill page", () => {
     expect(ticket(el)).toBeNull();
     expect(pageOf(el)).toBeNull();
   });
-  it("reads a refund strip receipt's own bill and retries a failed payment read", async () => {
+  it("opens payment history on the bill behind a refund without an invoice", async () => {
+    const { getBillBalance } = completedBillRefund({ workingOrderId: "wo-4" });
+    const { el, view } = await open({
+      getBillBalance,
+      listTransactions: vi.fn().mockResolvedValue({
+        ...openPage([]),
+        total: 1,
+        rows: [
+          {
+            transactionId: "pending:refund-1",
+            issuedAt: "2026-09-30T20:10:00Z",
+            refundBillId: "wo-4",
+            tables: [],
+            orderNumber: 471,
+            amount: "1.00",
+          },
+        ],
+      }),
+    });
+    expect(view.shadowRoot!.querySelector("[data-transaction]")?.textContent).toContain(
+      t("find_page.order_number").replace("{number}", "471"),
+    );
+    await userEvent.click(view.shadowRoot!.querySelector<HTMLElement>("[data-transaction]")!);
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("till-bill-pay-dialog")?.paymentsOnly)
+      .toBe(true);
+    expect(vi.mocked(getBillBalance).mock.calls.at(-1)?.[0]).toBe("wo-4");
+    expect(ticket(el)).toBeNull();
+  });
+  it("reads a refund row receipt's own bill and retries a failed payment read", async () => {
     const fixture = completedBillRefund();
     const gate = deferred<void>();
     const getBillBalance = vi.fn(async (id: string) => {
@@ -1844,6 +1899,92 @@ describe("A737 Find a bill page", () => {
     },
   );
 
+  function waitingBill(row: ReturnType<typeof billRow>) {
+    return {
+      id: row.workingOrderId,
+      orderNumber: 42,
+      items: [],
+      label: null,
+      status: "placed",
+      openedAt: row.openedAt,
+      settledAt: null,
+      readyAt: row.openedAt,
+      zoneId: row.zoneId,
+      collectedAt: null,
+      total: row.total,
+      counts: { ordered: 1, unsent: 0, held: 0, waiting: 0, ready: 0 },
+      canHandOver: false,
+      serviceMode: "ticket_then_pay",
+      movableDishes: [],
+    };
+  }
+
+  it.each([false, true])(
+    "settled counter tap opens the paid view or deferred preview (deferred %s)",
+    async (deferred) => {
+      const paid = billRow({ orderStatus: "settled", zoneId: "zone-counter", tables: [] });
+      const row = { ...paid, stillOwed: "0.00", deferred };
+      const order = {
+        ...waitingBill(row),
+        status: "settled",
+        settledAt: row.openedAt,
+        closedDeferred: deferred,
+        canHandOver: true,
+        items: [{ name: "Coffee", quantity: "1", extras: [] }],
+      };
+      const listCounterWaiting = vi.fn().mockResolvedValue([order]);
+      const { view, el } = await open(
+        {
+          listTransactions: vi.fn().mockResolvedValue(openPage([row])),
+          listCounterWaiting,
+          getTabLines: vi.fn().mockResolvedValue({ settled: true, lines: [] }),
+        },
+        false,
+      );
+      listCounterWaiting.mockClear();
+      Object.assign(el, { counterWaiting: [] });
+      await flush(el);
+      await chooseBill(view);
+      await flush(el);
+      expect(listCounterWaiting).toHaveBeenCalledWith({ signal: expect.any(AbortSignal) });
+      const root = counter(el)?.shadowRoot;
+      if (deferred) {
+        const preview = root
+          ?.querySelector("till-counter-floor")
+          ?.shadowRoot?.querySelector("till-counter-waiting")?.shadowRoot;
+        expect(preview?.querySelector("[data-preview-dish]")?.textContent).toContain("Coffee");
+        expect(preview?.querySelector("[data-waiting-hand-over]")).toBeTruthy();
+      } else expect(root?.querySelector(".order-title")?.textContent).toContain("42");
+    },
+  );
+
+  it("checks a ready placed bill before opening it for handover", async () => {
+    const row = billRow({
+      orderStatus: "placed",
+      zoneId: "zone-counter",
+      tables: [],
+      state: "unpaid",
+      paid: "0.00",
+    });
+    const getFindBill = vi.fn().mockResolvedValue(row);
+    const { view, el } = await open({
+      getFindBill,
+      listTransactions: vi.fn().mockResolvedValue(openPage([row])),
+    });
+    const handover = vi.fn((event: Event) => event.stopPropagation());
+    view.addEventListener("open-parked", handover);
+    Object.assign(el, { counterWaiting: [waitingBill(row)] });
+    await flush(el);
+    await chooseBill(view);
+    await vi.waitFor(() => expect(handover).toHaveBeenCalledOnce());
+    expect(getFindBill).toHaveBeenCalledBefore(handover);
+    expect((handover.mock.calls[0]![0] as CustomEvent).detail).toMatchObject({
+      id: row.workingOrderId,
+      placed: true,
+      ready: true,
+    });
+  });
+
   it("a placed uninvoiced counter order opens the existing collection stage", async () => {
     const retrievePlacedOrder = vi.fn().mockResolvedValue({
       zoneId: null,
@@ -1880,6 +2021,15 @@ describe("A737 Find a bill page", () => {
     expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
     expect(currentApi.collectOrder).not.toHaveBeenCalled();
   });
+  it("opens a deferred document outside Counter", async () => {
+    const row = { ...billRow({ orderStatus: "settled" }), deferred: true };
+    const { view, el } = await open({
+      listTransactions: async () => openPage([row]),
+      getFiledTicket: vi.fn().mockResolvedValue(saleResult),
+    });
+    await chooseBill(view);
+    await vi.waitFor(() => expect(ticket(el)).toBeTruthy());
+  });
   it("a paid waiting order opens its receipt without discarding the current basket or handing over", async () => {
     const result = {
       ...saleResult,
@@ -1896,11 +2046,13 @@ describe("A737 Find a bill page", () => {
           stillOwed: "0.00",
         }),
       ),
+      listTransactions: async () =>
+        openPage([billRow({ orderStatus: "settled", workingOrderId: "bill-paid" })]),
       getFiledTicket,
     });
     counter.store.addProduct(coffee, "1");
     await flush(el);
-    emit(view, "find-bill-open", { row: billRow({ workingOrderId: "bill-paid" }) });
+    await chooseBill(view);
     await vi.waitFor(() =>
       expect(ticket(el)?.shadowRoot?.querySelector("article")?.textContent).toContain(
         "Paid bill customer name",

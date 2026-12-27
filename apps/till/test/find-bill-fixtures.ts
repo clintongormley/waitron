@@ -131,7 +131,7 @@ export const billOptions = {
   transactionStaff: [{ id: "staff-2", name: "Former worker" }],
 };
 export function listPage(rows: unknown[] = [billRow()], total = 51, page = 0) {
-  return { rows, total, page, pageSize: 50 };
+  return { ...billOptions, rows, total, page, pageSize: 50 };
 }
 export const resolvedDates = {
   startAt: "2026-10-14T22:00:00.000Z",
@@ -165,3 +165,15 @@ export const json = (value: unknown, status = 200) =>
     status,
     headers: { "content-type": "application/json" },
   });
+
+export function openPage(bills: BillRow[], sales: TransactionRow[] = []) {
+  const rows = [
+    ...bills.map((bill) => ({
+      transactionId: "bill:" + bill.workingOrderId,
+      issuedAt: bill.openedAt,
+      bill,
+    })),
+    ...sales,
+  ];
+  return { ...listPage(rows, rows.length), rows, dates: null, pageSize: 50 as const };
+}

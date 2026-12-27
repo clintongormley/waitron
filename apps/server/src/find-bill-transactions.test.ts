@@ -376,6 +376,56 @@ describe("Find Transactions SQL paging", () => {
     expect((await list({ type: "corrective" })).rows.map((r) => r.saleId)).toEqual([replacement]);
   });
 
+  const all = (filter: string) =>
+    send(venue.app, venue.cookie, "GET", "/api/transactions?type=all&" + filter);
+  it("lists a bill paid after issue by the day and time the money arrived", async () => {
+    const earlier = await invoice({ issuedAt: "2026-10-12T11:00:00.000Z" });
+    const onDay = (day: string) => all(`preset=custom&from=${day}&to=${day}`);
+    expect(await onDay("2026-10-15")).toMatchObject({
+      status: 200,
+      json: { rows: [{ saleId: earlier, issuedAt: AT }] },
+    });
+    expect(await onDay("2026-10-12")).toMatchObject({ status: 200, json: { total: 0 } });
+  });
+
+  it("puts the full invoice number before a newer prefix match without the search index", async () => {
+    const exact = await invoice(
+      { invoiceNumber: 412, counterpartyTaxId: "12345678Z", issuedAt: "2026-10-12T11:00:00.000Z" },
+      false,
+    );
+    const prefix = await invoice({ invoiceNumber: 4123 });
+    const held = await parked(venue, "Small beer");
+    await inTx(venue, (tx) =>
+      tx.update(workingOrders).set({ billName: "4125" }).where(eq(workingOrders.id, held)),
+    );
+    const result = await all("preset=any&q=412");
+    expect(result).toMatchObject({
+      status: 200,
+      json: { rows: [{ saleId: exact }, { bill: { workingOrderId: held } }, { saleId: prefix }] },
+    });
+  });
+
+  it("pages open bills and tied receipts together before cutting at fifty", async () => {
+    const ids = [];
+    for (let i = 0; i < 51; i++) ids.push(await invoice());
+    const held = await parked(venue, "Small beer");
+    const rows = [];
+    for (const page of [0, 1]) {
+      const result = await all("preset=any&page=" + page);
+      expect(result).toMatchObject({ status: 200, json: { total: 52, page } });
+      const part = result.json.rows as { transactionId: string }[];
+      expect(part).toHaveLength(page === 0 ? 50 : 2);
+      rows.push(...part.map((r) => r.transactionId));
+    }
+    expect(rows).toEqual([
+      "bill:" + held,
+      ...ids
+        .sort()
+        .reverse()
+        .map((id) => "sale:" + id),
+    ]);
+  });
+
   it("pages 101 invoices with stable ties and exact counts despite repeated tenders and attempts", async () => {
     const order = await parked(venue, "Small beer");
     const ids: string[] = [];

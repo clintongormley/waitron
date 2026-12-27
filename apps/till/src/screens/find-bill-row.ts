@@ -1,3 +1,4 @@
+import { floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
 import { css, html, nothing } from "lit";
 import {
   calendarDateKey,
@@ -37,7 +38,7 @@ export function remainingTip(row: TransactionRow) {
 
 const label = (key: string) => t(`find_page.${key}` as StringKey);
 
-function rowTime(issuedAt: string, timeZone: string): string {
+export function rowTime(issuedAt: string, timeZone: string): string {
   const at = new Date(issuedAt);
   if (isVenueToday(at, timeZone)) return clockTime(at, timeZone);
   const day = calendarDateKey(at, timeZone);
@@ -49,8 +50,11 @@ export const isVenueToday = (at: Date, timeZone: string) =>
 
 /** Whether the row's date column shows a day instead of a time; a kept tip or an
  * overpaid bill has no such column. */
-export function showsAnotherDay(row: TransactionRow, timeZone: string): boolean {
-  if (row.type === "tip" || row.type === "overpaid") return false;
+export function showsAnotherDay(
+  row: import("../api/find-bill-types.js").FoundRow,
+  timeZone: string,
+): boolean {
+  if ("type" in row && (row.type === "tip" || row.type === "overpaid")) return false;
   return !isVenueToday(new Date(row.issuedAt), timeZone);
 }
 
@@ -135,10 +139,6 @@ export function findBillRow(
   options: { timeZone: string; disabled: boolean; open: () => void },
 ) {
   const where = row.tables ?? placeName(row) ?? "—";
-  const iconName = wayIcon(row);
-  const icon = iconName
-    ? html`<wt-icon name=${iconName} size="lg" aria-hidden="true"></wt-icon>`
-    : nothing;
   const value = row.type === "tip" ? remainingTip(row) : row.amount;
   const amount = formatMoney(value, currentLocale());
   const shown =
@@ -171,9 +171,24 @@ export function findBillRow(
       <span class="amount" data-amount>${shown}</span>
     </button>`;
   }
+  return documentRow(row, options, where, shown, detail(row, where), wayIcon(row));
+}
+
+export function documentRow(
+  row: Pick<TransactionRow, "transactionId" | "issuedAt" | "type" | "invoiceNumber">,
+  options: { timeZone: string; disabled: boolean; open: () => void; reason?: string },
+  where: string,
+  shown: unknown,
+  description: string,
+  iconName: string | null,
+) {
+  const icon = iconName
+    ? html`<wt-icon name=${iconName} size="lg" aria-hidden="true"></wt-icon>`
+    : nothing;
   return html`<button
     type="button"
     class="sale"
+    title=${options.reason ?? nothing}
     data-transaction=${row.transactionId}
     ?disabled=${options.disabled}
     @click=${options.open}
@@ -192,9 +207,11 @@ export function findBillRow(
     }
     <span class="way" data-way>
       ${row.type === "sale" ? icon : nothing}
-      <span class="detail">${detail(row, where)}</span>
+      <span class="detail">${description}</span>
     </span>
-    <span class="number" data-number>${receiptNumber(row.invoiceNumber!)}</span>
+    <span class="number" data-number
+      >${row.invoiceNumber ? receiptNumber(row.invoiceNumber) : nothing}</span
+    >
   </button>`;
 }
 
@@ -252,6 +269,35 @@ export const findBillRowStyles = css`
     font-size: var(--wt-font-size-md);
     text-align: start;
     cursor: pointer;
+  }
+  ${floorZoneMarkStyles}
+  [data-bill] .detail {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  [data-bill] .way:last-child {
+    grid-column: 2 / -1;
+  }
+  .guest {
+    font-weight: normal;
+    color: var(--wt-color-text-muted);
+  }
+  [data-mark] {
+    color: var(--floor-mark-color, var(--wt-color-warning));
+  }
+  [data-mark]::before {
+    content: "";
+    display: inline-block;
+    inline-size: var(--wt-space-3);
+    block-size: var(--wt-space-3);
+    border-radius: var(--wt-radius-full);
+    margin-inline-end: var(--wt-space-1);
+    background: currentColor;
+  }
+  :is([data-mark="clearing"], [data-mark="moving"])::before {
+    background: transparent;
+    outline: var(--floor-mark-outline);
   }
   .sale.tip {
     grid-template-columns: minmax(0, 1fr) auto;

@@ -346,8 +346,9 @@ Si **Local** pierde la conexión con el servidor, pulsa **Reintentar** para volv
 Abre **Buscar cuenta** desde **Más** (☰). Con [Reservas activado](modules.md#bookings-state), la caja lo
 llama **Buscar cuenta o reserva** y, con Reservas desactivado, **Buscar cuenta o ticket**.
 
-**Buscar cuenta** muestra las ventas terminadas, de la más reciente a la más antigua, y se abre
-con las de hoy. En el campo de búsqueda de arriba puedes escribir el nombre, el teléfono o el correo de
+**Abiertas** muestra primero las cuentas más recientes, sin límite de fecha. Toca una mesa,
+un pedido aparcado o pendiente de entrega, una cuenta sin pagar o una devolución en curso.
+En el campo de búsqueda de arriba puedes escribir el nombre, el teléfono o el correo de
 un cliente, una mesa, un número de pedido, de ticket o de factura, las cuatro últimas cifras de una
 tarjeta o un importe, como 80,52. También sirven el nombre y el teléfono de una reserva.
 
@@ -358,11 +359,9 @@ fechas. Tu elección se mantiene al escribir.
 Un número encuentra primero el pedido, el ticket o la factura con ese número exacto. Si escribes dos
 cifras o más, también encuentra los números más largos que empiezan por ellas: 118 encuentra el pedido 1187.
 
-Los otros botones debajo de la búsqueda muestran las ventas de una persona o de un tipo, como las
-devoluciones. Encima de las ventas, una franja cuenta las cuentas de clientes que se fueron sin
-pagar y los pedidos de mostrador aún sin terminar: tócala y elige uno para abrirlo. Las devoluciones
-aún sin terminar, y las devoluciones a tarjeta que aún esperan a la compañía de la tarjeta, están en
-una franja propia encima de ella, de la más antigua a la más reciente, sean del día que sean: tócala y elige una para continuar.
+Al escribir o elegir una fecha, la búsqueda incluye las ventas terminadas. Borra la búsqueda y elige
+**Cualquier fecha** para volver a **Abiertas**. Si elegiste un tipo, se mantiene.
+Con **Personal** puedes ver las cuentas de una persona.
 
 Tras una restauración, consulta al proveedor de pagos con tarjeta antes de volver a cobrar
 un pago pendiente. Si junto al pago aparece **Registrar resultado confirmado**, púlsalo
@@ -371,7 +370,7 @@ Un encargado selecciona su nombre e introduce su PIN. Si el pago se realizó y e
 sigue pendiente de entrega, abre las opciones del ticket para imprimirlo o enviarlo por
 correo electrónico. Si no se realizó, comprueba cuánto queda por cobrar antes de cobrar de nuevo.
 
-Para buscar importes pagados de más, elige **Tipo** y luego **Pagado de más**.
+Para buscar importes pagados de más, toca el botón de tipo y elige **Pagado de más**.
 La búsqueda abarca todas las fechas. Abre la fila **Propina** para ver quién la registró y cuándo.
 Elige **Devolver** para ver cómo puedes devolver el dinero. Para devolver menos, escribe una cantidad menor en **Importe a devolver**.
 Si está disponible, **Efectivo** ya está seleccionado. Elige una tarjeta para ver cuánto puedes devolverle. Puedes devolver dinero a una sola tarjeta por vez.
@@ -859,8 +858,7 @@ Si la caja no tiene una impresora de tickets que pueda usar, una corrección de 
 anulación se envía por correo a la dirección a la que se envió el ticket, si el servidor puede enviar correo. Si no puede salir de ninguna de las dos
 formas, aparece en **Avisos** del panel hasta que se imprime o se envía por correo desde **Buscar cuenta**.
 
-Si cierras la ventana antes de que se devuelva todo el dinero, toca la franja de devoluciones de arriba
-en **Buscar cuenta** y busca allí el ticket. Si no está, la devolución espera en este dispositivo: vuelve a abrir
+Si cierras la ventana antes de que se devuelva todo el dinero, busca el ticket en **Buscar cuenta → Abiertas**. Si no está, la devolución espera en este dispositivo: vuelve a abrir
 **Devolución** en el ticket para continuar. Si está, elígelo en **Buscar cuenta** para continuar:
 
 - Elige **Efectivo** o una tarjeta y pulsa **Devolver** por el importe indicado. Si queda dinero por devolver, elige cómo devolver el resto.
@@ -1420,7 +1418,7 @@ pagado. Si se registran sin pagar platos servidos de una cuenta que aún no ten�
 imprime en este dispositivo. Si el dispositivo no puede imprimir tickets, sale por la
 [impresora de tickets del departamento](printers.md#venue-printers). La factura completa sale por la vía elegida. Si no se puede imprimir ni enviar, aparece en **Avisos** del panel:
 imprímelo allí desde **Pedidos**. Cuando
-el cliente vuelva a pagar, abre la cuenta desde la franja de cuentas, arriba en **Buscar cuenta**, y cobra allí lo que falta. La
+el cliente vuelva a pagar, abre la cuenta en **Buscar cuenta → Abiertas**, y cobra allí lo que falta. La
 mesa sigue abierta mientras quede otra cuenta por cerrar o comida pagada por servir. Sirve lo que
 queda y elige **Cerrar mesa** cuando todos hayan terminado.
 
@@ -1574,7 +1572,7 @@ pagaron en el servidor anterior. No lo cobres otra vez: pagarían dos veces.
 ## Pedidos en línea para recoger {#copied-collection}
 
 Tras un traspaso de emergencia o una restauración, abre **Más → Buscar cuenta**.
-Toca la franja de cuentas abiertas y elige el pedido en **Pedidos de mostrador**. Comprueba el pago en SumUp.
+Elige el pedido en **Abiertas**. Comprueba el pago en SumUp.
 
 - **No ha pagado**. El cliente tiene diez minutos desde que pulsa **Pagar**. Si ya han pasado, el pedido caduca. Vuelve a consultar SumUp al cabo de diez minutos porque el cliente aún puede pagar en una página abierta en el servidor anterior.
 - **Pagado en el servidor anterior**. Comprueba si cocina ya tiene el pedido. Este servidor no envía ningún ticket a cocina.
@@ -2045,7 +2043,7 @@ devuelve nada más, el aviso lo indica y Waitron rechaza **Efectivo**. Si devuel
 aplicación de SumUp después de que falle la devolución a la tarjeta, el aviso sigue mostrando el
 importe pendiente hasta que alguien vuelva a intentarlo con la tarjeta.
 Hasta entonces, Waitron sigue aceptando **Efectivo**.
-Si ya hay una devolución en curso, ábrela en la franja de devoluciones de arriba para terminarla.
+Si ya hay una devolución en curso, ábrela en **Abiertas** para terminarla.
 
 Para retomar el pedido de un compañero, busca en **Aparcados** aquí o en **Todas las zonas**.
 Comprueba quién lo aparcó y hace cuánto,

@@ -35,7 +35,7 @@ export type BillsQuery = FindBillQuery & {
 export type TransactionKind = TransactionType | "corrective" | "overpaid";
 export type TransactionsQuery = FindBillQuery & {
   dates: FindBillDates;
-  type?: TransactionKind;
+  type?: TransactionKind | "open" | "all";
 };
 export type FindBillPage<Row> = {
   rows: Row[];
@@ -179,14 +179,22 @@ export interface BookingChange {
   partySize?: number;
   tableId?: string | null;
 }
-export type TransactionsPage = FindBillPage<TransactionRow> & {
-  /** Bookings the search found, the soonest first; absent on every page but the first. */
-  upcoming?: UpcomingBooking[];
-  /** What the list covers; null is every date. */
-  dates: DateWindow;
-  /** More rows match than `total` counts. */
-  more?: true;
-};
+export type OpenRow = { transactionId: string; issuedAt: string } & (
+  | { bill: BillRow & { unsent?: boolean; unpriced?: boolean; deferred?: boolean } }
+  | { correction: import("./invoice-correction-types.js").OpenInvoiceCorrection }
+  | { refund: import("./invoice-correction-types.js").WaitingCardRefund }
+  | { refundBillId: string; tables: string[]; amount: string; orderNumber: number }
+);
+export type FoundRow = TransactionRow | OpenRow;
+export type TransactionsPage = FindBillPage<FoundRow> &
+  Partial<FindBillOptions> & {
+    /** Bookings the search found, the soonest first; absent on every page but the first. */
+    upcoming?: UpcomingBooking[];
+    /** What the list covers; null is every date. */
+    dates: DateWindow;
+    /** More rows match than `total` counts. */
+    more?: true;
+  };
 
 /** Where an invoice's sale was. */
 export type SalePlace = Pick<

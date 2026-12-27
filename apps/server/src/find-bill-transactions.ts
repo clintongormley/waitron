@@ -204,6 +204,8 @@ const columnsOf = {
 } satisfies Record<string, [sale: SQL, refund: SQL]>;
 type TransactionColumn = keyof typeof columnsOf;
 
+const paidOrIssued = sql`coalesce((select settled_at from sale_settlements where sale_id = s.id), s.issued_at)`;
+
 /** `saleIds` narrows to those sales, and `refunds` to the refunds it is true of (`r`), whose sales
  * must then be among them. SQLite works out every column `transactions` names for every row, so a
  * read over many sales names only the `columns` it uses. */
@@ -212,8 +214,9 @@ export function findTransactionsRelation(
   {
     saleIds,
     refunds = sql`1`,
+    byPayment = false,
     columns = Object.keys(columnsOf) as TransactionColumn[],
-  }: { saleIds?: SQL; refunds?: SQL; columns?: TransactionColumn[] } = {},
+  }: { saleIds?: SQL; refunds?: SQL; byPayment?: boolean; columns?: TransactionColumn[] } = {},
 ): SQL {
   const own = sql`coalesce(s.working_order_id,
     (select case when count(*) = 1 then min(so.order_id) end from scope_orders so
@@ -234,7 +237,7 @@ export function findTransactionsRelation(
     from scope_orders so join working_orders wo on wo.id = so.order_id
     left join parties p on p.id = wo.party_id left join dining_tables dt on dt.id = wo.delivery_table_id
   ), invoices as (
-    select s.id, s.working_order_id, s.issued_at,
+    select s.id, s.working_order_id, ${byPayment ? paidOrIssued : sql`s.issued_at`} as issued_at,
       sr.code || '/' || s.invoice_number as invoice_number,
       case when ${receiptCreditSql(sql`s`)} then 'receipt-credit'
         when s.replaces_original = 1 and s.counterparty_tax_id is not null
@@ -367,13 +370,14 @@ async function newestFound(
   tx: Transaction,
   found: FoundSales,
   amountMatch: SQL,
+  byPayment: boolean,
   inZones?: OrderZoneCondition,
 ) {
   const { all, exact } = found;
   const kept: { id: string; sale_id: string }[] = [];
   for (let read = 0; kept.length <= MOST_FOUND; read += FOUND_BATCH) {
     const { rows } = await tx.execute<{ id: string; sale_id: string }>(sql`
-      select id, id as sale_id, issued_at as at from sales where id in ${all}
+      select id, id as sale_id, ${byPayment ? paidOrIssued : sql`s.issued_at`} as at from sales s where id in ${all}
       union all select * from (select r.id, ${refundedSale} as sale_id, r.completed_at from refunds r
         left join bill_payments bp on bp.id = r.bill_payment_id where r.state = 'completed')
         where sale_id in ${all}
@@ -401,9 +405,15 @@ async function newestFound(
  * only the sales among those. The ids are
  * read first: folded into the main statement, they use up much of the room left before SQLite
  * refuses it as "subqueries nested too deep". */
-async function idsWithin(tx: Transaction, { startAt, endAt }: NonNullable<DateWindow>, of?: SQL) {
+async function idsWithin(
+  tx: Transaction,
+  { startAt, endAt }: NonNullable<DateWindow>,
+  byPayment: boolean,
+  of?: SQL,
+) {
   const refunds = sql`r.completed_at >= ${startAt} and r.completed_at < ${endAt}`;
   const ids = sql`select id from sales where issued_at >= ${startAt} and issued_at < ${endAt}
+    ${byPayment ? sql`union select sale_id from sale_settlements where settled_at >= ${startAt} and settled_at < ${endAt}` : sql``}
     union select ${refundedSale} from refunds r left join bill_payments bp on bp.id = r.bill_payment_id
       where r.state = 'completed' and ${refunds}`;
   const { rows } = await tx.execute<{ id: string | null }>(
@@ -488,6 +498,29 @@ export async function readFindTransactions(
   found?: FoundSales,
   now: Date = new Date(),
 ): Promise<TransactionsPage> {
+  return readMixedTransactions<never>(tx, query, inZones, found, now, []);
+}
+
+export async function readMixedTransactions<
+  T extends {
+    transactionId: string;
+    issuedAt: string;
+    exact?: boolean;
+    bill?: { saleId?: string };
+  },
+>(
+  tx: Transaction,
+  query: TransactionsQuery,
+  inZones: OrderZoneCondition | undefined,
+  found: FoundSales | undefined,
+  now: Date,
+  open: T[],
+): Promise<Omit<TransactionsPage, "rows"> & { rows: (TransactionRow | T)[] }> {
+  const byPayment = query.type === "all";
+  if (byPayment) {
+    query = { ...query };
+    delete query.type;
+  }
   const clock = await readVenueClock(tx);
   const anyDate = found !== undefined && query.dates.preset === "unchosen";
   const dates = resolveFindBillDates(clock, anyDate ? { preset: "any" } : query.dates, now);
@@ -497,7 +530,7 @@ export async function readFindTransactions(
   const newest =
     found === undefined || dates !== null || query.type !== undefined || query.staffId !== undefined
       ? undefined
-      : await newestFound(tx, found, amountMatch, inZones);
+      : await newestFound(tx, found, amountMatch, byPayment, inZones);
   const words =
     found !== undefined
       ? found.rank
@@ -516,8 +549,9 @@ export async function readFindTransactions(
   const relation = overpaid
     ? keptTipRelation(inZones, await openExcess(tx, clock, now))
     : findTransactionsRelation(inZones, {
+        byPayment,
         ...(dates !== null
-          ? await idsWithin(tx, dates, found?.all)
+          ? await idsWithin(tx, dates, byPayment, found?.all)
           : { saleIds: newest?.saleIds ?? found?.all }),
         columns: [
           "kind",
@@ -530,7 +564,13 @@ export async function readFindTransactions(
           ...(query.type === undefined ? [] : (["type"] as const)),
           ...(query.q === "" || found !== undefined
             ? []
-            : (["invoice_number", "customer_name", "order_search", "card_search"] as const)),
+            : ([
+                "invoice_number",
+                "customer_name",
+                "order_search",
+                "card_search",
+                "order_number",
+              ] as const)),
         ],
       });
   const reversed =
@@ -542,26 +582,53 @@ export async function readFindTransactions(
     where f.state <> 'failed' and f.kept_tip_amount > 0 group by bp.working_order_id
   )`
       : sql``;
+  const exact =
+    !byPayment || !query.q
+      ? sql`0`
+      : found
+        ? sql`r.sale_id in ${idSet(found.exact)}`
+        : sql`coalesce(cast(r.order_number as text) = ${query.q} or
+        lower(r.invoice_number) = lower(${query.q}) or
+        substr(r.invoice_number, instr(r.invoice_number, '/') + 1) = ${query.q}, 0)`;
+  const extras = open.flatMap((row, i) =>
+    dates && (row.issuedAt < dates.startAt || row.issuedAt >= dates.endAt)
+      ? []
+      : [
+          {
+            i,
+            at: row.issuedAt,
+            key: row.transactionId,
+            sale: row.bill?.saleId,
+            rank: row.exact ? 0 : 1,
+          },
+        ],
+  );
   const { rows: counted } = await tx.execute<{
     total: number;
     page: string;
   }>(sql`${relation}${reversed},
+    live as (select value ->> '$.i' as i, value ->> '$.at' as at, value ->> '$.key' as key,
+      value ->> '$.sale' as sale,value ->> '$.rank' as rank from json_each(${JSON.stringify(extras)})),
     matched as (
-      select r.id, r.kind, r.sale_id, r.issued_at, ${words} as word_rank, ${amountMatch} as amount_match
+      select r.id, r.kind, r.sale_id, r.issued_at, ${exact} as exact_number, ${words} as word_rank, ${amountMatch} as amount_match
       from transactions r where ${filtered(query, dates, clock)} and ${newest?.kept ?? listedFor(found, amountMatch)}),
     found as materialized (
-      select m.id, m.kind, m.sale_id, m.issued_at, m.amount_match, ${rank} as search_rank
-      from matched m where ${rank} is not null)
+      select m.id, m.kind, m.sale_id, m.issued_at, m.amount_match, ${byPayment ? sql`1 - m.exact_number` : rank} as search_rank
+      from matched m where ${rank} is not null
+      and (m.kind <> 'sale' or not exists(select 1 from live where sale=m.sale_id))
+      union all select key, 'live', i, at, null, rank from live)
     select (select count(*) from found) as total, (select json_group_array(json_object(
         'id', p.id, 'kind', p.kind, 'saleId', p.sale_id, 'amountMatch', p.amount_match)) from (
-      select * from found order by search_rank, issued_at desc, id desc
+      select * from found order by search_rank, issued_at desc, kind desc, id desc
       limit ${50} offset ${query.page * 50}) p) as page`);
-  const page = JSON.parse(counted[0]!.page) as PageKey[];
+  const keys = JSON.parse(counted[0]!.page) as (PageKey | { kind: "live"; saleId: number })[];
+  const page = keys.filter((key) => key.kind !== "live");
   const listed = idSet(page.map(({ id }) => id));
   const { rows: built } = await tx.execute<RawTransaction>(sql`${
     overpaid
       ? relation
       : findTransactionsRelation(inZones, {
+          byPayment,
           saleIds: idSet(page.map(({ saleId }) => saleId)),
           refunds: sql`r.id in ${listed}`,
         })
@@ -585,37 +652,39 @@ export async function readFindTransactions(
     tx,
     rows.filter((row) => row.type === "sale" || row.type === "full-invoice").map((row) => row.id),
   );
+  const projected: TransactionRow[] = rows.map((row) => ({
+    ...(query.type === "overpaid" ? { billNumber: row.bill_number } : {}),
+    ...(row.type === "tip" ? { keptTips: history.get(row.id)! } : {}),
+    ...(cancelled.has(row.id) ? { cancelled: true as const } : {}),
+    transactionId: `${row.kind}:${row.id}`,
+    refundId: row.refund_id,
+    saleId: row.sale_id,
+    workingOrderId: row.working_order_id,
+    orderNumber: row.order_number,
+    zoneName: row.zone_name,
+    scopeOrderIds: JSON.parse(row.scope_order_ids) as string[],
+    issuedAt: row.issued_at,
+    ...(row.type === "overpaid"
+      ? {
+          businessDay: businessDayAt(clock, new Date(row.issued_at)),
+          ...(row.closed_at_day_close === 1 && { closedAtDayClose: true as const }),
+          ...(row.source === "business_day_close" && { issuedAtDayClose: true as const }),
+        }
+      : {}),
+    invoiceNumber: row.invoice_number,
+    type: row.type,
+    tableName: row.table_name,
+    ...(row.tables === null ? {} : { tables: row.tables }),
+    ...(row.guest_name === null ? {} : { guestName: row.guest_name }),
+    customerName: row.customer_name,
+    methods: JSON.parse(row.methods) as TransactionRow["methods"],
+    staff: row.operator_id === null ? null : { id: row.operator_id, name: row.staff_name },
+    amount: rawCentsToDecimal(row.amount_cents),
+    amountMatch: row.amount_match,
+  }));
+  let index = 0;
   return {
-    rows: rows.map((row) => ({
-      ...(query.type === "overpaid" ? { billNumber: row.bill_number } : {}),
-      ...(row.type === "tip" ? { keptTips: history.get(row.id)! } : {}),
-      ...(cancelled.has(row.id) ? { cancelled: true as const } : {}),
-      transactionId: `${row.kind}:${row.id}`,
-      refundId: row.refund_id,
-      saleId: row.sale_id,
-      workingOrderId: row.working_order_id,
-      orderNumber: row.order_number,
-      zoneName: row.zone_name,
-      scopeOrderIds: JSON.parse(row.scope_order_ids) as string[],
-      issuedAt: row.issued_at,
-      ...(row.type === "overpaid"
-        ? {
-            businessDay: businessDayAt(clock, new Date(row.issued_at)),
-            ...(row.closed_at_day_close === 1 && { closedAtDayClose: true as const }),
-            ...(row.source === "business_day_close" && { issuedAtDayClose: true as const }),
-          }
-        : {}),
-      invoiceNumber: row.invoice_number,
-      type: row.type,
-      tableName: row.table_name,
-      ...(row.tables === null ? {} : { tables: row.tables }),
-      ...(row.guest_name === null ? {} : { guestName: row.guest_name }),
-      customerName: row.customer_name,
-      methods: JSON.parse(row.methods) as TransactionRow["methods"],
-      staff: row.operator_id === null ? null : { id: row.operator_id, name: row.staff_name },
-      amount: rawCentsToDecimal(row.amount_cents),
-      amountMatch: row.amount_match,
-    })),
+    rows: keys.map((key) => (key.kind === "live" ? open[key.saleId]! : projected[index++]!)),
     total: counted[0]!.total,
     ...(newest === undefined ? {} : { more: true as const }),
     page: query.page,

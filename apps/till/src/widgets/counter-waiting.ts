@@ -76,9 +76,14 @@ export class TillCounterWaiting extends LitElement {
     this.expanded = null;
   }
 
+  openPreview(id: string): void {
+    this.expanded = id;
+    this.#emit("waiting-order-open", { id });
+  }
+
   #togglePreview(id: string): void {
-    this.expanded = this.expanded === id ? null : id;
-    if (this.expanded !== null) this.#emit("waiting-order-open", { id });
+    if (this.expanded === id) this.closePreview();
+    else this.openPreview(id);
   }
 
   #emit(type: string, detail: object): void {

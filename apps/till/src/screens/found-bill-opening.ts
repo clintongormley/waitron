@@ -1,3 +1,4 @@
+import * as bills from "./find-bill-open.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import * as collection from "./found-bill-refresh.js";
 import { closedBillHistory } from "../widgets/bill-payments-list.js";
@@ -85,10 +86,12 @@ export interface FoundBillOpeningHost {
   capabilities(): CapabilityFlag[];
   permissions(): string[];
   renderRoot(): ParentNode;
+  refreshFloor(): Promise<boolean>;
+  rendered(): Promise<unknown>;
   drill: Drill | undefined;
   showCardReceived(): void;
   setErrorKey(value: CounterError | undefined): void;
-  openRow(detail: { row: BillRow; timeZone?: string }): void;
+  copiedBills(): import("../state/copied-bill-question.js").CopiedBillQuestion;
   findBillBusy(): boolean;
   setFindBillBusy(value: boolean): void;
   historicalReceipt: HistoricalReceipt | null;
@@ -545,9 +548,10 @@ export class FoundBillOpening {
     this.host.setErrorKey(undefined);
   }
 
-  findBillBody(): TemplateResult | typeof nothing {
+  findBillBody(...sources: bills.BillSources): TemplateResult | typeof nothing {
     if (this.host.drill?.kind !== "find-bill" && this.host.historicalReceipt === null)
       return nothing;
+    const snapshot = bills.billSnapshot(this.host, sources);
     return html`<till-find-bill-screen
       .capabilities=${this.host.capabilities()}
       .permissions=${this.host.permissions()}
@@ -556,8 +560,13 @@ export class FoundBillOpening {
       .api=${this.host.api()}
       .busy=${this.host.findBillBusy()}
       .active=${this.host.drill?.kind === "find-bill"}
+      .snapshot=${snapshot}
+      @find-bill-payments=${(event: CustomEvent<string>) => {
+        if (this.host.drill?.kind === "find-bill" && !this.host.findBillBusy())
+          snapshot.payments(event.detail);
+      }}
       @find-bill-open=${(event: CustomEvent<{ row: BillRow; timeZone?: string }>) =>
-        this.host.openRow(event.detail)}
+        bills.selectBill(this.host, this, event.detail)}
       @give-back-signed-out=${() => void this.host.onLogout()}
       @find-bill-back=${() => this.host.leaveFindBill()}
       @find-transaction-open=${(event: CustomEvent<TransactionOpen>) => void this.#onFindTransactionOpen(event)}
@@ -695,15 +704,14 @@ export class FoundBillOpening {
       }
       if (row.pendingReader || owingTableBill(row))
         return await collection.openBillPay(h, row, session);
-      if (row.partyId !== null) {
-        h.setErrorKey("held.stale");
-        return;
-      }
+      if (row.partyId !== null) return await bills.openParty(h, row.partyId, current);
       if (row.state === "paid-not-handed-over") {
         if (await collection.checkClosedPayment(h, workingOrderId, current)) return;
         return await showPaid();
       }
       if (row.orderStatus === "placed" && !h.paymentSent(row.workingOrderId) && h.paymentsPaused())
+        return;
+      if (row.orderStatus === "placed" && !reopened && !paymentRead && bills.openReadyOrder(h, row))
         return;
       await h.leave().coordinator.request({
         scopes: [h.basketOwner],

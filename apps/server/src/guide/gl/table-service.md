@@ -370,7 +370,8 @@ axustes afectados.
 En **Máis** (☰), abre **Busca unha conta**. Con [Reservas activado](modules.md#bookings-state), o punto de
 venda chámalle **Busca unha conta ou reserva** e, con Reservas desactivado, **Busca unha conta ou tícket**.
 
-Verás as vendas rematadas, das máis recentes ás máis antigas. Ao abrir a lista ves as de hoxe.
+**Abertas** amosa primeiro as contas máis recentes, sen límite de data. Toca unha mesa,
+un pedido aparcado ou pendente de entrega, unha conta sen pagar ou unha devolución en curso.
 
 No campo de busca da parte superior podes escribir o nome, o teléfono ou o
 correo dun cliente, unha mesa, un número de pedido, de tícket ou de factura, os catro últimos díxitos dunha
@@ -383,13 +384,9 @@ A túa escolla mantense cando escribes.
 Un número atopa primeiro o pedido, o tícket ou a factura con ese número exacto. Se escribes dous díxitos ou
 máis, tamén atopa os números máis longos que comezan así: 118 atopa o pedido 1187.
 
-Cos outros botóns baixo o campo de busca podes ver as vendas dunha persoa ou dun só tipo, por exemplo as devolucións.
-
-Na franxa sobre as vendas ves cantas contas deixaron os clientes sen pagar e cantos pedidos de
-Mostrador quedan por rematar. Toca a franxa e escolle un para abrilo. Máis arriba, noutra franxa,
-tes as devolucións sen rematar e as devolucións con tarxeta que aínda agardan pola resposta da
-compañía da tarxeta. Aparecen primeiro as máis antigas, sexa cal sexa a data que escolleras.
-Toca a franxa e escolle unha para continuar.
+Cando escribes ou escolles unha data, a lista inclúe as vendas rematadas. Borra a busca
+e escolle **Calquera data** para volver a **Abertas**. Se escolliches un tipo, mantense.
+Co botón de persoal podes ver as contas dunha persoa.
 
 Tras unha restauración, consulta co provedor de pagamentos con tarxeta antes de volver cobrar
 un pagamento pendente. Se na ficha aparece **Rexistra o resultado confirmado**, escolle esa
@@ -399,7 +396,7 @@ o pagamento e aínda falta entregar o tícket, abre as opcións do tícket en **
 imprimilo ou envialo por correo electrónico. Se non se cobrou, comproba canto lle queda por
 pagar ao cliente antes de cobrar.
 
-Para atopar os importes pagados de máis, escolle **Tipo** e logo **Pago de máis**. A busca abrangue todas as datas. Abre a fila **Propina** para ver quen
+Para atopar os importes pagados de máis, toca o botón de tipo e escolle **Pago de máis**. A busca abrangue todas as datas. Abre a fila **Propina** para ver quen
 deixou a propina e cando. Escolle **Devolve** para ver como podes devolver os cartos. Para devolver menos, introduce un importe menor en **Importe que se devolve**.
 Se está dispoñible, **Efectivo** xa está seleccionado. Escolle unha tarxeta para ver canto podes devolverlle. Podes devolver cartos a unha soa tarxeta de cada vez.
 Se foron 3 € en efectivo e 2 € con tarxeta, podes devolver ata 5 € en
@@ -920,8 +917,7 @@ Se o punto de venda non ten ningunha impresora de tíckets que poida usar, unha 
 tícket de anulación envíase ao enderezo de correo ao que se enviou o tícket, se o servidor pode enviar correo. Se non pode saír de ningunha das
 dúas formas, aparece en **Avisos** do panel de control ata que se imprime ou se envía por correo desde **Busca unha conta**.
 
-Se pechas a xanela antes de devolver todo o diñeiro, toca a franxa de devolucións na parte superior
-de **Busca unha conta** e busca aí o tícket. Se non está, a devolución queda pendente
+Se pechas a xanela antes de devolver todo o diñeiro, busca o tícket en **Busca unha conta → Abertas**. Se non está, a devolución queda pendente
 neste dispositivo. Volve abrir **Devolución** no tícket para continuar. Se está na lista, escólleo
 en **Busca unha conta** para continuar.
 
@@ -1480,7 +1476,7 @@ Se rexistras pratos servidos como impagados nunha conta que aínda non tiña tí
 imprímese neste dispositivo. Se o dispositivo non pode imprimir tíckets, sae pola
 [impresora de tíckets do departamento](printers.md#venue-printers). Se é unha factura completa, envíase polo medio escollido. Se non se
 pode imprimir ou enviar, verala en **Avisos** do panel de control. Imprímea desde **Pedidos**.
-Cando volvan pagar, abre a conta na franxa de contas da parte superior de **Busca unha conta** e cobra alí o resto. A mesa segue aberta mentres quede outra conta por pechar ou comida
+Cando volvan pagar, abre a conta en **Busca unha conta → Abertas** e cobra alí o resto. A mesa segue aberta mentres quede outra conta por pechar ou comida
 pagada por servir. Serve o que falte e escolle **Pecha a mesa** cando rematen todos.
 
 Se rexistraches unha conta como non pagada, reábrea se os clientes volven para repartila ou se a pechaches por erro. Se a mesa segue aberta,
@@ -1637,7 +1633,7 @@ xeito o que pagaron no servidor anterior. Non volvas cobralo porque pagarían d�
 ## Pedidos en liña para recoller {#copied-collection}
 
 Tras un cambio de emerxencia ou unha restauración, abre **Máis → Busca unha conta**.
-Toca a franxa de contas abertas e escolle o pedido en **Pedidos de mostrador**. Comproba o pagamento en SumUp.
+Escolle o pedido en **Abertas**. Comproba o pagamento en SumUp.
 
 - **Sen pagar**. O cliente ten dez minutos desde que preme **Pagar**. Se xa pasaron, o pedido caduca. Volve consultar SumUp aos dez minutos porque o cliente aínda pode pagar nunha páxina aberta no servidor anterior.
 - **Pagado no servidor anterior**. Comproba se a cociña xa ten o pedido. Este servidor non envía ningún tícket á cociña.
@@ -2100,7 +2096,7 @@ devolve nada máis, o aviso indícao e Waitron rexeita **Efectivo**. Se devolves
 aplicación de SumUp despois de que falle a devolución á tarxeta, o aviso segue mostrando o importe
 pendente ata que alguén volva intentalo coa tarxeta.
 Ata entón, Waitron segue aceptando **Efectivo**.
-Se xa hai unha devolución en curso, ábrea na franxa de devolucións da parte superior para rematala.
+Se xa hai unha devolución en curso, ábrea en **Abertas** para rematala.
 
 Para retomar o pedido dun compañeiro, búscao en **Aparcados** aquí ou en **Todas as zonas**.
 Comproba quen o aparcou e hai canto tempo e toca o pedido para retomalo.

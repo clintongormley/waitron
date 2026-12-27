@@ -79,6 +79,7 @@ function findBillsRelation(
   inZones?: OrderZoneCondition,
   workingOrderId?: string,
   includeCopies = false,
+  includeDeferred = false,
 ): SQL {
   const fromTable = tableBill(sql`wo.id`, sql`wo.party_id`);
   const handover = sql`wo.status = 'settled' and wo.party_id is null and wo.collected_at is null
@@ -90,7 +91,7 @@ function findBillsRelation(
           : sql`or exists(select 1 from collection_schedule cs
         where cs.order_id = wo.id and cs.cancelled_at is null)`
       })
-    and not exists(select 1 from deferred_closures tc where tc.working_order_id = wo.id)`;
+    ${includeDeferred ? sql.empty() : sql`and not exists(select 1 from deferred_closures tc where tc.working_order_id = wo.id)`}`;
   const live = sql`wo.status in ('open', 'placed')`;
   const eligible =
     workingOrderId === undefined
@@ -301,6 +302,46 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
       collectionStatus: row.collection_status,
       invoiceType: row.invoice_type,
       recipient: recipientOf(row),
+    };
+  });
+}
+
+export async function openCandidates(
+  tx: Transaction,
+  inZones: OrderZoneCondition | undefined,
+  now: Date,
+  canAnswer: boolean,
+  canConfirm: boolean,
+) {
+  const relation = findBillsRelation(await readPendingOff(tx), inZones, undefined, canAnswer, true);
+  const { rows } = await tx.execute<
+    RawBill & {
+      restored: number;
+      settled_at: string | null;
+      deferred: number;
+      owner: string | null;
+      owner_name: string | null;
+    }
+  >(sql`${relation}
+    select ${selection}, ${canConfirm ? exists(restoredCards(tx, sql`r.id`)) : sql`0`} as restored, ss.settled_at, d.owner_id as owner, p.display_name as owner_name,
+      exists(select 1 from deferred_closures dc where dc.working_order_id = r.id) as deferred
+    from bills r
+    left join sale_settlements ss on ss.sale_id = r.sale_id
+    left join order_drafts d on d.bill_id = r.id and d.state = 'open'
+    left join persons p on p.id = d.owner_id
+    where r.item_count > 0 or d.id is not null or r.departed_at is not null or r.collection_status is not null
+    order by r.opened_at desc, r.id desc`);
+  const projected = await projectBills(tx, rows, now);
+  return projected.map((bill, i) => {
+    const { owner, owner_name, deferred } = rows[i]!;
+    if (owner && !bill.staff.some((person) => person.id === owner))
+      bill.staff.push({ id: owner, name: owner_name });
+    return {
+      ...bill,
+      restored: !!rows[i]!.restored,
+      settledAt: rows[i]!.settled_at,
+      unsent: owner !== null,
+      deferred: deferred === 1,
     };
   });
 }

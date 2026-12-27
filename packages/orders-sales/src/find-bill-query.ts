@@ -103,6 +103,8 @@ export function parseTransactionsQuery(params: URLSearchParams): TransactionsQue
     "refund",
     "corrective",
     "overpaid",
+    "open",
+    "all",
   ]);
   return {
     ...base(params),
