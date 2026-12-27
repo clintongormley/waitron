@@ -704,9 +704,10 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
   const closed = page.getByRole("status").getByText("Online orders are closed", { exact: true });
   await expect.element(closed, { timeout: 2500 }).toBeVisible();
   expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("€6.50");
-  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Change Roast pepper" }).click();
   await expect.element(page.getByRole("button", { name: "Increase Roast pepper" })).toBeDisabled();
   await expect.element(page.getByRole("button", { name: "Decrease Roast pepper" })).toBeEnabled();
+  await page.getByRole("button", { name: "Your order" }).click();
   await page.getByRole("button", { name: "Back to menu" }).click();
   await expect.element(page.getByRole("link", { name: "Roast pepper" })).toBeVisible();
   await expect.element(closed).toBeVisible();
@@ -737,8 +738,9 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
   await expect.element(page.getByRole("status").getByText("The menu has changed")).toBeVisible();
   expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("Sold out");
   expect(customer.shadowRoot!.querySelector(".guest-order")?.textContent).toContain("€0.00");
-  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Change Roast pepper" }).click();
   await page.getByRole("button", { name: "Decrease Roast pepper" }).click();
+  await page.getByRole("button", { name: "Remove dish" }).click();
   await expect.element(page.getByRole("heading", { name: "Evening" })).toBeVisible();
   expect(bar.query()).toBeNull();
   expect(add.query()).toBeNull();
@@ -1303,8 +1305,9 @@ it.each([null, "2026-12-23T12:00:00.000Z"])(
   "checks collection at %s without a table pass",
   async (at) => {
     const { read, differences, main } = await collectionBasket(at);
-    await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+    await page.getByRole("button", { name: "Change Roast pepper" }).click();
     await page.getByRole("button", { name: "Increase Roast pepper" }).click();
+    await page.getByRole("button", { name: "Save €13.00" }).click();
     differences.push(
       { key: null, what: at ? "time_full" : "time_closed" },
       { key: "0", what: "sold_out" },
@@ -1418,8 +1421,9 @@ it("shows a later refusal instead of repeating the accepted price change", async
 it("says how many after the dish while Pay is sending", async () => {
   const { read, main } = await collectionBasket(null);
   await fillContact();
-  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Change Roast pepper" }).click();
   await page.getByRole("button", { name: "Increase Roast pepper" }).click();
+  await page.getByRole("button", { name: "Save €13.00" }).click();
   let finish!: (response: Response) => void;
   const reply = new Promise<Response>((resolve) => {
     finish = resolve;
@@ -1441,16 +1445,16 @@ it("says how many after the dish while Pay is sending", async () => {
 });
 
 it.each([
-  ["scrolls the opened count clear of the foot", 4, true, false],
-  ["scrolls the opened count clear of the foot with a message", 4, true, true],
-  ["leaves the page still when the opened count is already clear of the foot", 80, false, false],
-])("%s", async (_, gap, moves, refused) => {
+  ["keeps Save and the count visible on a short screen", 4, false],
+  ["keeps Save and the count visible on a short screen with a message", 4, true],
+  ["keeps Save and the count visible on a taller screen", 80, false],
+])("%s", async (_, gap, refused) => {
   await page.viewport(390, 844);
   const { read, main } = await collectionBasket(null);
   const root = main.querySelector("customer-menu-page")!.shadowRoot!;
   const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
   const foot = ".guest-order + .order-bar";
-  const count = page.getByRole("button", { name: "Roast pepper (1)" });
+  const count = page.getByRole("button", { name: "Change Roast pepper" });
   if (refused) {
     const plain = box(foot).height;
     const respond = read.getMockImplementation()!;
@@ -1470,9 +1474,9 @@ it.each([
   scrollTo(0, 0);
   expect(count.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(box(foot).top);
   await count.click();
-  await expect.poll(() => root.activeElement?.localName).toBe("wt-stepper");
-  expect(box(".basket-line wt-stepper").bottom).toBeLessThanOrEqual(box(foot).top);
-  expect(scrollY > 0).toBe(moves);
+  await expect.element(page.getByRole("button", { name: "Save €6.50" })).toBeVisible();
+  expect(box(".detail wt-stepper").bottom).toBeLessThanOrEqual(innerHeight);
+  expect(box(".detail .order-bar").bottom).toBeLessThanOrEqual(innerHeight);
 });
 
 it("keeps contact and the Pay total visible but locked while sending", async () => {
@@ -1499,7 +1503,7 @@ it("keeps contact and the Pay total visible but locked while sending", async () 
     expect(name().getBoundingClientRect().left).toBe(start);
     expect(priceEnd()).toBe(end);
     expect(pay.query()?.getAttribute("aria-busy")).toBe("true");
-    expect.soft(page.getByRole("button", { name: "Roast pepper (1)" }).query()).toBeNull();
+    expect.soft(page.getByRole("button", { name: "Change Roast pepper" }).query()).toBeNull();
     await expect.element(page.getByRole("button", { name: /^Collect / })).toBeDisabled();
     window.dispatchEvent(new PopStateEvent("popstate"));
     await expect.element(pay).toBeVisible();
@@ -1515,8 +1519,9 @@ it("keeps contact and the Pay total visible but locked while sending", async () 
     finish(new Response(null, { status: 400 }));
   }
   await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
-  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Change Roast pepper" }).click();
   await page.getByRole("button", { name: "Increase Roast pepper" }).click();
+  await page.getByRole("button", { name: "Save €13.00" }).click();
   await expect.element(page.getByRole("button", { name: /Pay.*13/ })).toBeVisible();
 });
 
@@ -2296,9 +2301,9 @@ it("keeps a set menu through a refusal and adds the next one beside it", async (
   await page.getByRole("button", { name: "Increase Two courses" }).click();
   await page.getByRole("button", { name: /^Add .*37[.,]00/ }).click();
   await page.getByRole("button", { name: /View order/ }).click();
-  const lines = page.getByRole("button", { name: "Two courses, Flan (1)" });
+  const lines = page.getByRole("button", { name: "Change Two courses" });
   await lines.first().click();
-  await page.getByRole("button", { name: "Decrease Two courses, Flan" }).click();
+  await page.getByRole("button", { name: "Remove Two courses" }).click();
   await expect.poll(() => lines.elements().length).toBe(1);
   await fillContact();
   const respond = read.getMockImplementation()!;
@@ -3463,7 +3468,7 @@ it("confirms collection cancellation and shows only a confirmed card return", as
   expect(collectionRows(main)?.querySelector(".payments")?.getAttribute("role")).toBe("status");
   const rows = collectionRows(main);
   expect(rows?.querySelector(".order-line")?.textContent).toMatch(/Soup.*2/s);
-  expect(rows?.querySelector(".dish-state")).toBeNull();
+  expect(rows?.querySelector(".dish-state")?.textContent).toMatch(/€0.00.*Cancelled/s);
   expect(rows?.querySelector("[data-pay-total] dd")?.textContent).toBe("€0.00");
   expect(rows?.querySelector("[data-pay-overpaid] dd")?.textContent).toBe("€23.00");
   expect(writes).toHaveLength(1);
@@ -3475,6 +3480,7 @@ it("confirms collection cancellation and shows only a confirmed card return", as
   order.refunded = "22.50";
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.poll(() => returnsOnOrder(main)).toEqual([["Refunded to the card", "−€22.50"]]);
+  expect(main.textContent).toContain("€22.50 refunded to your card");
 });
 
 it.each(["+34 123", null])(
@@ -3535,6 +3541,8 @@ it("shows both parts of a collection refund", async () => {
       ["Refunded to the card", "−€13.00"],
       ["Refunded in cash", "−€10.00"],
     ]);
+  expect(main.textContent).toContain("€13.00 refunded to your card");
+  expect(main.textContent).toContain("€10.00 returned by the restaurant");
   expect(collectionRows(main)?.querySelector("[data-pay-received] dd")?.textContent).toBe("€0.00");
 });
 
@@ -3564,12 +3572,14 @@ it("shows the restaurant phone only while a declined collection refund is owed",
       timeout: 1500,
     })
     .toMatch(/To be returned.*€23.00/s);
+  expect(main.textContent).toContain("The restaurant will return your money.");
   const call = page.getByRole("link", { name: "Call +34 123" });
   await expect.element(call).toHaveAttribute("href", "tel:+34 123");
   order.refundDeclined = { phone: null };
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.element(call).not.toBeInTheDocument();
   expect(collectionRows(main)?.querySelector("[data-pay-overpaid] dd")?.textContent).toBe("€23.00");
+  expect(main.textContent).toContain("The restaurant will return your money.");
   order.refundDeclined = null;
   order.refunded = order.paid;
   document.dispatchEvent(new Event("visibilitychange"));
@@ -3693,6 +3703,8 @@ it.each(["pending", "declined", "partial", "returned"])(
       await page.getByRole("button", { name: "Your order", exact: true }).click();
       await expect.element(page.getByRole("heading", { name: "Order cancelled" })).toBeVisible();
       if (state === "partial")
+        expect(main.textContent).toContain("The restaurant will return the rest of your money.");
+      if (state === "partial")
         expect(collectionRows(main)?.querySelector("[data-pay-overpaid] dd")?.textContent).toBe(
           "€13.00",
         );
@@ -3730,6 +3742,8 @@ it("forgets a collection settled by the restaurant without claiming a card retur
   await expect.element(back).toBeVisible();
   expect(page.getByRole("heading", { level: 1 }).element().textContent).toBe("Cafe");
   expect(returnsOnOrder(main)).toEqual([["Refunded in cash", "−€23.00"]]);
+  expect(main.textContent).toContain("€23.00 returned by the restaurant");
+  expect(main.textContent).not.toContain("card");
   await back.click();
   expect(sessionStorage.getItem("collection-menu-order")).toBeNull();
 });
@@ -4492,8 +4506,9 @@ it("checks the seated guest's basket on opening and ignores an earlier price aft
       },
     ],
   });
-  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Change Roast pepper" }).click();
   await page.getByRole("button", { name: "Increase Roast pepper" }).click();
+  await page.getByRole("button", { name: "Save €13.00" }).click();
   await expect.element(page.getByRole("alert")).toMatchTextContent("€14.00");
   expect(JSON.parse(String(checks[1]!.body)).expectedTotal).toBe("13.00");
   const old = quote("7.00");
@@ -4520,12 +4535,13 @@ it("retries only the current seated basket after editing during a busy spell", a
     release(busy());
     await vi.advanceTimersByTimeAsync(1);
     // A locator's click can move the fake clock while it waits.
-    const dish = page.getByRole("button", { name: "Roast pepper (1)" });
+    const dish = page.getByRole("button", { name: "Change Roast pepper" });
     await expect.element(dish).toBeVisible();
     (dish.element() as HTMLElement).click();
     const increase = page.getByRole("button", { name: "Increase Roast pepper" });
     await expect.element(increase).toBeVisible();
     (increase.element() as HTMLElement).click();
+    await page.getByRole("button", { name: "Save €13.00" }).click();
     await vi.advanceTimersByTimeAsync(1199);
     expect(checks).toHaveLength(2);
     await vi.advanceTimersByTimeAsync(1);
@@ -4563,7 +4579,7 @@ it("keeps the signed basket when the box asks for more than a minute", async () 
   const { checks, release, sends } = await seatedBasket({ askGuests: false });
   release(new Response(null, { status: 429, headers: { "Retry-After": "61" } }));
   await expect.element(page.getByRole("alert")).toMatchTextContent("Request unsuccessful");
-  await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Change Roast pepper" })).toBeVisible();
   expect(checks).toHaveLength(1);
   expect(sends).toHaveLength(0);
 });
@@ -4726,7 +4742,7 @@ it.each([
   const { release } = await seatedBasket({ askGuests: false });
   release(Response.json({ error: { code, params: {} } }, { status: 409 }));
   await expect.element(page.getByRole("alert")).toMatchTextContent(message);
-  await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Change Roast pepper" })).toBeVisible();
 });
 
 it("sends the checked table order only at the price the guest accepted", async () => {
@@ -4894,7 +4910,7 @@ it.each([
   read.mockImplementation(original);
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.element(page.getByRole("heading", { name: "Your order" })).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Change Roast pepper" })).toBeVisible();
 });
 
 async function payFirstBasket(refusal?: string) {
@@ -4931,8 +4947,9 @@ it("keeps Pay disabled with the current amount while checking a changed order", 
   read.mockImplementation(async (url, init) =>
     url === "/_order/api/check" ? new Promise<Response>(() => {}) : respond(url, init),
   );
-  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Change Roast pepper" }).click();
   await page.getByRole("button", { name: "Increase Roast pepper" }).click();
+  await page.getByRole("button", { name: "Save €13.00" }).click();
   await expect
     .element(page.getByRole("button", { name: "Pay €13.00" }), { timeout: 1000 })
     .toBeDisabled();
@@ -5236,7 +5253,13 @@ for (const reason of ["sold", "period", "refused", "gone", "price", "dinner", "r
       await expect
         .element(page.getByText("A dish in your order is no longer available."))
         .toBeVisible();
-    await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
+    await expect
+      .element(
+        page.getByRole("button", {
+          name: reason === "gone" ? "Roast pepper (1)" : "Change Roast pepper",
+        }),
+      )
+      .toBeVisible();
     expect(document.querySelector("customer-menu-page")!.checkout?.active).toBe(false);
     expect(sessionStorage.getItem(key)).toBeNull();
   });
@@ -5287,7 +5310,7 @@ it.each(["automatic", "manual", "reused", "changed", "payment", "allergy", "warn
     await send.click();
     await expect.element(page.getByRole("alert"), { timeout: 1200 }).toBeVisible();
     await expect.element(page.getByText("Garden", { exact: true })).toBeVisible();
-    expect(page.getByRole("button", { name: "Roast pepper (1)" }).query()).toBeNull();
+    expect(page.getByRole("button", { name: "Change Roast pepper" }).query()).toBeNull();
     const first = read.mock.calls.find(([url]) => url === "/_order/api/orders")![1]!;
     const saved = JSON.parse(sessionStorage.getItem(key)!);
     expect(saved.body).toBe(first.body);
@@ -5404,7 +5427,7 @@ it("keeps the basket when the phone cannot save the table summary", async () => 
     .element(page.getByRole("alert"), { timeout: 1000 })
     .toMatchTextContent(guestMenuWords("en", "en").text.checkFailed!);
   expect(sends).toHaveLength(0);
-  expect(page.getByRole("button", { name: "Roast pepper (1)" }).query()).toBeTruthy();
+  expect(page.getByRole("button", { name: "Change Roast pepper" }).query()).toBeTruthy();
 });
 
 it("locks edits until a reused submission opens Our order without losing the basket", async () => {
@@ -5608,7 +5631,7 @@ it("keeps the second phone's basket when another order is waiting", async () => 
   await expect
     .element(page.getByRole("alert"), { timeout: 1200 })
     .toHaveTextContent("Another order at this table is waiting for a waiter to accept it.");
-  await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Change Roast pepper" })).toBeVisible();
   expect(page.getByRole("button", { name: "Change order" }).query()).toBeNull();
   await page.getByRole("button", { name: "Send to the kitchen" }).click({ timeout: 1200 });
   await expect.poll(() => sends.length, { timeout: 1200 }).toBe(2);
@@ -6240,7 +6263,7 @@ it("reports a price check answered by something other than the box", async () =>
   await expect
     .element(page.getByRole("alert"))
     .toMatchTextContent("Request unsuccessful, please try again.");
-  await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Change Roast pepper" })).toBeVisible();
 });
 
 it("keeps the bill sheet above the phone keyboard", async () => {

@@ -513,7 +513,6 @@ export function orderDishes(
   language: string,
   money: (value: string) => string,
   cancelled?: string,
-  hidePrices = false,
 ) {
   return html`<ul role="list">
     ${dishes.map(
@@ -523,14 +522,10 @@ export function orderDishes(
             <span>${dishText(dish, language, true)}</span>
             ${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
           </div>
-          ${
-            hidePrices
-              ? nothing
-              : html`<div class="dish-state">
-                  <span>${money(dish.price)}</span>
-                  ${cancelled ? html`<wt-lozenge lang=${language} wrap tone="neutral">${cancelled}</wt-lozenge>` : nothing}
-                </div>`
-          }
+          <div class="dish-state">
+            <span>${money(cancelled ? "0.00" : dish.price)}</span>
+            ${cancelled ? html`<wt-lozenge lang=${language} wrap tone="neutral">${cancelled}</wt-lozenge>` : nothing}
+          </div>
         </li>`,
     )}
   </ul>`;

@@ -29,6 +29,7 @@ export class SetSelection {
   constructor(
     readonly menu: GuestSet,
     picks?: SetPick[][],
+    readonly id?: string,
   ) {
     this.picks = picks ? structuredClone(picks) : menu.lines.map(() => []);
   }
@@ -116,7 +117,7 @@ export class SetSelection {
       dish: menu,
       count: 1,
       description: [...counts.values()]
-        .map(({ name, count }) => formatNameWithQuantity(String(count), name))
+        .map(({ name, count }) => formatNameWithQuantity(String(count), name, "", true))
         .join(", "),
       amount: sumDecimals(amounts),
     };

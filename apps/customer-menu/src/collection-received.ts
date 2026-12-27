@@ -46,8 +46,8 @@ function details(order: OrderView, language: string, text: Record<string, string
   const money = (value: string) => formatMoney(value, language);
   return html`<collection-details
     .rows=${html`
-      ${orderDishes(order.dishes, language, money, undefined, cancelled)}
-      ${order.cancelledDishes ? orderDishes(order.cancelledDishes, language, money, text.cancelledFree, cancelled) : nothing}
+      ${orderDishes(order.dishes, language, money, cancelled ? text.cancelledFree : undefined)}
+      ${order.cancelledDishes ? orderDishes(order.cancelledDishes, language, money, text.cancelledFree) : nothing}
       ${orderPayments(cancelled ? { ...order, total: "0.00" } : order, language, text.toReturn!)}
     `}
   ></collection-details>`;
@@ -112,7 +112,14 @@ export function cancelledOrder(
   back: () => void,
 ) {
   const phone = order.refundDeclined?.phone;
+  const returned = (amount: string | null, message: string) =>
+    amount ? html`<p>${message.replace("{price}", formatMoney(amount, language))}</p>` : nothing;
   return html`${orderHeading(text.orderCancelled!, text.yourNumber!, order.number)}
+    <section role="status">
+      ${returned(order.refunded, text.cardReturn!)}
+      ${returned(order.refundedCash, text.restaurantReturned!)}
+      ${order.refundDeclined ? html`<p>${order.refunded || order.refundedCash ? text.restaurantReturnRest : text.restaurantReturn}</p>` : nothing}
+    </section>
     ${order.number == null ? nothing : details(order, language, text)}
     <wt-foot-button-bar class="cancel-actions">
       ${callRestaurant(phone, text.callRestaurant!)}

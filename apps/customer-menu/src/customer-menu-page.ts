@@ -299,7 +299,7 @@ export class CustomerMenuPage extends LitElement {
     return this.#basket?.sending ?? false;
   }
   showBasket(response?: Response | string) {
-    if (!this.#basket || this.orderState !== "open") return;
+    if (!this.#basket || (this.orderState !== "open" && !this.#basket.returnRow)) return;
     const { text } = guestMenuWords(this.menu!.language, this.defaultLanguage);
     if (response) applyRefusal(this, this.#basket, response, text);
     void this.#showDetail({ kind: "basket", name: text.yourOrder! });
@@ -434,7 +434,7 @@ export class CustomerMenuPage extends LitElement {
       }
       history.replaceState(null, "", this.publicMenuPath);
       void this.#closeDetail();
-    } else if (basket && this.menu && this.detail?.member.kind === "product") {
+    } else if (basket && this.menu && this.detail?.button?.matches(".edit-dish")) {
       if (this.#basket?.isEmpty()) return history.back();
       const { text } = guestMenuWords(this.menu.language, this.defaultLanguage);
       void this.#showDetail({ kind: "basket", name: text.yourOrder! });
@@ -452,7 +452,7 @@ export class CustomerMenuPage extends LitElement {
       this.#dishOpener = button;
     } else if (this.publicMenuPath && this.edit) {
       history.pushState({ customerMenuEdit: true }, "");
-    } else if (this.publicMenuPath && member.kind !== "product") {
+    } else if (this.publicMenuPath && (member.kind !== "product" || this.#basket?.returnRow)) {
       // No address of its own: the box and Cloud's gateway serve only menu and dish pages.
       history.pushState(
         member.kind === "basket" ? { customerMenuBasket: true } : { customerMenuSetMenu: true },
@@ -479,6 +479,7 @@ export class CustomerMenuPage extends LitElement {
     if (this.publicMenuPath) this.ownerDocument.title = member.name;
     await this.updateComplete;
     if (this.detail !== detail || !this.isConnected) return;
+    if (member.kind === "basket" && this.#basket?.focusRow(this.renderRoot)) return;
     const heading = this.renderRoot.querySelector<HTMLElement>(".detail .menu-title")!;
     const content = this.#scroller();
     if (content) {
@@ -493,19 +494,16 @@ export class CustomerMenuPage extends LitElement {
   }
 
   #returnToMenu(detail: OpenDetail): void {
+    if (!this.publicMenuPath && this.#basket?.returnRow) return this.showBasket();
     if (this.edit && history.state?.customerMenuEdit) return history.back();
     if (this.publicMenuPath && detail.member.kind === "product" && detail.member.dishId) {
-      if (history.state?.customerMenuDish === this.#dishPath(detail.member)) {
-        history.back();
-        return;
-      }
+      if (history.state?.customerMenuDish === this.#dishPath(detail.member)) return history.back();
       history.replaceState(null, "", this.publicMenuPath);
     } else if (
       this.publicMenuPath &&
       (history.state?.customerMenuSetMenu || history.state?.customerMenuBasket)
     ) {
-      history.back();
-      return;
+      return history.back();
     }
     void this.#closeDetail(detail);
   }
@@ -847,15 +845,16 @@ export class CustomerMenuPage extends LitElement {
           }
         })}
       </div>`;
-    const fromOrder = history.state?.fromOrder;
+    const fromOrder = detail?.member.kind !== "basket" && this.#basket?.returnRow;
+    const editor = fromOrder ? order : basket;
     const back = this.edit ? words.text.ourOrder : fromOrder ? words.text.yourOrder : undefined;
-    const choices = basket?.detail(
+    const choices = editor?.detail(
       detail?.member.kind === "product" ? detail.member : undefined,
       this.excluded,
       () => this.#returnToMenu(detail!),
       this.edit,
     );
-    const setChoices = basket?.setDetail(
+    const setChoices = editor?.setDetail(
       detail?.member.kind === "set_menu" ? detail.member : undefined,
       this.excluded,
       () => this.#returnToMenu(detail!),

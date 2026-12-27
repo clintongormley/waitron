@@ -482,28 +482,8 @@ export const customerMenuPageStyles = [
       padding-block-end: var(--wt-space-3);
     }
     .basket-line {
-      grid-template-columns: minmax(0, 1fr) var(--wt-tap-min) minmax(7ch, auto);
       align-items: start;
-    }
-    .basket-line > :is(:first-child, .line-price) {
-      padding-block-start: calc((var(--wt-tap-min) - 1lh) / 2);
-    }
-    .basket-line .line-price {
-      grid-area: 1 / 3;
-      text-align: end;
-    }
-    .basket-line .adjust {
-      grid-area: 2 / 1 / auto / -1;
-      justify-self: end;
-    }
-    .basket-line .add-dish::part(button) {
-      color: var(--wt-color-primary-text);
-    }
-    .basket-line .add-dish::part(button):not(:focus-visible) {
-      border: 0;
-      background: transparent;
-      outline: 1px solid currentColor;
-      outline-offset: calc(-1 * var(--wt-space-1));
+      padding-block-start: var(--wt-space-3);
     }
     wt-dish-pick-row::part(pick),
     wt-dish-pick-row::part(row),
