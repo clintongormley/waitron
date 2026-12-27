@@ -1,3 +1,6 @@
+import { completePaidGuestOrder } from "./guest-pay-first-settlement.js";
+import { unsentDishLines } from "./working-order-kitchen-fire.js";
+import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
 import { savePaymentDifference } from "./return-payment-differences.js";
 import { linkCardBillPayments, type PaymentRow } from "./bill-payment-rows.js";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
@@ -189,6 +192,12 @@ async function reconcilePayment(
   if (sold && !(await heldHere(tx, id, sold.status))) {
     await recordSoldOnOldBox(tx, id, sold.revision, sold.saleId);
     await endCopiedBillAsPaid(tx, cfg, id, sold.partyId);
+    if (await completePaidGuestOrder(tx, id, null)) {
+      const dishes = await unsentDishLines(tx, id);
+      const notice = { dishes, paidOnOldBox: true } as const;
+      if (dishes.length)
+        await raiseDishesNotSent(tx, cfg, sold.saleId, id, notice, new Date(), undefined);
+    }
     return true;
   }
   if (!filed || rows.some((row) => row.state === "pending")) return false;

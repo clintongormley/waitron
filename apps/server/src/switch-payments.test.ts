@@ -200,3 +200,22 @@ it("retries confirmation if saving the old receipt link fails", async () => {
     { answer: "sold_on_old_box" },
   ]);
 });
+
+it("keeps a different payment of the same amount held on the copy", async () => {
+  const old = await provisionOldBox(main.db);
+  const { tabId } = await seatedWith(old.venue, "Octopus");
+  const copy = await takeOverOnCopy(old);
+  await charge(old, tabId, 1000, 0);
+  await confirm(old);
+  expect((await cashPayment(old.venue, old.venue.cookie, tabId, "10.00")).status).toBe(200);
+  const other = await charge(copy, tabId, 1000, 0);
+  await confirm(copy);
+  await back(old, copy);
+  const { db } = copy.venue;
+  expect(db.all(sql`select status from working_orders where id=${tabId}`)).toEqual([
+    { status: "open" },
+  ]);
+  expect(db.all(sql`select sale_id from payments where bill_payment_id=${other}`)).toEqual([
+    { sale_id: null },
+  ]);
+});

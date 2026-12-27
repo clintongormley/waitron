@@ -7,8 +7,10 @@ export async function completePaidGuestOrder(
   sentAt: string | null,
 ) {
   const orders = guestTableOrders;
-  await tx
+  const updated = await tx
     .update(orders)
     .set({ pending: null, sentAt, reason: sentAt ? null : "route.dish_not_sent" })
-    .where(and(eq(orders.acceptedBillId, billId), isNotNull(orders.pending)));
+    .where(and(eq(orders.acceptedBillId, billId), isNotNull(orders.pending)))
+    .returning({ bill: orders.acceptedBillId });
+  return updated.length > 0;
 }

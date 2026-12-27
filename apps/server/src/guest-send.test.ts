@@ -13,7 +13,7 @@ import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
-import { seedZone } from "@waitron/db/testing/seed.js";
+import { seedNode, seedZone } from "@waitron/db/testing/seed.js";
 import { mergeCheckedBills } from "./bill-actions.js";
 import { readBillEditState } from "./bill-editing.js";
 import { payingPhone } from "./guest-payment.js";
@@ -52,6 +52,7 @@ import {
 import { randomUUID } from "node:crypto";
 import {
   diningTables,
+  saleSettlements,
   invoiceSeries,
   invoiceDeliveries,
   sales,
@@ -1906,6 +1907,51 @@ async function approvedCheckout(expired = false) {
     );
   return { deps, id, visit, table, v, pay, initiate, recover, paymentDeps, provider };
 }
+
+it("shows Paid when the old box paid receipt returns before Pay first confirmation", async () => {
+  const { deps, id, visit, pay, recover } = await approvedCheckout();
+  await pay(visit.pass);
+  const order = (await db.select().from(guestTableOrders).get())!;
+  const bill = order.acceptedBillId!;
+  const partyId = order.pending!.partyId!;
+  await inTx((tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
+  const source = await seedNode(db);
+  const sale = randomUUID();
+  const time = at.toISOString();
+  const [series] = await db
+    .insert(invoiceSeries)
+    .values({ nodeId: source, code: "OLD" })
+    .returning();
+  db.run(sql`insert into handover_activations
+    (operation_id,scenario,source_node_id,destination_node_id,evidence,person_id,activated_at)
+    values (${randomUUID()},'emergency',${source},${deps.cfg.nodeId},'{}',${ALEX},${time})`);
+  db.run(sql`insert into sales (id,source,node_id,series_id,invoice_number,issued_at,issued_offset_minutes,
+    total,vat_breakdown,locale,invoice_locales,fiscal_backend,fiscal_state)
+    values (${sale},'operator_script',${source},${series!.id},1,${time},60,2200,'[]','es','["es"]','verifactu','recorded')`);
+  db.run(sql`insert into returned_sale_bills (sale_id,working_order_id) values (${sale},${bill})`);
+  db.run(sql`insert into tenders (id,sale_id,method,amount,tip_amount,settled_at,bill_payment_id)
+    select ${randomUUID()},${sale},'card',2300,100,${time},id from bill_payments where working_order_id=${bill}`);
+  await db.insert(saleSettlements).values({ saleId: sale, settledAt: time });
+  expect(await recover()).toMatchObject({ received: 1, errors: [] });
+  expect(await recover()).toMatchObject({ received: 0, errors: [] });
+  expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({
+    state: "paid",
+    billId: bill,
+  });
+  expect(await db.select().from(workingOrders).where(eq(workingOrders.id, bill))).toMatchObject([
+    { status: "abandoned", partyId },
+  ]);
+  expect(await db.select().from(incidents)).toMatchObject([
+    {
+      code: "route.dish_not_sent",
+      params: { paidOnOldBox: true, dishes: "Steak", workingOrderId: bill },
+    },
+  ]);
+  expect(await ticketsOf(partyId)).toEqual([]);
+  expect(await db.select().from(invoiceDeliveries)).toEqual([]);
+  expect(await db.select().from(sales)).toMatchObject([{ id: sale }]);
+  expect(await db.select().from(payments)).toMatchObject([{ saleId: sale }]);
+});
 
 for (const marking of ["restore", "emergency_switch"] as const) {
   it.each(["approved", "paying", "paid", ...(marking === "emergency_switch" ? ["expired"] : [])])(

@@ -219,6 +219,16 @@ it("names the dishes a paid order could not send to the station", () => {
   );
 });
 
+it("reports uncertain kitchen delivery for a payment on the old box", () => {
+  const params = { dishes: "Octopus", orderNumber: 42, paidOnOldBox: true };
+  expect(alertMessage("route.dish_not_sent", params, "en")).toBe(
+    "Order 42 was paid on the old box. This box cannot tell whether the kitchen got these dishes: Octopus.",
+  );
+  expect(alertMessage("route.dish_not_sent", params, "es")).toBe(
+    "El pedido 42 se pagó en el servidor anterior. Este servidor no puede saber si a la cocina le llegaron estos platos: Octopus.",
+  );
+});
+
 it("names unanswered allergy information when a paid order could not be sent", () => {
   const params = { dishes: "Steak", orderNumber: 42, allergyUnanswered: true };
   expect(alertMessage("route.dish_not_sent", params, "en")).toContain(
