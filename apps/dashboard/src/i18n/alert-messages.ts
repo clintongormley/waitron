@@ -1726,16 +1726,12 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "bill.corrected_twice": {
-    en: "Invoice {invoice} was corrected twice for the same {amount:money} refund. Two boxes recorded that refund.",
-    es: "La factura {invoice} se corrigió dos veces por la misma devolución de {amount:money}. Dos servidores registraron esa devolución.",
-    "eu-ES":
-      "{invoice} faktura bi aldiz zuzendu da itzulketa beragatik ({amount:money}). Bi Waitron zerbitzarik erregistratu dute itzulketa hori.",
-    "ca-ES":
-      "La factura {invoice} s’ha corregit dues vegades per la mateixa devolució de {amount:money}. Dos servidors han registrat aquesta devolució.",
-    "ca-ES-valencia":
-      "La factura {invoice} s’ha corregit dos vegades per la mateixa devolució de {amount:money}. Dos servidors han registrat esta devolució.",
-    "gl-ES":
-      "A factura {invoice} corrixiuse dúas veces pola mesma devolución de {amount:money}. Dous servidores rexistraron esa devolución.",
+    en: "Invoice {invoice} was corrected on more than one box.",
+    es: "La factura {invoice} se corrigió en más de un servidor.",
+    "eu-ES": "{invoice} faktura Waitron zerbitzari batean baino gehiagotan zuzendu da.",
+    "ca-ES": "La factura {invoice} s’ha corregit en més d’un servidor.",
+    "ca-ES-valencia": "La factura {invoice} s’ha corregit en més d’un servidor.",
+    "gl-ES": "A factura {invoice} corrixiuse en máis dun servidor.",
     variants: {
       invoiceReceipt: {
         mode: "replace",
@@ -1802,18 +1798,23 @@ export const ALERT_MESSAGES: Readonly<
         "eu-ES":
           "Bi Waitron zerbitzarik {original} zuzenketa ordezkatzeko {returned} eta {standing} zuzenketak egin dituzte. Berrikusi bi dokumentuak zure aholkulariarekin.",
       },
+      sameSale: {
+        mode: "replace",
+        en: "Two boxes issued {returned} and {standing} for the same sale.",
+        es: "Dos servidores emitieron {returned} y {standing} para la misma venta.",
+        "ca-ES": "Dos servidors han emès {returned} i {standing} per a la mateixa venda.",
+        "ca-ES-valencia": "Dos servidors han emés {returned} i {standing} per a la mateixa venda.",
+        "gl-ES": "Dous servidores emitiron {returned} e {standing} para a mesma venda.",
+        "eu-ES": "Bi Waitron zerbitzarik {returned} eta {standing} egin dituzte salmenta bererako.",
+      },
       receipt: {
         mode: "replace",
-        en: "Receipt {invoice} was corrected twice for the same {amount:money} refund. Two boxes recorded that refund.",
-        es: "El ticket {invoice} se corrigió dos veces por la misma devolución de {amount:money}. Dos servidores registraron esa devolución.",
-        "eu-ES":
-          "{invoice} tiketa bi aldiz zuzendu da itzulketa beragatik ({amount:money}). Bi Waitron zerbitzarik erregistratu dute itzulketa hori.",
-        "ca-ES":
-          "El tiquet {invoice} s’ha corregit dues vegades per la mateixa devolució de {amount:money}. Dos servidors han registrat aquesta devolució.",
-        "ca-ES-valencia":
-          "El tiquet {invoice} s’ha corregit dos vegades per la mateixa devolució de {amount:money}. Dos servidors han registrat esta devolució.",
-        "gl-ES":
-          "O tícket {invoice} corrixiuse dúas veces pola mesma devolución de {amount:money}. Dous servidores rexistraron esa devolución.",
+        en: "Receipt {invoice} was corrected on more than one box.",
+        es: "El ticket {invoice} se corrigió en más de un servidor.",
+        "eu-ES": "{invoice} tiketa Waitron zerbitzari batean baino gehiagotan zuzendu da.",
+        "ca-ES": "El tiquet {invoice} s’ha corregit en més d’un servidor.",
+        "ca-ES-valencia": "El tiquet {invoice} s’ha corregit en més d’un servidor.",
+        "gl-ES": "O tícket {invoice} corrixiuse en máis dun servidor.",
       },
     },
   },

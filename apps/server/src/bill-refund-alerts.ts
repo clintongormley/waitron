@@ -175,12 +175,21 @@ export async function closeReturnedRefundCorrected(db: Database, now: Date): Pro
 
 type Corrected = ReturnType<typeof correctedByBothBoxes>[number];
 
-function raiseOnReceipt(tx: Transaction, row: Corrected, detectedAt: Date, paymentId?: string) {
+function raiseOnReceipt(
+  tx: Transaction,
+  row: Corrected,
+  detectedAt: Date,
+  excess?: { amount: number; paymentId: string },
+) {
   const invoice = formatInvoiceNumber(row.code, row.number);
-  const facts = { invoice, amount: centsToDecimal(row.amount), receipt: Boolean(row.receipt) };
+  const facts = { invoice, receipt: Boolean(row.receipt) };
   const params = { ...facts, ...(row.orderId ? { orderId: row.orderId } : {}) };
-  const error = paymentId
-    ? new AppError("bill.excess_refund", { ...params, paymentId })
+  const error = excess
+    ? new AppError("bill.excess_refund", {
+        ...params,
+        amount: centsToDecimal(excess.amount),
+        paymentId: excess.paymentId,
+      })
     : new AppError("bill.corrected_twice", params);
   const alert = { origin: jobOrigin("payment_check"), saleId: saleId(row.filed), error };
   return recordIncidentOnce(tx, { ...alert, severity: "error", detectedAt });
@@ -215,6 +224,6 @@ export async function raiseExcessRefunds(db: Database, now: Date): Promise<void>
       const [open] = await openAlert(tx, "bill.excess_refund", row.filed);
       if (open?.params.paymentId === paymentId)
         await markIncidentHandled(tx, { id: open.id, personId: null, handledAt: now });
-      await raiseOnReceipt(tx, { ...row, amount }, now, paymentId);
+      await raiseOnReceipt(tx, row, now, { amount, paymentId });
     });
 }

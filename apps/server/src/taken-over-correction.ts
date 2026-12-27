@@ -1,71 +1,38 @@
-import { sql, type SQL } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { correctivesOf, newestVersionFirst, type Transaction } from "@waitron/db";
 import { listedWithoutOrder } from "./orders-list.js";
 
-type Corrected = Record<"filed" | "code", string> & Record<"number" | "receipt" | "amount", number>;
+type Corrected = Record<"filed" | "code", string> & Record<"number" | "receipt", number>;
 
 /**
- * Corrections a request, or the close of a reopened bill, filed for a refund an earlier box sent,
- * once another box's correction for it is back. A returned correction has no lines.
+ * Receipts two boxes corrected without knowing of each other: another box's correction came back
+ * after this box, or one before it, had corrected the same receipt. A returned correction has no
+ * lines. Whether both were due is for a person to say: nothing kept tells.
  *
- * For a request: another box's of the same total is back and that box's returned corrections, on the
- * sale and the advances it took off, come to more than its refunds no request here made, leaving
- * out any stored before a refund of this one's that it sent: a return stores its refunds last.
- *
- * For a close: `payment_refunds`, which a return never writes, has at least as many succeeded rows as
- * `refunds` has completed ones for the same card payment and provider reference (none matches none);
- * and no earlier correction by a close here covers it, while a returned one that is not 0 does.
- * `since` says which do: a later box's, or its own box's filed after it was asked for. Two boxes'
- * times are never compared.
- *
- * One that ever had its alert is left out, or handling it would raise it again.
- * `+` keeps SQLite on the sale's index.
+ * Said once for each receipt, naming the document both corrected, or the receipt itself where the
+ * two corrected different ones. The hint and `is not null` skip the sales that correct nothing.
  */
-export const correctedByBothBoxes = (tx: Transaction) => {
-  const paying = sql`(select s.id as id union
-    select line.deducts_sale_id from sale_lines line where line.sale_id = s.id)`;
-  const linked = sql`select tender_refund_id from invoice_correction_refunds`;
-  const returned = sql`from ${paying} paid join sales k on ${correctivesOf(sql`k`, sql`paid.id`)}
-    where k.node_id <> filed.node_id and not exists (select 1 from sale_lines o where o.sale_id = k.id)`;
-  const tookOverAfter = (node: SQL) => sql`exists (select 1 from handover_activations sent
-    join handover_activations later on later.rowid >= sent.rowid
-    where sent.source_node_id = r.node_id and later.destination_node_id = ${node})`;
-  const since = (node: SQL, at: SQL) =>
-    sql`(${tookOverAfter(node)} or (${node} = r.node_id and ${at} >= r.created_at))`;
-  const request = sql`refunds r where r.state = 'completed' and (
-    r.id in (${linked} where invoice_correction_id = c.request) or (c.bill is not null and r.id not in (${linked})
-      and (r.sale_id in ${paying} or r.bill_payment_id in (select id from bill_payments
-        where working_order_id = c.bill))
-      and r.applied_amount > 0 and ${tookOverAfter(sql`filed.node_id`)}
-      and not exists (select 1 from bill_reopenings b join sales x on x.id = b.corrective_sale_id
-        where b.working_order_id = c.bill and b.rowid < c.turn and ${since(sql`x.node_id`, sql`b.closed_at`)})
-      and exists (select 1 ${returned} and k.total <> 0 and ${since(sql`k.node_id`, sql`k.issued_at`)})
-      and (select count(*) from payments p join payment_refunds held on held.payment_id = p.id
-          where p.provider = r.provider and p.payment_ref = r.provider_payment_ref
-            and held.state = 'succeeded' and held.provider_refund_ref is r.provider_refund_ref)
-        >= (select count(*) from refunds t where t.state = 'completed' and t.provider is r.provider
-          and t.provider_payment_ref is r.provider_payment_ref and t.provider_refund_ref is r.provider_refund_ref)))`;
-  return tx.all<Corrected & { orderId: string | null }>(sql`
-    select filed.id as filed, i.code, n.invoice_number as number, n.counterparty_tax_id is null as receipt,
-      (select sum(r.applied_amount) from ${request}) as amount,
+export const correctedByBothBoxes = (tx: Transaction) =>
+  tx.all<Corrected & { orderId: string | null }>(sql`
+    select min(filed.id) as filed, i.code, n.invoice_number as number,
+      n.counterparty_tax_id is null as receipt,
       case when ${listedWithoutOrder(sql`s`)} then s.id else s.working_order_id end as orderId
-    from (select id as request, original_sale_id as sale, corrective_sale_id as filed, null as bill,
-        null as turn from invoice_corrections
-      union all select null, o.id, k.corrective_sale_id, k.working_order_id, k.rowid
-        from bill_reopenings k join sales o on o.working_order_id = k.working_order_id) c
-    join sales s on s.id = c.sale join sales filed on filed.id = c.filed join sales own on own.id = filed.corrects_sale_id
-    join sales n on n.id = iif(own.replaces_original = 1
-      and not exists (select 1 ${returned} and k.corrects_sale_id = own.id), own.corrects_sale_id, own.id)
+    from sales k indexed by sales_corrects_idx join sales own on own.id = k.corrects_sale_id
+    left join sale_reissues ri on ri.invoice_sale_id = iif(own.replaces_original = 1, own.corrects_sale_id, own.id)
+    join sales s on s.id = coalesce(ri.original_sale_id, iif(own.replaces_original = 1, own.corrects_sale_id, own.id))
+    join sales filed on ${correctivesOf(sql`filed`, sql`s.id`)} and filed.node_id <> k.node_id
+      and filed.rowid < k.rowid
+    join sales n on n.id = iif(filed.corrects_sale_id = own.id, own.id, s.id)
     join invoice_series i on i.id = n.series_id
-    where exists (select 1 from ${request} and r.node_id <> filed.node_id)
-      and not exists (select 1 from incidents a where a.code = 'bill.corrected_twice' and a.sale_id = filed.id)
-      and exists (select 1 ${returned}
-        group by k.node_id having c.bill is not null or max(k.total = filed.total) and -sum(k.total) >
-          (select coalesce(sum(p.applied_amount), 0) from refunds p where p.sale_id in ${paying}
-            and p.node_id = k.node_id and +p.state = 'completed'
-            and p.id not in (${linked})
-            and not exists (select 1 from ${request} and r.node_id = p.node_id and r.rowid > p.rowid)))`);
-};
+    where k.corrects_sale_id is not null and ${correctivesOf(sql`k`, sql`s.id`)} and k.total <> 0
+      and not exists (select 1 from sale_lines o where o.sale_id = k.id)
+      and not exists (select 1 from incidents a join sales x on x.id = a.sale_id
+        where a.code = 'bill.corrected_twice' and ${correctivesOf(sql`x`, sql`s.id`)})
+    group by s.id`);
+
+/** Two boxes' sales of one bill: `back` came back from another box, `own` is the one the bill holds. */
+export const SOLD_BY_BOTH = sql`returned_sale_bills back
+  join sales own on own.working_order_id = back.working_order_id`;
 
 /** A credit and its invoice are one issue. Rank before excluding handled alerts so
  * handling one document cannot change which invoice the others name. */
@@ -78,7 +45,8 @@ export function issuedByBothBoxes(tx: Transaction) {
       | "invoiceInvoice"
       | "replaceReceipt"
       | "replaceInvoice"
-      | "repeatCorrection";
+      | "repeatCorrection"
+      | "sameSale";
     originalCode: string;
     originalNumber: number;
     returnedCode: string;
@@ -90,6 +58,8 @@ export function issuedByBothBoxes(tx: Transaction) {
       select original_sale_id, 'invoice', invoice_sale_id from sale_reissues
       union all select corrects_sale_id, 'replacement', id from sales where replaces_original = 1
       union all select repeats_sale_id, 'repeat', id from sales where repeats_sale_id is not null
+      union all select own.id, 'sameSale', sold.id from ${SOLD_BY_BOTH}
+        join sales sold on sold.id in (own.id, back.sale_id)
     ), ranked as (
       select issues.*, first_value(version.id) over (
         partition by original, kind order by ${newestVersionFirst}) as standing
@@ -97,6 +67,7 @@ export function issuedByBothBoxes(tx: Transaction) {
     )
     select r.id as filed, a.code as originalCode, o.invoice_number as originalNumber,
       case when r.kind = 'repeat' then 'repeatCorrection'
+        when r.kind = 'sameSale' then r.kind
         when r.kind = 'invoice' then iif(o.counterparty_tax_id is null, 'invoiceReceipt', 'invoiceInvoice')
         else iif(o.counterparty_tax_id is null, 'replaceReceipt', 'replaceInvoice') end as event,
       (with recursive originals(id) as (

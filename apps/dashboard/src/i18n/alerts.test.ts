@@ -2498,13 +2498,11 @@ it("names the document whose payment was over-refunded", () => {
   expect(message(true)).toContain("receipt A/12");
 });
 
-it("says a receipt or an invoice was corrected twice for one refund", () => {
-  const params = { invoice: "A/12", amount: "25.00" };
-  const rest =
-    "A/12 was corrected twice for the same €25.00 refund. Two boxes recorded that refund.";
+it("says a receipt or an invoice was corrected on more than one box", () => {
   const code = "bill.corrected_twice";
-  expect(alertMessage(code, params, "en")).toBe(`Invoice ${rest}`);
-  expect(alertMessage(code, { ...params, receipt: true }, "en")).toBe(`Receipt ${rest}`);
+  const rest = "A/12 was corrected on more than one box.";
+  expect(alertMessage(code, { invoice: "A/12" }, "en")).toBe(`Invoice ${rest}`);
+  expect(alertMessage(code, { invoice: "A/12", receipt: true }, "en")).toBe(`Receipt ${rest}`);
 });
 
 it.each([
@@ -2523,6 +2521,13 @@ it.each([
     expect(words(locale)).not.toBe(words("en"));
     for (const number of ["F/1", "NX/1", "A/1"]) expect(words(locale)).toContain(number);
   }
+});
+
+it("names both papers two boxes issued for one sale", () => {
+  const params = { sameSale: true, original: "NS/1", returned: "A/1", standing: "NS/1" };
+  const words = (locale: string) => alertMessage("bill.corrected_twice", params, locale);
+  expect(words("en")).toBe("Two boxes issued A/1 and NS/1 for the same sale.");
+  expect(words("es")).toBe("Dos servidores emitieron A/1 y NS/1 para la misma venta.");
 });
 
 it("names a station with no output", () => {

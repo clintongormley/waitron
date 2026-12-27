@@ -919,7 +919,7 @@ async function sendUnheard(box: BillVenue, saleId: string, amount: string) {
 async function raised(old: BillVenue, now: BillVenue) {
   for (const box of [old, now]) await check(box);
   await comesBack(old, now);
-  return (await alerts(now)).map(({ params }) => [params.invoice, params.amount].join(" "));
+  return (await alerts(now)).map(({ params }) => params.invoice);
 }
 
 it.each([true, false])(
@@ -930,7 +930,7 @@ it.each([true, false])(
     await sendUnheard(venue, saleId, "12.00");
     const spare = await takeOver(venue, "N");
     if (!shared) for (const box of [venue, spare]) await replaceRefused(box, saleId, "corrective");
-    expect(await raised(venue, spare)).toContain(shared ? "R/1 12.00" : "A/1 12.00");
+    expect(await raised(venue, spare)).toContain(shared ? "R/1" : "A/1");
   },
 );
 
@@ -947,7 +947,40 @@ it.each([
   const third = await takeOver(second, "M");
   const card = sale.tenderOf(venue, saleId, "card");
   for (const box of how === "once" ? [] : [second, third]) await refund(box, target, amount, card);
-  expect(await raised(second, third)).toEqual(how === "once" ? [`${invoice} ${amount}`] : []);
+  expect(await raised(second, third)).toEqual([invoice]);
+});
+
+it("names the receipt the old box made a full invoice, had replaced and then corrected", async () => {
+  const { venue, saleId } = await sold("receipt");
+  const spare = await takeOver(venue, "N");
+  const { invoiceSaleId } = await sale.makeFullInvoice(venue.app, venue.cookie, saleId);
+  await replaceRefused(venue, invoiceSaleId);
+  for (const box of [venue, spare]) await refund(box, saleId, "5.00");
+  expect(await raised(venue, spare)).toEqual(["A/1"]);
+});
+
+it("says nothing when only the old box corrected a receipt, twice", async () => {
+  const { venue, saleId } = await sold("receipt");
+  const spare = await takeOver(venue, "N");
+  for (const amount of ["5.00", "3.00"]) await refund(venue, saleId, amount);
+  expect(await raised(venue, spare)).toEqual([]);
+});
+
+it("says nothing when the customer changes here once the old box's refund is back", async () => {
+  const { venue, saleId } = await sold("invoice");
+  const spare = await takeOver(venue, "N");
+  await refund(venue, saleId, "5.00");
+  await comesBack(venue, spare);
+  await rename(spare, saleId, "Dock SL");
+  expect(await alerts(spare)).toEqual([]);
+});
+
+it("also speaks when this box only changed the customer, which filed no amount", async () => {
+  const { venue, saleId } = await sold("invoice");
+  const spare = await takeOver(venue, "N");
+  await refund(venue, saleId, "5.00");
+  await rename(spare, saleId, "Dock SL");
+  expect(await raised(venue, spare)).toEqual(["F/1"]);
 });
 
 it.each([
@@ -968,7 +1001,7 @@ it.each([
   expect(await inTx(spare, listOpenIncidents)).toMatchObject([{ code: other }]);
 });
 
-it("alerts on a deposit's money given back once, not on an equal refund of it", async () => {
+it("names the bill's receipt and its deposit's when boxes corrected both, and each only once", async () => {
   const { venue, offerFor } = await provisionAdvanceVenue(first.db);
   await stampDeployment(first.db, "preproduction");
   const table = advanceBills(() => ({ venue, offerFor }));
@@ -981,8 +1014,8 @@ it("alerts on a deposit's money given back once, not on an equal refund of it", 
   await refund(venue, saleId, "2.00", sale.tenderOf(venue, deposit, "card"));
   await sendUnheard(second, saleId, "2.00");
   const third = await takeOver(second, "M");
-  expect(await raised(venue, third)).toEqual([]);
-  expect(await raised(second, third)).toEqual(["A/2 2.00"]);
+  expect((await raised(venue, third)).sort()).toEqual(["A/1", "A/2"]);
+  expect((await raised(second, third)).sort()).toEqual(["A/1", "A/2"]);
 });
 
 it("still says its own correction of a deposit printed, once the old box's is back", async () => {
@@ -1020,10 +1053,10 @@ it("alerts on a refund both corrected after the old box gave a dish's money back
   const back = await refundAsManager(venue, billId, paid, "12.00", { overpaid: true });
   expect(back.status, JSON.stringify(back.json)).toBe(200);
   await sendUnheard(venue, saleId, "5.00");
-  expect(await raised(venue, await takeOver(venue, "N"))).toEqual(["A/1 5.00"]);
+  expect(await raised(venue, await takeOver(venue, "N"))).toEqual(["A/1"]);
 });
 
-it("names the money given back, not the larger amount asked for", async () => {
+it("names the receipt when less was given back than was asked for", async () => {
   const { venue, saleId } = await sold("receipt", { reader: "25.00" });
   const press = { submissionId: crypto.randomUUID(), override: manager(venue) };
   const vat = (gross: string) => previewedSplit(venue, saleId, { gross });
@@ -1037,10 +1070,10 @@ it("names the money given back, not the larger amount asked for", async () => {
   const spare = await takeOver(venue, "N");
   for (const { app, cookie } of [venue, spare])
     await send(app, cookie, "POST", `/api/invoice-corrections/${id}/file`, file);
-  expect(await raised(venue, spare)).toEqual(["A/1 3.00"]);
+  expect(await raised(venue, spare)).toEqual(["A/1"]);
 });
 
-it("says once that two boxes corrected an invoice for one refund, until a person marks it handled", async () => {
+it("says once that boxes corrected one invoice, and not again after a person marks it handled", async () => {
   const { venue: oldest, saleId } = await sold("invoice", { reader: "25.00" });
   const way = sale.tenderOf(oldest, saleId, "card");
   const bothFinish = async (box: BillVenue, amount: string, code: string) => {
@@ -1059,21 +1092,19 @@ it("says once that two boxes corrected an invoice for one refund, until a person
   // Each also gives back 5.00 of its own, which the other knows nothing of; so does the oldest.
   for (const box of [venue, spare]) await refund(box, saleId, "5.00", way);
   const last = await bothFinish(spare, "4.00", "O");
-  const handle = async (amount: string) => {
+  const handle = async () => {
     const open = await alerts(last);
-    const params = { invoice: "F/1", amount, receipt: false, orderId: expect.any(String) };
+    const params = { invoice: "F/1", receipt: false, orderId: expect.any(String) };
     expect(open).toMatchObject([{ code: "bill.corrected_twice", severity: "error", params }]);
     const mark = { id: open[0]!.id, personId: last.adminId, handledAt: new Date() };
     await inTx(last, (tx) => markIncidentHandled(tx, mark));
   };
   await comesBack(oldest, last);
-  expect(await alerts(last)).toEqual([]);
-  await comesBack(venue, last);
-  await handle("5.00");
-  await comesBack(venue, last);
-  expect(await alerts(last)).toEqual([]);
-  await comesBack(spare, last);
-  await handle("4.00");
+  await handle();
+  for (const old of [venue, venue, spare]) {
+    await comesBack(old, last);
+    expect(await alerts(last)).toEqual([]);
+  }
   const later = await takeOver(last, "P");
   for (const old of [oldest, venue, spare, last]) await comesBack(old, later);
   expect(await alerts(later)).toEqual([]);
@@ -1134,7 +1165,7 @@ describe("a reopened bill's refund (A2428)", () => {
         sql`select total from sales where corrects_sale_id is not null and total <> 0 order by rowid`,
       )
       .map(({ total }) => total);
-  const amounts = async (box: BillVenue) => (await alerts(box)).map(({ params }) => params.amount);
+  const told = async (box: BillVenue) => (await alerts(box)).map(({ params }) => params.invoice);
 
   it.each([
     ["receipt", "A/1"],
@@ -1149,7 +1180,7 @@ describe("a reopened bill's refund (A2428)", () => {
     expect(await alerts(spare)).toEqual([]);
     await comesBack(bill.venue, spare);
     expect(corrected(spare)).toEqual([-1200, -1200]);
-    const params = { invoice, amount: "12.00", receipt: kind === "receipt", orderId: bill.billId };
+    const params = { invoice, receipt: kind === "receipt", orderId: bill.billId };
     const open = await alerts(spare);
     expect(open).toMatchObject([{ code: "bill.corrected_twice", severity: "error", params }]);
     const mark = { id: open[0]!.id, personId: spare.adminId, handledAt: new Date() };
@@ -1167,12 +1198,12 @@ describe("a reopened bill's refund (A2428)", () => {
     for (const box of [second, early]) await finish(box, bill.billId);
     const late = await switched(second, "O");
     await comesBack(second, early);
-    expect(await amounts(early)).toEqual(["12.00"]);
+    expect(await told(early)).toEqual(["A/1"]);
     await comesBack(bill.venue, late);
-    expect(await amounts(late)).toEqual(["12.00"]);
+    expect(await told(late)).toEqual(["A/1"]);
   });
 
-  it("names only the part both boxes finished, each giving back the rest itself", async () => {
+  it("is said once when both boxes finished a part and each gave back the rest itself", async () => {
     const bill = await saladOff();
     await giveBackUnheard(bill.venue, bill, "5.00");
     const spare = await switched(bill.venue);
@@ -1183,7 +1214,7 @@ describe("a reopened bill's refund (A2428)", () => {
     await giveBack(spare, bill, "7.00");
     for (const box of [bill.venue, spare]) expect(corrected(box)).toEqual([-1200]);
     await comesBack(bill.venue, spare);
-    expect(await amounts(spare)).toEqual(["5.00"]);
+    expect(await told(spare)).toEqual(["A/1"]);
   });
 
   it("is said once when the dish is then paid for again and given back again", async () => {
@@ -1199,7 +1230,7 @@ describe("a reopened bill's refund (A2428)", () => {
     await giveBack(spare, { ...bill, paid: again! });
     expect(corrected(spare)).toEqual([-1200, 1200, -1200]);
     await comesBack(bill.venue, spare);
-    expect(await amounts(spare)).toEqual(["12.00"]);
+    expect(await told(spare)).toEqual(["A/1"]);
   });
 
   it.each([
@@ -1207,7 +1238,7 @@ describe("a reopened bill's refund (A2428)", () => {
     ["gave it back", "gave it back", "after"],
     ["gave it back", "kept it as a tip", "before"],
     ["kept it as a tip", "kept it as a tip", "before"],
-  ])("is not said when the old box %s and the new box %s itself", async (old, now, reopened) => {
+  ])("is said when the old box %s and the new box %s itself", async (old, now, reopened) => {
     const bill = await sold("receipt", { reader: "37.00" }, "House salad");
     const settle = (box: BillVenue, how: string) =>
       how === "gave it back" ? giveBack(box, bill) : keepAsTip(box, bill.billId);
@@ -1224,7 +1255,7 @@ describe("a reopened bill's refund (A2428)", () => {
     for (const box of [bill.venue, switching]) expect(corrected(box)).toEqual([-1200]);
     await comesBack(bill.venue, switching);
     expect(corrected(switching)).toEqual([-1200, -1200]);
-    expect(await alerts(switching)).toEqual([]);
+    expect(await told(switching)).toEqual(["A/1"]);
   });
 
   /** Two boxes whose clocks differ: from the last copy the new box's runs `offset` minutes off the
@@ -1251,7 +1282,7 @@ describe("a reopened bill's refund (A2428)", () => {
       await finish(spare, bill.billId);
       now(20);
       await comesBack(bill.venue, spare);
-      expect(await amounts(spare)).toEqual(["12.00"]);
+      expect(await told(spare)).toEqual(["A/1"]);
     },
   );
 
@@ -1261,7 +1292,7 @@ describe("a reopened bill's refund (A2428)", () => {
     [-10, 11, "gave it back"],
     [10, 2, "gave it back"],
   ])(
-    "is not said of a refund the copy never held: %i minutes off, switched at %i, and the new box %s",
+    "is said of a refund the copy never held: %i minutes off, switched at %i, and the new box %s",
     async (offset, minute, how) => {
       const { old, now } = clocks(offset);
       const bill = await saladOff();
@@ -1278,7 +1309,7 @@ describe("a reopened bill's refund (A2428)", () => {
       else await keepAsTip(spare, bill.billId);
       for (const box of [bill.venue, spare]) expect(corrected(box)).toEqual([-1200]);
       await comesBack(bill.venue, spare);
-      expect(await alerts(spare)).toEqual([]);
+      expect(await told(spare)).toEqual(["A/1"]);
     },
   );
 
@@ -1291,7 +1322,7 @@ describe("a reopened bill's refund (A2428)", () => {
     return { ...bill, paid: paid! };
   }
 
-  it("counts a part the old box finished before the copy, each giving back the rest itself", async () => {
+  it("is said when the old box finished a part before the copy and each gave back the rest itself", async () => {
     const { old, now } = clocks(-10);
     const bill = await saladOff();
     await giveBack(bill.venue, bill, "5.00");
@@ -1305,10 +1336,10 @@ describe("a reopened bill's refund (A2428)", () => {
     for (const box of [bill.venue, spare]) expect(corrected(box)).toEqual([-1200]);
     now(20);
     await comesBack(bill.venue, spare);
-    expect(await amounts(spare)).toEqual(["5.00"]);
+    expect(await told(spare)).toEqual(["A/1"]);
   });
 
-  it("leaves out a refund the old box had already filed a correction for", async () => {
+  it("is said once when the old box had also corrected an earlier refund", async () => {
     const bill = await saladOff();
     await giveBack(bill.venue, bill);
     const again = await saladOffAgain(bill.venue, bill);
@@ -1317,7 +1348,7 @@ describe("a reopened bill's refund (A2428)", () => {
     await check(bill.venue);
     await finish(spare, bill.billId);
     await comesBack(bill.venue, spare);
-    expect(await amounts(spare)).toEqual(["12.00"]);
+    expect(await told(spare)).toEqual(["A/1"]);
   });
 
   /** A person says how the refund `box` is waiting for ended; it then has no provider reference. */
@@ -1330,7 +1361,7 @@ describe("a reopened bill's refund (A2428)", () => {
     await inTx(box, async (tx) => void (await attest(tx, deps, refund!.id, outcome, said)));
   }
 
-  it("is not said when a person confirmed on each box a refund only that box sent", async () => {
+  it("is said when a person confirmed on each box a refund only that box sent", async () => {
     const bill = await saladOff();
     const sendAndConfirm = async (box: BillVenue) => {
       await giveBackUnheard(box, bill);
@@ -1343,10 +1374,10 @@ describe("a reopened bill's refund (A2428)", () => {
     for (const box of [bill.venue, spare]) expect(corrected(box)).toEqual([-1200]);
     await comesBack(bill.venue, spare);
     expect(corrected(spare)).toEqual([-1200, -1200]);
-    expect(await alerts(spare)).toEqual([]);
+    expect(await told(spare)).toEqual(["A/1"]);
   });
 
-  it("is not said when the new box sends and confirms its own only once the old box's is back", async () => {
+  it("is said when the new box sends and confirms its own only once the old box's is back", async () => {
     const bill = await saladOff();
     const spare = await takeOver(bill.venue, "N", async () => {
       await giveBackUnheard(bill.venue, bill);
@@ -1361,10 +1392,10 @@ describe("a reopened bill's refund (A2428)", () => {
     await giveBackUnheard(spare, bill, "13.00");
     await confirmByHand(spare);
     expect(corrected(spare)).toEqual([1300, -1200]);
-    expect(await alerts(spare)).toEqual([]);
+    expect(await told(spare)).toEqual(["A/1"]);
   });
 
-  it("is not said for a refund the new box's provider refused", async () => {
+  it("is said for a refund the new box's provider refused", async () => {
     const bill = await saladOff();
     const spare = await takeOver(bill.venue, "N", async () => {
       await giveBackUnheard(bill.venue, bill);
@@ -1380,7 +1411,7 @@ describe("a reopened bill's refund (A2428)", () => {
     await keepAsTip(spare, bill.billId);
     await comesBack(bill.venue, spare);
     expect(corrected(spare)).toEqual([-1200, -1200]);
-    expect(await alerts(spare)).toEqual([]);
+    expect(await told(spare)).toEqual(["A/1"]);
   });
 
   it("is not said when the old box only changed the customer after the refund", async () => {
@@ -1407,7 +1438,7 @@ describe("a reopened bill's refund (A2428)", () => {
     await sale.payPart(bill.venue, bill.billId, { cash: "12.00" });
     expect(corrected(bill.venue)).toEqual([-1200, 1200]);
     await comesBack(bill.venue, spare);
-    expect(await amounts(spare)).toEqual(["12.00"]);
+    expect(await told(spare)).toEqual(["A/1"]);
   });
 
   it("is said when the old box's correction came to more to pay", async () => {
@@ -1421,11 +1452,11 @@ describe("a reopened bill's refund (A2428)", () => {
     await giveBack(spare, bill, "7.00");
     expect([bill.venue, spare].map(corrected)).toEqual([[1300], [-1200]]);
     await comesBack(bill.venue, spare);
-    expect(await amounts(spare)).toEqual(["5.00"]);
+    expect(await told(spare)).toEqual(["A/1"]);
   });
 
   it.each(["gave it back", "sold more"])(
-    "is not said of a refund that came back unfinished, once the new box, which %s, finishes it",
+    "is said of a refund that came back unfinished, once the new box, which %s, finishes it",
     async (how) => {
       const bill = await saladOff();
       const spare = await takeOver(bill.venue, "N", async () => {
@@ -1446,13 +1477,13 @@ describe("a reopened bill's refund (A2428)", () => {
         );
       await comesBack(bill.venue, spare);
       expect(finished()).toEqual(own);
-      expect(await alerts(spare)).toEqual([]);
+      expect(await told(spare)).toEqual(["A/1"]);
       expect(finished()).toEqual([...own, { amount: 500 }]);
-      expect(await alerts(spare)).toEqual([]);
+      expect(await told(spare)).toEqual(["A/1"]);
     },
   );
 
-  it("names only the refund the box that is back had held, of two the last box finished", async () => {
+  it("is said once when the last box finished two refunds and the box that is back held one", async () => {
     const bill = await saladOff();
     await giveBackUnheard(bill.venue, bill, "5.00");
     const second = await switched(bill.venue);
@@ -1465,7 +1496,7 @@ describe("a reopened bill's refund (A2428)", () => {
     await finish(third, bill.billId);
     for (const box of [bill.venue, third]) expect(corrected(box)).toEqual([-1200]);
     await comesBack(bill.venue, third);
-    expect(await amounts(third)).toEqual(["5.00"]);
+    expect(await told(third)).toEqual(["A/1"]);
   });
 
   it("is said of a refund a person confirmed on each box, whatever else each gave back", async () => {
@@ -1488,11 +1519,11 @@ describe("a reopened bill's refund (A2428)", () => {
     ok(await printReopened(spare, bill.billId));
     for (const box of [bill.venue, spare]) expect(corrected(box)).toEqual([-1200, -1200]);
     await comesBack(bill.venue, spare);
-    const said = (await alerts(spare)).map(({ params }) => [params.orderId, params.amount]);
-    expect(said).toEqual([[bill.billId, "12.00"]]);
+    const said = (await alerts(spare)).map(({ params }) => params.orderId);
+    expect(said.sort()).toEqual([other.billId, bill.billId].sort());
   });
 
-  it("is not said when a person confirmed on each box a refund of a different card payment", async () => {
+  it("is said when a person confirmed on each box a refund of a different card payment", async () => {
     const bill = await saladOff();
     await giveBack(bill.venue, bill);
     const again = await saladOffAgain(bill.venue, bill);
@@ -1508,10 +1539,10 @@ describe("a reopened bill's refund (A2428)", () => {
     for (const box of [bill.venue, spare]) expect(corrected(box)).toEqual(own);
     await comesBack(bill.venue, spare);
     expect(corrected(spare)).toEqual([...own, -1200]);
-    expect(await alerts(spare)).toEqual([]);
+    expect(await told(spare)).toEqual(["A/1"]);
   });
 
-  it("is not said when each box gave back its own cash", async () => {
+  it("is said when each box gave back its own cash", async () => {
     const bill = await saladOff("receipt", { cash: "37.00" });
     const spare = await takeOver(bill.venue, "N", () => giveBack(bill.venue, bill));
     await inTx(spare, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
@@ -1519,10 +1550,10 @@ describe("a reopened bill's refund (A2428)", () => {
     await giveBack(spare, bill);
     await comesBack(bill.venue, spare);
     expect(corrected(spare)).toEqual([-1200, -1200]);
-    expect(await alerts(spare)).toEqual([]);
+    expect(await told(spare)).toEqual(["A/1"]);
   });
 
-  it("is not said of a kept tip's refund both boxes finished", async () => {
+  it("is said of a kept tip's refund both boxes finished", async () => {
     const bill = await saladOff();
     await keepAsTip(bill.venue, bill.billId);
     bill.venue.card.scriptNextRefund({ made: "completed", answer: "throw" });
@@ -1542,7 +1573,7 @@ describe("a reopened bill's refund (A2428)", () => {
       await keepAsTip(box, bill.billId, "25.00");
     }
     await comesBack(bill.venue, spare);
-    expect(await alerts(spare)).toEqual([]);
+    expect(await told(spare)).toEqual(["A/1"]);
   });
 
   it("is said only of the second box's correction when a third corrects the bill again", async () => {
@@ -1560,7 +1591,7 @@ describe("a reopened bill's refund (A2428)", () => {
     await giveBack(third, await saladOffAgain(third, bill, "cash"));
     now(20);
     await comesBack(bill.venue, third);
-    expect(await amounts(third)).toEqual(["12.00"]);
+    expect(await told(third)).toEqual(["A/1"]);
     const said = sql`select sale_id as id from incidents where code = 'bill.corrected_twice'`;
     const own = sql`select id from sales where node_id = ${second.cfg.nodeId}`;
     expect(third.db.all(said)).toEqual(third.db.all(own));
@@ -1584,7 +1615,7 @@ describe("a reopened bill's refund (A2428)", () => {
       await finish(third, bill.billId);
       now(20);
       await comesBack(second, third);
-      expect(await amounts(third)).toEqual(["25.00"]);
+      expect(await told(third)).toEqual(["A/1"]);
     },
   );
 
@@ -1608,7 +1639,7 @@ describe("a reopened bill's refund (A2428)", () => {
     await sale.payPart(spare, bill.billId, { cash: "25.00" });
     expect(corrected(spare)).toEqual([1300]);
     await comesBack(bill.venue, spare);
-    expect(await amounts(spare)).toEqual(["12.00"]);
+    expect(await told(spare)).toEqual(["A/1"]);
   });
 
   it("is said of a printed bill's part payment, which no sale holds yet", async () => {
@@ -1624,7 +1655,7 @@ describe("a reopened bill's refund (A2428)", () => {
     await finish(spare, billId);
     for (const box of [venue, spare]) expect(corrected(box)).toEqual([-1200]);
     await comesBack(venue, spare);
-    expect(await amounts(spare)).toEqual(["5.00"]);
+    expect(await told(spare)).toEqual(["A/2"]);
   });
 
   it("is said once, of the deposit's receipt, when a deposit's money went back", async () => {
@@ -1647,7 +1678,7 @@ describe("a reopened bill's refund (A2428)", () => {
     for (const box of [venue, spare]) expect(corrected(box)).toEqual([-1100]);
     await comesBack(venue, spare);
     const said = (await alerts(spare)).filter(({ code }) => code === "bill.corrected_twice");
-    expect(said.map(({ params }) => [params.invoice, params.amount])).toEqual([["A/1", "11.00"]]);
+    expect(said.map(({ params }) => params.invoice)).toEqual(["A/1"]);
   });
 
   it("is not said when the old box's correction is back first: the new box files none (A2463)", async () => {
@@ -2072,7 +2103,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       },
     );
 
-    it("files nothing more when both boxes had corrected it, at a total of 13.00 that is wrong until A2469", async () => {
+    it("files nothing more when both boxes had corrected it, at a total of 13.00 that is wrong", async () => {
       const bill = await paid37();
       await takeOff(bill.venue, bill.billId);
       const spare = await switched(bill, () => giveBack(bill));
