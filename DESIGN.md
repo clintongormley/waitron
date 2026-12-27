@@ -1938,6 +1938,8 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 ### Help bubble
 
 - **Use:** `wt-help-tooltip mode="help-mode"`, shown only while Help is on; a few short sentences and a guide link.
+- **A guide on the box's own screen (Dashboard):** in a browser running on the box itself, every guide link in the Dashboard, in a Help bubble, a menu row or a sentence, opens in the till's guide sheet over the page: `waitron-guide-sheet` (`packages/ui/src/guide-sheet.ts`), a `wt-modal size="full"` titled "Guide" («Guía»), the guide in a frame that follows the theme, and Close alone at the left of the foot, 44 px tall as in the Dashboard's other windows (52 px on the till). A link to another guide opens in the same sheet. Close goes back to the same page, with any open window and anything typed still there. On any other computer or phone a guide opens in a new tab or in place of the page. The watcher, 27 Dec 2026 01:56 and 02:18 (A2481, #7436); not an owner decision.
+- **Not yet true:** nothing starts the box's own screen yet, and guide links in setup and on the replaced-box page still replace the page; both come with later A2481 pull requests.
 - **Owner decision:** 18 Oct 2026 and 3 Nov 2026 (`.claude/rules/ui.md`).
 
 ### A dish's facts (till)
