@@ -28,8 +28,8 @@ down, none of it built:
 - **Open:** whether the box's own screen enrols as a till like any other device or is treated
   differently because it is local, and what address it opens the till at.
 - **Related:** the print-agent's AppArmor policy (A129, #862) was chosen on the owner's "we'll be
-  shipping with our own OS"; the licence notices for what an OS image adds (Debian packages, Chromium,
-  `cage`) need an answer too, beside the container image's `/app/third-party/`.
+  shipping with our own OS"; see the [box release step](../operations/release.md#keep-the-sources-for-a-box-release)
+  for operating system notices alongside the container image’s `/app/third-party/`.
 
 ## a local maintenance account on each box
 
@@ -457,6 +457,10 @@ For row 13, keep unattended erase limited to blank drives and Windows (including
 The other-system label still requires the erase word, even if a lost partition entry leaves
 FAT and Linux partitions visible (watcher, 27 December 2026 at 00:35, A2479).
 Row 14 must run the full blank check in a separate process alongside the download and controls.
+
+- Connect the [source and notice staging step](../operations/release.md#keep-the-sources-for-a-box-release)
+  to both builds and check the packed files. Account for Mailpit separately.
+- Before the first release sold with a box, ask how the declaration should describe the hardware.
 
 - Live updates of existing installations keep the practice inbox profile, through both `waitron.sh`’s checked manual-upgrade path and the USB recipe’s updater: `scripts/box/upgrades/host.mjs` restarts it without the production selector (env5 limit; watcher, 2026-11-13 06:07).
 

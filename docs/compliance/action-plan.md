@@ -43,6 +43,11 @@ Written **2026-07-26**. Plain action list; the reasoning and sources are in
 > box Waitron supplies, §6(d)-style directions for the image pulled from a registry, with requests
 > to info@waitron.io) are the right ones.
 >
+> **Open licensing question, 2026-12-27.** Ask the legal advisor whether the
+> [draft offer](../../deploy/box/source-offer.md), notices and retained sources cover
+> both the USB installer and the ready-made disk, including the operating systems
+> in their containers. Check the treatment of Docker and host Node as notices only.
+>
 > **Open licensing question, 2026-10-16.** cairo is built into that libvips. sharp's libvips
 > package lists it under the Mozilla Public License, and cairo's own `COPYING` offers LGPL 2.1 or
 > MPL 1.1. `deploy/third-party/` ships neither text and its source offer does not name cairo. Ask

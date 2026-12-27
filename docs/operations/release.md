@@ -123,6 +123,50 @@ cd ~/workspace/worktrees/waitron-release-0.1.0
   archive of every declaration. If the repository is not public, stop: the
   declarations move to a public place first, and this version's item 2.b) names the new address.
 
+### Keep the sources for a box release
+
+On the connected Debian release machine, run
+`node scripts/release/box-sources.mjs --docker NOTICES` with an empty folder.
+You need curl, tar, dpkg-deb and Go. The command checks the Docker packages and
+project archives against the pinned checksums. It reads Go build information
+from the unpacked programs to collect dependency notices. For Docker CLI it
+uses the dependencies in the source archive and the pinned Go licence.
+If collection fails, discard the folder. Copy the completed folder to the build machine.
+
+Before packing the installer and compressing the disk, run
+`node scripts/release/box-sources.mjs ROOT OUTPUT NOTICES` from the checkout for each unpacked
+root. Give the installer, disk, app, print agent and tunnel separate empty output folders.
+Keep the package database, copyright files and common licences in each input. The command
+works offline. Discard its output on any failure.
+
+Keep each folder's `packages.tsv`, `sources.txt`, notices and written offer together.
+Put all five folders under `WAITRON/licencias` on the stick. On the disk, put the
+disk, app, print agent and tunnel folders together before compression. Check both
+images before release. The staging command doesn’t pack them. When you change a Docker package in `deploy/box/build.sh`,
+check the bundled programs and versions against `programs` in the script and
+update that list and `deploy/box/docker-notices.json` together.
+
+On the connected Debian release machine, enable signed source indexes (`deb-src` entries) for the Debian
+suites in each root, including updates and security. Run `apt-get update`. If a version
+has left those indexes, look up the exact source name and version in the Debian
+snapshot archive. Add the signed source index for a date that includes it, update
+the indexes again and check the version with `apt-cache showsrc --only-source NAME`.
+Keep the index dates with the release. In a separate empty archive directory for each
+list, set `list` to the absolute path of its `sources.txt` and run this in Bash.
+
+```bash
+set -e
+while IFS= read -r source; do
+  apt-get source --download-only --only-source "$source" || exit 1
+done < "$list"
+```
+
+Stop the release if any exact version is unavailable. Keep the downloaded files with
+the release for the full term of the offer. The host and container Node licences come from
+the unpacked roots. Docker and Node stay outside this Debian download step.
+Keep the release on hold until the Docker project and dependency notices are staged
+and checked for all five packages in `deploy/box/docker-notices.json`.
+
 ## 3. Load the producer's settings
 
 The declaration names its producer by name, tax number and postal address, read from three

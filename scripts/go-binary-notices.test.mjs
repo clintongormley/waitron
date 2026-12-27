@@ -150,3 +150,16 @@ describe("main", () => {
     expect(text).toContain(`github.com/versity/versitygw@v1.8.0/LICENSE\n\n${APACHE}`);
   });
 });
+
+it("collects runtime and dependencies when the main project is supplied separately", async () => {
+  const text = await generate({
+    name: "example",
+    command: "example",
+    buildinfos: [buildinfo("(devel)") + "\tdep\tgithub.com/versity/versitygw\tv1.8.0\n"],
+    dependenciesOnly: true,
+    fetch: fakeFetch(),
+  });
+  expect(text).toContain(BSD);
+  expect(text).toContain(APACHE);
+  expect(text).not.toContain("/usr/local/bin/");
+});
