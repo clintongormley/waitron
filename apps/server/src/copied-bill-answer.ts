@@ -4,7 +4,8 @@ import { AppError, OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import { copiedCollection } from "./copied-bill-mark.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
-import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
+import { oldBoxPaid } from "./old-box-paid-sql.js";
+import { readHeld, receivedHoldsMoney } from "./bill-payment-rows.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { bumpPartyRevision, ensureFamilyBill } from "./parties.js";
@@ -121,7 +122,16 @@ export async function refuseEndingCopiedBill(
   await refuseReopenedBills(tx, [billId]);
   // A copied card payment with no reader row stays pending only while its bill is marked.
   await refuseBillPaymentInFlight(tx, billId, status);
-  await refuseBillHoldingMoney(tx, [billId]);
+  const filed = oldPayments(tx, billId);
+  const { held } = await readHeld(tx, [billId]);
+  if (
+    held.some(
+      (p) =>
+        p.row.state === "pending" ||
+        (receivedHoldsMoney(p) && !filed.some((f) => f.id === p.row.id && f.matches)),
+    )
+  )
+    throw new AppError("bill.payments_received", { workingOrderId: billId });
   await assertBillHasNoUnsent(tx, billId);
 }
 
@@ -177,4 +187,29 @@ async function billRevision(tx: Transaction, billId: string): Promise<number> {
     .from(workingOrders)
     .where(eq(workingOrders.id, billId));
   return row!.revision;
+}
+
+export function oldPayments(tx: Transaction, billId?: string) {
+  const scope =
+    billId === undefined
+      ? sql`not exists (select 1 from handover_payment_differences d
+        where d.sale_id=s.id and d.operation_id=a.operation_id and d.difference_key='payment')`
+      : sql`bp.working_order_id=${billId}`;
+  return tx.all<{
+    billId: string;
+    id: string;
+    saleId: string;
+    matches: number;
+    operationId: string;
+  }>(sql`
+  select w.id as billId,bp.id,t.sale_id as saleId,a.operation_id as operationId,
+    (t.amount=bp.applied+bp.tip and t.tip_amount=bp.tip) as matches
+  from bill_payments bp join tenders t on t.bill_payment_id=bp.id
+  join sales s on s.id=t.sale_id join handover_activations a on a.source_node_id=s.node_id
+  join working_orders w on w.id=bp.working_order_id
+  where ${scope} and bp.state='received'
+    and w.before_restore=1 and w.status in ('open','placed')
+    and (s.working_order_id=w.id or exists (select 1 from returned_sale_bills r
+      where r.sale_id=s.id and r.working_order_id=w.id))
+    and s.corrects_sale_id is null and s.credits_sale_id is null and ${oldBoxPaid(sql`s.id`)}`);
 }

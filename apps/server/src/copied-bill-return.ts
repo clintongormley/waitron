@@ -1,17 +1,26 @@
+import { savePaymentDifference } from "./return-payment-differences.js";
+import { linkCardBillPayments, type PaymentRow } from "./bill-payment-rows.js";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
-import { withRecoverableWrite, workingOrders, type Database, type Transaction } from "@waitron/db";
+import {
+  billPayments,
+  withRecoverableWrite,
+  workingOrders,
+  type Database,
+  type Transaction,
+} from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
-import { AppError } from "@waitron/shared";
+import { AppError, jobOrigin } from "@waitron/shared";
 import { readPendingOff } from "./bill-discounts-off-sql.js";
 import { billFingerprints } from "./copied-bill-fingerprint.js";
 import {
+  oldPayments,
   endCopiedBillAsPaid,
   recordSoldOnOldBox,
   refuseEndingCopiedBill,
 } from "./copied-bill-answer.js";
 import type { Logger } from "./logger.js";
 import { oldBoxPaid } from "./old-box-paid-sql.js";
-import type { OriginConfig } from "./trading-context.js";
+import type { OriginConfig, TradingContext } from "./trading-context.js";
 import type { WorkingOrderStatus } from "./working-order-context.js";
 import "./errors.js";
 
@@ -20,19 +29,10 @@ type SoldBill = {
   saleId: string;
   status: WorkingOrderStatus;
   revision: number;
-  partyId: string;
+  partyId: string | null;
 };
 
-/**
- * Each table bill still asking "Has this table paid?" (of `billIds`, when given) with the old box's
- * paid ordinary sale for what it comes to here, and that sale: the latest issued, when more than one
- * qualifies. A sale credited away, or closed as a deferred payment, is not paid ({@link oldBoxPaid}).
- * A sale counts as the bill's when it names the bill itself or its returned link does. A bill any
- * of whose sales has a refund still pending is left out; it closes by itself only if a returned
- * batch arrives after the refund's outcome. So is a bill that no longer holds what it held when it
- * was marked, or whose mark kept no fingerprint of it: the old box's sale of the same total may then
- * be for other dishes.
- */
+// A table's total alone cannot identify its dishes. Counter orders also need a matching payment.
 async function soldBills(
   db: Database | Transaction,
   billIds?: readonly string[],
@@ -44,7 +44,6 @@ async function soldBills(
       and(
         inArray(workingOrders.status, ["open", "placed"]),
         eq(workingOrders.beforeRestore, true),
-        isNotNull(workingOrders.partyId),
         isNotNull(workingOrders.copiedFingerprint),
         billIds === undefined ? undefined : inArray(workingOrders.id, [...billIds]),
       ),
@@ -62,7 +61,11 @@ async function soldBills(
     sold.map(({ billId }) => billId),
   );
   const held = new Map(marked.map(({ id, fingerprint }) => [id, fingerprint]));
-  return sold.filter(({ billId }) => held.get(billId) === now.get(billId));
+  return sold.filter(
+    ({ billId, partyId, saleId }) =>
+      held.get(billId) === now.get(billId) &&
+      (partyId !== null || oldPayments(db, billId).some((p) => p.saleId === saleId && p.matches)),
+  );
 }
 
 async function billsWithSales(
@@ -108,11 +111,7 @@ function logCloseFailed(log: Logger, billId: string, error: unknown): void {
   log("error", "copied_bill.return_close_failed", { billId, errorCode: codeOf(error) });
 }
 
-/**
- * The ids of the table bills the old box sold that nothing here holds open ({@link heldHere}):
- * {@link closeBillsSoldOnOldBox}'s candidates, so a batch that can close nothing opens no write. A
- * bill whose check fails is logged and left out.
- */
+// A returned payment can need a difference recorded even when the bill cannot close.
 export async function billsSoldOnOldBox(db: Database, log: Logger): Promise<string[]> {
   const closable: string[] = [];
   for (const { billId, status } of await soldBills(db)) {
@@ -122,7 +121,7 @@ export async function billsSoldOnOldBox(db: Database, log: Logger): Promise<stri
       logCloseFailed(log, billId, error);
     }
   }
-  return closable;
+  return [...new Set([...closable, ...oldPayments(db).map((p) => p.billId)])];
 }
 
 /** Whether a payment under way, money held or unsent dishes keep the bill open here. */
@@ -152,21 +151,77 @@ export async function closeBillsSoldOnOldBox(
   log: Logger,
 ): Promise<string[]> {
   const closed: string[] = [];
-  for (const sold of await soldBills(tx, billIds)) {
+  const sales = new Map((await soldBills(tx, billIds)).map((s) => [s.billId, s]));
+  for (const id of new Set(billIds)) {
     const ended = await withRecoverableWrite(
       tx,
-      async () => {
-        if (await heldHere(tx, sold.billId, sold.status)) return false;
-        await recordSoldOnOldBox(tx, sold.billId, sold.revision, sold.saleId);
-        await endCopiedBillAsPaid(tx, cfg, sold.billId, sold.partyId);
-        return true;
-      },
+      () => reconcilePayment(tx, cfg, id, sales.get(id)),
       (error) => {
-        logCloseFailed(log, sold.billId, error);
+        logCloseFailed(log, id, error);
         return false;
       },
     );
-    if (ended) closed.push(sold.billId);
+    if (ended) closed.push(id);
   }
   return closed;
+}
+
+async function reconcilePayment(
+  tx: Transaction,
+  cfg: OriginConfig,
+  id: string,
+  sold: SoldBill | undefined,
+) {
+  const payments = oldPayments(tx, id);
+  const [filed] = payments;
+  const rows = filed
+    ? await tx.select().from(billPayments).where(eq(billPayments.workingOrderId, id))
+    : [];
+  for (const p of payments) {
+    if (p.matches)
+      await linkCardBillPayments(
+        tx,
+        rows.filter((row) => row.id === p.id),
+        p.saleId,
+        new Set(),
+      );
+  }
+  if (sold && !(await heldHere(tx, id, sold.status))) {
+    await recordSoldOnOldBox(tx, id, sold.revision, sold.saleId);
+    await endCopiedBillAsPaid(tx, cfg, id, sold.partyId);
+    return true;
+  }
+  if (!filed || rows.some((row) => row.state === "pending")) return false;
+  const { operationId, saleId } = filed;
+  type Figure = { method: string; amount: number; tip: number; at: string; outcome: null };
+  await savePaymentDifference(
+    tx,
+    operationId,
+    {
+      saleId,
+      differenceKey: "payment",
+      oldBox: tx.all<Figure>(
+        sql`select method,amount-tip_amount as amount,tip_amount as tip,settled_at as at,null as outcome from tenders where sale_id=${saleId}`,
+      ),
+      newBox: rows
+        .filter((row) => row.state === "received")
+        .map((row) => ({
+          method: row.method,
+          amount: row.applied,
+          tip: row.tip,
+          at: row.receivedAt!,
+          outcome: null,
+        })),
+    },
+    new Date(),
+  );
+  return false;
+}
+
+export async function receivedOnOldBox(tx: Transaction, cfg: TradingContext, payment: PaymentRow) {
+  const id = payment.workingOrderId;
+  if (!oldPayments(tx, id).some((p) => p.id === payment.id)) return false;
+  const [sold] = await soldBills(tx, [id]);
+  await reconcilePayment(tx, { ...cfg, origin: jobOrigin("payment_check") }, id, sold);
+  return true;
 }
