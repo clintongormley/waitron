@@ -152,6 +152,20 @@ describe("Reopen bill from Find a bill", () => {
     expect(collection(el)!.querySelector("[data-reopen-bill]")).toBeNull();
   });
 
+  it.each([
+    ["is offered on a Counter order the server lets it reopen", { partyClosed: true as const }],
+    ["is not offered on any other Counter order", { partyClosed: undefined }],
+  ])("%s", async (_name, { partyClosed }) => {
+    const order = { ...left, partyId: null, partyClosed };
+    const { el } = await openLeftBill(
+      { getFindBill: vi.fn().mockResolvedValue(order) },
+      "[data-pay]",
+    );
+
+    const tile = collection(el)!.querySelector("[data-reopen-bill]");
+    expect(tile !== null).toBe(partyClosed === true);
+  });
+
   it("reads the floor afresh, and a tapped table asks first, naming it; Keep the bill leaves the tables", async () => {
     const tables = vi.fn().mockResolvedValue([heldTable(), free("t2", "2")]);
     const { el, api } = await openLeftBill({ getTablesState: tables });
