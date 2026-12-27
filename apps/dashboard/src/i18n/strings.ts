@@ -963,6 +963,7 @@ export const en = {
   "cloud.remote_off_question": "Turn off remote access?",
   "cloud.remote_help": "This page will lose its connection.",
   "cloud.connection_closed": "The connection has closed.",
+  "cloud.dashboard_closes": "The Dashboard closes outside the restaurant too.",
   "cloud.remote_menu_help":
     "Guests can no longer open the menu on their phones or place orders through it, and printed QR codes stop working.",
   "cloud.remote_turn_on": "Turn on remote access",
@@ -6510,6 +6511,7 @@ export const es: Record<StringKey, string> = {
   "cloud.remote_off_question": "¿Desactivar el acceso remoto?",
   "cloud.remote_help": "Esta página perderá la conexión.",
   "cloud.connection_closed": "Se ha cerrado la conexión.",
+  "cloud.dashboard_closes": "El panel también se cierra fuera del restaurante.",
   "cloud.remote_menu_help":
     "Los clientes ya no podrán abrir la carta desde el móvil ni hacer pedidos a través de ella, y los códigos QR impresos dejarán de funcionar.",
   "cloud.remote_turn_on": "Activar el acceso remoto",

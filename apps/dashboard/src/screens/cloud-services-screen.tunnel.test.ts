@@ -17,6 +17,7 @@ for (const [locale, on, off, theme] of [
     try {
       setLocale(locale);
       let enabled = true,
+        outsideDashboardEnabled = true,
         refuse = true;
       let finish!: (response: Response) => void;
       const writes: unknown[] = [];
@@ -27,6 +28,7 @@ for (const [locale, on, off, theme] of [
         code: "",
         environment: "production",
         remoteAccessEnabled: enabled,
+        outsideDashboardEnabled,
         installation: { state: "active", revision: 1, services: [] },
       });
       const api = new DashboardApi("", async (url, options) => {
@@ -35,6 +37,7 @@ for (const [locale, on, off, theme] of [
           if (refuse)
             return Response.json({ error: { code: "cloud.busy", params: {} } }, { status: 409 });
           enabled = !enabled;
+          outsideDashboardEnabled = false;
           return new Promise<Response>((resolve) => {
             finish = resolve;
           });
@@ -82,6 +85,11 @@ for (const [locale, on, off, theme] of [
           : "ya no podrán abrir la carta desde el móvil ni hacer pedidos a través de ella",
       );
       expect(warning).not.toContain(t("cloud.remote_help"));
+      const dashboardWarning =
+        locale === "en"
+          ? "The Dashboard closes outside the restaurant too."
+          : t("cloud.dashboard_closes");
+      expect(warning).toContain(dashboardWarning);
       expect(dialog.querySelector("#remote-off-confirm")?.textContent?.trim()).toBe(
         t("cloud.turn_off"),
       );
@@ -122,6 +130,12 @@ for (const [locale, on, off, theme] of [
         .toContain(on);
       expect(writes).toEqual([{ enabled: false }, { enabled: false }, { enabled: true }]);
       await expectNoA11yViolations(host);
+      button()!.click();
+      await el.updateComplete;
+      expect(confirmationOpen()).toBe(true);
+      expect(
+        el.shadowRoot!.querySelector("#remote-off-dialog")!.getAttribute("description"),
+      ).not.toContain(dashboardWarning);
     } finally {
       setLocale(previous);
     }

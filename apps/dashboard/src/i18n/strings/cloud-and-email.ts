@@ -105,6 +105,7 @@ export const catalanCloudAndEmail = {
   "cloud.remote_off_question": "Vols desactivar l’accés remot?",
   "cloud.remote_help": "Aquesta pàgina perdrà la connexió.",
   "cloud.connection_closed": "S’ha tancat la connexió.",
+  "cloud.dashboard_closes": "El tauler també es tanca fora del restaurant.",
   "cloud.remote_menu_help":
     "Els clients ja no podran obrir la carta des del mòbil ni fer-hi comandes, i els codis QR impresos deixaran de funcionar.",
   "cloud.remote_turn_on": "Activa l’accés remot",

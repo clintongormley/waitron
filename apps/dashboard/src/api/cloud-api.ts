@@ -33,6 +33,7 @@ export interface CloudConnectionStatus {
   sameTabSignIn?: boolean;
   isRemote?: boolean;
   remoteAccessEnabled?: boolean;
+  outsideDashboardEnabled?: boolean;
   remoteAccessPlanRequired?: true;
   /** The last press ends the preparation box's connection. */
   replacesPreparation?: true;

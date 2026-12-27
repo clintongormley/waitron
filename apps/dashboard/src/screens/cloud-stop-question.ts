@@ -70,7 +70,7 @@ export function remoteOffQuestion(
     size="compact"
     .open=${open}
     heading=${t("cloud.remote_off_question")}
-    description="${t("cloud.remote_menu_help")}${s.isRemote ? " " + t("cloud.remote_help") : ""}"
+    description="${t("cloud.remote_menu_help")}${s.outsideDashboardEnabled ? " " + t("cloud.dashboard_closes") : ""}${s.isRemote ? " " + t("cloud.remote_help") : ""}"
     @wt-close=${(event: Event) => {
       event.stopPropagation();
       cancel();
