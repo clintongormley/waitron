@@ -47,6 +47,7 @@ export function bookingPaymentCredit(venue: () => BillVenue, adminSession: () =>
         saleIds,
         payments,
         outcome: opts.outcome ?? "kept",
+        place: "outside_waitron",
         authz: { managementSessionId: opts.session ?? adminSession() },
         personId: opts.personId ?? venue().adminId,
       }),

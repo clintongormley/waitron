@@ -22,6 +22,8 @@ import type { ConfirmedAdvance, ModuleRouteContext } from "@waitron/module";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { AppError } from "@waitron/shared";
+import { readRefundDrawers } from "./drawer-close-reminders.js";
+import { drawerJobs } from "./testing/venue-printing.js";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { readDeviceProfileId } from "./document-printer-offers.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
@@ -1148,6 +1150,33 @@ describe("No-show and Cancel through the bookings routes", () => {
 
     expect(written()).toEqual(before);
     expect(await statusOf(party.bookingId)).toBe("seated");
+  });
+
+  it("cancelling two deposits deducts both from the chosen drawer and opens it once", async () => {
+    const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
+    const second = await issueBookingPayment(
+      at,
+      { ...party, day: venueToday() },
+      { invoice: "ticket", amount: "20.00" },
+    );
+    const [drawer] = await inTx(venue(), readRefundDrawers);
+    const before = await drawerJobs(venue());
+    const answer = await bookingRoutes()(`/management-api/bookings/${party.bookingId}/cancel`, {
+      payments: await shownFor([party.advanceSaleId, second]),
+      deposit: "give_back",
+      place: drawer!.id,
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(
+      venue().db.all(sql`select r.sale_id, d.amount from refunds r
+      join drawer_entries d on d.refund_id = r.id
+      where r.sale_id in (${party.advanceSaleId}, ${second}) and d.printer_id = ${drawer!.id}
+      and r.method = 'cash' and r.state = 'completed' order by d.amount`),
+    ).toEqual([
+      { sale_id: party.advanceSaleId, amount: -4000 },
+      { sale_id: second, amount: -2000 },
+    ]);
+    expect(await drawerJobs(venue())).toBe(before + 1);
   });
 
   it("K1: no-show files the corrective and keeps it; cancel with give_back gives it back", async () => {

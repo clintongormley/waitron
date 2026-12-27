@@ -190,7 +190,7 @@ const chooseReceiptPrinter = (receiptPrinterId: string | null) =>
 afterEach(() => chooseReceiptPrinter(null));
 
 describe("giveBackBookingAdvance, from the dashboard", () => {
-  it("K1: gives back €40.00 whole, R5 by differences, one given_back row, no money moved, and piece 4's waiting list no longer lists it", async () => {
+  it("K1: gives back €40.00 whole, R5 by differences, one given_back row, refunded outside Waitron, and piece 4's waiting list no longer lists it", async () => {
     const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
     const payment = await shownFor(party.advanceSaleId);
     expect(payment.amount).toBe("40.00");
@@ -233,8 +233,17 @@ describe("giveBackBookingAdvance, from the dashboard", () => {
       ...before,
       sales: before.sales! + 1,
       records: before.records! + 1,
+      refunds: before.refunds! + 1,
       outcomes: before.outcomes! + 1,
       deliveries: before.deliveries! + 1,
+    });
+    expect(
+      venue().db.get(sql`select method, state, applied_amount from refunds
+      where sale_id = ${party.advanceSaleId}`),
+    ).toEqual({
+      method: "outside_waitron",
+      state: "completed",
+      applied_amount: 4000,
     });
     expect(await waitingOn(party.billId)).not.toContain(party.advanceSaleId);
   });
