@@ -76,6 +76,30 @@ a timing receipt and the CA
 fingerprint are retained in the check directory. The throwaway browser ignores
 certificate errors for rendering; this does not qualify certificate trust.
 
+## Remove the installer stick
+
+Use a fresh tool container with the source in `/source`. You can skip the application
+images and Playwright for this case. Run these commands inside the container.
+The two extra packages let the container act as a second machine on a virtual cable.
+
+```sh
+cd /source
+apt-get update
+apt-get install -y --no-install-recommends iproute2 python3-dnspython
+bash deploy/box/build.sh --installer /work/memory
+B3_INSTALLER_IMAGE=/work/memory/waitron-installer.img \
+  node bench/box-installer/run.mjs --case installer-memory --run-dir /work/unplug
+```
+
+The first boot must report a failed copy when the stick comes out during startup.
+The second must allow removal and open Waitron-Instalar offline. The cable peer
+asks for `waitron-instalar.local` over multicast so the hotspot’s own DNS cannot
+answer for it. Reinserting the stick must set `usbPresent` again. Look in
+`/work/unplug` for the two serial logs, the address reply and `memory.json`.
+The last file requires both disk hashes to stay unchanged across both boots.
+Allow time to read the entire 121 GB blank virtual disk, even though its empty
+blocks take little space on the host.
+
 ## Return to an existing installation
 
 Run `--case existing-stick` with `B3_INSTALLER_IMAGE` set as below. It installs and starts
