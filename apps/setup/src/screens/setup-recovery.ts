@@ -48,7 +48,7 @@ export async function waitForRecovery(api: SetupApi, current: () => boolean) {
 }
 
 import { html, nothing, type LitElement } from "lit";
-import { tickListStyles } from "@waitron/ui";
+import { pageTitleStyles, tickListStyles } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
 import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
 import {
@@ -60,7 +60,7 @@ import {
 import type { ApiError } from "../api/client.js";
 
 export class SetupRecovery {
-  static styles = [tickListStyles, oldBoxStyles];
+  static styles = [pageTitleStyles, tickListStyles, oldBoxStyles];
   private phase: "ready" | "sending" | "waiting" | "offline" | "full" | "failed";
 
   constructor(initial: "ready" | "failed" = "ready") {
