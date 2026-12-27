@@ -2,7 +2,6 @@ import "./errors.js";
 import { and, eq, inArray, isNull, notExists, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
-  closedReopeningSql,
   invoiceSeries,
   saleLines,
   saleReissues,
@@ -133,8 +132,8 @@ export async function advancesTakenOff(
  */
 export async function stoppedTakingOff(tx: Transaction, advanceId: string): Promise<boolean> {
   const last = tx.get<{ reopened: number }>(sql`
-    select ${closedReopeningSql(sql`c`)} as reopened
-    from sale_lines l join sales c on c.id = l.sale_id where l.deducts_sale_id = ${advanceId} and l.corrects_line_id is not null
+    select exists(select 1 from bill_reopenings r where r.corrective_sale_id = l.sale_id) as reopened
+    from sale_lines l where l.deducts_sale_id = ${advanceId} and l.corrects_line_id is not null
     order by l.rowid desc limit 1`);
   if (last?.reopened !== 1) return false;
   return (await standsAtCents(tx, await correctionTargetFor(tx, brandSaleId(advanceId)))) > 0;

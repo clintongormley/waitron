@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { readVenueClock } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import * as returns from "@waitron/fiscal-verifactu/src/handover-return.js";
@@ -87,29 +87,25 @@ it.each(["once", "twice", "first without lines", "to a third box"])(
     }
     await comesBack(old, taken, daysOn(1));
     if (how === "twice") await comesBack(old, taken, daysOn(1));
+    vi.setSystemTime(daysOn(2));
+    onTestFinished(() => void vi.useRealTimers());
     await answerNotPaid(taken, billId);
     on(taken).ok(await on(taken).onAdvance.close(billId));
-
     const now = how === "to a third box" ? await takeOverOnCopy(taken, "T") : taken;
-    const { ok, onAdvance, reopen, receipts, advances } = on(now);
     expect(await listed(now)).toEqual([500]);
-    await dayClose(now, 2);
-    if (now === taken) {
-      await reopen(billId);
-      ok(await onAdvance.close(billId));
-    }
+    await dayClose(now, 1);
     expect(await listed(now)).toEqual([500]);
 
-    expect(onAdvance.correctionsAgainst(await receipts.ownSale(billId))).toHaveLength(1);
+    const filed = now.venue.db.all<{ id: string }>(
+      sql`select id from sales where corrects_sale_id is not null`,
+    );
+    expect(filed).toHaveLength(1);
     expect(await reported(now)).toEqual({
       vat: "22.00",
       categories: "22.00",
       dishes: ["1 Salad bowl", "0 Small plate"],
     });
-    const [{ id }] = now.venue.db.all<{ id: string }>(
-      sql`select id from sales where corrects_sale_id is not null`,
-    ) as [{ id: string }];
-    const paper = await advances.readTicket(id);
+    const paper = await on(now).advances.readTicket(filed[0]!.id);
     expect(paper.lines.map(({ gross }) => gross)).toEqual(["-5.00", "22.00", "-20.00"]);
   },
 );

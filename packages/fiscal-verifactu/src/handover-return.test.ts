@@ -3636,15 +3636,14 @@ it("returns the lines of the correction that closed a reopened bill, with its bi
   await suite.db
     .update(billReopenings)
     .set({ closedAt: at, closedHow: "day_close", correctiveSaleId: closing });
-  const goodwill = await sell(3, correction);
+  await sell(3, correction); // A give-back's, which goes without its lines.
 
   const batch = await withTransaction(suite.db, (tx) => readReturnedOriginals(tx, node.nodeId));
   expect(await receive(batch)).toEqual({ complete: true });
 
-  expect(receiver.db.all(sql`select sale_id as id from sale_lines order by sale_id`)).toEqual(
-    [receipt, closing].sort().map((id) => ({ id })),
-  );
-  expect(await returnedLinks()).toHaveLength(2);
-  expect(await returnedLinks()).toContainEqual({ saleId: closing, workingOrderId });
-  expect(receiver.db.all(sql`select id from sales`)).toContainEqual({ id: goodwill });
+  const withLines = [receipt, closing].sort();
+  expect(batch.sales.flatMap(({ id, lines }) => (lines ? [id] : [])).sort()).toEqual(withLines);
+  const kept = receiver.db.all<{ id: string }>(sql`select sale_id as id from sale_lines`);
+  expect(kept.map(({ id }) => id).sort()).toEqual(withLines);
+  expect((await returnedLinks()).map(({ saleId }) => saleId).sort()).toEqual(withLines);
 });

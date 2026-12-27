@@ -370,33 +370,20 @@ describe("a correction's line of repeats", () => {
   });
 });
 
-describe("a correction that came back from another box", () => {
-  it("has no lines, or its bill named by its return; one only copied has lines and no bill", async () => {
-    const sell = await seller();
-    const bill = await sell(3700);
-    const correct = async (lines: boolean, returned: boolean) => {
-      const saleId = await sell(-1200, { correctsSaleId: bill });
-      const dish = { name: "Salad", descriptions: { en: "Salad" }, unitPrice: 1200 };
-      if (lines)
-        await suite.db
-          .insert(saleLines)
-          .values({ ...dish, saleId, lineNo: 1, quantity: -1000, vatRate: 0, lineTotal: -1200 });
-      const { id: workingOrderId } = await seedWorkingOrder(suite.db, { status: "placed" });
-      if (returned) await suite.db.insert(returnedSaleBills).values({ saleId, workingOrderId });
-      return saleId;
-    };
-    const copied = await correct(true, false);
-    const withLines = await correct(true, true);
-    const without = await correct(false, false);
+it("came back when it has no lines or its return named its bill, and is only a copy otherwise", async () => {
+  const sell = await seller();
+  const correct = { correctsSaleId: await sell(3700) };
+  const copied = await sell(-1200, correct);
+  const saleId = await sell(-1200, correct);
+  await sell(-1200, correct);
+  const dish = { name: "Salad", descriptions: { en: "Salad" }, unitPrice: 1200, vatRate: 0 };
+  const line = { ...dish, lineNo: 1, quantity: -1000, lineTotal: -1200 };
+  await suite.db.insert(saleLines).values([copied, saleId].map((id) => ({ ...line, saleId: id })));
+  const { id: workingOrderId } = await seedWorkingOrder(suite.db, { status: "placed" });
+  await suite.db.insert(returnedSaleBills).values({ saleId, workingOrderId });
 
-    expect(
-      suite.db.all(sql`select c.id, ${cameBackSql(sql`c`)} as back,
-        ${closedReopeningSql(sql`c`)} as closed
-        from sales c where c.corrects_sale_id is not null order by c.rowid`),
-    ).toEqual([
-      { id: copied, back: 0, closed: 0 },
-      { id: withLines, back: 1, closed: 1 },
-      { id: without, back: 1, closed: 1 },
-    ]);
-  });
+  expect(
+    suite.db.all(sql`select ${cameBackSql(sql`c`)} as back, ${closedReopeningSql(sql`c`)} as closed
+      from sales c where c.corrects_sale_id is not null order by c.rowid`),
+  ).toEqual([0, 1, 1].map((back) => ({ back, closed: back })));
 });

@@ -122,9 +122,8 @@ export async function readReturnedOriginals(
     tx,
     tx.all<ReturnRow>(sql`select * from verifactu_records where ${chosen}`),
   );
-  // A sale received from another box is stored without its bill; returned_sale_bills names that
-  // bill when this box held it, and the next box needs it to link the sale to its own copy. A
-  // correction names no bill either: its reopening does.
+  // A sale from another box is stored without its bill: returned_sale_bills names it when this box
+  // held it, for the next box to link its own copy. A correction's bill is named by its reopening.
   const bills = new Map(
     tx
       .all<ReturnRow>(

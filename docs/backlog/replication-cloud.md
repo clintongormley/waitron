@@ -431,9 +431,9 @@ to a third box that already held the receipt. If the group still exceeds the lim
 sender leaves out all its dishes. In the 300-dish example the receipt arrived, but the
 new box refused the refund because the items were missing.
 
-**A2463. Returned corrections still lack their lines.** In Lane L’s trial the old box sold and
+**A2463. A refund's correction still comes back without its lines.** In Lane L’s trial the old box sold and
 fully refunded a €25 steak after the copy. With only the sale lines returned, Top sellers and
-category sales counted two steaks (€45.46 net), up from one (€22.73 net). Return correction
+category sales counted two steaks (€45.46 net), up from one (€22.73 net). Return those correction
 lines together with `invoice_corrections`. Recheck correction reprints and further refunds
 ([A2420 checks, 26 December](../superpowers/plans/2026-12-26-i-a2420-return-invoices.md)).
 
@@ -449,6 +449,20 @@ Adding that beer to the €50 bill can turn €13 due into €9 overpaid. Print 
 edits in server tests on 28 December. Also check a deposit bill open at the last copy.
 If the old box returned €11 and then €5 more, does Pay still ask for €5 after staff
 answer the copied bill question?
+
+The correction that closes a reopened bill comes back with its lines (A2530), for the Overpaid list,
+the reports and its paper; filing does not read them. What stays (server tests, 27 December 2026,
+unless marked):
+
+- Where the bill itself is not on this box, the correction keeps no lines: the daily VAT counts it,
+  Top sellers and category sales still count the dish taken off. So does one whose lines were left out
+  of a large return, or that an older box sent, and Overpaid then shows only part of what is owed.
+- A returned day-close correction of a bill reopened on a later day counts on the receipt's day; the
+  old box counts it on the reopening's (read, not run).
+- Money the second box gives back after a third box's last copy is not known to the third, whose
+  Overpaid list still shows it.
+- A dish the old box took off after the last copy leaves the Overpaid list between **Reopen bill** and
+  **Print** on the new box.
 
 From any other box a late restatement is refused at every retry if the stored one is by differences or restates the
 same version, and the earlier boxes' batches after it are not sent. The old box's own restatement of an earlier box's
