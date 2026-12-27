@@ -1,7 +1,7 @@
 import { reconcileOldReceipt } from "./copied-bill-return.js";
 import {
   completePaidGuestOrder,
-  unavailableCheckout,
+  preparePaidGuestOrder,
   holdGuestCharge,
 } from "./guest-pay-first-settlement.js";
 import { settleEmptyBill } from "./settle-empty-bill.js";
@@ -171,6 +171,8 @@ async function receivedBefore(
   return (row) => row.state === "received" && (row.receivedAfterRow ?? written.get(row.id)!) < own;
 }
 type IssueOptions = {
+  // The room can stop requiring payment while the guest is at the card provider.
+  payFirstCheckout?: boolean;
   waitForReceipt?: boolean;
   moneyMoved?: boolean;
   /** A card payment taken before a switch or restore was received here, so its money has moved:
@@ -411,7 +413,7 @@ async function issueOrSettleWhenFullyPaid(
           ? deps.clock.now().instant
           : new Date(lastReceipt!);
     const context = await VENUE_SERVICE.findOrderContext(tx, workingOrderId);
-    if (context?.tablePayFirst === true) {
+    if (options.payFirstCheckout || context?.tablePayFirst === true) {
       const notSent = await releasePaidTableRound(tx, cfg, workingOrderId);
       await completePaidGuestOrder(tx, workingOrderId, notSent ? null : settledAt.toISOString());
       await storePrepayMadeHere(tx, workingOrderId, [...(cfg.madeHereSink ?? [])]);
@@ -541,7 +543,9 @@ async function issueOrSettleWhenFullyPaid(
   await linkSaleDishes(tx, saleId, stored.identities);
   await settleSale(tx, { saleId, tenders: tendersOfBill });
   await linkCardBillPayments(tx, received, saleId, advancePayments);
-  const notSent = await fireDishesAtPayment(tx, cfg, workingOrderId, order.partyId);
+  const notSent = options.payFirstCheckout
+    ? await releasePaidTableRound(tx, cfg, workingOrderId)
+    : await fireDishesAtPayment(tx, cfg, workingOrderId, order.partyId);
   await storePrepayMadeHere(tx, workingOrderId, [...(cfg.madeHereSink ?? [])]);
   const settledAt = zero ? clock.now().instant.toISOString() : lastReceipt!;
   if (phone || order.partyId !== null)
@@ -796,7 +800,8 @@ export async function completeBillPayment(
       ),
     );
   }
-  const change = await unavailableCheckout(tx, cfg, billPaymentId, deps.clock.now().instant);
+  const checkout = await preparePaidGuestOrder(tx, cfg, billPaymentId, deps.clock.now().instant);
+  const change = checkout?.change;
   let [payment] = await tx
     .update(billPayments)
     .set({
@@ -820,6 +825,7 @@ export async function completeBillPayment(
         moneyMoved: true,
         paymentUnderWay: true,
         datedByLatestAcceptance,
+        payFirstCheckout: checkout !== undefined,
         received: payment!.receivedAt!,
       }),
     );

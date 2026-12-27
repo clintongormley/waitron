@@ -38,12 +38,14 @@ export async function completePaidGuestOrder(
     .where(and(eq(orders.acceptedBillId, billId), isNotNull(orders.pending)));
 }
 
-export async function unavailableCheckout(
+type CheckoutChange = { kept: DishCount[]; unavailable: DishCount[]; empty: boolean; meal: number };
+
+export async function preparePaidGuestOrder(
   tx: Transaction,
   cfg: TradingContext,
   id: string,
   at: Date,
-) {
+): Promise<{ change?: CheckoutChange } | undefined> {
   const checkout = await tx
     .select({ pending: approvedCheckout, bill: billPayments.workingOrderId })
     .from(billPayments)
@@ -83,7 +85,7 @@ export async function unavailableCheckout(
     );
     return quote.differences.every((d) => d.what === "price");
   };
-  if (await available(basket.lines)) return;
+  if (await available(basket.lines)) return {};
   let index = 0;
   const rejected: string[] = [];
   const dishes = [];
@@ -93,7 +95,7 @@ export async function unavailableCheckout(
     dishes.push({ ids, set: line.setMenuId !== null });
     if (!(await available([line]))) rejected.push(...ids);
   }
-  if (!rejected.length) return;
+  if (!rejected.length) return {};
   const guest = await readGuestLanguage(tx, undefined);
   const lines = new Map((await readTabLines(tx, checkout.bill)).map((row) => [row.id, row]));
   const { setMenus, setMenuCopies } = (
@@ -153,7 +155,7 @@ export async function unavailableCheckout(
     await remove(portions.flat().filter((id) => !rejected.includes(id)));
     unavailable.push(...kept.splice(0));
   }
-  return { kept, unavailable, empty: meal === 0, meal };
+  return { change: { kept, unavailable, empty: meal === 0, meal } };
 }
 
 type DishCount = Partial<StaffUnit> & { names: Record<string, string>; quantity: number };
@@ -179,7 +181,7 @@ export async function checkoutChanges(tx: Transaction, bill: string) {
 export async function holdGuestCharge(
   tx: Transaction,
   payment: PaymentRow,
-  change: NonNullable<Awaited<ReturnType<typeof unavailableCheckout>>>,
+  change: CheckoutChange,
   log: Logger | undefined,
 ) {
   const bill = payment.workingOrderId;

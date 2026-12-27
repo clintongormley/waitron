@@ -2429,6 +2429,10 @@ it.each(["paid", "cancelled"])(
       await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
       expect(await recover()).toMatchObject({ received: 1, errors: [] });
       expect(await db.select().from(sales)).toMatchObject([{ total: 800 }]);
+      expect(await recover()).toMatchObject({ received: 0, errors: [] });
+      const [dish] = await db.select().from(workingOrderLines);
+      expect(dish?.productId).toBe(v.productId.cold);
+      expect(await firedTicketLineIds(partyId)).toEqual([dish!.id]);
       await checkGuestHold(workingOrderId, "22.00", paymentDeps, v, "Grilled sirloin");
     } else {
       expect(
@@ -2444,6 +2448,17 @@ it.each(["paid", "cancelled"])(
     ).toMatchObject([{ unitPriceGross: 300 }]);
   },
 );
+
+it("sends a paid phone order once even if the room stopped requiring payment", async () => {
+  const { visit, pay, recover } = await approvedCheckout();
+  await pay(visit.pass);
+  const { pending } = (await db.select().from(guestTableOrders).get())!;
+  await db.update(floorZones).set({ tablePayFirst: false });
+  expect(await recover()).toMatchObject({ received: 1, errors: [] });
+  expect(await recover()).toMatchObject({ received: 0, errors: [] });
+  const [dish] = await db.select().from(workingOrderLines);
+  expect(await firedTicketLineIds(pending!.partyId!)).toEqual([dish!.id]);
+});
 
 it("alerts staff and reports the refund due when the spare confirms the phone charge", async () => {
   const { visit, v, pay, recover } = await approvedCheckout(false, true);
