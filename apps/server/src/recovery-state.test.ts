@@ -239,6 +239,11 @@ describe("withFailureCode", () => {
 });
 
 describe("withoutAttempt", () => {
+  it("does not restore a spent setup retry after ordinary startup", () => {
+    const before = { ...FRESH, setupRetried: true as const };
+    const wrote = afterFailure(before, "boot", new Date());
+    expect(withoutAttempt(wrote, before, wrote)).toEqual(FRESH);
+  });
   const before: RecoveryState = {
     failures: 1,
     level: "normal",

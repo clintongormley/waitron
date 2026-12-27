@@ -213,7 +213,11 @@ export function withoutAttempt(
   before: RecoveryState,
   wrote: RecoveryState,
 ): RecoveryState {
-  if (sameState(current, wrote)) return before;
+  if (sameState(current, wrote)) {
+    const restored = { ...before };
+    delete restored.setupRetried;
+    return restored;
+  }
   if (current.clears !== wrote.clears) return current;
   const failures = Math.max(0, current.failures - 1);
   return { ...current, failures, level: levelFor(failures, current.refused === true) };

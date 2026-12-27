@@ -1,6 +1,7 @@
 import { heldSetup } from "../test/held-setup-database.js";
 import { invoiceTable, venueDb } from "../test/start-again-held-fixture.js";
-import { foreignHotJournal } from "../test/foreign-journal.js";
+import { checkpointed } from "../test/damaged-database.js";
+import { foreignWal, foreignHotJournal } from "../test/foreign-journal.js";
 import { DatabaseSync } from "node:sqlite";
 import { copyFileSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
@@ -19,17 +20,23 @@ it("a finished setup opens the same invoice after a busy read", async () => {
   const entry = await (async () => {
     try {
       db.exec("pragma locking_mode=exclusive; begin exclusive");
-      expect(() => {
-        const reader = new DatabaseSync(file, { readOnly: true });
-        try {
-          reader.prepare(query).all();
-        } finally {
-          reader.close();
-        }
-      }).toThrow(/locked/);
-      return await resolveFirstSetupEntry(f.roots, {});
+      const close = DatabaseSync.prototype.close;
+      const release = vi.spyOn(DatabaseSync.prototype, "close").mockImplementationOnce(function (
+        this: DatabaseSync,
+      ) {
+        close.call(this);
+        db.exec("rollback");
+        db.close();
+      });
+      try {
+        const entry = await resolveFirstSetupEntry(f.roots, {});
+        expect(release).toHaveBeenCalled();
+        return entry;
+      } finally {
+        release.mockRestore();
+      }
     } finally {
-      db.close();
+      if (db.isOpen) db.close();
     }
   })();
   if (entry.kind !== "normal") throw new Error(entry.kind);
@@ -48,6 +55,19 @@ it("a finished setup opens the same invoice after a busy read", async () => {
   });
 });
 
+it.each(["complete", "committed"] as const)(
+  "foreign log leaves %s database untouched",
+  async (status) => {
+    const f = await heldSetup({ status, invoices: 1 });
+    const file = venueDb(f);
+    checkpointed(file);
+    const original = await readFile(file);
+    foreignWal(file + "-wal", "other-pages");
+    expect((await resolveFirstSetupEntry(f.roots, {})).kind).toBe("resolution");
+    expect(original.equals(await readFile(file))).toBe(true);
+  },
+);
+
 it("a foreign journal still leaves the finished database untouched", async () => {
   const f = await heldSetup({ status: "complete", invoices: 1 });
   const file = venueDb(f);
@@ -63,6 +83,7 @@ it.each(["complete", "committed"] as const)("persistent damage after %s", async 
   const intact = await readFile(file);
   await writeFile(file, "broken database");
   const exit = vi.fn();
+  const log = vi.fn();
   const serveRecovery = vi.fn(async () => {});
   const startServer = vi.fn(async () => {
     const db = new DatabaseSync(file);
@@ -84,7 +105,7 @@ it.each(["complete", "committed"] as const)("persistent damage after %s", async 
       startServer,
       readRecoveryState,
       writeRecoveryState,
-      log: vi.fn(),
+      log,
       loadBoxEnv: async () => ({}),
       assertNotAhead: async () => {},
       installShutdownHandlers: vi.fn(),
@@ -94,13 +115,22 @@ it.each(["complete", "committed"] as const)("persistent damage after %s", async 
       },
     });
   if (status === "complete") {
-    await expect(start()).rejects.toThrow(/not a database/);
+    await start();
+    expect(serveRecovery).toHaveBeenCalledOnce();
+    expect(exit).not.toHaveBeenCalled();
     await rm(f.roots.stateDir + "/flows/setup", { recursive: true });
     await expect(start()).rejects.toThrow(/not a database/);
-    expect(startServer).toHaveBeenCalledTimes(2);
+    expect(startServer).toHaveBeenCalledOnce();
   } else {
-    await start();
+    const blocker = new DatabaseSync(f.roots.venueDir + "/venue.lock");
+    blocker.exec("begin immediate");
+    try {
+      await start();
+    } finally {
+      blocker.close();
+    }
     expect(exit).toHaveBeenCalledWith(0);
+    expect(log).toHaveBeenCalledWith("warn", "setup.retrying_inspection");
     await start();
     expect(exit).toHaveBeenCalledTimes(1);
     expect(serveRecovery).toHaveBeenCalledTimes(1);

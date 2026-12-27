@@ -529,6 +529,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
         state.level === "normal" ? { ...state, setupRetried: true } : state,
       ).catch(() => undefined);
       if (retry?.after.setupRetried && !retry.before.setupRetried) {
+        deps.log("warn", "setup.retrying_inspection");
         (deps.exit ?? DEFAULT_EXIT)(0);
         return;
       }
