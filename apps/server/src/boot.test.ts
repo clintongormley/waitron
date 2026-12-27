@@ -1739,7 +1739,7 @@ describe("startServer, against a migrated venue directory", () => {
       });
       const root = await fetch(`http://127.0.0.1:${httpPort()}/`);
       expect(root.status).toBe(200);
-      expect(await root.text()).toBe("<html>dashboard-page</html>");
+      expect(await root.text()).toBe("<html data-box-guides>dashboard-page</html>");
       const pair = await fetch(`http://127.0.0.1:${httpPort()}/management-api/pairing-mode`, {
         headers: { cookie: `${MANAGEMENT_COOKIE}=${session.token}` },
       });
@@ -1748,7 +1748,7 @@ describe("startServer, against a migrated venue directory", () => {
       const html = { headers: { Accept: "text/html" }, redirect: "manual" as const };
       const unknown = await fetch(`http://127.0.0.1:${httpPort()}/anything/else`, html);
       expect(unknown.status).toBe(200);
-      expect(await unknown.text()).toBe("<html>dashboard-page</html>");
+      expect(await unknown.text()).toBe("<html data-box-guides>dashboard-page</html>");
       expect(unknown.headers.get("location")).toBeNull();
       const tabs = await fetch(`http://127.0.0.1:${httpPort()}/app/tabs/counter`, html);
       expect(tabs.status).toBe(200);
