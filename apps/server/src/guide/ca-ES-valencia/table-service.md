@@ -1463,7 +1463,8 @@ El que passa després depén del compte:
   [**Busca un compte**](table-service.md#find-a-bill) i cobra’l amb **Cobra**. Si vol un tiquet i ja s’ha
   imprés, tria **Torna a imprimir** per a donar-li una còpia marcada. Només pots reobrir el compte d’una
   taula per a canviar-lo si almenys un dels plats es va marcar com a servit. Una comanda del Taulell que ha
-  quedat així sense pagar no es pot reobrir.
+  quedat així sense pagar no es pot reobrir. Cap dels dos límits s’aplica si
+  [els dos servidors van emetre un tiquet](servers.md#reconciliation).
 - **Els clients han pagat més del que ara suma:** l’import sobrant està en **Busca un compte**, en **Pagat de més**.
 - **No hi queda cap plat:** es tanca sense tiquet. Si el tiquet ja s’havia emés, Waitron el corregix a 0,00 €.
 

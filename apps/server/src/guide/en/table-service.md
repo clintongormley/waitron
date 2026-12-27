@@ -1395,7 +1395,8 @@ What happens next depends on the bill:
   [**Find a bill**](table-service.md#find-a-bill) and take the payment with **Pay**. If the guest wants a
   receipt and it has already printed, choose **Print again** for a marked copy. You can
   reopen a table's bill to change it only if at least one of its dishes was marked as served. You cannot
-  reopen a Counter order left unpaid this way.
+  reopen a Counter order left unpaid this way. Neither limit applies when
+  [both boxes issued a receipt](servers.md#reconciliation).
 - **The guests have paid more than it now comes to:** the extra is in **Find a bill**, under **Overpaid**.
 - **No dishes are left on it:** it closes without a receipt. If its receipt was already issued, Waitron corrects it to €0.00.
 

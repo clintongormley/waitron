@@ -11,7 +11,8 @@ to do. so land this, but queue a fix for reopening bills marked as left unpaid"
 (`~/waitron-campaign-l/questions.md`, "WATCHER 2026-12-07 12:13"). **2026-12-08, A1933:** the
 line under a table that cannot be chosen (`data-target-reason`), `tableTarget`'s `useTile` argument
 and `tableTargetStyles` are gone, and Join with and held orders already draw `tableTarget`'s tile;
-where this plan names them, read them as removed. Line numbers are main
+where this plan names them, read them as removed. **2026-12-27, A2529:** a Counter order left
+unpaid here can be reopened while another box's receipt for it stands. Line numbers are main
 `1256ec8494` (#5456), except those the watcher's four changes added, which are main `5e222a7ffa`,
 and those in §6 and Task 3, which are main `72d37a396c`.
 "Read" means I read the code there; "ran" means a probe in §9, reverted, `git status` clean after;

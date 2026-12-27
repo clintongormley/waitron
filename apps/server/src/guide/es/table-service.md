@@ -1453,7 +1453,8 @@ Lo que pasa después depende de la cuenta:
   [**Buscar cuenta**](table-service.md#find-a-bill) y cobra con **Cobrar**. Si quiere un ticket y ya se ha
   impreso, elige **Imprimir otra vez** para darle una copia marcada. Solo puedes reabrir la cuenta de
   una mesa para cambiarla si al menos uno de sus platos se marcó como servido. Un pedido de mostrador que
-  quedó así sin pagar no se puede reabrir.
+  quedó así sin pagar no se puede reabrir. Ninguno de los dos límites se aplica si
+  [los dos servidores emitieron un ticket](servers.md#reconciliation).
 - **Los clientes han pagado más de lo que ahora suma:** el importe extra está en **Buscar cuenta**, en
   **Pagado de más**.
 - **No queda ningún plato:** se cierra sin ticket. Si el ticket ya se había emitido, Waitron lo corrige a 0,00 €.

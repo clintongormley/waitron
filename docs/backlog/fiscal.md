@@ -1200,7 +1200,7 @@ is separate.
 **A bill both boxes filed, put right with Reopen bill (A2529, cleared by the watcher, 27 December 2026).** The guests
 paid 30.00 on the old box after an emergency switch, and this box, told **Not paid**, left the same bill unpaid at its
 day close: 60.00 filed for a 30.00 meal. Once the old box's records are back, staff reopen this box's bill from
-**Find a bill** onto a free table and cancel its dishes together, which leaves 30.00. It works for a table's bill and
+**Find a bill** onto a free table and cancel together the dishes the old box's receipt has too, which leaves 30.00. It works for a table's bill and
 a Counter order. `apps/server/src/reopen-double-sale.test.ts` holds the cases. The limits:
 
 - **Stopping half way.** With a 20.00 dish forgotten, the next day close leaves the agency, the daily report and the
@@ -1215,6 +1215,9 @@ a Counter order. `apps/server/src/reopen-double-sale.test.ts` holds the cases. T
   filed one too, that one stays, and the third box cannot undo it (read, not run).
 - **Reopened before the old box's records are back,** a table's bill offers the 10.00 paid before the switch back until
   they arrive. A Counter order cannot be reopened until then.
+- **Refund instead of Reopen bill.** Until the bill is reopened, staff can still refund the 10.00 paid before the
+  switch from this box's bill, though the old box's receipt counts it. Takings then say 20.00 and 60.00 stays filed.
+- **The alert stays** after the bill is put right, until somebody marks it handled.
 
 **What the alerts for two boxes' papers leave out (A2469, lane L's choice, cleared by the watcher, 27 December
 2026).** It replaces A2428's rule, which spoke only of a shared refund. When an old box's records come back after an
@@ -1222,7 +1225,7 @@ emergency switch, Alerts now says "Receipt A/1 was corrected on more than one bo
 for the same sale." Every box still files at once and nothing is held. The limits, from
 lane L's trials against the stand-in agency and the plan's reader:
 
-- **After a double sale is put right, the bill offers its money back, also where nobody overpaid.** Staff reopen this
+- **After a double sale paid on this box is put right, the bill offers its money back, also where nobody overpaid.** Staff reopen this
   box's bill, take every dish off and print. The agency then holds 30.00, which is right. The bill and the overpaid
   list then offer the 30.00 this box took. That is right when the guest paid on both boxes, and wrong when one payment
   covered both receipts. The old box's receipt does not say which: 10.00 of cash it took before printing did not come

@@ -417,9 +417,9 @@ exportar informes, **Descargar hoja de cálculo** guarda la misma lista para tu 
 Si los clientes pagaron solo en el servidor anterior y la cuenta quedó sin pagar en este, la misma
 comida se ha facturado dos veces. Corrígelo cuando hayan vuelto los registros del servidor
 anterior. Abre la cuenta en **Buscar cuenta**, [elige **Reabrir cuenta**](table-service.md#bill-switcher)
-y toca una mesa libre. Allí, [selecciona todos los platos](table-service.md#portions) y cancélalos
-juntos. Termina antes de que acabe la jornada o este servidor emitirá otro ticket por los platos que
-queden. Si [Remisión a la AEAT](fiscal-filing.md) muestra como rechazado el ticket del servidor
+y toca una mesa libre. Allí, [selecciona todos los platos](table-service.md#portions) que también
+están en el ticket del servidor anterior y cancélalos juntos. Termina antes de que acabe la jornada o
+este servidor emitirá otro ticket por los platos que queden. Si [Remisión a la AEAT](fiscal-filing.md) muestra como rechazado el ticket del servidor
 anterior, no reabras la cuenta. Si la reabres en el mostrador, cancela los platos de uno en uno; el
 pedido vacío se queda allí hasta el cierre del día.
 

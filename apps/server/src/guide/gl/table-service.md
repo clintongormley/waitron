@@ -1510,7 +1510,8 @@ O que pasa despois depende da conta:
   [**Busca unha conta**](table-service.md#find-a-bill) e cobra con **Cobra**. Se quere un tícket e xa se
   imprimiu, escolle **Imprime de novo** para darlle unha copia marcada. Só podes reabrir a conta dunha
   mesa para cambiala se polo menos un dos seus pratos se marcou como servido. Un pedido de Mostrador que
-  quedou así sen pagar non se pode reabrir.
+  quedou así sen pagar non se pode reabrir. Ningún dos dous límites se aplica se
+  [os dous servidores emitiron un tícket](servers.md#reconciliation).
 - **Os clientes pagaron máis do que agora suma:** o importe de máis está en **Busca unha conta**, en
   **Pago de máis**.
 - **Non queda ningún prato:** péchase sen tícket. Se o tícket xa se emitira, Waitron corríxeo a 0,00 €.

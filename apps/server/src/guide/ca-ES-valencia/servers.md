@@ -408,7 +408,8 @@ Si pots exportar informes, descarrega el full de càlcul amb la mateixa llista p
 Si els clients van pagar només en l’antic i el compte va quedar sense pagar en el nou, el mateix
 menjar s’ha facturat dos vegades. Corregix-ho quan hagen tornat els registres de l’antic. Obri el
 compte en **Busca un compte**, [tria **Reobri el compte**](table-service.md#bill-switcher) i toca
-una taula lliure. Allí, [selecciona tots els plats](table-service.md#portions) i cancel·la’ls junts.
+una taula lliure. Allí, [selecciona tots els plats](table-service.md#portions) que també estan en
+el tiquet de l’antic i cancel·la’ls junts.
 Acaba abans del final de la jornada o el nou emetrà un altre tiquet pels plats que queden. Si
 [Enviament fiscal](fiscal-filing.md) mostra com a rebutjat el tiquet de l’antic, no reòbrigues el
 compte. Si el reobris en el Taulell, cancel·la els plats d’un en un. La comanda buida s’hi queda
