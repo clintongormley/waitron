@@ -32,7 +32,7 @@ Si solo tienes una copia anterior al traspaso, perderás todo el trabajo posteri
 
 La copia del servidor de sustitución deja fuera las ventas que este servidor registró entre el momento en que el otro se hizo cargo y la parada de este. Después de restaurar aquí, esas ventas solo quedarán en la copia de la base de datos anterior que Waitron guarda aparte. Conserva esa copia si este servidor pudo registrar ventas durante ese tiempo. Si la descartas, perderás esas ventas.
 
-## Si se interrumpió la primera configuración {#interrupted-setup}
+## Si se interrumpe la configuración o Waitron no puede abrir los datos de tu restaurante {#interrupted-setup}
 
 Vuelve a cargar la pestaña que usaste para la configuración. Si ves **Detener esta configuración**, elige **Cancelar** para que la otra persona pueda continuar. Si la detienes, termina su configuración y el servidor se reinicia. Pulsa **Reconectar** cuando vuelva a arrancar.
 

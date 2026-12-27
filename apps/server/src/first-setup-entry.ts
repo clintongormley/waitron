@@ -4,7 +4,11 @@ import { requestProvenFromBox } from "./request-from-box.js";
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { damageOf } from "./first-setup-database-holdings.js";
-import { venueFile } from "./recovery-environment.js";
+import { sql } from "drizzle-orm";
+import { joinedAnotherBox } from "./box-tls-install.js";
+import { servingPrimaryNodeId } from "@waitron/membership";
+import { readOnCopy } from "./restore-handover.js";
+import { readRecoveryDatabase, venueFile } from "./recovery-environment.js";
 import {
   SQLITE_HEADER_BYTES,
   NODE_FILE,
@@ -15,9 +19,9 @@ import {
 import { errorReportExampleField } from "./cloud-error-reports.js";
 import { mountSetupSpa } from "./setup-spa.js";
 import { isUnset } from "./env-value.js";
-import { keyRingVariables } from "./box-env.js";
+import { loadBoxEnv, keyRingVariables } from "./box-env.js";
 import { Hono } from "hono";
-import { deploymentEnvironmentFor, lockVenueDatabase } from "@waitron/db";
+import { readNodeMembership, deploymentEnvironmentFor, lockVenueDatabase } from "@waitron/db";
 import { ALL_MODULES } from "@waitron/composition";
 import {
   openImmutableWhenWalEmpty,
@@ -91,12 +95,22 @@ async function damagedNode(roots: FirstSetupRoots) {
   try {
     const info = await venueFile(roots, NODE_FILE);
     if (!info?.isFile()) return false;
+    if (!info.size && !venuePageRisk(join(roots.venueDir, NODE_FILE))) {
+      if (!(await venueFile(roots))) return false;
+      return await readRecoveryDatabase(
+        roots,
+        async (db) => (await db.all(sql`SELECT 1 FROM sqlite_schema LIMIT 1`)).length > 0,
+      );
+    }
     if (info.size < SQLITE_HEADER_BYTES) return true;
     const file = join(roots.venueDir, NODE_FILE);
     const first = await openImmutableWhenWalEmpty(file);
     if (first.kind === "failed") throw first.error;
     const opened = first.kind === "wal" ? await openWalInPlace(file) : first;
-    if (opened.kind !== "open") return false;
+    if (opened.kind !== "open") {
+      await readOnCopy(roots, async (_, copy) => copy.exec("SELECT 1 FROM sqlite_schema LIMIT 1"));
+      return false;
+    }
     using db = opened.connection;
     db.exec("SELECT 1 FROM sqlite_schema LIMIT 1");
     return false;
@@ -119,11 +133,25 @@ export async function resolveFirstSetupEntry(
     const phase = await readRestoreFlowPhase(roots.stateDir);
     if (phase === "staged" || phase === "placing")
       return resolveLegacyFirstSetupEntry(roots, environment, requestRestart, log, spare);
+    log("warn", "recovery.serving_refused_start", {
+      errorCode: "provisioning.database_unreachable",
+      file: risk ? VENUE_FILE : NODE_FILE,
+    });
+    const joined = await joinedAnotherBox(roots.stateDir).catch(() => true);
+    const main =
+      joined &&
+      !risk &&
+      (await readRecoveryDatabase(roots, async (db) => {
+        const chart = await readNodeMembership(db);
+        const id = readVariable(await loadBoxEnv(environment, roots.stateDir), "WAITRON_NODE_ID");
+        return id && chart && servingPrimaryNodeId(chart) === id;
+      }).catch(() => false));
     if (
-      await lstat(roots.venueDir).then(
+      (!joined || main) &&
+      (await lstat(roots.venueDir).then(
         (info) => info.isDirectory(),
         () => false,
-      )
+      ))
     )
       return {
         kind: "resolution" as const,

@@ -51,7 +51,7 @@ Si este servidor va fer vendes entre el moment en què l’altre va prendre el r
 la còpia de l’altre servidor no les inclou. Després de la restauració només queden a la còpia de la base de dades
 antiga que Waitron aparta. Conserva-la si hi pot haver vendes d’aquell període. Si l’esborres, les perdràs.
 
-## Si s’ha interromput la primera configuració {#interrupted-setup}
+## Si s’interromp la configuració o Waitron no pot obrir les dades del teu restaurant {#interrupted-setup}
 
 Torna a carregar la pestanya que has fet servir per configurar el servidor. Si veus **Para la configuració**, tria **Cancel·la** perquè l’altra persona puga continuar. Si l’atures, s’acaba la seua configuració i el servidor es reinicia. Tria **Torna a connectar** quan arranque.
 

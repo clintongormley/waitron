@@ -3,15 +3,15 @@ import { invoiceTable, venueDb } from "../test/start-again-held-fixture.js";
 import * as setup from "../test/start-again-held-fixture.js";
 import { checkpointed } from "../test/damaged-database.js";
 import { unchangedVenue, foreignWal, foreignHotJournal } from "../test/foreign-journal.js";
-import { join } from "node:path";
-import { FIRST_SETUP_FILE } from "@waitron/store";
+import { dirname, join } from "node:path";
+import { FIRST_SETUP_FILE, TLS_JOINED_FILE } from "@waitron/store";
 import { openVenueDatabase } from "@waitron/db";
 import { classifyBootFailure } from "./boot-failure.js";
 import { readRestoreFlow, updateRestoreFlow } from "./restore-flow.js";
 import { runStagedRestore, readRestoreAdminVerifiers } from "./restore-request.js";
 import { DatabaseSync } from "node:sqlite";
 import { copyFileSync } from "node:fs";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { expect, it, vi } from "vitest";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { runEntry, startServerOrFirstSetupResolution } from "./node-entry.js";
@@ -398,5 +398,47 @@ it("checking a healthy node before startup leaves no new logs", async () => {
   const f = await heldSetup({ status: "complete" });
   const unchanged = unchangedVenue(join(f.roots.venueDir, "node.db"));
   expect((await resolveFirstSetupEntry(f.roots, {})).kind).toBe("normal");
+  unchanged();
+});
+
+it("continues an interrupted first creation with an empty node file", async () => {
+  const f = await heldSetup({ status: "complete" });
+  await rm(join(f.roots.stateDir, FIRST_SETUP_FILE));
+  await rm(venueDb(f));
+  const db = new DatabaseSync(venueDb(f));
+  db.exec("vacuum");
+  db.close();
+  await writeFile(join(f.roots.venueDir, "node.db"), "");
+  expect((await resolveFirstSetupEntry(f.roots, {})).kind).toBe("normal");
+});
+
+it("keeps a joined box off the sales page unless the venue identifies it as main", async () => {
+  const f = await heldSetup({ status: "complete", invoices: 1 });
+  const joined = join(f.roots.stateDir, TLS_JOINED_FILE);
+  await mkdir(dirname(joined), { recursive: true });
+  await writeFile(joined, "{}");
+  const node = join(f.roots.venueDir, "node.db");
+  await writeFile(node, Buffer.alloc(512, 42));
+  const id = (await f.host.store.readResumable())!.state.frozen.nodeId;
+  await rm(join(f.roots.stateDir, FIRST_SETUP_FILE));
+  expect((await resolveFirstSetupEntry(f.roots, { WAITRON_NODE_ID: "spare" })).kind).toBe(
+    "refused",
+  );
+  expect((await resolveFirstSetupEntry(f.roots, { WAITRON_NODE_ID: id })).kind).toBe("resolution");
+});
+
+it("checks a damaged node with an unusable log on a copy and logs the stop", async () => {
+  const f = await heldSetup({ status: "complete" });
+  const node = join(f.roots.venueDir, "node.db");
+  await writeFile(node, Buffer.alloc(512, 42));
+  await writeFile(node + "-wal", "broken");
+  const unchanged = unchangedVenue(node);
+  const log = vi.fn();
+  expect((await resolveFirstSetupEntry(f.roots, {}, undefined, log)).kind).toBe("resolution");
+  expect(log).toHaveBeenCalledWith(
+    "warn",
+    "recovery.serving_refused_start",
+    expect.objectContaining({ file: "node.db" }),
+  );
   unchanged();
 });

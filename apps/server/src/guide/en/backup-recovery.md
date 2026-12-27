@@ -32,7 +32,7 @@ If you only have a backup from before the handover, you lose all later work. If 
 
 The replacement’s backup leaves out sales this box made between the replacement taking over and this box stopping. After you restore here, those sales survive only in the old database copy that Waitron sets aside. Keep that copy if this box might have taken sales during that time. Discarding the set-aside copy deletes them.
 
-## When first setup was interrupted {#interrupted-setup}
+## When setup stops or Waitron cannot open your restaurant’s data {#interrupted-setup}
 
 Reload the tab you used for setup. If you see **Stop this setup**, choose **Cancel** to let the other person continue. Stopping ends their setup and restarts the box. Choose **Reconnect** when it comes back.
 
