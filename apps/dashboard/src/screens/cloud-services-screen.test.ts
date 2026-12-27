@@ -983,6 +983,26 @@ const isStatus = (url: unknown) => String(url).endsWith("/management-api/cloud/s
 const cloudError = (el: CloudServicesScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=cloud-error]");
 
+it.each(["awaiting_cloud", "complete"])(
+  "leaves the unreadable reconnection request behind once Connect starts (%s)",
+  async (state) => {
+    const api = new DashboardApi("", async () =>
+      Response.json({
+        ...awaitingCloud,
+        state,
+        replacementError: "cloud.replacement_state_invalid",
+      }),
+    );
+    const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+    });
+    await expect
+      .poll(() => el.shadowRoot!.textContent)
+      .toContain(state === "complete" ? t("cloud.connected") : awaitingCloud.code);
+    expect(cloudError(el)).toBeNull();
+  },
+);
+
 it("fills in a screen opened while the server could not be reached once it answers again, and the message goes", async () => {
   setLocale("en");
   let reachable = false;

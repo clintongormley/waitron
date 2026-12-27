@@ -202,7 +202,7 @@ còpies.
 Conserva els paquets de recuperació anteriors. Potser et caldrà una de les claus mestres per obrir una còpia.
 
 En un servidor restaurat des de Waitron Cloud, si **Serveis al núvol** indica que no es pot llegir la
-sol·licitud de reconnexió guardada, tria **Obtín una sol·licitud de reconnexió nova** i demana al propietari de Cloud
+sol·licitud de reconnexió guardada, tria **Obtín una nova sol·licitud de reconnexió** i demana al propietari de Cloud
 que l’aprove a Cloud.
 
 ## Acredita l’accés a la còpia triada {#proof}

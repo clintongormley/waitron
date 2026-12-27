@@ -1137,7 +1137,7 @@ export class CloudServicesScreen extends LitElement {
       `;
     };
     const reconnect = () => this.api.reconnectCloudConnection();
-    const error = this.error || s.replacementError;
+    const error = this.error || (s.state === "not_connected" ? s.replacementError : null);
     const checking = s.configured && (s.state === "awaiting_cloud" || s.state === "awaiting_local");
     return html`<wt-card>
       ${this.#detailNotice("status")} ${checking ? nothing : this.#errorLine(error)}
