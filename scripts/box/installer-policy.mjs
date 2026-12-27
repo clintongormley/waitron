@@ -23,12 +23,12 @@ export const INSTALLER_TIMINGS_MS = Object.freeze({
  * @property {boolean} ramReady
  * @property {boolean} usbPresent
  * @property {null|{diskId:string, kind:'waitron'|'recognised-other'|'unknown', recognised:'blank'|'windows'|'bitlocker'|null,
- *   layoutVersion:number|null, hardware:'no-tpm'|'secure-boot-off'|null, attachmentUnclear:boolean, venueTag:VenueTag|null}} target
+ *   layoutVersion:number|null, hardware:'no-tpm'|'secure-boot-off'|'disk-too-small'|'observation-invalid'|null, attachmentUnclear:boolean, venueTag:VenueTag|null}} target
  * @property {null|'unattended'|'typed'} confirmed
  * @property {boolean} clockSet
  * @property {number} requestId  the last find-network, set-clock or download issued; 0 before the first
  * @property {number|null} deadlineMs
- * @property {null|{reason:string, hardware:'no-tpm'|'secure-boot-off'|null, releaseVersion:string|null}} refusal
+ * @property {null|{reason:string, hardware:'no-tpm'|'secure-boot-off'|'disk-too-small'|'observation-invalid'|null, releaseVersion:string|null}} refusal
  * @property {{key:string, params:object}} message  the last message, repeated by final phases
  * @typedef {'wait'|'find-network'|'set-clock'|'download'|'confirm-erase'|'write-owned-target'|'boot-installed'|'power-off'|'refuse'} InstallerAction
  * @typedef {object} InstallerDecision  frozen
@@ -127,7 +127,8 @@ function checkEvent(event) {
   else if (kind === "online") ok = answer();
   else if (kind === "observed")
     ok =
-      keys("observation", "venueTag") &&
+      keys("observation", "venueTag", "sizeBytes") &&
+      (event.sizeBytes === null || safeInteger(event.sizeBytes)) &&
       (event.venueTag === null ||
         (exactRecord(event.venueTag, ["name", "live"]) &&
           typeof event.venueTag.name === "string" &&
@@ -174,7 +175,11 @@ function decide(state, action, changes = {}) {
  * @param {string|null} [releaseVersion]
  */
 function refuse(state, reason, hardware, releaseVersion = null) {
-  const details = { reason, hardware, releaseVersion };
+  const details = {
+    reason,
+    hardware: reason === "observation-invalid" ? null : hardware,
+    releaseVersion,
+  };
   return decide(state, "refuse", {
     phase: "refused",
     deadlineMs: null,
@@ -199,9 +204,16 @@ function observe(state, event) {
   } catch {
     return refuse(state, "observation-invalid", null);
   }
-  const { kind, diskId, hardware, layoutVersion, recognised } = classification;
-  if (kind === "none") return refuse(state, "disk-none", hardware);
-  if (kind === "multiple") return refuse(state, "disk-multiple", hardware);
+  const { kind, diskId, hardware: chipOrFirmware, layoutVersion, recognised } = classification;
+  if (kind === "none") return refuse(state, "disk-none", chipOrFirmware);
+  if (kind === "multiple") return refuse(state, "disk-multiple", chipOrFirmware);
+  const hardware =
+    chipOrFirmware ??
+    (event.sizeBytes === null
+      ? "observation-invalid"
+      : event.sizeBytes < 121_000_000_000
+        ? "disk-too-small"
+        : null);
   const disk = event.observation.disks.find((/** @type {any} */ d) => d.diskId === diskId);
   const attachmentUnclear = disk.attachment === "unknown";
   const target = Object.freeze({
@@ -497,7 +509,7 @@ export function nextInstallerStep(state, event) {
  * @property {InstallerPhase} stage
  * @property {boolean} safeToRemove  ramReady and a confirmed path, until a final phase
  * @property {string|null} stopReason
- * @property {'no-tpm'|'secure-boot-off'|null} hardware  from the refusal or the target
+ * @property {'no-tpm'|'secure-boot-off'|'disk-too-small'|'observation-invalid'|null} hardware  from the refusal or the target
  * @property {string|null} releaseVersion  for installer-too-old only
  */
 
@@ -515,7 +527,8 @@ export function installerStatus(state) {
     stage: phase,
     safeToRemove: ramReady && confirmed !== null && !FINAL_PHASES.includes(phase),
     stopReason: stop?.reason ?? null,
-    hardware: stop?.hardware ?? target?.hardware ?? null,
+    hardware:
+      stop?.reason === "observation-invalid" ? null : (stop?.hardware ?? target?.hardware ?? null),
     releaseVersion: stop?.releaseVersion ?? null,
   });
 }

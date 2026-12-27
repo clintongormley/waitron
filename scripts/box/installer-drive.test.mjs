@@ -239,7 +239,13 @@ it("requires the erase word when the Waitron partition entry is lost", () => {
     eraseWord: "ERASE-CONFIRM",
   });
   const observation = { tpm: "enabled", secureBoot: "user-mode", disks: [result.observation] };
-  const event = { kind: "observed", atMs: 1000, observation, venueTag: null };
+  const event = {
+    kind: "observed",
+    sizeBytes: 121_000_000_000,
+    atMs: 1000,
+    observation,
+    venueTag: null,
+  };
   expect(nextInstallerStep(state, event)).toMatchObject({
     action: "confirm-erase",
     state: { phase: "awaiting-erase-word" },

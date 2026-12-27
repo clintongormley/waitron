@@ -637,7 +637,7 @@ and the real screen, network and disk adapters come with the Linux pull request.
   composed and decomposed spellings of an accented letter equal), or the erase word, compared
   exactly as typed, when the tag cannot be read. A disk it cannot classify, or a blank or Windows
   disk whose attachment is unclear, also needs the erase word. A box whose TPM (the security chip) or Secure Boot is off
-  still starts an installed Waitron, but any install or reinstall on it is refused. The stick may
+  still starts an installed Waitron, but any install or reinstall on it is refused. The same applies when the disk size is unknown or below 121,000,000,000 bytes. The stick may
   come out only once the installer is wholly in memory; taken out earlier, the installer stops. The
   clock is set from the network before anything is downloaded; a failed setting, or a time earlier
   than the floor the installer is started with (`clockFloorMs`), is tried again a minute later, as
@@ -648,7 +648,7 @@ and the real screen, network and disk adapters come with the Linux pull request.
   back; an answer with any other number stops the installer as out of order (`sequence-invalid`), so
   a late answer to an earlier download cannot lead to an erase. After the write the installer restarts into the box only once the stick is
   out. `installerStatus` gives the public status page the step, whether the stick can come out, the
-  stop reason, the firmware setting that is off and, for a too-old installer, the release's
+  stop reason, the firmware or disk size problem and, for a too-old installer, the release's
   version; never a disk id, the venue's name or typed text. The four waits are the spec's calls, in
   one constant (`INSTALLER_TIMINGS_MS`).
 - `installer-network.mjs`: the network fallback's decisions. `nextNetworkStep` opens the
@@ -675,7 +675,7 @@ boot-mount, certificate-file and listener adapters; joining Wi-Fi; the address f
 preboot rig cases; and the key-memory measurements.
 PR 3 left for later, from its plan's "Out", among them: the installer's screens, words, `LEEME`, printed card
 and progress figures; typing the recovery key on the reinstall screen to see the disk's last sale
-and unsent records. Other gaps include the real in-memory, stick, keyboard, clock, download, write and boot adapters,
+and unsent records. A2488 adds the local inspection call. Packaging still needs to put the inspection command beside the caller and the installer loop needs to connect it to the screen. Other gaps include the real in-memory, stick, keyboard, clock, download, write and boot adapters,
 the status page and the source-history floor on reinstall, still gated on A1042.
 
 **Installer Wi-Fi (A2480, row 9).** Connect `scripts/box/installer-wifi.mjs` to the remaining B3 work.
@@ -973,19 +973,17 @@ client. No screen calls them yet.
   minimum and a new-installation flag. GitHub HTTPS vouches for the box script files
   fetched at the signed commit. Revisit signing those files when the key moves out of
   GitHub. The old Cloud-hold discovery adapter remains dormant.
-- The Linux installer fills `DiskObservation.nameTag` with `findNameTag` of the frozen internal
-  disk's own `luksDump --dump-json-metadata` output and hands the policy
-  `nameTag === null ? null : decodeNameTag(nameTag)`, for that disk and no other.
+- The installer survey passes the selected disk’s decoded venue tag separately and leaves
+  `DiskObservation.nameTag` null.
 - The write adapter re-checks the frozen disk's partition table and the disk's size before its
-  first write, because the survey has no size field.
+  first write, even after the initial size check.
 - The rig cases `install`, `existing-stick`, `damaged-marker`, `two-disks`, `cut-header`,
   `remove-usb`, `disk-write-cut` and `network-fallback` join `RIG_CASES` with the runner that can
   run them.
 - Slice 3's host service raises an alert on an installed box whose TPM or Secure Boot is off (the
   owner's decision of 2026-11-03).
 - The Linux pull request's translation file words `installer.waitron_found` when its `hardware` is
-  set: the spec's firmware messages end «…vuelve a empezar» and are written for installing, not for
-  a box that goes on to start.
+  set. Explain which firmware or disk size issue prevents reinstallation while the installed box starts.
 - The Linux pull request's translation file sets the erase word (the spec's «BORRAR»), passed as
   `eraseWord`. It is one word for both the Spanish and the English screen: a different English word
   would need the policy's option to change (for example, to a list of accepted words), not only the
@@ -1008,8 +1006,8 @@ client. No screen calls them yet.
   the policy has ordered the start is not seen by the policy (guard 3 then catches the restart with
   the stick in).
 - On a refusal with no setting of its own (`sequence-invalid`, `usb-removed-early`), the status page
-  still shows which firmware setting is off, beside the stop reason. The page's wording must not
-  present the setting as the cause.
+  still shows the firmware or disk size problem, beside the stop reason. The page's wording must not
+  present that problem as the cause.
 - Decisions recorded for review: a lone blank or Windows disk of unknown attachment needs the erase word (D3); a
   Waitron disk with a foreign encrypted partition is never erased unattended (D18); a typed venue
   name is compared after NFC normalisation, and the erase word exactly as typed (D7).
