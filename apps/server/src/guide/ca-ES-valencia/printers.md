@@ -82,7 +82,6 @@ d’esta impressora. A **Imprimix**, busca el tipus de document que necessites.
 Obri l’enllaç del perfil, departament o estació per comprovar-ne l’assignació.
 A **Connexió**, consulta **Connectada per** per veure l’adreça o l’identificador
 guardat de la impressora de tiquets.
-Si el port és diferent de 9100, apareix després de l’adreça.
 
 Si una impressora de xarxa no respon, comprova que estiga encesa i que el cable
 de xarxa estiga connectat. Si és USB o Bluetooth, comprova la connexió amb l’agent.

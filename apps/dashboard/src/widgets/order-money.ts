@@ -319,15 +319,16 @@ export function corrections(detail: OrderDetailDto, balance: OrderMoney | null) 
     <div>${ui.billTotalPair(t("orders.detail.designation_original"), before, locale)}</div>
     ${changes.map((change, index) => {
       const sign = compareDecimal(change, decimal("0"));
+      if (sign === 0) return nothing;
       const key =
         sign > 0
           ? "menus.increase"
-          : sign < 0 && credits[index]!.givenBack
+          : credits[index]!.givenBack
             ? "copied_bills.diff.refund"
             : "hours.total_difference";
       return html`<div>${ui.billTotalPair(t(key), change, locale)}</div>`;
     })}
-    ${compareDecimal(total, issued) === 0 ? nothing : html`<div>${ui.billTotalPair(t("hours.total_difference"), difference, locale)}</div>`}
+    ${compareDecimal(total, issued) === 0 ? nothing : html`<div>${ui.billTotalPair(t(compareDecimal(total, issued) > 0 ? "menus.increase" : "hours.total_difference"), difference, locale)}</div>`}
     ${balance ? nothing : html`<div>${ui.billTotalPair(t("orders.col.total"), total, locale)}</div>`}
   </dl>`;
 }

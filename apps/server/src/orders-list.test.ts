@@ -533,6 +533,14 @@ describe("correctives and what is still owed", () => {
   });
 });
 
+it("leaves a price increase out of Only credited", async () => {
+  const id = await placedIssuedBill(venue, "Red wine bottle");
+  const row = await rowOf(id);
+  await inTx(venue, (tx) => insertCorrective(tx, row.saleId as string, { total: "2.42" }));
+  expect(ids((await list("anyDate=true&credited=true")).rows)).not.toContain(id);
+  expect(await rowOf(id)).toMatchObject({ total: "32.42", credited: null });
+});
+
 describe("a replaced invoice", () => {
   it("is not credited, keeps its total, and lists its replacement as Replaced by; a refund of the replacement credits it in part", async () => {
     const id = await placedIssuedBill(venue, "Red wine bottle");

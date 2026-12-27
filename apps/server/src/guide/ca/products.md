@@ -271,7 +271,7 @@ variants obre la mateixa finestra d’unitats
 que l’enllaç de la unitat del camp del preu.
 
 Arrossega una fila per la nansa de l’inici per reordenar-la, o enfoca la nansa i fes servir les fletxes amunt i
-avall. L’interruptor **Disponible** de cada fila marca la variant com a esgotada o de nou a la venda. El menú de la fila
+avall. L’interruptor **Disponible** de cada fila marca la variant com a exhaurida o de nou a la venda. El menú de la fila
 ofereix **Obre**, **Edita** i **Elimina** (**Treu** per a una variant encara no desada). **Edita**, o un clic a la fila de la variant, torna a obrir la finestra petita. Els canvis que fas
 a la taula, inclòs l’interruptor Disponible, es desen quan desas el producte.
 
@@ -764,7 +764,7 @@ canvia els plats que ja tens a la comanda. Les respostes d’opcions, com el pun
 d’al·lèrgens i no es filtren: comprova-les tu.
 
 Maj+F10 o la tecla de menú contextual obre la mateixa finestra d’informació per a un producte enfocat. Retorn
-selecciona un plat disponible; toca o prem Retorn en un plat esgotat per obrir-ne la informació.
+selecciona un plat disponible; toca o prem Retorn en un plat exhaurit per obrir-ne la informació.
 
 ## Desa la resposta sobre al·lèrgies d’una taula amb els seus plats {#table-allergies}
 
@@ -813,7 +813,7 @@ L’estació conserva la primera còpia d’al·lèrgies amb cada plat. Un canvi
 avís a part que s’ha de confirmar. Consulta com les [còpies d’al·lèrgies de l’estació i les seves correccions](kitchen-service.md#allergy-copies)
 acompanyen la feina.
 
-## Marca un plat com a esgotat durant el servei {#sold-out}
+## Marca un plat com a exhaurit durant el servei {#sold-out}
 
 Al tauler, obre **Productes** i desactiva **Disponible** al plat o a la mida. En un mòbil,
 obre’n el menú **⋮** i tria **Marca com a exhaurit**. La seva fila mostra **Exhaurit** i el

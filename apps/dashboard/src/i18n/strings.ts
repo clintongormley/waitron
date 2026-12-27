@@ -1521,8 +1521,7 @@ export const en = {
     "If your printer is on another network, enter its IP address. The usual port is 9100. Your print agents must be able to reach that network.",
   "printers.probe_action": "Connect",
   "printers.probe_waiting": "Connecting to printer",
-  "printers.probe_found":
-    "Printer reachable. Choose Add, then send a test print to check the printer.",
+  "printers.probe_found": "Printer reachable.",
   "printers.probe_missing": "No print agent reported this address.",
   "printers.probe_registered": "Printer reachable. This printer is already added.",
   "printers.probe_page_printer":
@@ -7138,8 +7137,7 @@ export const es: Record<StringKey, string> = {
     "Si tu impresora está en otra red, introduce su dirección IP. El puerto habitual es 9100. Tus agentes de impresión deben poder acceder a esa red.",
   "printers.probe_action": "Conectar",
   "printers.probe_waiting": "Conectando con la impresora",
-  "printers.probe_found":
-    "Impresora accesible. Elige Añadir y envía una impresión de prueba para comprobarla.",
+  "printers.probe_found": "Impresora accesible.",
   "printers.probe_missing": "Ningún agente de impresión ha comunicado esta dirección.",
   "printers.probe_registered": "Impresora accesible. Esta impresora ya está añadida.",
   "printers.probe_page_printer":

@@ -495,8 +495,7 @@ export const basquePrinters = {
   "printers.prints_venue_invoices": "Kontrol-paneleko fakturak",
   "printers.prints_venue_receipts": "Kontrol-paneleko tiketak",
   "printers.probe_action": "Konektatu",
-  "printers.probe_found":
-    "Inprimagailuarekin konektatu da. Aukeratu «Gehitu» eta bidali proba-inprimaketa bat inprimagailua egiaztatzeko.",
+  "printers.probe_found": "Inprimagailuarekin konektatu da.",
   "printers.probe_hint":
     "Inprimagailua beste sare batean badago, idatzi haren IP helbidea. Ohiko ataka 9100 da. Inprimatze-agenteek sare horretara konektatzeko aukera izan behar dute.",
   "printers.probe_host": "IP helbidea",

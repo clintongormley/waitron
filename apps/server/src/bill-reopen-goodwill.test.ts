@@ -1050,6 +1050,8 @@ describe("what a bill reopened after a refund owes", () => {
     ) as [{ partyId: string }];
     await sendFlan(partyId, billId);
     await expectAddsUp(billId, "20.00", "6.50");
+    const order = await inTx(venue(), (tx) => readVisibleOrder(tx, billId, "all"));
+    expect(order.stillOwed).toBe("6.50");
   });
 });
 

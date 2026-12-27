@@ -1,3 +1,4 @@
+import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { listedWithoutOrder } from "./sale-originals.js";
 import { deductedBySql, handedBackCentsSql } from "./closed-bill-money.js";
 import type { BusinessDayClock } from "@waitron/shared";
@@ -155,7 +156,8 @@ const ORDER_TOTAL = sql`case when r.sale_id is null then cast(r.lines_total as i
     else cast(r.sale_total as integer) + ${deductedBySql(sql`r.sale_id`)}
       + coalesce((select sum(c.total + ${deductedBySql(sql`c.id`)}) from sales c
           where ${correctivesOf(sql`c`, sql`r.sale_id`)}), 0) end`;
-const CREDITED = sql`exists (select 1 from sales c where ${correctivesOf(sql`c`, sql`r.sale_id`)})`;
+const CREDITED = sql`exists (select 1 from sales c where ${correctivesOf(sql`c`, sql`r.sale_id`)}
+    and c.total + ${deductedBySql(sql`c.id`)} < 0)`;
 
 /** The statuses that only an `open` or `placed` bill can have (BILL_STATUS above). */
 const LIVE_FILTERS: readonly OrderStatusFilter[] = [
@@ -518,9 +520,15 @@ async function hydrateOrderRows(tx: Transaction, raw: RawRow[]): Promise<OrderRo
   const bills = raw.filter((row) => row.kind === "bill");
   const owing = bills.filter((row) => OWING.includes(row.status));
   // Awaited in turn: they share one transaction (CLAUDE.md §3).
+  const openTotals = new Map(
+    owing
+      .filter((row) => row.sale_id !== null && row.status === "open")
+      .map((row) => [row.id, rawCentsToDecimal(row.lines_total)] as const),
+  );
+  const reopened = await reopenedBillMoney(tx, [...openTotals.keys()], openTotals);
   const issued = await readIssuedSales(
     tx,
-    owing.filter((row) => row.sale_id !== null).map((row) => row.id),
+    owing.filter((row) => row.sale_id !== null && row.status !== "open").map((row) => row.id),
   );
   const uninvoiced = owing.filter((row) => row.sale_id === null).map((row) => row.id);
   const { received } =
@@ -554,7 +562,9 @@ async function hydrateOrderRows(tx: Transaction, raw: RawRow[]): Promise<OrderRo
         row.kind === "sale"
           ? net
           : row.sale_id !== null
-            ? issued.get(row.id)!.amountDue
+            ? row.status === "open"
+              ? centsToDecimal(reopened.get(row.id)!.owed)
+              : issued.get(row.id)!.amountDue
             : outstandingOf(total, received.get(row.id));
     }
     const displayed = row.order_total === undefined ? undefined : centsToDecimal(row.order_total);

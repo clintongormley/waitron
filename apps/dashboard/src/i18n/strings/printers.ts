@@ -191,8 +191,7 @@ export const catalanPrinters = {
     "Si la impressora és en una altra xarxa, indica’n l’adreça IP. El port habitual és el 9100. Els agents d’impressió han de poder accedir a aquella xarxa.",
   "printers.probe_action": "Connecta",
   "printers.probe_waiting": "Connectant amb la impressora",
-  "printers.probe_found":
-    "S’ha trobat la impressora. Tria «Afegeix» i envia-hi una impressió de prova.",
+  "printers.probe_found": "S’ha trobat la impressora.",
   "printers.probe_missing": "Cap agent d’impressió ha trobat una impressora en aquesta adreça.",
   "printers.probe_registered": "S’ha trobat la impressora. Ja està afegida.",
   "printers.probe_page_printer":
@@ -583,8 +582,7 @@ export const valencianPrinters = {
   "printers.view_job": "Mostra el document imprés",
   "printers.details_help":
     "Tria «Edita» per a canviar el nom de la impressora, la configuració del paper, el calaix de caixa o l’ús portàtil. Si la impressora és de xarxa, també en pots canviar l’adreça. Tria «Calibra la impressora» per a mesurar el paper o provar el calaix.",
-  "printers.probe_found":
-    "S’ha trobat la impressora. Tria «Afig» i envia-hi una impressió de prova.",
+  "printers.probe_found": "S’ha trobat la impressora.",
   "printers.probe_missing": "Cap agent d’impressió ha trobat una impressora en esta adreça.",
   "printers.probe_page_printer":
     "S’ha trobat una impressora d’oficina. Apareix en la llista de més avall.",

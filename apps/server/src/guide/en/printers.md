@@ -70,7 +70,6 @@ waiting, choose **See them** to open the **Print queue** for this printer. Under
 look for the type of printout you need. Open a linked profile, department or station to check its
 assignment. Under **Connection**, check **Connected by** for the receipt printer's
 saved address or identifier.
-If the port differs from 9100, it appears after the address.
 
 If a network printer can't be reached, check that it is switched on and its network cable is in.
 If a USB or Bluetooth printer can't be reached, check its connection to the agent that reaches it.

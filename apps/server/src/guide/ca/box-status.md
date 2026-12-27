@@ -70,7 +70,6 @@ resum afecta diversos registres, **Ves a Enviament fiscal** obre la llista.
 Quan tot va bé, veuràs aquestes dades.
 
 - **Vendes** indica **Es registren amb normalitat** i l’hora de l’**Última venda**.
-  Una correcció no compta com una venda nova.
 - **Hisenda** indica **S’envien amb normalitat** i l’última vegada que Hisenda va acceptar
   registres. És l’hora del servidor en començar aquell enviament. Si el servidor no envia
   registres a Hisenda, ho veuràs aquí.

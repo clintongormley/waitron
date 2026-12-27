@@ -66,7 +66,6 @@ the browser’s link menu opens it in a new tab. When a reason or the summary co
 When nothing is wrong, each row says:
 
 - **Sales**: **Recorded normally**, with the time under **Last sale**.
-  A correction does not count as a new sale.
 - **Tax agency**: **Sent normally**, and when the box last had records accepted by the tax agency
   (the time, by the box's own clock, that the box began that round of sending). A box that does not
   send records to the tax agency says so instead.

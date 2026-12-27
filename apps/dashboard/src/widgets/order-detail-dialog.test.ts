@@ -1798,13 +1798,14 @@ it("shows a refund once and includes live changes on a reopened order", async ()
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelector(".payments")).toBeTruthy();
   const amounts = root.querySelector(".payments")!.textContent!.replace(/\s/g, "");
-  expect(amounts).toBe("Original€30.00Refund−\u2060€15.00Difference€5.00Total€20.00");
+  expect(amounts).toBe("Original€30.00Refund−\u2060€15.00Increase€5.00Total€20.00");
 });
 
 it("shows the original and the refund above the corrected total", async () => {
   const { root } = await shownGuest({
     invoices: [
       { ...detail.invoices[0]!, total: "10.00", orderAmount: "30.00" },
+      { ...detail.invoices[1]!, total: "0.00", number: "R/0" },
       { ...detail.invoices[1]!, total: "20.00", number: "R/1" },
       { ...detail.invoices[1]!, total: "-5.00", number: "R/3" },
       { ...detail.invoices[1]!, givenBack: true },

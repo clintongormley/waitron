@@ -76,7 +76,6 @@ en espera, elige **Ver los trabajos** para abrir la **Cola de impresión** de es
 En **Imprime**, busca el tipo de documento. Abre el enlace de un perfil, departamento o
 estación para consultar su asignación. En **Conexión**, consulta **Conectada por** para ver la
 dirección o el identificador guardado de la impresora de recibos.
-Si el puerto es distinto de 9100, aparece después de la dirección.
 
 Si no hay conexión con una impresora de red, comprueba que esté encendida y que el cable de red
 esté conectado. Si es USB o Bluetooth, comprueba la conexión con su agente de impresión.

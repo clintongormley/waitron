@@ -4720,7 +4720,7 @@ describe("printers-screen", () => {
     await flush(el);
     expect(probePrinterAddress).toHaveBeenCalledWith({ host: "192.168.20.247", port: 9200 });
     expect(text(el, "[data-test=probe-status]")).toContain(t("printers.probe_found"));
-    expect(text(el, "[data-test=probe-status]")).toContain("Choose Add,");
+    expect(t("printers.probe_found")).toBe("Printer reachable.");
     expect(api.createPrinter).not.toHaveBeenCalled();
     await addDiscovered(el, q(el, "[data-test='register-a1:192.168.20.247:9200']")!);
     await flush(el);
@@ -4767,7 +4767,7 @@ describe("printers-screen", () => {
     // Fails if #setDiscovered still maps an addable office printer to "found".
     const status = text(el, "[data-test=probe-status]");
     expect(status).toBe(t("printers.probe_page_printer"));
-    expect(status).not.toContain(t("printers.probe_found"));
+    expect(status).not.toBe(t("printers.probe_found"));
     expect(q(el, "[data-test='register-a1:192.168.20.56:9100']")).toBeNull();
   });
 
