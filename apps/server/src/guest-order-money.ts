@@ -56,7 +56,7 @@ export async function guestHistory(
     if (p.state !== "received") return [];
     const visible = viewer === "collection" || own.has(p.id);
     const tip = visible ? p.tip : zero;
-    if (!decimalToCents(p.applied) && !decimalToCents(tip)) return [];
+    if (!p.held && !decimalToCents(p.applied) && !decimalToCents(tip)) return [];
     tips += decimalToCents(tip);
     const refunds = p.refunds.flatMap((r) => {
       if (r.state === "failed") return [];
@@ -104,6 +104,7 @@ export async function guestHistory(
         state: p.state,
         method: p.method,
         applied: p.applied,
+        ...(p.held && { held: p.held }),
         tip,
         ...(visible && p.cardLast4 && { cardLast4: p.cardLast4 }),
         createdAt: p.createdAt,
@@ -131,8 +132,8 @@ export async function guestHistory(
           ),
         )
     : [];
-  // The issued bill already includes filed corrections.
-  let total = decimalToCents(balance.total);
+  // Reopening restores live prices before the refunds on the issued bill.
+  let total = decimalToCents(balance.total) - decimalToCents(balance.alreadyRefunded ?? zero);
   let reduction = 0;
   for (const row of corrections) {
     if (row.state === "open") total -= row.gross;
@@ -269,7 +270,9 @@ export async function guestHistory(
       timeZone: balance.timeZone,
       tips: centsToDecimal(tips),
       payments,
-      ...((corrections.length || removed.size) && { total: centsToDecimal(total) }),
+      ...((balance.alreadyRefunded || corrections.length || removed.size) && {
+        total: centsToDecimal(total),
+      }),
       ...(reduction && { reduction: centsToDecimal(reduction) }),
     },
   };

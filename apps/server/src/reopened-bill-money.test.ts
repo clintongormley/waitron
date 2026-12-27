@@ -1,3 +1,4 @@
+import { guestHistory } from "./guest-order-money.js";
 import { readFindBill } from "./find-bill-bills.js";
 import { splitBill } from "./testing/bill-action-fixture.js";
 import {
@@ -582,6 +583,12 @@ describe("the money on a reopened bill", () => {
     ok(await discountDish(bill, "Small plate", "3.00"));
     if (when === "after") ok(await printReopened(bill));
     expect(await balanceOf(bill)).toMatchObject({ overpaid: "3.00" });
+    if (when === "before" && method === "cash") {
+      const balance = await balanceOf(bill);
+      expect(balance).toMatchObject({ total: "23.00", alreadyRefunded: "12.00" });
+      const { history } = await inTx(venue(), (tx) => guestHistory(tx, balance, {}));
+      expect(history).toMatchObject({ total: "11.00", reduction: "12.00" });
+    }
     const filed = fiscalRecordCount(venue());
     const request = { submissionId: randomUUID(), overpaid: true } as const;
     ok(await refund(bill, first, "3.00", request));
