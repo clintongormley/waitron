@@ -17,13 +17,7 @@ export function clockNotices(reading: { instant: Date; offsetMinutes: number }):
   ];
 }
 
-/** The unsent-records notice: while records wait to reach AEAT, once one of them carries the
- * drain's mark of a send that did not land, or while the drain's technical incident is open. */
-export async function unsentNotices(
-  tx: Transaction,
-  filing: StaffNoticeReadContext["filing"],
-): Promise<StaffNotice[]> {
-  if (filing?.enabled !== true) return [];
+async function unsentSummary(tx: Transaction) {
   const { rows } = await tx.execute<{
     n: number;
     held: number;
@@ -40,7 +34,21 @@ export async function unsentNotices(
     join verifactu_records r on r.id = e.registro_id
     where e.estado in ('pendiente', 'enviando', 'detenido', 'retenido')
   `);
-  const { n, held, failed, open, since } = rows[0]!;
+  return rows[0]!;
+}
+
+export async function countUnsent(tx: Transaction): Promise<number> {
+  return (await unsentSummary(tx)).n;
+}
+
+/** The unsent-records notice: while records wait to reach AEAT, once one of them carries the
+ * drain's mark of a send that did not land, or while the drain's technical incident is open. */
+export async function unsentNotices(
+  tx: Transaction,
+  filing: StaffNoticeReadContext["filing"],
+): Promise<StaffNotice[]> {
+  if (filing?.enabled !== true) return [];
+  const { n, held, failed, open, since } = await unsentSummary(tx);
   if (n === 0 || (failed !== 1 && open !== 1)) return [];
   return [
     {

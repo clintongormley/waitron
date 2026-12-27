@@ -172,6 +172,7 @@ export interface FiscalOutboxState {
 /** A module that fills this also mounts `POST /management-api/fiscal-outbox/retry`: the Box status
  * page draws Retry now whenever `read` answers. */
 export interface FiscalOutboxSeat {
+  countUnsent(tx: Transaction): Promise<number>;
   /** Select-only; the host calls it in a write-lock turn with no change-log drain. */
   read(tx: Transaction): Promise<FiscalOutboxState>;
 }

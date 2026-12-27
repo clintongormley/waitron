@@ -1,3 +1,4 @@
+import { countUnsent } from "./staff-notices.js";
 import { and, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { readActiveConflicts } from "./conflict-evidence.js";
 import { tableExists } from "@waitron/db";
@@ -178,7 +179,7 @@ export const FISCAL_SLOT: FiscalContribution = {
     alerts: certificateAlerts,
     reminders: { queue: queueReminders, current: currentReminderInstall, word: wordReminder },
   },
-  outbox: { read: readOutbox },
+  outbox: { read: readOutbox, countUnsent },
   declarations: keptDeclarations,
   installationStartedAt: async (tx, nodeId) => {
     try {

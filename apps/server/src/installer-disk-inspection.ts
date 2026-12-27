@@ -44,3 +44,44 @@ export async function readDiskSnapshot<T>(
     await run("losetup", ["-d", loop]);
   }
 }
+
+import { lstat, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { readDeploymentEnvironment } from "@waitron/db";
+import { enabledModules, fiscalSlot } from "@waitron/module";
+import { VENUE_FILE, WAL_SUFFIX, SHM_SUFFIX } from "@waitron/store";
+import { ALL_MODULES } from "./modules.js";
+import { readModuleConfig } from "./module-config.js";
+import { readRecoveryDatabase } from "./recovery-environment.js";
+import { lastSaleAt } from "./box-health.js";
+
+async function optionalFile(file: string) {
+  return lstat(file).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return undefined;
+    throw error;
+  });
+}
+
+export async function readSnapshotVenue(mount: string) {
+  let venueDir = mount;
+  for (const part of ["waitron_state", "_data", "venue"]) {
+    venueDir = join(venueDir, part);
+    if (!(await lstat(venueDir)).isDirectory()) throw new Error("Invalid volume");
+  }
+  const file = join(venueDir, VENUE_FILE);
+  const wal = await optionalFile(file + WAL_SUFFIX);
+  if (wal?.isFile() && wal.size > 0 && !(await optionalFile(file + SHM_SUFFIX)))
+    await writeFile(file + SHM_SUFFIX, "", { flag: "wx", mode: 0o600 });
+  return readRecoveryDatabase(
+    { stateDir: join(mount, "waitron_state", "_data"), venueDir },
+    async (db) => {
+      const environment = await readDeploymentEnvironment(db);
+      if (environment === null) throw new Error("Unknown environment");
+      const { outbox } = fiscalSlot(enabledModules(ALL_MODULES, await readModuleConfig(db)), null);
+      return {
+        lastSaleAt: await lastSaleAt(db),
+        unsentRecords: environment === "production" && outbox ? await outbox.countUnsent(db) : null,
+      };
+    },
+  );
+}

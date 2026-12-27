@@ -98,6 +98,15 @@ export async function displayNameOf(tx: Transaction, personId: string): Promise<
   return row?.displayName ?? null;
 }
 
+export async function lastSaleAt(db: Database) {
+  const [last] = await db
+    .select({ issuedAt: sales.issuedAt })
+    .from(sales)
+    .orderBy(desc(sales.issuedAt))
+    .limit(1);
+  return last?.issuedAt ?? null;
+}
+
 const OUTBOX_WROTE = new Error("the fiscal outbox read changed rows");
 
 export async function collectBoxHealth(
@@ -107,11 +116,7 @@ export async function collectBoxHealth(
   const at = readers.now().toISOString();
   // Not `withTransaction`: its closing change-log drain is a write, which a full disk refuses.
   const rows = await db.withWriteLock(async () => {
-    const [last] = await db
-      .select({ issuedAt: sales.issuedAt })
-      .from(sales)
-      .orderBy(desc(sales.issuedAt))
-      .limit(1);
+    const lastAt = await lastSaleAt(db);
     const printerRows = await db
       .select({ id: printers.id, name: printers.name })
       .from(printers)
@@ -125,7 +130,7 @@ export async function collectBoxHealth(
           .orderBy(asc(cardReaders.name))
       : null;
     return {
-      lastAt: last?.issuedAt ?? null,
+      lastAt,
       printers: printerRows,
       readers: readerRows,
     };
