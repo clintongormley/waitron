@@ -90,17 +90,14 @@ export function refundPanel(
   </wt-full-screen-panel>`;
 }
 
-function extraParts(total: string, tip: string) {
-  const overpaid = subtractDecimal(decimal(total), decimal(tip));
+function tippedExtra(view: GiveBackView) {
+  const tip = sumOf(view.ways.map((way) => way.tipLeft ?? "0.00"));
+  if (!positive(tip)) return undefined;
+  const overpaid = subtractDecimal(decimal(view.extraPaid), tip);
   const label = t("bill_pay.tip");
   const other = t("give_back.extra");
   const detail = positive(overpaid) ? `${other} ${money(overpaid)}` : "";
   return { label, hint: money(tip), detail, title: detail ? `${label} · ${other}` : label };
-}
-
-function tippedExtra(view: GiveBackView) {
-  const tip = sumOf(view.ways.map((way) => way.tipLeft ?? "0.00"));
-  return positive(tip) ? extraParts(view.extraPaid, tip) : undefined;
 }
 
 /** What the refund is for. Check again, while a card refund waits, is pinned with any refusal. */
@@ -293,12 +290,14 @@ export function refundTip(
   change: (checked: boolean) => void,
 ) {
   if (purpose === "extra" || way === undefined || !positive(way.extraLeft)) return nothing;
-  const parts = way.tipLeft && extraParts(way.extraLeft, way.tipLeft);
-  const label = parts
-    ? [fill(t("give_back.tip_too"), { amount: parts.hint }), parts.detail]
-        .filter(Boolean)
-        .join("\n")
-    : fill(t("give_back.extra_too"), { amount: money(way.extraLeft) });
+  const tip = way.tipLeft;
+  const overpaid = subtractDecimal(decimal(way.extraLeft), decimal(tip ?? "0.00"));
+  const label = [
+    tip && fill(t("give_back.tip_too"), { amount: money(tip) }),
+    positive(overpaid) && fill(t("give_back.extra_too"), { amount: money(overpaid) }),
+  ]
+    .filter(Boolean)
+    .join("\n");
   return html`<wt-switch
     name="extra"
     .label=${label}

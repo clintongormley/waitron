@@ -379,7 +379,7 @@ describe("the choice", () => {
 
   it.each([
     ["3.00", "Refund the tip too (€3.00)"],
-    ["5.00", "Refund the tip too (€3.00)\nOverpaid €2.00"],
+    ["5.00", "Refund the tip too (€3.00)\nRefund the extra paid on top too (€2.00)"],
   ])("names the tip in the €%s cash refund switch", async (maximum, expected) => {
     const offer = { way: "cash", maximum, available: true, reason: null };
     const { el } = await mount(
@@ -1593,10 +1593,10 @@ describe("Refund method", () => {
     expect(text(root(el).querySelector("[data-held-tip]"))).toBe("Tip €3.00");
   });
 
-  it("hides the tip while bill excess remains", async () => {
+  it("offers no extra switch while bill excess remains", async () => {
     const bill = { workingOrderId: "wo-4", held: "5.00", overpaid: "5.00" };
     const billExtra = { ...bill, pending: false, destinations: [] };
-    const { el } = await mount(withView({ billExtra, ways: [CARD] }));
+    const { el } = await mount(withView({ billExtra, ways: [{ ...CARD, tipLeft: "3.00" }] }));
     await choose(el, "dishes");
     await tick(el, "croquetas");
     await reason(el, "complaint");
