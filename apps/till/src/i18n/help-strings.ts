@@ -108,7 +108,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.deferred_close":
       "Per a clients que pagaran més tard, fora de Waitron. En confirmar, tanques el compte definitivament amb la factura i no s’hi registra cap altre pagament. Els pagaments fets es mantenen. Al tauler, «Descarrega per a la gestoria (XLSX)» de «Vendes i cobraments» inclou un full amb els comptes ajornats.",
     "help.give_money_back":
-      "Pots retornar diners per un plat, per cortesia, per una propina o per un import pagat de més. Si tanques la finestra abans de completar la devolució, tria el tiquet a «Cerca un compte → Obertes». Si no hi és, torna a obrir «Devolució» al tiquet des d’aquest dispositiu.",
+      "Pots retornar diners per un plat, per cortesia, per una propina o per un import pagat de més. Si tanques la finestra abans de completar la devolució, tria el tiquet a «Cerca un compte» → «Obertes». Si no hi és, torna a obrir «Devolució» al tiquet des d’aquest dispositiu.",
     "help.payment":
       "Tria un import, una part igual, els plats o tot el que queda per pagar. En una taula, «Divideix a parts iguals» ajusta el nombre de comensals amb − i +. Al taulell, la pantalla pregunta quantes persones encara han de pagar. Després d’un pagament parcial, continua amb el comensal següent.",
     "help.menu.dishes":
@@ -151,7 +151,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.deferred_close":
       "Per a clients que pagaran més tard, fora de Waitron. En confirmar, tanques el compte definitivament amb la factura i no s’hi registra cap altre pagament. Els pagaments fets es mantenen. En el tauler, «Descarrega per a la gestoria (XLSX)» de «Vendes i cobraments» inclou un full amb els comptes ajornats.",
     "help.give_money_back":
-      "Pots retornar diners per un plat, per cortesia, per una propina o per un import pagat de més. Si tanques la finestra abans de completar la devolució, tria el tiquet en «Busca un compte → Obertes». Si no hi està, torna a obrir «Devolució» en el tiquet des d’este dispositiu.",
+      "Pots retornar diners per un plat, per cortesia, per una propina o per un import pagat de més. Si tanques la finestra abans de completar la devolució, tria el tiquet en «Busca un compte» → «Obertes». Si no hi està, torna a obrir «Devolució» en el tiquet des d’este dispositiu.",
     "help.payment":
       "Tria un import, una part igual, els plats o tot el que queda per pagar. En una taula, «Dividix a parts iguals» ajusta el nombre de comensals amb − i +. Al taulell, la pantalla pregunta quantes persones encara han de pagar. Després d’un pagament parcial, continua amb el comensal següent.",
     "help.menu.dishes":
