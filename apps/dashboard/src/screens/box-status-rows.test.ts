@@ -151,6 +151,22 @@ describe("the upgrade alerts", () => {
     expect(other).toBe(0);
   });
 
+  it("tells the failure in the line when the waiting alert comes first", () => {
+    const { rows } = boxStatusRows(
+      quietHealth({
+        lastOfferedUpgrade: {
+          attemptId: "attempt-1",
+          finishedAt: "2026-10-22T03:45:00.000Z",
+          fromVersion: "1.2.2",
+          toVersion: "1.3.0",
+          status: "rolled-back",
+        },
+      }),
+      [...alerts].reverse(),
+    );
+    expect(row(rows, "upgrade").line).toMatch(/^Waitron could not be upgraded to 1\.3\.0\./);
+  });
+
   it("keeps the last result as the line over its date while a version waits", () => {
     const lastOfferedUpgrade = {
       attemptId: "attempt-1",

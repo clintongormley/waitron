@@ -284,9 +284,9 @@ function lineOf(
         : "box_status.clock.waiting_host_silent_jumped";
     return `${line} ${t(silent)}`;
   }
-  const first = alerts[0];
   // The row's date is the last result's, so a waiting version is told below it.
-  if (notices.length === 0 && first !== undefined && first.code !== "upgrade.waiting")
+  const first = alerts.find((alert) => alert.code !== "upgrade.waiting");
+  if (notices.length === 0 && first !== undefined)
     return alertMessage(first.code, first.params, currentLocale());
   return (id === "bucket" ? bucketFailure : undefined) ?? factLine(id, health, notices);
 }
