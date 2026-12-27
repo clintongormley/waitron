@@ -133,7 +133,9 @@ const CHANGES_BY_ITSELF = {
   dashboard_sessions: ["last_seen_at"],
 };
 const TABLES_CHANGING_BY_THEMSELVES =
-  /^(declaraciones_responsables|node_sealed_state|_litestream_seq|__drizzle_migrations.*)$/;
+  /^(node_sealed_state|_litestream_seq|__drizzle_migrations.*)$/;
+/** A version adds its own row here; the rows already there must stay as they are. */
+const ONLY_GAINS_ROWS = "declaraciones_responsables";
 // Anything else that differs may be a sale, a filing or a payment.
 
 const quote = (name) => `"${name.replaceAll('"', '""')}"`;
@@ -185,9 +187,13 @@ function changedTable(db, file) {
         // `is` alone calls 1 and 1.0 the same.
         .map((c) => `typeof(l.${c}) = typeof(s.${c}) and l.${c} is s.${c} collate binary`),
     ].join(" and ");
-    const differs = `select 1 where (select count(*) from ${now}) <> (select count(*) from ${before})
-      union all
-      select 1 from ${now} l where not exists (select 1 from ${before} s where ${same})`;
+    const missing = (from, to) =>
+      `select 1 from ${from} where not exists (select 1 from ${to} where ${same})`;
+    const differs =
+      table === ONLY_GAINS_ROWS
+        ? missing(`${before} s`, `${now} l`)
+        : `select 1 where (select count(*) from ${now}) <> (select count(*) from ${before})
+          union all ${missing(`${now} l`, `${before} s`)}`;
     if (finds(differs)) return `table ${table} in ${file}`;
   }
   return null;

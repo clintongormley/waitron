@@ -395,9 +395,14 @@ it("the bucket copy's own counter is not, its lock is", async () => {
 
 it("a declaration that a release keeps is not", async () => {
   const { after, venue, takeCopy } = await databases();
-  change(venue, "create table declaraciones_responsables (version text primary key not null)");
+  const table = "declaraciones_responsables";
+  change(venue, `create table ${table} (version text primary key not null, body text not null)`);
+  change(venue, `insert into ${table} values ('1.2.2', 'old')`);
   await takeCopy();
-  expect(await after("insert into declaraciones_responsables values ('1.2.3')")).toBeNull();
+  const added = `insert into ${table} values ('1.2.3', 'new');`;
+  expect(await after(added)).toBeNull();
+  for (const sql of [`update ${table} set body = 'x'`, `delete from ${table}; ${added}`])
+    expect(await after(sql), sql).toBe(`table ${table} in venue.db`);
 });
 
 it("sees a row still in the write-ahead file", async () => {

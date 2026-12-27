@@ -559,11 +559,13 @@ describe("when email does not work", () => {
     expect(sent[0]!.text).toContain("Access was refused.");
   });
 
-  it("sends neither email when backups work first", async () => {
+  it.each([false, true])("sends neither when backups work first (quiet: %s)", async (fresh) => {
     mailUp = false;
     await run({ bucket: "ok" });
     await run({ bucket: "fails" });
     await on(3 * DAY);
+    if (fresh) await off(HOUR);
+    quiet = fresh;
     await run({ bucket: "ok" });
     mailUp = true;
     await on(HOUR);
