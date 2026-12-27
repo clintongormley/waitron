@@ -310,6 +310,15 @@ it.each(["till", "phone"])(
     expect(await db.select().from(workingOrderLines)).toMatchObject([{ workingOrderId: billId }]);
     expect(await db.select().from(billPayments)).toMatchObject([{ state: "pending" }]);
     const [payment] = await db.select().from(payments);
+    if (first === "phone") {
+      const reading = venue.clock.now();
+      vi.spyOn(venue.clock, "now").mockReturnValue({
+        ...reading,
+        instant: new Date(reading.instant.getTime() + 660000),
+      });
+      await settlePendingBillPayments({ ...deps, onlineProvider: async () => provider });
+      expect(await db.select().from(billPayments)).toMatchObject([{ state: "pending" }]);
+    }
     await requestCheckoutCancellation(db, payment!.id, venue.clock.now().instant);
     expect(
       await settlePendingBillPayments({ ...deps, onlineProvider: async () => provider }),
@@ -354,7 +363,7 @@ it.each([true, false])("moves the party with online checkout active: %s", async 
   else expect(stale).toMatchObject({ status: 409, json: { code: "order.not_waiting" } });
 });
 
-it("counts a staff takeover for ten minutes and permits a dish during a fixed phone payment", async () => {
+it("counts a staff takeover for ten minutes and lets staff add a dish during a timed partial payment", async () => {
   const { venue, deps, tableId, partyId, orderId, billId, pass } = await readyToPay();
   const app = venue.appWith({ guestRing: deps.ring });
   expect(

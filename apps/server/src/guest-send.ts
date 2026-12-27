@@ -468,10 +468,13 @@ export function acceptTableOrder(
         return checked;
       }
       if (checked.header.payFirst) {
-        const { partyId } = await prepareParty(tx, deps, checked, at);
+        const { partyId, billId } = await prepareParty(tx, deps, checked, at);
+        const seated = billId
+          ? { ...body, table: { ...object(body.table, "table"), bill: { billId } } }
+          : body;
         await tx
           .update(guestTableOrders)
-          .set({ pending: { ...row.pending, partyId, approved: true } })
+          .set({ pending: { ...row.pending, body: seated, partyId, approved: true } })
           .where(key);
         return { state: "pay", submissionId } as const;
       }

@@ -1,4 +1,3 @@
-import { guestControlsPayment } from "./guest-reservations.js";
 import { endedGuestVisit } from "./guest-visit.js";
 import { perDatabase, claimLive } from "./live-in-process.js";
 import type { BillPaymentsLoopDeps } from "./bill-payments-loop.js";
@@ -194,10 +193,17 @@ function paymentDue(db: Database | Transaction, now: Date, paymentId?: string) {
   )!;
 }
 
+// A takeover changes who controls the bill, not which payment the guest already started.
+export async function linkApprovedPayment(tx: Transaction, orderId: string, paymentId: string) {
+  await tx
+    .update(guestTableOrders)
+    .set({ pending: sql`json_set(${guestTableOrders.pending}, '$.billPaymentId', ${paymentId})` })
+    .where(eq(guestTableOrders.submissionId, orderId));
+}
+
 export const approvedCheckout = sql`(select ${guestTableOrders.pending}
   from ${guestTableOrders} where ${guestTableOrders.acceptedBillId} = ${billPayments.workingOrderId}
-  and ${guestTableOrders.phoneId} = ${billPayments.phoneId}
-  and ${guestTableOrders.pending} is not null and ${guestControlsPayment})`.mapWith(
+  and ${guestTableOrders.pending} ->> '$.billPaymentId' = ${billPayments.id})`.mapWith(
   guestTableOrders.pending,
 );
 

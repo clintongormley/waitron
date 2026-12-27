@@ -23,6 +23,7 @@ import {
   releaseCheckout,
   leaveCollection,
   approvedCheckout,
+  linkApprovedPayment,
   stopTime,
   onlinePaymentDue,
   saveCheckoutResult,
@@ -371,6 +372,7 @@ export async function reserveOnlinePayment(
           state: "pending",
         })
         .returning({ id: billPayments.id });
+      if (approvedOrder) await linkApprovedPayment(tx, approvedOrder.id, hold!.id);
       const paymentRef = randomUUID();
       await insertInitiated(tx, {
         origin,
