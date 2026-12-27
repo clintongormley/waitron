@@ -34,7 +34,7 @@ import {
 import { openShiftEntriesAfterDay } from "./open-shift-context.js";
 import { tipAssignments } from "./schema/tip-sharing.js";
 import { departments, readVenueClock } from "@waitron/db";
-import { saveTipAssignments } from "./tip-assignments.js";
+import { savedTipAssignments, saveTipAssignments } from "./tip-assignments.js";
 import { projectWorkSessions, type TimeEntryRecord } from "./projection.js";
 import { entryDate, recordInPeriod } from "./record-period.js";
 import { projectTimeRecord } from "./record-projection.js";
@@ -279,7 +279,7 @@ export async function executeAttendanceCommand(
       invalid("target_scope");
   }
   let reviewedEntries: string[] | undefined;
-  let replacedChanges: AttendanceChange[] | undefined;
+  let replacementSource: CorrectionItem | undefined;
   let dayAfter: string | undefined;
   if (date !== undefined) {
     const end = nextDate(date);
@@ -303,6 +303,10 @@ export async function executeAttendanceCommand(
             .where(eq(departments.active, true))
         ).map((d) => d.id),
       );
+      const existing = await savedTipAssignments(
+        tx,
+        payload.tipEdits.map((edit) => edit.entryId),
+      );
       for (const { entryId, changes } of payload.tipEdits) {
         const shift = shifts.get(entryId);
         if (!shift || changes[0]?.at !== 0) invalid("departments");
@@ -318,12 +322,16 @@ export async function executeAttendanceCommand(
             invalid("departments");
           if (index) previous = at;
         }
-        const savedChanges = changes.map(({ at, departments }) => ({
-          at,
-          departments,
-          by: authorizer,
-          recordedAt: input.now.toISOString(),
-        }));
+        const savedChanges = changes.map(({ at, departments }) => {
+          const prior = existing.get(entryId)?.find((row) => row.at === at);
+          if (
+            prior &&
+            prior.departments?.length === departments.length &&
+            departments.every((id) => prior.departments?.includes(id))
+          )
+            return prior;
+          return { at, departments, by: authorizer, recordedAt: input.now.toISOString() };
+        });
         await tx
           .insert(tipAssignments)
           .values({ entryId, changes: savedChanges })
@@ -349,7 +357,7 @@ export async function executeAttendanceCommand(
         replacedDate !== date
       )
         throw new AppError("correction.not_pending", { correctionId: payload.replaces });
-      replacedChanges = replaced.changes;
+      replacementSource = replaced;
       if (replaced.direction === "worker_request") {
         const targets = new Set(payload.changes.map(targetOf));
         if (replaced.changes.some((change) => !targets.has(targetOf(change))))
@@ -425,7 +433,7 @@ export async function executeAttendanceCommand(
               ? asked.businessDay
               : undefined,
           ) &&
-          !keepsRequestedArrival(change, replacedChanges)
+          !keepsRequestedArrival(change, replacementSource?.changes)
         )
           invalid("target_scope");
         if (
@@ -464,8 +472,20 @@ export async function executeAttendanceCommand(
       pendingTime,
     );
     if (date) {
+      const arrivals =
+        replacementSource?.requestEntryIds.filter(
+          (_, i) => targetOf(replacementSource!.changes[i]!) === "in",
+        ) ?? [];
+      const savedAssignments = await savedTipAssignments(tx, arrivals);
       for (const [index, change] of payload.changes.entries()) {
         if (!("missingKind" in change.target) || change.target.missingKind !== "in") continue;
+        const source = arrivals.shift();
+        const changes = source && savedAssignments.get(source);
+        if (changes) {
+          // Keep the original assignment for the worker's version if they disagree.
+          await tx.insert(tipAssignments).values({ entryId: entryIds[index]!, changes });
+          continue;
+        }
         await saveTipAssignments(
           tx,
           entryIds[index]!,
