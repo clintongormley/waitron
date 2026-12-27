@@ -3373,9 +3373,9 @@ async function refundKeptTip(
   overpaid = false,
   drawers: { id: string; name: string }[] | null = null,
   keys = "",
-  openOnly: boolean | { destinations: object[]; payments: object[]; noDrawer?: true } = false,
+  opened: boolean | { destinations: object[]; payments: object[]; noDrawer?: true } = false,
 ) {
-  const given = typeof openOnly === "object" ? openOnly : undefined;
+  const given = typeof opened === "object" ? opened : undefined;
   const keptAt = "2026-12-01T21:41:00Z";
   const { el, fetcher } = await mount(
     findBillApi(async ({ pathname }, _signal, body) => {
@@ -3404,7 +3404,7 @@ async function refundKeptTip(
                 available: true,
                 reason: null,
               },
-              ...(openOnly
+              ...(opened
                 ? [{ method: "card", paymentId: "card", maximum: "2.00", available: true }]
                 : []),
             ],
@@ -3460,7 +3460,7 @@ async function refundKeptTip(
   await userEvent.click(refund());
   await vi.waitFor(() => expect(sheet().querySelector("[data-way]")).toBeTruthy());
   expect(amountField(sheet())).toMatchObject({ label: "Amount to refund", value: "5.00" });
-  if (openOnly) return { sheet, fetcher, refund };
+  if (opened) return { sheet, fetcher, refund };
   if (keys) {
     const pad = sheet().querySelector("till-numeric-pad")!;
     const press = (key: string) =>
@@ -3560,7 +3560,10 @@ it("asks for an amount up to the whole kept tip under its field, and offers no f
       throw new TypeError("disconnected");
     },
     false,
-    [{ id: "bar", name: "Bar" }],
+    [
+      { id: "bar", name: "Bar" },
+      { id: "side", name: "Side" },
+    ],
   );
   const type = async (value: string) => {
     const input = amountField(sheet())!.shadowRoot!.querySelector("input")!;
@@ -3701,6 +3704,74 @@ it.each([
     expect(getComputedStyle(line).fontSize).toBe("14px");
 });
 
+const lateWays = (from: object, cards: object[]) => [
+  offer("cash", "5.00", from),
+  ...cards.map((card) => offer("card", "2.00", card)),
+];
+it.each([
+  ["to the card", lateWays(byCard, [byCard]), ["card 2.00"]],
+  ["only what was paid in cash", lateWays({ shares: both }, [byCard]), ["cash 3.00"]],
+  ["nothing, with no other way", lateWays(byCard, []), []],
+])("refunds %s once Cash turns out to have no drawer", async (_, destinations, expected) => {
+  const { sheet, fetcher } = await refundKeptTip(
+    ...(["cash", both, () => json({ refund: { state: "completed" } }), true, null, ""] as const),
+    { payments: [{}, {}], destinations },
+  );
+  const el = (sheet().getRootNode() as ShadowRoot).host as Screen;
+  el.equipment = { roles: [], drawerPrinterId: null };
+  await el.updateComplete;
+  pastEarlyPress();
+  sheet().querySelector<HTMLElement>("[data-refund-continue]")?.click();
+  await vi.waitFor(() => expect(sheet().querySelector("[data-refund-continue]")).toBeNull());
+  const sends = fetcher.mock.calls.filter(([url]) => String(url).endsWith("/refunds"));
+  expect(sends.map(([url]) => String(url).split("/").at(-2))).toEqual(
+    expected.map((sent) => sent.split(" ")[0]),
+  );
+  for (const [i, [, init]] of sends.entries()) {
+    const ask = JSON.parse(String(init!.body));
+    expect([ask.appliedAmount, ask.cashInstead]).toEqual([expected[i]!.split(" ")[1], undefined]);
+  }
+});
+
+it("sends after a PIN the refund that was pressed, though Cash has since lost its drawer", async () => {
+  const cards = [
+    { paymentId: "first", amount: "2.00" },
+    { paymentId: "second", amount: "3.00" },
+  ];
+  const answers = [
+    json({ error: { code: "authorization.not_permitted" } }, 403),
+    json({ refund: { state: "completed" } }),
+  ];
+  const { sheet, fetcher, refund } = await refundKeptTip(
+    "cash",
+    cards,
+    () => answers.shift()!,
+    true,
+    [bar],
+    "",
+    { payments: [{}, {}], destinations: lateWays({ shares: cards }, [{ paymentId: "first" }]) },
+  );
+  const drawer = () => sheet().querySelector("wt-combobox[name=drawer]");
+  await vi.waitFor(() => expect(drawer()).toBeTruthy());
+  drawer()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
+  pastEarlyPress();
+  await userEvent.click(refund());
+  const root = sheet().getRootNode() as ShadowRoot;
+  const approval = () => root.querySelector("till-supervisor-override-dialog");
+  await vi.waitFor(() => expect(approval()).toBeTruthy());
+  const el = root.host as Screen;
+  el.equipment = { roles: [], drawerPrinterId: null };
+  await el.updateComplete;
+  approval()!.dispatchEvent(
+    new CustomEvent("override-confirm", { detail: { personId: "manager", pin: "1234" } }),
+  );
+  await vi.waitFor(() => expect(words(sheet())).toContain("Give the customer €5.00 in cash."));
+  const sent = fetcher.mock.calls.filter(([url]) => String(url).endsWith("/refunds"));
+  expect(sent.map(([, init]) => JSON.parse(String(init!.body)))).toMatchObject(
+    Array(2).fill({ appliedAmount: "5.00", split: true, drawer: "bar", cashInstead: true }),
+  );
+});
+
 it.each([
   ["whose cash was never counted", [bar], { uncountedCash: true }],
   ["where no till uses a drawer", [], {}],
@@ -3750,7 +3821,10 @@ it("requires a drawer choice and sends a kept tip from two payments in one cash 
       ],
       () => json({ refund: { state: "completed" } }),
       false,
-      [{ id: "bar", name: "Bar" }],
+      [
+        { id: "bar", name: "Bar" },
+        { id: "side", name: "Side" },
+      ],
     );
     const sends = () => fetcher.mock.calls.filter(([url]) => String(url).endsWith("/refunds"));
     expect(sends()).toHaveLength(0);
