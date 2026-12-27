@@ -14,14 +14,14 @@ Na pantalla do servidor podes ver a vista previa dun informe de problema novo, p
 Para gardar un ficheiro sobre un problema no panel, preme a icona de conversa cun signo de exclamación
 na barra superior (**Informa dun problema**). Tamén podes facelo antes de iniciar sesión.
 Se non ves o botón, abre o panel por HTTPS.
-Coa sesión iniciada e con conexión, abre **Detalles técnicos** para revisar o ficheiro. Preme **Informa dun problema** para gardalo no servidor para os responsables e administradores. Antes de iniciar sesión, sen conexión ou con acceso só para inspeccionar facturas, só podes descargalo. O envío a Cloud é un paso á parte despois de gardalo.
+Coa sesión iniciada e con conexión, abre **Detalles técnicos** para revisar o ficheiro. Preme **Informa dun problema** para gardalo no servidor para os responsables e administradores. Antes de iniciar sesión, sen conexión ou con acceso só para inspeccionar facturas, podes ver a vista previa na pantalla do servidor ou descargalo noutro dispositivo. O envío a Cloud é un paso á parte despois de gardalo.
 
 Se en **Detalles técnicos** aparece **Informe adxunto para Cloud**, revísao antes de gardar. Despois de gardar, preme **Envía a Waitron Cloud** para envialo. Inclúe os códigos de erro, a versión de Waitron e datos básicos da instalación. O servidor indica se Cloud o recibiu ou se volverá tentar envialo. Se o envías cunha descrición, a descrición queda no servidor ata que a revise un administrador. Se es administrador, envías directamente a túa propia descrición.
 
 Durante a configuración, escolle **Informa dun problema** na cabeceira. Podes gardar un informe
 mesmo se o servidor non responde ou se a páxina que xa tes aberta perde a conexión.
 
-Para gardar o ficheiro, describe o que pasou, revisa a vista previa da descarga e escolle **Descarga o informe**.
+Noutro dispositivo, describe o que pasou, revisa a vista previa da descarga e escolle **Descarga o informe**.
 A descarga inclúe a descrición e a actividade recente deste navegador. Non inclúas contrasinais,
 datos de pagamento nin información persoal na descrición.
 

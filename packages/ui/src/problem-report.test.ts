@@ -28,8 +28,9 @@ class ReportHost extends LitElement {
   build = "v1.3.0";
   locale = "en-GB";
   cloud?: ReportDialogCloud;
+  surface: "dashboard" | "setup" = "dashboard";
   readonly report = new ProblemReportController(this, () => ({
-    app: "dashboard",
+    app: this.surface,
     build: this.build,
     locale: this.locale,
     trail: diag.snapshot(),
@@ -167,6 +168,15 @@ it("freezes the opening activity and facts while description edits update the pr
   ).toBe(false);
 });
 
+it("keeps the Setup download when guides open on the box", async ({ onTestFinished }) => {
+  document.documentElement.setAttribute("data-box-guides", "");
+  onTestFinished(() => document.documentElement.removeAttribute("data-box-guides"));
+  const { dialog } = await fixture((host) => {
+    host.surface = "setup";
+  });
+  expect(download(dialog)).not.toBeNull();
+});
+
 it("keeps the problem preview without Download on the box", async ({ onTestFinished }) => {
   document.documentElement.setAttribute("data-box-guides", "");
   onTestFinished(() => document.documentElement.removeAttribute("data-box-guides"));
@@ -174,6 +184,7 @@ it("keeps the problem preview without Download on the box", async ({ onTestFinis
   await describeProblem(dialog, description);
   expect(preview(dialog)).toContain(description);
   expect(download(dialog)).toBeNull();
+  expect(dialog.shadowRoot!.textContent).not.toContain("problem_report.scope");
 });
 
 it("downloads exactly the visible file, releases its URL and makes no network or storage write", async () => {

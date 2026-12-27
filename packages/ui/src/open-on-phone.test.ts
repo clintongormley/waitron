@@ -1,3 +1,4 @@
+import "./components/wt-row-actions.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, mount } from "./test-helpers.js";
 import { registerPhoneActions } from "./open-on-phone.js";
@@ -41,4 +42,13 @@ it("diverts browser downloads and printing into one phone window and returns foc
   dialogs[0]!.querySelector("wt-button")!.click();
   await vi.waitFor(() => expect(dialogs[0]!.isConnected).toBe(false));
   await vi.waitFor(() => expect(document.activeElement).toBe(action));
+  const menu = await mount('<wt-row-actions label="Actions for Ada"></wt-row-actions>');
+  menu.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!.focus();
+  saveFile(new Blob(), "file.txt");
+  await vi.waitFor(() =>
+    expect(
+      document.querySelector('[data-phone-dialog] [role="img"]')?.getAttribute("aria-label"),
+    ).toBe("Open on your phone"),
+  );
+  document.querySelector<HTMLElement>("[data-phone-dialog] wt-button")!.click();
 });

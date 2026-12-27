@@ -65,13 +65,17 @@ export function openOnPhone(options: PhoneWindow, opener: HTMLElement, url: URL)
   const root = opener.getRootNode();
   const action = root instanceof ShadowRoot && root.host.matches("wt-button") ? root.host : opener;
   const labelText = action.matches("button, wt-button, a") ? action.textContent?.trim() : "";
+  const actionName =
+    root instanceof ShadowRoot && root.host.matches("wt-row-actions")
+      ? options.heading
+      : action.getAttribute("aria-label") || labelText || options.heading;
   const own = url.origin === location.origin;
   const address = () => {
     const label = options.shortAddress ? url.origin : url.href;
     return html` ${own ? options.network : nothing}
       <div
         role="img"
-        aria-label=${action.getAttribute("aria-label") || labelText || options.heading}
+        aria-label=${actionName}
         style="display:flex;width:var(--wt-authenticator-qr-size);max-width:100%;margin:var(--wt-space-4) auto"
       >
         ${unsafeHTML(qrSvg(url.href))}

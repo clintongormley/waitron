@@ -1271,6 +1271,8 @@ client. No screen calls them yet.
   with your phone. Waitron printers still print as usual. Make the recovery pack on another
   device. The box’s Dashboard shows replacement sign-in codes for copying by hand
   (watcher, 27 December 2026, 18:19).
+  The box’s Dashboard omits Download for a new problem report. Its preview stays in that browser
+  (watcher, 27 December 2026 at 19:30).
 
 - **Waitron Cloud keeps no spare of a restaurant's master key (owner, 2026-12-24 18:01,
   "No spare (Recommended)", replacing that day's 13:17 "Cloud can hold a spare").** Waitron holds no

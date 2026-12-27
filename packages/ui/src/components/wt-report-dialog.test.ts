@@ -416,9 +416,9 @@ test.each(["sent", "queued"] as const)(
 );
 
 test("the box keeps Send after a local save without offering Download", async () => {
-  document.documentElement.setAttribute("data-box-guides", "");
-  onTestFinished(() => document.documentElement.removeAttribute("data-box-guides"));
   const { el } = await cloudReady();
+  el.hideDownload = true;
+  await el.updateComplete;
   await saveLocal(el);
   expect(sendButton(el)!.disabled).toBe(false);
   expect(download(el)).toBeNull();

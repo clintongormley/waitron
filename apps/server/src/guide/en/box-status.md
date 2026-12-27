@@ -14,14 +14,14 @@ On the box’s own screen you can preview a new problem report, but you cannot d
 To keep a file about a problem in the dashboard, choose the speech-bubble button with an exclamation mark
 in the top banner (**Report a problem**). You can use it before signing in too. Open the dashboard
 over HTTPS if the button is missing.
-When signed in and online, open **Technical details** to check the file. Choose **Report a problem** to save it on the box for managers and administrators. Before signing in, while offline or with access only to inspect invoices, you can only download it. Sending to Cloud is a separate step after saving.
+When signed in and online, open **Technical details** to check the file. Choose **Report a problem** to save it on the box for managers and administrators. Before signing in, while offline or with access only to inspect invoices, you can preview it on the box’s screen or download it on another device. Sending to Cloud is a separate step after saving.
 
 If **Technical details** shows a **Cloud attachment**, check it before saving. After saving, choose **Send to Waitron Cloud** to send it. It contains error codes, the Waitron version and basic installation details. The box tells you whether Cloud received it or the box will try again. If you send it with a description, the description waits on the box for an administrator to review. As an administrator, you send your own description directly.
 
 During setup, choose **Report a problem** in the page header. You can keep a report even if
 the box cannot answer or this already-open page loses its connection.
 
-To keep a file, describe what happened, check the download preview and choose **Download report**.
+On another device, describe what happened, check the download preview and choose **Download report**.
 The download includes your description and this browser’s recent activity. Keep passwords,
 payment details and personal information out of your description.
 

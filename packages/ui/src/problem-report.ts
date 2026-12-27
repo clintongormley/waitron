@@ -152,6 +152,7 @@ export class ProblemReportController implements ReactiveController {
       .reportId=${this.snapshot?.id}
       .preview=${file?.text ?? ""}
       .validationError=${file ? "" : validationError}
+      .hideDownload=${this.snapshot?.app === "dashboard" && document.documentElement.hasAttribute("data-box-guides")}
       .downloadError=${this.downloadError}
       .opener=${this.opener}
       .beforeClose=${this.beforeClose}

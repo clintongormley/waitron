@@ -1218,7 +1218,7 @@ What each element sends, and what its code does not show at a glance:
   mark is decorative. A screen that needs another size or margin sets it on `.large-success-mark`
   in its own styles, after the shared ones.
 - `wt-report-dialog`: give it a stable `beforeClose`. Closing, changing `cloud` or removing the dialog
-  cancels its preview, save or send request. On the box’s own screen, the problem report dialog omits Download because the draft belongs to that browser. For local saving, supply `copy.local`, the
+  cancels its preview, save or send request. Dashboard sets `hideDownload` on the box’s own screen. It hides Download and the sentence about keeping a file. For local saving, supply `copy.local`, the
   controller’s `reportId` and `saveProblemReport` on the client. While the report is open, the controller listens for connection changes and hides saving and Cloud delivery offline. Before saving, **Technical details** contains the file
   and any Cloud attachment. After saving, the dialog hides both previews and offers Cloud delivery
   if available.
