@@ -138,7 +138,46 @@ watching=$!
 const applyOffered = (version) =>
   `A950_OFFER=/opt/waitron-host/a950-offer-${version}.json PATH=/opt/waitron-host/a950-bin:$PATH flock -n /opt/waitron.upgrade.lock ${cli} apply-offered-upgrade /opt/waitron 0.0.1 ${version} /opt/waitron-host/a950-trust /bin/bash /opt/waitron-host/prepare-next.sh | tee /opt/waitron/a950-outcome.json`;
 
-export function upgradeStage({ offered = false } = {}) {
+// A bucket inside the emulated PC: the S3 server from the app's own image, as a host service.
+const bucketStage = `
+copy=$(docker create a950-next)
+mkdir -p /opt/a950-bucket/data/rehearsal /opt/a950-bucket/meta
+docker cp "$copy":/usr/local/bin/versitygw /opt/a950-bucket/versitygw
+docker rm -v "$copy"
+printf '%s' ${quote(`[Unit]
+Before=docker.service
+[Service]
+Environment=ROOT_ACCESS_KEY_ID=rehearsal ROOT_SECRET_ACCESS_KEY=SYNTHETIC-bucket-secret
+ExecStart=/opt/a950-bucket/versitygw --port 127.0.0.1:7070 --region us-east-1 posix --sidecar /opt/a950-bucket/meta /opt/a950-bucket/data
+Restart=always
+[Install]
+WantedBy=multi-user.target
+`)} >/etc/systemd/system/a950-bucket.service
+systemctl enable a950-bucket.service
+# The new version never answers healthy, and the box waits longer, so its Litestream has time to run.
+sed -i 's/compose:tojson/compose:(.services.app.healthcheck.test=["CMD","false"]|tojson)/' /opt/waitron-host/prepare-next.sh
+grep -q '"CMD","false"' /opt/waitron-host/prepare-next.sh
+sed -i 's/"--wait-timeout", "180"/"--wait-timeout", "600"/; s/performance.now() + 180_000/performance.now() + 600_000/' /opt/waitron-host/box/upgrades/host.mjs
+test "$(grep -cF -e '"--wait-timeout", "600"' -e 'performance.now() + 600_000' /opt/waitron-host/box/upgrades/host.mjs)" = 2
+`;
+// Litestream moves its counter about a minute after it starts. The server also saves its first note
+// of the day about the copy then, so the counter reads as missing until that note is there.
+const bucketReads = `
+copied() { find /opt/a950-bucket/data/rehearsal -name '*.ltx' -printf '%P\\n' | cut -d/ -f1 | sort -u; }
+counter() { ${run(`import {DatabaseSync} from 'node:sqlite'; const db=new DatabaseSync('/var/lib/docker/volumes/waitron_state/_data/venue/venue.db',{readOnly:true}); try { console.log(db.prepare("select seq from _litestream_seq where exists (select 1 from settings where module='backup_watch')").get().seq); } finally {db.close()}`)}; }
+`;
+const bucketBefore = `${bucketReads}
+for attempt in $(seq 1 120); do if [ -n "$(copied)" ] && counter 2>/dev/null; then break; fi; sleep 5; done
+counter
+before=$(copied)
+test -n "$before"
+`;
+const killOnceCopied = `base=$(counter)
+   until [ "$(copied)" != "$before" ] && now=$(counter) && [ "$now" != "$base" ]; do sleep 1; done
+   echo "A950_COPIED: counter $base to $now, folders $(copied | tr '\\n' ' ')"
+   kill -9 "$pid"`;
+
+export function upgradeStage({ offered = false, bucket = false } = {}) {
   const prepare = run(
     `import fs from 'node:fs'; const compose=fs.readFileSync('/opt/waitron/compose.yml','utf8'); const config=JSON.parse(compose); console.log(JSON.stringify({compose,images:Object.fromEntries(Object.entries(config.services).map(([name,s])=>[name,s.image]))}));`,
   );
@@ -160,14 +199,14 @@ printf '%s' ${quote(shim)} >/opt/waitron-host/probe-bin/cp
 chmod 700 /opt/waitron-host/probe-bin/cp
 printf '%s' ${quote(dockerShim)} >/opt/waitron-host/probe-bin/docker
 chmod 700 /opt/waitron-host/probe-bin/docker
-${offered ? offeredStage : ""}timedatectl set-ntp true
+${offered ? offeredStage : ""}${bucket ? bucketStage : ""}timedatectl set-ntp true
 sync
 echo A950_STAGED
 systemctl poweroff
 `;
 }
 
-export function upgradePayload(mode) {
+export function upgradePayload(mode, { bucket = false } = {}) {
   if (mode === "manual")
     return `set -euxo pipefail
 ${start}
@@ -227,10 +266,10 @@ echo A950_RESTORED_OK
     return `set -euxo pipefail
 ${start}
 ${opened}
-${runningImages} >/opt/waitron/a950-old-images.json
+${bucket ? bucketBefore : ""}${runningImages} >/opt/waitron/a950-old-images.json
 docker events --filter type=container --format '{{json .}}' >/opt/waitron/a950-events.json &
 events=$!
-${onceListening('kill -9 "$pid"')}
+${onceListening(bucket ? killOnceCopied : 'kill -9 "$pid"')}
 ${applyOffered("0.0.2")}
 # "(running)" here would mean a server too slow for the three minutes, not the one killed below.
 jq -e '.status=="rolled-back" and .reason=="the new version did not open (stopped)"' /opt/waitron/a950-outcome.json

@@ -40,6 +40,9 @@ const { caseName, runDir } = parseRigArgs(process.argv.slice(2));
 const notLockedCase = caseName === "installed-not-locked";
 const upgradeCase = ["upgrade-manual", "upgrade-power-cut", "upgrade-goes-back"].includes(caseName);
 if (upgradeCase && !process.env.B3_UPGRADE_STATE) throw new Error("B3_UPGRADE_STATE must be set");
+const bucket = process.env.B3_UPGRADE_BUCKET === "1";
+if (bucket && caseName !== "upgrade-goes-back")
+  throw new Error("B3_UPGRADE_BUCKET is for upgrade-goes-back only");
 // An emulated PC is slower than a real box, so the rehearsal lifts these limits inside it.
 // Each entry ends with how many lines of the file hold the limit.
 const liftedLimits = [
@@ -1021,7 +1024,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
       const { upgradeStage, upgradePayload } = await import("./upgrade.mjs");
       const stage = await boot("upgrade-stage", false, "A950_STAGED", 6300000, undefined, {
         stage: true,
-        payload: upgradeStage({ offered: caseName === "upgrade-goes-back" }),
+        payload: upgradeStage({ offered: caseName === "upgrade-goes-back", bucket }),
       });
       await stage.finish();
       const modes = {
@@ -1037,13 +1040,18 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
         ],
         "upgrade-goes-back": [
           ["goes-back", "A950_WENT_BACK_OK"],
-          ["cut-opening", "A950_CUT"],
-          ["opened-again", "A950_OPENED_AGAIN_OK"],
+          // With a bucket the offered version never answers healthy, so it cannot open again.
+          ...(bucket
+            ? []
+            : [
+                ["cut-opening", "A950_CUT"],
+                ["opened-again", "A950_OPENED_AGAIN_OK"],
+              ]),
         ],
       }[caseName];
       for (const [mode, marker] of modes) {
         const guest = await boot(`upgrade-${mode}`, false, marker, 6300000, undefined, {
-          payload: upgradePayload(mode),
+          payload: upgradePayload(mode, { bucket }),
         });
         if (marker === "A950_CUT") await guest.cut();
         else await guest.stop();

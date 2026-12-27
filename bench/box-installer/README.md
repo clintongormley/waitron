@@ -250,6 +250,13 @@ the new server as soon as that listens and requires the old version, with the sa
 orders. It then offers another version, cuts the power while that opens, and requires Waitron to
 open on it by itself at the next start.
 
+Set `B3_UPGRADE_BUCKET=1` to run the first half of `upgrade-goes-back` with a bucket. The state
+archive must then name the bucket `rehearsal` at `http://127.0.0.1:7070`, region `us-east-1`, with
+the access key `rehearsal` and the secret `SYNTHETIC-bucket-secret`; an S3 server from the app's own
+image answers there inside the emulated PC. The new version never answers healthy, and it is killed
+only once Litestream has written a new folder to the bucket and moved its counter in `venue.db`. The
+box waits ten minutes for it instead of three.
+
 These current-build synthetic checks create no qualified historical release in the index.
 
 ## Remove the rehearsal resources
