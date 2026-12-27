@@ -1885,3 +1885,41 @@ it.each([100, 300])(
     }
   },
 );
+
+it("keeps the full invoice’s 130 dishes when the third box already holds the receipt", async () => {
+  const venue = await preparedVenue();
+  const bill = await tabWith(venue, ...Array<string>(130).fill("Small beer"));
+  await sale.payPart(venue, bill, { cash: "390.00" });
+  const id = await sale.saleOf(venue, bill);
+  const second = await takeOver(venue, "N", undefined, true);
+  const third = await takeOver(second, "M");
+  const { invoiceSaleId } = await sale.makeFullInvoice(venue.app, venue.cookie, id);
+  await comesBack(venue, second);
+  const held = third.db.all<{ nodeId: string; sifId: string; after: number }>(
+    sql`select node_id as nodeId, sif_id as sifId, secuencia as "after" from verifactu_records where sale_id = ${id}`,
+  );
+  const snapshot = await inTx(second, (tx) => returns.readReturnedOriginals(tx, held));
+  expect(snapshot.sales.map((row) => row.id)).toContain(id);
+  for (const batch of returns.makeReturnedBatches(snapshot))
+    expect(
+      await inTx(third, (tx) =>
+        returns.receiveReturnedOriginals(tx, second.cfg.nodeId, batch, new Date(), {
+          others: { destinationNodeId: third.cfg.nodeId },
+        }),
+      ),
+    ).toMatchObject({ complete: true });
+  const lines = sql`select id from sale_lines where sale_id = ${invoiceSaleId} order by line_no`;
+  expect(venue.db.all(lines)).toHaveLength(130);
+  const preview = await send(
+    third.app,
+    third.cookie,
+    "POST",
+    `/api/transactions/${id}/give-back/preview`,
+    sale.ask("goodwill", "5.00", { way: "cash" }),
+  );
+  expect(preview).toMatchObject({
+    status: 200,
+    json: { parts: [{ kind: "correction", amount: "5.00", way: "cash" }] },
+  });
+  expect(third.db.all(lines)).toEqual(venue.db.all(lines));
+});

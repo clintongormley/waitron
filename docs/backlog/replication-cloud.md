@@ -416,12 +416,17 @@ box taken over last (`newestVersionFirst`), not from the version stored last. Tw
 
 When the old box issued a full invoice for A/1 and the new box replaced the refused receipt A/1, both documents stood for €37.00 each without an alert (lane L, #7382, 26 December 2026).
 
-Use matching versions on both boxes. A confirmed return does not send missing dishes again after
-an upgrade. In [A2443](../superpowers/plans/2026-12-26-i-a2443-return-lines.md) server tests,
-the new box used the old box’s invoice lines to refund €5 against a €25 full invoice or replacement.
-If the sale and its required records cannot fit with the dishes in a fresh 256 KiB batch, the
-old box leaves out all the dishes for that sale. In the 300-dish example the invoice arrived,
-but the new box refused the refund because the items were missing.
+Use matching versions on both boxes. In a review run on 27 December 2026, the new box
+confirmed a return without dishes. A later return pass using the same databases sent the
+missing line. The run did not test a restart or an upgrade on real boxes.
+
+In [A2443](../superpowers/plans/2026-12-26-i-a2443-return-lines.md) server tests, the new box
+used the old box’s invoice lines to refund €5 against a €25 full invoice or replacement.
+If linked records and dishes exceed 256 KiB, the sender first leaves out dishes for parent
+sales whose records are outside the group. That kept all 130 dishes on an invoice forwarded
+to a third box that already held the receipt. If the group still exceeds the limit, the
+sender leaves out all its dishes. In the 300-dish example the receipt arrived, but the
+new box refused the refund because the items were missing.
 
 **A2463. Returned corrections still lack their lines.** In Lane L’s trial the old box sold and
 fully refunded a €25 steak after the copy. With only the sale lines returned, Top sellers and

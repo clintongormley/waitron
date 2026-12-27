@@ -943,6 +943,11 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
       .map((id) => departments.get(id)!);
     unit.deliveries = group.flatMap((r) => deliveries.get(r.id) ?? []);
     if (!returnBatchFits(unit)) {
+      // A receipt outside the requested range can already be on the receiving box.
+      const issued = new Set(group.map((record) => record.sale_id));
+      unit.sales = unit.sales.map((sale) => (issued.has(sale.id) ? sale : withoutLines(sale)));
+    }
+    if (!returnBatchFits(unit)) {
       // Keep linked records together even when their optional dishes cannot travel.
       unit.sales = unit.sales.map(withoutLines);
     }

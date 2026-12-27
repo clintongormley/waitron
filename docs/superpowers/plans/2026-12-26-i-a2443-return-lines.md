@@ -15,7 +15,7 @@ Orders already draws each invoice with its own link in `order-detail-dialog.ts` 
 ## One pull request
 
 - [ ] **Refund.** In `return-both-corrected.test.ts`, compare both boxes’ line IDs. Watch the €5 cash preview fail after return, then succeed. Submit twice with the same request. Expect **one €5 refund and one correction leaving €20**. Check the filed NF/1 names F/1 and its customer, or NR/1 names R/1. Check returned IDs on correction lines. Refuse another €25. Keep local issue as control. On A2420’s third box refund against the customer change on NX/1.
-- [ ] **Send.** Like A2409’s `paper`, put exact `sale_lines` in line order in one optional JSON text field `sale.lines` on receipts, full invoices and replacements only. Move parsing out of `handover-return.ts` for its 1,000-line cap. Each sale counts once towards 100 top-level rows. Dishes count only towards 256 KiB. If the sale and required records exceed that even in a fresh batch, omit all its dishes and send the records.
+- [ ] **Send.** Like A2409’s `paper`, put exact `sale_lines` in line order in one optional JSON text field `sale.lines` on receipts, full invoices and replacements only. Move parsing out of `handover-return.ts` for its 1,000-line cap. Each sale counts once towards 100 top-level rows. Dishes count only towards 256 KiB. If the group exceeds that in a fresh batch, omit dishes of parents outside the record range first (watcher, 27 December 02:50). If still too large, omit all dishes and send the records. Check a third box receives the 130 invoice lines and previews €5.
 - [ ] **Receive.** Strip `lines` for sale comparison and insertion. For matching new or held sales check columns, sale ID, parents, deposits and absence of correction links. Insert together, parents first. Keep held rows on replay or omission. For bad lines, differing held rows (test changed cents), missing parent or missing deposit, skip that sale’s lines, log why through `ReturnedRecordsOwner` and answer complete. Check later invoices arrive directly and through another box. Preserve record and payment checks.
 - [ ] **Deposit.** In `advancesTakenOff` prefer the current box, then the box taken over last, then earliest issue. Copy a €22 deposit on €71.50. Both boxes finish the bill. After return refund €55 on NS/1. The accountant’s sheet must link A/1 to NS/1, never A/2.
 - [ ] **Orders** (watcher, 26 December 19:39). In `orders-detail.ts`, include the other box’s full invoice in the existing list. In `return-both-corrected.test.ts`, after repeated returns check A/1 shows F/1 and NX/1 once each, paid or unpaid. With one issuer show F/1 once. Keep the existing refund choice. Allow 15 product and 10 test lines within the totals.
@@ -25,11 +25,11 @@ Orders already draws each invoice with its own link in `order-detail-dialog.ts` 
 
 **Report limit.** In Lane L’s trial the old box sold and fully refunded a €25 steak after the copy. Returning only sale lines worsened dish and category reports from one steak (€22.73) to two (€45.46). Document this in A1342 and the PR. Lane L’s A2463 brings correction lines and `invoice_corrections` together once `correctedByBothBoxes` and `versionNamedBySql` stop relying on missing lines. Leave credits, bill payments, tips, schema and filing unchanged.
 
-Recheck invoice names, duplicate alerts, VAT totals, the tax-office list, top sellers, category sales, fiscal writes and immutability. Document matching versions and no backfill after confirmation.
+Recheck invoice names, duplicate alerts, VAT totals, the tax-office list, top sellers, category sales, fiscal writes and immutability. Document matching versions and the observed retry after confirmation.
 
 ```text
 Land-check:
-product: 160-250
+product: 160-300
 tests: 300-460
 files:
 - packages/fiscal-verifactu/src/handover-return.ts
