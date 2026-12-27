@@ -19,7 +19,7 @@ import type { Decimal } from "@waitron/shared";
 import { FILTER_TEXT_MAX } from "./find-bill-query.js";
 import { idSet } from "./find-bill-transactions.js";
 import { outstandingOf } from "./bill-payment-money.js";
-import { readPaymentsByBill } from "./bill-payment-rows.js";
+import { readPaymentsByBill, stillOwedOf } from "./bill-payment-rows.js";
 import { readIssuedSales } from "./sale-due.js";
 import {
   LIVE_ORDER_PLACE,
@@ -530,11 +530,10 @@ async function hydrateOrderRows(tx: Transaction, raw: RawRow[]): Promise<OrderRo
     tx,
     owing.filter((row) => row.sale_id !== null && row.status !== "open").map((row) => row.id),
   );
-  const uninvoiced = owing.filter((row) => row.sale_id === null).map((row) => row.id);
-  const { received } =
-    uninvoiced.length === 0
-      ? { received: new Map<string, Decimal>() }
-      : await readPaymentsByBill(tx, uninvoiced);
+  const { received, money } = await readPaymentsByBill(
+    tx,
+    owing.map((row) => row.id),
+  );
   const correctives = await readCorrectiveNumbers(
     tx,
     raw.flatMap((row) => row.sale_id ?? []),
@@ -564,7 +563,7 @@ async function hydrateOrderRows(tx: Transaction, raw: RawRow[]): Promise<OrderRo
           : row.sale_id !== null
             ? row.status === "open"
               ? centsToDecimal(reopened.get(row.id)!.owed)
-              : issued.get(row.id)!.amountDue
+              : stillOwedOf(money, row.id, issued.get(row.id)!.amountDue)
             : outstandingOf(total, received.get(row.id));
     }
     const displayed = row.order_total === undefined ? undefined : centsToDecimal(row.order_total);
