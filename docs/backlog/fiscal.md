@@ -1177,8 +1177,8 @@ the issue date alone. Under that rule each should carry the earlier of the print
 payment's day, no later than the day the business day ended; what is left is building it (lane L's
 review of #5763):
 
-_2026-12-26 (A2369): cancelling a dish, moving dishes, a discount or comp, and the splits in
-`till-draft-routes.ts` now issue a receipt only on a reopened bill._
+_2026-12-27 (A2369): cancelling a dish, moving dishes, a discount or comp, and the splits in
+`till-draft-routes.ts` no longer issue a receipt, on a reopened bill either._
 
 - **Cancelling a dish** so that a bill paid into the day before is paid exactly: the cancel's issue
   (`cancelCompletingBill`, `line-cancel-api.ts`) passes no payment moment, unchanged since #5662.

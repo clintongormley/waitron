@@ -626,6 +626,9 @@ A further **28 tests in 9 files** failed: `bill-reopen-settle` 6, `bill-overpaid
 Design rule change: a reopened bill's closing buttons, its word Reopened, the picker's line, the amber mark, the Key and the jobs list
 (P2, changes 2 to 8); the new frames replace the refund window's `2-reopened` and `2b-reopened-unchanged` (P2, change 9).
 
+_2026-12-27: PR 2 B built the button at a table through the first bill's €0.00 close, not `close-reopened`, with **Close, no changes** for an
+unchanged bill; the Counter's button is not built._
+
 ## PR 3: a reopened bill's customer (fiscal, later)
 
 Product 350-700, tests 700-1,400. Its own read comes later, with its Land-check block naming files.

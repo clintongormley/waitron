@@ -35,7 +35,7 @@ que l’introduïsca. També pot aplicar els seus propis descomptes per damunt d
 del PIN torna al pas anterior, i no s’aplica cap descompte. De manera predeterminada, tot el personal pot aplicar descomptes dins dels límits, i
 els supervisors, encarregats i administradors poden aprovar-los.
 
-Si un descompte deixa el compte sense res per pagar, el compte continua obert fins que el [tanques](table-service.md#close-paid-bill). Un compte reobert es tanca sol.
+Si un descompte deixa el compte sense res per pagar, el compte continua obert fins que el [tanques](table-service.md#close-paid-bill).
 
 Si canvies els extres o la variant d’un plat amb un import descomptat, tria **Conserva**, **Canvia l’import**
 o **Trau**. Amb **Canvia l’import**, escriu el nou import de descompte en el teclat numèric i toca **Confirma**.
@@ -659,8 +659,7 @@ compte** i **Encara no s’ha començat** envien la cancel·lació immediatament
 pregunta **Per què?** i necessita un motiu. **Ja començat, es cobra** pregunta **Per què?
 (opcional)**: toca un motiu, o **Sense motiu** al final de la llista. Un motiu que necessita una nota
 et demana **Afig unes paraules**: escriu-les i envia-les amb el botó. Qualsevol altre motiu envia la
-cancel·lació amb un toc. En un compte reobert, si el full s’atura i mostra el total del compte abans i després, toca el
-botó per a enviar la cancel·lació. Llevar el cobrament d’un plat començat pot necessitar el PIN
+cancel·lació amb un toc. Llevar el cobrament d’un plat començat pot necessitar el PIN
 d’algú amb **Aprova descomptes**. Aleshores el full demana **Qui ho aprova** i el seu PIN.
 **Cancel·la** en eixe pas torna al pas anterior, i no es cancel·la res.
 
@@ -991,8 +990,7 @@ tots es queden on estan.
 
 Per a cancel·lar diversos plats enviats, selecciona’ls de la mateixa manera i toca **Cancel·la** amb
 el nombre de plats. Tria una resposta per a tots. Si cal un motiu o el PIN d’un encarregat,
-introduïx-lo una sola vegada. Si la cancel·lació tancara un compte reobert, compara els dos totals abans de
-confirmar. Si algun plat no es pot cancel·lar, tots els plats es queden com estaven.
+introduïx-lo una sola vegada. Si algun plat no es pot cancel·lar, tots els plats es queden com estaven.
 
 Si marques un plat com a servit per error en un compte obert, toca la seua fila i tria
 **Desfés el marcatge**. Una vegada que hages servit alguna porció, toca **Opcions**
@@ -1402,10 +1400,12 @@ Si has cobrat de més, tria **Retorna** o **Conserva com a propina** a **Tanca l
 Quan conserves tot el que has cobrat de més com a propina, es registren el teu nom i l’hora.
 Quan cada compte estiga resolt, torna a triar **Tanca la taula**.
 
-Si en la taula no queda res per pagar, però un compte amb plats encara està obert i no s’ha reobert,
+Si en la taula no queda res per pagar, però un compte amb plats encara està obert,
 **Tanca la taula** el mostra amb **Tiquet per imprimir** o **Factura per imprimir**, o amb
 **Tiquet per emetre** o **Factura per emetre** si este dispositiu no té permís per a imprimir-lo
-o s’envia per correu.
+o s’envia per correu. Si un compte torna a estar obert i el seu tiquet o la seua factura continua vigent,
+hi diu **Tiquet corregit per imprimir**, **Factura corregida per imprimir**, **Tiquet corregit per emetre** o
+**Factura corregida per emetre**, o **Sense canvis** si no ha canviat res.
 Tria **Tanca la taula** en eixa finestra per a tancar eixos comptes, emetre el tiquet o la factura completa
 de cada un i tancar la taula. Si queda algun plat per servir, la caixa t’ho pregunta quan els comptes ja
 estan tancats. Si este dispositiu no té impressora de tiquets o no pot imprimir tiquets, els comptes es
@@ -1653,7 +1653,7 @@ tries una altra taula, els plats van a un compte nou allí i tu et quedes en est
 baix et diu quants plats es mouran i on aniran. Prem-lo per a confirmar.
 **Compte nou** obri el compte nou en esta taula.
 Cada plat conserva el seu torn i continua enviat, alliberat de l’espera o servit, com estava. Quan
-els pagaments coincidixen amb el que queda, [tanca el compte](table-service.md#close-paid-bill). Un compte reobert es tanca sol.
+els pagaments coincidixen amb el que queda, [tanca el compte](table-service.md#close-paid-bill).
 
 Si un compte està configurat per a una factura completa i mous tots els plats a un compte que no
 nomena el mateix client, la caixa pregunta primer: tria el client a qui es facturen els plats, o
@@ -1806,7 +1806,8 @@ plat arriba al temps de **Demora a partir de** de la seua estació. **Plats de c
 que la taula ha esperat almenys cinc minuts i que cap plat va amb retard.
 
 **Corregix el tiquet** o **Corregix la factura** en ambre vol dir que un compte de la taula torna a
-estar obert i que el seu tiquet o la seua factura continua vigent. L’avís s’hi queda fins que es tanca eixe compte.
+estar obert i que el seu tiquet o la seua factura continua vigent. L’avís s’hi queda fins que es
+[tanca](table-service.md#close-paid-bill) eixe compte.
 
 Si també treballes en un taulell, mira en **Taulells**, en el selector de zones, quantes comandes té
 a punt. En **Totes les zones**, una comanda amb retard ocupa el lloc del nombre de comandes a punt.
@@ -2279,9 +2280,6 @@ Si els clients han pagat 5,00 € de més i els volen deixar de propina, tria **
 Es registren els 5,00 € sencers, tant si han pagat en efectiu com amb targeta o de les dos maneres.
 Pots fer-ho encara que el local haja desactivat les propines en cobrar.
 
-Després de la devolució en un compte reobert de 0,00 €, tria **Efectiu** o **Targeta** i
-**Confirma el cobrament** per 0,00 € per a tancar-lo.
-
 **Un tiquet o una factura propis.** Quan un client paga part d’un compte que encara no té factura,
 **Cobra** comença en **Pagament parcial**. Si el client vol el seu propi document, tria l’opció del
 costat. Diu **Factura separada** quan el pagament té dades de factura completa i **Tiquet separat** en
@@ -2465,9 +2463,18 @@ Si este dispositiu no té cap impressora assignada per al document, el botó d�
 després obri **Document per al client**. Tria allí una altra impressora, o
 **Envia per correu electrònic** quan s’oferisca.
 
+En una taula, si un compte torna a estar obert i el seu tiquet o la seua factura continua vigent, els botons són
+**Imprimix el tiquet corregit** i **Envia el tiquet corregit**, o **Imprimix la factura corregida** i
+**Envia la factura corregida**. Fes abans tots els canvis: un sol document corregit els arreplega tots.
+Si no ha canviat res, **Tanca sense canvis** tanca el compte sense emetre res. Si un cobrament, una
+devolució o els diners de més que es deixen de propina deixen el compte pagat exactament, es tanca sol.
+
+Fins que no tanques eixe compte, no el pots unir amb un altre, moure ni emportar-te’l amb **Separa la taula**, ni unir
+la seua taula a una altra, ni moure els seus comensals a una altra zona.
+
 Estos botons no apareixen mentre el compte té plats sense enviar, excepte en un Taulell que cobra abans
 d’enviar, on també envien els plats. Tampoc apareixen mentre hi ha un pagament amb targeta o una
-devolució en curs, en un compte reobert ni en un compte de 0,00 € que només té una propina.
+devolució en curs, en un compte reobert del Taulell ni en un compte de 0,00 € que només té una propina.
 
 ## Descompta el pagament d’una reserva {#booking-payment}
 

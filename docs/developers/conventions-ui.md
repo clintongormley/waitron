@@ -723,7 +723,7 @@ collecting, like every route that takes
 a payment, and Reopen bill need `payment.take` (C128; Reopen bill, A1887, owner 2026-12-06), which
 every built-in role holds by default. Closing a bill with nothing left to pay takes no
 money, so on a till whose profile allows `take-orders` it needs neither `payment.take` nor a payment
-action (A2369, 2026-12-24); a till without `take-orders`, and a reopened bill, still need both. Reopening in place (`POST /api/working-orders/:id/reopen`) a
+action (A2369, 2026-12-24; a reopened bill too, 2026-12-27); a till without `take-orders` still needs both. Reopening in place (`POST /api/working-orders/:id/reopen`) a
 bill whose receipt is from an earlier trading day also needs `sale.rectify`, the operator's or an
 approver's by PIN (O9, owner, 2026-12-08; tested in `apps/server/src/bill-reopen-api.test.ts`).
 Dishes removed at Finish table reopen their closed bill through the same `reopenBill`, which

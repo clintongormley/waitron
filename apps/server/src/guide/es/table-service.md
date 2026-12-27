@@ -52,7 +52,7 @@ fija un porcentaje máximo por artículo, un importe máximo por cuenta o ambos.
 En un local nuevo, **Queja**, **Invitación** y **Descuento general** empiezan en **Siempre**.
 **Comida de personal** empieza con un límite del 50 % por artículo.
 
-Si un descuento deja la cuenta sin nada por pagar, la cuenta sigue abierta hasta que la [cierres](table-service.md#close-paid-bill). Una cuenta reabierta se cierra sola.
+Si un descuento deja la cuenta sin nada por pagar, la cuenta sigue abierta hasta que la [cierres](table-service.md#close-paid-bill).
 
 Si cambias los extras o la variante de un plato con un importe descontado, elige **Mantener**,
 **Cambiar importe** o **Quitar**. Con **Cambiar importe**, escribe el nuevo importe descontado en el
@@ -677,8 +677,7 @@ respuestas lo quitan de la cuenta.
 no se cobra** pregunta **¿Por qué?** y necesita un motivo. **Empezado, se cobra** pregunta **¿Por
 qué? (opcional)**: toca un motivo, o **Sin motivo** al final de la lista. Un motivo que necesita una
 nota pasa a **Añade unas palabras**: escríbelas y envíalas con el botón. Cualquier otro motivo envía la
-cancelación con un toque. En una cuenta reabierta, si la hoja se detiene y muestra el total de la cuenta antes y después,
-pulsa el botón para enviar la cancelación. Quitar el cobro de un plato empezado puede requerir el
+cancelación con un toque. Quitar el cobro de un plato empezado puede requerir el
 PIN de alguien con **Aprobar descuentos**. La hoja pide entonces **Quién aprueba** y su PIN.
 **Cancelar** vuelve al paso anterior y no se cancela nada.
 
@@ -991,8 +990,7 @@ Si alguno no se puede mover, todos se quedan donde están.
 
 Para cancelar varios platos enviados, selecciónalos del mismo modo y toca **Cancelar** junto
 al número de platos. Elige una respuesta para todos. Si hace falta un motivo o el PIN de un
-encargado, introdúcelo una sola vez. Si la cancelación va a cerrar una cuenta reabierta, compara los dos
-totales antes de confirmar. Si algún plato no se puede cancelar, todos quedan como estaban.
+encargado, introdúcelo una sola vez. Si algún plato no se puede cancelar, todos quedan como estaban.
 
 Si marcas un plato como servido por error en una cuenta abierta, toca su fila y
 elige **Deshacer servido**. Cuando hayas servido alguna porción, toca **Opciones**
@@ -1393,10 +1391,12 @@ Si has cobrado de más, elige **Devolver** o **Dejar de propina** en **Cerrar me
 Al dejar de propina todo lo pagado de más, quedan registrados tu nombre y la hora.
 Cuando hayas resuelto todas las cuentas, elige **Cerrar mesa** de nuevo.
 
-Si en la mesa no queda nada por pagar, pero una cuenta con platos sigue abierta y no se ha reabierto,
+Si en la mesa no queda nada por pagar, pero una cuenta con platos sigue abierta,
 **Cerrar mesa** la muestra con **Ticket por imprimir** o **Factura por imprimir**, o con
 **Ticket por emitir** o **Factura por emitir** si este dispositivo no tiene permiso para imprimirlo
-o se envía por correo. Elige **Cerrar mesa** en esa ventana para cerrar esas cuentas, emitir el ticket o la factura
+o se envía por correo. Si una cuenta vuelve a estar abierta y su ticket o factura sigue en vigor,
+pone **Ticket corregido por imprimir**, **Factura corregida por imprimir**, **Ticket corregido por emitir** o
+**Factura corregida por emitir**, o **Sin cambios** si no ha cambiado nada. Elige **Cerrar mesa** en esa ventana para cerrar esas cuentas, emitir el ticket o la factura
 completa de cada una y cerrar la mesa. Si queda algún plato sin servir, la caja te pregunta por él cuando
 las cuentas ya están cerradas. Si este dispositivo no tiene impresora de tickets o no puede imprimir
 tickets, las cuentas se cierran igualmente, la caja te avisa y los tickets aparecen en **Avisos** del panel.
@@ -1634,7 +1634,6 @@ otra mesa, los platos van a una cuenta nueva allí y sigues en esta mesa. El bot
 cuántos platos vas a mover y adónde van. Púlsalo para confirmar. **Cuenta nueva** abre la nueva
 cuenta en esta mesa. Cada plato conserva su orden del plato y sigue enviado, marchado o servido
 como estaba. Cuando los pagos coinciden con lo que queda en la cuenta, [ciérrala](table-service.md#close-paid-bill).
-Una cuenta reabierta se cierra sola.
 
 Si una cuenta está a nombre de un cliente para factura completa y mueves todos sus platos a una
 cuenta que no nombra al mismo cliente, la caja pregunta antes: elige el cliente al que se facturan
@@ -1782,7 +1781,8 @@ plato alcanza el límite de su estación (**Demora a partir de**). **Platos en c
 indica que la mesa lleva al menos cinco minutos esperando y ningún plato lleva retraso.
 
 **Corregir el ticket** o **Corregir la factura** en ámbar indica que una cuenta de la mesa vuelve a
-estar abierta y que su ticket o factura sigue en vigor. El aviso sigue ahí hasta que se cierra esa cuenta.
+estar abierta y que su ticket o factura sigue en vigor. El aviso sigue ahí hasta que se
+[cierra](table-service.md#close-paid-bill) esa cuenta.
 
 Si también trabajas en un mostrador, consulta cuántos pedidos tiene listos en **Mostradores**, en
 **Todas las zonas**. Si hay un pedido con retraso, verás el aviso en lugar
@@ -2225,9 +2225,6 @@ Si los clientes han pagado 5,00 € de más y quieren dejarlos de propina, elige
 Se anotan los 5,00 € íntegros, tanto si han pagado en efectivo como con tarjeta o de ambas formas.
 Puedes hacerlo aunque el local haya desactivado las propinas al cobrar.
 
-Después de la devolución en una cuenta reabierta de 0,00 €, elige **Efectivo** o
-**Tarjeta** y pulsa **Confirmar cobro** por 0,00 € para cerrarla.
-
 **Un ticket o una factura propios.** Cuando un cliente paga una parte de una cuenta que aún no tiene
 factura, **Cobrar** muestra **Pago parcial** seleccionado. Si el cliente quiere su propio ticket
 o factura, elige la opción de al lado. Dice **Factura propia** si el cobro tiene datos de factura
@@ -2412,9 +2409,18 @@ Si este dispositivo no tiene ninguna impresora asignada para el documento, el bo
 cuenta y después abre **Documento para el cliente**. Elige ahí otra impresora, o
 **Enviar por correo electrónico** cuando se ofrezca.
 
+En una mesa, si una cuenta vuelve a estar abierta y su ticket o factura sigue en vigor, los botones son
+**Imprimir ticket corregido** y **Enviar ticket corregido**, o **Imprimir factura corregida** y
+**Enviar factura corregida**. Haz antes todos los cambios: un solo documento corregido los recoge todos.
+Si no ha cambiado nada, **Cerrar sin cambios** cierra la cuenta sin emitir nada. Si un cobro, una
+devolución o el dinero de más que se deja de propina dejan la cuenta pagada justo, se cierra sola.
+
+Hasta que cierres esa cuenta, no puedes juntarla con otra, moverla ni llevártela con **Separar la mesa**,
+unir su mesa a otra ni mover a sus clientes a otra zona.
+
 Estos botones no aparecen mientras la cuenta tiene platos sin enviar, salvo en un mostrador que cobra
 antes de enviar, donde también envían los platos. Tampoco aparecen mientras hay un pago con tarjeta o
-una devolución en curso, en una cuenta reabierta ni en una cuenta de 0,00 € que solo tiene una propina.
+una devolución en curso, en una cuenta reabierta del mostrador ni en una cuenta de 0,00 € que solo tiene una propina.
 
 ## Descontar el pago de una reserva {#booking-payment}
 

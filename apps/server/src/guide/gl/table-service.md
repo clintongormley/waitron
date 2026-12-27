@@ -39,7 +39,7 @@ riba deses límites. Se tocas **Cancela** cando se pide o PIN, volves ao paso an
 desconto. Por defecto, todo o persoal pode aplicar descontos dentro dos límites e os supervisores,
 responsables e administradores poden aprobalos.
 
-Se un desconto deixa a conta sen nada por pagar, a conta segue aberta ata que a [peches](table-service.md#close-paid-bill). Unha conta reaberta péchase soa.
+Se un desconto deixa a conta sen nada por pagar, a conta segue aberta ata que a [peches](table-service.md#close-paid-bill).
 
 Se cambias os extras ou a variante dun prato cun importe descontado, escolle **Mantén**, **Cambia o
 importe** ou **Retira**. Con **Cambia o importe**, escribe o novo importe descontado no teclado e
@@ -723,8 +723,7 @@ respostas retírano da conta. **Retírao da conta** e **Aínda non se comezaron*
 no momento. Con **Xa iniciado, non se cobra** aparece **Por que?** e tes que indicar un motivo.
 Con **Xa iniciado, cóbrase** aparece **Por que? (opcional)**. Toca un motivo ou **Sen motivo**
 ao final da lista. Se o motivo precisa unha nota, verás **Engade unhas palabras**. Escríbeas e
-envíaas co botón. Con calquera outro motivo abonda cun toque para enviar a cancelación. Nunha conta reaberta, se a
-ficha se detén e amosa o total da conta antes e despois, toca o botón para enviar a cancelación.
+envíaas co botón. Con calquera outro motivo abonda cun toque para enviar a cancelación.
 
 Para retirar o cobramento dun prato xa iniciado pode facer falta o PIN de alguén co permiso
 **Aproba descontos**. A ficha pregunta **Quen o aproba** e pide o PIN desa persoa. Se
@@ -1058,8 +1057,7 @@ pode mover, todos quedan onde estaban.
 
 Para cancelar varios pratos enviados, selecciónaos do mesmo xeito e toca **Cancela** co número de
 pratos. Escolle unha resposta para todos. Se precisas indicar un motivo ou o PIN dunha persoa
-responsable, introdúceo unha soa vez. Se ao cancelar se vai pechar unha conta reaberta, compara os dous totais
-antes de confirmar. Se algún prato non se pode cancelar, todos quedan como estaban.
+responsable, introdúceo unha soa vez. Se algún prato non se pode cancelar, todos quedan como estaban.
 
 Se marcas por erro un prato como servido nunha conta aberta, toca a súa fila e escolle
 **Desfai «Servido»**. Unha vez servida algunha ración, toca **Opcións** na ficha para ver as
@@ -1451,10 +1449,12 @@ Se pagaron, por exemplo, 5,00 € de máis, escolle **Devolve 5,00 €** ou **
 en **Pecha a mesa**. A segunda opción garda todo o que pagaron de máis como propina e rexistra
 quen escolleu esa opción e cando. Cando todas as contas estean saldadas, escolle de novo **Pecha a mesa**.
 
-Se na mesa non queda nada por pagar, pero unha conta con pratos segue aberta e non se reabriu,
+Se na mesa non queda nada por pagar, pero unha conta con pratos segue aberta,
 **Pecha a mesa** móstraa con **Tícket por imprimir** ou **Factura por imprimir**, ou con
 **Tícket por emitir** ou **Factura por emitir** se este dispositivo non ten permiso para imprimilo
-ou se envía por correo. Escolle **Pecha a mesa** nesa xanela para pechar esas contas, emitir o tícket ou a factura completa
+ou se envía por correo. Se unha conta volve estar aberta e o seu tícket ou a súa factura segue en vigor,
+pon **Tícket corrixido por imprimir**, **Factura corrixida por imprimir**, **Tícket corrixido por emitir** ou
+**Factura corrixida por emitir**, ou **Sen cambios** se non cambiou nada. Escolle **Pecha a mesa** nesa xanela para pechar esas contas, emitir o tícket ou a factura completa
 de cada unha e pechar a mesa. Se queda algún prato sen servir, o punto de venda pregúntache por el cando as
 contas xa están pechadas. Se este dispositivo non ten impresora de tíckets ou non pode imprimir tíckets, as
 contas péchanse igualmente, o punto de venda avísate e os tíckets aparecen en **Avisos** do panel de
@@ -1695,7 +1695,7 @@ Se escolles outra mesa, os pratos pasan a unha conta nova alí e ti quedas nesta
 O botón da parte inferior indica cantos pratos vas mover e a onde. Prémeo para confirmar.
 Con **Conta nova** ábrese a conta nova nesta mesa. Cada prato conserva a súa quenda e o seu
 estado, tanto se xa o enviaches como se xa pediches que o preparen ou o serviches. Se os
-pagamentos coinciden co importe que queda na conta, [péchaa](table-service.md#close-paid-bill). Unha conta reaberta péchase soa.
+pagamentos coinciden co importe que queda na conta, [péchaa](table-service.md#close-paid-bill).
 
 Se escolliches unha factura completa e moves todos os pratos a unha conta que non está a nome
 do mesmo cliente, o punto de venda pregúntache a quen facturalos. Escolle o cliente ou **Non movas**.
@@ -1836,7 +1836,8 @@ cando un prato chega ao tempo indicado en **Demora aos** na súa estación de pr
 que ningún prato leva atraso.
 
 **Corrixe o tícket** ou **Corrixe a factura** en ámbar indica que unha conta da mesa volve estar
-aberta e que o seu tícket ou a súa factura segue en vigor. O aviso segue aí ata que se pecha esa conta.
+aberta e que o seu tícket ou a súa factura segue en vigor. O aviso segue aí ata que se
+[pecha](table-service.md#close-paid-bill) esa conta.
 
 Se tamén traballas nun mostrador, en **Todas as zonas**, baixo **Mostradores**, verás cantos
 pedidos están listos para entregar. Se hai algún con atraso, o aviso substitúe esa cifra.
@@ -2298,9 +2299,6 @@ Se os comensais pagaron 5,00 € de máis e queren deixalos de propina, escolle
 Quedan de propina os 5,00 € enteiros, tanto se pagaron en efectivo como con tarxeta ou das dúas
 formas. Podes facelo mesmo se o local desactivou as propinas no momento de cobrar.
 
-Despois da devolución nunha conta reaberta que suma 0,00 €, escolle **Efectivo** ou
-**Tarxeta** e **Confirma o pagamento** de 0,00 € para pechala.
-
 **Un tícket ou unha factura propios.** Cando un cliente paga parte dunha conta que aínda non
 ten factura, Cobra comeza en **Pagamento parcial**. Se quere un documento propio, escolle a
 opción do lado. Di **Factura propia** se o pagamento ten datos de factura completa e **Tícket
@@ -2495,9 +2493,18 @@ Se este dispositivo non ten ningunha impresora asignada para o documento, o bot�
 despois abre **Documento para o cliente**. Escolle aí outra impresora, ou
 **Envía por correo electrónico** cando se ofreza.
 
+Nunha mesa, se unha conta volve estar aberta e o seu tícket ou a súa factura segue en vigor, os botóns son
+**Imprime o tícket corrixido** e **Envía o tícket corrixido**, ou **Imprime a factura corrixida** e
+**Envía a factura corrixida**. Fai antes todos os cambios: un só documento corrixido recólleos todos.
+Se non cambiou nada, **Pecha sen cambios** pecha a conta sen emitir nada. Se un pagamento, unha
+devolución ou os cartos de máis que se deixan de propina deixan a conta pagada xusto, péchase soa.
+
+Ata que peches esa conta, non podes xuntala con outra, movela nin levala con **Separa a mesa**, xuntar
+a súa mesa a outra nin mover os seus comensais a outra zona.
+
 Estes botóns non aparecen mentres a conta ten pratos sen enviar, agás nun mostrador que cobra antes de
 enviar, onde tamén envían os pratos. Tampouco aparecen mentres hai un pagamento con tarxeta ou unha
-devolución en curso, nunha conta reaberta nin nunha conta de 0,00 € que só ten unha propina.
+devolución en curso, nunha conta reaberta de Mostrador nin nunha conta de 0,00 € que só ten unha propina.
 
 ## Descontar o pagamento dunha reserva {#booking-payment}
 
