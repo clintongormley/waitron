@@ -1446,8 +1446,10 @@ con los pedidos de mostrador. Los platos que cobra dependen de la cuenta:
   y los que cancelaste cobrándolos. Los demás se quitan, aunque se hayan enviado a la cocina. Si no queda ninguno, la cuenta se
   cancela y no se emite ningún ticket.
 - **Impresa, reabierta o con dinero cobrado:** quedan todos los platos enviados a la cocina. Un plato que no se
-  envió, como uno en espera, se quita. Pero si en una caja ya se cobró todo el importe, el ticket se emitió en
-  ese momento y el plato sigue en él.
+  envió, como uno en espera, se quita, aunque en una caja ya se haya cobrado todo el importe: en ese caso, el
+  ticket se corrige. El plato sigue en la cuenta si corregiste ese ticket para devolver dinero, salvo que fuera
+  todo por otros platos. También sigue si, después de emitirlo, el local pasó a otro servidor o se hizo una
+  restauración.
 
 Antes de esa hora, marca los platos que has servido y envía los que aún quieras servir: a una cuenta de un día
 anterior no se le pueden añadir más.
@@ -1463,7 +1465,7 @@ Lo que pasa después depende de la cuenta:
   una mesa para cambiarla si al menos uno de sus platos se marcó como servido. Un pedido de mostrador que
   quedó así sin pagar no se puede reabrir.
 - **Los clientes han pagado más de lo que ahora suma:** el importe extra está en **Buscar cuenta**, en
-  **Pagado de más**.
+  **Pagado de más**. Primero baja lo que quedó pendiente como pago aplazado.
 - **No queda ningún plato:** se cierra sin ticket. Si el ticket ya se había emitido, Waitron lo corrige a 0,00 €.
 
 **Avisos** dice cuántas cuentas cerró el servidor esa noche. Elige **Ver las cuentas** ahí para verlas en

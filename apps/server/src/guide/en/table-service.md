@@ -1389,8 +1389,9 @@ Counter orders. The dishes it charges for depend on the bill:
   still charged for. The others come off, even if they were sent to the kitchen. If none stays, the bill is
   cancelled and no receipt is issued.
 - **Printed, reopened, or with a payment on it:** every dish sent to the kitchen stays. A dish never sent, such
-  as one on hold, comes off. If a till has already taken the full amount, though, the receipt was issued then,
-  and the dish stays on it.
+  as one on hold, comes off, even if a till has already taken the full amount: that receipt is then corrected.
+  The dish stays on if you have corrected that receipt to give money back, unless it was all for other
+  dishes. It also stays on if the venue moved to another box or was restored after the receipt was issued.
 
 Before then, mark the dishes you have served and send any you still want: a bill from an earlier day takes no
 more dishes.
@@ -1406,6 +1407,7 @@ What happens next depends on the bill:
   reopen a table's bill to change it only if at least one of its dishes was marked as served. You cannot
   reopen a Counter order left unpaid this way.
 - **The guests have paid more than it now comes to:** the extra is in **Find a bill**, under **Overpaid**.
+  Any part closed as a deferred payment goes down first.
 - **No dishes are left on it:** it closes without a receipt. If its receipt was already issued, Waitron corrects it to €0.00.
 
 **Alerts** says how many bills the box closed that night. Choose **See the bills** there to list them in

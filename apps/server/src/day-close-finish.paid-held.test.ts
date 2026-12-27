@@ -6,7 +6,8 @@ import { invoiceSeries, kitchenStations, readVenueClock } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { AppError, businessDayAt, businessDayBounds } from "@waitron/shared";
+import { computeDailyClose } from "@waitron/reporting";
+import { addDay, AppError, businessDayAt, businessDayBounds } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { addDish, seatedWithOneHeld } from "./testing/added-dish.js";
@@ -356,6 +357,26 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
     expect(await listed(tabId)).toBe(0);
     expect(closedByBox(tabId)).toEqual(byBox);
     expect(tableOf(steps.partyOf(tabId))).toBe("closed");
+  });
+
+  it("comes off the takings of the receipt's day, not of the night it is taken off", async () => {
+    const { rule } = await nextDayClose();
+    const today = businessDayAt(rule.venueClock, new Date());
+    const takings = () =>
+      inTx(venue(), (tx) =>
+        Promise.all(
+          [today, addDay(today, 1)].map(async (businessDay) => {
+            const { vat } = await computeDailyClose(tx, { ...rule.venueClock, businessDay });
+            return Number(vat.grossTotal);
+          }),
+        ),
+      );
+    await paid();
+    const [day, next] = await takings();
+
+    await closeDay();
+
+    expect(await takings()).toEqual([day! - 10, next]);
   });
 
   it("comes off its own bill only, when the table has two", async () => {

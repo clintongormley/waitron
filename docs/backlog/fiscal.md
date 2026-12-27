@@ -1321,11 +1321,20 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
   (the owner, 26 December, 22:24 and 22:27). Money paid and then all given back counts as none held (the watcher,
   26 December, 23:08).
 - On a bill printed, reopened or holding money (an advance counts), a dish never sent to the kitchen comes off, on a bill paid in full too: the owner, 25 December, 14:48, "Take it off".
-  Not yet so when a till took the full amount: the receipt was issued then, with the dish on it, and the day close only
-  frees the table.
+  Also so when a till took the full amount and issued the receipt: the receipt is corrected and what was paid over is listed
+  the same morning. The dish stays on when staff corrected that receipt to give money back, unless it was all for
+  other dishes, or while such a correction is unfinished. It also stays on when the receipt is from before a restore, a
+  takeover by the spare or a change of producer: after an emergency switch or a restore the old box may have filed the
+  same correction, and the same check catches the others. Such a bill counts in the night's alert and is under
+  **Closed by the box**, but nothing there says that the dish stayed on. With all the money given back by correcting the
+  receipt it stays on and nothing is flagged.
   This replaces "Issue it, add an alert" of 24 December. A dish waiting at the pass was sent, and stays.
 - The bill then gets its receipt. A printed one is corrected. What is still owed is recorded as left unpaid, naming nobody.
-  What was paid over is on the Overpaid bills list. A bill with no dish left ends and files nothing.
+  What was paid over is on the Overpaid bills list. A bill with no dish left ends and files
+  nothing, unless it already had its receipt, which is corrected to zero.
+- On a bill closed as a deferred payment, what comes off lowers the deferred part first. Only money received over the
+  rest is overpaid. When the bill also took other payments, the corrected receipt still prints, as **Remaining**, the
+  amount deferred at the close.
 - A Counter order holding money closes the same way; an unpaid one is cancelled, unless a dish was cancelled
   with its charge kept, which is charged. This replaces A2369's rule that one still owing stays open. One sent and then moved to a table keeps all its dishes, which the database does not let go:
   with none served it is cancelled whole, and with any served it is charged for all of them.
@@ -1402,7 +1411,7 @@ refused (`sale.correction_breakdown_invalid`)._
   box's records come back late. Taking 20.00 in cash, or refunding 10.00, on this box leaves the agency with 10.00
   instead of 20.00._
 - _**Which day the correction counts on.** Sales & takings counts it on the day staff reopened the bill. When the
-  box itself reopens a printed bill at the day close, to take off a dish never sent, it counts on the day of the
+  box itself reopens a printed or paid bill at the day close, to take off a dish never sent, it counts on the day of the
   bill's receipt (A2397; the watcher, 27 December), so both are on one day. In either case the
   VAT return and the accountant's files count it on the day it was filed, usually the next morning. After
   the last night of a month or quarter it is therefore on the new period's list of corrections to earlier

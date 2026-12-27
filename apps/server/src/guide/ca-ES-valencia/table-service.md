@@ -1456,8 +1456,10 @@ comandes del Taulell. Els plats que cobra depenen del compte:
   i els que has cancel·lat cobrant-los. Els altres es lleven, encara que s’hagen enviat a la cuina. Si no en queda cap, el
   compte es cancel·la i no s’emet cap tiquet.
 - **Imprés, reobert o amb diners cobrats:** hi queden tots els plats enviats a la cuina. Un plat que no s’ha
-  enviat, com ara un en espera, es lleva. Però si en una caixa ja s’ha cobrat tot l’import, el tiquet es va emetre
-  en eixe moment i el plat hi continua.
+  enviat, com ara un en espera, es lleva, encara que en una caixa ja s’haja cobrat tot l’import: en eixe cas, el
+  tiquet es corregix. El plat continua al compte si has corregit eixe tiquet per a tornar diners, llevat que
+  foren tots per altres plats. També hi continua si, després d’emetre’l, el local va passar a un altre servidor
+  o es va fer una restauració.
 
 Abans d’eixa hora, marca els plats que has servit i envia els que encara vulgues servir: a un compte d’un dia
 anterior no s’hi poden afegir més plats.
@@ -1473,6 +1475,7 @@ El que passa després depén del compte:
   taula per a canviar-lo si almenys un dels plats es va marcar com a servit. Una comanda del Taulell que ha
   quedat així sense pagar no es pot reobrir.
 - **Els clients han pagat més del que ara suma:** l’import sobrant està en **Busca un compte**, en **Pagat de més**.
+  Primer baixa el que havia quedat pendent com a pagament ajornat.
 - **No hi queda cap plat:** es tanca sense tiquet. Si el tiquet ja s’havia emés, Waitron el corregix a 0,00 €.
 
 **Avisos** diu quants comptes ha tancat el servidor aquella nit. Tria-hi **Mostra els comptes** per a vore’ls en

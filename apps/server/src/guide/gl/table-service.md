@@ -1503,8 +1503,9 @@ pedidos de Mostrador. Os pratos que cobra dependen da conta:
   e os que cancelaches cobrándoos. Os demais retíranse, aínda que se enviasen á cociña. Se non queda ningún, a conta cancélase e non
   se emite ningún tícket.
 - **Impresa, reaberta ou con diñeiro cobrado:** quedan todos os pratos enviados á cociña. Un prato que non se
-  enviou, como un en espera, retírase. Pero se nunha caixa xa se cobrou todo o importe, o tícket emitiuse nese
-  momento e o prato segue nel.
+  enviou, como un en espera, retírase, aínda que nunha caixa xa se cobrase todo o importe: nese caso, o
+  tícket corríxese. O prato segue na conta se corrixiches ese tícket para devolver diñeiro, agás que fose todo por
+  outros pratos. Tamén segue se, despois de emitilo, o local pasou a outro servidor ou se fixo unha restauración.
 
 Antes desa hora, marca os pratos que serviches e envía os que aínda queiras servir: a unha conta dun día anterior
 non se lle poden engadir máis.
@@ -1520,7 +1521,7 @@ O que pasa despois depende da conta:
   mesa para cambiala se polo menos un dos seus pratos se marcou como servido. Un pedido de Mostrador que
   quedou así sen pagar non se pode reabrir.
 - **Os clientes pagaron máis do que agora suma:** o importe de máis está en **Busca unha conta**, en
-  **Pago de máis**.
+  **Pago de máis**. Primeiro baixa o que quedou pendente como pagamento aprazado.
 - **Non queda ningún prato:** péchase sen tícket. Se o tícket xa se emitira, Waitron corríxeo a 0,00 €.
 
 **Avisos** di cantas contas pechou o servidor esa noite. Escolle alí **Ve as contas** para velas en
