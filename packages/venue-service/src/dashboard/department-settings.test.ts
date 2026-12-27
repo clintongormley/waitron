@@ -1875,13 +1875,18 @@ it("hides both dining choices when the only counter belongs to another departmen
     dining: "till_choice",
     diningStartsAs: "takeaway",
   });
-  const { el } = await mount(view);
+  const { el, writes } = await mount(view);
   await selectDepartmentTab(el, "service");
   const fields = el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
   await fields.updateComplete;
   expect(fields.shadowRoot!.querySelector("[name=orderStart]")).not.toBeNull();
-  expect(diningBox(el, "dining")).toBeNull();
-  expect(diningBox(el, "diningStartsAs")).toBeNull();
+  expect.soft(diningBox(el, "dining")).toBeNull();
+  expect.soft(diningBox(el, "diningStartsAs")).toBeNull();
+  await change(el, "tradingName", "Casa revised");
+  save(el).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]!.body).not.toHaveProperty("dining");
+  expect(writes[0]!.body).not.toHaveProperty("diningStartsAs");
 });
 
 it("without takeaway VAT draws neither choice and a save names neither", async () => {
