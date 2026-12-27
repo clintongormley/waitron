@@ -146,10 +146,21 @@ const weekOf = (fill: (weekday: number) => MenuSlot[]): MenuWeekDay[] =>
   [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, slots: fill(weekday) }));
 
 describe("deleting a period menu", () => {
-  async function collectAtBar(tx: Transaction, v: { bar: string; restaurant: string }) {
+  async function collect(
+    tx: Transaction,
+    v: { bar: string; restaurant: string; counter: string },
+    where = "bar",
+  ) {
     await configureZone(tx, { zoneId: v.bar, departmentId: v.restaurant, orderStart: "counter" });
+    const zoneId = where === "deli" ? v.counter : v.bar;
     await saveCollectionSettings(tx, {
-      doc: { enabled: true, zoneId: v.bar, preparationMinutes: 15, intervalMinutes: 10, limit: 5 },
+      doc: {
+        enabled: where !== "off",
+        zoneId,
+        preparationMinutes: 15,
+        intervalMinutes: 10,
+        limit: 5,
+      },
       expectedRevision: 0,
       personId: "person-1",
     });
@@ -162,17 +173,7 @@ describe("deleting a period menu", () => {
     await scoped(async (tx) => {
       await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId } });
       await updateMenuPeriod(tx, supper, { onlineMenu: { menuId } });
-      await saveCollectionSettings(tx, {
-        doc: {
-          enabled: true,
-          zoneId: v.counter,
-          preparationMinutes: 20,
-          intervalMinutes: 10,
-          limit: 4,
-        },
-        expectedRevision: 0,
-        personId: "person-1",
-      });
+      await collect(tx, v, "deli");
       const impacts = () => readMenuDeletePeriods(tx, menuId);
       expect(await impacts()).toEqual([
         expect.objectContaining({ id: supper, replacement: "starting" }),
@@ -197,7 +198,7 @@ describe("deleting a period menu", () => {
     const { Breakfast, Lunch, Dinner } = v.menus;
     const { mornings, noon, supper } = v.periods!;
     await scoped(async (tx) => {
-      await collectAtBar(tx, v);
+      await collect(tx, v);
       const onlineMenu = { menuId: Lunch };
       await updateMenuPeriod(tx, mornings, { onlineMenu });
       await updateMenuPeriod(tx, noon, { onlineMenu });
@@ -315,9 +316,9 @@ describe("deleting a period menu", () => {
     });
   });
 
-  it.each([false, true])(
-    "protects fixed and inherited online sales with collection available = %s",
-    async (enabled) => {
+  it.each(["off", "deli", "bar"])(
+    "protects fixed and inherited online sales with collection at %s",
+    async (where) => {
       const v = await venue({ unpublished: ["Dinner"] });
       const { Breakfast, Lunch, Dinner } = v.menus;
       const { mornings, noon } = v.periods!;
@@ -334,7 +335,8 @@ describe("deleting a period menu", () => {
         }
         await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: Lunch } });
         await updateMenuPeriod(tx, noon, { staffMenuIds: [Breakfast] });
-        if (!enabled) {
+        await collect(tx, v, where);
+        if (where !== "bar") {
           const impacts = await readMenuDeletePeriods(tx, Lunch);
           expect(impacts).toEqual([
             expect.objectContaining({
@@ -346,7 +348,6 @@ describe("deleting a period menu", () => {
           await replaceDeletedPeriodMenus(tx, Lunch, { [noon]: Dinner });
           return;
         }
-        await collectAtBar(tx, v);
         const impacts = await readMenuDeletePeriods(tx, Lunch);
         for (const id of [mornings, noon]) {
           expect(impacts.find((period) => period.id === id)).toMatchObject({
@@ -417,7 +418,7 @@ describe("deleting a period menu", () => {
       await publish(tx, Lunch);
       await addProductToMenu(tx, { menuId: Breakfast, productId: dish!.id });
       await publish(tx, Breakfast);
-      await collectAtBar(tx, v);
+      await collect(tx, v);
       await updateMenuPeriod(tx, v.periods!.supper, {
         staffMenuIds: [Breakfast],
         onlineMenu: { menuId: Breakfast },
