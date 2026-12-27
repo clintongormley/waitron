@@ -344,6 +344,35 @@ describe("Find Bills SQL paging", () => {
     expect((await openBills()).rows).toMatchObject([{ bill: { unpriced: true } }]);
   });
 
+  it("prices unsent tables with one service read per zone on each Open refresh", async () => {
+    for (const quantity of ["1", "3"]) {
+      const seated = await seatedWith(venue);
+      await inTx(venue, (tx) =>
+        saveDraft(tx, seated.partyId, venue.operatorId, {
+          billId: seated.tabId,
+          draftId: null,
+          revision: 0,
+          lines: [{ menuItemId: venue.offerFor("Small beer"), quantity }],
+        }),
+      );
+    }
+    const service = vi.spyOn(VENUE_SERVICE, "resolveDepartmentService");
+    try {
+      for (const refresh of [1, 2]) {
+        const page = await openBills();
+        expect(page.rows).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ bill: expect.objectContaining({ total: "3.00" }) }),
+            expect.objectContaining({ bill: expect.objectContaining({ total: "9.00" }) }),
+          ]),
+        );
+        expect(service).toHaveBeenCalledTimes(refresh);
+      }
+    } finally {
+      service.mockRestore();
+    }
+  });
+
   it("keeps an open draft outside Find a bill while the current order count includes it", async () => {
     const seated = await seatedWith(venue, TORTE);
     await inTx(venue, (tx) =>

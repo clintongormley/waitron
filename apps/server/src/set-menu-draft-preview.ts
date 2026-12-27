@@ -11,6 +11,7 @@ import { requireBillOfParty, requireOpenParty } from "./parties.js";
 import { newSetMenuVersionsFor } from "./set-menu-links.js";
 import { planGrouping, readGroupingCopies, readGroupingLines } from "./set-menu-regroup.js";
 import type { TradingContext } from "./trading-context.js";
+import type { PricingRouting } from "./working-order-kitchen-fire.js";
 import { priceTabRound } from "./working-order-open.js";
 import type { WorkingOrderLineInsert } from "./working-order-pricing.js";
 
@@ -21,6 +22,7 @@ export async function readDraftPreview(
   billId: string,
   given?: { lines: unknown },
   confirmation?: ClosedZoneConfirmation,
+  routing?: PricingRouting,
 ) {
   await requireOpenParty(tx, partyId);
   await requireBillOfParty(tx, partyId, billId);
@@ -45,7 +47,7 @@ export async function readDraftPreview(
           draft.lines.map(({ pricing }) => pricing),
           "quote",
           undefined,
-          undefined,
+          routing,
           confirmation,
         );
   const linked = round === null ? [] : await newSetMenuVersionsFor(tx, billId, round.setMenuLinks);
