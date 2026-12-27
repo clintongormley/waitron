@@ -201,3 +201,32 @@ it("keeps an interrupted restore through an environment Move, a new setup claim 
     hold.release();
   }
 });
+
+it("a found-files Move saves interrupted restore files through claim and startup cleanup", async () => {
+  const { roots } = await startAgainAttempt(root);
+  const old = ".venue.db-replaced-Ab12Cd";
+  await mkdir(join(roots.venueDir, old));
+  const venue = ["venue.db", "venue.db.incoming", "node.db.incoming", old + "/venue.db"];
+  const state = ["secrets.env.restore-previous", "secrets.env.incoming", "tls/ca.key.incoming.tmp"];
+  await mkdir(join(roots.stateDir, "tls"), { recursive: true });
+  for (const name of venue) await writeFile(join(roots.venueDir, name), name);
+  for (const name of state) await writeFile(join(roots.stateDir, name), name);
+  const survey = await surveyStartAgainLeftovers(roots);
+  if (survey?.kind !== "choice") throw new Error(JSON.stringify(survey));
+  await chooseStartAgainLeftovers({
+    roots,
+    password: START_AGAIN_ADMIN_PASSWORD,
+    choice: "move",
+    listed: survey.digest,
+    now: () => new Date(),
+    environmentKeys: {},
+  });
+  await claimed(roots);
+  await clearReplacedDatabases(roots.venueDir, () => {});
+  const saved = await kept(roots);
+  for (const name of [...venue, ...state])
+    expect(
+      [...saved.values()].some((entry) => "bytes" in entry && entry.bytes.toString() === name),
+      name,
+    ).toBe(true);
+});

@@ -1,3 +1,7 @@
+import { lockVenueDatabase } from "@waitron/db";
+import { appendHandoverEventTx, beginHandoverOperationTx } from "@waitron/node-db";
+import { hasRelinquishmentMark } from "./stop-mark.js";
+import { moveSetupFiles, requireSuccessorGone } from "./restore-handover.js";
 import { applyMigrations } from "@waitron/migrations";
 import { readVenue, readCurrentMasterKey } from "@waitron/db";
 import { diskRoot, masterKeyId } from "@waitron/credentials";
@@ -799,3 +803,65 @@ it("carries the runner through encrypted file validation and placement with a se
     await opened.close();
   }
 });
+
+it.each(["confirmed", "open", "damaged", "write failure"])(
+  "setup Move with %s handover evidence",
+  async (evidence) => {
+    const { deps } = await fixture(regime(async () => ({ report: "restored" })));
+    await mkdir(deps.venueDir);
+    const local = join(deps.venueDir, "node.db");
+    if (evidence === "damaged") await writeFile(local, "unreadable");
+    else {
+      await withNodeTransaction(suite.node, async (tx) => {
+        const ids = { nodeId: NODE, operationId: "handover" };
+        await beginHandoverOperationTx(tx, {
+          ...ids,
+          role: "source",
+          scenario: "controlled",
+          sourceNodeId: NODE,
+          destinationNodeId: successor,
+          binding: {},
+          fingerprint: "f",
+          state: "prepared",
+          waitingReason: null,
+        });
+        if (evidence === "open") return;
+        await recordHandoverRestrictionTx(tx, {
+          ...ids,
+          kind: "handed-over",
+          successorNodeId: successor,
+          membershipTerm: 2,
+        });
+        await appendHandoverEventTx(tx, {
+          ...ids,
+          kind: "filing_relinquished",
+          detail: {},
+          envelope: "signed",
+        });
+      });
+      await suite.node.archiveTo(local);
+    }
+    if (evidence === "write failure")
+      await mkdir(join(deps.stateDir, "handover", "relinquished-" + NODE + ".tmp"), {
+        recursive: true,
+      });
+    const hold = await lockVenueDatabase(deps.venueDir);
+    try {
+      const moving = moveSetupFiles(deps, NODE);
+      if (evidence === "open" || evidence === "write failure") {
+        await expect(moving).rejects.toThrow();
+        expect(await readdir(deps.venueDir)).toContain("node.db");
+      } else {
+        await moving;
+        expect(await readdir(deps.venueDir)).not.toContain("node.db");
+        if (evidence === "confirmed")
+          await expect(requireSuccessorGone(deps, NODE, false)).rejects.toMatchObject({
+            code: "restore.successor_unconfirmed",
+          });
+      }
+      expect(await hasRelinquishmentMark(deps.stateDir, NODE)).toBe(evidence === "confirmed");
+    } finally {
+      hold.release();
+    }
+  },
+);

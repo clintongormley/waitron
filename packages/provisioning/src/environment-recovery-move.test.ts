@@ -7,6 +7,8 @@ import { ENVIRONMENT_RECOVERY_MOVE_FILE, STATE_LAYOUT } from "@waitron/store";
 import { FIRST_SETUP_HOST_FILES } from "./first-setup-state.js";
 import {
   beginEnvironmentMove,
+  beginSetupMove,
+  archiveBeforeReset,
   resumeEnvironmentMove,
   finishEnvironmentMove,
 } from "./environment-recovery-move.js";
@@ -214,3 +216,52 @@ it.each([".venue.db-replaced-x/../notes.txt", ".venue.db-replaced-x\\notes.txt"]
     });
   },
 );
+
+it("keeps local history live through a setup Move and its restart, setting staged secrets aside", async () => {
+  const roots = await fixture();
+  const live = ["module-records/local.json", "handover/source", "problem-reports/one"];
+  const staged = [
+    "module-records/local.json.incoming",
+    "tls/ca.key.incoming.tmp",
+    "secrets.env.restore-previous",
+  ];
+  for (const name of [...live, ...staged]) await put(join(roots.stateDir, name), name);
+  await put(join(roots.venueDir, "venue.db"), "saved");
+  await beginSetupMove(roots);
+  const result = await resumeEnvironmentMove(roots);
+  for (const name of live) expect(await fs.readFile(join(roots.stateDir, name), "utf8")).toBe(name);
+  for (const name of staged) {
+    expect(await fs.readFile(join(result!.folders.state, name), "utf8")).toBe(name);
+    await expect(fs.lstat(join(roots.stateDir, name))).rejects.toMatchObject({ code: "ENOENT" });
+  }
+  expect(await fs.readFile(join(result!.folders.venue, "venue.db"), "utf8")).toBe("saved");
+});
+
+it("resumes a plain reset archive cut between history folders", async () => {
+  const roots = await fixture();
+  const names = ["module-records", "handover", "problem-reports"];
+  for (const name of names) await put(join(roots.stateDir, name, "one"), name);
+  let moved = 0;
+  await expect(
+    archiveBeforeReset(roots, {
+      ...fs,
+      rename: async (from, to) => {
+        if (names.includes(from.split("/").at(-1)!) && ++moved === 2) throw new Error("cut");
+        await fs.rename(from, to);
+      },
+    }),
+  ).rejects.toMatchObject({ code: "setup.environment_move_unfinished" });
+  const result = await resumeEnvironmentMove(roots, fs, true);
+  for (const name of names)
+    expect(await fs.readFile(join(result!.folders.state, name, "one"), "utf8")).toBe(name);
+});
+
+it("refuses a linked module folder before moving the database", async () => {
+  const roots = await fixture();
+  await put(join(roots.venueDir, "venue.db"), "original");
+  await fs.symlink(roots.venueDir, join(roots.stateDir, "module-records"));
+  await expect(beginSetupMove(roots)).rejects.toMatchObject({
+    code: "setup.environment_move_unfinished",
+  });
+  expect(await fs.readFile(join(roots.venueDir, "venue.db"), "utf8")).toBe("original");
+});
