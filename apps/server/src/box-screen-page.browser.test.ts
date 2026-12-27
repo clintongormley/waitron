@@ -30,9 +30,7 @@ it("keeps the display through network changes and restart, then opens Dashboard"
   try {
     const page = await browser.newPage({ hasTouch: true, viewport: { width: 1280, height: 720 } });
     page.setDefaultTimeout(8500);
-    const pending = Promise.withResolvers<void>();
-    const release = Promise.withResolvers<void>();
-    let hold = false;
+    let chooseBeforeReply = false;
     let restarting = false;
     let stalled = false;
     let wholePage = false;
@@ -51,9 +49,9 @@ it("keeps the display through network changes and restart, then opens Dashboard"
       if (restarting) return route.abort();
       if (url.pathname === "/") return route.fulfill({ body: "Dashboard" });
       const answer = await server.request(url.href, {}, local);
-      if (hold) {
-        pending.resolve();
-        await release.promise;
+      if (chooseBeforeReply) {
+        chooseBeforeReply = false;
+        await page.locator('button[lang="es-ES"]').click();
       }
       await route.fulfill({
         status: answer.status,
@@ -70,6 +68,18 @@ it("keeps the display through network changes and restart, then opens Dashboard"
     expect(
       await choices.evaluateAll((buttons) => buttons.map((b) => b.getAttribute("lang"))),
     ).toEqual(["ca-ES", "ca-ES-valencia", "en-GB", "es-ES", "gl-ES"]);
+    expect(
+      await choices.evaluateAll((buttons) =>
+        buttons.every((button) => {
+          const { x, y, width, height } = button.getBoundingClientRect();
+          return [-21, 21].every((dx) =>
+            [-21, 21].every(
+              (dy) => document.elementFromPoint(x + width / 2 + dx, y + height / 2 + dy) === button,
+            ),
+          );
+        }),
+      ),
+    ).toBe(true);
     expect(await selected.getAttribute("lang")).toBe("es-ES");
     expect(await heading()).toBe(BOX_SCREEN["es-ES"].offline);
     await page.keyboard.press("ArrowRight");
@@ -89,12 +99,9 @@ it("keeps the display through network changes and restart, then opens Dashboard"
     expect(await nav.getAttribute("aria-label")).toBe("Language");
     expect(await text()).toContain("Connect this box to the network");
     expect(await page.locator(".code").count()).toBe(0);
-    hold = true;
+    chooseBeforeReply = true;
     addresses = ["192.168.1.20", "10.0.0.1"];
     const updated = (part: string) => expect.poll(text, { timeout: 8500 }).toContain(part);
-    await pending.promise;
-    await choices.nth(3).click();
-    release.resolve();
     await updated("192.168.1.20");
     expect(await heading()).toBe(BOX_SCREEN["es-ES"].invite);
     expect(await page.locator(".how").innerText()).toBe(BOX_SCREEN["es-ES"].how);

@@ -20,9 +20,9 @@ main { inline-size: 100%; max-inline-size: none; padding: 5vh 5vw; display: grid
 .box-page-header svg { inline-size: 15vw; }
 .screen { display: grid; grid-template-columns: 1fr auto; gap: 5vw; align-items: center; }
 .box-languages { font-size: 1.25vw; gap: 1.6vw; align-items: center; }
+.box-languages button { min-width: var(--wt-tap-min); min-height: var(--wt-tap-min); }
 @media (max-width: 40rem) {
   .box-languages { font-size: .8125rem; flex-wrap: wrap; column-gap: 8px; row-gap: 0; }
-  .box-languages button { min-height: 44px; }
 }
 .screen.alone { grid-template-columns: 1fr; }
 h1 { margin: 0; text-wrap: balance; font-size: 2.8vw; line-height: 1.25; font-weight: var(--wt-font-weight-bold); }
