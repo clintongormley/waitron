@@ -63,6 +63,7 @@ export function oldBoxSentence(opts: {
 /** The old box and its replacement can both need confirmation on the same page. */
 export function oldBoxQuestion(opts: {
   successorNodeId?: string | null;
+  reason?: string;
   liveSince: string | undefined;
   liveUnknown: boolean;
   checked: boolean;
@@ -85,7 +86,7 @@ export function oldBoxQuestion(opts: {
     >
       ${heading}
     </h2>
-    ${redLine(successor ? t("successor.reason") : oldBoxSentence(opts), {
+    ${redLine(successor ? (opts.reason ?? t("successor.reason")) : oldBoxSentence(opts), {
       id: prefix + "-reason",
       test: prefix + "-reason",
     })}

@@ -1,5 +1,18 @@
 export const initialOwnerStrings = {
   en: {
+    setupStopped: "Setup stopped before it finished",
+    cannotContinue: "Waitron cannot use what was entered so far, so setup cannot carry on.",
+    startOptions:
+      "Start again. You can then set up a new restaurant, or recover yours from a backup.",
+    restaurantClosed: "Waitron cannot open this restaurant's data",
+    salesWarning: "Sales made after the last backup may not come back.",
+    withoutBackup: "Without a backup, the restaurant has to be set up again.",
+    setupAgain: "Set up again",
+    startingAgain: "Starting again",
+    boxRestarting: "The box is restarting. This page continues when it is ready.",
+    boxMissing: "This page cannot find the box.",
+    otherBox:
+      "Another box took over from this one. This box may still hold invoices the other box does not have.",
     heading: "First setup",
     recoverBackup: "Recover from backup",
     waiting: "Saving setup ownership…",
@@ -70,6 +83,21 @@ export const initialOwnerStrings = {
     carryOnFailed: "This page could not read the next step of this setup.",
   },
   es: {
+    setupStopped: "La configuración se detuvo antes de terminar",
+    cannotContinue:
+      "Waitron no puede usar los datos introducidos hasta ahora y la configuración no puede continuar.",
+    startOptions:
+      "Empieza de nuevo. Podrás configurar un restaurante nuevo o recuperar el tuyo desde una copia de seguridad.",
+    restaurantClosed: "Waitron no puede abrir los datos de este restaurante",
+    salesWarning:
+      "Puede que no se recuperen las ventas posteriores a la última copia de seguridad.",
+    withoutBackup: "Sin una copia de seguridad, hay que configurar el restaurante de nuevo.",
+    setupAgain: "Configurar de nuevo",
+    startingAgain: "Empezando de nuevo",
+    boxRestarting: "El servidor se está reiniciando. Esta página continúa cuando esté listo.",
+    boxMissing: "Esta página no encuentra el servidor.",
+    otherBox:
+      "Otro servidor tomó el relevo de este. Puede que este servidor aún tenga facturas que el otro no tiene.",
     heading: "Primera configuración",
     recoverBackup: "Recuperar desde una copia",
     waiting: "Guardando titularidad de configuración…",
@@ -144,6 +172,20 @@ export const initialOwnerStrings = {
 } as const;
 
 export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string> = {
+  setupStopped: "La configuració s’ha aturat abans d’acabar",
+  cannotContinue:
+    "Waitron no pot fer servir les dades introduïdes fins ara i la configuració no pot continuar.",
+  startOptions:
+    "Torna a començar. Podràs configurar un restaurant nou o recuperar el teu des d’una còpia de seguretat.",
+  restaurantClosed: "Waitron no pot obrir les dades d’aquest restaurant",
+  salesWarning: "Pot ser que no es recuperin les vendes posteriors a l’última còpia de seguretat.",
+  withoutBackup: "Sense una còpia de seguretat, cal tornar a configurar el restaurant.",
+  setupAgain: "Torna a configurar",
+  startingAgain: "Tornant a començar",
+  boxRestarting: "El servidor s’està reiniciant. Aquesta pàgina continuarà quan estigui a punt.",
+  boxMissing: "Aquesta pàgina no troba el servidor.",
+  otherBox:
+    "Un altre servidor ha pres el relleu d’aquest. Aquest servidor encara pot tenir factures que l’altre no té.",
   heading: "Primera configuració",
   recoverBackup: "Recupera una còpia de seguretat",
   waiting: "S’està desant qui és el titular de la configuració…",
@@ -217,6 +259,12 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
 };
 
 export const initialOwnerValencia = {
+  restaurantClosed: "Waitron no pot obrir les dades d’este restaurant",
+  salesWarning: "Pot ser que no es recuperen les vendes posteriors a l’última còpia de seguretat.",
+  boxRestarting: "El servidor s’està reiniciant. Esta pàgina continuarà quan estiga a punt.",
+  boxMissing: "Esta pàgina no troba el servidor.",
+  otherBox:
+    "Un altre servidor ha pres el relleu d’este. Este servidor encara pot tindre factures que l’altre no té.",
   waiting: "S’està guardant qui és el titular de la configuració…",
   reachedFiscalStarted: "L’activació va començar, però no consta que acabara",
   setupRecordDamaged:
@@ -262,6 +310,20 @@ export const initialOwnerValencia = {
 } satisfies Partial<typeof initialOwnerCa>;
 
 const galicianOwnerWords: typeof initialOwnerCa = {
+  setupStopped: "A configuración detívose antes de rematar",
+  cannotContinue:
+    "Waitron non pode usar os datos introducidos ata agora e a configuración non pode continuar.",
+  startOptions:
+    "Comeza de novo. Poderás configurar un restaurante novo ou recuperar o teu desde unha copia de seguridade.",
+  restaurantClosed: "Waitron non pode abrir os datos deste restaurante",
+  salesWarning: "Pode que non se recuperen as vendas posteriores á última copia de seguridade.",
+  withoutBackup: "Sen unha copia de seguridade, hai que configurar o restaurante de novo.",
+  setupAgain: "Configurar de novo",
+  startingAgain: "Comezando de novo",
+  boxRestarting: "O servidor está a reiniciarse. Esta páxina continuará cando estea listo.",
+  boxMissing: "Esta páxina non atopa o servidor.",
+  otherBox:
+    "Outro servidor tomou o relevo deste. Pode que este servidor aínda teña facturas que o outro non ten.",
   heading: "Primeira configuración",
   recoverBackup: "Recupera unha copia de seguridade",
   waiting: "Gardando quen é o titular da configuración…",
@@ -344,6 +406,21 @@ export function initialOwnerWords(locale: string): typeof initialOwnerCa {
 }
 
 const basqueOwnerWords: typeof initialOwnerCa = {
+  setupStopped: "Konfigurazioa amaitu aurretik gelditu da",
+  cannotContinue:
+    "Waitronek ezin ditu orain arte sartutako datuak erabili eta konfigurazioak ezin du aurrera egin.",
+  startOptions:
+    "Hasi berriro. Jatetxe berri bat konfiguratu edo zurea babeskopia batetik berreskuratu ahal izango duzu.",
+  restaurantClosed: "Waitronek ezin ditu jatetxe honen datuak ireki",
+  salesWarning: "Baliteke azken babeskopia egin ondorengo salmentak ez berreskuratzea.",
+  withoutBackup: "Babeskopiarik gabe, jatetxea berriro konfiguratu behar da.",
+  setupAgain: "Konfiguratu berriro",
+  startingAgain: "Berriro hasten",
+  boxRestarting:
+    "Zerbitzaria berrabiarazten ari da. Prest dagoenean, orri honek aurrera egingo du.",
+  boxMissing: "Orri honek ezin du zerbitzaria aurkitu.",
+  otherBox:
+    "Beste zerbitzari batek hartu du honen lekua. Baliteke zerbitzari honek besteak ez dituen fakturak izatea.",
   heading: "Hasierako konfigurazioa",
   recoverBackup: "Leheneratu segurtasun-kopiatik",
   waiting: "Konfigurazioaren ardura nork duen gordetzen…",

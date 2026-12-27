@@ -8,7 +8,7 @@ import {
 } from "@waitron/store";
 import { discardHeldSetupAdmin } from "./cloud-client.js";
 import { AppError, readVariable } from "@waitron/shared";
-import { moveSetupFiles } from "./restore-handover.js";
+import { inspectSetupMove, moveSetupFiles } from "./restore-handover.js";
 import { clearMove } from "./recovery-environment.js";
 import { createProblemReportStore } from "./problem-report-store.js";
 import { access, readFile } from "node:fs/promises";
@@ -487,8 +487,14 @@ export function createFirstSetupResolutionActions(
         }),
       );
     },
-    mayHaveSales: () =>
-      host.resolution.withVenueExclusion(() => host.coordinator.run(mayHaveSales)),
+    recoveryStatus: () =>
+      host.resolution.withVenueExclusion(() =>
+        host.coordinator.run(async () => {
+          // The source only selects the name in the confirmation question.
+          await inspectSetupMove(roots, "");
+          return { mayHaveSales: await mayHaveSales() };
+        }),
+      ),
     startAgainSummary(request: StartAgainSummaryRequest): Promise<StartAgainSummary> {
       return host.resolution.withVenueExclusion(() =>
         host.coordinator.run(async () => {

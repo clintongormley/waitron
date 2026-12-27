@@ -537,7 +537,11 @@ it.each([
             "https://box.test/setup-api/first-setup/status",
           );
           expect(statusReply.status).toBe(200);
-          expect(await statusReply.json()).toMatchObject({ resolution: true, mayHaveSales: true });
+          expect(await statusReply.json()).toMatchObject({
+            resolution: true,
+            mayHaveSales: true,
+            moveUnavailable: true,
+          });
           expect((await send()).ok).toBe(false);
         } finally {
           await rmdir(lock);
@@ -562,7 +566,16 @@ it.each([
       const recovery = join(f.stateDir, RECOVERY_STATE_FILE);
       if (scenario === "interrupted") await mkdir(recovery);
       if (scenario === "full" || scenario === "copy error") {
+        await suite.node.archiveTo(join(f.venueDir, "node.db"));
         using copy = vi.spyOn(copies, "copyVenueFiles");
+        const check = () => entry.app.request("https://box.test/setup-api/first-setup/status");
+        copy.mockRejectedValueOnce(new Error("read failed"));
+        expect(await (await check()).json()).toMatchObject({ moveUnavailable: true });
+        expect(await (await check()).json()).toEqual({
+          claimed: true,
+          resolution: true,
+          mayHaveSales: false,
+        });
         copy.mockRejectedValueOnce(Object.assign(new Error("full"), { code: "ENOSPC" }));
         expect(await (await send()).json()).toMatchObject({
           error: { code: scenario === "full" ? "storage.disk_full" : "setup.not_ready" },

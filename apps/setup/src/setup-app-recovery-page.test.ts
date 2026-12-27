@@ -5,9 +5,12 @@ import {
   waitForRecovery,
 } from "./screens/setup-recovery.js";
 import { wizardApi } from "../test/first-setup-browser.js";
-import { q } from "../test/missing-database-browser.js";
+import { click, q, shown } from "../test/missing-database-browser.js";
+import { userEvent } from "vitest/browser";
+import type { WtChoiceRow } from "@waitron/ui";
+import type { LitElement } from "lit";
 import type { SetupApp } from "./setup-app.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./widgets/test-helpers.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
 
 const destination = "waitron-setup-after-recovery";
@@ -91,4 +94,121 @@ it("clears the destination on refusal and leaves the reason for the page", async
     code: "storage.disk_full",
   });
   expect(sessionStorage.getItem(destination)).toBeNull();
+});
+
+async function stopped(mayHaveSales: boolean, refusal?: string, unavailable = () => false) {
+  let restarted = false;
+  const { api, requests } = wizardApi({
+    claimed: true,
+    intercept(path) {
+      if (path.endsWith("/first-setup/status"))
+        return Response.json(
+          restarted
+            ? { claimed: false }
+            : { claimed: true, resolution: true, mayHaveSales, moveUnavailable: unavailable() },
+        );
+      if (path.endsWith("/recover")) {
+        if (refusal) {
+          const code = refusal;
+          refusal = undefined;
+          return Response.json(
+            { error: { code, params: { successorNodeId: null } } },
+            { status: 409 },
+          );
+        }
+        restarted = true;
+        return Response.json({ restarting: true });
+      }
+    },
+  });
+  const { el, host } = await mountWidget<SetupApp>("setup-app", {
+    api,
+    browserLanguages: ["en-GB"],
+  });
+  await expect.poll(() => q(el, "screen-first-owner")).not.toBeNull();
+  return { el, host, requests };
+}
+
+it.each([false, true])(
+  "offers recovery according to possible sales (%s), without a wipe",
+  async (sales) => {
+    const { el, host, requests } = await stopped(sales);
+    expect(shown(el)).toContain(
+      sales ? "Sales made after the last backup" : "Setup stopped before it finished",
+    );
+    expect(!!q(el, "recover-backup")).toBe(sales);
+    expect(
+      el.shadowRoot!.querySelector("wt-input[type=password], input[type=password]"),
+    ).toBeNull();
+    expect(q(el, "retire-confirmed")).toBeNull();
+    expect(q(el, "reconnect-first")).toBeNull();
+    await expectNoA11yViolations(host);
+    await click(el, sales ? "recover-backup" : "start-again");
+    await expect.poll(() => q(el, sales ? "screen-role" : "screen-mode")).not.toBeNull();
+    expect(sessionStorage.getItem(destination)).toBeNull();
+    if (sales) {
+      const role = q<LitElement>(el, "screen-role")!;
+      await role.updateComplete;
+      const choose = role.shadowRoot!.querySelector<WtChoiceRow>("[data-test=choose-restore]")!;
+      await userEvent.click(choose.shadowRoot!.querySelector("button")!);
+      await expect.poll(() => q(el, "screen-restore")).not.toBeNull();
+    }
+    const sent = requests.find(({ path }) => path.endsWith("/recover"))!;
+    expect(sent.headers.has("X-Waitron-Setup-Owner")).toBe(false);
+    expect(sent.body).toEqual({
+      inspectionId: "a".repeat(64),
+      revision: 1,
+      ownerGeneration: 1,
+      mayHaveSales: sales,
+      confirmed: false,
+    });
+    expect(
+      requests.filter(({ path }) => path.includes("/resolution/")).map(({ path }) => path),
+    ).toEqual(["/setup-api/first-setup/resolution/recover"]);
+  },
+);
+
+it("requires the replacement tick before setting up again", async () => {
+  const { el, host, requests } = await stopped(true, "restore.successor_unconfirmed");
+  await click(el, "start-again");
+  await expect.poll(() => q(el, "successor-heading")).not.toBeNull();
+  await click(el, "start-again");
+  expect(requests.filter(({ path }) => path.endsWith("/recover"))).toHaveLength(1);
+  await expectNoA11yViolations(host);
+  el.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
+  await click(el, "start-again");
+  await expect.poll(() => q(el, "screen-mode")).not.toBeNull();
+  expect(requests.filter(({ path }) => path.endsWith("/recover")).map(({ body }) => body)).toEqual(
+    [false, true].map((confirmed) => expect.objectContaining({ confirmed, mayHaveSales: true })),
+  );
+});
+
+it("explains a full disk and lets the person try again", async () => {
+  const { el } = await stopped(false, "storage.disk_full");
+  await click(el, "start-again");
+  await expect.poll(() => shown(el)).toContain("disk is full");
+  await click(el, "retry-recovery");
+  await expect.poll(() => q(el, "screen-mode")).not.toBeNull();
+});
+
+it("opens connection help when the stopped box refuses an insecure request", async () => {
+  const { el } = await stopped(true, "setup.connection_insecure");
+  await click(el, "recover-backup");
+  await expect
+    .poll(
+      () => q(el, "screen-connection")?.shadowRoot?.querySelector("[data-test=trust-help]") ?? null,
+    )
+    .not.toBeNull();
+});
+
+it("offers only Retry until the box can check its files", async () => {
+  let blocked = true;
+  const { el, requests } = await stopped(true, undefined, () => blocked);
+  expect(q(el, "start-again")).toBeNull();
+  expect(q(el, "recover-backup")).toBeNull();
+  blocked = false;
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await expect.poll(() => q(el, "recover-backup")).not.toBeNull();
+  expect(q(el, "start-again")).not.toBeNull();
+  expect(requests.some((r) => r.path.endsWith("/recover"))).toBe(false);
 });

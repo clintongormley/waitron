@@ -53,56 +53,13 @@ dades antiga que Waitron aparta. Conserva-la si hi pot haver vendes d’aquell p
 
 ## Si s’ha interromput la primera configuració {#interrupted-setup}
 
-Fins que comença l’activació, pots reprendre la configuració tornant a carregar la pestanya on la feies. Si no, la
-pàgina ofereix **Torna a començar** i **Recupera una còpia de seguretat**. Totes dues opcions esborren de la mateixa
-manera la configuració a mig fer. La segona obre després la restauració d’un servidor nou. No cal contrasenya.
-Qualsevol persona que pugui obrir la pàgina de reparació pot triar una opció i veure’n el resultat. Quan en tries una,
-el servidor comprova què esborraria i la pàgina t’ho mostra.
+Torna a carregar la pestanya que has fet servir per configurar el servidor. Si veus **Atura la configuració**, tria **Cancel·la** perquè l’altra persona pugui continuar. Si l’atures, s’acaba la seva configuració i el servidor es reinicia. Tria **Torna a connectar** quan arrenqui.
 
-Si encara veus les pantalles de configuració, totes dues opcions et demanen primer que l’aturis. **Atura la
-configuració** posa fi a la configuració de qui l’està fent. No es pot desfer. No esborra res i reinicia el servidor.
-Després de **Torna a connectar**, **Torna a començar** i **Recupera una còpia de seguretat** mostren què esborrarien.
-**Cancel·la** ho deixa tot com està.
+Si la configuració s’ha aturat abans d’acabar, tria **Torna a començar**. Després del reinici podràs configurar un restaurant nou o restaurar una còpia.
 
-Si tries **Torna a començar**, veuràs «L’opció Torna a començar esborra les dades que vas introduir abans que s’aturés
-la configuració. No es va enviar cap factura a l’AEAT.» Marca «Esborra l’intent anterior i torna a començar.» i torna
-a triar **Torna a començar** per esborrar-ho tot.
+Si Waitron no pot obrir les dades del restaurant, tria **Recupera una còpia de seguretat** i tingues a mà la clau mestra de la còpia. Pots perdre les vendes posteriors a la còpia. Si no tens cap còpia, tria **Torna a configurar** per introduir les dades des de zero.
 
-Si tries **Recupera una còpia de seguretat**, veuràs «L’opció Recupera una còpia de seguretat esborra primer les dades
-que vas introduir abans que s’aturés la configuració. No es va enviar cap factura a l’AEAT. Després podràs triar la
-còpia de seguretat.» Marca «Esborra l’intent anterior i recupera una còpia de seguretat.» i torna a triar **Recupera
-una còpia de seguretat** per esborrar-ho tot.
-
-Si falta la base de dades de la configuració, les dues opcions mostren fins on va arribar segons el registre de
-configuració. No hi veuràs «No es va enviar cap factura a l’AEAT.» Per esborrar-ho tot, marca «No es va enviar res a
-l’AEAT ni es va fer cap venda.» i torna a prémer el mateix botó.
-
-Si no es pot llegir una part de la base de dades, veuràs «La configuració anterior no es va completar correctament.»
-Tampoc hi veuràs «No es va enviar cap factura a l’AEAT.», perquè pot ser que el servidor no hagi pogut comprovar si hi
-ha factures. Totes dues opcions esborren igualment la base de dades.
-
-Si la configuració ja ha acabat o la base de dades conté una factura o un altre registre que Waitron no esborra mai,
-la pàgina explica el motiu i no ofereix cap de les dues opcions. Tampoc no les ofereix si el servidor no pot confirmar
-que sigui segur esborrar la configuració. Això inclou un registre de configuració il·legible, tret que aparegui la
-confirmació següent. Cap opció funciona sense una connexió segura. Configura-la primer.
-
-Si el registre està malmès, la pàgina pot oferir les dues opcions amb un avís després de comprovar que no hi ha vendes
-ni registres fiscals a la base de dades. Waitron no pot saber si la configuració va arribar a l’AEAT. Amb qualsevol de
-les dues opcions, si marques la confirmació i tornes a prémer el botó, esborres la base de dades de configuració,
-incloses les dades de la carta i del personal. Tria **Cancel·la** per conservar-ho tot. Després de **Recupera una
-còpia de seguretat**, tries la còpia que la substituirà.
-
-Quan s’esborra la configuració, el servidor es reinicia. Després de **Recupera una còpia de seguretat**, **Torna a
-connectar** obre «Uneix-te a un restaurant existent o recupera’l». Tria **Restaura des de la
-meva ubicació de la còpia de seguretat** o **Restaura des d’una còpia de seguretat**, com en un servidor nou. Necessites la clau mestra de la
-còpia i, si fas servir la teva ubicació, les dades d’emmagatzematge i les claus d’accés.
-
-Després de **Torna a començar**, **Torna a connectar** obre «Configura aquest servidor», on tries com configurar-lo.
-Si tornes a carregar la pàgina abans de prémer **Torna a connectar**, s’obre la primera pantalla sense recordar la
-tria. Si et pregunta «És segura aquesta pàgina?», tria **Uneix-te o recupera** per restaurar.
-
-Si després de qualsevol de les dues opcions veus «S’ha interromput l’esborrament», torna a carregar la pàgina per
-continuar.
+Totes dues opcions aparten els fitxers anteriors al servidor. Qualsevol persona que pugui obrir aquesta pàgina pot iniciar el trasllat sense contrasenya. Si et demana confirmació, confirma només si el servidor de substitució, si n’hi ha, està apagat definitivament.
 
 Si s’interromp **Torna a començar** i el servidor troba fitxers que aquesta operació no ha creat, com ara un local
 copiat d’una còpia de seguretat, el servidor no arrenca. Si la pàgina mostra els fitxers, també et demana, per la
@@ -120,7 +77,7 @@ errors es descompta un intent fallit. Si la pàgina diu que encara no s’han ac
 a provar l’arrencada normal** per acabar de moure’ls. El servidor inicia una primera configuració nova.
 
 Fes servir la connexió segura del servidor. Si el navegador no hi confia, tria primer **Configura la connexió segura**
-a la pàgina de reparació. **Torna a comprovar** revisa la connexió sense fer cap reparació. **Atura** acaba aquest
+si veus aquest enllaç. **Torna a comprovar** revisa la connexió sense fer cap reparació. **Atura** acaba aquest
 intent. Pots tancar la pestanya o tornar a fer la comprovació.
 
 Si la reparació continua fallant, atura’t aquí. La pàgina no pot reparar totes les configuracions de certificats ni

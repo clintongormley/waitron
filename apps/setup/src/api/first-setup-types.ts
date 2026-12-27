@@ -53,6 +53,7 @@ export interface FirstSetupStatus {
   conflict?: boolean;
   resolution?: boolean;
   mayHaveSales?: boolean;
+  moveUnavailable?: boolean;
   state?: FirstSetupState;
 }
 export interface FirstSetupInspection {

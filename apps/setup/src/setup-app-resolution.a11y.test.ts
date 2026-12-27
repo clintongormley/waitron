@@ -10,6 +10,7 @@ import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./widgets/t
 beforeEach(() => sessionStorage.removeItem(FIRST_SETUP_SESSION_KEY));
 afterEach(async () => {
   cleanupWidgets();
+  sessionStorage.removeItem("waitron-setup-after-recovery");
   sessionStorage.removeItem(FIRST_SETUP_SESSION_KEY);
   await navigator.locks.request(`waitron:first-setup:attempt:${initial.attemptId}`, () => {});
   setLocale("en-GB");
@@ -70,14 +71,7 @@ for (const locale of ["en-GB", "es-ES"] as const)
 for (const locale of ["en-GB", "es-ES"] as const)
   for (const theme of ["light", "dark"] as const)
     for (const width of [390, 1280])
-      for (const state of [
-        "normal",
-        "confirmation",
-        "unreadable",
-        "missing",
-        "setup-damaged",
-        "setup-damaged-recover",
-      ] as const)
+      for (const state of ["normal", "unreadable", "missing", "setup-damaged"] as const)
         it(`${locale} ${theme} ${width} ${state}: accessible interrupted setup`, async () => {
           const damaged = state.startsWith("setup-damaged");
           const previous = [innerWidth, innerHeight];
@@ -86,8 +80,12 @@ for (const locale of ["en-GB", "es-ES"] as const)
             const { api, requests } = wizardApi({
               claimed: true,
               intercept(path) {
-                if (path.endsWith("/start-again/summary"))
-                  return Response.json({ reached: damaged ? "unknown" : "claimed" });
+                if (path.endsWith("/first-setup/status"))
+                  return Response.json({
+                    claimed: true,
+                    resolution: true,
+                    mayHaveSales: state !== "normal",
+                  });
                 if (path.endsWith("/resolution"))
                   return Response.json({
                     version: 2,
@@ -110,22 +108,15 @@ for (const locale of ["en-GB", "es-ES"] as const)
             await expect
               .poll(() => el.shadowRoot!.querySelector("[data-test=start-again]"))
               .not.toBeNull();
-            if (state === "confirmation" || damaged) {
-              const start = el.shadowRoot!.querySelector<WtButton>(
-                state === "setup-damaged-recover"
-                  ? "[data-test=recover-backup]"
-                  : "[data-test=start-again]",
-              )!;
-              await userEvent.click(start.shadowRoot!.querySelector("button")!);
-              await expect
-                .poll(() => el.shadowRoot!.querySelector("[data-test=retire-confirmed]"))
-                .not.toBeNull();
-              await el.updateComplete;
-              await userEvent.click(
-                el.shadowRoot!.querySelector<HTMLInputElement>("[data-test=retire-confirmed]")!,
-              );
-            }
             await el.updateComplete;
+            const start = el.shadowRoot!.querySelector<WtButton>("[data-test=start-again]")!;
+            const native = start.shadowRoot!.querySelector("button")!;
+            native.focus();
+            expect(start.shadowRoot!.activeElement).toBe(native);
+            expect(native.getBoundingClientRect().width).toBeGreaterThan(0);
+            expect(!!el.shadowRoot!.querySelector("[data-test=recover-backup]")).toBe(
+              state !== "normal",
+            );
             await expectNoA11yViolations(host);
             expect(innerWidth).toBe(width);
             expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
@@ -154,10 +145,7 @@ for (const locale of ["en-GB", "es-ES"] as const)
           const { api, requests } = wizardApi({
             claimed: true,
             intercept(path) {
-              if (path.endsWith("/start-again/summary"))
-                return Response.json({ reached: "claimed" });
-              if (path.endsWith("/resolution/start-again"))
-                return Response.json({ restarting: true });
+              if (path.endsWith("/resolution/recover")) return Response.json({ restarting: true });
             },
           });
           const { el, host } = await mountWidget<SetupApp>(
@@ -171,23 +159,9 @@ for (const locale of ["en-GB", "es-ES"] as const)
           const start = el.shadowRoot!.querySelector<WtButton>("[data-test=start-again]")!;
           await userEvent.click(start.shadowRoot!.querySelector("button")!);
           await expect
-            .poll(() => el.shadowRoot!.querySelector("[data-test=retire-confirmed]"))
-            .not.toBeNull();
-          await el.updateComplete;
-          await userEvent.click(
-            el.shadowRoot!.querySelector<HTMLInputElement>("[data-test=retire-confirmed]")!,
-          );
-          await el.updateComplete;
-          const confirm = el.shadowRoot!.querySelector<WtButton>(
-            "[data-test=confirm-start-again]",
-          )!;
-          await userEvent.click(confirm.shadowRoot!.querySelector("button")!);
-          await expect
             .poll(() => el.shadowRoot!.querySelector("[data-test=start-again]"))
             .toBeNull();
-          expect(requests.filter((request) => request.path.endsWith("/start-again"))).toHaveLength(
-            1,
-          );
+          expect(requests.filter((request) => request.path.endsWith("/recover"))).toHaveLength(1);
           await el.updateComplete;
           await expectNoA11yViolations(host);
           expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
@@ -195,57 +169,6 @@ for (const locale of ["en-GB", "es-ES"] as const)
             await page.screenshot({
               path: `__screenshots__/a679-interruption/${locale}-${theme}-${width}-restarting.png`,
             });
-        } finally {
-          await page.viewport(previous[0]!, previous[1]!);
-        }
-      });
-for (const locale of ["en-GB", "es-ES"] as const)
-  for (const theme of ["light", "dark"] as const)
-    for (const width of [390, 1280])
-      it(`${locale} ${theme} ${width} damaged record warning: accessible Start again with the database present`, async () => {
-        const previous = [innerWidth, innerHeight];
-        try {
-          await page.viewport(width, 1200);
-          const { api, requests } = wizardApi({
-            claimed: true,
-            intercept(path) {
-              if (path.endsWith("/start-again/summary"))
-                return Response.json({ reached: "claimed", recoveryRecordDamaged: true });
-              if (path.endsWith("/resolution"))
-                return Response.json({
-                  version: 2,
-                  inspectionId: "a".repeat(64),
-                  pair: "valid",
-                  database: "no-venue-rows",
-                  emptyDatabase: true,
-                  revision: 1,
-                  ownerGeneration: 1,
-                  artifacts: [],
-                });
-            },
-          });
-          const { el, host } = await mountWidget<SetupApp>(
-            "setup-app",
-            { api, browserLanguages: [locale] },
-            theme,
-          );
-          const find = <T extends Element>(name: string) =>
-            el.shadowRoot!.querySelector<T>(`[data-test=${name}]`);
-          await expect.poll(() => find("start-again")).not.toBeNull();
-          await userEvent.click(
-            find<WtButton>("start-again")!.shadowRoot!.querySelector("button")!,
-          );
-          await expect.poll(() => find("recovery-record-damaged")).not.toBeNull();
-          await el.updateComplete;
-          await userEvent.click(find<HTMLInputElement>("retire-confirmed")!);
-          await el.updateComplete;
-          await expectNoA11yViolations(host);
-          expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-          expect(
-            el.shadowRoot!.querySelector("[data-test=screen-first-owner]")!.getBoundingClientRect()
-              .right,
-          ).toBeLessThanOrEqual(width);
-          expect(requests.filter((request) => request.path.endsWith("/start-again"))).toEqual([]);
         } finally {
           await page.viewport(previous[0]!, previous[1]!);
         }

@@ -338,7 +338,9 @@ async function resolutionApp(
       {
         claimed: true,
         resolution: true,
-        mayHaveSales: await actions.mayHaveSales().catch(() => true),
+        ...(await actions
+          .recoveryStatus()
+          .catch(() => ({ mayHaveSales: true, moveUnavailable: true }))),
       },
       200,
       {

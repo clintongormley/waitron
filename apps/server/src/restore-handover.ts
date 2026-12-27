@@ -1,15 +1,8 @@
 import { SetupDatabaseReadFailed } from "./setup-database-read-failed.js";
 import type { Database, NodeDatabase } from "@waitron/db";
 import { AppError } from "@waitron/shared";
-import {
-  connectionPair,
-  drizzleNodeSqlite,
-  NODE_FILE,
-  SQLITE_HEADER_BYTES,
-  type VENUE_FILE,
-} from "@waitron/store";
-import { makeBackupReadScratch } from "./admin-shutdown-backup.js";
-import { rm } from "node:fs/promises";
+import { connectionPair, drizzleNodeSqlite, NODE_FILE, VENUE_FILE } from "@waitron/store";
+import { withBackupReadScratch } from "./admin-shutdown-backup.js";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { copyVenueFiles } from "./venue-private-copy.js";
@@ -35,8 +28,7 @@ export async function readOnCopy<T>(
   read: (db: Database & NodeDatabase) => Promise<T>,
   name: typeof VENUE_FILE | typeof NODE_FILE = NODE_FILE,
 ) {
-  const scratch = await makeBackupReadScratch(roots.stateDir, "handover-");
-  try {
+  return withBackupReadScratch(roots.stateDir, "handover-", async (scratch) => {
     const refuse = (): never => {
       throw new AppError("setup.not_ready", {});
     };
@@ -44,9 +36,7 @@ export async function readOnCopy<T>(
     using file = new DatabaseSync(join(scratch, name));
     const db = drizzleNodeSqlite(connectionPair(file, file), { schema: {} });
     return await read(db as unknown as Database & NodeDatabase);
-  } finally {
-    await rm(scratch, { recursive: true, force: true });
-  }
+  });
 }
 
 async function hasRestoreMark(stateDir: string, source: string) {
@@ -122,17 +112,13 @@ export async function requireSuccessorGone(roots: Roots, source: string, confirm
     throw new AppError("restore.successor_unconfirmed", { successorNodeId });
 }
 
-/** The caller holds the venue lock through inspection, marking and Move. */
-export async function moveSetupFiles(
-  roots: Roots,
-  source: string,
-  confirmed = false,
-  beforeMove?: () => Promise<void>,
-) {
-  await checkMoveFiles(roots);
-  const evidence = await readOnCopy(roots, (db) => handover(db, source)).catch((error: unknown) => {
-    throw new SetupDatabaseReadFailed("handover check failed", error);
-  });
+export async function inspectSetupMove(roots: Roots, source: string) {
+  const readable = await checkMoveFiles(roots);
+  const evidence = !readable.has(NODE_FILE)
+    ? null
+    : await readOnCopy(roots, (db) => handover(db, source)).catch((error: unknown) => {
+        throw new SetupDatabaseReadFailed("handover check failed", error);
+      });
   if (
     evidence?.sources.some(
       (row) =>
@@ -142,14 +128,22 @@ export async function moveSetupFiles(
     )
   ) {
     if (!evidence.events) throw new AppError("setup.not_ready", {});
-    const file = await venueFile(roots);
-    // Opening a file shorter than SQLite's header can discard its write-ahead log.
-    if (file && !file.isFile()) throw new AppError("setup.not_ready", {});
-    if (file && file.size >= SQLITE_HEADER_BYTES) {
+    if (readable.has(VENUE_FILE)) {
       const venue = await readSetupDatabase(roots, []);
       if (venue.kind !== "damaged" || venue.seen.kept) throw new AppError("setup.not_ready", {});
     }
   }
+  return evidence;
+}
+
+/** The caller holds the venue lock through inspection, marking and Move. */
+export async function moveSetupFiles(
+  roots: Roots,
+  source: string,
+  confirmed = false,
+  beforeMove?: () => Promise<void>,
+) {
+  const evidence = await inspectSetupMove(roots, source);
   if (!confirmed)
     throw new AppError("restore.successor_unconfirmed", {
       successorNodeId: evidence?.successorNodeId ?? null,

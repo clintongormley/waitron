@@ -152,6 +152,7 @@ export class FirstSetupSession {
   #needsRefresh = false;
   #keyRefused = false;
   #mayHaveSales?: boolean;
+  moveUnavailable = false;
   #releases = new Set<() => void>();
   #lockTasks: Promise<void>[] = [];
   #attemptLock?: string;
@@ -412,6 +413,7 @@ export class FirstSetupSession {
             return undefined;
           });
         current();
+        this.moveUnavailable = result?.moveUnavailable === true;
         this.#mayHaveSales =
           result?.resolution === true ? result.mayHaveSales !== false : undefined;
         if (result?.claimed && result.resolution === true && result.state === undefined) {
@@ -429,6 +431,7 @@ export class FirstSetupSession {
       }
       const result = await this.#api.firstSetupStatus();
       current();
+      this.moveUnavailable = result.moveUnavailable === true;
       this.#mayHaveSales = result.resolution === true ? result.mayHaveSales !== false : undefined;
       if (typeof result.claimed !== "boolean" || result.conflict || result.state !== undefined)
         failure("setup.attempt_conflict");

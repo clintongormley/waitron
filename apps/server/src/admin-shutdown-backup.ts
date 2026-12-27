@@ -28,6 +28,19 @@ export async function makeBackupReadScratch(stateDir: string, prefix: string): P
   return mkdtemp(join(staging, prefix));
 }
 
+export async function withBackupReadScratch<T>(
+  stateDir: string,
+  prefix: string,
+  read: (folder: string) => Promise<T>,
+) {
+  const folder = await makeBackupReadScratch(stateDir, prefix);
+  try {
+    return await read(folder);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
 async function checkAndPlace(
   artifactPath: string,
   root: string,

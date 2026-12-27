@@ -1020,6 +1020,8 @@ const setupMoveHandoverEvidenceCases = [
   ["confirmed", "mark"],
   ["open", "refuse"],
   ["open missing", "ask"],
+  ["open damaged journal", "ask"],
+  ["orphan log", "ask"],
   ["open partial", "refuse"],
   ["open -wal", "ask"],
   ["open -journal", "ask"],
@@ -1043,6 +1045,11 @@ it.each(setupMoveHandoverEvidenceCases)(
     const venue = join(deps.venueDir, "venue.db");
     if (evidence === "open") await writeFile(venue, await readFile(validated.databasePath));
     if (evidence === "open unreadable") await writeFile(venue, "not a database");
+    if (evidence === "open damaged journal") {
+      const bytes = await readFile(validated.databasePath);
+      await writeFile(venue, bytes.fill(42, 0, 100));
+      await writeFile(venue + "-journal", "leftover");
+    }
     if (evidence === "open partial") {
       {
         using file = new DatabaseSync(venue);
@@ -1060,6 +1067,7 @@ it.each(setupMoveHandoverEvidenceCases)(
     }
     const local = join(deps.venueDir, "node.db");
     if (evidence === "damaged") await writeFile(local, "unreadable");
+    else if (evidence === "orphan log") await writeFile(local + "-wal", "unfinished");
     else if (evidence !== "missing") {
       await withNodeTransaction(suite.node, async (tx) => {
         const ids = { nodeId: NODE, operationId: "handover" };
@@ -1129,7 +1137,9 @@ it.each(setupMoveHandoverEvidenceCases)(
         await expect(moveSetupFiles(deps, source, false)).rejects.toMatchObject({
           code: "restore.successor_unconfirmed",
         });
-        if (evidence !== "missing") expect(await readdir(deps.venueDir)).toContain("node.db");
+        if (evidence === "orphan log")
+          expect(await readFile(local + "-wal", "utf8")).toBe("unfinished");
+        else if (evidence !== "missing") expect(await readdir(deps.venueDir)).toContain("node.db");
       }
       const moving = moveSetupFiles(deps, source, true);
       if (expected === "refuse") {
@@ -1141,6 +1151,7 @@ it.each(setupMoveHandoverEvidenceCases)(
           expect(await readFile(venue)).toEqual(await readFile(validated.databasePath));
       } else {
         await moving;
+        expect(await readdir(deps.venueDir)).not.toContain("node.db-wal");
         expect(await readdir(deps.venueDir)).not.toContain("node.db");
         if (expected === "mark")
           await expect(requireSuccessorGone(deps, NODE, false)).rejects.toMatchObject({

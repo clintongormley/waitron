@@ -2,6 +2,8 @@ import { SetupDatabaseReadFailed } from "./setup-database-read-failed.js";
 import type { Logger } from "./logger.js";
 import type { Hono } from "hono";
 import { readRestoreAdminVerifiers } from "./restore-request.js";
+import { withBackupReadScratch } from "./admin-shutdown-backup.js";
+import { copyVenueFiles } from "./venue-private-copy.js";
 import { DatabaseSync } from "node:sqlite";
 import { damageOf } from "./first-setup-database-holdings.js";
 import { access, constants, lstat } from "node:fs/promises";
@@ -47,6 +49,7 @@ import {
 type Roots = { stateDir: string; venueDir: string };
 
 export async function checkMoveFiles(roots: Roots) {
+  const readable = new Set<string>();
   for (const name of [VENUE_FILE, NODE_FILE] as const) {
     const file = join(roots.venueDir, name);
     const info = await venueFile(roots, name);
@@ -57,12 +60,35 @@ export async function checkMoveFiles(roots: Roots) {
       if (info.size < SQLITE_HEADER_BYTES) await access(file, constants.R_OK);
       else {
         using db = new DatabaseSync(file, { readOnly: true });
-        db.exec("SELECT 1 FROM sqlite_schema LIMIT 1");
+        const query = "SELECT 1 FROM sqlite_schema LIMIT 1";
+        try {
+          db.exec(query);
+        } catch (error) {
+          // SQLITE_READONLY_ROLLBACK means only a private copy can replay the journal.
+          if ((error as { errcode?: number }).errcode !== 776) throw error;
+          await withBackupReadScratch(roots.stateDir, "move-", async (scratch) => {
+            if (
+              !(await copyVenueFiles(
+                roots.venueDir,
+                scratch,
+                () => {
+                  throw error;
+                },
+                name,
+              ))
+            )
+              throw error;
+            using copy = new DatabaseSync(join(scratch, name));
+            copy.exec(query);
+          });
+        }
+        readable.add(name);
       }
     } catch (error) {
       if (!damageOf(error)) throw new SetupDatabaseReadFailed("move read failed", error);
     }
   }
+  return readable;
 }
 
 export async function venueFile(

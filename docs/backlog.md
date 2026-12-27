@@ -344,10 +344,10 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 - **A1089: setup state refusals need a usable resume or recovery route.** Read A1042's S7l change first. A1159 lists the database refusals.
   [Audit](backlog/self-service-refusals.md#setup-state).
 
-- **A1159: some setup databases the box cannot read still refuse Start again.** Persistently unreadable,
-  oversized and rollback-journal cases, a damaged node database, and missing databases with
-  uncertain setup evidence still refuse. Connect the stopped setup page to the recovery action in
-  [A1159 part 3c](superpowers/plans/2026-12-27-k-a1159-recovery.md#stopped-setup-page-3c).
+- **A1159: some setup databases the box cannot read still refuse Start again.**
+  A short database beside a log can stop startup before the recovery page opens. An unfinished
+  handover can also block both choices when the box cannot check the database. Retire the old
+  deletion routes in [A1159 part 3d](superpowers/plans/2026-12-27-k-a1159-recovery.md#retire-the-wipe-routes-3d).
   [Audit](backlog/self-service-refusals.md#a1159-some-setup-databases-the-box-cannot-read-still-refuse-start-again).
 
 _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
