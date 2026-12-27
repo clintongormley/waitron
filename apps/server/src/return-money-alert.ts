@@ -12,33 +12,38 @@ type Payment = Record<"id" | "orderId" | "method" | "at", string> & {
   refundedCents?: number | null;
   receipt?: string | null;
 };
-type Entry = Payment & Awaited<ReturnType<typeof readReceiptOrder>> & { refunded: boolean };
+type Entry = Payment &
+  Awaited<ReturnType<typeof readReceiptOrder>> & { pending?: boolean; refunded: boolean };
 
 export async function returnMoney(tx: Transaction): Promise<Record<string, CanonicalValue>> {
-  const events = tx.all<Payment & { refunded: number }>(sql`
+  const events = tx.all<Payment & { pending: number; refunded: number }>(sql`
     with unreturned as (
       select b.*, exists (select 1 from tenders t where t.bill_payment_id = b.id
           and (w.status not in ('open','placed') or
             not exists (select 1 from bill_advances a where a.bill_payment_id = b.id))) as receipted
       from bill_payments b join working_orders w on w.id = b.working_order_id
-      where b.state = 'received' and b.method in ('cash','card')
+      where (b.state = 'received' and b.method in ('cash','card'))
+         or (b.state = 'pending' and b.method = 'card')
     )
     select b.id as id, b.working_order_id as orderId,
       case when b.receipted then b.held else b.applied + b.held + b.tip end as cents,
       case when b.receipted then 0 else b.tip end as tipCents,
-      b.method, b.received_at as at, 0 as refunded, i.code || '/' || s.invoice_number as receipt,
+      b.method, coalesce(b.received_at, b.created_at) as at, 0 as refunded, b.state = 'pending' as pending,
+      i.code || '/' || s.invoice_number as receipt,
       (select sum(r.applied_amount + r.tip_amount) from refunds r
         where r.sale_id = a.advance_sale_id and r.state = 'completed') as refundedCents
       from unreturned b left join bill_advances a on a.bill_payment_id = b.id
       left join sales s on s.id = a.advance_sale_id left join invoice_series i on i.id = s.series_id
     where not b.receipted or b.held > 0
     union all
-    select r.id, b.working_order_id, r.applied_amount + r.tip_amount, r.tip_amount, r.method, r.completed_at, 1, null, null
+    select r.id, b.working_order_id, r.applied_amount + r.tip_amount, r.tip_amount, r.method,
+      coalesce(r.completed_at, r.sent_at, r.created_at), 1, r.state = 'pending', null, null
       from refunds r left join tenders t on t.id = r.tender_id
       left join bill_advances a on a.advance_sale_id = r.sale_id
       join unreturned b on b.id = coalesce(r.bill_payment_id, t.bill_payment_id, a.bill_payment_id)
       where (not b.receipted or (b.held > 0 and r.bill_payment_id = b.id and r.sale_id is null))
-        and r.state = 'completed' and r.method in ('cash','card')
+        and ((r.state = 'completed' and r.method in ('cash','card'))
+          or (r.state = 'pending' and r.method = 'card'))
     order by at desc, refunded, id`);
   if (!events.length) return {};
   const ids: string[] = [];
@@ -59,7 +64,12 @@ export async function returnMoney(tx: Transaction): Promise<Record<string, Canon
         left join dining_tables dt on dt.id = wo.delivery_table_id where wo.id = ${event.orderId}`);
       order.orderLabel = saved?.label ?? null;
     }
-    const line = { ...event, ...order, refunded: Boolean(event.refunded) };
+    const line = {
+      ...event,
+      ...order,
+      pending: Boolean(event.pending),
+      refunded: Boolean(event.refunded),
+    };
     budget -= Buffer.byteLength(JSON.stringify(line)) + 1;
     if (budget < 0) break;
     lines.push(line);
@@ -114,6 +124,8 @@ export async function warnMissingMoney(tx: Transaction, value: unknown, now: Dat
           typeof line.at === "string" &&
           Number.isFinite(Date.parse(line.at)) &&
           typeof line.refunded === "boolean" &&
+          (line.pending === undefined ||
+            (typeof line.pending === "boolean" && (!line.pending || line.method === "card"))) &&
           (line.method === "card" || line.method === "cash")
         ))
     ) {

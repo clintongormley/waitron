@@ -326,7 +326,8 @@ stream, which spare takes over, and how alerts and the update order (A950) work 
 
 Returning sales does not copy bill payments or tip history. After an emergency switch,
 the Alerts page lists missing cash and card payments and completed refunds, including money
-set aside when a bill ended. An advance with a receipt can still show as due on the bill.
+set aside when a bill ended. It flags card payments and refunds whose outcome the old box
+did not learn. An advance with a receipt can still show as due on the bill.
 Recording it again can duplicate the receipt. The warning shows up to
 20 entries and counts the rest when their IDs fit. It does not reconstruct who kept a tip
 or when. The tip total can be wrong if the bill history is missing.

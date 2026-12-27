@@ -2815,6 +2815,8 @@ it("Missing money in six languages names each payment and refund and counts omit
       tipCents: 200,
     },
     { ...entry, cents: 500, method: "cash", refunded: true },
+    { ...entry, cents: 2500, method: "card", refunded: false, pending: true },
+    { ...entry, cents: 700, method: "card", refunded: true, pending: true },
   ];
   for (const locale of ["en", "es", "ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"]) {
     const words = alertMessage("bill.returned_payment_conflict", { lines, more: 231 }, locale);
@@ -2831,6 +2833,12 @@ it("Missing money in six languages names each payment and refund and counts omit
     expect(words).toMatch(/30[.,]00/);
     expect(words).toMatch(/5[.,]00/);
     if (locale === "en") {
+      expect(words).toContain(
+        "started a payment of €25.00. It is not known whether it went through.",
+      );
+      expect(words).toContain(
+        "started a refund of €7.00. It is not known whether it went through.",
+      );
       expect(words).toContain("took €30.00");
       expect(words).toContain("That includes a €2.00 tip.");
       expect(words).toContain("refunded €10.00");

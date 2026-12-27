@@ -11,6 +11,8 @@ import {
   RECEIPT_ISSUED,
   MISSING,
   MORE_MONEY,
+  PAYMENT_STARTED,
+  REFUND_STARTED,
   TOOK,
   REFUNDED,
   ALERT_MESSAGES,
@@ -50,12 +52,15 @@ export function alertMessage(
         cents,
         method,
         refunded,
+        pending,
         tipCents,
         refundedCents,
         receipt,
       }) => {
         const amount = centsToDecimal(cents);
-        const what = alertWords(refunded ? REFUNDED : TOOK, { taken: amount, finished: amount }, l);
+        const what = pending
+          ? alertWords(refunded ? REFUND_STARTED : PAYMENT_STARTED, { amount }, l)
+          : alertWords(refunded ? REFUNDED : TOOK, { taken: amount, finished: amount }, l);
         const how = t(method === "cash" ? "orders.detail.cash" : "orders.detail.card", l);
         const tip = tipCents
           ? " " + alertWords(INCLUDED_TIP, { tip: centsToDecimal(tipCents) }, l)

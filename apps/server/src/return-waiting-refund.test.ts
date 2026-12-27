@@ -32,6 +32,7 @@ import { runReturnRecordsPass } from "./return-records.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import {
   inTx,
+  capturedPendingPayment,
   provisionBillVenue,
   refundAsManager,
   seatedWith,
@@ -641,6 +642,50 @@ it("excludes the payment already in the copy from a disputed refund", async () =
 
 const moneyAlerts = async (box: BillVenue) =>
   (await inTx(box, listOpenIncidents)).filter((r) => r.code === "bill.returned_payment_conflict");
+
+it("warns once about an unfinished card payment without recording it", async () => {
+  const old = await oldBox();
+  const id = await tabWith(old, "Steak");
+  const spare = await takeOver(old);
+  const payment = await capturedPendingPayment(old, id, 2500);
+  const [row] = old.db.all<{ at: string }>(
+    sql`select created_at as at from bill_payments where id = ${payment}`,
+  );
+  const pass = await returning(old, spare);
+  for (let n = 0; n < 2; n++) expect(await pass()).toBe("confirmed");
+  expect(await moneyAlerts(spare)).toMatchObject([
+    {
+      params: {
+        lines: [{ id: payment, cents: 2500, pending: true, refunded: false, at: row!.at }],
+      },
+    },
+  ]);
+  expect(spare.db.all(sql`select id from bill_payments`)).toEqual([]);
+});
+
+it.each([true, false])(
+  "lists the unfinished refund separately, payment copied: %s",
+  async (copied) => {
+    const old = await oldBox();
+    const id = await tabWith(old, "Steak");
+    const pay = () => sale.payPart(old, id, { reader: "20.00" });
+    const paid = copied ? await pay() : null;
+    const spare = await takeOver(old);
+    const payment = paid ?? (await pay());
+    old.card.scriptNextRefund({ made: "completed", answer: "throw" });
+    ok(await refundAsManager(old, id, payment!, "5.00"));
+    const [row] = old.db.all<{ at: string }>(
+      sql`select sent_at as at from refunds where state = 'pending'`,
+    );
+    expect(await (await returning(old, spare))()).toBe("confirmed");
+    const refund = { cents: 500, refunded: true, pending: true, at: row!.at };
+    const received = { cents: 2000, refunded: false, pending: false };
+    expect(await moneyAlerts(spare)).toMatchObject([
+      { params: { lines: copied ? [refund] : [received, refund] } },
+    ]);
+    expect(refundsOn(spare)).toEqual([]);
+  },
+);
 
 it("Missing money survives replay until staff handle it, without paying the copied bill", async () => {
   const old = await oldBox();

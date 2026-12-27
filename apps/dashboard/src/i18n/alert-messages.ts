@@ -3199,6 +3199,32 @@ export const INCLUDED_TIP = {
   "gl-ES": "Inclúe {tip:money} de propina.",
 };
 
+export const PAYMENT_STARTED = {
+  en: "The old box started a payment of {amount:money}. It is not known whether it went through.",
+  es: "El servidor anterior inició un cobro de {amount:money}. No se sabe si se completó.",
+  "ca-ES":
+    "El servidor anterior va iniciar un cobrament de {amount:money}. No se sap si es va completar.",
+  "ca-ES-valencia":
+    "El servidor anterior va iniciar un cobrament de {amount:money}. No se sap si es va completar.",
+  "eu-ES":
+    "Aurreko Waitron zerbitzariak {amount:money} kobratzeko eskaera hasi zuen. Ez dakigu kobratu den.",
+  "gl-ES":
+    "O servidor anterior iniciou un cobramento de {amount:money}. Non se sabe se se completou.",
+};
+
+export const REFUND_STARTED = {
+  en: "The old box started a refund of {amount:money}. It is not known whether it went through.",
+  es: "El servidor anterior inició una devolución de {amount:money}. No se sabe si se completó.",
+  "ca-ES":
+    "El servidor anterior va iniciar una devolució de {amount:money}. No se sap si es va completar.",
+  "ca-ES-valencia":
+    "El servidor anterior va iniciar una devolució de {amount:money}. No se sap si es va completar.",
+  "eu-ES":
+    "Aurreko Waitron zerbitzariak {amount:money} itzultzeko eskaera hasi zuen. Ez dakigu itzuli den.",
+  "gl-ES":
+    "O servidor anterior iniciou unha devolución de {amount:money}. Non se sabe se se completou.",
+};
+
 export const TOOK = {
   en: "The old box took {taken:money}.",
   es: "El servidor anterior cobró {taken:money}.",
