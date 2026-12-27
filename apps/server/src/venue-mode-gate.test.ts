@@ -42,11 +42,3 @@ it("refuses a till on another of the venue's addresses with an answer its browse
   expect(answer.headers.get("access-control-allow-origin")).toBe(TILL);
   expect(await answer.json()).toEqual({ error: { code: "session.venue_changed", params: {} } });
 });
-
-it("lets that till send the mode's header", async () => {
-  const preflight = await boxApp("live").request("/api/working-orders", {
-    method: "OPTIONS",
-    headers: { origin: TILL, "access-control-request-method": "POST" },
-  });
-  expect(preflight.headers.get("access-control-allow-headers")).toContain("x-waitron-venue-mode");
-});

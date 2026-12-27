@@ -41,9 +41,9 @@ are relative to this file.
 - **Server tests send the till's person header through `apps/server/src/testing/tab-person-setup.ts`;
   a test of a request naming nobody leaves its session alone.** Nothing guards it.
   [Detail](../../docs/developers/testing-guide.md#server-tests-send-the-tills-person-header-through-one-setup-file).
-- **A server test that acts as a till on a live box also sends the mode header,
-  `x-waitron-venue-mode: live`**, or its signed-in request is refused `session.venue_changed`. Nothing
-  guards it.
+- **A server test that acts as a till on a live box (`WAITRON_ENV=production` with no saved mode
+  counts) also sends the mode header, `x-waitron-venue-mode: live`**, or its signed-in request is
+  refused `session.venue_changed`. Nothing guards it.
 - **Synchronous `node:sqlite` tests need a real timer turn for the venue watchdog; `useVenueDb`
   yields after each test.** Guards: `packages/db/src/testing/venue-db.test.ts` and
   `packages/store/src/venue-liveness.test.ts`, weaker than the rule.

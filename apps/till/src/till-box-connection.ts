@@ -81,7 +81,7 @@ export class TillBoxConnection {
 
   #venueChanged = false;
 
-  /** What this page holds was typed for another venue: it goes at once, with no question asked. */
+  /** This page was filled in for another venue: it goes at once, asking and awaiting nothing. */
   readonly #onVenueChanged = (): void => {
     if (this.#venueChanged) return;
     this.#venueChanged = true;

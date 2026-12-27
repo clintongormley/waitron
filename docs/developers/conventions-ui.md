@@ -2459,6 +2459,8 @@ the same live fields, and both move when a dish changes course"
 A signed-in till whose menu check has no zone to ask about, and a kitchen screen in device mode,
 read `/api/till` itself every 15 seconds (`followSetup`) and apply it the same way when its
 revision moved. Kitchen displays also check setup on changes in the menu subscription group.
+A box of another kind of venue than the page's first setup read gave refuses the read
+(`session.venue_changed`), and the page reloads at once, even with an order open or a request out.
 The venue's values are:
 receipt languages and invoice language, venue name and tax id, onboarding intent,
 courses, card provider, card readers and the default reader, tips, the simplified-invoice

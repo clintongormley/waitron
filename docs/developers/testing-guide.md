@@ -4814,7 +4814,8 @@ a `personId`. A later request carrying a noted token in its cookie and no person
 token's person (`initNamingPerson` in `apps/server/src/testing/tab-person.ts`). It never replaces a
 header a test set. A `Request` handed over with no init gains the header in place, so a test that
 reuses that object's headers for another person's request still names the first person. The notes
-are a module's map, reset with the module graph for every test file.
+are a module's map, reset with the module graph for every test file. `tab-person-setup.ts`
+does not add `x-waitron-venue-mode`: a test acting as a till on a live box sets that itself.
 
 A test of a request naming someone else sets the header itself, and the harness keeps it, as the
 person-refusal cases in `till-api.drafts.test.ts`, `till-api.groups.test.ts`
