@@ -1,6 +1,7 @@
 import { moveDishesToStation } from "./testing/order-writer-fixture.js";
 import { mergeBills } from "./testing/bill-action-fixture.js";
 import { partyRevisionOfOrder } from "./parties.js";
+import { ordersWithPrintProblem } from "./kitchen-ticket-problems.js";
 import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
 import { eq, inArray } from "drizzle-orm";
 import { beforeAll, expect, it } from "vitest";
@@ -18,6 +19,7 @@ import {
   enqueueCorrectionSlips,
 } from "./kitchen-ticket-corrections.js";
 import {
+  endKitchenPaperBefore,
   endMovedPrintJob,
   resendPrintJob,
   canResendPrintJob,
@@ -390,7 +392,7 @@ it("keeps eight tickets in order across a lost claim and a connection retry", as
 });
 
 it.each(["failed", "lost"])("honours Reprint during a %s connection attempt", async (result) => {
-  const { order, cfg, pull, agent, deliver } = await kitchen();
+  const { order, cfg, pull, agent } = await kitchen();
   const bill = await order();
   const id = (await pull())[0]!.id;
   await asApp((tx) => reprintOrderTickets(tx, cfg, bill));
@@ -407,11 +409,20 @@ it.each(["failed", "lost"])("honours Reprint during a %s connection attempt", as
       ).toEqual({ updated: true });
     await tx
       .update(printJobs)
-      .set({ claimedAt: past, nextAttemptAt: past })
+      .set({ createdAt: past, claimedAt: past, nextAttemptAt: past })
       .where(eq(printJobs.id, id));
   });
   const [, copy] = await asApp(printJobsFor);
-  expect((await deliver()).map((job) => job.id)).toEqual([copy!.id]);
+  const [link] = await asApp((tx) => tx.select().from(kitchenPrintJobs));
+  const warnings = () =>
+    asApp((tx) => ordersWithPrintProblem(tx, link!.stationId, [bill], new Date()));
+  expect(await warnings()).toContain(bill);
+  expect((await pull()).map((job) => job.id)).toEqual([copy!.id]);
+  expect(await warnings()).toContain(bill);
+  await asApp((tx) =>
+    reportPrintJob(tx, { jobId: copy!.id, agentId: agent, outcome: { status: "done" } }),
+  );
+  expect(await warnings()).not.toContain(bill);
   expect(await pull()).toEqual([]);
 });
 
@@ -530,5 +541,43 @@ it.each([false, true])(
     expect(jobs).toHaveLength(4);
     const paper = [...(await deliver()), ...(await deliver()), ...(await deliver())];
     expect(paper.map((j) => j.id)).toEqual([...(served ? [] : [resend]), jobs[2]!.id, jobs[3]!.id]);
+  },
+);
+
+it.each([true, false])(
+  "a split ticket needs both station matches before replacement (match %s)",
+  async (match) => {
+    const { order, cfg } = await kitchen();
+    const bill = await order("2");
+    const [original] = await asApp(printJobsFor);
+    await asApp(async (tx) => {
+      const { billId } = await splitPartyBill(tx, cfg, bill, [{ lineNo: 2 }]);
+      await reprintOrderTickets(tx, cfg, billId);
+      if (!match) {
+        const grill = await createStation(tx, { name: "Grill" });
+        await tx
+          .update(kitchenPrintJobs)
+          .set({ stationId: grill.id })
+          .where(eq(kitchenPrintJobs.reprint, true));
+      }
+      await reprintOrderTickets(tx, cfg, bill);
+    });
+    const jobs = await asApp(printJobsFor);
+    expect(jobs.find((j) => j.id === original!.id)?.status).toBe(match ? "skipped" : "queued");
+  },
+);
+
+it.each(["ticket", "dish", "neither"])(
+  "day close keeps old paper linked to an open bill by %s",
+  async (link) => {
+    const { order } = await kitchen();
+    await order();
+    await asApp(async (tx) => {
+      if (link !== "dish") await tx.delete(kitchenPrintJobLines);
+      if (link !== "ticket") await tx.delete(kitchenPrintJobs);
+      endKitchenPaperBefore(tx, new Date(Date.now() + 86400000));
+    });
+    const [ticket] = await asApp(printJobsFor);
+    expect(ticket!.status).toBe(link === "neither" ? "failed" : "queued");
   },
 );

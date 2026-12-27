@@ -23,6 +23,7 @@
 - 22:05. Check coverage per station printer, and check again after a live claim. Skip a waiting replacement after service, preserving deliberate resends of printed tickets. The upgrade rollback check stays unchanged.
 - 22:37. Remember a lost or uncertain send on the saved ticket so a later refusal cannot hide a needed cancellation.
 - 22:54. Keep the exact Galician check with the new wording.
+- 23:10. A requested Reprint gets its first attempt even after service. After a connection failure, skip a replacement for work already served. Keep the warning until a copy prints and keep cancellation slips when an earlier send is uncertain.
 
 ## Dashboard follow-up (watcher, 27 December 22:05)
 
@@ -31,7 +32,7 @@
 
 Land-check:
 product: 100-320
-tests: 150-520
+tests: 150-600
 files:
 - apps/dashboard/src/screens/printer-queue-view.ts
 - apps/dashboard/src/screens/printers-screen.test.ts
