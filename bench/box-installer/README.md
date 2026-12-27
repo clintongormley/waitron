@@ -130,6 +130,11 @@ arguments show each phase; screenshots and observed JSON sit beside them.
 Copy the small evidence files you need, leaving target.img and firmware-variable copies
 inside the disposable container.
 
+`--case installed-not-locked` installs on an emulated PC with no security chip and marks the disk as
+not locked, which also puts the option `rd.waitron.not-locked` on the installed box's kernel command line. The box must then start twice by itself, up to setup. The rig checks that the disk's header
+holds one key slot and the mark, the same before and after those starts, and that each start reports
+the empty password. It skips the register and recovery-key checks.
+
 The source is attached read-only. Its installer runs with a temporary overlay, so boot-time
 writes stay in memory. The writer takes no device argument. It requires the rig’s machine name, exactly one
 non-source disk, the target’s virtio serial, no mounts or holders and an all-zero disk.
@@ -138,11 +143,12 @@ the system (`@rootfs-a`), `/opt`, images, volumes, logs and host state. The kern
 and kernel options (`start.cfg`) go in `/boot/a`. The names leave room for a second system, which nothing creates yet. The EFI partition
 holds Debian's signed shim (as `BOOTX64.EFI`), GRUB and MokManager, with the start menu, `grub.cfg`,
 beside them. The USB stick starts through the same signed files with a menu of its own. The startup image attempts the chip once and extends register 15 before any empty-password
-bootstrap fallback. The first-start service accepts bootstrap, completed chip enrolment and an
+bootstrap fallback. With `rd.waitron.not-locked` on the kernel command line it skips the chip attempt, still tries to extend register 15, and carries on if that fails. It does not read the mark in the disk's header. The first-start service accepts bootstrap, completed chip enrolment and an
 opened disk with the expected slots, including one chip key for each of two systems.
+On a disk marked as not locked it accepts only the empty key and master-key slots.
 When the chip opened the disk, it first removes a chip key that a cut-off change left half-done. The rig requires every chip key to be bound to registers 5, 7, 8, 9 and 15. It counts an enrolled master slot only when a token names
 its slot, box and master key.
-A separate read-only gate holds both Docker’s service and socket until the empty password is gone.
+A separate read-only gate holds both Docker’s service and socket until the empty password is gone, except on a disk marked as not locked.
 Startup also checks the mounted filesystem and its encrypted backing before Compose. Disk boots
 use the shipped kernel, startup image and boot arguments. The rig adds observation commands to
 the shipped first-start and app-start units without replacing their startup commands.

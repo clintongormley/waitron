@@ -242,6 +242,9 @@ export const ENVIRONMENT_VARIABLES = {
   WAITRON_TEST_HEALTH_TRIES: variable("test", "count", host),
   WAITRON_TEST_HEALTH_DELAY: variable("test", "count", host),
   WAITRON_TEST_READ_SECONDS: variable("test", "count", ["waitron-box.sh"]),
+  WAITRON_DISK_NOT_LOCKED: variable("test", "choice", ["install-dev.sh"], {
+    rule: "yes installs a disk that anybody can open",
+  }),
   WAITRON_TEST_TRACE_FILES: variable("test", "choice", tests),
   WAITRON_TEST_CRASH_AT: variable("test", "text", tests),
   WAITRON_PRE_PUSH_FETCH_SECONDS: variable("test", "count", ["pre-push"]),

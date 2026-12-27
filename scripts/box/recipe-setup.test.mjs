@@ -283,6 +283,41 @@ describe("installed boot evidence", () => {
     const both = { ...first, disk: { ...first.disk, ...TWO_KEYS } };
     expect(installedFailures(expected, "installed-root", both, both)).toEqual([]);
   });
+  const notLocked = {
+    ...first,
+    disk: {
+      action: "ready",
+      notLocked: true,
+      openedBy: "bootstrap",
+      emptyPassword: true,
+      keySlots: 1,
+      tpmSlots: 0,
+      tpmPcrs: [],
+    },
+  };
+  const NOT_LOCKED = { notLocked: true };
+  it("accepts a disk that is not locked only in the case that installs one", async () => {
+    const { installedFailures } = await import("./recipe-setup.mjs");
+    const failures = (disk, options) =>
+      installedFailures(expected, "installed-root", disk, disk, options);
+    expect(failures(notLocked, NOT_LOCKED)).toEqual([]);
+    expect(failures(notLocked)).toEqual(["disk-startup"]);
+    expect(failures(first, NOT_LOCKED)).toEqual(["disk-startup"]);
+  });
+  it.each([
+    { action: "restart" },
+    { notLocked: false },
+    { openedBy: "master" },
+    { emptyPassword: false },
+    { keySlots: 2 },
+    { tpmSlots: 1 },
+  ])("refuses a start of a disk that is not locked with %j", async (change) => {
+    const { installedFailures } = await import("./recipe-setup.mjs");
+    const bad = { ...notLocked, disk: { ...notLocked.disk, ...change } };
+    expect(installedFailures(expected, "installed-root", notLocked, bad, NOT_LOCKED)).toEqual([
+      "disk-startup",
+    ]);
+  });
   it("refuses missing or failed live network-copy evidence on either boot", async () => {
     const { installedFailures } = await import("./recipe-setup.mjs");
     for (const networkMonitor of [

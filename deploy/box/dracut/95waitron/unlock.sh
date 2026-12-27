@@ -9,11 +9,17 @@ waitron_unlock() {
   umask 077
   waitron_opened=failed
   printf 'failed\n' >/run/waitron-disk-opened
-  if systemd-cryptsetup attach waitron-data "$waitron_device" - tpm2-device=auto,headless=yes; then
+  waitron_not_locked=no
+  # Not a mark on the disk, which a fake disk can copy: the chip measures the command line into
+  # register 8, so a start with this option cannot get a locked disk's key.
+  if getargbool 0 rd.waitron.not-locked; then
+    waitron_not_locked=yes
+  elif systemd-cryptsetup attach waitron-data "$waitron_device" - tpm2-device=auto,headless=yes; then
     waitron_opened=chip
     printf 'chip\n' >/run/waitron-disk-opened
   fi
-  if ! tpm2_pcrextend 15:sha256=1111111111111111111111111111111111111111111111111111111111111111; then
+  if ! tpm2_pcrextend 15:sha256=1111111111111111111111111111111111111111111111111111111111111111 &&
+    [ "$waitron_not_locked" = no ]; then
     printf 'failed\n' >/run/waitron-disk-opened
     reboot -f
     return 1

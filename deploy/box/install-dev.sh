@@ -31,6 +31,8 @@ LAYOUT
 udevadm settle
 mkfs.vfat "${target}1"
 mkfs.ext4 -q -F "${target}2"
+not_locked=false
+if [ "${WAITRON_DISK_NOT_LOCKED:-}" = yes ]; then not_locked=true; fi
 work="$(mktemp -d /run/waitron-install.XXXXXX)"
 opened=false
 cleanup() {
@@ -43,6 +45,9 @@ cleanup() {
 trap cleanup EXIT
 : > "$work/empty-password"
 cryptsetup --type luks2 --batch-mode --subsystem waitron-box-1 --key-file "$work/empty-password" luksFormat "${target}3"
+if "$not_locked"; then
+  printf '%s\n' '{"type":"waitron-disk-not-locked","keyslots":[]}' | cryptsetup token import --json-file - "${target}3"
+fi
 cryptsetup open --key-file "$work/empty-password" "${target}3" waitron-dev-root
 opened=true
 mapped=/dev/mapper/waitron-dev-root
@@ -119,6 +124,10 @@ cat > "$root/boot/a/start.cfg" <<CONFIG
 linux /\$start/vmlinuz root=UUID=$uuid rootfstype=btrfs rootflags=subvol=@rootfs-\$start rw console=ttyS0,115200 console=tty1 quiet rd.shell=0 rd.emergency=reboot rd.luks=0 rd.waitron.luks.uuid=$luks_uuid panic=30 rd.waitron.system=\$start
 if initrd /\$start/initrd.img; then boot; fi
 CONFIG
+if "$not_locked"; then
+  start_cfg="$(sed '/^linux /s/$/ rd.waitron.not-locked/' "$root/boot/a/start.cfg")"
+  printf '%s\n' "$start_cfg" > "$root/boot/a/start.cfg"
+fi
 sync
 cleanup
 trap - EXIT
