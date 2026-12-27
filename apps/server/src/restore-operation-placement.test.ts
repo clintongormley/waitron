@@ -806,14 +806,14 @@ it("carries the runner through encrypted file validation and placement with a se
   }
 });
 
-it.each(["confirmed", "open", "damaged", "scratch failure", "write failure"])(
+it.each(["confirmed", "open", "missing", "damaged", "scratch failure", "write failure"])(
   "setup Move with %s handover evidence",
   async (evidence) => {
     const { deps } = await fixture(regime(async () => ({ report: "restored" })));
     await mkdir(deps.venueDir);
     const local = join(deps.venueDir, "node.db");
     if (evidence === "damaged") await writeFile(local, "unreadable");
-    else {
+    else if (evidence !== "missing") {
       await withNodeTransaction(suite.node, async (tx) => {
         const ids = { nodeId: NODE, operationId: "handover" };
         await beginHandoverOperationTx(tx, {
@@ -852,7 +852,9 @@ it.each(["confirmed", "open", "damaged", "scratch failure", "write failure"])(
     try {
       const moving = moveSetupFiles(deps, NODE);
       if (evidence === "open" || evidence.endsWith("failure")) {
-        await expect(moving).rejects.toThrow();
+        await expect(moving).rejects.toMatchObject({
+          code: evidence === "write failure" ? "ERR_FS_EISDIR" : "setup.not_ready",
+        });
         expect(await readdir(deps.venueDir)).toContain("node.db");
       } else {
         await moving;
@@ -877,11 +879,18 @@ it("a restore after an interrupted plain reset keeps its new key on startup", as
   await mkdir(join(deps.stateDir, "module-records"));
   await symlink(deps.venueDir, join(deps.stateDir, "handover"));
   await writeReplacedResetMarker(deps.stateDir, { phase: "wiping", setAside: false });
-  await expect(finishReplacedReset({ ...deps, backupsDir: null })).rejects.toThrow();
+  const tunnelDir = join(deps.stateDir, "control");
+  await mkdir(tunnelDir);
+  const reset = { ...deps, tunnelDir, backupsDir: null };
+  await expect(finishReplacedReset(reset)).rejects.toMatchObject({
+    code: "setup.environment_move_unfinished",
+  });
+  expect(await readdir(tunnelDir)).toEqual([]);
   expect(await readFile(join(deps.stateDir, "secrets.env"), "utf8")).toBe("old key");
   await rm(join(deps.stateDir, "handover"));
   validated.secretEntries.push({ name: "secrets/secrets.env", bytes: Buffer.from("new key") });
   await writeValidated(validated, deps);
+  expect(await finishReplacedReset(reset)).toBe(false);
   expect(await resumeEnvironmentRecovery(deps)).toBeNull();
   expect(await readFile(join(deps.stateDir, "secrets.env"), "utf8")).toBe("new key");
 });

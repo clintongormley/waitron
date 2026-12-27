@@ -207,12 +207,21 @@ it("a found-files Move saves interrupted restore files through claim and startup
   const old = ".venue.db-replaced-Ab12Cd";
   await mkdir(join(roots.venueDir, old));
   const venue = ["venue.db", "venue.db.incoming", "node.db.incoming", old + "/venue.db"];
-  const state = ["secrets.env.restore-previous", "secrets.env.incoming", "tls/ca.key.incoming.tmp"];
+  const state = [
+    "secrets.env.restore-previous",
+    "secrets.env.incoming",
+    "tls/ca.key.incoming",
+    "tls/ca.key.incoming.tmp",
+  ];
   await mkdir(join(roots.stateDir, "tls"), { recursive: true });
+  await writeFile(join(roots.stateDir, "tls/joined.json"), "joined");
   for (const name of venue) await writeFile(join(roots.venueDir, name), name);
   for (const name of state) await writeFile(join(roots.stateDir, name), name);
   const survey = await surveyStartAgainLeftovers(roots);
   if (survey?.kind !== "choice") throw new Error(JSON.stringify(survey));
+  expect(
+    survey.units.flatMap((unit) => unit.pieces).filter((name) => name.startsWith("tls")),
+  ).toEqual(["tls/ca.key.incoming", "tls/ca.key.incoming.tmp"]);
   await chooseStartAgainLeftovers({
     roots,
     password: START_AGAIN_ADMIN_PASSWORD,

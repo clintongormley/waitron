@@ -177,6 +177,7 @@ case "$1" in
           *) echo '{"errorCode":"server.entry_arguments_refused","event":"server.boot_failed"}'; exit 1 ;;
         esac
         [ "\${WT_READ_ERROR}" = "1" ] && exit 1
+        case "$args" in *"module-records handover problem-reports"*) [ "$WT_ARCHIVE_FAIL" = 1 ] && exit 1 ;; esac
         # Answered by what the command NAMES, so a read pointed at the wrong file reads empty.
         case "$args" in
           *venue.db*) echo "\${WT_DB_STAMP}" ;;
@@ -3827,6 +3828,15 @@ describe("waitron.sh reset", () => {
       timeout: 10_000,
     }).status;
   }
+
+  it("a failed archive stops reset before volume removal", () => {
+    const sb = sandbox();
+    installedBox(sb);
+    expect(run(sb, ["reset", "--yes"], { WT_ARCHIVE_FAIL: "1" }).status).not.toBe(0);
+    const calls = readFileSync(sb.log, "utf8");
+    expect(calls).toContain("module-records handover problem-reports");
+    expect(calls).not.toMatch(/docker volume rm|! -name tls/);
+  });
 
   it("archives local history before deleting state and continues after a cut between folders", () => {
     const state = stateWith([]);
