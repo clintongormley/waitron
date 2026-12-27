@@ -2866,7 +2866,7 @@ against declarations anywhere in the tree.
 
 ### Printing never opens the cash drawer, and a device opens it only when its profile allows it.
 
-For cash refunds, a till with both cash and drawer rights and no assigned drawer offers **Cash from**. It lists drawers only, and asks nothing when no till uses a drawer or when the cash never entered a drawer or a waiter's float; the box is then sent `none`. The chosen drawer takes the full deduction. Waitron queues one opening even when its printer is switched off, as on Dashboard. An assigned drawer with a switched-off printer records the deduction without queuing an opening. See the split refund cases in `apps/server/src/bill-refunds.card.test.ts` and the deposit case in `apps/server/src/give-back-advances.test.ts`.
+For cash refunds, a till with both cash and drawer rights and no assigned drawer offers **Cash from**. It lists drawers only, and asks nothing when no till uses a drawer. The bill's Refund and Find a bill also ask nothing when the cash never entered a drawer or a waiter's float. The box is then sent `none`. The chosen drawer takes the full deduction. Waitron queues one opening even when its printer is switched off, as on Dashboard. An assigned drawer with a switched-off printer records the deduction without queuing an opening. See the split refund cases in `apps/server/src/bill-refunds.card.test.ts` and the deposit case in `apps/server/src/give-back-advances.test.ts`.
 
 **Printing never opens the cash drawer, and a device opens it only when its profile allows it.** A
 cash payment, or a card hand-keyed on a machine Waitron does not talk to, enqueues a separate
