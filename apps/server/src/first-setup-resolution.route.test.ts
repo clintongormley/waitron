@@ -602,12 +602,13 @@ it.each([
       await vi.waitFor(() => expect(restart).toHaveBeenCalledTimes(1));
       if (scenario === "interrupted") {
         await rmdir(recovery);
-        expect(await resumeEnvironmentRecovery(f)).not.toBeNull();
+        log.mockClear();
+        expect(await resumeEnvironmentRecovery({ ...f, log })).not.toBeNull();
       }
       const [folder] = await readdir(join(f.stateDir, START_AGAIN_SET_ASIDE_DIR));
       expect(log).toHaveBeenCalledWith(
         "info",
-        "setup.files_set_aside",
+        "recovery.files_set_aside",
         setAsideDestinations(folder!),
       );
       expect(

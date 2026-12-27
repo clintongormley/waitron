@@ -167,7 +167,8 @@ async function stopped(
 it.each([false, true])(
   "offers recovery according to possible sales (%s), without a wipe",
   async (sales) => {
-    const { el, host, requests } = await stopped(sales);
+    const { el, host, requests } = await stopped(sales, undefined, undefined, sales ? 0 : 2);
+    expect(shown(el)).not.toContain("invoice records on this box");
     expect(shown(el)).toContain(
       sales ? "Sales made after the last backup" : "Setup stopped before it finished",
     );

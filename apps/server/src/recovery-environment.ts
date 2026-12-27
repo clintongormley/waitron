@@ -165,9 +165,12 @@ export async function clearMove(stateDir: string) {
   await finishEnvironmentMove(stateDir);
 }
 
-export async function resumeEnvironmentRecovery(roots: Roots): Promise<Roots | null> {
+export async function resumeEnvironmentRecovery(
+  roots: Roots & { log?: Logger },
+): Promise<Roots | null> {
   const moved = await resumeEnvironmentMove(roots);
   if (moved === null) return null;
+  roots.log?.("info", "recovery.files_set_aside", moved.setAside);
   await clearMove(moved.roots.stateDir);
   return moved.roots;
 }

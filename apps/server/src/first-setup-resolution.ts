@@ -4,7 +4,6 @@ import {
   TRADING_ENV_FILE,
   VENUE_FILE,
   VENUE_WAL_FILE,
-  venuePageRisk,
   parseEnvFile,
 } from "@waitron/store";
 import { discardHeldSetupAdmin } from "./cloud-client.js";
@@ -484,7 +483,7 @@ export function createFirstSetupResolutionActions(
                 })
                 .catch(() => options.log?.("warn", "setup.report_failed", {}));
             });
-            options.log?.("info", "setup.files_set_aside", moved.setAside);
+            options.log?.("info", "recovery.files_set_aside", moved.setAside);
             await clearMove(roots.stateDir);
           } catch (error) {
             // Once Move is recorded, only startup can finish the interrupted renames.
@@ -502,17 +501,16 @@ export function createFirstSetupResolutionActions(
           try {
             // The source only selects the name in the confirmation question.
             await inspectSetupMove(roots, "");
-            const unsentRecords =
-              sales && !venuePageRisk(join(roots.venueDir, VENUE_FILE))
-                ? await readRecoveryDatabase(roots, async (db) => {
-                    if ((await readDeploymentEnvironment(db)) !== "production") return;
-                    const { outbox } = fiscalSlot(
-                      enabledModules(ALL_MODULES, await readModuleConfig(db)),
-                      null,
-                    );
-                    return outbox?.countUnsent(db);
-                  }).catch(() => undefined)
-                : undefined;
+            const unsentRecords = sales
+              ? await readRecoveryDatabase(roots, async (db) => {
+                  if ((await readDeploymentEnvironment(db)) !== "production") return;
+                  const { outbox } = fiscalSlot(
+                    enabledModules(ALL_MODULES, await readModuleConfig(db)),
+                    null,
+                  );
+                  return outbox?.countUnsent(db);
+                }).catch(() => undefined)
+              : undefined;
             return { mayHaveSales: sales, unsentRecords };
           } catch (error) {
             const failure = error instanceof SetupDatabaseReadFailed ? error.failure : error;
