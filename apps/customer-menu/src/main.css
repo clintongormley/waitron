@@ -212,3 +212,70 @@ body {
   padding-inline: var(--wt-space-4);
   font-size: var(--wt-font-size-xl);
 }
+
+.menu-front {
+  box-sizing: border-box;
+  min-block-size: 100dvb;
+  padding: 20px max(20px, (100% - 640px) / 2);
+  background: light-dark(#fbf7f0, #211c19);
+  color: light-dark(#30241e, #fff8f1);
+  font: 17px/1.35 var(--wt-font-family);
+  overflow-wrap: anywhere;
+  --front-accent: light-dark(#922e18, #ffab91);
+  --wt-color-surface: light-dark(#fffcf8, #322923);
+  --wt-color-border: light-dark(#e5d8c6, #65574b);
+}
+.menu-front header,
+.menu-front p,
+.front-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.menu-front h1,
+.menu-front h2 {
+  font:
+    bold 30px/1.2 Georgia,
+    serif;
+  margin: 0;
+  color: var(--front-accent);
+}
+.menu-front h2 {
+  font-size: 23px;
+  margin: 32px 0 14px;
+}
+.menu-front wt-icon,
+.menu-front > a:not(.front-row) {
+  flex: none;
+  color: var(--front-accent);
+}
+.menu-front p,
+.menu-front small,
+.menu-front .menu-languages,
+.menu-front > a:not(.front-row) {
+  color: light-dark(#716356, #dfcfc1);
+  font-size: 15px;
+}
+.menu-front p {
+  margin: 20px 0;
+}
+.front-row {
+  justify-content: space-between;
+  box-sizing: border-box;
+  min-block-size: 68px;
+  margin-block: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--wt-color-border);
+  border-radius: 12px;
+  background: var(--wt-color-surface);
+  color: inherit;
+  text-decoration: none;
+}
+.front-row small {
+  display: block;
+  margin-top: 2px;
+}
+.front-row:hover,
+.front-row:focus-visible {
+  border-color: var(--front-accent);
+}

@@ -166,6 +166,9 @@ payTotal|Pay {price}|Pagar {price}|Paga {price}|Pagar {price}
 chooseTime|Choose a time|Elige una hora|Tria una hora|Escolle unha hora
 collectNow|Now|Ahora|Ara|Agora
 readyAbout|ready about {time}|listo sobre las {time}|a punt cap a les {time}|listo sobre as {time}
+menus|Menus|Cartas|Cartes|Cartas
+orderForCollection|Order for collection|Pedidos para recoger|Comandes per recollir|Pedidos para recoller
+orderToCollect|Order to collect|Pedir para recoger|Demanar per recollir|Pedir para recoller
 collect|Collect|Recoger|Recollir|Recoller
 whenCollect|When will you collect?|¿Cuándo lo recoges?|Quan ho recolliràs?|Cando o recolles?
 collectionToday|Open today at {time}|Abren hoy a las {time}|Obren avui a les {time}|Abren hoxe ás {time}

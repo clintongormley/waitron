@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import { customerMenuPath, parseCustomerMenuPath } from "./customer-menu-paths.js";
+import {
+  customerOrderPath,
+  customerMenuPath,
+  parseCustomerMenuPath,
+} from "./customer-menu-paths.js";
 
 it.each([
   ["en", "menu"],
@@ -55,4 +59,20 @@ it.each([
   `/en/menu/lunch/dish/${id}/`,
 ])("does not interpret %s as a menu page", (path) => {
   expect(parseCustomerMenuPath(path)).toBeUndefined();
+});
+
+it.each([
+  ["en", "order"],
+  ["es", "pedir"],
+  ["ca", "demanar"],
+  ["ca-valencia", "demanar"],
+  ["gl", "pedir"],
+  ["eu", "order"],
+])("distinguishes ordering in %s from a menu named for that word", (language, word) => {
+  expect(parseCustomerMenuPath("/" + word)).toEqual({ ordering: true });
+  expect(parseCustomerMenuPath("/" + language + "/" + word)).toEqual({ language, ordering: true });
+  expect(parseCustomerMenuPath("/menu/" + word)).toEqual({ address: word });
+  expect(customerOrderPath(language)).toBe("/" + word);
+  expect(customerOrderPath("en", language)).toBe("/" + language + "/" + word);
+  expect(customerOrderPath("ca", "eu")).toBe("/eu/demanar");
 });

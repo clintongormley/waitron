@@ -1049,14 +1049,14 @@ it("shares an area's live read only after admission, apart from browsing traffic
 });
 
 async function collectionApp(venue?: { name: string }) {
-  const { view } = await fixture(!!venue);
+  const { view, menu } = await fixture(!!venue);
   const origin = "https://guest.example";
   const collection = {
     order: async (key: string, language?: string) =>
       key === "correct"
         ? { order: { number: 42, language } }
         : ({ status: 410, error: "order.closed" } as const),
-    live: async () => ({ times: [], venue }),
+    live: async (): Promise<object> => ({ times: [], venue }),
     check: vi.fn(async (): Promise<object> => ({ total: "14.00" })),
     send: vi.fn<(...sent: unknown[]) => Promise<object>>(async () => ({ orderKey: "key" })),
   };
@@ -1070,7 +1070,8 @@ async function collectionApp(venue?: { name: string }) {
         ordering: {
           zoneId: "garden",
           read: async () => ({}),
-          menu: async () => (await view.read()).menus.get("lunch")?.get("en"),
+          menu: async (_, language) =>
+            (await view.read()).menus.get("lunch")?.get(language ?? "en"),
           visitor: { code: "garden", label: "Garden" },
           collection: offered,
         },
@@ -1091,7 +1092,7 @@ async function collectionApp(venue?: { name: string }) {
         typeof body === "string" || body instanceof ReadableStream ? body : JSON.stringify(body),
       duplex: "half",
     } as RequestInit);
-  return { app, make, collection, post, stop: () => (serving = false) };
+  return { app, make, collection, menu, post, stop: () => (serving = false) };
 }
 const dish = {
   ...{ kind: "dish", key: "a", quantity: 1, menuItemId: crypto.randomUUID(), variantId: null },
@@ -2482,4 +2483,89 @@ it("leaves room for a new menu visit when dish photos reach their limit", async 
   expect(refused.headers.get("retry-after")).toBe("1");
   for (let n = 0; n < 30; n++) expect((await ask(app, "/en/menu/lunch")).status).toBe(200);
   expect((await ask(app, "/en/menu/lunch")).status).toBe(429);
+});
+
+it("reports collection separately from table visits, including paused and closed counters", async () => {
+  const { make, collection, stop } = await collectionApp();
+  const venue = { name: "Terrace", phone: "+34 123 456 789" };
+  const ordering = { state: "paused" };
+  const live = async () => ({ ordering, venue, languages: ["en", "es"], defaultLanguage: "en" });
+  const app = await make({ ...collection, live });
+  for (const [path, code] of [
+    ["/_order/collect", 200],
+    ["/pedir", 302],
+    ["/es/pedir", 200],
+    ["/fr/order", 404],
+    ["/en", 200],
+    ["/", 200],
+  ] as const) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await app.request(path, { method });
+      expect(response.status, path).toBe(code);
+      expect(response.headers.get("X-Waitron-Collection"), path).toBe("1");
+      expect(response.headers.get("X-Waitron-Collection-Phone"), path).toBe(venue.phone);
+      if (method === "HEAD") expect(await response.text()).toBe("");
+    }
+  }
+  expect((await ask(app, "/pedir")).headers.get("location")).toBe("/order");
+  expect((await ask(app, "/es/order")).headers.get("location")).toBe("/es/pedir");
+  const spanish = await ask(app, "/es/pedir");
+  expect(spanish.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+  expect(await spanish.text()).toContain('"language":"es"');
+  for (const path of ["/_order/t/garden", "/en/menu/lunch", "/_order/api/live/collect"]) {
+    const reply = await ask(app, path);
+    expect(reply.headers.has("X-Waitron-Collection"), path).toBe(false);
+    expect(reply.headers.has("X-Waitron-Collection-Phone"), path).toBe(false);
+  }
+  ordering.state = "closed";
+  expect((await ask(app, "/")).headers.get("X-Waitron-Collection")).toBe("1");
+  venue.phone = "";
+  expect((await ask(app, "/")).headers.has("X-Waitron-Collection-Phone")).toBe(false);
+  venue.phone = "123456789";
+  ordering.state = "off";
+  for (const path of ["/", "/en", "/order", "/_order/collect"]) {
+    const reply = await ask(app, path);
+    expect(reply.headers.get("X-Waitron-Collection"), path).toBe("0");
+    expect(reply.headers.has("X-Waitron-Collection-Phone"), path).toBe(false);
+    if (path === "/order") expect(reply.status).toBe(404);
+    if (path === "/") expect(reply.headers.get("location")).toBe("/en/menu/lunch");
+  }
+  stop();
+  const down = await ask(app, "/");
+  expect(down.status).toBe(503);
+  expect(down.headers.has("X-Waitron-Collection")).toBe(false);
+});
+
+it("offers collection beside published menus or by itself and keeps embedding read-only", async () => {
+  const { make, collection, menu } = await collectionApp();
+  const live = async () => ({
+    venue: { name: "Terrace", address: "Main Street" },
+    ordering: { state: "open" },
+    now: { readyAt: "2026-12-27T13:20:00Z" },
+    languages: ["en", "es"],
+    defaultLanguage: "en",
+  });
+  const app = await make({ ...collection, live });
+  const front = async (path: string) => {
+    const response = await ask(app, path);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    return response.text();
+  };
+  const page = await front("/es");
+  expect(page).toContain('"language":"es"');
+  expect(page).toContain('"address":"lunch"');
+  expect(page).toContain("Main Street");
+  expect(page).toContain("2026-12-27T13:20:00Z");
+  expect((await ask(app, "/menu")).headers.get("location")).toBe("/en/menu/lunch");
+  expect((await ask(app, "/en/menu/lunch")).headers.has("content-security-policy")).toBe(false);
+  await withTransaction(suite.db, (tx) =>
+    saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, enabled: false }),
+  );
+  expect(await front("/")).toContain('"menus":[]');
+  expect((await ask(app, "/menu")).status).toBe(404);
+  const off = await make();
+  const missing = await off.request("/", { method: "HEAD" });
+  expect(missing.status).toBe(404);
+  expect(missing.headers.get("X-Waitron-Collection")).toBe("0");
 });

@@ -1236,8 +1236,9 @@ async function collectionBasket(
   at: string | null,
   scheme?: keyof typeof menuAppearances,
   language = menu.language,
+  entry = "/_order/collect",
 ) {
-  atPath("/_order/collect");
+  atPath(entry);
   onTestFinished(() => {
     sessionStorage.removeItem(JSON.stringify(["guest-basket", location.pathname, "lunch"]));
     vi.restoreAllMocks();
@@ -8422,4 +8423,81 @@ it("closes direct Pay on waiting even without a new total", async () => {
     .element(page.getByRole("article").getByText("Then you pay."), { timeout: 1500 })
     .toBeVisible();
   expect(page.getByRole("textbox").query()).toBeNull();
+});
+
+it("keeps English ordering, menus named en and comida, and the language root distinct", async () => {
+  await page.viewport(390, 844);
+  const data = document.createElement("script");
+  data.type = "application/json";
+  data.id = "customer-menu-data";
+  const main = document.createElement("main");
+  main.id = "customer-menu";
+  document.body.append(data, main);
+  const front = {
+    language: "en",
+    defaultLanguage: "es",
+    languages: ["en", "es"],
+    name: "Terrace",
+    address: "Main Street",
+    ordering: { state: "open" },
+    timeZone: "Europe/Madrid",
+    at: "2026-12-27T12:00:00Z",
+    readyAt: "2026-12-27T12:20:00Z",
+    menus: [
+      { address: "en", name: "Lunch" },
+      { address: "comida", name: "Dinner" },
+    ],
+    cloudOrigin: "https://cloud.example",
+  };
+  data.textContent = JSON.stringify({ front });
+  mountCustomerMenu(document);
+  expect(main.querySelector("h1")?.textContent).toBe("Terrace");
+  expect(main.querySelector('a[href="/en/order"]')?.textContent).toContain("Order to collect");
+  expect(main.textContent).toContain("13:20");
+  expect(main.textContent).toContain("Main Street");
+  expect(main.querySelector('a[href="/en/menu/en"]')?.textContent).toContain("Lunch");
+  expect(main.querySelector('a[href="/en/menu/comida"]')?.textContent).toContain("Dinner");
+  expect(main.querySelector<HTMLAnchorElement>('a[href="/es"]')?.hreflang).toBe("es");
+  expect(main.querySelector('a[href="/en"]')?.getAttribute("aria-current")).toBe("page");
+  expect(main.textContent).toContain("Report illegal content");
+  expect(main.scrollWidth).toBeLessThanOrEqual(390);
+  data.textContent = JSON.stringify({
+    front: {
+      ...front,
+      language: "es",
+      menus: [],
+      readyAt: null,
+      ordering: { state: "closed", opensAt: "2026-12-28T08:00:00Z" },
+    },
+  });
+  mountCustomerMenu(document);
+  expect(main.querySelector('a[href="/es/pedir"]')?.textContent).toContain("09:00");
+  expect(main.querySelectorAll("h2")).toHaveLength(1);
+  expect(main.querySelector('a[href*="/carta/"]')).toBeNull();
+});
+
+it("uses the same collection basket from a translated ordering address", async () => {
+  await collectionBasket(null, undefined, "en", "/en/order");
+  expect(location.pathname).toBe("/_order/collect");
+  expect(location.hash).toBe("#en");
+});
+
+it("opens a dish in comida with its Spanish link and a menu named en as a menu", async () => {
+  atPath(`/en/menu/comida/dish/${dishId}`);
+  const main = openMenu("none", {}, { ...menu, members: [shareableDish] }, undefined, undefined, {
+    address: "comida",
+  });
+  await expect.element(page.getByRole("button", { name: "Back to menu" })).toBeVisible();
+  expect(main.querySelector('a[hreflang="es"]')?.getAttribute("href")).toBe(
+    `/es/carta/comida/dish/${dishId}`,
+  );
+});
+
+it("opens the menu named en under carta", () => {
+  atPath("/es/carta/en");
+  const main = openMenu("none", {}, { ...menu, language: "es" }, undefined, undefined, {
+    address: "en",
+    defaultLanguage: "es",
+  });
+  expect(main.querySelector('a[hreflang="en"]')?.getAttribute("href")).toBe("/en/menu/en");
 });

@@ -1,0 +1,101 @@
+import { html, render, nothing } from "lit";
+import { shortLanguageCode } from "@waitron/ui/src/i18n/language-chooser.js";
+import { applyTokens } from "@waitron/ui/src/tokens/index.js";
+import {
+  contentLanguageDisplayName,
+  customerMenuPath,
+  customerOrderPath,
+  formatClockTime,
+  guestMenuWords,
+  reportContentUrl,
+} from "@waitron/shared";
+import { collectionOpening, type CollectionAvailability } from "./customer-menu-place.js";
+
+export interface MenuFront extends Pick<CollectionAvailability, "at" | "timeZone" | "ordering"> {
+  name: string;
+  address: string | null;
+  language: string;
+  languages: readonly string[];
+  defaultLanguage: string;
+  readyAt?: string;
+  menus: { address: string; name: string }[];
+  cloudOrigin?: string;
+}
+
+export function menuLanguages(
+  doc: Document,
+  menu: Pick<MenuFront, "language" | "languages">,
+  defaultLanguage: string,
+  languagePath: (language: string) => string,
+) {
+  const words = guestMenuWords(menu.language, defaultLanguage);
+  const chooser = doc.createElement("nav");
+  chooser.lang = words.language;
+  chooser.setAttribute("aria-label", words.text.languages!);
+  for (const language of menu.languages) {
+    const link = doc.createElement("a");
+    link.href = languagePath(language);
+    link.hreflang = link.lang = language;
+    link.textContent = contentLanguageDisplayName(language, language);
+    if (language === menu.language) link.setAttribute("aria-current", "page");
+    chooser.append(link);
+  }
+  const languages = doc.createElement("details");
+  languages.slot = "header-actions";
+  languages.className = "menu-languages";
+  const summary = doc.createElement("summary");
+  summary.lang = words.language;
+  const label = shortLanguageCode(menu.language);
+  summary.setAttribute("aria-label", `${words.text.languages!} · ${label}`);
+  summary.textContent = label;
+  languages.append(summary, chooser);
+  return languages;
+}
+
+export function showFront(main: HTMLElement, front: MenuFront) {
+  const doc = main.ownerDocument;
+  const { language, defaultLanguage, languages, name, address, menus, cloudOrigin } = front;
+  const words = guestMenuWords(language, defaultLanguage);
+  const { text } = words;
+  const root = doc.documentElement;
+  if (!root.hasAttribute("data-wt-theme-root")) applyTokens(root);
+  root.lang = language;
+  doc.title = name;
+  const timing = front.readyAt
+    ? text.collectNow +
+      " · " +
+      text.readyAbout!.replace(
+        "{time}",
+        formatClockTime(front.readyAt, front.timeZone, words.language),
+      )
+    : (collectionOpening(front, words) ??
+      (front.ordering.state === "paused"
+        ? text.ordersPaused
+        : front.ordering.state === "closed"
+          ? text.ordersClosed
+          : undefined));
+  const row = (path: string, label: string, hint?: string) =>
+    html` <a class="front-row" href=${path}
+      ><span><strong>${label}</strong>${hint ? html`<small>${hint}</small>` : nothing}</span>
+      <wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
+    </a>`;
+  render(
+    html` <article class="menu-front">
+      <header>
+        <h1>${name}</h1>
+        ${languages.length > 1 ? menuLanguages(doc, front, defaultLanguage, (code) => "/" + encodeURIComponent(code)) : nothing}
+      </header>
+      <h2>${text.orderForCollection}</h2>
+      ${row(customerOrderPath(defaultLanguage, language), text.orderToCollect!, timing)}
+      ${
+        menus.length
+          ? html`<h2>${text.menus}</h2>
+              ${menus.map((menu) => row(customerMenuPath(defaultLanguage, menu.address, language), menu.name))}`
+          : nothing
+      }
+      ${address ? html`<p><wt-icon name="map-pin" aria-hidden="true"></wt-icon>${address}</p>` : nothing}
+      ${cloudOrigin ? html`<a target="_top" href=${reportContentUrl(cloudOrigin, location.origin + location.pathname, words.language)}>${text.reportContent}</a>` : nothing}
+    </article>`,
+    main,
+  );
+}
