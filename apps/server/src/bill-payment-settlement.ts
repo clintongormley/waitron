@@ -1,5 +1,4 @@
 import { completePaidGuestOrder } from "./guest-pay-first-settlement.js";
-import { releaseWhenNothingOwed } from "./after-staff-change.js";
 import { settleEmptyBill } from "./settle-empty-bill.js";
 import {
   completeCustomerPayment,
@@ -33,6 +32,7 @@ import {
 } from "@waitron/shared";
 import { eq, and, sql } from "drizzle-orm";
 import type { AdvanceCredit } from "./advance-deduction.js";
+import { releaseWhenNothingOwed } from "./after-staff-change.js";
 import { issueAdvance, advanceWithOpenCorrection } from "./bill-advances.js";
 import { ZERO } from "./bill-allocation.js";
 import { type Attestation, attestationColumns } from "./payment-attestation.js";
@@ -918,19 +918,15 @@ async function issueHeldSource(
   payment: PaymentRow,
   sourceId: string,
 ): Promise<void> {
-  const payer = {
-    ...cfg,
-    origin:
-      payment.source === "customer"
-        ? { source: "customer" as const, deviceId: null }
-        : storedDeviceOrigin(payment),
-  };
+  const guest = payment.source === "customer";
+  const customer = { source: "customer" as const, deviceId: null };
+  const payer = { ...cfg, origin: guest ? customer : storedDeviceOrigin(payment) };
   const invoice = await issueHeldBill(
     tx,
     deps,
     payer,
     sourceId,
-    payment.source === "customer" ? undefined : paymentStaffId(payment),
+    guest ? undefined : paymentStaffId(payment),
     payment.state === "received" ? { paymentUnderWay: true } : {},
   );
   if (invoice === null) await releaseWhenNothingOwed(tx, deps, payer, sourceId);
