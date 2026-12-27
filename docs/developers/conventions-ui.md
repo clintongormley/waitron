@@ -2448,7 +2448,7 @@ the same live fields, and both move when a dish changes course"
 `noteSetupRevision` reads `/api/till` again and `applyVenueSetup` applies the venue's values.
 A signed-in till whose menu check has no zone to ask about, and a kitchen screen in device mode,
 read `/api/till` itself every 15 seconds (`followSetup`) and apply it the same way when its
-revision moved.
+revision moved. Kitchen displays also check setup on changes in the menu subscription group.
 The venue's values are:
 receipt languages and invoice language, venue name and tax id, onboarding intent,
 courses, card provider, card readers and the default reader, tips, the simplified-invoice
@@ -2498,7 +2498,7 @@ Fixed until the till starts again (a reload, or a server switch, which runs `boo
   (`ServerRouter.offerChart`) and posts it to a server answering an older term or none; a newer
   chart reaches an open till only when it starts again.
 - A kitchen screen in device mode keeps its start profile. A station's bump mode is read from
-  each order of its queue every 15 seconds (`REFRESH_MS`, `apps/till/src/screens/till-station-screen.ts`).
+  each order when the queue refreshes on a live change or every 15 seconds (`REFRESH_MS`, `apps/till/src/screens/till-station-screen.ts`).
 
 On a signed-in till, the setup revision and device-zone reads both queue profile changes. The
 latest answer takes effect once the till has no order open, its order requests have settled and

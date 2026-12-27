@@ -5,15 +5,17 @@ server loop in `live-stream.ts`. Wake checks read committed session/device state
 the write lock or updating activity stamps. Management events carry resource identities; device
 events carry resource types only and need no person signed in. Keepalives remain every 15 seconds.
 
-Tills open the device connection after reading their identity and keep it across sign-out. Transfer
+Tills and kitchen displays open the device connection after reading their identity.
+Tills keep it across sign-out. Transfer
 interests follow the signed-in person; transfer reads still check that person's access. Menu,
 equipment and floor reads refresh on changes and retain their timers because their answers depend
 on time or server memory. Transfers keep their timer to detect ended person sessions; table-allergy
 timed reads stay quiet while connected and resume when thirty seconds of silence counts the
 connection down. Payment-owned equipment changes use the equipment timer, so disabling payments
-does not leave a rejected subscription. Every POS device has a live connection. Kitchen displays
-retain their timed reads. On the POS, station and pass screens, clocking, receipt delivery and
-open bill drafts also refresh on their declared changes. A handheld Pay window watches its pending
+does not leave a rejected subscription. Kitchen displays subscribe only to the station and menu
+groups. Station, pass and pass monitor boards refresh on changes and keep their 15-second
+checks. On the POS, clocking, receipt delivery and open bill drafts also refresh on their
+declared changes. A handheld Pay window watches its pending
 cards through `bill_payments`. Its five-second fallback reads while the feed is down or when the
 last balance or receipt read failed or was discarded. Kitchen, clocking and delivery timers remain because their answers age
 with time. Clocking interests follow the available clocking controller. Bill drafts quiet their fifteen-second chain while
@@ -21,7 +23,7 @@ connected and refresh on reconnect or loss; their draft, bill-family and balance
 rows. Kitchen event bursts have one read in flight and one queued; their timed reads retain their
 independent bounded overlap for recovery.
 
-At a venue with one logical box, the till pauses its five-second primary-server probe while its
+At a venue with one logical box, a till or kitchen display pauses its five-second primary-server probe while its
 device connection is ready and the last probe found a primary. A lost or stopped connection
 restores a paused timer and probes immediately. A box last seen unavailable keeps being checked
 until it answers as primary. A silent connection counts as lost after thirty seconds.

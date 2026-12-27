@@ -137,6 +137,7 @@ export class TillBoxConnection {
   }
   live?: TillLiveConnection;
   #liveApi?: TillApi;
+  #liveKind?: DeviceKind;
   #billDraftLive?: { stop(): void };
   #tableOrderLive?: { stop(): void };
   #deliveryLive?: { stop(): void };
@@ -306,23 +307,17 @@ export class TillBoxConnection {
     if (kind !== undefined && LIVE_STREAM_KINDS.includes(kind)) {
       if (
         this.live === undefined ||
+        this.#liveKind !== kind ||
         previousDeviceId !== deviceId ||
         this.#liveApi !== this.host.api
       ) {
         this.#pauseLive();
         const api = this.host.api;
+        this.#liveKind = kind;
         this.#liveApi = api;
         this.live = new TillLiveConnection({
           read: (types, onEvent, signal) => api.readLiveEvents(types, onEvent, { signal }),
         });
-        // Share non-transfer interests across navigation so opening a screen does not reopen the stream.
-        // Transfer interests follow the signed-in person instead of the device lifetime.
-        this.live.addInterests(
-          "device",
-          Object.entries(TILL_LIVE_TYPES)
-            .filter(([name]) => name !== "transfers" && name !== "clocking")
-            .flatMap(([, types]) => types),
-        );
         this.live.addEventListener("up", this.#routerLive);
         this.live.addEventListener("down", this.#routerLive);
         this.live.addEventListener("unauthorized", () => void this.options.onDeviceUnauthorized());
@@ -331,6 +326,19 @@ export class TillBoxConnection {
         this.#deliveryLive?.stop();
         this.#makeNowLive?.stop();
         const live = this.live;
+        if (kind === "kds_station") {
+          live.addInterests("device", [...TILL_LIVE_TYPES.station!, ...TILL_LIVE_TYPES.menu!]);
+          live.start();
+          return;
+        }
+        // Share non-transfer interests across navigation so opening a screen does not reopen the stream.
+        // Transfer interests follow the signed-in person instead of the device lifetime.
+        this.live.addInterests(
+          "device",
+          Object.entries(TILL_LIVE_TYPES)
+            .filter(([name]) => name !== "transfers" && name !== "clocking")
+            .flatMap(([, types]) => types),
+        );
         this.#makeNowLive = watchMakeNow(live, () => this.options.refreshMakeNow());
         this.#billDraftLive = queuedLiveRefresh(live, {
           types: TILL_LIVE_TYPES.billDraft!,

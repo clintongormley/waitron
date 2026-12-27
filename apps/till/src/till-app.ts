@@ -6120,7 +6120,7 @@ export class TillApp extends TillStartup {
         .api=${this.api}
         .untilSignedOut=${this.#untilSignedOut}
         .clockingAvailable=${this.clockingAvailable}
-        .live=${this.#box.live}
+        .live=${this.formFactor === "kds" ? undefined : this.#box.live}
         .deviceName=${this.deviceName}
         .kitchenLoading=${this.formFactor === "kds" && this.booting}
         .kitchenUnavailable=${this.formFactor === "kds" && !this.booting}

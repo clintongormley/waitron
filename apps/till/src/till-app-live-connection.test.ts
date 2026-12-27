@@ -1,3 +1,8 @@
+import { allergyQueue, allergyNotice } from "../test/kitchen-allergy-fixtures.js";
+import { passBoard, passCard } from "../test/pass-board-fixtures.js";
+import type { TillStationQueue } from "./widgets/station-queue.js";
+import type { TillPassBoard } from "./widgets/pass-board.js";
+import { TILL_LIVE_TYPES } from "./api/live-connection.js";
 import { groups } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
 import { sentCurrent, sentDish } from "../test/sent-row-fixtures.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -222,22 +227,164 @@ it("starts with the till identity before sign-in, adds transfers with the person
   expect(stream.reads.at(-1)!.signal?.aborted).toBe(true);
 });
 
-it("keeps the kitchen display off the live connection", async () => {
-  const readLiveEvents = vi.fn();
+function expectKitchenTypes(requested: readonly string[]) {
+  const types = new Set(requested);
+  expect(types).toEqual(new Set([...TILL_LIVE_TYPES.station!, ...TILL_LIVE_TYPES.menu!]));
+  for (const type of [
+    "staff_roles",
+    "person_staff_roles",
+    "bill_payments",
+    "refunds",
+    "sales",
+    "tenders",
+    "invoice_deliveries",
+    "outgoing_mail",
+  ])
+    expect(types.has(type), type).toBe(false);
+}
+
+async function kitchenDisplay(
+  kind: "station" | "pass" | "pass_monitor",
+  read: ReturnType<typeof vi.fn>,
+) {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const stream = liveReadFixture();
   const { el } = await mountApp({
-    readLiveEvents,
+    readLiveEvents: stream.read,
     getTill: vi.fn().mockResolvedValue(till("kds")),
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "device-1",
       name: "Display",
       formFactor: "kds",
-      kitchenScreens: [],
+      kitchenScreens: [{ kind, available: true, stations: [], zones: null }],
     }),
+    getDeviceStationScreen: read,
+    getDevicePassBoard: read,
+    getDevicePassMonitorBoard: read,
   });
   await flush(el);
-  expect(api.getDeviceIdentity).toHaveBeenCalled();
-  expect(readLiveEvents).not.toHaveBeenCalled();
+  expect(stream.reads).toHaveLength(1);
+  expectKitchenTypes(stream.reads[0]!.types);
+  return { el, stream };
+}
+
+it("changes subscriptions when the same device switches between till and kitchen", async () => {
+  const stream = liveReadFixture();
+  const pos = { deviceId: "device-1", formFactor: "pos" };
+  const identity = vi.fn().mockResolvedValue(pos);
+  const setup = vi.fn().mockResolvedValue(till("pos"));
+  const { el } = await mountApp({
+    getDeviceIdentity: identity,
+    getTill: setup,
+    readLiveEvents: stream.read,
+    getDeviceStationScreen: vi.fn().mockResolvedValue({ stations: [] }),
+  });
+  await flush(el);
+  expect(stream.reads.at(-1)!.types).toContain("bill_payments");
+  identity.mockResolvedValue({
+    ...pos,
+    formFactor: "kds",
+    kitchenScreens: [{ kind: "station", available: true, stations: [], zones: null }],
+  });
+  setup.mockResolvedValue(till("kds"));
+  emit(lock(el)!, "kitchen-screen-changed");
+  await flush(el);
+  expect(stream.reads.at(-2)!.signal?.aborted).toBe(true);
+  expectKitchenTypes(stream.reads.at(-1)!.types);
+  identity.mockResolvedValue(pos);
+  setup.mockResolvedValue(till("pos"));
+  emit(el.shadowRoot!.querySelector("till-station-screen")!, "kitchen-screen-changed");
+  await flush(el);
+  expect(stream.reads.at(-2)!.signal?.aborted).toBe(true);
+  expect(stream.reads.at(-1)!.types).toContain("bill_payments");
 });
+
+it("a kitchen display shows orders and cancellations live and polls through an outage", async () => {
+  const station = {
+    id: "station-1",
+    name: "Grill",
+    available: true,
+    printersDown: [],
+    today: { open: true, isDefault: false, byHand: null, sendsTo: null, why: "open" },
+    queue: [],
+    notices: [],
+  };
+  const empty = { stations: [station] };
+  const group = allergyQueue();
+  const order = {
+    stations: [{ ...station, queue: [{ ...group, items: group.items.slice(0, 1) }] }],
+  };
+  const cancelled = {
+    stations: [{ ...station, notices: [{ ...allergyNotice("removed"), kind: "void" }] }],
+  };
+  const read = vi.fn().mockResolvedValue(empty);
+  const { el, stream } = await kitchenDisplay("station", read);
+  const router = new ServerRouter({
+    origin: location.origin,
+    fetchImpl: vi.fn(),
+    storage: { getItem: () => null, setItem: () => {} },
+  });
+  const live = vi.spyOn(router, "setLive");
+  el.router = router;
+  const screen = () => el.shadowRoot!.querySelector("till-station-screen")!;
+  const queue = () => screen().shadowRoot!.querySelector<TillStationQueue>("till-station-queue")!;
+  stream.event("ready");
+  await flush(el);
+  expect(live).toHaveBeenLastCalledWith(true);
+  expect(queue().groups).toHaveLength(0);
+  read.mockResolvedValue(order);
+  stream.event("change", '[{"type":"ticket_items"}]');
+  await flush(el);
+  expect(queue().groups[0]?.items[0]?.name).toBe("Soup cook");
+  read.mockResolvedValue(cancelled);
+  stream.event("change", '[{"type":"kitchen_notices"}]');
+  await flush(el);
+  expect(queue().groups).toHaveLength(0);
+  expect(queue().notices).toMatchObject([{ kind: "void", lineName: "Soup cook" }]);
+  stream.reads.at(-1)!.end();
+  await flush(el);
+  expect(live).toHaveBeenLastCalledWith(false);
+  read.mockResolvedValue(order);
+  await vi.advanceTimersByTimeAsync(15000);
+  await flush(el);
+  expect(queue().groups).toHaveLength(1);
+  await vi.waitFor(() => expect(stream.reads.length).toBeGreaterThan(1), { timeout: 2500 });
+  read.mockResolvedValue(empty);
+  stream.event("ready");
+  await flush(el);
+  expect(queue().groups).toHaveLength(0);
+  emit(screen(), "device-unauthorized");
+  await flush(el);
+  stream.event("ready");
+  await flush(el);
+  read.mockResolvedValue(order);
+  stream.event("change", '[{"type":"ticket_items"}]');
+  await flush(el);
+  expect(queue().groups).toHaveLength(1);
+  api.getDeviceIdentity!.mockRejectedValue({ code: "device.unauthorized" });
+  stream.event("session-invalid", '{"code":"device.unauthorized"}');
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("till-enrol-screen")).not.toBeNull());
+});
+
+it.each(["pass", "pass_monitor"] as const)(
+  "a kitchen display shows new orders live on %s",
+  async (kind) => {
+    const data = { board: passBoard({ inProgress: [] }), stations: [], zones: null };
+    const read = vi.fn().mockResolvedValue(data);
+    const { el, stream } = await kitchenDisplay(kind, read);
+    const board = () =>
+      el
+        .shadowRoot!.querySelector("till-pass-screen")!
+        .shadowRoot!.querySelector<TillPassBoard>("till-pass-board")!.board;
+    stream.event("ready");
+    await flush(el);
+    expect(board().inProgress).toHaveLength(0);
+    read.mockResolvedValue({ ...data, board: passBoard({ inProgress: [passCard()] }) });
+    stream.event("change", '[{"type":"ticket_items"}]');
+    await flush(el);
+    expect(board().inProgress[0]?.key).toBe("bill:order-1");
+  },
+);
 
 it("a revoked live device goes back to the join screen", async () => {
   const stream = liveReadFixture();
