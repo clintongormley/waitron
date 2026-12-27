@@ -2119,7 +2119,7 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 
 - **Window:** View details is 576 px wide. On a closed bill its subtitle names the table (or Counter), the bill and when it opened; an order placed online reads "Online order 1042" («Pedido en línea 1042») in place of Counter and the bill. When the order has a booking or a collection, open or closed, that guest comes first: **Booking** («Reserva»: name, phone, date, time and party size, with Status only for Cancelled or No-show), only for a person with Manage bookings, or **Collection** («Recogida»: name, email and time). When two booked tables were joined, each booking has its own **Booking** heading. A booking without a phone has no Phone row. A counter bill that took over an online order keeps Counter and its own number, and still shows Collection. Then come the bill's totals and payments, drawn as on the till (A bill's payments). The row of an overpaid refund, or of a refund of a kept tip alone, gives no reason; another refund's reason, also when a tip goes back with the meal, is in the row's small text, "Reason: Cold soup".
 - **Total after a correction:** in Orders, Find a customer and View details, Total is what the order came to after its refunds and corrections, with any deposit counted as part of the meal. When the order has a correction, View details shows rows above Total, drawn as the bill's other amount rows: **Original** («Original»), then one row for each correction, oldest first. Money given back is **Refund** («Devolución»), a rise is **Increase** («Aumento») and any other cut is **Difference** («Diferencia»). A correction of €0.00 has no row. An order with no correction has none of these rows. While the bill is open again, its change since the last receipt is one more row, Increase or Difference, and Total is what the bill comes to now. The row in Orders keeps "Credited in part" or "Credited in full" only when a correction took money off. The copies report and the customer export keep the receipt's own amount. Not an owner decision: one meaning for Total, the rows above it and the marks staying (the watcher, 27 Dec 2026 09:55); the names of the rows (lane D, read by lane P, 27 Dec 2026); Increase while open, no €0.00 row and no mark for a rise (lane P's read, 27 Dec 2026) (A2504, #7500).
-- **Overpaid:** under the payments, "Refund €5.00" («Devolver 5,00 €») and "Keep €5.00 as tip" («Dejar 5,00 € de propina») are two outlined buttons, each the window's width. Refund shows whenever the money can go back in cash or to a card. Keep always keeps the whole amount.
+- **Overpaid:** under the payments, "Refund €5.00" («Devolver 5,00 €») and "Keep €5.00 as tip" («Dejar 5,00 € de propina») are two outlined buttons, each the window's width. Refund shows whenever the money can go back in cash or to a card. Keep always keeps the whole amount. When an advance holds part of a closed bill's extra, both buttons leave that part out (Overpaid bills).
 - **Kept tip:** once the money is kept, "Refund €5.00" stands alone in the place of the two buttons, for the part still kept. It opens the same window, titled "Refund €5.00 tip on Bill 2", with "Reason: Tip". Only the kept part can go back, never a tip the guest gave while paying. When the tip changed meanwhile, the red line says "The refundable tip has changed."
 - **Refund window:** 480 px wide, "Refund €5.00 overpaid on Bill 2" («Devolver 5,00 € pagados de más en Cuenta 2»): the amount, Cash and each card that can take money back, then "Reason: Overpaid". Cash is first and already chosen, as on the till for a guest's money. A single way is text; otherwise each way is a choice. The amount typed stays when another way is chosen: "up to", the button and "€2.00 left to refund." follow **Refund method** (Current drawings, Till). A card taken on a separate terminal is refunded there first, then confirmed with the switch. When somebody else is already refunding this bill on the separate terminal, the window's first line says so, as on the till (Current drawings, Refunds).
 - **Cash from** («Origen del efectivo»): directly under Cash, 8 px from it and from the first card, and only while Cash is chosen. It lists by name each drawer a till uses ("Bar drawer", «Cajón de Bar»), then Not from a drawer («No sale de un cajón»). The drawer last used in this browser starts chosen. With none, nothing is chosen, and Refund then puts "Choose where the cash comes from." («Elige de dónde sale el efectivo.») in red under it. A drawer that has gone meanwhile empties the field, with "That drawer is unavailable." («Ese cajón no está disponible.») under it. The chosen drawer opens once the refund is recorded. Cash taken into a waiter's float is refused with Not from a drawer, on the red line.
@@ -3016,7 +3016,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     guest. Otherwise it is **Pay** with the next bill's name while another bill still has an amount
     to pay. When no bill at the table is left to pay, it is **New sale** («Nueva venta») on a till
     that starts on Menu, and opens a blank order with the menu up. On any other till, or while a bill
-    with nothing to pay is still open or one is overpaid, it is **Back to** the table. The arrow at
+    with nothing to pay is still open or one is overpaid, it is **Back to** the table. A closed
+    bill whose extra is all held by an advance, or was set aside by the day close, does not count
+    as overpaid here, as in Finish table (A2397, #7392). The arrow at
     the top always goes to the table. Until the bills have been read there is no main button, only
     an outlined **Back to** the table. New sale and the arrow: the watcher, 26 Dec 2026 09:22, from
     the owner's A2084 spec §5.8; not an owner decision (A2445, #7450).
@@ -3503,8 +3505,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   payment's tip included; staff type a smaller amount over it. No window asks whether all or part
   goes back (owner, 27 Dec 2026, 00:57; A2456). Refund the difference gets the same field in a later
   step (the watcher, 27 Dec 2026, 01:40). The receipt's own window keeps Dishes and An amount until
-  it goes. The button that opens the choice shows the whole
-  amount overpaid or kept; the choice's own main button shows what will really be refunded. For
+  it goes. The button that opens the choice shows the whole amount overpaid or kept, less any part
+  an advance holds on a closed bill (Overpaid bills); the choice's own main button shows what will
+  really be refunded. For
   Outside Waitron it reads "Record €8.00 refunded" («Registrar 8,00 € devueltos»), because Waitron sends no money (lane P's
   read, not an owner decision; A2395, #7387). When that leaves part of an overpayment, a muted 14 px
   line centred in the foot, under the divider, says "€3.00 left to refund." («Quedan 3,00 € por
@@ -3583,8 +3586,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   been issued." («La cuenta sigue abierta. No se ha emitido el documento de devolución.») stands
   under Check again in the normal text colour (owner, 23 Dec 2026 21:13, "Land it when green
   (Recommended)"; its place is the watcher's; A2321, #6976). On a receipt the day close issued,
-  Overpaid is the bill's whole excess and
-  opens the overpaid window; when some came later it says "€7.00 overpaid: €5.00 when the day closed
+  Overpaid is the bill's whole excess, less any part an advance holds (Overpaid bills), and opens
+  the overpaid window; when some came later it says "€7.00 overpaid: €5.00 when the day closed
   and €2.00 since." («7,00 € pagados de más: 5,00 € al cerrar el día y 2,00 € después.»), otherwise
   only the amount, "€5.00", at the right end of its row, level with the name. After that refund the receipt
   says "Refunded €7.00 in cash." above the choices, and a tip still held is offered under Overpaid.
@@ -3774,16 +3777,34 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Spec: `2026-12-02-overpaid-bills-simpler-design.md` §12 and §13. Approved 2 Dec; §13, 20 Dec.
   Keep as tip stands beside Refund on every overpaid bill, open or closed again after a correction,
   cash or card, whether or not the venue takes tips, always for the whole amount (owner, 20 Dec
-  2026); someone without Take payments sees Refund alone. So does everyone, on the till, on a bill
-  that already has its receipt, while the payments without their own receipt cannot cover the whole
+  2026); someone without Take payments sees Refund alone. So does everyone, on the till, on a
+  **reopened** bill that already has its receipt, while the payments without their own receipt
+  cannot cover the whole
   extra: the box refuses to keep as a tip what lies in a payment with its own receipt. Once that
-  part is refunded, Keep as tip is there for the rest (owner, 25 Dec 2026, 10:37; A2353, #7142). On
+  part is refunded, Keep as tip is there for the rest (owner, 25 Dec 2026, 10:37; A2353, #7142).
+  When an advance holds part of a closed bill's extra, every place that names the bill's extra
+  names the whole of it: the totals, the bill list and the ⋮ heading ("€9.00 overpaid", «9,00 € de
+  más»; grey in the list, with no tick after it), Finish, Find a bill and the Dashboard. Only a
+  receipt's Overpaid choice leaves the advance's part out. The bill list, the ⋮ heading and Finish
+  say the same of a closed bill whose extra the day close set aside. For now Refund and Keep as
+  tip offer only what the bill's other payments hold ("Refund €5.00", "Keep €5.00 as tip"), on the
+  till too; with nothing there, neither shows, and no line says why. Both are to be offered for
+  the whole extra (owner, 26 Dec 2026, 13:18; not built). (One figure everywhere, and no button
+  for the advance's part yet: the watcher, 26 Dec 2026 09:48. No line: lane P's read 1. Not owner
+  decisions. A2397, #7392.) On
   a bill the day close closed with its extra undecided, Keep as
   tip and the refunds are in Find a bill and in the Dashboard's View details; if another bill keeps its table open, the table shows that
   bill's Total, Paid and Overpaid with no Refund or Keep button (A2209, #6787; not an owner
-  decision). In Finish a bill answered with Keep as tip reads "€4.00 kept as tip ✓"
+  decision). A bill staff had reopened, which the day close closed again, keeps both buttons on
+  the table (A2397, #7392; lane P's read 1, not an owner decision). In Finish a bill answered with
+  Keep as tip reads "€4.00 kept as tip ✓"
   («4,00 € de propina ✓») each time the window opens, less any tip refunded from the same payment
-  since it was kept, once that refund completes; with none left it reads "Paid ✓" («Pagada ✓»). The
+  since it was kept, once that refund completes; with none left it reads "Paid ✓" («Pagada ✓»). A
+  closed bill with nothing to settle in this window, because an advance holds all the extra that
+  is left or the day close set it aside, is a row with that extra, "€17.00 overpaid" («17,00 € de
+  más»), grey and with no tick, also when part of the extra was kept as a tip. It does not hold
+  Finish table back: the extra stays in Find a bill and under Overpaid on the Dashboard (lane P's
+  reads 1 and 2, not an owner decision; A2397, #7392). The
   sentence above the pair, in Finish and Handed over, says only what is overpaid. (The amount
   after a refund and the shorter sentence are not owner decisions; A2209, #6723. Refund with Keep as
   tip on a closed bill: owner, 22 Dec 2026 17:13; drawing `closed` in the Refunds entry's folder;
