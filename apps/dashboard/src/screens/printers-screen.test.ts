@@ -7515,7 +7515,7 @@ it("keeps the missing-agent explanation separate from the last successful print"
   });
   await flush(el);
   expect(timeSentence(q(el, "[data-test=printer-section-status] p"))).toEqual({
-    text: "Ningún agente de impresión la detecta. Imprimió por última vez {time}.",
+    text: "Ningún agente de impresión la detecta. Último envío {time}.",
     at: lastPrintAt,
   });
 });
@@ -7574,9 +7574,7 @@ it("describes the named delivery failure and last success in sentences", async (
   await flush(el);
   const summary = q(el, "[data-test=printer-section-status]");
   expect(summary?.querySelector("h3")?.textContent?.trim()).toBe(t("printers.list_unreachable"));
-  expect(summary?.textContent).toMatch(
-    /La impresora rechazó la conexión\s*\.\s*Imprimió por última vez\s*\./,
-  );
+  expect(summary?.textContent).toMatch(/La impresora rechazó la conexión\s*\.\s*Último envío\s*\./);
   expect(
     [...summary!.querySelectorAll("wt-relative-time")].map((time) => time.getAttribute("datetime")),
   ).toEqual([lastDeliveryFailureAt, lastPrintAt]);
@@ -7605,7 +7603,7 @@ it("names the box in a working printer's last print and shows the compact paper 
   });
   await flush(el);
   expect(timeSentence(q(el, "[data-test=printer-section-status] p"))).toEqual({
-    text: "Imprimió por última vez {time} a través del servidor.",
+    text: "Último envío {time} a través del servidor.",
     at: lastPrintAt,
   });
   expect(q(el, "[data-test=printer-drawer]")?.previousElementSibling?.textContent?.trim()).toBe(
@@ -7762,7 +7760,7 @@ it("shows the network address with the last successful agent and keeps the port 
   expect(q(el, '[name="printer-detail-port"]')).toHaveProperty("value", "9100");
 });
 
-it("shows when a receipt printer last printed as an elapsed time", async () => {
+it("shows the elapsed time since the last send to a receipt printer", async () => {
   pinPrinterDay();
   const lastPrintAt = "2026-12-05T11:00:00.000Z";
   history.replaceState(null, "", "/printers/view/printers/printer/p1");
@@ -7791,7 +7789,7 @@ it("shows when a receipt printer last printed as an elapsed time", async () => {
       ?.textContent,
   ).toBe("5 dic 2026 11:00");
   expect(timeSentence(shown!.querySelector("p")).text).toBe(
-    "Imprimió por última vez {time} a través de Kitchen {time} agent.",
+    "Último envío {time} a través de Kitchen {time} agent.",
   );
   expect(shown?.textContent).not.toContain("Bar agent");
 });

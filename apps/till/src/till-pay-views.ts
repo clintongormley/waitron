@@ -154,6 +154,13 @@ export class TillPayViews {
     };
   }
 
+  get showsNotice() {
+    const open = this.options.billPaying;
+    return (
+      (open !== null && !open.openingRefund) || this.options.wholePay().presentedNow() !== null
+    );
+  }
+
   renderBillPaying(): unknown {
     const open = this.options.billPaying;
     if (open === null || open.openingRefund) return this.options.refunds().renderBillRefunding();

@@ -565,6 +565,7 @@ describe("till-app: paying a table from a handheld", () => {
       await disconnect(el);
       const notice = () => pay!.shadowRoot!.querySelector("wt-banner[data-no-box]");
       expect(notice()).not.toBeNull();
+      expect(el.shadowRoot!.querySelector("wt-banner[data-no-box]")).toBeNull();
       const cashButton = pay!.shadowRoot!.querySelector("[data-quiet-pay-cash]")!;
       expect(cashButton.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
       expect(cashButton.getBoundingClientRect().top).toBeGreaterThan(
