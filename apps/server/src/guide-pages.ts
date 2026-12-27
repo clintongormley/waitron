@@ -423,12 +423,7 @@ document.addEventListener("submit", ({ target: form }) => {
 });
 </script>`;
 
-export function renderBoxMessage(
-  locale: WaitingUiLocale,
-  message: BoxMessage,
-  choice: URLSearchParams | ReadonlyMap<SupportedLocale, BoxMessage>,
-): string {
-  const links = choice instanceof URLSearchParams;
+export function boxLanguageRow(locale: WaitingUiLocale, links?: URLSearchParams): string {
   const languages = BOX_LANGUAGES.map(({ code: lang, label }) => {
     const active = lang === locale;
     if (!links) {
@@ -437,10 +432,19 @@ export function renderBoxMessage(
       return `<button type="button" lang="${lang}" data-nav-label="${languageLabel(language)}"${fallback} aria-pressed="${active}">${label}</button>`;
     }
     if (active) return `<span lang="${lang}">${label}</span>`;
-    const params = new URLSearchParams(choice);
+    const params = new URLSearchParams(links);
     params.set(BOX_LANGUAGE, lang);
     return `<a lang="${lang}" hreflang="${lang}" href="?${escapeHtml(params.toString())}">${label}</a>`;
   });
+  return `<nav class="box-languages" aria-label="${languageLabel(locale)}">${languages.join("")}</nav>`;
+}
+
+export function renderBoxMessage(
+  locale: WaitingUiLocale,
+  message: BoxMessage,
+  choice: URLSearchParams | ReadonlyMap<SupportedLocale, BoxMessage>,
+): string {
+  const links = choice instanceof URLSearchParams;
   const body = links
     ? messageBody(message)
     : `<div id="box-answer">${messageBody(message)}</div>${BOX_LANGUAGES.map(({ code }) => {
@@ -450,7 +454,7 @@ export function renderBoxMessage(
   return renderBoxPage(locale, message.title, body, message.style, {
     head: POST_LANGUAGE,
     documentTitle: message.title,
-    header: `<nav class="box-languages" aria-label="${languageLabel(locale)}">${languages.join("")}</nav>`,
+    header: boxLanguageRow(locale, links ? choice : undefined),
   });
 }
 

@@ -125,3 +125,29 @@ it("switches the Move refusal and the recorded folder without replaying either s
     expect(posts).toEqual(moved ? ["ca-ES", "ca-ES-valencia"] : ["ca-ES"]);
   }
 });
+
+it("offers Basque on the box before setup in the six-language preview", async () => {
+  const { Hono } = await import("hono");
+  const { mountBoxScreen } = await import("./box-screen-page.js");
+  const { BOX_SCREEN } = await import("./i18n/box-screen-page.js");
+  const app = new Hono();
+  mountBoxScreen(
+    app,
+    { stateDir: "." },
+    () => true,
+    () => [],
+    () => "not-asked",
+    { read: async () => null },
+  );
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(await (await app.request("/box-screen")).text());
+    expect(await page.getByRole("button").count()).toBe(6);
+    await page.locator('button[lang="eu-ES"]').click();
+    expect(await page.locator("h1").innerText()).toBe(BOX_SCREEN["eu-ES"].offline);
+    expect(await page.locator("nav").getAttribute("aria-label")).toBe("Hizkuntza");
+  } finally {
+    await browser.close();
+  }
+});

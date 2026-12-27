@@ -8,7 +8,7 @@ import { qrSvg } from "@waitron/shared/src/qr.js";
 import { BOX_HOSTNAME } from "./box-name.js";
 import { buildReachInfo } from "./box-reach.js";
 import type { ServerConfig } from "./config.js";
-import { boxPageAnswer, renderBoxPage } from "./guide-pages.js";
+import { BOX_LANGUAGES, boxLanguageRow, boxPageAnswer, renderBoxPage } from "./guide-pages.js";
 import { BOX_SCREEN } from "./i18n/box-screen-page.js";
 import type { VenueNameState } from "./mdns.js";
 import { WAITING_HEADER } from "./waiting-page.js";
@@ -19,17 +19,39 @@ main { inline-size: 100%; max-inline-size: none; padding: 5vh 5vw; display: grid
 .box-page-header { border: 0; margin: 0; padding: 0; }
 .box-page-header svg { inline-size: 15vw; }
 .screen { display: grid; grid-template-columns: 1fr auto; gap: 5vw; align-items: center; }
-.screen.alone { grid-template-columns: 1fr; text-align: center; }
-h1, .other { margin: 0; text-wrap: balance; font-size: 2.6vw; line-height: 1.25; font-weight: var(--wt-font-weight-bold); }
-.other { color: var(--wt-color-text-muted); font-weight: var(--wt-font-weight-medium, 500); margin-block-start: .6vw; }
-.how { margin: 3vw 0 0; font-size: 1.5vw; line-height: 1.4; }
-.how span { display: block; color: var(--wt-color-text-muted); }
+.box-languages { font-size: 1.25vw; gap: 1.6vw; align-items: center; }
+.box-languages button { min-width: var(--wt-tap-min); min-height: var(--wt-tap-min); }
+@media (max-width: 40rem) {
+  .box-languages { font-size: .8125rem; flex-wrap: wrap; column-gap: 8px; row-gap: 0; }
+}
+.screen.alone { grid-template-columns: 1fr; }
+h1 { margin: 0; text-wrap: balance; font-size: 2.8vw; line-height: 1.25; font-weight: var(--wt-font-weight-bold); }
+.how { margin: 1.6vw 0 0; font-size: 1.7vw; line-height: 1.4; }
+.screen span { display: none; }
+${BOX_LANGUAGES.map(({ code }) => `html[lang="${code}"] .screen span[lang="${code}"] { display: inline; }`).join("\n")}
 .address { margin: .8vw 0 0; font-size: 5vw; line-height: 1.15; font-weight: var(--wt-font-weight-bold); white-space: nowrap; }
 .second { margin: .4vw 0 0; font-size: 2.6vw; line-height: 1.2; }
 .code { background: #fff; border-radius: var(--wt-radius-lg); padding: .5vw; }
 .code svg { display: block; inline-size: 24vw; block-size: auto; }
 `;
 const REFRESH = `
+const nav = document.querySelector(".box-languages");
+const buttons = [...nav.querySelectorAll("button")];
+for (const button of buttons) button.addEventListener("click", () => {
+  document.documentElement.lang = button.lang;
+  nav.setAttribute("aria-label", button.dataset.navLabel);
+  for (const choice of buttons) choice.setAttribute("aria-pressed", String(choice === button));
+});
+document.addEventListener("keydown", event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+  if (!step) return;
+  event.preventDefault();
+  const current = buttons.findIndex(button => button.lang === document.documentElement.lang);
+  const next = buttons[(current + step + buttons.length) % buttons.length];
+  if (nav.contains(document.activeElement)) next.focus();
+  next.click();
+});
 let last;
 async function update() {
   try {
@@ -49,8 +71,10 @@ async function update() {
 }
 setTimeout(update, 5000);`;
 
-function heading([es, en]: readonly [string, string]) {
-  return `<h1>${es}</h1><p class="other" lang="en">${en}</p>`;
+function translated(key: keyof (typeof BOX_SCREEN)["es-ES"]) {
+  return BOX_LANGUAGES.map(
+    ({ code }) => `<span lang="${code}">${BOX_SCREEN[code][key]}</span>`,
+  ).join("");
 }
 
 export function mountBoxScreen(
@@ -81,15 +105,14 @@ export function mountBoxScreen(
       listIpv4,
     });
     if (!qrTarget)
-      return `<div class="screen alone"><div>${heading(BOX_SCREEN.offline)}</div></div>`;
+      return `<div class="screen alone"><div><h1>${translated("offline")}</h1></div></div>`;
     const ip = new URL(qrTarget).hostname;
     const address =
       name() !== "no-other-box"
         ? `<p class="address">${ip}</p>`
         : `<p class="address">${BOX_HOSTNAME}</p><p class="second">${ip}</p>`;
-    const title = heading((await held()) ? BOX_SCREEN.busy : BOX_SCREEN.invite);
-    const [es, en] = BOX_SCREEN.how;
-    return `<div class="screen"><div>${title}<p class="how">${es}<span lang="en">${en}</span></p>${address}</div><div class="code">${qrSvg(qrTarget + "/setup/trust")}</div></div>`;
+    const title = translated((await held()) ? "busy" : "invite");
+    return `<div class="screen"><div><h1>${title}</h1><p class="how">${translated("how")}</p>${address}</div><div class="code">${qrSvg(qrTarget + "/setup/trust")}</div></div>`;
   }
 
   app.get("/box-screen", async (c) => {
@@ -104,7 +127,8 @@ export function mountBoxScreen(
     }
     return boxPageAnswer(
       c,
-      renderBoxPage("es", "Waitron", body, STYLE, {
+      renderBoxPage("es-ES", "Waitron", body, STYLE, {
+        header: boxLanguageRow("es-ES"),
         savedTheme: false,
         bodyEnd: `<script>${REFRESH}</script>`,
       }),
