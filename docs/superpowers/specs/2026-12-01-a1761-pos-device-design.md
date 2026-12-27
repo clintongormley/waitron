@@ -60,14 +60,31 @@ The decision below covered POS devices. A2489 also connects kitchen displays and
 from publishing a change until the server’s next turn. Each group had 30 seconds idle and 15
 cash sales five seconds apart. The campaign stopped the longer run before the last group.
 
-| Connections | Median delay | Maximum delay | Increase in maximum |
-| --- | ---: | ---: | ---: |
-| None | 11.75 ms | 72.42 ms | — |
-| 20 tills | 21.47 ms | 113.69 ms | 41.26 ms |
-| 20 tills and 6 kitchen displays | 18.96 ms | 237.26 ms | 123.58 ms |
+| Connections | Median | 95th percentile | Maximum | Increase in maximum |
+| --- | ---: | ---: | ---: | ---: |
+| None | 11.75 ms | 20.35 ms | 72.42 ms | — |
+| 20 tills | 21.47 ms | 42.98 ms | 113.69 ms | 41.26 ms |
+| 20 tills and 6 kitchen displays | 18.96 ms | 236.13 ms | 237.26 ms | 123.58 ms |
 
-Both increases exceeded 20 ms. The measurement includes other server work. It leaves the cost
-of the extra displays on the box unresolved.
+Both increases exceeded 20 ms. All 34 readings above the 20-till maximum in the last
+group began within 100 ms of each other.
+
+The watcher asked for three more pairs on the shared Mac at `ee1c40e55f`, with the same
+sales schedule. Each pair kept 20 till connections open and added six Station displays
+for the second group. Each row covers 604 publications.
+
+| Pair | Connections | Median | 95th percentile | Maximum |
+| --- | --- | ---: | ---: | ---: |
+| 1 | 20 tills | 21.02 ms | 60.42 ms | 180.21 ms |
+| 1 | 20 tills and 6 displays | 24.83 ms | 48.62 ms | 105.83 ms |
+| 2 | 20 tills | 19.20 ms | 33.99 ms | 120.21 ms |
+| 2 | 20 tills and 6 displays | 24.79 ms | 291.77 ms | 292.70 ms |
+| 3 | 20 tills | 36.78 ms | 508.38 ms | 509.53 ms |
+| 3 | 20 tills and 6 displays | 25.89 ms | 253.74 ms | 254.37 ms |
+
+Only pair 2 slowed on both measures the watcher chose, the median and the 95th percentile.
+It also failed the original maximum delay check. These readings include other server work
+and leave the cost of the extra displays on the box unresolved.
 
 **Original assessment, 1 December 2026.** Today only tills hold the box's live connection (`LIVE_STREAM_KINDS` in `apps/till/src/layout.ts`).
 Handhelds and kitchen displays re-read on timers. The reason is the box's capacity, not battery. On
