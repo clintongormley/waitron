@@ -643,6 +643,30 @@ it("excludes the payment already in the copy from a disputed refund", async () =
 const moneyAlerts = async (box: BillVenue) =>
   (await inTx(box, listOpenIncidents)).filter((r) => r.code === "bill.returned_payment_conflict");
 
+it("omits an unfinished payment already copied to the spare", async () => {
+  const old = await oldBox();
+  const id = await tabWith(old, "Steak");
+  const payment = await capturedPendingPayment(old, id, 2500);
+  const spare = await takeOver(old);
+  expect(spare.db.all(sql`select state from bill_payments where id = ${payment}`)).toEqual([
+    { state: "pending" },
+  ]);
+  expect(await (await returning(old, spare))()).toBe("confirmed");
+  expect(await moneyAlerts(spare)).toEqual([]);
+});
+
+it("omits an unfinished refund already copied to the spare", async () => {
+  const old = await oldBox();
+  const id = await tabWith(old, "Steak");
+  const payment = await sale.payPart(old, id, { reader: "20.00" });
+  old.card.scriptNextRefund({ made: "completed", answer: "throw" });
+  ok(await refundAsManager(old, id, payment!, "5.00"));
+  const spare = await takeOver(old);
+  expect(refundsOn(spare)).toEqual([{ state: "pending", amount: 500 }]);
+  expect(await (await returning(old, spare))()).toBe("confirmed");
+  expect(await moneyAlerts(spare)).toEqual([]);
+});
+
 it("warns once about an unfinished card payment without recording it", async () => {
   const old = await oldBox();
   const id = await tabWith(old, "Steak");

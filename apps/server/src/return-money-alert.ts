@@ -132,6 +132,12 @@ export async function warnMissingMoney(tx: Transaction, value: unknown, now: Dat
       log("warn", "return-records.invalid-payment", { index: i });
       continue;
     }
+    if (line?.pending) {
+      const copied = line.refunded
+        ? sql`select 1 from refunds where id = ${id}`
+        : sql`select 1 from bill_payments where id = ${id}`;
+      if (tx.all(copied).length) continue;
+    }
     seen.add(id);
     params.ids.push(id);
     if (!line || params.lines.length >= 20) params.more++;
