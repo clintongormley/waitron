@@ -303,14 +303,14 @@ async function typeKey(
 
 const DAYS = {
   "en-GB": {
-    made: "12 Oct",
+    made: "12 Oct 2026",
     first: "2 Sep",
     changed: "20 Oct",
     until: "19 Nov",
     backupKey: "Number 3, changed on 25 Nov 2026 · fingerprint 4f9a21c0",
   },
   "es-ES": {
-    made: "12 oct",
+    made: "12 oct 2026",
     first: "2 sep",
     changed: "20 oct",
     until: "19 nov",
@@ -401,7 +401,7 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
     );
     const keep = el.shadowRoot!.querySelector("[data-test=pack-keep]");
     expect(words(keep)).toBe(
-      fill("backup.front.pack_keep", { date: locale === "en-GB" ? "11 Oct" : "11 oct" }),
+      fill("backup.front.pack_keep", { date: locale === "en-GB" ? "11 Oct 2026" : "11 oct 2026" }),
     );
     expect(details(el)).toEqual([day.made, "Marta Puig", "4"]);
     expect(line(el)).toBe("");
@@ -420,8 +420,8 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
 
 describe("dates", () => {
   it.each([
-    ["Pacific/Kiritimati", "2026-10-12T11:30:00.000Z", "13 Oct"],
-    ["Pacific/Pago_Pago", "2026-10-13T09:30:00.000Z", "12 Oct"],
+    ["Pacific/Kiritimati", "2026-10-12T11:30:00.000Z", "13 Oct 2026"],
+    ["Pacific/Pago_Pago", "2026-10-13T09:30:00.000Z", "12 Oct 2026"],
   ])("are the venue's (%s), not the browser's", async (timeZone, madeAt, day) => {
     const el = await mount(stubApi(status({ timeZone, latest: latest({ madeAt }) })));
     expect(details(el)).toEqual([day, "Marta Puig", "3"]);
@@ -484,7 +484,7 @@ describe("reading the status", () => {
     await settle(el);
     expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2);
     expect(el.shadowRoot!.querySelector("[data-test=pack-load-failed]")).toBeNull();
-    expect(details(el)).toEqual(["12 Oct", "Marta Puig", "3"]);
+    expect(details(el)).toEqual(["12 Oct 2026", "Marta Puig", "3"]);
     expect(line(el)).toBe("");
   });
 
@@ -557,12 +557,12 @@ describe("reading the status", () => {
   it("a new pack refreshes the card without a reload", async () => {
     const api = stubApi(STATES["up to date"]);
     const el = await mount(api);
-    expect(details(el)).toEqual(["12 Oct", "Marta Puig", "3"]);
+    expect(details(el)).toEqual(["12 Oct 2026", "Marta Puig", "3"]);
     expect(line(el)).toBe("");
     api.getRecoveryPackStatus.mockResolvedValue(STATES["pack 4"]);
     api.liveData.invalidate([{ type: "settings.recovery_pack" }]);
     await settle(el);
-    expect(details(el)).toEqual(["12 Oct", "Marta Puig", "4"]);
+    expect(details(el)).toEqual(["12 Oct 2026", "Marta Puig", "4"]);
     expect(line(el)).toBe("");
   });
 
@@ -596,13 +596,13 @@ describe("reading the status", () => {
       finish(older);
       await settle(el);
       expect(el.shadowRoot!.querySelector("[data-test=pack-load-failed]")).toBeNull();
-      expect(details(el)).toEqual(["12 Oct", "Marta Puig", "4"]);
+      expect(details(el)).toEqual(["12 Oct 2026", "Marta Puig", "4"]);
       expect(line(el)).toBe("");
       // A read started after the dialog's status is shown.
       api.getRecoveryPackStatus.mockResolvedValue(STATES["up to date"]);
       api.liveData.invalidate([{ type: "settings.recovery_pack" }]);
       await settle(el);
-      expect(details(el)).toEqual(["12 Oct", "Marta Puig", "3"]);
+      expect(details(el)).toEqual(["12 Oct 2026", "Marta Puig", "3"]);
       expect(line(el)).toBe("");
     },
   );
@@ -619,7 +619,7 @@ describe("reading the status", () => {
     );
     await settle(el);
     expect(api.getRecoveryPackStatus).toHaveBeenCalledOnce();
-    expect(details(el)).toEqual(["12 Oct", "Marta Puig", "4"]);
+    expect(details(el)).toEqual(["12 Oct 2026", "Marta Puig", "4"]);
     expect(line(el)).toBe("");
   });
 });
@@ -723,7 +723,7 @@ describe("making a pack", () => {
     expect(print.textContent!.trim()).toBe(t("recovery_pack.print"));
     await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBeGreaterThan(1);
     await settle(el);
-    expect(details(el)).toEqual(["12 Oct", "Marta Puig", "4"]);
+    expect(details(el)).toEqual(["12 Oct 2026", "Marta Puig", "4"]);
     expect(line(el)).toBe("");
   });
 
@@ -809,7 +809,7 @@ describe("making a pack", () => {
     answer.resolve({ pdf: pdf(), number: 4, madeAt: MADE_AT });
     await settle(el);
     expect(el.shadowRoot!.querySelector("[data-test=download-pack]")).toBeNull();
-    expect(details(el)).toEqual(["12 Oct", "Marta Puig", "4"]);
+    expect(details(el)).toEqual(["12 Oct 2026", "Marta Puig", "4"]);
     expect(line(el)).toBe("");
   });
 
@@ -862,8 +862,8 @@ describe("making a pack", () => {
   });
 
   it.each([
-    ["Pacific/Kiritimati", "2024-02-28T23:30:00.000Z", "29 Feb"],
-    ["Pacific/Pago_Pago", "2024-03-01T09:30:00.000Z", "29 Feb"],
+    ["Pacific/Kiritimati", "2024-02-28T23:30:00.000Z", "29 Feb 2024"],
+    ["Pacific/Pago_Pago", "2024-03-01T09:30:00.000Z", "29 Feb 2024"],
   ])(
     "dates the made pack from the box's own time for the pack, in the venue's zone (%s)",
     async (timeZone, madeAt, day) => {
@@ -906,7 +906,7 @@ describe("making a pack", () => {
     );
     const { make } = await openDialog(el);
     make();
-    await expect.poll(() => details(el)).toEqual(["28 Feb", "Marta Puig", "4"]);
+    await expect.poll(() => details(el)).toEqual(["28 Feb 2024", "Marta Puig", "4"]);
   });
 
   it.each(Object.entries(packReadyExpectedText))(
@@ -971,7 +971,7 @@ describe("making a pack", () => {
       if (order === "before") newRead.resolve(STATES["up to date"]);
       else oldRead.resolve(STATES["pack 4"]);
       await settle(el);
-      expect(details(el)).toEqual(["12 Oct", "Marta Puig", "3"]);
+      expect(details(el)).toEqual(["12 Oct 2026", "Marta Puig", "3"]);
       expect(line(el)).toBe("");
     },
   );
@@ -999,7 +999,7 @@ describe("making a pack", () => {
       if (order === "before") newRead.resolve(STATES["up to date"]);
       else oldRead.resolve(STATES["pack 4"]);
       await settle(el);
-      expect(details(el)).toEqual(["12 Oct", "Marta Puig", "3"]);
+      expect(details(el)).toEqual(["12 Oct 2026", "Marta Puig", "3"]);
       expect(line(el)).toBe("");
     },
   );
@@ -1180,7 +1180,7 @@ describe.each(["en-GB", "es-ES"] as const)("pack faults (%s)", (locale) => {
 it("the line about the copies comes when the backup settings change and goes after a print", async () => {
   const api = stubApi(STATES["up to date"]);
   const el = await mount(api);
-  expect(details(el)).toEqual(["12 Oct", "Marta Puig", "3"]);
+  expect(details(el)).toEqual(["12 Oct 2026", "Marta Puig", "3"]);
   expect(line(el)).toBe("");
   api.getRecoveryPackStatus.mockResolvedValue(status({ latest: latest(), copiesChanged: true }));
   api.liveData.invalidate([{ type: "settings.backup" }]);
@@ -1193,7 +1193,7 @@ it("the line about the copies comes when the backup settings change and goes aft
     }),
   );
   await settle(el);
-  expect(details(el)).toEqual(["12 Oct", "Marta Puig", "4"]);
+  expect(details(el)).toEqual(["12 Oct 2026", "Marta Puig", "4"]);
   expect(line(el)).toBe("");
 });
 
@@ -1377,7 +1377,7 @@ it("names the older key and shows the date only after a successful archive check
     .poll(() => content.querySelector("[role=status]")?.textContent?.trim())
     .toBe("The backup made on 1 Dec 2026 03:00 opens with the master key.");
   expect(api.checkBackup).toHaveBeenLastCalledWith(key, expect.any(AbortSignal));
-  await expect.poll(() => last()?.value).toBe("1 Dec");
+  await expect.poll(() => last()?.value).toBe("1 Dec 2026");
   expect(last()?.label).toBe("Last backup check");
 });
 
@@ -1491,10 +1491,10 @@ it("shows the new master key's pack above Keys while the status catches up", asy
   const first = el.shadowRoot!.querySelector(".box")!;
   expect(words(first.querySelector("h2"))).toBe("Recovery pack");
   expect(first.querySelector("[data-test=download-pack]")).not.toBeNull();
-  expect(details(el)).toEqual(["14 Oct", "4"]);
+  expect(details(el)).toEqual(["14 Oct 2026", "4"]);
   read.resolve(status({ latest: latest({ madeAt: "2026-10-13T23:30:00Z", number: 4 }) }));
   await settle(el);
-  expect(details(el)).toEqual(["14 Oct", "Marta Puig", "4"]);
+  expect(details(el)).toEqual(["14 Oct 2026", "Marta Puig", "4"]);
   expect(el.shadowRoot!.querySelectorAll(".box")).toHaveLength(2);
 });
 it.each([

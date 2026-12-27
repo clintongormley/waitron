@@ -27,7 +27,7 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
-import { packDate } from "../widgets/recovery-pack-words.js";
+import { packFullDate } from "../widgets/recovery-pack-words.js";
 import "../widgets/status-dot.js";
 import {
   backupFaults,
@@ -388,7 +388,7 @@ export class BackupFrontPage extends LitElement {
     const { pack } = this.answers;
     if (!pack) return nothing;
     const { madeAt, badge, reason, keepBefore } = packRow(pack);
-    const on = (iso: string) => ({ date: packDate(iso, pack.timeZone) });
+    const on = (iso: string) => ({ date: packFullDate(iso, pack.timeZone) });
     const amber = (words: StringKey) => html`<wt-lozenge tone="warning">${t(words)}</wt-lozenge>`;
     const faults = [
       faultLine(badge && amber(`backup.front.pack_${badge}`), reason),

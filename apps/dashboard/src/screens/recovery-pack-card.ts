@@ -12,7 +12,7 @@ import type { RecoveryPackDialog, RecoveryPackMade } from "../widgets/recovery-p
 import "../widgets/recovery-pack-dialog.js";
 import type { BackupKeyDialog } from "../widgets/backup-key-dialog.js";
 import "../widgets/backup-key-dialog.js";
-import { packFullDate, packDate, packDownloadName } from "../widgets/recovery-pack-words.js";
+import { packFullDate, packDownloadName } from "../widgets/recovery-pack-words.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -343,7 +343,7 @@ export class RecoveryPackCard extends LitElement {
   }
 
   #date(iso: string): string {
-    return packDate(iso, this.status?.timeZone);
+    return packFullDate(iso, this.status?.timeZone);
   }
 
   override render(): TemplateResult | typeof nothing {

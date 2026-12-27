@@ -110,7 +110,7 @@ it("says backups are up to date, with each copy's time, and offers no button to 
   expect(["continuous", "scheduled", "pack"].map((name) => says(el, name))).toEqual([
     ["Last confirmed copy", "Today 12:30", ""],
     ["Last backup", "Today 01:52", ""],
-    ["Recovery pack", "Made 20 Dec", ""],
+    ["Recovery pack", "Made 20 Dec 2026", ""],
   ]);
 });
 
@@ -139,13 +139,18 @@ it.each<[State, string, string, string]>([
   ],
   ["only-on-box", "scheduled", "", "Off-box storage Not configured On this box Today 01:52"],
   ["never-set-up", "pack", "", "Not made yet"],
-  ["no-master-key", "pack", "Made 20 Dec", "No master key"],
-  ["pack-old", "pack", "Made 20 Dec", "Out of date It does not say where your copies are now."],
+  ["no-master-key", "pack", "Made 20 Dec 2026", "No master key"],
+  [
+    "pack-old",
+    "pack",
+    "Made 20 Dec 2026",
+    "Out of date It does not say where your copies are now.",
+  ],
   [
     "pack-keep",
     "pack",
-    "Made 20 Dec",
-    "Older backups open only with the packs from before 20 Dec.",
+    "Made 20 Dec 2026",
+    "Older backups open only with the packs from before 20 Dec 2026.",
   ],
 ])("%s: the %s row says %s, then %s", async (state, name, value, below) => {
   const { el } = await mountState(state);
@@ -458,7 +463,7 @@ it("one failed-load panel replaces both blocks, and Try again repeats only the r
   await vi.waitFor(() => expect(panels()).toHaveLength(1));
   expect(words(q(el, "[role=alert]"))).toBe(readStateCopy("en-GB").unreachable);
   expect(first(el)).toBe("");
-  expect(says(el, "pack")[1]).toBe("Made 20 Dec");
+  expect(says(el, "pack")[1]).toBe("Made 20 Dec 2026");
   q(el, "[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(listAlerts).toHaveBeenCalledTimes(2));
