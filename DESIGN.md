@@ -1788,7 +1788,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Number entry
 
-- **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts, and a guest's own order: `wt-stepper`; the − n + row that sets how many of a dish is labelled "How many" / «Cuántos» / «Quants» (`adjust.quantity`), as on Cancel, Change dish, Discount and Undo served; the stepper on a dish's options sheet takes the dish's name instead. Cancel for a dish sold in a unit, Waitron's own or the venue's, has no such row and shows its amount alone, `1.25 kg`, with no label; an amount with no unit keeps "How many" (A2364; not an owner decision). Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens. The amount of a dish sold in one of Waitron's own units, and an extra's Portion on the Dashboard, is typed in whole grams for a price per kilogram and whole millilitres for a price per litre: `1250` with `g` for `1.25 kg`. A price per gram, milligram or millilitre keeps its unit, and a venue's own unit is typed as it is sold. The unit stands in grey after the number, inside the field: `amountEntry` on the till, `wt-price-input` with `fixed-unit` and no € on the Dashboard and on a guest's phone, which opens the phone's number keyboard. A dish's price keeps its own unit, `€90.00 / kg`; an extra's price is for its portion and shows no unit. An amount opened again shows what was typed. Digits only: `12.5`, `1.250` and 0 are refused with "The amount must be a whole number over 0." / "La cantidad debe ser un número entero mayor que 0.", the sentence for any typed unit without decimals, a venue's own included. Typing grams for a price per kilogram: owner, 24 Dec 2026 14:01, "ok"; the screens as built: owner, 25 Dec 2026 09:44, "Yes, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261225-0623-a-7169-type-grams.md`; #7169). The details of the refusal and of a venue's own unit are not owner decisions (A2364).
+- **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts, a guest's own order, and the number of people on a guest's Split equally (full width there): `wt-stepper`; the − n + row that sets how many of a dish is labelled "How many" / «Cuántos» / «Quants» (`adjust.quantity`), as on Cancel, Change dish, Discount and Undo served; the stepper on a dish's options sheet takes the dish's name instead. Cancel for a dish sold in a unit, Waitron's own or the venue's, has no such row and shows its amount alone, `1.25 kg`, with no label; an amount with no unit keeps "How many" (A2364; not an owner decision). Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens. The amount of a dish sold in one of Waitron's own units, and an extra's Portion on the Dashboard, is typed in whole grams for a price per kilogram and whole millilitres for a price per litre: `1250` with `g` for `1.25 kg`. A price per gram, milligram or millilitre keeps its unit, and a venue's own unit is typed as it is sold. The unit stands in grey after the number, inside the field: `amountEntry` on the till, `wt-price-input` with `fixed-unit` and no € on the Dashboard and on a guest's phone, which opens the phone's number keyboard. A dish's price keeps its own unit, `€90.00 / kg`; an extra's price is for its portion and shows no unit. An amount opened again shows what was typed. Digits only: `12.5`, `1.250` and 0 are refused with "The amount must be a whole number over 0." / "La cantidad debe ser un número entero mayor que 0.", the sentence for any typed unit without decimals, a venue's own included. Typing grams for a price per kilogram: owner, 24 Dec 2026 14:01, "ok"; the screens as built: owner, 25 Dec 2026 09:44, "Yes, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261225-0623-a-7169-type-grams.md`; #7169). The details of the refusal and of a venue's own unit are not owner decisions (A2364).
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 8; bold keypad keys, 6 Dec 2026 (the till spec §14.2 Keypad line); "How many" everywhere, 13 Dec 2026 ("how many is fine", `desk/done/20261213-1222-p-quantity-or-how-many.md`).
 - **An amount typed alone on its screen (till):** the figure is large and centred in a teal-edged box
   (`amountEntry` with `centered`), its muted label above it, what belongs to it under it, then the
@@ -5407,8 +5407,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   the open bill at its right; picking another bill changes the dishes and the amount together.
   **Call waiter** stays under the table card. **Pay** opens a page with "‹ Our order" at the top
   left, the title in the menu's heading face with "€53.30 to pay" beside it, and a row each for
-  **Everything**, with its price, and **Another amount**, with the rows for chosen dishes between
-  them (below). The venue's name, the table card and the bill chooser are not on the paying pages.
+  **Everything**, with its price, and **Another amount**, with the rows for chosen dishes and
+  **Split equally** between them (below). The venue's name, the table card and the bill chooser are not on the paying pages.
   On a bill whose receipt is waiting for a receipt printer, printing or printed there, a print that
   will be tried again by itself included, and which staff have never reopened, where guests pay
   after ordering, the phone takes only everything still owed, with a tip if the guest likes (the
@@ -5467,7 +5467,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   words. When the box cannot tell what became of a payment, the waiting page stays (the watcher, 25
   Dec 2026 00:20; not an owner decision). **Paid** shows the menu's own name or logo in the heading
   face, "Paid €25.50", where an emailed receipt went, nothing about a receipt when none was asked
-  for, "Still to pay at Table 7" while money is owed, and **Back to our order** in the bar at the
+  for, "Still to pay at Table 7" while money is owed, after a share also "including a €20.00 tip"
+  under the sum and "People left to pay" with the number, and **Back to our order** in the bar at the
   foot, outlined and worded in the main colour. Not shown to the owner, and not owner decisions: the
   errors, the refusals, phone payment that becomes unavailable, the cancelled and refunded lines,
   the greyed Pay, the changed sum, the two lines in place of Pay, Pay left out during a card reader
@@ -5511,6 +5512,36 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   this page, a row of several and its first tick, a set menu, a weighed dish paid whole, "‹ Choose
   dishes", the part's price left out under a discount, the phone's own sum when the box does not
   answer, and the wide layout.
+  **Splitting a bill equally by phone:** `mockups/2026-12-22-online-ordering/` `s7`. Spec:
+  `2026-12-22-online-ordering-design.md` §6. Design approved by the owner 22 Dec 2026. **Split
+  equally** («Dividir a partes iguales») is a row on **Pay**, left out when less than €0.02 is
+  owed. The first guest sets the split up: "€120.00 to pay" under the title, "How many people?"
+  with − n + from 2, starting at the guests seated, "Tip for the whole table?" with the tip
+  pills, then **Each share**, **Tip each** and, in bold, **Each pays**, with a line between
+  them, and **Continue**. Everyone then has the same page: "4 left to pay · €120.00" with
+  **Change** at its right, "How many are you paying for?" from 1 to everyone left, **Your
+  share** or **Your shares** in bold, and **Pay** and **Tip included** side by side, both of
+  which can be changed. Pay above the share makes the rest tip; below it, the tip is 0.00 and
+  the guest still counts as having paid (owner, 27 Dec 2026 18:17, "Yes, land it (Recommended)",
+  #7547). Changing the tip changes Pay. Changing the number of people puts both back to the
+  suggestion; when only the share changes, what was typed stays, the other field follows, and
+  the line is "The amount due has changed." Where the venue takes no tips, every tip part is
+  left out, and Pay above the share says "Tips aren’t available." The receipt choice is the one
+  for an amount, and the email is required when the payment covers all that is owed. **Change**
+  opens "People left to pay" («Personas que faltan por pagar») with "€90.00 to pay", − n + from
+  1, the table's tip with the present one filled in, the same three sums and **Save**; what
+  others have already paid does not change. While the box answers, the button shows its spinner
+  and the rest is greyed; with no answer, "Request unsuccessful, please try again." shows above
+  **Try again**, with the choices kept. When another guest has split the bill first, their split
+  opens and nothing is said. When the split has ended with money still owed, Pay's choices show
+  with "The bill is no longer split." («La cuenta ya no está dividida.») as plain text above the
+  first choice, with no foot bar. When fewer people are left than the guest was paying for, the
+  number comes down and "Only 2 people are left to pay." («Solo faltan por pagar 2 personas.»)
+  shows in red above **Pay**. Not owner decisions: no line for a split already made, and plain
+  text for one that has ended (the watcher, 27 Dec 2026 18:17); the place of the plain line,
+  the red line, the new words, the pills' natural width and what was typed staying (lane P).
+  Change, with the table's tip on it: owner, 27 Dec 2026 21:40, "Yes, land it (Recommended)"
+  (#7565).
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
   round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
@@ -5791,7 +5822,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   - **On Diagnostics:** Problem reports sits above the log's filters, with Refresh reports at the
     right of its heading, or under it where both do not fit. One `wt-data-table`, newest first:
     Description (two lines at most; "No description" in grey), Device ("Dashboard" in every language for
-    a report saved there), Saved, and a › on every row.
+    a report saved there), Saved, and a › on every row. A report the box makes by itself looks the
+    same: Device is "This box" («Este servidor») and the description is one fixed sentence in the
+    reader's language, saying only what failed: "Waitron could not read all of an answer from the
+    tax agency (AEAT)." («Waitron no ha podido leer por completo una respuesta de la AEAT.»). One
+    row for each kind of fault and Waitron version.
     The standard column control can hide Device and Saved. On a phone the device and time sit under
     the description. A report opens in a window with the person's words, the device and time in
     grey, and Technical details; Close and red Delete… are at the left and Download report,
@@ -5800,7 +5835,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     in their own list (the watcher, 22 Dec 2026 14:16); Send outlined (the watcher, 14:29); the column
     control (the watcher, 20:18); saving from the Dashboard, with "Dashboard" as the device and no
     person's name (the watcher, 21:09); download only for an invoices-only inspector, and no second
-    Send after reconnecting (the watcher, 21:34); window heights and the fold's edges (lane P's read of #6848).
+    Send after reconnecting (the watcher, 21:34); window heights and the fold's edges (lane P's read of #6848); the
+    look and words of the box's own report (lane L's build and lane P's read, A2475). The owner asked
+    for the report itself, 26 Dec 2026: "if it is in a form that we can't read then it should report
+    a bug so we can fix it", and landed it, 27 Dec 2026 21:33 (#7414).
 
 ### Shared pieces on every screen
 
