@@ -1,0 +1,90 @@
+import "./errors.js";
+import { codeOf } from "@waitron/server-kit";
+import { AppError } from "@waitron/shared";
+import type { AdminShutdown, GoLiveStop } from "./admin-shutdown.js";
+import {
+  prepareLive,
+  type BuiltLive,
+  type GoLiveRequest,
+  type LiveBuildDeps,
+  type PreparedLive,
+} from "./go-live-build.js";
+import { discardLive } from "./go-live-discard.js";
+import {
+  assertDetailsUnchanged,
+  assertMayGoLive,
+  readDetails,
+  type GoLiveRefusalDeps,
+} from "./go-live-refusals.js";
+import { refuseGoLive } from "./go-live-refused.js";
+
+export type GoLiveDeps = LiveBuildDeps &
+  GoLiveRefusalDeps & { shutdown: Pick<AdminShutdown, "status" | "stopFor"> };
+
+export interface GoLiveKeep {
+  /** Practice stays stopped once this is done. */
+  save(built: BuiltLive): Promise<void>;
+  /** Undoes `save`, which may not have begun, and may be asked again. */
+  clear(): Promise<void>;
+}
+
+/** Makes a live restaurant beside practice, one run at a time. */
+export function createGoLive(deps: GoLiveDeps) {
+  const { practice, config, shutdown, log } = deps;
+  const closing = new AbortController();
+  let running: Promise<BuiltLive> | undefined;
+
+  async function undo(prepared?: PreparedLive, stop?: GoLiveStop): Promise<void> {
+    try {
+      // First, because what `keep.clear` removes may still name the folder.
+      if (stop !== undefined && !(await stop.cancel())) return;
+    } finally {
+      await prepared?.close();
+    }
+    await discardLive({ ...deps, practice: practice.venue, stateDir: config.stateDir });
+  }
+
+  async function make(request: GoLiveRequest, keep: GoLiveKeep): Promise<BuiltLive> {
+    if (shutdown.status().phase !== "idle") throw new AppError("box.shutdown_in_progress", {});
+    await assertMayGoLive(deps, request.personId);
+    const before = await readDetails(deps);
+    let prepared: PreparedLive | undefined;
+    let stop: GoLiveStop | undefined;
+    try {
+      const live = (prepared = await prepareLive(deps, request, closing.signal));
+      let built!: BuiltLive;
+      stop = shutdown.stopFor({
+        async check(signal) {
+          await assertMayGoLive(deps, request.personId);
+          await assertDetailsUnchanged(deps, before);
+          signal.throwIfAborted();
+          built = await live.finish();
+        },
+        save: () => keep.save(built),
+        clear: () => keep.clear(),
+      });
+      const ended = await stop.done;
+      if (ended.result === "failed") throw ended.error;
+      if (ended.result === "cancelled") refuseGoLive("cancelled");
+      return built;
+    } catch (error) {
+      await undo(prepared, stop).catch((failure: unknown) =>
+        log("warn", "go_live.undo_failed", { errorCode: codeOf(failure) }),
+      );
+      throw error;
+    }
+  }
+
+  return {
+    async run(request: GoLiveRequest, keep: GoLiveKeep): Promise<BuiltLive> {
+      if (running !== undefined) refuseGoLive("running");
+      running = make(request, keep).finally(() => (running = undefined));
+      return running;
+    },
+    /** Ends a run that is still waiting, and waits for any run to end. */
+    async close(): Promise<void> {
+      closing.abort();
+      await running?.catch(() => {});
+    },
+  };
+}

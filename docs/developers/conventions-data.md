@@ -7848,8 +7848,21 @@ only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
 
 ### The live restaurant is made beside practice (2026-12-26, A2370)
 
-`prepareLive` (`apps/server/src/go-live-build.ts`) makes it; only tests call it yet. Tests:
-`go-live-build.test.ts`.
+`prepareLive` (`apps/server/src/go-live-build.ts`) makes it. Tests: `go-live-build.test.ts`.
+
+`createGoLive` (`apps/server/src/go-live.ts`) runs the whole of it; only tests call that yet. A run
+checks that practice may go live, has `prepareLive` build and wait while practice sells, stops
+practice, checks again and that its details are unchanged, calls `finish()`, then has the caller
+keep the result (`save`). If any step fails, practice sells again without a restart, unless the
+caller's `clear` fails too (practice then stays stopped until a Cancel on the shutdown page
+succeeds), somebody's own Shut down is under way, or the server is closing. Tests:
+`go-live.test.ts`. A password sign-in to the Dashboard is refused during its stop until the stop
+fails, because one with a recovery code would leave the code unused in live. A Google sign-in or
+link already begun still finishes, in practice only; no test covers that. Test: "a Dashboard sign-in
+is refused while a Go live is checked and once it is saved" in `admin-shutdown-own-work.test.ts`.
+
+`go-live.cuts.test.ts` starts the server on a copy of the folder taken at three moments of a run. It
+does not show a write the disk lost or tore, a cut inside one step, or the real encrypted disk.
 
 - It is made in `scratch/go-live`, which each try empties first. A start empties `scratch/` too,
   clearing a run cut short, unless `scratch` is a link or a delete fails (`scratch.ts`). Test: "the
@@ -7872,13 +7885,15 @@ only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
   is new after its first four characters. Tests: "practice with sales, invoices and refunds gives a
   live restaurant with none of them, a new box id and new series" and "nothing of practice's Cloud
   connection is in live's files".
-- `checkLive` ends the run: production, one box, none of those four kinds of row, four series, and a
-  certificate login the box's key decrypts; it does not open the certificate file again. Test: "a
-  live restaurant %s is refused" in `go-live-check.test.ts`.
-- After a failed `finish()` the caller runs `close()`, then `discardLive`; nothing guards that
-  order. The disk takes three master-key slots, so a new try first removes all of those but
-  practice's. Tests: "after a discard the host has practice's slot only" and "the host does not
-  answer: a new try is refused and nothing is made".
+- `checkLive` is `finish()`'s last check: production, one box, none of those four kinds of row, four
+  series, and a certificate login the box's key decrypts; it does not open the certificate file
+  again. Test: "a live restaurant %s is refused" in `go-live-check.test.ts`.
+- After a failure `createGoLive` cancels its own stop if one began, runs `close()`, then
+  `discardLive`; it discards nothing when that cancel fails or the closing server leaves the stop
+  unfinished. Test: "a failure at %s leaves practice selling and nothing behind (%s)". The disk takes
+  three master-key slots, so a new try first removes all of those but practice's. Tests: "after a
+  discard the host has practice's slot only" and "the host does not answer: a new try is refused and
+  nothing is made".
 - Nothing here looks for an unfinished ordinary upgrade, so one does not stop it.
 
 ## Archive keys and certificate opening

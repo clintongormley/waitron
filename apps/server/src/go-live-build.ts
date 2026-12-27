@@ -2,10 +2,9 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { lstat, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { eq } from "drizzle-orm";
 import type { KeyRing } from "@waitron/credentials";
-import { openVenueDatabase, persons, type Database, type VenueDatabase } from "@waitron/db";
-import { hashPasswordAsync, hashPinAsync, holds, readPersonAuthority } from "@waitron/identity";
+import { openVenueDatabase, type Database, type VenueDatabase } from "@waitron/db";
+import { hashPasswordAsync, hashPinAsync } from "@waitron/identity";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ModuleConfig, ModuleOperationHost } from "@waitron/module";
 import type { FirstSetupOwnerAttempt, NameWait, VenueRequest } from "@waitron/provisioning";
@@ -25,6 +24,7 @@ import { carriedSettings } from "./go-live-carried.js";
 import { checkLive } from "./go-live-check.js";
 import { assertHoursMove, copyVenueForGoLive } from "./go-live-copy.js";
 import { keepPracticeSlot, WORK_FOLDER, type PracticeSlotDeps } from "./go-live-discard.js";
+import { personGoingLive } from "./go-live-refusals.js";
 import { refuseGoLive } from "./go-live-refused.js";
 import type { Logger } from "./logger.js";
 import { seedTermZeroMembership } from "./membership-seed.js";
@@ -107,14 +107,8 @@ async function emptyWorkFolder(stateDir: string, log: Logger): Promise<string> {
 }
 
 async function administrator(practice: Database, personId: string): Promise<VenueRequest["admin"]> {
-  const [person] = await practice.select().from(persons).where(eq(persons.id, personId));
-  if (
-    person?.status !== "active" ||
-    !holds(await readPersonAuthority(practice, personId), "system.manage")
-  )
-    refuseGoLive("person_not_allowed");
+  const person = await personGoingLive(practice, personId);
   const { displayName, email, firstNames, lastNames, locale } = person;
-  if (email === null) refuseGoLive("person_no_email");
   // The copy brings the person's real ones; somebody who signs in by passkey may have none.
   const made = () => randomBytes(32).toString("base64url");
   const pinHash = await hashPinAsync(made());

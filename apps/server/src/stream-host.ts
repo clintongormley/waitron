@@ -4,7 +4,7 @@ import type { ServiceDefinition } from "./job-runner.js";
 import { STREAM_DIR, STREAM_SENT_POINTERS_FILE } from "@waitron/store";
 import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
 import { isDeepStrictEqual } from "node:util";
-import { readFile, stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   deleteCredential,
@@ -56,6 +56,7 @@ import { readNodeIdentityKey } from "./node-identity.js";
 import type { SealedStateOutcome } from "./sealed-state.js";
 import { deriveStreamKey } from "./stream-key.js";
 import { BACKUP_SETTINGS } from "./backup-settings-document.js";
+import { fileBytes } from "./free-bytes.js";
 import "./errors.js";
 
 export const STREAM_PURPOSE = "backup.stream";
@@ -738,15 +739,6 @@ export class StreamHost {
       bucketProblem: problem === null ? null : { ...problem, since: this.#outageSince! },
       toSpare: true,
     };
-  }
-}
-
-async function fileBytes(path: string): Promise<number> {
-  try {
-    return (await stat(path)).size;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0;
-    throw error;
   }
 }
 
