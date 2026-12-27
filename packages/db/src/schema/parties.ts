@@ -175,6 +175,13 @@ export const guestTableOrders = table(
     reason: label("reason"),
     pending: json<{
       approved?: true;
+      beforeGrouping?: [string, number][];
+      unavailable?: {
+        name: string;
+        quantity: number;
+        unitName?: Record<string, string>;
+        hardwareUnit?: import("@waitron/shared").HardwareUnit;
+      }[];
       details: {
         arrivedAt: string;
         reasons: string[];

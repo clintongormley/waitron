@@ -1,3 +1,4 @@
+import { storedOrderTotal } from "./stored-order-lines.js";
 import { seedManager } from "@waitron/identity/test/fixtures.js";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
 import { openTillSession } from "./testing/session-device.js";
@@ -3499,5 +3500,16 @@ it.each(["sold out", "period ended"])("staff Pay withdraws Lunch by name (%s)", 
     billId: null,
     unavailable: [{ name: "Lunch", quantity: 1 }],
   });
+  expect(
+    await db.select().from(workingOrders).where(eq(workingOrders.source, "customer")),
+  ).toMatchObject([{ status: "abandoned" }]);
   expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({ state: "withdrawn" });
+});
+
+it("charges the remaining starter alone after an automatic set breaks up at staff Pay", async () => {
+  const { deps, id, table, v } = await approvedCheckout(false, "automatic");
+  await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
+  const result = await payGuestOrder(deps, table.id, id, async () => {});
+  if (!("billId" in result) || !result.billId) throw new Error(JSON.stringify(result));
+  expect(await inTx((tx) => storedOrderTotal(tx, result.billId!))).toBe("8.00");
 });

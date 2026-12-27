@@ -19,7 +19,10 @@ export function awaitingReview() {
 
 export async function releaseGuestReservations(
   tx: Transaction,
-  cause: "restore" | "emergency_switch" | { cancelledBill: string },
+  cause:
+    | "restore"
+    | "emergency_switch"
+    | { cancelledBill: string; staffBillEmpty: () => Promise<boolean> },
 ) {
   const cancelledBill = typeof cause === "string" ? undefined : cause.cancelledBill;
   const { pending, acceptedBillId } = guestTableOrders;
@@ -33,7 +36,8 @@ export async function releaseGuestReservations(
       ),
     );
   for (const row of due) {
-    if (row.reason === "staff") continue;
+    const staff = row.reason === "staff";
+    if (staff && (typeof cause === "string" || !(await cause.staffBillEmpty()))) continue;
     if (row.acceptedBillId) {
       const bill = workingOrders;
       const ended = await tx
@@ -73,7 +77,7 @@ export async function releaseGuestReservations(
         .update(guestTableOrders)
         .set({ acceptedBillId: null })
         .where(eq(guestTableOrders.submissionId, row.submissionId));
-      if (cancelledBill && !ended.copied) continue;
+      if (cancelledBill && !ended.copied && !staff) continue;
     }
     await tx
       .update(guestTableOrders)

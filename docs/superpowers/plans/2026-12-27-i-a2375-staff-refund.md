@@ -48,13 +48,16 @@ files:
 
 **27 December, watcher 16:43.** Staff Pay is a separate pull request. Follow lane P’s six corrections from the 16:26 read. Keep the name of a set menu with the pending order. When hours end, withdraw the order. On the first Pay screen use pickedDishNames for portions. After the last bill disappears, keep “Order not sent” and the list visible. Hide Pay there (watcher, 17:00).
 
+The watcher cleared these fixes on 27 December at 18:47 and 18:53. Refuse a changed dish price even when another dish has gone. Compare prices before automatic grouping so a broken set can still leave a starter. Repeat the missing names when staff reopen the waiting bill. Check the empty bill closes and recheck availability when phone cancellation completes.
+
 Keep rooms closed until both changes land. Reuse the dish check when staff open Pay. Show unavailable staff names, remaining dishes and the revised amount in bill-payments-list.ts, or only the list if empty. Test the changed order in guest-payment.test.ts and the list and reopening in till-app-current-bill-pay.test.ts.
 
 ```
 Land-check:
-product: 60-200
-tests: 80-220
+product: 60-260
+tests: 80-310
 files:
+- apps/server/src/bill-payments-loop.ts
 - apps/server/src/guest-*.ts
 - packages/db/src/schema/parties.ts
 - apps/till/src/api/orders-api.ts

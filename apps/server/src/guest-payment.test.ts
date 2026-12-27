@@ -45,6 +45,7 @@ import {
   menuItems,
   products,
   workingOrderLines,
+  workingOrders,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -119,7 +120,7 @@ async function readyToPay(withCroquettes = false) {
     venue,
     ring,
     { orderId },
-    "20.00",
+    withCroquettes ? "30.00" : "20.00",
     "1.00",
   );
   return {
@@ -198,6 +199,56 @@ it("clears the floor label when the scanned table splits off", async () => {
   }
 });
 
+it.each([true, false])("refuses a price rise at staff Pay (another dish gone %s)", async (gone) => {
+  const { venue, deps, orderId, tableId } = await readyToPay(true);
+  await inTx(venue, async (tx) => {
+    if (gone)
+      await tx.update(products).set({ available: false }).where(eq(products.name, "Octopus"));
+    await tx
+      .update(menuItems)
+      .set({ grossPrice: 1200 })
+      .where(eq(menuItems.id, venue.offerFor("Croquettes")));
+    await republishMenus(tx);
+  });
+  const result = await send(
+    venue.appWith({ guestRing: deps.ring }),
+    venue.cookie,
+    "POST",
+    `/api/tables/${tableId}/guest-job/pay`,
+    { submissionId: orderId },
+  );
+  expect(result).toMatchObject({ status: 409, json: { code: "order.changed" } });
+});
+
+it.each([true, false])(
+  "rechecks the bill after staff cancel an open phone payment (food left %s)",
+  async (other) => {
+    const { db, venue, deps, billId, orderId, pass, write, provider, origin, press } =
+      await readyToPay(other);
+    await write(pass, press, origin);
+    await db.update(products).set({ available: false }).where(eq(products.name, "Octopus"));
+    const stop = await venue.app.request(
+      `/api/working-orders/${billId}/payments/${press.submissionId}/cancel`,
+      { method: "POST", headers: { cookie: venue.cookie } },
+    );
+    expect(await stop.json()).toEqual({ outcome: "requested" });
+    expect(
+      await settlePendingBillPayments({ ...deps, onlineProvider: async () => provider }),
+    ).toMatchObject({ failed: 1, errors: [] });
+    if (!other) {
+      expect(
+        await db.select().from(workingOrders).where(eq(workingOrders.id, billId)),
+      ).toMatchObject([{ status: "abandoned" }]);
+      expect(await tableOrderStatus(deps, pass, orderId)).toMatchObject({ state: "withdrawn" });
+      expect(await db.select().from(ticketItems)).toEqual([]);
+      return;
+    }
+    expect(await cashPayment(venue, venue.cookie, billId, "10.00")).toMatchObject({ status: 200 });
+    expect(await db.select().from(sales)).toMatchObject([{ total: 1000 }]);
+    expect(await db.select().from(ticketItems)).toHaveLength(1);
+  },
+);
+
 it("opens the same staff bill twice after another dish changes price", async () => {
   const { venue, deps, orderId, billId, tableId } = await readyToPay();
   await inTx(venue, async (tx) => {
@@ -254,9 +305,11 @@ it.each([true, false])(
     const { db, venue, deps, orderId, billId, pass, tableId } = await readyToPay(other);
     await db.update(products).set({ available: false }).where(eq(products.name, "Octopus"));
     const app = venue.appWith({ guestRing: deps.ring });
-    const result = await send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
-      submissionId: orderId,
-    });
+    const pay = () =>
+      send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
+        submissionId: orderId,
+      });
+    const result = await pay();
     expect(result).toEqual({
       status: 200,
       json: { billId: other ? billId : null, unavailable: [{ name: "Octopus", quantity: 1 }] },
@@ -267,6 +320,7 @@ it.each([true, false])(
     expect(await db.select().from(billPayments)).toEqual([]);
     expect(await db.select().from(ticketItems)).toEqual([]);
     if (other) {
+      expect(await pay()).toEqual(result);
       expect(await cashPayment(venue, venue.cookie, billId, "10.00")).toMatchObject({
         status: 200,
       });

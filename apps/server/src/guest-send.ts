@@ -285,7 +285,14 @@ export async function quoteTableOrder(
   const allergies = canonicalAllergens([...saved.guests.map((g) => g.allergens), party?.allergens]);
   const result =
     menu === null
-      ? { quote: refused("time_closed"), requested: [], staffLines: [], dishCount: 0, courses: [] }
+      ? {
+          quote: refused("time_closed"),
+          beforeGrouping: new Map<string, number>(),
+          requested: [],
+          staffLines: [],
+          dishCount: 0,
+          courses: [],
+        }
       : await quoteGuestBasket(
           tx,
           deps.cfg,
@@ -398,7 +405,13 @@ export function placeTableOrder(
             allergies: order.allergyCodes,
             lines: order.staffLines,
           };
-          const pending = { visit, body, partyId, details };
+          const pending = {
+            visit,
+            body,
+            partyId,
+            details,
+            ...(order.header.payFirst && { beforeGrouping: [...order.beforeGrouping] }),
+          };
           if (!amounts.reason) {
             const prepared = await prepareParty(tx, deps, order, at);
             await tx.insert(guestTableOrders).values({
@@ -590,7 +603,7 @@ export function payGuestOrder(
       const unavailable: (Partial<import("./staff-unit-names.js").StaffUnit> & {
         name: string;
         quantity: number;
-      })[] = [];
+      })[] = row.pending.unavailable ?? [];
       if (!row.acceptedBillId) {
         const at = deps.now();
         const target = await tableOrderTarget(
@@ -620,20 +633,18 @@ export function payGuestOrder(
           expectedTotal: body.expectedTotal,
           menuVersionId,
         });
-        const quote = !menu
-          ? refused("time_closed")
-          : (
-              await quoteGuestBasket(
-                tx,
-                deps.cfg,
-                zone,
-                basket,
-                menu.id,
-                offers,
-                routingOnce(tx, at),
-                {},
-              )
-            ).quote;
+        const { quote, beforeGrouping } = !menu
+          ? { quote: refused("time_closed"), beforeGrouping: new Map<string, number>() }
+          : await quoteGuestBasket(
+              tx,
+              deps.cfg,
+              zone,
+              basket,
+              menu.id,
+              offers,
+              routingOnce(tx, at),
+              {},
+            );
         const removed = new Set(
           quote.differences.filter((d) => d.what !== "price").map((d) => d.key),
         );
@@ -643,13 +654,18 @@ export function payGuestOrder(
           )
         )
           refuse(409, "order.changed", quote);
+        const agreed = new Map(row.pending.beforeGrouping);
         let index = 0;
         const dishes = (body.dishes as unknown[]).filter((_, i) => {
           const line = basket.lines[i]!;
           const { setMenuName, name, variant, quantity, unitName, hardwareUnit } =
             details.lines[index]!;
           index += line.picks.length;
-          if (quote.total !== "0.00" && !removed.has(line.key)) return true;
+          if (quote.total !== "0.00" && !removed.has(line.key)) {
+            if (agreed.get(line.key) !== beforeGrouping.get(line.key))
+              refuse(409, "order.changed", quote);
+            return true;
+          }
           unavailable.push(
             setMenuName
               ? { name: setMenuName, quantity: 1 }
@@ -673,6 +689,7 @@ export function payGuestOrder(
         ) {
           const pending = {
             ...row.pending,
+            unavailable,
             body: { ...body, dishes, menuVersionId, expectedTotal: quote.total },
           };
           await tx.update(guestTableOrders).set({ pending }).where(key);
