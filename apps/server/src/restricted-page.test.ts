@@ -209,6 +209,26 @@ async function recordConfirmedReturn(destinationNodeId: string): Promise<void> {
 }
 
 describe("the restricted box's own page", () => {
+  it("carries the guide choice to the successor Dashboard on the old box", async () => {
+    const successor = await seedSuccessor("Counter box");
+    await handOver(successor);
+    await holdChart(successor, "https://new-box.example");
+    const app = new Hono();
+    restrictedPageRoute({
+      venue: suite.db,
+      node: suite.node,
+      nodeId: NODE,
+      returnState: () => "confirmed",
+      log: () => {},
+    })(app);
+    const response = await app.request(
+      "/",
+      {},
+      { incoming: { socket: { remoteAddress: "127.0.0.1" } } },
+    );
+    expect(await response.text()).toContain('href="https://new-box.example#box-guides"');
+  });
+
   it.each(LANGUAGES)(
     "shows only the heading and the dashboard link when all is well, in %s",
     async (locale, header, lang) => {

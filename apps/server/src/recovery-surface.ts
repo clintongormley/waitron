@@ -1,3 +1,5 @@
+import { leaveWhenDone } from "./waiting-page.js";
+import { requestProvenFromBox } from "./request-from-box.js";
 import { mountRecoveryReset } from "./recovery-reset.js";
 import { isSecure } from "./encrypted-connection.js";
 import {
@@ -486,6 +488,13 @@ export function recoveryApp(deps: RecoveryDeps) {
   const reset = failedStart && mountRecoveryReset(app, failedStart, deps.log);
   if (failedStart) mountBookingsRecovery(app, failedStart, formAnswer(drawBookings), deps.log);
 
+  app.get("/box-screen", (c) => {
+    if (!requestProvenFromBox(c)) return c.notFound();
+    c.header("Cache-Control", "no-store");
+    if (c.req.query("refresh") === undefined) return c.redirect("/");
+    c.header("X-Waitron-Recovery", "1");
+    return c.body(null, 204);
+  });
   app.get("/", async (c) => {
     const locale = boxMessageLocale(c);
     c.header("Cache-Control", "no-store");
@@ -497,6 +506,9 @@ export function recoveryApp(deps: RecoveryDeps) {
       const offer = `<setup-recovery-reset class="reset-offer" lang="${locale}"></setup-recovery-reset>
 <script type="module" src="/recovery-ui/${entry}"></script>`;
       page.body = page.body.replace("</form>\n<section>", `</form>${offer}<section>`);
+    }
+    if (requestProvenFromBox(c)) {
+      page.body += leaveWhenDone("/box-screen", true);
     }
     return c.html(renderBoxMessage(locale, page, new URLSearchParams()));
   });

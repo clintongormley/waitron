@@ -1,3 +1,6 @@
+import { mountBoxScreen } from "./box-screen-page.js";
+import { listBoxIpv4 } from "./box-reach.js";
+import { requestProvenFromBox } from "./request-from-box.js";
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { venuePageRisk, JOURNAL_SUFFIX, VENUE_FILE } from "@waitron/store";
@@ -295,6 +298,7 @@ async function resolutionApp(
     modules: ALL_MODULES,
   });
   const app = new Hono();
+  mountBoxScreen(app, roots, requestProvenFromBox, listBoxIpv4, () => "not-asked", "resolution");
   app.get("/setup-api/status", async (c) => {
     const pair = await host.store.readResumable().catch(() => null);
     const frozenEnvironment = pair?.state.frozen.environment;

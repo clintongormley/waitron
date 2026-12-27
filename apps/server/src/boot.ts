@@ -387,6 +387,7 @@ import { refundProvidersOf } from "./bill-refunds.js";
 import { rememberCheckedAddressesIn, type BoxLookup } from "./mirror-bundle-fetch.js";
 import { readPendingAdoption, runFinishAdoption } from "./finish-adoption.js";
 import { mountDiscovery } from "./discovery-api.js";
+import { mountBoxScreen } from "./box-screen-page.js";
 import { mountSetupPageOpenings } from "./setup-page-openings.js";
 import { mountGuidePages } from "./guide-pages.js";
 import {
@@ -1128,6 +1129,8 @@ async function bootServer(
   // box's full start, which starts after this mount.
   let readVenueNameState: () => VenueNameState = () => "not-asked";
   const fromBox = seams.requestProvenFromBox ?? requestProvenFromBox;
+  const venueNameState = () => readVenueNameState();
+  mountBoxScreen(app, config, fromBox, boxAddresses, venueNameState, firstSetupHost.store);
   if (config.node === undefined) mountSetupPageOpenings(app, firstSetupHost.nameWait);
   mountDiscovery(
     app,
@@ -1145,7 +1148,7 @@ async function bootServer(
       serveBoxCa: config.tls === undefined,
       repairAllowed: (c) => !spare || fromBox(c),
       connectionHostnames: BOX_LEAF_HOSTNAMES,
-      venueNameState: () => readVenueNameState(),
+      venueNameState,
     },
     log,
   );

@@ -7,7 +7,7 @@ if [ "${1-}" = browser ]; then
   trap 'labwc --exit' EXIT
   chromium --ozone-platform=wayland --kiosk --hide-crash-restore-bubble \
     --no-first-run --no-default-browser-check --no-proxy-server \
-    '--host-resolver-rules=MAP waitron.local 127.0.0.1' "${SCREEN_URL:-https://waitron.local/}"
+    '--host-resolver-rules=MAP waitron.local 127.0.0.1' "${SCREEN_URL:-https://waitron.local/box-screen}"
   exit
 fi
 
@@ -20,7 +20,7 @@ fi
 ca="$HOME/box-ca.pem"
 curl -q --noproxy '*' -fsS --max-time 10 http://127.0.0.1/ca.crt > "$ca"
 code=$(curl -q --noproxy '*' -sS --max-time 10 --resolve waitron.local:443:127.0.0.1 \
-  --cacert "$ca" -o /dev/null -w '%{http_code}' https://waitron.local/)
+  --header 'Accept: text/html' --cacert "$ca" -o /dev/null -w '%{http_code}' https://waitron.local/box-screen)
 # A restored box serves its clock confirmation page with HTTP 503.
 case "$code" in 2??|3??|503) ;; *) exit 22 ;; esac
 

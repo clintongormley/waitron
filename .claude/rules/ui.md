@@ -20,6 +20,7 @@ paths:
   - "apps/server/src/declaration-pages*.ts"
   - "apps/server/src/guide-*.ts"
   - "apps/server/src/handover-gate*.ts"
+  - "apps/server/src/box-screen-page*.ts"
   - "apps/server/src/html-page*.ts"
   - "apps/server/src/page-theme*.ts"
   - "apps/server/src/recovery-administrator*.ts"

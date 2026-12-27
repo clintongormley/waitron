@@ -4721,6 +4721,7 @@ it.each(["en-GB", "es-ES"])(
 
 it.each([
   [spareSwitchPage(TILL), TILL, "handover.emergency.leave_till"],
+  [spareSwitchPage(TILL) + "#box-guides", TILL, "handover.emergency.leave_till"],
   [undefined, "/", "handover.emergency.leave"],
 ] as const)(
   "Preparing the venue always offers Go back as a full-width button (%s)",

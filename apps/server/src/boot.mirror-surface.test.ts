@@ -288,6 +288,10 @@ async function answerOf(
 ): Promise<Answer> {
   const response = await app.request(`${OWN_ORIGIN}${path}`, { method, headers });
   const text = await response.text();
+  if (method === "OPTIONS" && path === "/box-screen" && response.status === 200) {
+    expect(text).toContain("This is the venue’s spare box");
+    expect(text).toBe(await (await app.request(`${OWN_ORIGIN}/`)).text());
+  }
   // Whether `/health` answers 200 or 503 depends on the start's passes, not on the gates.
   if (path === "/health" && response.status === 503 && method === "GET") return { status: 200 };
   let code: string | undefined;
@@ -302,6 +306,7 @@ async function answerOf(
 
 // D8 item 1 (docs/superpowers/plans/2026-11-04-a947-3b-spare-hosts-store.md): a mirror's open reads.
 const OPEN_READS: Record<string, Answer> = {
+  "/box-screen": { status: 404 },
   "/health": { status: 200 },
   "/help/en/products": { status: 200 },
   "/help/x": { status: 404 },
@@ -362,6 +367,8 @@ const GATE_PASSES = (path: string) =>
 function mirrorExpected(method: string, path: string): Answer {
   if (SAFE.has(method)) {
     if (method === "GET" && OPEN_READS[path] !== undefined) return OPEN_READS[path];
+    // Only GET has a local handler. OPTIONS reaches the spare's ordinary Dashboard page.
+    if (method === "OPTIONS" && path === "/box-screen") return { status: 200 };
     if (method === "OPTIONS" && GATE_PASSES(path)) return { status: 404 };
     return { status: 403, code: "node.spare" };
   }
