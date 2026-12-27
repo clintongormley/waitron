@@ -863,6 +863,41 @@ it.each([
   },
 );
 
+// The refunds as the server's finish-party-advances.test.ts reads them for such an order.
+it("shows a booking's payment given back partly outside Waitron and partly in cash", async () => {
+  setLocale("en-GB");
+  const back = { tip: "0.00", state: "completed", reason: "Overpaid", createdAt: "2026-09-30" };
+  const order: OrderDetailDto = {
+    ...detail,
+    payments: [
+      {
+        ...detail.payments[0]!,
+        method: "booking_advance",
+        applied: "10.00",
+        refunds: [
+          { ...back, method: "outside_waitron", applied: "8.00" },
+          { ...back, method: "cash", applied: "2.00" },
+        ],
+      },
+    ],
+  };
+  const api = {
+    getOrder: vi.fn().mockResolvedValue(order),
+    liveData: new LiveData(),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+  });
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Booking payment"));
+  const line = [...el.shadowRoot!.querySelectorAll("li")].find((item) =>
+    item.textContent!.includes("Booking payment"),
+  )!;
+  expect(
+    [...line.querySelectorAll("div")].map((row) => row.textContent!.trim().split(/\s*·/)[0]),
+  ).toEqual(["Refunded outside Waitron €8.00", "Refunded in cash €2.00"]);
+});
+
 it("explains when a bill outside the session's scope cannot be opened", async () => {
   setLocale("en-GB");
   const api = {

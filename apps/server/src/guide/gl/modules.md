@@ -99,7 +99,8 @@ Mentres o servidor agarda a confirmación da hora, non se rexistra nada.
 
 Na reserva ves o tipo, o número de factura, o importe e a data de cada pagamento. Cando deixa de
 estar pendente, tamén ves se o restaurante quedou cos cartos, se os devolveu en efectivo ou se se
-descontaron dunha conta, coa parte devolta desde alí, por exemplo **8,00 € devoltos**. Se tes acceso
+descontaron dunha conta, coa parte devolta desde alí, por exemplo **8,00 € devoltos en efectivo** ou
+**8,00 € devoltos fóra de Waitron**. Se tes acceso
 a **Facturas**, abre o número para ver o documento sobre a lista da data de emisión. Podes abrilo
 noutra lapela para non perder o sitio en **Reservas**.
 

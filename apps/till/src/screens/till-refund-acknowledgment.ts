@@ -70,6 +70,7 @@ export class TillRefundAcknowledgment extends LitElement {
   @property({ attribute: false }) acknowledgment!: TenderRefundAcknowledgment;
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) canPrint = false;
+  @property({ type: Boolean }) fromPay = false;
 
   focusBack(): void {
     this.renderRoot.querySelector<HTMLElement>("[data-back-to-find-bill]")?.focus();
@@ -81,6 +82,7 @@ export class TillRefundAcknowledgment extends LitElement {
   override render() {
     const a = this.acknowledgment,
       r = a.refund;
+    const found = a.parent === "sale" && !this.fromPay;
     const completed = r.state === "completed" && r.completedAt !== null;
     const money = (value: string) => formatMoney(value, currentLocale());
     return html`
@@ -103,8 +105,14 @@ export class TillRefundAcknowledgment extends LitElement {
                     >${formatAbsoluteTime(r.completedAt!, currentLocale(), { timeZone: "UTC" })}&nbsp;UTC</time
                   >
                 </dd>
-                <dt>${t("tender_refund.choose")}</dt>
-                <dd>${t(`find_page.${a.method}` as StringKey)}${a.last4 ? ` · ${a.last4}` : ""}</dd>
+                ${
+                  a.method === null
+                    ? nothing
+                    : html`<dt>${t("tender_refund.choose")}</dt>
+                        <dd>
+                          ${t(`find_page.${a.method}` as StringKey)}${a.last4 ? ` · ${a.last4}` : ""}
+                        </dd>`
+                }
                 <dt>${t("refund_ack.applied")}</dt>
                 <dd data-applied>${money(r.appliedAmount)}</dd>
                 <dt>${t("refund_ack.tip")}</dt>
@@ -114,7 +122,7 @@ export class TillRefundAcknowledgment extends LitElement {
                   ${money(addDecimal(decimal(r.appliedAmount), decimal(r.tipAmount)))}
                 </dd>
               </dl>
-              ${a.parent === "sale" ? html`<p>${t("tender_refund.completed")}</p>` : nothing}
+              ${found ? html`<p>${t("tender_refund.completed")}</p>` : nothing}
             </article>`
           : html`<p role="status">
               ${t(r.state === "failed" ? "tender_refund.failed" : "tender_refund.pending")}
@@ -137,7 +145,7 @@ export class TillRefundAcknowledgment extends LitElement {
             : nothing
         }
         ${
-          a.parent === "sale"
+          found
             ? html`<wt-button
                 data-refund-original
                 variant="secondary"
@@ -153,7 +161,7 @@ export class TillRefundAcknowledgment extends LitElement {
           data-back-to-find-bill
           variant="secondary"
           @click=${() => this.#emit("back-to-find-bill")}
-          >${t(a.parent === "sale" ? "find_bill.back" : "action.back")}</wt-button
+          >${t(found ? "find_bill.back" : "action.back")}</wt-button
         >
       </div>
     `;

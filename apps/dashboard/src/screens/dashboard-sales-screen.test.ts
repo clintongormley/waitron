@@ -1352,6 +1352,29 @@ describe("dashboard-sales-screen", () => {
     expect(root.querySelector('[aria-sort="ascending"]')?.getAttribute("part")).toBe("column-rate");
   });
 
+  it.each(["en-GB", "es-ES", "ca-ES", "gl-ES"])(
+    "names a booking's payment and its refund by tender in %s",
+    async (locale) => {
+      const byMethod = [
+        { method: "other", amount: "10.00", tip: "0.00" },
+        { method: "outside_waitron", amount: "-8.00", tip: "0.00" },
+      ];
+      const byOrigin = [{ ...close.cash.byOrigin[0]!, byMethod }];
+      const api = stubApi({
+        getDailyClose: vi.fn().mockResolvedValue({ ...close, cash: { ...close.cash, byOrigin } }),
+      });
+      setLocale(locale);
+      const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+      await flush(el);
+      const rows = [...reportRoot(el.shadowRoot!, "tender").querySelectorAll("tbody tr")];
+      expect(rows.map((row) => row.querySelector("td")!.textContent!.trim())).toEqual([
+        t("copied_bills.diff.other"),
+        t("copied_bills.diff.outside_waitron"),
+      ]);
+      expect(t("copied_bills.diff.outside_waitron", "en-GB")).toBe("Outside Waitron");
+    },
+  );
+
   it("retains headings and totals when there is no VAT detail and all tender is deferred", async () => {
     const api = stubApi({
       getDailyClose: vi.fn().mockResolvedValue({

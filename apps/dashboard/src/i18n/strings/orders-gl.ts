@@ -49,6 +49,7 @@ export const galicianOrders = {
   "orders.detail.before_invoice": "Pagado antes da factura",
   "orders.detail.refund": "Devolución de {amount}",
   "orders.detail.refund_cash": "Devolto en efectivo: {amount}",
+  "orders.detail.refund_outside": "Devolto fóra de Waitron: {amount}",
   "orders.detail.payment_state_pending": "Pagamento pendente",
   "orders.detail.payment_state_received": "Pagamento recibido",
   "orders.detail.payment_state_failed": "Fallou o pagamento",

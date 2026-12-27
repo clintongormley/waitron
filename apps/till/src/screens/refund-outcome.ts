@@ -1,6 +1,7 @@
 import { decimal, isZeroDecimal } from "@waitron/shared";
 import type { DeviceEquipment, StaffMember } from "../api/device-session-api.js";
 import type { BillBalance, BillRefundResult, TillSaleResult } from "../api/payments-api.js";
+import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
 import { READ_LIMIT_MS } from "../api/till-request.js";
 import type { TillApi } from "../api/client.js";
 import { fill, t } from "../i18n/t.js";
@@ -8,6 +9,7 @@ import { moneyPlus } from "../state/bill-payment.js";
 import { refundNeed, type RefundRight } from "../state/bill-state.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { readPendingTicket } from "../state/items-paid.js";
+import type { BillPaying } from "../state/table-pay-quote.js";
 import type { BillRefunding } from "../state/till-app-types.js";
 import { withinLimit } from "../state/write-answer.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
@@ -235,13 +237,19 @@ export async function readRefundAuthorizers(
 export function refundParts(open: BillRefunding, purpose: "approval" | "send") {
   const request = open.asked!;
   const offers = open.live?.balance.refundDestinations?.overpaid;
-  if (!offers?.length || (open.payment.method === "card" && !request.cashInstead))
+  if (request.outside) {
+    const offer = offers?.find(({ method }) => method === "outside_waitron");
+    const id = offer?.paymentId ?? offer?.shares?.[0]?.paymentId;
+    const payment = open.live?.balance.payments.find((p) => p.id === id) ?? open.payment;
+    return [{ paymentId: payment.id, payment, request }];
+  }
+  const cash = offers?.find(({ method }) => method === "cash");
+  if (!cash || (open.payment.method === "card" && !request.cashInstead))
     return [{ paymentId: open.payment.id, payment: open.payment, request }];
-  const offer = offers[0]!;
-  const split = request.drawer && offer.shares;
+  const split = request.drawer && cash.shares;
   const parts = payoutParts(
     open.live!.balance.payments,
-    offer,
+    cash,
     request.appliedAmount,
     split ? "as-offered" : "cash-first",
   );
@@ -264,5 +272,17 @@ export function refundApproval(sending: BillRefunding, permissions: readonly str
       refundNeed(payment, request.cashInstead === true, !isZeroDecimal(decimal(request.tipAmount))),
     ),
     permissions,
+  );
+}
+
+/** A refund stored on a receipt names no bill: one of this bill's payments must list it. */
+export function refundOnBill(
+  { billId, balance }: BillPaying,
+  answer: TenderRefundAcknowledgment,
+): boolean {
+  if (answer.parent === "bill") return answer.workingOrderId === billId;
+  const { id, saleId } = answer.refund;
+  return !!balance?.payments.some(
+    (paid) => (paid.saleId ?? saleId) === saleId && paid.refunds.some((row) => row.id === id),
   );
 }

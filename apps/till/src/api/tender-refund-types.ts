@@ -61,6 +61,6 @@ export type TenderRefundAcknowledgment = RefundAcknowledgmentParent & {
   printQueued: boolean;
   issuer: NonNullable<TillSaleResult["issuer"]>;
   customerName: string | null;
-  method: TenderMethod;
+  method: TenderMethod | null;
   last4: string | null;
 };

@@ -1395,6 +1395,22 @@ it("keeps a refund row's identity, sign and the sale's number, under a Refund la
   await el.updateComplete;
   expect(words(row(el, "refund:refund-1").querySelector("[data-amount]"))).toBe("−13,75 €");
 });
+it("names a refund given back outside Waitron", async () => {
+  const { el } = await mount(
+    answering([
+      transactionRow({
+        transactionId: "back",
+        type: "refund",
+        customerName: null,
+        methods: [{ method: "outside_waitron", last4: null }],
+        staff: { id: "staff-2", name: "Luis" },
+      }),
+    ]),
+  );
+  setLocale("en-GB");
+  await ready(el);
+  expect(words(row(el, "back").querySelector("[data-way] .detail"))).toBe("Outside Waitron · Luis");
+});
 it.each([
   ["en-GB", "Cash, card ··5502 · Luis", "Card ··4821, cash, voucher"],
   ["es-ES", "Efectivo, tarjeta ··5502 · Luis", "Tarjeta ··4821, efectivo, vale"],

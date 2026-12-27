@@ -1,5 +1,10 @@
 import { profileAllows } from "@waitron/layouts";
-import { readCorrectableLines, refuseCreditCorrection, type CorrectableLine } from "@waitron/core";
+import {
+  deductionLinesOf,
+  readCorrectableLines,
+  refuseCreditCorrection,
+  type CorrectableLine,
+} from "@waitron/core";
 import { eq } from "drizzle-orm";
 import { sales, workingOrders, type Transaction } from "@waitron/db";
 import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
@@ -23,7 +28,12 @@ import { filedLineUnit, type StaffUnit } from "./staff-unit-names.js";
 import { cancelsAndFreeByLine, correctionTargetLines } from "./cancelled-lines.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import { assertTakesTender, type DeviceBinding } from "./device-session.js";
-import { earlierPaymentHolding, refundIdsOn, type PaymentSale } from "./correction-payments.js";
+import {
+  earlierPaymentHolding,
+  refundIdsOn,
+  standingDeductions,
+  type PaymentSale,
+} from "./correction-payments.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { AS_ADMITTED, correctionOpenRefusal, openCorrectionOf } from "./invoice-correction-legs.js";
 import {
@@ -84,7 +94,8 @@ export interface GiveBackLine extends Availability, Partial<StaffUnit> {
 }
 
 export interface GiveBackWay {
-  /** `"cash"` is every cash payment together; a card is its tender id. */
+  /** `"cash"` is every cash payment together, `"outside_waitron"` a booking's payment given back by
+   * some means Waitron has no part in; a card is its tender id. */
   way: string;
   last4: string | null;
   manual: boolean;
@@ -258,6 +269,11 @@ export function choiceAvailability(
  * however the booking paid. */
 export const onCashWay = (payment: { method: string }) => payment.method !== "card";
 
+export const OUTSIDE_WAITRON = "outside_waitron";
+
+/** Whether `way` is a card's tender id: any other way involves no card reader. */
+export const isCardWay = (way: string) => way !== "cash" && way !== OUTSIDE_WAITRON;
+
 export function tenderKind(tender: RefundableTender) {
   return onCashWay(tender) ? "cash" : tender.manual ? "hand-keyed-card" : "reader-card";
 }
@@ -388,8 +404,11 @@ function waysOf(
     if (blocked > 0) cash = cash.slice(0, blocked);
     if (noDrawer !== null && blocked !== 0) cashRefusal = null;
   }
+  // Only a booking's payment is stored as `other`.
+  const booked = refundable.filter((row) => row.method === "other");
   const groups = [
     ...(cash.length === 0 ? [] : [{ way: "cash", group: cash }]),
+    ...(combined || booked.length === 0 ? [] : [{ way: OUTSIDE_WAITRON, group: booked }]),
     ...(combined ? [] : refundable)
       .filter((tender) => tender.method === "card")
       .map((tender) => ({ way: tender.tenderId, group: [tender] })),
@@ -397,7 +416,12 @@ function waysOf(
   return groups.map(({ way, group }) => {
     const pending = group.find((tender) => tender.pendingRefundId !== null);
     const first = group[0]!;
-    const refused = combined ? cashRefusal : refusedHere(device, tenderKind(first));
+    const outside = way === OUTSIDE_WAITRON;
+    const refused = combined
+      ? cashRefusal
+      : outside
+        ? null
+        : refusedHere(device, tenderKind(first));
     const pendingReason: WaitReason | null =
       pending === undefined
         ? null
@@ -411,7 +435,7 @@ function waysOf(
       : (pendingReason ??
         (cannotRefund.has(first.tenderId)
           ? { code: "tender.refund_unavailable", params: { tenderId: first.tenderId } }
-          : (heldReason ?? (first.method === "other" ? noDrawer : null))));
+          : (heldReason ?? (first.method === "other" && !outside ? noDrawer : null))));
     const cashReason = pendingReason ?? cashRefusal ?? heldReason;
     const own = group.filter((tender) => tender.saleId === ownSaleId);
     const overpaidHere = Math.min(
@@ -517,10 +541,11 @@ function cashGivenNow(refundable: readonly PaymentTender[]): number {
 /**
  * `correctable`'s lines, each left as a press on it can give it back, and the reason of each line
  * an advance still standing paid for in full. The lines are read as a back-out reads them while
- * an advance stands (`readCorrectableNow`). A press the invoice's own payments cover backs nothing
+ * `paying` holds one (`readCorrectableNow`). A press the invoice's own payments cover backs nothing
  * out (`withBackOut`): the check of its leg on those payments (`checkLegFileable`), and File now's
  * filing with only that money back, read the lines less the advances' shares. So while the own
- * payments hold money, a line whose share is less than they hold shows only that share.
+ * payments hold money, a line whose share is less than they hold shows only that share. Where
+ * `correctionPaymentSales` left the standing advances out, `lines` are those shares already.
  */
 async function pressableLines(
   tx: Transaction,
@@ -532,32 +557,38 @@ async function pressableLines(
   const { lines, paying, tenders } = correctable;
   const none = { lines, paidFor: new Map<string, WaitReason>() };
   if (lines === null) return none;
-  const standing = paying.filter((sale) => sale.advance?.standing === true);
-  if (standing.length === 0) return none;
+  const deductions = await deductionLinesOf(tx, saleId);
+  if (deductions.length === 0) return none;
+  const leftOut = !paying.some((sale) => sale.advance?.standing === true);
+  const standing = new Set(
+    (await standingDeductions(tx, saleId, deductions)).map((line) => line.advanceId),
+  );
+  if (standing.size === 0) return none;
   const own = tenders
     .filter((tender) => tender.saleId === paying[0]!.saleId)
     .reduce((total, tender) => total + decimalToCents(decimal(tender.appliedRemaining)), 0);
-  if (own === 0) return none;
-  const shares = new Map(
-    (await readCorrectableLines(tx, deps.backend, saleId, cfg.nodeId, AS_ADMITTED)).map((line) => [
-      line.id,
-      line.left,
-    ]),
+  if (own === 0 && !leftOut) return none;
+  // The lines read the other way: the shares, or, where `lines` are those, the whole.
+  const others = new Map(
+    (await readCorrectableLines(tx, deps.backend, saleId, cfg.nodeId, AS_ADMITTED, leftOut)).map(
+      (line) => [line.id, line.left],
+    ),
   );
   const pressable = lines.map((line) => {
-    const share = shares.get(line.id) ?? line.left;
-    return decimalToCents(share) >= own ? line : { ...line, left: share };
+    const share = others.get(line.id) ?? line.left;
+    return leftOut || decimalToCents(share) >= own ? line : { ...line, left: share };
   });
   const paidFor = new Map<string, WaitReason>();
   const covered = pressable.filter(
-    (line, at) => decimalToCents(line.left) === 0 && positive(lines[at]!.left),
+    (line, at) =>
+      decimalToCents(line.left) === 0 && positive(leftOut ? others.get(line.id)! : lines[at]!.left),
   );
   if (covered.length > 0) {
     const reason = {
       code: "give_back.paid_by_advance" as const,
       params: {
         invoiceNumbers: await Promise.all(
-          standing.map((sale) => readInvoiceNumber(tx, brandSaleId(sale.saleId))),
+          [...standing].map((id) => readInvoiceNumber(tx, brandSaleId(id))),
         ),
       },
     };

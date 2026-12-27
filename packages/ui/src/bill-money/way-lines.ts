@@ -6,7 +6,7 @@ import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
 export interface RefundWayRow {
   id: string;
   name: string;
-  detail: string;
+  detail?: string;
   most: string;
   reason?: string;
   choose: () => void;
@@ -18,14 +18,18 @@ export function refundMaximum(maximum: string, requested?: string | null) {
     : maximum;
 }
 
-export function refundMethodName(locale: string, cash: boolean, last4?: string | null) {
+export function refundMethodName(
+  locale: string,
+  method: RefundOffer["method"],
+  last4?: string | null,
+) {
   const words = billMoneyWords(locale);
-  if (cash) return words["tender.cash"];
+  if (method !== "card") return words[`tender.${method}`];
   return last4 ? fill(words["bill_refund.card_digits"], { last4 }) : words["tender.card"];
 }
 
 export interface RefundOffer {
-  method: "cash" | "card";
+  method: "cash" | "card" | "outside_waitron";
   paymentId?: string;
   maximum: string;
   available: boolean;
@@ -45,17 +49,16 @@ export function refundChoices<
     requested?: string | null;
     busy?: boolean;
     choose: (offer: T) => void;
-    detail: (offer: T, payment: P | undefined) => string;
+    detail?: (offer: T, payment: P | undefined) => string;
     reason: (code: string) => string;
   },
 ) {
   const rows = offers.map((offer) => {
-    const cash = offer.method === "cash";
     const payment = payments.find((p) => p.id === offer.paymentId);
     return {
-      id: cash ? "cash" : offer.paymentId!,
-      name: refundMethodName(options.locale, cash, payment?.cardLast4),
-      detail: options.detail(offer, payment),
+      id: offer.method === "card" ? offer.paymentId! : offer.method,
+      name: refundMethodName(options.locale, offer.method, payment?.cardLast4),
+      detail: options.detail?.(offer, payment),
       most: refundMaximum(offer.maximum, options.requested),
       reason: offer.available ? undefined : options.reason(offer.reason?.code ?? ""),
       choose: () => options.choose(offer),
@@ -90,7 +93,7 @@ export function wayLines(
             @click=${() => {
               if (!busy && !row.reason) row.choose();
             }}
-            ><span slot="detail">${row.detail}</span></wt-choice-tile
+            >${row.detail ? html`<span slot="detail">${row.detail}</span>` : nothing}</wt-choice-tile
           >
           ${row.id === "cash" ? afterCash : nothing}
           ${row.reason ? html`<p class="reason" data-way-reason=${row.id}>${row.reason}</p>` : nothing}`,

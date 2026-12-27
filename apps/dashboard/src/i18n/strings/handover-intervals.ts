@@ -27,6 +27,7 @@ export const catalanHandoverIntervals = {
   "copied_bills.diff.refund": "Devolució",
   "copied_bills.diff.voucher": "Val",
   "copied_bills.diff.other": "Altres",
+  "copied_bills.diff.outside_waitron": "Fora de Waitron",
   "copied_bills.diff.deferred": "Ajornat",
   "copied_bills.diff.view": "Mostra les diferències de pagament",
   "copied_bills.title": "Comptes d’abans d’un traspàs o d’una restauració",

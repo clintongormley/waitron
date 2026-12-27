@@ -110,7 +110,7 @@ export interface RefundWithoutCorrective {
   refundedAt: string;
   amount: Decimal;
   tip: Decimal;
-  method: "cash" | "card";
+  method: "cash" | "card" | "outside_waitron";
   reason: string;
   requestedBy: string | null;
   authorizedBy: string | null;

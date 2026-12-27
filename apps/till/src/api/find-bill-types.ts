@@ -21,7 +21,7 @@ export type TransactionType =
   | "full-replacement"
   | "receipt-credit"
   | "refund";
-export type TenderMethod = "cash" | "card" | "voucher" | "deferred" | "other";
+export type TenderMethod = "cash" | "card" | "voucher" | "deferred" | "other" | "outside_waitron";
 /** `owed` and `counter` together ask for the bills either one names. */
 export type BillsQuery = FindBillQuery & {
   sort: FindBillSort;

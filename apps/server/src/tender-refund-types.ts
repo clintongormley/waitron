@@ -20,6 +20,7 @@ export interface TenderRefundRequest {
 export interface TenderRefundReservationRequest extends TenderRefundRequest {
   drawer?: string;
   cashInstead?: true;
+  outside?: true;
   /** Give money back's whole extra, on a tip's refund when the extra also takes payment money, from
    * this payment or another: a repeat of its submission id naming another extra is refused as a
    * reused id. */
@@ -72,6 +73,7 @@ export type TenderRefundAcknowledgment = RefundAcknowledgmentParent & {
   printQueued: boolean;
   issuer: NonNullable<TillSaleResult["issuer"]>;
   customerName: string | null;
-  method: TenderMethod;
+  /** Null for a booking's payment: the box does not know how the guest paid it. */
+  method: TenderMethod | null;
   last4: string | null;
 };

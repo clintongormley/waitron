@@ -2074,13 +2074,13 @@ CREATE TABLE `refunds` (
 	CONSTRAINT "refunds_parent_ck" CHECK(("refunds"."bill_payment_id" is not null and "refunds"."sale_id" is null and "refunds"."tender_id" is null)
         or ("refunds"."bill_payment_id" is null and "refunds"."sale_id" is not null and "refunds"."tender_id" is not null)),
 	CONSTRAINT "refunds_state_ck" CHECK("refunds"."state" in ('pending', 'completed', 'failed')),
-	CONSTRAINT "refunds_method_ck" CHECK("refunds"."method" in ('cash', 'card')),
+	CONSTRAINT "refunds_method_ck" CHECK("refunds"."method" in ('cash', 'card', 'outside_waitron')),
 	CONSTRAINT "refunds_amounts_ck" CHECK(typeof("refunds"."applied_amount") = 'integer' and typeof("refunds"."tip_amount") = 'integer' and "refunds"."applied_amount" >= 0 and typeof("refunds"."kept_tip_amount") = 'integer' and "refunds"."kept_tip_amount" between 0 and "refunds"."tip_amount" and "refunds"."applied_amount" + "refunds"."tip_amount" between 1 and 99999999999999),
 	CONSTRAINT "refunds_reason_ck" CHECK(length(trim("refunds"."reason")) > 0),
 	CONSTRAINT "refunds_completed_at_ck" CHECK(("refunds"."state" = 'completed') = ("refunds"."completed_at" is not null)),
 	CONSTRAINT "refunds_failed_at_ck" CHECK(("refunds"."state" = 'failed') = ("refunds"."failed_at" is not null)),
 	CONSTRAINT "refunds_sent_ck" CHECK(typeof("refunds"."send_count") = 'integer' and "refunds"."send_count" >= 0 and ("refunds"."send_count" = 0) = ("refunds"."sent_at" is null)),
-	CONSTRAINT "refunds_provider_ck" CHECK(("refunds"."manual" in (0, 1)) and ("refunds"."method" = 'card' or "refunds"."manual" = 0) and (("refunds"."method" = 'card' and "refunds"."manual" = 0 and coalesce(length(trim("refunds"."provider")), 0) > 0 and coalesce(length(trim("refunds"."provider_payment_ref")), 0) > 0) or (("refunds"."method" = 'cash' or "refunds"."manual" = 1) and "refunds"."provider" is null and "refunds"."provider_payment_ref" is null))),
+	CONSTRAINT "refunds_provider_ck" CHECK(("refunds"."manual" in (0, 1)) and ("refunds"."method" = 'card' or "refunds"."manual" = 0) and (("refunds"."method" = 'card' and "refunds"."manual" = 0 and coalesce(length(trim("refunds"."provider")), 0) > 0 and coalesce(length(trim("refunds"."provider_payment_ref")), 0) > 0) or (("refunds"."method" <> 'card' or "refunds"."manual" = 1) and "refunds"."provider" is null and "refunds"."provider_payment_ref" is null))),
 	CONSTRAINT "refunds_provider_status_ck" CHECK("refunds"."provider_status" in ('pending', 'completed', 'failed')),
 	CONSTRAINT "refunds_refs_ck" CHECK(case when "refunds"."refs_before_send" is null then 1 when json_valid("refunds"."refs_before_send") then json_type("refunds"."refs_before_send") = 'array' else 0 end),
 	CONSTRAINT "refunds_attestation_ck" CHECK(("refunds"."attested_by" is null) = ("refunds"."attestation_note" is null) and ("refunds"."attested_by" is null or ("refunds"."state" <> 'pending' and length(trim("refunds"."attestation_note")) > 0)))

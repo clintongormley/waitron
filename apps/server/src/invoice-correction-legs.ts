@@ -194,7 +194,7 @@ export async function checkCorrectionLeg(
   saleId: string,
   link: { id: string; cashRoute?: true },
   leg: {
-    method: "cash" | "card";
+    method: "cash" | "card" | "outside_waitron";
     appliedCents: number;
     tipCents: number;
     collectionCancellation: boolean;

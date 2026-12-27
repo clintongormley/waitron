@@ -33,7 +33,9 @@ import { assertTakesTender, type DeviceBinding } from "./device-session.js";
 import {
   overpaidFirstReason,
   readFacts,
+  isCardWay,
   onCashWay,
+  OUTSIDE_WAITRON,
   tenderKind,
   waitsForEarlierPayments,
   type Availability,
@@ -68,7 +70,7 @@ export interface GiveBackRequest {
   amount: string;
   /** The extra given back beside dishes or goodwill; "0.00" for `extra`. */
   extra: string;
-  /** `"cash"` or a card's tender id, as the read's `ways` name them. */
+  /** `"cash"`, `"outside_waitron"` or a card's tender id, as the read's `ways` name them. */
   way: string;
   cashInstead?: true;
   /** Cash payable now out of amount, excluding any separate extra. Omit for the full amount. */
@@ -171,6 +173,8 @@ export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackReq
     (body.way !== "cash" || body.cashInstead !== true || !moneyCents(body.cashAmount, "cashAmount"))
   )
     throw invalid("cashAmount");
+  const way = body.way.toLowerCase();
+  if (body.cashInstead === true && way === OUTSIDE_WAITRON) throw invalid("cashInstead");
   if (purpose === "dishes" ? body.lineIds === undefined : body.lineIds !== undefined)
     throw invalid("lineIds");
   const lineIds = body.lineIds === undefined ? undefined : idsOf(body.lineIds, "lineIds");
@@ -190,7 +194,7 @@ export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackReq
     purpose,
     amount: body.amount as string,
     extra: body.extra as string,
-    way: body.way.toLowerCase(),
+    way,
     ...(body.cashAmount !== undefined && { cashAmount: body.cashAmount as string }),
     ...(body.cashInstead === true ? { cashInstead: true } : {}),
     ...(lineIds === undefined ? {} : { lineIds }),
@@ -398,7 +402,8 @@ export async function tenderMethods(tx: Transaction, ids: readonly string[]) {
   return new Map(originals.map((row) => [row.id, row.method]));
 }
 
-/** The money a give-back by `way` sends: out in cash for the cash way or cash instead of a card;
+/** The money a give-back by `way` sends: out in cash for cash instead of a card and for every way
+ * but a card's, since money given back outside Waitron needs the right its cash does;
  * `cashTenderIds` names the payments drawn on for a cash payout. A booking may have paid by any
  * means, so its cash back needs what a card's does. */
 export async function giveBackRefundOf(
@@ -415,7 +420,7 @@ export async function giveBackRefundOf(
       ? "card"
       : "cash";
   return {
-    payout: request.way === "cash" || request.cashInstead === true ? "cash" : "card",
+    payout: !isCardWay(request.way) || request.cashInstead === true ? "cash" : "card",
     paidBy,
     manual,
     includesTip,
@@ -478,9 +483,10 @@ export async function planWithRights(
   const tenders = combined
     ? facts.tenders
     : facts.tenders.filter((row) =>
-        way.way === "cash" ? onCashWay(row) : row.tenderId === way.way,
+        isCardWay(way.way) ? row.tenderId === way.way : onCashWay(row),
       );
-  assertTakesTender(device, request.cashInstead ? "cash" : tenderKind(tenders[0]!));
+  if (way.way !== OUTSIDE_WAITRON)
+    assertTakesTender(device, request.cashInstead ? "cash" : tenderKind(tenders[0]!));
   const amount = cents(request.amount);
   const extra = request.purpose === "extra" ? amount : cents(request.extra);
   const wayMoney = cents(way.moneyLeft);
@@ -565,8 +571,11 @@ export async function planWithRights(
       refund += rest;
       rest = 0;
     } else {
+      // Cash and Outside Waitron give back the same money, so only one of them counts.
+      const sameMoney = way.way === OUTSIDE_WAITRON ? "cash" : OUTSIDE_WAITRON;
       const usable = view.ways.filter(
-        (row) => row.reason === null || waitsForEarlierPayments(row.reason),
+        (row) =>
+          row.way !== sameMoney && (row.reason === null || waitsForEarlierPayments(row.reason)),
       );
       const total = combined ? facts.combinedTotal : sumCents(usable.map((row) => row.moneyLeft));
       if (rest > total - refund - extraApplied) throw invalid("amount");

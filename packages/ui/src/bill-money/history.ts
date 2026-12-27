@@ -29,7 +29,7 @@ interface HistoryRefund {
   id: string;
   state: "pending" | "completed" | "failed";
   by?: string;
-  method?: "cash" | "card";
+  method?: "cash" | "card" | "outside_waitron";
   keptTipAmount?: string;
   appliedAmount: string;
   tipAmount: string;
@@ -143,11 +143,13 @@ export function paymentHistory<P extends HistoryPayment>(
         refund.appliedAmount === "0.00";
       const destination = cash
         ? t(kept ? "find_page.tip_cash" : "find_page.history_cash")
-        : payment.cardLast4
-          ? fill(t(kept ? "find_page.tip_digits" : "find_page.history_digits"), {
-              card: payment.cardLast4,
-            })
-          : t(kept ? "find_page.tip_card" : "find_page.history_card");
+        : refund.method === "outside_waitron"
+          ? t("find_page.history_outside")
+          : payment.cardLast4
+            ? fill(t(kept ? "find_page.tip_digits" : "find_page.history_digits"), {
+                card: payment.cardLast4,
+              })
+            : t(kept ? "find_page.tip_card" : "find_page.history_card");
       const completed = refund.state === "completed";
       const waiting = refund.state === "pending";
       const note = host?.refundNote?.(refund, Boolean(kept));

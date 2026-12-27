@@ -40,7 +40,8 @@ export interface GiveBackLine extends GiveBackAvailability {
 }
 
 export interface GiveBackWay {
-  /** `"cash"` is every cash payment together; a card is its tender id. */
+  /** `"cash"` is every cash payment together, `"outside_waitron"` a booking's payment given back by
+   * some means Waitron has no part in; a card is its tender id. */
   way: string;
   last4: string | null;
   manual: boolean;

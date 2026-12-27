@@ -29,6 +29,49 @@ it.each([
 });
 
 it.each([
+  [
+    "en-GB",
+    "Record {amount} refunded",
+    "Refunded {amount} outside Waitron.",
+    "{amount} refunded outside Waitron",
+  ],
+  [
+    "es-ES",
+    "Registrar {amount} devueltos",
+    "Devueltos {amount} fuera de Waitron.",
+    "{amount} devueltos fuera de Waitron",
+  ],
+  [
+    "ca-ES",
+    "Registra {amount} retornats",
+    "Retornats {amount} fora de Waitron.",
+    "Retornat fora de Waitron: {amount}",
+  ],
+  [
+    "ca-ES-valencia",
+    "Registra {amount} retornats",
+    "Retornats {amount} fora de Waitron.",
+    "Retornat fora de Waitron: {amount}",
+  ],
+  [
+    "gl-ES",
+    "Rexistra {amount} devoltos",
+    "Devoltos {amount} fóra de Waitron.",
+    "{amount} devoltos fóra de Waitron",
+  ],
+  [
+    "eu-ES",
+    "Erregistratu itzulitako {amount}",
+    "Waitronetik kanpo {amount} itzuli da.",
+    "{amount} Waitronetik kanpo itzulita",
+  ],
+])("records money given back outside Waitron in %s", (locale, button, result, fromReceipt) => {
+  expect(t("bill_refund.record_outside", locale)).toBe(button);
+  expect(t("bill_refund.done_outside", locale)).toBe(result);
+  expect(t("give_back.refunded_outside", locale)).toBe(fromReceipt);
+});
+
+it.each([
   ["en-GB", "The card payment limit is {amount} because this venue does not take tips."],
   [
     "es-ES",

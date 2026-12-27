@@ -102,6 +102,8 @@ export interface BillRefundRequest {
   splitTotal?: number;
   skipOpening?: true;
   cashInstead?: boolean;
+  /** Some means Waitron has no part in gave the money back; a booking's payment only. */
+  outside?: true;
 }
 
 export interface BillRefundResult {
@@ -162,6 +164,7 @@ export function refundFingerprint(
   overpaid = false,
   drawer?: string,
   splitTotal?: number,
+  outside?: true,
 ): string {
   return fingerprint({
     paymentId,
@@ -170,6 +173,7 @@ export function refundFingerprint(
     reason,
     ...(manualConfirmed ? { manualConfirmed: true } : {}),
     ...(cashInstead ? { cashInstead: true } : {}),
+    ...(outside ? { outside: true } : {}),
     ...(splitTotal === undefined ? {} : { splitTotal }),
     ...(drawer === undefined ? {} : { drawer }),
     ...(overpaid ? { overpaid: true } : {}),
@@ -204,11 +208,12 @@ export function parseRefundSource(body: Record<string, unknown>, req: BillRefund
   if (body.split !== undefined) {
     if (
       body.split !== true ||
-      req.drawer === undefined ||
-      req.manualConfirmed ||
-      (req.keptTip
-        ? req.overpaid || Number(req.appliedAmount)
-        : !req.overpaid || Number(req.tipAmount))
+      (!req.outside &&
+        (req.drawer === undefined ||
+          req.manualConfirmed ||
+          (req.keptTip
+            ? req.overpaid || Number(req.appliedAmount)
+            : !req.overpaid || Number(req.tipAmount))))
     )
       throw invalid("split");
     req.split = true;
@@ -251,11 +256,11 @@ export interface RefundPayment {
 }
 
 /**
- * How the payment goes back, for the profile check a refund makes before its transaction: in cash,
- * a booking's payment too, to a card keyed on a separate terminal (a `manual` provider row), or to a
- * card on a connected reader. `undefined` when the bill has no such payment, which the refund itself
- * then refuses. No update in the tree sets a payment's `method` or its provider
- * row's `provider`.
+ * How the payment goes back, for the profile check a refund makes before its transaction: in cash
+ * (a booking's payment too; one going outside Waitron skips this check), to a card keyed on a
+ * separate terminal (a `manual` provider row), or to a card on a connected reader. `undefined` when
+ * the bill has no such payment, which the refund itself then refuses. No update in the tree sets a
+ * payment's `method` or its provider row's `provider`.
  */
 export function refundTender({ found, provided }: RefundPayment): TenderKind | undefined {
   if (found === undefined) return undefined;
@@ -293,6 +298,7 @@ async function readRefundSubject(
     req.overpaid,
     req.drawer,
     req.splitTotal,
+    req.outside,
   );
   const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
   const parent = earlier.refund?.tenderId == null ? undefined : await refundParentOf(tx, paymentId);
@@ -311,6 +317,7 @@ async function readRefundSubject(
         ...(advanceCorrectionId === undefined ? {} : { invoiceCorrectionId: advanceCorrectionId }),
         manualConfirmed: req.manualConfirmed === true,
         ...(cashInstead ? { cashInstead: true as const } : {}),
+        ...(req.outside ? { outside: true as const } : {}),
         ...(req.splitTotal === undefined ? {} : { extraOf: req.splitTotal }),
         ...(req.drawer === undefined ? {} : { drawer: req.drawer }),
       });
@@ -500,6 +507,7 @@ export async function refundPayment(
         }
         if (cashInstead && (payment.method !== "card" || req.manualConfirmed === true))
           throw invalid("cashInstead");
+        if (req.outside && payment.method !== "booking_advance") throw invalid("outside");
         await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
 
         const status = await requireRefundableBill(tx, workingOrderId, { closed: true });
@@ -767,7 +775,8 @@ export async function refundPayment(
           now: deps.clock.now().instant,
         });
         const offer = balance.refundDestinations?.[req.keptTip ? "keptTip" : "overpaid"].find(
-          (choice) => choice.method === "cash" && choice.available,
+          (choice) =>
+            choice.method === (req.outside ? "outside_waitron" : "cash") && choice.available,
         );
         if (
           !offer?.shares ||
@@ -911,6 +920,7 @@ async function refundThroughTender(
       reason: tenderRefundReason(req, cfg.locale),
       ...(req.manualConfirmed === undefined ? {} : { manualConfirmed: req.manualConfirmed }),
       ...(cashInstead ? { cashInstead: true as const } : {}),
+      ...(req.outside ? { outside: true as const } : {}),
       ...(req.drawer === undefined ? {} : { drawer: req.drawer }),
     },
     { requestedBy: by.requestedBy, authorizedBy: by.authorizedBy },

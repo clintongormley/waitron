@@ -1361,6 +1361,18 @@ describe("A737 post-invoice refund integration", () => {
     });
   });
 
+  it.each([
+    ["offers the refund of a booking's payment", "other", true],
+    ["does not offer a cash payment's refund", "cash", false],
+  ] as const)("on a device that takes no cash, %s", async (_, method, offered) => {
+    const { el } = await open({
+      getTill: vi.fn().mockResolvedValue({ ...till, capabilities: [] }),
+      getRefundableTenders: vi.fn().mockResolvedValue([{ ...cash, method }]),
+    });
+    await flush(el);
+    expect(giveBackButton(el) !== null).toBe(offered);
+  });
+
   it("does not offer a refund for an unsupported-only invoice", async () => {
     const { el } = await open({
       getRefundableTenders: vi.fn().mockResolvedValue([{ ...cash, method: "voucher" }]),

@@ -6,6 +6,7 @@ import {
   readTaxpayer,
   sales,
   refunds,
+  tenders,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
@@ -34,6 +35,7 @@ export async function readTenderRefundAcknowledgment(
 ): Promise<{ acknowledgment: TenderRefundAcknowledgment; locale: string }> {
   const [row] = await tx.select().from(refunds).where(eq(refunds.id, refundId));
   if (row === undefined) throw new AppError("tender.refund_not_found", { refundId });
+  const method = row.method === "outside_waitron" ? null : row.method;
   const hasPrint = async () => {
     const [job] = await tx
       .select({ id: printJobs.id })
@@ -66,7 +68,7 @@ export async function readTenderRefundAcknowledgment(
         paymentReference: paymentId,
         refund: { id, paymentId, state, appliedAmount, tipAmount, createdAt, completedAt },
         issuer: { venueName: taxpayer.legalName, nif: taxpayer.taxId },
-        method: row.method,
+        method,
         customerName: null,
         last4: card?.cardLast4 ?? null,
         printQueued: await hasPrint(),
@@ -121,6 +123,10 @@ export async function readTenderRefundAcknowledgment(
               eq(payments.paymentRef, row.providerPaymentRef),
             ),
           );
+  const [paid] = await tx
+    .select({ method: tenders.method })
+    .from(tenders)
+    .where(eq(tenders.id, row.tenderId));
   return {
     locale: sale!.sale.locale,
     acknowledgment: {
@@ -129,7 +135,8 @@ export async function readTenderRefundAcknowledgment(
       invoiceNumber: formatInvoiceNumber(sale!.code, sale!.sale.invoiceNumber),
       issuer,
       customerName: latest!.customerName,
-      method: row.method,
+      // Only a booking's payment is stored as `other`.
+      method: paid!.method === "other" ? null : method,
       last4: card[0]?.last4 ?? null,
       printQueued: await hasPrint(),
     },
@@ -168,11 +175,12 @@ export function formatTenderRefundAcknowledgment(
   text(acknowledgment.refund.id);
   if (acknowledgment.customerName !== null) row(labels.customer, acknowledgment.customerName);
   text(`${receiptDateTime(acknowledgment.refund.completedAt!, language, 0)} UTC`);
-  text(
-    acknowledgment.method === "cash"
-      ? labels.cash
-      : `${labels.card}${acknowledgment.last4 === null ? "" : ` **** ${acknowledgment.last4}`}`,
-  );
+  if (acknowledgment.method !== null)
+    text(
+      acknowledgment.method === "cash"
+        ? labels.cash
+        : `${labels.card}${acknowledgment.last4 === null ? "" : ` **** ${acknowledgment.last4}`}`,
+    );
   row(labels.refundAmount, formatMoney(acknowledgment.refund.appliedAmount, language));
   row(labels.refundTip, formatMoney(acknowledgment.refund.tipAmount, language));
   row(

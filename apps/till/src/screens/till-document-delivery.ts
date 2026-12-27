@@ -64,8 +64,6 @@ export interface HistoricalReceiptOpening {
   found?: string;
 }
 
-export type BillRefundAcknowledgment = Extract<TenderRefundAcknowledgment, { parent: "bill" }>;
-
 interface ReceiptCopyChoice {
   workingOrderId: string;
   filedLanguage?: string;
@@ -108,8 +106,8 @@ interface TillDocumentDeliveryCallbacks {
   orderId(): string | undefined;
   historicalReceipt(): HistoricalReceipt | null;
   setHistoricalReceipt(receipt: HistoricalReceipt): void;
-  billRefundAcknowledgment(): BillRefundAcknowledgment | null;
-  setBillRefundAcknowledgment(acknowledgment: BillRefundAcknowledgment): void;
+  billRefundAcknowledgment(): TenderRefundAcknowledgment | null;
+  setBillRefundAcknowledgment(acknowledgment: TenderRefundAcknowledgment): void;
   findBillBusy(): boolean;
   ticketDrillOpen(): boolean;
   settlementOpen(): boolean;

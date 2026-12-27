@@ -291,6 +291,7 @@ describe("settled-tender refund ledger", () => {
     [{ provider_payment_ref: null }, "provider"],
     [{ manual: 1 }, "provider"],
     [{ method: "cash" }, "provider"],
+    [{ method: "outside_waitron" }, "provider"],
     [{ provider_status: "invented" }, "provider_status"],
     [{ refs_before_send: "not json" }, "refs"],
     [{ refs_before_send: "{}" }, "refs"],
@@ -343,6 +344,7 @@ describe("settled-tender refund ledger", () => {
 
   it.each([
     { method: "cash", manual: 0, provider: null, provider_payment_ref: null },
+    { method: "outside_waitron", manual: 0, provider: null, provider_payment_ref: null },
     { method: "card", manual: 1, provider: null, provider_payment_ref: null },
   ])("stores an explicitly completed local return %j", async (overrides) => {
     await insert({ ...overrides, state: "completed", completed_at: AT });

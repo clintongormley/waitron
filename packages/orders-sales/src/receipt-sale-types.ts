@@ -27,7 +27,7 @@ export type BillTenderLine = (
 
 /** Money given back from a bill payment: a `completed` refund, oldest first. */
 export interface BillTenderRefund {
-  method: "cash" | "card";
+  method: "cash" | "card" | "outside_waitron";
   amount: string;
   tip: string;
 }

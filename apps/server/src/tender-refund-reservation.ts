@@ -158,6 +158,7 @@ export function refundPrint(fields: {
   manualConfirmed: boolean;
   drawer?: string;
   cashInstead?: true;
+  outside?: true;
   cancellationIds?: readonly string[];
   invoiceCorrectionId?: string;
   extraOf?: number;
@@ -171,6 +172,7 @@ export function refundPrint(fields: {
     manualConfirmed: fields.manualConfirmed,
     ...(fields.drawer === undefined ? {} : { drawer: fields.drawer }),
     ...(fields.cashInstead ? { cashInstead: true } : {}),
+    ...(fields.outside ? { outside: true } : {}),
     ...(fields.cancellationIds === undefined
       ? {}
       : { cancellationIds: [...fields.cancellationIds].sort() }),
@@ -415,6 +417,7 @@ export async function reserveTenderRefund(
     manualConfirmed: request.manualConfirmed === true,
     ...(request.drawer === undefined ? {} : { drawer: request.drawer }),
     ...(request.cashInstead ? { cashInstead: true } : {}),
+    ...(request.outside ? { outside: true } : {}),
     ...(cancellationIds === undefined ? {} : { cancellationIds }),
     ...(correctionLink === undefined ? {} : { invoiceCorrectionId: correctionLink.id }),
     ...(request.extraOf === undefined ? {} : { extraOf: moneyCents(request.extraOf, "extraOf") }),
@@ -478,7 +481,11 @@ export async function reserveTenderRefund(
   }
   if (request.cashInstead && (refundable.method !== "card" || request.manualConfirmed === true))
     throw invalid("cashInstead");
-  const method = refundable.method === "card" && !request.cashInstead ? "card" : "cash";
+  const method = request.outside
+    ? "outside_waitron"
+    : refundable.method === "card" && !request.cashInstead
+      ? "card"
+      : "cash";
   const manual = refundable.manual && !request.cashInstead;
   if (manual && request.manualConfirmed !== true) throw invalid("manualConfirmed");
 

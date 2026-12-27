@@ -11,6 +11,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
+import type { PaymentFigure } from "../api/reporting-api.js";
 import type { AlertView } from "../api/servers-api.js";
 import type { StringKey } from "../i18n/strings.js";
 
@@ -236,6 +237,12 @@ export function sourceLabel(alert: Pick<AlertView, "source" | "deviceId" | "devi
   const key = `source.${alert.source}`;
   const label = tKit(key);
   return label === key ? alert.source : label;
+}
+
+export function methodName(method: PaymentFigure["method"]): string {
+  return t(
+    method === "cash" || method === "card" ? `reports.${method}` : `copied_bills.diff.${method}`,
+  );
 }
 
 /** The job sources that are an area's own place, so naming them after that area would repeat it,

@@ -389,7 +389,7 @@ export interface BillRefundView {
   by?: string;
   keptTipAmount?: string;
   /** How it went back, where that is not how the payment was made. */
-  method?: "cash" | "card";
+  method?: "cash" | "card" | "outside_waitron";
   refusalReason?: "provider_balance_unavailable";
   id: string;
   paymentId: string;
@@ -474,7 +474,7 @@ export interface KeepAsTipAsk {
 }
 
 export interface RefundDestination {
-  method: "cash" | "card";
+  method: "cash" | "card" | "outside_waitron";
   paymentId?: string;
   shares?: { paymentId: string; amount: string }[];
   maximum: string;
@@ -569,6 +569,8 @@ export interface BillRefundRequest {
   override?: { personId: string; pin: string };
   manualConfirmed?: boolean;
   cashInstead?: true;
+  /** A booking's money, given back without a till; Waitron only records it. */
+  outside?: true;
   /** How the corrected receipt goes; absent leaves it to the box. */
   receipt?: RefundReceiptChoice;
 }

@@ -119,7 +119,7 @@ it("uses the actual cash payout and shows a booking payment at receipt time", ()
             cardLast4: undefined,
             receivedAt: later,
             tip: "2.00",
-            refunds: [],
+            refunds: [{ ...refund, method: "outside_waitron" }],
           },
         ],
         keeps,
@@ -133,6 +133,7 @@ it("uses the actual cash payout and shows a booking payment at receipt time", ()
     "€2.00 kept as tip",
     "Booking payment",
     "Refunded in cash",
+    "Refunded outside Waitron",
   ]);
   expect(list[2].description).not.toContain("Includes");
   expect(list[2].querySelector("wt-icon")?.getAttribute("name")).toBe("calendar");

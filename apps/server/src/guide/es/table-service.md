@@ -785,10 +785,10 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
 Tras un traspaso de emergencia, no puedes devolver un pago aquí si el servidor anterior
 registró una devolución de ese pago después de quedar pagada la cuenta, aunque figure como fallida. Puedes devolver otros pagos de la cuenta.
 
-En el ticket de una mesa que descontó pagos con su propio ticket o factura, salvo el pago de una
-reserva, **Devolución** también puede devolver lo que tienen esos pagos, después de los pagos propios
-del ticket. Sus tickets o
-facturas se registran entonces a cero y el ticket de la mesa se rectifica sin ellos.
+En el ticket de una mesa que descontó pagos con su propio ticket o factura, **Devolución** también
+puede devolver lo que tienen esos pagos, después de los pagos propios del ticket. Sus tickets o
+facturas se registran entonces a cero y el ticket de la mesa se rectifica sin ellos. Si el pago de una
+reserva también pagó parte de la cuenta, **Devolución** solo ofrece los pagos propios del ticket.
 
 Cuando un cliente, o una empresa por su reserva, ha pagado parte de la cuenta con su propio ticket o
 factura, aún puedes devolver ese pago después de imprimir la cuenta, siempre que la cuenta no esté
@@ -814,6 +814,12 @@ Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero.
 Elige **Devolver** con el importe. Si aparece **Hace falta la aprobación de un responsable**,
 pásale el teléfono a un responsable o encargado. Esa persona elige su nombre en **Quién
 aprueba**, introduce su PIN y pulsa **Autorizar**.
+
+A veces el dinero no se devuelve desde una caja: una empresa pagó su reserva por transferencia bancaria
+y le devuelves el dinero de la misma forma. Para el pago de una reserva puedes elegir **Fuera de
+Waitron**, incluso en una caja que no admite efectivo. Envía tú el dinero, porque Waitron solo registra
+la devolución y rectifica el ticket o la factura. El botón indica entonces, por ejemplo, **Registrar
+8,00 € devueltos**. Necesitas **Dar devoluciones en efectivo**, igual que para devolver en efectivo.
 
 Cuando se complete la
 devolución, elige **Volver al ticket** o **Buscar cuenta**.
@@ -2385,12 +2391,17 @@ entera sin descontarlo conserva su factura por toda la comida, y el pago ya no s
 de esa cuenta.
 
 **Devolver parte del pago.** Cuando la empresa pagó más de lo que llegó a la mesa, puedes devolver
-la diferencia en efectivo. Su ticket o factura se rectifica automáticamente. Mientras la cuenta no
+la diferencia en efectivo, o elegir **Fuera de Waitron** si la envías tú, por ejemplo por
+transferencia bancaria. Su ticket o factura se rectifica automáticamente. Mientras la cuenta no
 esté pagada, elige **Devolver** junto al pago en **Cobrar**: se abre el ticket o la factura propios
 del pago ([Devolución desde un ticket](table-service.md#give-money-back)). Si la cuenta ya está
 pagada, usa **Cerrar mesa** para quitar los platos que no llegaron ([Cerrar una mesa pagada con
-platos aún por llegar](table-service.md#finish-paid-table)) y devuelve lo pagado de más. El dinero
-que pagaron los propios comensales se devuelve primero.
+platos aún por llegar](table-service.md#finish-paid-table)) y devuelve lo pagado de más. En efectivo, el
+dinero que pagaron los propios comensales se devuelve primero. **Fuera de Waitron** solo devuelve lo
+que se pagó por la reserva.
+
+Si en la cuenta hay pagos de varias empresas, Waitron elige cuál devolver. Para elegirlo tú, abre
+**Ver pagos** y elige **Devolver** junto al pago de esa empresa.
 
 **Quedarse con la diferencia.** Cuando el pago de la reserva es mayor que lo que queda por pagar de la
 cuenta, puede que el local haya acordado con la empresa quedarse con todo el pago. Elige **Quedarse con la diferencia**.

@@ -220,7 +220,7 @@ export type PaymentRow = {
       partPaymentId: string | null;
     }
   | {
-      /** Money given back from a bill payment or a sale's tender, by cash or card. */
+      /** Money given back from a bill payment or a sale's tender. */
       kind: "refund";
       tip: Decimal;
       method: Of<typeof refunds, "method">;

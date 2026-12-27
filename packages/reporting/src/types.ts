@@ -193,7 +193,7 @@ export interface VatSummary {
 }
 
 export interface TenderMethodLine {
-  method: TenderMethod;
+  method: TenderMethod | "outside_waitron";
   /** Net money through this method: what was taken, tips included, less what was given back. */
   amount: Decimal;
   /** The tip portion of {@link TenderMethodLine.amount}, net of tips given back. */

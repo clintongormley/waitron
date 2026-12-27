@@ -260,9 +260,9 @@ export class TillGiveBackUnderWay extends LitElement {
     const parts: { amount: string; name: string }[] = [];
     const cash = this.#savedCash();
     const card = this.#savedCard()?.request;
-    if (cash) parts.push({ amount: cash.amount, name: refundMethodName(true) });
+    if (cash) parts.push({ amount: cash.amount, name: refundMethodName("cash") });
     if (card) {
-      const name = refundMethodName(false, this.#last4(card.tenderId));
+      const name = refundMethodName("card", this.#last4(card.tenderId));
       parts.push({ amount: card.appliedAmount, name });
     }
     return parts;
@@ -665,9 +665,8 @@ export class TillGiveBackUnderWay extends LitElement {
     if (amount !== null || (positive(left) && held !== null && allowed)) {
       rows.push({
         id: "cash",
-        name: refundMethodName(true),
+        name: refundMethodName("cash"),
         most: amount ?? least(left, held!.amount),
-        detail: drawer || saved?.drawer ? "" : t("give_back.way_cash"),
         reason:
           amount === null
             ? (cashPayoutRefusal(held!.reason.code) ??
@@ -696,9 +695,8 @@ export class TillGiveBackUnderWay extends LitElement {
       for (const row of this.#cards()) {
         rows.push({
           id: row.tenderId,
-          name: refundMethodName(false, row.last4),
+          name: refundMethodName("card", row.last4),
           most: least(left, row.appliedRemaining),
-          detail: t(row.manual ? "give_back.way_terminal" : "give_back.way_reader"),
           reason: row.waiting
             ? codeMessage(row.waiting.code, currentLocale(), row.waiting.params)
             : undefined,

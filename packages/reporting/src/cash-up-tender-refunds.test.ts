@@ -141,6 +141,34 @@ describe("computeCashUp — settled-tender refunds", () => {
     },
   );
 
+  it("counts money given back outside Waitron on a line of its own, never as cash", async () => {
+    const paid = await target("cash");
+    for (const [payout, applied] of [
+      ["cash", "3.00"],
+      ["outside_waitron", "5.00"],
+    ] as const)
+      await seedTenderRefund(suite.db, paid, {
+        applied,
+        tip: "0.00",
+        payout,
+        state: "completed",
+        createdAt: DAY2,
+        at: DAY2,
+      });
+    expect(await run()).toMatchObject({
+      tenderTotal: "-8.00",
+      byOrigin: [
+        {
+          cashTakings: "-3.00",
+          byMethod: [
+            { method: "cash", amount: "-3.00", tip: "0.00" },
+            { method: "outside_waitron", amount: "-5.00", tip: "0.00" },
+          ],
+        },
+      ],
+    });
+  });
+
   it.each(["cash", "card"] as const)(
     "subtracts a %s return and its tip on completion day and the returning device",
     async (method) => {

@@ -28,3 +28,17 @@ it.each([
   expect(words["bill_pay.overpaid"]).toBe(excess);
   for (const [key, value] of Object.entries(words)) expect(value.trim(), key).not.toBe("");
 });
+
+it.each([
+  ["en-GB", "Outside Waitron", "Refunded outside Waitron"],
+  ["es-ES", "Fuera de Waitron", "Devuelto fuera de Waitron"],
+  ["ca-ES", "Fora de Waitron", "Retornat fora de Waitron"],
+  ["ca-ES-valencia", "Fora de Waitron", "Retornat fora de Waitron"],
+  ["gl-ES", "Fóra de Waitron", "Devolto fóra de Waitron"],
+  ["eu-ES", "Waitronetik kanpo", "Waitronetik kanpo itzulita"],
+])("names money given back outside Waitron in %s", (locale, way, done) => {
+  expect(billMoneyWords(locale)).toMatchObject({
+    "tender.outside_waitron": way,
+    "find_page.history_outside": done,
+  });
+});

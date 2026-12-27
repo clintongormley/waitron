@@ -762,7 +762,8 @@ was (W100).
   whose profile lacks `take-cash` ("Takes cash") is refused `device.cash_not_allowed`
   (`assertTakesCash`, `apps/server/src/device-session.ts`), and the till app offers no cash choice
   there. A bill refund is checked by how its payment was taken (`refundTender`,
-  `apps/server/src/bill-refunds.ts`): a cash one the same way.
+  `apps/server/src/bill-refunds.ts`): a cash one the same way. A booking's payment refunded outside
+  Waitron (`outside: true`) skips this check.
 
 Regressions: the drawer cases in `apps/server/src/receipt-print.test.ts` (among them "every device
 whose profile allows the drawer opens its chosen drawer" and "the drawer follows the device's

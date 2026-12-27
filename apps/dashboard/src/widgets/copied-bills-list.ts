@@ -14,6 +14,7 @@ import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
+import { methodName } from "./alert-format.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PaymentDifference, CopiedBillRow } from "../api/reporting-api.js";
 import { dashboardReadError } from "./dashboard-read-notice.js";
@@ -238,13 +239,9 @@ export class CopiedBillsList extends LitElement {
     if (!figures.length)
       return html`<span part="value figure">${box} · ${t("copied_bills.diff.none")}</span>`;
     return figures.map(({ method, amount, tip, outcome, at }) => {
-      const label =
-        method === "cash" || method === "card"
-          ? t(`orders.detail.${method}`)
-          : t(`copied_bills.diff.${method}`);
       const parts = [
         box,
-        label +
+        methodName(method) +
           (outcome ? " · " + t("copied_bills.diff.refund") : "") +
           " " +
           money(centsToDecimal(amount)),

@@ -329,6 +329,11 @@ describe("Take off a booking's payment", () => {
     ];
     expect(over.refundDestinations?.overpaid).toEqual([
       expect.objectContaining({ method: "cash", maximum: "35.00", shares }),
+      expect.objectContaining({
+        method: "outside_waitron",
+        maximum: "35.00",
+        paymentId: booking.id,
+      }),
     ]);
 
     const bookingOnly = source.startsWith("booking");

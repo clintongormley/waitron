@@ -246,6 +246,7 @@ it("prints a completed sale's cash payout on the full invoice made later", async
   expect(detail.tenders).toMatchObject([
     { method: "card", amount: "9.00", refunds: [{ method: "cash", applied: "3.00" }] },
   ]);
+  expect(detail.payments).toMatchObject([{ method: "card", applied: "9.00", refunds: [] }]);
   const { invoiceSaleId } = await reissue(venue, brandSaleId(receiptId));
   const invoice = await a4(invoiceSaleId);
   expect(invoice.result.total).toBe("6.00");

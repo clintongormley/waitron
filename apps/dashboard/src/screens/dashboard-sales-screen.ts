@@ -42,7 +42,7 @@ import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { metricStyles, renderMetric } from "../widgets/metric-row.js";
-import { sourceLabel } from "../widgets/alert-format.js";
+import { methodName, sourceLabel } from "../widgets/alert-format.js";
 import {
   renderTopSellers,
   topSellersStyles,
@@ -870,7 +870,7 @@ export class SalesScreen extends LitElement {
           ...line,
           key: `${origin.deviceId ?? origin.source}-${method}`,
           device: sourceLabel(origin),
-          method: method === "cash" || method === "card" ? t(`reports.${method}`) : method,
+          method: methodName(method),
         })),
     );
     const columns: DataTableColumn<TenderRow>[] = [

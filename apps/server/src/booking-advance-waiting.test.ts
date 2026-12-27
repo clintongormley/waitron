@@ -319,7 +319,11 @@ describe("Booking payments waiting on the bill balance", () => {
     const { payments, refundDestinations } = await balanceOf(billId);
     const [{ id: paymentId }, ...others] = payments as [{ id: string }];
     expect(others).toEqual([]);
-    const overpaid = [{ method: "cash", paymentId, maximum: "25.00" }];
+    const overpaid = ["cash", "outside_waitron"].map((method) => ({
+      method,
+      paymentId,
+      maximum: "25.00",
+    }));
     expect(refundDestinations).toMatchObject({ overpaid });
 
     expect((await steps.refund(billId, paymentId, "25.00", { overpaid: true })).status).toBe(200);

@@ -69,6 +69,7 @@ export const basqueOrders = {
   "orders.detail.before_invoice": "Faktura egin aurretik ordainduta",
   "orders.detail.refund": "Itzulketa: {amount}",
   "orders.detail.refund_cash": "Eskudirutan itzulita: {amount}",
+  "orders.detail.refund_outside": "Waitronetik kanpo itzulita: {amount}",
   "orders.detail.payment_state_pending": "Ordainketa egiteke",
   "orders.detail.payment_state_received": "Ordainketa jasota",
   "orders.detail.payment_state_failed": "Ordainketak huts egin du",

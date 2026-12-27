@@ -86,7 +86,12 @@ export interface KeptTipShare {
   pending: string;
   keptAt: string;
   keptBy: string;
-  refunds: { amount: string; method: "cash" | "card"; by: string; at: string }[];
+  refunds: {
+    amount: string;
+    method: "cash" | "card" | "outside_waitron";
+    by: string;
+    at: string;
+  }[];
 }
 
 export interface TransactionRow {

@@ -20,6 +20,8 @@ export const galicianCorrections = {
   "bill_refund.counter_order": "o pedido",
   "bill_refund.done_card": "Devoltos {amount} á tarxeta.",
   "bill_refund.done_cash": "Devoltos {amount} en efectivo.",
+  "bill_refund.done_outside": "Devoltos {amount} fóra de Waitron.",
+  "bill_refund.record_outside": "Rexistra {amount} devoltos",
   "bill_refund.done_terminal": "Rexistrouse a devolución de {amount} feita no datáfono.",
   "bill_refund.correction_emailing": "A corrección envíase por correo a {address}.",
   "bill_refund.tip_on_advance":
@@ -283,6 +285,7 @@ export const galicianCorrections = {
   "give_back.refunded_card": "{amount} devoltos á tarxeta {card}",
   "give_back.refunded_card_any": "{amount} devoltos á tarxeta",
   "give_back.refunded_cash": "{amount} devoltos en efectivo",
+  "give_back.refunded_outside": "{amount} devoltos fóra de Waitron",
   "give_back.refunded_terminal": "{amount} devoltos no outro datáfono",
   "give_back.refunding_portions": "Por devolver",
   "give_back.rest": "Quedan {amount} por devolver ata que responda o provedor da tarxeta.",
@@ -332,10 +335,8 @@ export const galicianCorrections = {
     "O servidor non respondeu e non se sabe se se completou a solicitude. Unha mesma solicitude só pode devolver o importe unha vez.",
   "give_back.uw_unknown_end": "O servidor non respondeu e non se sabe se se pechou a devolución.",
   "give_back.waiting_amount": "{amount} por devolver",
-  "give_back.way_cash": "Do caixón",
   "give_back.way_not_here":
     "O perfil deste dispositivo non permite facer a devolución deste xeito.",
-  "give_back.way_reader": "Co lector de tarxetas",
   "give_back.what_for": "Que se devolve?",
   "give_back.which": "Que pratos?",
   "give_back.why": "Motivo",

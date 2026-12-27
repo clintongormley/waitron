@@ -632,6 +632,95 @@ describe("the overpaid refund's main button names only the amount", () => {
     expect(button(el, "[data-refund-continue]").disabled).toBe(true);
   });
 
+  const booking = paymentOf({
+    id: "booking",
+    method: "booking_advance",
+    applied: "20.00",
+    refundable: { applied: "20.00", tip: "0.00" },
+  });
+  const ways = (el: TillBillRefundDialog) =>
+    [...root(el).querySelectorAll<HTMLElement & { label?: string }>("[data-way]")].map(
+      (way) => way.label ?? text(way),
+    );
+
+  it.each([true, false])(
+    "offers a booking's money outside Waitron, on a device that takes cash: %s",
+    async (takesCash) => {
+      const offer = { available: true, reason: null };
+      const shares = [
+        { paymentId: "booking", amount: "15.00" },
+        { paymentId: "second", amount: "5.00" },
+      ];
+      const el = await mount({
+        payment: booking,
+        takesCash,
+        suggested: "35.00",
+        overpaid: {
+          excess: "35.00",
+          bill: "Bill 1",
+          payments: [booking],
+          destinations: [
+            { ...offer, method: "cash", maximum: "35.00" },
+            { ...offer, method: "outside_waitron", maximum: "20.00", shares },
+          ],
+        },
+      });
+      const asks = capture<RefundAsk>(el, "bill-refund-continue");
+      expect(ways(el)).toEqual([...(takesCash ? ["Cash"] : []), "Outside Waitron"]);
+      expect(root(el).querySelector('[data-way] [slot="detail"]')).toBeNull();
+      if (takesCash) {
+        expect(continueText(el)).toBe("Refund €35.00");
+        await click(el, '[data-way="outside_waitron"]');
+      } else expect(root(el).querySelector("wt-choice-tile")).toBeNull();
+      expect(actions(el).error).toBe("");
+      expect(continueText(el)).toBe("Record €20.00 refunded");
+      expect(text(root(el).querySelector("[data-left]"))).toBe("€15.00 left to refund.");
+      await click(el, "[data-refund-continue]");
+      expect(asks).toEqual([
+        {
+          appliedAmount: "20.00",
+          tipAmount: "0.00",
+          reason: "Overpaid",
+          overpaid: true,
+          outside: true,
+          split: true,
+        },
+      ]);
+    },
+  );
+
+  it.each([true, false])(
+    "offers both ways beside one booking payment, on a device that takes cash: %s",
+    async (takesCash) => {
+      const el = await mount({
+        payment: booking,
+        takesCash,
+        suggested: "8.00",
+        overpaid: { excess: "8.00", bill: "Bill 1", payments: [booking], excessOnly: true },
+        drawerApi: { refundDrawers: async () => [{ id: "bar", name: "Bar" }] },
+      });
+      const asks = capture<RefundAsk>(el, "bill-refund-continue");
+      expect(ways(el)).toEqual([...(takesCash ? ["Cash"] : []), "Outside Waitron"]);
+      const cashFrom = () => root(el).querySelector("[name=drawer]");
+      if (takesCash) {
+        await vi.waitFor(() => expect(cashFrom()).not.toBeNull());
+        await click(el, '[data-way="outside_waitron"]');
+      }
+      expect(cashFrom()).toBeNull();
+      expect(continueText(el)).toBe("Record €8.00 refunded");
+      await click(el, "[data-refund-continue]");
+      expect(asks).toEqual([
+        {
+          appliedAmount: "8.00",
+          tipAmount: "0.00",
+          reason: "Overpaid",
+          overpaid: true,
+          outside: true,
+        },
+      ]);
+    },
+  );
+
   it("keeps the amount alone for a cash payment", async () => {
     expect(continueText(await overpaid(paymentOf({ applied: "30.00", tendered: "30.00" })))).toBe(
       "Refund €9.50",

@@ -61,7 +61,7 @@ export async function completeRefundReservation(
       authorizedBy: refund.authorizedBy!,
     });
   }
-  if (refund.method === "cash" || refund.manual) {
+  if (refund.method !== "card" || refund.manual) {
     const [completed] = await tx
       .update(refunds)
       .set({

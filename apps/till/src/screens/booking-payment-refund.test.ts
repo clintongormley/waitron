@@ -64,7 +64,15 @@ async function openRefund(
   {
     permissions = ["payment.take", "sale.refund"],
     refuse,
-  }: { permissions?: string[]; refuse?: { code: string; status: number } } = {},
+    takesCash = true,
+    outside,
+  }: {
+    permissions?: string[];
+    refuse?: { code: string; status: number };
+    takesCash?: boolean;
+    /** What the box offers Outside Waitron, beside Cash. */
+    outside?: { paymentId: string; amount: string }[];
+  } = {},
 ) {
   const refunds: BillRefundView[] = [];
   const leftOf = (paymentId: string, amount: string) =>
@@ -76,17 +84,25 @@ async function openRefund(
     const parts = shares
       .map(({ paymentId, amount }) => ({ paymentId, amount: leftOf(paymentId, amount).toFixed(2) }))
       .filter(({ amount }) => amount !== "0.00");
-    const extra = parts.reduce((sum, { amount }) => sum + Number(amount), 0).toFixed(2);
+    const extra = refunds
+      .reduce(
+        (left, { appliedAmount }) => left - Number(appliedAmount),
+        shares.reduce((sum, { amount }) => sum + Number(amount), 0),
+      )
+      .toFixed(2);
+    const over = extra !== "0.00";
+    const offer = { maximum: extra, available: true, reason: null };
     const cash: RefundDestination = {
+      ...offer,
       method: "cash",
-      maximum: extra,
-      available: true,
-      reason: null,
       ...(parts.length === 1 ? { paymentId: parts[0]!.paymentId } : { shares: parts }),
     };
+    const recorded: RefundDestination[] = outside
+      ? [{ ...offer, method: "outside_waitron", shares: outside }]
+      : [];
     return balanceOf({
       saleId: "sale-1",
-      status: parts.length ? "open" : "settled",
+      status: over ? "open" : "settled",
       total: "2.00",
       received: (2 + Number(extra)).toFixed(2),
       outstanding: `-${extra}`,
@@ -95,7 +111,12 @@ async function openRefund(
         ...payment,
         refunds: refunds.filter((refund) => refund.paymentId === payment.id),
       })),
-      ...(parts.length && { refundDestinations: { overpaid: [cash], keptTip: [] } }),
+      ...(over && {
+        refundDestinations: {
+          overpaid: [cash, ...recorded],
+          keptTip: [],
+        },
+      }),
     });
   };
   const bill = () => {
@@ -105,24 +126,31 @@ async function openRefund(
   const refundBillPayment = vi.fn(
     async (_bill: string, paymentId: string, request: BillRefundRequest) => {
       if (refuse) throw refuse;
-      const refund: BillRefundView = {
+      const share = (id: string, appliedAmount: string): BillRefundView => ({
         id: `r-${refunds.length}`,
-        paymentId,
-        submissionId: request.submissionId,
-        appliedAmount: request.appliedAmount,
+        paymentId: id,
+        submissionId: id === paymentId ? request.submissionId : `${request.submissionId}-${id}`,
+        appliedAmount,
         tipAmount: request.tipAmount,
         reason: request.reason,
         state: "completed",
         createdAt: "2026-09-30T20:10:00.000Z",
         completedAt: "2026-09-30T20:10:00.000Z",
-        method: "cash",
-      };
-      refunds.push(refund);
-      return { refund, balance: balance() };
+        method: request.outside ? "outside_waitron" : "cash",
+      });
+      // The box answers a split press with its first payment's own share.
+      const made = request.split
+        ? outside!.map((each) => share(each.paymentId, each.amount))
+        : [share(paymentId, request.appliedAmount)];
+      refunds.push(...made);
+      return { refund: made[0]!, balance: balance() };
     },
   );
   const api = stubApi({
-    getTill: vi.fn().mockResolvedValue(orderTakingTill),
+    getTill: vi.fn().mockResolvedValue({
+      ...orderTakingTill,
+      capabilities: orderTakingTill.capabilities.filter((c) => takesCash || c !== "take-cash"),
+    }),
     getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
     getPartyBills: vi.fn(async () => [bill()]),
     getBillBalance: vi.fn(async () => balance()),
@@ -232,6 +260,71 @@ it("asks for a PIN with Give cash refunds before any of it goes back", async () 
     expect(request.override).toEqual({ personId: "m-1", pin: "1234" });
 });
 
+describe("outside Waitron", () => {
+  const two = [
+    { paymentId: "booking", amount: "6.00" },
+    { paymentId: "second", amount: "2.00" },
+  ];
+  const payments = [
+    booked(),
+    booked({ id: "second", applied: "4.00" }),
+    { ...guestCard, entry: "manual" as const },
+  ];
+  /** Cash would start with the card keyed by hand, which the window then opens on. */
+  const inCash = [{ paymentId: "guest-card", amount: "2.00" }, two[0]!];
+  const way = (el: TillApp) =>
+    sheet(el)!.shadowRoot!.querySelector<HTMLElement>('[data-way="outside_waitron"]');
+
+  it.each([true, false])(
+    "records two payments in one request and says the whole amount, taking cash: %s",
+    async (takesCash) => {
+      const { el, refundBillPayment, sent } = await openRefund(payments, inCash, {
+        takesCash,
+        outside: two,
+      });
+      if (takesCash) way(el)!.click();
+      else expect(text(way(el))).toBe("Outside Waitron");
+      await flush(el);
+      await pressRefund(el);
+      await expect.poll(sent).toEqual([["booking", "8.00", undefined]]);
+      expect(refundBillPayment.mock.calls[0]![2]).toMatchObject({ outside: true, split: true });
+      await expect.poll(() => outcome(el)).toBe("Refunded €8.00 outside Waitron.");
+    },
+  );
+
+  it("asks for a PIN, then sends the same request again when the connection drops", async () => {
+    const { el, api, refundBillPayment } = await openRefund(payments, inCash, {
+      outside: two,
+      permissions: ["payment.take"],
+    });
+    way(el)!.click();
+    await flush(el);
+    refundBillPayment.mockRejectedValue(new TypeError("Failed to fetch"));
+    const approve = async () => {
+      await pressRefund(el);
+      const approval = () => el.shadowRoot!.querySelector("till-supervisor-override-dialog");
+      await expect.poll(approval).not.toBeNull();
+      await chooseApprover(approval()!, "m-1");
+      await typeApproverPin(approval()!, "1234");
+      approval()!.shadowRoot!.querySelector<HTMLElement>(".authorize")!.click();
+    };
+    await approve();
+    await expect.poll(() => sheet(el)?.refusal?.code, { timeout: 5_000 }).toBe("network");
+    expect(vi.mocked(api.listApprovers).mock.calls).toEqual([["sale.refund", expect.anything()]]);
+    const dropped = refundBillPayment.mock.calls.length;
+    await approve();
+    await expect.poll(() => refundBillPayment.mock.calls.length).toBeGreaterThan(dropped);
+    const ids = refundBillPayment.mock.calls.map(([, id, ask]) => [
+      id,
+      ask.submissionId,
+      ask.outside,
+      ask.override,
+    ]);
+    expect(new Set(ids.map((each) => JSON.stringify(each))).size).toBe(1);
+    expect(ids[0]!.slice(2)).toEqual([true, { personId: "m-1", pin: "1234" }]);
+  });
+});
+
 it("says so when the device has no cash drawer", async () => {
   const { el } = await openRefund([booked()], [{ paymentId: "booking", amount: "8.00" }], {
     refuse: { code: "drawer.no_printer", status: 400 },
@@ -321,6 +414,46 @@ describe("in the payments of an unpaid bill", () => {
     const sent = () =>
       vi.mocked(api.refundBillPayment).mock.calls.map(([, id, ask]) => [id, ask.appliedAmount]);
     await expect.poll(sent).toEqual([["booking", "8.00"]]);
+  });
+
+  it.each([
+    ["Cash", "booking", "acme-sale", true],
+    ["Outside Waitron", "booking", "acme-sale", true],
+    ["Outside Waitron", "booking", "another-sale", false],
+    ["Cash", "guest", "table-sale", true],
+  ])("%s back on the %s payment, stored on %s: opens it %s", async (name, paid, saleId, opens) => {
+    const method = name === "Cash" ? "cash" : "outside_waitron";
+    const at = "2026-09-30T20:10:00Z";
+    const refund = { id: "r-1", state: "completed", appliedAmount: "8.00", tipAmount: "0.00" };
+    const refunds = [{ ...refund, paymentId: paid, method, createdAt: at, completedAt: at }];
+    const payments = [booked(), guestCash].map((p) => (p.id === paid ? { ...p, refunds } : p));
+    const { el, api } = await openPayments("2.00", { payments } as Partial<BillBalance>);
+    const receipt = {
+      parent: "sale",
+      issuer: {},
+      method: paid === "booking" ? null : method,
+      refund: { ...refunds[0], saleId },
+    };
+    api.getTenderRefundAcknowledgment = vi.fn().mockResolvedValue(receipt);
+    api.reprintTenderRefund = vi.fn().mockResolvedValue(undefined);
+    inDialog(el, '[data-payment-refund-ack="r-1"]')!.click();
+    const view = () => el.shadowRoot!.querySelector("till-refund-acknowledgment")?.shadowRoot;
+    const errors = [...dialog(el)!.shadowRoot!.querySelectorAll("wt-form-actions")];
+    const failed = "The refund acknowledgment could not be opened.";
+    if (!opens) return expect.poll(() => errors.map(({ error }) => error)).toContain(failed);
+    await expect.poll(() => text(view()?.querySelector("article"))).toContain("Total refunded");
+    const facts = [...view()!.querySelectorAll("dt, dd")].map(text);
+    const way = facts.indexOf("Original payment");
+    expect(way < 0 ? null : facts[way + 1]).toBe(paid === "booking" ? null : name);
+    expect(facts).toHaveLength(paid === "booking" ? 12 : 14);
+    expect(text(view()!.querySelector("article"))).not.toContain("invoice is unchanged");
+    const buttons = () => [...view()!.querySelectorAll("wt-button")];
+    expect(buttons().map(text)).toEqual(["Print", "Back"]);
+    buttons()[0]!.click();
+    await expect.poll(() => buttons().map(text)).toEqual(["Back"]);
+    expect(api.reprintTenderRefund).toHaveBeenCalledExactlyOnceWith("r-1", undefined);
+    buttons()[0]!.click();
+    await expect.poll(view).toBeUndefined();
   });
 
   it.each<[string, boolean, string, Partial<BillBalance>, Partial<BillPaymentView>]>([
