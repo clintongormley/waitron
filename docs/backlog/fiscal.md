@@ -1210,9 +1210,16 @@ emergency switch, Alerts now says "Receipt A/1 was corrected on more than one bo
 for the same sale." Every box still files at once and nothing is held. The limits, from
 lane L's trials against the stand-in agency and the plan's reader:
 
-- **A double sale put right with no money returned leaves the bill counted as overpaid.** Staff reopen this box's
-  bill, take every dish off and print. The agency then holds 30.00, which is right, but for one 30.00 card charge the
-  bill stays on the overpaid list, and staff could refund money nobody overpaid. Accepted.
+- **After a double sale is put right, the bill offers back only money no sale still needs.** Staff reopen this box's
+  bill, take every dish off and print. The agency then holds 30.00, which is right. If one 30.00 payment covered both
+  receipts, neither the bill nor the overpaid list offers it back, and taking the last dish off closes the bill once
+  staff confirm. Cash taken on both boxes is still offered. It can still offer money nobody overpaid:
+  - when the bill had more than one payment here (10.00 by a card both boxes counted and 20.00 cash on each: 30.00
+    offered, 20.00 due), or an advance;
+  - while only some of the dishes are off, or when a dish is sold on the bill afterwards;
+  - when the day close set part of the one payment aside (25.00 paid for 20.00 of food: 5.00 offered);
+  - when the old box gave money back from the card charge both boxes counted (10.00 given back there: 10.00 offered
+    here again).
 - **A double correction cannot be put right** with today's buttons.
 - **A double sale can be put right only from this box's receipt.** The old box's came back without its dishes. Two
   cases are not finished: when this box split the bill, each of its receipts must be cancelled, and the alert names

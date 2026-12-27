@@ -278,14 +278,29 @@ export function advanceExcessCents(tx: Transaction, billId: string): number {
 export const wholeOverpaidSql = (sale: SQL, bill: SQL) =>
   sql`${undecidedCentsSql(sale, bill)} + ${advanceExcessCentsSql(sale, bill)}`;
 
+/** The part of `kept` that pays another box's sale of the bill, in cents, once this box's sale is cancelled:
+ * when the bill had one payment here, and no other box's sale of it holds one. Such a sale was never paid, or
+ * this box's payment paid it too. */
+export function paidForReturnedSql(kept: SQL, bill: SQL): SQL {
+  return sql`max(0, coalesce((select max(min(${kept}, rs.total + coalesce((select sum(rc.total) from sales rc
+      where ${correctivesOf(sql`rc`, sql`rs.id`)}), 0)))
+    from returned_sale_bills rl join sales rs on rs.id = rl.sale_id where rl.working_order_id = ${bill}
+      and (select count(*) from bill_payments op where op.working_order_id = ${bill} and op.state = 'received') = 1
+      and not exists (select 1 from returned_sale_bills rp join tenders rt on rt.sale_id = rp.sale_id
+        where rp.working_order_id = ${bill})), 0))`;
+}
+
 /** What the bill owes on its sale, in cents: the sale's total and its correctives', excluding advance reversals
- * outside a reopening. A reopened bill already refunds those on the advance itself. Subtract {@link keptCentsSql}. */
+ * outside a reopening. A reopened bill already refunds those on the advance itself. Subtract {@link keptCentsSql},
+ * less {@link paidForReturnedSql}. */
 function beforeHeldSql(sale: SQL, bill: SQL): SQL {
-  return sql`(select os.total + coalesce((select sum(oc.total +
+  return sql`(select own.due - own.kept
+      + iif(own.due = 0, ${paidForReturnedSql(sql`own.kept`, bill)}, 0)
+    from (select os.total + coalesce((select sum(oc.total +
       case when exists(select 1 from bill_reopenings brc where brc.corrective_sale_id = oc.id)
         then 0 else ${deductedBySql(sql`oc.id`)} end)
-      from sales oc where ${correctivesOf(sql`oc`, sql`os.id`)}), 0) - ${keptCentsSql(sale, bill)}
-    from sales os where os.id = ${sale})`;
+      from sales oc where ${correctivesOf(sql`oc`, sql`os.id`)}), 0) as due, ${keptCentsSql(sale, bill)} as kept
+      from sales os where os.id = ${sale}) own)`;
 }
 
 /** Whether the bill `bill`, holding no money set aside (`held`), has kept more on its sale `sale` than
