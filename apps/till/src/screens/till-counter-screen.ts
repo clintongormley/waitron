@@ -165,7 +165,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
   @property({ attribute: false }) live?: TillLiveConnection;
   @property({ attribute: false }) refreshFloorOrders?: () => void;
-  @state() private floorBasket = false;
+  @state() private floorBasket: false | "manual" | "automatic" = false;
   @state() private menuOpen = false;
   @state() private weigher: Element | null = null;
   @property({ type: Boolean, reflect: true }) wide = false;
@@ -433,8 +433,6 @@ export class TillCounterScreen extends LitElement {
     else this.customItemOpen = true;
   }
 
-  /** Asks for the PIN of someone who holds `order.custom_item` for the basket's unsaved custom
-   * lines; true once a right PIN is the store's approval. Closed or cancelled, false. */
   askCustomItemApproval(prompt: StringKey): Promise<boolean> {
     this.#closeCustomItemPin();
     return new Promise((answer) => {
@@ -941,7 +939,7 @@ export class TillCounterScreen extends LitElement {
 
   openBasket(view: "basket" | "menu"): void {
     if (!this.store.persisted && view === "basket") this.store.unplaced = false;
-    this.floorBasket = true;
+    this.floorBasket = view === "menu" ? "automatic" : "manual";
     this.#emit("counter-pane", { pane: "basket" });
     if (view === "menu" && !this.wide) void this.#showMenu(true);
   }
@@ -956,7 +954,7 @@ export class TillCounterScreen extends LitElement {
       return this.returnToOverview();
     const menu = pane === "menu" && !this.wide;
     if (this.menuOpen !== menu) void this.#showMenu(menu, true);
-    this.floorBasket = pane === "basket" || menu;
+    this.floorBasket = pane === "basket" || menu ? "manual" : false;
     return this.#paidOrder.restore(pane);
   }
 
@@ -966,7 +964,8 @@ export class TillCounterScreen extends LitElement {
     return (
       !this.paidPane &&
       this.counterFloor &&
-      !this.floorBasket &&
+      (!this.floorBasket ||
+        (this.floorBasket === "automatic" && (this.ordersUnreachable || this.ordersReadFailed))) &&
       !this.orderInFlight &&
       this.stage === "order" &&
       !this.store.persisted &&

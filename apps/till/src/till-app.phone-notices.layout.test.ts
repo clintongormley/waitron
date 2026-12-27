@@ -582,3 +582,26 @@ it.each([390, 1024])(
     expect(list.shadowRoot!.activeElement).toBe(row);
   },
 );
+
+it.each([true, false])(
+  "offers Try again on a new 390 px phone when the box answers: %s",
+  async (answers) => {
+    localStorage.removeItem(
+      "waitron.orderStart." + JSON.stringify(["https://box.deli.test", "till-dev"]),
+    );
+    const el = await phoneCounter(answers, true, answers ? undefined : listedOrders);
+    const retry = answers
+      ? el.shadowRoot!.querySelector<LitElement>(
+          "[data-refresh-notice=both][data-active] [data-refresh-retry]",
+        )
+      : el
+          .shadowRoot!.querySelector("wt-banner[data-no-box]")
+          ?.shadowRoot?.querySelector<LitElement>("wt-button[part=action]");
+    expect(retry?.textContent?.trim()).toBe(t("server.try_again"));
+    const attempts = () =>
+      answers ? vi.mocked(el.api.listCounterWaiting).mock.calls.length : probes;
+    const before = attempts();
+    await userEvent.click(retry!, { timeout: 1500 });
+    await vi.waitFor(() => expect(attempts()).toBeGreaterThan(before));
+  },
+);
