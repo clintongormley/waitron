@@ -1,6 +1,6 @@
 import { filingWarning } from "./filing-warning.js";
 import { mountSetupRoutes } from "./boot-setup.js";
-import { createProblemReportStore } from "./problem-report-store.js";
+import { createBoxReports } from "./box-reports.js";
 import type { MiddlewareHandler } from "hono";
 import { attachRequestReceiveLimits } from "./request-receive-limits.js";
 import type { DriveHost } from "./drive-backup-files.js";
@@ -51,10 +51,9 @@ import { cloudConnectionJob } from "./cloud-worker.js";
 import { createCloudBootConnection, cloudVenueSettings } from "./cloud-boot-connection.js";
 import { emergencySpareReader } from "./cloud-emergency-spare.js";
 import { cloudMove } from "./cloud-handover-box.js";
-import { cloudErrorReportsJob, createCloudErrorReports } from "./cloud-error-reports.js";
-import { cloudProblemReportsJob, createCloudProblemReports } from "./cloud-problem-reports.js";
+import { cloudErrorReportsJob } from "./cloud-error-reports.js";
+import { cloudProblemReportsJob } from "./cloud-problem-reports.js";
 import { mountProblemReportApi } from "./problem-report-api.js";
-import { replyReporter } from "./unreadable-reply-reports.js";
 import { writeTunnelConfiguration } from "./cloud-tunnel.js";
 import { suggestionsJob } from "./content-suggestion-runner.js";
 import { loadCloudOrigin, loadCloudSignInCallback } from "./cloud-client.js";
@@ -3847,25 +3846,18 @@ async function bootServer(
     log("warn", "cloud.replacement_resume_failed", { errorCode: codeOf(error) });
   }
   cloudServing = cloudPrimary;
-  const errorReports = createCloudErrorReports({
-    ...cloudReportOptions,
-    connection: cloudConnection,
-  });
-  const problemReportsWritable = () => cloudPrimary() && diskFull.since() === null;
-  const problemReports = cloudConnection
-    ? createCloudProblemReports({
-        ...cloudReportOptions,
-        nodeId: node.nodeId,
-        version: release.bundled ? release.version : null,
-        paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
-        isPrimary: problemReportsWritable,
-        now,
-        log,
-        connection: cloudConnection,
-      })
-    : undefined;
-  const saved = createProblemReportStore(config.stateDir, problemReportsWritable, now);
-  const reportUnreadableReply = replyReporter(config.stateDir, release, saved, errorReports, log);
+  const { errorReports, problemReportsWritable, problemReports, saved, reportUnreadableReply } =
+    createBoxReports({
+      ...cloudReportOptions,
+      nodeId: node.nodeId,
+      release,
+      paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
+      isPrimary: cloudPrimary,
+      diskFull,
+      now,
+      log,
+      connection: cloudConnection,
+    });
   mountProblemReportApi(
     app,
     {
