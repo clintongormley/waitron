@@ -83,8 +83,6 @@ async function handover(db: NodeDatabase, source: string) {
     successorNodeId:
       restrictions?.find((row) => row.nodeId === source)?.successorNodeId ??
       outgoing?.find((row) => row.nodeId === source)?.destinationNodeId ??
-      restrictions?.[0]?.successorNodeId ??
-      outgoing?.[0]?.destinationNodeId ??
       null,
     ask:
       !restrictions ||
@@ -110,8 +108,9 @@ export async function restoreHandover(roots: Roots, source: string) {
 }
 
 export async function requireSuccessorGone(roots: Roots, source: string, confirmed: boolean) {
+  if (confirmed) return;
   const { successorNodeId } = await restoreHandover(roots, source);
-  if (successorNodeId !== undefined && !confirmed)
+  if (successorNodeId !== undefined)
     throw new AppError("restore.successor_unconfirmed", { successorNodeId });
 }
 

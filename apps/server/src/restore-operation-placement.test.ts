@@ -216,6 +216,7 @@ it("reports a blocked scratch folder when a journal requires a private copy", as
   await writeFile(join(deps.venueDir, "node.db-journal"), "");
   await writeFile(join(deps.stateDir, "scratch"), "blocked");
   await expect(requireSuccessorGone(deps, NODE, false)).rejects.toMatchObject({ code: "ENOTDIR" });
+  await requireSuccessorGone(deps, NODE, true);
 });
 
 it.each(["restriction", "operations", "events"])(
@@ -270,12 +271,17 @@ it.each(["outgoing", "incoming", "abandoned", "event", "empty id", "damaged"])(
       });
       await suite.node.archiveTo(local);
     }
+    if (kind === "outgoing")
+      await expect(requireSuccessorGone(deps, NODE, false)).rejects.toMatchObject({
+        code: "restore.successor_unconfirmed",
+        params: { successorNodeId: successor },
+      });
     const check = requireSuccessorGone(deps, kind === "empty id" ? "" : successor, false);
     if (kind === "incoming" || kind === "abandoned") await expect(check).resolves.toBeUndefined();
     else
       await expect(check).rejects.toMatchObject({
         code: "restore.successor_unconfirmed",
-        params: { successorNodeId: kind === "outgoing" ? successor : null },
+        params: { successorNodeId: null },
       });
   },
 );
