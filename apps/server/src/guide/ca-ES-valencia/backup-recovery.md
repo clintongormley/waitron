@@ -150,6 +150,13 @@ continga el fitxer, prémer **Torna a cercar** i triar-lo a la mateixa llista. U
 una memòria USB o una unitat. Després, escriu la clau mestra del fitxer a **Clau mestra** o tria el paquet de
 recuperació que la conté.
 
+Si tens còpies a Waitron Cloud, també en pots descarregar una com a fitxer. Inicia sessió a Waitron Cloud
+amb el compte propietari del local, obri el local i, a **Copias de seguridad** (en anglés, **Backups**), tria
+**Descargar** (en anglés, **Download**) al costat de la còpia que vulgues, si pot ser una de marcada com a
+**Verificada** (en anglés, **Verified**). Si Cloud t’ho demana, verifica la identitat. No canvies el nom del
+fitxer: el servidor reconeix pel nom els fitxers d’una memòria USB. Al servidor nou, tria **Puja un fitxer** o
+connecta la memòria, com s’explica més amunt. El fitxer s’obri amb la clau mestra d’aquella còpia.
+
 Per a Waitron Cloud, tria **Restaura des d’una còpia de seguretat** i després **Restaura des de Waitron Cloud**. Tria
 **Inicia la recuperació de Cloud**. Amb **Obri Waitron Cloud**, introduïx al compte de Waitron Cloud el codi que
 mostra la pàgina i aprova la sol·licitud. Torna al servidor i tria **Comprova l’aprovació**.

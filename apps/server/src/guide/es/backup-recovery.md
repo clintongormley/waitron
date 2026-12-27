@@ -131,6 +131,13 @@ disco que contenga el archivo, pulsar **Buscar de nuevo** y elegirlo en la misma
 de más de 4 GB necesita una memoria USB o un disco. Después, escribe la clave maestra del archivo en
 **Clave maestra** o elige el paquete de recuperación que la contiene.
 
+Si guardas copias en Waitron Cloud, también puedes descargar una como archivo. Inicia sesión en Waitron
+Cloud con la cuenta propietaria del local, abre el local y, en **Copias de seguridad**, elige **Descargar**
+junto a la copia que quieras, a ser posible una marcada como **Verificada**. Si Cloud te lo pide, verifica
+tu identidad. No cambies el nombre del archivo: el servidor reconoce por su nombre los archivos de una
+memoria USB. En el servidor nuevo, elige **Subir un archivo** o conecta la memoria, como se explica arriba.
+El archivo se abre con la clave maestra de esa copia.
+
 Para una copia en tu propio almacenamiento, introduce el **Nombre del bucket**, la región, la carpeta
 y las dos claves de acceso. Si usas un proveedor distinto de Amazon S3, introduce también la dirección
 de almacenamiento. Elige **Buscar copias**. Comprueba la fecha y, si hay copias de varios servidores,

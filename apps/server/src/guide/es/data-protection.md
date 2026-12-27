@@ -481,7 +481,7 @@ configuración para poner en marcha otro local.
   recientes y las de más de 30 días, salvo que cambies esos ajustes. Después de una restauración, las copias
   anteriores a ella se conservan 90 días, o hasta que cambies cualquiera de esos dos ajustes, si lo haces antes. Si guardas copias en Waitron
   Cloud, las diarias se borran al cabo de unos 30 días y las mensuales al cabo de unos
-  12 meses, pero se conserva la última copia válida. El servidor conserva durante una hora la copia preparada para descargar; tú decides cuánto tiempo conservas el archivo descargado. Antes de una copia, cuando
+  12 meses, pero se conserva la última copia válida. Si conectas el servidor nuevo al local con el que practicaste, todas sus copias de preparación se borran a los 30 días, incluida la última válida ([Pasar a ventas reales](going-live.md#connect-cloud)). El servidor conserva durante una hora la copia preparada para descargar; tú decides cuánto tiempo conservas el archivo descargado. Antes de una copia, cuando
   al disco del servidor le quedan menos de unos 2 GB libres, o al arrancar con el disco lleno, también puede borrar sus copias más antiguas de las carpetas
   de ese disco, nunca la más reciente de cada una. Durante un tiempo después de que el servidor ponga
   su propio reloj en hora, conserva algunas de las copias fechadas con el reloj equivocado o las borra las

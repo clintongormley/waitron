@@ -121,6 +121,12 @@ You can also plug a USB stick or drive that holds the file into the box, choose 
 choose the file in the same list. For a local file over 4 GB, use a USB stick or drive. Then type the file's
 master key in **Master key** or choose the recovery pack that holds it.
 
+If you keep copies in Waitron Cloud, you can also download one as a backup file. Sign in to Waitron
+Cloud with the account that owns the venue, open the venue and, under **Backups**, choose **Download**
+beside the copy you want, if possible one marked **Verified**. If Cloud asks, verify your identity.
+Keep the file's name as it is: the box recognises the files on a USB stick by their names. On the new
+box, choose **Upload a file** or plug in the stick, as above. The file opens with that copy's master key.
+
 For a backup in your own storage, enter the **Bucket name**, region, folder and both access keys.
 If you use a provider other than Amazon S3, enter its storage address too. Choose **Find backups**.
 Check the date and, if you see backups from several boxes, the box number. Choose the backup
