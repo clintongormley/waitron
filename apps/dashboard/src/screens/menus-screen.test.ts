@@ -5092,8 +5092,7 @@ describe("the Structure tree", () => {
         const el = await mountLunch();
         await pressSelect(el);
         await tick(el, "m-burger");
-        const left = () =>
-          q(el, '[data-test="selection-move"]')!.getBoundingClientRect().left;
+        const left = () => q(el, '[data-test="selection-move"]')!.getBoundingClientRect().left;
         const before = left();
         await tick(el, "m-drinks");
         expect(text(q(el, '[data-test="selected-count"]'))).toBe("2 seleccionados");
