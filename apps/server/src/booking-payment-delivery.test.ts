@@ -131,7 +131,13 @@ describe("the ways a booking payment's document can go", () => {
     await switchOff((await receiptPrinter(venue())).id);
 
     const barRow = { id: bar.id, name: bar.name, paper: "80mm", switchedOff: false };
+    const [drawer] = await venue()
+      .db.select({ id: printers.id, name: printers.name })
+      .from(printers)
+      .where(eq(printers.hasCashDrawer, true));
+    expect(drawer!.name).toBe("Receipt printer");
     expect(await choices()).toEqual({
+      drawers: [drawer],
       receipt: { printers: [barRow], startsOn: bar.id },
       invoice: {
         printers: [

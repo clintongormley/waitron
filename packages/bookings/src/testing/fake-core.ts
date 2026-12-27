@@ -97,6 +97,7 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
   const fake: FakeCore = {
     issued,
     ways: {
+      drawers: [],
       receipt: { printers: [], startsOn: null },
       invoice: { printers: [], startsOn: null },
       emailAvailable: false,

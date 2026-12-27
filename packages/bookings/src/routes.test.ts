@@ -919,6 +919,7 @@ describe("Bookings API: a booking's payments", () => {
   ] as const)("with %s, a %s payment naming no way is %s", async (_, kind, outcome, works) => {
     const { ctx, core, managerCookie } = await setupVenue();
     core.ways = {
+      drawers: [],
       receipt: NO_WAY,
       invoice: "invoice" in works ? { printers: [OFFICE], startsOn: PRINTER_ID } : NO_WAY,
       emailAvailable: "emailAvailable" in works,
@@ -961,6 +962,7 @@ describe("Bookings API: a booking's payments", () => {
   it("reads the ways a payment's document can go, for the booking's table", async () => {
     const { ctx, core, managerCookie } = await setupVenue();
     core.ways = {
+      drawers: [],
       receipt: NO_WAY,
       invoice: { printers: [OFFICE], startsOn: PRINTER_ID },
       emailAvailable: true,

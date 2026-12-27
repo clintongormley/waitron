@@ -31,6 +31,7 @@ export interface BookingDocumentPrinters {
 
 /** The ways a booking payment's document can go now. */
 export interface BookingPaymentDelivery {
+  drawers: { id: string; name: string }[];
   receipt: BookingDocumentPrinters;
   invoice: BookingDocumentPrinters;
   emailAvailable: boolean;
