@@ -78,9 +78,7 @@ export function discountsMatch(
   expected: Decimal | undefined,
   discounts: readonly PendingDiscountView[] = [],
 ) {
-  const total = sumDecimals(
-    discounts.filter((d) => d.holds === "yes").map((d) => decimal(d.takes)),
-  );
+  const total = sumDecimals(discounts.map((d) => decimal(d.takes)));
   return compareDecimal(expected ?? decimal("0"), total) === 0;
 }
 

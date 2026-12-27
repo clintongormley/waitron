@@ -619,6 +619,10 @@ describe("till-app: Pay for items on a bill of their own", () => {
     const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
     await expect.poll(() => ticket.paidTable?.retry).toBeTypeOf("function");
     expect(ticket.paidTable?.items?.remaining).toBeUndefined();
+    vi.mocked(api.getPartyBills).mockRejectedValueOnce(new Error());
+    await ticket.paidTable!.retry!();
+    await flush(el);
+    expect(ticket.paidTable?.items?.remaining).toBeUndefined();
     stale = false;
     await ticket.paidTable!.retry!();
     await expect

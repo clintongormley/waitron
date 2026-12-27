@@ -394,15 +394,17 @@ it.each([false, true])(
   async (counter) => {
     const api = new TillApi();
     const lines = [
-      line({ id: "a", name: "Lunch", lineNo: 1, unitPriceGross: "20.00" }),
-      line({ id: "extra", name: "Cheese", lineNo: 4, parentLineNo: 1, unitPriceGross: "2.00" }),
+      line({ id: "a", name: "Lunch", lineNo: 1, unitPriceGross: "20.90" }),
+      line({ id: "extra", name: "Cheese", lineNo: 4, parentLineNo: 1, unitPriceGross: "1.10" }),
       line({ id: "b", name: "Salad", lineNo: 2, unitPriceGross: "15.00" }),
     ];
     const dish = {
       ...heldMenu,
       id: "d1",
-      holds: "yes" as const,
-      percentBp: 500,
+      holds: "cut_down" as const,
+      percentBp: null,
+      action: "discount_amount" as const,
+      amount: "3.00",
       takes: "1.10",
       target: { kind: "line" as const, lineId: "extra" },
       lines: [{ lineId: "extra", takes: "1.10" }],
@@ -412,6 +414,7 @@ it.each([false, true])(
       {
         ...dish,
         id: "d2",
+        holds: "yes" as const,
         target: { kind: "bill" as const },
         action: "discount_amount" as const,
         lines: [],
@@ -482,11 +485,9 @@ it.each([false, true])(
       host,
     );
     const discountsShown = [...host.querySelectorAll("till-bill-discount-row")];
-    await Promise.all(discountsShown.map((row) => row.updateComplete));
+    const dishes = [...host.querySelectorAll("wt-dish-pick-row")];
+    await Promise.all([...dishes, ...discountsShown].map((row) => row.updateComplete));
     const rows = [...host.querySelectorAll("wt-dish-pick-row, till-bill-discount-row")];
-    await Promise.all(
-      [...host.querySelectorAll("wt-dish-pick-row")].map((row) => row.updateComplete),
-    );
     const edges = rows.map(
       (row) =>
         row
@@ -507,7 +508,7 @@ it.each([false, true])(
       0,
     );
     expect(cents).toBe(Number(balance.outstanding) * 100);
-    expect([...host.querySelectorAll("wt-dish-pick-row")].map((row) => row.label)).toEqual([
+    expect(dishes.map((row) => row.label)).toEqual([
       "Lunch",
       "Salad",
       "Booking payment",
