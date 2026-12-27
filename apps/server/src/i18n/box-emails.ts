@@ -384,3 +384,26 @@ export const BACKUP_DOWNLOADED_EMAIL_WORDS = {
     text: "{editorName} ha descargado una copia de seguridad el {downloadedAt}. Contiene los datos de ventas y personal.",
   },
 } as const satisfies MailCopy;
+
+export const FILING_WARNING_WORDS = {
+  en: {
+    subject: "{venue}: the tax agency may not have some invoices",
+    text: "Some invoices from {venue} may not be registered with the tax agency (AEAT). The reason is in Alerts, in the dashboard.",
+  },
+  es: {
+    subject: "{venue}: puede que la Agencia Tributaria no tenga algunas facturas",
+    text: "Puede que algunas facturas de {venue} no consten en la Agencia Tributaria (AEAT). El motivo está en Avisos, en el panel de gestión.",
+  },
+  "ca-ES": {
+    subject: "{venue}: pot ser que l’Agència Tributària no tingui algunes factures",
+    text: "Pot ser que algunes factures de {venue} no constin a l’Agència Tributària (AEAT). El motiu és a Avisos, al tauler.",
+  },
+  "ca-ES-valencia": {
+    subject: "{venue}: pot ser que l’Agència Tributària no tinga algunes factures",
+    text: "Pot ser que algunes factures de {venue} no consten a l’Agència Tributària (AEAT). El motiu està en Avisos, al tauler.",
+  },
+  "gl-ES": {
+    subject: "{venue}: pode que a Axencia Tributaria non teña algunhas facturas",
+    text: "Pode que algunhas facturas de {venue} non consten na Axencia Tributaria (AEAT). O motivo está en Avisos, no panel.",
+  },
+};

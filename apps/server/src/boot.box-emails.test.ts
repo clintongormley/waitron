@@ -1,3 +1,7 @@
+import * as returns from "./return-stop-alert.js";
+import { refusedInvoices, type ReturnStops } from "./return-stop-alert.js";
+import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
+import { writeNodeMembership } from "@waitron/db";
 import * as cloudClient from "./cloud-client.js";
 import * as liveApi from "./live-api.js";
 import { runTestJob } from "./testing/run-job.js";
@@ -1675,3 +1679,47 @@ describe("the running server's notice and email checks", () => {
     }
   });
 });
+
+it("warns about old invoices only while a listed box has a refused return", async () => {
+  const stops: ReturnStops = new Map();
+  const warning = () => withTransaction(suite.db, (tx) => refusedInvoices(tx, stops));
+  await writeNodeMembership(
+    suite.db,
+    signedMembershipDoc(1, {
+      nodes: [
+        { nodeId: "A", contactUrl: "https://a", standing: "serving-primary" },
+        { nodeId: "B", contactUrl: "https://b", standing: "sell-only" },
+        { nodeId: "C", contactUrl: "https://c", standing: "evicted" },
+      ],
+    }),
+  );
+  const since = new Date();
+  stops.set("C own", { nodeId: "C", since, why: undefined });
+  stops.set("B own", { nodeId: "B", since, why: "hours" });
+  stops.set("B others", { nodeId: "B", since, why: "clock" });
+  expect(await warning()).toBe(false);
+  stops.set("B own", { nodeId: "B", since, why: "differs" });
+  expect(await warning()).toBe(true);
+  stops.set("B others", { nodeId: "B", since, why: undefined });
+  stops.delete("B own");
+  expect(await warning()).toBe(true);
+  stops.delete("B others");
+  expect(await warning()).toBe(false);
+});
+
+it.each([false, true])(
+  "checks refused returns for the filing warning only when filing is enabled (%s)",
+  async (enabled) => {
+    const venue = await setupVenue(suite.db);
+    const booted: Booted = {};
+    const read = vi.spyOn(returns, "refusedInvoices").mockResolvedValue(true);
+    try {
+      await bootServer(booted, venue, enabled ? { intent: "live", development: false } : undefined);
+      expect(await holder.deps!.filingWarning!()).toBe(enabled);
+      expect(read.mock.calls.length > 0).toBe(enabled);
+    } finally {
+      read.mockRestore();
+      await shutDown(booted);
+    }
+  },
+);

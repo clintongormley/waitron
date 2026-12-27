@@ -10,7 +10,7 @@ import type { HeardHoldings } from "./old-box-holdings.js";
 import { startResetOrderDuty } from "./reset-order-duty.js";
 import { readReplacedResetPhase } from "./replaced-reset.js";
 import { mountReturnRecordsApi } from "./return-records-api.js";
-import { returnStopAlertSource, type ReturnStops } from "./return-stop-alert.js";
+import { refusedInvoices, returnStopAlertSource, type ReturnStops } from "./return-stop-alert.js";
 import { mountResetOrderApi } from "./reset-order-api.js";
 import { CLOUD_STAFF_CERT_FILE, SERVER_PEM_FILE, TAX_OFFICE_DOWNLOADS_DIR } from "@waitron/store";
 import {
@@ -3438,6 +3438,13 @@ async function bootServer(
   const readLastOfferedUpgrade = () =>
     upgradeResultCache.get("result", async () => (await hostClient.lastOfferedUpgrade?.()) ?? null);
   const boxEmails = createBoxEmailDuty({
+    filingWarning: async () => {
+      const read = enabledFiscal.outbox?.needsAttention;
+      if (!filesRecords() || !read) return false;
+      return db.withWriteLock(
+        async () => (await read(db, node.nodeId)) || (await refusedInvoices(db, returnStops)),
+      );
+    },
     db,
     now,
     disk: diskFull,

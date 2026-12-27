@@ -580,3 +580,26 @@ it.each(["readThemeLogo", "mailLogo"] as const)(
     }
   },
 );
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+  "delivers the filing warning to the manager in %s",
+  async (locale) => {
+    await suite.db
+      .update(persons)
+      .set(withFoldedPersonChanges({ locale }))
+      .where(eq(persons.id, personId));
+    await queue("fiscal.filing_warning", { incident: false });
+    await runMailPass(deps);
+    const language = locale === "en-GB" ? "en" : locale === "es-ES" ? "es" : locale;
+    const words = boxEmailMessage("fiscal.filing_warning", language, "Corner Bistro");
+    expect(deps.send).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        to: "manager@example.test",
+        subject: words.subject,
+        text: expect.stringContaining(words.text),
+        html: expect.stringContaining(words.text),
+      }),
+    );
+  },
+);

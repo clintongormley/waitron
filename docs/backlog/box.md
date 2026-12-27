@@ -324,6 +324,8 @@ and inbox. Include consent and withdrawal, precedence for a saved mail server, t
 and the PDF's unchanged bytes. The box requires a paid grant from the paired test service.
 Production delivery also needs provider qualification and the processor terms.
 
+Allow the manager warning about missing invoices through Cloud email (A2477, D779). Until then it needs the restaurant’s mail server.
+
 Slice 1b covers the replaced-box, unusable-clock and full-disk alerts. Add a way to resend paid mail held during a pause,
 after **Resume sending** (A1787).
 

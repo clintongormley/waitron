@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { nodes, readNodeMembership } from "@waitron/db";
+import { nodes, readNodeMembership, type Transaction } from "@waitron/db";
 import type { AlertSource, OngoingAlert } from "@waitron/module";
 import { codeOf } from "@waitron/server-kit";
 import { hasCode, isAppError } from "@waitron/shared";
@@ -66,10 +66,7 @@ export function returnStopAlertSource(stops: ReturnStops): AlertSource {
     permission: "fiscal.view",
     async read({ tx }) {
       const alerts = new Map<string, OngoingAlert>();
-      const chart = stops.size > 0 ? await readNodeMembership(tx) : null;
-      for (const { nodeId, since, why } of stops.values()) {
-        const listed = chart?.body.nodes.find((row) => row.nodeId === nodeId);
-        if (listed === undefined || listed.standing === "evicted") continue;
+      for (const { nodeId, since, why } of await listedStops(tx, stops)) {
         const shown = alerts.get(nodeId);
         if (shown && (why === "hours" || shown.params.hours !== true)) continue;
         const [box] = await tx.select({ name: nodes.name }).from(nodes).where(eq(nodes.id, nodeId));
@@ -90,4 +87,16 @@ export function returnStopAlertSource(stops: ReturnStops): AlertSource {
       return [...alerts.values()];
     },
   };
+}
+
+async function listedStops(tx: Transaction, stops: ReturnStops) {
+  const chart = stops.size > 0 ? await readNodeMembership(tx) : null;
+  return [...stops.values()].filter(({ nodeId }) => {
+    const listed = chart?.body.nodes.find((row) => row.nodeId === nodeId);
+    return listed !== undefined && listed.standing !== "evicted";
+  });
+}
+
+export async function refusedInvoices(tx: Transaction, stops: ReturnStops) {
+  return (await listedStops(tx, stops)).some(({ why }) => why !== "hours" && why !== "clock");
 }
