@@ -100,7 +100,7 @@ export const giveBackDialogStyles = css`
   }
 
   wt-top-bar[data-wrap-back]::part(back-label) {
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     text-wrap: wrap;
   }
 

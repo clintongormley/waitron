@@ -29,9 +29,8 @@ export const basqueRefunds = {
   "give_back.what_for": "Zergatik egin nahi duzu itzulketa?",
   "give_back.dishes": "Platerak",
   "give_back.goodwill": "Zenbateko bat",
-  "give_back.extra": "Gehiegi ordaindutakoa",
-  "give_back.day_close":
-    "Gehiegi ordaindutakoa: {total}. Eguna ixtean {held} eta geroztik {extra}.",
+  "give_back.extra": "Gehiegi ordainduta",
+  "give_back.day_close": "Gehiegi ordainduta: {total}. Eguna ixtean {held} eta geroztik {extra}.",
   "give_back.which": "Zein plater?",
   "give_back.use_cancel":
     "Platera oraindik zerbitzatu ez bada, utzi bertan behera eskaeran, ahal baduzu.",

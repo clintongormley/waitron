@@ -2880,6 +2880,31 @@ describe("sending", () => {
       }
     return [...lines.entries()].sort(([a], [b]) => a - b).map(([, line]) => line);
   }
+  it.each(["3.00", "1.00", "0.00"])(
+    "keeps words whole in the Basque back link with a %s tip at phone width",
+    async (tipLeft) => {
+      const viewport = { width: innerWidth, height: innerHeight };
+      onTestFinished(() => page.viewport(viewport.width, viewport.height));
+      await page.viewport(390, 844);
+      setLocale("eu-ES");
+      const { el } = await mount(withView({ ways: [{ ...CARD, tipLeft }] }));
+      await choose(el, "extra");
+      const title = heading(el);
+      await reason(el, "complaint");
+      await openRefundMethod(el);
+      const bar = root(el).querySelector("wt-top-bar")!;
+      await bar.updateComplete;
+      await document.fonts.ready;
+      const back = bar.shadowRoot!.querySelector<HTMLElement>(".back-label")!;
+      expect(
+        drawnLines(back)
+          .map((line) => line.trim())
+          .join(" "),
+      ).toBe(title);
+      expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth);
+    },
+  );
+
   it.each([
     ["en", "opening"],
     ["es", "opening"],
