@@ -115,7 +115,7 @@ async function saveName(el: HTMLElementTagNameMap["department-dialogs"], name: s
   await el.updateComplete;
   departmentSave(el).click();
 }
-async function listTable(shell: HTMLElementTagNameMap["venue-departments-shell"]) {
+async function listTable(shell: HTMLElement) {
   const list = shell.shadowRoot!.querySelector("departments-list")!;
   await list.updateComplete;
   const table = list.shadowRoot!.querySelector("wt-data-table")!;
@@ -309,8 +309,8 @@ it.each(["cancel", "save"] as const)(
   },
 );
 it("cancelling zone Edit returns focus to the originating zone menu", async () => {
-  const { shell } = await mount();
-  const { table } = await listTable(shell);
+  const { shell } = await mount("/venue-operations/department/d1");
+  const { table } = await listTable(await departmentForm(shell));
   const action = table.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-zone-z1]")!;
   const menu = action.closest("wt-row-actions")!;
   await menu.updateComplete;
@@ -327,8 +327,15 @@ it("cancelling zone Edit returns focus to the originating zone menu", async () =
   await editor.updateComplete;
   const cancel = editor.shadowRoot!.querySelector("wt-button[slot=cancel]")!;
   await userEvent.click(page.elementLocator(cancel));
-  await expect.poll(() => location.pathname).toBe("/venue-operations");
-  await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
+  await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
+  const returned = await listTable(await departmentForm(shell));
+  const restored = returned.table
+    .shadowRoot!.querySelector("[data-test=edit-zone-z1]")!
+    .closest("wt-row-actions")!;
+  await restored.updateComplete;
+  await expect
+    .poll(() => restored.shadowRoot!.activeElement)
+    .toBe(restored.shadowRoot!.querySelector("button"));
 });
 it("a late refresh refusal does not hide a newer successfully delivered snapshot", async () => {
   const { shell } = await mount();
@@ -643,4 +650,30 @@ it("a retained zone draft cannot save twice while its first write is refreshing"
   expect(save.variant).toBe("primary");
   expect(field.value).toBe("Newer");
   expect(field.isConnected).toBe(true);
+});
+
+it("saving a renamed zone returns focus to its row on Details after the rows reorder", async () => {
+  const { shell, loaded } = await mount();
+  const { table } = await listTable(shell);
+  table.shadowRoot!.querySelector<HTMLElement>("[data-test=open-department-d1]")!.click();
+  const details = await listTable(await departmentForm(shell));
+  await userEvent.click(
+    details.table.shadowRoot!.querySelector<HTMLElement>('[data-row-key="zone:z1"] .row-activate')!,
+  );
+  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")).not.toBeNull();
+  const editor = shell.shadowRoot!.querySelector("zone-edit-dialog")!;
+  await editor.updateComplete;
+  const next = view();
+  next.zones[0]!.name = next.floorZones[0]!.name = "Zoo";
+  loaded(next);
+  emit(editor.shadowRoot!.querySelector("[name=name]")!, "wt-change", { value: "Zoo" });
+  await editor.updateComplete;
+  departmentSave(editor).click();
+  await expect.poll(() => shell.model.zones[0]!.name).toBe("Zoo");
+  expect(location.pathname).toBe("/venue-operations/department/d1");
+  const returned = await listTable(await departmentForm(shell));
+  const root = returned.table.shadowRoot!;
+  await expect
+    .poll(() => root.activeElement?.closest("tr")?.getAttribute("data-row-key"))
+    .toBe("zone:z1");
 });
