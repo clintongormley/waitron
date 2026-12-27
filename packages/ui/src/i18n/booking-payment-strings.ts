@@ -1,6 +1,7 @@
 const line = "{purpose}: {kind} {number} · {amount} · {date}";
 
 const en = {
+  "booking.also": "Also booked:",
   "payment.receipt": "Receipt",
   "payment.full_invoice": "Full invoice",
   "payment.line": line,
@@ -17,6 +18,7 @@ const en = {
 export type BookingPaymentWords = typeof en;
 
 const es: BookingPaymentWords = {
+  "booking.also": "Otras reservas:",
   "payment.receipt": "Ticket",
   "payment.full_invoice": "Factura completa",
   "payment.line": line,
@@ -31,6 +33,7 @@ const es: BookingPaymentWords = {
 };
 
 const ca: BookingPaymentWords = {
+  "booking.also": "Altres reserves:",
   "payment.receipt": "Tiquet",
   "payment.full_invoice": "Factura completa",
   "payment.line": line,
@@ -45,6 +48,7 @@ const ca: BookingPaymentWords = {
 };
 
 const gl: BookingPaymentWords = {
+  "booking.also": "Outras reservas:",
   "payment.receipt": "Tícket",
   "payment.full_invoice": "Factura completa",
   "payment.line": line,
@@ -59,6 +63,7 @@ const gl: BookingPaymentWords = {
 };
 
 const eu: BookingPaymentWords = {
+  "booking.also": "Beste erreserbak:",
   "payment.receipt": "Tiketa",
   "payment.full_invoice": "Faktura osoa",
   "payment.line": line,

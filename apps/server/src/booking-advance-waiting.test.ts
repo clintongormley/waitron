@@ -2,6 +2,9 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
+import { receiptLabelsFor } from "@waitron/country-packs";
+import { readReceiptEmailDocument } from "./invoice-document.js";
+import { layoutA4Invoice } from "./invoice-layout.js";
 import { bookings } from "@waitron/bookings";
 import { saleLines, sales, tenders, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -138,6 +141,22 @@ async function billsOf(billId: string) {
 }
 
 describe("Booking payments waiting on the bill balance", () => {
+  it("keeps the booking payment method on the printed ticket and emailed attachment", async () => {
+    const { advanceSaleId } = await bookedParty(at, "Set dinner", { invoice: "ticket" });
+    const ticket = await readTicket(advanceSaleId);
+    const document = await inTx(venue(), (tx) =>
+      readReceiptEmailDocument(venue().backend, tx, venue().cfg, advanceSaleId),
+    );
+    const page = layoutA4Invoice(document).flatMap(({ elements }) =>
+      elements.flatMap((element) => (element.kind === "text" ? [element.text] : [])),
+    );
+    const labels = receiptLabelsFor("es-ES");
+    for (const lines of [printed(ticket), page]) {
+      expect.soft(lines.join(" ")).not.toContain(labels.card);
+      expect.soft(lines.join(" ")).toContain(labels.otherPayment);
+    }
+  });
+
   it("a till advance made a full invoice is never listed; a booking ticket made a full invoice is listed once, by the full invoice's number, and the rest's invoice names it", async () => {
     const tillBill = await seated("Group menu");
     const tillAdvance = await advance(tillBill, "20.00");

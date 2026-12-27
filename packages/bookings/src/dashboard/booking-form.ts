@@ -16,7 +16,8 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
-import { t } from "./strings.js";
+import { alsoBooked } from "@waitron/ui/src/booking-payment-line.js";
+import { guestsText, t } from "./strings.js";
 import { currentLocale, codeMessage } from "@waitron/dashboard-kit";
 import { createLabelComparator, isValidGuestCount, MAX_GUEST_COUNT } from "@waitron/shared";
 import type { Booking, BookingInput, BookingPatch, DashboardTable } from "./client.js";
@@ -79,7 +80,7 @@ export class BookingForm extends LitElement {
 
   @property({ attribute: false }) tables: DashboardTable[] = [];
 
-  /** The day the screen is showing; a create starts on it. */
+  @property({ attribute: false }) listBookings?: (date: string) => Promise<Booking[]>;
   @property() defaultDate = "";
 
   @property({ type: Boolean }) busy = false;
@@ -319,6 +320,26 @@ export class BookingForm extends LitElement {
     this.dispatchEvent(new CustomEvent("wt-close", { detail: {}, bubbles: true, composed: true }));
   }
 
+  #otherBookings() {
+    const { date, tableId, booking, listBookings } = this;
+    if (!this.open || !listBookings) return "";
+    const others = async () =>
+      (await listBookings(date))
+        .filter((b) => b.tableId === tableId && b.id !== booking?.id && b.status === "booked")
+        .map(({ contactName, bookingTime, partySize }) => ({
+          guestName: contactName,
+          time: bookingTime.slice(0, 5),
+          partySize,
+        }));
+    return alsoBooked(
+      [date, tableId, booking?.id],
+      currentLocale(),
+      others,
+      guestsText,
+      t("booking.load_failed"),
+    );
+  }
+
   override render() {
     const opening = this.#opening;
     const save = saveActionState(this.#scope);
@@ -422,6 +443,7 @@ export class BookingForm extends LitElement {
             .error=${tableError ?? ""}
             @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onTableChange(e, opening)}
           ></wt-combobox>
+          ${this.#otherBookings()}
 
           <wt-form-actions
             slot="footer"

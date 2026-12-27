@@ -1,3 +1,5 @@
+import { guard } from "lit/directives/guard.js";
+import { until } from "lit/directives/until.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
 import { fill } from "./i18n/bill-money-strings.js";
@@ -32,6 +34,33 @@ function words(locale: string): BookingPaymentWords {
   return Object.hasOwn(bookingPaymentWords, language)
     ? bookingPaymentWords[language as keyof typeof bookingPaymentWords]
     : bookingPaymentWords.en;
+}
+
+export type TableBooking = { time: string; guestName: string; partySize: number };
+
+export function alsoBooked(
+  [date, table, id]: [string, string, string | undefined],
+  locale: string,
+  read: () => Promise<TableBooking[]>,
+  guests: (row: { partySize: number }) => string,
+  failed: string,
+) {
+  if (!date || !table) return nothing;
+  return guard([date, table, id, locale], () =>
+    until(
+      read().then(
+        (rows) =>
+          rows.map(
+            (row) =>
+              html`<div part="also-booked">
+                ${words(locale)["booking.also"]} ${row.time} ${row.guestName}, ${guests(row)}
+              </div>`,
+          ),
+        () => failed,
+      ),
+      nothing,
+    ),
+  );
 }
 
 /** Each number, amount and date is kept whole, so the line breaks only between them. `href` makes

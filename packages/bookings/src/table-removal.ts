@@ -13,6 +13,7 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
         id: bookings.id,
         tableId: bookings.tableId,
         guestName: bookings.contactName,
+        partySize: bookings.partySize,
         date: bookings.bookingDate,
         time: bookings.bookingTime,
       })

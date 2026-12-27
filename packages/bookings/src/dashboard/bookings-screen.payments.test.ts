@@ -641,6 +641,43 @@ describe("a booking's payments", () => {
     expect(emailDialog(el).refusal).toBeUndefined();
   });
 
+  it.each([true, false])(
+    "names the missing receipt contact and links only for editors (%s)",
+    async (editor) => {
+      const el = await mount(
+        stubApi([{ ...ACME, payments: [F3] }], {
+          emailBookingPayment: vi.fn().mockRejectedValue({
+            code: "invoice_delivery.email_unavailable",
+            params: { receiptDepartmentId: "room" },
+          }),
+        }),
+      );
+      el.permissionContinuation = {
+        snapshot: () => ({
+          accountGeneration: 1,
+          authenticated: true,
+          permissions: editor ? ["venue.configure"] : [],
+        }),
+        subscribe: () => () => {},
+        signIn: async () => "stopped",
+        takeHandOver: () => undefined,
+      };
+      await clickEmail(el, "sale-f3");
+      const email = emailDialog(el);
+      await email.send!("accounts@acme.example");
+      await flush(el);
+      expect(email.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+        "The contact email address on receipts is missing.",
+      );
+      expect(
+        email
+          .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[variant=link]")
+          ?.shadowRoot?.querySelector("a")
+          ?.getAttribute("href"),
+      ).toBe(editor ? "/venue-operations/department/room/view/receipt" : undefined);
+    },
+  );
+
   it("keeps the Email dialog open with a refusal's message when the route refuses for another reason", async () => {
     const api = stubApi([{ ...ACME, payments: [F3] }], {
       emailBookingPayment: vi.fn().mockRejectedValue({ code: "server.internal" }),

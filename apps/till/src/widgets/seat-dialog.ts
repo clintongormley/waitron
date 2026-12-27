@@ -412,7 +412,6 @@ export class TillSeatDialog extends LitElement {
             .replace("{name}", () => name)}
         </wt-button>
       </wt-card>
-      <p class="walk-in-divider">${t("seat.or_walk_in")}</p>
     `;
   }
 
@@ -468,8 +467,9 @@ export class TillSeatDialog extends LitElement {
         ${loading ? this.#loadingFields() : nothing}
         <div class="fields" ?hidden=${loading}>
           ${!inPad && this.retryBookings ? firstReadNotice({ failed: "seat.bookings_failed" }, this.retryBookings, true) : nothing}
-          ${!inPad && this.warnings.length ? html`<div class="table-warning-bands">${this.warnings.map(bookingWarning)}</div>` : nothing}
           ${!inPad && this.booking != null ? this.#bookingCard(this.booking) : nothing}
+          ${!inPad && this.warnings.length ? html`<div class="table-warning-bands">${this.warnings.map(bookingWarning)}</div>` : nothing}
+          ${showBooking ? html`<p class="walk-in-divider">${t("seat.or_walk_in")}</p>` : nothing}
           ${
             inPad
               ? html`

@@ -79,6 +79,22 @@ const refused = (status: number, code: string, params: object = {}) => ({
   json: { code, params },
 });
 
+it("shows only the chosen table's live bookings that day, within the till's zones", async () => {
+  const id = await book();
+  const free = await book({ tableId: null });
+  await book({ bookingDate: addDay(day, 1) });
+  await book({ status: "cancelled" });
+  const list = () => read(`${id}/also-booked?tableId=${terrace}&date=${day}`);
+  await book({ bookingTime: "14:00:00", contactName: "Ron", partySize: 6 });
+  expect(await list()).toEqual({
+    status: 200,
+    json: [{ time: "14:00", guestName: "Ron", partySize: 6 }],
+  });
+  await onlyCounter(venue);
+  expect((await list()).status).toBe(403);
+  expect((await read(`${free}/also-booked?tableId=${terrace}&date=${day}`)).status).toBe(403);
+});
+
 it("everybody reads name, phone and note, the payments, and who may approve a change", async () => {
   const id = await book();
   const saleId = await deposit(id);

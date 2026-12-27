@@ -936,6 +936,7 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
       "GET /api/bills",
       "GET /api/bills/:workingOrderId",
       "GET /api/bookings/:id",
+      "GET /api/bookings/:id/also-booked",
       "GET /api/default-service-zone/offers",
       "GET /api/drawer/authorizers",
       "GET /api/refund-drawers",

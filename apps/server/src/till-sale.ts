@@ -130,6 +130,7 @@ export async function readTenderBlock(
     .limit(1);
   // Invoice-first issuance legitimately precedes the tender.
   if (row === undefined) return { method: "unpaid" };
+  if (row.method === "other") return { method: "other" };
   if (row.method === "deferred") return { method: "deferred" };
   const tender = {
     ...row,

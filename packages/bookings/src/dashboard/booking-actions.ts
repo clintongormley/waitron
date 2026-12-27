@@ -1,5 +1,5 @@
 import { codeMessage, codeOf, type DashboardModuleContext } from "@waitron/dashboard-kit";
-import { itemEditLink, rowActionTail } from "@waitron/ui";
+import { encodePathSegment, itemEditLink, rowActionTail } from "@waitron/ui";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
@@ -365,6 +365,22 @@ export class BookingActions {
       if (opening !== this.#emailOpening) return;
       this.emailBusy = false;
       const refused = refusalOf(error);
+      const department = refused.params?.receiptDepartmentId;
+      if (refused.code === "invoice_delivery.email_unavailable" && department !== undefined) {
+        this.emailRefusal = {
+          message: t("payment.contact_missing"),
+          ...(typeof department === "string" &&
+          this.page.permissionContinuation()?.snapshot().permissions.includes("venue.configure")
+            ? {
+                link: {
+                  href: `/venue-operations/department/${encodePathSegment(department)}/view/receipt`,
+                  label: t("payment.receipt_settings"),
+                },
+              }
+            : {}),
+        };
+        return;
+      }
       this.emailRefusal =
         refused.code === "management.request_invalid" && refused.params?.field === "recipient"
           ? { recipient: true }
@@ -502,6 +518,7 @@ export class BookingActions {
         .open=${this.formOpen}
         .booking=${this.editingBooking}
         .tables=${this.tables}
+        .listBookings=${(date: string) => this.api.listBookings(date)}
         .defaultDate=${this.page.day()}
         .busy=${this.busy}
         .tableRefusal=${this.tableRefusal}

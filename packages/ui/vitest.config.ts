@@ -151,6 +151,8 @@ export default defineConfig({
     include: [
       "lit/directives/repeat.js",
       "lit/directives/class-map.js",
+      "lit/directives/until.js",
+      "lit/directives/guard.js",
       "lit/async-directive.js",
       "lit/directive.js",
       "@oddbird/popover-polyfill",

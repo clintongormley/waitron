@@ -52,6 +52,8 @@ export default defineConfig({
       "lit/directives/unsafe-html.js",
       "lit/directives/keyed.js",
       "lit/directives/live.js",
+      "lit/directives/until.js",
+      "lit/directives/guard.js",
       "lit/async-directive.js",
       "lit/static-html.js",
     ],

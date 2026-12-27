@@ -91,11 +91,11 @@ export async function floorBookingWarnings(
   return warnings;
 }
 
-async function bookingsForDay(
+export async function bookingsForDay(
   tx: Transaction,
   removals: readonly TableRemoval[],
   ids: readonly string[],
-  window: FloorBookingWindow,
+  window: Pick<FloorBookingWindow, "fromDate" | "throughDate">,
 ) {
   const result = [];
   for (const removal of removals) {
