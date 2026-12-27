@@ -1,3 +1,9 @@
+import { X509Certificate } from "node:crypto";
+import * as daily from "./daily-report-mail.js";
+import * as alerts from "./box-alert-mail.js";
+import * as hours from "./monthly-hours-reminder.js";
+import * as deployment from "./deployment-holders.js";
+import * as handover from "./handover-gate.js";
 import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import * as cloudApi from "./cloud-api.js";
 import * as management from "./management-api.js";
@@ -58,6 +64,12 @@ const { startServer, httpPort } = ephemeralServerFixture();
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
 it("starts on the first installed Cloud chain, follows a rename across restart, and denies withdrawn access", async () => {
+  const reports = vi.spyOn(daily, "dailyReportMail");
+  const notices = vi.spyOn(alerts, "boxAlertMail");
+  const reminders = vi.spyOn(hours, "monthlyHoursReminderMail");
+  const roles = vi.spyOn(deployment, "createDeploymentHolders");
+  const gates = vi.spyOn(handover, "createHandoverGate");
+  const cloud = vi.spyOn(cloudApi, "mountCloudApi");
   let hostname = "staff.first.example.test";
   const f = await installationFixture(undefined, {
     remoteAccess: () => ({ state: "ready", configuration: { staffHostname: hostname } }),
@@ -71,7 +83,7 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
   });
   try {
     const venue = await setupVenue(suite.db);
-    await seedModuleSettings(suite.db, { "fiscal-none": false });
+    await seedModuleSettings(suite.db, { "fiscal-none": false, workforce: true });
     await withTransaction(suite.db, (tx) => saveCloudVenueId(tx, f.venueId));
     await f.client.refresh();
     const migrations = join(f.stateDir, "migrations");
@@ -99,6 +111,7 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
       await mkdir(join(f.stateDir, "cloud"), { recursive: true });
       await writeFile(join(f.stateDir, "cloud/staff.key"), material.serverKeyPem, { mode: 0o600 });
       await writeFile(join(f.stateDir, "cloud/staff.crt"), material.serverCertPem);
+      return new X509Certificate(material.serverCertPem).validToDate.getTime();
     };
     let cookie = await outsideCookie(suite.db, venue.managerId, hostname);
     const ask = (name = hostname) =>
@@ -109,7 +122,7 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
       );
     running = await startServer(env, env);
     expect(served.staff).toBeUndefined();
-    await install();
+    const expiresAt = await install();
     expect(worker?.onStaffCertificate).toBeTypeOf("function");
     await worker!.onStaffCertificate!(new AbortController().signal);
     await vi.waitFor(async () => {
@@ -123,6 +136,36 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
     const client = cloudClient.createCloudConnection({ ...f.options, nodeId: venue.cfg.nodeId });
     await client.setOutsideDashboard(true, async () => {});
     expect((await ask()).status).toBe(200);
+    const mail = [reports, notices, reminders].map((owner) => owner.mock.calls.at(-1)![0]);
+    const links = () => Promise.all(mail.map((options) => options.outsideHostname?.()));
+    expect.soft(await links()).toEqual([hostname, hostname, hostname]);
+    const role = roles.mock.results.at(-1)!.value.singletonRole;
+    role.current = "secondary";
+    expect.soft((await ask()).status).toBe(404);
+    role.current = "primary";
+    const clock = vi.spyOn(Date, "now").mockReturnValue(expiresAt);
+    try {
+      expect.soft(await links()).toEqual([undefined, undefined, undefined]);
+    } finally {
+      clock.mockRestore();
+    }
+    const resources = encodeURIComponent('[{"type":"printers"}]');
+    const url = `https://${hostname}/management-api/events?resources=${resources}`;
+    const events = await served.staff!(new Request(url, { headers: { cookie } }));
+    const reader = events.body!.getReader();
+    try {
+      expect(new TextDecoder().decode((await reader.read()).value)).toContain("event: ready");
+      cloud.mock.calls.at(-1)![1].closeOutsideStreams?.();
+      let ended = false;
+      void reader.closed.then(() => {
+        ended = true;
+      });
+      await vi.waitFor(() => expect(ended).toBe(true));
+    } finally {
+      await reader.cancel();
+    }
+    gates.mock.results.at(-1)!.value.close({ allowed: () => true });
+    expect.soft(await links()).toEqual([undefined, undefined, undefined]);
     await running.close();
     running = undefined;
     running = await startServer(env, env);
@@ -133,6 +176,7 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
     await f.client.refresh();
     expect((await ask("staff.first.example.test")).status).toBe(404);
     expect((await oldAvailability()).status).toBe(200);
+    expect(await cloud.mock.calls.at(-1)![1].outsideHostname?.()).toBeUndefined();
     await running.close();
     running = undefined;
     running = await startServer(env, env);
@@ -159,6 +203,7 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
     expect((await ask()).status).toBe(404);
   } finally {
     await running?.close();
+    for (const spy of [reports, notices, reminders, roles, gates, cloud]) spy.mockRestore();
     job.mockRestore();
     await f.close();
   }
