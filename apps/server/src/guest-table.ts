@@ -129,8 +129,7 @@ export async function tableServiceHeader(
   });
   if (row.mode === "off") return header("menu_only");
   if (service !== "open") return header(service);
-  if (visit.previousParty && !visit.previousParty.ready)
-    return header(row.mode === "once_seated" ? "not_seated" : "to_clear");
+  if (visit.previousParty && !visit.previousParty.ready) return header("to_clear");
   const members = await tx
     .select({
       id: diningTables.id,
@@ -157,7 +156,7 @@ export async function tableServiceHeader(
     if (due) times.push(due.time);
   }
   if (times.length) return header("booked_soon", times.sort()[0]);
-  return header(row.mode === "once_seated" && visit.partyId === null ? "not_seated" : "open");
+  return header("open");
 }
 
 export async function guestTableHeader(...args: Parameters<typeof tableServiceHeader>) {

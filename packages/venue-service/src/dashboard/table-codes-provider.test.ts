@@ -17,7 +17,7 @@ const areas = [
   {
     id: "terrace",
     name: "Terrace",
-    mode: "once_seated",
+    mode: "on",
     tablePayFirst: false,
     devices: [bar, hall],
     deviceId: "hall-phone",
@@ -123,7 +123,7 @@ it("joins each zone with its tables, today's hours and default floor plan", asyn
       {
         id: "terrace",
         name: "Terrace",
-        mode: "once_seated",
+        mode: "on",
         paidBeforeSending: false,
         tableCount: 6,
         hours: [
@@ -214,22 +214,22 @@ it("saves one zone's choice and reads the zones again", async () => {
   const publish = vi.fn();
   const stop = codes.watch(publish);
   await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(1));
-  await codes.save("room", "once_seated");
-  expect(request).toHaveBeenCalledWith(ORDERING + "/room", "PUT", { mode: "once_seated" });
+  await codes.save("room", "on");
+  expect(request).toHaveBeenCalledWith(ORDERING + "/room", "PUT", { mode: "on" });
   await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(2));
   stop();
 });
 
 it("sends the device only when one is given, and null for Any till", async () => {
   const { codes, request } = provider();
-  await codes.save("room", "on_their_own", "bar-till");
-  await codes.save("room", "once_seated", null);
+  await codes.save("room", "on", "bar-till");
+  await codes.save("room", "on", null);
   await codes.save("room", "off");
   // As sent: a comparison of the objects would not see a device that is there but undefined.
   const sent = (request.mock.calls as unknown[][]).map(([, , body]) => JSON.stringify(body));
   expect(sent).toEqual([
-    '{"mode":"on_their_own","deviceId":"bar-till"}',
-    '{"mode":"once_seated","deviceId":null}',
+    '{"mode":"on","deviceId":"bar-till"}',
+    '{"mode":"on","deviceId":null}',
     '{"mode":"off"}',
   ]);
 });

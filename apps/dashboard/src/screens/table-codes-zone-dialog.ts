@@ -111,18 +111,16 @@ export class TableCodesZoneDialog extends LitElement {
     return this.zone.devices.some((device) => device.id === id);
   }
 
-  /** On their own starts on any till only where the zone is already on that way, saved so or because
-   *  its device is gone: otherwise nobody chose it. */
+  // Any till is a deliberate choice. Keep it when saved, never infer it from other zones.
   #startsOn(mode: TableOrderingMode): string | null | undefined {
     const { mode: saved, deviceId } = this.#opened;
     const { devices } = this.zone;
     if (this.zone.deviceId !== null) return this.zone.deviceId;
     if (mode === saved) return deviceId;
-    if (mode === "once_seated" && saved !== "off") return null;
     const used = this.others.map((other) => other.deviceId);
     if (used.every((id) => id === used[0]) && this.#offers(used[0])) return used[0];
     if (devices.length === 1) return devices[0]!.id;
-    return mode === "once_seated" && used.every((id) => id === null) ? null : undefined;
+    return undefined;
   }
 
   #choose(mode: TableOrderingMode) {
@@ -232,11 +230,7 @@ export class TableCodesZoneDialog extends LitElement {
       name="deviceId"
       search="auto"
       required
-      label=${t(
-        this.mode === "on_their_own"
-          ? "table_codes.first_orders_on"
-          : "table_codes.large_orders_on",
-      )}
+      label=${t("table_codes.orders_on")}
       .options=${[
         ...this.zone.devices.map(({ id, name, profile }) => ({
           value: id,
@@ -273,8 +267,7 @@ export class TableCodesZoneDialog extends LitElement {
         label=${t("table_codes.guests")}
         .options=${[
           { value: "off", label: t("table_codes.off") },
-          { value: "on_their_own", label: t("table_codes.on_their_own") },
-          { value: "once_seated", label: t("table_codes.once_seated") },
+          { value: "on", label: t("table_codes.on") },
         ]}
         .value=${this.mode}
         ?disabled=${this.busy}

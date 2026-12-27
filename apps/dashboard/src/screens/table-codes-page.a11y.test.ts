@@ -1,3 +1,4 @@
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import type { TableCodesAddress, TableCodesZone } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -55,6 +56,11 @@ const choose = (label: string) => async (opened: Opened) => {
 };
 const devices = (opened: Opened) =>
   opened.paper(ZONE).modal()!.querySelector("wt-combobox")!.shadowRoot!;
+const pickCounter = async (opened: Opened) => {
+  const list = () => opened.paper(ZONE).modal()!.querySelector("wt-combobox");
+  await expect.poll(list).toBeTruthy();
+  await chooseOption(list()!, "counter");
+};
 const open = (label: string) => (opened: Opened) => userEvent.click(opened.pageButton(label));
 const print = open("Print codes…");
 const replace = open("Replace codes…");
@@ -123,7 +129,8 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
   ],
   "with a refused save": [
     { zoneId: "garden", save: refuse },
-    choose("Once a waiter seats them"),
+    choose("On"),
+    pickCounter,
     press(ZONE, "Save"),
     (opened) => expect.poll(() => opened.paper(ZONE).refusal()).toBeTruthy(),
   ],
@@ -135,13 +142,14 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
       },
       permissionContinuation: lostRight(false).continuation,
     },
-    choose("Once a waiter seats them"),
+    choose("On"),
+    pickCounter,
     press(ZONE, "Save"),
     shows(ZONE, "Sign in for this action"),
   ],
   "with the list of devices open": [
     { zoneId: "garden" },
-    choose("On their own"),
+    choose("On"),
     async (opened) => {
       await expect
         .poll(() => opened.paper(ZONE).modal()!.querySelector("wt-combobox"))
@@ -152,7 +160,7 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
   ],
   "with no device chosen": [
     { zoneId: "garden" },
-    choose("On their own"),
+    choose("On"),
     press(ZONE, "Save"),
     (opened) =>
       expect

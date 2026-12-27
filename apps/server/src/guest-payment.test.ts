@@ -83,7 +83,7 @@ const suite = useVenueDb({
 async function readyToPay(withCroquettes = false) {
   const db = suite.db;
   const venue = await provisionBillVenue(db, { printReceipts: true });
-  await db.update(floorZones).set({ tableOrdering: "once_seated", tablePayFirst: true });
+  await db.update(floorZones).set({ tableOrdering: "on", tablePayFirst: true });
   const { partyId, tableId, tabId: billId } = await seatedWith(venue);
   const { ring, pass } = await scanTable(db, tableId);
   await setPhonePaymentForTest(db, true, ring);
@@ -1001,7 +1001,7 @@ async function checkPayer(tip: string, amount: string) {
     },
   });
   if (!result || !("payment" in result)) throw new Error("Missing payment");
-  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  await db.update(floorZones).set({ tableOrdering: "on" });
   const view = createPublicMenuView(db, "en", {
     zoneId: venue.zoneId,
     now: () => venue.clock.now().instant,
@@ -1209,7 +1209,7 @@ it("returns the moved dish checkout on retry and leaves a waiter's draft on the 
   const { paymentId } = first.payment;
   expect(await pay()).toMatchObject({ payment: { paymentId, state: "waiting" } });
   const other = await scanTable(db, tableId);
-  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  await db.update(floorZones).set({ tableOrdering: "on" });
   const view = createPublicMenuView(db, "en", {
     zoneId: venue.zoneId,
     now: () => venue.clock.now().instant,

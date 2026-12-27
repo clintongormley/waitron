@@ -888,6 +888,7 @@ An online order waits for you if staff haven’t seated the party yet or the tab
 its ten-minute limit for dishes or spending. Tap **Review** in the alert or the **Tables** list.
 Check the table, dishes, allergies and total. Tap **Accept** to send the order to the kitchen.
 If the table was free, this also seats the party.
+If the party has paid but is still waiting for food, an order from a new phone also needs your approval.
 
 Tap **Decline** to refuse the order. Phones at that table can’t order again until you seat
 a party there or allow orders again. To allow orders again, press and hold the table and

@@ -1,5 +1,9 @@
 # Table QR codes: the Dashboard screen (A2373)
 
+**27 December 2026 · [A2517](../plans/2026-12-27-a2517-table-orders.md).** Choose **Off** or **On**.
+With **On**, choose where to accept orders. The first order at a free table waits for staff.
+So does an order from a new phone when the party has paid but is still waiting for food.
+
 **26 December 2026, A2376.** See `operations-table-ordering.ts` for saving **On their own**
 and `guest-visit.ts` for access after replacement. The page reads address readiness from
 `GET /management-api/table-codes/address` separately from payment settings.

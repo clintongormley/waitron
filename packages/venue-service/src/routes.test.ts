@@ -4256,14 +4256,13 @@ describe("table ordering", () => {
       send(app, "PUT", url + "/" + zoneId, cookie, { mode });
     const read = async () => (await send(app, "GET", url, managerCookie)).json();
     expect((await send(app, "GET", url, staffCookie)).status).toBe(403);
-    expect((await save("once_seated", staffCookie)).status).toBe(403);
-    expect((await save("unknown")).status).toBe(400);
+    expect((await save("on", staffCookie)).status).toBe(403);
+    for (const invalid of ["unknown", "once_seated", "on_their_own"])
+      expect((await save(invalid)).status).toBe(400);
     const area = { id: zoneId, name: "Terrace", tablePayFirst: false, deviceId: null, devices: [] };
     expect(await read()).toEqual([{ ...area, mode: "off" }]);
-    expect((await save("on_their_own")).status).toBe(204);
-    expect(await read()).toEqual([{ ...area, mode: "on_their_own" }]);
-    expect((await save("once_seated")).status).toBe(204);
-    expect(await read()).toEqual([{ ...area, mode: "once_seated" }]);
+    expect((await save("on")).status).toBe(204);
+    expect(await read()).toEqual([{ ...area, mode: "on" }]);
     expect((await save("off")).status).toBe(204);
     expect(await read()).toEqual([{ ...area, mode: "off" }]);
   });
@@ -4279,7 +4278,7 @@ describe("table ordering", () => {
     const other = await seedDevice(db, { label: "Clock" });
     const read = async () => (await send(app, "GET", url, managerCookie)).json();
     const save = (id: string | null, cookie = managerCookie) =>
-      send(app, "PUT", url + "/" + zoneId, cookie, { mode: "once_seated", deviceId: id });
+      send(app, "PUT", url + "/" + zoneId, cookie, { mode: "on", deviceId: id });
     expect((await save(deviceId, staffCookie)).status).toBe(403);
     expect((await save(deviceId)).status).toBe(204);
     const invalid = await save(other.deviceId);
@@ -4293,7 +4292,7 @@ describe("table ordering", () => {
     const devices = [{ id: deviceId, name: "Bar", profile: "Counter tills" }];
     expect(await read()).toMatchObject([{ mode: "off", deviceId, devices }]);
     expect((await save(null)).status).toBe(204);
-    expect(await read()).toMatchObject([{ mode: "once_seated", deviceId: null, devices }]);
+    expect(await read()).toMatchObject([{ mode: "on", deviceId: null, devices }]);
     expect((await save(deviceId)).status).toBe(204);
     await withTransaction(db, async (tx) => {
       const room = await createServiceZone(tx, { name: "Dining room", departmentId });
@@ -4326,13 +4325,13 @@ describe("table ordering", () => {
       expect(
         (
           await send(fx.app, "PUT", url + "/" + fx.zoneId, fx.managerCookie, {
-            mode: "once_seated",
+            mode: "on",
           })
         ).status,
       ).toBe(204);
       if (target === zone) {
         await change(department, "counter");
-        expect(await mode()).toMatchObject([{ mode: "once_seated" }]);
+        expect(await mode()).toMatchObject([{ mode: "on" }]);
       }
       await change(target, "counter");
       expect(await mode()).toEqual([]);
@@ -4351,7 +4350,7 @@ describe("table ordering", () => {
         tablePayFirst,
       });
     const enable = () =>
-      send(fx.app, "PUT", url + "/" + fx.zoneId, fx.managerCookie, { mode: "once_seated" });
+      send(fx.app, "PUT", url + "/" + fx.zoneId, fx.managerCookie, { mode: "on" });
     const read = async () => (await send(fx.app, "GET", url, fx.managerCookie)).json();
     expect((await enable()).status).toBe(204);
     const conflict = await policy("table", true);

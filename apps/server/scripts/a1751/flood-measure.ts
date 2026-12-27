@@ -149,7 +149,7 @@ async function seed(
         zoneId = garden.id;
         await tx
           .update(floorZones)
-          .set({ orderStart: "table", tableOrdering: "on_their_own" })
+          .set({ orderStart: "table", tableOrdering: "on" })
           .where(eq(floorZones.id, garden.id));
         const label = "Garden";
         const table = await createTable(tx, { zoneId, label });

@@ -34,7 +34,7 @@ async function checkout(seat: typeof seatedWith) {
   const db = suite.db;
   const venue = await provisionBillVenue(db);
   const { tableId, partyId, tabId: billId } = await seat(venue, "Octopus");
-  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  await db.update(floorZones).set({ tableOrdering: "on" });
   await takeCashContribution(venue, billId, "3.50");
   const first = await scanTable(db, tableId);
   await setPhonePaymentForTest(db, true, first.ring);

@@ -3991,20 +3991,17 @@ it("starts a seating area with table ordering off and allows payment before send
   ).toBe(true);
 });
 
-it.each(["once_seated", "on_their_own"] as const)(
-  "refuses payment before sending with table ordering set to %s",
-  async (tableOrdering) => {
-    const zoneId = await seedZone("Garden");
-    await db.update(floorZones).set({ tableOrdering }).where(eq(floorZones.id, zoneId));
-    await expect(
-      scoped((tx) =>
-        settingsOperations.saveZoneServiceSettings(tx, zoneId, {
-          orderStart: "table",
-          paidWhen: null,
-          collectionNumber: null,
-          tablePayFirst: true,
-        }),
-      ),
-    ).rejects.toMatchObject({ code: "management.request_invalid" });
-  },
-);
+it("refuses payment before sending with table ordering on", async () => {
+  const zoneId = await seedZone("Garden");
+  await db.update(floorZones).set({ tableOrdering: "on" }).where(eq(floorZones.id, zoneId));
+  await expect(
+    scoped((tx) =>
+      settingsOperations.saveZoneServiceSettings(tx, zoneId, {
+        orderStart: "table",
+        paidWhen: null,
+        collectionNumber: null,
+        tablePayFirst: true,
+      }),
+    ),
+  ).rejects.toMatchObject({ code: "management.request_invalid" });
+});

@@ -354,7 +354,7 @@ it.each(["pending", "settled", "staff"])("expired dish stays payable, source %s"
       .where(eq(workingOrderLines.id, lineId));
     const billId = returned!.workingOrderId;
     expect(billId).not.toBe(tabId);
-    await db.update(floorZones).set({ tableOrdering: "once_seated" });
+    await db.update(floorZones).set({ tableOrdering: "on" });
     const read = tableSummary(right.ring, undefined, db);
     expect(
       await inTx(venue, (tx) => read(tx, right.pass, venue.clock.now().instant, billId)),

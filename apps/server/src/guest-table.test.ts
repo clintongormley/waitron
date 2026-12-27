@@ -39,10 +39,8 @@ it("keeps the menu available and distinguishes seating, service hours and cleari
     payFirst: false,
     ordering: { state: "menu_only", bookedFor: null },
   });
-  await db.update(floorZones).set({ tableOrdering: "once_seated" });
-  expect((await read()).ordering.state).toBe("not_seated");
+  await db.update(floorZones).set({ tableOrdering: "on" });
   expect((await read("open", true)).ordering.state).toBe("open");
-  await db.update(floorZones).set({ tableOrdering: "on_their_own" });
   expect((await read()).ordering.state).toBe("open");
   for (const reason of ["area_closed", "outside_hours"] as const)
     expect((await read(reason, true)).ordering.state).toBe(reason);
@@ -56,7 +54,7 @@ it("keeps the menu available and distinguishes seating, service hours and cleari
 
 async function joinTables() {
   const db = suite.db;
-  await db.update(floorZones).set({ tableOrdering: "on_their_own" });
+  await db.update(floorZones).set({ tableOrdering: "on" });
   await db.insert(tableMerges).values({ id: "pair", zoneId: "room", name: "Corner", seats: 4 });
   await db.insert(diningTables).values({ id: "b", label: "Door", zoneId: "room" });
   await db.update(diningTables).set({
@@ -70,7 +68,7 @@ async function joinTables() {
 
 it("reports a declined table to every phone until staff allow orders again", async () => {
   const db = suite.db;
-  await db.update(floorZones).set({ tableOrdering: "on_their_own" });
+  await db.update(floorZones).set({ tableOrdering: "on" });
   await db.insert(guestTableOrders).values({
     submissionId: "order",
     tableId: visit.tableId,
@@ -116,7 +114,7 @@ it("shows only the booking time when another member of a joined table is due", a
 it("uses the enabled seating module at the thirty-minute booking boundary", async () => {
   const db = suite.db;
   await seedVenue(db, { timeZone: "Europe/Madrid" });
-  await db.update(floorZones).set({ tableOrdering: "on_their_own" });
+  await db.update(floorZones).set({ tableOrdering: "on" });
   await db.insert(bookings).values({
     tableId: "a",
     bookingDate: "2026-12-23",

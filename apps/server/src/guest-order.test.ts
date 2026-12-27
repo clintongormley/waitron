@@ -50,10 +50,7 @@ const database = useVenueDb({
     const { venue, daily, special } = spec;
     await inTx(venue, async (tx) => {
       const zoneId = venue.tables.zoneId;
-      await tx
-        .update(floorZones)
-        .set({ tableOrdering: "on_their_own" })
-        .where(eq(floorZones.id, zoneId));
+      await tx.update(floorZones).set({ tableOrdering: "on" }).where(eq(floorZones.id, zoneId));
       const table = await createTable(tx, { zoneId, label: "Garden" });
       code = (await tableCodes(tx, ring, false)).get(table.id)!;
       await updateProduct(tx, spec.productIds.Soup, { allergens: { milk: {}, eggs: {} } });

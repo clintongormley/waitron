@@ -980,6 +980,7 @@ Se aínda non sentastes o grupo ou a mesa supera o límite de pratos ou de impor
 o pedido en liña agarda a túa confirmación. Toca **Revisa** no aviso ou na lista de **Mesas**.
 Comproba a mesa, os pratos, as alerxias e o total. Toca **Acepta** para enviar o pedido
 á cociña. Se a mesa estaba libre, o grupo xa queda sentado.
+Se o grupo xa pagou pero aínda agarda pola comida, tamén tes que aceptar os pedidos que cheguen desde outro móbil.
 
 Toca **Rexeita** para rexeitar o pedido. Os móbiles desa mesa non poderán volver pedir
 ata que sentes un grupo ou volvas permitir os pedidos.

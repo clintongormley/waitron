@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3cb2fe13-36c5-4554-b14e-e5e7e878270d",
+  "id": "c3b99539-fb2d-48f2-9f51-64d3447a472f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -5300,7 +5300,7 @@
         },
         "floor_zones_table_ordering_ck": {
           "name": "floor_zones_table_ordering_ck",
-          "value": "\"floor_zones\".\"table_ordering\" in ('off', 'once_seated', 'on_their_own')"
+          "value": "\"floor_zones\".\"table_ordering\" in ('off', 'on')"
         },
         "floor_zones_paid_when_ck": {
           "name": "floor_zones_paid_when_ck",

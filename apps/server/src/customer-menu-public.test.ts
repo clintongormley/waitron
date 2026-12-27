@@ -1255,10 +1255,7 @@ it("reports only the area's live menu and availability without taking the write 
   await suite.db
     .insert(diningTables)
     .values({ id: tableId, label: "Window", zoneId: zone.id, onFloor: true });
-  await suite.db
-    .update(floorZones)
-    .set({ tableOrdering: "on_their_own" })
-    .where(eq(floorZones.id, zone.id));
+  await suite.db.update(floorZones).set({ tableOrdering: "on" }).where(eq(floorZones.id, zone.id));
   const scan = async () =>
     (await guestTableHeader(suite.db, { tableId, partyId: null, bills: [] }, at)).ordering.state;
   const visitor = { code: crypto.randomUUID(), label: "Garden" };
@@ -1824,10 +1821,7 @@ it("exchanges a code and refreshes only the current party summary without taking
     ordering: { state: "menu_only" },
   });
   expect(lock).not.toHaveBeenCalled();
-  await db
-    .update(floorZones)
-    .set({ tableOrdering: "once_seated" })
-    .where(eq(floorZones.id, zone.id));
+  await db.update(floorZones).set({ tableOrdering: "on" }).where(eq(floorZones.id, zone.id));
   lock.mockClear();
   const current = await read(pass);
   expect(current.headers.get("cache-control")).toBe("no-store");
@@ -1993,10 +1987,7 @@ async function callFixture() {
       at,
       1,
     );
-    await tx
-      .update(floorZones)
-      .set({ tableOrdering: "once_seated" })
-      .where(eq(floorZones.id, zone.id));
+    await tx.update(floorZones).set({ tableOrdering: "on" }).where(eq(floorZones.id, zone.id));
     await tx
       .insert(diningTables)
       .values(["Window", "Door"].map((id) => ({ id, label: id, zoneId: zone.id, onFloor: true })));
@@ -2062,7 +2053,7 @@ it("routes guest calls to the current table and keeps the first request time", a
     expect(reply.status).toBe(200);
     expect(reply.headers.get("cache-control")).toBe("no-store");
     expect(await reply.json()).toMatchObject({
-      table: { call: "calling", ordering: { state: "not_seated" } },
+      table: { call: "calling", ordering: { state: "open" } },
     });
     expect(await times()).toEqual([
       { id: "Door", at: null },
