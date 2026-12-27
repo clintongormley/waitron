@@ -1834,7 +1834,12 @@ describe("the pages behind Backups", () => {
     const [width, height] = [innerWidth, innerHeight];
     onTestFinished(() => page.viewport(width, height));
     await page.viewport(1280, 800);
-    const el = await mountAt("/backup/view/keys");
+    const el = await mountAt("/backup/view/keys", {
+      api: stubApi(
+        { getRecoveryPackStatus: async () => ({ ...PACK_UP_TO_DATE, canCheckBackup: true }) },
+        ENABLED,
+      ),
+    });
     const keys = q(el, CARDS.keys) as RecoveryPackCard;
     await expect.poll(() => keys.shadowRoot!.querySelectorAll(".box").length).toBe(2);
     const [check, details] = [...keys.shadowRoot!.querySelectorAll(".box")].map((node) =>

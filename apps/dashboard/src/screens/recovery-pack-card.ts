@@ -28,6 +28,7 @@ type MadePack = {
   reportUse: () => void;
   url: string;
   number: number;
+  madeAt: string;
 };
 
 /** Fills `key`, with the master key's name in an element that does not wrap: staff match it against the printed pack. */
@@ -210,6 +211,16 @@ export class RecoveryPackCard extends LitElement {
       this.#forget();
       if (this.canManage && this.api && this.isConnected) void this.#watch();
     }
+    const status = this.status;
+    const latest = status?.latest;
+    if (
+      this.made &&
+      latest &&
+      (latest.number > this.made.number ||
+        (latest.number === this.made.number &&
+          (status.masterKey === null || packRow(status).badge)))
+    )
+      this.#dropMade();
     if (this.openRequested && this.canManage && this.api) {
       this.openRequested = false;
       this.#openOnStatus = true;
@@ -302,6 +313,7 @@ export class RecoveryPackCard extends LitElement {
         fileName: packDownloadName(made),
         url: URL.createObjectURL(made.pdf),
         number: made.number,
+        madeAt: made.madeAt,
       };
     }
     if (!this.dialog?.isOpen) this.reload();
@@ -336,7 +348,7 @@ export class RecoveryPackCard extends LitElement {
 
   override render(): TemplateResult | typeof nothing {
     if (!this.canManage) return nothing;
-    const pack = this.section !== "keys";
+    const pack = this.section !== "keys" || this.made !== null;
     const keys = this.section !== "pack";
     return html`<section
       aria-labelledby=${this.section === undefined ? "recovery-pack-title" : nothing}
@@ -352,7 +364,8 @@ export class RecoveryPackCard extends LitElement {
       ${
         pack
           ? html`<div class="box">
-              ${this.status && !this.readError ? this.#pack(this.status) : nothing}
+              ${this.section === "keys" ? html`<h2>${t("recovery_pack.title")}</h2>` : nothing}
+              ${this.#pack()}
               ${
                 this.made
                   ? this.#made(this.made)
@@ -370,9 +383,7 @@ export class RecoveryPackCard extends LitElement {
                     </div>`
               }
             </div>`
-          : this.made
-            ? this.#made(this.made)
-            : nothing
+          : nothing
       }
       ${keys && this.status && !this.readError ? this.#keys(this.status) : nothing}
       <dashboard-recovery-pack-dialog
@@ -397,15 +408,20 @@ export class RecoveryPackCard extends LitElement {
     </section>`;
   }
 
-  #pack(status: Status): TemplateResult {
-    const { latest } = status;
-    const { badge, reason, keepBefore } = packRow(status);
+  #pack(): TemplateResult | typeof nothing {
+    const status = this.readError ? null : this.status;
+    // The PDF can arrive before the status read that names its maker.
+    const pending = this.made && this.made.number !== status?.latest?.number ? this.made : null;
+    if (!status && !pending) return nothing;
+    const latest = pending ? { ...pending, madeByName: null } : (status?.latest ?? null);
+    const { badge, reason, keepBefore } =
+      status && !pending ? packRow(status) : { badge: null, reason: null, keepBefore: null };
     const fault = faultLine(
       badge && html`<wt-lozenge tone="warning">${t("backup.front.pack_out_of_date")}</wt-lozenge>`,
       reason,
     );
     return html`<div data-test="pack-status">
-        ${this.#noMasterKey ? html`<strong><dashboard-status-dot tone="warning"></dashboard-status-dot>${t("backup.fault.no_master_key.first")}</strong>` : nothing}
+        ${!pending && this.#noMasterKey ? html`<strong><dashboard-status-dot tone="warning"></dashboard-status-dot>${t("backup.fault.no_master_key.first")}</strong>` : nothing}
         ${
           latest === null
             ? html`<p>${t("backup.front.pack_not_made")}</p>`
@@ -444,28 +460,35 @@ export class RecoveryPackCard extends LitElement {
   #keys(status: Status): TemplateResult {
     const checked = status.lastBackupCheck;
     const oldMaster = status.masterKey !== null && status.backupKey?.fromCurrentMasterKey === false;
-    return html` <div class="box">
-        <div class="rows">
-          <wt-menu-row
-            data-test="row-last-check"
-            class=${checked ? "" : "quiet"}
-            .label=${t("backup_check.last")}
-            .value=${checked ? this.#date(checked.at) : t("backup.front.unchecked")}
-          ></wt-menu-row>
-        </div>
-        ${
-          status.canCheckBackup
-            ? html`<div class="actions pack-actions">
-                <wt-button
-                  data-test="check-backup"
-                  variant="secondary"
-                  @click=${() => this.dialog?.show(status, "check")}
-                  >${t("backup_check.heading")}</wt-button
-                >
-              </div>`
-            : nothing
-        }
-      </div>
+    return html` ${
+        checked || status.canCheckBackup
+          ? html`<div class="box">
+              ${
+                checked
+                  ? html`<div class="rows">
+                      <wt-menu-row
+                        data-test="row-last-check"
+                        .label=${t("backup_check.last")}
+                        .value=${this.#date(checked.at)}
+                      ></wt-menu-row>
+                    </div>`
+                  : nothing
+              }
+              ${
+                status.canCheckBackup
+                  ? html`<div class="actions pack-actions">
+                      <wt-button
+                        data-test="check-backup"
+                        variant="secondary"
+                        @click=${() => this.dialog?.show(status, "check")}
+                        >${t("backup_check.heading")}</wt-button
+                      >
+                    </div>`
+                  : nothing
+              }
+            </div>`
+          : nothing
+      }
       <div class="box">
         <h2>${t("backup_check.keys")}</h2>
         <dl>

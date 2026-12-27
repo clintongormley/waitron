@@ -1355,8 +1355,7 @@ it("names the older key and shows the date only after a successful archive check
   await settle(el);
   const root = el.shadowRoot!;
   const last = () => root.querySelector("wt-menu-row");
-  expect(last()?.label).toBe("Last backup check");
-  expect(last()?.value).toBe("Not checked");
+  expect(last()).toBeNull();
   root.querySelector<HTMLElement>("[data-test=check-backup]")!.click();
   const dialog = root.querySelector("dashboard-recovery-pack-dialog")!;
   await dialog.updateComplete;
@@ -1366,7 +1365,7 @@ it("names the older key and shows the date only after a successful archive check
   await expect
     .poll(() => content.querySelector("wt-form-actions")?.error)
     .toContain("2026-10-02 · RW7M");
-  expect(last()?.value).toBe("Not checked");
+  expect(last()).toBeNull();
   api.getRecoveryPackStatus.mockResolvedValue({
     ...started,
     lastBackupCheck: { at: "2026-12-01T14:00:00.000Z", keyName: "2026-10-02 · RW7M" },
@@ -1379,6 +1378,7 @@ it("names the older key and shows the date only after a successful archive check
     .toBe("The backup made on 1 Dec 2026 03:00 opens with the master key.");
   expect(api.checkBackup).toHaveBeenLastCalledWith(key, expect.any(AbortSignal));
   await expect.poll(() => last()?.value).toBe("1 Dec");
+  expect(last()?.label).toBe("Last backup check");
 });
 
 describe("one section on its own page", () => {
@@ -1427,6 +1427,13 @@ describe("one section on its own page", () => {
       ["row-made", "row-maker", "row-number"],
       ["make-master-key"],
     ],
+    [
+      "the keys with no master key",
+      "keys",
+      { masterKey: null },
+      KEY_ROWS,
+      ["check-backup", "make-master-key"],
+    ],
     ["the keys have the check and both keys", "keys", {}, KEY_ROWS, KEY_BUTTONS],
   ] as const)(
     "%s, with only the relevant heading",
@@ -1466,4 +1473,49 @@ it("aligns pack values with Print", async () => {
   const value = el.shadowRoot!.querySelector("wt-menu-row")!.shadowRoot!.querySelector(".value")!;
   const print = el.shadowRoot!.querySelector("[data-test=make-recovery-pack]")!;
   expect(value.getBoundingClientRect().right).toBe(print.getBoundingClientRect().right);
+});
+
+it("shows the new master key's pack above Keys while the status catches up", async () => {
+  const api = stubApi(STATES["up to date"]);
+  const el = await mount(api);
+  el.section = "keys";
+  await settle(el);
+  const read = deferred<RecoveryPackStatus>();
+  api.getRecoveryPackStatus.mockReturnValueOnce(read.promise);
+  dialogOf(el).dispatchEvent(
+    new CustomEvent("recovery-pack-made", {
+      detail: { pdf: pdf(), number: 4, madeAt: "2026-10-13T23:30:00Z" },
+    }),
+  );
+  await settle(el);
+  const first = el.shadowRoot!.querySelector(".box")!;
+  expect(words(first.querySelector("h2"))).toBe("Recovery pack");
+  expect(first.querySelector("[data-test=download-pack]")).not.toBeNull();
+  expect(details(el)).toEqual(["14 Oct", "4"]);
+  read.resolve(status({ latest: latest({ madeAt: "2026-10-13T23:30:00Z", number: 4 }) }));
+  await settle(el);
+  expect(details(el)).toEqual(["14 Oct", "Marta Puig", "4"]);
+  expect(el.shadowRoot!.querySelectorAll(".box")).toHaveLength(2);
+});
+it.each([
+  ["the copy location changes", status({ latest: latest(), copiesChanged: true })],
+  ["a later pack replaces it", STATES["pack 4"]],
+  ["the master key disappears", status({ latest: latest(), masterKey: null })],
+] as const)("offers the current pack action when %s", async (_, next) => {
+  const api = stubApi(STATES["up to date"]);
+  const el = await mount(api);
+  el.section = "pack";
+  dialogOf(el).dispatchEvent(
+    new CustomEvent("recovery-pack-made", { detail: { pdf: pdf(), number: 3, madeAt: MADE_AT } }),
+  );
+  await settle(el);
+  expect(el.shadowRoot!.querySelector("[data-test=download-pack]")).not.toBeNull();
+  api.getRecoveryPackStatus.mockResolvedValue(next);
+  el.reload();
+  await settle(el);
+  expect(
+    el.shadowRoot!.querySelector("[data-test=download-pack], [data-test=print-pack]"),
+  ).toBeNull();
+  const action = next.masterKey ? "make-recovery-pack" : "make-master-key";
+  expect(el.shadowRoot!.querySelector(`[data-test=${action}]`)).not.toBeNull();
 });
