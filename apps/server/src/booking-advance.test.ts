@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOOKINGS_PERMISSIONS, BOOKINGS_ROUTES, bookingAdvances } from "@waitron/bookings";
 import {
   advancePlaces,
+  drawerEntries,
+  recountDrawer,
   drawerOpens,
   finishDrawerClose,
   saveDrawerCount,
@@ -684,7 +686,7 @@ describe("where booking money went", () => {
       nodeId: venue.cfg.nodeId,
       personId: venue.adminId,
       deviceId: null,
-      recordedAt: "2026-12-06T00:30:00.000Z",
+      recordedAt: "2026-12-04T00:30:00.000Z",
     };
     const counted = await inTx(venue, (tx) =>
       saveDrawerCount(tx, actor, {
@@ -703,14 +705,37 @@ describe("where booking money went", () => {
       ).toEqual([{ advanceSaleId: saleId, printerId: place === "outside_waitron" ? null : place }]);
       return { body, res, saleId };
     }
-    const earlier = await receive("2026-12-05");
-    const finished = await inTx(venue, (tx) =>
-      finishDrawerClose(tx, actor, {
-        firstCountId: counted.first.id,
-        confirmSequence: counted.confirmSequence,
-        amountLeft: decimal("100.00"),
-      }),
+    const earlier = await receive("2026-12-03");
+    const recounted = await inTx(venue, (tx) =>
+      recountDrawer(
+        tx,
+        { ...actor, recordedAt: "2026-12-05T00:30:00.000Z" },
+        {
+          firstCountId: counted.first.id,
+          counted: decimal("100.00"),
+          startSequence: counted.confirmSequence,
+        },
+      ),
     );
+    async function covered(day: string) {
+      const { saleId } = await receive(day);
+      expect(
+        await venue.db.select().from(drawerEntries).where(eq(drawerEntries.advanceSaleId, saleId)),
+      ).toHaveLength(0);
+    }
+    await covered("2026-12-04");
+    const finished = await inTx(venue, (tx) =>
+      finishDrawerClose(
+        tx,
+        { ...actor, recordedAt: "2026-12-06T00:30:00.000Z" },
+        {
+          firstCountId: counted.first.id,
+          confirmSequence: recounted.confirmSequence,
+          amountLeft: decimal("100.00"),
+        },
+      ),
+    );
+    await covered("2026-12-05");
     expect(finished.bankWithdrawal).toBe("0.00");
     await receive("2026-12-07", "outside_waitron");
     await receive("2026-12-06");
@@ -727,11 +752,18 @@ describe("where booking money went", () => {
         { ...actor, recordedAt: RECORDED_AT },
         {
           counted: decimal("200.00"),
-          startSequence: counted.confirmSequence + 1,
+          startSequence: recounted.confirmSequence + 1,
         },
       ),
     );
     expect(next.first.expected).toBe("200.00");
+    const afterCount = await receive("2026-12-07");
+    expect(
+      await venue.db
+        .select()
+        .from(drawerEntries)
+        .where(eq(drawerEntries.advanceSaleId, afterCount.saleId)),
+    ).toMatchObject([{ amount: 5000 }]);
     async function placeOf(saleId: string) {
       const listed = await send("GET", "/management-api/bookings?date=2026-12-14");
       const rows = listed.json as { payments: { saleId: string; place: unknown }[] }[];

@@ -161,11 +161,48 @@ describe("Record a payment: how the receipt goes", () => {
     expect(sent[1]).toEqual({ ...sent[0], place: "outside_waitron" });
   });
 
+  it("clears a drawer that disappeared while reloading receipt printers", async () => {
+    const { el } = await open(
+      vi
+        .fn()
+        .mockResolvedValueOnce(paymentWays({ drawers: [BAR] }))
+        .mockResolvedValue(paymentWays()),
+    );
+    await change(el, "drawer", "bar");
+    await press(el, record(el));
+    el.refusal = { code: "invoice_delivery.printer_invalid" };
+    await settle(el);
+    expect(find(el, "wt-combobox", "[name=drawer]")?.error).toBe("That drawer is unavailable.");
+  });
+
+  it("does not offer a refused drawer when reloading the list fails", async () => {
+    const { el } = await open(
+      vi
+        .fn()
+        .mockResolvedValueOnce(paymentWays({ drawers: [BAR, TERRACE] }))
+        .mockRejectedValue({ code: "server.internal" }),
+    );
+    await change(el, "drawer", "bar");
+    await press(el, record(el));
+    el.refusal = { code: "drawer.assignment_changed" };
+    await settle(el);
+    expect(failedRead(el)).not.toBeNull();
+    expect(find(el, "wt-combobox", "[name=drawer]")!.options.map((o) => o.value)).toEqual([
+      "terrace",
+      "none",
+    ]);
+  });
+
   it("offers the receipt printers with their paper, starting on the venue's own", async () => {
     const { el, sent, readPaymentDelivery } = await open(
       paymentWays({ receipt: { printers: [BAR, TERRACE], startsOn: "terrace" } }),
     );
     expect(readPaymentDelivery).toHaveBeenCalledExactlyOnceWith("bk-ana");
+    const label = el.shadowRoot!.querySelector(".refund-place")!;
+    const muted = document.createElement("span");
+    muted.style.color = "var(--wt-color-text-muted)";
+    label.after(muted);
+    expect(getComputedStyle(label).color).toBe(getComputedStyle(muted).color);
     expect(printer(el)!.label).toBe("Receipt printer");
     expect(printer(el)!.options).toEqual([
       { value: "bar", label: "Bar", trailing: "80 mm" },
@@ -310,7 +347,8 @@ describe("Record a payment: how the receipt goes", () => {
     vi.useRealTimers();
     await settle(el);
     const notice = el.shadowRoot!.querySelector(".first-read-notice[data-stage=waiting]")!;
-    const shape = el.shadowRoot!.querySelector("wt-placeholder")!;
+    expect(el.shadowRoot!.querySelectorAll("wt-placeholder")).toHaveLength(2);
+    const shape = el.shadowRoot!.querySelector("[data-test=delivery-loading] wt-placeholder")!;
     expect(
       Math.round(notice.getBoundingClientRect().top - shape.getBoundingClientRect().bottom),
     ).toBe(8);
@@ -328,7 +366,7 @@ describe("Record a payment: how the receipt goes", () => {
     )!;
     expect((failedRead(el) as HTMLElement).offsetWidth).toBe(amount.offsetWidth);
     expect(failedRead(el)!.querySelector("[role=alert]")!.textContent!.trim()).toBe(
-      "The printers could not be loaded.",
+      "The drawers and printers could not be loaded.",
     );
     expect(record(el).disabled).toBe(true);
     failedRead(el)!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();

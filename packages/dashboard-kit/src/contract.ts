@@ -356,12 +356,15 @@ export interface DashboardBookingPayment {
   left: string | null;
   purpose: "deposit" | "advance";
   /** What a No-show, Cancel or Refund… recorded for it; `on` is `YYYY-MM-DD`. */
-  outcome: {
-    kind: "kept" | "given_back";
-    on: string;
-    place?:
-      "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
-  } | null;
+  outcome:
+    | { kind: "kept"; on: string; place?: never }
+    | {
+        kind: "given_back";
+        on: string;
+        place:
+          "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
+      }
+    | null;
   /** While it is waiting, whether its corrective would be emailed to the guest, printed on the
    * named venue printer, or go neither way (`none`); null when it is not waiting. */
   correctiveGoes: "email" | { kind: "print"; printer: string } | "none" | null;

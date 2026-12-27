@@ -17,12 +17,15 @@ export interface BookingPaymentFacts {
   invoiceNumber: string;
   total: string;
   issuedOn: string;
-  outcome: {
-    kind: "kept" | "given_back";
-    on: string;
-    place?:
-      "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
-  } | null;
+  outcome:
+    | { kind: "kept"; on: string; place?: never }
+    | {
+        kind: "given_back";
+        on: string;
+        place:
+          "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
+      }
+    | null;
   /** What has gone back from it there: `refunded` in cash, `refundedOutside` outside Waitron. */
   usedOn: { table: string | null; refunded?: string; refundedOutside?: string } | null;
 }
@@ -126,7 +129,8 @@ export function paymentLine(
   return html`${pieces.map((piece) => {
     const name = /^\{(\w+)\}$/.exec(piece)?.[1];
     if (name === undefined) return piece;
-    if (name === "purpose" || name === "place") return parts[name];
+    if (name === "purpose" || (name === "place" && payment.place !== "outside_waitron"))
+      return parts[name];
     return html`<span part="booking-payment-word">${parts[name]}</span>`;
   })}`;
 }
@@ -156,11 +160,7 @@ export function paymentState(
   const date = formatAbsoluteDate(outcome.on, locale);
   const place = outcome.place;
   const pattern =
-    place === "outside_waitron"
-      ? said["payment.state_outside"]
-      : place
-        ? said["payment.state_drawer"]
-        : said["payment.state_given_back"];
+    place === "outside_waitron" ? said["payment.state_outside"] : said["payment.state_drawer"];
   const [before, after] = pattern.split("{date}");
   const printer = typeof place === "object" ? place.name : "";
   return html`${before!.replace("{printer}", () => printer)}<span part="booking-payment-word"
@@ -168,18 +168,17 @@ export function paymentState(
     >${after}`;
 }
 
-function hasOpening(payment: BookingPaymentFacts, opening: "waiting" | "failed") {
+export function waitingForDrawer(payment: BookingPaymentFacts) {
   return [payment.place, payment.outcome?.place].some(
-    (place) => typeof place === "object" && place.opening === opening,
+    (place) => typeof place === "object" && place.opening === "waiting",
   );
 }
 
-export function waitingForDrawer(payment: BookingPaymentFacts) {
-  return hasOpening(payment, "waiting");
-}
-
-export function drawerWarning(payment: BookingPaymentFacts, locale: string) {
-  return hasOpening(payment, "failed")
+export function drawerWarning(
+  place: NonNullable<BookingPaymentFacts["outcome"]>["place"],
+  locale: string,
+) {
+  return typeof place === "object" && place.opening === "failed"
     ? html`<span part="booking-drawer-failed"
         >${billMoneyWords(locale)["bill_pay.drawer_failed"]}</span
       >`
@@ -196,6 +195,6 @@ export function paymentLines<T extends BookingPaymentFacts>(
     const state = paymentState(payment, locale);
     return html`<span part="booking-payment-line"
         >${paymentLine(payment, locale, href?.(payment))}</span
-      >${state === null ? nothing : html`<span part="booking-payment-line">${state}</span>`}${drawerWarning(payment, locale)}`;
+      >${drawerWarning(payment.place, locale)}${state === null ? nothing : html`<span part="booking-payment-line">${state}</span>`}${drawerWarning(payment.outcome?.place, locale)}`;
   });
 }

@@ -71,7 +71,7 @@ export function paymentPanel(
           <span class="payment-text">
             <span class="payment-line" data-test="payment-line"
               >${paymentLine(payment, currentLocale(), hrefFrom(invoicePreviewHref)(payment))}</span
-            >${paymentStateLine(payment)}${drawerWarning(payment, currentLocale())}
+            >${drawerWarning(payment.place, currentLocale())}${paymentStateLine(payment)}${drawerWarning(payment.outcome?.place, currentLocale())}
           </span>
           <span class="payment-actions">
             ${

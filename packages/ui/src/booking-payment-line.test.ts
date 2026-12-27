@@ -36,6 +36,9 @@ it("words a booking's payment, with no link", () => {
     "Deposit: Receipt S/4 · €40.00 · outside Waitron · 7 Dec 2026",
   ]);
   expect(drawn.querySelector("a")).toBeNull();
+  expect(
+    [...drawn.querySelectorAll('[part="booking-payment-word"]')].map((e) => e.textContent),
+  ).toContain("outside Waitron");
 });
 
 it.each([
@@ -61,7 +64,16 @@ it("links the document's number where its page is given", () => {
 
 it.each<[Partial<BookingPaymentFacts>, string]>([
   [{ outcome: { kind: "kept", on: "2026-12-14" } }, "Kept by the restaurant"],
-  [{ outcome: { kind: "given_back", on: "2026-12-14" } }, "Refunded in cash · 14 Dec 2026"],
+  [
+    {
+      outcome: {
+        kind: "given_back",
+        on: "2026-12-14",
+        place: { name: "Bar", opening: "done" as const },
+      },
+    },
+    "Refunded from Bar drawer · 14 Dec 2026",
+  ],
   [{ usedOn: { table: "Terrace 3" } }, "Used on Terrace 3's bill"],
   [{ usedOn: { table: null } }, "Used on a bill"],
   [
@@ -123,7 +135,17 @@ it("retries a failed table read and clears the old party when the table changes"
 });
 
 it("keeps the refund date together", () => {
-  lines({ ...deposit, outcome: { kind: "given_back", on: "2026-12-14" } }, "en-GB");
+  lines(
+    {
+      ...deposit,
+      outcome: {
+        kind: "given_back",
+        on: "2026-12-14",
+        place: { name: "Bar", opening: "done" as const },
+      },
+    },
+    "en-GB",
+  );
   const refund = drawn.querySelectorAll('[part="booking-payment-line"]')[1]!;
   expect(refund.querySelector('[part="booking-payment-word"]')?.textContent).toBe("14 Dec 2026");
 });
@@ -141,6 +163,10 @@ it.each(["waiting", "unknown", "done", "failed"] as const)(
       "Deposit: Receipt S/4 · €40.00 · Bar drawer · 7 Dec 2026",
       "Refunded outside Waitron · 14 Dec 2026",
     ]);
+    if (opening === "failed")
+      expect(
+        drawn.querySelector('[part="booking-drawer-failed"]')?.previousElementSibling?.textContent,
+      ).toContain("Bar drawer");
     expect(drawn.textContent!.includes("Drawer didn’t open")).toBe(opening === "failed");
   },
 );

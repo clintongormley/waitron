@@ -72,6 +72,7 @@ holds the booking, or **Advance payment** for money paid towards the meal; neith
 you pick one.
 
 In **Where the money went**, choose the drawer you put the cash in. Waitron opens it for payments received today. For a transfer or cash kept elsewhere, choose **Outside Waitron**. This leaves the cash count unchanged.
+If you enter a payment from an earlier day, Waitron skips adding the cash to a drawer counted on or since that business day.
 
 Choose **Print receipt** and a **Receipt printer**, or **Email receipt** and enter the address. The
 list starts on the venue's own printer when one is set
@@ -90,7 +91,7 @@ If the booking later moves, the line keeps the date it had when you recorded the
 above the simplified-invoice limit is refused, and nothing is recorded
 while the box waits for its time to be confirmed.
 
-The booking lists each payment with its kind, invoice number, amount and date and, once it is no
+The booking lists each payment with its kind, invoice number, amount, where the money went and date and, once it is no
 longer waiting, what became of it: kept by the restaurant, refunded from a drawer or outside Waitron, or used on a bill, with
 any part refunded from there, for example **€8.00 refunded in cash** or **€8.00 refunded
 outside Waitron**. If you have access to **Invoices**,
@@ -117,8 +118,7 @@ how much to refund to the guest. You refund the whole amount left. Waitron corre
 **Manage bookings** and **Issue corrective receipts and invoices**.
 
 For either refund you also need **Give cash refunds**. Under **Where the money comes from**,
-choose the drawer you take the cash from. Check the choice before you confirm. Waitron remembers
-the last drawer used in this browser. If you returned the money another way, choose **Outside
+choose the drawer you take the cash from. The list starts where the payment came in. Check the choice before you confirm. If you returned the money another way, choose **Outside
 Waitron** to record it without opening a drawer. With no drawers, you see only **Outside Waitron**.
 
 The corrected receipt or invoice is emailed to the address the original was emailed to. If the

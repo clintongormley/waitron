@@ -77,6 +77,7 @@ No pot ser posterior a avui. Tria **Senyal** per als diners que garanteixen la r
 en tries un.
 
 A **On han entrat els diners**, tria el calaix on vas guardar l’efectiu. Waitron l’obre si has rebut el pagament avui. Per a una transferència o si vas guardar l’efectiu en un altre lloc, tria **Fora de Waitron**. El recompte de caixa no canvia.
+Si registres un pagament d’un dia anterior, Waitron no suma l’efectiu si ja vas comptar el calaix en aquella jornada o després.
 
 Tria **Imprimeix el tiquet** i una **Impressora de tiquets**, o **Envia per correu** i introdueix
 l’adreça. La llista s’obre amb la impressora del mateix local, si n’hi ha una triada
@@ -96,7 +97,7 @@ indica aquell dia com a data de l’operació. Si després canvies la reserva de
 la data que tenia quan vas registrar el pagament. Si l’import supera el límit de la factura
 simplificada, es rebutja el tiquet. Mentre el servidor espera que es confirmi l’hora, no es registra res.
 
-La reserva mostra cada pagament amb el tipus, el número de factura, l’import i la data i, quan ja no
+La reserva mostra cada pagament amb el tipus, el número de factura, l’import, on han entrat els diners i la data i, quan ja no
 està pendent, què se n’ha fet: es queda al restaurant, s’ha retornat des d’un calaix o fora de Waitron, o s’ha fet servir en
 un compte, amb la part retornada des d’allí, per exemple **8,00 € retornats en efectiu** o
 **8,00 € retornats fora de Waitron**. Si tens accés a
@@ -125,8 +126,7 @@ moment. **Retornar…** necessita **Gestiona les reserves** i **Emet rebuts i fa
 rectificatius**.
 
 Per a tots dos retorns també necessites **Fes devolucions en efectiu**. A **D’on surten els diners**,
-tria el calaix d’on treus l’efectiu. Comprova la selecció abans de confirmar. Waitron recorda
-l’últim calaix utilitzat en aquest navegador. Si has retornat els diners per un altre mitjà,
+tria el calaix d’on treus l’efectiu. La llista comença on va entrar el pagament. Comprova la selecció abans de confirmar. Si has retornat els diners per un altre mitjà,
 tria **Fora de Waitron** per registrar-ho sense obrir cap calaix. Si no hi ha calaixos,
 només veuràs **Fora de Waitron**.
 

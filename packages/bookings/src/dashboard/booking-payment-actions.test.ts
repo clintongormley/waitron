@@ -527,6 +527,24 @@ describe("sending a choice", () => {
       await formMessageOf(openDialog(el)!.querySelector<WtFormActions>("wt-form-actions")!)
     )?.textContent?.trim();
 
+  it("starts on the replacement payment's drawer after the payments changed", async () => {
+    const bar = { id: "bar", name: "Bar", opening: "done" as const };
+    const api = stubApi([ACME], {
+      cancelBooking: vi.fn().mockRejectedValueOnce(changed),
+      readPaymentDelivery: vi.fn().mockResolvedValue({ drawers: [bar] }),
+    });
+    vi.mocked(api.listBookings)
+      .mockResolvedValueOnce([ACME])
+      .mockResolvedValue([{ ...ACME, payments: [{ ...S5, place: bar }] }]);
+    const el = await mount(api);
+    await click(el, "cancel-bk-acme");
+    await press(el, "Refund €40.00…");
+    await press(el, "Cancel and record refund");
+    await vi.waitFor(() => expect(buttonNames(el)).toContain("Refund €60.00…"));
+    await press(el, "Refund €60.00…");
+    expect(openDialog(el)!.querySelector("wt-combobox")!.value).toBe("bar");
+  });
+
   it("after the payments changed, the open dialog names the payments now waiting, keeps the refusal, and the next press sends them", async () => {
     const cancelBooking = vi
       .fn()

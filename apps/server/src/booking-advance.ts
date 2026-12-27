@@ -233,16 +233,14 @@ async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
   );
   const outcomes = new Map<string, DescribedAdvance["outcome"]>();
   for (const row of rows) {
-    const drawer = drawers?.get(row.refundId);
-    outcomes.set(row.saleId, {
-      kind: row.kind as "kept" | "given_back",
-      on: localCalendarDate(new Date(row.issuedAt), row.offset),
-      ...(drawer
-        ? { place: drawer }
-        : row.method === "outside_waitron"
-          ? { place: "outside_waitron" }
-          : {}),
-    });
+    const on = localCalendarDate(new Date(row.issuedAt), row.offset);
+    if (row.kind === "kept") outcomes.set(row.saleId, { kind: "kept", on });
+    else if (row.refundId)
+      outcomes.set(row.saleId, {
+        kind: "given_back",
+        on,
+        place: row.method === "outside_waitron" ? "outside_waitron" : drawers!.get(row.refundId)!,
+      });
   }
   return outcomes;
 }

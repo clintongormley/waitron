@@ -73,6 +73,7 @@ que garantiza la reserva, o **Pago a cuenta** para el dinero que se paga a cuent
 ninguno está elegido hasta que eliges uno.
 
 En **Dónde entró el dinero**, elige el cajón en el que guardaste el efectivo. Waitron lo abre si recibiste el pago hoy. Para una transferencia o si guardaste el efectivo en otro sitio, elige **Fuera de Waitron**. El recuento de caja no cambia.
+Si registras un pago de un día anterior, Waitron no suma el efectivo si ya contaste el cajón en esa jornada o después.
 
 Elige **Imprimir ticket** y una **Impresora de tickets**, o **Enviar por correo** e introduce la
 dirección. La lista se abre con la impresora del propio local, si hay una elegida
@@ -93,7 +94,7 @@ tenía cuando registraste el pago. Se rechaza un ticket por encima del
 límite de factura simplificada, y no se registra nada mientras el servidor espera a que se confirme
 su hora.
 
-La reserva muestra cada pago con su tipo, su número de factura, su importe y su fecha y, cuando ya
+La reserva muestra cada pago con su tipo, su número de factura, su importe, dónde entró el dinero y su fecha y, cuando ya
 no está pendiente, qué pasó con él: se queda en el restaurante, se devolvió desde un cajón o fuera de Waitron, o se usó en
 una cuenta, con la parte devuelta desde allí, por ejemplo **8,00 € devueltos en efectivo** o
 **8,00 € devueltos fuera de Waitron**. Si tienes acceso a
@@ -121,8 +122,7 @@ cuánto devolver al cliente. Devuelves todo lo que queda. Waitron rectifica a ce
 momento. **Devolver…** necesita **Gestionar reservas** y **Emitir tickets y facturas rectificativos**.
 
 Para ambas devoluciones también necesitas **Dar devoluciones en efectivo**. En **De dónde sale el dinero**,
-elige el cajón del que sacas el efectivo. Comprueba la elección antes de confirmar. Waitron recuerda
-el último cajón usado en este navegador. Si devolviste el dinero por otro medio, elige **Fuera de Waitron**
+elige el cajón del que sacas el efectivo. La lista empieza en el lugar donde entró el pago. Comprueba la elección antes de confirmar. Si devolviste el dinero por otro medio, elige **Fuera de Waitron**
 para registrarlo sin abrir un cajón. Si no hay cajones, solo verás **Fuera de Waitron**.
 
 El ticket o la factura corregidos se envían por correo a la dirección a la que se envió el

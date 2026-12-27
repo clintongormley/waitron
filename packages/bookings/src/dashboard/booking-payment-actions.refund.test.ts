@@ -65,7 +65,11 @@ const REFUNDED_S4: BookingPayment = {
   ...S4,
   waiting: false,
   left: null,
-  outcome: { kind: "given_back", on: "2026-12-14" },
+  outcome: {
+    kind: "given_back",
+    on: "2026-12-14",
+    place: { name: "Bar", opening: "done" as const },
+  },
 };
 
 function stubApi(bookings: Booking[], overrides: Partial<BookingApi> = {}): BookingApi {
@@ -266,7 +270,7 @@ describe("the refund dialog", () => {
     ]);
   });
 
-  it("Cash refund sends what is left and the document number, then the row reads 'Refunded in cash'", async () => {
+  it("Cash refund sends what is left and the document number, then the row reads 'Refunded from Bar drawer'", async () => {
     const api = stubApi([ANA], {
       readPaymentDelivery: vi.fn().mockResolvedValue({ drawers: [{ id: "bar", name: "Bar" }] }),
     });
@@ -286,7 +290,7 @@ describe("the refund dialog", () => {
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector('[data-test="payment-state"]')?.textContent).toBe(
-        "Refunded in cash · 14 Dec 2026",
+        "Refunded from Bar drawer · 14 Dec 2026",
       ),
     );
     expect(rowButtons(el, "sale-s4")).toEqual(["Email"]);

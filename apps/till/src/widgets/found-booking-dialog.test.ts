@@ -178,7 +178,14 @@ it("cancels a booking whose payments were used, kept or refunded", async () => {
     payments: [
       waitingDeposit({ ...over, usedOn: { table: "Terrace 3" } }),
       waitingDeposit({ ...over, outcome: { kind: "kept", on: "2026-12-14" } }),
-      waitingDeposit({ ...over, outcome: { kind: "given_back", on: "2026-12-14" } }),
+      waitingDeposit({
+        ...over,
+        outcome: {
+          kind: "given_back",
+          on: "2026-12-14",
+          place: { name: "Bar", opening: "done" as const },
+        },
+      }),
     ],
   });
   expect(button(el, "cancel").unavailable).toBe(false);

@@ -142,7 +142,11 @@ describe("a booking's payments", () => {
     invoiceNumber: "S/7",
     total: "150.00",
     purpose: "advance" as const,
-    outcome: { kind: "given_back" as const, on: "2026-12-14" },
+    outcome: {
+      kind: "given_back" as const,
+      on: "2026-12-14",
+      place: { name: "Bar", opening: "done" as const },
+    },
   };
   const ON_TABLE = {
     ...F3,
@@ -256,7 +260,7 @@ describe("a booking's payments", () => {
         ],
         [
           "Advance payment: Receipt S/7 · €150.00 · outside Waitron · 7 Dec 2026",
-          "Refunded in cash · 14 Dec 2026",
+          "Refunded from Bar drawer · 14 Dec 2026",
         ],
         [
           "Advance payment: Full invoice F/3 · €1,000.00 · outside Waitron · 7 Dec 2026",
@@ -275,9 +279,7 @@ describe("a booking's payments", () => {
         ],
         [
           esLine("payment.purpose_advance", "payment.receipt", "S/7", "150,00 €"),
-          es["payment.state_given_back"]
-            .replace("{place}", es["payment.place_outside"])
-            .replace("{date}", "14 dic 2026"),
+          es["payment.state_drawer"].replace("{printer}", "Bar").replace("{date}", "14 dic 2026"),
         ],
         [
           esLine("payment.purpose_advance", "payment.full_invoice", "F/3", "1000,00 €"),

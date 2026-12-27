@@ -146,6 +146,7 @@ export class BookingPaymentDialog extends LitElement {
         margin-bottom: var(--wt-space-4);
       }
       wt-modal::part(description),
+      .refund-place,
       .no-way {
         color: var(--wt-color-text-muted);
       }
@@ -417,6 +418,11 @@ export class BookingPaymentDialog extends LitElement {
       }
       if (refused?.field === "email") this.emailRefused = true;
       if (this.refusal?.code === "drawer.assignment_changed") {
+        if (this.ways)
+          this.ways = {
+            ...this.ways,
+            drawers: this.ways.drawers.filter((d) => d.id !== this.drawer),
+          };
         this.#lostDrawer();
         this.#feedback.dismiss("refusal");
         void this.#readWaysAfterRefusal();
@@ -819,7 +825,9 @@ export class BookingPaymentDialog extends LitElement {
                     },
                   })}
                 </div>`
-              : nothing
+              : this.#waysRead.view !== "quiet" && !this.readError
+                ? html`<div class="field"><wt-placeholder></wt-placeholder></div>`
+                : nothing
           }
           <wt-input
             class="field"

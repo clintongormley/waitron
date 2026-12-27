@@ -88,7 +88,11 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
         kind: kinds.get(saleId) ?? ("ticket" as const),
         waiting: !isCredited(saleId),
         left: isCredited(saleId) ? null : total,
-        outcome: isCredited(saleId) ? { kind: creditOf(saleId)!.outcome, on: "2026-12-07" } : null,
+        outcome: !isCredited(saleId)
+          ? null
+          : creditOf(saleId)!.outcome === "kept"
+            ? { kind: "kept" as const, on: "2026-12-07" }
+            : { kind: "given_back" as const, on: "2026-12-07", place: "outside_waitron" as const },
         correctiveGoes: isCredited(saleId) ? null : ("none" as const),
         usedOn: null,
       };

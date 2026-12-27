@@ -58,7 +58,7 @@ export async function advancePlacesOf(tx: Transaction, ids: readonly string[], n
       ...jobFields,
     })
     .from(advancePlaces)
-    .leftJoin(printers, eq(printers.id, advancePlaces.printerId))
+    .leftJoin(printers, and(eq(printers.id, advancePlaces.printerId), isReceiptPrinter()))
     .leftJoin(
       printJobs,
       and(eq(printJobs.id, advancePlaces.advanceSaleId), eq(printJobs.kind, "drawer")),

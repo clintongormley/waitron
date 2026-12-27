@@ -71,12 +71,15 @@ export interface DescribedAdvance {
   /** What its correctives leave, while it is waiting. */
   left: Decimal | null;
   /** What a No-show, Cancel or Refund… recorded for it, on the venue day its corrective was issued. */
-  outcome: {
-    kind: "kept" | "given_back";
-    on: string;
-    place?:
-      "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
-  } | null;
+  outcome:
+    | { kind: "kept"; on: string; place?: never }
+    | {
+        kind: "given_back";
+        on: string;
+        place:
+          "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
+      }
+    | null;
   /** While it is waiting, how the corrective a No-show, Cancel or Refund… would file now goes,
    * decided as that filing decides; null when it is not waiting. */
   correctiveGoes: CorrectiveGoes | null;
