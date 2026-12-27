@@ -122,6 +122,7 @@ async function saveOfferedResult(directory, marker, resultPath) {
       fromVersion,
       toVersion,
       status,
+      ...(marker.serverNotOpened && { notOpened: true }),
     });
   } catch (error) {
     process.stderr.write(`could not save offered upgrade result: ${failureText(error)}\n`);
@@ -149,7 +150,10 @@ async function openOrGoBack(directory, host, marker, resultPath) {
       const failure = `the new version did not open (${opened.join(", ")})`;
       return restore(directory, host, { ...marker, failure }, resultPath);
     }
-    marker = { ...marker, notOpened };
+    const serverNotOpened =
+      opened.includes("stopped") ||
+      (opened.includes("app") && marker.unhealthyBefore.every((part) => part === "print-agent"));
+    marker = { ...marker, notOpened, serverNotOpened };
   }
   // Before the save: if that fails, the normal restart rules are already back.
   await host.start(candidate);

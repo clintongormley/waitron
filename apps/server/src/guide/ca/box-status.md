@@ -129,8 +129,8 @@ en els últims deu minuts i no hi ha cap compte obert.
 Un servidor que en té un altre de reserva encara no instal·la versions noves tot sol.
 
 La campana avisa els responsables i administradors quan una actualització automàtica no s’ha
-completat i el servidor ha tornat a la versió anterior, o quan fa més de 14 dies que una versió nova
-està en espera.
+completat i el servidor ha tornat a la versió anterior, quan el servidor funciona amb una versió nova
+que al principi no es va obrir, o quan fa més de 14 dies que una versió nova està en espera.
 
 Per suspendre la instal·lació sense perdre l’horari, desactiva **Permet la instal·lació
 automàtica**

@@ -940,6 +940,18 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "No s’ha pogut actualitzar Waitron a la versió {toVersion}. Este servidor continua amb la versió {runningVersion}. Un tall de corrent també ho pot causar.",
   },
+  "upgrade.not_opened": {
+    en: "This box now runs Waitron {runningVersion}, which did not open at first.",
+    es: "Este servidor funciona ahora con Waitron {runningVersion}, que al principio no se abrió.",
+    "eu-ES":
+      "Waitron zerbitzari honek Waitron {runningVersion} darabil orain; hasieran ez zen ireki.",
+    "gl-ES":
+      "Este servidor funciona agora con Waitron {runningVersion}, que ao principio non se abriu.",
+    "ca-ES":
+      "Aquest servidor funciona ara amb Waitron {runningVersion}, que al principi no es va obrir.",
+    "ca-ES-valencia":
+      "Este servidor funciona ara amb Waitron {runningVersion}, que al principi no es va obrir.",
+  },
   "upgrade.waiting": {
     en: "A newer version of Waitron has been waiting for more than 14 days. {reason:upgrade_waiting}",
     es: "Una versión más reciente de Waitron lleva más de 14 días esperando. {reason:upgrade_waiting}",

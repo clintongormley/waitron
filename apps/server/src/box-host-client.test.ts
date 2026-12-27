@@ -116,6 +116,12 @@ describe("boxHostClient().upgradeStatus", () => {
     expect((await boxHostClient({ socketPath: h.path }).upgradeStatus()).result).toBeNull();
   });
 
+  it.each([true, "yes"])("passes on notOpened only when true: %j", async (notOpened) => {
+    const h = await host(answer({ ok: true, result: { ...result, notOpened } }));
+    const read = (await boxHostClient({ socketPath: h.path }).upgradeStatus()).result;
+    expect(read).toEqual(notOpened === true ? { ...result, notOpened } : result);
+  });
+
   const waiting = { version: "1.2.3", since: "2026-11-21T02:30:00.000Z", reason: "space" };
 
   it.each([

@@ -2562,10 +2562,12 @@ describe("a chosen version that does not open", () => {
       marker: async () => saved(join(await attempt(), "attempt.json")),
       attempts: () => readdir(`${root}.upgrades`),
       result: async () => (await saved(`${root}.upgrade-result.json`)).status,
+      mark: async () => (await saved(`${root}.upgrade-result.json`)).notOpened,
     };
   }
   const crashes = (container) => (container.running = false);
   const hangs = (container) => (container.health = "starting");
+  const sellsAnd = (then) => (container, box) => (box.sql(SALE), then(container));
   const opensAgain = { image: "sha256:app:new", running: true, rule: "unless-stopped" };
   const oldAgain = { image: "sha256:app:old", running: true, rule: "unless-stopped" };
 
@@ -2622,6 +2624,7 @@ describe("a chosen version that does not open", () => {
     expect(box.docker.app).toMatchObject(opensAgain);
     expect(box.docker["print-agent"].rule).toBe("unless-stopped");
     expect(box.count("sales")).toBe(2);
+    expect(await box.mark()).toBe(outcome.status === "not-opened" || undefined);
   });
 
   it("stays when something was written, without stopping it, and leaves no attempt", async () => {
@@ -2697,14 +2700,17 @@ describe("a chosen version that does not open", () => {
   it.each([
     ["app", "hangs", hangs, "not-opened", "not healthy before the upgrade: app"],
     ["app", "stopped", crashes, "rolled-back", "did not open (stopped)"],
+    ["app", "sells, stopped", sellsAnd(crashes), "not-opened", "table sales"],
+    ["print-agent", "sells, hangs", sellsAnd(hangs), "not-opened", "table sales"],
     ["print-agent", "hangs", hangs, "rolled-back", "did not open (app, print-agent)"],
     ["print-agent", "opens", () => {}, "not-opened", "not healthy before the upgrade: print-agent"],
   ])("%s already unhealthy does not count (server %s)", async (part, _, opening, status, why) => {
     const box = await night();
     box.docker[part].health = "unhealthy";
-    box.docker.opening = opening;
+    box.docker.opening = (container) => opening(container, box);
     if (part === "print-agent") box.docker.agentOpening = hangs;
     expect(await box.apply()).toEqual({ status, reason: expect.stringContaining(why) });
+    expect(await box.mark()).toBe(why === "table sales" || undefined);
   });
 
   it("gives a part that is unhealthy early the rest of the three minutes", async () => {
