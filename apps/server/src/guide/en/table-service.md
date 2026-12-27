@@ -381,6 +381,7 @@ Press the booking to see its details.
 Choose **Change booking** to change the guests, date, time or table, then **Save**. Choose **Cancel
 booking** to cancel it at once. If you don't have **Manage bookings**, the till asks for the PIN of
 someone who has it.
+Before you save, check the other bookings listed under the table for that day.
 
 If **Cancel booking** is grey, a payment is waiting on the booking. Cancel it on the dashboard, in
 **Bookings**, where a manager can also deal with the money

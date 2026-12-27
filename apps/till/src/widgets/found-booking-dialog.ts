@@ -16,6 +16,7 @@ import {
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import {
   alsoBooked,
+  alsoBookedStyles,
   paymentLines,
   paymentLineStyles,
 } from "@waitron/ui/src/booking-payment-line.js";
@@ -103,6 +104,7 @@ export class TillFoundBookingDialog extends LitElement {
     baseStyles,
     detailListStyles,
     paymentLineStyles,
+    alsoBookedStyles,
     firstReadNoticeStyles,
     FirstListRead.styles,
     css`
@@ -148,6 +150,7 @@ export class TillFoundBookingDialog extends LitElement {
   @state() private refusal = "";
   /** The box has said, by a read or a refusal, that this booking can no longer be changed. */
   @state() private closed = false;
+  @state() private attempt = 0;
   @state() private approval?: { write: Write; reason: string; error: ApproverRefusal | null };
   #changed = false;
   #scope?: DraftScope<Draft>;
@@ -360,6 +363,8 @@ export class TillFoundBookingDialog extends LitElement {
               ({ partySize }) =>
                 countText(partySize, "seat.booking_guests_many", "seat.booking_guests_one"),
               t("seat.bookings_failed"),
+              this.attempt,
+              () => this.attempt++,
             )
       }
     </div>`;

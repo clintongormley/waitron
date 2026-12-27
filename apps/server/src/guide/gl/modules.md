@@ -106,6 +106,7 @@ noutra lapela para non perder o sitio en **Reservas**.
 
 Escolle **Correo electrónico** para enviar o tícket ou a factura ao enderezo que introduzas.
 Nun móbil, escolle o documento polo número no menú da fila da reserva.
+Se falta o correo de contacto e podes cambiar os axustes do local, escolle **Vai a Tíckets** para engadilo.
 
 Se aínda non se descontou o pagamento de ningunha conta, tanto **Non se presentou**
 como **Cancela** abren unha xanela co importe que pagou o cliente. Escolle **Quedar con**

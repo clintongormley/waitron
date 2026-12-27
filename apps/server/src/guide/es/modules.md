@@ -100,6 +100,7 @@ abrirlo en otra pestaña para seguir en **Reservas**.
 
 Elige **Enviar por correo** para enviar el ticket o la factura a la dirección que indiques. En el
 móvil, elige el documento por su número en el menú de la fila.
+Si falta el correo de contacto y puedes cambiar los ajustes del local, elige **Ir a Recibos** para añadirlo.
 
 Cuando una reserva tiene un pago que ninguna cuenta ha descontado todavía, **No presentada** y
 **Cancelar** abren cada uno un diálogo que dice cuánto pagó el cliente. Elige **Quedarse con** el

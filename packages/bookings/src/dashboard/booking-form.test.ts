@@ -90,6 +90,7 @@ describe("booking-form", () => {
               bookingTime: "21:00:00",
               partySize: 6,
             },
+            { ...EDIT_BOOKING, id: "sat", contactName: "Eve", status: "seated" as const },
             { ...EDIT_BOOKING, id: "gone", contactName: "Jo", status: "cancelled" as const },
           ]
         : [];
@@ -97,14 +98,21 @@ describe("booking-form", () => {
       "dashboard-booking-form",
       baseProps({ booking: EDIT_BOOKING, listBookings }),
     );
-    const hint = () => el.shadowRoot!.querySelector("[part=also-booked]")?.textContent?.trim();
-    await vi.waitFor(() => expect(hint()).toBe("Also booked: 21:00 Ron, 6 guests"));
+    const hint = () =>
+      [...el.shadowRoot!.querySelectorAll("[part=also-booked]")].map((row) =>
+        row.textContent?.replace(/\s+/g, " ").trim(),
+      );
+    await vi.waitFor(() =>
+      expect(hint()).toEqual(["Also booked: 21:00 Ron, 6 guests · 13:30 Eve, 2 guests"]),
+    );
     await setSelect(el, "booking-table", "t-1");
-    await vi.waitFor(() => expect(hint()).toBeUndefined());
+    await vi.waitFor(() => expect(hint()).toEqual([]));
     await setSelect(el, "booking-table", "t-2");
-    await vi.waitFor(() => expect(hint()).toContain("Ron"));
+    await vi.waitFor(() =>
+      expect(hint()).toEqual(["Also booked: 21:00 Ron, 6 guests · 13:30 Eve, 2 guests"]),
+    );
     await setInput(el, "booking-date", "2026-07-02");
-    await vi.waitFor(() => expect(hint()).toBeUndefined());
+    await vi.waitFor(() => expect(hint()).toEqual([]));
   });
 
   it("opens Edit at the standard desktop width", async () => {

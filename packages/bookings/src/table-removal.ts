@@ -6,7 +6,7 @@ import { bookings } from "./schema/bookings.js";
 import { venueWallClockAt } from "./wall-clock.js";
 
 export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
-  async bookingsOnTables(tx, tableIds, fromDate, throughDate) {
+  async bookingsOnTables(tx, tableIds, fromDate, throughDate, includeSeated) {
     if (tableIds.length === 0) return [];
     const rows = await tx
       .select({
@@ -21,7 +21,9 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
       .where(
         and(
           inArray(bookings.tableId, [...tableIds]),
-          eq(bookings.status, "booked"),
+          includeSeated
+            ? inArray(bookings.status, ["booked", "seated"])
+            : eq(bookings.status, "booked"),
           gte(bookings.bookingDate, fromDate),
           lte(bookings.bookingDate, throughDate),
         ),

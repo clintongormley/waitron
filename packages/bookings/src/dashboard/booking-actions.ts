@@ -367,18 +367,13 @@ export class BookingActions {
       const refused = refusalOf(error);
       const department = refused.params?.receiptDepartmentId;
       if (refused.code === "invoice_delivery.email_unavailable" && department !== undefined) {
-        this.emailRefusal = {
-          message: t("payment.contact_missing"),
-          ...(typeof department === "string" &&
-          this.page.permissionContinuation()?.snapshot().permissions.includes("venue.configure")
-            ? {
-                link: {
-                  href: `/venue-operations/department/${encodePathSegment(department)}/view/receipt`,
-                  label: t("payment.receipt_settings"),
-                },
-              }
-            : {}),
-        };
+        const account = this.page.permissionContinuation()?.snapshot();
+        const editor = account?.permissions.includes("venue.configure");
+        const message = t("payment.contact_missing");
+        if (typeof department === "string" && editor) {
+          const href = `/venue-operations/department/${encodePathSegment(department)}/view/receipt`;
+          this.emailRefusal = { message, link: { href, label: t("payment.receipt_settings") } };
+        } else this.emailRefusal = { message };
         return;
       }
       this.emailRefusal =

@@ -84,14 +84,24 @@ it("shows only the chosen table's live bookings that day, within the till's zone
   const free = await book({ tableId: null });
   await book({ bookingDate: addDay(day, 1) });
   await book({ status: "cancelled" });
+  await book({ status: "completed" });
+  await book({ status: "seated", contactName: "Jo" });
   const list = () => read(`${id}/also-booked?tableId=${terrace}&date=${day}`);
   await book({ bookingTime: "14:00:00", contactName: "Ron", partySize: 6 });
   expect(await list()).toEqual({
     status: 200,
-    json: [{ time: "14:00", guestName: "Ron", partySize: 6 }],
+    json: [
+      { time: "14:00", guestName: "Ron", partySize: 6 },
+      { time: "21:00", guestName: "Jo", partySize: 4 },
+    ],
   });
   await onlyCounter(venue);
   expect((await list()).status).toBe(403);
+  const near = await table("Counter", venue.counterZone);
+  const atCounter = (key: string) => read(`${key}/also-booked?tableId=${near}&date=${day}`);
+  expect((await atCounter(id)).status).toBe(403);
+  expect((await atCounter(randomUUID())).status).toBe(404);
+  expect(await atCounter(free)).toEqual({ status: 200, json: [] });
   expect((await read(`${free}/also-booked?tableId=${terrace}&date=${day}`)).status).toBe(403);
 });
 

@@ -117,6 +117,7 @@ export function mountTillBookingApi(
           const rows = await bookingsForDay(tx, deps.tableRemovals ?? [], [tableId], {
             fromDate: date,
             throughDate: date,
+            includeSeated: true,
           });
           return rows
             .filter((row) => row.id !== id)

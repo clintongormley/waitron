@@ -40,6 +40,9 @@ export class WtInvoiceEmailDialog extends LitElement {
       :host {
         display: contents;
       }
+      [slot="above"] {
+        margin-bottom: var(--wt-space-3);
+      }
       wt-input {
         display: block;
         width: var(--wt-form-max-width);

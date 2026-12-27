@@ -1,3 +1,5 @@
+import { firstReadNotice } from "./first-read-notice.js";
+import { readStateCopy } from "./i18n/read-state-strings.js";
 import { guard } from "lit/directives/guard.js";
 import { until } from "lit/directives/until.js";
 import { css, html, nothing, type TemplateResult } from "lit";
@@ -38,26 +40,39 @@ function words(locale: string): BookingPaymentWords {
 
 export type TableBooking = { time: string; guestName: string; partySize: number };
 
+export const alsoBookedStyles = css`
+  [part="also-booked"] {
+    margin-top: calc(var(--wt-space-1) - var(--wt-space-4));
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  [part="also-booked"] span {
+    display: inline-block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+`;
+
 export function alsoBooked(
   [date, table, id, day]: [string, string, string | undefined, (readonly unknown[])?],
   locale: string,
   read: () => Promise<TableBooking[]>,
   guests: (row: { partySize: number }) => string,
   failed: string,
+  attempt: number,
+  retry: () => void,
 ) {
   if (!date || !table) return nothing;
-  const line = (row: TableBooking) =>
-    html`<div part="also-booked">
-      ${words(locale)["booking.also"]} ${row.time} ${row.guestName}, ${guests(row)}
-    </div>`;
-  return guard([date, table, id, day, locale], () =>
-    until(
-      read().then(
-        (rows) => rows.map(line),
-        () => failed,
-      ),
-      nothing,
-    ),
+  const lines = (rows: TableBooking[]) =>
+    rows.length
+      ? html`<div part="also-booked">
+          ${words(locale)["booking.also"]}
+          ${rows.map((row, i) => html`${i ? " · " : ""}<span>${row.time} ${row.guestName}, ${guests(row).toLocaleLowerCase(locale)}</span>`)}
+        </div>`
+      : nothing;
+  const failure = () => firstReadNotice({ failed }, readStateCopy(locale), retry, true);
+  return guard([date, table, id, day, locale, attempt], () =>
+    until(read().then(lines, failure), nothing),
   );
 }
 

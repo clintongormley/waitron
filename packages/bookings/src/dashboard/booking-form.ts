@@ -16,7 +16,8 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
-import { alsoBooked } from "@waitron/ui/src/booking-payment-line.js";
+import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { alsoBooked, alsoBookedStyles } from "@waitron/ui/src/booking-payment-line.js";
 import { guestsText, t } from "./strings.js";
 import { currentLocale, codeMessage } from "@waitron/dashboard-kit";
 import { createLabelComparator, isValidGuestCount, MAX_GUEST_COUNT } from "@waitron/shared";
@@ -63,6 +64,8 @@ function comparable(value: BookingDraft): string {
 export class BookingForm extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
+    alsoBookedStyles,
     css`
       :host {
         display: block;
@@ -321,17 +324,19 @@ export class BookingForm extends LitElement {
     this.dispatchEvent(new CustomEvent("wt-close", { detail: {}, bubbles: true, composed: true }));
   }
 
+  @state() private attempt = 0;
   #otherBookings() {
     const { date, tableId, booking, listBookings } = this;
     if (!this.open || !listBookings) return "";
     const day = this.dayBookings?.[0]?.bookingDate === date ? this.dayBookings : undefined;
     const others = async () =>
       (day ?? (await listBookings(date)))
-        .filter((b) => b.tableId === tableId && b.id !== booking?.id && b.status === "booked")
-        .map(({ contactName, bookingTime, partySize }) => ({
-          guestName: contactName,
-          time: bookingTime.slice(0, 5),
-          partySize,
+        .filter((b) => b.tableId === tableId && b.id !== booking?.id)
+        .filter((b) => b.status === "booked" || b.status === "seated")
+        .map((b) => ({
+          guestName: b.contactName,
+          time: b.bookingTime.slice(0, 5),
+          partySize: b.partySize,
         }));
     return alsoBooked(
       [date, tableId, booking?.id, day],
@@ -339,6 +344,8 @@ export class BookingForm extends LitElement {
       others,
       guestsText,
       t("booking.load_failed"),
+      this.attempt,
+      () => this.attempt++,
     );
   }
 

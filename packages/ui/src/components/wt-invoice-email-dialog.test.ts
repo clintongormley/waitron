@@ -112,9 +112,16 @@ it("holds an in-flight send, allows retry after a refusal and closes on success"
   expect(field.value).toBe("\u00a0ana@example.com\u00a0");
   expect(sent).toHaveBeenCalledOnce();
   form.busy = false;
-  form.refusal = { message: "Email is unavailable.", clearOnEdit: true };
+  form.refusal = {
+    message: "Email is unavailable.",
+    clearOnEdit: true,
+    link: { href: "/settings", label: "Go to Receipts" },
+  };
   await form.updateComplete;
   expect(actions.error).toBe("Email is unavailable.");
+  expect(actions.querySelector("wt-button[variant=link]")?.textContent?.trim()).toBe(
+    "Go to Receipts",
+  );
   expect(send.disabled).toBe(false);
   await fill("other@example.com");
   expect(actions.error).toBe("");
