@@ -494,6 +494,7 @@ const actionRoutes = [
   ["POST", "/api/parties/:id/join", 401],
   ["POST", "/api/parties/:id/split-table", 401],
   ["POST", "/api/parties/:id/bills", 401],
+  ["POST", "/api/parties/:id/bills/:billId/link", 401],
   ["POST", "/api/parties/:id/groups", 401],
   ["POST", "/api/parties/:id/groups/:gid/fire", 401],
   ["POST", "/api/parties/:id/served", 401],

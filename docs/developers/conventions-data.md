@@ -6616,6 +6616,21 @@ ordering is Off. The replies to an order and to a dish change leave it out (`tab
 link would still work.
 Cases: `apps/server/src/guest-bill-link.test.ts`.
 
+A waiter's till makes the same kind of link for one bill, for the guest to scan: `tillBillLink`,
+same file, behind `POST /api/parties/:id/bills/:billId/link`. No phone has scanned, so the box
+records what a scan of the party's table would hold now, always with the party. Of joined tables it
+takes the one the party has had longest. The twelve hours therefore start when the box makes the
+link, bills that left the table earlier are not in reach, and replacing the code of that table ends
+the link. Each request makes a new link and leaves the earlier ones as they were. Any person signed
+in on a till whose rooms include the table may ask. The box answers `management.request_invalid`
+when table ordering is Off in the table's room, when the restaurant's online address is not ready or
+cannot be read, when the party has no table, or when the new link would not open that bill now, as
+for a paid one. It saves nothing but the signing secret, and that only where there is none yet.
+`GET /api/zones` marks with `showsBillCodes` each room whose table ordering is not Off while the
+online address is ready; the till offers **Show QR code** only there.
+Cases: the waiter's in `apps/server/src/guest-bill-link.test.ts`, and
+`apps/server/src/till-bill-link.test.ts`.
+
 Sending a collection order needs no pass. When an ordering page that carries a stamp loads, the
 phone drops its basket and everything saved for collection orders if the stamp it last saved is the
 other one or is missing (`apps/customer-menu/src/saved-environment.ts`). A collection page opened in

@@ -8,7 +8,8 @@ import { fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { isTakePaymentRefusal, type DialogRefusal } from "../state/bill-payment.js";
-import type { MealEndUnservedDish, PartyBill } from "../api/floor-api.js";
+import type { PartyBill } from "../api/floor-api.js";
+import type { MealEndUnservedDish } from "../api/meal-end-types.js";
 import {
   reopenUnservedText,
   servableDishes,

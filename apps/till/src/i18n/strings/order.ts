@@ -374,6 +374,8 @@ export const catalanOrderEntry = {
     "{gone} es va pagar al servidor anterior i és tancat. Ara es mostra {shown}.",
   "table.bill_paid_on_old_box_unnumbered":
     "El compte es va pagar al servidor anterior i és tancat. Ara es mostra {shown}.",
+  "table.show_bill_code": "Mostra el QR",
+  "table.bill_code": "Codi QR de {bill}",
   "table.bill_receipt": "Còpia del tiquet",
   "table.bill_to_pay": "{amount} per pagar",
   "table.bills_served_differently":

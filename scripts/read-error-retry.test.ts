@@ -24,6 +24,8 @@ const otherRetries = new Map([
   ["apps/till/src/screens/till-device-settings.ts", "data-reload-empty-zones"],
   ["apps/till/src/screens/till-lock-screen.ts", "data-check-again"],
   ["apps/till/src/screens/till-ticket-view.ts", 'data-test="invoice-printer-save-retry"'],
+  // Asks for a new link to show as a code; it repeats no read.
+  ["apps/till/src/widgets/bill-code-sheet.ts", "data-retry-link"],
   ["apps/till/src/widgets/device-zones-dialog.ts", "data-zones-retry"],
   ["apps/till/src/widgets/finish-table-dialog.ts", "data-retry"],
   ["apps/till/src/widgets/main-server-strip.ts", "data-try-now"],

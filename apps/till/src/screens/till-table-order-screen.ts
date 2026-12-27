@@ -32,9 +32,10 @@ import type { PartyAllergyRead } from "@waitron/module";
 import { type RetainedDraftCandidate } from "../state/draft-sync.js";
 import { billEditChanged, billEditsChanged } from "../state/bill-edit-changed.js";
 import type { DiningChoice, ZoneDining } from "../api/menu-api.js";
-import type { BillEditExpected } from "../api/order-types.js";
+import type { BillEditExpected, SaleLine } from "../api/order-types.js";
 import type { MenuState, TillApi } from "../api/client.js";
-import type { EndedMeal, MealEndUnservedDish, MoveDishPart } from "../api/floor-api.js";
+import type { MoveDishPart } from "../api/floor-api.js";
+import type { EndedMeal, MealEndUnservedDish } from "../api/meal-end-types.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing, render } from "lit";
 import { POS_WIDE } from "../widgets/chooser-styles.js";
 import { ContentLanguageController, MediaQueryController } from "@waitron/ui";
@@ -115,7 +116,6 @@ import type {
 } from "../api/kitchen-api.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
-import type { SaleLine } from "../api/order-types.js";
 import type { RetainedTender } from "../widgets/tender-pay.js";
 import { heldGroupIds } from "../state/held-groups.js";
 import type { DraftGroup } from "../state/draft-groups.js";
@@ -1380,7 +1380,7 @@ export class TillTableOrderScreen extends LitElement {
       ...this.#dock.render(draft, this.#billDocuments.finishRefusal()),
       dialogs: html`${this.#sent.dialog()} ${this.#serviceDialogs.fireGroupDialog()}
       ${this.#serviceDialogs.serveDialog()} ${this.#takeOver.dialog()} ${this.#names.nameDialog()}
-      ${this.#names.billNameDialog()} ${this.#names.guestsDialog()} ${this.#billDocuments.choice()}`,
+      ${this.#names.billNameDialog()} ${this.#names.guestsDialog()} ${this.#billDocuments.windows()}`,
     });
   }
 

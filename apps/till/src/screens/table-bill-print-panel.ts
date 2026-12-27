@@ -3,7 +3,7 @@ import { formMessage, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import type { MealEndUnservedDish } from "../api/floor-api.js";
+import type { MealEndUnservedDish } from "../api/meal-end-types.js";
 import { t } from "../i18n/t.js";
 import { unservedDishText } from "../widgets/dish-format.js";
 import { trackDialog } from "../widgets/track-dialog.js";

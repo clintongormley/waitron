@@ -5,7 +5,7 @@ import { previewFinish } from "./finish-party-pricing.js";
 import { bookingsInWindow } from "./floor-booking-warnings.js";
 import { seatBookingWindow } from "@waitron/venue-service";
 import { withIssuanceTransaction } from "@waitron/core";
-import { and, eq, inArray, or, isNull } from "drizzle-orm";
+import { and, eq, inArray, or, isNull, ne } from "drizzle-orm";
 import {
   floorZones,
   diningTables,
@@ -35,6 +35,7 @@ import { requestBill } from "./bill-request.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import { assertDeviceStillProven, assertProfileAction, takesPayments } from "./device-session.js";
 import { parseFinishCancellations } from "./finish-party-input.js";
+import { tillBillLink } from "./guest-visit.js";
 import { finishPartyService } from "./finish-party-service.js";
 import { mountFloorBookingMoveApi } from "./floor-booking-move-api.js";
 import { zoneLayouts, layoutOffer } from "./floor-layout-due.js";
@@ -213,6 +214,7 @@ export function mountTillTableRoutes(
   app.get("/api/zones", (c) =>
     run(c, log, async () => {
       const { device } = await requireSession(deps, c);
+      const origin = await publicOrigin(deps);
       const zones = await deps.db.withWriteLock(async () => {
         const tx = deps.db;
         const scope = await readZoneScope(tx, device.deviceProfileId);
@@ -226,6 +228,11 @@ export function mountTillTableRoutes(
         const day = await VENUE_SERVICE.readServiceDay(tx, at);
         const states = await VENUE_SERVICE.readZoneClosingStates(tx, ids, at, day);
         const layouts = await zoneLayouts(tx, ids, at, day);
+        const ordering = await tx
+          .select({ id: floorZones.id })
+          .from(floorZones)
+          .where(and(inArray(floorZones.id, ids), ne(floorZones.tableOrdering, "off")));
+        const showsBillCodes = new Set(origin ? ordering.map((zone) => zone.id) : []);
         return visible.map((zone) => {
           const state = states.get(zone.id)!;
           const layout = layouts.get(zone.id)!;
@@ -238,6 +245,7 @@ export function mountTillTableRoutes(
             layoutDue: layoutOffer(layout),
             serviceMode: policies.get(zone.id)?.serviceMode ?? null,
             ...(policies.get(zone.id)?.tablePayFirst === true ? { tablePayFirst: true } : {}),
+            ...(showsBillCodes.has(zone.id) ? { showsBillCodes: true } : {}),
           };
         });
       });
@@ -895,6 +903,32 @@ export function mountTillTableRoutes(
       return c.json(bills);
     }),
   );
+
+  app.post("/api/parties/:id/bills/:billId/link", (c) => {
+    c.header("Cache-Control", "no-store");
+    return run(c, log, async () => {
+      const session = await requireSession(deps, c);
+      await assertRequestDevice(deps, c, session);
+      const partyId = requirePartyParam(c.req.param("id"));
+      const billId = c.req.param("billId");
+      const origin = await publicOrigin(deps);
+      const link = await withTransaction(deps.db, async (tx) => {
+        await checkZones(tx, session, [{ partyId }]);
+        const ring = deps.guestRing;
+        if (!origin || !ring || !isUuid(billId)) throw invalid("billId");
+        const now = deps.clock.now().instant.getTime();
+        const made = await tillBillLink(tx, ring, partyId, billId, now);
+        if (made === null) throw invalid("billId");
+        return made;
+      });
+      return c.json({ url: `${origin}/_order/o/${link}` });
+    });
+  });
+}
+
+/** The address guests' phones reach; an unreadable one counts as none. */
+async function publicOrigin(deps: TillApiDeps): Promise<string | undefined> {
+  return deps.customerMenuOrigin?.().catch(() => undefined);
 }
 
 function shownWarning(raw: unknown): { partyId: string; dueAt: string } {

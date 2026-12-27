@@ -1,5 +1,6 @@
 import { isBoxUnreachable, type TillApi } from "../api/client.js";
-import type { BillRevisions, MealEndUnservedDish } from "../api/floor-api.js";
+import type { BillRevisions } from "../api/floor-api.js";
+import type { MealEndUnservedDish } from "../api/meal-end-types.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { ItemsInvoice } from "../api/item-payment-types.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";

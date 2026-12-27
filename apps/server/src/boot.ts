@@ -2339,6 +2339,7 @@ async function bootServer(
       db,
       exporter: timeRecordExporter,
       guestRing: seams.guestOrder?.tables?.ring ?? ring,
+      customerMenuOrigin,
       isPrimary: () => holders.singletonRole.current === "primary",
       backend: nodeBackend,
       admission: tradingAdmission,

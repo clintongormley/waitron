@@ -6,7 +6,7 @@ import { setBillRequest } from "./bill-request.js";
 import type { FloorAnnotator } from "@waitron/module";
 import { guestTips, guestBillBalance, guestTableHeader } from "./guest-table.js";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import {
   getCredential,
   validatePayload,
@@ -16,6 +16,7 @@ import {
 } from "@waitron/credentials";
 import {
   diningTables,
+  floorZones,
   guestTableOrders,
   parties,
   partyTables,
@@ -147,7 +148,8 @@ export async function verifiedPassBody(
   return body;
 }
 
-export async function openVisit(tx: Transaction, ring: KeyRing, code: string, now: number) {
+/** What a phone's scan of the table records now, before its own id and time. */
+async function scanTable(tx: Transaction, at: SQL) {
   const [table] = await tx
     .select({
       tableId: diningTables.id,
@@ -161,7 +163,12 @@ export async function openVisit(tx: Transaction, ring: KeyRing, code: string, no
       partyTables,
       and(eq(partyTables.tableId, diningTables.id), isNull(partyTables.leftAt)),
     )
-    .where(eq(diningTables.orderCodeHash, sha256Hex(code)));
+    .where(at);
+  return table;
+}
+
+export async function openVisit(tx: Transaction, ring: KeyRing, code: string, now: number) {
+  const table = await scanTable(tx, eq(diningTables.orderCodeHash, sha256Hex(code)));
   if (!table) return { status: 404, error: "table.code_unknown" } as const;
   const visit: Visit = { ...table, phoneId: randomUUID(), openedAt: now };
   if (visit.partyId && (await freeForScan(tx, visit.partyId, visit.phoneId))) visit.partyId = null;
@@ -242,6 +249,38 @@ export async function billLink(
 ) {
   const visit = await verifyVisit(tx, ring, pass, now);
   if ("error" in visit) return visit;
+  return signBillLink(tx, await getCredential(tx, ring, ref), visit, billId);
+}
+
+/** The link for the bill a waiter shows, as if its table were scanned now; null if it would not open. */
+export async function tillBillLink(
+  tx: Transaction,
+  ring: KeyRing,
+  partyId: string,
+  billId: string,
+  now: number,
+) {
+  const table = await currentTable(tx, partyId, "");
+  if (!table) return null;
+  const at = eq(diningTables.id, table.tableId);
+  const [room] = await tx
+    .select({ ordering: floorZones.tableOrdering })
+    .from(diningTables)
+    .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
+    .where(at);
+  // `openBillLink` does not check this; the guest's `openBill` read does.
+  if (room!.ordering === "off") return null;
+  const visit = { ...(await scanTable(tx, at))!, openedAt: now };
+  const link = await signBillLink(tx, await orderingSecret(tx, ring), visit, billId);
+  return "error" in (await openBillLink(tx, ring, link, now)) ? null : link;
+}
+
+async function signBillLink(
+  tx: Transaction,
+  saved: Record<string, string>,
+  visit: Omit<Visit, "phoneId">,
+  billId: string,
+) {
   const numbers = Buffer.alloc(18);
   numbers.writeUInt32BE(visit.generation, 0);
   numbers.writeUInt32BE(visit.joinCount, 4);
@@ -253,7 +292,7 @@ export async function billLink(
     visit.partyId === null ? NO_PARTY : packId(visit.partyId),
     numbers,
   ]).toString("base64url");
-  return signPass(tx, await getCredential(tx, ring, ref), "bill-link", body);
+  return signPass(tx, saved, "bill-link", body);
 }
 
 /** Every link that no longer opens gets one answer, so a guess learns nothing. */
@@ -375,12 +414,7 @@ async function resolveParty(tx: Transaction, visit: Visit, billId?: string) {
     const table = await currentTable(tx, bill.partyId, visit.tableId);
     if (!table) return ended;
     const movedAlone = !!last || bill.partyId !== partyId;
-    const bills = await guestBills(
-      tx,
-      bill.partyId,
-      visit.departureNumber,
-      movedAlone ? bill.id : undefined,
-    );
+    const bills = await guestBills(tx, bill.partyId, visit, movedAlone ? bill.id : undefined);
     if (!bills.some((entry) => entry.billId === bill.id)) return invalid;
     return {
       ...visit,
@@ -400,7 +434,7 @@ async function resolveParty(tx: Transaction, visit: Visit, billId?: string) {
         partyId,
         tableId: table.tableId,
         movedAlone: false,
-        bills: await guestBills(tx, partyId, visit.departureNumber),
+        bills: await guestBills(tx, partyId, visit),
       }
     : ended;
 }
@@ -408,7 +442,7 @@ async function resolveParty(tx: Transaction, visit: Visit, billId?: string) {
 async function guestBills(
   tx: Transaction,
   partyId: string,
-  departureNumber: number,
+  scan: Pick<Visit, "departureNumber" | "openedAt">,
   onlyBill?: string,
 ) {
   const rows = await tx
@@ -426,7 +460,10 @@ async function guestBills(
         onlyBill === undefined ? undefined : eq(workingOrders.id, onlyBill),
         ne(workingOrders.status, "abandoned"),
         sql`not exists (select 1 from bill_departures where bill_id = ${workingOrders.id}
-          and kind = 'settlement' and number <= ${departureNumber})`,
+          and ${workingOrders.status} = 'settled'
+          and kind = 'settlement' and number <= ${scan.departureNumber}
+          and not exists (select 1 from bill_reopenings where working_order_id = ${workingOrders.id}
+            and closed_at >= ${new Date(scan.openedAt).toISOString()}))`,
         sql`(${workingOrders.itemsPaidFrom} is null or (
           ${workingOrders.status} <> 'settled' and not exists (
             select 1 from bill_payments p

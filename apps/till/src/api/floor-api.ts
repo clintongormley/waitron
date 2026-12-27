@@ -10,7 +10,6 @@ import type {
   AllergyMoveRead,
 } from "@waitron/module";
 import type {
-  HardwareUnit,
   BillSetMenuState,
   PendingDiscountView,
   ServedSetMenuCopy,
@@ -23,47 +22,14 @@ import type { CloseDeferredRequest, CloseDeferredResult } from "./deferred-close
 import type { StaffMember } from "./device-session-api.js";
 import type { DraftLineInput, UnsentDraft } from "./drafts-api.js";
 import type { FinishTableResolution, FinishTableAnswer } from "./finish-table-types.js";
-import {
-  type InvoiceDeliveryChoice,
-  type InvoiceFallback,
-  InvoiceDeliveryApi,
-} from "./invoice-delivery-api.js";
+import { type InvoiceDeliveryChoice, InvoiceDeliveryApi } from "./invoice-delivery-api.js";
 import type { ReleaseReminder } from "./kitchen-api.js";
+import type { EndMealRequest, EndedMeal } from "./meal-end-types.js";
 import type { ServiceZoneSummary, DiningChoice } from "./menu-api.js";
 import type { BillEditExpected, KitchenNoteSnapshot } from "./order-types.js";
-import type { ShownInvoice, TillSaleResult } from "./payments-api.js";
+import type { TillSaleResult } from "./payments-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
-/** `POST /api/parties/:id/end-meal`: Print the bill, issuing one bill's ticket before payment.
- * `printAnyway` absent means false: dishes not yet served refuse `meal_end.unserved_dishes`. */
-export interface EndMealRequest {
-  billId: string;
-  expectedPartyRevision: number;
-  expectedEdits: BillEditExpected[];
-  submissionId: string;
-  printAnyway?: boolean;
-  shownInvoice: ShownInvoice;
-}
-/** A dish `meal_end.unserved_dishes` lists: `released` says the kitchen has it, so it can be
- * marked served. */
-export interface MealEndUnservedDish {
-  lineId: string;
-  dishName: string;
-  quantity: string;
-  unitName?: Record<string, string>;
-  hardwareUnit?: HardwareUnit;
-  released: boolean;
-}
-/** The bill's ticket, for its whole total, and what it still owes. */
-export interface EndedMeal {
-  revision: number;
-  workingOrderId: string;
-  saleId: string;
-  invoiceNumber: string;
-  total: string;
-  owed: string;
-  fallback?: InvoiceFallback;
-}
 export interface SeatBookings {
   booking: (FloorSeatBooking & { tableLabel: string }) | null;
   warnings: { guestName: string; tableLabel: string; time: string }[];
@@ -85,6 +51,7 @@ export interface FloorZone {
   /** Null for a zone with no service policy. */
   serviceMode: ServiceZoneSummary["serviceMode"] | null;
   tablePayFirst?: boolean;
+  showsBillCodes?: true;
 }
 /**
  * The party seated at a table (`TableState.party`). `outstanding` is what the party's open and placed

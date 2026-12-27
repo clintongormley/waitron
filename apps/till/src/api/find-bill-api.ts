@@ -173,6 +173,15 @@ export class FindBillApi extends DrawerApi {
       options.signal,
     );
   }
+  /** The address that opens one table bill on a guest's phone. */
+  billLink(partyId: string, billId: string, options: ReadOptions = {}): Promise<{ url: string }> {
+    return this.#request(
+      `/api/parties/${encodeURIComponent(partyId)}/bills/${encodeURIComponent(billId)}/link`,
+      "POST",
+      undefined,
+      options.signal,
+    );
+  }
   findBillOptions(options: ReadOptions = {}): Promise<FindBillOptions> {
     return this.#request("/api/find-bill/options", "GET", undefined, options.signal);
   }
