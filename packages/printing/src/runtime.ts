@@ -159,25 +159,32 @@ export async function claimPrintJobs(
   )`;
   // Keep completed history outside the index ranges, including after planner statistics change.
   let claimable = sql`j.id in (
-        select pending.id from printers p
-        cross join print_jobs pending indexed by print_jobs_pull_idx
-        where p.kind = 'receipt' and pending.printer_id = p.id
-          and pending.status in ('queued', 'failed', 'printing')
+        with visible as materialized (
+          select p.id from printers p where p.kind = 'receipt'
           and p.active = true
           and (p.transport = 'network_tcp' or ${usbBt})
           ${ctx.printerId === undefined ? sql`` : sql`and p.id = ${ctx.printerId}`}
+        ), blockers as materialized (
+          select k.printer_id, k.status, k.created_at, k.rowid as position
+          from visible p cross join print_jobs k indexed by print_jobs_pull_idx
+          where k.printer_id = p.id
+            and k.status in ('printing', 'queued')
+            and ((k.status = 'printing' and k.claimed_at between ${leaseCutoff} and ${leaseAhead})
+              or (k.status = 'queued' and k.next_attempt_at > ${claimedAt} and k.next_attempt_at <= ${retryAhead}))
+            and ${kitchenPaper(sql`k`)}
+        )
+        select pending.id from visible p
+        cross join print_jobs pending indexed by print_jobs_pull_idx
+        where pending.printer_id = p.id
+          and pending.status in ('queued', 'failed', 'printing')
+          and (not ${kitchenPaper(sql`pending`)} or not exists (
+            select 1 from blockers b where b.printer_id = pending.printer_id
+              and (b.status = 'printing' or (b.created_at, b.position) < (pending.created_at, pending.rowid))
+          ))
       )
       and ${invoiceDue(sql`j.id`, sql`j.created_at`)}
       and (j.kind = 'document' or j.status = 'queued')
       and ${due}
-      and (not ${kitchenPaper(sql`j`)} or not exists (
-        select 1 from print_jobs k indexed by print_jobs_pull_idx
-        where k.printer_id = j.printer_id and k.status in ('printing', 'queued')
-          and ((k.status = 'printing' and k.claimed_at between ${leaseCutoff} and ${leaseAhead})
-            or (k.status = 'queued' and (k.created_at, k.rowid) < (j.created_at, j.rowid)
-              and k.next_attempt_at > ${claimedAt} and k.next_attempt_at <= ${retryAhead}))
-          and ${kitchenPaper(sql`k`)}
-      ))
       and (j.kind <> 'document' or not exists (
         select 1 from print_jobs w indexed by print_jobs_pull_idx
         where w.printer_id = j.printer_id and w.kind = 'document' and w.status = 'failed'
