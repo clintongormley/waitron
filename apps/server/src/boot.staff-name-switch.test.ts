@@ -355,12 +355,10 @@ async function expectGuestBoot(
     const check = "/_order/api/check";
     if (ordering) {
       const pass = /"pass":"([^"]+)"/.exec(table.body)?.[1];
-      expect(pass).toBeTruthy();
+      expect(pass).toBeUndefined();
       expect(table.body).toContain('"visit":true');
-      expect(pass).not.toBe(visitor.code);
       const headers = {
         Origin: "https://menu.example.test",
-        Authorization: "Bearer " + pass,
         "Content-Type": "application/json",
       };
       const payload = JSON.stringify({
@@ -385,10 +383,7 @@ async function expectGuestBoot(
       expect((await post(payload, { Authorization: "Bearer " + visitor.code })).status).toBe(401);
       expect((await post(payload, { "Content-Type": "text/plain" })).status).toBe(400);
       expect((await post(payload.padEnd(65537))).status).toBe(413);
-      expect(JSON.parse((await post("{}")).body).error.code).toBe("request.invalid");
-      const quote = await post(payload.padEnd(65536));
-      expect(quote.status).toBe(200);
-      expect(JSON.parse(quote.body).differences[0].what).toBe("time_closed");
+      expect((await post(payload.padEnd(65536))).status).toBe(401);
       const collection = { at: null, name: "Sam", email: "sam@example.org", language: "en" };
       const submissionId = crypto.randomUUID();
       const cancel = await read(

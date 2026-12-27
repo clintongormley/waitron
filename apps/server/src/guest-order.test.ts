@@ -1,11 +1,15 @@
 import { eq } from "drizzle-orm";
-import { expect, it, vi } from "vitest";
-import { workingOrders } from "@waitron/db";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { quoteTableOrder } from "./guest-send.js";
+import { openVisit, tableCodes } from "./guest-visit.js";
+import { createTable } from "./testing/live-table.js";
+import { floorZones, sectionMembers, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   addProductToMenu,
   createMenu,
   menuItems,
+  requireMenuRoot,
   updateMenuDetails,
   updateProduct,
 } from "@waitron/menu";
@@ -29,8 +33,10 @@ import { seedVariantOffer } from "./testing/working-order.test-support.js";
 import { decimal } from "@waitron/shared";
 import { VENUE_SERVICE } from "./modules.js";
 import { routingOnce } from "./working-order-kitchen-fire.js";
-import { checkGuestBasket, guestBasket, quoteGuestBasket } from "./guest-order.js";
+import { guestBasket, quoteGuestBasket } from "./guest-order.js";
 
+const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
+let code: string;
 let coffee: Awaited<ReturnType<typeof seedVariantOffer>>;
 let otherItem: string;
 let spec: SpecVenue;
@@ -43,6 +49,13 @@ const database = useVenueDb({
     spec = await setupSetMenuSpecVenue(db);
     const { venue, daily, special } = spec;
     await inTx(venue, async (tx) => {
+      const zoneId = venue.tables.zoneId;
+      await tx
+        .update(floorZones)
+        .set({ tableOrdering: "on_their_own" })
+        .where(eq(floorZones.id, zoneId));
+      const table = await createTable(tx, { zoneId, label: "Garden" });
+      code = (await tableCodes(tx, ring, false)).get(table.id)!;
       await updateProduct(tx, spec.productIds.Soup, { allergens: { milk: {}, eggs: {} } });
       await updateProduct(tx, spec.bread.picks[0]!.productId, { allergens: { sesame: {} } });
       coffee = await seedVariantOffer(tx, venue.tables.menuId);
@@ -108,6 +121,35 @@ const database = useVenueDb({
     items = await addSpecDishesToFullMenu(spec);
   },
 });
+async function withoutSets(...sets: SpecVenue["daily"][]) {
+  const { venue } = spec;
+  const publish = async (tx: Parameters<typeof publishWorkingMenu>[0]) => {
+    spec.daily.versionId = spec.special.versionId = await publishWorkingMenu(
+      tx,
+      venue.tables.menuId,
+    );
+  };
+  const removed = await inTx(venue, async (tx) => {
+    const rows = [];
+    for (const set of sets) {
+      const root = await requireMenuRoot(tx, set.menuId);
+      rows.push(
+        ...(await tx
+          .delete(sectionMembers)
+          .where(eq(sectionMembers.childSectionId, root))
+          .returning()),
+      );
+    }
+    await publish(tx);
+    return rows;
+  });
+  onTestFinished(async () => {
+    await inTx(venue, async (tx) => {
+      await tx.insert(sectionMembers).values(removed);
+      await publish(tx);
+    });
+  });
+}
 function pick(menuItemId: string) {
   return { menuItemId, variantId: null, options: [], extras: [] };
 }
@@ -130,13 +172,20 @@ function check(
   menuVersionId = spec.daily.versionId,
 ) {
   const { venue } = spec;
-  return checkGuestBasket(
-    database.db,
-    venue.cfg,
-    venue.tables.zoneId,
-    { menuVersionId, dishes, expectedTotal },
-    time,
-  );
+  const db = database.db;
+  return db.withReadTransaction(async (tx) => {
+    const visit = await openVisit(tx, ring, code, time.getTime());
+    if ("error" in visit) throw new Error(visit.error);
+    const table = { bill: { newBill: { knownSeated: false, name: null } }, party: null };
+    const result = await quoteTableOrder(
+      tx,
+      { db, cfg: venue.cfg, ring, now: () => time },
+      visit.pass,
+      { menuVersionId, dishes, expectedTotal, table },
+      false,
+    );
+    return result.quote;
+  });
 }
 it("prices a repeated check from the menu without taking the write lock or creating an order", async () => {
   const db = database.db;
@@ -184,6 +233,7 @@ it("counts each set, supplement and extra once", async () => {
   });
 });
 it("matches the phone for a set with two supplements", async () => {
+  await withoutSets(spec.daily);
   const { special } = spec;
   const set = {
     ...lunch(),
@@ -223,12 +273,16 @@ it("checks live availability again after a lost reply", async () => {
 it("refuses a zone closed during lunch even before last orders", async () => {
   await expect(
     check([dish()], "12.00", new Date("2026-11-19T13:40:00+01:00")),
-  ).resolves.toMatchObject({ lines: [], differences: [{ what: "time_closed" }] });
+  ).rejects.toMatchObject({
+    reply: { status: 409, error: { code: "table.not_open", params: { state: "area_closed" } } },
+  });
 });
 it("refuses a finished service and an open kitchen past last orders", async () => {
   await expect(
     check([dish()], "12.00", new Date("2026-11-19T16:00:00+01:00")),
-  ).resolves.toMatchObject({ differences: [{ what: "time_closed" }] });
+  ).rejects.toMatchObject({
+    reply: { status: 409, error: { code: "table.not_open", params: { state: "outside_hours" } } },
+  });
   const time = new Date("2026-11-19T14:50:00+01:00");
   await expect(check([dish()], "12.00", time)).resolves.toMatchObject({
     differences: [{ what: "time_closed", key: "a" }],
@@ -240,6 +294,7 @@ it("refuses a finished service and an open kitchen past last orders", async () =
       { what: "time_closed", key: "b" },
     ],
   });
+  await withoutSets(spec.daily, spec.special);
   await expect(check([hake], "16.00", time)).resolves.toMatchObject({ total: "16.00" });
 });
 it("rejects stale menus, staff dishes, stale picks and incomplete sets", async () => {
@@ -311,7 +366,7 @@ it("marks only the line with a sold-out extra", async () => {
     await expect(
       check([dish(), { ...dish(), key: "c", extras: [spec.bread] }]),
     ).resolves.toMatchObject({
-      lines: [],
+      lines: [{ key: "a", price: "12.00" }],
       differences: [{ key: "c", what: "sold_out" }],
     });
   } finally {
@@ -387,6 +442,7 @@ it("prices separate cuts in selling units and reports a changed price", async ()
         menuId,
         { ...offers, offers: [offer] },
         routingOnce(tx, at),
+        {},
       );
     offer.unitPrice = decimal("90.00");
     await expect(quote(0.2, 0.2)).resolves.toMatchObject({
@@ -405,7 +461,10 @@ it("prices separate cuts in selling units and reports a changed price", async ()
     });
     for (const amount of [5.001, 0.0001, 1e-7])
       await expect(quote(0.2, amount)).resolves.toMatchObject({
-        quote: { lines: [], differences: [{ key: "1", what: "choice" }] },
+        quote: {
+          lines: [{ key: "0", price: "2.00" }],
+          differences: [{ key: "1", what: "choice" }],
+        },
       });
     for (const [hardwareUnit, max] of [
       ["l", 5],

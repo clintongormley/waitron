@@ -590,13 +590,10 @@ export class CustomerMenuPage extends LitElement {
       this.seatingRefused = false;
     if (!this.detail || !this.#basket) return;
     const { member } = this.detail;
-    if (
-      !this.place ||
-      !this.menu?.ordering ||
-      (!this.menuChanged && this.#basket.edition !== this.menu.ordering.edition)
-    ) {
+    const changedMenu = this.#basket.edition !== this.menu?.ordering?.edition;
+    if (!this.place || !this.menu?.ordering || (!this.menuChanged && changedMenu)) {
       if (member.kind === "set_menu" || member.kind === "basket") this.#returnToMenu(this.detail);
-    } else if (this.#basket.edition !== this.menu.ordering.edition && member.kind !== "basket") {
+    } else if (changedMenu && member.kind !== "basket") {
       const current = this.#basket.currentMember(this.menu, member);
       if (current) this.detail = { ...this.detail, member: current };
       else this.#returnToMenu(this.detail);
@@ -693,20 +690,20 @@ export class CustomerMenuPage extends LitElement {
     const titleTag = this.standalone ? literal`h1` : literal`h2`;
     const subtitleTag = this.standalone ? literal`h2` : literal`h3`;
     const words = guestMenuWords(menu.language, this.defaultLanguage);
-    if (!this.place || !menu.ordering) this.#basket = undefined;
-    else if (this.#basket?.edition !== menu.ordering.edition) {
-      if (this.#basket && menuChanged && !waitingOrder)
-        this.#basket.changeEdition(menu.ordering.edition);
-      else
-        this.#basket = new GuestBasket(
-          menu.ordering.edition,
-          basketRefresh(this, () => {
-            if (this.detail?.member.kind === "basket") this.#returnToMenu(this.detail);
-          }),
-          menu,
-          this.standalone,
-          !!this.chooseTime,
-        );
+    const edition = this.place ? menu.ordering?.edition : undefined;
+    if (edition !== this.#basket?.edition) {
+      if (edition !== undefined && this.#basket && menuChanged && !waitingOrder)
+        this.#basket.changeEdition(edition);
+      else {
+        this.#basket?.cancelCheck();
+        const refresh = basketRefresh(this, () => {
+          if (this.detail?.member.kind === "basket") this.#returnToMenu(this.detail);
+        });
+        this.#basket =
+          edition === undefined
+            ? undefined
+            : new GuestBasket(edition, refresh, menu, this.standalone, !!this.chooseTime);
+      }
     }
     const closed = this.orderState === "closed" || guest.tableClosed(this.table);
     const available = !this.withdrawAction && !closed && this.orderState === "open";

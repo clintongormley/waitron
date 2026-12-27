@@ -132,7 +132,7 @@ export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
   if ("payment" in snapshot) return paymentReturn(main, snapshot.payment, false, snapshot.venue);
   const { order, menu } = snapshot;
   dropOtherEnvironment(served, order?.environment);
-  if (order?.place === "collect" && !order.pass && location.pathname.startsWith("/_order/o/")) {
+  if (order?.place === "collect" && location.pathname.startsWith("/_order/o/")) {
     const key = location.pathname.slice("/_order/o/".length);
     history.replaceState(null, "", "/_order/collect" + location.hash);
     sessionStorage.setItem("collection-order-key", key);
@@ -203,10 +203,9 @@ function showMenu(
     page.showOrder = sent || !!(pending && pending.waiting);
     page.orderOutcome = outcome;
     page.recoveredBody = recoveredBody;
-    page.orderPass = order.pass;
     if (pending) page.waitingOrder = pending.summary;
     if (order.visit) page.onCollectionSent = () => showMenu(doc, main, snapshot, true);
-    if (pending || (order.place === "collect" && !order.pass)) {
+    if (pending || order.place === "collect") {
       const { text, language } = guestMenuWords(menu.language, defaultLanguage);
       const panel = doc.createElement("section");
       panel.lang = language;

@@ -191,7 +191,8 @@ export class GuestBasket {
           quote = await checks.changedOrder(error);
         }
       } else {
-        const checked = await checks.checkBasket(body, pass, language, send);
+        const isCurrent = () => this.#check === current;
+        const checked = await checks.checkBasket(body, pass, language, send, isCurrent);
         if (checked === "sent") {
           this.#counts.clear();
           this.#party = new TableParty();
@@ -262,6 +263,7 @@ export class GuestBasket {
   #scheduled?: ReturnType<typeof setTimeout>;
   #request?: string;
   cancelCheck() {
+    if (this.#check?.what === "checking" && !this.sending) this.#check = undefined;
     clearTimeout(this.#scheduled);
     this.#request = undefined;
   }

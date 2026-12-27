@@ -865,9 +865,7 @@ async function guestApp(limit = false) {
   return { ...fixture, app, headers, log };
 }
 
-it("replays a committed order after losing the HTTP reply without dispatching twice", async () => {
-  const { app, body, headers, seat } = await guestApp();
-  await setPhonePaymentForTest(db, true, ring);
+async function listenGuest(app: ReturnType<typeof createCustomerMenuApp>) {
   const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
   onTestFinished(() => {
     server.close();
@@ -875,7 +873,49 @@ it("replays a committed order after losing the HTTP reply without dispatching tw
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Missing port");
-  const url = "http://127.0.0.1:" + address.port + "/_order/api/orders";
+  return "http://127.0.0.1:" + address.port + "/_order/api/";
+}
+
+it("refuses a different bill and an ended visit before saving any phone order", async () => {
+  const { app, v, seat, headers, body } = await guestApp();
+  const url = await listenGuest(app);
+  const other = await seated(v);
+  const post = (path: string, billId: string) =>
+    fetch(url + path, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ ...body, table: { bill: { billId }, party: null } }),
+    });
+  for (const path of ["check", "orders"]) {
+    const wrong = await post(path, other.tabId);
+    expect(wrong.status).toBe(400);
+    expect((await wrong.json()).error.params.field).toBe("billId");
+  }
+  const command = await billCommand(seat.partyId);
+  await inTx((tx) => finishTable(tx, { ...command, partyId: seat.partyId }));
+  const next = await inTx((tx) =>
+    seatTable(tx, v.cfg, { tableId: seat.tableId, guestCount: 2, operatorId: ALEX }),
+  );
+  for (const path of ["check", "orders"]) {
+    expect((await post(path, next.tabId)).status).toBe(400);
+    const ended = await post(path, seat.tabId);
+    expect(ended.status).toBe(409);
+    expect((await ended.json()).error.code).toBe("bill.closed");
+  }
+  expect(await db.select().from(orderGroups)).toHaveLength(0);
+  const fresh = await scan(seat.tableId);
+  const checked = await fetch(url + "check", {
+    method: "POST",
+    headers: headers(fresh.pass),
+    body: JSON.stringify({ ...body, table: { bill: { billId: next.tabId }, party: null } }),
+  });
+  expect(checked.status).toBe(200);
+});
+
+it("replays a committed order after losing the HTTP reply without dispatching twice", async () => {
+  const { app, body, headers, seat } = await guestApp();
+  await setPhonePaymentForTest(db, true, ring);
+  const url = (await listenGuest(app)) + "orders";
   const send = () => fetch(url, { method: "POST", headers: headers(), body: JSON.stringify(body) });
   let captured = "";
   const loseReply = async () => {
@@ -900,16 +940,18 @@ it("replays a committed order after losing the HTTP reply without dispatching tw
 
 it("counts checks and sends together but gives each phone its own reads and posts", async () => {
   const { app, body, headers, seat } = await guestApp();
+  const url = await listenGuest(app);
   const other = await scan(seat.tableId);
-  const read = (pass?: string) => app.request("/_order/api/table", { headers: headers(pass) });
+  const read = (pass?: string) => fetch(url + "table", { headers: headers(pass) });
   const post = (path: string, pass?: string) =>
-    app.request("/_order/api/" + path, {
+    fetch(url + path, {
       method: "POST",
       headers: headers(pass),
       body: JSON.stringify(body),
     });
   expect((await post("check", "bad")).status).toBe(401);
   for (let i = 0; i < 20; i++) expect((await post("check")).status).toBe(200);
+  expect((await post("check")).status).toBe(429);
   const limited = await post("orders");
   expect(limited.status).toBe(429);
   expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
@@ -917,6 +959,7 @@ it("counts checks and sends together but gives each phone its own reads and post
   for (let i = 0; i < 30; i++) expect((await read()).status).toBe(200);
   expect((await read()).status).toBe(429);
   expect((await read(other.pass)).status).toBe(200);
+  expect((await post("check", other.pass)).status).toBe(200);
   expect((await post("orders", other.pass)).status).toBe(200);
 });
 

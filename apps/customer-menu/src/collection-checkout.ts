@@ -55,7 +55,7 @@ export async function postCollection(
   url: string,
   body: string,
   key?: string,
-  limit: number | { language: string; retryUntil: number } = Infinity,
+  limit: number | { language: string; retryUntil: number; current?: () => boolean } = Infinity,
 ) {
   const table = typeof limit === "number" ? undefined : limit;
   const until = typeof limit === "number" ? limit : limit.retryUntil;
@@ -66,7 +66,7 @@ export async function postCollection(
       signal: AbortSignal.timeout(10000),
       headers: {
         "Content-Type": "application/json",
-        ...(table ? { "Accept-Language": table.language } : {}),
+        ...(table?.language ? { "Accept-Language": table.language } : {}),
         ...(key ? { Authorization: "Bearer " + key } : {}),
       },
       body,
@@ -81,7 +81,8 @@ export async function postCollection(
         throw new LinkWait(seconds);
       remaining -= seconds;
       await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
-      if (Date.now() >= until) throw new RetryUnavailable("Retry unavailable");
+      if ((table?.current && !table.current()) || Date.now() >= until)
+        throw new RetryUnavailable("Retry unavailable");
       continue;
     }
     return response;
