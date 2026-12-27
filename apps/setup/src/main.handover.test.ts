@@ -15,7 +15,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   setLocale("en-GB");
 });
-it("opens the literal emergency entry without reading an operation named emergency", async () => {
+it("opens emergency off the box without reading an operation or intercepting its guide", async () => {
   const add = window.addEventListener.bind(window);
   vi.spyOn(window, "addEventListener").mockImplementation((type, listener, options) => {
     if (listener) listeners.push([type, listener]);
@@ -42,12 +42,8 @@ it("opens the literal emergency entry without reading an operation named emergen
   const link = document.createElement("a");
   link.href = "/help/en/servers#emergency";
   host.append(link);
-  let cancelled = true;
-  link.onclick = (event) => {
-    cancelled = event.defaultPrevented;
-    event.preventDefault();
-  };
-  link.click();
-  expect(cancelled).toBe(false);
+  const click = new Event("click", { cancelable: true });
+  link.dispatchEvent(click);
+  expect(click.defaultPrevented).toBe(false);
   expect(document.querySelector("waitron-guide-sheet")).toBeNull();
 });

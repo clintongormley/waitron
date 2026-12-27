@@ -45,3 +45,18 @@ it("identifies the help button as the guide opener", async ({ onTestFinished }) 
   expect(result?.href).toBe("/help/en/email");
   expect(result?.opener).toBe(badge.shadowRoot!.querySelector("button"));
 });
+
+it("captures only primary and middle clicks on guide links", () => {
+  const link = document.createElement("a");
+  link.href = "/help/en/email";
+  for (const button of [0, 1, 2]) {
+    const type = button ? "auxclick" : "click";
+    const event = new MouseEvent(type, { button, cancelable: true });
+    link.addEventListener(type, captureGuideLink, { once: true });
+    link.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(button !== 2);
+  }
+  link.href = "/trust";
+  link.addEventListener("click", captureGuideLink);
+  expect(link.dispatchEvent(new Event("click", { cancelable: true }))).toBe(true);
+});

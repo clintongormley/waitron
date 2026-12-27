@@ -444,9 +444,9 @@ catch-alls. The cases that fetch a guide are in `apps/server/src/boot.test.ts` (
 trading box, and a trading box whose till catch-all would otherwise answer) and
 `apps/server/src/boot.mirror.test.ts`. The waiting start also serves guides
 (`apps/server/src/startup-wait.ts`, checked by `boot.start-check.test.ts`).
-Two listeners with their own apps leave them out, the failed-start recovery page
-(`recoveryApp`, started from `apps/server/src/node-entry.ts`), and the plain-HTTP
-landing listener (`apps/server/src/landing-app.ts`, certificate help and the `/legal/*` pages).
+The failed-start recovery page
+(`recoveryApp`, started from `apps/server/src/node-entry.ts`) and the plain-HTTP
+landing listener (`apps/server/src/landing-app.ts`, certificate help and the `/legal/*` pages) leave guides out.
 
 ### How the dashboard links a guide
 
