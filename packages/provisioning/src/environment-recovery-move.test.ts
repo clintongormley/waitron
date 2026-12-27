@@ -6,11 +6,13 @@ import { lockVenueDatabase } from "@waitron/db";
 import { ENVIRONMENT_RECOVERY_MOVE_FILE, STATE_LAYOUT } from "@waitron/store";
 import { FIRST_SETUP_HOST_FILES } from "./first-setup-state.js";
 import {
+  archiveBeforeReset,
   beginEnvironmentMove,
   beginSetupMove,
   resumeEnvironmentMove,
   finishEnvironmentMove,
 } from "./environment-recovery-move.js";
+import { setAsideDestinations, setAsideStateFolders } from "./first-setup-start-again-set-aside.js";
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -261,3 +263,92 @@ it("refuses a linked module folder before moving the database", async () => {
   });
   expect(await fs.readFile(join(roots.venueDir, "venue.db"), "utf8")).toBe("original");
 });
+
+it("copies nested history into a set-aside folder before a reset and leaves the originals", async () => {
+  const roots = await fixture();
+  const history = [
+    "module-records/local.json",
+    "handover/source/2026/answer.json",
+    "handover/source/note",
+    "problem-reports/one/report.json",
+  ];
+  for (const name of history) await put(join(roots.stateDir, name), `kept ${name}`);
+  await put(join(roots.stateDir, "secrets.env"), "ring");
+  let skipped = 0;
+  await archiveBeforeReset(roots, () => skipped++);
+
+  const kept = await setAsideStateFolders(roots.stateDir);
+  expect(kept).toHaveLength(1);
+  expect((await fs.readdir(kept[0]!)).sort()).toEqual([
+    "handover",
+    "module-records",
+    "problem-reports",
+  ]);
+  for (const root of [roots.stateDir, kept[0]!])
+    for (const name of history)
+      expect(await fs.readFile(join(root, name), "utf8")).toBe(`kept ${name}`);
+  expect((await fs.stat(join(kept[0]!, "handover/source"))).mode & 0o777).toBe(0o700);
+  expect(skipped).toBe(0);
+});
+
+it("makes no set-aside folder before a reset when there is no history", async () => {
+  const roots = await fixture();
+  await put(join(roots.stateDir, "secrets.env"), "ring");
+  await archiveBeforeReset(roots, () => {});
+  expect((await fs.readdir(roots.stateDir)).sort()).toEqual(["secrets.env", "venue"]);
+});
+
+/** Each leaves `name` in a shape the history copy refuses. */
+const faults: [string, (stateDir: string, name: string) => Promise<void>][] = [
+  ["is a file", (stateDir, name) => put(join(stateDir, name))],
+  [
+    "is a link to a folder",
+    async (stateDir, name) => {
+      await put(join(stateDir, "elsewhere/notes"));
+      await fs.symlink(join(stateDir, "elsewhere"), join(stateDir, name));
+    },
+  ],
+  [
+    "holds a link",
+    async (stateDir, name) => {
+      await put(join(stateDir, name, "nested/notes"));
+      await fs.symlink(join(stateDir, name, "nested/notes"), join(stateDir, name, "nested/link"));
+    },
+  ],
+];
+
+it.each(faults)(
+  "refuses the reset copy when a history folder %s, removing only its own set-aside folder",
+  async (_shape, damage) => {
+    const roots = await fixture();
+    const earlier = join(roots.stateDir, setAsideDestinations("earlier").state);
+    await put(join(earlier, "handover/source"), "earlier reset");
+    await put(join(roots.stateDir, "module-records/local.json"), "records");
+    await damage(roots.stateDir, "handover");
+    let skipped = 0;
+    await expect(archiveBeforeReset(roots, () => skipped++)).rejects.toMatchObject({
+      code: "setup.environment_move_unfinished",
+    });
+    expect(await setAsideStateFolders(roots.stateDir)).toEqual([earlier]);
+    expect(await fs.readFile(join(earlier, "handover/source"), "utf8")).toBe("earlier reset");
+    expect(skipped).toBe(0);
+  },
+);
+
+it.each(faults)(
+  "skips problem reports and keeps the other history when that folder %s",
+  async (_shape, damage) => {
+    const roots = await fixture();
+    await put(join(roots.stateDir, "module-records/local.json"), "records");
+    await put(join(roots.stateDir, "handover/source"), "handover");
+    await damage(roots.stateDir, "problem-reports");
+    let skipped = 0;
+    await archiveBeforeReset(roots, () => skipped++);
+    expect(skipped).toBe(1);
+    const kept = await setAsideStateFolders(roots.stateDir);
+    expect(kept).toHaveLength(1);
+    expect((await fs.readdir(kept[0]!)).sort()).toEqual(["handover", "module-records"]);
+    expect(await fs.readFile(join(kept[0]!, "module-records/local.json"), "utf8")).toBe("records");
+    expect(await fs.readFile(join(kept[0]!, "handover/source"), "utf8")).toBe("handover");
+  },
+);
