@@ -113,7 +113,7 @@ export const GRAPHIC_USES: readonly GraphicUse[] = [
     draws: "the unit link's chevron",
   },
   {
-    file: "packages/ui/src/components/wt-row-actions.ts",
+    file: "packages/ui-core/src/action-choice-styles.ts",
     selector: '[data-row-choice] > [data-row-check][name="choice-check"]',
     draws: "the shared tick beside the chosen menu option",
   },

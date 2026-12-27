@@ -1,3 +1,4 @@
+import "../test/row-actions-stand-in.js";
 import { mountThemed, type Theme } from "./a11y-helpers.js";
 import type { SelectingAction, WtSelectingHeader } from "./components/wt-selecting-header.js";
 

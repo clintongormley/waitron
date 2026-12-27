@@ -284,7 +284,6 @@ describe("the selection follows each package's own stryker config", () => {
     const selected = mutateFiles(packageDir("ui"), configOf("ui").mutate);
     expect(eligibleFiles("ui").filter((path) => !selected.includes(path))).toEqual([
       "src/a11y-helpers.ts",
-      "src/selecting-header-test-helpers.ts",
       "src/test-helpers.ts",
       "src/vitest-park-pointer.ts",
       "src/vitest-pointer-gestures.ts",
@@ -296,6 +295,7 @@ describe("the selection follows each package's own stryker config", () => {
     expect(eligibleFiles("ui-core").filter((path) => !selected.includes(path))).toEqual([
       "src/a11y-helpers.ts",
       "src/icon-button-test-helpers.ts",
+      "src/selecting-header-test-helpers.ts",
       "src/test-helpers.ts",
       "src/tokens/token-test-helpers.ts",
       "src/vitest-park-pointer.ts",
@@ -319,7 +319,7 @@ describe("HEAVY_FILES", () => {
         "src/navigation-guard.ts": 2,
         "src/popup-helpers.ts": 2,
       },
-      "ui-core": { "src/components/wt-dialog.ts": 3 },
+      "ui-core": { "src/components/wt-dialog.ts": 3, "src/components/wt-selecting-header.ts": 2 },
       shared: { "src/set-menu-grouping.ts": 3 },
     });
   });
@@ -366,6 +366,21 @@ describe("shardFiles", () => {
     expect(shards.slice(3).flat().sort()).toEqual(
       eligibleFiles("shared").filter((file) => file !== grouping && !fixtures.includes(file)),
     );
+  });
+
+  it("cuts ui-core's selection bar in two where #keepFocus starts", () => {
+    const bar = "src/components/wt-selecting-header.ts";
+    const lines = readFileSync(join(packageDir("ui-core"), bar), "utf8").split("\n");
+    const cut = lines.indexOf("  async #keepFocus(): Promise<void> {") + 1;
+    expect(cut).toBeGreaterThan(1);
+    const total = workflowShardCount("ui-core");
+    const shards = Array.from({ length: total }, (_, i) =>
+      shardFilesOf("ui-core", i + 1, total, root),
+    );
+    expect(shards.flat().filter((target) => target.startsWith(bar))).toEqual([
+      `${bar}:1-${cut - 1}`,
+      `${bar}:${cut}-${lines.length}`,
+    ]);
   });
 
   it("refuses a package it has no heavy-file list for", () => {

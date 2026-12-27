@@ -508,7 +508,7 @@ describe("disposable server routing", () => {
     for (const [pkg, count, released, cap] of [
       ["ui", 68, 11, 7],
       ["db", 28, 3, 2],
-      ["ui-core", 11, 2, 1],
+      ["ui-core", 13, 2, 1],
     ]) {
       const caller = root[`mutation-${pkg}`];
       expect(caller.name).toBeUndefined();
@@ -3714,7 +3714,7 @@ describe("the test shards", () => {
     for (const [pkg, total, browser, minutes, cap] of [
       ["db", 28, false, 25, 2],
       ["ui", 68, true, 50, 7],
-      ["ui-core", 11, true, 25, 1],
+      ["ui-core", 13, true, 25, 1],
     ]) {
       const caller = callers.find((candidate) => candidate.package === pkg);
       expect(caller.shards).toEqual(Array.from({ length: total }, (_, i) => i + 1));

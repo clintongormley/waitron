@@ -146,3 +146,19 @@ export async function frames(count: number): Promise<void> {
   for (let drawn = 0; drawn < count; drawn += 1)
     await new Promise((resolve) => requestAnimationFrame(resolve));
 }
+
+/**
+ * A `--wt-font-family` value naming Noto Sans, for a check of what fits on a phone: CI's own font is
+ * much wider than a phone's. {@link loadPhoneFont} loads it.
+ */
+export const PHONE_FONT = '"Waitron test phone font"';
+
+/** Loads {@link PHONE_FONT} into the document, every weight; delete the face returned when done. */
+export async function loadPhoneFont(): Promise<FontFace> {
+  const file = new URL("../test/fonts/phone-noto-sans.ttf", import.meta.url).href;
+  const face = new FontFace(JSON.parse(PHONE_FONT) as string, `url(${file})`, {
+    weight: "100 900",
+  });
+  document.fonts.add(await face.load());
+  return face;
+}

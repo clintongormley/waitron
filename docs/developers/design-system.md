@@ -14,8 +14,8 @@ lists what it checks and what it does not.
 ## Shared package boundary
 
 `@waitron/ui-core` owns the button, input, textarea, card, icon, spinner, icon button, banner, status badge, status dot, disclosure,
-form actions, error summary, dialog, modal, delete dialog, placeholder and failed-read notice, plus theme tokens, common styles (the filled field box,
-`fieldStyles`, among them), the tick box drawing (`tickBox`) and keyboard helpers.
+form actions, error summary, dialog, modal, delete dialog, placeholder, failed-read notice and selection bar, plus theme tokens, common styles (the filled field box,
+`fieldStyles`, among them), the tick box drawing (`tickBox`), the styles of a menu's choices (`actionChoiceStyles`) and keyboard helpers.
 Waitron's `@waitron/ui` keeps its existing root and deep component imports as re-exports.
 For a date and time in Cloud, import `formatRecentMinute` from `@waitron/ui-core`. It calls the shared formatter with your locale, time zone and optional reference time.
 Venue controls and brand asset delivery stay in `packages/ui`.
@@ -2132,8 +2132,14 @@ reader. If there is still too little room, an only action's words take more than
 inside a word where a whole one does not fit, with a hyphen where the browser knows the language.
 Where only a few letters of large text would fit beside the number, that action takes a line of its
 own below, at the right edge.
-While a folded action runs, a spinner takes the place of the More actions dots. Guard: `packages/ui/src/components/wt-selecting-header.folding.test.ts`,
-weaker than the rule: it checks named widths, labels and text sizes in Chromium.
+While a folded action runs, a spinner takes the place of the More actions dots. Guard: `packages/ui-core/src/components/wt-selecting-header.folding.test.ts`,
+weaker than the rule: it checks named widths, labels and text sizes in Chromium, with a stand-in for
+the menu. `packages/ui/src/components/wt-selecting-header.menu.test.ts` checks the bar with
+`wt-row-actions` itself.
+
+In Waitron, import the bar from `@waitron/ui`, which brings its menu. In Cloud, import
+`@waitron-io/ui-core/components/wt-selecting-header`. That package has no `wt-row-actions`, so the bar
+never folds there: give it one action.
 
 Guard: `scripts/dashboard-selection-bar.test.ts`, weaker than its name. It looks for a literal
 table selection binding, a live count and a button with a known action word in the same source

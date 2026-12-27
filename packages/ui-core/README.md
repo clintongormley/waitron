@@ -3,14 +3,19 @@
 Use `@waitron/ui-core` for shared controls and `@waitron/ui-core/email` for email wording and layout.
 The email functions return content for your application to send.
 It includes the button, icon button, input, textarea, card, icon, spinner, status dot,
-status badge (`wt-lozenge`), banner, disclosure, form actions, error summary, dialogs
-and placeholder.
+status badge (`wt-lozenge`), banner, disclosure, form actions, error summary, dialogs,
+placeholder and selection bar.
 You can also use its theme tokens, tick box drawing, field and danger panel styles and keyboard helpers.
 Keep authentication and validation in your application.
 
 Use `wt-delete-dialog` to ask before something is deleted. Set `copy` for every word it shows and
 `impact` for what the deletion does (`DeleteImpact` is exported here), then set `open`. Listen for
 `wt-delete-confirm` and `wt-close`.
+
+Use `wt-selecting-header` with `layout="dashboard"` above a list whose rows can be ticked. Give it one
+action: several fold under a More button only where `wt-row-actions` is registered, and that menu is
+in `packages/ui`. Load the menu before the bar is drawn: one loaded later appears only at the bar's
+next update. Listen for `wt-selecting-all`, `wt-selecting-action` and `wt-selecting-cancel`.
 
 Use `formatRecentMinute` to show when a restaurant last reported in. Pass the instant,
 the reader's locale and the restaurant's time zone in the `timeZone` option.
@@ -59,8 +64,9 @@ pnpm --filter @waitron/ui-core test:package
 ```
 
 Some tests of the dialog, modal, failed-read notice and window layers use parts only `packages/ui`
-has, and stay there under the same file names. A pull request that changes only this package does
-not run them, so run `pnpm --filter @waitron/ui test` too.
+has, and stay there under the same file names. The selection bar's tests use a stand-in for its menu;
+`packages/ui/src/components/wt-selecting-header.menu.test.ts` uses the menu itself. A pull request
+that changes only this package does not run them, so run `pnpm --filter @waitron/ui test` too.
 
 The package test exercises both the workspace tarball and a separately staged
 `@waitron-io/ui-core@0.2.0` artifact. It installs each tarball and Lit into a temporary directory,

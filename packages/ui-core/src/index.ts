@@ -21,6 +21,8 @@ export * from "./components/wt-icon-button.js";
 export * from "./icon-button.js";
 export * from "./danger-panel.js";
 export * from "./tick-box.js";
+export * from "./action-choice-styles.js";
+export * from "./components/wt-selecting-header.js";
 export { formatRecentMinute } from "./recent-minute.js";
 export * from "./components/wt-dialog.js";
 export * from "./components/wt-modal.js";

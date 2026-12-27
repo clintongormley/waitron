@@ -25,7 +25,12 @@ import { chromium } from "playwright";
 import axe from "axe-core";
 
 const run = promisify(execFile);
-const browserEntries = ["main.ts", "input-only.ts", "confirm-window-only.ts"];
+const browserEntries = [
+  "main.ts",
+  "input-only.ts",
+  "confirm-window-only.ts",
+  "selection-bar-only.ts",
+];
 const uiRoot = dirname(import.meta.dirname);
 const test =
   process.argv[1] && (await realpath(process.argv[1])) === fileURLToPath(import.meta.url)
@@ -234,7 +239,7 @@ export async function verifyPackage(
       ["/", ["text/html", await readFile(join(dir, "index.html"))]],
       ["/main.js", ["text/javascript", await readFile(join(dir, "out/main.js"))]],
     ]);
-    for (const name of ["input-only", "confirm-window-only"]) {
+    for (const name of ["input-only", "confirm-window-only", "selection-bar-only"]) {
       const html = await readFile(join(dir, "index.html"), "utf8");
       assets.set(`/${name}`, ["text/html", html.replace("/main.js", `/${name}.js`)]);
       assets.set(`/${name}.js`, ["text/javascript", await readFile(join(dir, `out/${name}.js`))]);
@@ -388,6 +393,24 @@ export async function verifyPackage(
       assert.equal(await confirm.evaluate((tag) => !!customElements.get(tag), tag), false, tag);
     assert.deepEqual(confirmErrors, []);
     await confirming.close();
+    const selecting = await browser.newContext({ viewport: { width: 320, height: 600 } });
+    const bar = await selecting.newPage();
+    bar.setDefaultTimeout(10000);
+    const barErrors = [];
+    bar.on("pageerror", (error) => barErrors.push(error.message));
+    await bar.goto(`${origin}/selection-bar-only`);
+    await bar.waitForSelector('body[data-ready="true"]');
+    await bar.locator('wt-selecting-header [name="select-all"]').click();
+    for (const name of ["Delete", "Cancel"])
+      await bar.getByRole("button", { name, exact: true }).click();
+    assert.equal(
+      await bar.getAttribute("body", "data-heard"),
+      'wt-selecting-all {"all":true}; wt-selecting-action {"action":"delete"}; wt-selecting-cancel {}',
+    );
+    for (const tag of ["wt-row-actions", "wt-input"])
+      assert.equal(await bar.evaluate((tag) => !!customElements.get(tag), tag), false, tag);
+    assert.deepEqual(barErrors, []);
+    await selecting.close();
     await rm(join(installed, "dist/components/wt-input.js"));
     await assert.rejects(build(options), /Could not resolve/);
   } finally {
