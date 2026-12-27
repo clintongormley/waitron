@@ -357,6 +357,7 @@ export type * from "./content-suggestion-types.js";
 export {
   assertMenuWritable,
   assertProductWritable,
+  checkProductDeletion,
   countOwnedMenuProducts,
   deleteMenu,
   menusDependingOnDelete,

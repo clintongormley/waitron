@@ -205,11 +205,7 @@ export async function assertProductWritable(tx: Transaction, productId: string):
     throw new AppError("product.deleted", { productId });
 }
 
-export async function deleteProducts(
-  tx: Transaction,
-  ids: readonly string[],
-  personId: string | null = null,
-): Promise<void> {
+export async function checkProductDeletion(tx: Transaction, ids: readonly string[]) {
   const named: { id: string; name: string; parentId: string | null; active: boolean }[] = [];
   for (const batch of batches([...new Set(ids)]))
     named.push(
@@ -239,6 +235,18 @@ export async function deleteProducts(
     }
   const all = [...dishes, ...variants];
   await assertOffPublishedMenus(tx, all);
+  return { named, dishes, dishIds, variants, variantsByParent, all };
+}
+
+export async function deleteProducts(
+  tx: Transaction,
+  ids: readonly string[],
+  personId: string | null = null,
+): Promise<void> {
+  const { named, dishes, dishIds, variants, variantsByParent, all } = await checkProductDeletion(
+    tx,
+    ids,
+  );
   await markInactive(tx, all);
   await removeFromExtraLists(tx, all);
   await takeOffMenus(tx, dishes);

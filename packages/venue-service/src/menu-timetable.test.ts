@@ -24,6 +24,7 @@ import {
   menuDocumentHash,
   NO_LIVE_FIELDS,
   publishMenu,
+  queueMenuPublication,
 } from "@waitron/menu";
 import {
   CORE_MIGRATIONS,
@@ -3785,5 +3786,28 @@ it("reports the counter's closed times alongside its collection hours", async ()
         menuId: v.menus["Deli takeaway"],
       },
     ]);
+  });
+});
+
+it("reports the first sale instant and venue zone until the queued release takes effect", async () => {
+  const v = await venue({ unpublished: ["Dinner", "Lunch"] });
+  await scoped(async (tx) => {
+    const id = v.menus.Dinner;
+    const { document } = await buildMenuDocument(tx, id);
+    const start = madrid("2027-06-01", "00:30");
+    await queueMenuPublication(tx, id, menuDocumentHash(document), start, "person-1", { at: AT });
+    const before = await readOpeningHoursModel(tx, AT);
+    expect(before.menus.find((m) => m.id === id)).toMatchObject({
+      firstSale: { at: start.toISOString(), timeZone: ZONE },
+    });
+    expect(before.menus.find((m) => m.id === v.menus.Lunch)).toMatchObject({ firstSale: null });
+    const due = await readOpeningHoursModel(tx, start);
+    expect(due.menus.find((m) => m.id === id)).not.toHaveProperty("firstSale");
+    await tx.run(
+      sql`update settings set doc = json_set(doc, '$.timeZone', ${"unreadable"}) where module = 'business_day'`,
+    );
+    const unreadable = await readOpeningHoursModel(tx, AT);
+    expect(unreadable.clockReadable).toBe(false);
+    expect(unreadable.menus.find((m) => m.id === id)).not.toHaveProperty("firstSale");
   });
 });

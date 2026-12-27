@@ -4435,6 +4435,7 @@ it.each([1, 2])(
     expect(selectionControl(el, "delete")!.textContent!.trim()).toBe("Delete");
     await press(el, "delete");
     expect(operationModal(el)!.heading).toBe(number === 1 ? "Delete Bread?" : "Delete 2 products?");
+    await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
     expect(deleteBody(el)).toContain("past sales");
     expect(irreversible(el)?.textContent).toBe("This can't be undone.");
     expect(deleteBody(el)).toContain(number === 1 ? DELETE_PRODUCT : DELETE_PRODUCTS);
@@ -4479,7 +4480,7 @@ it.each([
   "says how many menus the products come off when they are on %i",
   async (menus, body) => {
     const el = await openBulkDelete(["bread", "cola"], () => Promise.resolve(menus));
-    expect(el.api.countProductMenus).toHaveBeenCalledExactlyOnceWith(["bread", "cola"]);
+    expect(el.api.countProductMenus).toHaveBeenCalledExactlyOnceWith(["bread", "cola"], "delete");
     expect(deleteBody(el)).toBe(body);
   },
 );
@@ -4489,14 +4490,28 @@ it("says the menus one selected product comes off with the product as the subjec
     "The till stops selling the product, and it comes off the extras lists that offer it. Its past sales are kept, and a new product can take its name. It comes off the 2 menus it is on.",
   );
 });
-it("says every menu while the products' count loads and when it cannot be read, and Archive still works", async () => {
+it("shows only the refusal on opening Delete for ticked products held by a menu", async () => {
+  const el = await openBulkDelete(["bread", "cola"], () =>
+    Promise.reject({
+      code: "product.on_live_menu",
+      params: { products: [{ name: "Bread" }], menus: [{ name: "Dinner" }] },
+    }),
+  );
+  expect(operationAlert(el)?.textContent).toContain("Products: Bread. Menus: Dinner.");
+  expect(operationConfirm(el)!.disabled).toBe(true);
+  expect(irreversible(el)).toBeNull();
+  expect(deleteBody(el)).toBe("");
+});
+it("waits for the check and allows Delete if the count is unavailable", async () => {
   let fail!: (reason: unknown) => void;
   const el = await openBulkDelete(
     ["bread", "cola"],
     () => new Promise<number>((_, reject) => (fail = reject)),
   );
   const unknown = `${DELETE_PRODUCTS} They come off every menu they are on.`;
-  expect(deleteBody(el)).toBe(unknown);
+  expect(deleteBody(el)).toBe("");
+  expect(operationConfirm(el)!.disabled).toBe(true);
+  expect(deleteRoot(el)?.querySelector(".status wt-spinner")).not.toBeNull();
   fail({ code: "server.internal" });
   await new Promise((resolve) => setTimeout(resolve, 0));
   await el.updateComplete;
@@ -4511,8 +4526,8 @@ it("says every menu while the products' count loads and when it cannot be read, 
     ),
   );
 });
-it("never shows an earlier Archive dialog's late count in the next one", async () => {
-  const answers: Array<(menus: number) => void> = [];
+it.each(["count", "refusal"])("ignores a previous Delete %s", async (reply) => {
+  const answers: Array<(menus: number | Promise<number>) => void> = [];
   const el = await openBulkDelete(
     ["bread", "cola"],
     () => new Promise<number>((resolve) => answers.push(resolve)),
@@ -4522,7 +4537,7 @@ it("never shows an earlier Archive dialog's late count in the next one", async (
   await press(el, "delete");
   answers[1]!(0);
   await new Promise((resolve) => setTimeout(resolve, 0));
-  answers[0]!(4);
+  answers[0]!(reply === "count" ? 4 : Promise.reject({ code: "product.on_live_menu" }));
   await new Promise((resolve) => setTimeout(resolve, 0));
   await el.updateComplete;
   expect(deleteBody(el)).toBe(DELETE_PRODUCTS);
@@ -4544,8 +4559,8 @@ it("forgets the last Archive dialog's count while the next one's is still being 
     .click();
   await el.updateComplete;
   await press(el, "delete");
-  expect(el.api.countProductMenus).toHaveBeenLastCalledWith(["bread"]);
-  expect(deleteBody(el)).toBe(`${DELETE_PRODUCT} It comes off every menu it is on.`);
+  expect(el.api.countProductMenus).toHaveBeenLastCalledWith(["bread"], "delete");
+  expect(deleteBody(el)).toBe("");
 });
 it("in Spanish, says how many cartas the products come off", async () => {
   setLocale("es");
@@ -4664,6 +4679,7 @@ it("says Delete for products alone and with categories in Spanish", async () => 
   expect(selectionControl(el, "delete")!.textContent!.trim()).toBe("Eliminar");
   await press(el, "delete");
   expect(operationModal(el)!.heading).toBe("¿Eliminar 2 productos?");
+  await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
   expect(deleteBody(el)).toContain(
     "La caja deja de vender los productos y estos salen de las listas de extras que los ofrecen. Sus ventas pasadas se conservan.",
   );
@@ -5824,6 +5840,7 @@ it.each(["products", "category", "mixed selection"])(
     );
     expect(operationConfirm(el)!.disabled).toBe(true);
     expect(el.api.deleteProductItems).toHaveBeenCalledOnce();
+    if (selection === "products") expect(deleteBody(el)).toBe("");
     if (selection === "category") {
       el.shadowRoot!.querySelector<HTMLInputElement>("input[value=move_up]")!.click();
       await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
@@ -5918,6 +5935,14 @@ it.each(["products", "folder", "two products"] as const)(
     expect(dialog(el)!.textContent).toContain("Archive affected sauces");
     expect(dialog(el)!.textContent).not.toContain("Archive unrelated extras");
     expect(dialog(el)!.textContent).not.toContain("Archive already archived extras");
+    if (multiple) {
+      const code = "product.on_live_menu";
+      const params = { products: [{ name: "Bread" }] };
+      vi.mocked(el.api.deleteProductItems).mockRejectedValue({ code, params });
+      await press(el, "confirm");
+      await vi.waitFor(() => expect(operationAlert(el)?.textContent).toContain("Bread"));
+      expect(dialog(el)!.textContent).not.toContain("Archive affected sauces");
+    }
   },
 );
 

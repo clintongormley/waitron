@@ -9,6 +9,10 @@ export const CHANGES_LABELS = {
 } as const satisfies Record<ChangesAfterSending, string>;
 
 const en = {
+  "period.not_yet":
+    "{name} is not on sale until {date}. Until then nothing can be ordered from this menu.",
+  "period.unpublished":
+    "{name} is not published. Nothing can be ordered from this menu until it is.",
   "table_codes.ordering_active": "Guests can order from their phones in this zone.",
   "calendar.selection": "Selected days",
   "calendar.selection_count": "{count} days selected",
@@ -1064,6 +1068,10 @@ const en = {
 } as const;
 
 const es: Record<keyof typeof en, string> = {
+  "period.not_yet":
+    "{name} no estará a la venta hasta el {date}. Hasta entonces no se podrá pedir nada de esta carta.",
+  "period.unpublished":
+    "{name} está sin publicar. No se podrá pedir nada de esta carta hasta que se publique.",
   "table_codes.ordering_active": "En esta zona los clientes pueden pedir desde el móvil.",
   "calendar.selection": "Días seleccionados",
   "calendar.selection_count": "{count} días seleccionados",
@@ -2152,6 +2160,10 @@ const es: Record<keyof typeof en, string> = {
 };
 
 const ca = {
+  "period.not_yet":
+    "{name} no estarà a la venda fins al dia {date}. Fins aleshores no es podrà demanar res d’aquesta carta.",
+  "period.unpublished":
+    "{name} està sense publicar. No es podrà demanar res d’aquesta carta fins que es publiqui.",
   "table_codes.ordering_active": "En aquesta zona els clients poden demanar des del mòbil.",
   "floor_plans.default_period_name": "«{period}»",
   "venue.delete_zone_heading": "Vols eliminar {name}?",
@@ -3231,6 +3243,10 @@ const ca = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const valencian = {
+  "period.not_yet":
+    "{name} no estarà a la venda fins al dia {date}. Fins aleshores no es podrà demanar res d’esta carta.",
+  "period.unpublished":
+    "{name} està sense publicar. No es podrà demanar res d’esta carta fins que es publique.",
   "table_codes.ordering_active": "En esta zona els clients poden demanar des del mòbil.",
   "venue.readiness.date_shared": "{otherLink} i {nameLink} coincidixen el {date}. S’aplica {name}.",
   "venue.delete_counter_empty":
@@ -3576,6 +3592,10 @@ const valencian = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const gl = {
+  "period.not_yet":
+    "{name} non estará á venda ata o {date}. Ata entón non se poderá pedir nada desta carta.",
+  "period.unpublished":
+    "{name} está sen publicar. Non se poderá pedir nada desta carta ata que se publique.",
   "table_codes.ordering_active": "Nesta zona os clientes poden pedir desde o móbil.",
   "opening.title": "Horario de apertura",
   "opening.all_departments": "Todos os departamentos",
@@ -4643,6 +4663,10 @@ const gl = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const eu = {
+  "period.not_yet":
+    "{name} ez da salgai egongo egun honetara arte: {date}. Ordura arte ezin da ezer eskatu karta honetatik.",
+  "period.unpublished":
+    "{name} ez dago argitaratuta. Argitaratu arte ezin da ezer eskatu karta honetatik.",
   "table_codes.ordering_active": "Bezeroek mugikorretik egin dezakete eskaera eremu honetan.",
   "opening.title": "Irekiera-ordutegia",
   "opening.show": "Erakutsi",

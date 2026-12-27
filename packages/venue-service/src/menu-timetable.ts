@@ -1,3 +1,4 @@
+import { periodMenus } from "./period-menus.js";
 import { collectionCounters } from "./collection-management.js";
 import { readCollectionSettings } from "./collection-settings.js";
 import { firstUnusedCalendarColour } from "@waitron/shared";
@@ -18,13 +19,7 @@ import {
   readVenueClock,
   type Transaction,
 } from "@waitron/db";
-import {
-  directIncludedMenus,
-  documentSetMenuOffers,
-  loadSectionGraph,
-  readLiveDocuments,
-  refuseSetMenu,
-} from "@waitron/menu";
+import { documentSetMenuOffers, readLiveDocuments, refuseSetMenu } from "@waitron/menu";
 import { AppError, type BusinessDayClock, type MenuDeletePeriod } from "@waitron/shared";
 import { starterName, type StarterStaffLanguage } from "@waitron/country-packs";
 
@@ -916,13 +911,6 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
   );
   const zones = await readZoneClosedTimes(tx, cutover, seasonList);
   const zoneOrder = new Map(zones.map(({ id }, index) => [id, index]));
-  const menuRows = await tx
-    .select({ id: menus.id, name: menus.name, active: menus.active })
-    .from(menus)
-    .where(eq(menus.kind, "menu"))
-    .orderBy(asc(menus.name), asc(menus.id));
-  const graph = await loadSectionGraph(tx);
-  const menuNames = new Map(menuRows.map((menu) => [menu.id, menu.name]));
   const plan =
     moment === null ? undefined : await readDayPlan(tx, [moment.businessDay], seasonList);
   const runningPeriods = new Map<string, string | null>();
@@ -939,10 +927,7 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
     timeZone: clock.timeZone,
     clockReadable: moment !== null,
     dayCutover: cutover,
-    menus: menuRows.map((menu) => ({
-      ...menu,
-      includes: directIncludedMenus(graph, menu.id).map((id) => menuNames.get(id)!),
-    })),
+    menus: await periodMenus(tx, at, moment === null ? null : clock.timeZone),
     seasons: seasonList,
     currentSeasonId,
     departments: departmentRows.map((department) => {

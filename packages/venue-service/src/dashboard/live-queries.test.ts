@@ -62,6 +62,7 @@ it("refreshes Opening hours from its periods, ranges, dates, menu names and the 
     "menu_periods",
     "departments",
     "menus",
+    "menu_releases",
     "settings.business_day",
     "settings.venue",
     "day_cutover_changes",

@@ -135,12 +135,14 @@ describe("DashboardApi routes", () => {
   });
 
   it("counts the menus the products are on, sending the IDs in the request body", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(Response.json({ menus: 3 }));
+    const fetchImpl = vi.fn(() => Promise.resolve(Response.json({ menus: 3 })));
     const onSuccess = vi.fn();
     const api = new DashboardApi("", fetchImpl, undefined, onSuccess);
     expect(await api.countProductMenus(["a&b", "c d"])).toBe(3);
+    expect(await api.countProductMenus(["a"], "delete")).toBe(3);
     expect(callsOf(fetchImpl)).toEqual([
       ["/management-api/products/menus", "POST", { productIds: ["a&b", "c d"] }],
+      ["/management-api/products/menus", "POST", { productIds: ["a"], checkDelete: true }],
     ]);
     expect(onSuccess).not.toHaveBeenCalled();
   });

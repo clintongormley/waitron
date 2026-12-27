@@ -353,6 +353,7 @@ describe("OpeningHoursApi", () => {
           "menu_periods",
           "departments",
           "menus",
+          "menu_releases",
           "settings.business_day",
           "settings.venue",
           "day_cutover_changes",
