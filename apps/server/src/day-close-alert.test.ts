@@ -11,7 +11,13 @@ import { listOrdersTablePage, type OrderListFilter } from "./orders-list.js";
 import { addDish, seatedWithOneHeld } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { cancelItemForTest } from "./testing/cancel-line.js";
-import { inTx, seatedHeldWith, seatedWith, takeContribution } from "./testing/bill-venue.js";
+import {
+  inTx,
+  placedCounterBillMovedTo,
+  seatedHeldWith,
+  seatedWith,
+  takeContribution,
+} from "./testing/bill-venue.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import {
@@ -20,6 +26,7 @@ import {
 } from "./testing/day-close-reopened-steps.js";
 import { storeCash } from "./testing/exactly-paid-fixture.js";
 import { serveSent } from "./testing/serve-line.js";
+import { offerProducts } from "./testing/zone-offers.js";
 import { printBill, reopenInPlace, serve } from "./testing/split-after-print-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import "./errors.js";
@@ -98,8 +105,23 @@ describe("the bills the day close closed", () => {
 
   const GRAMS = { unitName: { en: "g" }, hardwareUnit: "g" };
 
+  const counterZone = async () =>
+    (await inTx(venue(), (tx) => offerProducts(tx, { zone: "counter", orderStart: "counter" })))
+      .zoneId;
+
   const typed = (party: { partyId: string; tabId: string }) =>
     receipts.draft(party.partyId, party.tabId, venue().offerFor(TORTE));
+
+  /** The till refuses a basket on a printed or paid bill, so one typed at another table is moved to it. */
+  async function moveBasketTo(party: { partyId: string; tabId: string }) {
+    const other = await seatedWith(venue());
+    await typed(other);
+    venue().db.run(sql`update order_drafts set party_id = ${party.partyId},
+      bill_id = ${party.tabId} where bill_id = ${other.tabId}`);
+    venue().db.run(sql`update working_orders
+      set editor_id = iif(id = ${party.tabId}, ${venue().operatorId}, null)
+      where id in (${party.tabId}, ${other.tabId})`);
+  }
 
   async function sentTorte({ served = false, cash = "" } = {}) {
     const party = await seatedWith(venue(), TORTE);
@@ -115,14 +137,7 @@ describe("the bills the day close closed", () => {
       async () => {
         const party = await sentTorte({ served: true });
         ok(await printBill(venue(), party, party.tabId));
-        // The till refuses a basket on a printed bill, so this one is moved to it.
-        const other = await seatedWith(venue());
-        await typed(other);
-        venue().db.run(sql`update order_drafts set party_id = ${party.partyId},
-          bill_id = ${party.tabId} where bill_id = ${other.tabId}`);
-        venue().db.run(sql`update working_orders
-          set editor_id = iif(id = ${party.tabId}, ${venue().operatorId}, null)
-          where id in (${party.tabId}, ${other.tabId})`);
+        await moveBasketTo(party);
         return party.tabId;
       },
       "left_without_paying",
@@ -202,6 +217,12 @@ describe("the bills the day close closed", () => {
       "paid",
       [],
     ],
+    [
+      "cancelled, sent at the Counter and then moved to a table",
+      async () => placedCounterBillMovedTo(venue(), await counterZone(), await seatedWith(venue())),
+      "cancelled",
+      [],
+    ],
   ])("are listed and counted: %s", async (_, setUp, status, dishes) => {
     const billId = await setUp();
 
@@ -225,6 +246,25 @@ describe("the bills the day close closed", () => {
     expect(linesOf(billId)).toEqual([]);
     expect(await listed(night)).toEqual([]);
     expect(await numbersFor(night)).toEqual([]);
+  });
+
+  it("include one staff closed whose basket is dropped when its table is freed, still paid as staff left it", async () => {
+    const party = await settled.settledCardBill();
+    await moveBasketTo(party);
+    const detail = () => inTx(venue(), (tx) => readOrderDetail(tx, party.tabId, "all", false));
+    const before = await detail();
+
+    const { night, at } = await closeDay();
+
+    expect(
+      venue().db.all(sql`select state from order_drafts where bill_id = ${party.tabId}`),
+    ).toEqual([{ state: "discarded" }]);
+    const dropped = [{ at: at.toISOString(), dishes: [off(TORTE, "1", null)] }];
+    const { party: table, ...bill } = await detail();
+    expect({ ...bill, party: before.party }).toEqual({ ...before, takenOffByBox: dropped });
+    expect(table).toMatchObject({ closedBy: null, closedAtDayClose: true });
+    expect(await listed(night)).toMatchObject([{ id: party.tabId, status: "paid" }]);
+    expect(await numbersFor(night)).toEqual([{ businessDay: night, count: 1 }]);
   });
 
   it("have one alert for the night, whose number a later close raises, and a new one once that is handled", async () => {

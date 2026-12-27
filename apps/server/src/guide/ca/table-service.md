@@ -1400,7 +1400,7 @@ El que passa després depèn del compte:
 
 **Avisos** diu quants comptes ha tancat el servidor aquella nit. Tria-hi **Mostra els comptes** per veure’ls a
 **Comandes**. Per veure’ls un altre dia, activa **Tancats pel servidor** a **Filtres**, a **Comandes**, i
-tria les dates. En un compte, **Mostra els detalls** indica els plats trets.
+tria la jornada que va acabar. En un compte, **Mostra els detalls** indica els plats trets.
 
 Waitron també cancel·la els plats que queden a la cistella d’un compte. Una comanda en línia per a un altre dia continua
 oberta. També continua obert un compte amb un cobrament o una devolució en curs, fins que s’acaba.

@@ -1398,7 +1398,7 @@ What happens next depends on the bill:
 
 **Alerts** says how many bills the box closed that night. Choose **See the bills** there to list them in
 **Orders**. To list them on another day, turn on **Closed by the box** under **Filters** in **Orders** and
-choose the dates. In a bill, **View details** names the dishes taken off.
+choose the business day that ended. In a bill, **View details** names the dishes taken off.
 
 Waitron also cancels any dishes left in a bill's basket. An online order for a later day stays open.
 So does a bill with a payment or refund under way, until it finishes.

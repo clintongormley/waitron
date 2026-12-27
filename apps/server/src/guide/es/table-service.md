@@ -1459,7 +1459,7 @@ Lo que pasa después depende de la cuenta:
 
 **Avisos** dice cuántas cuentas cerró el servidor esa noche. Elige **Ver las cuentas** ahí para verlas en
 **Pedidos**. Para verlas otro día, activa **Cerradas por el servidor** en **Filtros**, en **Pedidos**, y
-elige las fechas. En una cuenta, **Ver detalle** indica los platos quitados.
+elige la jornada que terminó. En una cuenta, **Ver detalle** indica los platos quitados.
 
 Waitron también cancela los platos que quedan en la cesta de una cuenta. Un pedido en línea para otro día sigue
 abierto. También sigue abierta una cuenta con un cobro o una devolución en curso, hasta que termine.

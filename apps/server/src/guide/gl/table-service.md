@@ -1516,9 +1516,9 @@ O que pasa despois depende da conta:
   **Pago de máis**.
 - **Non queda ningún prato:** péchase sen tícket. Se o tícket xa se emitira, Waitron corríxeo a 0,00 €.
 
-**Avisos** di cantas contas pechou o servidor esa noite. Escolle alí **Ver as contas** para velas en
+**Avisos** di cantas contas pechou o servidor esa noite. Escolle alí **Ve as contas** para velas en
 **Pedidos**. Para velas outro día, activa **Pechadas polo servidor** en **Filtros**, en **Pedidos**, e
-escolle as datas. Nunha conta, **Amosa os detalles** indica os pratos retirados.
+escolle a xornada que rematou. Nunha conta, **Amosa os detalles** indica os pratos retirados.
 
 Waitron tamén cancela os pratos que quedan na cesta dunha conta. Un pedido en liña para outro día segue
 aberto. Tamén segue aberta unha conta cun cobro ou unha devolución en curso, ata que remate.
