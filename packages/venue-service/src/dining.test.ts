@@ -19,6 +19,7 @@ import {
 } from "./dining.js";
 import {
   createDepartment,
+  createServiceZone,
   recordOrderServiceContext,
   resolveSalePolicy,
   setDepartmentSalePolicyField,
@@ -171,12 +172,26 @@ describe("resolveOrderDining", () => {
     },
   );
 
-  it("starts a till-choice table order eaten here, whatever the department starts as", async () => {
-    await venueIn("ES", "ES-common");
-    const zoneId = await zoneSelling("till_choice", { startsAs: "takeaway", orderStart: "table" });
-    expect(await resolve(zoneId, undefined)).toBe("eat_in");
-    expect(await resolve(zoneId, "takeaway")).toBe("takeaway");
-  });
+  it.each([
+    ["eat_in", "eat_in"],
+    ["eat_in", "takeaway"],
+    ["takeaway", "eat_in"],
+    ["takeaway", "takeaway"],
+    ["till_choice", "eat_in"],
+    ["till_choice", "takeaway"],
+  ] as const)(
+    "a table in a %s department starting %s only accepts eat-in",
+    async (dining, startsAs) => {
+      await venueIn("ES", "ES-common");
+      const zoneId = await zoneSelling(dining, { startsAs, orderStart: "table" });
+      expect(await resolve(zoneId, undefined)).toBe("eat_in");
+      expect(await resolve(zoneId, "eat_in")).toBe("eat_in");
+      expect(await refusal(zoneId, "takeaway")).toEqual({
+        code: "order.dining_fixed",
+        params: { dining: "eat_in" },
+      });
+    },
+  );
 
   describe("diningStartOf, from the zone's resolved sale policy", () => {
     async function startOfZone(zoneId: string) {
@@ -212,7 +227,7 @@ describe("resolveOrderDining", () => {
         startsAs: "takeaway",
         orderStart: "table",
       });
-      expect(await startOfZone(zoneId)).toEqual({ policy: "till_choice", startsAs: "eat_in" });
+      expect(await startOfZone(zoneId)).toEqual({ policy: "eat_in", startsAs: "eat_in" });
     });
 
     it("is null in a region without takeaway VAT", async () => {
@@ -286,6 +301,26 @@ describe("findOrdersWithDiningChoice", () => {
     const noContext = (await seedWorkingOrder(db, { orderNumber: nextOrderNumber++ })).id;
     expect(await find([choice, eatIn, takeaway, noContext])).toEqual(new Set([choice]));
     expect(await find([])).toEqual(new Set());
+  });
+
+  it("offers a switch only for the counter in a department with both services", async () => {
+    await venueIn("ES", "ES-common");
+    const [table, counter] = await withTransaction(db, async (tx) => {
+      const department = await createDepartment(tx, { name: "Deli", orderStart: "table" });
+      await setDepartmentSalePolicyField(tx, department.id, "dining", "till_choice");
+      const terrace = await seedZone(tx, { name: "Terrace", departmentId: department.id });
+      const bar = await createServiceZone(tx, {
+        name: "Bar",
+        departmentId: department.id,
+        orderStart: "counter",
+      });
+      const seated = await seedWorkingOrder(tx, { orderNumber: nextOrderNumber++ });
+      const standing = await seedWorkingOrder(tx, { orderNumber: nextOrderNumber++ });
+      await recordOrderServiceContext(tx, seated.id, terrace.id);
+      await recordOrderServiceContext(tx, standing.id, bar.id);
+      return [seated.id, standing.id] as const;
+    });
+    expect(await find([table, counter])).toEqual(new Set([counter]));
   });
 
   it("names none in a region without takeaway VAT", async () => {

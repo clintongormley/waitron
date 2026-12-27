@@ -369,6 +369,20 @@ describe("a table bill's way of selling (A1522)", () => {
     return { el, api: api as TillApi & Record<string, ReturnType<typeof vi.fn>>, getPartyBills };
   }
 
+  it("shows no dining switch on a fixed eat-in table bill", async () => {
+    const { el } = await tableApp({
+      listZoneOffers: vi.fn().mockResolvedValue({
+        ...offers,
+        context: { ...offers.context, dining: { policy: "eat_in", startsAs: "eat_in" } },
+      }),
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([billOf({ dining: "eat_in", diningChoice: "none", revision: 5 })]),
+    });
+    expect(tableOrder(el).diningChoice).toBe("none");
+    expect(segmented(tableOrder(el))).toBeNull();
+  });
+
   it("Take away on a saved bill switches it on the server with the bill's revision and edit", async () => {
     const { el, api } = await tableApp();
     expect(tableOrder(el).diningChoice).toBe("open");

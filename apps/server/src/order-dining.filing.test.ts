@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { sales, withTransaction, workingOrders } from "@waitron/db";
+import { floorZones, sales, withTransaction, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createProduct, setTakeawayVatRate } from "@waitron/menu";
@@ -132,6 +132,40 @@ const TAKEAWAY_BANDS = [
 const ICED_TEA_AT_ZERO = [{ rate: "0.00", base: "1.80", tax: "0.00" }];
 
 const EXPECTED_RATES: Record<Dining, number[]> = { takeaway: [2100, 400], eat_in: [1000, 1000] };
+
+it("files a new table bill at eat-in rates in a takeaway department", async () => {
+  const tabId = await inTx(venue, async (tx) => {
+    const [zone] = await tx
+      .select({ departmentId: floorZones.departmentId })
+      .from(floorZones)
+      .where(eq(floorZones.id, tables.zoneId));
+    const departmentId = zone!.departmentId;
+    await setDepartmentSalePolicyField(tx, departmentId, "dining", "takeaway");
+    const table = await createTable(tx, {
+      label: `T-${randomUUID().slice(0, 8)}`,
+      zoneId: tables.zoneId,
+    });
+    const bill = await openPartyTab(tx, venue.cfg, { tableId: table.id });
+    await addTabRound(tx, venue.cfg, bill.tabId, [
+      { menuItemId: tables.offerFor(menu.cola), quantity: "1" },
+      { menuItemId: tables.offerFor(menu.cheeseBoard), quantity: "1" },
+    ]);
+    await setDepartmentSalePolicyField(tx, departmentId, "dining", "till_choice");
+    return bill.tabId;
+  });
+  await issueOrderInvoice(
+    {
+      db: venue.db,
+      backend: venue.backend,
+      clock: venue.clock,
+      admission: testTradingAdmission(),
+    },
+    venue.cfg,
+    tabId,
+    venue.operatorId,
+  );
+  expect(filedRates(tabId)).toEqual([1000, 1000]);
+});
 
 describe("a parked order paid whole", () => {
   it.each(["takeaway", "eat_in"] as const)("files each line %s at its rate", async (dining) => {

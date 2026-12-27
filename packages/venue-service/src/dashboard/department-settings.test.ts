@@ -1866,6 +1866,24 @@ it("draws a department's stored way of selling", async () => {
   expect(diningBox(el, "diningStartsAs")).toBeNull();
 });
 
+it("hides both dining choices when the only counter belongs to another department", async () => {
+  const view = structuredClone(model);
+  view.takeawayVat = true;
+  view.zones = view.zones.filter((zone) => zone.id !== "z1");
+  view.salePolicies.zones = view.salePolicies.zones.filter((zone) => zone.zoneId !== "z1");
+  Object.assign(view.salePolicies.departments[0]!, {
+    dining: "till_choice",
+    diningStartsAs: "takeaway",
+  });
+  const { el } = await mount(view);
+  await selectDepartmentTab(el, "service");
+  const fields = el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
+  await fields.updateComplete;
+  expect(fields.shadowRoot!.querySelector("[name=orderStart]")).not.toBeNull();
+  expect(diningBox(el, "dining")).toBeNull();
+  expect(diningBox(el, "diningStartsAs")).toBeNull();
+});
+
 it("without takeaway VAT draws neither choice and a save names neither", async () => {
   const view = structuredClone(model);
   view.takeawayVat = false;
