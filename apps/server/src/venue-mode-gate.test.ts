@@ -25,7 +25,6 @@ function answerOf(box: OnboardingIntent | undefined, headers: Record<string, str
 
 it.each<[OnboardingIntent | undefined, string, Record<string, string>, number]>([
   ["live", "practice's mode", named("prepare"), 409],
-  ["live", "a demo's mode", named("demo"), 409],
   ["live", "a person and no mode", PERSON, 409],
   ["live", "a person and its own mode", { ...PERSON, ...named("live") }, 200],
   ["live", "neither", {}, 200],

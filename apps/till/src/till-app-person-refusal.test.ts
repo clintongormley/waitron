@@ -945,10 +945,10 @@ describe("a page opened for practice, once the box is live", () => {
     const visit = api.forAccountVisit(ANA, vi.fn());
     void visit.listStaff();
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(server.sentTo("GET /api/staff").at(-1)!.headers["x-waitron-venue-mode"]).toBe("prepare");
     void api.listStaff();
     await new Promise((done) => setTimeout(done, 50));
     expect(reload).toHaveBeenCalledOnce();
-    expect(server.sentTo("GET /api/staff").at(-1)!.headers["x-waitron-venue-mode"]).toBe("prepare");
   });
 
   it("reloads once at the refused save of an unsent table order, and saves it no more", async () => {

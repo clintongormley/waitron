@@ -56,13 +56,16 @@ async function practiceTill(...answers: (() => Response)[]) {
 const changed = () =>
   Response.json({ error: { code: "session.venue_changed", params: {} } }, { status: 409 });
 
-it("reloads once, unasked, when the box refuses the payment of an order typed in practice", async () => {
-  const { sent, stopped, pay } = await practiceTill(changed);
+it("reloads unasked when a typed order's payment is refused, naming practice after a later read says live", async () => {
+  const { el, sent, setup, stopped, pay } = await practiceTill(changed);
+  setup.onboardingIntent = "live";
+  await el.api.getTill();
   expect(unloadStopped()).toBe(true);
   await pay();
   await vi.waitFor(() => expect(stopped).toEqual([false]));
   expect(sent.map(({ path, mode }) => [path, mode])).toEqual([
     ["/api/till", null],
+    ["/api/till", "prepare"],
     [expect.stringMatching(/pay/), "prepare"],
   ]);
 });
@@ -81,14 +84,6 @@ it("reloads once when an unanswered practice payment is sent again, and sends it
   await vi.advanceTimersByTimeAsync(60_000);
   expect(stopped).toEqual([false]);
   expect(sent).toHaveLength(3);
-});
-
-it("goes on naming practice after a later setup read says live", async () => {
-  const { el, sent, setup, pay } = await practiceTill(changed);
-  setup.onboardingIntent = "live";
-  await el.api.getTill();
-  await pay();
-  expect(sent.map(({ mode }) => mode)).toEqual([null, "prepare", "prepare"]);
 });
 
 it("keeps practice's make-now list for a restart in practice, and never shows it on live", async () => {
