@@ -2677,6 +2677,16 @@ it.each([
   ],
   [
     "en",
+    { payment: true, differs: true, document: "receipt", invoice: "A/1" },
+    "This box is still missing a payment on receipt A/1, recorded on Bar box. It has that box's invoices.",
+  ],
+  [
+    "en",
+    { payment: true, document: "invoice", invoice: "F/17" },
+    "This box is still missing a payment on invoice F/17, recorded on Bar box. It has that box's invoices.",
+  ],
+  [
+    "en",
     { differs: true },
     "This box could not take in invoices that Bar box is returning. The tax agency may not have them. The two boxes hold different records of the same bill.",
   ],

@@ -1,3 +1,4 @@
+import { formatInvoiceNumber } from "@waitron/core";
 import { reportConflict, alreadySetAside } from "./returned-refund-alert.js";
 import { packPayments, unpackPayments, fitsRows } from "./returned-money.js";
 import { storeReturnedLines } from "./returned-lines.js";
@@ -696,8 +697,16 @@ async function storeBatch(
         !triggerRaised(error, POST_SETTLEMENT_REFUSAL)
       )
         throw error;
-      if (triggerRaised(error, REOPENED_BILL_PAYMENT_REFUSAL)) saleRowsDiffer = true;
-      else if (recordDifference && comparison?.eligible && !refundClash) {
+      if (triggerRaised(error, REOPENED_BILL_PAYMENT_REFUSAL)) {
+        saleRowsDiffer = true;
+        owner.paymentWaiting?.({
+          document: sale.counterparty_tax_id === null ? "receipt" : "invoice",
+          invoice: formatInvoiceNumber(
+            String(held(tx, "invoice_series", sale.series_id)?.code),
+            Number(sale.invoice_number),
+          ),
+        });
+      } else if (recordDifference && comparison?.eligible && !refundClash) {
         await rejectGroup();
       } else if (
         comparison?.original &&

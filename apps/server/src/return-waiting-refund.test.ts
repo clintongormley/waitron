@@ -476,9 +476,9 @@ it.each(["paid", "reopened", "reopened without refund", "split refund"])(
         count: 26,
       });
       expect(received).toEqual(invoices);
-      expect(await stopped(spare, stops)).toMatchObject(
-        waiting ? [{ params: { differs: true } }] : [],
-      );
+      const invoice = await openedFrom(old, { params: { orderId: billId } });
+      const params = { differs: true, document: "receipt", invoice, payment: true };
+      expect(await stopped(spare, stops)).toMatchObject(waiting ? [{ params }] : []);
       const told = (await inTx(spare, listOpenIncidents)).map(({ code }) => code);
       expect(told).not.toContain("handover.payment_difference");
       if (!paidHere) {

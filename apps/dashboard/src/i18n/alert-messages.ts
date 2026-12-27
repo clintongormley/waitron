@@ -301,6 +301,19 @@ export const ALERT_MESSAGES: Readonly<
         "eu-ES": "Zerbitzari honen ordua baino geroagoko data dute.",
         "gl-ES": "Teñen unha data posterior á hora deste servidor.",
       },
+      payment: {
+        mode: "replace",
+        en: "This box is still missing a payment on {document:returned_document}, recorded on {box}. It has that box's invoices.",
+        es: "A este servidor aún le falta un pago {document:returned_document}, registrado en {box}. Sí tiene las facturas de ese servidor.",
+        "ca-ES":
+          "A aquest servidor encara li falta un pagament {document:returned_document}, registrat a {box}. Sí que té les factures d’aquell servidor.",
+        "ca-ES-valencia":
+          "A este servidor encara li falta un pagament {document:returned_document}, registrat en {box}. Sí que té les factures d’aquell servidor.",
+        "eu-ES":
+          "Waitron zerbitzari honi {document:returned_document} ordainketa bat falta zaio oraindik, {box} zerbitzarian erregistratua. Zerbitzari haren fakturak baditu.",
+        "gl-ES":
+          "A este servidor aínda lle falta un pagamento {document:returned_document}, rexistrado en {box}. Si ten as facturas dese servidor.",
+      },
       differs: {
         mode: "append",
         en: "The two boxes hold different records of the same bill.",
