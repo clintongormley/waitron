@@ -1,4 +1,4 @@
-import { statfs as nodeStatfs } from "node:fs/promises";
+import { stat, statfs as nodeStatfs } from "node:fs/promises";
 
 export type Statfs = (path: string) => Promise<{ bavail: number; frsize: number }>;
 
@@ -11,5 +11,15 @@ export async function freeBytes(dir: string, statfs: Statfs = nodeStatfs): Promi
     return stats.bavail * stats.frsize;
   } catch {
     return null;
+  }
+}
+
+/** A file's size, 0 when there is none. */
+export async function fileBytes(path: string): Promise<number> {
+  try {
+    return (await stat(path)).size;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0;
+    throw error;
   }
 }

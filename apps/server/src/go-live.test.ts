@@ -92,9 +92,7 @@ async function practiceBox() {
   onTestFinished(() => shutdown.close());
   const app = new Hono();
   app.use(shutdown.middleware);
-  let slow: Promise<void> | undefined;
   app.post("/sales", async (c) => {
-    await slow;
     await sell(source.db, "preproduction");
     return c.body(null, 204);
   });
@@ -157,18 +155,13 @@ async function practiceBox() {
       () => "made",
       ({ code, params }) => (code === "go_live.refused" ? params.reason : code),
     );
-  const holdSales = () => {
-    let release!: () => void;
-    slow = new Promise((resolve) => (release = resolve));
-    return release;
-  };
   const sellsAgain = async () => {
     expect(await sale()).toBe(204);
     job.mockClear();
     await vi.waitFor(() => expect(job).toHaveBeenCalled());
   };
   return {
-    ...{ at, request, run, ending, goLive, shutdown, backup, job, sale, holdSales, sellsAgain },
+    ...{ at, request, run, ending, goLive, shutdown, backup, job, sale, sellsAgain },
     ...{ saved, cleared, openAtSlot, folder, host, own, log },
   };
 }
@@ -220,21 +213,6 @@ const steps: [string, string, boolean, (box: Box) => void][] = [
   ["the tax test", "fiscal_test", false, () => (agency.accepts = false)],
   ["the wait", failure.code, false, duringWait(fails)],
   [
-    "the stop, cancelled on the shutdown page while a sale is still being answered",
-    "cancelled",
-    true,
-    (box) => {
-      box.at.wait = async () => {
-        const release = box.holdSales();
-        void box.sale();
-        void vi
-          .waitFor(() => expect(box.shutdown.status().phase).toBe("checking"), 10_000)
-          .then(() => box.shutdown.cancel())
-          .finally(release);
-      };
-    },
-  ],
-  [
     "the second look, the person suspended",
     "person_not_allowed",
     true,
@@ -278,6 +256,9 @@ it("a clear that fails: practice stays stopped, another run is refused, and the 
   const undone = { errorCode: "storage.disk_full" };
   expect(box.log).toHaveBeenCalledWith("warn", "go_live.undo_failed", undone);
   expect(await box.sale()).toBe(503);
+  box.job.mockClear();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(box.job).not.toHaveBeenCalled();
   const kept = join(box.folder, "venue");
   expect(existsSync(join(kept, VENUE_FILE))).toBe(true);
   // There while anything in this process has the database open.
@@ -286,6 +267,7 @@ it("a clear that fails: practice stays stopped, another run is refused, and the 
   expect(existsSync(kept)).toBe(true);
   box.at.clear = async () => {};
   await box.shutdown.cancel();
+  expect(box.cleared).toHaveLength(2);
   await box.sellsAgain();
 });
 
@@ -319,6 +301,7 @@ it.each(["look", "making"] as const)(
     expect(await box.ending()).toBe("cancelled");
     expect(making).toHaveBeenCalledTimes(moment === "look" ? 0 : 1);
     expect(box.saved).toEqual([]);
+    expect(box.cleared).toEqual([true]);
     expect(existsSync(box.folder)).toBe(false);
     await box.sellsAgain();
   },

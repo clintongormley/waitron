@@ -28,8 +28,7 @@ import { joinedAnotherBox } from "./box-tls-install.js";
 import { cloudDisconnected } from "./cloud-archive-target.js";
 import type { CloudConnection } from "./cloud-client.js";
 import type { ServerConfig } from "./config.js";
-import { errnoOf } from "./errno.js";
-import { freeBytes, type Statfs } from "./free-bytes.js";
+import { fileBytes, freeBytes, type Statfs } from "./free-bytes.js";
 import { refuseGoLive } from "./go-live-refused.js";
 import { hasOnlyPrimary } from "./membership-fence.js";
 import { readModuleConfig } from "./module-config.js";
@@ -124,12 +123,9 @@ async function businessDayWaiting({ practice, now }: GoLiveRefusalDeps): Promise
 
 async function spaceLow({ config, statfs }: GoLiveRefusalDeps): Promise<boolean> {
   const file = join(config.venueDir, VENUE_FILE);
-  const log = await stat(file + WAL_SUFFIX).catch((error: unknown) => {
-    if (errnoOf(error) === "ENOENT") return { size: 0 };
-    throw error;
-  });
+  const log = await fileBytes(file + WAL_SUFFIX);
   const free = await freeBytes(config.stateDir, statfs);
-  return free !== null && free < START_FREE_SPACE_FLOOR + (await stat(file)).size + log.size;
+  return free !== null && free < START_FREE_SPACE_FLOOR + (await stat(file)).size + log;
 }
 
 /** Refuses what must not go live. Asked before the wait and again once practice has stopped. */

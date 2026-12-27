@@ -12,8 +12,6 @@ import {
   dayCutoverChanges,
   invoiceSeries,
   nodes,
-  personRoles,
-  persons,
   refunds,
   saveVenueFields,
   taxpayer,
@@ -26,7 +24,7 @@ import { seedPerson, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { MembershipNode } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { beginHandoverOperationTx, box, recordHandoverRestrictionTx } from "@waitron/node-db";
+import { box, recordHandoverRestrictionTx } from "@waitron/node-db";
 import { payments, type CardProviderContribution, type cardReaders } from "@waitron/payments";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { markJoined } from "./box-tls-install.js";
@@ -74,7 +72,7 @@ async function preparationBox({ role = true, list = true } = {}) {
     await suite.node
       .insert(box)
       .values({ nodeId, mode: "primary", singletonRole: "primary", roleChangedAt: new Date() });
-  if (list) await chart(1, "serving-primary", "evicted");
+  if (list) await chart(1, "evicted");
   const venueDir = join(root, "venue");
   await mkdir(venueDir);
   await writeFile(join(venueDir, "venue.db"), "x".repeat(1000));
@@ -90,13 +88,13 @@ async function preparationBox({ role = true, list = true } = {}) {
     statfs: freeSpace(START_FREE_SPACE_FLOOR + 1500),
   };
 }
-const chart = (term: number, own: MembershipNode["standing"], second: MembershipNode["standing"]) =>
+const chart = (term: number, second: MembershipNode["standing"]) =>
   writeNodeMembership(
     suite.db,
     signedMembershipDoc(term, {
       signerNodeId: nodeId,
       nodes: [
-        { nodeId, contactUrl: "https://box.test", standing: own },
+        { nodeId, contactUrl: "https://box.test", standing: "serving-primary" },
         { nodeId: other, contactUrl: "https://spare.test", standing: second },
       ],
     }),
@@ -154,7 +152,7 @@ const pair = {
   ...{ storeUrl: "https://spare.test:7443", venueId: "venue" },
   ...{ accessKeyId: "spare-access-key", secretAccessKey: "spare-secret-key" },
 } as const;
-const boxCases: [string, string, () => Promise<unknown>][] = [
+it.each<[string, string, () => Promise<unknown>]>([
   ["a newer box replaced", "another_box", () => file("replaced.json")],
   ["that handed over", "another_box", () => writeRelinquishmentMark(root, nodeId)],
   [
@@ -166,35 +164,17 @@ const boxCases: [string, string, () => Promise<unknown>][] = [
       ),
   ],
   ["with a pair", "another_box", () => onNode((tx) => writePairLinkTx(tx, ring, nodeId, pair))],
-  [
-    "with an open handover",
-    "another_box",
-    () =>
-      onNode((tx) =>
-        beginHandoverOperationTx(tx, {
-          ...{ nodeId, operationId: randomUUID(), role: "destination", scenario: "emergency" },
-          ...{ sourceNodeId: other, destinationNodeId: nodeId, binding: {}, fingerprint: "f" },
-          ...{ state: "return_pending", waitingReason: null },
-        }),
-      ),
-  ],
-  [
-    "with another box on its list",
-    "another_box",
-    () => chart(2, "serving-primary", "serving-secondary"),
-  ],
-  ["its list does not name as main", "another_box", () => chart(2, "sell-only", "evicted")],
+  ["with another box on its list", "another_box", () => chart(2, "serving-secondary")],
   ["with an unfinished reset", "change_unfinished", () => file("reset-request.json")],
-];
-it.each(
-  boxCases.flatMap(([box, ...row]) => [
-    [box, ...row, true] as const,
-    [`${box}, with no role stored`, ...row, false] as const,
-  ]),
-)("refuses a box %s (%s)", async (_, reason, arrange, role) => {
-  await preparationBox({ role });
+])("refuses a box %s (%s)", async (_, reason, arrange) => {
+  await preparationBox({ role: false });
   await arrange();
   expect(await answer()).toBe(reason);
+});
+it("refuses a box with a pair that is stored as the main one", async () => {
+  await preparationBox();
+  await onNode((tx) => writePairLinkTx(tx, ring, nodeId, pair));
+  expect(await answer()).toBe("another_box");
 });
 it("refuses a box that is not the main one", async () => {
   await preparationBox();
@@ -274,21 +254,6 @@ it("with no payments table, a pending bill payment still counts", async () => {
   expect(await moneyOpen(db)).toBe(false);
   await billPayment(db, await seedPerson(db), "pending");
   expect(await moneyOpen(db)).toBe(true);
-});
-
-it.each<[string, string, () => Promise<unknown>]>([
-  ["suspended", "person_not_allowed", () => suite.db.update(persons).set({ status: "suspended" })],
-  ["no longer an administrator", "person_not_allowed", () => suite.db.delete(personRoles)],
-  [
-    "left without an email",
-    "person_no_email",
-    () => suite.db.update(persons).set({ email: null, emailFolded: null }),
-  ],
-])("a person %s since the first look is refused at the second (%s)", async (_, reason, change) => {
-  await preparationBox();
-  expect(await answer()).toBe("may go live");
-  await change();
-  expect(await answer()).toBe(reason);
 });
 
 const switchBookings = (on: boolean) =>

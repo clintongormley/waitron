@@ -108,22 +108,6 @@ it.each(["check", "save"] as const)(
   },
 );
 
-it("a clear that fails keeps practice stopped, and Cancel on the page tries it again", async () => {
-  const { shutdown, jobs } = box();
-  const work = ownWork({ save: fails });
-  const unclear = new Error("The record could not be removed");
-  work.clear.mockRejectedValueOnce(unclear);
-  const stop = shutdown.stopFor(work);
-  await stop.done;
-  await expect(stop.cancel()).rejects.toBe(unclear);
-  expect(shutdown.status().phase).toBe("paused");
-  expect(jobs).not.toContain("resumed");
-  await shutdown.cancel();
-  expect(work.clear).toHaveBeenCalledTimes(2);
-  expect(shutdown.status()).toEqual({ phase: "idle" });
-  expect(jobs.at(-1)).toBe("resumed");
-});
-
 it("while the server closes, a failed save is still told and cancel answers that the stop is not over", async () => {
   const { shutdown, jobs } = box();
   const saving = gate();

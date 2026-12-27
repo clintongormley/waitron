@@ -1,3 +1,4 @@
+import "./errors.js";
 import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import type { AdminShutdown, GoLiveStop } from "./admin-shutdown.js";
