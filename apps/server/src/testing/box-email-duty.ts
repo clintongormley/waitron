@@ -9,7 +9,7 @@ export function runBoxEmailDuty(
     timer(ms: number, fn: () => void): Timer;
   },
 ) {
-  const duty = createBoxEmailDuty(deps);
+  const duty = createBoxEmailDuty({ quiet: () => false, ...deps });
   const runner = createJobRunner({
     now: deps.now,
     log: deps.log,

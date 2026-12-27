@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
 import { sql } from "drizzle-orm";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -20,6 +21,7 @@ import { changeSinceCopy, copyStoppedTree } from "../../../scripts/box/upgrades/
 import { seedModuleSettings } from "../test/module-settings.js";
 import { provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 import { copyMigrationsRoot, tradingBootEnv } from "./testing/boot-trading-fixture.js";
+import { TEST_RELEASE, writeDeclarationFolder } from "./testing/declaration-folder.js";
 import { ephemeralServerFixture, untilBoxAnswers } from "./testing/ephemeral-server-fixture.js";
 import { freePorts } from "./testing/free-ports.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
@@ -102,7 +104,7 @@ async function seedOldRows(db: Database) {
 }
 
 /** A venue that has opened and sold before, copied as an upgrade copies it, and opened again. */
-async function openedAgain(during: () => Promise<void>) {
+async function openedAgain(during: (state: string) => Promise<void>, declarationRoot?: string) {
   const root = await mkdtemp(join(tmpdir(), "waitron-upgrade-go-back-"));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   const [state, copy, migrations] = ["state", "copy", "migrations"].map((name) => join(root, name));
@@ -116,8 +118,8 @@ async function openedAgain(during: () => Promise<void>) {
     WAITRON_VENUE_DIR: directory,
     WAITRON_HTTP_PORT: String(port),
   };
-  const serving = async (use: () => Promise<void>) => {
-    const server = await startServer(env, env, { boxHost: synchronisedBoxHost() });
+  const serving = async (use: (state: string) => Promise<void>, release = {}) => {
+    const server = await startServer(env, env, { boxHost: synchronisedBoxHost(), ...release });
     try {
       await untilBoxAnswers(async () => {
         const base = `http://127.0.0.1:${httpPort()}`;
@@ -128,7 +130,7 @@ async function openedAgain(during: () => Promise<void>) {
         ]);
         expect([dashboard.status, till.status]).toEqual([200, 200]);
       });
-      await use();
+      await use(state!);
     } finally {
       await server.close();
     }
@@ -137,7 +139,7 @@ async function openedAgain(during: () => Promise<void>) {
   const store = await openVenueDatabase(directory);
   await seedOldRows(store.venue).finally(() => store.close());
   await copyStoppedTree(state!, copy!);
-  await serving(during);
+  await serving(during, declarationRoot === undefined ? {} : { declarationRoot });
   return changeSinceCopy(state!, copy!);
 }
 
@@ -148,4 +150,17 @@ it("opening a venue again changes nothing going back would lose", async () => {
 
 it("a sale does", async () => {
   expect(await openedAgain(sell)).toMatch(/^table \w+ in venue\.db$/);
+}, 120_000);
+
+it("a new release keeping its own declaration does not", async () => {
+  const declaration = await mkdtemp(join(tmpdir(), "waitron-upgrade-declaration-"));
+  onTestFinished(() => rm(declaration, { recursive: true, force: true }));
+  await writeDeclarationFolder(declaration);
+  const change = await openedAgain(async (state) => {
+    const db = new DatabaseSync(join(state, "venue", "venue.db"), { readOnly: true });
+    const kept = db.prepare("select version from declaraciones_responsables").all();
+    db.close();
+    expect(kept).toEqual([{ version: TEST_RELEASE.version }]);
+  }, declaration);
+  expect(change).toBeNull();
 }, 120_000);

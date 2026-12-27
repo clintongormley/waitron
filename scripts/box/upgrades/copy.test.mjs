@@ -374,6 +374,37 @@ it("sightings, batteries and the sealed copy are not", async () => {
   ).toBeNull();
 });
 
+it("the bucket copy's own counter is not, its lock is", async () => {
+  const { venue, node, takeCopy, after } = await databases();
+  const tables = `create table _litestream_seq (id integer primary key, seq integer);
+    create table _litestream_lock (id integer);`;
+  const seq = "insert into _litestream_seq values (1, 1)";
+  for (const file of [venue, node]) expect(await after(tables + seq, file)).toBeNull();
+  await after("select 1");
+  change(venue, tables);
+  await takeCopy();
+  expect(await after(seq)).toBeNull();
+  await after(seq);
+  await takeCopy();
+  expect(await after("update _litestream_seq set seq = 2")).toBeNull();
+  expect(await after("drop table _litestream_seq")).toBe("table _litestream_seq in venue.db");
+  expect(await after("insert into _litestream_lock values (1)")).toBe(
+    "table _litestream_lock in venue.db",
+  );
+});
+
+it("a declaration that a release keeps is not", async () => {
+  const { after, venue, takeCopy } = await databases();
+  const table = "declaraciones_responsables";
+  change(venue, `create table ${table} (version text primary key not null, body text not null)`);
+  change(venue, `insert into ${table} values ('1.2.2', 'old')`);
+  await takeCopy();
+  const added = `insert into ${table} values ('1.2.3', 'new');`;
+  expect(await after(added)).toBeNull();
+  for (const sql of [`update ${table} set body = 'x'`, `delete from ${table}; ${added}`])
+    expect(await after(sql), sql).toBe(`table ${table} in venue.db`);
+});
+
 it("sees a row still in the write-ahead file", async () => {
   const { live, copy, venue } = await databases();
   const server = new DatabaseSync(venue);

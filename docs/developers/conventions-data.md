@@ -6237,8 +6237,14 @@ days count from the first failure. `backup.resumed` follows when a backup is sto
 people whose first email went out or may have. The `backup_watch` settings document holds each destination's last good
 backup, first failure and the emails that named it. It is saved in the transaction that queues an
 email, after each run that stored a backup, at a first failure, and when a place is removed or
-backups are switched off. It names the box and its installation, so a new installation (a restore on
-a box that files records, or a change of producer) or another box id starts afresh. Both codes are
+backups are switched off. For the first ten minutes after a start (`START_QUIET_MS`) none of this is
+saved or queued. The looks go on, and the first one afterwards saves and emails what still holds. The
+exception is a waiting email whose place is good again, was removed or was switched off: that look
+cancels it and saves at once, and an upgrade can then no longer go back. The
+`storage.space_low` and filing warning emails wait as long, because their episodes live in memory and
+every start would tell them again; one that ends within the ten minutes is never emailed.
+`clock.unusable` is told again too, but goes at once: no sale can be recorded. The document names
+the box and its installation, so a new installation (a restore on a box that files records, or a change of producer) or another box id starts afresh. Both codes are
 left out of `transientBoxAlertMail`, so a waiting email survives a restart. Unsent, a
 `backup.overdue` email lapses after a day and a new one replaces it (after a restart, once a backup
 fails again); a backup stored first cancels
@@ -6300,7 +6306,12 @@ Limits of these emails:
 - A place removed and added again while every run is stopping (no disk space, for example) is
   reported again.
 - The second email, about a newly failing place, lists every place failing then.
-- A restart in the minute after a good backup delays "back" to the next one.
+- A restart in the minute after a good backup, or before a start is ten minutes old, forgets what was
+  seen since the last save: "back" waits for the next good backup, and a first failure for the next
+  failed one. A box that never stays on for ten minutes queues none of these emails, unless it
+  cancels a waiting one; one already waiting is still sent.
+- A place removed and added again within those ten minutes keeps its earlier last good date, and saved
+  settings that cannot be read count as failing only from the first save after them.
 - A manager whose email was still waiting when one of its places recovered is not told of its other
   places if another manager already was.
 

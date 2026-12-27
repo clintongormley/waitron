@@ -96,12 +96,14 @@ async function readTold(db: Database | Transaction) {
  * (`backup.destination_overdue` in `backup-alert-errors.ts`) or the settings be unusable; their
  * storage is read only when an email looks due. The first email is queued only once a backup has
  * failed, or the settings could not be used, since this start. The continuous copy fails and is
- * back by the rules in `noteCopy`.
+ * back by the rules in `noteCopy`. While `quiet`, nothing is saved or queued
+ * unless a waiting email must be cancelled.
  */
 export function createBackupWatch(
   deps: BackupReads & {
     db: Database;
     isPrimary: () => boolean;
+    quiet: () => boolean;
     /** Nobody while no email can be sent. */
     recipients: () => Promise<readonly ManagerEmailRecipient[]>;
   },
@@ -212,6 +214,9 @@ export function createBackupWatch(
     let mails = await readTold(deps.db);
     const naming = (place: WatchedPlace | undefined) =>
       mails.filter((mail) => place?.told?.includes(mail.episode));
+    const ended = Object.entries(saved.doc.places).filter(([id]) => !places[id]?.told);
+    if (deps.quiet() && !ended.some(([, place]) => naming(place).some((mail) => mail.waiting)))
+      return;
     const untold = (id: string) => !naming(places[id]).some((mail) => mail.waiting || mail.reached);
     let failing = Object.entries(places).flatMap(([id, { lastGood, failingSince }]) =>
       failingSince !== undefined &&
@@ -253,7 +258,6 @@ export function createBackupWatch(
           });
       };
       mails = await readTold(tx);
-      const ended = Object.entries(saved.doc.places).filter(([id]) => !places[id]?.told);
       const endedMails = ended.flatMap(([, place]) => naming(place));
       for (const mail of notify ? mails : endedMails)
         if (mail.waiting) await cancelMail(tx, mail.key, now);

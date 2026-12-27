@@ -14,7 +14,7 @@ export const FISCAL_CLASSIFICATION: readonly ClassifiedTable[] = [
   appendOnly(
     "declaraciones_responsables",
     "state",
-    "the declaraciones responsables this venue has run; one row per release version, the same on every box",
+    "the declaraciones responsables this venue has run, except one that an automatic upgrade went back from; one row per release version, the same on every box",
   ),
   classify("verifactu_identities", "ledger", LEDGER),
   classify("verifactu_submissions", "ledger", LEDGER),

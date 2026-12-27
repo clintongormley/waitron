@@ -1,5 +1,5 @@
 import { subscribeToChanges } from "@waitron/db";
-import type { ResourceChange } from "@waitron/shared";
+import { steadyNow, type ResourceChange } from "@waitron/shared";
 import { codeOf } from "@waitron/server-kit";
 import { JOB_CATALOGUE, type JobName } from "./job-catalogue.js";
 import { closeAll } from "./close-all.js";
@@ -72,6 +72,14 @@ export interface JobRunner {
   views(): Readonly<Record<string, JobView>>;
 }
 export const LONGEST_TIMER_MS = 2_147_483_647;
+/** An upgrade goes back only while `changeSinceCopy` finds no change; a start has three minutes to
+ * open. */
+export const START_QUIET_MS = 10 * 60_000;
+/** True until `START_QUIET_MS` after this call, however the box's clock is corrected. */
+export function quietStart(): () => boolean {
+  const from = steadyNow();
+  return () => steadyNow() - from < START_QUIET_MS;
+}
 
 export function createJobRunner(deps: {
   now: () => Date;
