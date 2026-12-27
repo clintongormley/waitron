@@ -11,6 +11,7 @@ import sharp from "sharp";
 import { eq } from "drizzle-orm";
 import {
   collectionSchedule,
+  floorZones,
   openVenueDatabase,
   readVenueClock,
   saveCloudVenueId,
@@ -32,6 +33,11 @@ import {
   replaceMenuWeek,
   saveMenuPeriod,
 } from "@waitron/venue-service";
+import { loadKeyRing } from "@waitron/credentials";
+import { seedZone } from "@waitron/db/testing/seed.js";
+import { parseEnvFile } from "../../src/env-file.js";
+import { tableCodes } from "../../src/guest-visit.js";
+import { createTable } from "../../src/testing/live-table.js";
 import { CUSTOMER_PHOTOS } from "../../src/customer-menu-public-view.js";
 import { mintSelfSignedServerCert } from "../../src/self-signed-cert.js";
 import { publishWorkingMenu } from "../../src/testing/publish-menu.js";
@@ -110,6 +116,7 @@ async function seed(
   const { personId, profileId, pin, cookies } = await enrolTills(envFile, ["Flood seller"]);
   const store = await openVenueDatabase(fromEnvFile(envFile, "WAITRON_VENUE_DIR"));
   let zoneId: string | undefined;
+  let visitor: Seeded["visitor"];
   let storedBytes = 0;
   try {
     const db = store.venue;
@@ -138,7 +145,16 @@ async function seed(
       if (guest()) {
         const counter = await resolveNewOrderZone(tx, { profileId });
         const { departmentId } = counter;
-        zoneId = counter.zoneId;
+        const garden = await seedZone(tx, { name: "Flood tables", departmentId });
+        zoneId = garden.id;
+        await tx
+          .update(floorZones)
+          .set({ orderStart: "table", tableOrdering: "on_their_own" })
+          .where(eq(floorZones.id, garden.id));
+        const label = "Garden";
+        const table = await createTable(tx, { zoneId, label });
+        const ring = loadKeyRing(parseEnvFile(readFileSync(envFile, "utf8")));
+        visitor = { code: (await tableCodes(tx, ring, false)).get(table.id)!, label };
         const { id: periodId } = await saveMenuPeriod(tx, departmentId, {
           name: "Guests",
           menuId: menu.id,
@@ -184,7 +200,8 @@ async function seed(
   );
 
   const seeded: Seeded = {
-    ...(zoneId && { zoneId, visitor: { code: crypto.randomUUID(), label: "Garden" } }),
+    zoneId,
+    visitor,
     personId,
     pin,
     seller: cookies[0]!,
@@ -319,35 +336,37 @@ async function customerMenu(socketPath: string, seeded: Seeded) {
     if (seeded.visitor) {
       const table = await customer.get("/_order/t/" + seeded.visitor.code);
       const data = snapshotOf(table.body.toString("utf8")) as Snapshot & {
-        order: { pass: string };
         menu: { ordering: { edition: string }; members: { menuItemId: string }[] };
       };
       menuItemId = data.menu.members[0]?.menuItemId;
-      if (!menuItemId || !data.order.pass) throw new Error("Missing guest dish or visitor pass");
-      check = {
-        pass: data.order.pass,
-        body: JSON.stringify({
-          menuVersionId: data.menu.ordering.edition,
-          expectedTotal: "5.00",
-          dishes: [
-            {
-              kind: "dish",
-              key: "a",
-              quantity: 1,
-              menuItemId,
-              variantId: null,
-              options: [],
-              extras: [],
-            },
-          ],
-        }),
+      const visit = await customer.get("/_order/api/visits", {
+        body: JSON.stringify({ tableCode: seeded.visitor.code }),
+      });
+      const pass = visit.status === 200 && JSON.parse(visit.body.toString("utf8")).pass;
+      if (!menuItemId || !pass) throw new Error("Missing guest dish or visitor pass");
+      const basket = {
+        menuVersionId: data.menu.ordering.edition,
+        expectedTotal: "5.00",
+        dishes: [
+          {
+            kind: "dish",
+            key: "a",
+            quantity: 1,
+            menuItemId,
+            variantId: null,
+            options: [],
+            extras: [],
+          },
+        ],
       };
+      const tableOrder = { bill: { newBill: { name: null, knownSeated: false } }, party: null };
+      check = { pass, body: JSON.stringify({ ...basket, table: tableOrder }) };
       const live = await customer.get("/_order/api/live/collect");
       const now = live.status === 200 && JSON.parse(live.body.toString("utf8")).now;
       if (!now) throw new Error(`collection cannot be ordered now: it answered ${live.status}`);
       const collection = { at: null, name: "Sam", email: "sam@example.org", language: "en" };
       const { menuVersionId } = now;
-      collect = { body: JSON.stringify({ ...JSON.parse(check.body), menuVersionId, collection }) };
+      collect = { body: JSON.stringify({ ...basket, menuVersionId, collection }) };
     }
     const { zoneId } = seeded;
     return { pagePath, snapshot, images, dishes, check, collect, menuItemId, zoneId };

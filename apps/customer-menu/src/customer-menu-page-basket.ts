@@ -1,3 +1,4 @@
+import { postCollection } from "./collection-checkout.js";
 export { pendingTableOrder } from "./guest-table-send.js";
 import { sendTableOrder } from "./guest-table-send.js";
 import type { CustomerMenuPage } from "./customer-menu-page.js";
@@ -164,15 +165,12 @@ export async function checkBasket(
       throw error;
     }
   }
-  const response = await fetch("/_order/api/check", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(language ? { "Accept-Language": language } : {}),
-      ...(pass ? { Authorization: "Bearer " + pass } : {}),
-    },
-    body: JSON.stringify(body),
-  });
+  const response = await postCollection(
+    "/_order/api/check",
+    JSON.stringify(body),
+    pass,
+    language ? { language, retryUntil: Infinity } : undefined,
+  );
   if (!response.ok) throw response;
   return (await response.json()) as Quote;
 }

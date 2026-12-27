@@ -951,9 +951,27 @@ it("keeps the order available for another check after a failed request", async (
   const root = main.querySelector("customer-menu-page")!.shadowRoot!;
   await expect.poll(() => root.textContent).toContain(guestMenuWords("en", "en").text.checkFailed);
   expect(root.querySelector(".order-line")?.textContent).toContain("Roast pepper");
-  read.mockImplementation(reply);
+  const attempts: number[] = [];
+  read.mockImplementation(async (url, init) => {
+    if (url === "/_order/api/check") {
+      attempts.push(performance.now());
+      if (attempts.length === 1)
+        return new Response(null, { status: 429, headers: { "Retry-After": "1" } });
+    }
+    return reply(url, init);
+  });
   await check.click();
-  await expect.poll(() => root.textContent).toContain("Order checked");
+  await expect.poll(() => root.textContent, { timeout: 3000 }).toContain("Order checked");
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1]! - attempts[0]!).toBeGreaterThanOrEqual(990);
+  read.mockImplementation(async (url, init) =>
+    url === "/_order/api/check"
+      ? new Response(null, { status: 429, headers: { "Retry-After": "61" } })
+      : reply(url, init),
+  );
+  await check.click();
+  await expect.poll(() => root.textContent).toContain(guestMenuWords("en", "en").text.checkFailed);
+  expect(root.querySelector(".order-line")?.textContent).toContain("Roast pepper");
 });
 
 it("checks only on request, shows the box price and clears it on editing", async () => {

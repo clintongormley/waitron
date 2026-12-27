@@ -109,9 +109,6 @@ redesign of the table screens.
 ## Before guests can order at a table or for collection (A508 and A509)
 
 On the test menu, guests seated by staff can review the total and send dishes to the kitchen.
-Before the first table or collection order (A2276 and A2280), verify the visit pass, limit checks
-per visitor, bound the time spent reading a slow request and retry automatically when the box is busy
-(watcher, 23 December 2026, 09:06).
 
 Run A1751 on a quiet machine with both guest routes before enabling orders (watcher, 23 December 2026, 08:45).
 Require valid windows, successful checks and sends, every Sale timing within its limit and no failed sales.

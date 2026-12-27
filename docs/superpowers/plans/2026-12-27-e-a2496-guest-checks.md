@@ -17,10 +17,20 @@ Record the commit, replies, timings and saved orders here, starting at `c75c3c0b
 
 Fail a focused test before fixing each gap. Remove only verified checks from the backlog. Leave A1751, rollout, Cloud, payments and appearance alone. New words need lane P. Ask before changing limits or exceeding 150 product or 300 test lines.
 
+## Results on 27 December
+
+The watcher cleared this plan at 06:28 and the one A1751 caller at 06:34. The full timing run stays open.
+
+- At `c75c3c0b3b`, the HTTPS test accepted a preview quote from a page with visits. On this branch the page gives out no pass and refuses a preview site's pass with 401. The preview site still quotes. In `guest-send.test.ts` the local server refused another table's bill and the next party's bill with 400, and the abandoned bill with 409. No order group was saved. A fresh scan checked the new bill.
+- On the same listener one pass got 20 checks, then 429 on check and send. Another pass checked and sent. Replaying a table order returned the same reply and fired one line. A separate local run using the collection lunch fixture accepted 300 checks and 300 sends of the same unpaid order. The next requests got 429 with waits of 53 and 47 seconds respectively. One working order remained. These are box counts. The existing collection test also held two of each kind open and saw the third refused.
+- Cloud's `public-gate.ts` reads the body before forwarding it. At Cloud `508e6823c`, `node --test --test-name-pattern='phones that stall' test/public-gate.test.ts` held four uploads open and the upstream saw only the completed request. The watcher left the box's four-second limit alone.
+- Chromium failed to show “Order checked” after a simulated 429 before the change. It now retries after one second, keeps the basket when the requested wait is 61 seconds and shows the existing failure on 503. The server and browser checks ran separately.
+
 Land-check:
 product: 30-120
 tests: 100-270
 files:
+- apps/server/scripts/a1751/flood-measure.ts
 - apps/server/src/customer-menu-public.ts
 - apps/server/src/customer-menu-public.test.ts
 - apps/server/src/guest-send.test.ts

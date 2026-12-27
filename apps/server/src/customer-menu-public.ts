@@ -319,7 +319,10 @@ export function createCustomerMenuApp(
   const browsing = { active: 0, count: 0, windowUntil: 0 };
   const ordering = { ...browsing };
   const scripts = { ...browsing };
-  const pass = view.ordering?.visitor && view.ordering.check ? crypto.randomUUID() : undefined;
+  const pass =
+    view.ordering?.visitor && !view.ordering.visit && view.ordering.check
+      ? crypto.randomUUID()
+      : undefined;
   const checks = { ...browsing };
   const collectionChecks = { ...browsing };
   const collectionOrders = { ...browsing };
