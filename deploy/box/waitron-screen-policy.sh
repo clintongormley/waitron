@@ -4,7 +4,7 @@ set -eu
 # Read only the Cloud setting. The Compose file is never executed as root.
 cloud=
 if [ -f "${3:-}" ]; then
-  cloud=$(awk '/^[[:space:]]*WAITRON_CLOUD_ORIGIN[[:space:]]*=/ {
+  cloud=$(awk '/^[[:space:]]*(export[[:space:]]+)?WAITRON_CLOUD_ORIGIN[[:space:]]*=/ {
     sub(/^[^=]*=[[:space:]]*/, "")
     sub(/[[:space:]]*(#.*)?$/, "")
     if (/^".*"$/ || /^\047.*\047$/) $0 = substr($0, 2, length($0)-2)

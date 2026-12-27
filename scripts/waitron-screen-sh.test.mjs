@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -17,22 +17,28 @@ beforeEach(() => {
     "curl",
     `case "$*" in
     *http://127.0.0.1/ca.crt) [ "$FAIL" != fetch ] || exit 22; echo "$CERT" ;;
-    *https://waitron.local/) [ "$FAIL" != verify ] || exit 60 ;;
+    *https://waitron.local/)
+      [ "$FAIL" != verify ] || exit 60
+      if [ "$FAIL" = waiting ]; then
+        for opt do
+          case "$opt" in -[a-zA-Z]*f*|-f*|--fail) exit 22 ;; esac
+        done
+      fi ;;
     *) exit 99 ;;
   esac`,
   );
   stub(
     "certutil",
     `case "$1" in
-    -N) touch "$HOME/.pki/nssdb/cert9.db" ;;
-    -L) test -f "$HOME/trusted" ;;
-    -D) unlink "$HOME/trusted" ;;
-    -A) [ "$FAIL" != import ] || exit 1; cat > "$HOME/trusted" ;;
+    -N) test ! -f "$HOME/.pki/nssdb/cert9.db" && touch "$HOME/.pki/nssdb/cert9.db" ;;
+    -A) [ "$FAIL" != import ] || exit 1
+        [ "$(cat "$HOME/.pki/nssdb/cert9.db")" != damaged ] || exit 255
+        cat > "$HOME/.pki/nssdb/cert9.db" ;;
     *) exit 99 ;;
   esac`,
   );
   stub("labwc", 'case "$1" in -s) sh -c "$2" ;; --exit) exit 0 ;; *) exit 99 ;; esac');
-  stub("chromium", 'cat "$HOME/trusted"; [ "$FAIL" != crash ]');
+  stub("chromium", 'cat "$HOME/.pki/nssdb/cert9.db"; [ "$FAIL" != crash ]');
 });
 afterEach(() => rmSync(home, { recursive: true }));
 
@@ -68,6 +74,12 @@ it("starts the sandboxed kiosk only after verifying the local server with the do
   expect(result.events).not.toMatch(/--no-sandbox|--ignore-certificate-errors|--insecure/);
 });
 
+it("opens the restore clock page when verified HTTPS answers 503", () => {
+  const result = launch("waiting");
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.events).toContain("chromium --ozone-platform=wayland --kiosk");
+});
+
 it.each(["fetch", "verify", "import"])("leaves the display alone on %s failure", (failure) => {
   const result = launch(failure);
   expect(result.status).toBe({ fetch: 22, verify: 60, import: 1 }[failure]);
@@ -83,7 +95,15 @@ it("removes the old authority before trusting the replacement on restart", () =>
   const next = launch("", "replacement");
   expect(next.status, next.stderr).toBe(0);
   expect(next.stdout.trim()).toBe("replacement");
-  expect(next.events).toMatch(/certutil -D .*\n.*certutil -A /);
+  expect(next.events).toMatch(/certutil -N .*\n.*certutil -A /);
+});
+
+it("starts with a fresh certificate store after damage", () => {
+  expect(launch().status).toBe(0);
+  writeFileSync(join(home, ".pki/nssdb/cert9.db"), "damaged");
+  const next = launch("", "replacement");
+  expect(next.status, next.stderr).toBe(0);
+  expect(next.stdout.trim()).toBe("replacement");
 });
 
 it("restarts the unprivileged screen on a normal close as well as a crash", () => {
@@ -91,6 +111,8 @@ it("restarts the unprivileged screen on a normal close as well as a crash", () =
   expect(unit).toEqual(
     expect.arrayContaining([
       "User=waitron-screen",
+      "PAMName=login",
+      "TTYPath=/dev/tty1",
       "Environment=XKB_DEFAULT_LAYOUT=es",
       "ExecStartPre=+/usr/local/lib/waitron/waitron-screen-policy.sh /usr/local/lib/waitron/waitron-screen.json /etc/chromium/policies/managed/waitron-screen.json /opt/waitron/.env",
       "ExecStart=/usr/local/lib/waitron/waitron-screen.sh",
@@ -102,9 +124,25 @@ it("restarts the unprivileged screen on a normal close as well as a crash", () =
   );
 });
 
+it("blocks the browser shortcuts in labwc", () => {
+  const bindings = readFileSync("deploy/box/waitron-screen.xml", "utf8");
+  expect(bindings).toMatch(
+    /<context name="Frame">\s*<mousebind button="S-Left" action="Press">\s*<action name="Execute" command="\/usr\/bin\/true"\/>/,
+  );
+  for (const key of ["C-n", "C-t", "C-S-n", "C-S-t", "C-o", "C-s", "S-Escape", "F11"]) {
+    expect(bindings).toContain(
+      `<keybind key="${key}"><action name="Execute" command="/usr/bin/true"/></keybind>`,
+    );
+  }
+});
+
 it("disables personal browser features and developer tools on the shared display", () => {
   const policy = JSON.parse(readFileSync("deploy/box/waitron-screen.json", "utf8"));
   expect(policy).toMatchObject({
+    BrowserGuestModeEnabled: false,
+    BrowserAddPersonEnabled: false,
+    IncognitoModeAvailability: 1,
+    ExtensionInstallBlocklist: ["*"],
     PasswordManagerEnabled: false,
     TranslateEnabled: false,
     AutofillAddressEnabled: false,
@@ -139,6 +177,7 @@ function policy(template, ...args) {
     { encoding: "utf8" },
   );
   expect(result.status, result.stderr).toBe(0);
+  expect(statSync(target).mode & 0o777).toBe(0o644);
   return JSON.parse(readFileSync(target, "utf8"));
 }
 
@@ -151,6 +190,8 @@ it("allows peer boxes and replaces the exact Cloud destination on restart", () =
   expect(policy(template, env).URLAllowlist).toEqual([...allowed, "https://.cloud.example:8443"]);
   writeFileSync(env, 'WAITRON_CLOUD_ORIGIN="https://login.example"\n');
   expect(policy(template, env).URLAllowlist).toEqual([...allowed, "https://.login.example:443"]);
+  writeFileSync(env, "export WAITRON_CLOUD_ORIGIN=https://cloud.example\n");
+  expect(policy(template, env).URLAllowlist).toEqual([...allowed, "https://.cloud.example:443"]);
   for (const value of ["", "https://*", "http://example.org", "https://host@other.example"]) {
     writeFileSync(env, "WAITRON_CLOUD_ORIGIN=" + value + "\n");
     expect(policy(template, env).URLAllowlist).toEqual(allowed);

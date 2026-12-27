@@ -971,7 +971,7 @@ box must move to Debian 14 within months of its release; how is §17's first ent
 when asked where to do first setup (`desk/done/a2481-setup-on-box-screen.md`, quoted in
 lane F’s questions). This replaces the earlier directions to open the wizard on the box after
 restart. The watcher cleared labwc in place of Cage at 00:55 and the file restrictions at 01:01.
-P50 records the October trial of Cage.
+P50 lists the sources for Cage.
 
 Every box carries Chromium under labwc. When you plug in a screen, you see Waitron full screen.
 
@@ -1026,7 +1026,7 @@ has no way to the dashboard today, and the dashboard none back to the till
   the dashboard's usual 30 minutes (`packages/identity/src/management-session.ts:12-13`), and
   returns to the till's PIN screen. **My call.**
 
-**One window, no tabs.** In lane F’s Debian 13 trial, Ctrl+N exposed the address bar under
+**Window and keyboard restrictions.** In lane F’s Debian 13 trial, Ctrl+N exposed the address bar under
 Cage (A2481, `receipts/a2481/guest-31728e6/after.png`). Use labwc to intercept shortcuts for
 new tabs and windows (`deploy/box/waitron-screen.xml`). Start Chromium with `--kiosk` and
 `--hide-crash-restore-bubble`. Disable browser printing, downloads and file selection on

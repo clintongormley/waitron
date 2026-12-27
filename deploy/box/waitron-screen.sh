@@ -19,17 +19,16 @@ fi
 # Leave the startup display in place until the box answers over verified HTTPS.
 ca="$HOME/box-ca.pem"
 curl -q --noproxy '*' -fsS --max-time 10 http://127.0.0.1/ca.crt > "$ca"
-curl -q --noproxy '*' -fsS --max-time 10 --resolve waitron.local:443:127.0.0.1 \
+curl -q --noproxy '*' -sS --max-time 10 --resolve waitron.local:443:127.0.0.1 \
   --cacert "$ca" https://waitron.local/ > /dev/null
 
 db="$HOME/.pki/nssdb"
 mkdir -p "$db"
-if [ ! -f "$db/cert9.db" ]; then
-  certutil -N -d "sql:$db" --empty-password
-fi
-if certutil -L -d "sql:$db" -n Waitron > /dev/null 2>&1; then
-  certutil -D -d "sql:$db" -n Waitron
-fi
+# This dedicated screen account trusts only the current box authority.
+for file in cert9.db key4.db pkcs11.txt; do
+  if [ -f "$db/$file" ]; then unlink "$db/$file"; fi
+done
+certutil -N -d "sql:$db" --empty-password
 certutil -A -d "sql:$db" -n Waitron -t 'C,,' -a < "$ca"
 
 exec labwc -s "$0 browser"
