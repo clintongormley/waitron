@@ -49,6 +49,7 @@ export interface OrderMoney {
     lineId?: string;
     courseId?: string | null;
     courseName?: string;
+    displayOrder?: number;
   })[];
 }
 
@@ -90,6 +91,7 @@ export interface GuestTable {
     setMenus: { id: string; name: string; price: string }[];
     courses: {
       courseId?: string | null;
+      displayOrder?: number;
       name: string;
       after: string | null;
       dishes: ({
@@ -573,16 +575,16 @@ export function billRows(
   const courses = [...bill.courses];
   const cancellations = new Map<object, OrderDish[]>();
   for (const dish of bill.cancelledDishes ?? []) {
-    const id = dish.courseId ?? null;
+    const { courseId: id = null, courseName: name = "", displayOrder } = dish;
     let course = courses.find((c) => (c.courseId ?? null) === id);
     if (!course) {
-      course = { courseId: id, name: dish.courseName ?? "", after: null, dishes: [] };
-      if (id === null) courses.unshift(course);
-      else courses.push(course);
+      course = { courseId: id, name, displayOrder, after: null, dishes: [] };
+      courses.push(course);
     }
     const target = course.dishes.find((d) => d.lineId === dish.lineId) ?? course;
     cancellations.set(target, [...(cancellations.get(target) ?? []), dish]);
   }
+  courses.sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
   const removed = (target: object) =>
     orderRows(cancellations.get(target) ?? [], language, money, text.cancelledFree);
   return html`

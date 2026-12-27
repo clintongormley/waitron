@@ -7970,3 +7970,22 @@ it("shows a removed dish and the return still due on the selected bill", async (
   ).toContain("0421");
   expect(root.querySelector('[data-history] wt-icon[name="clock"]')).not.toBeNull();
 });
+
+it("keeps a cancelled starter ahead of the remaining main on Our order", async () => {
+  const portion = { quantity: 1, choices: [], setMenu: null };
+  const soup = { ...portion, name: "Soup", price: "0.00" };
+  const hake = { ...portion, name: "Hake", price: "9.00", state: "sent", money: "paid" };
+  const mains = { courseId: "m", name: "Mains", displayOrder: 5, after: null };
+  const { open } = sharedBill(
+    () => Response.json({ pass: "shared", table: { bill: { billId: "second" } } }),
+    {
+      total: "9.00",
+      courses: [{ ...mains, dishes: [hake] }],
+      cancelledDishes: [{ ...soup, courseId: "s", courseName: "Starters", displayOrder: 3 }],
+    },
+  );
+  open();
+  await page.getByRole("tab", { name: "Our order" }).click();
+  const root = page.getByText("Starters").element().getRootNode();
+  expect(root.textContent).toMatch(/Starters.*Soup.*Cancelled.*Mains.*Hake/s);
+});

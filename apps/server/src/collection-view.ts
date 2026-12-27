@@ -293,23 +293,20 @@ export async function guestCancelledDishes(
   });
   if (table?.removed) removed.push(...table.removed.values());
   if (!removed.length) return [];
-  const namesOf = await guestNamesOf(
-    tx,
-    removed.map((r) => r.dish),
-    guest,
-  );
-  const ids = table ? removed.flatMap(({ dish }) => (dish.courseId ? [dish.courseId] : [])) : [];
-  const courses = new Map<string, string>();
+  const dishes = removed.map(({ dish }) => dish);
+  const namesOf = await guestNamesOf(tx, dishes, guest);
+  const ids = table ? dishes.flatMap((dish) => dish.courseId ?? []) : [];
+  const courses = new Map<string, { courseName: string; displayOrder: number }>();
+  const { locale, languages } = guest;
   if (ids.length) {
-    const { locale, languages } = guest;
-    for (const { id, name, customerNames } of await tx
+    for (const { id, name, customerNames, displayOrder } of await tx
       .select()
       .from(kitchenCourses)
-      .where(inArray(kitchenCourses.id, [...new Set(ids)])))
-      courses.set(
-        id,
-        resolveContentText(customerNames ?? {}, locale, languages.defaultLanguage) || name,
-      );
+      .where(inArray(kitchenCourses.id, [...new Set(ids)]))) {
+      const courseName =
+        resolveContentText(customerNames ?? {}, locale, languages.defaultLanguage) || name;
+      courses.set(id, { courseName, displayOrder });
+    }
   }
   return removed.map(({ dish, extras, quantity }) => {
     const names = namesOf(dish, extras);
@@ -323,7 +320,7 @@ export async function guestCancelledDishes(
       ...(table && {
         lineId: dish.parentLineId ?? sibling?.id ?? dish.id,
         courseId,
-        courseName: courses.get(courseId ?? "") ?? "",
+        ...courses.get(courseId ?? ""),
       }),
       name: names.name,
       choices: [

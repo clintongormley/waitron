@@ -400,6 +400,7 @@ async function guestCourses(
   const courses = groups.map((group, i) => ({
     courseId: group[0]!.courseId,
     name: group[0]!.course?.name ?? "",
+    displayOrder: group[0]!.course?.displayOrder,
     after: group.every((l) => l.waitsInHeldGroup)
       ? (groups[i - 1]?.[0]?.course?.name ?? null)
       : null,

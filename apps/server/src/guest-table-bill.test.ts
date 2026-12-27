@@ -163,7 +163,7 @@ it("names the waiting course and its predecessor for the guest", async () => {
   }
   expect((await readBill(tabId, venue.zoneId, "en")).courses).toMatchObject([
     { name: "Drinks" },
-    { name: "Mains", after: "Drinks" },
+    { name: "Mains", displayOrder: 2, after: "Drinks" },
   ]);
   const staff = await db.withReadTransaction((tx) => readBillLines(tx, tabId, "en-GB"));
   expect(staff.find((line) => line.courseId === "z-drink")?.course?.name).toBe("Bar");
@@ -437,6 +437,7 @@ it.each(["dishes", "goodwill"] as const)(
         {
           courseId: "main",
           courseName: "Mains",
+          displayOrder: 2,
           lineId,
           name: customerNameOf("Octopus"),
           quantity: 1,
@@ -475,6 +476,7 @@ it.each(["dishes", "goodwill"] as const)(
         {
           courseId: "main",
           courseName: "Mains",
+          displayOrder: 2,
           lineId,
           name: customerNameOf("Octopus"),
           quantity: 1,
