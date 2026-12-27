@@ -106,6 +106,7 @@ it("disables personal browser features and developer tools on the shared display
   const policy = JSON.parse(readFileSync("deploy/box/waitron-screen.json", "utf8"));
   expect(policy).toMatchObject({
     PasswordManagerEnabled: false,
+    TranslateEnabled: false,
     AutofillAddressEnabled: false,
     AutofillCreditCardEnabled: false,
     BrowserSignin: 0,

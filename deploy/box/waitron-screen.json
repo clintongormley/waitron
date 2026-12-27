@@ -1,5 +1,6 @@
 {
   "PasswordManagerEnabled": false,
+  "TranslateEnabled": false,
   "PrintingEnabled": false,
   "DownloadRestrictions": 3,
   "AllowFileSelectionDialogs": false,
