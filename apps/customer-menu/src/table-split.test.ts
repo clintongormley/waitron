@@ -105,15 +105,16 @@ it.each([
   await expect.poll(() => split.sent[0]?.body.table).toMatchObject(sent);
 });
 
-it("keeps what was typed until the share changes", async () => {
+it("keeps what was typed when the share changes", async () => {
   const split = await enterSplit({ owed: "120.00", split: { ...three, left: 4 } });
   await field("Pay").fill("50");
   await split.poll({ owed: "90.00", split: { ...three, tips: ["1.00", "1.00", "1.00"] } });
   await expect.element(field("Pay")).toHaveValue("50");
   expect(page.getByRole("alert").query()).toBeNull();
-  await split.poll({ split: { ...three, shares: ["31.00", "31.00", "31.00"] } });
+  await split.poll({ split: { ...three, shares: ["33.33", "33.33", "33.33"] } });
   await expect.element(line("The amount due has changed.")).toBeVisible();
-  await expect.element(field("Pay")).toHaveValue("34.00");
+  await expect.element(field("Pay")).toHaveValue("50");
+  await expect.element(field("Tip included")).toHaveValue("16.67");
   await field("Tip included").fill("1");
   expect(page.getByRole("alert").query()).toBeNull();
 });

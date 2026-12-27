@@ -70,6 +70,7 @@ export async function openSplit(bill: Partial<Bill> = {}, changes: Partial<Guest
     customer.checkout = checkout;
     checkout.billChanged(customer.table);
     await checkout.refresh(new AbortController().signal);
+    update();
   };
   await restart();
   await page.getByRole("tab", { name: "Our order" }).click();

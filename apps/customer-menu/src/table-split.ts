@@ -113,7 +113,6 @@ export class TableSplit {
     }
     const [old, now] = [before, after].map((split) => this.#sums(split));
     if (old!.share === now!.share && (this.#typed || old!.tip === now!.tip)) return;
-    this.#typed = undefined;
     return this.changing ? undefined : "pay.payment.amount_changed";
   }
 
