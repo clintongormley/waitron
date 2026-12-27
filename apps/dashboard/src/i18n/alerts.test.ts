@@ -1246,7 +1246,7 @@ describe("a backup that stopped before reaching any destination", () => {
   it("explains the backup shortfall in the bell when the sizes round alike", () => {
     const params = { spaceLow: true, neededBytes: 1_020_000_000, availableBytes: 1_000_000_000 };
     expect(alertMessage("backup.run_stopped", params, "es-ES")).toBe(
-      "Hay menos espacio libre del que necesita la copia (alrededor de 1 GB).",
+      "Copia no hecha. Hay menos espacio libre del que necesita la copia (alrededor de 1 GB).",
     );
   });
 

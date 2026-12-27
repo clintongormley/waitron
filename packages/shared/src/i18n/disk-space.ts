@@ -7,16 +7,19 @@ const shortfall = {
     es: "Hay menos espacio libre del que necesita la copia (alrededor de {needed}).",
     "ca-ES": "Hi ha menys espai lliure del que necessita la còpia (al voltant de {needed}).",
     "gl-ES": "Hai menos espazo libre do que precisa a copia de seguridade (arredor de {needed}).",
-    "eu-ES": "Segurtasun-kopiak behar baino leku libre gutxiago dago ({needed} inguru behar ditu).",
+    "eu-ES": "Segurtasun-kopiak behar baino leku libre gutxiago dago ({needed} inguru).",
   },
   file: {
-    en: "There is less free space than this file needs (about {needed}).",
-    es: "Hay menos espacio libre del que necesita este archivo (alrededor de {needed}).",
-    "ca-ES": "Hi ha menys espai lliure del que necessita aquest fitxer (al voltant de {needed}).",
+    en: "The box has less free space than this file needs (about {needed}).",
+    es: "El servidor tiene menos espacio libre del que necesita este archivo (alrededor de {needed}).",
+    "ca-ES":
+      "El servidor té menys espai lliure del que necessita aquest fitxer (al voltant de {needed}).",
     "ca-ES-valencia":
-      "Hi ha menys espai lliure del que necessita este fitxer (al voltant de {needed}).",
-    "gl-ES": "Hai menos espazo libre do que precisa este ficheiro (arredor de {needed}).",
-    "eu-ES": "Fitxategi honek behar baino leku libre gutxiago dago ({needed} inguru behar ditu).",
+      "El servidor té menys espai lliure del que necessita este fitxer (al voltant de {needed}).",
+    "gl-ES":
+      "O servidor ten menos espazo libre do que precisa este ficheiro (arredor de {needed}).",
+    "eu-ES":
+      "Waitron zerbitzariak fitxategi honek behar baino leku libre gutxiago du ({needed} inguru).",
   },
 } as const;
 

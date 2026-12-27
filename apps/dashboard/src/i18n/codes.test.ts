@@ -1546,7 +1546,7 @@ it("says how far a month file had got when the box ran short of space, in the la
 it("explains a rounded shortfall for the invoice file", () => {
   const params = { freeBytes: 1_960_000_000, neededBytes: 2_000_000_000 };
   expect(codeMessage("tax_office.space_low", "en", params)).toBe(
-    "There is less free space than this file needs (about 2 GB).",
+    "The box has less free space than this file needs (about 2 GB).",
   );
 });
 
