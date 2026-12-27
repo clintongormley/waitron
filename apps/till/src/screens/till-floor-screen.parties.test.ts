@@ -438,9 +438,13 @@ describe("till-floor-screen: a table's unsent orders", () => {
     }
   });
 
-  it("marks a colleague's reopened bill by itself once its minute passes", async () => {
+  it.each([
+    ["a colleague", "p-alex"],
+    ["the box", null],
+  ])("marks a bill %s reopened by itself once its minute passes", async (_who, reopenedBy) => {
     const reopenedAt = "2026-10-26T12:00:00Z";
-    const row = { ...seated({ signals: [toCorrect({ reopenedAt })] }), floorPerson: "p-sam" };
+    const signals = [toCorrect({ reopenedAt, reopenedBy })];
+    const row = { ...seated({ signals }), floorPerson: "p-sam" };
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     try {
       vi.setSystemTime(Date.parse(reopenedAt) + 59_000);

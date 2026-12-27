@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { billReopenings, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { reopenForAdvance } from "./bill-reopen.js";
+import { BY_DAY_CLOSE } from "./by-day-close.js";
 import { splitBill } from "./testing/bill-action-fixture.js";
 import { inTx, seatedWith } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
@@ -85,6 +87,12 @@ describe("a table's receipt to correct", () => {
     const closed = await printReopened(venue, tabId);
     expect(closed.status, JSON.stringify(closed.json)).toBe(200);
     expect(await marksOn(tableId)).toEqual([]);
+  });
+
+  it("names nobody for a bill the day close reopened", async () => {
+    const { tabId, tableId } = await paid(await seatedWith(venue, TORTE));
+    await inTx(venue, (tx) => reopenForAdvance(tx, venue, tabId, BY_DAY_CLOSE));
+    expect(await marksOn(tableId)).toEqual([{ ...markOf(tabId, "receipt"), reopenedBy: null }]);
   });
 
   it("says invoice for a bill issued as a full invoice", async () => {

@@ -277,7 +277,8 @@ files:
 
 ## Land-check: PR 2
 
-This pull request was given 955 product lines, and has 18 more for faults its last review found, counting its own added lines and leaving out the
+This pull request was given 955 product lines, and has 18 more for faults its last review found and
+4 more for the floor's receipt to correct (#7488), counting its own added lines and leaving out the
 generated files. The files below are the ones it changes.
 
 ```
@@ -393,6 +394,10 @@ files:
 - packages/reporting/src/business-day.ts
 - packages/reporting/src/counts.test.ts
 - packages/reporting/src/top-sellers.ts
+- packages/shared/src/table-signals.ts
+- apps/server/src/table-signals.to-correct.test.ts
+- apps/till/src/state/table-precedence*.ts
+- apps/till/src/screens/till-floor-screen.parties.test.ts
 ```
 
 ## Land-check: PR 3

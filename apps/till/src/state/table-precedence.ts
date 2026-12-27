@@ -44,7 +44,7 @@ export type FloorTable = TableState & {
 
 /** When work somebody left unfinished shows to `person`: their own at once, anyone else's a minute
  * after `since`. */
-function markAt(person: string | undefined, workerId: string, since: string): number {
+function markAt(person: string | undefined, workerId: string | null, since: string): number {
   if (person === undefined || workerId === person) return -Infinity;
   return Date.parse(since) + 60_000;
 }

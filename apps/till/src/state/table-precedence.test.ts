@@ -289,3 +289,12 @@ it("shows a reopened bill at once to whoever reopened it, and a minute later to 
   const own = toCorrect({ billId: "wo-3", reopenedBy: "p-sam", reopenedAt: inMinutes(0) });
   expect(tableStates(state("p-sam", [recent, own]), now)).toEqual(["to-correct"]);
 });
+
+it("shows a bill the box reopened by itself to everyone a minute later", () => {
+  const signals = [toCorrect({ reopenedBy: null, reopenedAt: inMinutes(0) })];
+  for (const floorPerson of ["p-alex", "p-sam"]) {
+    const seen = { ...table({ signals }), floorPerson };
+    expect(tableStates(seen, now + 59_999)).toEqual(["nothing-needed"]);
+    expect(tableStates(seen, now + 60_000)).toEqual(["to-correct"]);
+  }
+});
