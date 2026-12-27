@@ -1271,6 +1271,12 @@ stays open:
   than one box.
 - Once closed, it takes no goodwill refund, full invoice or customer change on the main box.
 - On a third box, a bill still reopened when it took over, which only the first box had corrected, stays refused.
+- **A deposit's money given back here after the old box's day close (A2539), to be settled before the first
+  restaurant opens.** A 25.00 table, 22.00 of it a deposit, a 5.00 dish off: giving back the 3.00 cash and then 2.00
+  of the deposit now files the deposit's -2.00 and closes the bill at 20.00. It stays refused, the money given back
+  not corrected and the alert about it open, when staff give all 5.00 back off the deposit, when a dish changed here
+  too, when the old box sold something more after its last copy, or on a third box when only the first had corrected
+  the bill.
 - A bill staff had answered for as a copy before the switch stays refused here if it was changed between an
   earlier emergency switch and this one, or if a restore had marked it and it was closed before the switch.
 - Of a full invoice corrected twice there, Print gives the latest correction. The earlier papers the guest
