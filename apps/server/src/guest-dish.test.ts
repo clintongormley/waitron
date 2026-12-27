@@ -134,7 +134,15 @@ it("returns the saved bill after cancellation only for the same dish path", asyn
   const db = suite.db;
   const { send, body, partyId, venue, billId } = await cancellation();
   const first = await send();
-  expect(first).toMatchObject({ table: { bill: { courses: [], total: "0.00" } } });
+  expect(first).toMatchObject({
+    table: {
+      bill: {
+        courses: [],
+        total: "0.00",
+        cancelledDishes: [{ name: "Galician octopus", quantity: 1, choices: [], price: "0.00" }],
+      },
+    },
+  });
   expect(await send()).toEqual(first);
   expect(await withTransaction(db, (tx) => readRows(tx, billId))).toEqual([]);
   const [group] = await db.select().from(orderGroups).where(eq(orderGroups.partyId, partyId));

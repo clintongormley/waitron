@@ -1,3 +1,4 @@
+import { guestCancelledDishes } from "./collection-view.js";
 import { canPayPrintedBill, hasOriginalPrint } from "./guest-payment.js";
 import { approvalTables } from "./guest-approval.js";
 import { readGroups } from "./order-group-reads.js";
@@ -276,7 +277,9 @@ async function guestCourses(
   const guest = await readGuestLanguage(tx, language);
   const { locale, languages, fallback } = guest;
   const lines = await readBillLines(tx, billId, locale, phoneId, languages.defaultLanguage);
-  if (!lines.length) return { courses: [], setMenus: [], discount: "0.00" };
+  const cancelledDishes = await guestCancelledDishes(tx, billId, guest);
+  const history = cancelledDishes.length ? { cancelledDishes } : {};
+  if (!lines.length) return { ...history, courses: [], setMenus: [], discount: "0.00" };
   const { setMenus: sets, setMenuCopies } = (await readBillsSetMenus(tx, [billId], "recorded")).get(
     billId,
   )!;
@@ -514,5 +517,5 @@ async function guestCourses(
       };
     }),
   }));
-  return { courses, setMenus, discount: centsToDecimal(discount) };
+  return { ...history, courses, setMenus, discount: centsToDecimal(discount) };
 }

@@ -1,4 +1,6 @@
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { groupBy } from "./group-by.js";
+import { staffUnitColumns } from "./staff-unit-names.js";
+import { or, and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { adjustmentLines } from "@waitron/adjustments";
 import {
@@ -277,25 +279,57 @@ export type PortionEvent =
       voidedQuantities: ReadonlyMap<string, VoidQuantity> | null;
     };
 
-/** Record `event` for the portion each of `lineIds` holds; a line holding none records nothing. */
+async function cancelledParts(tx: Transaction, ids: readonly string[]) {
+  const l = workingOrderLines;
+  const selected = sql`(select value from json_each(${JSON.stringify(ids)}))`;
+  return tx
+    .select({
+      id: l.id,
+      parentLineId: l.parentLineId,
+      quantity: l.quantity,
+      ...staffUnitColumns,
+      productId: l.productId,
+      menuItemId: l.menuItemId,
+      menuVersionId: l.menuVersionId,
+      setMenuId: l.setMenuId,
+      setMenuVersionId: l.setMenuVersionId,
+      descriptions: l.descriptions,
+      variantDescriptions: l.variantDescriptions,
+      variantName: l.variantName,
+      optionSnapshots: l.optionSnapshots,
+      extraListId: l.extraListId,
+    })
+    .from(l)
+    .where(or(inArray(l.id, selected), inArray(l.parentLineId, selected)))
+    .orderBy(l.lineNo);
+}
+export type CancelledPart = Awaited<ReturnType<typeof cancelledParts>>[number];
+
 export async function recordPortionEvents(
   tx: Transaction,
   lineIds: readonly string[],
   event: PortionEvent,
 ): Promise<void> {
   const bound = await readPortionBindings(tx, lineIds);
+  const parts =
+    event.kind === "dish.cancelled" && event.voidedQuantities
+      ? await cancelledParts(tx, lineIds)
+      : [];
+  const byId = new Map(parts.map((p) => [p.id, p]));
+  const extras = groupBy(parts, (p) => p.parentLineId);
   const rows = lineIds.flatMap((lineId) => {
     const binding = bound.get(lineId);
     const voided =
       event.kind === "dish.cancelled" ? event.voidedQuantities?.get(lineId) : undefined;
-    return binding === undefined
+    const dish = voided && !voided.recalled && byId.get(lineId);
+    return !binding && !dish
       ? []
       : [
           {
             lineId,
             detail: {
-              cohortId: binding.cohortId,
-              ordinal: binding.ordinal,
+              ...(binding && { cohortId: binding.cohortId, ordinal: binding.ordinal }),
+              ...(dish && { guestDish: [dish, ...(extras.get(lineId) ?? [])] }),
               ...voided,
             },
             kind: event.kind,
@@ -308,7 +342,6 @@ export async function recordPortionEvents(
   await insertInChunks(tx, orderEvents, rows);
 }
 
-/** The event takes its dish identity from the still-present portion binding. */
 export async function cancelPortions(
   tx: Transaction,
   orderId: string,

@@ -133,7 +133,15 @@ it("keeps cash and the first phone's reservation covered when a waiter adds food
     error: { code: "bill.covered" },
   });
   expect(await cancel(extra.id)).toMatchObject({
-    table: { bill: { total: "20.00", paid: "3.50", waiting: "16.50", owed: "0.00" } },
+    table: {
+      bill: {
+        total: "20.00",
+        paid: "3.50",
+        waiting: "16.50",
+        owed: "0.00",
+        cancelledDishes: [{ name: "Cheesecake", quantity: 1, choices: [], price: "0.00" }],
+      },
+    },
   });
   expect((await rows()).map((row) => row.id)).toEqual([original!.id]);
 

@@ -1,6 +1,8 @@
+import type { CancelledPart } from "./order-portions.js";
 import { addressLines } from "./venue-address.js";
 import { and, eq, sql } from "drizzle-orm";
 import {
+  orderEvents,
   billPayments,
   collectionSchedule,
   readVenueSettings,
@@ -206,9 +208,9 @@ export async function collectionPreview(tx: Transaction, orderId: string) {
   });
 }
 
-type LineNames = (
-  line: Line,
-  extras: readonly Line[],
+type LineNames<T = Line> = (
+  line: T,
+  extras: readonly T[],
 ) => { name: string; options: string[]; extras: string[] };
 
 const staffLineNames: LineNames = (line, extras) => ({
@@ -221,18 +223,18 @@ type GuestLanguage = Awaited<ReturnType<typeof readGuestLanguage>>;
 
 async function guestNamesOf(
   tx: Transaction,
-  lines: readonly Line[],
+  lines: readonly CancelledPart[],
   guest: GuestLanguage,
-): Promise<LineNames> {
+): Promise<LineNames<CancelledPart>> {
   const documents = await readRecordedDocuments(
     tx,
     lines.flatMap((line) => line.menuVersionId ?? line.setMenuVersionId ?? []),
   );
-  const offerOf = ({ menuItemId, menuVersionId }: Line) => {
+  const offerOf = ({ menuItemId, menuVersionId }: CancelledPart) => {
     const { offers = {}, setMenus: sets = {} } = documents.get(menuVersionId ?? "") ?? {};
     return [{ offers }, ...Object.values(sets)].map((m) => m.offers[menuItemId!]).find(Boolean);
   };
-  const savedNames = ({ descriptions, variantDescriptions, variantName }: Line) => {
+  const savedNames = ({ descriptions, variantDescriptions, variantName }: CancelledPart) => {
     const [name, variant] = [descriptions, variantDescriptions ?? {}].map((names) =>
       resolveSnapshotText(names, guest.locale, guest.fallback),
     );
@@ -255,6 +257,44 @@ async function guestNamesOf(
         }
       : names;
   };
+}
+
+export async function guestCancelledDishes(tx: Transaction, orderId: string, guest: GuestLanguage) {
+  const events = await tx
+    .select({ detail: orderEvents.detail })
+    .from(orderEvents)
+    .where(and(eq(orderEvents.fromOrderId, orderId), eq(orderEvents.kind, "dish.cancelled")))
+    .orderBy(orderEvents.at);
+  const removed = events.flatMap(({ detail }) => {
+    if (!detail.guestDish || typeof detail.voidedQuantity !== "number") return [];
+    const [dish, ...extras] = detail.guestDish as [CancelledPart, ...CancelledPart[]];
+    return [{ dish, extras, quantity: detail.voidedQuantity / 1000 }];
+  });
+  if (!removed.length) return [];
+  const namesOf = await guestNamesOf(
+    tx,
+    removed.map((r) => r.dish),
+    guest,
+  );
+  return removed.map(({ dish, extras, quantity }) => {
+    const names = namesOf(dish, extras);
+    const unit = pricedDishUnit(dish);
+    return {
+      name: names.name,
+      choices: [
+        ...names.options,
+        ...names.extras.map((name, i) =>
+          formatNameWithQuantity(String(extras[i]!.quantity / dish.quantity), name),
+        ),
+      ],
+      quantity,
+      ...(unit.unitName && {
+        unit: resolveSnapshotText(unit.unitName, guest.locale, guest.fallback),
+        hardwareUnit: unit.hardwareUnit,
+      }),
+      price: "0.00",
+    };
+  });
 }
 
 async function readDishes(tx: Transaction, orderId: string, reader: "staff" | GuestLanguage) {

@@ -1,6 +1,6 @@
 import { republishMenus, publishWorkingMenu } from "./testing/publish-menu.js";
 import { sections, requireMenuRoot } from "@waitron/menu";
-import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
+import { cancelLine, COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { billWith, lineIdOf, provisionAdjustmentVenue } from "./testing/adjustment-venue.js";
 import { randomUUID } from "node:crypto";
 import { currentRevision } from "./order-group-records.js";
@@ -335,4 +335,45 @@ it("shares a set discount with its surcharge and omits the cancelled free dish",
   });
   await cancelOne(dishId, staffId);
   expect(await read()).toMatchObject({ courses: [], setMenus: [{ price: "0.00" }] });
+});
+
+it("keeps the removed weight and the choices of just the pizza taken off before firing", async () => {
+  const venue = await provisionAdjustmentVenue(suite.db);
+  const { billId } = await billWith(
+    venue,
+    [
+      { name: "Ham", quantity: "0.333" },
+      { name: "Pizza", quantity: "2", olives: 2 },
+    ],
+    { release: "hold" },
+  );
+  await withTransaction(suite.db, async (tx) => {
+    await cancelLine(tx, venue.cfg, billId, 1, "0.1", venue.supervisorId);
+    await cancelLine(tx, venue.cfg, billId, 2, "1", venue.supervisorId);
+  });
+  const bill = await readBill(billId, venue.tables.zoneId);
+  expect(bill.courses[0]!.dishes.map((d) => d.quantity)).toEqual([0.233, 1]);
+  expect(bill).toMatchObject({
+    cancelledDishes: [
+      { name: "Iberian ham", quantity: 0.1, price: "0.00" },
+      {
+        name: "Margherita pizza",
+        quantity: 1,
+        choices: ["Marinated olives\u00a0×\u00a02"],
+        price: "0.00",
+      },
+    ],
+  });
+});
+
+it("shows only the extra as cancelled when the dish stays on the bill", async () => {
+  const venue = await provisionAdjustmentVenue(suite.db);
+  const { billId } = await billWith(venue, [{ name: "Pizza", olives: 2 }]);
+  await withTransaction(suite.db, (tx) =>
+    cancelLine(tx, venue.cfg, billId, 2, undefined, venue.supervisorId),
+  );
+  expect(await readBill(billId, venue.tables.zoneId)).toMatchObject({
+    courses: [{ dishes: [{ name: "Margherita pizza", choices: [] }] }],
+    cancelledDishes: [{ name: "Marinated olives", quantity: 2, price: "0.00" }],
+  });
 });
