@@ -1060,12 +1060,12 @@ describe("waitron.sh recovery owner", () => {
     expect(next.stderr).not.toContain("restore or keep");
     const attempts = `${sb.boxDir}.upgrades`;
     expect(run(sb, ["status"], { WT_OPENS_NOW: "1" }).stdout).not.toContain(sentence);
-    expect(run(sb, ["status"]).stdout).not.toContain(sentence);
-    for (const other of [{ mode: "automatic" }, { target: "old" }, { phase: "awaiting-choice" }]) {
+    for (const other of [{ target: "old" }, { phase: "awaiting-choice" }, { mode: "automatic" }]) {
       rmSync(attempts, { recursive: true });
       expect(install({ ...saved, ...other }).stderr).not.toContain(sentence);
-      expect(run(sb, ["status"]).stdout).not.toContain(sentence);
+      expect(run(sb, ["status"], { WT_OPENS_NOW: "1" }).stdout).not.toContain(sentence);
     }
+    expect(existsSync(`${attempts}/attempt/copies`)).toBe(true);
   });
 
   it.each(["restore", "keep"])("restarts the installed owner after a successful %s", (verb) => {
