@@ -1016,8 +1016,8 @@ Not in any track until the standalone primary is done.
   is still owed and which invoice to correct when both boxes issued one.
   In the emergency switch test both boxes took €37 and the old box was returning €12.
   All 26 invoices arrived. The alert keeps the amounts, but staff still have to settle the
-  difference. Lane L saw only 18 of 26 arrive on a third box when the second died before
-  the first returned its records. A sale can still exceed the byte limit even with its payments packed together.
+  difference. In Lane L’s repeat run the third box received all 26 invoices but the return
+  stayed unfinished when the second box died before the first returned its records. A sale can still exceed the byte limit even with its payments packed together.
   A document the old box
   made before the new box's copy but printed after it stays waiting to print in that copy (run,
   26 December 2026), so the new box can print a second original.

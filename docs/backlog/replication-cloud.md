@@ -360,8 +360,8 @@ If the main box never held the bill, it is stored as settled, with no dishes. St
   in the server test. In these cases the spare still lacks the old payment and refund.
   When staff had only reopened the bill, all 26 invoices arrived while confirmation waited.
   After staff closed the bill, a retry stored the €37 payment and a second charge was refused.
-  If the second box dies before the first returns its records, the third received only 18 of 26
-  in Lane L’s test on 27 December.
+  In Lane L’s repeat test on 27 December the second box died before the first returned its
+  records. The third received all 26 invoices but the return stayed unfinished.
 - Both invoices and 101 cash payments arrived in the fiscal package test. Both boxes need to
   understand packed payments for that case. The 256 KiB limit and the 100-row limit on the packed batch still apply.
 - A refund waiting on a payment not yet on a receipt, as on a part-paid bill, does not come back.

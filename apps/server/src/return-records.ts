@@ -288,7 +288,7 @@ async function sendBatches(
         recordClash = true;
         continue;
       }
-      return { state: refused };
+      return { state: paymentClash && refused === "hours-refused" ? "clash" : refused };
     }
     const checked = checkedPeerAnswer(answer.text, "return-receipt", keyOf, target.nodeId, nonce);
     if (!checked.ok) return { state: "needs-attention" };

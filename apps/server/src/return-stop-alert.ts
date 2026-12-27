@@ -40,6 +40,7 @@ export async function watchReturn(
   const hours = deps.modules.some((row) => row.name === body.module && row.fiscal === undefined);
   const refused = (why: Why) => {
     if (!hours && why !== "clock") (stops.refusedInvoices ??= new Set()).add(source);
+    if (hours && stops.get(key)?.missed) return;
     const since = stops.get(key)?.since ?? deps.now?.() ?? new Date();
     stops.set(key, { nodeId: source, since, why: hours ? "hours" : why });
   };
