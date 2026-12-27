@@ -387,8 +387,8 @@ sets the boot order (guard 1), and then waits for the stick to be out (guard 2).
   USB»), and open `waitron.local` from a phone or computer on the same network after the time it
   states.
 
-**After the restart**, the box's screen opens the setup wizard (§9); a box with no screen is set up
-from any device on the network without a setup code (§12). The installer asks
+**After the restart**, the box shows the address and scan code (§9). With or without a screen,
+you start setup on a phone or computer on the network (§12). The installer asks
 nothing the wizard asks: not the name, not new-venue-or-spare (A947), not the fiscal mode.
 
 ## 6. The disk the installer writes
@@ -955,7 +955,7 @@ installer would add, such as the clock service (P23; inference, not built):
   `waitron.local` for a hand-installed box.
 - **WireGuard's tools**, so the link Cloud sets up later (`docs/backlog/box.md:365`) needs nothing
   installed.
-- **`cage` and Chromium**, the full-screen browser (§9), the owner's choice (§18 Q2). **No desktop**
+- **labwc and Chromium** for the full-screen browser (§9, updated 27 December 2026). **No desktop**
   (§18 Q2): nothing else draws on the screen.
 - **No SSH server and no login but the maintenance one** (§11).
 - **The licence notices**: every Debian package's `/usr/share/doc/<package>/copyright` stays in
@@ -971,7 +971,7 @@ box must move to Debian 14 within months of its release; how is §17's first ent
 when asked where to do first setup (`desk/done/a2481-setup-on-box-screen.md`, quoted in
 lane F’s questions). This replaces the earlier directions to open the wizard on the box after
 restart. The watcher cleared labwc in place of Cage at 00:55 and the file restrictions at 01:01.
-Earlier references to Cage for this session describe the October design.
+P50 records the October trial of Cage.
 
 Every box carries Chromium under labwc. When you plug in a screen, you see Waitron full screen.
 
@@ -979,7 +979,7 @@ Every box carries Chromium under labwc. When you plug in a screen, you see Waitr
    `http://<box IP>/setup/trust`. You can also type the number address, or `waitron.local`
    when the box shows it. If the box has no network connection, you see only the request to
    connect it. While someone holds setup, the address and code stay visible with a message
-   that setup is in progress. This also applies after Prepare-to-Live cutover (§12).
+   that setup is in progress.
    No screen marker grants setup authority or access to the retained disk key.
 2. **After setup** the screen opens the Dashboard sign-in page. A spare box's screen (A947)
    follows the same setting, and also shows A947's switch page while the main box is silent
@@ -1117,10 +1117,9 @@ system**, as the owner asked.
   box, so it is admin-only, like the machine permissions today (`mirror.create`,
   `packages/identity/src/permissions.ts:33-35`). The permission's name is the plan's; the owner
   prefers machine permissions named `node.*` (`docs/backlog/dashboard.md:386-389`).
-- **Using it:** only at the box's own console, with a keyboard and screen. `cage` is started with
-  text-console switching allowed (its `-s` option, "Allow VT switching", P50), so Ctrl+Alt+F2 shows
-  a plain text login prompt;
-  the password works there and nowhere else — no SSH (§8). While the window is open, the dashboard
+- **Using it:** only at the box's own console, with a keyboard and screen. Check under labwc
+  that Ctrl+Alt+F2 reaches the maintenance login during the window (§9, 27 December 2026).
+  The password works there and nowhere else — no SSH (§8). While the window is open, the dashboard
   shows «Acceso de mantenimiento abierto hasta las 14:30» with «Cerrar», which ends it and the
   sessions it opened.
 - **Recorded:** who opened it, when, and when it closed, in the venue's audit trail and the box's
@@ -1410,7 +1409,8 @@ new CI job:
    new disk onto a blank virtual disk, takes the virtual stick out, and lets it restart**; then
    waits for `/setup-api/status` to answer 200 — the same check the image smoke test makes today
    (`.github/workflows/image-smoke.yml:180-206`) — and runs §7.2's experiments (a), (b), (d), (f),
-   (g) and (i). It saves a screenshot of the box's screen and fails if the setup wizard is not on it: a box
+   (g) and (i). It saves a screenshot of the box's screen and checks for the address and scan code
+   on the connected box (§9, 27 December 2026). A box
    that boots to a blank screen passes every other check (CLAUDE.md §2, "a bundle that renders
    nothing passes anyway"). It also restarts once with the virtual stick left in and checks that
    the box comes back trading (guard 3); boots the installer once with Secure Boot off and once with
@@ -1456,7 +1456,7 @@ new CI job:
 and published as its own file with its checksum and signature; a release's list names the oldest
 installer it accepts (§5.4).
 
-The licence notices for what the operating system adds (Debian's packages, Chromium, `cage`,
+The licence notices for what the operating system adds (Debian's packages, Chromium, labwc,
 Wi-Fi firmware, P25) answer the open point at `docs/backlog/box.md:31-33`. The existing guards
 read the Dockerfile and workflows as text (`scripts/deploy-image-env.test.ts`, its third-party
 blocks) and image-smoke looks inside the container image; nothing looks at an operating-system
@@ -1631,7 +1631,7 @@ affected trust design/release held for requalification (§7.5); no Android safet
    its checks, the status page, no writes to the stick and no setup credential generation; booted end to end in CI
    with Secure Boot on, including a restart with the stick left in. Measures the install time and
    the stick's size.
-3. **The box's screen, host service and network** — `cage` and Chromium (§9), the host service's
+3. **The box's screen, host service and network** — labwc and Chromium (§9), the host service's
    socket (§8), the start-screen setting, «Usar esta pantalla como caja», «Panel» and «Volver a la
    caja», the traps of §9, the first-start failure page (§7.3), writing the name tag (§7.6), and
    Settings → Red (§10), including the minimal Wi-Fi boot-copy update/removal (§7.5) — in the
@@ -1692,7 +1692,7 @@ an unqualified boot image.
 - The host service's request list and its socket's permissions (§8).
 - How the image build reuses `waitron.sh`'s file-writing steps (§8).
 - The exact Docker version and image-store folders `@images` covers (§6).
-- The installer's own screen technology; using the same `cage` and Chromium as the box keeps one
+- The installer's own screen technology; using the same labwc and Chromium as the box keeps one
   look and one set of fonts.
 
 ## Provenance
