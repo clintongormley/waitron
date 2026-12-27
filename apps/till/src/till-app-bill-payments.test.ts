@@ -10341,6 +10341,47 @@ describe("till-app: giving back a bill payment", () => {
     },
   );
 
+  it("offers nothing again from the order's Refund once another till has refunded all of the excess", async () => {
+    const paid = paymentOf({ applied: "150.00" });
+    const over = balanceOf({
+      received: "150.00",
+      outstanding: "-30.00",
+      overpaid: "30.00",
+      payments: [paid],
+    });
+    const refund = refundOf({ appliedAmount: "30.00" });
+    const { el } = await mountApp({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([
+          billOf({ hasPayments: true, outstanding: "-30.00", overpaid: "30.00" }),
+        ]),
+      getBillBalance: vi.fn().mockResolvedValue(over),
+      ...refundReasons(),
+      refundBillPayment: vi.fn(async () => {
+        const settled = { received: "120.00", outstanding: "0.00" };
+        vi.mocked(api.getBillBalance).mockResolvedValue(
+          balanceOf({ ...settled, payments: [{ ...paid, refunds: [refund] }] }),
+        );
+        throw { code: "bill.not_overpaid", status: 409 };
+      }),
+    });
+    const order = await openTable(el);
+    const button = () => order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]");
+    await expect.poll(button).not.toBeNull();
+    button()!.click();
+    await expect.poll(() => refundDialog(el)).not.toBeNull();
+    const amount = () => inRefund(el, '[name="amount"]');
+    expect(amount()).toMatchObject({ value: "30.00" });
+    inRefund(el, "[data-refund-continue]")!.click();
+    await expect.poll(() => refundDialog(el)?.overpaid?.excess).toBe("0.00");
+    await flush(el);
+    expect.soft(amount()).toMatchObject({ value: "" });
+    await chooseRefundReason(el, "Charged twice");
+    expect(refundDialog(el)).not.toBeNull();
+    expect(refunds()).toHaveLength(1);
+  });
+
   it("drops a direct card refund's waiting notice once the bill read shows it complete", async () => {
     const payment = { ...readerCard, applied: "150.00" };
     const before = balanceOf({
@@ -11503,9 +11544,11 @@ describe("till-app: giving back a bill payment", () => {
   );
 
   it.each([
-    ["a new number once the bill lists the first", true],
-    ["the first one's number while the bill does not list it", false],
-  ])("after a lost answer and Pay closed, sends the same part refund with %s", async (_, saved) => {
+    ["a new number once the bill lists the first", true, true],
+    ["the first one's number while the bill does not list it", false, true],
+    ["the first one's number when the bill lists it only behind the open window", true, false],
+  ])("after a lost answer, sends the same part refund with %s", async (_, saved, payClosed) => {
+    const stream = liveReadFixture();
     let again = false;
     let offline = false;
     const back: BillRefundView[] = [];
@@ -11530,28 +11573,40 @@ describe("till-app: giving back a bill payment", () => {
       }),
       ...refundReasons(),
       refundBillPayment,
+      readLiveEvents: stream.read,
     });
     await openTable(el);
+    stream.event("ready");
+    await flush(el);
     const refundTen = async () => {
-      await openDialog(el, "rest");
-      await press(el, '[data-payment-refund="pay-1"]');
       await typeRefund(el, "10.00");
       await chooseRefundReason(el, "Charged twice");
     };
+    await openDialog(el, "rest");
+    await press(el, '[data-payment-refund="pay-1"]');
     await refundTen();
     await expect
       .poll(() => inRefund(el, "wt-form-actions")?.error, { timeout: 5_000 })
       .toBe(t("bill_refund.unconfirmed"));
-    offline = false;
+    if (payClosed) offline = false;
     again = true;
     inRefund(el, "[data-refund-close]")!.click();
     await expect.poll(() => refundDialog(el)).toBeNull();
-    await closeBillPay(el);
-
+    if (payClosed) {
+      await closeBillPay(el);
+      await openDialog(el, "rest");
+    }
+    await press(el, '[data-payment-refund="pay-1"]');
+    if (!payClosed) {
+      offline = false;
+      stream.event("change", '[{"type":"bill_payments"}]');
+      await expect.poll(() => dialog(el)!.balance!.payments[0]!.refunds).toHaveLength(1);
+      expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "50.00" });
+    }
     await refundTen();
     await expect.poll(() => refundDialog(el)).toBeNull();
     const ids = new Set(refunds().map(({ request }) => request.submissionId));
-    expect([ids.size, back.length]).toEqual(saved ? [2, 2] : [1, 1]);
+    expect([ids.size, back.length]).toEqual(saved && payClosed ? [2, 2] : [1, 1]);
   });
 
   // The server checks the approver's PIN before it looks the submission id up, so a wrong PIN says

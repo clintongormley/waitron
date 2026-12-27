@@ -219,8 +219,8 @@ export function refundIn(
   return balance && refund && { refund, balance, replayed: true };
 }
 
-/** The last refund sent without an answer, or null once `balance` lists it: asked again, the same
- * refund is then a new one. */
+/** The last refund sent without an answer, or null when `balance`, the bill a refund window opens
+ * on, already lists it. Checked only as the window opens. */
 export const stillUnanswered = (sent: RefundSubmission | null, balance: BillBalance | null) =>
   sent && balance && refundIn(balance, sent.request.submissionId) ? null : sent;
 

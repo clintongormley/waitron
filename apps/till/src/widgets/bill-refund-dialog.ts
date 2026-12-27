@@ -488,7 +488,8 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #opensOn(): string {
-    if (this.overpaid || this.#excess !== null) return (this.overpaid && this.suggested) ?? "";
+    if (this.overpaid || this.#excess !== null)
+      return (this.overpaid && this.overpaid.excess !== "0.00" && this.suggested) || "";
     return this.#canGivePart(this.suggested) ? this.suggested : this.#left().total;
   }
 

@@ -694,6 +694,7 @@ export class BillRefunds {
   async #loadDeliveryOptions(id: number): Promise<void> {
     const open = this.app.billRefunding!;
     const balance = refundBalance(open, this.app.billPaying);
+    this.#unansweredRefund = stillUnanswered(this.#unansweredRefund, balance);
     if (!balance || balance.cancelled || !(owing(balance) || open.found?.receiptListed)) return;
     const api = this.actions.api;
     const read = () => readInvoiceDeliveryOptions(api, open.billId);
@@ -780,7 +781,6 @@ export class BillRefunds {
     override?: { personId: string; pin: string },
   ): Promise<void> {
     const parts = refundParts(open, "send");
-    this.#unansweredRefund = stillUnanswered(this.#unansweredRefund, this.#balanceOf(open));
     let returned = open.live?.cashReturned ?? "0.00";
     await this.app.holdingReload(async () => {
       for (const { part, submission } of refundSubmissions(
