@@ -25,16 +25,19 @@ export const slotLeft = (log: Logger, errorCode: string) =>
   log("warn", "go_live.disk_slot_retire_failed", { errorCode });
 
 /** Has the disk host remove every master-key slot but the one of box `boxId` for its database's
- * current key; `also` runs in the same turn. False when that database holds no key. */
+ * current key, unless `leave` says to touch nothing; `also` runs in the same turn. False when that
+ * database holds no key. */
 export async function keepOnlySlot(
   database: Database,
   boxId: string,
   { turns, writeDiskMasterSlot, log }: DiskSlotDeps,
   also?: (keyId: string) => Promise<void>,
+  leave?: () => Promise<boolean>,
 ): Promise<boolean> {
   if (writeDiskMasterSlot === undefined) return true;
   // A new master key's slot is added before the key is saved: outside a turn this would remove it.
   return turns(async () => {
+    if (await leave?.()) return true;
     const masterKeyId = await currentDiskKeyId(database);
     if (masterKeyId === undefined) {
       slotLeft(log, "no_key");

@@ -7949,6 +7949,13 @@ write that makes the box live. The next start moves the files, before the server
   last. A failure is tried again after ten minutes, at once if the time is confirmed then. If an
   earlier start had already deleted practice, the slots are tried once more and the swap file goes
   either way: a slot left behind means that practice's recovery pack still opens the disk.
+- Before the swap file, `save` writes `go-live/pack-not-received.json` with the id of live's master
+  key (`apps/server/src/go-live-pack-note.ts`): nobody has the recovery pack yet. While that is still
+  live's current key, or the note cannot be read, the job leaves the slots and key files alone, so
+  that practice's pack still opens the disk, and the Dashboard shows
+  `backup.recovery_pack_not_received`. A new master key ends both, except for a note that cannot be
+  read. Nothing removes the note once the pack is handed out yet; an undone `save` and the way back
+  do. No start reads it.
 
 Tests: `apps/server/src/go-live-swap.boot.test.ts` starts the real server as live, as practice again
 and after a process was killed at four points, and compares each restaurant's own files. It does

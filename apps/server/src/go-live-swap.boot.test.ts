@@ -16,12 +16,14 @@ import { startServer } from "./boot.js";
 import { loadBoxEnv } from "./box-env.js";
 import { boxHostRequests, type BoxHostRequests } from "./box-host-client.js";
 import type { BuiltLive } from "./go-live-build.js";
+import { removePackNote } from "./go-live-pack-note.js";
 import { runEntry } from "./node-entry.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { expectChildKilled } from "./testing/child-process-death.js";
 import * as box from "./testing/go-live-box.js";
 import { diskHost, sell } from "./testing/go-live.js";
 import { rowsIn } from "./testing/missing-ids.js";
+import { sessionHolding } from "./testing/session-holding.js";
 import { clockServiceAnswer, synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { checkUpgradeSale } from "./upgrade-sale.js";
 
@@ -253,14 +255,28 @@ it("deletes practice once live has opened, and then has no such job", LONG, asyn
       await server.close();
     }
   };
-  const untouched = async () => {
-    expect(await readdir(at("go-live"))).toEqual(["live", "practice", "swap.json"]);
+  const untouched = async (left: string[] = []) => {
+    expect(await readdir(at("go-live"))).toEqual(["live", ...left, "practice", "swap.json"]);
     expect(host.slots).toEqual(slots);
   };
-  await untouched();
+  await untouched(["pack-not-received.json"]);
+  const { venue, close } = await box.openBox();
+  const { cookie } = await sessionHolding(venue, ["system.manage"]);
+  await close();
+  const lostPack = async () => {
+    const { alerts } = (await box.read("/management-api/alerts", { headers: { cookie } })) as {
+      alerts: { code: string }[];
+    };
+    return alerts.some(({ code }) => code === "backup.recovery_pack_not_received");
+  };
   cleanup.fast = true;
-  // Long enough for a job that does not ask whether the time is confirmed.
-  await jobs(async () => void (await sleep(2_000)), false);
+  await jobs(async () => {
+    expect(await lostPack()).toBe(true);
+    await removePackNote(box.stateDir);
+    expect(await lostPack()).toBe(false);
+    // Long enough for a job that does not ask whether the time is confirmed.
+    await sleep(2_000);
+  }, false);
   await untouched();
   const emptied = () =>
     vi.waitFor(async () => expect(await readdir(at("go-live"))).toEqual([]), 20_000);

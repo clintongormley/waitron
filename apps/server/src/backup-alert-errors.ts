@@ -74,5 +74,9 @@ declare module "@waitron/shared" {
      * is out of date or missing. `errorCode` is the failure's cause, `unknown` when unnamed. Built
      * as data by the sealed-state alert source, never thrown. */
     "backup.sealed_state_failed": { errorCode: string };
+    /** Nobody received the recovery pack made when this box went live, and its master key is still the
+     * current one, or the note of it cannot be read. Built as data by the recovery-pack alert source,
+     * never thrown. */
+    "backup.recovery_pack_not_received": Record<string, never>;
   }
 }

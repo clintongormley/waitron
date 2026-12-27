@@ -12,6 +12,7 @@ import { createTurns } from "./backup-turns.js";
 import { saveDiskRoot } from "./disk-root.js";
 import { goLiveCleanupJob, type GoLiveCleanupDeps } from "./go-live-cleanup.js";
 import { createJobRunner } from "./job-runner.js";
+import { recoveryPackAlertSource } from "./recovery-pack-alert.js";
 import { confirmMasterKey, diskHost } from "./testing/go-live.js";
 
 const pruning = vi.hoisted(() => ({ delayMs: 0 }));
@@ -26,6 +27,7 @@ vi.mock("./disk-root.js", async (original) => {
 
 const live = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const [PRACTICE, NEW, SWAP] = ["go-live/practice", "go-live/live", "go-live/swap.json"];
+const NOTE = "go-live/pack-not-received.json";
 const TEN_MINUTES = 600_000;
 const PRACTICE_KEY = "0123456789abcdef";
 const log = vi.fn();
@@ -198,6 +200,44 @@ it.each<[string, () => Promise<unknown>, string[], string?]>([
   deps = whole;
   await runUntil(10);
   expect(there()).toEqual([]);
+  expect(host.slots).toEqual([slot]);
+  expect(await keyFiles()).toEqual([keyOf(slot)]);
+});
+
+const alerts = () =>
+  recoveryPackAlertSource(stateDir).read({ tx: live.db as never, now: new Date() });
+
+it.each<[string, (keyId: string) => string]>([
+  ["names live's key", (masterKeyId) => JSON.stringify({ masterKeyId })],
+  ["names no key", () => "{}"],
+  ["is damaged", () => "not json"],
+])("leaves practice's slot, and says so, while the note of a lost pack %s", async (_, note) => {
+  const slot = await newKey();
+  await writeFile(at(NOTE), note(keyOf(slot)));
+  await runUntil(2);
+  expect(there()).toEqual([]);
+  expect(host.slots).toEqual([`practice-box/${PRACTICE_KEY}`, slot]);
+  expect(await keyFiles()).toHaveLength(2);
+  expect(log).not.toHaveBeenCalled();
+  const code = "backup.recovery_pack_not_received";
+  expect(await alerts()).toEqual([
+    { key: code, code, params: {}, severity: "error", since: null, screen: "backup" },
+  ]);
+});
+
+it("forgets a lost pack once a new master key is saved, though that comes in the job's turn", async () => {
+  const lost = await newKey();
+  await writeFile(at(NOTE), JSON.stringify({ masterKeyId: keyOf(lost) }));
+  let running!: Promise<void>;
+  const slot = await newKey(async () => {
+    expect(await alerts()).toHaveLength(1);
+    running = runUntil(2);
+    await vi.waitFor(() => expect(there()).toEqual([SWAP]));
+    // Long enough for a look at the note that waits for no turn.
+    await sleep(100);
+  });
+  await running;
+  expect(await alerts()).toEqual([]);
   expect(host.slots).toEqual([slot]);
   expect(await keyFiles()).toEqual([keyOf(slot)]);
 });

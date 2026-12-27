@@ -1,7 +1,7 @@
 import { readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { diskRoot, masterKeyId, sealingPublicKey } from "@waitron/credentials";
-import { readCurrentMasterKey, type Database } from "@waitron/db";
+import { readCurrentMasterKey, type Database, type Transaction } from "@waitron/db";
 import type { Logger } from "@waitron/server-kit";
 import { AppError, isAppError } from "@waitron/shared";
 import { DISK_ROOT_DIR, openBackupQuery, RESTORE_DISK_ROOT_FILE } from "@waitron/store";
@@ -12,13 +12,16 @@ import "./errors.js";
 export const diskKeyId = (masterKey: Uint8Array) =>
   masterKeyId(sealingPublicKey(masterKey)).toString("hex");
 
-export async function currentDiskKeyId(db: Database): Promise<string | undefined> {
+export async function currentDiskKeyId(db: Database | Transaction): Promise<string | undefined> {
   const current = await readCurrentMasterKey(db);
   return current === null ? undefined : masterKeyId(current.publicKey).toString("hex");
 }
 
-export async function diskKeyIdInCopy(databasePath: string): Promise<string | undefined> {
-  const opened = await openBackupQuery(databasePath);
+export async function diskKeyIdInCopy(
+  databasePath: string,
+  options?: { immutable: boolean },
+): Promise<string | undefined> {
+  const opened = await openBackupQuery(databasePath, options);
   try {
     for await (const row of opened.query.rows(
       "select public_key from master_keys order by number desc limit 1",
