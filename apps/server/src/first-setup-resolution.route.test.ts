@@ -518,20 +518,14 @@ it.each([
         await entry.app.request(url)
       ).json();
       const mayHaveSales = scenario === "missing identity";
+      const snapshot = { inspectionId, revision, ownerGeneration };
       const send = (change = {}, secure = true, site = "same-origin") =>
         entry.app.request(
           url + "/recover",
           {
             method: "POST",
             headers: { "Sec-Fetch-Site": site, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              inspectionId,
-              revision,
-              ownerGeneration,
-              mayHaveSales,
-              confirmed: false,
-              ...change,
-            }),
+            body: JSON.stringify({ ...snapshot, mayHaveSales, confirmed: false, ...change }),
           },
           secure ? { incoming: { socket } } : {},
         );
@@ -570,27 +564,19 @@ it.each([
       const recovery = join(f.stateDir, RECOVERY_STATE_FILE);
       if (scenario === "interrupted") await mkdir(recovery);
       if (scenario === "full" || scenario === "copy error") {
-        const copy = vi
+        using _copy = vi
           .spyOn(copies, "copyVenueFiles")
           .mockRejectedValueOnce(Object.assign(new Error("full"), { code: "ENOSPC" }));
-        try {
-          expect(await (await send()).json()).toMatchObject({
-            error: { code: scenario === "full" ? "storage.disk_full" : "setup.not_ready" },
-          });
-        } finally {
-          copy.mockRestore();
-        }
+        expect(await (await send()).json()).toMatchObject({
+          error: { code: scenario === "full" ? "storage.disk_full" : "setup.not_ready" },
+        });
       }
       if (scenario === "retry") {
-        const move = vi
+        using _move = vi
           .spyOn(provisioning, "beginSetupMove")
           .mockRejectedValueOnce(new Error("blocked"));
-        try {
-          expect((await send()).ok).toBe(false);
-          expect(await reports.list()).toHaveLength(1);
-        } finally {
-          move.mockRestore();
-        }
+        expect((await send()).ok).toBe(false);
+        expect(await reports.list()).toHaveLength(1);
       }
       const response = await send({ confirmed: ask });
       expect(response.status, await response.clone().text()).toBe(200);

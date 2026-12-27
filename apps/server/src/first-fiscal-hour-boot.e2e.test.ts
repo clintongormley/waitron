@@ -30,7 +30,8 @@ it.each(["src/bin.ts", "src/node-entry.ts"])(
     const child = await childProcess(built(script), { ...f.env, WAITRON_ENV: "production" });
     try {
       const origin = `https://127.0.0.1:${child.port}`;
-      expect(await ready(child, origin, agent)).toEqual({ claimed: true, resolution: true });
+      const reply = await ready(child, origin, agent);
+      expect(reply).toEqual({ claimed: true, resolution: true, mayHaveSales: false });
       const get = (path: string) => fetch(`${origin}${path}`, { dispatcher: agent } as RequestInit);
       expect(await (await get("/setup-api/status")).json()).toEqual({
         provisioned: false,

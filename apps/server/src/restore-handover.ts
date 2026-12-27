@@ -1,20 +1,14 @@
 import { SetupDatabaseReadFailed } from "./setup-database-read-failed.js";
 import type { Database, NodeDatabase } from "@waitron/db";
 import { AppError } from "@waitron/shared";
-import {
-  connectionPair,
-  drizzleNodeSqlite,
-  NODE_FILE,
-  SQLITE_HEADER_BYTES,
-  VENUE_FILE,
-} from "@waitron/store";
+import { connectionPair, drizzleNodeSqlite, NODE_FILE, SQLITE_HEADER_BYTES } from "@waitron/store";
 import { makeBackupReadScratch } from "./admin-shutdown-backup.js";
-import { lstat, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { copyVenueFiles } from "./venue-private-copy.js";
 import { readSetupDatabase } from "./first-setup-database-holdings.js";
-import { readRecoveryDatabase } from "./recovery-environment.js";
+import { readRecoveryDatabase, venueFile } from "./recovery-environment.js";
 import { eq } from "drizzle-orm";
 import { beginSetupMove, errnoOf, setAsideStateFolders } from "@waitron/provisioning";
 import {
@@ -101,13 +95,6 @@ export async function restoreHandover(roots: Roots, source: string) {
     errnoOf(error) === "ENOENT" ? null : readOnCopy(roots, (db) => handover(db, source)),
   );
   return successorQuestion(roots, source, evidence);
-}
-
-async function venueFile(roots: Roots) {
-  return lstat(join(roots.venueDir, VENUE_FILE)).catch((error: unknown) => {
-    if (errnoOf(error) === "ENOENT") return null;
-    throw new SetupDatabaseReadFailed("venue file check failed", error);
-  });
 }
 
 async function successorQuestion(

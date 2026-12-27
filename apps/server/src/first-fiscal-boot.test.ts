@@ -331,7 +331,8 @@ it.each(["trading", "completion-state"])(
           dispatcher: agent,
         } as RequestInit);
         expect(childStatus.status).toBe(200);
-        expect(await childStatus.json()).toEqual({ claimed: true, resolution: true });
+        const reply = await childStatus.json();
+        expect(reply).toEqual({ claimed: true, resolution: true, mayHaveSales: false });
       } finally {
         if (child.pid !== undefined && child.exitCode === null && child.signalCode === null)
           child.kill("SIGTERM");

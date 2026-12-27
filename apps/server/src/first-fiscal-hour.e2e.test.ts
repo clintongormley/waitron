@@ -67,7 +67,8 @@ it.each(["src/bin.ts", "src/node-entry.ts"])(
     let child = await childProcess(built(script), f.env);
     let origin = `https://127.0.0.1:${child.port}`;
     try {
-      expect(await ready(child, origin, agent)).toEqual({ claimed: true, resolution: true });
+      const reply = await ready(child, origin, agent);
+      expect(reply).toEqual({ claimed: true, resolution: true, mayHaveSales: false });
       const get = (path: string) => fetch(`${origin}${path}`, { dispatcher: agent } as RequestInit);
       const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
         fetch(`${origin}${path}`, {

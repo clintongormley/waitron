@@ -1,3 +1,5 @@
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { receiveSetupArchive } from "./setup-archive-upload.js";
 // Needs its own filesystem of 64 MiB or less: the folder WAITRON_FULL_DISK_ROOT/restore names, or on
 // macOS a disk image the harness makes with hdiutil (`./testing/full-disk.ts`). Without one each case
@@ -23,6 +25,10 @@ import { REQUIRE_FULL_DISK, openSmallDisk, type SmallDisk } from "./testing/full
 import { packSealedArchive } from "./testing/master-key-archive.js";
 import { HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
 
+const suite = useVenueDb({
+  migrations: migrationOptionsFor(manifestSets(), null),
+  resetPerTest: false,
+});
 const KIB = 1024;
 const MIB = 1024 * KIB;
 const KEY = "correct horse battery staple";
@@ -103,6 +109,7 @@ async function oldBox(small: SmallDisk, name: string): Promise<Box> {
   const box = { stateDir: join(root, "state"), venueDir: join(root, "venue") };
   await mkdir(box.stateDir, { mode: 0o700 });
   await mkdir(box.venueDir, { mode: 0o700 });
+  await suite.node.archiveTo(join(box.venueDir, "node.db"));
   await writeFile(join(box.venueDir, "venue.db"), OLD_VENUE);
   await writeFile(join(box.stateDir, "trading.env"), OLD_IDENTITY);
   await writeFile(join(box.stateDir, "secrets.env"), OLD_SECRET);

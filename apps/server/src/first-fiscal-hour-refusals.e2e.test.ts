@@ -146,7 +146,9 @@ it.each([
     const child = await childProcess(built(script), f.env, [], { landing: true });
     try {
       const base = `https://127.0.0.1:${child.port}`;
-      expect(await ready(child, base, agent)).toEqual({ claimed: true, resolution: true });
+      const reply = await ready(child, base, agent);
+      const mayHaveSales = interrupted === "torn";
+      expect(reply).toEqual({ claimed: true, resolution: true, mayHaveSales });
       const inspection = await fetch(`${base}/setup-api/first-setup/resolution`);
       expect(inspection.status).toBe(200);
       const inspected = await inspection.json();

@@ -1,3 +1,4 @@
+import { SetupDatabaseReadFailed } from "./setup-database-read-failed.js";
 import type { Logger } from "./logger.js";
 import type { Hono } from "hono";
 import { readRestoreAdminVerifiers } from "./restore-request.js";
@@ -14,6 +15,7 @@ import {
   JOURNAL_SUFFIX,
 } from "@waitron/store";
 import {
+  errnoOf,
   canonicalFirstSetupRoots,
   openImmutableWhenWalEmpty,
   openWalInPlace,
@@ -40,6 +42,13 @@ import {
 } from "./recovery-administrator.js";
 
 type Roots = { stateDir: string; venueDir: string };
+
+export async function venueFile(roots: Roots) {
+  return lstat(join(roots.venueDir, VENUE_FILE)).catch((error: unknown) => {
+    if (errnoOf(error) === "ENOENT") return null;
+    throw new SetupDatabaseReadFailed("venue file check failed", error);
+  });
+}
 
 export async function readRecoveryDatabase<T>(
   roots: Roots,

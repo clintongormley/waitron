@@ -557,6 +557,7 @@ describe("comparison immediately before real archive placement", () => {
       "test-key",
     );
     const f = await fixture(bytes);
+    await suite.node.archiveTo(join(f.venueDir, "node.db"));
     const artifactPath = join(f.root, "archive.enc");
     await writeFile(artifactPath, bytes);
     const deps: RestoreFileDeps & { snapshotVerification: SnapshotRecoveryVerification } = {
