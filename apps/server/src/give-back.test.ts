@@ -4640,6 +4640,21 @@ describe("POST …/give-back on a card reader: fix round 1", () => {
         },
       });
       expect(cardCallsSince(calls).refunds).toEqual(["18.50"]);
+      const guest = () =>
+        inTx(venue, (tx) =>
+          guestBillBalance(
+            tx,
+            { billId: b.billId, number: 1, name: null },
+            new Date(),
+            venue.zoneId,
+          ),
+        );
+      expect(await guest()).toMatchObject({
+        history: {
+          total: "15.50",
+          payments: [{ applied: "34.00", refunds: [{ state: "pending", appliedAmount: "18.50" }] }],
+        },
+      });
       const refundId = (answer.json as { parts: { refundId: string }[] }).parts[0]!.refundId;
       const retried = await send(
         venue.app,
@@ -4649,6 +4664,12 @@ describe("POST …/give-back on a card reader: fix round 1", () => {
         {},
       );
       expect(retried.json).toMatchObject({ state: "completed" });
+      expect(await guest()).toMatchObject({
+        history: {
+          total: "15.50",
+          payments: [{ refunds: [{ state: "completed", appliedAmount: "18.50" }] }],
+        },
+      });
       const rest = (answer.json as { rest: GiveBackRequest }).rest;
       if (counted) {
         const changed = await routePreview(saleId, {
