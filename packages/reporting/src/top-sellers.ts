@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { correctivesOf, removedLine, type Transaction } from "@waitron/db";
+import { cameBackSql, correctivesOf, removedLine, type Transaction } from "@waitron/db";
 import { businessDayAt, rawCentsToDecimal, rawThousandthsToDecimal } from "@waitron/shared";
 import {
   closeCorrectionAt,
@@ -74,6 +74,9 @@ async function closedBills(
       ${nodeScopeClause(input.nodeIds, sql`max(${box})`)}
       and ${window(sql`max(${at})`)}
       and not exists (select 1 from sale_voids sv where sv.sale_id = own.id)
+      -- Another box's correction counts its own dishes, so the bill's change would count them twice.
+      and not exists (select 1 from sales c join sale_lines l on l.sale_id = c.id
+        where ${correctivesOf(sql`c`, sql`own.id`)} and ${cameBackSql(sql`c`)})
       and min(case when ${reopened} = own.id
         or exists (select 1 from sale_reissues ri where ri.original_sale_id = own.id
           and ri.invoice_sale_id = ${reopened})

@@ -81,3 +81,18 @@ export function firstOfRepeatsSql(saleId: SQL): SQL {
       select r.id, r.repeats_sale_id from repeating join sales r on r.id = repeating.repeats
     ) select id from repeating where repeats is null)`;
 }
+
+/** Whether another box's correction `c` came back here: it has no lines, as a give-back's, or its
+ * return named its bill (`returned_sale_bills`). One only copied has lines and no such row, whatever
+ * filed it: Close without paying leaves neither a reopening nor a request to know it by. */
+export function cameBackSql(c: SQL): SQL<number> {
+  return sql<number>`(not exists (select 1 from sale_lines cl where cl.sale_id = ${c}.id)
+    or exists (select 1 from returned_sale_bills cb where cb.sale_id = ${c}.id))`;
+}
+
+/** Whether the correction `c` closed a reopened bill, here or on a box whose records came back: only
+ * such a correction comes back with its lines. */
+export function closedReopeningSql(c: SQL): SQL<number> {
+  return sql<number>`(exists (select 1 from bill_reopenings cr where cr.corrective_sale_id = ${c}.id)
+    or ${cameBackSql(c)})`;
+}

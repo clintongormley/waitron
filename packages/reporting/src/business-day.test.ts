@@ -581,6 +581,20 @@ describe("the trading day of a reported sale", () => {
       expect(await correctionsOn(wednesday)).toEqual(none);
     });
 
+    it("counts one that came back from another box on its receipt's day", async () => {
+      await seedSale(suite.db, venue, {
+        invoiceNumber: 2,
+        source: "business_day_close",
+        issuedAt: "2026-11-18T04:01:00.000Z",
+        total: "-1.10",
+        lines: [],
+        correctsSaleId: receiptId,
+      });
+
+      expect(await correctionsOn(monday)).toMatchObject({ sales: 1, corrections: 1 });
+      expect(await correctionsOn(wednesday)).toEqual(none);
+    });
+
     it("counts one a person filed on the day it was filed", async () => {
       await reopenAndClose("2026-11-17T01:30:00.000Z", "2026-11-17T03:00:00.000Z", "printed");
 

@@ -30,6 +30,8 @@ export type {
 export type { SQL } from "drizzle-orm";
 export { runMigrations } from "./migrate.js";
 export {
+  cameBackSql,
+  closedReopeningSql,
   correctivesOf,
   earliestOfRepeats,
   firstOfRepeatsSql,

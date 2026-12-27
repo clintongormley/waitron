@@ -323,7 +323,8 @@ function dueCandidate(tx: Transaction, rule: CloseOfDayRule) {
   return and(
     notForLaterDay(rule),
     unfinished(tx),
-    sql`not exists (select 1 from returned_sale_bills where working_order_id = ${workingOrders.id})`,
+    sql`not exists (select 1 from returned_sale_bills back join sales s on s.id = back.sale_id
+      where back.working_order_id = ${workingOrders.id} and s.corrects_sale_id is null)`,
   );
 }
 

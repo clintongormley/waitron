@@ -1,6 +1,6 @@
 import { reportConflict, alreadySetAside, returnedBill } from "./returned-refund-alert.js";
 import { packPayments, unpackPayments, fitsRows } from "./returned-money.js";
-import { storeReturnedLines } from "./returned-lines.js";
+import { sendsLines, storeReturnedLines } from "./returned-lines.js";
 import { correctionsAfterTargets, indexed, issueGroups, parentsOf } from "./returned-issues.js";
 import type { ReturnedRecordsOwner } from "@waitron/module";
 import { sql } from "drizzle-orm";
@@ -123,12 +123,14 @@ export async function readReturnedOriginals(
     tx.all<ReturnRow>(sql`select * from verifactu_records where ${chosen}`),
   );
   // A sale received from another box is stored without its bill; returned_sale_bills names that
-  // bill when this box held it, and the next box needs it to link the sale to its own copy.
+  // bill when this box held it, and the next box needs it to link the sale to its own copy. A
+  // correction names no bill either: its reopening does.
   const bills = new Map(
     tx
       .all<ReturnRow>(
-        sql`select sale_id, working_order_id from returned_sale_bills
-          where sale_id in ${saleIds}`,
+        sql`select sale_id, working_order_id from returned_sale_bills where sale_id in ${saleIds}
+          union all select corrective_sale_id, working_order_id from bill_reopenings
+            where corrective_sale_id in ${saleIds}`,
       )
       .map((row) => [row.sale_id, row.working_order_id]),
   );
@@ -141,8 +143,7 @@ export async function readReturnedOriginals(
   const sales = withPapers(tx, plainSales);
   const dishes = indexed(
     tx.all<ReturnRow>(sql`select l.* from sale_lines l join sales s on s.id = l.sale_id
-    where l.sale_id in ${saleIds} and s.credits_sale_id is null
-      and (s.corrects_sale_id is null or s.replaces_original = 1)
+    where l.sale_id in ${saleIds} and ${sendsLines}
     order by l.sale_id, l.line_no`),
     "sale_id",
   );

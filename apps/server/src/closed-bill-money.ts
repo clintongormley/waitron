@@ -4,6 +4,7 @@ import {
   receivedBeforeTip,
   workingOrders,
   billPayments,
+  closedReopeningSql,
   correctivesOf,
   invoiceCorrections,
   refunds as refundRows,
@@ -259,7 +260,7 @@ export function advanceExcessCentsSql(sale: SQL, bill: SQL): SQL {
         + coalesce((select sum(dl.line_gross) from sale_lines dl
           cross join sales dc on dc.id = dl.sale_id
           where dl.deducts_sale_id = av.id and (dc.id = ${sale} or (${correctivesOf(sql`dc`, sale)}
-            and exists(select 1 from bill_reopenings dr where dr.corrective_sale_id = dc.id)))), 0)))
+            and ${closedReopeningSql(sql`dc`)}))), 0)))
         from bill_payments ap join bill_advances ba on ba.bill_payment_id = ap.id
         join sales av on av.id = ba.advance_sale_id where ap.working_order_id = ${bill}), 0)`;
 }
@@ -282,7 +283,7 @@ export const wholeOverpaidSql = (sale: SQL, bill: SQL) =>
  * outside a reopening. A reopened bill already refunds those on the advance itself. Subtract {@link keptCentsSql}. */
 function beforeHeldSql(sale: SQL, bill: SQL): SQL {
   return sql`(select os.total + coalesce((select sum(oc.total +
-      case when exists(select 1 from bill_reopenings brc where brc.corrective_sale_id = oc.id)
+      case when ${closedReopeningSql(sql`oc`)}
         then 0 else ${deductedBySql(sql`oc.id`)} end)
       from sales oc where ${correctivesOf(sql`oc`, sql`os.id`)}), 0) - ${keptCentsSql(sale, bill)}
     from sales os where os.id = ${sale})`;

@@ -1,6 +1,6 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { nodes, readVenueClock, type Transaction } from "@waitron/db";
+import { cameBackSql, nodes, readVenueClock, type Transaction } from "@waitron/db";
 import {
   businessDayAt,
   businessDayBoundaryAt,
@@ -249,6 +249,12 @@ function saleInTradingWindow(window: WindowClause, leaveOutCredits = false): SQL
     select correction.id from bill_reopenings re
     cross join sales correction on correction.id = re.corrective_sale_id
     where ${window(closeCorrectionAt(sql`re`))} and correction.source = 'business_day_close'
+    union all
+    -- One that came back from another box names no reopening here: its receipt dates it.
+    select back.id from sales own indexed by sales_issued_idx
+    cross join sales back indexed by sales_corrects_idx on back.corrects_sale_id = own.id
+    where ${window(sql`own.issued_at`)} and back.source = 'business_day_close'
+      and back.repeats_sale_id is null and ${cameBackSql(sql`back`)}
   )`;
 }
 

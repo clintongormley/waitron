@@ -1,13 +1,13 @@
 import { sql } from "drizzle-orm";
-import { correctivesOf, newestVersionFirst, type Transaction } from "@waitron/db";
+import { cameBackSql, correctivesOf, newestVersionFirst, type Transaction } from "@waitron/db";
 import { listedWithoutOrder } from "./orders-list.js";
 
 type Corrected = Record<"filed" | "code", string> & Record<"number" | "receipt", number>;
 
 /**
  * Receipts two boxes corrected: another box's correction came back after this box, or one before it,
- * had corrected the same receipt. A returned correction has no lines; one with no VAT split only
- * changed the customer. Whether both were due is for a person to say: nothing kept tells.
+ * had corrected the same receipt. One with no VAT split only changed the customer. Whether both
+ * were due is for a person to say: nothing kept tells.
  *
  * Said once for each receipt, naming the document both corrected, or the receipt itself where the
  * two corrected different ones. The hint and `is not null` skip the sales that correct nothing.
@@ -27,13 +27,15 @@ export const correctedByBothBoxes = (tx: Transaction) =>
     where k.corrects_sale_id is not null and ${correctivesOf(sql`k`, sql`s.id`)}
       and json_array_length(k.vat_breakdown) > 0 and (filed.total <> 0
         or exists (select 1 from json_each(k.vat_breakdown) v where v.value ->> 'base' + 0 <> 0))
-      and not exists (select 1 from sale_lines o where o.sale_id = k.id)
+      and ${cameBackSql(sql`k`)}
       and not exists (select 1 from incidents a join sales x on x.id = a.sale_id
         where a.code = 'bill.corrected_twice' and ${correctivesOf(sql`x`, sql`s.id`)})
     group by s.id`);
 
-/** Two boxes' sales of one bill: `back` came back from another box, `own` is the one the bill holds. */
+/** Two boxes' sales of one bill: `back` came back from another box, `own` is the one the bill holds.
+ * A correction that came back is no sale. */
 export const SOLD_BY_BOTH = sql`returned_sale_bills back
+  join sales returned on returned.id = back.sale_id and returned.corrects_sale_id is null
   join sales own on own.working_order_id = back.working_order_id`;
 
 /** One of another box's sales for each bill both sold, whose payments differ, where no alert speaks

@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
+  cameBackSql,
+  closedReopeningSql,
   correctivesOf,
   earliestOfRepeats,
   firstOfRepeatsSql,
@@ -12,9 +14,16 @@ import { triggerRaised } from "./constraint-target.js";
 import { COVERAGE_REFUSAL } from "./trigger-refusals.js";
 import { captureError } from "./testing/errors.js";
 import { CORE_MIGRATIONS } from "./migrations.js";
-import { saleSettlements, sales, tenders } from "./schema/sales.js";
+import { returnedSaleBills } from "./schema/returned-sale-bills.js";
+import { saleLines, saleSettlements, sales, tenders } from "./schema/sales.js";
 import { invoiceSeries } from "./schema/series.js";
-import { correctionReasonFor, seedDevice, seedNode, seedVenue } from "./testing/seed.js";
+import {
+  correctionReasonFor,
+  seedDevice,
+  seedNode,
+  seedVenue,
+  seedWorkingOrder,
+} from "./testing/seed.js";
 import { useVenueDb } from "./testing/venue-db.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -358,5 +367,36 @@ describe("a correction's line of repeats", () => {
       [again]: [again, refused],
       [last]: [last, refused],
     });
+  });
+});
+
+describe("a correction that came back from another box", () => {
+  it("has no lines, or its bill named by its return; one only copied has lines and no bill", async () => {
+    const sell = await seller();
+    const bill = await sell(3700);
+    const correct = async (lines: boolean, returned: boolean) => {
+      const saleId = await sell(-1200, { correctsSaleId: bill });
+      const dish = { name: "Salad", descriptions: { en: "Salad" }, unitPrice: 1200 };
+      if (lines)
+        await suite.db
+          .insert(saleLines)
+          .values({ ...dish, saleId, lineNo: 1, quantity: -1000, vatRate: 0, lineTotal: -1200 });
+      const { id: workingOrderId } = await seedWorkingOrder(suite.db, { status: "placed" });
+      if (returned) await suite.db.insert(returnedSaleBills).values({ saleId, workingOrderId });
+      return saleId;
+    };
+    const copied = await correct(true, false);
+    const withLines = await correct(true, true);
+    const without = await correct(false, false);
+
+    expect(
+      suite.db.all(sql`select c.id, ${cameBackSql(sql`c`)} as back,
+        ${closedReopeningSql(sql`c`)} as closed
+        from sales c where c.corrects_sale_id is not null order by c.rowid`),
+    ).toEqual([
+      { id: copied, back: 0, closed: 0 },
+      { id: withLines, back: 1, closed: 1 },
+      { id: without, back: 1, closed: 1 },
+    ]);
   });
 });

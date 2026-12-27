@@ -1,5 +1,6 @@
 import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import {
+  cameBackSql,
   correctivesOf,
   firstOfRepeatsSql,
   saleLines,
@@ -139,6 +140,10 @@ export async function standsAtCents(
   );
 }
 
+/** Another box's correction is read as if it came back without its lines, so what is filed after it,
+ * and what is refused, does not depend on them. */
+const filedHere = sql`not ${cameBackSql(sql`${sales}`)}`;
+
 /** What `earlierCorrectionsOf` reads: the corrections' stored figures and their lines. */
 export interface EarlierCorrections {
   corrections: Pick<
@@ -197,7 +202,7 @@ export async function earlierCorrectionsOf(
     })
     .from(saleLines)
     .innerJoin(sales, eq(sales.id, saleLines.saleId))
-    .where(ofTarget)
+    .where(and(ofTarget, filedHere))
     .orderBy(saleLines.saleId, saleLines.lineNo);
   if (replaced === null) return { corrections, lines };
   const numbered = (saleId: SaleId) =>
@@ -247,6 +252,7 @@ export async function rowsAddedByCorrections(
     .where(
       and(
         inArray(saleLines.saleId, [...correctionIds]),
+        filedHere,
         isNull(saleLines.correctsLineId),
         gt(saleLines.quantity, 0),
         or(gte(saleLines.lineGross, 0), eq(saleLines.advanceRole, "deduction")),
@@ -286,7 +292,7 @@ export async function latestVersionOf(tx: Transaction, targetId: SaleId): Promis
  * The version of the invoice `targetId` that the correction by differences `correctionId` named
  * when filed: the newest its own box held, or the invoice. A box that took over, itself or through
  * others, can hold its own restatement before the earlier box's corrections arrive, and those never
- * name it. Another box's restatement that arrived by a return, so without its lines, is left out too,
+ * name it. Another box's restatement that arrived by a return ({@link cameBackSql}) is left out too,
  * except one of the customer's details: that never has lines, so nothing here tells it was returned.
  */
 export function versionNamedBySql(correctionId: SQL, targetId: SQL): SQL<string> {
@@ -295,7 +301,7 @@ export function versionNamedBySql(correctionId: SQL, targetId: SQL): SQL<string>
     where version.corrects_sale_id = ${targetId} and version.restates_sale_id is not null
       and version.rowid < correction.rowid
       and (version.node_id = correction.node_id or version.total = 0
-        or exists (select 1 from sale_lines line where line.sale_id = version.id))
+        or not ${cameBackSql(sql`version`)})
       and version.node_id not in (with recursive later(id) as (
           select destination_node_id from handover_activations
             where source_node_id = correction.node_id
