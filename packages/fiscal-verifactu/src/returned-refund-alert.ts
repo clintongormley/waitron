@@ -35,33 +35,40 @@ export async function raiseRefundsLeftUncorrected(
   }
 }
 
+export function alreadySetAside(tx: Transaction, sale: ReturnRow) {
+  return (
+    tx.all(sql`select 1 from incidents
+    where code = 'bill.returned_payment_conflict' and sale_id = ${sale.id}
+    union all select 1 from handover_payment_differences
+    where difference_key = 'payment' and sale_id = ${sale.id}`).length > 0
+  );
+}
+
 export async function reportConflict(
   tx: Transaction,
   sale: ReturnRow,
   incoming: Pick<ReturnedOriginals, "refunds" | "tenders">,
   now: Date,
 ) {
-  const waiting = incoming.refunds.filter((row) => row.state === "pending");
-  const pending = waiting.reduce((n, r) => n + Number(r.applied_amount) + Number(r.tip_amount), 0);
+  const total = (state: string) =>
+    incoming.refunds
+      .filter((r) => r.state === state)
+      .reduce((n, r) => n + Number(r.applied_amount) + Number(r.tip_amount), 0);
+  const pending = total("pending");
+  const finished = total("completed");
   if (!Number.isSafeInteger(pending) || pending <= 0) return false;
-  const [series] = tx.all<{
-    code: string;
-  }>(sql`select code from invoice_series where id = ${sale.series_id}
-    and not exists (select 1 from incidents where code = 'bill.returned_payment_conflict' and sale_id = ${sale.id})`);
-  if (series) {
-    const error = new AppError("bill.returned_payment_conflict", {
-      invoice: formatInvoiceNumber(series.code, Number(sale.invoice_number)),
-      orderId: String(sale.working_order_id ?? sale.id),
-      taken: centsToDecimal(incoming.tenders.reduce((n, r) => n + Number(r.amount), 0)),
-      pending: centsToDecimal(pending),
-    });
-    await recordIncidentOnce(tx, {
-      origin: jobOrigin("handover_return"),
-      saleId: saleId(String(sale.id)),
-      error,
-      severity: "warning",
-      detectedAt: now,
-    });
-  }
+  const [series] = tx.all<{ code: string }>(
+    sql`select code from invoice_series where id = ${sale.series_id}`,
+  );
+  const error = new AppError("bill.returned_payment_conflict", {
+    invoice: formatInvoiceNumber(series!.code, Number(sale.invoice_number)),
+    orderId: String(sale.working_order_id ?? sale.id),
+    taken: centsToDecimal(incoming.tenders.reduce((n, r) => n + Number(r.amount), 0)),
+    pending: centsToDecimal(pending),
+    finished: centsToDecimal(finished),
+    hasFinished: finished > 0,
+  });
+  const alert = { origin: jobOrigin("handover_return"), saleId: saleId(String(sale.id)), error };
+  await recordIncidentOnce(tx, { ...alert, severity: "warning", detectedAt: now });
   return true;
 }

@@ -355,11 +355,13 @@ If the main box never held the bill, it is stored as settled, with no dishes. St
 - If the old box had already heard that a refund on the reopened bill was made, but the bill was not
   closed again, no correction is filed and no alert says so.
 - After an emergency switch, when both boxes took €37 and the old box was giving back €12,
-  the spare kept its own payment and recorded both amounts in Alerts. All 26 invoices arrived
-  in the server test. The spare still lacks the old payment and refund. When staff had the bill
+  the spare kept its own payment and recorded both amounts in Alerts. In the split refund test
+  the alert showed €37 taken, €5 returned and €7 still waiting. All 26 invoices arrived
+  in the server test. In these cases the spare still lacks the old payment and refund. When a payment was
+  in the copy, the amount taken can include money both boxes already know about. When staff had the bill
   reopened and no refund was pending, the payment went to Payment differences.
 - Both invoices and 101 cash payments arrived in the fiscal package test. Both boxes need to
-  understand packed payments for that case. The 256 KiB limit still applies.
+  understand packed payments for that case. The 256 KiB limit and the 100-row limit on the packed batch still apply.
 - A refund waiting on a payment not yet on a receipt, as on a part-paid bill, does not come back.
 
 **Automatic duplicate identification:** agree which returned invoices count as duplicates before

@@ -1646,6 +1646,17 @@ export const ALERT_MESSAGES: Readonly<
       "{invoice}: Beste zerbitzariak {taken:money} kobratu zituen eta {pending:money} itzultzen ari zen.",
     "gl-ES":
       "{invoice}: O outro servidor cobrou {taken:money} e estaba devolvendo {pending:money}.",
+    variants: {
+      hasFinished: {
+        mode: "append",
+        en: "It had already refunded {finished:money}.",
+        es: "Ya había devuelto {finished:money}.",
+        "ca-ES": "Ja havia retornat {finished:money}.",
+        "ca-ES-valencia": "Ja havia tornat {finished:money}.",
+        "eu-ES": "Aurretik {finished:money} itzuli zituen.",
+        "gl-ES": "Xa devolvera {finished:money}.",
+      },
+    },
   },
   "bill.returned_refund_uncorrected": {
     en: "A {amount:money} refund was under way on invoice {invoice} when the old box stopped. No correction has been filed for it.",

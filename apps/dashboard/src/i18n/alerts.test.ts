@@ -2735,6 +2735,15 @@ it("names the bill and both amounts set aside after a switch", () => {
       { invoice: "A/1", taken: "37.00", pending: "12.00" },
       locale,
     ).replace(/\s/g, " ");
+  for (const locale of ["en", "es", "ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"]) {
+    const words = alertMessage(
+      "bill.returned_payment_conflict",
+      { invoice: "A/1", taken: "37.00", pending: "7.00", finished: "5.00", hasFinished: true },
+      locale,
+    );
+    expect(words).toMatch(/5[.,]00/);
+    expect(words).toMatch(/\b7[.,]00/);
+  }
   expect(say("en")).toBe("A/1: The other box took €37.00 and was giving back €12.00.");
   const others = ["es", "ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"].map(say);
   for (const words of others) {

@@ -1,5 +1,5 @@
-import { reportConflict } from "./returned-refund-alert.js";
-import { packPayments, unpackPayments } from "./returned-money.js";
+import { reportConflict, alreadySetAside } from "./returned-refund-alert.js";
+import { packPayments, unpackPayments, fitsRows } from "./returned-money.js";
 import { storeReturnedLines } from "./returned-lines.js";
 import { indexed, issueGroups, parentsOf } from "./returned-issues.js";
 import type { ReturnedRecordsOwner } from "@waitron/module";
@@ -321,9 +321,8 @@ function paymentComparison(
   const original =
     matchesReturn(tx, "sales", sale) &&
     records.length > 0 &&
-    records.every((row) => allowedIds.has(row.id)) &&
     sale.node_id === sourceNodeId &&
-    records.every((row) => row.node_id === sourceNodeId);
+    records.every((row) => row.node_id === sourceNodeId && allowedIds.has(row.id));
   const senderSale =
     original &&
     !forSale(returned.captures).length &&
@@ -486,7 +485,8 @@ async function storeBatch(
   }
   const inSavepoint = (write: (part: Transaction) => Promise<void>) => tx.transaction(write);
   const rejectedGroups = new Set<string>();
-  const resolvedMoney = new Set<ReturnRow>();
+  const setAside = new Set<string>();
+  const resolvedRefunds = new Set<ReturnRow>();
   let saleRowsDiffer = false;
   const ordered = salesInFilingOrder(returned.sales, allowed);
   const retried = new Set<ReturnRow>();
@@ -523,6 +523,10 @@ async function storeBatch(
     const recordDifference = owner.own?.recordDifference;
     const comparison =
       recordDifference && paymentComparison(tx, sourceNodeId, returned, sale, allowedIds);
+    if (comparison?.original && alreadySetAside(tx, sale)) {
+      setAside.add(String(sale.id));
+      continue;
+    }
     const disputedRefunds: [ReturnRow, ReturnRow][] = [];
     const applyRefunds = async (paymentTx: Transaction, rows: ReturnRow[]) => {
       for (const refund of rows) {
@@ -553,7 +557,7 @@ async function storeBatch(
     const reportRefunds = async () => {
       if (recordDifference)
         for (const [refund, local] of disputedRefunds) {
-          resolvedMoney.add(refund);
+          resolvedRefunds.add(refund);
           await recordDifference({
             saleId: String(sale.id),
             differenceKey: `refund:${refund.id}`,
@@ -569,7 +573,7 @@ async function storeBatch(
         incoming.tenders.filter((row) => matchesReturn(tx, "tenders", row)).map((row) => row.id),
       );
       const disputed = incoming.refunds.filter((row) => !shared.has(row.tender_id));
-      for (const row of disputed) resolvedMoney.add(row);
+      for (const row of disputed) resolvedRefunds.add(row);
       await applyRefunds(
         tx,
         incoming.refunds.filter((row) => shared.has(row.tender_id)),
@@ -676,38 +680,33 @@ async function storeBatch(
           continue;
         }
       }
+      const refundClash = refusalOn(error, UNIQUE_VIOLATION, {
+        table: "refunds",
+        columns: ["sale_id", "submission_id"],
+      });
       if (
         !refusalOn(error, UNIQUE_VIOLATION, { table: "tenders", columns: ["bill_payment_id"] }) &&
         !refusalOn(error, UNIQUE_VIOLATION, {
           table: "sale_settlements",
           columns: ["sale_id"],
         }) &&
-        !refusalOn(error, UNIQUE_VIOLATION, {
-          table: "refunds",
-          columns: ["sale_id", "submission_id"],
-        }) &&
+        !refundClash &&
         !triggerRaised(error, COVERAGE_REFUSAL) &&
         !(comparison?.original && triggerRaised(error, REOPENED_BILL_PAYMENT_REFUSAL)) &&
         !triggerRaised(error, POST_SETTLEMENT_REFUSAL)
       )
         throw error;
-      if (
-        recordDifference &&
-        comparison?.eligible &&
-        !refusalOn(error, UNIQUE_VIOLATION, {
-          table: "refunds",
-          columns: ["sale_id", "submission_id"],
-        })
-      ) {
+      if (recordDifference && comparison?.eligible && !refundClash) {
         await rejectGroup();
       } else if (
         comparison?.original &&
+        (comparison.own.tenders.length ||
+          comparison.own.settlements.length ||
+          triggerRaised(error, REOPENED_BILL_PAYMENT_REFUSAL)) &&
         (await reportConflict(tx, sale, comparison.incoming, now))
-      ) {
-        rejectedGroups.add(String(sale.id));
-        for (const refund of comparison.incoming.refunds) resolvedMoney.add(refund);
-        for (const row of returned.captures) if (row.sale_id === sale.id) resolvedMoney.add(row);
-      } else saleRowsDiffer = true;
+      )
+        setAside.add(String(sale.id));
+      else saleRowsDiffer = true;
     }
     await reportRefunds();
   }
@@ -832,7 +831,12 @@ async function storeBatch(
         rejectedGroups.has(String(row.sale_id))
       )
         continue;
-      if (resolvedMoney.has(row)) continue;
+      if (table === "refunds" && resolvedRefunds.has(row)) continue;
+      if (
+        ["tenders", "sale_settlements", "refunds", "payments"].includes(table) &&
+        setAside.has(String(row.sale_id))
+      )
+        continue;
       if (!matchesReturn(tx, table, row)) missing = true;
     }
   }
@@ -953,7 +957,7 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
       .filter((id) => departments.has(id))
       .map((id) => departments.get(id)!);
     unit.deliveries = group.flatMap((r) => deliveries.get(r.id) ?? []);
-    if (!returnBatchFits(unit) && unit.tenders.length > 1) packPayments(unit);
+    packPayments(unit);
     if (!returnBatchFits(unit)) {
       // A receipt outside the requested range can already be on the receiving box.
       const issued = new Set(group.map((record) => record.sale_id));
@@ -991,10 +995,5 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
 }
 
 function returnBatchFits(batch: ReturnedOriginals) {
-  return (
-    Object.values(batch).reduce(
-      (count, rows) => count + (Array.isArray(rows) ? rows.length : 0),
-      0,
-    ) <= 100 && Buffer.byteLength(JSON.stringify(batch)) <= 256 * 1024
-  );
+  return fitsRows(batch) && Buffer.byteLength(JSON.stringify(batch)) <= 256 * 1024;
 }

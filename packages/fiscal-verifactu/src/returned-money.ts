@@ -2,7 +2,14 @@ import { AppError } from "@waitron/shared";
 import { readReturnedBatch } from "./returned-batches.js";
 import type { ReturnedOriginals } from "./handover-return.js";
 
+export function fitsRows(batch: ReturnedOriginals) {
+  return (
+    Object.values(batch).reduce((n, rows) => n + (Array.isArray(rows) ? rows.length : 0), 0) <= 100
+  );
+}
+
 export function packPayments(unit: ReturnedOriginals) {
+  if (fitsRows(unit) || unit.tenders.length < 2) return;
   unit.sales = unit.sales.map((sale) => {
     const rows = unit.tenders.filter((row) => row.sale_id === sale.id);
     return rows.length ? { ...sale, money: JSON.stringify(rows) } : sale;

@@ -1472,9 +1472,14 @@ it("returns all 101 cash payments and the next invoice within the batch bounds",
     params: { reason: "batch exceeds bounds" },
   });
   const batches = makeReturnedBatches(returned);
-  for (const money of ["{", JSON.stringify([{ sale_id: next.saleId }])]) {
+  const large = structuredClone(returned);
+  large.sales[0]!.lines = "x".repeat(300000);
+  large.tenders = large.tenders.slice(0, 2);
+  expect(makeReturnedBatches(large)[0]!.tenders).toEqual(large.tenders);
+  for (const money of ["{", JSON.stringify([{ sale_id: next.saleId }]), "mixed"]) {
     const bad = structuredClone(batches[0]!);
-    bad.sales.find((row) => row.id === source.saleId)!.money = money;
+    if (money === "mixed") bad.tenders.push(returned.tenders[0]!);
+    else bad.sales.find((row) => row.id === source.saleId)!.money = money;
     await expect(
       withTransaction(receiver.db, (tx) =>
         receiveReturnedOriginals(tx, source.nodeId, bad, new Date()),

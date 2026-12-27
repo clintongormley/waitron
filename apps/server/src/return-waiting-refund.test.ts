@@ -428,7 +428,7 @@ it("says nothing of a tip refund, which no invoice counts", async () => {
   expect(await uncorrected(spare)).toEqual([]);
 });
 
-it.each(["paid", "reopened", "reopened without refund"])(
+it.each(["paid", "reopened", "reopened without refund", "split refund"])(
   "returns later invoices with the bill %s here",
   async (local) => {
     const old = await oldBox();
@@ -439,7 +439,11 @@ it.each(["paid", "reopened", "reopened without refund"])(
     const paid = (await sale.payPart(old, billId, { reader: "37.00" }))!;
     if (local !== "reopened without refund") {
       await saladOff(old, billId);
-      await giveBackUnheard(old, { billId, paid });
+      if (local === "split refund") {
+        ok(await refundAsManager(old, billId, paid, "5.00", { overpaid: true }));
+        old.card.scriptNextRefund({ made: "completed", answer: "throw" });
+        ok(await refundAsManager(old, billId, paid, "7.00", { overpaid: true }));
+      } else await giveBackUnheard(old, { billId, paid });
     }
     for (let n = 0; n < 25; n++)
       await sale.payPart(old, await tabWith(old, "Steak"), { cash: "25.00" });
@@ -448,12 +452,13 @@ it.each(["paid", "reopened", "reopened without refund"])(
     const answer = { answer: "normal", expectedRevision, expectedEdit };
     const url = `/api/working-orders/${billId}/copied-bill-answer`;
     ok(await send(spare.app, spare.cookie, "POST", url, answer));
-    if (local === "paid") await sale.payPart(spare, billId, { cash: "37.00" });
+    const paidHere = local === "paid" || local === "split refund";
+    if (paidHere) await sale.payPart(spare, billId, { cash: "37.00" });
     else ok(await reopenInPlace(spare, billId));
     const payments = () =>
       spare.db.all(sql`select method, amount from tenders where sale_id in
     (select id from sales where working_order_id = ${billId})`);
-    const before = local === "paid" ? [{ method: "cash", amount: 3700 }] : [];
+    const before = paidHere ? [{ method: "cash", amount: 3700 }] : [];
     const alerts = async () =>
       (await inTx(spare, listOpenIncidents)).filter(
         ({ code }) => code === "bill.returned_payment_conflict",
@@ -474,14 +479,23 @@ it.each(["paid", "reopened", "reopened without refund"])(
       expect(refundsOn(spare)).toEqual([]);
       if (local === "reopened without refund") {
         expect(told).toContain("handover.payment_difference");
+        if (n === 0) ok(await printReopened(spare, billId));
         continue;
       }
-      if (local === "paid") expect(told).not.toContain("handover.payment_difference");
+      if (paidHere) expect(told).not.toContain("handover.payment_difference");
       if (n === 0) {
         const rows = await alerts();
         expect(rows).toMatchObject([
-          { params: { orderId: billId, taken: "37.00", pending: "12.00" } },
+          {
+            params: {
+              orderId: billId,
+              taken: "37.00",
+              pending: local === "split refund" ? "7.00" : "12.00",
+            },
+          },
         ]);
+        if (local === "split refund")
+          expect(rows[0]!.params).toMatchObject({ finished: "5.00", hasFinished: true });
         expect(await openedFrom(spare, rows[0]!)).toBe(rows[0]!.params.invoice);
         const folder = await mkdtemp(join(tmpdir(), "returned-money-"));
         onTestFinished(() => rm(folder, { recursive: true }));
@@ -496,6 +510,7 @@ it.each(["paid", "reopened", "reopened without refund"])(
         }
         const handled = { id: rows[0]!.id, personId: null, handledAt: new Date() };
         await inTx(spare, (tx) => markIncidentHandled(tx, handled));
+        if (local === "reopened") ok(await printReopened(spare, billId));
       } else expect(await alerts()).toEqual([]);
     }
   },

@@ -125,6 +125,8 @@ declare module "@waitron/shared" {
     "bill.returned_payment_conflict": {
       invoice: string;
       taken: string;
+      finished: string;
+      hasFinished: boolean;
       pending: string;
       orderId: string;
     };
