@@ -75,12 +75,14 @@ async function affected(tx: Transaction, id: string) {
   const preview: { remove: ShiftTiming[]; keep: ShiftTiming[] } = { remove: [], keep: [] };
   // A draft and its published shift need one line when their hours match.
   const seen = new Set<string>();
-  for (const { startsAt, endsAt, startsOffsetMinutes, endsOffsetMinutes } of rows) {
+  for (const { startsAt, endsAt, startsOffsetMinutes, endsOffsetMinutes, status } of rows) {
+    const upcoming = Date.parse(startsAt) > now;
+    if (!upcoming && status === "draft") continue;
     const timing = { startsAt, endsAt, startsOffsetMinutes, endsOffsetMinutes };
     const key = JSON.stringify(timing);
     if (seen.has(key)) continue;
     seen.add(key);
-    (Date.parse(startsAt) > now ? preview.remove : preview.keep).push(timing);
+    (upcoming ? preview.remove : preview.keep).push(timing);
   }
   return { future, preview };
 }
@@ -123,9 +125,10 @@ export async function setAbsenceStatus(
     if (!archive) {
       archive = newId();
       archives.set(version, archive);
+      // Naming a publisher would count the copy as another publication in their export.
       await tx.execute(sql`insert into roster_versions
-        (id,period_start,period_end,published_at,published_by_person_id,status,created_at)
-        select ${archive},period_start,period_end,published_at,published_by_person_id,'superseded',${nowIso()}
+        (id,period_start,period_end,published_at,status,created_at)
+        select ${archive},period_start,period_end,published_at,'superseded',${nowIso()}
         from roster_versions where id=${version}`);
     }
     await tx.execute(sql`update shifts set roster_version_id=${archive} where id=${id}`);

@@ -230,6 +230,8 @@ Mentres se edita calquera das dúas semanas, **O meu horario** avisa baixo a dat
 
 En **Aprobacións**, comproba que quendas terás que cubrir antes de aprobar unha ausencia. Ao aprobala, quítanse as quendas futuras do borrador e do cadro publicado. As que xa comezaron mantéñense. Non podes aprobar un cambio que lle asigne a alguén unha quenda que comece nun día de ausencia aprobado.
 
+Se alguén se ofreceu a cubrir unha quenda e queres que o faga, aproba primeiro o cambio. Ao aprobar a ausencia retíranse os cambios pendentes das quendas que se quitan.
+
 ## Horas e descansos {#hours}
 
 Ao iniciar sesión, revisa a quenda se aparece baixo o teu nome. Para comezar a traballar, escolle **Ficha a entrada**. Para abrir o punto de venda sen fichar, escolle **Non estou a traballar**. Neste último caso, o inicio de sesión non conta como uso do punto de venda. Se entras durante un descanso, escolle **Remata o descanso** para retomar o traballo ou **Agora non** para abrir o punto de venda. Nese caso, o inicio de sesión si conta como uso.
