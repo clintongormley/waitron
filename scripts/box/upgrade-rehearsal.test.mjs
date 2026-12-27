@@ -198,7 +198,7 @@ it("makes the copy cut observable when the controller captures subprocess stdout
         "/var/lib/docker/volumes/waitron_state/_data/partial-restore",
         join(root, "partial"),
       )
-      .replaceAll("/dev/console", consoleFile);
+      .replaceAll("/dev/ttyS0", consoleFile);
     expect(spawnSync("bash", ["-ec", write]).status).toBe(0);
     chmodSync(shim, 0o700);
     vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
