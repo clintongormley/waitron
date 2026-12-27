@@ -38,7 +38,7 @@ export async function refundDrawers(tx: Transaction, ids: string[], now: number)
     }
     if (job.state === "failed" && job.error === "print_job.drawer_outcome_unknown")
       return "unknown";
-    return job.state ?? "unknown";
+    return job.state === "skipped" ? "unknown" : (job.state ?? "unknown");
   }
   return new Map(rows.map((row) => [row.id, { name: row.name, opening: opening(row) }]));
 }
