@@ -10,6 +10,7 @@ import {
   type CustomerMenuPhotoSize,
   type PublicGuestMenu,
 } from "@waitron/shared";
+import { BASQUE_NATIVE_NAME } from "@waitron/shared/src/locales.js";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import { contrastRatio } from "@waitron/ui-core/theme";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
@@ -99,6 +100,14 @@ afterEach(async () => {
   document.documentElement.style.removeProperty("color-scheme");
   document.title = "";
   if (innerWidth !== viewport[0] || innerHeight !== viewport[1]) await page.viewport(...viewport);
+});
+
+it("names Galician and Basque in their own languages in the guest list", () => {
+  const main = openMenu("none", {}, { ...menu, languages: ["en", "gl", "eu"] });
+  main.querySelector("summary")!.click();
+  const galician = SUPPORTED_LOCALES.find(({ code }) => code === "gl-ES")!;
+  expect.soft(main.querySelector('a[hreflang="gl"]')?.textContent).toBe(galician.label);
+  expect(main.querySelector('a[hreflang="eu"]')?.textContent).toBe(BASQUE_NATIVE_NAME);
 });
 
 it.each([
