@@ -14,14 +14,15 @@ Keep the rows and `formatMoney` in `customer-menu-place.ts`, the announcement an
 
 ## Smallest change
 
-- [ ] In `visitOrder`, return remaining dish keys, prices and total to the ordering phone on both **waiting** and **pay**. Pair revised dishes with saved prices, one per set (`guest-order.ts:295–300`). In `guest-table-send.ts`, match keys to guest rows. Save the revision and announce waiting. Close any unsubmitted payment form (`table-checkout.ts`). Keep Change order. Restore Pay at the new total only after acceptance. Ignore late replies.
-- [ ] Give a newly matching allergy its own withdrawal reason. Keep dishes and answers through reload. Reuse `customer-menu-live.ts`’s menu refresh and `TableParty.restore`. After checking again, automatically open **Contains a selected allergen** for matching dishes only. Wait for the guest’s choice.
+- [ ] In `guest-send.ts`, only when `details.reviewedAt` is set, return surviving dish keys, prices and total to the ordering phone on both waiting and pay. Pair dishes with non-null prices, one per set (`guest-order.ts:296–300`). In `guest-table-send.ts` pair original body keys with guest rows once and keep each key through further cuts. Discard stale replies before saving.
+- [ ] Update both the saved and open summary, including when staff accept between polls. Set `needsWaiter` true. Call `table-checkout.ts`’s `closeOrderForm` on every waiting reply and on a changed payable order. Leave submissions alone. Announce the change, keep Change order and show Pay with the revised total only after acceptance.
+- [ ] At Staff Pay or repeat Accept, close an order with an unseen allergy match. Save a distinct reason for the phone’s existing refused reply. In `applyRefusal` bypass the generic refusal so a free table keeps its order target. Reuse the draft move and refresh in `customer-menu-live.ts`. Restore answers from the pending body without a refusal argument to `TableParty.restore`. Keep the basket. After checking again, open **Contains a selected allergen** for matching dishes only. The guest decides.
 
-## Failing tests and checks
+## Checks
 
-Extend `guest-send.test.ts` for sold-out steak (€8 left) and milk versus eggs. In `customer-menu-app.test.ts` use `payFirstBasket` to catch stale acceptance, dishes and Pay across reload and acceptance between polls. Check milk opens the sheet unaided, both dishes remain and nothing sends. Ordinary withdrawal shows “Order not sent.” alone. Watch each failure first, then rerun separately with `--maxWorkers=2`. Lane P checks both themes at 390 px.
+First fail `guest-send.test.ts` on two revisions, one price per set and missed warnings at both actions. In `customer-menu-app.test.ts` use `payFirstBasket` for direct Pay, a stale open form, €8 left, acceptance between polls and reload before the reply. At a free table check the milk sheet opens unaided with both dishes kept and nothing sent. Ordinary withdrawal stays quiet. Rerun each file separately with `--maxWorkers=2`. Send both themes at 390 px and wide in English and Spanish to lane P, who owns DESIGN.md.
 
-Rooms stay closed. Leave till permissions and payment rules alone. A rename alone skips review. Update the shared backlog separately after landing.
+Rooms stay closed. Leave permissions, payment rules and renames alone. Update the shared backlog after landing.
 
 ```
 Land-check:
