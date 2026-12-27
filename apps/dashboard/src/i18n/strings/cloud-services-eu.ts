@@ -93,10 +93,10 @@ export const basqueCloudServices = {
   "cloud.health_failed": "Zerbitzuz kanpo",
   "cloud.remote": "Urruneko sarbidea",
   "cloud.error_reports": "Errore-txosten automatikoak",
+  "cloud.what_is_sent": "Zer bidaltzen den",
   "cloud.error_reports_help":
-    "Lagundu Waitron hobetzen erroreen kodeak eta jatorriak, Waitronen bertsioa, orduak eta kopuruak bidaliz. Txostenak Waitron zerbitzari honek Clouden duen erregistroari lotuta geratuko dira.",
+    "Errore-kodeak, non gertatu diren, Waitronen bertsioa, orduak eta kopuruak, zerbitzari honek Clouden duen erregistroarekin batera.",
   "cloud.error_reports_example": "Txosten-adibidea",
-  "cloud.error_reports_no_example": "Waitronen bertsio honetarako ez dago txosten-adibiderik.",
   "cloud.turn_on": "Aktibatu",
   "cloud.turn_off": "Desaktibatu",
   "cloud.error_reports_turn_on": "Aktibatu errore-txostenak",

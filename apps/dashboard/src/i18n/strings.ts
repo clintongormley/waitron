@@ -949,10 +949,10 @@ export const en = {
 
   "cloud.remote": "Remote access",
   "cloud.error_reports": "Automatic error reports",
+  "cloud.what_is_sent": "What is sent",
   "cloud.error_reports_help":
-    "Help fix Waitron by sending error codes, sources, the Waitron version, times and counts. Reports are linked to this box’s Cloud registration.",
+    "Error codes, where they happened, the Waitron version, times and counts, with this box’s Cloud registration.",
   "cloud.error_reports_example": "Example report",
-  "cloud.error_reports_no_example": "There is no example report for this version of Waitron.",
   "cloud.turn_on": "Turn on",
   "cloud.turn_off": "Turn off",
   "cloud.error_reports_turn_on": "Turn on error reports",
@@ -6541,11 +6541,10 @@ export const es: Record<StringKey, string> = {
 
   "cloud.remote": "Acceso remoto",
   "cloud.error_reports": "Informes automáticos de errores",
+  "cloud.what_is_sent": "Qué se envía",
   "cloud.error_reports_help":
-    "Ayuda a corregir Waitron enviando códigos de error, orígenes, la versión de Waitron, fechas y recuentos. Los informes se vinculan al registro de este servidor en Cloud.",
+    "Códigos de error, dónde ocurrieron, la versión de Waitron, horas y recuentos, con el registro de este servidor en Cloud.",
   "cloud.error_reports_example": "Ejemplo de informe",
-  "cloud.error_reports_no_example":
-    "No hay ningún ejemplo de informe para esta versión de Waitron.",
   "cloud.turn_on": "Activar",
   "cloud.turn_off": "Desactivar",
   "cloud.error_reports_turn_on": "Activar los informes de errores",

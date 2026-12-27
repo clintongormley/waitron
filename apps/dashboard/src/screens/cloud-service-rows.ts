@@ -64,3 +64,58 @@ export function switchRow(options: {
     }
   </section>`;
 }
+
+export function reportRow(options: {
+  enabled: boolean;
+  example: string | undefined;
+  busy: boolean;
+  loading: boolean;
+  error: unknown;
+  open: boolean;
+  show: (open: boolean) => void;
+  toggle: (() => void) | undefined;
+}) {
+  const { enabled, example, busy, loading, error, open, show, toggle } = options;
+  return html`<div class="reports">
+    <div class="rows">
+      ${switchRow({
+        id: "error-reports-toggle",
+        heading: "error-reports-heading",
+        name: t("cloud.error_reports"),
+        state: t(enabled ? "cloud.remote_on" : "cloud.remote_off"),
+        enabled,
+        label: t(enabled ? "cloud.error_reports_turn_off" : "cloud.error_reports_turn_on"),
+        busy,
+        loading,
+        toggle,
+      })}
+    </div>
+    ${error}
+    <wt-button id="what-is-sent" variant="link" @click=${() => show(true)}
+      >${t("cloud.what_is_sent")}</wt-button
+    >
+    <wt-modal
+      id="report-dialog"
+      size="compact"
+      .open=${open}
+      heading=${t("cloud.what_is_sent")}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        show(false);
+      }}
+    >
+      <p>${t("cloud.error_reports_help")}</p>
+      ${
+        example === undefined
+          ? nothing
+          : html`<wt-text-preview
+              .label=${t("cloud.error_reports_example")}
+              .text=${JSON.stringify(JSON.parse(example), null, 2)}
+            ></wt-text-preview>`
+      }
+      <wt-form-actions slot="footer">
+        <wt-button id="report-close" @click=${() => show(false)}>${t("action.close")}</wt-button>
+      </wt-form-actions>
+    </wt-modal>
+  </div>`;
+}

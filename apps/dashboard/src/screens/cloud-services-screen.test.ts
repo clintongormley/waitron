@@ -94,6 +94,31 @@ it("can turn automatic error reports on and off before Cloud is connected", asyn
   expect(calls).toEqual([{ enabled: true }, { enabled: false }]);
 });
 
+async function openReport(el: CloudServicesScreen) {
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("#error-reports-toggle")).not.toBeNull();
+  const link = root.querySelector<HTMLElement>("#what-is-sent");
+  expect(link?.textContent?.trim()).toBe("What is sent");
+  expect(root.querySelector("wt-text-preview")?.checkVisibility()).not.toBe(true);
+  link!.click();
+  const modal = root.querySelector<HTMLElementTagNameMap["wt-modal"]>("#report-dialog")!;
+  await expect.poll(() => modal.shadowRoot?.querySelector("dialog")?.open).toBe(true);
+  expect(modal.heading).toBe("What is sent");
+  expect(modal.querySelector("p")?.textContent).toBe(
+    "Error codes, where they happened, the Waitron version, times and counts, with this box’s Cloud registration.",
+  );
+  return modal;
+}
+
+async function closeReport(el: CloudServicesScreen) {
+  const modal = el.shadowRoot!.querySelector("#report-dialog")!;
+  const closed = new Promise((resolve) =>
+    modal.addEventListener("wt-close", resolve, { once: true }),
+  );
+  click(el, "report-close");
+  await closed;
+}
+
 it("shows an example report while reporting is on or off, and keeps it after a check", async () => {
   const body = JSON.stringify({
     code: "route.dish_not_sent",
@@ -127,28 +152,30 @@ it("shows an example report while reporting is on or off, and keeps it after a c
     });
   });
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  const modal = await openReport(el);
   const example = () =>
-    el
-      .shadowRoot!.querySelector("wt-text-preview")
+    modal
+      .querySelector("wt-text-preview")
       ?.shadowRoot?.querySelector<HTMLElement>("pre[role=region]");
   await expect.poll(() => example()?.textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
   expect(example()!.getAttribute("aria-label")).toBe("Example report");
   expect(getComputedStyle(example()!).whiteSpace).toBe("pre-wrap");
-  const heading = getComputedStyle(el.shadowRoot!.querySelector("h3")!);
-  expect(heading.fontSize).toBe("12px");
-  expect(heading.fontWeight).toBe("600");
   await expectNoA11yViolations(el);
+  await closeReport(el);
   click(el, "error-reports-toggle");
   await expect
     .poll(() => el.shadowRoot!.querySelector("#error-reports-toggle")?.textContent)
     .toContain("Turn off");
+  await openReport(el);
   expect(example()?.textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
+  await closeReport(el);
   click(el, "check");
   await flush(el);
+  await openReport(el);
   expect(example()?.textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
 });
 
-it("says there is no example report when the status carries none", async () => {
+it("shows only the explanation without an example report", async () => {
   const api = new DashboardApi("", async () =>
     Response.json({
       state: "not_connected",
@@ -158,10 +185,11 @@ it("says there is no example report when the status carries none", async () => {
     }),
   );
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
-  await expect
-    .poll(() => el.shadowRoot!.textContent)
-    .toContain("There is no example report for this version of Waitron.");
-  expect(el.shadowRoot!.querySelector("wt-text-preview")).toBeNull();
+  const modal = await openReport(el);
+  expect(modal.querySelector("wt-text-preview")).toBeNull();
+  expect(modal.textContent?.replace(/\s+/g, " ").trim()).toBe(
+    modal.querySelector("p")!.textContent + " Close",
+  );
 });
 
 it("uses fresh local confirmation for Cloud sign-in and keeps the tab across that retry", async () => {

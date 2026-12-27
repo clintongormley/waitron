@@ -93,10 +93,10 @@ export const galicianCloudServices = {
   "cloud.health_failed": "Fóra de servizo",
   "cloud.remote": "Acceso remoto",
   "cloud.error_reports": "Informes automáticos de erros",
+  "cloud.what_is_sent": "Que se envía",
   "cloud.error_reports_help":
-    "Axuda a corrixir Waitron enviando os códigos e as orixes dos erros, a versión de Waitron, as horas e os recontos. Os informes quedan ligados ao rexistro deste servidor en Cloud.",
+    "Códigos de erro, onde se produciron, a versión de Waitron, horas e recontos, co rexistro deste servidor en Cloud.",
   "cloud.error_reports_example": "Exemplo de informe",
-  "cloud.error_reports_no_example": "Non hai un exemplo de informe para esta versión de Waitron.",
   "cloud.turn_on": "Activa",
   "cloud.turn_off": "Desactiva",
   "cloud.error_reports_turn_on": "Activa os informes de erros",

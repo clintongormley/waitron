@@ -34,7 +34,7 @@ import { priceDisplay } from "./cloud-price-display.js";
 import { cloudRefusalAction } from "./cloud-refusal-action.js";
 import "../widgets/status-dot.js";
 import { copyRowStyles } from "./backup-copy-rows.js";
-import { serviceRows, switchRow } from "./cloud-service-rows.js";
+import { reportRow, serviceRows, switchRow } from "./cloud-service-rows.js";
 import { backupFrontStyles } from "./backup-front-styles.js";
 import { cloudStopQuestion } from "./cloud-stop-question.js";
 import { cloudRequestAction, cloudVenueRefused } from "./cloud-venue-refused.js";
@@ -150,10 +150,6 @@ export class CloudServicesScreen extends LitElement {
       }
       .muted {
         color: var(--wt-color-text-muted);
-      }
-      h3 {
-        font-size: var(--wt-font-size-sm);
-        margin: var(--wt-space-4) 0 0;
       }
       .actions {
         display: flex;
@@ -437,6 +433,7 @@ export class CloudServicesScreen extends LitElement {
   @state() private requestUnavailable = false;
   @state() private signInResult?: "retry" | "cancelled";
   @state() private confirmingStop = false;
+  @state() private showingReport = false;
   @state() private confirmingRemoteOff = false;
   #generation = 0;
   #clock: ReturnType<typeof setTimeout> | undefined;
@@ -1083,47 +1080,29 @@ export class CloudServicesScreen extends LitElement {
         >${label}</wt-button
       >`;
     const reports =
-      s?.errorReportsEnabled === undefined
+      s.errorReportsEnabled === undefined
         ? nothing
-        : html` <div class="reports">
-            ${switchRow({
-              id: "error-reports-toggle",
-              heading: "error-reports-heading",
-              name: t("cloud.error_reports"),
-              state: t(s.errorReportsEnabled ? "cloud.remote_on" : "cloud.remote_off"),
-              enabled: s.errorReportsEnabled,
-              label: t(
-                s.errorReportsEnabled
-                  ? "cloud.error_reports_turn_off"
-                  : "cloud.error_reports_turn_on",
-              ),
-              busy: this.busy,
-              loading: this.busy && this.#action === "error-reports-toggle",
-              toggle: s.isPrimary
-                ? () =>
-                    void this.#run(
-                      async () => {
-                        const { enabled } = await this.api.setCloudErrorReports(
-                          !s.errorReportsEnabled,
-                        );
-                        return { ...(this.status ?? s), errorReportsEnabled: enabled };
-                      },
-                      { action: "error-reports-toggle" },
-                    )
-                : undefined,
-            })}
-            ${this.#action === "error-reports-toggle" ? this.#errorLine(this.error) : nothing}
-            <p>${t("cloud.error_reports_help")}</p>
-            ${
-              s.errorReportExample === undefined
-                ? html`<p>${t("cloud.error_reports_no_example")}</p>`
-                : html`<h3>${t("cloud.error_reports_example")}</h3>
-                    <wt-text-preview
-                      .label=${t("cloud.error_reports_example")}
-                      .text=${JSON.stringify(JSON.parse(s.errorReportExample), null, 2)}
-                    ></wt-text-preview>`
-            }
-          </div>`;
+        : reportRow({
+            enabled: s.errorReportsEnabled,
+            example: s.errorReportExample,
+            busy: this.busy,
+            loading: this.busy && this.#action === "error-reports-toggle",
+            error: this.#action === "error-reports-toggle" ? this.#errorLine(this.error) : nothing,
+            open: this.showingReport,
+            show: (open) => (this.showingReport = open),
+            toggle: s.isPrimary
+              ? () =>
+                  void this.#run(
+                    async () => {
+                      const { enabled } = await this.api.setCloudErrorReports(
+                        !s.errorReportsEnabled,
+                      );
+                      return { ...(this.status ?? s), errorReportsEnabled: enabled };
+                    },
+                    { action: "error-reports-toggle" },
+                  )
+              : undefined,
+          });
     const disconnected = () => {
       const { replacement, replacementError } = s;
       const approved = replacement?.state === "complete";

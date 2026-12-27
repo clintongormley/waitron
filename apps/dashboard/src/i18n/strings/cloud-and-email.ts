@@ -95,11 +95,10 @@ export const catalanCloudAndEmail = {
   "cloud.health_failed": "No funciona",
   "cloud.remote": "Accés remot",
   "cloud.error_reports": "Informes d’errors automàtics",
+  "cloud.what_is_sent": "Què s’envia",
   "cloud.error_reports_help":
-    "Ajuda a millorar Waitron enviant els codis d’error, els orígens, la versió de Waitron, les hores i els recomptes. Els informes es vinculen al registre d’aquest servidor a Cloud.",
+    "Codis d’error, on s’han produït, la versió de Waitron, hores i recomptes, amb el registre d’aquest servidor a Cloud.",
   "cloud.error_reports_example": "Exemple d’informe",
-  "cloud.error_reports_no_example":
-    "No hi ha cap informe d’exemple per a aquesta versió de Waitron.",
   "cloud.turn_on": "Activa",
   "cloud.turn_off": "Desactiva",
   "cloud.error_reports_turn_on": "Activa els informes d’errors",
@@ -356,9 +355,9 @@ export const valencianCloudAndEmail = {
     "S’acaba la connexió actual d’este servidor a Cloud, inclosos l’accés remot i les còpies noves. Les vendes locals continuen. Les còpies guardades i les subscripcions es mantenen al local de Waitron Cloud i la facturació continua. Si tornes a connectar el servidor, s’afegirà a Waitron Cloud com a local nou.",
   "cloud.stop_help_live":
     "S’acaba la connexió actual d’este servidor a Cloud, inclosos l’accés remot i les còpies noves. Els codis QR impresos no obriran la carta. Les vendes locals continuen. Les còpies guardades i les subscripcions es mantenen al local de Waitron Cloud i la facturació continua. Si tornes a connectar el servidor, usarà el mateix local de Waitron Cloud.",
+  "cloud.what_is_sent": "Què s’envia",
   "cloud.error_reports_help":
-    "Ajuda a millorar Waitron enviant els codis d’error, els orígens, la versió de Waitron, les hores i els recomptes. Els informes es vinculen al registre d’este servidor a Cloud.",
-  "cloud.error_reports_no_example": "No hi ha cap informe d’exemple per a esta versió de Waitron.",
+    "Codis d’error, on s’han produït, la versió de Waitron, hores i recomptes, amb el registre d’este servidor a Cloud.",
   "cloud.remote_on": "Activat",
   "cloud.remote_off": "Desactivat",
   "cloud.remote_help":

@@ -317,6 +317,9 @@ it("offers to create a Cloud account when the venue is not connected", async () 
   const root = el.shadowRoot!;
   const reports = root.querySelector("#error-reports-toggle")!;
   const connect = root.querySelector("#connect")!;
+  expect(root.querySelector("#error-reports-heading")!.getBoundingClientRect().left).toBe(
+    root.querySelector("#what-is-sent")!.getBoundingClientRect().left,
+  );
   expect(reports.getBoundingClientRect().bottom).toBeLessThan(connect.getBoundingClientRect().top);
   expect(connect.getAttribute("variant")).toBe("primary");
   expect(root.querySelector("wt-disclosure")).toBeNull();
