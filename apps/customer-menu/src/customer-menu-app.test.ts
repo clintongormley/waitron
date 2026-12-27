@@ -4902,7 +4902,7 @@ it.each(["0.00", "2.00", "3.00", "7.00"])(
         kept: empty ? [] : [{ names: { en: "Soup" }, quantity: 1 }],
         unavailable: [
           {
-            names: { en: "Hake", es: "Fish" },
+            names: { en: "Hake", es: "Fish", fr: "Fresh hake" },
             quantity: empty ? 0.2 : 2,
             ...(empty && { hardwareUnit: "kg" }),
           },
@@ -4935,6 +4935,9 @@ it.each(["0.00", "2.00", "3.00", "7.00"])(
       expect(host.shadowRoot!.textContent).toContain(
         guestMenuWords("es", "en").text.unavailableOne,
       );
+      host.menu = { ...host.menu!, language: "fr" };
+      await host.updateComplete;
+      expect(host.shadowRoot!.textContent!.replace(/\s+/g, " ")).toContain("Fresh hake 200 g");
       host.menu = { ...host.menu!, language: "en" };
       await host.updateComplete;
     }

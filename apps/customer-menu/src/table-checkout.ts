@@ -442,6 +442,7 @@ export class TableCheckout {
     venue: string | ReturnType<typeof html>,
     tableName?: string,
     outcome?: string,
+    menuLanguage = words.language,
   ) {
     const attempt = this.attempt;
     const { text, language } = words;
@@ -459,9 +460,9 @@ export class TableCheckout {
           dishText(
             {
               ...dish,
-              name: resolveSnapshotText(dish.names, language, language),
+              name: resolveSnapshotText(dish.names, menuLanguage, language),
               ...(dish.unitName && {
-                unit: resolveSnapshotText(dish.unitName, language, language),
+                unit: resolveSnapshotText(dish.unitName, menuLanguage, language),
               }),
             },
             language,
