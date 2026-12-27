@@ -6,6 +6,7 @@ import "./till-floor-screen.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import type { TableParty, TableState, TableToday } from "../api/floor-api.js";
 import type { TableSignal } from "@waitron/shared";
+import { toCorrect } from "../../test/table-warning.js";
 
 const now = Date.parse("2026-09-30T20:00:00.000Z");
 const past = new Date(now - 60_000).toISOString();
@@ -212,6 +213,37 @@ describe("till-floor-screen: the signals at a table", () => {
       await vi.advanceTimersByTimeAsync(60_000);
       await el.updateComplete;
       expect(await tokenChips(el)).toContain("Calling · 2 min ago");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("adds a colleague's receipt to correct to the tray by itself once its minute passes", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now });
+    try {
+      const placed = table({ id: "t9", label: "9", party: null, today: today() });
+      const signals: TableSignal[] = [
+        { kind: "long_wait", band: "warm" },
+        toCorrect({ reopenedAt: new Date(now).toISOString() }),
+        { kind: "bill_requested", requestedAt: past },
+      ];
+      const row = { ...table({ signals }), floorPerson: "p-sam" };
+      const el = await mountFloor([placed, row], { now: undefined });
+      await vi.advanceTimersByTimeAsync(59_999);
+      el.requestUpdate();
+      await el.updateComplete;
+      expect(await tokenChips(el)).toEqual(["Bill requested", "Food on its way"]);
+      await vi.advanceTimersByTimeAsync(1);
+      await el.updateComplete;
+      expect(await tokenChips(el)).toEqual([
+        "Bill requested",
+        "Receipt to correct",
+        "Food on its way",
+      ]);
+      const token = el.shadowRoot!.querySelector('[data-tray-table="t2"] wt-table-token')!;
+      expect(token).toMatchObject({
+        table: { chips: [{}, { key: "to-correct", tone: "warning", icon: "floor-bill" }, {}] },
+      });
     } finally {
       vi.useRealTimers();
     }

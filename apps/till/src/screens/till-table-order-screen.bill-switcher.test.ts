@@ -1135,6 +1135,35 @@ describe("a reopened bill in the picker", () => {
     expect(mark(el, "wo-2")).toEqual(["check", "Receipt to correct"]);
   });
 
+  it("keeps the amount of a reopened bill with saved dishes the box could not price", async () => {
+    const el = await mountReopened();
+    const saved = { ownerId: "p-alex", ownerName: "Alex", lineCount: 1, savedAt: "2026-10-31" };
+    const unsentDrafts = [{ billId: "wo-2", billNumber: 2, ...saved }];
+    el.party = { ...switcherParty, unsentDrafts };
+    await el.updateComplete;
+    expect(billChoiceText(row(el, "wo-2"), "value")).toBe("€0.00");
+  });
+
+  it("draws a late course and the job each in its own row, level with the bill's name", async () => {
+    const el = await mountReopened();
+    const late = { groupId: null, courseId: null, waitingSince: "2026-10-31T10:00:00.000Z" };
+    el.currentOrders = {
+      ...sentCurrent(),
+      courseLateness: [{ ...late, workingOrderId: "wo-2", band: "overdue" }],
+    };
+    await el.updateComplete;
+    await openBillSwitcher(el);
+    const under = (id: string, line: string) => {
+      const box = row(el, id).querySelector(line)!.getBoundingClientRect();
+      const name = row(el, id).querySelector("wt-menu-row")!;
+      const label = name.shadowRoot!.querySelector(".label")!.getBoundingClientRect();
+      return [box.left - label.left, box.top - name.getBoundingClientRect().bottom, box.height];
+    };
+    const course = under("wo-2", "[data-course-alert]");
+    under("wo-3", "span[data-to-correct]").forEach((at, i) => expect(course[i]).toBeCloseTo(at, 0));
+    expect(course[0]).toBeCloseTo(0, 0);
+  });
+
   it("draws the job in amber, level with the bill's name", async () => {
     const el = await mountReopened();
     await openBillSwitcher(el);

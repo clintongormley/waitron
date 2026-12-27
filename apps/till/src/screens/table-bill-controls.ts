@@ -9,7 +9,7 @@ import { orderBillSheet, orderBillSheetStyles, billActionRow } from "./order-bil
 import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
-import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney, isZeroDecimal } from "@waitron/shared";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import { tablesLabel } from "../widgets/table-targets.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -30,6 +30,8 @@ function owes(
   bill: PartyBill,
   amount: string | null = payOf(bill),
   balance: BillBalance | null = null,
+  /** What nothing left to pay reads as, instead of a zero amount. */
+  zeroWords?: string,
 ): string | undefined {
   if (bill.deferred === true) return t("table.bill_deferred");
   if (bill.leftUnpaid && bill.status !== "settled") return t("departure.left_unpaid");
@@ -38,6 +40,7 @@ function owes(
   const full = cancelledRefundAmount(balance);
   if (bill.cancelled && full === undefined) return undefined;
   const overpaid = full ?? bill.overpaid;
+  if (overpaid === undefined && zeroWords && isZeroDecimal(decimal(amount))) return zeroWords;
   return overpaid === undefined
     ? formatMoney(decimal(amount), currentLocale())
     : fill(t("table.bill_overpaid"), {
@@ -139,12 +142,12 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
     shown === undefined ? t("table.bills_title") : (shown.billName ?? billNumberLabel(shown));
   const owedBy = (bill: PartyBill) => {
     const onScreen = bill.workingOrderId === billId;
-    const owed = onScreen ? owes(bill, options.shownOwes, options.balance) : owes(bill);
-    const cardsTakeAll = onScreen
-      ? options.shownCardsTakeAll
-      : payOf(bill) === null && !unsentUnpriced(bill, party);
-    if (bill.reopened && owed === formatMoney(decimal("0"), currentLocale()))
-      return t("table.bill_reopened");
+    const unpriced = unsentUnpriced(bill, party);
+    const zeroWords = bill.reopened && !unpriced ? t("table.bill_reopened") : undefined;
+    const owed = onScreen
+      ? owes(bill, options.shownOwes, options.balance, zeroWords)
+      : owes(bill, payOf(bill), null, zeroWords);
+    const cardsTakeAll = onScreen ? options.shownCardsTakeAll : payOf(bill) === null && !unpriced;
     return owed === undefined && cardsTakeAll && owing(bill) && !bill.cancelled
       ? t("bill_pay.reserved")
       : owed;
