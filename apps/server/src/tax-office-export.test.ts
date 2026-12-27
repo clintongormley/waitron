@@ -1330,6 +1330,21 @@ describe("the month's CSV and README", () => {
     expect(TAX_OFFICE_EXPORT_WORDS.en.readme(args)).toMatch(/^Invoices issued in 2026-01,/);
   });
 
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+    "points to the separate accountant download in the %s README",
+    (language) => {
+      const args = { venue: null, month: "2026-01", timeZone: "Europe/Madrid", date: "2026-02-01" };
+      const readme = TAX_OFFICE_EXPORT_WORDS[language].readme(args);
+      expect(readme).toContain("(XLSX)");
+      if (language === "en") {
+        expect(readme).toContain(
+          "amounts can repeat, for example when an invoice is reissued to correct the customer’s details",
+        );
+        expect(readme).toContain("Download for accountant (XLSX)” in Sales & takings");
+      }
+    },
+  );
+
   it("says in the README on which day the file was prepared", () => {
     const args = { venue: null, month: "2026-01", timeZone: "Europe/Madrid", date: "2026-02-01" };
     expect(TAX_OFFICE_EXPORT_WORDS.en.readme(args)).toContain("\r\nPrepared on 2026-02-01.\r\n");

@@ -38,7 +38,7 @@ import {
 import { listOrders, type OrderCursor, type OrderListFilter } from "./orders-list.js";
 import { readOrderDetail, type OrderDetail } from "./orders-detail.js";
 import { deferredCloseKit } from "./testing/deferred-close-fixture.js";
-import { split } from "./testing/split-after-print-fixture.js";
+import { payInCash, split } from "./testing/split-after-print-fixture.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
 import { REISSUE_CUSTOMER, seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
@@ -231,6 +231,16 @@ describe("each status, from the product's own write paths", () => {
       total: "18.00",
       stillOwed: "18.00",
       counter: true,
+    });
+  });
+
+  it("subtracts payments from Still owed on a printed bill without changing its total", async () => {
+    const id = await placedIssuedBill(venue, TORTE);
+    await payInCash(venue, id, "7.00");
+    expect(await rowOf(id)).toMatchObject({
+      status: "waiting_for_payment",
+      total: "18.00",
+      stillOwed: "11.00",
     });
   });
 

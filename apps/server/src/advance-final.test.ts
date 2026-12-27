@@ -33,6 +33,7 @@ import type { BillPaymentRequest } from "./bill-payment-types.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import { readDeferredCloseOffer } from "./deferred-close.js";
 import { endMeal } from "./meal-end.js";
+import { readOrderDetail } from "./orders-detail.js";
 import { owesOriginal } from "./owed-receipts.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { readCancellationContext } from "./line-cancel-context.js";
@@ -593,6 +594,8 @@ describe("the rest's invoice takes the advances off", () => {
     expect(await deductionLinesOf(rest!.id)).toEqual([
       expect.objectContaining({ deductsSaleId: advanceId, lineGross: -1000 }),
     ]);
+    const detail = await inTx(venue, (tx) => readOrderDetail(tx, bill.billId, "all", false));
+    expect(detail.row.stillOwed).toBe("105.00");
     expect(ticket).toMatchObject({ total: "110.00", owed: "105.00" });
     expect(ticket.payments).toEqual([expect.objectContaining({ method: "cash", amount: "5.00" })]);
   });
