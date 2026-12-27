@@ -155,8 +155,10 @@ export const floorBarStyles = css`
   ${floorZonePagingStyles}
   ${floorMenuLayerStyles}
   @media not all and ${unsafeCSS(LANDSCAPE_PHONE)} {
-    .shell:has(> [data-room-title]) > .region {
+    .shell:has(> [data-room-title]) {
       margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
+    }
+    .shell:has(> [data-room-title]) > .region {
       margin-inline: calc(-1 * var(--wt-page-padding, 0px));
     }
   }

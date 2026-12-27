@@ -184,7 +184,7 @@ Use the existing hint for the name of the guest who already has the dish.
 
 ## Status, identity and order details
 
-- Use [till-notice-strip](../../apps/till/src/widgets/notice-strip.ts) for box notices and waiting orders. Each group has its own count. A red box warning stays above the waiting order.
+- Use [till-notice-strip](../../apps/till/src/widgets/notice-strip.ts) for box notices and waiting orders. Each group has its own count. A red box warning stays above the waiting order. Keep Bills and room headings below the strip.
 
 - Use the order check in [`till-late-send-dialog`](../../apps/till/src/widgets/late-send-dialog.ts) for the **Allergies?** tiles. Both till dialogs use [`guestAllergyQuestion`](../../packages/ui/src/guest-allergy-question.ts) for the two choices. The order check marks **None** or **Add allergies** from the proposed answer. Counter Pay and Send and a table’s Send with marked dishes use `wt-foot-button-bar` with Cancel in its link slot.
 - Use `till-party-allergy-dialog` to record guests’ allergies and assign dishes. When a table payment asks about allergies, pass `payment` and Pay’s `insets` so the final action says **Continue** or **Continue anyway** and the sheet stays over Pay. For Counter orders and table sends with marked dishes, use `check` mode to keep the order questions and allergy steps in one sheet. **Change** reopens the staged assignments. For saved guests, show the unassigned dishes and keep guest details fixed. [Source](../../apps/till/src/widgets/party-allergy-dialog.ts)

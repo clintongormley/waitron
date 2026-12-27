@@ -14,6 +14,8 @@ import type { ZoneJob } from "../widgets/floor-bar.js";
 import { floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import {
+  sectionFor,
+  type CounterSection,
   isHeldCounterOrder,
   type CounterFloorOrder,
   type CounterZoneSummary,
@@ -129,12 +131,9 @@ export function floorOverview(
           },
         )}
       `;
-  const parked = orders.filter(({ order }) => isHeldCounterOrder(order) && order.sentAt == null);
-  const preparing = orders.filter(
-    ({ order }) => !isHeldCounterOrder(order) || order.sentAt != null,
-  );
-  const section = (rows: typeof orders, title: string) =>
-    rows.length
+  const section = (kind: CounterSection, title: string) => {
+    const rows = orders.filter(({ order }) => sectionFor(order) === kind);
+    return rows.length
       ? html`<h2>${title}</h2>
           ${repeat(
             rows,
@@ -164,10 +163,12 @@ export function floorOverview(
             },
           )}`
       : nothing;
+  };
   const choice = kitchen?.choice;
   return html`<div data-floor-overview ?data-bills=${!!billList}>
-      ${content} ${section(parked, t("counter.floor_parked_heading"))}
-      ${section(preparing, t("counter.floor_preparing"))} ${kitchen?.tiles}
+      ${content} ${section("ready", t("counter.floor_ready"))}
+      ${section("preparing", t("counter.floor_preparing"))}
+      ${section("parked", t("counter.floor_parked_heading"))} ${kitchen?.tiles}
     </div>
     ${
       choice
