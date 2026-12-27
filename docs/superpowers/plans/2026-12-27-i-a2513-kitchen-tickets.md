@@ -25,30 +25,42 @@
 
 ## Kitchen paper only · Lane I queue A2513 (1), 27 Dec
 
+The owner chose “Yes, skip those (Recommended)” on 27 Dec at 11:24
+(Lane I questions.md, watcher at 11:24). The limits below await watcher clearance.
+
 - [ ] In `apps/server/src/kitchen-print.claim.test.ts`, first see **skip served and cancelled
   tickets in one pull** return a stale ID. Reuse `kitchen-print.corrections.test.ts:290–320`,
   `testing/serve-line.ts` and `testing/venue-printing.ts`’s network printer, agent and `claimJobs`.
 - [ ] Corrections link only to bill and station. Deleting a line drops its ticket links
   (`packages/db/src/schema/kitchen-print-job-lines.ts:19–30`). In `kitchen-ticket-corrections.ts:818–889`,
-  collect every line folded into each `VOID` before the caller deletes it.
+  collect every line folded into a `VOID`, `RECALLED` or `HOLD CANCELLED` slip before deletion.
   Batch-match tickets by line, station and printer. Save source job IDs per printer in
-  `reprintDocument` only for complete matches. Keep the printed bytes unchanged.
+  the saved slip in `kitchen-ticket-document.ts` only for complete matches. Keep the printed bytes unchanged.
 - [ ] In `invoice-print.ts`, check the selected job inside the claim transaction. No timer or setting.
   In `kitchen-ticket-claim.ts`, skip an original linked ticket if no carried line has
   `kitchenWork()` (`kitchen-ticket-state.ts:35`) on its current bill, including when all
   lines were cancelled. One ready, held or partly served dish keeps the whole ticket.
-  Leave explicit reprints, resends, recalls, other notices, receipts and drawers alone.
-- [ ] Skip a `VOID` only for a nonempty set of sources all skipped before handout. Keep uncertain
+  Leave explicit reprints, resends, other notices, receipts and drawers alone.
+- [ ] Skip one of those slips only for a nonempty set of sources all skipped before handout. Keep uncertain
   matches and cancellations for any copy that may have printed. **A ticket already handed
   out can still print.** Leave active claims alone. Recheck retries and expired claims.
+  Keep a cancellation after even a failed handout, including exhausted retries. A printer
+  that refused every connection may get a cancellation alone. The latest failure cannot
+  rule out an earlier lost report (`packages/printing/src/runtime.ts:197–214`).
 - [ ] Use `withRecoverableWrite` to undo only the skipped claim, preserving earlier claim
   stamps. Keep the row (`docs/backlog/printers.md:327`) as `failed` at `MAX_DELIVERY_ATTEMPTS`
   with a distinct skip reason and no retry or delivery stamp. Pull again immediately.
   Exclude skips from `printJobInTrouble`, `recentFailedPrintJobs` and `canResendPrintJob`.
-- [ ] Run `pnpm --filter @waitron/server exec vitest run kitchen-print.claim invoice-print-api --maxWorkers=2`.
+- [ ] Run `pnpm --filter @waitron/server exec vitest run kitchen-print.claim invoice-print-api print-job-trouble print-job-reprint kitchen-print.portions line-recall --maxWorkers=2`.
   Expect the live ID then empty, no false delivery, alert or resend. Check split and partial
   tickets byte for byte. Of two printers, only the one handed the original gets the folded
-  cancellation, even if its report is lost. Verify a recall still prints.
+  cancellation, even if its report is lost. Cover a refused connection and exhausted retries.
+  Skip a recall or HOLD cancellation with its unseen ticket. Keep a recall for live work.
+
+**Limits for the watcher.** Staff-requested copies still print. Undoing Served after a skip
+does not restore the paper or its warning (`working-order-serving.ts:347–357`). If all jobs
+are skipped, the last connection failure can still show until a successful print
+(`printer-job-summaries.ts:37–43`).
 
 **Joint PR** · Check Sam appears once under Ready to hand over and the warning ends above
 Bills at 390 and 1024 px. Send both fixes’ pictures to lane P for a pass before requesting landing.
@@ -60,6 +72,7 @@ tests: 90-220
 files:
 - apps/server/src/invoice-print.ts
 - apps/server/src/kitchen-ticket-claim.ts
+- apps/server/src/kitchen-ticket-document.ts
 - apps/server/src/kitchen-ticket-corrections.ts
 - apps/server/src/kitchen-print.claim.test.ts
 - apps/server/src/print-job-trouble.ts
