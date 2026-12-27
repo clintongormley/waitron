@@ -1,3 +1,4 @@
+import { pricedDishUnit, unitCode, type StaffUnit } from "./staff-unit-names.js";
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { groupCollectionPrices } from "./collection-grouping.js";
 import { newId, type Transaction } from "@waitron/db";
@@ -107,13 +108,14 @@ export async function quoteGuestBasket(
   offers: Awaited<ReturnType<typeof VENUE_SERVICE.listZoneOffers>>,
   routing: PricingRouting,
   order: true | AllergenMap,
-  stage: "ordering" | "paid" = "ordering",
+  stage: "ordering" | "paid" | "split" = "ordering",
 ) {
   const collection = order === true;
   const { menuVersionId, expectedTotal, lines } = input;
   const courses: { courseId: string | null }[] = [];
   let dishCount = 0;
-  const staffLines: {
+  const staffLines: (Partial<StaffUnit> & {
+    setMenuName?: string;
     name: string;
     variant: string | null;
     quantity: number;
@@ -121,7 +123,7 @@ export async function quoteGuestBasket(
     options: string[];
     extras: { name: string; quantity: number }[];
     allergens: AllergenMap;
-  }[] = [];
+  })[] = [];
   const basketLines: TabRoundLine[] = [];
   if (!offers.menus.some((m) => m.id === menuId && m.versionId === menuVersionId))
     return {
@@ -188,6 +190,8 @@ export async function quoteGuestBasket(
         if (requested === basketLines && !collection) {
           dishCount += takesExtras(unit) ? quantity : 1;
           staffLines.push({
+            ...(copy && { setMenuName: copy.name }),
+            ...(!takesExtras(unit) && unitCode(unit.hardwareUnit)),
             name: offer.name,
             variant: variant?.name ?? null,
             price: null,
@@ -222,7 +226,7 @@ export async function quoteGuestBasket(
         const allergens = Object.keys(allergyClashes(canonicalAllergens(declarations), order));
         if (allergens.length) warnings.push({ key, allergens });
       }
-      if (copy) {
+      if (copy && stage !== "split") {
         const offer = setMenuOfferOf(copy);
         if (offer.lines.reduce((n, line) => n + line.count, 0) !== picks.length)
           return refused("choice", key);
@@ -280,6 +284,8 @@ export async function quoteGuestBasket(
         if (row.parentLineId === null) {
           parent++;
           if (requested === basketLines) courses.push({ courseId: row.courseId ?? null });
+          if (requested === basketLines && !collection)
+            Object.assign(staffLines[parent]!, pricedDishUnit(row));
         }
         const i = parents[parent]!;
         if (row.parentLineId !== null || lines[i]!.setMenuId === null)

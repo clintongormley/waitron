@@ -70,7 +70,7 @@ export async function preparePaidGuestOrder(
   const version = offers.menus.find((m) => m.id === menu.running);
   const routing = routingOnce(tx, at);
   const { portions } = checkout.pending as typeof checkout.pending & { portions: string[][] };
-  const available = async (lines: typeof basket.lines) => {
+  const available = async (lines: typeof basket.lines, split = false) => {
     if (!version || menu.state !== "open") return false;
     const { quote } = await quoteGuestBasket(
       tx,
@@ -81,23 +81,28 @@ export async function preparePaidGuestOrder(
       offers,
       routing,
       {},
-      "paid",
+      split ? "split" : "paid",
     );
     return quote.differences.every((d) => d.what === "price");
   };
   if (await available(basket.lines)) return {};
+  const lines = new Map((await readTabLines(tx, checkout.bill)).map((row) => [row.id, row]));
   let index = 0;
   const rejected: string[] = [];
-  const dishes = [];
+  const dishes: { ids: string[]; set: boolean }[] = [];
   for (const line of basket.lines) {
-    const ids = portions.slice(index, index + line.picks.length).flat();
-    index += line.picks.length;
-    dishes.push({ ids, set: line.setMenuId !== null });
-    if (!(await available([line]))) rejected.push(...ids);
+    const parts = line.picks.map(() => portions[index++]!.filter((id) => lines.has(id)));
+    const split = parts.some((ids) => !ids.length);
+    const groups = split ? parts : [parts.flat()];
+    for (const [i, ids] of groups.entries()) {
+      if (!ids.length) continue;
+      dishes.push({ ids, set: !split && line.setMenuId !== null });
+      const pick = split ? { ...line, picks: [line.picks[i]!] } : line;
+      if (!(await available([pick], split))) rejected.push(...ids);
+    }
   }
   if (!rejected.length) return {};
   const guest = await readGuestLanguage(tx, undefined);
-  const lines = new Map((await readTabLines(tx, checkout.bill)).map((row) => [row.id, row]));
   const { setMenus, setMenuCopies } = (
     await readBillsSetMenus(tx, [checkout.bill], "recorded")
   ).get(checkout.bill)!;
@@ -152,7 +157,7 @@ export async function preparePaidGuestOrder(
   await remove(rejected);
   const meal = decimalToCents(await storedOrderTotal(tx, checkout.bill));
   if (!meal && kept.length) {
-    await remove(portions.flat().filter((id) => !rejected.includes(id)));
+    await remove(portions.flat().filter((id) => lines.has(id) && !rejected.includes(id)));
     unavailable.push(...kept.splice(0));
   }
   return { change: { kept, unavailable, empty: meal === 0, meal } };

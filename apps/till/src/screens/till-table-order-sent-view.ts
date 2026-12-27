@@ -103,7 +103,7 @@ export class TableOrderSentView {
                     });
                     return html`<div class="sent-row">
                       <div class="sent-row-open">
-                        ${sentCells(name, dishQuantityText(name, String(line.quantity)), [...line.extras.map(({ name, quantity }) => sentExtraText({ name, perDish: quantity })), ...line.options])}
+                        ${sentCells(name, dishQuantityText(name, String(line.quantity), line), [...line.extras.map(({ name, quantity }) => sentExtraText({ name, perDish: quantity })), ...line.options])}
                         <span class="row-price"
                           >${line.price === null ? nothing : formatMoney(line.price, currentLocale())}</span
                         >

@@ -333,6 +333,7 @@ export class TableOrderPaySummary {
   }
 
   payOffered(): boolean {
+    if (this.screen.billGone !== null && this.screen.orderId === undefined) return false;
     if (!this.screen.canSettle || !this.chargeable()) return false;
     const draftDue = this.#draftBillDue(this.options.draftStore);
     return draftDue === undefined

@@ -1,3 +1,5 @@
+import { holdsPayment } from "./bill-payment-rows.js";
+import { preparePaidGuestOrder } from "./guest-pay-first-settlement.js";
 import { releaseGuestReservations } from "./guest-reservations.js";
 import { IssuanceRefusal, withIssuanceTransaction } from "@waitron/core";
 import { and, eq, sql } from "drizzle-orm";
@@ -102,8 +104,14 @@ export async function settleFromProviderRow(
     provided.resolvedBy === null
   ) {
     const result = await failed();
-    if (payment.phoneId)
-      await releaseGuestReservations(tx, { cancelledBill: payment.workingOrderId });
+    if (payment.phoneId) {
+      await releaseGuestReservations(tx, {
+        cancelledBill: payment.workingOrderId,
+        staffBillEmpty: async () =>
+          !(await holdsPayment(tx, payment.workingOrderId)) &&
+          (await preparePaidGuestOrder(tx, deps.cfg, billPaymentId, now))?.change?.empty === true,
+      });
+    }
     return result;
   }
   // An unaudited failure can be an uncertain charge (SumUp's not-found checkout).

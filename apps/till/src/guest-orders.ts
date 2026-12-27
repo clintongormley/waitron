@@ -2,7 +2,7 @@ import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-request.js";
 import { nothing, type ReactiveControllerHost, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import type { GuestOrder } from "./api/floor-api.js";
-import type { TillApi } from "./api/client.js";
+import type { TableBillNavigationHost } from "./state/till-table-bill-navigation.js";
 import type { CounterError } from "./state/counter-error.js";
 import { tableWarningError } from "./state/refusal-errors.js";
 import { guestApproval } from "./widgets/guest-approval.js";
@@ -20,7 +20,7 @@ export class GuestOrders {
   constructor(
     private host: HTMLElement & ReactiveControllerHost,
     private options: {
-      api(): Pick<TillApi, "answerGuestJob">;
+      table: Pick<TableBillNavigationHost, "api" | "orderScreen" | "loadTabLines">;
       answered(): void;
       setError(error: CounterError | undefined): void;
       message(error: CounterError): string | TemplateResult;
@@ -87,6 +87,11 @@ export class GuestOrders {
     }
   }
 
+  review(orders: GuestOrder[], id: string) {
+    this.#receive(orders);
+    this.#open(orders.find((row) => "alert" in row && row.submissionId === id));
+  }
+
   jobs() {
     return {
       orders: this.#orders,
@@ -114,7 +119,7 @@ export class GuestOrders {
     this.host.requestUpdate();
     this.#failure = undefined;
     try {
-      const api = this.options.api();
+      const api = this.options.table.api();
       const job = { kind, submissionId: id };
       if (kind === "allow") await api.answerGuestJob(order.tableId, job);
       else
@@ -122,6 +127,7 @@ export class GuestOrders {
           signal: AbortSignal.timeout(TABLE_REQUEST_LIMIT_MS),
         });
       this.options.answered();
+      if (this.options.table.orderScreen()) void this.options.table.loadTabLines();
       this.#orders = this.#orders.flatMap((row): GuestOrder[] =>
         row.submissionId !== id
           ? [row]

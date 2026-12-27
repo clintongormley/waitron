@@ -1,6 +1,13 @@
+import { billNoticeText } from "../state/reopened-bill.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
-import { allergenName, centsToDecimal, formatMoney, staffPresentationName } from "@waitron/shared";
+import {
+  guestMenuWords,
+  allergenName,
+  centsToDecimal,
+  formatMoney,
+  staffPresentationName,
+} from "@waitron/shared";
 import { MOVED_PRESS_GUARD_MS, holdPressesWhileBusy } from "@waitron/ui/src/busy-press.js";
 import type { GuestOrder } from "../api/floor-api.js";
 import { scrollingBox } from "@waitron/ui/src/popup-helpers.js";
@@ -130,6 +137,7 @@ export function guestApproval(
     @wt-close=${close}
   >
     <div class="review-summary">
+      ${order.unavailable ? (order.unavailable.length ? html`<div>${billNoticeText({ kind: "unavailable", dishes: order.unavailable }, false)}</div>` : html`<strong>${order.priceChanged ? guestMenuWords(locale, "en").text.priceChanged!.replace("{price}", money(order.cents)) : t("station.order_changed")}</strong>`) : nothing}
       ${reasons.includes("first") ? html`<div><strong>${t("table.first_online")}</strong></div>` : nothing}
       ${reasons.includes("dishes") ? html`<div><strong>${previous.dishes ? fill(countText(previous.dishes, "table.more_items", "table.more_item"), { before: String(previous.dishes), now: String(order.dishes) }) : fill(countText(order.dishes, "table.this_items", "table.this_item"), { now: String(order.dishes) })}</strong></div>` : nothing}
       ${reasons.includes("cents") ? html`<div><strong>${previous.cents ? fill(t("table.more_money"), { before: money(previous.cents), now: money(order.cents) }) : fill(t("table.this_money"), { now: money(order.cents) })}</strong></div>` : nothing}
@@ -139,7 +147,7 @@ export function guestApproval(
       ${order.lines.map((line) => {
         const matches = allergies.filter((code) => Object.hasOwn(line.allergens, code));
         return html`<div class="review-line">
-          ${rowQuantity(quantityText(String(line.quantity)), false)}
+          ${rowQuantity(quantityText(String(line.quantity), line), false)}
           <div>
             ${staffPresentationName({ name: line.name, variantName: line.variant })}
             ${rowMore([...line.extras.map(({ name, quantity }) => sentExtraText({ name, perDish: quantity })), ...line.options])}

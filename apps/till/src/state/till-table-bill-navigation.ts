@@ -9,6 +9,8 @@ import type { TillTableOpening, TillTableOpeningHost } from "./till-table-openin
 import type { WorkingOrderStore } from "./working-order.js";
 
 export interface TableBillNavigationHost extends TillTableOpeningHost {
+  reviewGuestOrder(orders: GuestOrder[], id: string): void;
+  setBillGone(value: import("./reopened-bill.js").BillNotice): void;
   openingTableId(): string | undefined;
   newlySeated(table: TableState): TableParty | null;
   releasedBills(): LocalBill[];
@@ -162,10 +164,24 @@ export class TableBillNavigation {
     this.host.setNewBillsOut(new Set([...this.host.newBillsOut(), party.id]));
     try {
       if (!(await this.#flushBeforeSwitch()) || !live()) return;
-      const { billId } = await this.host.api().payGuestOrder(order.tableId, order.submissionId);
+      const { billId, unavailable, review, allergy } = await this.host
+        .api()
+        .payGuestOrder(order.tableId, order.submissionId);
       if (!live()) return;
-      await this.host.loadPartyBills(undefined, false);
-      if (!live() || !(await this.switchToBill(billId))) return;
+      await this.host.loadPartyBills(undefined, billId === null);
+      if (!live()) return;
+      const notice = unavailable && { kind: "unavailable" as const, dishes: unavailable };
+      if (billId === null) {
+        await this.host.loadTabLines();
+        if (!live()) return;
+        if (review) {
+          const orders = await this.host.api().getGuestOrders();
+          if (live()) this.host.reviewGuestOrder(orders, order.submissionId);
+        } else if (allergy) this.host.setBillGone({ kind: "allergy", dishes: allergy });
+        else if (notice) this.host.setBillGone(notice);
+        return;
+      }
+      if (!(await this.switchToBill(billId))) return;
       if ((await this.host.loadTabLines()) && live() && this.host.activeTabId() === billId)
         await checks.openBillPaying("whole", checks.payLinesOnScreen());
     } catch (error) {

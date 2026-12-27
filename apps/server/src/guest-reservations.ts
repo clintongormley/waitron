@@ -1,4 +1,5 @@
-import { bumpPartyRevision } from "./party-revision.js";
+import { bodyId, object } from "./menu-request-fields.js";
+import { bumpPartyRevision, survivingParty } from "./party-revision.js";
 import {
   workingOrders,
   workingOrderLines,
@@ -19,7 +20,10 @@ export function awaitingReview() {
 
 export async function releaseGuestReservations(
   tx: Transaction,
-  cause: "restore" | "emergency_switch" | { cancelledBill: string },
+  cause:
+    | "restore"
+    | "emergency_switch"
+    | { cancelledBill: string; staffBillEmpty: () => Promise<boolean> },
 ) {
   const cancelledBill = typeof cause === "string" ? undefined : cause.cancelledBill;
   const { pending, acceptedBillId } = guestTableOrders;
@@ -33,7 +37,8 @@ export async function releaseGuestReservations(
       ),
     );
   for (const row of due) {
-    if (row.reason === "staff") continue;
+    const staff = row.reason === "staff";
+    if (staff && (typeof cause === "string" || !(await cause.staffBillEmpty()))) continue;
     if (row.acceptedBillId) {
       const bill = workingOrders;
       const ended = await tx
@@ -73,7 +78,7 @@ export async function releaseGuestReservations(
         .update(guestTableOrders)
         .set({ acceptedBillId: null })
         .where(eq(guestTableOrders.submissionId, row.submissionId));
-      if (cancelledBill && !ended.copied) continue;
+      if (cancelledBill && !ended.copied && !staff) continue;
     }
     await tx
       .update(guestTableOrders)
@@ -87,19 +92,30 @@ export async function abandonUnusedSeat(
   tx: Transaction,
   pending: typeof guestTableOrders.$inferSelect.pending,
 ) {
-  const partyId = pending?.partyId;
-  if (!partyId || pending.visit.partyId) return;
+  if (!pending?.partyId || pending.visit.partyId) return;
+  const partyId = await survivingParty(tx, pending.partyId);
   const bill = workingOrders;
   const abandoned = await tx
     .update(bill)
     .set({ status: "abandoned" })
-    .where(and(eq(bill.source, "customer"), unusedSeat(tx, partyId)))
+    .where(and(eq(bill.source, "customer"), unusedSeat(tx, partyId, pending)))
     .returning({ id: bill.id })
     .get();
   if (abandoned) await bumpPartyRevision(tx, partyId);
 }
 
-export function unusedSeat(tx: Transaction, partyId: string, joinedBill?: string) {
+export function unusedSeat(
+  tx: Transaction,
+  partyId: string,
+  pending: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
+) {
+  // Joining renumbers the scanned party’s empty bill.
+  const selected = object(object(pending.body.table, "table").bill, "table.bill");
+  const joinedBill =
+    partyId !== pending.partyId && "billId" in selected
+      ? bodyId(selected.billId, "billId")
+      : undefined;
+
   const bill = workingOrders;
   return and(
     eq(bill.partyId, partyId),

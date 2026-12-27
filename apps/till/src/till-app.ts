@@ -1201,7 +1201,6 @@ export class TillApp extends TillStartup {
     this.#partylessDining = null;
     this.#syncPartylessDraft();
   }
-
   readonly #openingHost: TableBillNavigationHost = {
     api: () => this.api,
     updated: () => this.updateComplete,
@@ -1294,6 +1293,8 @@ export class TillApp extends TillStartup {
     requestLeave: (proceed) => this.#requestLeave(proceed),
     orderScreen: () => this.renderRoot.querySelector("till-table-order-screen"),
     partyBills: () => this.partyBills,
+    reviewGuestOrder: (orders, id) => this.guestOrderFlow.review(orders, id),
+    setBillGone: (value) => (this.billGone = value),
     showBills: (bills) => {
       this.partyBills = bills;
       this.errorKey = undefined;
@@ -1309,7 +1310,6 @@ export class TillApp extends TillStartup {
   };
   readonly #tableOpener = new TillTableOpening(this.#openingHost);
   readonly #billNavigation = new TableBillNavigation(this.#openingHost, this.#tableOpener);
-
   // A refusal waits for floor reads, so give them the same deadline as a floor poll.
   readonly #tableSplit = new TillTableSplit(FLOOR_POLL_LIMIT_MS, {
     api: () => this.api,
@@ -1450,7 +1450,7 @@ export class TillApp extends TillStartup {
   }
   @state() private pinClockNotice?: StaffNotice;
   private readonly guestOrderFlow = new GuestOrders(this, {
-    api: () => this.api,
+    table: this.#openingHost,
     answered: () => this.#equipmentFlow.orderAnswered(),
     setError: (error) => (this.errorKey = error),
     message: (error) => errorText(error, this.tableMenus, this.tables),

@@ -1,3 +1,4 @@
+import { payPortionGroups } from "./items-paid.js";
 import type { BillPaying } from "./table-pay-quote.js";
 import type { TillApi } from "../api/client.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
@@ -211,4 +212,18 @@ export function followEarlierCards(host: ReactiveControllerHost & { earlierCards
     hostDisconnected: close,
   });
   return state;
+}
+
+export function removedNotice(before: BillPaying["lines"], remaining: { id: string }[] = []) {
+  const gone = before.filter((line) => !remaining.some((row) => row.id === line.lineId));
+  const dishes = payPortionGroups(gone).map((group) => {
+    const { name, quantity, unitName, hardwareUnit } = group[0]!;
+    return {
+      name,
+      quantity: group.length > 1 ? group.length : Number(quantity),
+      unitName,
+      hardwareUnit,
+    };
+  });
+  return dishes.length ? { kind: "unavailable" as const, dishes } : undefined;
 }

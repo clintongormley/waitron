@@ -148,6 +148,17 @@ export const tableOrderScreenStyles = css`
     margin: 0;
     padding: var(--wt-space-2) var(--wt-space-3);
   }
+  .bill-gone [data-allergy] {
+    color: var(--wt-color-danger);
+  }
+  .bill-gone strong {
+    display: block;
+    padding-block-end: var(--wt-space-2);
+  }
+  .bill-gone strong + strong:not([data-allergy]) {
+    display: inline-block;
+    padding-block-end: var(--wt-space-1);
+  }
   .print-problem {
     display: flex;
     align-items: center;

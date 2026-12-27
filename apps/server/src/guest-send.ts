@@ -21,6 +21,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import {
+  staffPresentationName,
   addDecimal,
   decimal,
   decimalToCents,
@@ -87,7 +88,7 @@ export async function tableOrderTarget(
   at: Date,
   billId: string | undefined,
   send: boolean,
-  options: TableOptions & { paying?: boolean; newRound?: boolean } = {},
+  options: TableOptions & { paying?: boolean | "staff"; newRound?: boolean } = {},
   knownSeated = false,
   named = false,
 ) {
@@ -109,9 +110,9 @@ export async function tableOrderTarget(
     },
     options.booking,
   );
-  if (options.paying && header.ordering.state === "outside_hours")
-    refuse(409, "order.changed", refused("time_closed"));
-  if (header.ordering.state !== "open") refuse(409, "table.not_open", header.ordering);
+  if (options.paying && header.ordering.state === "outside_hours") {
+    if (options.paying !== "staff") refuse(409, "order.changed", refused("time_closed"));
+  } else if (header.ordering.state !== "open") refuse(409, "table.not_open", header.ordering);
   if (header.payFirst && !(await options.payFirstAvailable?.(tx)))
     refuse(409, "ordering.not_open", { state: "off", opensAt: null });
   if (!billId) {
@@ -228,16 +229,18 @@ export async function quoteTableOrder(
   deps: TableDeps & { paying?: boolean },
   pass: string,
   value: unknown,
-  send: boolean,
+  send: boolean | "review" | "recheck",
 ): Promise<
   Awaited<ReturnType<typeof tableOrderTarget>> &
     Awaited<ReturnType<typeof quoteGuestBasket>> & {
+      input: ReturnType<typeof guestBasket>;
       party: ReturnType<typeof partyAnswer>;
       allergyCodes: string[] | null;
       billName: string | null;
       guestPosition: number;
     }
 > {
+  const review = typeof send === "string";
   const { table, submissionId, ...basket } = object(value, "body");
   if (send || submissionId !== undefined) submission(submissionId);
   const row = object(table, "table");
@@ -264,12 +267,13 @@ export async function quoteTableOrder(
     deps.ring,
     pass,
     at,
-    id,
-    send,
-    { ...deps, newRound: !deps.paying },
-    knownSeated,
+    review ? undefined : id,
+    send === true,
+    send === "recheck" ? { ...deps, paying: "staff" } : { ...deps, newRound: !deps.paying },
+    review || knownSeated,
     billName !== null,
   );
+  if (review && !target.header.payFirst) refuse(409, "table.not_open", target.header.ordering);
   if (send && target.billId) await refuseEarlierDaysDish(tx, deps.cfg, target.billId);
   const party = partyAnswer(row.party);
   if (send && target.header.askGuests && party?.guests == null)
@@ -278,6 +282,8 @@ export async function quoteTableOrder(
   const zone = target.header.place;
   const { menu } = target;
   const offers = await VENUE_SERVICE.listZoneOffers(tx, zone, { at });
+  if (send === "recheck")
+    input.menuVersionId = offers.menus.find((m) => m.id === menu)?.versionId ?? input.menuVersionId;
   const saved = target.partyId
     ? await VENUE_SERVICE.readPartyAllergy(tx, target.partyId)
     : { guests: [], answer: null };
@@ -296,6 +302,7 @@ export async function quoteTableOrder(
           allergies,
         );
   if (
+    send !== "recheck" &&
     target.header.payFirst &&
     result.quote.total === "0.00" &&
     result.quote.differences.every((d) => d.what === "price")
@@ -314,7 +321,7 @@ export async function quoteTableOrder(
         addDecimal(before, decimal(result.quote.total)),
       );
   }
-  if (send) {
+  if (send && send !== "recheck") {
     const { quote } = result;
     if (missedWarning(row.warnings, quote.warnings) || quote.differences.length)
       refuse(409, "order.changed", quote);
@@ -322,6 +329,7 @@ export async function quoteTableOrder(
   const allergyCodes = party || saved.answer ? Object.keys(allergies) : null;
   return {
     ...result,
+    input,
     ...target,
     party,
     allergyCodes,
@@ -432,12 +440,13 @@ export function acceptTableOrder(
       );
       const row = await tx.select().from(guestTableOrders).where(key).get();
       if (!row?.pending || row.pending.approved) refuse(409, "order.not_waiting", {});
-      const { visit, body, partyId } = row.pending;
+      const { visit, body, partyId, details } = row.pending;
+      const review = details.reviewedAt !== undefined;
       const pass = await visitPass(tx, deps.ring, visit);
       const at = deps.now();
       const checked = await tableAnswer(async () => {
         let request = body;
-        let expectedParty = partyId;
+        let expectedParty = review && partyId ? await survivingParty(tx, partyId) : partyId;
         if (!partyId) {
           const current = await resolveVisit(tx, deps.ring, pass, at.getTime());
           if (!current.error && current.partyId) {
@@ -451,7 +460,8 @@ export function acceptTableOrder(
             }
           }
         }
-        const order = await quoteTableOrder(tx, { ...deps, now: () => at }, pass, request, true);
+        const current = { ...deps, now: () => at };
+        const order = await quoteTableOrder(tx, current, pass, request, review ? "review" : true);
         if (order.partyId !== expectedParty || order.tableId !== row.tableId)
           refuse(410, "visit.ended", {});
         return order;
@@ -466,10 +476,13 @@ export function acceptTableOrder(
           .update(guestTableOrders)
           .set({ pending: null, reason: checked.error.code })
           .where(key);
+        await abandonUnusedSeat(tx, row.pending);
         return checked;
       }
       if (checked.header.payFirst) {
-        const { partyId, billId } = await prepareParty(tx, deps, checked, at);
+        const { partyId, billId } = review
+          ? { partyId: row.pending.partyId, billId: undefined }
+          : await prepareParty(tx, deps, checked, at);
         const seated = billId
           ? { ...body, table: { ...object(body.table, "table"), bill: { billId } } }
           : body;
@@ -586,6 +599,92 @@ export function payGuestOrder(
       const row = await tx.select().from(guestTableOrders).where(key).get();
       if (!row?.pending?.approved) refuse(409, "order.not_waiting", {});
       const pass = await visitPass(tx, deps.ring, row.pending.visit);
+      if (!row.acceptedBillId) {
+        const at = deps.now();
+        const current = { ...deps, now: () => at };
+        const { body, details, partyId } = row.pending;
+        const first = await quoteTableOrder(tx, current, pass, body, "recheck");
+        if (
+          first.tableId !== tableId ||
+          !partyId ||
+          first.partyId !== (await survivingParty(tx, partyId))
+        )
+          refuse(410, "visit.ended", {});
+        const { input: basket, quote } = first;
+        const { menuVersionId } = basket;
+        const unavailable: NonNullable<typeof details.unavailable> = [];
+        const changes = quote.differences.filter((d) => d.what !== "price");
+        if (changes.some((d) => d.key === null && d.what !== "time_closed"))
+          refuse(409, "order.changed", quote);
+        const removed = new Set(changes.map((d) => d.key));
+        let index = 0;
+        const dishes = (body.dishes as unknown[]).filter((_, i) => {
+          const line = basket.lines[i]!;
+          const { setMenuName, name, variant, quantity, unitName, hardwareUnit } =
+            details.lines[index]!;
+          index += line.picks.length;
+          if (quote.total !== "0.00" && !removed.has(line.key)) return true;
+          const label = staffPresentationName({ name, variantName: variant });
+          unavailable.push(
+            setMenuName
+              ? { name: setMenuName, quantity: 1 }
+              : { name: label, quantity, unitName, hardwareUnit },
+          );
+          return false;
+        });
+        if (!dishes.length) {
+          await abandonUnusedSeat(tx, row.pending);
+          await tx.update(guestTableOrders).set({ pending: null, reason: "withdrawn" }).where(key);
+          return { billId: null, unavailable };
+        }
+        const revised = { ...body, dishes, menuVersionId, expectedTotal: quote.total };
+        const order = removed.size
+          ? await quoteTableOrder(tx, current, pass, revised, "recheck")
+          : first;
+        const shown = object(body.table, "table").warnings;
+        if (missedWarning(shown, order.quote.warnings)) {
+          const keys = order.input.lines.flatMap((l) => l.picks.map(() => l.key));
+          const allergy = order.staffLines.flatMap(({ name, variant, allergens }, i) => {
+            const warning = order.quote.warnings.find((w) => w.key === keys[i]);
+            if (!warning || !missedWarning(shown, [warning])) return [];
+            const codes = warning.allergens.filter((code) => Object.hasOwn(allergens, code));
+            const label = staffPresentationName({ name, variantName: variant });
+            return codes.length ? [{ name: label, allergens, codes }] : [];
+          });
+          await abandonUnusedSeat(tx, row.pending);
+          await tx.update(guestTableOrders).set({ pending: null, reason: "withdrawn" }).where(key);
+          return { billId: null, allergy };
+        }
+        const priceChanged = body.expectedTotal !== quote.total;
+        if (
+          removed.size ||
+          priceChanged ||
+          order.staffLines.some((line, i) => line.price !== details.lines[i]?.price)
+        ) {
+          const pending = {
+            visit: row.pending.visit,
+            partyId: row.pending.partyId,
+            body: revised,
+            details: {
+              ...details,
+              reviewedAt: at.toISOString(),
+              priceChanged,
+              lines: order.staffLines,
+              allergies: order.allergyCodes,
+              reasons: [],
+              unavailable,
+            },
+          };
+          const values = { pending, ...orderAmounts(order) };
+          await tx.update(guestTableOrders).set(values).where(key);
+          return { billId: null, review: true, unavailable };
+        }
+        if (body.menuVersionId !== menuVersionId)
+          await tx
+            .update(guestTableOrders)
+            .set({ pending: { ...row.pending, body: revised } })
+            .where(key);
+      }
       const billId = await reserveApprovedOrder(tx, deps, pass, submissionId, tableId);
       await tx.update(guestTableOrders).set({ reason: "staff" }).where(key);
       return { billId };
@@ -609,16 +708,10 @@ export async function reserveApprovedOrder(
   const partyId = row.pending.partyId && (await survivingParty(tx, row.pending.partyId));
   if (!partyId || visit.partyId !== partyId || visit.tableId !== row.tableId)
     refuse(410, "visit.ended", {});
-  // Joining renumbers the scanned party’s empty bill.
-  const selected = object(object(body.table, "table").bill, "table.bill");
-  const joinedBill =
-    partyId !== row.pending.partyId && "billId" in selected
-      ? bodyId(selected.billId, "billId")
-      : undefined;
   const seat = await tx
     .select({ id: workingOrders.id })
     .from(workingOrders)
-    .where(unusedSeat(tx, partyId, joinedBill))
+    .where(unusedSeat(tx, partyId, row.pending))
     .get();
   const billId =
     seat?.id ??
@@ -688,18 +781,15 @@ function orderAmounts(order: Awaited<ReturnType<typeof quoteTableOrder>>) {
 
 export function declineTableOrder(tx: Transaction, tableId: string, submissionId: string) {
   return tableAnswer(async () => {
-    const [closed] = await tx
-      .update(guestTableOrders)
-      .set({ pending: null, reason: "declined" })
-      .where(
-        and(
-          eq(guestTableOrders.tableId, tableId),
-          eq(guestTableOrders.submissionId, submissionId),
-          awaitingReview(),
-        ),
-      )
-      .returning({ id: guestTableOrders.submissionId });
-    if (!closed) refuse(409, "order.not_waiting", {});
+    const key = and(
+      eq(guestTableOrders.tableId, tableId),
+      eq(guestTableOrders.submissionId, submissionId),
+      awaitingReview(),
+    );
+    const row = await tx.select().from(guestTableOrders).where(key).get();
+    if (!row) refuse(409, "order.not_waiting", {});
+    await tx.update(guestTableOrders).set({ pending: null, reason: "declined" }).where(key);
+    await abandonUnusedSeat(tx, row.pending);
     return { state: "declined", submissionId } as const;
   });
 }
@@ -737,10 +827,10 @@ async function visitOrder(
       return { state: "bill", submissionId, billId: row.acceptedBillId } as const;
     if (!withdraw || !approved || row.acceptedBillId)
       return { state: "pay", submissionId } as const;
-    await abandonUnusedSeat(tx, row.pending);
   }
   if (row.pending && withdraw) {
     await tx.update(guestTableOrders).set({ pending: null, reason: "withdrawn" }).where(key);
+    await abandonUnusedSeat(tx, row.pending);
     return { state: "withdrawn", submissionId } as const;
   }
   if (row.pending) return { state: "waiting", submissionId } as const;

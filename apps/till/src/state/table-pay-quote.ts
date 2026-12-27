@@ -75,6 +75,8 @@ export interface BillPaying extends PayingOrder {
   ownInvoice?: ItemsInvoice;
   /** The printed bill this window paid from was credited and reopened as the bill it is now on. */
   credited?: BillNotice;
+  cancellingOnline?: PayDialog.PayLine[];
+  removed?: BillNotice;
   busy: boolean;
 }
 

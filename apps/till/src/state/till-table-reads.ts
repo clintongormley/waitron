@@ -1,3 +1,4 @@
+import { removedNotice } from "./pending-card-watch.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { TableAllergy } from "../screens/table-allergy.js";
@@ -743,7 +744,13 @@ export class TillTableReads {
         (bill) => bill.workingOrderId === gone && bill.billNumber !== null,
       );
       const shown = paidAfterSplit ? undefined : bills.find((bill) => bill.workingOrderId === next);
-      this.host.setBillGone(noticeAfterGone(reopened, gone, bills, was, shown));
+      const removed =
+        paying?.billId === gone &&
+        paying.cancellingOnline &&
+        bills.some((b) => b.workingOrderId === gone && b.status === "abandoned")
+          ? removedNotice(paying.cancellingOnline)
+          : undefined;
+      this.host.setBillGone(removed ?? noticeAfterGone(reopened, gone, bills, was, shown));
       if (sync !== undefined && sync.billId === gone) {
         this.host.tableDraftFlow.drop();
         this.leftBillDrafts.set(

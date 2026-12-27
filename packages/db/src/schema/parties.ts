@@ -177,13 +177,24 @@ export const guestTableOrders = table(
       approved?: true;
       details: {
         arrivedAt: string;
+        reviewedAt?: string;
+        priceChanged?: boolean;
         reasons: string[];
+        unavailable?: {
+          name: string;
+          quantity: number;
+          unitName?: Record<string, string>;
+          hardwareUnit?: import("@waitron/shared").HardwareUnit;
+        }[];
         previous: { dishes: number; cents: number };
         guests: number | null;
         allergies: string[] | null;
         lines: {
           name: string;
+          setMenuName?: string;
           variant: string | null;
+          unitName?: Record<string, string>;
+          hardwareUnit?: import("@waitron/shared").HardwareUnit;
           quantity: number;
           price: string | null;
           options: string[];
