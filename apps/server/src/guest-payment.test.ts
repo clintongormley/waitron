@@ -261,7 +261,9 @@ it("counts a staff takeover for ten minutes and permits a dish during a fixed ph
     }),
   ).toMatchObject({ status: 200 });
   const count = (minutes: number) =>
-    inTx(venue, (tx) => recentTableOrders(tx, tableId, new Date(Date.now() + minutes * 60000)));
+    inTx(venue, async (tx) =>
+      recentTableOrders(tx, tableId, new Date(Date.now() + minutes * 60000)),
+    );
   expect(await count(1)).toEqual({ dishes: 1, cents: 2000 });
   expect.soft(await count(10)).toEqual({ dishes: 0, cents: 0 });
   const { write, press, origin } = phoneCheckout(venue, deps.ring, { billId }, "5.00", "0.00");
