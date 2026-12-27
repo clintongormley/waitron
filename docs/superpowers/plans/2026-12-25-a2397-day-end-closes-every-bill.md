@@ -266,6 +266,7 @@ files:
 - docs/superpowers/plans/2026-11-19-adviser-advances.md
 - docs/superpowers/plans/2026-12-08-f-overpaid-advance-correction.md
 - docs/superpowers/plans/2026-12-08-one-refund-window.md
+- docs/superpowers/plans/2026-12-25-c-a2395-booking-refund.md
 - docs/superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md
 ```
 
