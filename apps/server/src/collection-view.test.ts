@@ -57,6 +57,7 @@ import {
   floorZones,
   products,
   sales,
+  saleLines,
   saleVoids,
   tenders,
   saveSettings,
@@ -368,6 +369,15 @@ it.each(["email", "disabled", "refused", "no printer"])(
     const result = { order: await response.json() };
     expect(result).toMatchObject({ order: { dishes: (await view(id, "ca")).dishes } });
     expect(result).toMatchObject({ order: { state: "cancelled", refunded: null, paid: "25.00" } });
+    const history = (state: string) => ({
+      history: {
+        total: "0.00",
+        payments: [
+          { method: "card", applied: "25.00", refunds: [{ state, appliedAmount: "25.00" }] },
+        ],
+      },
+    });
+    expect(result.order).toMatchObject(history("pending"));
     await suite.db
       .update(workingOrders)
       .set({ beforeRestore: true })
@@ -410,7 +420,7 @@ it.each(["email", "disabled", "refused", "no printer"])(
         .run(sql`update outgoing_mail set status = 'rejected', failure_code = 'mail.address_refused'
       where subject_id in (select id from invoice_deliveries where sale_id = ${original!.id})`);
     await recoverTenderRefunds(deps);
-    expect(await view(id)).toMatchObject({ refunded: "25.00" });
+    expect(await view(id)).toMatchObject({ refunded: "25.00", ...history("completed") });
     expect(await suite.db.select().from(invoiceCorrections)).toMatchObject([{ state: "filed" }]);
     expect(await file()).toBe(false);
     const corrections = await suite.db
@@ -783,15 +793,20 @@ async function paidThroughSumUp() {
       url,
       body,
     );
-  /** Previews a goodwill refund of 5.00 to the card on `from`; each call of the answer sends the same
+  /** Previews a refund of 5.00 to the card on `from`; each call of the answer sends the same
    * press. */
-  const goodwill = async (from: ReturnType<typeof box>) => {
+  const giveFive = async (from: ReturnType<typeof box>, lineId?: string) => {
     const { venue } = lunch;
     const provider = vi.spyOn(venue.pool, "get").mockResolvedValue(from.sumup);
     onTestFinished(() => provider.mockRestore());
     const [tender] = await db.select().from(tenders);
     const url = `/api/transactions/${tender!.saleId}/give-back`;
-    const request = { purpose: "goodwill", amount: "5.00", extra: "0.00", way: tender!.id };
+    const request = {
+      ...(lineId ? { purpose: "dishes", lineIds: [lineId] } : { purpose: "goodwill" }),
+      amount: "5.00",
+      extra: "0.00",
+      way: tender!.id,
+    };
     const preview = await ask("POST", `${url}/preview`, request);
     const [reason] = db.all<{ id: string }>(sql`select id from adjustment_reasons limit 1`);
     const body = {
@@ -814,7 +829,7 @@ async function paidThroughSumUp() {
       return answer;
     };
   };
-  return { id, key, client, box, outside, give, ask, goodwill };
+  return { id, key, client, box, outside, give, ask, giveFive };
 }
 
 it("says the money is back when the guest presses again on the box that took over", async () => {
@@ -991,10 +1006,56 @@ it("owes the guest a cancelled order's money, unsent, when SumUp gives no answer
   });
 });
 
+it("shows the lower dish price while the card refund is pending", async () => {
+  const { id, box, giveFive, client } = await paidThroughSumUp();
+  const [line] = await suite.db.select().from(saleLines);
+  const from = box();
+  const press = await giveFive(from, line!.id);
+  client.scriptNextSendRefund({ made: "REFUNDED", throws: true });
+  await press();
+  expect(await view(id)).toMatchObject({
+    history: { total: "20.00", payments: [{ refunds: [{ state: "pending" }] }] },
+    dishes: [{ price: "20.00" }],
+  });
+});
+
+it("does not describe a reduction on a named dish as goodwill", async () => {
+  const { id, box, giveFive } = await paidThroughSumUp();
+  const [line] = await suite.db.select().from(saleLines);
+  const from = box();
+  const press = await giveFive(from, line!.id);
+  expect((await press()).status).toBe(200);
+  expect(await from.corrections()).toEqual([{ total: -500 }]);
+  const { history, dishes } = await view(id);
+  expect(dishes).toMatchObject([{ price: "20.00" }]);
+  expect(history).toMatchObject({ total: "20.00" });
+  expect(history).not.toHaveProperty("reduction");
+});
+
+it("keeps a goodwill reduction separate from the price of a paid dish", async () => {
+  const { id, box, giveFive } = await paidThroughSumUp();
+  const from = box();
+  const press = await giveFive(from);
+  expect((await press()).status).toBe(200);
+  expect(await from.corrections()).toEqual([{ total: -500 }]);
+  expect(await view(id)).toMatchObject({
+    dishes: [{ price: "25.00" }],
+    history: {
+      reduction: "5.00",
+      total: "20.00",
+      payments: [{ applied: "25.00", refunds: [{ state: "completed", appliedAmount: "5.00" }] }],
+    },
+  });
+  await from.cancel();
+  const cancelled = await view(id);
+  expect(cancelled).toMatchObject({ state: "cancelled", history: { total: "0.00" } });
+  expect(cancelled.history).not.toHaveProperty("reduction");
+});
+
 it("says nothing was returned after only an ordinary failure", async () => {
-  const { client, box, ask, goodwill } = await paidThroughSumUp();
+  const { client, box, ask, giveFive } = await paidThroughSumUp();
   client.scriptNextSendRefund({ httpStatus: 409 });
-  const pressed = await goodwill(box());
+  const pressed = await giveFive(box());
   expect((await pressed()).json).toMatchObject({ refusal: { code: "give_back.refund_failed" } });
   client.scriptNextSendRefund({ httpStatus: 409 });
   await box().cancel();
@@ -1059,6 +1120,18 @@ it("counts this box's own card refund apart from what SumUp's app returned", asy
     json: { state: "failed", returned: "15.00" },
   });
   expect(client.sendRefundCalls).toHaveLength(2);
+  expect(await view(id)).toMatchObject({
+    history: {
+      payments: [
+        {
+          refunds: [
+            { state: "completed", appliedAmount: "10.00" },
+            { state: "completed", appliedAmount: "15.00", completedAt: expect.any(String) },
+          ],
+        },
+      ],
+    },
+  });
   expect(await box().says()).toMatchObject({
     alerts: [returnedAlert(id, "15.00")],
     guest: { refunded: "25.00", refundedCash: null, refundDeclined: null },
@@ -1115,10 +1188,10 @@ it("raises one alert for the return, which a person marks handled without changi
 
 it("alerts when the order is cancelled after its payment was seen returned", async () => {
   const { venue } = lunch;
-  const { id, client, box, outside, goodwill } = await paidThroughSumUp();
+  const { id, client, box, outside, giveFive } = await paidThroughSumUp();
   outside("25.00");
   const cancelling = box();
-  const press = await goodwill(cancelling);
+  const press = await giveFive(cancelling);
   const said = {
     status: 200,
     json: {
@@ -1354,7 +1427,27 @@ it("gives each order the state it is in now, also when its send is repeated", as
   };
   const unpaid = { number: null, paid: "0.00" };
   const waiting = { state: "waiting_for_payment", ...unpaid };
-  const received = { state: "received", number: expect.any(Number), paid: "25.00", payBy: null };
+  const received = {
+    state: "received",
+    number: expect.any(Number),
+    paid: "25.00",
+    payBy: null,
+    history: {
+      timeZone: expect.any(String),
+      tips: "0.00",
+      payments: [
+        {
+          state: "received",
+          method: "card",
+          applied: "25.00",
+          tip: "0.00",
+          refunds: [],
+          createdAt: expect.any(String),
+          receivedAt: expect.any(String),
+        },
+      ],
+    },
+  };
   const expired = { state: "expired", ...unpaid, payBy: null };
   const payBy = at("12:40").toISOString();
   const states: [string, string, (id: string) => Promise<unknown>, object][] = [
@@ -1508,11 +1601,57 @@ it("lists dishes and set menus with their choices, adding up to the total", asyn
   const choices = ["Pink", formatNameWithQuantity("2", customerNameOf("Small beer"))];
   const dishes = [
     { name: customerNameOf("Steak"), choices, quantity: 2, price: "56.00" },
-    { name: "Lunch deal", choices: [customerNameOf(TORTE)], quantity: 1, price: "14.00" },
+    {
+      name: "Lunch deal",
+      choices: [formatNameWithQuantity("1", customerNameOf(TORTE), "", true)],
+      quantity: 1,
+      price: "14.00",
+    },
   ];
   expect(await view(id)).toMatchObject({ dishes, total: "70.00" });
   await pay(id, "70.00");
   expect(await view(id)).toMatchObject({ state: "received", dishes, total: "70.00" });
+  const other = await place({ ...body, submissionId: randomUUID() });
+  const { cancelPortions } = await import("./order-portions.js");
+  const { deleteDishes } = await import("./working-order-removal.js");
+  await withTransaction(suite.db, async (tx) => {
+    const [first] = await tx
+      .select()
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, other))
+      .orderBy(workingOrderLines.lineNo);
+    const lineId = first!.id;
+    const { operatorId } = lunch.venue;
+    await cancelPortions(
+      tx,
+      other,
+      [lineId],
+      operatorId,
+      new Map([[lineId, { voidedQuantity: 1000 }]]),
+    );
+    await deleteDishes(tx, other, [{ id: lineId, started: false }], operatorId);
+  });
+  expect(await view(other)).toMatchObject({
+    dishes: [{ ...dishes[0], quantity: 1, price: "28.00" }, dishes[1]],
+    cancelledDishes: [{ name: customerNameOf("Steak"), choices, quantity: 1, price: "0.00" }],
+  });
+});
+
+it("counts a dish taken off a reopened collection only once", async () => {
+  const { reopenInPlace } = await import("./testing/split-after-print-fixture.js");
+  const { cancelItemForTest } = await import("./testing/cancel-line.js");
+  const id = await place(order(await publish(), [steak(2)], "50.00"));
+  await pay(id, "50.00");
+  const { venue } = lunch;
+  const reply = await reopenInPlace(venue, id);
+  expect(reply.status, JSON.stringify(reply.json)).toBe(200);
+  await withTransaction(suite.db, (tx) =>
+    cancelItemForTest(tx, venue.cfg, id, 1, undefined, venue.adminId),
+  );
+  expect(await view(id)).toMatchObject({
+    dishes: [{ quantity: 1, price: "25.00" }],
+    cancelledDishes: [{ quantity: 1, price: "0.00" }],
+  });
 });
 
 const inEach = (text: string, en = `${text} en`) => ({ es: `${text} es`, ca: `${text} ca`, en });
@@ -1580,7 +1719,12 @@ it("names a dish, variant, answer, extra and set menu in the guest's language, f
       quantity: 2,
       price: "56.00",
     },
-    { name: `Deal ${language}`, choices: [`Cake ${language}`], quantity: 1, price: "14.00" },
+    {
+      name: `Deal ${language}`,
+      choices: [formatNameWithQuantity("1", `Cake ${language}`, "", true)],
+      quantity: 1,
+      price: "14.00",
+    },
   ];
   const shown = async () => {
     const seen: object[] = [];
@@ -1608,7 +1752,10 @@ it("names a dish, variant, answer, extra and set menu in the guest's language, f
     name: "Sirloin en (Big en)",
     choices: ["Pink es", two("Beer en")],
   });
-  expect(deal).toMatchObject({ name: "Deal en", choices: ["Cake es"] });
+  expect(deal).toMatchObject({
+    name: "Deal en",
+    choices: [formatNameWithQuantity("1", "Cake es", "", true)],
+  });
 });
 
 it("keeps apart what differs under one English name, and names a dish made into a set menu", async () => {
@@ -1642,9 +1789,9 @@ it("keeps apart what differs under one English name, and names a dish made into 
   const steaks = [rare!, rare!, well!, { ...rare!, extras: beers }];
   const cooked = ["2, Steak en, Same", "1, Steak en, Same", `1, Steak en, Same, ${two("Beer en")}`];
   expect.soft(await names("103.00", ...steaks)).toEqual(cooked);
-  const deals = ["2, Deal en, Same", "1, Deal en, Same"];
+  const deals = ["2, Deal en, Same\u00a0×\u00a01", "1, Deal en, Same\u00a0×\u00a01"];
   expect.soft(await names("42.00", deal(), deal(octopus), deal())).toEqual(deals);
-  expect.soft(await names("14.00", dish(TORTE))).toEqual(["1, Deal en, Same"]);
+  expect.soft(await names("14.00", dish(TORTE))).toEqual(["1, Deal en, Same\u00a0×\u00a01"]);
 });
 
 it("keeps the saved name of each half and extra with no text in the guest's or the new default language", async () => {

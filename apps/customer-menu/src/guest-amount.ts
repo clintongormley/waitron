@@ -115,35 +115,24 @@ function amountLabel(
   };
 }
 
-export function cutButton(
+export function basketDraft(
   dish: DishDraft["dish"],
   entry: DishEntry,
   language: string,
-  name: string,
-  remove: string | undefined,
-  edit: (event: MouseEvent, draft: DishDraft) => void,
-  cancel: () => void,
-) {
-  const { code, stored, amount } = cutLabel(dish, entry, language);
-  return html`<wt-button
-    class="add-dish"
-    variant="secondary"
-    aria-label=${remove ? remove.replace("{dish}", name) : name + " (" + amount + ")"}
-    @click=${(event: MouseEvent) => {
-      if (remove) return cancel();
-      edit(event, {
-        dish,
-        picks: structuredClone(entry.picks),
-        count: 1,
-        raw: code ? typedFromStored(stored, code) : stored,
-      });
-    }}
-    >${remove ? remove.replace("{dish}", dish.name) : amount}</wt-button
-  >`;
+  id: string,
+): DishDraft {
+  const { code, stored } = cutLabel(dish, entry, language);
+  return {
+    dish,
+    id,
+    picks: structuredClone(entry.picks),
+    count: entry.unitId ? 1 : entry.count,
+    raw: code ? typedFromStored(stored, code) : stored,
+  };
 }
 
 export function removeCut(
-  { id, dish }: DishDraft,
+  { id, dish }: { id?: string; dish: { name: string } },
   text: Record<string, string>,
   remove: (id: string) => void,
 ) {

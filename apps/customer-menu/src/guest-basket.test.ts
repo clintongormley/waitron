@@ -62,23 +62,25 @@ it("keeps a flat order on the phone and lets the guest remove the last dish", as
   const row = customer.shadowRoot!.querySelector(".order-line")!;
   expect.soft(parseFloat(getComputedStyle(row).fontSize)).toBe(16);
   expect
-    .soft(button("Soup (2)").element().getBoundingClientRect().width)
+    .soft(button("Change Soup").element().getBoundingClientRect().width)
     .toBeGreaterThanOrEqual(44);
   expect(button("Decrease Bread").query()).toBeNull();
-  await button("Bread (1)").click();
+  await button("Change Bread").click();
   await button("Decrease Bread").click();
+  await button("Remove dish").click();
   await button("Back to menu").click();
   await button("View order (2) €8.30").click();
-  await button("Soup (2)").click();
+  await button("Change Soup").click();
   await button("Decrease Soup").click();
   await button("Decrease Soup").click();
+  await button("Remove dish").click();
   await expect.element(button("Add Soup")).toBeVisible();
   expect(traffic).not.toHaveBeenCalled();
   expect(page.getByRole("button", { name: /View order/ }).query()).toBeNull();
 });
 
 it.each([370, 320])(
-  "puts the count between the name and the price, and opens it below them, at %s px",
+  "makes the whole row editable and keeps the price clear of a long name, at %s px",
   async (width) => {
     const size = [innerWidth, innerHeight] as const;
     await page.viewport(width, 800);
@@ -106,26 +108,17 @@ it.each([370, 320])(
       range.selectNodeContents(element);
       return range.getClientRects()[0]!;
     };
-    const middle = ({ top, height }: DOMRect) => top + height / 2;
-    const [name, count, price] = [...rows[0]!.children];
-    expect(count!.getAttribute("aria-label")).toBe(long + " (1)");
-    expect(box(name!).right + 8).toBeCloseTo(box(count!).left, 0);
-    expect(box(count!).right + 8).toBeCloseTo(box(price!).left, 0);
-    expect(box(count!).left).toBe(box(rows[1]!.children[1]!).left);
+    const [name, price] = [...rows[0]!.children];
+    const edit = button("Change " + long).element();
+    expect(name!.textContent).toMatch(/×\s1/);
+    expect(box(edit).width).toBe(box(rows[0]!).width);
+    expect(box(edit).height).toBeGreaterThanOrEqual(44);
+    expect(box(name!).right + 8).toBeLessThanOrEqual(box(price!).left);
     expect(words(price!).right).toBeCloseTo(box(rows[0]!).right, 0);
-    expect(middle(words(name!))).toBeCloseTo(middle(box(count!)), 0);
-    expect(middle(words(price!))).toBeCloseTo(middle(box(count!)), 0);
-    const face = count!.shadowRoot!.querySelector("[part~=button]")!;
-    expect(getComputedStyle(face).outlineColor).toBe(getComputedStyle(face).color);
-    expect(getComputedStyle(face).color).not.toBe(getComputedStyle(name!).color);
-    const closed = [name!, price!].map((cell) => JSON.stringify(box(cell)));
-    const next = box(rows[1]!).top;
-    await button(long + " (1)").click();
-    expect([name!, price!].map((cell) => JSON.stringify(box(cell)))).toEqual(closed);
-    const stepper = rows[0]!.querySelector("wt-stepper")!;
-    expect(box(stepper).top).toBeGreaterThanOrEqual(box(name!).bottom);
-    expect(box(stepper).right).toBeCloseTo(box(rows[0]!).right, 0);
-    expect(box(rows[1]!).top - next).toBeCloseTo(52, 0);
+    expect(words(price!).top).toBeCloseTo(words(name!).top, 0);
+    expect(box(rows[1]!).top).toBeGreaterThanOrEqual(box(edit).bottom);
+    await button("Change " + long).click();
+    await expect.element(button("Save €6.50")).toBeVisible();
   },
 );
 
@@ -328,11 +321,15 @@ it("gives the order a Back step on a standalone menu", async () => {
   await button("View order (1) €4.15").click();
   vi.spyOn(history, "state", "get").mockReturnValue(push.mock.calls[0]![0]);
   const back = vi.spyOn(history, "back").mockImplementation(() => {});
-  await button("Soup (1)").click();
+  await button("Change Soup").click();
   await button("Decrease Soup").click();
+  await button("Remove dish").click();
   customer.requestUpdate();
   await customer.updateComplete;
   expect(back).toHaveBeenCalledTimes(1);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  expect(back).toHaveBeenCalledTimes(2);
+  vi.spyOn(history, "state", "get").mockReturnValue(null);
   window.dispatchEvent(new PopStateEvent("popstate"));
   await expect.element(button("Add Soup")).toBeVisible();
 });
@@ -461,6 +458,18 @@ it("leaves the report link off Your order", async () => {
   expect(reportLink.query()).toBeNull();
 });
 
+it("returns to the basket when the menu changes during an edit", async () => {
+  await showDish(choices);
+  await button("Add €4.50").click();
+  await button("View order (1) €4.50").click();
+  await button("Change Soup").click();
+  await page.getByRole("radio", { name: "Large" }).click();
+  customer.menuChanged = true;
+  customer.menu = { ...customer.menu!, ordering: { edition: "dinner", maxQuantity: 5 } };
+  await customer.updateComplete;
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("Small, Hot");
+});
+
 it("updates the price of an open dish when the menu changes", async () => {
   customer.menu = { ...menu, ordering: { edition: "lunch", maxQuantity: 3 } };
   customer.place = "Garden";
@@ -587,11 +596,34 @@ it("starts from the till defaults, bounds picks and keeps distinct choices on th
   expect(name!.getBoundingClientRect().top).toBe(price!.getBoundingClientRect().top);
   expect(lines[0]!.textContent).toContain("Small, Hot, Herbs");
   expect(lines[1]!.textContent).toContain("Large, Cold, Bread\u00a0×\u00a02, Salt");
-  await button("Soup, Large, Cold, Bread\u00a0×\u00a02, Salt (2)").click();
-  await button("Decrease Soup, Large, Cold, Bread\u00a0×\u00a02, Salt").click();
+  const edit = button("Change Soup");
+  expect(edit.elements()).toHaveLength(2);
+  await edit.last().click();
+  await expect.element(radio("Large")).toBeChecked();
+  await expect.element(radio("Cold")).toBeChecked();
+  await expect.element(tick("Salt")).toBeChecked();
+  await button("Decrease Soup").click();
+  await button("Save €7.50").click();
+  expect(customer.shadowRoot!.activeElement).toBe(edit.last().element());
   await expect
     .element(customer.shadowRoot!.querySelector<HTMLElement>(".guest-order strong")!)
     .toMatchTextContent("€12.00");
+  await edit.last().click();
+  for (let i = 1; i < 5; i++) await button("Increase Soup").click();
+  await radio("Small").click();
+  await radio("Hot").click();
+  await tick("Salt").click();
+  await button("Decrease Bread").click();
+  await button("Decrease Bread").click();
+  await tick("Herbs").click();
+  await expect.element(button("Maximum 5")).toBeDisabled();
+  for (let i = 5; i > 1; i--) await button("Decrease Soup").click();
+  await button("Save €4.50").click();
+  expect(edit.element()).toHaveAccessibleDescription("Soup\u00a0×\u00a02, Small, Hot, Herbs");
+  expect(edit.elements()).toHaveLength(1);
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toMatch(
+    /Soup\s×\s2.*€9.00/s,
+  );
 });
 
 it("requires an unanswered option and rounds each extra before adding", async () => {
@@ -828,8 +860,9 @@ it("marks a dish sold out in the menu and an existing order, still allowing remo
     customer.shadowRoot!.querySelector(".order-line[data-sold-out]")?.textContent,
   ).not.toContain("€4.15");
   expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("Sold out");
-  await button("Soup (1)").click();
+  await button("Change Soup").click();
   await button("Decrease Soup").click();
+  await button("Remove dish").click();
   await expect.element(button("Add Bread")).toBeVisible();
   expect(button("Add Soup").query()).toBeNull();
   expect(customer.shadowRoot!.querySelector(".dish[data-sold-out]")?.textContent).toContain(
@@ -890,6 +923,19 @@ it("names the sold-out size and takes its price off the order", async () => {
   await button("View order (0) €0.00").click();
   expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain(
     "Small: Sold out",
+  );
+  await button("Change Soup").click();
+  await expect.element(page.getByRole("radio", { name: /Small/ })).toBeChecked();
+  await page.getByRole("radio", { name: "Large" }).click();
+  await button("Your order").click();
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain(
+    "Small: Sold out",
+  );
+  await button("Change Soup").click();
+  await page.getByRole("radio", { name: "Large" }).click();
+  await button("Save €6.50").click();
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain(
+    "Large, Hot, Herbs",
   );
 });
 
@@ -1015,17 +1061,19 @@ it("prices a cut sold in grams before adding and counts each cut once", async ()
     await button(grams === "200" ? "Add €18.00" : "Add €9.00").click();
   }
   await button("View order (2) €27.00").click();
-  await button("Ham (200 g)").click();
+  await button("Change Ham").first().click();
   const input = page.getByRole("textbox", { name: /Weight/ });
   await expect.element(input).toHaveValue("200");
   await input.fill("150");
   await button("Save €13.50").click();
-  await button("View order (2) €22.50").click();
-  await button("Ham (150 g)").click();
+  expect(customer.shadowRoot!.querySelector(".guest-order strong")?.textContent).toContain(
+    "€22.50",
+  );
+  await button("Change Ham").first().click();
   await button("Remove Ham").click();
-  await button("View order (1) €9.00").click();
-  await expect.element(button("Ham (100 g)")).toBeVisible();
-  expect(button("Ham (200 g)").query()).toBeNull();
+  expect(customer.shadowRoot!.querySelector(".guest-order strong")?.textContent).toContain("€9.00");
+  await expect.element(page.getByText(/Ham\s100\sg/)).toBeVisible();
+  expect(page.getByText(/Ham\s200\sg/).query()).toBeNull();
 });
 
 it("prices grams at the kilogram rate and reopens a kilo and a quarter in grams", async () => {
@@ -1038,11 +1086,13 @@ it("prices grams at the kilogram rate and reopens a kilo and a quarter in grams"
   await input.fill("200");
   await button("Add €18.00").click();
   await button("View order (1) €18.00").click();
-  await button("Ham (200 g)").click();
+  await button("Change Ham").first().click();
   await input.fill("1250");
   await button("Save €112.50").click();
-  await button("View order (1) €112.50").click();
-  await button("Ham (1.25 kg)").click();
+  expect(customer.shadowRoot!.querySelector(".guest-order strong")?.textContent).toContain(
+    "€112.50",
+  );
+  await button("Change Ham").first().click();
   await expect.element(input).toHaveValue("1250");
 });
 
@@ -1163,12 +1213,12 @@ it("returns to the order on Back from a cut with a dish address", async () => {
   expect.soft(input.element()).toHaveAttribute("aria-invalid", "false");
   await button("Add €0.83").click();
   await button("View order (1) €0.83").click();
-  await button("Soup (200 g)").click();
+  await button("Change Soup").click();
   await expect.element(input).toBeVisible();
   expect.soft(button("Your order").query()).toBeTruthy();
   history.back();
   await expect.element(page.getByRole("heading", { name: "Your order" })).toBeVisible();
-  await button("Soup (200 g)").click();
+  await button("Change Soup").click();
   await button("Remove Soup").click();
   await expect.element(button("Add Soup"), { timeout: 1500 }).toBeVisible();
 });

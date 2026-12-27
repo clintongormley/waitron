@@ -50,15 +50,19 @@ export interface HistoryPayment extends BillMoneyPayment {
   refunds: readonly HistoryRefund[];
 }
 
-export function paymentHistory<P extends HistoryPayment>(
+export type DisplayPayment = Omit<HistoryPayment, "refunds"> & {
+  refunds: readonly Omit<HistoryRefund, "id">[];
+};
+
+export function paymentHistory<P extends DisplayPayment>(
   balance: Pick<BillMoneyBalance, "keeps"> & { payments: readonly P[] },
   locale: string,
   timeZone?: string,
   host?: {
     onlineStatus?: (payment: P) => string;
     payment: (payment: P, number: number, row: TemplateResult) => TemplateResult;
-    refundNote?: (refund: HistoryRefund, keptTipOnly: boolean) => string;
-    refund: (payment: P, refund: HistoryRefund, row: TemplateResult) => TemplateResult;
+    refundNote?: (refund: P["refunds"][number], keptTipOnly: boolean) => string;
+    refund: (payment: P, refund: P["refunds"][number], row: TemplateResult) => TemplateResult;
   },
 ) {
   const words = billMoneyWords(locale);

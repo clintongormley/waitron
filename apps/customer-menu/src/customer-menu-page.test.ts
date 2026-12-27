@@ -160,17 +160,17 @@ describe("Customer menu page", () => {
     expect(order.query()).toBeTruthy();
     expect(page.getByRole("tablist", { name: "Patio" }).query()).toBeVisible();
     await order.click();
-    await expect.element(page.getByText("Salad", { exact: true })).toBeVisible();
-    const salad = page.getByText("Salad", { exact: true }).element();
+    await expect.element(page.getByText("Salad × 1", { exact: true })).toBeVisible();
+    const salad = page.getByText("Salad × 1", { exact: true }).element();
     const item = salad.closest("li");
     expect(item?.parentElement?.tagName).toBe("UL");
     expect(item).toMatchTextContent("In Lunch special");
     expect(salad.closest("[lang]")).toHaveAttribute("lang", "en-GB");
     expect(item?.querySelector("wt-lozenge")?.closest("[lang]")).toHaveAttribute("lang", "en");
     for (const [name, state] of [
-      ["Soup", "Not started"],
-      ["Bread", "Sent"],
-      ["Olives", "Ready"],
+      ["Soup × 1", "Not started"],
+      ["Bread × 1", "Sent"],
+      ["Olives × 1", "Ready"],
     ] as const) {
       const row = page.getByText(name, { exact: true }).element().closest(".order-line");
       expect(row?.querySelector("wt-lozenge")).toBeVisible();
@@ -180,7 +180,7 @@ describe("Customer menu page", () => {
       "Being prepared",
       "Served",
       "Water × 2",
-      "Steak",
+      "Steak × 1",
       "Medium",
       "Lunch special",
       "€14.00",
@@ -262,17 +262,20 @@ describe("Customer menu page", () => {
       line.querySelector(".extra-price")!.getBoundingClientRect().top,
       0,
     );
-    expect(
-      line.querySelector("wt-button")!.getBoundingClientRect().top -
-        line.querySelectorAll(".extra-name")[1]!.getBoundingClientRect().bottom,
-    ).toBeCloseTo(8, 0);
+    const change = page.getByRole("button", { name: "Change Water" }).element();
+    const hit = change.getBoundingClientRect();
+    const extras = line.querySelectorAll(".extra-name");
+    expect(hit.top).toBeLessThanOrEqual(extras[0]!.getBoundingClientRect().top);
+    expect(hit.bottom).toBeGreaterThanOrEqual(extras[1]!.getBoundingClientRect().bottom);
+    expect(hit.width).toBeGreaterThanOrEqual(line.clientWidth);
     customer.table = {
       ...customer.table,
       bill: { ...bill, courses: [{ ...bill.courses[0]!, dishes: [plain] }] },
     };
     await customer.updateComplete;
     const labelBox = page.getByText("Water × 2", { exact: true }).element();
-    expect(labelBox.parentElement!.querySelector("wt-button")).not.toBeNull();
+    expect(labelBox.querySelector('wt-icon[name="pencil"]')).toBeVisible();
+    expect(labelBox.querySelector(".edit-dish")).toHaveAttribute("aria-label", "Change Water");
     const dishes = [
       { ...dish("Steak"), price: "2.00", state: "ready" as const, cancelledQuantity: 1 },
       {
@@ -370,7 +373,7 @@ describe("Customer menu page", () => {
       row.firstElementChild!.textContent!.trim(),
     );
     expect(names).toEqual([
-      "Soup",
+      "Soup\u00a0×\u00a01",
       "Water\u00a0×\u00a02",
       "Ham\u00a0200\u00a0g",
       "Hake\u00a01\u00a0kg",

@@ -197,15 +197,24 @@ export async function removeFromLine(
   }
   await bumpRevision(tx, [tabId], paymentMode);
   const keepPrices = await preservesPaidMenus(tx, tabId, [target.id]);
+  await cancelPortions(
+    tx,
+    tabId,
+    [target.id],
+    operatorId ?? null,
+    new Map([
+      [
+        target.id,
+        {
+          voidedQuantity: removed ?? target.quantity,
+          ...(removed !== null && { quantityBeforeVoid: target.quantity }),
+          ...recalled,
+        },
+      ],
+    ]),
+  );
   if (removed === null) {
     if (target.parentLineId === null) {
-      await cancelPortions(
-        tx,
-        tabId,
-        [target.id],
-        operatorId ?? null,
-        new Map([[target.id, { voidedQuantity: target.quantity, ...recalled }]]),
-      );
       await deleteDishes(tx, tabId, [{ id: target.id, started: wasStarted }], operatorId);
     } else await tx.delete(workingOrderLines).where(familyOf(tabId, [target.id]));
     if (extra !== null) {
@@ -230,16 +239,6 @@ export async function removeFromLine(
     return regrouped;
   }
   const children = await readExtras(tx, target.id);
-  if (target.parentLineId === null && target.firedAt !== null)
-    await cancelPortions(
-      tx,
-      tabId,
-      [target.id],
-      operatorId ?? null,
-      new Map([
-        [target.id, { voidedQuantity: removed, quantityBeforeVoid: target.quantity, ...recalled }],
-      ]),
-    );
   await reduceLine(tx, target, removed, keptExtrasOf(children, target.quantity));
   const regrouped = keepPrices ? 0 : await regroupAfterRemoval(tx, tabId);
   if (!allowBelowAdvances)

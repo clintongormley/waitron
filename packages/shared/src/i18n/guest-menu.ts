@@ -19,7 +19,7 @@ change|Change|Cambiar|Canvia|Cambiar
 changeDish|Change {dish}|Cambiar {dish}|Canvia {dish}|Cambiar {dish}
 save|Save|Guardar|Desa|Gardar
 close|Close|Cerrar|Tanca|Pechar
-cancelDishes|Cancel {n} dishes|Cancelar {n} platos|Cancel·la {n} plats|Cancelar {n} pratos
+removeDishAtZero|Remove dish|Quitar plato|Treu el plat|Quitar prato
 bringWith|When to bring it|Cuándo traerlo|Quan portar-ho|Cando traelo
 course.sent|That course is no longer waiting.|Ese pase ya no está en espera.|Aquest torn de plats ja no està en espera.|Esa quenda de pratos xa non está en espera.
 dish.changed|This dish has changed.|Este plato ha cambiado.|Aquest plat ha canviat.|Este prato cambiou.
@@ -36,6 +36,8 @@ afterCourse|After {course}|Después de {course}|Després de {course}|Despois de 
 discount|Discount|Descuento|Descompte|Desconto
 emptyBill|Nothing ordered yet|Aún no se ha pedido nada|Encara no s’ha demanat res|Aínda non se pediu nada
 inSet|In {set}|En {set}|Dins de {set}|En {set}
+cancelledFree|Cancelled|Cancelado|Cancel·lat|Cancelado
+toReturn|To be returned|Por devolver|Per tornar|Por devolver
 cancelled|Cancelled, charged|Cancelado, se cobra|Cancel·lat, es cobra|Cancelado, cóbrase
 cancelledCount|{n} cancelled, charged|Cancelaciones con cargo: {n}|Cancel·lacions amb càrrec: {n}|Cancelacións con cargo: {n}
 dish.held|Later|Más tarde|Més tard|Máis tarde
@@ -160,9 +162,6 @@ orderReady|Your order is ready|Tu pedido está listo|La teva comanda està a pun
 orderCollected|Your order has been collected|Tu pedido se ha recogido|La teva comanda s’ha recollit|O teu pedido foi recollido
 ready|Ready|Listo|A punt|Listo
 map|Map|Mapa|Mapa|Mapa
-oneDish|1 dish|1 plato|1 plat|1 prato
-dishes|{count} dishes|{count} platos|{count} plats|{count} pratos
-paidTotal|{price} paid|{price} pagados|{price} pagats|{price} pagados
 payTotal|Pay {price}|Pagar {price}|Paga {price}|Pagar {price}
 chooseTime|Choose a time|Elige una hora|Tria una hora|Escolle unha hora
 collectNow|Now|Ahora|Ara|Agora

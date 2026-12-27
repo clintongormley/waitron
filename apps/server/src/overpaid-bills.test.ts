@@ -1,3 +1,4 @@
+import { guestHistory } from "./guest-order-money.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -475,6 +476,9 @@ it("lists money the day close set aside once, before and after the bill is reope
   expect(await shown(billId)).toEqual(
     everywhere("5.00", { closedAtDayClose: true, issuedAtDayClose: true }),
   );
+  const balance = await inTx(venue, (tx) => readBillBalance(tx, billId, { now: new Date() }));
+  const { history } = await inTx(venue, (tx) => guestHistory(tx, balance, {}));
+  expect(history.payments).toMatchObject([{ applied: "15.00", held: "5.00" }]);
   nextDay();
   expect(await shown(billId)).toEqual(
     everywhere("5.00", { closedAtDayClose: true, issuedAtDayClose: true }),
@@ -505,6 +509,9 @@ it("says the day close closed a bill it issued no receipt for", async () => {
   await closeBillOnNextDay(venue, billId);
   nextDay();
   expect(await shown(billId)).toEqual(everywhere("5.00", { closedAtDayClose: true }));
+  const balance = await inTx(venue, (tx) => readBillBalance(tx, billId, { now: new Date() }));
+  const { history } = await inTx(venue, (tx) => guestHistory(tx, balance, {}));
+  expect(history.payments).toMatchObject([{ applied: "0.00", held: "5.00" }]);
 });
 
 it("says the day close closed a printed bill it reopened itself, until staff reopen it", async () => {

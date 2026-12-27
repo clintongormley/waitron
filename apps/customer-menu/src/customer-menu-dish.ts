@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-spinner.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { choiceCaution } from "./customer-menu-filters.js";
 import { pickKey, type Group, type Picks } from "./guest-modifiers.js";
@@ -48,9 +49,42 @@ export function amountParts(
   return [formatDecimalInput(read.quantity, language), read.unit ?? unit];
 }
 
-export function dishText(dish: Unit & { name: string; quantity: number | string }, locale: string) {
+export function dishText(
+  dish: Unit & { name: string; quantity: number | string },
+  locale: string,
+  showOne = false,
+) {
   const [amount, unit] = amountParts(dish.quantity, dish, locale);
-  return formatNameWithQuantity(amount, dish.name, unit);
+  return formatNameWithQuantity(amount, dish.name, unit, showOne);
+}
+
+export function guestDishRow(
+  name: string,
+  choices?: string,
+  edit?: TemplateResult | typeof nothing,
+) {
+  return html`<span>${name}${edit}</span
+    >${choices ? html`<span class="description">${choices}</span>` : nothing}`;
+}
+
+export function editDishRow(
+  { language, text }: Words,
+  name: string,
+  open: (event: MouseEvent) => void,
+  { disabled, busy, description }: { disabled?: boolean; busy?: boolean; description?: string },
+) {
+  const label = text.changeDish!.replace("{dish}", () => name);
+  return html`<span aria-hidden="true"
+      >&#160;${busy ? html`<wt-spinner label=${label}></wt-spinner>` : html`<wt-icon name="pencil"></wt-icon>`}</span
+    >
+    <button
+      class="edit-dish"
+      lang=${language}
+      ?disabled=${disabled}
+      aria-label=${label}
+      aria-description=${description ?? nothing}
+      @click=${open}
+    ></button>`;
 }
 
 export function countedName(count: number, { name }: { name: string }) {

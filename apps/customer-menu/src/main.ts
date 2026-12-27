@@ -1,3 +1,4 @@
+import { orderLinks, rememberOrder } from "./collection-navigation.js";
 import { visuallyHiddenStyles } from "@waitron/ui/src/base-styles.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { watchFirstRead } from "@waitron/ui/src/first-read.js";
@@ -212,7 +213,6 @@ function showMenu(
       panel.lang = language;
       const currentOrder = collectionValue("collection-order-key");
       const key = pending ? null : (previousOrder ?? currentOrder);
-      const backLabel = previousOrder && currentOrder ? text.yourOrder : text.backToMenu;
       const loading = () =>
         watchFirstRead((stage) => {
           if (!panel.isConnected) return;
@@ -254,36 +254,11 @@ function showMenu(
         void check();
         return;
       }
-      const reopenOrder = (label: string, open: () => void) => {
-        const reopen = doc.createElement("wt-button");
-        reopen.slot = "header-actions";
-        reopen.textContent = label;
-        reopen.addEventListener("click", open);
-        page.append(reopen);
-      };
-      const owed = "collection-owed:";
-      const earlierOrders = () => {
-        try {
-          for (const entry of Object.keys(sessionStorage)) {
-            if (!entry.startsWith(owed)) continue;
-            const earlier = entry.slice(owed.length);
-            if (earlier === (key ?? savedOrder)) continue;
-            reopenOrder(text.yourOrder + " " + sessionStorage.getItem(entry), () =>
-              showMenu(doc, main, snapshot, false, undefined, earlier),
-            );
-          }
-        } catch {
-          // A browser blocking storage can still show the menu.
-        }
-      };
-      if (!pending && !key && !collectionValue("collection-pending")) {
-        if (savedOrder)
-          reopenOrder(text.yourOrder!, () => {
-            sessionStorage.setItem("collection-order-key", savedOrder);
-            showMenu(doc, main, snapshot);
-          });
-        earlierOrders();
-      }
+      const links = () =>
+        orderLinks(page, text.yourOrder!, key, currentOrder ?? savedOrder, (earlier) =>
+          showMenu(doc, main, snapshot, false, undefined, earlier),
+        );
+      if (!pending && !key && !collectionValue("collection-pending")) links();
       const orderSummary = (
         saved: { name: string; email: string; summary?: string; dishes?: string[] },
         total?: string,
@@ -306,8 +281,14 @@ function showMenu(
         page.append(panel);
         let zone: string | undefined;
         const back = (recoverable: boolean) => {
-          if (!recoverable) sessionStorage.removeItem(owed + key);
-          if (previousOrder) return showMenu(doc, main, snapshot);
+          if (!recoverable) rememberOrder(key, null);
+          if (previousOrder) {
+            if (currentOrder) {
+              sessionStorage.setItem("collection-menu-order", currentOrder);
+              sessionStorage.removeItem("collection-order-key");
+            }
+            return showMenu(doc, main, snapshot);
+          }
           const checkout = checkoutFor(key);
           if (checkout?.entries) {
             const { name, email, time } = checkout;
@@ -318,6 +299,7 @@ function showMenu(
           sessionStorage.removeItem("collection-order-key");
           showMenu(doc, main, snapshot);
         };
+        let linked = false;
         let issued = 0;
         let applied = 0;
         let confirmed = false;
@@ -540,10 +522,9 @@ function showMenu(
           const due =
             view.number != null &&
             (!!view.refundDeclined || (!view.refunded && !view.refundedCash));
-          if (due) saveCollectionValue(owed + key, String(view.number));
-          else sessionStorage.removeItem(owed + key);
+          rememberOrder(key, due ? view.number : null);
           render(
-            cancelledOrder(view, language, { ...text, backToMenu: backLabel! }, () => back(due)),
+            cancelledOrder(view, language, text, () => back(due)),
             panel,
           );
           const heading = panel.querySelector("h2");
@@ -583,40 +564,36 @@ function showMenu(
             cancelError = result.message;
             cancelPhone = result.phone;
             showReceived(view);
-            void focusCancel(panel);
+            if (cancelError === "cannotCancel") panel.querySelector("h2")?.focus();
+            else void focusCancel(panel);
             refusalRead = issued + 1;
             void refresh();
           };
           render(
             html`${receivedOrder(view, zone!, language, text)}
-            ${
-              canCancel || cancelError
-                ? html` <style>
-                      ${formMessageStyles.cssText}
-                    </style>
-                    <wt-foot-button-bar class="cancel-actions">
-                      ${cancelError ? formMessage(text[cancelError]!, "message") : ""}
-                      ${cancelError === "cancelFailed" ? callRestaurant(cancelPhone, text.callRestaurant!) : ""}
-                      ${
-                        asking
-                          ? html` <b class="cancel-question" tabindex="-1" slot="message"
-                                >${text.cancelQuestion}</b
-                              >
-                              <wt-button ?disabled=${cancelling} @click=${() => ask(false)}
-                                >${text.keepOrder}</wt-button
-                              >
-                              <wt-button ?loading=${cancelling} @click=${send}
-                                >${text.confirmCancel}</wt-button
-                              >`
-                          : canCancel
-                            ? html`<wt-button @click=${() => ask(true)}
-                                >${text.cancelOrder}</wt-button
-                              >`
-                            : ""
-                      }
-                    </wt-foot-button-bar>`
-                : ""
-            }`,
+              <style>
+                ${formMessageStyles.cssText}
+              </style>
+              <wt-foot-button-bar class="cancel-actions">
+                ${cancelError ? formMessage(text[cancelError]!, "message") : ""}
+                ${cancelError === "cancelFailed" ? callRestaurant(cancelPhone, text.callRestaurant!) : ""}
+                ${
+                  asking
+                    ? html` <b class="cancel-question" tabindex="-1" slot="message"
+                          >${text.cancelQuestion}</b
+                        >
+                        <wt-button ?disabled=${cancelling} @click=${() => ask(false)}
+                          >${text.keepOrder}</wt-button
+                        >
+                        <wt-button ?loading=${cancelling} @click=${send}
+                          >${text.confirmCancel}</wt-button
+                        >`
+                    : canCancel
+                      ? html`<wt-button @click=${() => ask(true)}>${text.cancelOrder}</wt-button>`
+                      : ""
+                }
+                ${asking ? "" : html`<wt-button @click=${() => back(true)}>${text.backToMenu}</wt-button>`}
+              </wt-foot-button-bar>`,
             panel,
           );
           if (closed) panel.querySelector("h2")?.focus();
@@ -640,7 +617,7 @@ function showMenu(
             window.clearTimeout(cutoff);
             render(
               html`<p role="status">${message}</p>
-                ${reason === "retry" && ++failures === 1 ? null : html`<wt-button @click=${() => back(reason !== "ended")}>${backLabel}</wt-button>`}`,
+                ${reason === "retry" && ++failures === 1 ? null : html`<wt-button @click=${() => back(reason !== "ended")}>${text.backToMenu}</wt-button>`}`,
               panel,
             );
           };
@@ -702,6 +679,10 @@ function showMenu(
               page.collectionVenue = view.venue.name;
               page.requestUpdate();
             }
+            if (!linked && (view.state === "received" || view.state === "cancelled")) {
+              links();
+              linked = true;
+            }
             if (view.state === "cancelled") return showCancelled(view);
             if (view.state === "expired") return unavailable(text.orderExpired, "ended");
             if (view.state === "waiting_for_payment") {
@@ -730,11 +711,11 @@ function showMenu(
             }
             if (view.state !== "received") return unavailable();
             rememberPaidCollection(key);
+            rememberOrder(key, view.progress === "collected" ? null : view.number);
             if (!zone) {
               const live = await fetch("/_order/api/live/collect", { signal, cache: "no-store" });
               if (!live.ok) return unavailable();
               zone = ((await live.json()) as CollectionAvailability).timeZone;
-              if (zone && current()) earlierOrders();
             }
             if (!zone) return unavailable();
             if (!current()) return;

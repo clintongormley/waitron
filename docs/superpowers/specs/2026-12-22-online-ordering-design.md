@@ -96,6 +96,8 @@ seat.
 
 ## 5. Collection
 
+**27 December 2026.** The [guest order page](../plans/2026-12-27-a2510-guest-order.md) updates the dish list, payments and refunds here and in section 6.
+
 `b1`, `b2` frame 1, `c1`, `c2`, `c3`, `d1`.
 
 **The customer**

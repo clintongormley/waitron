@@ -2,22 +2,59 @@ export { DishProgress } from "./guest-dish.js";
 export type { DishRequest, DishEdit, DishResult } from "./guest-dish.js";
 import { sendDish, type DishRequest, type DishResult, type SavedDish } from "./guest-dish.js";
 import { awaitingChoice, clearChoice, ownName, chooseOwn, billKey } from "./guest-first-order.js";
-import { billPayBalance } from "@waitron/ui/src/bill-money/balance.js";
+import { paymentHistory, type DisplayPayment } from "@waitron/ui/src/bill-money/history.js";
+import { billPayBalance, paidOnBill } from "@waitron/ui/src/bill-money/balance.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
-import { amountParts, dishText } from "./customer-menu-dish.js";
+import { amountParts, dishText, guestDishRow } from "./customer-menu-dish.js";
 import "./guest-bill-share.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-tabs.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
-import { stringToCents, type guestMenuWords, type HardwareUnit } from "@waitron/shared";
+import {
+  centsToDecimal,
+  stringToCents,
+  type guestMenuWords,
+  type HardwareUnit,
+} from "@waitron/shared";
 
 interface BillLabel {
   billId: string;
   number: number;
   name: string | null;
 }
+export interface OrderDish {
+  name: string;
+  quantity: number;
+  choices: string[];
+  unit?: string;
+  hardwareUnit?: HardwareUnit;
+  price: string;
+}
+
+export interface OrderMoney {
+  total: string;
+  paid?: string;
+  waiting?: string;
+  owed?: string;
+  history?: {
+    total?: string;
+    reduction?: string;
+    tips: string;
+    timeZone: string;
+    payments: DisplayPayment[];
+  };
+  cancelledDishes?: (OrderDish & {
+    lineId?: string;
+    courseId?: string | null;
+    courseName?: string;
+    displayOrder?: number;
+  })[];
+}
+
+type TableBalance = BillLabel & OrderMoney;
+
 export interface GuestTable {
   table: { name: string; area: string };
   bills: (BillLabel & { paid?: boolean })[];
@@ -32,7 +69,7 @@ export interface GuestTable {
   callFailed?: string;
   sending?: string;
   ordering: { state: string; bookedFor?: string | null };
-  bill?: BillLabel & {
+  bill?: TableBalance & {
     /** The key of a link that opens this bill on another phone. */
     link?: string;
     payments?: import("./table-checkout.js").PhonePayment[];
@@ -50,14 +87,11 @@ export interface GuestTable {
       tip: { percent: number } | { amount: string } | null;
       tipsPaid: string;
     } | null;
-    owed?: string;
-    paid?: string;
-    waiting?: string;
-    total: string;
     discount: string;
     setMenus: { id: string; name: string; price: string }[];
     courses: {
       courseId?: string | null;
+      displayOrder?: number;
       name: string;
       after: string | null;
       dishes: ({
@@ -462,7 +496,12 @@ export function tableTabs(
 }
 
 function emptyBill(bill: NonNullable<GuestTable["bill"]>) {
-  return !bill.setMenus.length && !bill.courses.some((course) => course.dishes.length);
+  return (
+    !bill.cancelledDishes?.length &&
+    !bill.history?.payments.length &&
+    !bill.setMenus.length &&
+    !bill.courses.some((course) => course.dishes.length)
+  );
 }
 
 export function visibleTable(table?: GuestTable) {
@@ -475,47 +514,114 @@ export function visibleTable(table?: GuestTable) {
   };
 }
 
+export function orderDishes(
+  dishes: OrderDish[],
+  language: string,
+  money: (value: string) => string,
+  cancelled?: string,
+) {
+  return html`<ul role="list">
+    ${orderRows(dishes, language, money, cancelled)}
+  </ul>`;
+}
+
+function orderRows(
+  dishes: OrderDish[],
+  language: string,
+  money: (value: string) => string,
+  cancelled?: string,
+) {
+  return dishes.map(
+    (dish) =>
+      html`<li class="order-line">
+        <div>${guestDishRow(dishText(dish, language, true), dish.choices.join(", "))}</div>
+        <div class="dish-state">
+          <span>${money(cancelled ? "0.00" : dish.price)}</span>
+          ${cancelled ? html`<wt-lozenge lang=${language} wrap tone="neutral">${cancelled}</wt-lozenge>` : nothing}
+        </div>
+      </li>`,
+  );
+}
+
+export function orderPayments(bill: OrderMoney, language: string, toReturn: string) {
+  const { history } = bill;
+  const balance = {
+    total: history?.total ?? bill.total,
+    received: bill.paid ?? "0.00",
+    reserved: bill.waiting ?? "0.00",
+    outstanding: bill.owed ?? "0.00",
+    tips: history?.tips ?? "0.00",
+    alreadyRefunded: history?.reduction,
+    payments: history?.payments ?? [],
+  };
+  const overpaid = centsToDecimal(
+    stringToCents(paidOnBill(balance)) - stringToCents(balance.total) - stringToCents(balance.tips),
+  );
+  return html`<section class="payments" role="status" lang=${language}>
+    ${billPayBalance({ ...balance, overpaid }, language, toReturn)}
+    ${paymentHistory(balance, language, history?.timeZone)}
+  </section>`;
+}
+
 export function billRows(
   bill: NonNullable<GuestTable["bill"]>,
   { text, language }: ReturnType<typeof guestMenuWords>,
   money: (value: string) => string,
-  edit?: (dish: SavedDish) => TemplateResult | undefined,
+  edit?: (dish: SavedDish, description: string) => TemplateResult | undefined,
 ) {
   const empty = emptyBill(bill);
   const sets = new Map(bill.setMenus.map((set) => [set.id, set.name]));
   const available = stringToCents(bill.owed ?? bill.total) + stringToCents(bill.discount);
+  const courses = [...bill.courses];
+  const cancellations = new Map<object, OrderDish[]>();
+  for (const dish of bill.cancelledDishes ?? []) {
+    const { courseId: id = null, courseName: name = "", displayOrder } = dish;
+    let course = courses.find((c) => (c.courseId ?? null) === id);
+    if (!course) {
+      course = { courseId: id, name, displayOrder, after: null, dishes: [] };
+      courses.push(course);
+    }
+    const target = course.dishes.find((d) => d.lineId === dish.lineId) ?? course;
+    cancellations.set(target, [...(cancellations.get(target) ?? []), dish]);
+  }
+  courses.sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+  const removed = (target: object) =>
+    orderRows(cancellations.get(target) ?? [], language, money, text.cancelledFree);
   return html`
-    ${bill.courses.map(
+    ${courses.map(
       (course) => html`
         ${course.name ? html`<h2 class="subheading order-summary">${course.name} ${course.after ? html`<small lang=${language}>${text.afterCourse!.replace("{course}", course.after)}</small>` : nothing}</h2>` : nothing}
         <ul role="list">
           ${course.dishes.map((dish) => {
+            const name = dishText(dish, language, true);
             const change = dish.canChange
-              ? edit?.({
-                  ...dish,
-                  currentCourse: course.courseId ?? null,
-                  minimumCents: stringToCents(dish.price) - available,
-                })
+              ? edit?.(
+                  {
+                    ...dish,
+                    currentCourse: course.courseId ?? null,
+                    minimumCents: stringToCents(dish.price) - available,
+                  },
+                  [name, ...dish.choices].join(", "),
+                )
               : nothing;
             const price = dish.breakdown?.dish ?? dish.price;
             const extras = dish.breakdown?.extras ?? [];
             const options = dish.choices.slice(0, dish.choices.length - extras.length);
             return html`<li class="order-line">
-              <div>
-                <span>${dishText(dish, language)}</span
-                >${options.length ? html`<span class="description">${options.join(", ")}</span>` : nothing}
-                ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
-                ${extras.length ? nothing : change}
-              </div>
-              <div class="dish-state">
-                ${dish.setMenu === null || price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(price)}</span>` : nothing}
-                ${dish.cancelledQuantity > 0 ? html`<wt-lozenge lang=${language} wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", amountParts(dish.cancelledQuantity, dish, language).filter(Boolean).join("\u00a0"))}</wt-lozenge>` : nothing}
-                ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge lang=${language} wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
-              </div>
-              ${extras.map((extra) => html`<span class="description extra-name">${dishText(extra, language)}</span><span class="extra-price">${dish.setMenu !== null && extra.price === "0.00" ? nothing : money(extra.price)}</span>`)}
-              ${extras.length ? change : nothing}
-            </li>`;
+                <div>
+                  ${guestDishRow(name, options.join(", "), change)}
+                  ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
+                </div>
+                <div class="dish-state">
+                  ${dish.setMenu === null || price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(price)}</span>` : nothing}
+                  ${dish.cancelledQuantity > 0 ? html`<wt-lozenge lang=${language} wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", amountParts(dish.cancelledQuantity, dish, language).filter(Boolean).join("\u00a0"))}</wt-lozenge>` : nothing}
+                  ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge lang=${language} wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
+                </div>
+                ${extras.map((extra) => html`<span class="description extra-name">${dishText(extra, language)}</span><span class="extra-price">${dish.setMenu !== null && extra.price === "0.00" ? nothing : money(extra.price)}</span>`)}
+              </li>
+              ${removed(dish)}`;
           })}
+          ${removed(course)}
         </ul>
       `,
     )}
@@ -524,24 +630,8 @@ export function billRows(
     ${
       empty
         ? html`<span lang=${language}>${text.emptyBill}</span>`
-        : bill.paid &&
-            bill.waiting &&
-            bill.owed &&
-            (Number(bill.paid) > 0 || Number(bill.waiting) > 0)
-          ? html`<section class="payments" lang=${language}>
-              ${billPayBalance(
-                {
-                  total: bill.total,
-                  received: bill.paid,
-                  reserved: bill.waiting,
-                  outstanding: bill.owed,
-                  tips: "0.00",
-                  // This phone's rows cannot account for the whole table.
-                  payments: [],
-                },
-                language,
-              )}
-            </section>`
+        : bill.history?.payments.length || Number(bill.paid) > 0 || Number(bill.waiting) > 0
+          ? orderPayments(bill, language, text.toReturn!)
           : html`<strong class="order-summary"
               ><span lang=${language}>${text.orderTotal}</span
               ><span>${money(bill.total)}</span></strong

@@ -1,6 +1,12 @@
+import { readLineCancellations } from "./line-service-state.js";
+import { guestHistory } from "./guest-order-money.js";
+import { readBillBalance } from "./bill-balance.js";
+import type { CancelledPart } from "./order-portions.js";
 import { addressLines } from "./venue-address.js";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
+  orderEvents,
+  kitchenCourses,
   billPayments,
   collectionSchedule,
   readVenueSettings,
@@ -21,6 +27,7 @@ import {
   newCustomerText,
   optionAnswersKey,
   resolveSnapshotText,
+  resolveContentText,
   preparationFinished,
 } from "@waitron/shared";
 
@@ -33,7 +40,7 @@ import { guestLineNames, readGuestLanguage } from "./guest-line-names.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { expiredOrder } from "./online-payment-result.js";
 import { pricedDishUnit, type StaffUnit } from "./staff-unit-names.js";
-import { storedOrderTotal } from "./stored-order-lines.js";
+import { storedOrderTotal, type TabLine } from "./stored-order-lines.js";
 
 type Line = typeof workingOrderLines.$inferSelect;
 interface Choice {
@@ -107,6 +114,15 @@ export async function collectionOrderView<Payment>(
   const refundDeclined = owing?.returned === null ? await collectionContact(tx, orderId) : null;
   const { doc } = await readVenueSettings(tx);
   const guest = await readGuestLanguage(tx, language);
+  const cancelledDishes = await guestCancelledDishes(tx, orderId, guest);
+  const money = received.length
+    ? await guestHistory(
+        tx,
+        await readBillBalance(tx, orderId, { now, showTimeZone: true }),
+        "collection",
+      )
+    : undefined;
+  if (money && state === "cancelled") delete money.history.reduction;
   return {
     version: 1,
     at: now.toISOString(),
@@ -121,7 +137,8 @@ export async function collectionOrderView<Payment>(
             : await kitchenProgress(tx, orderId, order.readyAt, now),
         }
       : {}),
-    dishes: (await readDishes(tx, orderId, guest)).map(
+    ...(cancelledDishes.length ? { cancelledDishes } : {}),
+    dishes: (await readDishes(tx, orderId, guest, money?.credits, cancelledDishes.length > 0)).map(
       ({ name, choices, quantity, cents, unit }) => ({
         name,
         choices: choices.map(choiceText),
@@ -134,6 +151,7 @@ export async function collectionOrderView<Payment>(
       }),
     ),
     total,
+    ...(money && { history: money.history }),
     paid: order.paidOnOldBox
       ? total
       : centsToDecimal(received.reduce((sum, { applied }) => sum + applied, 0)),
@@ -206,9 +224,9 @@ export async function collectionPreview(tx: Transaction, orderId: string) {
   });
 }
 
-type LineNames = (
-  line: Line,
-  extras: readonly Line[],
+type LineNames<T = Line> = (
+  line: T,
+  extras: readonly T[],
 ) => { name: string; options: string[]; extras: string[] };
 
 const staffLineNames: LineNames = (line, extras) => ({
@@ -221,18 +239,18 @@ type GuestLanguage = Awaited<ReturnType<typeof readGuestLanguage>>;
 
 async function guestNamesOf(
   tx: Transaction,
-  lines: readonly Line[],
+  lines: readonly CancelledPart[],
   guest: GuestLanguage,
-): Promise<LineNames> {
+): Promise<LineNames<CancelledPart>> {
   const documents = await readRecordedDocuments(
     tx,
     lines.flatMap((line) => line.menuVersionId ?? line.setMenuVersionId ?? []),
   );
-  const offerOf = ({ menuItemId, menuVersionId }: Line) => {
+  const offerOf = ({ menuItemId, menuVersionId }: CancelledPart) => {
     const { offers = {}, setMenus: sets = {} } = documents.get(menuVersionId ?? "") ?? {};
     return [{ offers }, ...Object.values(sets)].map((m) => m.offers[menuItemId!]).find(Boolean);
   };
-  const savedNames = ({ descriptions, variantDescriptions, variantName }: Line) => {
+  const savedNames = ({ descriptions, variantDescriptions, variantName }: CancelledPart) => {
     const [name, variant] = [descriptions, variantDescriptions ?? {}].map((names) =>
       resolveSnapshotText(names, guest.locale, guest.fallback),
     );
@@ -257,12 +275,92 @@ async function guestNamesOf(
   };
 }
 
-async function readDishes(tx: Transaction, orderId: string, reader: "staff" | GuestLanguage) {
-  const lines = await tx
+export async function guestCancelledDishes(
+  tx: Transaction,
+  orderId: string,
+  guest: GuestLanguage,
+  table?: { lines: TabLine[]; removed?: Awaited<ReturnType<typeof guestHistory>>["removed"] },
+) {
+  const events = await tx
+    .select({ detail: orderEvents.detail })
+    .from(orderEvents)
+    .where(and(eq(orderEvents.fromOrderId, orderId), eq(orderEvents.kind, "dish.cancelled")))
+    .orderBy(orderEvents.at);
+  const removed = events.flatMap(({ detail }) => {
+    if (!detail.guestDish || typeof detail.voidedQuantity !== "number") return [];
+    const [dish, ...extras] = detail.guestDish as [CancelledPart, ...CancelledPart[]];
+    return [{ dish, extras, quantity: detail.voidedQuantity / 1000 }];
+  });
+  if (table?.removed) removed.push(...table.removed.values());
+  if (!removed.length) return [];
+  const dishes = removed.map(({ dish }) => dish);
+  const namesOf = await guestNamesOf(tx, dishes, guest);
+  const ids = table ? dishes.flatMap((dish) => dish.courseId ?? []) : [];
+  const courses = new Map<string, { courseName: string; displayOrder: number }>();
+  const { locale, languages } = guest;
+  if (ids.length) {
+    for (const { id, name, customerNames, displayOrder } of await tx
+      .select()
+      .from(kitchenCourses)
+      .where(inArray(kitchenCourses.id, [...new Set(ids)]))) {
+      const courseName =
+        resolveContentText(customerNames ?? {}, locale, languages.defaultLanguage) || name;
+      courses.set(id, { courseName, displayOrder });
+    }
+  }
+  return removed.map(({ dish, extras, quantity }) => {
+    const names = namesOf(dish, extras);
+    const unit = pricedDishUnit(dish);
+    const { courseId, cohortId } = dish;
+    const sibling =
+      cohortId === null
+        ? undefined
+        : table?.lines.find((l) => l.portionGroup === cohortId && l.courseId === courseId);
+    return {
+      ...(table && {
+        lineId: dish.parentLineId ?? sibling?.id ?? dish.id,
+        courseId,
+        ...courses.get(courseId ?? ""),
+      }),
+      name: names.name,
+      choices: [
+        ...names.options,
+        ...names.extras.map((name, i) =>
+          formatNameWithQuantity(String(extras[i]!.quantity / dish.quantity), name),
+        ),
+      ],
+      quantity,
+      ...(unit.unitName && {
+        unit: resolveSnapshotText(unit.unitName, guest.locale, guest.fallback),
+        hardwareUnit: unit.hardwareUnit,
+      }),
+      price: "0.00",
+    };
+  });
+}
+
+async function readDishes(
+  tx: Transaction,
+  orderId: string,
+  reader: "staff" | GuestLanguage,
+  credits?: ReadonlyMap<string, number>,
+  hasRemovals = false,
+) {
+  const stored = await tx
     .select()
     .from(workingOrderLines)
     .where(eq(workingOrderLines.workingOrderId, orderId))
     .orderBy(workingOrderLines.lineNo);
+  // A reopened bill keeps the filed line after its cancellation event has recorded the removal.
+  const stopped = hasRemovals
+    ? await readLineCancellations(
+        tx,
+        stored.map((line) => line.id),
+      )
+    : undefined;
+  const lines = stopped
+    ? stored.filter((line) => line.lineTotal !== 0 || stopped.get(line.id) !== line.quantity)
+    : stored;
   const namesOf = reader === "staff" ? staffLineNames : await guestNamesOf(tx, lines, reader);
   const read = (line: Line): Dish => {
     const { id, quantity } = line;
@@ -280,12 +378,18 @@ async function readDishes(tx: Transaction, orderId: string, reader: "staff" | Gu
       ],
       quantity: quantity / 1000,
       unit: pricedDishUnit(line),
-      cents: extras.reduce((sum, extra) => sum + extra.lineTotal, line.lineTotal),
+      cents:
+        extras.reduce((sum, extra) => sum + extra.lineTotal, line.lineTotal) -
+        (credits?.get(id) ?? 0),
     };
     for (const part of lines) {
       if (part.setMenuLineId !== id) continue;
       const { name, choices, cents, quantity, unit } = read(part);
-      dish.choices.push({ name, quantity: String(quantity), unit }, ...choices);
+      const label =
+        reader === "staff" || quantity !== 1 || unit.unitName
+          ? name
+          : formatNameWithQuantity("1", name, "", true);
+      dish.choices.push({ name: label, quantity: String(quantity), unit }, ...choices);
       dish.cents += cents;
     }
     return dish;

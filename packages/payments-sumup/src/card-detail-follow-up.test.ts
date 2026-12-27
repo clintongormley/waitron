@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { decimal } from "@waitron/shared";
-import { insertCapturedPayment, PAYMENTS_MIGRATIONS } from "@waitron/payments";
+import { insertCapturedPayment, payments, PAYMENTS_MIGRATIONS } from "@waitron/payments";
 import { captureAlerts } from "@waitron/payments/test/capture-alerts.js";
 import { seedHeldReader } from "@waitron/payments/test/seed.js";
 import { setup } from "./testing/setup.js";
@@ -48,6 +48,7 @@ async function captured() {
   const owners = { nodeId: params.nodeId, takenOverFrom: [], unowned: false };
   return {
     fake,
+    params,
     addCapture,
     outcome,
     row: (ref = "captured") => row(ref),
@@ -57,6 +58,42 @@ async function captured() {
     },
   };
 }
+
+it("requires a confirmed currency and saves only the last four digits for a guest checkout", async () => {
+  const { fake, pass, row, params } = await captured();
+  await suite.db.insert(payments).values({
+    source: "customer",
+    workingOrderId: params.workingOrderId,
+    nodeId: params.nodeId,
+    provider: "sumup",
+    paymentRef: "guest",
+    checkoutId: "page",
+    externalRef: "txn-guest",
+    amount: 1250,
+    state: "captured",
+    settledAt: SETTLED.toISOString(),
+  });
+  const guest = { ...transaction, id: "txn-guest" };
+  const { currency, ...unconfirmed } = guest;
+  let confirmed = false;
+  vi.spyOn(fake, "findTransaction").mockImplementation(async (query) => {
+    if (!("id" in query)) return null;
+    if (query.id === transaction.id) return { ...unconfirmed, id: transaction.id };
+    if (query.id !== guest.id) return null;
+    return confirmed ? { ...unconfirmed, currency } : unconfirmed;
+  });
+  await pass(1);
+  expect((await row("guest")).cardLast4).toBeNull();
+  expect((await row()).cardScheme).toBe("VISA");
+  confirmed = true;
+  await pass(21);
+  expect(await row("guest")).toMatchObject({
+    cardLast4: "0421",
+    cardScheme: null,
+    cardEntryMode: null,
+    cardAuthCode: null,
+  });
+});
 
 it("tries again 20 seconds after a refusal and saves details without changing the capture", async () => {
   const { fake, outcome, pass, row } = await captured();

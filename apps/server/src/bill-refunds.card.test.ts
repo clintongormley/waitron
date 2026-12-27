@@ -1,3 +1,4 @@
+import { guestHistory } from "./guest-order-money.js";
 import { dirname } from "node:path";
 import { readDrawerCloseReminders } from "./drawer-close-reminders.js";
 import { computeDailyClose } from "@waitron/reporting";
@@ -391,6 +392,41 @@ function returnedByProvider(captured: string) {
     delete reads.lookupCompletedRefunds;
   });
 }
+
+const otherPhonePayments = (billId: string) =>
+  inTx(
+    venue,
+    async (tx) =>
+      (await guestHistory(tx, await readBillBalance(tx, billId, { now: null }), {})).history
+        .payments,
+  );
+
+it("keeps the tip private when the provider already returned the whole payment", async () => {
+  const billId = await bill("Octopus", "Croquettes");
+  const card = await pay(billId, "card", "10.00", venue.cookie, "2.50");
+  returnedByProvider("12.50");
+  expect((await refund(billId, card.id, { applied: "4.00" })).answer).toMatchObject({
+    json: { refund: { state: "failed", returned: "12.50" } },
+  });
+  await inTx(venue, async (tx) => {
+    const balance = await readBillBalance(tx, billId, { now: null });
+    for (const [viewer, tip] of [
+      ["collection", "2.50"],
+      [{}, "0.00"],
+    ] as const) {
+      expect((await guestHistory(tx, balance, viewer)).history).toMatchObject({
+        tips: "0.00",
+        payments: [
+          {
+            applied: "10.00",
+            tip,
+            refunds: [{ state: "completed", appliedAmount: "10.00", tipAmount: tip }],
+          },
+        ],
+      });
+    }
+  });
+});
 
 it("says SumUp already returned an open bill's payment, on the press and on its repeat", async () => {
   const billId = await bill("Octopus", "Croquettes");
@@ -2035,6 +2071,9 @@ it("returns only the kept part of a card tip from Orders, even after a retry", a
     status: 200,
     json: { balance: { tips: "6.00", outstanding: "0.00" } },
   });
+  expect(await otherPhonePayments(billId)).toMatchObject([
+    { applied: "10.00", tip: "0.00", refunds: [] },
+  ]);
   expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 300 }, { amount: 200 }]);
 });
 
@@ -4423,6 +4462,7 @@ it("reserves a kept card tip until retry confirms the payout in Find a bill", as
     },
   );
   expect(kept.status).toBe(200);
+  expect(await otherPhonePayments(tabId)).toEqual([]);
   const filter = parseTransactionsQuery(new URLSearchParams({ preset: "any", type: "overpaid" }));
   const history = async () =>
     (await inTx(venue, (tx) => readFindTransactions(tx, filter))).rows.find(

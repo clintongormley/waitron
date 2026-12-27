@@ -278,6 +278,26 @@ describe("late card details", () => {
     expect(candidates.map((p) => p.paymentRef).sort()).toEqual(["own", "taken-over"]);
   });
 
+  it("never writes reader details to a hosted payment even with the right transaction reference", async () => {
+    const { workingOrderId, nodeId } = await seedWorkingOrder(suite.db);
+    const key = { provider: "sumup", paymentRef: "guest", externalRef: "charge" };
+    await suite.db.insert(payments).values({
+      ...key,
+      workingOrderId,
+      nodeId,
+      source: "customer",
+      checkoutId: "page",
+      amount: 1000,
+      state: "captured",
+      settledAt: SETTLED.toISOString(),
+    });
+    const card = { scheme: "VISA", last4: "0123", entryMode: "chip", authCode: "A123" } as const;
+    await withTransaction(suite.db, async (tx) => {
+      expect(await fillCapturedCard(tx, key, card)).toBe(false);
+      expect(await fillCapturedCard(tx, { ...key, guest: true }, card)).toBe(true);
+    });
+  });
+
   it("fills a captured payment once without changing its financial facts or links", async () => {
     const own = await seedWorkingOrder(suite.db);
     const readerId = await seedHeldReader(suite.db, own.deviceId);

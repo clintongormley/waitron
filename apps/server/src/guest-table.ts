@@ -1,3 +1,4 @@
+import { guestCancelledDishes } from "./collection-view.js";
 import { canPayPrintedBill, hasOriginalPrint } from "./guest-payment.js";
 import { approvalTables } from "./guest-approval.js";
 import { readGroups } from "./order-group-reads.js";
@@ -7,6 +8,7 @@ import type { Database } from "@waitron/db";
 import { groupBy } from "./group-by.js";
 import { readPaymentsSettings } from "@waitron/payments";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
+import { guestHistory } from "./guest-order-money.js";
 import { readBillBalance } from "./bill-balance.js";
 import { readGuestSplit } from "./guest-split.js";
 import { memberTables } from "./parties.js";
@@ -190,9 +192,10 @@ export async function guestBillBalance(
   db?: Database,
   canChangeDishes = true,
 ) {
-  const balance = await readBillBalance(tx, billId, { now });
+  const balance = await readBillBalance(tx, billId, { now, showTimeZone: true });
   const { total, received, reserved, outstanding, payments, status, saleId, cancelled } = balance;
 
+  const { history, credits, removed } = await guestHistory(tx, balance, { phoneId });
   const details = await guestCourses(
     tx,
     billId,
@@ -208,6 +211,8 @@ export async function guestBillBalance(
       ),
     language,
     phoneId,
+    credits,
+    removed,
   );
   if (phoneId) {
     const pending = await tx
@@ -242,6 +247,7 @@ export async function guestBillBalance(
     ...(printed &&
       !cancelled &&
       (await canPayPrintedBill(tx, billId)) && { payPrinted: true as const }),
+    history,
     paid: received,
     waiting: reserved,
     ...(payments.some((p) => p.state === "pending" && p.entry !== "online") && {
@@ -272,11 +278,15 @@ async function guestCourses(
   changesAllowed: boolean,
   language?: string,
   phoneId?: string,
+  credits?: ReadonlyMap<string, number>,
+  removed?: Awaited<ReturnType<typeof guestHistory>>["removed"],
 ) {
   const guest = await readGuestLanguage(tx, language);
   const { locale, languages, fallback } = guest;
   const lines = await readBillLines(tx, billId, locale, phoneId, languages.defaultLanguage);
-  if (!lines.length) return { courses: [], setMenus: [], discount: "0.00" };
+  const cancelledDishes = await guestCancelledDishes(tx, billId, guest, { lines, removed });
+  const history = cancelledDishes.length ? { cancelledDishes } : {};
+  if (!lines.length) return { ...history, courses: [], setMenus: [], discount: "0.00" };
   const { setMenus: sets, setMenuCopies } = (await readBillsSetMenus(tx, [billId], "recorded")).get(
     billId,
   )!;
@@ -300,8 +310,9 @@ async function guestCourses(
   }
   const price = (line: TabLine) =>
     centsToDecimal(
-      net.get(line.id) ??
-        decimalToCents(grossOf(line.unitPriceGross, line.quantity, line.priceQuantity)),
+      (net.get(line.id) ??
+        decimalToCents(grossOf(line.unitPriceGross, line.quantity, line.priceQuantity))) -
+        (credits?.get(line.id) ?? 0),
     );
   const setMenus = sets.setMenus.map(({ lineId: id, copyId }) => {
     const line = byId.get(id)!;
@@ -329,7 +340,8 @@ async function guestCourses(
       const free = decimalToCents(amount) === 0;
       if (setMenu && !free) chargedSets.add(setMenu);
       const cancelled = stringToThousandths(line.cancelledQuantity ?? "0");
-      const quantity = (stringToThousandths(line.quantity) - (free ? cancelled : 0)) / 1000;
+      const off = free ? cancelled : (removed?.get(line.id)?.quantity ?? 0) * 1000;
+      const quantity = (stringToThousandths(line.quantity) - off) / 1000;
       return {
         ...line,
         children,
@@ -337,7 +349,7 @@ async function guestCourses(
         amount,
         setMenu,
         shownQuantity: quantity,
-        cancelledQuantity: free ? 0 : cancelled / 1000,
+        cancelledQuantity: (cancelled - off) / 1000,
       };
     })
     .filter((line) => line.shownQuantity > 0)
@@ -388,6 +400,7 @@ async function guestCourses(
   const courses = groups.map((group, i) => ({
     courseId: group[0]!.courseId,
     name: group[0]!.course?.name ?? "",
+    displayOrder: group[0]!.course?.displayOrder,
     after: group.every((l) => l.waitsInHeldGroup)
       ? (groups[i - 1]?.[0]?.course?.name ?? null)
       : null,
@@ -514,5 +527,5 @@ async function guestCourses(
       };
     }),
   }));
-  return { courses, setMenus, discount: centsToDecimal(discount) };
+  return { ...history, courses, setMenus, discount: centsToDecimal(discount) };
 }

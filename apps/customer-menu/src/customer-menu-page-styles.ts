@@ -482,28 +482,10 @@ export const customerMenuPageStyles = [
       padding-block-end: var(--wt-space-3);
     }
     .basket-line {
-      grid-template-columns: minmax(0, 1fr) var(--wt-tap-min) minmax(7ch, auto);
       align-items: start;
-    }
-    .basket-line > :is(:first-child, .line-price) {
-      padding-block-start: calc((var(--wt-tap-min) - 1lh) / 2);
-    }
-    .basket-line .line-price {
-      grid-area: 1 / 3;
-      text-align: end;
-    }
-    .basket-line .adjust {
-      grid-area: 2 / 1 / auto / -1;
-      justify-self: end;
-    }
-    .basket-line .add-dish::part(button) {
-      color: var(--wt-color-primary-text);
-    }
-    .basket-line .add-dish::part(button):not(:focus-visible) {
-      border: 0;
-      background: transparent;
-      outline: 1px solid currentColor;
-      outline-offset: calc(-1 * var(--wt-space-1));
+      grid-auto-rows: auto;
+      box-sizing: border-box;
+      padding-block-start: var(--wt-space-3);
     }
     wt-dish-pick-row::part(pick),
     wt-dish-pick-row::part(row),
@@ -720,12 +702,28 @@ export const customerMenuPageStyles = [
       inset-block-end: var(--wt-keyboard-inset, 0px);
       padding-block-start: var(--wt-space-4);
     }
-    [slot="order"] .order-line wt-button {
-      display: block;
-      width: fit-content;
+    .order-line:is(.basket-line, :has(.edit-dish)) {
+      position: relative;
+      min-height: calc(var(--wt-tap-min) + 1px);
     }
-    [slot="order"] .order-line > div wt-button {
-      margin-block-start: var(--wt-space-2);
+    .order-line wt-icon[name="pencil"] {
+      color: var(--wt-color-primary-text);
+      margin-inline-start: var(--wt-space-1);
+    }
+    button.edit-dish {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: transparent;
+    }
+    .detail .order-bar wt-button {
+      flex: 1 1 max-content;
+      max-width: 100%;
+    }
+    .detail .order-bar .order-summary {
+      white-space: nowrap;
     }
     .order-bar .order-summary {
       align-items: center;

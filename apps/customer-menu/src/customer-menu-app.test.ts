@@ -92,6 +92,8 @@ function openMenu(
 
 const viewport = [innerWidth, innerHeight] as const;
 afterEach(async () => {
+  for (const entry of Object.keys(sessionStorage))
+    if (entry.startsWith("collection-number:")) sessionStorage.removeItem(entry);
   localStorage.removeItem("collection-active-payment");
   sessionStorage.removeItem("collection-time");
   sessionStorage.removeItem("collection-contact");
@@ -702,9 +704,10 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
   const closed = page.getByRole("status").getByText("Online orders are closed", { exact: true });
   await expect.element(closed, { timeout: 2500 }).toBeVisible();
   expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("€6.50");
-  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Change Roast pepper" }).click();
   await expect.element(page.getByRole("button", { name: "Increase Roast pepper" })).toBeDisabled();
   await expect.element(page.getByRole("button", { name: "Decrease Roast pepper" })).toBeEnabled();
+  await page.getByRole("button", { name: "Your order" }).click();
   await page.getByRole("button", { name: "Back to menu" }).click();
   await expect.element(page.getByRole("link", { name: "Roast pepper" })).toBeVisible();
   await expect.element(closed).toBeVisible();
@@ -735,8 +738,9 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
   await expect.element(page.getByRole("status").getByText("The menu has changed")).toBeVisible();
   expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("Sold out");
   expect(customer.shadowRoot!.querySelector(".guest-order")?.textContent).toContain("€0.00");
-  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Change Roast pepper" }).click();
   await page.getByRole("button", { name: "Decrease Roast pepper" }).click();
+  await page.getByRole("button", { name: "Remove dish" }).click();
   await expect.element(page.getByRole("heading", { name: "Evening" })).toBeVisible();
   expect(bar.query()).toBeNull();
   expect(add.query()).toBeNull();
@@ -1301,8 +1305,10 @@ it.each([null, "2026-12-23T12:00:00.000Z"])(
   "checks collection at %s without a table pass",
   async (at) => {
     const { read, differences, main } = await collectionBasket(at);
-    await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+    await page.getByRole("button", { name: "Change Roast pepper" }).click();
+    expect(location.href).not.toContain("/dish/");
     await page.getByRole("button", { name: "Increase Roast pepper" }).click();
+    await page.getByRole("button", { name: "Save €13.00" }).click();
     differences.push(
       { key: null, what: at ? "time_full" : "time_closed" },
       { key: "0", what: "sold_out" },
@@ -1416,8 +1422,9 @@ it("shows a later refusal instead of repeating the accepted price change", async
 it("says how many after the dish while Pay is sending", async () => {
   const { read, main } = await collectionBasket(null);
   await fillContact();
-  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Change Roast pepper" }).click();
   await page.getByRole("button", { name: "Increase Roast pepper" }).click();
+  await page.getByRole("button", { name: "Save €13.00" }).click();
   let finish!: (response: Response) => void;
   const reply = new Promise<Response>((resolve) => {
     finish = resolve;
@@ -1439,16 +1446,16 @@ it("says how many after the dish while Pay is sending", async () => {
 });
 
 it.each([
-  ["scrolls the opened count clear of the foot", 4, true, false],
-  ["scrolls the opened count clear of the foot with a message", 4, true, true],
-  ["leaves the page still when the opened count is already clear of the foot", 80, false, false],
-])("%s", async (_, gap, moves, refused) => {
+  ["keeps Save and the count visible on a short screen", 4, false],
+  ["keeps Save and the count visible on a short screen with a message", 4, true],
+  ["keeps Save and the count visible on a taller screen", 80, false],
+])("%s", async (_, gap, refused) => {
   await page.viewport(390, 844);
   const { read, main } = await collectionBasket(null);
   const root = main.querySelector("customer-menu-page")!.shadowRoot!;
   const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
   const foot = ".guest-order + .order-bar";
-  const count = page.getByRole("button", { name: "Roast pepper (1)" });
+  const count = page.getByRole("button", { name: "Change Roast pepper" });
   if (refused) {
     const plain = box(foot).height;
     const respond = read.getMockImplementation()!;
@@ -1468,9 +1475,9 @@ it.each([
   scrollTo(0, 0);
   expect(count.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(box(foot).top);
   await count.click();
-  await expect.poll(() => root.activeElement?.localName).toBe("wt-stepper");
-  expect(box(".basket-line wt-stepper").bottom).toBeLessThanOrEqual(box(foot).top);
-  expect(scrollY > 0).toBe(moves);
+  await expect.element(page.getByRole("button", { name: "Save €6.50" })).toBeVisible();
+  expect(box(".detail wt-stepper").bottom).toBeLessThanOrEqual(innerHeight);
+  expect(box(".detail .order-bar").bottom).toBeLessThanOrEqual(innerHeight);
 });
 
 it("keeps contact and the Pay total visible but locked while sending", async () => {
@@ -1497,7 +1504,7 @@ it("keeps contact and the Pay total visible but locked while sending", async () 
     expect(name().getBoundingClientRect().left).toBe(start);
     expect(priceEnd()).toBe(end);
     expect(pay.query()?.getAttribute("aria-busy")).toBe("true");
-    expect.soft(page.getByRole("button", { name: "Roast pepper (1)" }).query()).toBeNull();
+    expect.soft(page.getByRole("button", { name: "Change Roast pepper" }).query()).toBeNull();
     await expect.element(page.getByRole("button", { name: /^Collect / })).toBeDisabled();
     window.dispatchEvent(new PopStateEvent("popstate"));
     await expect.element(pay).toBeVisible();
@@ -1513,8 +1520,9 @@ it("keeps contact and the Pay total visible but locked while sending", async () 
     finish(new Response(null, { status: 400 }));
   }
   await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
-  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Change Roast pepper" }).click();
   await page.getByRole("button", { name: "Increase Roast pepper" }).click();
+  await page.getByRole("button", { name: "Save €13.00" }).click();
   await expect.element(page.getByRole("button", { name: /Pay.*13/ })).toBeVisible();
 });
 
@@ -2041,7 +2049,11 @@ it("shows the paid order in venue time when payment clears after returning", asy
                 number: 24,
                 readyAt: "2026-12-23T12:00:00Z",
                 venue: { name: "Cafe", address: "12 Hill & Park" },
-                dishes: [{ quantity: 2 }, { quantity: 0.2, unit: "kg" }],
+                total: "23.00",
+                dishes: [
+                  { name: "Pizza", choices: ["Olives"], quantity: 2, price: "18.00" },
+                  { name: "Ham", choices: [], quantity: 0.2, unit: "kg", price: "5.00" },
+                ],
                 paid: "23.00",
               }
             : {
@@ -2084,8 +2096,10 @@ it("shows the paid order in venue time when payment clears after returning", asy
   expect(page.getByText("24", { exact: true }).element()).toBeVisible();
   expect(main.querySelector('[aria-current="step"]')?.textContent).toBe("Received");
   expect(main.textContent).toMatch(/Preparing.*Ready/s);
-  expect(main.textContent).toContain("3 dishes");
-  expect(main.textContent).toMatch(/23[.,]00.*paid/);
+  const rows = collectionRows(main);
+  expect(rows?.textContent).toMatch(/Pizza.*2.*Olives.*€18.00.*Ham.*0.2.*kg.*€5.00/s);
+  expect(rows?.querySelector("[data-pay-received]")?.textContent).toMatch(/Paid.*€23.00/s);
+  expect(rows?.querySelector("[data-history],wt-lozenge")).toBeNull();
   expect(new URL(main.querySelector("a")!.href).searchParams.get("query")).toBe("12 Hill & Park");
   expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
   const ready = main.querySelector("h2")!;
@@ -2263,7 +2277,7 @@ it("shows a lost time and dish when Try again gets the refusal", async () => {
 });
 
 it("keeps a set menu through a refusal and adds the next one beside it", async () => {
-  const { read } = await collectionBasket(null);
+  const { read, differences } = await collectionBasket(null);
   const choice = {
     ...shareableDish,
     menuItemId: "flan",
@@ -2276,7 +2290,14 @@ it("keeps a set menu through a refusal and adds the next one beside it", async (
   const set = {
     ...setMenu,
     setMenuId: "two",
-    lines: [{ count: 1, courses: ["Dessert"], courseIds: ["dessert"], choices: [choice] }],
+    lines: [
+      {
+        count: 1,
+        courses: ["Dessert"],
+        courseIds: ["dessert"],
+        choices: [choice, { ...choice, menuItemId: "fruit", productId: "fruit", name: "Fruit" }],
+      },
+    ],
   };
   const data = document.getElementById("customer-menu-data")!;
   const snapshot = JSON.parse(data.textContent!);
@@ -2288,9 +2309,9 @@ it("keeps a set menu through a refusal and adds the next one beside it", async (
   await page.getByRole("button", { name: "Increase Two courses" }).click();
   await page.getByRole("button", { name: /^Add .*37[.,]00/ }).click();
   await page.getByRole("button", { name: /View order/ }).click();
-  const lines = page.getByRole("button", { name: "Two courses, Flan (1)" });
+  const lines = page.getByRole("button", { name: "Change Two courses" });
   await lines.first().click();
-  await page.getByRole("button", { name: "Decrease Two courses, Flan" }).click();
+  await page.getByRole("button", { name: "Remove Two courses" }).click();
   await expect.poll(() => lines.elements().length).toBe(1);
   await fillContact();
   const respond = read.getMockImplementation()!;
@@ -2305,6 +2326,15 @@ it("keeps a set menu through a refusal and adds the next one beside it", async (
   await page.getByRole("button", { name: /Pay.*25[.,]00/ }).click();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect.element(lines).toBeVisible();
+  differences.push({ key: "1", what: "sold_out" });
+  await page.getByRole("button", { name: /Pay.*25[.,]00/ }).click();
+  await expect.element(page.getByText("Sold out", { exact: true })).toBeVisible();
+  await lines.click();
+  await page.getByRole("radio", { name: "Fruit" }).click();
+  const save = page.getByRole("button", { name: /Save.*18[.,]50/ });
+  expect(save.element()).toBeEnabled();
+  await save.click();
+  await expect.element(page.getByRole("button", { name: /Pay.*25[.,]00/ })).toBeEnabled();
   await page.getByRole("button", { name: "Back to menu" }).click();
   await page.getByRole("button", { name: "Add Two courses" }).click();
   await page.getByRole("radio", { name: "Flan" }).click();
@@ -2562,7 +2592,8 @@ it.each(["unknown state", "unreadable opening times"])(
         number: 24,
         readyAt: "2026-12-23T12:00:00Z",
         venue: { name: "Cafe", address: "Hill" },
-        dishes: [{ quantity: 1 }],
+        total: "5.00",
+        dishes: [{ name: "Soup", choices: [], quantity: 1, price: "5.00" }],
         paid: "5.00",
       };
     });
@@ -3032,7 +3063,8 @@ it("repeats only a paid collection for review at today's price without submittin
                 number: 24,
                 readyAt: live.now.readyAt,
                 venue: { name: "Cafe", address: "Hill Road" },
-                dishes: [{ quantity: 1 }],
+                total: "6.50",
+                dishes: [{ name: "Soup", choices: [], quantity: 1, price: "6.50" }],
                 paid: "6.50",
               }
             : { state: "expired" }
@@ -3197,7 +3229,8 @@ it("opens an emailed order in a fresh tab and removes the key before reading it"
       number: 24,
       readyAt: "2026-12-23T12:00:00Z",
       venue: { name: "Cafe", address: "Hill" },
-      dishes: [{ quantity: 1 }],
+      total: "5.00",
+      dishes: [{ name: "Soup", choices: [], quantity: 1, price: "5.00" }],
       paid: "5.00",
     });
   });
@@ -3321,11 +3354,21 @@ it("leaves a newer page alone when an older payment check answers, and stops che
   expect(read).toHaveBeenCalledTimes(2);
 });
 
+function collectionRows(main: ParentNode) {
+  return main.querySelector("collection-details")?.shadowRoot;
+}
+
+function returnsOnOrder(main: ParentNode) {
+  return [...(collectionRows(main)?.querySelectorAll("wt-menu-row") ?? [])]
+    .slice(1)
+    .map((row) => [row.label, row.value]);
+}
+
 function collectionCancellation(cancelUntil: string | null = "2026-12-24T11:15:00Z") {
   atPath("/_order/o/private");
   onTestFinished(() => {
     vi.restoreAllMocks();
-    sessionStorage.removeItem("collection-owed:private");
+
     sessionStorage.removeItem("collection-checkout");
     sessionStorage.removeItem("collection-menu-order");
     sessionStorage.removeItem("collection-order-key");
@@ -3338,7 +3381,9 @@ function collectionCancellation(cancelUntil: string | null = "2026-12-24T11:15:0
     cancelUntil,
     readyAt: "2026-12-24T11:30:00Z",
     venue: { name: "Cafe", address: "Hill" },
-    dishes: [{ quantity: 2 }],
+    total: "23.00",
+    dishes: [{ name: "Soup", quantity: 2, choices: [], price: "23.00" }],
+    refundedCash: null as string | null,
     paid: "23.00",
     refunded: null as string | null,
     refundDeclined: null as { phone: string | null } | null,
@@ -3374,7 +3419,39 @@ function collectionCancellation(cancelUntil: string | null = "2026-12-24T11:15:0
         return Response.json({ error: { code: "order.cannot_cancel" } }, { status: 409 });
       order.state = "cancelled";
     }
-    return Response.json(order);
+    const refunds = [order.refunded, order.refundedCash].flatMap((amount, i) =>
+      amount
+        ? [
+            {
+              state: "completed",
+              method: i ? "cash" : "card",
+              appliedAmount: amount,
+              tipAmount: "0.00",
+              createdAt: order.at,
+              completedAt: order.at,
+            },
+          ]
+        : [],
+    );
+    return Response.json({
+      ...order,
+      history: {
+        timeZone: "Europe/Madrid",
+        total: order.state === "cancelled" ? "0.00" : order.total,
+        tips: "0.00",
+        payments: [
+          {
+            state: "received",
+            method: "card",
+            applied: order.paid,
+            tip: "0.00",
+            createdAt: order.at,
+            receivedAt: order.at,
+            refunds,
+          },
+        ],
+      },
+    });
   });
   const main = openMenu(
     "none",
@@ -3404,7 +3481,13 @@ it("confirms collection cancellation and shows only a confirmed card return", as
   await expect.poll(() => main.textContent).toContain("Order cancelled");
   expect.soft(document.activeElement?.tagName).toBe("H2");
   expect.soft(main.querySelector("#collection-number strong")?.textContent).toBe("24");
-  expect(main.textContent).not.toMatch(/refund|money|card/i);
+  expect(returnsOnOrder(main)).toEqual([]);
+  expect(collectionRows(main)?.querySelector(".payments")?.getAttribute("role")).toBe("status");
+  const rows = collectionRows(main);
+  expect(rows?.querySelector(".order-line")?.textContent).toMatch(/Soup.*2/s);
+  expect(rows?.querySelector(".dish-state")?.textContent).toMatch(/€0.00.*Cancelled/s);
+  expect(rows?.querySelector("[data-pay-total] dd")?.textContent).toBe("€0.00");
+  expect(rows?.querySelector("[data-pay-overpaid] dd")?.textContent).toBe("€23.00");
   expect(writes).toHaveLength(1);
   expect(writes[0]?.method).toBe("POST");
   expect(new Headers(writes[0]?.headers).get("Authorization")).toBe("Bearer private");
@@ -3413,7 +3496,9 @@ it("confirms collection cancellation and shows only a confirmed card return", as
   });
   order.refunded = "22.50";
   document.dispatchEvent(new Event("visibilitychange"));
-  await expect.poll(() => main.textContent).toContain("€22.50 refunded to your card");
+  await expect.poll(() => returnsOnOrder(main)).toEqual([["Refunded to the card", "−€22.50"]]);
+  expect(main.textContent).toContain("€22.50 refunded to your card");
+  expect(main.querySelector("section[role=status] p")).toBeNull();
 });
 
 it.each(["+34 123", null])(
@@ -3468,8 +3553,15 @@ it("shows both parts of a collection refund", async () => {
   const { main, order } = collectionCancellation();
   Object.assign(order, { state: "cancelled", refunded: "13.00", refundedCash: "10.00" });
   document.dispatchEvent(new Event("visibilitychange"));
-  await expect.poll(() => main.textContent).toContain("€13.00 refunded to your card");
+  await expect
+    .poll(() => returnsOnOrder(main))
+    .toEqual([
+      ["Refunded to the card", "−€13.00"],
+      ["Refunded in cash", "−€10.00"],
+    ]);
+  expect(main.textContent).toContain("€13.00 refunded to your card");
   expect(main.textContent).toContain("€10.00 returned by the restaurant");
+  expect(collectionRows(main)?.querySelector("[data-pay-received] dd")?.textContent).toBe("€0.00");
 });
 
 it("reports a collection cancellation refusal", async () => {
@@ -3494,17 +3586,22 @@ it("shows the restaurant phone only while a declined collection refund is owed",
   Object.assign(order, { state: "cancelled", refundDeclined: { phone: "+34 123" } });
   document.dispatchEvent(new Event("visibilitychange"));
   await expect
-    .poll(() => main.textContent, { timeout: 1500 })
-    .toContain("The restaurant will return your money.");
+    .poll(() => collectionRows(main)?.querySelector("[data-pay-overpaid]")?.textContent, {
+      timeout: 1500,
+    })
+    .toMatch(/To be returned.*€23.00/s);
+  expect(main.textContent).toContain("The restaurant will return your money.");
   const call = page.getByRole("link", { name: "Call +34 123" });
   await expect.element(call).toHaveAttribute("href", "tel:+34 123");
   order.refundDeclined = { phone: null };
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.element(call).not.toBeInTheDocument();
+  expect(collectionRows(main)?.querySelector("[data-pay-overpaid] dd")?.textContent).toBe("€23.00");
   expect(main.textContent).toContain("The restaurant will return your money.");
   order.refundDeclined = null;
+  order.refunded = order.paid;
   document.dispatchEvent(new Event("visibilitychange"));
-  await expect.poll(() => main.textContent).not.toContain("money");
+  await expect.poll(() => collectionRows(main)?.querySelector("[data-pay-overpaid]")).toBeNull();
 });
 
 it("keeps a collection cancelled through an older read and its cutoff", async () => {
@@ -3625,6 +3722,10 @@ it.each(["pending", "declined", "partial", "returned"])(
       await expect.element(page.getByRole("heading", { name: "Order cancelled" })).toBeVisible();
       if (state === "partial")
         expect(main.textContent).toContain("The restaurant will return the rest of your money.");
+      if (state === "partial")
+        expect(collectionRows(main)?.querySelector("[data-pay-overpaid] dd")?.textContent).toBe(
+          "€13.00",
+        );
     }
   },
 );
@@ -3658,10 +3759,63 @@ it("forgets a collection settled by the restaurant without claiming a card retur
   const back = page.getByRole("button", { name: "Back to menu" });
   await expect.element(back).toBeVisible();
   expect(page.getByRole("heading", { level: 1 }).element().textContent).toBe("Cafe");
-  expect.soft(main.textContent).toContain("€23.00 returned by the restaurant");
+  expect(returnsOnOrder(main)).toEqual([["Refunded in cash", "−€23.00"]]);
+  expect(main.textContent).toContain("€23.00 returned by the restaurant");
   expect(main.textContent).not.toContain("card");
   await back.click();
   expect(sessionStorage.getItem("collection-menu-order")).toBeNull();
+});
+
+it("lists earlier collection orders in number order", async () => {
+  const { main, cancel } = collectionCancellation();
+  await expect.element(cancel).toBeVisible();
+  for (const n of [21, 19, 3, 18]) sessionStorage.setItem("collection-number:key" + n, String(n));
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  expect(
+    [...main.querySelectorAll('[slot="header-actions"]')]
+      .map((button) => button.textContent)
+      .filter((label) => label?.startsWith("Your order ")),
+  ).toEqual(["Your order 3", "Your order 18", "Your order 19", "Your order 21"]);
+});
+
+it("keeps both paid collections reachable from the menu and the earlier order", async () => {
+  const { main, cancel, order } = collectionCancellation();
+  const number = () => main.querySelector("#collection-number strong")?.textContent;
+  const back = page.getByRole("button", { name: "Back to menu" });
+  const latest = page.getByRole("button", { name: "Your order", exact: true });
+  const earlier = page.getByRole("button", { name: "Your order 24" });
+  await expect.element(cancel).toBeVisible();
+  expect(back.query()).toBeTruthy();
+  await back.click();
+  await latest.click();
+  await expect.poll(number).toBe("24");
+  await back.click();
+  await sendCollection({
+    expectedTotal: "23.00",
+    collection: { name: "Sam", email: "sam@example.org" },
+  });
+  Object.assign(order, { progress: "ready", cancelUntil: null });
+  mountCustomerMenu(document);
+  await expect.poll(number).toBe("25");
+  expect(cancel.query()).toBeNull();
+  await earlier.click();
+  await expect.poll(number).toBe("24");
+  await latest.click();
+  await expect.poll(number).toBe("25");
+  await earlier.click();
+  await expect.poll(number).toBe("24");
+  await back.click();
+  expect(number()).toBeUndefined();
+  mountCustomerMenu(document);
+  await earlier.click();
+  await expect.poll(number).toBe("24");
+  Object.assign(order, { progress: "collected" });
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.element(page.getByText("Your order has been collected")).toBeVisible();
+  await back.click();
+  expect(earlier.query()).toBeNull();
+  await latest.click();
+  await expect.poll(number).toBe("25");
 });
 
 it("opens an outstanding refund beside a new collection and returns to the new order", async () => {
@@ -3692,7 +3846,7 @@ it("opens an outstanding refund beside a new collection and returns to the new o
   await expect.poll(number).toBe("24");
   order.refunded = order.paid;
   document.dispatchEvent(new Event("visibilitychange"));
-  await expect.poll(() => main.textContent).toContain("refunded to your card");
+  await expect.poll(() => returnsOnOrder(main)).toEqual([["Refunded to the card", "−€23.00"]]);
   await page.getByRole("button", { name: "Your order", exact: true }).click();
   await expect.poll(number).toBe("25");
   expect(previous.query()).toBeNull();
@@ -3922,6 +4076,15 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
   await page.getByRole("tab", { name: "Our order" }).click();
   const button = (name: string | RegExp) => page.getByRole("button", { name });
   await expect.element(button("Change Roast pepper"), { timeout: 1500 }).toBeVisible();
+  const target = button("Change Roast pepper").element();
+  const row = document
+    .querySelector("customer-menu-page")!
+    .shadowRoot!.querySelector(".order-line")!;
+  expect(row.querySelector('wt-icon[name="pencil"]')).toBeTruthy();
+  if (!weighed) expect(target.getAttribute("aria-description")).toContain(String(line.quantity));
+  expect(target.getBoundingClientRect().width).toBeGreaterThanOrEqual(row.clientWidth);
+  expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  if (!weighed) expect(row.textContent).toContain(`Roast pepper\u00a0×\u00a0${line.quantity}`);
   const push = vi.spyOn(history, "pushState");
   await button("Change Roast pepper").click();
   if (weighed) {
@@ -3929,7 +4092,7 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
     const maximum = rounded ? "150" : "200";
     expect(input.element()).toHaveValue(maximum);
     const root = document.querySelector("customer-menu-page")!.shadowRoot!;
-    expect(button("Cancel dish").query()).toBeTruthy();
+    expect(button("Remove dish").query()).toBeTruthy();
     await button("Save €" + owed).click();
     await expect.element(page.getByText("The total has changed to €7.25.")).toBeVisible();
     for (const raw of ["", "201", "5001"]) {
@@ -4005,8 +4168,11 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
   }
   expect(page.getByText("When to bring it").query()).toBeNull();
   if (single) {
-    await expect.element(button("Cancel dish")).toBeVisible();
-    expect(button("Decrease Roast pepper").query()).toBeNull();
+    await button("Decrease Roast pepper").click({ timeout: 1000 });
+    await expect.element(button("Decrease Roast pepper")).toBeDisabled();
+    await expect.element(button("Remove dish")).toBeEnabled();
+    expect(writes).toHaveLength(0);
+    await button("Increase Roast pepper").click();
     await button("Save €" + owed).click();
     if (owed === "7.05") {
       history.back();
@@ -4030,7 +4196,7 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
               ? "This dish has changed."
               : "Online orders are closed",
       );
-    await expect.element(button("Cancel dish")).toBeDisabled();
+    await expect.element(button("Decrease Roast pepper")).toBeDisabled();
     await expect.element(button("Save €" + owed)).toBeDisabled();
     return;
   }
@@ -4038,17 +4204,19 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
     .element(button(extras.length ? /Save.*15.00/ : /Save.*13.00/), { timeout: 1000 })
     .toBeVisible();
   await button("Decrease Roast pepper").click();
-  await expect.element(button("Cancel 2 dishes"), { timeout: 500 }).toBeVisible();
+  await expect.element(button("Decrease Roast pepper"), { timeout: 500 }).toBeEnabled();
   const bar = document
     .querySelector("customer-menu-page")!
     .shadowRoot!.querySelector(".detail wt-foot-button-bar")!;
-  expect(bar.textContent).toContain("Cancel 2 dishes");
+  expect(bar.textContent).not.toContain("Cancel");
   expect(bar.textContent).toContain("Save");
   expect(bar.textContent).toContain(extras.length ? "€7.50" : "€6.50");
   expect(push).toHaveBeenCalledOnce();
   await expect.element(button("Our order")).toBeVisible();
   if (owed !== line.price) {
-    await expect.element(button("Cancel 2 dishes")).toBeDisabled();
+    await button("Decrease Roast pepper").click();
+    await expect.element(button("Remove dish")).toBeDisabled();
+    await button("Increase Roast pepper").click();
     if (owed === "6.49") {
       await expect.element(button(/Save.*6.50/), { timeout: 1500 }).toBeDisabled();
       return;
@@ -4106,9 +4274,13 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
     },
   });
   if (owed !== "13.00") return;
+  await button("Decrease Roast pepper").click();
+  await expect.element(button("Remove dish")).toBeEnabled();
+  expect(bar.textContent).not.toContain("€");
+  expect(bar.closest(".detail")!.querySelector(".set-price")!.textContent).toBe("€8.00");
   if (sold) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
-    (button("Cancel 2 dishes").element() as HTMLElement).click();
+    (button("Remove dish").element() as HTMLElement).click();
     if (sold) {
       await vi.advanceTimersByTimeAsync(9999);
       expect(button("Try again").query()).toBeNull();
@@ -4353,8 +4525,9 @@ it("checks the seated guest's basket on opening and ignores an earlier price aft
       },
     ],
   });
-  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Change Roast pepper" }).click();
   await page.getByRole("button", { name: "Increase Roast pepper" }).click();
+  await page.getByRole("button", { name: "Save €13.00" }).click();
   await expect.element(page.getByRole("alert")).toMatchTextContent("€14.00");
   expect(JSON.parse(String(checks[1]!.body)).expectedTotal).toBe("13.00");
   const old = quote("7.00");
@@ -4381,12 +4554,16 @@ it("retries only the current seated basket after editing during a busy spell", a
     release(busy());
     await vi.advanceTimersByTimeAsync(1);
     // A locator's click can move the fake clock while it waits.
-    const dish = page.getByRole("button", { name: "Roast pepper (1)" });
+    const dish = page.getByRole("button", { name: "Change Roast pepper" });
     await expect.element(dish).toBeVisible();
     (dish.element() as HTMLElement).click();
     const increase = page.getByRole("button", { name: "Increase Roast pepper" });
     await expect.element(increase).toBeVisible();
     (increase.element() as HTMLElement).click();
+    const save = page.getByRole("button", { name: "Save €13.00" });
+    await expect.element(save).toBeVisible();
+    (save.element() as HTMLElement).click();
+    await vi.advanceTimersByTimeAsync(0);
     await vi.advanceTimersByTimeAsync(1199);
     expect(checks).toHaveLength(2);
     await vi.advanceTimersByTimeAsync(1);
@@ -4424,7 +4601,7 @@ it("keeps the signed basket when the box asks for more than a minute", async () 
   const { checks, release, sends } = await seatedBasket({ askGuests: false });
   release(new Response(null, { status: 429, headers: { "Retry-After": "61" } }));
   await expect.element(page.getByRole("alert")).toMatchTextContent("Request unsuccessful");
-  await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Change Roast pepper" })).toBeVisible();
   expect(checks).toHaveLength(1);
   expect(sends).toHaveLength(0);
 });
@@ -4587,7 +4764,7 @@ it.each([
   const { release } = await seatedBasket({ askGuests: false });
   release(Response.json({ error: { code, params: {} } }, { status: 409 }));
   await expect.element(page.getByRole("alert")).toMatchTextContent(message);
-  await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Change Roast pepper" })).toBeVisible();
 });
 
 it("sends the checked table order only at the price the guest accepted", async () => {
@@ -4755,7 +4932,7 @@ it.each([
   read.mockImplementation(original);
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.element(page.getByRole("heading", { name: "Your order" })).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Change Roast pepper" })).toBeVisible();
 });
 
 async function payFirstBasket(refusal?: string) {
@@ -4792,8 +4969,9 @@ it("keeps Pay disabled with the current amount while checking a changed order", 
   read.mockImplementation(async (url, init) =>
     url === "/_order/api/check" ? new Promise<Response>(() => {}) : respond(url, init),
   );
-  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Change Roast pepper" }).click();
   await page.getByRole("button", { name: "Increase Roast pepper" }).click();
+  await page.getByRole("button", { name: "Save €13.00" }).click();
   await expect
     .element(page.getByRole("button", { name: "Pay €13.00" }), { timeout: 1000 })
     .toBeDisabled();
@@ -5097,7 +5275,13 @@ for (const reason of ["sold", "period", "refused", "gone", "price", "dinner", "r
       await expect
         .element(page.getByText("A dish in your order is no longer available."))
         .toBeVisible();
-    await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
+    await expect
+      .element(
+        page.getByRole("button", {
+          name: reason === "gone" ? "Roast pepper (1)" : "Change Roast pepper",
+        }),
+      )
+      .toBeVisible();
     expect(document.querySelector("customer-menu-page")!.checkout?.active).toBe(false);
     expect(sessionStorage.getItem(key)).toBeNull();
   });
@@ -5148,7 +5332,7 @@ it.each(["automatic", "manual", "reused", "changed", "payment", "allergy", "warn
     await send.click();
     await expect.element(page.getByRole("alert"), { timeout: 1200 }).toBeVisible();
     await expect.element(page.getByText("Garden", { exact: true })).toBeVisible();
-    expect(page.getByRole("button", { name: "Roast pepper (1)" }).query()).toBeNull();
+    expect(page.getByRole("button", { name: "Change Roast pepper" }).query()).toBeNull();
     const first = read.mock.calls.find(([url]) => url === "/_order/api/orders")![1]!;
     const saved = JSON.parse(sessionStorage.getItem(key)!);
     expect(saved.body).toBe(first.body);
@@ -5265,7 +5449,7 @@ it("keeps the basket when the phone cannot save the table summary", async () => 
     .element(page.getByRole("alert"), { timeout: 1000 })
     .toMatchTextContent(guestMenuWords("en", "en").text.checkFailed!);
   expect(sends).toHaveLength(0);
-  expect(page.getByRole("button", { name: "Roast pepper (1)" }).query()).toBeTruthy();
+  expect(page.getByRole("button", { name: "Change Roast pepper" }).query()).toBeTruthy();
 });
 
 it("locks edits until a reused submission opens Our order without losing the basket", async () => {
@@ -5469,7 +5653,7 @@ it("keeps the second phone's basket when another order is waiting", async () => 
   await expect
     .element(page.getByRole("alert"), { timeout: 1200 })
     .toHaveTextContent("Another order at this table is waiting for a waiter to accept it.");
-  await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Change Roast pepper" })).toBeVisible();
   expect(page.getByRole("button", { name: "Change order" }).query()).toBeNull();
   await page.getByRole("button", { name: "Send to the kitchen" }).click({ timeout: 1200 });
   await expect.poll(() => sends.length, { timeout: 1200 }).toBe(2);
@@ -6101,7 +6285,7 @@ it("reports a price check answered by something other than the box", async () =>
   await expect
     .element(page.getByRole("alert"))
     .toMatchTextContent("Request unsuccessful, please try again.");
-  await expect.element(page.getByRole("button", { name: "Roast pepper (1)" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Change Roast pepper" })).toBeVisible();
 });
 
 it("keeps the bill sheet above the phone keyboard", async () => {
@@ -7516,7 +7700,7 @@ it("still opens the menu when the browser refuses storage", async () => {
   await readyToOrder();
 });
 
-function sharedBill(visit: () => Response | Promise<Response>) {
+function sharedBill(visit: () => Response | Promise<Response>, details = {}) {
   const link = crypto.randomUUID().replaceAll("-", "").padEnd(88, "k") + "." + "s".repeat(43);
   atPath("/_order/o/" + link);
   vi.spyOn(PerformanceNavigationTiming.prototype, "type", "get").mockReturnValue("navigate");
@@ -7539,7 +7723,7 @@ function sharedBill(visit: () => Response | Promise<Response>) {
       ordering: { state: "open" },
       call: "none",
       bills,
-      ...(bill && { bill: { ...bill, ...emptyBill } }),
+      ...(bill && { bill: { ...bill, ...emptyBill, ...details } }),
     });
   });
   const order = { place: "garden", label: "Patio", visit: true };
@@ -7718,4 +7902,93 @@ it("drops a read of the table sent before the box answered with the split", asyn
   await new Promise((done) => setTimeout(done, 100));
   await expect.element(page.getByText("4 left to pay · €60.00")).toBeVisible();
   expect(presses).toEqual(["Bearer split"]);
+});
+
+it("shows a removed dish and the return still due on the selected bill", async () => {
+  const at = new Date().toISOString();
+  const { open } = sharedBill(
+    () => Response.json({ pass: "shared", table: { bill: { billId: "second" } } }),
+    {
+      total: "34.50",
+      paid: "34.50",
+      waiting: "0.00",
+      owed: "0.00",
+      setMenus: [{ id: "lunch", name: "Lunch", price: "15.50" }],
+      cancelledDishes: [
+        {
+          courseId: "main",
+          courseName: "Mains",
+          name: "Sea bass",
+          quantity: 1,
+          choices: ["Grilled"],
+          price: "0.00",
+        },
+      ],
+      history: {
+        timeZone: "Europe/Madrid",
+        total: "15.50",
+        tips: "2.00",
+        payments: [
+          {
+            state: "received",
+            method: "card",
+            applied: "34.50",
+            tip: "2.00",
+            cardLast4: "0421",
+            createdAt: at,
+            receivedAt: at,
+            refunds: [
+              {
+                state: "pending",
+                appliedAmount: "19.00",
+                tipAmount: "0.00",
+                createdAt: at,
+                completedAt: null,
+              },
+            ],
+          },
+        ],
+      },
+    },
+  );
+  open();
+  await page.getByRole("tab", { name: "Our order" }).click();
+  const root = page.getByText("Lunch", { exact: true }).element().getRootNode() as ShadowRoot;
+  expect(
+    root.querySelector(".order-line")?.parentElement?.previousElementSibling?.textContent?.trim(),
+  ).toBe("Mains");
+  expect(root.querySelector(".order-line")?.textContent).toMatch(
+    /Sea bass.*Grilled.*€0.00.*Cancelled\s*$/s,
+  );
+  expect(root.querySelector(".order-line wt-button")).toBeNull();
+  expect([...root.querySelectorAll(".balance dd")].map((d) => d.textContent)).toEqual([
+    "€15.50",
+    "€2.00",
+    "€36.50",
+    "€19.00",
+  ]);
+  expect(root.querySelector("[data-pay-overpaid] dt")?.textContent).toBe("To be returned");
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-menu-row"]>("wt-menu-row[data-history]")?.label,
+  ).toContain("0421");
+  expect(root.querySelector('[data-history] wt-icon[name="clock"]')).not.toBeNull();
+});
+
+it("keeps a cancelled starter ahead of the remaining main on Our order", async () => {
+  const portion = { quantity: 1, choices: [], setMenu: null };
+  const soup = { ...portion, name: "Soup", price: "0.00" };
+  const hake = { ...portion, name: "Hake", price: "9.00", state: "sent", money: "paid" };
+  const mains = { courseId: "m", name: "Mains", displayOrder: 5, after: null };
+  const { open } = sharedBill(
+    () => Response.json({ pass: "shared", table: { bill: { billId: "second" } } }),
+    {
+      total: "9.00",
+      courses: [{ ...mains, dishes: [hake] }],
+      cancelledDishes: [{ ...soup, courseId: "s", courseName: "Starters", displayOrder: 3 }],
+    },
+  );
+  open();
+  await page.getByRole("tab", { name: "Our order" }).click();
+  const root = page.getByText("Starters").element().getRootNode();
+  expect(root.textContent).toMatch(/Starters.*Soup.*Cancelled.*Mains.*Hake/s);
 });

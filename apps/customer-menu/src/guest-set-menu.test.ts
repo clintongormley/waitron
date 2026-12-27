@@ -104,10 +104,15 @@ it("keeps each diner’s courses together and charges only their supplement", as
   await button("View order (3) €46.00").click();
   const rows = () => [...customer.shadowRoot!.querySelectorAll(".order-line")];
   expect(rows()).toHaveLength(3);
-  expect(rows()[0]!.textContent).toContain("Salad, Steak");
-  expect(rows()[1]!.textContent).toContain("Soup, Pasta");
-  await button("Lunch, Salad, Steak (1)").click();
-  await button("Decrease Lunch, Salad, Steak").click();
+  expect(rows()[0]!.textContent).toMatch(/Salad\s×\s1, Steak\s×\s1/);
+  expect(rows()[1]!.textContent).toMatch(/Soup\s×\s1, Pasta\s×\s1/);
+  await button("Change Lunch").first().click();
+  await expect.element(radio("Steak +€4.00")).toBeChecked();
+  await radio("Pasta").click();
+  await button("Save €14.00").click();
+  expect(rows()[0]!.textContent).toMatch(/Salad.*Pasta.*€14.00/s);
+  await button("Change Lunch").first().click();
+  await button("Remove Lunch").click();
   expect(rows()).toHaveLength(2);
   expect(customer.shadowRoot!.querySelector(".guest-order strong")?.textContent).toContain(
     "€28.00",
@@ -282,14 +287,15 @@ it("keeps a mixed order in the order added and stays open until both kinds are r
   await button("View order (2) €16.00").click();
   const total = () => customer.shadowRoot!.querySelector(".guest-order strong")?.textContent;
   expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("Lunch");
-  await button("Tea (1)").click();
+  await button("Change Tea").click();
   await button("Decrease Tea").click();
+  await button("Remove dish").click();
   expect(total()).toContain("€14.00");
   await button("Back to menu").click();
   await button("Add Tea").click();
   await button("View order (2) €16.00").click();
-  await button("Lunch, Salad, Pasta (1)").click();
-  await button("Decrease Lunch, Salad, Pasta").click();
+  await button("Change Lunch").first().click();
+  await button("Remove Lunch").click();
   expect(total()).toContain("€2.00");
 });
 
@@ -433,7 +439,7 @@ it("keeps the first portion’s answers and starts a replacement with the defaul
   await button("Add €14.00").click();
   await button("View order (1) €14.00").click();
   expect(customer.shadowRoot!.querySelector(".order-line")!.textContent).toContain(
-    "Salad (Lemon), Salad (Oil), Pasta",
+    "Salad (Lemon)\u00a0×\u00a01, Salad (Oil)\u00a0×\u00a01, Pasta\u00a0×\u00a01",
   );
 });
 
@@ -528,11 +534,11 @@ it("restores a set's choices and keeps the next serving separate after reload", 
   await radio("Pasta").click();
   await button("Add €14.00").click();
   await button("View order (2) €32.00").click();
-  expect(button("Lunch, Salad, Steak (1)").query()).not.toBeNull();
-  await button("Lunch, Salad, Steak (1)").click();
-  await button("Decrease Lunch, Salad, Steak").click();
-  await button("Lunch, Soup, Pasta (1)").click();
-  await button("Decrease Lunch, Soup, Pasta").click();
+  expect(button("Change Lunch").first().query()).not.toBeNull();
+  await button("Change Lunch").first().click();
+  await button("Remove Lunch").click();
+  await button("Change Lunch").first().click();
+  await button("Remove Lunch").click();
   expect(sessionStorage.getItem(key)).toBeNull();
   await expect.element(button("Add Lunch")).toBeVisible();
 });

@@ -58,7 +58,8 @@ export function basketRefresh(
 }
 
 export function focusStepper(row: Element | null) {
-  const stepper = row?.querySelector<HTMLElement>("wt-stepper");
+  const stepper =
+    row instanceof HTMLButtonElement ? row : row?.querySelector<HTMLElement>("wt-stepper");
   stepper?.focus({ preventScroll: true });
   const foot = row?.closest(".guest-order")?.nextElementSibling;
   if (!stepper || !foot) return;

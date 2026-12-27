@@ -1,6 +1,14 @@
+import * as invoice from "./testing/full-invoice-give-back.js";
+import { listAdjustmentReasons } from "@waitron/adjustments";
+import type { GiveBackView } from "./give-back-read.js";
 import { republishMenus, publishWorkingMenu } from "./testing/publish-menu.js";
 import { sections, requireMenuRoot } from "@waitron/menu";
-import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
+import {
+  refundableCancel,
+  cancelLine,
+  COMP_BILL_REASON,
+  reasonIdOf,
+} from "./testing/cancel-line.js";
 import { billWith, lineIdOf, provisionAdjustmentVenue } from "./testing/adjustment-venue.js";
 import { randomUUID } from "node:crypto";
 import { currentRevision } from "./order-group-records.js";
@@ -9,6 +17,7 @@ import { splitBill } from "./testing/bill-action-fixture.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import {
   withTransaction,
+  taxpayer,
   products,
   kitchenCourses,
   kitchenStations,
@@ -17,12 +26,15 @@ import {
 } from "@waitron/db";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { eq } from "drizzle-orm";
-import { saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
+import { offerProducts } from "./testing/zone-offers.js";
+import { setMenuOnFullMenu, saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
 import { setMenuBill, setupSetMenuReaders } from "./testing/set-menu-readers-fixture.js";
 import { expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  cashPayment,
+  send,
   customerNameOf,
   provisionBillVenue,
   seatedHeldWith,
@@ -96,6 +108,21 @@ it("shows only the guest balance, separating money taken from money awaiting a c
       },
     ],
     total: "20.00",
+    history: {
+      timeZone: expect.any(String),
+      tips: "0.00",
+      payments: [
+        {
+          state: "received",
+          method: "cash",
+          applied: "3.50",
+          tip: "0.00",
+          createdAt: expect.any(String),
+          receivedAt: expect.any(String),
+          refunds: [],
+        },
+      ],
+    },
     paid: "3.50",
     waiting: "0.01",
     readerPending: true,
@@ -136,7 +163,7 @@ it("names the waiting course and its predecessor for the guest", async () => {
   }
   expect((await readBill(tabId, venue.zoneId, "en")).courses).toMatchObject([
     { name: "Drinks" },
-    { name: "Mains", after: "Drinks" },
+    { name: "Mains", displayOrder: 2, after: "Drinks" },
   ]);
   const staff = await db.withReadTransaction((tx) => readBillLines(tx, tabId, "en-GB"));
   expect(staff.find((line) => line.courseId === "z-drink")?.course?.name).toBe("Bar");
@@ -198,6 +225,12 @@ it("shows the set price once and links its dish to that set", async () => {
     setMenu: menuLineId,
   });
   expect(english.setMenus).toMatchObject([{ name: "Lunch special" }]);
+  const another = await setMenuBill(fixture);
+  await withTransaction(suite.db, (tx) => cancelLine(tx, fixture.venue.cfg, another.billId, 2));
+  expect(await readBill(another.billId, fixture.venue.tables.zoneId, "en")).toMatchObject({
+    courses: [],
+    cancelledDishes: [{ name: "Caramel pudding", quantity: 1, price: "0.00" }],
+  });
   await saveSetMenuDraft(
     fixture.venue,
     { partyId, tabId: billId },
@@ -335,4 +368,153 @@ it("shares a set discount with its surcharge and omits the cancelled free dish",
   });
   await cancelOne(dishId, staffId);
   expect(await read()).toMatchObject({ courses: [], setMenus: [{ price: "0.00" }] });
+});
+
+it("keeps the removed weight and the choices of just the pizza taken off before firing", async () => {
+  const venue = await provisionAdjustmentVenue(suite.db);
+  const { billId } = await billWith(
+    venue,
+    [
+      { name: "Ham", quantity: "0.333" },
+      { name: "Pizza", quantity: "2", olives: 2 },
+    ],
+    { release: "hold" },
+  );
+  await withTransaction(suite.db, async (tx) => {
+    await cancelLine(tx, venue.cfg, billId, 1, "0.1", venue.supervisorId);
+    await cancelLine(tx, venue.cfg, billId, 2, "1", venue.supervisorId);
+  });
+  const bill = await readBill(billId, venue.tables.zoneId);
+  expect(bill.courses[0]!.dishes.map((d) => d.quantity)).toEqual([0.233, 1]);
+  expect(bill.cancelledDishes?.map((d) => d.lineId)).toEqual(
+    bill.courses[0]!.dishes.map((d) => d.lineId),
+  );
+  expect(bill).toMatchObject({
+    cancelledDishes: [
+      { name: "Iberian ham", quantity: 0.1, price: "0.00" },
+      {
+        name: "Margherita pizza",
+        quantity: 1,
+        choices: ["Marinated olives\u00a0×\u00a02"],
+        price: "0.00",
+      },
+    ],
+  });
+});
+
+it("shows only the extra as cancelled when the dish stays on the bill", async () => {
+  const venue = await provisionAdjustmentVenue(suite.db);
+  const { billId } = await billWith(venue, [{ name: "Pizza", olives: 2 }]);
+  await withTransaction(suite.db, (tx) =>
+    cancelLine(tx, venue.cfg, billId, 2, undefined, venue.supervisorId),
+  );
+  expect(await readBill(billId, venue.tables.zoneId)).toMatchObject({
+    courses: [{ dishes: [{ name: "Margherita pizza", choices: [] }] }],
+    cancelledDishes: [{ name: "Marinated olives", quantity: 2, price: "0.00" }],
+  });
+});
+
+it.each(["dishes", "goodwill"] as const)(
+  "shows a paid dish taken off with Refund at zero before and after giving back money for %s",
+  async (purpose) => {
+    const db = suite.db;
+    const venue = await provisionBillVenue(db);
+    const { tabId } = await seatedWith(venue, "Octopus", "Croquettes");
+    const lineId = await lineIdOf(venue, tabId, 1);
+    await db.insert(kitchenCourses).values({ id: "main", name: "Mains", displayOrder: 2 });
+    await db
+      .update(workingOrderLines)
+      .set({ courseId: "main" })
+      .where(eq(workingOrderLines.id, lineId));
+    await db.update(taxpayer).set({ taxpayerDomicile: "2 Main Street, Madrid" });
+    await invoice.chooseFullInvoice(venue, tabId);
+    expect(await cashPayment(venue, venue.cookie, tabId, "30.00")).toMatchObject({ status: 200 });
+    const cancel = await refundableCancel(db, venue.cfg, tabId, 1, venue.adminId);
+    expect(await readBill(tabId, venue.zoneId)).toMatchObject({
+      history: { total: "10.00", payments: [{ applied: "30.00", refunds: [] }] },
+      courses: [{ dishes: [{ name: customerNameOf("Croquettes"), price: "10.00" }] }],
+      cancelledDishes: [
+        {
+          courseId: "main",
+          courseName: "Mains",
+          displayOrder: 2,
+          lineId,
+          name: customerNameOf("Octopus"),
+          quantity: 1,
+          price: "0.00",
+        },
+      ],
+    });
+
+    const saleId = await invoice.saleOf(venue, tabId);
+    const cookie = await withTransaction(db, (tx) => invoice.adminTillCookie(tx, venue));
+    const url = `/api/transactions/${saleId}/give-back`;
+    const view = (await send(venue.app, cookie, "GET", url)).json as unknown as GiveBackView;
+    const line = view.lines.find((row) => row.cancelIds.includes(cancel))!;
+    const request =
+      purpose === "goodwill"
+        ? invoice.ask("goodwill", "3.00")
+        : invoice.ask("dishes", "20.00", { lineIds: [line.id], fromCancel: [cancel] });
+    const reason = await withTransaction(
+      db,
+      async (tx) => (await listAdjustmentReasons(tx))[0]!.id,
+    );
+    const body = await invoice.giveBackBody(venue, cookie, saleId, request, reason);
+    expect(await send(venue.app, cookie, "POST", url, body)).toMatchObject({ status: 200 });
+    expect(await readBill(tabId, venue.zoneId)).toMatchObject({
+      history: {
+        ...(purpose === "goodwill" ? { total: "9.00", reduction: "1.00" } : { total: "10.00" }),
+        payments: [
+          {
+            refunds: [
+              { state: "completed", appliedAmount: purpose === "goodwill" ? "3.00" : "20.00" },
+            ],
+          },
+        ],
+      },
+      cancelledDishes: [
+        {
+          courseId: "main",
+          courseName: "Mains",
+          displayOrder: 2,
+          lineId,
+          name: customerNameOf("Octopus"),
+          quantity: 1,
+          price: "0.00",
+        },
+      ],
+    });
+  },
+);
+
+it("reduces the set price once when a guest gets part of the set price back", async () => {
+  const db = suite.db;
+  const venue = await provisionBillVenue(db);
+  await withTransaction(db, async (tx) => {
+    const { menuId } = await offerProducts(tx, { zone: "tables" });
+    const dish = await tx.select().from(products).where(eq(products.name, "Octopus")).get();
+    await setMenuOnFullMenu(tx, menuId, dish!.id);
+  });
+  const { tabId } = await seatedWith(venue, "Octopus");
+  expect(await readBill(tabId, venue.zoneId)).toMatchObject({ setMenus: [{ price: "14.00" }] });
+  expect(await cashPayment(venue, venue.cookie, tabId, "14.00")).toMatchObject({ status: 200 });
+  const saleId = await invoice.saleOf(venue, tabId);
+  const cookie = await withTransaction(db, (tx) => invoice.adminTillCookie(tx, venue));
+  const url = `/api/transactions/${saleId}/give-back`;
+  const view = (await send(venue.app, cookie, "GET", url)).json as unknown as GiveBackView;
+  const line = view.lines.find((row) => row.gross === "14.00")!;
+  const reason = await withTransaction(db, async (tx) => (await listAdjustmentReasons(tx))[0]!.id);
+  const body = await invoice.giveBackBody(
+    venue,
+    cookie,
+    saleId,
+    invoice.ask("dishes", "5.00", { lineIds: [line.id] }),
+    reason,
+  );
+  expect(await send(venue.app, cookie, "POST", url, body)).toMatchObject({ status: 200 });
+  expect(await readBill(tabId, venue.zoneId)).toMatchObject({
+    history: { total: "9.00" },
+    setMenus: [{ price: "9.00" }],
+    courses: [{ dishes: [{ price: "0.00" }] }],
+  });
 });

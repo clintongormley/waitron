@@ -229,23 +229,23 @@ export function editControls(
   revised: boolean,
   cancel: () => void,
 ) {
-  const { result, progress, quantity } = edit;
+  const { result, progress } = edit;
   const message = revised
     ? text.priceChanged!.replace("{price}", total)
     : typeof result === "string" && result !== "pending"
       ? (text[result] ?? text.checkFailed!)
       : "";
-  return html`<div slot="message" class="order-summary">
-      <span>${quantity > 1 ? count : nothing}</span><strong>${total}</strong>
-    </div>
-    ${formMessage(message, "message")}
-    <wt-button
+  return html`${formMessage(message, "message")}
+  ${
+    count ??
+    html`<wt-button
       variant="secondary"
       ?loading=${progress?.busy && progress.request.change.kind === "cancel"}
       ?disabled=${editLocked(edit) || (edit.minimumCents ?? 0) > 0}
       @click=${cancel}
-      >${!count || quantity === 1 ? text.cancelDish : text.cancelDishes!.replace("{n}", String(quantity))}</wt-button
-    >`;
+      >${text.removeDishAtZero}</wt-button
+    >`
+  }`;
 }
 
 export function editLocked(edit?: DishEdit) {

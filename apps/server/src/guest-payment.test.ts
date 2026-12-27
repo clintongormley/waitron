@@ -1155,6 +1155,79 @@ it.each([599999, 600000])("dish checkout link returned after %i ms", async (elap
   expect(initiate).toHaveBeenCalledOnce();
 });
 
+it("shares the food payment but only the paying phone sees its tip and card digits", async () => {
+  const { db, venue, tableId, billId, payer, write, origin, press, initiate } = await checkout(
+    "10.00",
+    "2.50",
+  );
+  const other = await scanTable(db, tableId);
+  initiate.mockResolvedValue({
+    state: "paid",
+    checkoutId: randomUUID(),
+    externalRef: randomUUID(),
+  } as never);
+  const table = { ...press.table, what: { kind: "amount" }, receipt: { kind: "none" } } as const;
+  expect(await write(payer.pass, { ...press, table }, origin)).toMatchObject({
+    payment: { state: "paid" },
+  });
+  await db.update(payments).set({ cardLast4: "0421" });
+  const view = createPublicMenuView(db, "en", {
+    zoneId: venue.zoneId,
+    now: () => venue.clock.now().instant,
+    tables: { ring: payer.ring, annotators: [] },
+  });
+  try {
+    const read = view.ordering!.table!;
+    const shared = {
+      state: "received",
+      method: "card",
+      applied: "10.00",
+      refunds: [],
+      createdAt: expect.any(String),
+      receivedAt: expect.any(String),
+    };
+    const own = await read(payer.pass, billId);
+    expect(own).toHaveProperty("table.bill.history", {
+      timeZone: expect.any(String),
+      tips: "2.50",
+      payments: [{ ...shared, tip: "2.50", cardLast4: "0421" }],
+    });
+    const guest = await read(other.pass, billId);
+    expect(guest).toHaveProperty("table.bill.payments", []);
+    expect(guest).toHaveProperty("table.bill.history", {
+      timeZone: expect.any(String),
+      tips: "0.00",
+      payments: [{ ...shared, tip: "0.00" }],
+    });
+    expect(JSON.stringify(guest)).not.toMatch(/"cardLast4"|"2\.50"|"12\.50"/);
+    const [payment] = await db.select().from(billPayments);
+    const refund = await refundAsManager(venue, billId, payment!.id, "10.00", {
+      tip: "2.50",
+      cashInstead: true,
+    });
+    expect(refund, JSON.stringify(refund)).toMatchObject({ status: 200 });
+    for (const [phone, tipAmount] of [
+      [payer, "2.50"],
+      [other, "0.00"],
+    ] as const) {
+      const returned = await read(phone.pass, billId);
+      expect(returned).toHaveProperty("table.bill.history.tips", "0.00");
+      expect(returned).toHaveProperty("table.bill.history.payments.0.refunds", [
+        {
+          method: "cash",
+          appliedAmount: "10.00",
+          tipAmount,
+          state: "completed",
+          createdAt: expect.any(String),
+          completedAt: expect.any(String),
+        },
+      ]);
+    }
+  } finally {
+    view.close();
+  }
+});
+
 it("says the receipt email is queued in every answer after a lost reply", async () => {
   const { db, venue, billId, payer, write, origin, press, initiate } = await checkout();
   const paid = { state: "paid", checkoutId: randomUUID(), externalRef: randomUUID() };

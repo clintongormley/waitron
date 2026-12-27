@@ -110,7 +110,11 @@ export function tipRow(balance: BillMoneyBalance, locale: string) {
     : nothing;
 }
 
-export function billPayBalance(balance: BillMoneyBalance | null, locale: string): TemplateResult {
+export function billPayBalance(
+  balance: BillMoneyBalance | null,
+  locale: string,
+  overpaidLabel?: string,
+): TemplateResult {
   const words = billMoneyWords(locale);
   if (balance === null)
     return html`<p class="muted" data-pay-balance>${words["bill_pay.reading"]}</p>`;
@@ -136,7 +140,7 @@ export function billPayBalance(balance: BillMoneyBalance | null, locale: string)
               ${billTotalPair(words["bill_pay.outstanding"], balance.outstanding, locale)}
             </div>`
         : html`<div data-last data-pay-overpaid>
-            ${billTotalPair(words["bill_pay.overpaid"], over, locale)}
+            ${billTotalPair(overpaidLabel ?? words["bill_pay.overpaid"], over, locale)}
           </div>`
     }
   </dl>`;
